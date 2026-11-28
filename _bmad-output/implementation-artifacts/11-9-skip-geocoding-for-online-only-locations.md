@@ -1,3 +1,7 @@
+---
+baseline_commit: ab773a48e3c6b3897bcaa1a2e278285a8b866f24
+---
+
 # Story 11.9: Skip geocoding for online-only locations
 
 ## Story Details
