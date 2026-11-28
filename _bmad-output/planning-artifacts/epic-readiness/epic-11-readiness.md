@@ -115,3 +115,11 @@ Stories 0.52 to 0.54 have no section in `epics.md` (they are standalone, see `sp
   - It must land before 11.16 and 11.21, which are early in the order.
 - **Q4 (G3-2).** Should the core-name / activity-type code rule and the price-string splitter be split out of 11.11 as 11.11a?
   - *Recommendation:* no split. Add to 11.11's AC that both are `packages/domain` functions with 100% unit tests (AD-60), so the proposal's story layout stays as approved.
+
+## Owner answers (2026-11-28)
+
+- **Q1: as recommended in the session, not on the dev stack.** Pair measurement with and without QR decoding on the developer machine; confirm in production from the memory logs, with decoding behind a switch. Written into Stories 11.2 and 12.2. The dev stack (`FestgridBackendStack-dev`) was created 2026-08-20 and never updated.
+- **Q1 follow-up (non-JS libraries):** the planned QR decoder `zxing-wasm` is already compiled C++; the face detector is not replaced now (backlog `IDEA-261128-g40`).
+- **Q2: blur applies, and the thumbnail is not a source.** The stored thumbnail is a 480 by 480 square crop. Production read-only, 2026-11-28, posts of active events: 1,231; full copy 2; live image link 379; thumbnail only 705; no image 145; with caption 584; neither caption nor full image 444. Layer 2 reads captions plus full images that can still be fetched, blurred locally; the dry run lists posts worth re-scraping for the owner to pick. Of the 444, 349 have no other source post, 108 of those run at least 30 more days, 36 of those lack performers and price (all curator accounts). Written into Story 11.15.
+- **Q3: Story 0.55 stays in Epic 0.**
+- **Q4: Story 11.11 is not split;** its two domain functions get 100% unit tests.

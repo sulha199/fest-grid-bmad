@@ -3384,3 +3384,11 @@ items:
      ref: [apps/backend/scripts/run-tests-with-row-count-ratchet.ts],
      touches: [app:backend, cross:process],
      note: "PR 272 run 46002738213 (backend tests took 22 min, about twice normal); the re-run on a docs-only commit and a fresh-DB local run both passed. Only createUserLocation inserts that table; suspect a late write from a slow runner. Log the test file in progress when it recurs."}
+
+  IDEA-261128-g40:
+    {type: idea, status: backlog, created: 2026-11-28, parent: CC-261124-vjh,
+     impact: internal, effort: m,
+     title: "Replace the face detector (face-api on tfjs WASM) with a native one if the QR memory gate fails",
+     ref: [apps/backend/src/lib/ai-processor/detect-and-blur-faces.ts],
+     touches: [app:backend, cross:ai-extraction],
+     note: "Not now (owner 2026-11-28): bundle is 20 MB and most memory growth looks native. A new detector needs a face-recall comparison first (privacy)."}
