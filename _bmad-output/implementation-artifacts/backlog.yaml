@@ -3144,12 +3144,13 @@ items:
 
   # ── 2026-11-24 (bmad-correct-course: registration, highlight and extraction update) ──
   CC-261124-vjh:
-    {type: proposal, status: triaged, created: 2026-11-24,
+    {type: proposal, status: promoted, created: 2026-11-24,
      impact: user-visible, effort: l,
      title: "Registration options, CTA bar, composed highlight, honest dates and the extraction update",
      ref: [planning-artifacts/registration-extraction-correct-course-input-2026-11-24.md, planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
+     stories: [11-9-skip-geocoding-for-online-only-locations],
      touches: [cross:ai-extraction, cross:prd, cross:architecture, web:events, pkg:domain, pkg:database, pkg:ui, app:backend],
-     note: "Approved 2026-11-27; PRD, UX, spine (AD-55..AD-61), epics.md and sprint-status keys applied; Epics 11 and 12 (32 stories) in backlog, no story file yet."}
+     note: "Approved 2026-11-27; PRD, UX, spine (AD-55..AD-61), epics.md and sprint-status keys applied; Epics 11 and 12 (32 stories) in sprint-status. Story files are created one by one, `stories:` lists those created so far (11.9 first, 2026-11-28); the rest are tracked in sprint-status."}
 
   IDEA-261124-8jo:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
