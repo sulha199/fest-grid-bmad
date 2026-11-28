@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import { buildEventInsertValues } from './build-event-insert-values.js';
 import { ExtractedEventMessage } from './types.js';
+import { transformGeminiResponseToEventInfo } from './transform-gemini-response-to-event-info.js';
 import { EventType, EventCategory } from '@festgrid/shared-types';
 
 test('buildEventInsertValues - maps fields correctly', () => {
@@ -478,6 +479,27 @@ test('buildEventInsertValues - maps locationResolution onto the schedule, null w
   const { schedules } = buildEventInsertValues(message, null);
   assert.strictEqual(schedules[0].locationResolution, 'kw2');
   assert.strictEqual(schedules[1].locationResolution, null);
+});
+
+test('an online resolution travels from the transform to the insert values, with no location details', () => {
+  const message = transformGeminiResponseToEventInfo(
+    {
+      eventName: 'Fun Run Daring',
+      types: ['OTHER'],
+      categories: ['OTHER'],
+      schedules: [{ isMainSchedule: true, eventStartDate: '2026-11-02', location: 'Zoom Meeting' }],
+      confidenceScore: 0.9,
+    } as Parameters<typeof transformGeminiResponseToEventInfo>[0],
+    {
+      postId: 'post-1',
+      sourceSocialMediaAccountId: 'acc-1',
+      resolvedScheduleLocations: new Map(),
+      resolvedScheduleResolutions: new Map([[0, 'online' as const]]),
+    }
+  );
+  const { schedules } = buildEventInsertValues(message, null);
+  assert.strictEqual(schedules[0].locationResolution, 'online');
+  assert.strictEqual(schedules[0].locationDetails ?? null, null);
 });
 
 function dotTimeMessage(schedules: Array<Partial<NonNullable<ExtractedEventMessage['schedules']>[number]>>): ExtractedEventMessage {
