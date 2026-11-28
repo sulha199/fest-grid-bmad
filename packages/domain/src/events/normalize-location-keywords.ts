@@ -34,6 +34,34 @@ const GENERIC_KEYWORDS = new Set([
 ]);
 
 /**
+ * Words that, alone, describe an online event rather than a place. The list is the one of the POC
+ * (`_bmad-output/poc/registration-extraction/online-locations-review.sql`), plus `privat` and `private` (approved for Story 11.9).
+ * Names of channels are left out on purpose.
+ */
+const ONLINE_WORDS = new Set([
+  'online', 'daring', 'virtual', 'via', 'zoom', 'meeting', 'meetings', 'google', 'meet', 'teams', 'microsoft', 'instagram',
+  'youtube', 'live', 'streaming', 'webinar', 'link', 'privat', 'private', 'dan', 'and', 'atau', 'or',
+]);
+
+/** Words of `ONLINE_WORDS` that only join other words; a text of connectors alone says nothing. */
+const CONNECTOR_WORDS = new Set(['via', 'dan', 'and', 'atau', 'or']);
+
+/**
+ * True when a location text names no place and only says the event is online ("Online", "Zoom Meeting", "Daring via Zoom").
+ *
+ * The text is lower-cased and split on every run of non-letter, non-digit characters; it is online-only when every token is in
+ * `ONLINE_WORDS` and at least one token is not a connector. A hybrid text ("Online di Hotel X") keeps its place words, so it is
+ * `false` and is still geocoded. A blank or symbol-only text is `false` (no word, no claim), and so is a text in a script outside
+ * the list ("オンライン"): "no Latin letter left" is never read as "online".
+ */
+export function isOnlineOnlyLocation(text: string | null | undefined): boolean {
+  if (!text) return false;
+  const tokens = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((token) => token !== '');
+  if (tokens.length === 0) return false;
+  return tokens.every((token) => ONLINE_WORDS.has(token)) && tokens.some((token) => !CONNECTOR_WORDS.has(token));
+}
+
+/**
  * "Berbagai lokasi di Kabupaten Sleman", "various locations", "beberapa tempat": a summary of several places, not one place a
  * geocoder or a map search can find. The model wrote exactly this for a flyer with a different place per date.
  */
