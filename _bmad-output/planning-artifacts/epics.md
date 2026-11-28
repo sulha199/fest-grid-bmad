@@ -1356,6 +1356,21 @@ The project is set up with a solid foundation and CI/CD pipeline.
 
 **Note:** Promotes backlog row `FIND-064`, re-scoped via `AskUserQuestion` during `bmad-create-story` drafting (2026-10-06) — the row originally proposed "a dedicated test database or per-test cleanup"; the user rejected the dedicated-database/schema/template-copy direction (parallel sessions already use separate local Postgres instances, so cross-session collision was never the real risk) and re-scoped to exactly this story's AC1-5: fix the specific leaking files found, and add a permanent automated regression guard. All three Story Split Gates run fresh (no gap found — `epic-0-readiness.md`'s sweep only covers Stories 0.1-0.19 and predates this story's subject). Full ACs, Dev Notes (including the full audit evidence table and the rejected-alternatives rationale), and gate findings in `_bmad-output/implementation-artifacts/0-49-close-backend-test-row-leaks-and-add-a-permanent-row-count-ratchet.md`.
 
+### Story 0.55: Add one active-event selector and one data-script harness for backfills and sweeps
+
+**As a** developer,
+**I want** one tested definition of an "active" event and schedule, and one harness for data-writing scripts,
+**So that** every Epic 11 backfill, re-geocode and recompute touches the same set of events and carries the same `--dry-run`, `--apply` and rollback safety, as the owner's backfill rule (2026-11-26) requires.
+
+**Acceptance Criteria:**
+
+1. **Given** the owner's backfill rule (a schedule is active when its end date, else its start date, is not past in its own time zone; an event is active when one of its schedules is), **then** one selector in `packages/graphql-select` (or `packages/domain` for the pure date rule) builds that condition from the existing BUG-096 cutoff (`buildPastCutoffDateSql`, `packages/graphql-select/past-cutoff-sql.ts`) with `hide_after_days = 0`, and returns active event ids and active schedule ids; it never re-implements the cutoff.
+2. **And** tests on fixtures: an event whose last schedule ended yesterday in its own time zone is not active; one ending today is active; a multi-day schedule that started before today is active; a schedule with no end date uses its start date; a schedule in another time zone uses its own day; a null time (PR #268) behaves like today's cutoff.
+3. **And** one script harness for `apps/backend/scripts/` gives every data-writing script `--dry-run` (the default, prints counts by outcome and writes nothing), `--apply` (refused without the writer credential), and a rollback copy of every row it changes written before the change (a file or a backup table, named in the output), plus a restore command; unit tests cover the refusal, the dry run writing nothing and the rollback copy round trip on the test database.
+4. **And** the selector and harness are used by Stories 11.7 (recompute step), 11.11, 11.12, 11.15, 11.16 and 11.21; this story changes no data and runs nothing against production.
+
+**Note:** Added 2026-11-27 by `bmad-epic-readiness-check` for Epic 11 (Gate 3, tooling gap; report `epic-readiness/epic-11-readiness.md`, finding G3-1). Six Epic 11 stories need the same "active" rule and the same script safety, but no story owns them: the cutoff exists only inside the list query (`past-cutoff-sql.ts`) and the inline `isPastEvent` expression in the resolvers, and the only existing backfill script (`backfill-overnight-end-dates.ts`) has `--apply` but no rollback copy. It adds no decision to CC-261124-vjh; it builds once what the proposal's backfill rule asks of each script. Placement in Epic 0 follows the numbering rule; the owner may move it into Epic 11 (question Q3 of the report). Stories 0.52 to 0.54 have no section in this file (standalone, see `sprint-status.yaml`), hence 0.55.
+
 ### Epic 1: Core App and Event Discovery
 
 Users can discover and browse events.
@@ -6432,6 +6447,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Spec:** PRD §3.1 (FR135, FR136), §3.7 (FR139), §3.8 (FR137), §3.12 (FR140), §3.16 (FR138), §5 AI Extraction Quality (FR141) and Data Backfills (FR142); spine AD-58, AD-59, AD-60, AD-61 and the planned amendments to AD-14, AD-17, AD-20, AD-30, AD-46, AD-49, AD-51, AD-52; UX `EVENT-CARD-DESIGN.md` and `EXPERIENCE.md` "Planned" sections.
 **FRs covered:** FR135, FR136, FR137 (extraction side), FR138, FR139, FR140, FR141, FR142.
 **Order:** (1) 11.9, 11.19, 11.20, then 11.16 and 11.21 (owner go-ahead); 11.22 any time; (2) 11.1 -> 11.2, 11.5 in parallel; (3) 11.3 -> 11.4 -> 11.13 -> 11.6 -> 11.7 -> 11.8 -> 11.10; (4) 11.11 -> 11.12 -> 11.14; (7) 11.15; (8) 11.z. Story 11.17 is reserved and not part of the epic (decision 4: backlog `IDEA-261124-8jo`); the ratchet keeps the key `11-18z`.
+**Readiness swept 2026-11-27** (`bmad-epic-readiness-check`, Gate 1 + Gate 3, `epic-readiness/epic-11-readiness.md`): one new prerequisite, Story 0.55 (active-event selector and data-script harness, `backlog`), needed before 11.7, 11.11, 11.12, 11.15, 11.16 and 11.21; no Epic 11 story split and no story order changed. AC corrections for `bmad-create-story` and three owner questions are in the report; applied here only the POC paths (11.5, 11.16) and the missing dependency of 11.11 on 11.8.
 
 ### Story 11.1: Add a prompt seam to the extraction request builder
 
@@ -6457,7 +6473,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** a candidate prompt or schema, **when** the gate runs, **then** it replays interleaved A/B on real posts with images, six or more runs, and counts events and schedules against production.
 *   **And** each release uses a fresh, never-read caption set whose labels are written before the composer output is read; output-cap hits must be zero.
 *   **And** the pass criteria are A4 (accepted by the owner 2026-11-26): the new arm loses events or schedules on no gate post more often than the production arm; first-look composer precision on the fresh set is not worse than the previous release on its own fresh set. The first release with the no-limit composer (11.7) sets a new composer precision baseline (0.86 was measured with the 40-character rule).
-*   **And** every release reports, not gated: (1) ticket prices visible on the images of 40 fresh posts, read by eye (Claude first, doubtful posts to the owner), that the main extraction did not return; two or more trigger option B (`IDEA-261124-ofm`), one is reported and watched, a price label on a single product is not a ticket price (first reading 2026-11-26: 0 of 40); (2) events with a missing or extra tier on multi-event posts; (3) for 11.8, `coreEventName` same-series pairs and `activityType` stability inside the merged call against the separate-call POC figures (88% pairs, precision 1.00, 29 of 30 repeats); (4) for 12.2, the AI-processor Lambda's peak memory on the replay with and without QR decoding.
+*   **And** every release reports, not gated: (1) ticket prices visible on the images of 40 fresh posts, read by eye (Claude first, doubtful posts to the owner), that the main extraction did not return; two or more trigger option B (`IDEA-261124-ofm`), one is reported and watched, a price label on a single product is not a ticket price (first reading 2026-11-26: 0 of 40); (2) events with a missing or extra tier on multi-event posts; (3) for 11.8, `coreEventName` same-series pairs and `activityType` stability inside the merged call against the separate-call POC figures (88% pairs, precision 1.00, 29 of 30 repeats); (4) for 12.2, peak memory of the replay with and without QR decoding, measured as a pair on the developer machine with the existing measurement harness (`apps/backend/scripts/measure-ai-processor-runtime.cjs`), not on the dev stack, which is stale (owner answer 2026-11-28).
 
 **Depends on:** Story 11.1.
 
@@ -6498,7 +6514,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** `poc/registration-extraction/stage-classifier-v2.mjs`, **when** it is ported to `packages/domain`, **then** it carries the three fixes: (1) a ticket-sale row with one date is the event day; (2) "collection" or "launch" in a product post is an event, not a phase; (3) a title that mixes an announcement with a presentation or a prize-giving is the final day (counts).
+*   **Given** `_bmad-output/poc/registration-extraction/stage-classifier-v2.mjs`, **when** it is ported to `packages/domain`, **then** it carries the three fixes: (1) a ticket-sale row with one date is the event day; (2) "collection" or "launch" in a product post is an event, not a phase; (3) a title that mixes an announcement with a presentation or a prize-giving is the final day (counts).
 *   **And** it is 100% unit tested, with the POC's cases as fixtures (sample ids only).
 
 **Depends on:** AD-58.
@@ -6531,7 +6547,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** a recompute step (no LLM, a step of the 5-minute job-engine sweep, AD-59) rewrites every row of an **active** event whose version is older than the code's and logs the count; past events keep their stored text (owner answer Q7), tested on a past fixture event stored with an older version that stays unchanged; it rewrites a row stored in the POC format into the count format.
 *   **And** given a fact set, the card highlight equals the first detail item (property test); a first item longer than 40 characters is stored whole.
 
-**Depends on:** Stories 11.3, 11.6.
+**Depends on:** Stories 11.3, 11.6; Story 0.55 (the recompute step's active selector).
 
 ### Story 11.8: Merge location keywords, tiers and core event name into one post-extraction call
 
@@ -6587,10 +6603,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** the backfill, **then** it selects active events (at least one schedule whose end date, else start date, is not past in its own time zone; the BUG-096 per-schedule cutoff gives that day); past events are not read or written, proved by a test with one past and one active fixture event.
 *   **And** on the active events it sets `stage` by title rule v2 (11.5) with `stage_source = rule_v2` on every row whose source is still `default`; recomputes the flags through `computeDisplayFlags`; splits stored price strings into tiers (leaving `ticket_price` as it is); writes the stored card highlight; fills `core_event_name` and `activity_type` by the code rule (first fill, about 73% on the test set, optimistic) where empty; moderator edits are never overwritten.
+*   **And** the core-name / activity-type code rule and the splitter of stored price strings into tiers are `packages/domain` functions with 100% unit tests (AD-60); the story is not split (owner answer 2026-11-28).
 *   **And** `--dry-run`, `--apply`, rollback copy; apply only with the owner's go-ahead and the writer credential; the dry run prints the number of active events and rows it would change.
 *   **And** its race-pack step feeds the active ones among the 17 stored race-pack events through the 11.10 matcher (suggestions unless high tier).
 
-**Depends on:** Stories 11.5, 11.7, 11.9 and 11.13 shipped; the race-pack step after 11.10.
+**Depends on:** Stories 11.5, 11.7, 11.8 (tier schema), 11.9 and 11.13 shipped and Story 0.55 (active selector, script harness); the race-pack step after 11.10.
 
 ### Story 11.12: Recompute display flags of active events in the scheduled sweep and report drift
 
@@ -6604,7 +6621,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** a read-only mode (script or SQL, for the owner or the CI bridge read path) only counts; after 11.11 has run the count is 0; a non-zero count names the write path to fix.
 *   **And** the infra docs (`docs/infrastructure/architecture-diagram.md`, `high-level-overview.md`) are updated for the new sweep step.
 
-**Depends on:** Story 11.13.
+**Depends on:** Story 11.13; Story 0.55.
 
 ### Story 11.13: Compute display flags on every write path and point the field map at the display columns
 
@@ -6632,8 +6649,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** `EVENT-CARD-DESIGN.md` ("Planned: grid card redesign"), **then** the card shows the stored card highlight (ellipsis when it does not fit; no character limit in the component; the stored text shown as is, with no count or "+N" added, so "Penampil (4): ..." keeps its count visible) and the short dummy-date label by stage.
 *   **And** the detail page shows the ordered highlight list and the full dummy-date sentence; EN + ID copy (locale parity ratchet).
 *   **And** the card is changed through `EVENT-CARD-DESIGN.md`, not forked; it supersedes the date box and footer of Stories 1.3b and 1.i1k.
+*   **And** the card and detail follow `EXPERIENCE.md` Accessibility Floor, "Planned: Epic 11 and Epic 12 surfaces" (A-1 to A-10): token colours only (no `slate-400` text, no opacity-faded muted text, no white on `emerald-600`); the status/date badge reaches 4.5:1; the card link and the favorite button are not nested; badge and footer text 10px below a 145px card width and 12px otherwise (owner decision 2026-11-28, exception to the 11px badge rule); every changed control has a case in the axe, keyboard and screen-reader suites, and `a11y-baseline.json` stays empty.
 
-**Depends on:** Stories 11.7, 11.13; UX.
+**Precondition (owner decision 2026-11-28):** before this story is created with `bmad-create-story`, the grid card prototype `design-artifacts/UX-festgrid-run-1/prototypes/registration-cta/event-card/grid-card-owner-layout.html` is updated to the new tokens and the rules above and approved by the owner. The action bar, sheet and filter prototypes are not updated first; they are translated during `bmad-dev-story` using the same rules.
+
+**Depends on:** Stories 11.7, 11.13; UX; the precondition above.
 
 ### Story 11.15: Backfill active events by re-reading captions in a local session (layer 2)
 
@@ -6644,10 +6664,13 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** a local Claude session (not Gemini), same schema and code, **then** it re-reads captions and images for the active events with a caption (414) or only an image (129) as counted 2026-11-24, recounted at run time; an empty caption (stored since PR #269) counts as no caption.
+*   **And** images (owner answer 2026-11-28): only an image that can still be fetched at full resolution when the script runs (a re-hosted full copy, or a post image link that has not expired) is read; it is downloaded and face-blurred on the developer machine with the same detector before the Claude session sees it. The stored 480 by 480 square thumbnail is never used to read text. Posts with neither a caption nor such an image get layer 1 only. Run soon after the code ships, because post image links expire within days.
+*   **And** the dry run prints a shortlist of posts worth re-scraping: no caption and no full image, no other source post for the event, the event still active at least 30 days after the run date, and no performers and no ticket price. Nothing is re-scraped without the owner picking it, and a picked post is scraped right before it is read.
+*   **And** a caption fetched for a curator account is read and not stored again (the Story 3.4o and AD-40 privacy rule).
 *   **And** it fills facts, highlight, `core_event_name` and `activity_type` where the code rule left them empty; tier input = caption and the stored price string (noted as possibly from another merged post).
 *   **And** same `--dry-run` / `--apply` / rollback and owner go-ahead; past events are not read or written.
 
-**Depends on:** Story 11.11.
+**Depends on:** Story 11.11; Story 0.55.
 
 ### Story 11.16: Clear the wrong pins of active online-only schedules
 
@@ -6657,10 +6680,10 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** Story 11.9 has shipped (decision 1), **then** a script with `--dry-run`, `--apply` and a rollback copy (from `poc/registration-extraction/online-locations-review.sql`) clears the pins of the **active** online-only schedules; pins of past schedules stay.
+*   **Given** Story 11.9 has shipped (decision 1), **then** a script with `--dry-run`, `--apply` and a rollback copy (from `_bmad-output/poc/registration-extraction/online-locations-review.sql`) clears the pins of the **active** online-only schedules; pins of past schedules stay.
 *   **And** the dry run reports the active count next to the 72 of 2026-11-24; apply only with the owner's go-ahead and the writer role.
 
-**Depends on:** Story 11.9 shipped (decision 1).
+**Depends on:** Story 11.9 shipped (decision 1); Story 0.55.
 
 ### Story 11.18z: Ratchet: highlight, main flag and display flag come only from their domain functions
 
@@ -6718,7 +6741,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** with text: the current path (keywords call and ladder, 11.9's online rule, 11.20's check if shipped) runs once per distinct text and the result and its `location_resolution` are written; without text: the 11.19 rule decides (inherit with `account_default`, or no pin); when nothing is found, the pin is cleared (owner answer Q9).
 *   **And** moderator-set locations are never overwritten; the dry run prints counts by outcome (replaced, cleared, unchanged, inherited) for the owner before any apply; apply only with the owner's go-ahead and the writer role.
 
-**Depends on:** Stories 11.9 and 11.19 shipped; after 11.20 if it adds a check.
+**Depends on:** Stories 11.9 and 11.19 shipped; after 11.20 if it adds a check; Story 0.55.
 
 ### Story 11.22: Replace the temporal toggle with a time dropdown with the next 7 days, and use the viewer's date
 
@@ -6886,7 +6909,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** every other Epic 12 story has shipped, **then** the gate before merge holds: (1) the cause of the AI-processor Lambda out-of-memory seen since 2026-11-20 is understood and written down; (2) the replay (11.2) shows the peak memory with decoding at most 10% above the same replay without it and below 80% of the Lambda's configured memory (owner answer Q3); (3) decoding runs on a downscaled copy of the image. PR #266 (merged) added JS heap, sharp and per-post memory logging to the AI processor; use those logs for (1) and (2).
+*   **Given** every other Epic 12 story has shipped, **then** the gate before merge holds: (1) the cause of the AI-processor Lambda out-of-memory seen since 2026-11-20 is understood and written down; (2) the paired local measurement of 11.2 shows the peak memory with decoding at most 10% above the same replay without it (owner answer Q3), and after release, with decoding behind a switch that can turn it off, the production memory logs confirm the AI-processor Lambda stays below 80% of its configured memory (owner answer 2026-11-28); (3) decoding runs on a downscaled copy of the image. PR #266 (merged) added JS heap, sharp and per-post memory logging to the AI processor; use those logs for (1) and (2).
 *   **And** a button needs a decoded payload; a payment payload is never a Register button; the destination host is always shown; a decoded link can feed AD-30 Rule 7 as a `sharedLink` clue.
 *   **And** the infra docs are updated in the same change (`zxing-wasm` in the AI-processor bundle; CLAUDE.md section 4). Slice 1 does not wait for it.
 
