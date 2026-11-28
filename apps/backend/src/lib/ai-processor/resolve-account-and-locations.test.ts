@@ -396,4 +396,108 @@ test('resolveAccountAndLocations integration tests', async (t) => {
     assert.ok(loc1); // Working, resolved!
     assert.strictEqual(loc1.formattedAddress, 'Working, Resolved');
   });
+
+  // Story 11.9: an online-only text is never geocoded, never gets the account default, and is recorded as `online`.
+  const OFF_CONFIG = { keywordGeocoding: false, defaultCountryCode: 'ID' };
+  const countingSeam = () => {
+    const queries: any[] = [];
+    setResolveLocationSeam(async (query) => {
+      queries.push(query);
+      return found();
+    });
+    return queries;
+  };
+
+  await t.test('online-only own text: no lookup, no location, marked online, and no fallback to the account default', async () => {
+    const queries = countingSeam();
+    const info = mock.method(console, 'info', () => {});
+    try {
+      await withProfile(mockDefaultLocation, async (id) => {
+        const result = await resolveAccountAndLocations(id, [placeSchedule('Zoom Meeting')], undefined, { config: ID_CONFIG });
+        assert.strictEqual(queries.length, 0);
+        assert.strictEqual(result.resolvedScheduleLocations.size, 0);
+        assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'online');
+        const lines = info.mock.calls.map((c) => String(c.arguments[0]));
+        assert.deepStrictEqual(lines, ['[resolveLocations] schedule=0 step=online']);
+      });
+    } finally {
+      info.mock.restore();
+    }
+  });
+
+  await t.test('online-only event-level text for a schedule without text of its own: same, and no default address either', async () => {
+    const queries = countingSeam();
+    await withProfile(mockDefaultLocation, async (id) => {
+      const blank: GeminiSchedulePayload = { isMainSchedule: true, eventStartDate: '2026-11-15' };
+      const result = await resolveAccountAndLocations(id, [blank], 'Online', { config: ID_CONFIG });
+      assert.strictEqual(queries.length, 0);
+      assert.strictEqual(result.resolvedScheduleLocations.size, 0);
+      assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'online');
+    });
+  });
+
+  await t.test('a place as own text is geocoded even when the event-level text is online-only', async () => {
+    const queries = countingSeam();
+    await withProfile(null, async (id) => {
+      const result = await resolveAccountAndLocations(id, [placeSchedule('Pasar Porosjayan')], 'Online', { config: ID_CONFIG });
+      assert.ok(queries.length > 0);
+      assert.ok(result.resolvedScheduleLocations.get(0));
+      assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'fb1');
+    });
+  });
+
+  await t.test('an online-only own text stays online even when the event-level text is a place', async () => {
+    const queries = countingSeam();
+    await withProfile(null, async (id) => {
+      const result = await resolveAccountAndLocations(id, [placeSchedule('Online')], 'Pasar Porosjayan', {
+        event: { locationKeywords: ['Pasar Porosjayan'] },
+        config: ID_CONFIG,
+      });
+      assert.strictEqual(queries.length, 0);
+      assert.strictEqual(result.resolvedScheduleLocations.size, 0);
+      assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'online');
+    });
+  });
+
+  await t.test('a hybrid text still runs the unchanged ladder', async () => {
+    const queries = countingSeam();
+    const info = mock.method(console, 'info', () => {});
+    try {
+      await withProfile(null, async (id) => {
+        const result = await resolveAccountAndLocations(id, [placeSchedule('Online di Hotel X')], undefined, { config: ID_CONFIG });
+        assert.ok(queries.length > 0);
+        assert.ok(result.resolvedScheduleLocations.get(0));
+        assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'fb1');
+        assert.match(String(info.mock.calls[0].arguments[0]), /^\[resolveLocations\] schedule=0 step=fb1 hint=/);
+      });
+    } finally {
+      info.mock.restore();
+    }
+  });
+
+  await t.test('kill switch off: an online-only text is still skipped and marked online; a place text is unchanged', async () => {
+    const queries = countingSeam();
+    await withProfile(null, async (id) => {
+      const online = await resolveAccountAndLocations(id, [placeSchedule('Instagram Live')], undefined, { config: OFF_CONFIG });
+      assert.strictEqual(queries.length, 0);
+      assert.strictEqual(online.resolvedScheduleLocations.size, 0);
+      assert.strictEqual(online.resolvedScheduleResolutions.get(0), 'online');
+
+      const place = await resolveAccountAndLocations(id, [placeSchedule('Pasar Porosjayan')], undefined, { config: OFF_CONFIG });
+      assert.strictEqual(queries.length, 1);
+      assert.ok(place.resolvedScheduleLocations.get(0));
+      assert.strictEqual(place.resolvedScheduleResolutions.size, 0);
+    });
+  });
+
+  await t.test('an online schedule spends nothing of a shared GeocodeSession', async () => {
+    countingSeam();
+    const session = createGeocodeSession({ budget: 5 });
+    const spend = mock.method(session, 'spend');
+    await withProfile(null, async (id) => {
+      await resolveAccountAndLocations(id, [placeSchedule('Google Meet'), placeSchedule('YouTube Live Streaming')], undefined, { config: ID_CONFIG, session });
+    });
+    assert.strictEqual(spend.mock.callCount(), 0);
+    assert.strictEqual(session.spent, 0);
+  });
 });
