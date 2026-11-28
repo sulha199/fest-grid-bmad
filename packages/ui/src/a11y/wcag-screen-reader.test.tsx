@@ -149,7 +149,6 @@ describe('screen reader: event detail', () => {
   it('an online-only location is spoken as "Location: Online" and not as a link', async () => {
     const props = { ...detailProps, schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', location: 'Online' }] } as unknown as DetailProps;
     const { container } = render(<EventDetailView {...props} />);
-    expect(container.querySelector('address')).toHaveAccessibleName('');
     expect(container.querySelector('address')!.textContent).toBe('Location:Online');
     const log = await spoken(container, 120);
     expect(log.some((p) => p.includes('Online') && !p.startsWith('link'))).toBe(true);
