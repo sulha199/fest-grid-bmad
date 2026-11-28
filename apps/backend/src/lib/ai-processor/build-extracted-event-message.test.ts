@@ -31,12 +31,12 @@ test('buildExtractedEventMessage carries locationResolution "online" and no loca
   });
 
   const event = {
-    title: 'Fun Run Daring',
-    description: 'A virtual run',
-    eventType: 'RACE',
-    eventCategory: 'RUNNING',
+    eventName: 'Fun Run Daring',
+    types: ['OTHER'],
+    categories: ['OTHER'],
     schedules: [{ isMainSchedule: true, eventStartDate: '2026-11-15', location: 'Zoom Meeting' }],
-  } as unknown as GeminiEventPayload;
+    confidenceScore: 0.9,
+  } as GeminiEventPayload;
 
   const { eventMessage } = await buildExtractedEventMessage(event, {
     postId: 'post-1',
