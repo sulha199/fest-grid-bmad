@@ -17,7 +17,7 @@ so that FestGrid never sends me to a wrong place on a map for an event that has 
 ## Acceptance Criteria
 
 1. **Predicate.** `isOnlineOnlyLocation(text: string | null | undefined): boolean` lives in `packages/domain/src/events/normalize-location-keywords.ts`, next to `GENERIC_KEYWORDS`, and is exported through `@festgrid/domain/events` (`events/index.ts` already re-exports the file).
-   - The text is lower-cased and split into tokens on every run of characters that are neither a Unicode letter nor a digit (`/[^\p{L}\p{N}]+/u`). It is online-only when **every** token is in the word list `online, daring, virtual, via, zoom, meeting, meetings, google, meet, teams, microsoft, instagram, youtube, live, streaming, webinar, link, dan, and, atau, or` **and** at least one token is not a connector (`via`, `dan`, `and`, `atau`, `or`).
+   - The text is lower-cased and split into tokens on every run of characters that are neither a Unicode letter nor a digit (`/[^\p{L}\p{N}]+/u`). It is online-only when **every** token is in the word list `online, daring, virtual, via, zoom, meeting, meetings, google, meet, teams, microsoft, instagram, youtube, live, streaming, webinar, link, privat, private, dan, and, atau, or` **and** at least one token is not a connector (`via`, `dan`, `and`, `atau`, `or`).
    - It is `false` for `null`, `undefined`, an empty or whitespace-only text, and punctuation or emoji only ("-", "…", "🎉"): no word, no claim.
    - It is `false` for a hybrid text: "Online di Hotel X", "Zoom + Gedung Y" and "Live at Hotel X" keep their place words, so they are still geocoded.
    - It is `false` for a text in a script outside the list ("オンライン", "Онлайн"): the predicate never reads "no Latin letter left" as "online". (Adding more languages is a later, evidence-led change to the word list.)
@@ -93,7 +93,7 @@ Each below is a real fork. The session that wrote this story could not ask the o
 
 - **Decision 1: how the UI knows a schedule is online-only.** Chosen: **(a) the UI calls the pure predicate on the text it renders.** It needs no API, query or codegen change, works for rows written before this story (old online rows still hold a wrong pin until 11.16 clears them, but the link is hidden at once, because it never used coordinates), and follows a moderator's edit of the text, since the stored resolution would go stale on an edit. Rejected: (b) expose `locationResolution` on `Schedule` in GraphQL (new SDL field, AD-17 field map entry, codegen, mapper change and an AD-14 amendment, because AD-14 says "internal and not exposed on GraphQL"; it also misses old rows); (c) both (two sources of truth). If the owner prefers (b), tasks 4.1 and 4.2 change and the story grows by roughly a GraphQL field, a mapper line and a codegen run.
 - **Decision 2: the kill switch.** `KEYWORD_GEOCODING_ENABLED=false` restores "the plain single-address lookup, with nothing recorded". Chosen: the online skip **still applies** with the switch off, and records `online`. Reason: the switch exists to turn off the keyword ladder, not to bring back wrong pins for online events; the plain path would geocode "Zoom" to a place. Rejected: honouring "nothing recorded" (would geocode online text whenever the switch is off).
-- **Decision 3: how strict the word list is.** Chosen: the POC list, Unicode-aware tokens, at least one non-connector word, and `false` for blank or symbol-only text. A text with a place word is never online-only, so a false positive needs a venue name made only of list words ("Live", "Link", "Teams" alone as a venue name). That is accepted: such a venue would lose its map link and keep its text, a mild cost against a wrong pin.
+- **Decision 3: how strict the word list is.** Chosen: the POC list, Unicode-aware tokens, at least one non-connector word, and `false` for blank or symbol-only text. A text with a place word is never online-only, so a false positive needs a venue name made only of list words ("Live", "Link", "Teams" alone as a venue name). That is accepted: such a venue would lose its map link and keep its text, a mild cost against a wrong pin. **Added at approval (2026-11-29):** `privat` and `private`, with a test case such as "Live Zoom Meeting & Live Streaming YouTube Private". Evidence, production read-only that day: the list matched 76 schedules, and the most common clearly online-only misses differed only by these words. Names of channels stay unmatched on purpose; add no other word.
 
 ### Data Type Compatibility & Migration Requirements
 
@@ -186,12 +186,12 @@ Each below is a real fork. The session that wrote this story could not ask the o
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation (the nine ACs; 11.16, 11.19, 11.20 and 11.21 stay out)
-- [ ] Architecture and boundary confirmation (domain predicate, backend short-circuit, UI branch; no GraphQL or infra change)
-- [ ] Testing plan confirmation (Task 1.2, 2.3, 3.3, 3.4, 4.3, 4.4)
-- [ ] Design Decision 1 confirmed (UI reads the text, not a stored resolution), Decision 2 (online skip also with the kill switch off) and Decision 3 (word-list strictness)
-- [ ] Explicit human approval state: **pending approval**
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: epic-11 sweep, no 11.9 prerequisite; Gate 2: no split)
+- [x] Scope confirmation (the nine ACs; 11.16, 11.19, 11.20 and 11.21 stay out)
+- [x] Architecture and boundary confirmation (domain predicate, backend short-circuit, UI branch; no GraphQL or infra change)
+- [x] Testing plan confirmation (Task 1.2, 2.3, 3.3, 3.4, 4.3, 4.4)
+- [x] Design Decision 1 confirmed (UI reads the text, not a stored resolution), Decision 2 (online skip also with the kill switch off) and Decision 3 (word-list strictness, plus `privat` and `private`)
+- [x] Explicit human approval state: **approved 2026-11-29**. How: the owner delegated gate answers for this slice to the supervising local Claude Code session ("hanya ajukan pertanyaan ke saya jika anda ragu") and asked it to continue; that session decided the points above and recorded them here. The owner can overrule any of them at pull request review.
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: epic-11 sweep, no 11.9 prerequisite; Gate 2: no split)
 
 ## Testing Requirements
 
@@ -233,7 +233,7 @@ Each below is a real fork. The session that wrote this story could not ask the o
 
 ## Completion Status
 
-- [ ] Not started (story created `ready-for-dev`; Pre-Coding Approval Gate pending)
+- [ ] Not started (story created `ready-for-dev`; Pre-Coding Approval Gate approved 2026-11-29, see above)
 
 ## Dev Agent Record
 
