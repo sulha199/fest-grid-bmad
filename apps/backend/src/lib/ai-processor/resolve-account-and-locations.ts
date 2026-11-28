@@ -3,7 +3,7 @@ import { socialMediaAccountProfiles } from '@festgrid/database';
 import { eq } from 'drizzle-orm';
 import { Coordinates, LocationDetails, LocationResolution } from '@festgrid/shared-types';
 import { GeminiSchedulePayload } from '@festgrid/domain';
-import { normalizeLocationKeywords } from '@festgrid/domain/events';
+import { isOnlineOnlyLocation, normalizeLocationKeywords } from '@festgrid/domain/events';
 import {
   buildFallbackLocationQueries,
   buildKeywordQueries,
@@ -155,6 +155,13 @@ export async function resolveAccountAndLocations(
       source = { text: ownText, keywords: schedule.locationKeywords, countryCode: schedule.locationCountryCode };
     } else if (eventText !== '') {
       source = { text: eventText, keywords: options?.event?.locationKeywords, countryCode: options?.event?.locationCountryCode };
+    }
+
+    // An online-only text names no place: no lookup, no coordinates, never the account default, with or without the kill switch.
+    if (source && isOnlineOnlyLocation(source.text)) {
+      resolvedScheduleResolutions.set(i, 'online');
+      console.info(`[resolveLocations] schedule=${i} step=online`);
+      continue;
     }
 
     if (source && keywordGeocoding) {
