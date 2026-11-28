@@ -1,4 +1,3 @@
-import type { LocationResolution } from '@festgrid/shared-types';
 import type { CountryHint } from './resolve-country-hint.js';
 
 /** A ladder step that can resolve a location. The other `LocationResolution` members (`none`, `skipped`, `online`, `account_default`) are outcomes, not ladder steps. */
