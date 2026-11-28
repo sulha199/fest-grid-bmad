@@ -1,6 +1,7 @@
 import React from 'react';
 import { CalendarDays, CalendarPlus, ExternalLink, Heart, User, DollarSign, MoreVertical, AlertCircle, Instagram, Phone, Link as LinkIcon } from 'lucide-react';
 import { detectPlatformFromUrl } from '@festgrid/domain';
+import { isOnlineOnlyLocation } from '@festgrid/domain/events';
 import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
 import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventDetailViewCoauthor, EventDetailViewSourcePost, EventDetailViewRelatedEventGroup, EventDetailViewRelatedEvent } from './EventDetailView.types';
 import { EventImage } from './EventImage';
@@ -576,7 +577,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     {schedule.location ? (
                       <address className="not-italic flex items-start gap-2">
                         <span className="sr-only">{labels.locationLabel}:</span>
-                        <LocationLink
+                        <LocationLine
                           name={schedule.location}
                           searchQuery={buildLocationSearchQuery({
                             keywords: schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords,
@@ -587,7 +588,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     ) : location ? (
                       <address className="not-italic flex items-start gap-2">
                         <span className="sr-only">{labels.locationLabel}:</span>
-                        <LocationLink
+                        <LocationLine
                           name={location}
                           searchQuery={buildLocationSearchQuery({ keywords: locationKeywords, name: location })}
                         />
