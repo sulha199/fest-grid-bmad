@@ -8,7 +8,7 @@ baseline_commit: ab773a48e3c6b3897bcaa1a2e278285a8b866f24
 
 - Epic: 11
 - Story ID: 11.9
-- Status: ready-for-dev
+- Status: review
 
 <!-- Backlog row: CC-261124-vjh (proposal, promoted by this story). Slice C1 (cloud), branch `claude/slice-c1`; run it alone first (`epic-11-12-execution-slices.md`). Never commit on master. -->
 
@@ -57,30 +57,30 @@ so that FestGrid never sends me to a wrong place on a map for an event that has 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Domain predicate (AC: 1)**
-  - [ ] 1.1 Add `ONLINE_WORDS`, `CONNECTOR_WORDS` and `isOnlineOnlyLocation` to `packages/domain/src/events/normalize-location-keywords.ts`, with a doc comment that names the POC SQL as the origin and says why a hybrid text and a script outside the list are `false`.
-  - [ ] 1.2 Add the cases of AC 1 to `normalize-location-keywords.test.ts` (node:test): "Online", "Zoom Meeting", "Google Meet", "Instagram Live", "Online / Zoom", "Daring via Zoom", "Online dan Zoom", "YouTube Live Streaming", "link zoom", "ONLINE" (case), "Online." (punctuation), blank, `null`, `undefined`, "-", "🎉", "via" alone, "dan" alone, "Online di Hotel X", "Zoom + Gedung Y", "Live at Hotel X", "Jakarta Online Fest" (venue name), "オンライン", "Онлайн".
-  - [ ] 1.3 Confirm `pnpm --filter @festgrid/domain test` coverage (c8) for the file stays 100%.
-- [ ] **Task 2: Types without widening the ladder (AC: 2)**
-  - [ ] 2.1 `packages/shared-types/src/index.ts`: add `'online' | 'account_default'` to `LocationResolution`; update its doc comment (add `online`, `account_default`; null still means never attempted).
-  - [ ] 2.2 `build-location-queries.ts`: `export type LocationLadderStepName = 'kw1' | 'kw2' | 'fb1' | 'fb2';` with a comment that the other `LocationResolution` members are outcomes, not ladder steps.
-  - [ ] 2.3 `build-location-queries.test.ts`: add the type-level lock (`const ladderNames: Record<LocationLadderStepName, true> = { kw1: true, kw2: true, fb1: true, fb2: true }` plus an `Exclude`-based assertion that `'online' | 'account_default' | 'none' | 'skipped'` are not assignable to it), and make sure the domain `tsc` run covers the test file.
-  - [ ] 2.4 Grep every consumer of `LocationResolution` (`apps/backend/src/lib/events/dedup-review-apply.ts`, `packages/domain/src/events/dedup-review-apply.ts`, `packages/domain/src/extraction-eval/draft-review.ts`, `reextract-refresh-handler.ts`, `apply-post-reextraction.ts`) for an exhaustive `switch`, a literal list or a `Record<LocationResolution, …>`; fix any that stop compiling. Record the result in the Dev Agent Record.
-- [ ] **Task 3: Backend short-circuit (AC: 3, 4, 5)**
-  - [ ] 3.1 In `resolveAccountAndLocations`, after `source` is chosen and before the `if (source && keywordGeocoding)` branch, add `if (source && isOnlineOnlyLocation(source.text))` that sets `resolvedScheduleResolutions.set(i, 'online')`, logs, and `continue`s. Import `isOnlineOnlyLocation` from `@festgrid/domain/events`.
-  - [ ] 3.2 Do not touch the ladder, `resolveText`, the failure bookkeeping or the default-address branch (that branch is Story 11.19's).
-  - [ ] 3.3 Tests in `resolve-account-and-locations.test.ts` (the file uses a real test DB profile and the `setResolveLocationSeam` seam): online own text with an account default set (seam never called, no location, `online`); online event-level text with a schedule without text (same); own place text with an online event-level text (geocoded, `kw1`/`fb1`); own online text with a place event-level text (`online`, seam not called); hybrid text (ladder runs, unchanged resolution); kill switch off with an online text (`online`, seam not called) and with a place text (unchanged, no resolution); a shared `GeocodeSession` is not spent by an online schedule (`session.spend` not called, memo empty).
-  - [ ] 3.4 Test through `buildExtractedEventMessage` (AC 5) and the `transformGeminiResponseToEventInfo` + `buildEventInsertValues` unit tests (AC 5).
-- [ ] **Task 4: Event detail UI (AC: 6, 7, 8)**
-  - [ ] 4.1 In `EventDetailView.tsx`, add one small local render helper (file-local, not exported, no new component file) used by both branches: `isOnlineOnlyLocation(text) ? <span>{text}</span> : <LocationLink … />`, keeping the existing `<address className="not-italic flex items-start gap-2">` and the `sr-only` label. Import `isOnlineOnlyLocation` from `@festgrid/domain/events` (the file already imports from `@festgrid/domain/events` and `@festgrid/domain/geolocation`).
-  - [ ] 4.2 Do not change `LocationLink.tsx` (no new prop), `SubscribedAccountCard.tsx`, `EventDetailView.types.ts`, `apps/web/src/features/events/mapper.ts` or any `.graphql` file.
-  - [ ] 4.3 Tests in `EventDetailView.test.tsx`: online-only schedule location (no link, no pin or external icon, text visible, `sr-only` prefix present); online-only event-level location with a blank schedule location (same); hybrid keeps its link and `href`; online-only schedule location next to a place event-level location (the schedule line is plain text, and the event-level place is not rendered in its place); a normal place unchanged.
-  - [ ] 4.4 A11y cases (AC 7) in `packages/ui/src/a11y/wcag-automated.test.tsx` and the keyboard and screen-reader suites; run `pnpm run test:a11y`.
-- [ ] **Task 5: Docs (AC: 9)**
-  - [ ] 5.1 Update AD-14 in the architecture spine, the Related Events rule in `EXPERIENCE.md`, and the FR138 line in the PRD as AC 9 says. Do not edit `epics.md` AC wording beyond what AC 9 needs.
-- [ ] **Task 6: Verify (AC: all)**
-  - [ ] 6.1 `pnpm --filter @festgrid/domain test`, `pnpm --filter @festgrid/backend test` for the touched files, `pnpm --filter @festgrid/ui test`, `pnpm run test:a11y`, lint and type checks of `@festgrid/shared-types`, `@festgrid/domain`, `@festgrid/backend`, `@festgrid/ui`, `apps/web` (the web app compiles against the new union).
-  - [ ] 6.2 Check the `[resolveLocations] … step=online` log line appears once per online schedule in a test run, and nothing else logs for it.
+- [x] **Task 1: Domain predicate (AC: 1)**
+  - [x] 1.1 Add `ONLINE_WORDS`, `CONNECTOR_WORDS` and `isOnlineOnlyLocation` to `packages/domain/src/events/normalize-location-keywords.ts`, with a doc comment that names the POC SQL as the origin and says why a hybrid text and a script outside the list are `false`.
+  - [x] 1.2 Add the cases of AC 1 to `normalize-location-keywords.test.ts` (node:test): "Online", "Zoom Meeting", "Google Meet", "Instagram Live", "Online / Zoom", "Daring via Zoom", "Online dan Zoom", "YouTube Live Streaming", "link zoom", "ONLINE" (case), "Online." (punctuation), blank, `null`, `undefined`, "-", "🎉", "via" alone, "dan" alone, "Online di Hotel X", "Zoom + Gedung Y", "Live at Hotel X", "Jakarta Online Fest" (venue name), "オンライン", "Онлайн".
+  - [x] 1.3 Confirm `pnpm --filter @festgrid/domain test` coverage (c8) for the file stays 100%.
+- [x] **Task 2: Types without widening the ladder (AC: 2)**
+  - [x] 2.1 `packages/shared-types/src/index.ts`: add `'online' | 'account_default'` to `LocationResolution`; update its doc comment (add `online`, `account_default`; null still means never attempted).
+  - [x] 2.2 `build-location-queries.ts`: `export type LocationLadderStepName = 'kw1' | 'kw2' | 'fb1' | 'fb2';` with a comment that the other `LocationResolution` members are outcomes, not ladder steps.
+  - [x] 2.3 `build-location-queries.test.ts`: add the type-level lock (`const ladderNames: Record<LocationLadderStepName, true> = { kw1: true, kw2: true, fb1: true, fb2: true }` plus an `Exclude`-based assertion that `'online' | 'account_default' | 'none' | 'skipped'` are not assignable to it), and make sure the domain `tsc` run covers the test file.
+  - [x] 2.4 Grep every consumer of `LocationResolution` (`apps/backend/src/lib/events/dedup-review-apply.ts`, `packages/domain/src/events/dedup-review-apply.ts`, `packages/domain/src/extraction-eval/draft-review.ts`, `reextract-refresh-handler.ts`, `apply-post-reextraction.ts`) for an exhaustive `switch`, a literal list or a `Record<LocationResolution, …>`; fix any that stop compiling. Record the result in the Dev Agent Record.
+- [x] **Task 3: Backend short-circuit (AC: 3, 4, 5)**
+  - [x] 3.1 In `resolveAccountAndLocations`, after `source` is chosen and before the `if (source && keywordGeocoding)` branch, add `if (source && isOnlineOnlyLocation(source.text))` that sets `resolvedScheduleResolutions.set(i, 'online')`, logs, and `continue`s. Import `isOnlineOnlyLocation` from `@festgrid/domain/events`.
+  - [x] 3.2 Do not touch the ladder, `resolveText`, the failure bookkeeping or the default-address branch (that branch is Story 11.19's).
+  - [x] 3.3 Tests in `resolve-account-and-locations.test.ts` (the file uses a real test DB profile and the `setResolveLocationSeam` seam): online own text with an account default set (seam never called, no location, `online`); online event-level text with a schedule without text (same); own place text with an online event-level text (geocoded, `kw1`/`fb1`); own online text with a place event-level text (`online`, seam not called); hybrid text (ladder runs, unchanged resolution); kill switch off with an online text (`online`, seam not called) and with a place text (unchanged, no resolution); a shared `GeocodeSession` is not spent by an online schedule (`session.spend` not called, memo empty).
+  - [x] 3.4 Test through `buildExtractedEventMessage` (AC 5) and the `transformGeminiResponseToEventInfo` + `buildEventInsertValues` unit tests (AC 5).
+- [x] **Task 4: Event detail UI (AC: 6, 7, 8)**
+  - [x] 4.1 In `EventDetailView.tsx`, add one small local render helper (file-local, not exported, no new component file) used by both branches: `isOnlineOnlyLocation(text) ? <span>{text}</span> : <LocationLink … />`, keeping the existing `<address className="not-italic flex items-start gap-2">` and the `sr-only` label. Import `isOnlineOnlyLocation` from `@festgrid/domain/events` (the file already imports from `@festgrid/domain/events` and `@festgrid/domain/geolocation`).
+  - [x] 4.2 Do not change `LocationLink.tsx` (no new prop), `SubscribedAccountCard.tsx`, `EventDetailView.types.ts`, `apps/web/src/features/events/mapper.ts` or any `.graphql` file.
+  - [x] 4.3 Tests in `EventDetailView.test.tsx`: online-only schedule location (no link, no pin or external icon, text visible, `sr-only` prefix present); online-only event-level location with a blank schedule location (same); hybrid keeps its link and `href`; online-only schedule location next to a place event-level location (the schedule line is plain text, and the event-level place is not rendered in its place); a normal place unchanged.
+  - [x] 4.4 A11y cases (AC 7) in `packages/ui/src/a11y/wcag-automated.test.tsx` and the keyboard and screen-reader suites; run `pnpm run test:a11y`.
+- [x] **Task 5: Docs (AC: 9)**
+  - [x] 5.1 Update AD-14 in the architecture spine, the Related Events rule in `EXPERIENCE.md`, and the FR138 line in the PRD as AC 9 says. Do not edit `epics.md` AC wording beyond what AC 9 needs.
+- [x] **Task 6: Verify (AC: all)**
+  - [x] 6.1 `pnpm --filter @festgrid/domain test`, `pnpm --filter @festgrid/backend test` for the touched files, `pnpm --filter @festgrid/ui test`, `pnpm run test:a11y`, lint and type checks of `@festgrid/shared-types`, `@festgrid/domain`, `@festgrid/backend`, `@festgrid/ui`, `apps/web` (the web app compiles against the new union).
+  - [x] 6.2 Check the `[resolveLocations] … step=online` log line appears once per online schedule in a test run, and nothing else logs for it.
 
 ## Dev Notes
 
@@ -247,6 +247,47 @@ claude-sonnet-5-5 (story creation)
 
 ### Debug Log References
 
+- `pnpm --filter backend test` (full) shows failures outside this story (RLS policy tests, scraper and manual-extraction lambda branches). The five ai-processor and re-extraction suites that touch this change first failed with "Must have at least one seeded user" (empty local test DB); after `pnpm --filter @festgrid/database seed` they pass (384 tests, 0 fail across `src/lib/ai-processor/*.test.ts`, `apply-post-reextraction.test.ts`, `reextract-engine-flow.test.ts`).
+- `packages/ui` and `apps/web` `tsc --noEmit` report only errors in files this story did not touch (missing node types in test files, `baseUrl` deprecation, existing `EventDetailView.test.tsx` prop typing at lines 92-128); nothing mentions `LocationResolution` or the new code. `apps/backend` `tsc` (build) is clean.
+
+### Implementation Plan
+
+- Predicate in `normalize-location-keywords.ts` (tokens via `/[^\p{L}\p{N}]+/u`, word list = POC + `privat`/`private`, connectors need a non-connector word).
+- `LocationResolution` gains `online | account_default`; `LocationLadderStepName` is an explicit four-member union with a compile-time lock test.
+- One early `continue` in `resolveAccountAndLocations`, before the ladder and the plain path, so the kill switch does not matter.
+- `EventDetailView`: file-local `LocationLine` (plain `<span>` for online-only text, else `LocationLink` unchanged), used by both branches.
+
 ### Completion Notes List
 
+- Task 2.4 consumer grep: `LocationResolution` is used by `packages/database/schema.ts` (`$type`), `domain/events/types.ts`, `transform-gemini-response-to-event-info.ts` and `resolve-account-and-locations.ts` only as a type; no exhaustive `switch`, literal list or `Record<LocationResolution, ...>` exists, so nothing needed fixing. `dedup-review-apply.ts`, `draft-review.ts`, `reextract-refresh-handler.ts` and `apply-post-reextraction.ts` do not name the type.
+- Verification Plan commands run and clean: `pnpm --filter @festgrid/domain test` (1965 pass, c8 100% on `normalize-location-keywords.ts` and `build-location-queries.ts`), domain `lint` and `build`, `@festgrid/shared-types` lint, backend `build` (tsc) and `lint` (0 errors, 8 existing warnings), backend tests for every touched file (see Debug Log), `@festgrid/ui` `pnpm test` (1802 pass), `pnpm run test:a11y` (55 pass), `@festgrid/ui` lint. `apps/web` was not changed; it type-checks against the new union (no related errors). No GraphQL, migration or locale file changed.
+- The resolver test confirms: seam never called, `session.spend` not called, `[resolveLocations] schedule=0 step=online` logged once and nothing else, for own text, event-level text, kill switch off, and a shared session. A hybrid text keeps `fb1`.
+- The workflow's `run-check.ts` runner is not present for this repo; the pnpm commands from the story's Verification Plan were used instead.
+- Docs: AD-14 (built part split from the planned `account_default` part; the wrong "map-link gate 0.i7c also hides" sentence removed per the readiness correction), `EXPERIENCE.md` Related Events rule (online-only exception), PRD FR138 line.
+- Environment note: this session auto-created `wip(11.9)` commits on `claude/slice-c1`; work is on that branch, not on master.
+
 ### File List
+
+- packages/domain/src/events/normalize-location-keywords.ts
+- packages/domain/src/events/normalize-location-keywords.test.ts
+- packages/domain/src/events/build-event-insert-values.test.ts
+- packages/domain/src/geolocation/build-location-queries.ts
+- packages/domain/src/geolocation/build-location-queries.test.ts
+- packages/shared-types/src/index.ts
+- apps/backend/src/lib/ai-processor/resolve-account-and-locations.ts
+- apps/backend/src/lib/ai-processor/resolve-account-and-locations.test.ts
+- apps/backend/src/lib/ai-processor/build-extracted-event-message.test.ts (new)
+- packages/ui/src/features/events/EventDetailView.tsx
+- packages/ui/src/features/events/EventDetailView.test.tsx
+- packages/ui/src/a11y/wcag-automated.test.tsx
+- packages/ui/src/a11y/wcag-keyboard.test.tsx
+- packages/ui/src/a11y/wcag-screen-reader.test.tsx
+- _bmad-output/planning-artifacts/festgrid-architecture-spine.md
+- _bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md
+- design-artifacts/UX-festgrid-run-1/EXPERIENCE.md
+- _bmad-output/implementation-artifacts/11-9-skip-geocoding-for-online-only-locations.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
+
+### Change Log
+
+- 2026-11-28: Story 11.9 implemented. Online-only location texts are no longer geocoded (`isOnlineOnlyLocation`, resolution `online`), the event detail shows them as plain text, `LocationResolution` gained `online` and `account_default` without widening the ladder, docs updated. Status: review.
