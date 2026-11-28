@@ -23,9 +23,13 @@ const RELATED_EVENTS_INLINE_CAP = 5;
  * Story 11.9 — one location line: the map link for a place, plain text for an online-only text ("Zoom", "Online"). An online-only
  * text has no place to open on a map, so it renders no link and no icon, and keeps the inherited text colour. The decision reads the
  * text itself (not a stored resolution), so it also holds for old rows and follows a moderator's edit.
+ *
+ * [Review][Patch] `searchQuery` is built here, not by the caller, so an online-only text never pays for
+ * `buildLocationSearchQuery`'s work only to discard the result (code review of story 11.9, 2026-11-28).
  */
-function LocationLine({ name, searchQuery }: { name: string; searchQuery: string }) {
-  return isOnlineOnlyLocation(name) ? <span>{name}</span> : <LocationLink name={name} searchQuery={searchQuery} />;
+function LocationLine({ name, keywords }: { name: string; keywords?: readonly string[] | null }) {
+  if (isOnlineOnlyLocation(name)) return <span>{name}</span>;
+  return <LocationLink name={name} searchQuery={buildLocationSearchQuery({ keywords, name })} />;
 }
 
 /**
@@ -588,10 +592,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                         <span className="sr-only">{labels.locationLabel}:</span>
                         <LocationLine
                           name={schedule.location}
-                          searchQuery={buildLocationSearchQuery({
-                            keywords: schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords,
-                            name: schedule.location,
-                          })}
+                          keywords={schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords}
                         />
                       </address>
                     ) : location ? (
@@ -599,7 +600,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                         <span className="sr-only">{labels.locationLabel}:</span>
                         <LocationLine
                           name={location}
-                          searchQuery={buildLocationSearchQuery({ keywords: locationKeywords, name: location })}
+                          keywords={locationKeywords}
                         />
                       </address>
                     ) : null}
