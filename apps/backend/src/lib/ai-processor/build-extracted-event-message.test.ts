@@ -50,6 +50,7 @@ test('buildExtractedEventMessage carries locationResolution "online" and no loca
   assert.strictEqual(schedule.locationResolution, 'online');
   assert.ok(!schedule.locationDetails);
 
-  const values = buildEventInsertValues(eventMessage, 'event-1' as never);
-  assert.ok(values);
+  const { schedules } = buildEventInsertValues(eventMessage, null);
+  assert.strictEqual(schedules[0].locationResolution, 'online');
+  assert.ok(!schedules[0].locationDetails);
 });
