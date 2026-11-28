@@ -208,6 +208,18 @@ describe('keyboard: event detail', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('an online-only location is not a tab stop', async () => {
+    const user = userEvent.setup();
+    const props = { ...detailProps, location: 'Online', schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z' }] } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const address = container.querySelector('address') as HTMLElement;
+    expect(address).toHaveTextContent('Online');
+    for (let i = 0; i < 15; i++) {
+      await user.tab();
+      expect(address).not.toContainElement(document.activeElement as HTMLElement);
+    }
+  });
+
   it('add-to-calendar dialog: opens from the menu with the keyboard, traps Tab, Escape closes and returns focus to the trigger', async () => {
     const user = userEvent.setup();
     render(<EventDetailView {...detailProps} />);

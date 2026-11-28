@@ -199,6 +199,13 @@ describe('WCAG automated ratchet', () => {
         unmount();
       }
     });
+    it('online-only schedule location is plain text with no nested interactive control', async () => {
+      const props = { ...detailFull, schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', location: 'Zoom Meeting' }] };
+      const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+      expect(container.querySelector('address a')).toBeNull();
+      expect(container.querySelector('address')).toHaveTextContent('Location:Zoom Meeting');
+      await expectNoViolations(container);
+    });
     it('loading skeleton and error state', async () => {
       for (const props of [{ ...detailFull, loading: true }, { ...detailFull, error: true }]) {
         const { container, unmount } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
