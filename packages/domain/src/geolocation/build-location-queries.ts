@@ -1,8 +1,8 @@
 import type { LocationResolution } from '@festgrid/shared-types';
 import type { CountryHint } from './resolve-country-hint.js';
 
-/** A ladder step that can resolve a location (the other two `LocationResolution` values, `none` and `skipped`, are outcomes). */
-export type LocationLadderStepName = Exclude<LocationResolution, 'none' | 'skipped'>;
+/** A ladder step that can resolve a location. The other `LocationResolution` members (`none`, `skipped`, `online`, `account_default`) are outcomes, not ladder steps. */
+export type LocationLadderStepName = 'kw1' | 'kw2' | 'fb1' | 'fb2';
 
 export interface LocationLadderStep {
   step: LocationLadderStepName;
