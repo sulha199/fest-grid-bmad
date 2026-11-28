@@ -20,6 +20,15 @@ import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
 const RELATED_EVENTS_INLINE_CAP = 5;
 
 /**
+ * Story 11.9 — one location line: the map link for a place, plain text for an online-only text ("Zoom", "Online"). An online-only
+ * text has no place to open on a map, so it renders no link and no icon, and keeps the inherited text colour. The decision reads the
+ * text itself (not a stored resolution), so it also holds for old rows and follows a moderator's edit.
+ */
+function LocationLine({ name, searchQuery }: { name: string; searchQuery: string }) {
+  return isOnlineOnlyLocation(name) ? <span>{name}</span> : <LocationLink name={name} searchQuery={searchQuery} />;
+}
+
+/**
  * EventDetailView is a reusable, presentation-only component that displays
  * comprehensive details about an event including multiple schedules,
  * category/type tags, and a hero image.
