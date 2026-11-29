@@ -63,7 +63,15 @@ so that a curator's home city is not pinned on someone else's event.
 
 10. **Types stay locked.** `LocationResolution` already has `online` and `account_default` (added by 11.9 and typed, nothing wrote `account_default` until now). This story **verifies and keeps** that: it does not add the members again, and `LocationLadderStepName` stays exactly `'kw1' | 'kw2' | 'fb1' | 'fb2'` (the type-level lock test from 11.9 in `build-location-queries.test.ts` keeps passing and is not edited). The doc comment of `account_default` in `packages/shared-types/src/index.ts` is updated from "written by Story 11.19" to say what is written and when. There is **no migration** (`schedules.location_resolution` is a text column).
 
-11. **Old rows are not rewritten.** No script, backfill or migration. Events already stored with an account default as pin or as event-level text keep it; active rows are Story 11.21 (never-attempted) and Story 11.16 (online). Scale (production read-only, 2026-11-27, approximate; no figure is re-measured here): 167 organizer or venue confirmed accounts (kept), 203 curator confirmed and 59 with no account type (no pin under the rule).
+11. **Old rows are not rewritten.** No script, backfill or migration. Events already stored with an account default as pin or as event-level text keep it; active rows are Story 11.21 (never-attempted) and Story 11.16 (online). Scale (corrected 2026-11-29: the epic figures count active **pins** without location text, not accounts): 167 pins from confirmed organizer or venue accounts (kept), 203 from curator accounts and 59 from accounts with no type (no pin under the rule), production read-only 2026-11-27, approximate. Account counts, 2026-11-29: 20 confirmed organizer or venue and 21 confirmed curator.
+
+11a. **Cards and calendar say it in the reader's language** (owner decision 2026-11-29, option B). Wherever a visitor surface would print the stored placeholder `LOCATION_NOT_SPECIFIED` as an event's location (the event card in the list and grid, the related-events compact card, the calendar views and their popover or day list), it shows a localized label instead: new i18n key in `en.json` ("Location not specified") and `id.json` ("Lokasi tidak disebutkan"); the locale-parity test stays green.
+    - The label replaces the text **at display only**. The event data used by the correction dialog, edit forms, mutations and map search keeps the stored value, so a translated label is never saved as a location and never searched on a map.
+    - The label is plain text: no link, no pin or map icon. Same slot and styles as `locationName` today; no new colour or token.
+    - The placeholder is detected with `isUnfilledValue(value, [LOCATION_NOT_SPECIFIED])`, in one shared helper, not by comparing strings in each component.
+    - The event detail stays as AC 8 says (the event-level location line is hidden).
+    - Calendar export (ICS): the `LOCATION` property is omitted for the placeholder, because calendar apps treat that field as a searchable place.
+    - Tests per surface changed, and cases in `packages/ui/src/a11y/` for the changed list or card surface.
 
 12. **Docs stay true.** In the same change:
     - AD-14 in `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (the "Planned amendment" bullet, lines ~490-493): split the built part (`account_default` written for a confirmed organizer or venue deciding account, no pin for every other case, event-level text follows, one decision function, same rule on all three paths) into a new "Built, Story 11.19" bullet; the re-geocode-clears-the-pin and the city-check sentences stay planned (Stories 11.20 and 11.21). Its "not exposed on GraphQL" sentence is kept.
@@ -92,7 +100,7 @@ so that a curator's home city is not pinned on someone else's event.
 - [ ] **Task 4: Event detail (AC: 8, 9)**
   - [ ] 4.1 `EventDetailView.tsx`: gate the event-level branch with `isUnfilledValue(location, [LOCATION_NOT_SPECIFIED])` (a small file-local const above the JSX). Do not change the `schedule.location ? … : location ? …` shape for real text, and keep the `ml-7` / `scheduleAsHeader` layout.
   - [ ] 4.2 Component tests (AC 8) and a11y cases (AC 9); run `pnpm run test:a11y`.
-  - [ ] 4.3 Check `EventCard.tsx` and the related-events mapping (`EventDetailWrapper.tsx` line ~838, `locationName: e.location || null`) and **record in the Dev Agent Record** whether they still print the placeholder text; do not fix them here (neighbour, see Out of Scope) unless the fix is a one-line use of the same predicate and the owner approves it at the gate.
+  - [ ] 4.3 Implement AC 11a (localized label on cards, related events and calendar; ICS omits `LOCATION`). List every surface found, by grep for `locationName` and `location` readers, in the Dev Agent Record. Moderator pages are not visitor surfaces and are not changed.
 - [ ] **Task 5: Types and docs (AC: 10, 12)**
   - [ ] 5.1 Update the `account_default` doc line in `packages/shared-types/src/index.ts`; confirm `LocationLadderStepName` is untouched and the 11.9 lock test passes.
   - [ ] 5.2 Update AD-14, the PRD lines and `EVENT-CARD-DESIGN.md` / `EXPERIENCE.md` as AC 12 says. Do not edit `epics.md` AC wording.
@@ -110,7 +118,7 @@ so that a curator's home city is not pinned on someone else's event.
   - `online` and `account_default` on `LocationResolution` must not widen `LocationLadderStepName` (`build-location-queries.ts`): already done and locked by 11.9, kept here (AC 10).
 - **Lightweight guard (no subagent call):** the scope is one pure function, one profile-field read plus one association lookup in an existing backend function, a context-field rename, and one conditional in a render branch. No new external service, queue, Lambda, data entity, column or infrastructure dependency; the sweep covered the geocoding path. The backend change **removes** a Geoapify call (the old default-address lookup). No fresh Gate 1 or Gate 3.
 - **Gate 2 (UI complexity and reusability), run as a lightweight decision, no subagent** (the UI scope is below every trigger: no reusable component, no hook, no new state, variant, token, icon or visual pattern; the only change is that one existing conditional treats the stored placeholder like a blank). The relevant spec is already clear: `EVENT-CARD-DESIGN.md` "No pin, no distance" (the left slot falls through and the map link is hidden) and `EXPERIENCE.md` A-1, A-2, A-4, A-5. Verdict: **no split.** If the owner wants a subagent review of the UI part, it is a read-only addition at the gate.
-- **The grid card and list need no change for the pin:** they show distance only, computed from `locationDetails`; with no coordinates the distance slot already falls through. The card's `locationName` text is a separate matter (Out of Scope).
+- **The grid card and list need no change for the pin:** they show distance only, computed from `locationDetails`; with no coordinates the distance slot already falls through. The card's `locationName` text is handled by AC 11a.
 
 - **Backlog row (for the orchestrator):** `backlog.yaml` was **not** edited in this run (the edit was denied). The proposal row `CC-261124-vjh` should list `11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it` under `stories:` (it lists only 11.9 today). `scripts/backlog-check.py` reports four check-15 failures (long notes on `BUG-261126-u6f`, `BUG-261127-3ur`, `FIND-126`, `IDEA-261121-tvh`); none involves this story and none is touched here.
 
@@ -153,7 +161,7 @@ Each below is a real fork. This run could not ask the owner (the invocation said
 
 - Reusable logic in `packages/domain` (the decision function; domain stays free of DB, React and Node-only code). The association lookup is backend-only. No new UI component: the UI change is one condition (Gate 2).
 - **State and loaders:** none. No client state, loader, query or store.
-- **i18n keys:** none added; `locationLabel` is reused and the location text is data. The locale-parity test stays untouched.
+- **i18n keys:** one new key for the AC 11a label, in `en.json` and `id.json`; `locationLabel` is reused as today. The locale-parity test must stay green.
 - **PostHog / analytics:** none.
 - **Boundaries:** no GraphQL resolver, SDL, field-map or codegen change; no Lambda, queue, IaC or `docs/infrastructure` change; no Gemini call, so AD-32 `callVendor` is not touched; the Geoapify adapter is called **less**.
 - **Cloud slice rule (slice C1):** the work needs only the repository and the local Postgres. No production database, AWS or writer credential; never print environment values. No real post caption, account name or place name in any file: tests use invented strings and generated ids only. Stage named files only; do not merge; do not open a pull request (PR #275 is the slice PR).
@@ -163,7 +171,7 @@ Each below is a real fork. This run could not ask the owner (the invocation said
 
 - Re-geocoding or clearing the pins of active schedules already stored, and the re-geocode that finds nothing clearing a pin: Story 11.21 (needs Story 0.55). Clearing active online pins: Story 11.16.
 - The wrong-city investigation and any city check: Story 11.20.
-- The grid card's and related events' `locationName` text, if it prints the placeholder (Task 4.3 only records it).
+- Moderator pages that print an event's location text (not visitor surfaces; AC 11a covers the visitor ones).
 - The enrichment and merge copy of coordinates and resolution (`set-event-primary-post.ts`, `merge-events.ts`).
 - `SubscribedAccountCard`'s `LocationLink` (an account's own default location, not an event location).
 - Exposing `locationResolution` on GraphQL (Decision 1); changing the proximity-bias or timezone source (Decision 4); a new marker value for "no pin" (Decision 6).
@@ -203,7 +211,7 @@ Each below is a real fork. This run could not ask the owner (the invocation said
   - `packages/ui/src/features/events/EventDetailView.tsx` (+ `EventDetailView.test.tsx`); `packages/ui/src/a11y/wcag-automated.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`.
   - `packages/shared-types/src/index.ts`: doc comment only.
   - Docs: `festgrid-architecture-spine.md` (AD-14), `prd.md` (FR139, Section 4.3), `EVENT-CARD-DESIGN.md`, `EXPERIENCE.md` if it states the old behaviour.
-  - **Not touched:** any `.graphql`, `resolvers.ts`, `mapper.ts`, `LocationLink.tsx`, `SubscribedAccountCard.tsx`, `build-location-queries.ts`, migrations, `docs/infrastructure/*`, IaC, locale files.
+  - **Not touched:** any `.graphql`, `resolvers.ts`, `LocationLink.tsx`, `SubscribedAccountCard.tsx`, `build-location-queries.ts`, migrations, `docs/infrastructure/*`, IaC. (`mapper.ts` and locale files may change for AC 11a only, without altering the data that edit flows read.)
 - **Rule Mapping**
   - Reusable logic in `packages/domain`, 100% unit tested → AC 1; project-context testing rules.
   - One decision point for all three write paths → AD-40; AC 7.
@@ -221,12 +229,16 @@ Each below is a real fork. This run could not ask the owner (the invocation said
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation (the twelve ACs; 11.16, 11.20 and 11.21 stay out; Story 0.55 comes after this story and is not needed)
-- [ ] Architecture and boundary confirmation (pure domain function, backend lookup and resolver change, one UI condition; no GraphQL, migration or infra change)
-- [ ] Testing plan confirmation (Tasks 1.3, 2.2, 3.6, 3.7, 4.2)
-- [ ] Design Decision 1 confirmed (hide the link by stopping the event-level default text on the server and ignoring the placeholder in the event detail; no GraphQL exposure), Decision 2 (use the stored default, no re-geocode), Decision 3 (inheritance also with the kill switch off), Decision 4 (bias, timezone and backfill keep the `posts.account_id` default), Decision 5 (`PUBLISHER_UNKNOWN` does not decide), Decision 6 (no new marker; 11.21 applies the function), Decision 7
-- [ ] Explicit human approval state: **PENDING**. Not approved. The story stops here by instruction; implementation starts only after this gate is ticked by the owner or by the supervising session the owner delegated gate answers to.
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: epic-11 sweep, no 11.19 prerequisite; Gate 2: lightweight decision, no split)
+- [x] Scope confirmation (the twelve ACs and AC 11a; 11.16, 11.20 and 11.21 stay out; Story 0.55 comes after this story and is not needed)
+- [x] Architecture and boundary confirmation (pure domain function, backend lookup and resolver change, one UI condition; no GraphQL, migration or infra change)
+- [x] Testing plan confirmation (Tasks 1.3, 2.2, 3.6, 3.7, 4.2)
+- [x] Design Decision 1 confirmed (hide the link by stopping the event-level default text on the server and ignoring the placeholder in the event detail; no GraphQL exposure), Decision 2 (use the stored default, no re-geocode), Decision 3 (inheritance also with the kill switch off), Decision 4 (bias, timezone and backfill keep the `posts.account_id` default), Decision 5 (`PUBLISHER_UNKNOWN` does not decide), Decision 6 (no new marker; 11.21 applies the function), Decision 7
+- [x] Explicit human approval state: **APPROVED 2026-11-29**.
+  - How: the owner delegated gate answers for slice C1 to the supervising local Claude Code session, typing the delegation in the cloud session (`session_017B8j2afZ11VACLSEQAe8AH`) and in the local session, and asked to be consulted only on new decisions.
+  - Decided by the local session: Design Decisions 1 to 7 as written. Checked against the owner-approved proposal (C11, owner answers Q8 and Q9) and production read-only data of 2026-11-29: no `PUBLISHER` row of the last 30 days differs from the posting account, so Decisions 4 and 5 change nothing today; 19 of 20 confirmed organizer or venue accounts have a default with coordinates, all Indonesian but one (a wrong default abroad, a data fix outside this story), so Decision 2 holds.
+  - Asked to the owner, because it was new: what cards show when an event has no location (about 285 of 2,757 events of the last 30 days would be affected). Answer: option B, a bilingual label (AC 11a).
+  - The ICS detail of AC 11a is the local session's reading of that answer. The owner can overrule any point at pull request review.
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: epic-11 sweep, no 11.19 prerequisite; Gate 2: lightweight decision, no split)
 
 ## Testing Requirements
 
@@ -269,7 +281,7 @@ Each below is a real fork. This run could not ask the owner (the invocation said
 
 ## Completion Status
 
-- [ ] Not started (story created `ready-for-dev`; Pre-Coding Approval Gate PENDING, see above)
+- [ ] Not started (story created `ready-for-dev`; Pre-Coding Approval Gate approved 2026-11-29, see above)
 
 ## Dev Agent Record
 
@@ -288,3 +300,4 @@ claude-sonnet-5-5 (story creation)
 ### Change Log
 
 - 2026-11-29: Story created (ready-for-dev) by `bmad-create-story` in the cloud slice session. Pre-Coding Approval Gate pending; nothing implemented.
+- 2026-11-29: Gate approved by the supervising local session under the owner's delegation; AC 11a added (owner decision, option B); the scale figures in AC 11 corrected.
