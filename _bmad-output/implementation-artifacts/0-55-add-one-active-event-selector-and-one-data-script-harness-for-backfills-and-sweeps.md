@@ -208,14 +208,18 @@ The selector returns "active" at the moment of `now`; a script that runs over se
 
 ## Pre-Coding Approval Gate
 
-**Approval state: PENDING. Implementation must not start until every item below is answered.** Each decision lists the options, the consequence of each and a recommendation; the story above is drafted on the recommended option of each.
+**Approval state: APPROVED 2026-11-29 (recorded below).** Each decision lists the options, the consequence of each and a recommendation; the story above is drafted on the recommended option of each.
 
-- [ ] Scope confirmation (the eight ACs; no consumer script is written here; no data changes; nothing runs against production)
-- [ ] Architecture and boundary confirmation (SQL builders in `packages/graphql-select`, selectors and harness in `apps/backend`, no domain function, no migration, no GraphQL, no IaC)
-- [ ] Testing plan confirmation (local database only, injected synthetic environment, far-future fixtures, row-count ratchet respected)
-- [ ] Design decisions 1 to 11 answered (below)
-- [ ] Explicit human approval state: **PENDING** (to be set to APPROVED with the date and who decided)
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: Epic 11 sweep, this story is the prerequisite it created; Gate 2: not applicable, no UI)
+- [x] Scope confirmation (the eight ACs; no consumer script is written here; no data changes; nothing runs against production)
+- [x] Architecture and boundary confirmation (SQL builders in `packages/graphql-select`, selectors and harness in `apps/backend`, no domain function, no migration, no GraphQL, no IaC)
+- [x] Testing plan confirmation (local database only, injected synthetic environment, far-future fixtures, row-count ratchet respected)
+- [x] Design decisions 1 to 11 answered (below)
+- [x] Explicit human approval state: **APPROVED 2026-11-29**.
+  - How: the owner delegated gate answers for slice C1 to the supervising local Claude Code session, typing the delegation in the cloud session (`session_017B8j2afZ11VACLSEQAe8AH`) and in the local session, and asked to be consulted only on new decisions. None of these eleven points was new, so the owner was not asked.
+  - Decided by the local session: option A for Design Decisions 1 to 11, checked against the owner's backfill rule of 2026-11-26 and the Epic 11 consumer stories. A merged event has `deleted_at` set (`merge-events.ts`), so Decision 3 also excludes merged events; state this in a test name or comment.
+  - One correction to Decision 7: "no consumer needs inserts or deletes" is not certain. The race-pack step of Story 11.11 feeds events through the 11.10 matcher, which can add suggestion rows or merge events. The v1 harness stays update-only; **create-story 11.11 must decide how that step writes** (the existing matcher and merge path with its journal, or an extension of the harness). Put this line in the hand-off notes.
+  - The owner can overrule any point at pull request review.
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: Epic 11 sweep, this story is the prerequisite it created; Gate 2: not applicable, no UI)
 
 ### Design decisions to confirm
 
@@ -321,7 +325,7 @@ The selector returns "active" at the moment of `now`; a script that runs over se
 
 ## Completion Status
 
-- [ ] Not started: waiting at the Pre-Coding Approval Gate (created 2026-11-29)
+- [ ] Not started (created 2026-11-29; Pre-Coding Approval Gate approved the same day, see above)
 
 ## Dev Agent Record
 
@@ -340,6 +344,7 @@ claude-sonnet-5-5 (story creation)
 ### Completion Notes List
 
 - Story created 2026-11-29, `ready-for-dev` with the Pre-Coding Approval Gate pending. The create-story run stopped at the gate as instructed.
+- 2026-11-29: Gate approved by the supervising local session under the owner's delegation (option A for decisions 1 to 11, with a note on Story 11.11).
 - No new prerequisite story key was added (Gate 1 and 3 came from the Epic 11 sweep; this story is the prerequisite that sweep created). `backlog.yaml` was not edited (forbidden by the invocation), so no backlog row was promoted.
 
 ### File List
