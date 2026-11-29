@@ -662,6 +662,7 @@
     "OTHER": "Lainnya"
   },
   "EventCard": {
+    "locationNotSpecified": "Lokasi tidak disebutkan",
     "favoriteToggle": "Alihkan favorit",
     "tillLabel": "s.d.",
     "statusEnded": "Berakhir",

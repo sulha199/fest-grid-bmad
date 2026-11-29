@@ -1,7 +1,7 @@
 import React from 'react';
 import { CalendarDays, CalendarPlus, ExternalLink, Heart, User, DollarSign, MoreVertical, AlertCircle, Instagram, Phone, Link as LinkIcon } from 'lucide-react';
 import { detectPlatformFromUrl } from '@festgrid/domain';
-import { isOnlineOnlyPlace } from '@festgrid/domain/events';
+import { isOnlineOnlyPlace, isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
 import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
 import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventDetailViewCoauthor, EventDetailViewSourcePost, EventDetailViewRelatedEventGroup, EventDetailViewRelatedEvent } from './EventDetailView.types';
 import { EventImage } from './EventImage';
@@ -117,6 +117,9 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   const menuTriggerRef = React.useRef<HTMLButtonElement>(null);
 
   const [timezoneStates, setTimezoneStates] = React.useState<Record<string, { value: string }>>({})
+
+  // Story 11.19: the stored placeholder ("Location not specified") is not a place: no address line, no map link, like a blank one.
+  const hasEventLocation = !isUnfilledValue(location, [LOCATION_NOT_SPECIFIED]);
 
 
   const handleTriggerClick = React.useCallback(() => {
@@ -604,7 +607,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                           ownKeywords={schedule.locationKeywords}
                         />
                       </address>
-                    ) : location ? (
+                    ) : hasEventLocation ? (
                       <address className="not-italic flex items-start gap-2">
                         <span className="sr-only">{labels.locationLabel}:</span>
                         <LocationLine

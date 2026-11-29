@@ -1,8 +1,8 @@
 import test, { mock } from 'node:test';
 import * as assert from 'node:assert';
 import { db } from '../../db/client.js';
-import { socialMediaAccountProfiles } from '@festgrid/database';
-import { eq } from 'drizzle-orm';
+import { socialMediaAccountProfiles, posts, postAccountAssociations } from '@festgrid/database';
+import { eq, inArray } from 'drizzle-orm';
 import { resolveAccountAndLocations, setResolveLocationSeam, resolveLocationSeam } from './resolve-account-and-locations.js';
 import { LocationDetails } from '@festgrid/shared-types';
 import { GeminiSchedulePayload } from '@festgrid/domain';
@@ -217,16 +217,18 @@ test('resolveAccountAndLocations integration tests', async (t) => {
     });
   });
 
-  await t.test('the account default address is looked up as before and records no resolution', async () => {
+  await t.test('an account with no type: the default address is never looked up and nothing is recorded (Story 11.19)', async () => {
     const asked: any[] = [];
     setResolveLocationSeam(async (query) => {
       asked.push(query);
       return found('Chicago');
     });
     const result = await resolveAccountAndLocations(profile.id, [{ isMainSchedule: true, eventStartDate: '2026-11-15' }], undefined, { config: ID_CONFIG });
-    assert.deepStrictEqual(asked.map((q) => [q.address, q.countryFilter]), [['Chicago, IL, USA', undefined]]);
-    assert.equal(result.resolvedScheduleLocations.size, 1);
+    assert.strictEqual(asked.length, 0);
+    assert.equal(result.resolvedScheduleLocations.size, 0);
     assert.equal(result.resolvedScheduleResolutions.size, 0);
+    assert.strictEqual(result.inheritedDefaultLocation, undefined);
+    assert.deepStrictEqual(result.defaultLocation, mockDefaultLocation);
   });
 
   await t.test('kill switch off: the plain single-address lookup, no filter, no ladder, nothing recorded', async () => {
@@ -348,26 +350,20 @@ test('resolveAccountAndLocations integration tests', async (t) => {
     assert.strictEqual(loc1.formattedAddress, 'Navy Pier, Resolved');
   });
 
-  await t.test('Case B: should fallback to defaultLocation address string if top-level and schedule locations are absent', async () => {
+  await t.test('Case B: no text anywhere on an unclassified account: no lookup of the default address, no pin', async () => {
     const schedules: GeminiSchedulePayload[] = [
       { isMainSchedule: true, eventStartDate: '2026-08-15' }
     ];
-
-    setResolveLocationSeam(async (query) => {
-      if (query.kind === 'ADDRESS') {
-        return {
-          coordinates: { latitude: 41.8781, longitude: -87.6298 },
-          formattedAddress: query.address + ', Resolved'
-        };
-      }
+    let calls = 0;
+    setResolveLocationSeam(async () => {
+      calls += 1;
       throw new Error('Unexpected query');
     });
 
     const result = await resolveAccountAndLocations(profile.id, schedules, undefined);
 
-    const loc0 = result.resolvedScheduleLocations.get(0);
-    assert.ok(loc0);
-    assert.strictEqual(loc0.formattedAddress, 'Chicago, IL, USA, Resolved');
+    assert.strictEqual(calls, 0);
+    assert.strictEqual(result.resolvedScheduleLocations.get(0), undefined);
   });
 
   await t.test('Case C: resolveLocation failure for one schedule does not block others', async () => {
@@ -535,5 +531,211 @@ test('resolveAccountAndLocations integration tests', async (t) => {
     });
     assert.strictEqual(spend.mock.callCount(), 0);
     assert.strictEqual(session.spent, 0);
+  });
+
+  // ---- Story 11.19: the account default location is inherited only from a confirmed organizer or venue deciding account ----
+  type Kind = 'ORGANIZER_VENUE_EVENT' | 'PERSONAL' | 'CURATOR_GUIDE' | null;
+  type Status = 'CONFIRMED' | 'AWAITING_APPROVAL' | null;
+  const orgDefault: LocationDetails = {
+    coordinates: { latitude: -7.8, longitude: 110.37 },
+    formattedAddress: 'Venue Road 1, Yogyakarta',
+    placeName: 'Venue Hall',
+    countryCode: 'id',
+  };
+  const noText: GeminiSchedulePayload = { isMainSchedule: true, eventStartDate: '2026-11-15' };
+  const createdProfileIds: string[] = [];
+  const createdPostIds: string[] = [];
+
+  async function makeAccount(accountType: Kind, accountTypeStatus: Status, defaultLocation: LocationDetails | null = orgDefault) {
+    const [row] = await db
+      .insert(socialMediaAccountProfiles)
+      .values({
+        accountId: 'platform-acc-i-' + Math.random().toString(36).slice(2),
+        platform: 'instagram',
+        displayName: 'I',
+        username: 'i_' + Math.random().toString(36).slice(2),
+        accountType,
+        accountTypeStatus,
+        ...(defaultLocation ? { defaultLocation } : {}),
+      })
+      .returning();
+    createdProfileIds.push(row.id);
+    return row;
+  }
+
+  async function makePostWithPublisher(postsAccountId: string, publisherId?: string) {
+    const [post] = await db
+      .insert(posts)
+      .values({
+        accountId: postsAccountId,
+        platform: 'instagram',
+        postUrl: 'https://instagram.com/p/inh-' + Math.random().toString(36).slice(2),
+        publishedAt: new Date('2026-01-01T00:00:00Z'),
+      })
+      .returning();
+    createdPostIds.push(post.id);
+    if (publisherId) await db.insert(postAccountAssociations).values({ postId: post.id, accountId: publisherId, role: 'PUBLISHER' });
+    return post;
+  }
+
+  t.after(async () => {
+    if (createdPostIds.length > 0) {
+      await db.delete(postAccountAssociations).where(inArray(postAccountAssociations.postId, createdPostIds));
+      await db.delete(posts).where(inArray(posts.id, createdPostIds));
+    }
+    if (createdProfileIds.length > 0) await db.delete(socialMediaAccountProfiles).where(inArray(socialMediaAccountProfiles.id, createdProfileIds));
+  });
+
+  const MATRIX: Array<[Kind, Status, boolean]> = [
+    ['ORGANIZER_VENUE_EVENT', 'CONFIRMED', true],
+    ['ORGANIZER_VENUE_EVENT', 'AWAITING_APPROVAL', false],
+    ['ORGANIZER_VENUE_EVENT', null, false],
+    ['CURATOR_GUIDE', 'CONFIRMED', false],
+    ['CURATOR_GUIDE', 'AWAITING_APPROVAL', false],
+    ['PERSONAL', 'CONFIRMED', false],
+    ['PERSONAL', 'AWAITING_APPROVAL', false],
+    [null, null, false],
+  ];
+  for (const [kind, status, inherits] of MATRIX) {
+    for (const keywordGeocoding of [true, false]) {
+      await t.test(`no text, ${kind}/${status}, kill switch ${keywordGeocoding ? 'on' : 'off'}: ${inherits ? 'inherits the stored default, marked account_default, no lookup' : 'no pin, no mark, no lookup'}`, async () => {
+        const queries = countingSeam();
+        const session = createGeocodeSession({ budget: 5 });
+        const info = mock.method(console, 'info', () => {});
+        try {
+          const account = await makeAccount(kind, status);
+          const result = await resolveAccountAndLocations(account.id, [noText], undefined, {
+            config: { keywordGeocoding, defaultCountryCode: 'ID' },
+            session,
+          });
+          assert.strictEqual(queries.length, 0);
+          assert.strictEqual(session.spent, 0);
+          const lines = info.mock.calls.map((c) => String(c.arguments[0]));
+          if (inherits) {
+            assert.deepStrictEqual(result.resolvedScheduleLocations.get(0), orgDefault);
+            assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'account_default');
+            assert.deepStrictEqual(result.inheritedDefaultLocation, orgDefault);
+            assert.deepStrictEqual(lines, ['[resolveLocations] schedule=0 step=account_default']);
+          } else {
+            assert.strictEqual(result.resolvedScheduleLocations.size, 0);
+            assert.strictEqual(result.resolvedScheduleResolutions.size, 0);
+            assert.strictEqual(result.inheritedDefaultLocation, undefined);
+            assert.deepStrictEqual(lines, []);
+          }
+          // The plain default stays available for the timezone tier and the inference backfill.
+          assert.deepStrictEqual(result.defaultLocation, orgDefault);
+        } finally {
+          info.mock.restore();
+        }
+      });
+    }
+  }
+
+  await t.test('a confirmed organizer whose default has no coordinates inherits nothing', async () => {
+    const queries = countingSeam();
+    const account = await makeAccount('ORGANIZER_VENUE_EVENT', 'CONFIRMED', { formattedAddress: 'Somewhere' } as LocationDetails);
+    const result = await resolveAccountAndLocations(account.id, [noText], undefined, { config: ID_CONFIG });
+    assert.strictEqual(queries.length, 0);
+    assert.strictEqual(result.resolvedScheduleLocations.size, 0);
+    assert.strictEqual(result.resolvedScheduleResolutions.size, 0);
+    assert.strictEqual(result.inheritedDefaultLocation, undefined);
+  });
+
+  await t.test('a confirmed organizer without any default inherits nothing', async () => {
+    const account = await makeAccount('ORGANIZER_VENUE_EVENT', 'CONFIRMED', null);
+    const result = await resolveAccountAndLocations(account.id, [noText], undefined, { config: ID_CONFIG });
+    assert.strictEqual(result.resolvedScheduleResolutions.size, 0);
+    assert.strictEqual(result.inheritedDefaultLocation, undefined);
+  });
+
+  for (const [kind, status] of MATRIX) {
+    await t.test(`own text on ${kind}/${status}: the ladder runs unchanged`, async () => {
+      const queries = countingSeam();
+      const account = await makeAccount(kind, status);
+      const result = await resolveAccountAndLocations(account.id, [placeSchedule('Pasar Porosjayan')], undefined, { config: ID_CONFIG });
+      assert.ok(queries.length > 0);
+      assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'fb1');
+      assert.notStrictEqual(result.resolvedScheduleResolutions.get(0), 'account_default');
+    });
+
+    await t.test(`event-level text on ${kind}/${status}: the ladder runs unchanged`, async () => {
+      const queries = countingSeam();
+      const account = await makeAccount(kind, status);
+      const result = await resolveAccountAndLocations(account.id, [noText], 'Pasar Porosjayan', { config: ID_CONFIG });
+      assert.ok(queries.length > 0);
+      assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'fb1');
+    });
+  }
+
+  await t.test('an online-only text on an organizer account is online and never inherits (11.9 wins)', async () => {
+    const queries = countingSeam();
+    const account = await makeAccount('ORGANIZER_VENUE_EVENT', 'CONFIRMED');
+    for (const [schedules, eventText] of [[[placeSchedule('Zoom Meeting')], undefined], [[noText], 'Online']] as const) {
+      const result = await resolveAccountAndLocations(account.id, [...schedules], eventText, { config: ID_CONFIG });
+      assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'online');
+      assert.strictEqual(result.resolvedScheduleLocations.size, 0);
+    }
+    assert.strictEqual(queries.length, 0);
+  });
+
+  await t.test('kill switch off with own text on an organizer: the plain lookup, nothing recorded, no inheritance', async () => {
+    const queries = countingSeam();
+    const account = await makeAccount('ORGANIZER_VENUE_EVENT', 'CONFIRMED');
+    const result = await resolveAccountAndLocations(account.id, [placeSchedule('Pasar Porosjayan')], undefined, {
+      config: { keywordGeocoding: false, defaultCountryCode: 'ID' },
+    });
+    assert.deepStrictEqual(queries.map((q: any) => q.address), ['Pasar Porosjayan']);
+    assert.strictEqual(result.resolvedScheduleResolutions.size, 0);
+  });
+
+  await t.test('only the schedules without text inherit; a schedule with text keeps its ladder result', async () => {
+    countingSeam();
+    const account = await makeAccount('ORGANIZER_VENUE_EVENT', 'CONFIRMED');
+    const result = await resolveAccountAndLocations(account.id, [placeSchedule('Pasar Porosjayan'), noText], undefined, { config: ID_CONFIG });
+    assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'fb1');
+    assert.strictEqual(result.resolvedScheduleResolutions.get(1), 'account_default');
+    assert.deepStrictEqual(result.resolvedScheduleLocations.get(1), orgDefault);
+  });
+
+  await t.test('with a postId, a PUBLISHER for another account decides: an organizer publisher on a curator post inherits its default', async () => {
+    const queries = countingSeam();
+    const curator = await makeAccount('CURATOR_GUIDE', 'CONFIRMED', { ...orgDefault, formattedAddress: 'Curator Home' });
+    const organizer = await makeAccount('ORGANIZER_VENUE_EVENT', 'CONFIRMED');
+    const post = await makePostWithPublisher(curator.id, organizer.id);
+    const result = await resolveAccountAndLocations(curator.id, [noText], undefined, { config: ID_CONFIG, postId: post.id });
+    assert.strictEqual(queries.length, 0);
+    assert.deepStrictEqual(result.inheritedDefaultLocation, orgDefault);
+    assert.deepStrictEqual(result.resolvedScheduleLocations.get(0), orgDefault);
+    assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'account_default');
+    // The bias/timezone/backfill default stays the posts.account_id profile's.
+    assert.strictEqual(result.defaultLocation?.formattedAddress, 'Curator Home');
+  });
+
+  await t.test('with a postId, a curator PUBLISHER on an organizer post: no pin', async () => {
+    countingSeam();
+    const organizer = await makeAccount('ORGANIZER_VENUE_EVENT', 'CONFIRMED');
+    const curator = await makeAccount('CURATOR_GUIDE', 'CONFIRMED');
+    const post = await makePostWithPublisher(organizer.id, curator.id);
+    const result = await resolveAccountAndLocations(organizer.id, [noText], undefined, { config: ID_CONFIG, postId: post.id });
+    assert.strictEqual(result.resolvedScheduleLocations.size, 0);
+    assert.strictEqual(result.resolvedScheduleResolutions.size, 0);
+    assert.strictEqual(result.inheritedDefaultLocation, undefined);
+  });
+
+  await t.test('a postId with no PUBLISHER row: the accountId profile decides', async () => {
+    countingSeam();
+    const organizer = await makeAccount('ORGANIZER_VENUE_EVENT', 'CONFIRMED');
+    const post = await makePostWithPublisher(organizer.id);
+    const result = await resolveAccountAndLocations(organizer.id, [noText], undefined, { config: ID_CONFIG, postId: post.id });
+    assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'account_default');
+  });
+
+  await t.test('no postId option: the accountId profile decides even when the post has a publisher', async () => {
+    countingSeam();
+    const curator = await makeAccount('CURATOR_GUIDE', 'CONFIRMED');
+    const organizer = await makeAccount('ORGANIZER_VENUE_EVENT', 'CONFIRMED');
+    await makePostWithPublisher(curator.id, organizer.id);
+    const result = await resolveAccountAndLocations(curator.id, [noText], undefined, { config: ID_CONFIG });
+    assert.strictEqual(result.resolvedScheduleResolutions.size, 0);
   });
 });

@@ -716,7 +716,7 @@ through this file.*
   "Kit pickup 13 Nov"; `submission` "Submit s/d 12 Nov" / "Submit by 12 Nov". EN copy other than "Register by" is a
   draft `[ASSUMPTION]`, final in Story 11.14 (locale parity ratchet). A competition `submission` row keeps its real dates.
 - **No pin, no distance:** a schedule without a map pin (online-only, Story 11.9; account default not inherited,
-  Story 11.19; re-geocode found nothing, Story 11.21) has no distance, so the left slot falls through to its next
+  Story 11.19, shown as the localized "Location not specified" label on cards and omitted on the detail; re-geocode found nothing, Story 11.21) has no distance, so the left slot falls through to its next
   rung, and the map link is hidden.
 - **Tokens:** only existing tokens and lucide icons; the token names for this layout are written in Story 11.14.
 - **Accessibility (added 2026-11-27, headless `bmad-ux`; full rules in `EXPERIENCE.md`, Accessibility Floor,

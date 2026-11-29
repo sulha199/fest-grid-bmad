@@ -15,6 +15,7 @@ import { EventCard } from '../features/events/EventCard';
 import { EventCardCompact } from '../features/events/EventCardCompact';
 import { EventListView } from '../features/events/EventListView';
 import { EventDetailView } from '../features/events/EventDetailView';
+import { LocationNotSpecifiedLabelProvider } from '../features/events/LocationNotSpecifiedLabel';
 import { SearchBar } from '../features/events/SearchBar';
 import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
@@ -204,6 +205,23 @@ describe('WCAG automated ratchet', () => {
       const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
       expect(container.querySelector('address a')).toBeNull();
       expect(container.querySelector('address')).toHaveTextContent('Location:Zoom Meeting');
+      await expectNoViolations(container);
+    });
+    it('"Location not specified" placeholder: no violations and no location landmark (Story 11.19)', async () => {
+      const props = { ...detailFull, location: 'Location not specified', schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z' }] };
+      const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+      expect(container.querySelector('address')).toBeNull();
+      expect(container).not.toHaveTextContent('Location not specified');
+      await expectNoViolations(container);
+    });
+    it('cards showing the localized "Location not specified" label have no violations (Story 11.19, AC 11a)', async () => {
+      const { container } = render(
+        <LocationNotSpecifiedLabelProvider label="Lokasi tidak disebutkan">
+          <EventCard eventName="Fest" startDate={new Date('2026-08-15T18:00:00Z')} locationName="Location not specified" />
+          <EventCardCompact eventName="Fest" isMainSchedule dateBoxMonth="AUG" dateBoxDay="15" dateBoxTillLabel="till" eventStartDate="2026-08-15" eventStartTime="18:00" locale="en-US" timezone="UTC" onClick={vi.fn()} favoriteToggleLabel="Toggle favorite" locationName="Location not specified" />
+        </LocationNotSpecifiedLabelProvider>,
+      );
+      expect(container).toHaveTextContent('Lokasi tidak disebutkan');
       await expectNoViolations(container);
     });
     it('loading skeleton and error state', async () => {

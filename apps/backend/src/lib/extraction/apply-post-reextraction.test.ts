@@ -298,6 +298,47 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
     }
   });
 
+  await t.test('Story 11.19: the Apply inherits a confirmed organizer account default for a place-less schedule, and a curator account does not', async () => {
+    const venue = { coordinates: { latitude: -7.8, longitude: 110.37 }, formattedAddress: 'Venue Road 1, Yogyakarta' };
+    const placeless = (name: string, date: string) => ({
+      eventName: name,
+      types: ['COMPETITION'],
+      categories: ['SPORTS_AND_FITNESS'],
+      schedules: [{ isMainSchedule: true, eventStartDate: date, title: 'Day' }],
+      confidenceScore: 0.9,
+    });
+    const run = async (accountType: 'ORGANIZER_VENUE_EVENT' | 'CURATOR_GUIDE', name: string, date: string) => {
+      await db
+        .update(socialMediaAccountProfiles)
+        .set({ accountType, accountTypeStatus: 'CONFIRMED', defaultLocation: venue })
+        .where(eq(socialMediaAccountProfiles.id, account.id));
+      const post = await makePost();
+      const job = await makeJob(post, [placeless(name, date)]);
+      const result = await applyPostReextraction(moderator.id, job.id);
+      assert.ok('summary' in result, JSON.stringify(result));
+      const rows = await linkRows(post.id);
+      const [event] = await db.select().from(events).where(eq(events.id, rows[0].eventId));
+      const [schedule] = await db.select().from(schedules).where(eq(schedules.eventId, rows[0].eventId));
+      return { event, schedule };
+    };
+    try {
+      const organizer = await run('ORGANIZER_VENUE_EVENT', `Inherit Org ${suffix}`, '2026-12-20');
+      assert.strictEqual(organizer.schedule.locationResolution, 'account_default');
+      assert.deepStrictEqual(organizer.schedule.locationDetails, venue);
+      assert.strictEqual(organizer.event.location, 'Venue Road 1, Yogyakarta');
+
+      const curator = await run('CURATOR_GUIDE', `Inherit Cur ${suffix}`, '2026-12-21');
+      assert.strictEqual(curator.schedule.locationResolution, null);
+      assert.strictEqual(curator.schedule.locationDetails, null);
+      assert.strictEqual(curator.event.location, 'Location not specified');
+    } finally {
+      await db
+        .update(socialMediaAccountProfiles)
+        .set({ accountType: null, accountTypeStatus: null, defaultLocation: null })
+        .where(eq(socialMediaAccountProfiles.id, account.id));
+    }
+  });
+
   await t.test('an item matching an event a moderator soft-deleted is skipped, never recreated (PRD 3.7), and its slot stays reserved', async () => {
     const post = await makePost();
     const gone = `Deleted Fest ${suffix}`;

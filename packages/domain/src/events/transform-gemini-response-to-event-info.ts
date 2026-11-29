@@ -14,7 +14,12 @@ export function transformGeminiResponseToEventInfo(
   context: {
     postId: string;
     sourceSocialMediaAccountId: string;
-    defaultLocation?: LocationDetails;
+    /**
+     * The account default location the event INHERITS (Story 11.19): set only when the deciding account is a confirmed organizer
+     * or venue (`shouldInheritAccountDefaultLocation`). Never pass an account's plain default: a curator's home city is not the
+     * event's place.
+     */
+    inheritedDefaultLocation?: LocationDetails;
     resolvedScheduleLocations: Map<number, LocationDetails>;
     /** How each geocoded schedule was resolved (`LocationResolution`), by schedule index; optional. */
     resolvedScheduleResolutions?: Map<number, LocationResolution>;
@@ -55,8 +60,8 @@ export function transformGeminiResponseToEventInfo(
   }
 
   // 2. Resolve top-level location
-  const location = payload.location || (context.defaultLocation
-    ? (context.defaultLocation.formattedAddress ?? context.defaultLocation.placeName)
+  const location = payload.location || (context.inheritedDefaultLocation
+    ? (context.inheritedDefaultLocation.formattedAddress ?? context.inheritedDefaultLocation.placeName)
     : undefined);
 
   const eventKeywords = payload.location?.trim() ? normalizeLocationKeywords(payload.locationKeywords) : undefined;

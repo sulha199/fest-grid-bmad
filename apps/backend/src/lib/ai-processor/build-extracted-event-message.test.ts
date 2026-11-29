@@ -1,8 +1,10 @@
 import test from 'node:test';
+import { randomUUID } from 'node:crypto';
 import * as assert from 'node:assert';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { db } from '../../db/client.js';
-import { socialMediaAccountProfiles } from '@festgrid/database';
+import { socialMediaAccountProfiles, posts, postAccountAssociations } from '@festgrid/database';
+import type { LocationDetails } from '@festgrid/shared-types';
 import type { GeminiEventPayload } from '@festgrid/domain';
 import { buildEventInsertValues } from '@festgrid/domain/events';
 import { buildExtractedEventMessage } from './build-extracted-event-message.js';
@@ -39,7 +41,7 @@ test('buildExtractedEventMessage carries locationResolution "online" and no loca
   } as GeminiEventPayload;
 
   const { eventMessage } = await buildExtractedEventMessage(event, {
-    postId: 'post-1',
+    postId: randomUUID(),
     accountId: profile.id,
     subscriberUserIds: [],
     sourcePostText: 'invented caption',
@@ -53,4 +55,107 @@ test('buildExtractedEventMessage carries locationResolution "online" and no loca
   const { schedules } = buildEventInsertValues(eventMessage, null);
   assert.strictEqual(schedules[0].locationResolution, 'online');
   assert.ok(!schedules[0].locationDetails);
+});
+
+// Story 11.19, AC 6 and 7: the decision is made once, in resolveAccountAndLocations, reached through buildExtractedEventMessage
+// (processAiJob, the re-extract Apply and the stepped path all call it).
+test('buildExtractedEventMessage inherits the account default only for a confirmed organizer or venue (Story 11.19)', async (t) => {
+  const original = resolveLocationSeam;
+  let lookups = 0;
+  setResolveLocationSeam(async () => {
+    lookups++;
+    throw new Error('the geocoder must not be called for an inherited default');
+  });
+  const defaultLocation: LocationDetails = {
+    coordinates: { latitude: -7.8, longitude: 110.37 },
+    formattedAddress: 'Venue Road 1, Yogyakarta',
+    placeName: 'Venue Hall',
+  };
+  const profileIds: string[] = [];
+  const postIds: string[] = [];
+  async function makeProfile(accountType: 'ORGANIZER_VENUE_EVENT' | 'CURATOR_GUIDE') {
+    const [row] = await db
+      .insert(socialMediaAccountProfiles)
+      .values({
+        accountId: 'platform-acc-inh-' + Math.random().toString(36).slice(2),
+        platform: 'instagram',
+        displayName: 'Inherit Account',
+        username: 'inherit_' + Math.random().toString(36).slice(2),
+        accountType,
+        accountTypeStatus: 'CONFIRMED',
+        defaultLocation,
+      })
+      .returning();
+    profileIds.push(row.id);
+    return row;
+  }
+  t.after(async () => {
+    setResolveLocationSeam(original);
+    if (postIds.length > 0) {
+      await db.delete(postAccountAssociations).where(inArray(postAccountAssociations.postId, postIds));
+      await db.delete(posts).where(inArray(posts.id, postIds));
+    }
+    await db.delete(socialMediaAccountProfiles).where(inArray(socialMediaAccountProfiles.id, profileIds));
+  });
+
+  const event = {
+    eventName: 'Pasar Malam',
+    types: ['OTHER'],
+    categories: ['OTHER'],
+    schedules: [{ isMainSchedule: true, eventStartDate: '2026-11-15' }],
+    confidenceScore: 0.9,
+  } as GeminiEventPayload;
+
+  await t.test('organizer account: pin, account_default and the default address as event-level text', async () => {
+    const organizer = await makeProfile('ORGANIZER_VENUE_EVENT');
+    const { eventMessage, defaultLocation: returnedDefault } = await buildExtractedEventMessage(event, {
+      postId: randomUUID(),
+      accountId: organizer.id,
+      subscriberUserIds: [],
+    });
+    const schedule = eventMessage.schedules[0];
+    assert.strictEqual(schedule.locationResolution, 'account_default');
+    assert.deepStrictEqual(schedule.locationDetails, defaultLocation);
+    assert.strictEqual(eventMessage.location, 'Venue Road 1, Yogyakarta');
+    assert.deepStrictEqual(returnedDefault, defaultLocation); // still returned for the inference backfill
+    assert.strictEqual(buildEventInsertValues(eventMessage, null).schedules[0].locationResolution, 'account_default');
+    assert.strictEqual(lookups, 0);
+  });
+
+  await t.test('curator account: no pin, no resolution, no event-level text (the placeholder is stored)', async () => {
+    const curator = await makeProfile('CURATOR_GUIDE');
+    const { eventMessage, defaultLocation: returnedDefault } = await buildExtractedEventMessage(event, {
+      postId: randomUUID(),
+      accountId: curator.id,
+      subscriberUserIds: [],
+    });
+    const schedule = eventMessage.schedules[0];
+    assert.ok(!schedule.locationDetails);
+    assert.ok(!schedule.locationResolution);
+    assert.strictEqual(eventMessage.location, undefined);
+    assert.deepStrictEqual(returnedDefault, defaultLocation);
+    const inserted = buildEventInsertValues(eventMessage, null);
+    assert.strictEqual(inserted.event.location, 'Location not specified');
+    assert.strictEqual(inserted.schedules[0].locationResolution, null);
+    assert.strictEqual(lookups, 0);
+  });
+
+  await t.test('the post PUBLISHER decides: passing the real postId makes an organizer publisher lend its default to a curator-attributed post', async () => {
+    const curator = await makeProfile('CURATOR_GUIDE');
+    const organizer = await makeProfile('ORGANIZER_VENUE_EVENT');
+    const [post] = await db
+      .insert(posts)
+      .values({
+        accountId: curator.id,
+        platform: 'instagram',
+        postUrl: 'https://instagram.com/p/msg-' + Math.random().toString(36).slice(2),
+        publishedAt: new Date('2026-01-01T00:00:00Z'),
+      })
+      .returning();
+    postIds.push(post.id);
+    await db.insert(postAccountAssociations).values({ postId: post.id, accountId: organizer.id, role: 'PUBLISHER' });
+    const { eventMessage } = await buildExtractedEventMessage(event, { postId: post.id, accountId: curator.id, subscriberUserIds: [] });
+    assert.strictEqual(eventMessage.schedules[0].locationResolution, 'account_default');
+    assert.strictEqual(eventMessage.location, 'Venue Road 1, Yogyakarta');
+  });
 });

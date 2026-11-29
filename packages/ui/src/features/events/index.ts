@@ -18,6 +18,7 @@ export * from './CalendarRangeFilterToggle';
 export * from './WeeklyCalendarView';
 export * from './WeeklyCalendarView.types';
 export * from './EventCardCompact';
+export * from './LocationNotSpecifiedLabel';
 export * from './EventCardCompact.types';
 export * from './LocationRadiusFilter';
 export * from './LocationRadiusFilter.types';

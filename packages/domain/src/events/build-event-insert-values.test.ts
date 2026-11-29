@@ -560,3 +560,50 @@ test('buildEventInsertValues - main-schedule promotion orders by the normalized 
   );
   assert.deepStrictEqual(schedules.map((s) => s.isMainSchedule), [false, true]);
 });
+
+test('buildEventInsertValues - an account_default resolution from the transform reaches the schedule insert values (Story 11.19)', () => {
+  const inherited = { coordinates: { latitude: -7.7, longitude: 110.4 }, formattedAddress: 'Venue Street 1' };
+  const message = transformGeminiResponseToEventInfo(
+    {
+      eventName: 'No Place Named',
+      types: ['OTHER'],
+      categories: ['OTHER'],
+      schedules: [{ isMainSchedule: true, eventStartDate: '2026-11-15' }],
+      confidenceScore: 0.9,
+    },
+    {
+      postId: 'post-ad',
+      sourceSocialMediaAccountId: 'account-ad',
+      inheritedDefaultLocation: inherited,
+      resolvedScheduleLocations: new Map([[0, inherited]]),
+      resolvedScheduleResolutions: new Map([[0, 'account_default' as const]]),
+    }
+  );
+
+  const result = buildEventInsertValues(message, null);
+  assert.strictEqual(result.event.location, 'Venue Street 1');
+  assert.strictEqual(result.schedules[0].locationResolution, 'account_default');
+  assert.deepStrictEqual(result.schedules[0].locationDetails, inherited);
+});
+
+test('buildEventInsertValues - a post without a place on a non-qualifying account stores the placeholder and no pin (Story 11.19)', () => {
+  const message = transformGeminiResponseToEventInfo(
+    {
+      eventName: 'No Place Named',
+      types: ['OTHER'],
+      categories: ['OTHER'],
+      schedules: [{ isMainSchedule: true, eventStartDate: '2026-11-15' }],
+      confidenceScore: 0.9,
+    },
+    {
+      postId: 'post-ad2',
+      sourceSocialMediaAccountId: 'account-ad2',
+      resolvedScheduleLocations: new Map(),
+    }
+  );
+
+  const result = buildEventInsertValues(message, null);
+  assert.strictEqual(result.event.location, 'Location not specified');
+  assert.strictEqual(result.schedules[0].locationResolution, null);
+  assert.ok(!result.schedules[0].locationDetails);
+});

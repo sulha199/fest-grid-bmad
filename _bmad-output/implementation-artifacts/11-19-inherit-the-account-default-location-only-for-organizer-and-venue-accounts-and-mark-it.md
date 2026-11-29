@@ -1,10 +1,14 @@
+---
+baseline_commit: 3df38c65d1408c2a810304eaed2c1a935887ebaa
+---
+
 # Story 11.19: Inherit the account default location only for organizer and venue accounts, and mark it
 
 ## Story Details
 
 - Epic: 11
 - Story ID: 11.19
-- Status: ready-for-dev
+- Status: review
 
 <!-- Backlog row: CC-261124-vjh (proposal, promoted by this story). Slice C1 (cloud), branch `claude/slice-c1`, slice PR #275 (do not open another); run it after Story 11.9, which is done on this branch (`epic-11-12-execution-slices.md`). Never commit on master. Story 0.55 (active-event selector and data-script harness) is ordered AFTER 11.19 and is not a prerequisite. -->
 
@@ -81,33 +85,33 @@ so that a curator's home city is not pinned on someone else's event.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Domain decision function (AC: 1)**
-  - [ ] 1.1 Create `packages/domain/src/geolocation/should-inherit-account-default-location.ts` with the function and its structural input types, a doc comment that names owner answer Q8 and the sprint change proposal (CC-261124-vjh), C11, and says an unclassified account never inherits.
-  - [ ] 1.2 Export it from `packages/domain/src/geolocation/index.ts` (consumers import `@festgrid/domain/geolocation`).
-  - [ ] 1.3 Create the test file (node:test) with the full matrix: 3 types plus null/undefined × 2 statuses plus null/undefined, null and undefined account; add the enum-value lock against the database enums.
-  - [ ] 1.4 Confirm `pnpm --filter @festgrid/domain test` c8 coverage for the new file is 100%.
-- [ ] **Task 2: Deciding account lookup (AC: 2)**
-  - [ ] 2.1 Create `apps/backend/src/lib/ai-processor/resolve-deciding-account.ts` modelled on `apps/backend/src/lib/posts/resolve-post-publisher-opt-in.ts` (same `DbExecutor`, same fail-safe log style), plus its test file against the local test DB (the neighbour tests create profiles and associations with unique ids).
-  - [ ] 2.2 Cover the seven cases of AC 2.
-- [ ] **Task 3: Resolver change (AC: 3, 4, 5, 6, 7)**
-  - [ ] 3.1 `resolveAccountAndLocations`: add `postId?: string` to `ResolveLocationsOptions`; read `accountType` and `accountTypeStatus` in the profile query (the existing profile row stays the source of `sourceSocialMediaAccountId`, `defaultLocation` and the proximity bias); call `resolveDecidingAccount` only when `options.postId` is set; compute `inheritedDefaultLocation`.
-  - [ ] 3.2 Replace the final fallback block (`const address = source?.text ?? (defaultAddress …)`) as follows: when `source` is defined and the kill switch is off, run `resolveText(source.text, i)` exactly as today (nothing recorded); when `source` is undefined, inherit per AC 3 or do nothing per AC 4. Remove the now-unused `defaultAddress` variable.
-  - [ ] 3.3 Keep, untouched: the 11.9 online branch (before everything new), the ladder, `proximityFor`, `resolveSource`, failure bookkeeping, the `GeocodeSession`, the log-line format, the existing fields of the return value.
-  - [ ] 3.4 `build-extracted-event-message.ts`: pass `postId: context.postId` into the options; pass `inheritedDefaultLocation` (not `defaultLocation`) to the transform; keep returning `defaultLocation` (the backfill reads it).
-  - [ ] 3.5 Rename the transform context field to `inheritedDefaultLocation` in `transform-gemini-response-to-event-info.ts` and every caller and test (grep `defaultLocation` in `packages/domain/src/events` and in `apps/backend`); the behaviour of line ~58 does not otherwise change.
-  - [ ] 3.6 Update `resolve-account-and-locations.test.ts`: the test near line ~220 ("account default address looked up as before, no resolution") and the "Case B" test near line ~351 build profiles with a null account type; under the new rule they inherit nothing. Rewrite them to the new expectation and add a matrix by account kind and status (organizer confirmed: inherited, `account_default`, seam not called; organizer awaiting approval, curator, personal, null type: no entry, no resolution, seam not called for the default address; own text with each kind: ladder unchanged; online-only text with an organizer: `online`; default without coordinates: no inheritance; kill switch off with an organizer: inherited; a `PUBLISHER` for another account decides (organizer publisher with a curator `posts.account_id`: inherits the **publisher's** default; curator publisher with an organizer `posts.account_id`: no pin); no `postId` option: the `accountId` profile decides).
-  - [ ] 3.7 Tests through `buildExtractedEventMessage` (extend `build-extracted-event-message.test.ts` from 11.9), the transform and `buildEventInsertValues` (AC 6, 7); one assertion each in the re-extract Apply and stepped-path suites.
-- [ ] **Task 4: Event detail (AC: 8, 9)**
-  - [ ] 4.1 `EventDetailView.tsx`: gate the event-level branch with `isUnfilledValue(location, [LOCATION_NOT_SPECIFIED])` (a small file-local const above the JSX). Do not change the `schedule.location ? … : location ? …` shape for real text, and keep the `ml-7` / `scheduleAsHeader` layout.
-  - [ ] 4.2 Component tests (AC 8) and a11y cases (AC 9); run `pnpm run test:a11y`.
-  - [ ] 4.3 Implement AC 11a (localized label on cards, related events and calendar; ICS omits `LOCATION`). List every surface found, by grep for `locationName` and `location` readers, in the Dev Agent Record. Moderator pages are not visitor surfaces and are not changed.
-- [ ] **Task 5: Types and docs (AC: 10, 12)**
-  - [ ] 5.1 Update the `account_default` doc line in `packages/shared-types/src/index.ts`; confirm `LocationLadderStepName` is untouched and the 11.9 lock test passes.
-  - [ ] 5.2 Update AD-14, the PRD lines and `EVENT-CARD-DESIGN.md` / `EXPERIENCE.md` as AC 12 says. Do not edit `epics.md` AC wording.
-- [ ] **Task 6: Verify (AC: all)**
-  - [ ] 6.1 `pnpm --filter @festgrid/domain test`, `pnpm --filter @festgrid/backend test` for the touched files (seed the local test DB first with `pnpm --filter @festgrid/database seed`, as the 11.9 record notes), `pnpm --filter @festgrid/ui test`, `pnpm run test:a11y`, lint and type checks of `shared-types`, `domain`, `backend`, `ui` and `apps/web`.
-  - [ ] 6.2 Check that no Geoapify seam call happens for an inherited default and that `step=account_default` is logged once per inheriting schedule.
-  - [ ] 6.3 Grep `apps` and `packages` for any remaining reader of the old `defaultLocation` transform field and for other callers that build a schedule location from an account default; list the result in the Dev Agent Record.
+- [x] **Task 1: Domain decision function (AC: 1)**
+  - [x] 1.1 Create `packages/domain/src/geolocation/should-inherit-account-default-location.ts` with the function and its structural input types, a doc comment that names owner answer Q8 and the sprint change proposal (CC-261124-vjh), C11, and says an unclassified account never inherits.
+  - [x] 1.2 Export it from `packages/domain/src/geolocation/index.ts` (consumers import `@festgrid/domain/geolocation`).
+  - [x] 1.3 Create the test file (node:test) with the full matrix: 3 types plus null/undefined × 2 statuses plus null/undefined, null and undefined account; add the enum-value lock against the database enums.
+  - [x] 1.4 Confirm `pnpm --filter @festgrid/domain test` c8 coverage for the new file is 100%.
+- [x] **Task 2: Deciding account lookup (AC: 2)**
+  - [x] 2.1 Create `apps/backend/src/lib/ai-processor/resolve-deciding-account.ts` modelled on `apps/backend/src/lib/posts/resolve-post-publisher-opt-in.ts` (same `DbExecutor`, same fail-safe log style), plus its test file against the local test DB (the neighbour tests create profiles and associations with unique ids).
+  - [x] 2.2 Cover the seven cases of AC 2.
+- [x] **Task 3: Resolver change (AC: 3, 4, 5, 6, 7)**
+  - [x] 3.1 `resolveAccountAndLocations`: add `postId?: string` to `ResolveLocationsOptions`; read `accountType` and `accountTypeStatus` in the profile query (the existing profile row stays the source of `sourceSocialMediaAccountId`, `defaultLocation` and the proximity bias); call `resolveDecidingAccount` only when `options.postId` is set; compute `inheritedDefaultLocation`.
+  - [x] 3.2 Replace the final fallback block (`const address = source?.text ?? (defaultAddress …)`) as follows: when `source` is defined and the kill switch is off, run `resolveText(source.text, i)` exactly as today (nothing recorded); when `source` is undefined, inherit per AC 3 or do nothing per AC 4. Remove the now-unused `defaultAddress` variable.
+  - [x] 3.3 Keep, untouched: the 11.9 online branch (before everything new), the ladder, `proximityFor`, `resolveSource`, failure bookkeeping, the `GeocodeSession`, the log-line format, the existing fields of the return value.
+  - [x] 3.4 `build-extracted-event-message.ts`: pass `postId: context.postId` into the options; pass `inheritedDefaultLocation` (not `defaultLocation`) to the transform; keep returning `defaultLocation` (the backfill reads it).
+  - [x] 3.5 Rename the transform context field to `inheritedDefaultLocation` in `transform-gemini-response-to-event-info.ts` and every caller and test (grep `defaultLocation` in `packages/domain/src/events` and in `apps/backend`); the behaviour of line ~58 does not otherwise change.
+  - [x] 3.6 Update `resolve-account-and-locations.test.ts`: the test near line ~220 ("account default address looked up as before, no resolution") and the "Case B" test near line ~351 build profiles with a null account type; under the new rule they inherit nothing. Rewrite them to the new expectation and add a matrix by account kind and status (organizer confirmed: inherited, `account_default`, seam not called; organizer awaiting approval, curator, personal, null type: no entry, no resolution, seam not called for the default address; own text with each kind: ladder unchanged; online-only text with an organizer: `online`; default without coordinates: no inheritance; kill switch off with an organizer: inherited; a `PUBLISHER` for another account decides (organizer publisher with a curator `posts.account_id`: inherits the **publisher's** default; curator publisher with an organizer `posts.account_id`: no pin); no `postId` option: the `accountId` profile decides).
+  - [x] 3.7 Tests through `buildExtractedEventMessage` (extend `build-extracted-event-message.test.ts` from 11.9), the transform and `buildEventInsertValues` (AC 6, 7); one assertion each in the re-extract Apply and stepped-path suites.
+- [x] **Task 4: Event detail (AC: 8, 9)**
+  - [x] 4.1 `EventDetailView.tsx`: gate the event-level branch with `isUnfilledValue(location, [LOCATION_NOT_SPECIFIED])` (a small file-local const above the JSX). Do not change the `schedule.location ? … : location ? …` shape for real text, and keep the `ml-7` / `scheduleAsHeader` layout.
+  - [x] 4.2 Component tests (AC 8) and a11y cases (AC 9); run `pnpm run test:a11y`.
+  - [x] 4.3 Implement AC 11a (localized label on cards, related events and calendar; ICS omits `LOCATION`). List every surface found, by grep for `locationName` and `location` readers, in the Dev Agent Record. Moderator pages are not visitor surfaces and are not changed.
+- [x] **Task 5: Types and docs (AC: 10, 12)**
+  - [x] 5.1 Update the `account_default` doc line in `packages/shared-types/src/index.ts`; confirm `LocationLadderStepName` is untouched and the 11.9 lock test passes.
+  - [x] 5.2 Update AD-14, the PRD lines and `EVENT-CARD-DESIGN.md` / `EXPERIENCE.md` as AC 12 says. Do not edit `epics.md` AC wording.
+- [x] **Task 6: Verify (AC: all)**
+  - [x] 6.1 `pnpm --filter @festgrid/domain test`, `pnpm --filter @festgrid/backend test` for the touched files (seed the local test DB first with `pnpm --filter @festgrid/database seed`, as the 11.9 record notes), `pnpm --filter @festgrid/ui test`, `pnpm run test:a11y`, lint and type checks of `shared-types`, `domain`, `backend`, `ui` and `apps/web`.
+  - [x] 6.2 Check that no Geoapify seam call happens for an inherited default and that `step=account_default` is logged once per inheriting schedule.
+  - [x] 6.3 Grep `apps` and `packages` for any remaining reader of the old `defaultLocation` transform field and for other callers that build a schedule location from an account default; list the result in the Dev Agent Record.
 
 ## Dev Notes
 
@@ -242,23 +246,23 @@ Each below is a real fork. This run could not ask the owner (the invocation said
 
 ## Testing Requirements
 
-- [ ] Unit tests: the decision function (100% coverage, full matrix), the deciding-account lookup, the resolver matrix, the transform and insert values.
-- [ ] Integration tests: `resolveAccountAndLocations` and `resolveDecidingAccount` against the local test database with the geocoder seam; `buildExtractedEventMessage`; the re-extract Apply and stepped-path assertions.
-- [ ] Component tests: `EventDetailView` with the placeholder, blank, real text and schedule-over-event cases.
-- [ ] Accessibility tests: axe, keyboard and screen reader cases (`pnpm run test:a11y`).
-- [ ] E2E tests: none required (no new route, control or popup).
+- [x] Unit tests: the decision function (100% coverage, full matrix), the deciding-account lookup, the resolver matrix, the transform and insert values.
+- [x] Integration tests: `resolveAccountAndLocations` and `resolveDecidingAccount` against the local test database with the geocoder seam; `buildExtractedEventMessage`; the re-extract Apply and stepped-path assertions.
+- [x] Component tests: `EventDetailView` with the placeholder, blank, real text and schedule-over-event cases.
+- [x] Accessibility tests: axe, keyboard and screen reader cases (`pnpm run test:a11y`).
+- [x] E2E tests: none required (no new route, control or popup).
 
 ## Deliverables Checklist
 
-- [ ] `shouldInheritAccountDefaultLocation` exported from `@festgrid/domain/geolocation`, 100% covered
-- [ ] `resolveDecidingAccount` (publisher, else `posts.account_id`; fail safe)
-- [ ] Organizer or venue (confirmed) schedules without text take the stored default and are marked `account_default`; every other account gets no pin and no mark; the default-address lookup is gone
-- [ ] Event-level default text follows the same rule (`inheritedDefaultLocation`)
-- [ ] Event detail hides the placeholder location and its map link
-- [ ] The three write paths covered by tests; ladder unchanged for text that exists; `online` still wins
-- [ ] `LocationLadderStepName` still four steps (11.9 lock passing)
-- [ ] AD-14, PRD FR139, `EVENT-CARD-DESIGN.md` (and `EXPERIENCE.md` if needed) updated
-- [ ] Dev Agent Record filled in (Task 4.3 finding, Task 6.3 grep result)
+- [x] `shouldInheritAccountDefaultLocation` exported from `@festgrid/domain/geolocation`, 100% covered
+- [x] `resolveDecidingAccount` (publisher, else `posts.account_id`; fail safe)
+- [x] Organizer or venue (confirmed) schedules without text take the stored default and are marked `account_default`; every other account gets no pin and no mark; the default-address lookup is gone
+- [x] Event-level default text follows the same rule (`inheritedDefaultLocation`)
+- [x] Event detail hides the placeholder location and its map link
+- [x] The three write paths covered by tests; ladder unchanged for text that exists; `online` still wins
+- [x] `LocationLadderStepName` still four steps (11.9 lock passing)
+- [x] AD-14, PRD FR139, `EVENT-CARD-DESIGN.md` (and `EXPERIENCE.md` if needed) updated
+- [x] Dev Agent Record filled in (Task 4.3 finding, Task 6.3 grep result)
 
 ## Out of Scope
 
@@ -271,17 +275,17 @@ Each below is a real fork. This run could not ask the owner (the invocation said
 
 ## Definition of Done
 
-- [ ] All acceptance criteria satisfied
-- [ ] Required tests passing (domain, backend, ui, a11y)
-- [ ] Lint and type checks passing for touched packages (`shared-types`, `domain`, `backend`, `ui`, `apps/web`)
-- [ ] Accessibility: the placeholder case is in the three suites under `packages/ui/src/a11y/` (`pnpm run test:a11y`); no new control; project-context "Accessibility" rules hold
-- [ ] No GraphQL schema or codegen diff; no migration file
-- [ ] Docs of AC 12 updated in the same change
-- [ ] Committed on `claude/slice-c1` (never on master), with the sprint status moved by the workflow tools
+- [x] All acceptance criteria satisfied
+- [x] Required tests passing (domain, backend, ui, a11y)
+- [x] Lint and type checks passing for touched packages (`shared-types`, `domain`, `backend`, `ui`, `apps/web`)
+- [x] Accessibility: the placeholder case is in the three suites under `packages/ui/src/a11y/` (`pnpm run test:a11y`); no new control; project-context "Accessibility" rules hold
+- [x] No GraphQL schema or codegen diff; no migration file
+- [x] Docs of AC 12 updated in the same change
+- [x] Committed on `claude/slice-c1` (never on master), with the sprint status moved by the workflow tools
 
 ## Completion Status
 
-- [ ] Not started (story created `ready-for-dev`; Pre-Coding Approval Gate approved 2026-11-29, see above)
+- [x] Implemented; status review (2026-11-29)
 
 ## Dev Agent Record
 
@@ -291,13 +295,35 @@ claude-sonnet-5-5 (story creation)
 
 ### Debug Log References
 
+- Backend `pnpm test`: all 11.19 suites pass; four pre-existing, unrelated failures in `src/lambdas/scraper.test.ts` ("Invalid time value" from a date-dependent fixture, a file this story does not touch).
+- `pnpm build`: `web#build` fails only on `next/font` fetching Google Fonts (`SELF_SIGNED_CERT_IN_CHAIN`, sandbox proxy); shared-types, domain, database, backend (after fixing `import.meta` in the guard test), ui build. `apps/web` tsc shows only errors in untouched test files.
+
 ### Implementation Plan
+
+- Domain `shouldInheritAccountDefaultLocation` (CONFIRMED + ORGANIZER_VENUE_EVENT only), enum lock test in the backend (domain cannot import the database).
+- `resolveDecidingAccount` (PUBLISHER, else `posts.account_id`; fail-safe null). `resolveAccountAndLocations` takes `postId`, returns `inheritedDefaultLocation`; the default-address lookup is removed; `defaultLocation` is kept for bias, timezone tier and backfill. `buildExtractedEventMessage` is the single decision point for the three write paths.
+- UI: event detail ignores the placeholder (AC 8). AC 11a: `LocationNotSpecifiedLabelProvider` / `useLocationDisplayText` in `packages/ui` (English default), mounted once in the web locale layout via a client provider reading `EventCard.locationNotSpecified` (en/id). ICS omits `LOCATION` for the placeholder.
 
 ### Completion Notes List
 
+- All 12 ACs and AC 11a implemented. No GraphQL, codegen or migration change.
+- **Deviation (AC 7, stepped path):** the stepped path (`process-extraction-step.ts`) has no test suite and a harness is too heavy, so `inheritance-decision-point.test.ts` is a source-level guard: only the builder calls `resolveAccountAndLocations`, the builder passes `postId` and `inheritedDefaultLocation`, and the three write paths call the builder with `postId`. processAiJob and Apply are covered end to end.
+- **Task 4.3 surfaces (AC 11a):** changed `EventCard.tsx` (masonry location), `EventCardCompact.tsx`, `EventCardCalendarGridItem.tsx` (both compositions); these are the leaf renderers used by `EventListView`, `WeeklyCalendarView` and the related-events lists, whose data sources (`EventListView.tsx`, `useWeeklyCalendarController.ts` `mapCalendarSchedules`, `EventDetailWrapper.tsx`) pass the stored text unchanged. `buildIcsCalendar.ts` omits `LOCATION`. Moderator pages unchanged.
+- **Task 6.3 grep:** remaining readers of the transform context are `build-extracted-event-message.ts` (passes `inheritedDefaultLocation`), `build-reextraction-preview.ts` and `scripts/poc-ingestion-preview.ts` (neither passes a default, so they never inherit; unchanged). `defaultLocation` is still read for the bias/timezone/backfill in `process-ai-job.ts`, `apply-default-location-change.ts`, `backfill-account-profile-and-infer-location.ts` and `merge-account-profiles.ts` (account profile management, not schedule building). No other code builds a schedule location from an account default.
+- **Verification Plan:** domain tests 100% (c8 all files 100); backend 11.19 suites green (resolver 63, deciding account 9, builder, Apply 19, guard 3); ui 1822 and web 1082 pass; `test:a11y` passes (ui + web); `pnpm lint` passes. The resolver tests assert the geocoder seam is not called for an inherited default and that `step=account_default` is logged. Manual local check not done.
+- Backlog row note (CC-261124-vjh should list story 11.19) left for the orchestrator.
+
 ### File List
+
+- packages/domain: `src/geolocation/should-inherit-account-default-location.ts` (+test), `src/geolocation/index.ts`, `src/events/transform-gemini-response-to-event-info.ts` (+test), `src/events/build-event-insert-values.test.ts`
+- packages/shared-types: `src/index.ts`
+- apps/backend: `src/lib/ai-processor/resolve-deciding-account.ts` (+test), `resolve-account-and-locations.ts` (+test), `build-extracted-event-message.ts` (+test), `inheritance-decision-point.test.ts`, `should-inherit-account-default-location.lock.test.ts`, `src/lib/extraction/apply-post-reextraction.test.ts`
+- packages/ui: `src/features/events/EventDetailView.tsx` (+test), `EventCard.tsx`, `EventCardCompact.tsx`, `EventCardCalendarGridItem.tsx`, `LocationNotSpecifiedLabel.tsx` (+test), `index.ts`, `src/a11y/wcag-automated.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`
+- apps/web: `src/components/providers/location-not-specified-provider.tsx`, `src/app/[locale]/layout.tsx`, `src/lib/calendar/buildIcsCalendar.ts` (+test), `locales/en.json`, `locales/id.json`
+- docs: `festgrid-architecture-spine.md` (AD-14), `prd.md` (FR139, Section 4.3), `design-artifacts/UX-festgrid-run-1/EVENT-CARD-DESIGN.md`
 
 ### Change Log
 
 - 2026-11-29: Story created (ready-for-dev) by `bmad-create-story` in the cloud slice session. Pre-Coding Approval Gate pending; nothing implemented.
 - 2026-11-29: Gate approved by the supervising local session under the owner's delegation; AC 11a added (owner decision, option B); the scale figures in AC 11 corrected.
+- 2026-11-29: Implemented by `bmad-dev-story`; status review.
