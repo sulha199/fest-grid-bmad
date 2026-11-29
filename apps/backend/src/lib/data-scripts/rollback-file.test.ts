@@ -6,11 +6,14 @@ import * as path from 'node:path';
 import {
   ROLLBACK_FILE_VERSION,
   RollbackFileError,
+  appliedFilePath,
   canonicalize,
   decodeValue,
   encodeValue,
+  parseAppliedFile,
   parseRollbackFile,
   rollbackFileName,
+  serializeAppliedFile,
   serializeRollbackFile,
   writeRollbackFileToDisk,
   type RollbackFile,
@@ -47,6 +50,7 @@ test('parseRollbackFile and serializeRollbackFile', async (t) => {
     script: 's',
     kind: 'apply',
     createdAt: '2033-01-01T00:00:00.000Z',
+    target: 'abcd1234',
     changes: [{ table: 'schedules', id: 'id-1', columns: { title: { before: 'a', after: null } } }],
   };
 
@@ -63,6 +67,9 @@ test('parseRollbackFile and serializeRollbackFile', async (t) => {
       JSON.stringify({ ...file, script: '' }),
       JSON.stringify({ ...file, kind: marker }),
       JSON.stringify({ ...file, changes: 'x' }),
+      JSON.stringify({ ...file, target: undefined }),
+      JSON.stringify({ ...file, changes: [{ ...file.changes[0], guard: marker }] }),
+      JSON.stringify({ ...file, changes: [{ ...file.changes[0], outcome: 3 }] }),
       JSON.stringify({ ...file, changes: [{ table: 'schedules', id: marker }] }),
       JSON.stringify({ ...file, changes: [{ table: 'schedules', id: 'i', columns: {} }] }),
       JSON.stringify({ ...file, changes: [{ table: 'schedules', id: 'i', columns: { c: { before: marker } } }] }),
@@ -71,6 +78,22 @@ test('parseRollbackFile and serializeRollbackFile', async (t) => {
       assert.throws(() => parseRollbackFile(text), (error: Error) => error instanceof RollbackFileError && !error.message.includes(marker));
     }
   });
+});
+
+test('guard columns, outcome labels and the applied-rows file round trip', () => {
+  const file: RollbackFile = {
+    version: ROLLBACK_FILE_VERSION,
+    script: 's',
+    kind: 'apply',
+    createdAt: '2033-01-01T00:00:00.000Z',
+    target: 'abcd1234',
+    changes: [{ table: 't', id: 'i', columns: { c: { before: 1, after: 2 } }, guard: { g: 'x' }, outcome: 'replaced' }],
+  };
+  assert.deepStrictEqual(parseRollbackFile(serializeRollbackFile(file)), file);
+  const applied = { version: ROLLBACK_FILE_VERSION as typeof ROLLBACK_FILE_VERSION, applied: ['t:i'], skipped: ['t:j'] };
+  assert.deepStrictEqual(parseAppliedFile(serializeAppliedFile(applied)), applied);
+  for (const text of ['{', '[]', '{"version":1,"applied":[1],"skipped":[]}']) assert.throws(() => parseAppliedFile(text), RollbackFileError);
+  assert.strictEqual(appliedFilePath('dir/a.json'), 'dir/a.applied.json');
 });
 
 test('rollbackFileName', () => {
@@ -86,7 +109,8 @@ test('writeRollbackFileToDisk writes mode 0600, creates the directory, and never
     const target = path.join(root, 'nested', 'dir', 'f.json');
     await writeRollbackFileToDisk(target, 'one');
     assert.strictEqual(fs.readFileSync(target, 'utf8'), 'one');
-    assert.strictEqual(fs.statSync(target).mode & 0o777, 0o600);
+    // Windows has no POSIX modes (the file takes the folder's permissions there).
+    if (process.platform !== 'win32') assert.strictEqual(fs.statSync(target).mode & 0o777, 0o600);
     await assert.rejects(writeRollbackFileToDisk(target, 'two'));
     assert.strictEqual(fs.readFileSync(target, 'utf8'), 'one');
   } finally {

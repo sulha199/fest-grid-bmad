@@ -2,10 +2,12 @@
  * Thin runner for data scripts (Story 0.55). No business logic: it wires the real process
  * environment and a real connection into `runDataScript`.
  *
- * Usage: npx tsx scripts/run-data-script.ts <definition-module> [--dry-run | --apply] [--restore <file>] [--rollback-dir <dir>]
+ * Usage: npx tsx scripts/run-data-script.ts <definition-module> [--dry-run | --apply --expect-plan <fingerprint>]
+ *        [--restore <file> [--all-planned]] [--rollback-dir <dir>]
  * The definition module must export `definition` (or a default export) of type DataScriptDefinition.
  */
 import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import * as schema from '@festgrid/database';
@@ -14,10 +16,17 @@ import { EXIT_REFUSED, runDataScript, type DataScriptDefinition } from '../src/l
 async function main(): Promise<number> {
   const [modulePath, ...rest] = process.argv.slice(2);
   if (!modulePath || modulePath.startsWith('--')) {
-    console.error('Usage: run-data-script.ts <definition-module> [--dry-run | --apply] [--restore <file>] [--rollback-dir <dir>]');
+    console.error('Usage: run-data-script.ts <definition-module> [--dry-run | --apply --expect-plan <fp>] [--restore <file>] [--rollback-dir <dir>]');
     return EXIT_REFUSED;
   }
-  const loaded = (await import(path.resolve(modulePath))) as { definition?: DataScriptDefinition; default?: DataScriptDefinition };
+  // A file URL, not a path: on Windows `import('c:\\...')` is refused by the module loader.
+  let loaded: { definition?: DataScriptDefinition; default?: DataScriptDefinition };
+  try {
+    loaded = await import(pathToFileURL(path.resolve(modulePath)).href);
+  } catch (error) {
+    console.error(`Could not load the definition module: ${error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error'}`);
+    return EXIT_REFUSED;
+  }
   const definition = loaded.definition ?? loaded.default;
   if (!definition) {
     console.error('The definition module must export `definition` or a default export.');
