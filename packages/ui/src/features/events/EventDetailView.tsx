@@ -1,6 +1,7 @@
 import React from 'react';
 import { CalendarDays, CalendarPlus, ExternalLink, Heart, User, DollarSign, MoreVertical, AlertCircle, Instagram, Phone, Link as LinkIcon } from 'lucide-react';
 import { detectPlatformFromUrl } from '@festgrid/domain';
+import { isOnlineOnlyPlace, isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
 import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
 import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventDetailViewCoauthor, EventDetailViewSourcePost, EventDetailViewRelatedEventGroup, EventDetailViewRelatedEvent } from './EventDetailView.types';
 import { EventImage } from './EventImage';
@@ -17,6 +18,27 @@ import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
  * "See all N" link takes over. Not a prop: EXPERIENCE.md §3 fixes this at 5, same as the
  * server-side cap documented in AC6's own text. */
 const RELATED_EVENTS_INLINE_CAP = 5;
+
+/**
+ * Story 11.9 — one location line: the map link for a place, plain text for an online-only location ("Zoom", "Online"). An
+ * online-only location has no place to open on a map, so it renders no link and no icon, and keeps the inherited text colour. The
+ * decision reads the text and its keywords (not a stored resolution), so it also holds for old rows and follows a moderator's edit.
+ *
+ * `ownKeywords` are the keywords that belong to `name`, the same ones the backend decides with; `keywords` are the ones the map
+ * search uses, which may be borrowed from the event. `searchQuery` is built here so an online-only line never pays for it.
+ */
+function LocationLine({
+  name,
+  keywords,
+  ownKeywords,
+}: {
+  name: string;
+  keywords?: readonly string[] | null;
+  ownKeywords?: readonly string[] | null;
+}) {
+  if (isOnlineOnlyPlace(name, ownKeywords)) return <span>{name}</span>;
+  return <LocationLink name={name} searchQuery={buildLocationSearchQuery({ keywords, name })} />;
+}
 
 /**
  * EventDetailView is a reusable, presentation-only component that displays
@@ -95,6 +117,9 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   const menuTriggerRef = React.useRef<HTMLButtonElement>(null);
 
   const [timezoneStates, setTimezoneStates] = React.useState<Record<string, { value: string }>>({})
+
+  // Story 11.19: the stored placeholder ("Location not specified") is not a place: no address line, no map link, like a blank one.
+  const hasEventLocation = !isUnfilledValue(location, [LOCATION_NOT_SPECIFIED]);
 
 
   const handleTriggerClick = React.useCallback(() => {
@@ -576,20 +601,19 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     {schedule.location ? (
                       <address className="not-italic flex items-start gap-2">
                         <span className="sr-only">{labels.locationLabel}:</span>
-                        <LocationLink
+                        <LocationLine
                           name={schedule.location}
-                          searchQuery={buildLocationSearchQuery({
-                            keywords: schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords,
-                            name: schedule.location,
-                          })}
+                          keywords={schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords}
+                          ownKeywords={schedule.locationKeywords}
                         />
                       </address>
-                    ) : location ? (
+                    ) : hasEventLocation ? (
                       <address className="not-italic flex items-start gap-2">
                         <span className="sr-only">{labels.locationLabel}:</span>
-                        <LocationLink
+                        <LocationLine
                           name={location}
-                          searchQuery={buildLocationSearchQuery({ keywords: locationKeywords, name: location })}
+                          keywords={locationKeywords}
+                          ownKeywords={locationKeywords}
                         />
                       </address>
                     ) : null}

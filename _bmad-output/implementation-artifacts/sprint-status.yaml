@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-11-27T00:00:00Z
+last_updated: 2026-11-29T10:15:17Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -371,7 +371,7 @@ development_status:
   # rule, SCIENCE_AND_ENGINEERING (23rd value), golden-corpus re-derivation + live re-run + CC-024 rescrape.
   0-54-amend-event-category-cardinality-and-add-science-and-engineering: done
   # Added 2026-11-27 by bmad-epic-readiness-check for Epic 11 (Gate 3, G3-1): prerequisite of 11.7, 11.11, 11.12, 11.15, 11.16, 11.21.
-  0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps: backlog
+  0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps: in-progress
   epic-0-retrospective: optional
   # added 2026-09-08 via bmad-form-epics (epic-formation-gate.md) formation pass:
   # six improvement epics clustered from open backlog.yaml rows sharing a mechanism.
@@ -2569,7 +2569,7 @@ development_status:
   epic-10-retrospective: optional
   # Epics 11 and 12 added 2026-11-27 from the approved sprint change proposal CC-261124-vjh (planning only, no story file yet).
   # 11.17 is reserved (backlog IDEA-261124-8jo). See epics.md "Epics 11 and 12".
-  epic-11: backlog
+  epic-11: in-progress
   11-1-add-a-prompt-seam-to-the-extraction-request-builder: backlog
   11-2-build-the-replay-release-gate-with-a-fresh-caption-set-per-release: backlog
   11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns: backlog
@@ -2578,7 +2578,7 @@ development_status:
   11-6-extract-prizes-promos-inclusions-free-flag-and-speaker-performers: backlog
   11-7-port-the-highlight-composer-and-store-the-card-highlight-on-every-write-path: backlog
   11-8-merge-location-keywords-tiers-and-core-event-name-into-one-post-extraction-call: backlog
-  11-9-skip-geocoding-for-online-only-locations: backlog
+  11-9-skip-geocoding-for-online-only-locations: done
   11-10-match-new-race-pack-posts-into-the-main-event-through-the-dedup-scoring: backlog
   11-11-backfill-active-events-from-stored-data-layer-1: backlog
   11-12-recompute-display-flags-of-active-events-in-the-scheduled-sweep-and-report-drift: backlog
@@ -2587,7 +2587,7 @@ development_status:
   11-15-backfill-active-events-by-re-reading-captions-in-a-local-session-layer-2: backlog
   11-16-clear-the-wrong-pins-of-active-online-only-schedules: backlog
   11-18z-ratchet-highlight-main-flag-and-display-flag-come-only-from-their-domain-functions: backlog
-  11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it: backlog
+  11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it: done
   11-20-investigate-wrong-city-geocoding-matches-and-add-a-city-check-if-the-cause-supports-it: backlog
   11-21-re-geocode-active-schedules-never-attempted-by-the-current-path: backlog
   11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date: backlog

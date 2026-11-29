@@ -3,13 +3,14 @@ import { socialMediaAccountProfiles } from '@festgrid/database';
 import { eq } from 'drizzle-orm';
 import { Coordinates, LocationDetails, LocationResolution } from '@festgrid/shared-types';
 import { GeminiSchedulePayload } from '@festgrid/domain';
-import { normalizeLocationKeywords } from '@festgrid/domain/events';
+import { isOnlineOnlyPlace, normalizeLocationKeywords } from '@festgrid/domain/events';
 import {
   buildFallbackLocationQueries,
   buildKeywordQueries,
   buildLocationCacheKey,
   planLocationLookups,
   resolveCountryHint,
+  shouldInheritAccountDefaultLocation,
   type CountryHint,
   type GeolocationQuery,
   type LocationLadderStep,
@@ -18,6 +19,7 @@ import { resolveLocation as defaultResolveLocation } from '../geolocation/adapte
 import { GeolocationNotFoundError } from '../geolocation/geoapify-client.js';
 import { createGeocodeSession, GeocodeBudgetExhaustedError, type GeocodeSession } from '../geolocation/geocode-session.js';
 import { loadBackendEnv } from '../../env.js';
+import { resolveDecidingAccount } from './resolve-deciding-account.js';
 
 export let resolveLocationSeam = defaultResolveLocation;
 
@@ -32,6 +34,11 @@ export interface ResolveLocationsOptions {
   session?: GeocodeSession;
   /** Overrides the backend env (tests): the kill switch and the platform default country. */
   config?: { keywordGeocoding: boolean; defaultCountryCode: string | null };
+  /**
+   * The post being built (Story 11.19). With it, the account that decides whether a place-less schedule inherits an account
+   * default location is the post's PUBLISHER, else the `accountId` profile; without it, the `accountId` profile decides.
+   */
+  postId?: string;
 }
 
 interface AddressSource {
@@ -63,12 +70,19 @@ export async function resolveAccountAndLocations(
   resolvedScheduleLocations: Map<number, LocationDetails>;
   /** How each geocoded schedule was resolved (see `LocationResolution`); absent for a schedule that was never looked up. */
   resolvedScheduleResolutions: Map<number, LocationResolution>;
+  /**
+   * The deciding account's stored default location when that account is a confirmed organizer or venue and the default has
+   * coordinates (Story 11.19); undefined otherwise. The event-level location text copies only this, never a plain default.
+   */
+  inheritedDefaultLocation?: LocationDetails;
 }> {
   // 1. Look up profile
   const rows = await db
     .select({
       accountId: socialMediaAccountProfiles.accountId,
-      defaultLocation: socialMediaAccountProfiles.defaultLocation
+      defaultLocation: socialMediaAccountProfiles.defaultLocation,
+      accountType: socialMediaAccountProfiles.accountType,
+      accountTypeStatus: socialMediaAccountProfiles.accountTypeStatus,
     })
     .from(socialMediaAccountProfiles)
     .where(eq(socialMediaAccountProfiles.id, accountId))
@@ -81,6 +95,14 @@ export async function resolveAccountAndLocations(
   const profile = rows[0];
   const sourceSocialMediaAccountId = profile.accountId;
   const defaultLocation = profile.defaultLocation || undefined;
+
+  // Who decides whether a place-less schedule takes an account default (Story 11.19): the post's PUBLISHER, else this profile.
+  // The bias, timezone tier and inference backfill keep reading `defaultLocation` of this profile (Design Decision 4).
+  const decidingAccount = (options?.postId ? await resolveDecidingAccount(options.postId, accountId) : null) ?? profile;
+  const inheritedDefaultLocation =
+    shouldInheritAccountDefaultLocation(decidingAccount) && decidingAccount.defaultLocation?.coordinates
+      ? decidingAccount.defaultLocation
+      : undefined;
 
   const env = options?.config ? undefined : loadBackendEnv();
   const keywordGeocoding = options?.config?.keywordGeocoding ?? env!.keywordGeocodingEnabled;
@@ -101,7 +123,7 @@ export async function resolveAccountAndLocations(
     else failures.set(address, { indices: [index], error });
   };
 
-  // The text is geocoded as one query: the account default's own address, and everything while the kill switch is off.
+  // The text is geocoded as one query while the kill switch is off.
   const resolveText = async (address: string, index: number): Promise<LocationDetails | undefined> => {
     const proximity = defaultLocation?.coordinates;
     try {
@@ -148,13 +170,20 @@ export async function resolveAccountAndLocations(
   for (let i = 0; i < schedules.length; i++) {
     const schedule = schedules[i];
     const ownText = schedule.location?.trim() ?? '';
-    const defaultAddress = defaultLocation ? (defaultLocation.formattedAddress ?? defaultLocation.placeName) : undefined;
 
     let source: AddressSource | undefined;
     if (ownText !== '') {
       source = { text: ownText, keywords: schedule.locationKeywords, countryCode: schedule.locationCountryCode };
     } else if (eventText !== '') {
       source = { text: eventText, keywords: options?.event?.locationKeywords, countryCode: options?.event?.locationCountryCode };
+    }
+
+    // An online-only location (its text, or all of its keywords) names no place: no lookup, no coordinates, never the account
+    // default, with or without the kill switch.
+    if (source && isOnlineOnlyPlace(source.text, source.keywords)) {
+      resolvedScheduleResolutions.set(i, 'online');
+      console.info(`[resolveLocations] schedule=${i} step=online`);
+      continue;
     }
 
     if (source && keywordGeocoding) {
@@ -167,12 +196,21 @@ export async function resolveAccountAndLocations(
       continue;
     }
 
-    // No text of its own, or the kill switch is off: the plain single-address lookup as before keywords existed. Nothing is
-    // recorded about how it was resolved (coordinates from the account default location carry no `location_resolution`).
-    const address = source?.text ?? (defaultAddress && defaultAddress.trim() !== '' ? defaultAddress.trim() : undefined);
-    if (address) {
-      const resolved = await resolveText(address, i);
+    if (source) {
+      // The kill switch is off: the plain single-address lookup as before keywords existed. Nothing is recorded about how it was
+      // resolved.
+      const resolved = await resolveText(source.text, i);
       if (resolved) resolvedScheduleLocations.set(i, resolved);
+      continue;
+    }
+
+    // No text of its own and no event-level text: only a confirmed organizer or venue deciding account lends its stored default
+    // location (as it is: no lookup, no budget, with or without the kill switch). Every other account leaves the schedule
+    // without a pin and without a resolution (Story 11.19).
+    if (inheritedDefaultLocation) {
+      resolvedScheduleLocations.set(i, inheritedDefaultLocation);
+      resolvedScheduleResolutions.set(i, 'account_default');
+      console.info(`[resolveLocations] schedule=${i} step=account_default`);
     }
   }
 
@@ -186,5 +224,6 @@ export async function resolveAccountAndLocations(
     defaultLocation,
     resolvedScheduleLocations,
     resolvedScheduleResolutions,
+    inheritedDefaultLocation,
   };
 }

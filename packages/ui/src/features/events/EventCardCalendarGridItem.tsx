@@ -41,6 +41,7 @@ import {
   formatNearbyBadgeDistance,
 } from './EventCardMediaPrimitives';
 import type { EventCardCalendarGridItemProps } from './EventCardCalendarGridItem.types';
+import { useLocationDisplayText } from './LocationNotSpecifiedLabel';
 
 export function EventCardCalendarGridItem({
   eventName,
@@ -61,6 +62,7 @@ export function EventCardCalendarGridItem({
   repeatBadgeAriaLabel,
   repeatBadgeTooltipVisible,
 }: EventCardCalendarGridItemProps) {
+  const locationText = useLocationDisplayText()(location);
   const defaultLabels = {
     favoriteToggle: 'Toggle favorite',
     ...labels,
@@ -179,7 +181,7 @@ export function EventCardCalendarGridItem({
           )}
           <div className="flex-1 min-w-0 flex flex-col gap-1 justify-center">
             <h3 className="text-sm font-bold">{eventName}</h3>
-            {location && <p className="text-xs text-muted-foreground line-clamp-2">{location}</p>}
+            {locationText && <p className="text-xs text-muted-foreground line-clamp-2">{locationText}</p>}
             {statusBadge}
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0">
@@ -200,7 +202,7 @@ export function EventCardCalendarGridItem({
         {favoriteBadge}
       </div>
       <div className="flex items-center justify-between gap-2">
-        {location && <p className="text-xs text-muted-foreground line-clamp-2 flex-1">{location}</p>}
+        {locationText && <p className="text-xs text-muted-foreground line-clamp-2 flex-1">{locationText}</p>}
         {nearbyBadge}
       </div>
       {statusBadge}

@@ -110,7 +110,7 @@ Both scripts are read-only against `epics.md`/`sprint-status.yaml` — writing t
 | | **mixed** (Claude plan+review, Gemini/Cline act) | **all-claude** (everything on Claude) |
 |---|---|---|
 | **low** | `mixed-low` — haiku-4-5 / gemini-3.5-flash, low reasoning | `all-claude-low` — haiku-4-5 everywhere, low effort |
-| **medium** | `mixed-medium` — sonnet-5 / gemini-3.5-flash, medium (= the active default) | `all-claude-medium` — sonnet-5 everywhere, medium effort |
+| **medium** | `mixed-medium` — sonnet-5 / gemini-3.5-flash, medium (= the active default) | `all-claude-medium` — opus-5-5 for planning, sonnet-5-5 for stories and code |
 | **max** | `mixed-max` — opus-5 / gemini-3.1-pro-preview, max reasoning | `all-claude-max` — opus-5 everywhere, max effort |
 
 Every entry point (`dispatch-ritual.ts`, `run-ritual.ts`, `run-ritual-cline.ts`, `run-act-with-checks.ts`) accepts `--config <preset-name-or-path>` to select one for that invocation, applied before the `--skill` lookup:

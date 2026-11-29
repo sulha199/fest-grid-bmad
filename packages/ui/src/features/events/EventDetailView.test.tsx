@@ -279,6 +279,95 @@ describe('EventDetailView', () => {
     });
   });
 
+  // Story 11.19 (AC8): the stored placeholder is not a place.
+  describe('the "Location not specified" placeholder (Story 11.19, AC8)', () => {
+    const textless = [{ id: 'sched-ph', eventStartDate: '2026-08-11T14:00:00Z', title: 'Afternoon Session' }];
+
+    it('renders no address, no link, no icon and no sr-only label for the placeholder with a text-less schedule', () => {
+      const { container } = render(<EventDetailView {...fullProps} location="Location not specified" schedules={textless} />);
+      expect(container.querySelector('address')).toBeNull();
+      expect(screen.queryByRole('link', { name: /Location not specified/i })).toBeNull();
+      expect(screen.queryByText(/Location not specified/i)).toBeNull();
+      expect(screen.queryByText('Location:')).toBeNull();
+    });
+
+    it('treats a padded placeholder like the placeholder', () => {
+      const { container } = render(<EventDetailView {...fullProps} location="  Location not specified " schedules={textless} />);
+      expect(container.querySelector('address')).toBeNull();
+    });
+
+    it('still renders the schedule line when the schedule has its own text; the event-level one stays hidden', () => {
+      const schedules = [{ ...textless[0], location: 'Gedung Z' }];
+      const { container } = render(<EventDetailView {...fullProps} location="Location not specified" schedules={schedules} />);
+      expect(container.querySelectorAll('address')).toHaveLength(1);
+      expect(screen.getByRole('link', { name: /Gedung Z/i })).toBeInTheDocument();
+      expect(screen.queryByText(/Location not specified/i)).toBeNull();
+    });
+
+    it('a normal event-level place is unchanged', () => {
+      render(<EventDetailView {...fullProps} location="Gedung Y" schedules={textless} />);
+      expect(screen.getByRole('link', { name: /Gedung Y/i })).toBeInTheDocument();
+    });
+
+    it('a blank event-level location is unchanged (no address)', () => {
+      const { container } = render(<EventDetailView {...fullProps} location="" schedules={textless} />);
+      expect(container.querySelector('address')).toBeNull();
+    });
+  });
+
+  // Story 11.9 (AC6): an online-only location is plain text, never a map link.
+  describe('online-only location (Story 11.9, AC6)', () => {
+    const scheduleWith = (location?: string) => [
+      { id: 'sched-online', eventStartDate: '2026-08-11T14:00:00Z', title: 'Online Session', ...(location ? { location } : {}) },
+    ];
+
+    it('renders an online-only schedule location as plain text: no link, no icon, sr-only prefix kept', () => {
+      const { container } = render(<EventDetailView {...fullProps} schedules={scheduleWith('Zoom Meeting')} />);
+      const address = screen.getByText('Zoom Meeting').closest('address')!;
+      expect(address.querySelector('a')).toBeNull();
+      expect(address.querySelector('svg')).toBeNull();
+      expect(address.querySelector('.sr-only')).toHaveTextContent('Location:');
+      expect(address).toHaveTextContent('Location:Zoom Meeting');
+      expect(container.querySelector('a[href*="google.com/maps"]')).toBeNull();
+    });
+
+    it('renders an online-only event-level location as plain text when the schedule has none', () => {
+      render(<EventDetailView {...fullProps} location="Online" schedules={scheduleWith()} />);
+      const address = screen.getByText('Online').closest('address')!;
+      expect(address.querySelector('a')).toBeNull();
+      expect(address.querySelector('svg')).toBeNull();
+    });
+
+    it('keeps the map link for a hybrid text', () => {
+      render(<EventDetailView {...fullProps} schedules={scheduleWith('Online di Hotel X')} />);
+      const link = screen.getByRole('link', { name: /Online di Hotel X/i });
+      expect(link).toHaveAttribute('href', expect.stringContaining('https://www.google.com/maps/search/?api=1&query='));
+      expect(link.querySelectorAll('svg').length).toBe(2);
+    });
+
+    it('does not fall through to a place event-level location when the schedule location is online-only', () => {
+      render(<EventDetailView {...fullProps} location="Gedung Y" schedules={scheduleWith('Instagram Live')} />);
+      expect(screen.getByText('Instagram Live').closest('address')!.querySelector('a')).toBeNull();
+      expect(screen.queryByText('Gedung Y')).not.toBeInTheDocument();
+    });
+
+    it('renders plain text when the keywords of that location are all online-only', () => {
+      const schedules = [{ ...scheduleWith('YouTube Channel Contoh')[0], locationKeywords: ['YouTube'] }];
+      render(<EventDetailView {...fullProps} schedules={schedules} />);
+      expect(screen.getByText('YouTube Channel Contoh').closest('address')!.querySelector('a')).toBeNull();
+    });
+
+    it('keeps the map link for a schedule place when only the event keywords are online-only', () => {
+      render(<EventDetailView {...fullProps} locationKeywords={['Zoom']} schedules={scheduleWith('Gedung Y')} />);
+      expect(screen.getByRole('link', { name: /Gedung Y/i })).toBeInTheDocument();
+    });
+
+    it('leaves a normal place unchanged', () => {
+      render(<EventDetailView {...fullProps} schedules={scheduleWith('Gedung Y')} />);
+      expect(screen.getByRole('link', { name: /Gedung Y/i })).toBeInTheDocument();
+    });
+  });
+
   // Story 1.6f Task 1 (AC1): responsive layout reorder -- jsdom doesn't evaluate
   // @media queries, so assert on the className string containing the expected
   // order-*/lg:order-* tokens rather than a real layout measurement.

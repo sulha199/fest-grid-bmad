@@ -8,6 +8,7 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { PostHogProvider } from '@festgrid/analytics';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale, getTranslations } from 'next-intl/server';
+import { LocationNotSpecifiedProvider } from '@/components/providers/location-not-specified-provider';
 import { routing } from '../../i18n/routing';
 import { ScopedLocaleProvider, SoftDeleteToaster } from '@festgrid/ui';
 import { AppShellWrapper } from '@/components/layout/AppShellWrapper';
@@ -98,12 +99,14 @@ export default async function RootLayout({
                       locale={localeIntlTagMap[locale] ?? locale}
                       timezone={timezoneIntlMap[locale]}
                     >
-                      <JobAnnouncerProvider>
-                        <AppShellWrapper>
-                          {children}
-                          {modal}
-                        </AppShellWrapper>
-                      </JobAnnouncerProvider>
+                      <LocationNotSpecifiedProvider>
+                        <JobAnnouncerProvider>
+                          <AppShellWrapper>
+                            {children}
+                            {modal}
+                          </AppShellWrapper>
+                        </JobAnnouncerProvider>
+                      </LocationNotSpecifiedProvider>
                       <SoftDeleteToaster />
                     </ScopedLocaleProvider>
                   </AuthSessionProvider>

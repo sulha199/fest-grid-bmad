@@ -30,6 +30,7 @@ The owner approved `_bmad-output/planning-artifacts/sprint-change-proposal-2026-
 - **Read the proposal before changing any of:** the extraction prompt or response schema (every change goes through the replay gate of Story 11.2, AD-61); schedule columns; the list query (`Query.events`), sorting and the temporal filter; the highlight and the event card; registration, the CTA bar, prices and outbound links (`/go/`); location geocoding and default-location inheritance.
 - **Ask the owner** before doing anything that contradicts the plan.
 - **Taken:** AD-55 to AD-61 and epic numbers 11 and 12 (11.17 is reserved). Pick the next free numbers for anything else.
+- **Data scripts:** Epic 11 backfills and sweeps use the active-event selector (`buildActiveEventCondition`, `selectActiveEventIds`) and the data-script harness of Story 0.55 (dry run by default, `DATA_SCRIPT_WRITER_DATABASE_URL` for `--apply`, rollback file, update-only).
 - Remove this block when both epics are done.
 
 ## Reference Documents

@@ -10,6 +10,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Heart } from 'lucide-react';
 import { useScopedLocale, useEventTimezone, useHoverFocusTooltip } from '../../hooks';
+import { useLocationDisplayText } from './LocationNotSpecifiedLabel';
 import type { EventCardProps } from './EventCard.types';
 import {
   computeEventCardDateBoxParts,
@@ -203,6 +204,8 @@ export function EventCard({
     return () => observer.disconnect();
   }, []);
 
+  const displayLocationText = useLocationDisplayText();
+  const locationText = displayLocationText(locationName);
   const contextLocale = useScopedLocale();
   // `||` (not `??`) so an accidental empty-string prop also falls through to context/default
   // instead of being passed straight to Intl and throwing.
@@ -561,7 +564,7 @@ export function EventCard({
           <h3 className={`${EVENT_CARD_TITLE_TEXT_SIZE_CLASS} font-semibold leading-tight tracking-tight text-card-foreground line-clamp-2`}>
             {eventName}
           </h3>
-          {locationName && (
+          {locationText && (
             // Pixel-perfect pass (2026-09-27, masonry-default prototype, later extended to VM1
             // prominentPoster=true per user feedback): both masonry states drop the MapPin icon,
             // center the text, and stay a single line (`line-clamp-1`) while still breaking
@@ -569,7 +572,7 @@ export function EventCard({
             // VM2 were briefly divergent here (VM1 kept its icon + left-aligned treatment) --
             // unified to the same rule since the user asked for the identical fix on VM1 too.
             <div className="text-sm text-muted-foreground text-center break-all line-clamp-1">
-              {locationName}
+              {locationText}
             </div>
           )}
         </div>

@@ -662,6 +662,7 @@
     "OTHER": "Other"
   },
   "EventCard": {
+    "locationNotSpecified": "Location not specified",
     "favoriteToggle": "Toggle favorite",
     "tillLabel": "till",
     "statusEnded": "Ended",

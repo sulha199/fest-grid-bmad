@@ -1,5 +1,6 @@
 import { createEvents, EventAttributes, DateArray } from 'ics';
 import { fromZonedTime } from 'date-fns-tz';
+import { isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
 import { IcsEventInput, IcsScheduleInput } from './types';
 
 export * from './types';
@@ -8,7 +9,15 @@ export function buildIcsCalendar(event: IcsEventInput, schedules: IcsScheduleInp
   const events: EventAttributes[] = schedules.map((schedule) => {
     const title = schedule.title ? `${event.eventName}: ${schedule.title}` : event.eventName;
     const description = event.description || undefined;
-    const location = schedule.locationDetails?.formattedAddress || schedule.location || event.location || undefined;
+    // Story 11.19 (AC 11a): the stored "Location not specified" placeholder is not a place,
+    // so it never becomes an ICS LOCATION line.
+    const realLocation = (value: string | null | undefined) =>
+      value && !isUnfilledValue(value, [LOCATION_NOT_SPECIFIED]) ? value : undefined;
+    const location =
+      realLocation(schedule.locationDetails?.formattedAddress) ||
+      realLocation(schedule.location) ||
+      realLocation(event.location) ||
+      undefined;
     const url = event.url || undefined;
     const uid = `${schedule.id}@festdaily.app`;
 

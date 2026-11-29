@@ -68,9 +68,11 @@ export type GeolocationProvider = 'GEOAPIFY';
 /**
  * How a schedule's coordinates were found (slice 2a of the location keywords): `kw1`/`kw2` by the first/second step of the keywords
  * ladder, `fb1`/`fb2` by the code-cleaned text ladder (a text without keywords), `none` when lookups ran and found nothing plausible,
- * `skipped` when they could not run (request budget spent or a geocoder outage). Null in the database = never attempted.
+ * `skipped` when they could not run (request budget spent or a geocoder outage), `online` when the location text is online-only and no
+ * lookup was made (written by Story 11.9), `account_default` when the schedule inherited the account's default location (written by Story 11.19, only for a
+ * CONFIRMED ORGANIZER_VENUE_EVENT deciding account, and only when the schedule and the event have no location text of their own). Null in the database = never attempted.
  */
-export type LocationResolution = 'kw1' | 'kw2' | 'fb1' | 'fb2' | 'none' | 'skipped';
+export type LocationResolution = 'kw1' | 'kw2' | 'fb1' | 'fb2' | 'none' | 'skipped' | 'online' | 'account_default';
 
 export interface LocationDetails {
   coordinates: Coordinates;
