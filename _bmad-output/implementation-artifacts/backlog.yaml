@@ -3410,3 +3410,20 @@ items:
      ref: [packages/domain/src/events/normalize-location-keywords.ts, implementation-artifacts/deferred-work.md],
      touches: [pkg:domain, web:events],
      note: "A list with only online keywords is skipped since 2026-11-29; a mixed list still queries the online word. See deferred-work.md heading 'Deferred from: code review of 11-9-skip-geocoding-for-online-only-locations (2026-11-28)'."}
+
+  # -- 2026-11-29 (slice C1 closure: Stories 11.19 and 0.55) --
+  FIND-261129-cj2:
+    {type: finding, status: backlog, created: 2026-11-29, parent: CC-261124-vjh,
+     impact: internal, effort: s,
+     title: "Four small follow-ups from the review of Story 11.19",
+     ref: [implementation-artifacts/11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it.md, apps/backend/src/lib/ai-processor/resolve-deciding-account.ts],
+     touches: [app:backend, cross:ai-extraction],
+     note: "Source-only wiring test for the stepped path; one extra profile query; event-level default text copied even when all schedules have text; label provider only in [locale]."}
+
+  FIND-261129-fsd:
+    {type: finding, status: backlog, created: 2026-11-29, parent: CC-261124-vjh,
+     impact: user-visible, effort: s,
+     title: "One confirmed organizer account has a default location abroad, so its place-less events are pinned there",
+     ref: [implementation-artifacts/11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it.md],
+     touches: [web:events, cross:process],
+     note: "Seen read-only on 2026-11-29 (19 organizer defaults, 1 abroad). A data fix through the moderator tools; Story 11.19 inherits the stored default as it is."}
