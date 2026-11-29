@@ -7,7 +7,7 @@ baseline_commit: d167c93d71652a65bdf5e31180732d4283664e2b
 
 - Epic: 0
 - Story ID: 0.55
-- Status: done
+- Status: in-progress
 
 <!-- Backlog row: none was edited (the invocation forbade editing backlog.yaml); this story is the new prerequisite named by finding G3-1 of epic-readiness/epic-11-readiness.md. Slice C1 (cloud), branch `claude/slice-c1`, slice PR #275 (do not open another). Stories 11.9 and 11.19 are done on this branch and are not touched. Never commit on master. Pre-Coding Approval Gate: APPROVED 2026-11-29 by the supervising local session under the owner's delegation (see the gate below); the story is implemented and in review. -->
 
@@ -127,6 +127,29 @@ Code review 2026-11-29 of commit a30d093 against baseline d167c93 (`bmad-code-re
 - [x] [Review][Patch] The output-hygiene test misses the database-error path — test (g) provokes a unique violation whose raw message quotes the slug value, and its output lands in `output`, but test (h)'s forbidden list has no slug values. Add the slug values of the fixture rows to the list, so a future change that echoes `error.message` fails. [`apps/backend/src/lib/data-scripts/data-script-harness.test.ts:432`]
 - [x] [Review][Patch] `assertLocalDatabase` treats an empty host (`postgres:///db`) as local, but postgres.js falls back to the `PGHOST` environment variable when the URL has no host, so a remote `PGHOST` would pass the guard. Treat an empty host as local only when `PGHOST` is unset or itself local, and add a test. Also state in the helper's comment that a tunnel to a remote database on `localhost` passes by design (host check only). [`apps/backend/src/lib/test-support/assert-local-database.ts:29`]
 - [x] [Review][Patch] Add three lines to the harness contract in Dev Notes (and the JSDoc): a definition must write only through the executor the harness gives it, never through the module `db` of `src/db/client.ts` (that writes through `DATABASE_URL` and bypasses the credential and rollback copy; the runner imports the definition module before any refusal check, so import-time side effects also run before it); `--rollback-dir` outside `apps/backend/.data-script-rollback/` is not git-ignored; the runner `scripts/run-data-script.ts` has no test (thin, accepted). [story Dev Notes, `apps/backend/scripts/run-data-script.ts:20`]
+
+### Review Findings (layered review, 2026-11-29)
+
+Blind Hunter, Edge Case Hunter and Acceptance Auditor (claude-sonnet-5-5 subagents) on `d167c93d..48c4885f`, code only; triaged by the local session. "Proven" means reproduced on 2026-11-29 on Windows against a temporary local database. All 29 harness tests pass on Windows once the file-mode assertion is skipped.
+
+- [ ] [Review][Decision] Apply computes a new plan, so the rows written are not necessarily the rows the owner reviewed in the dry run (new `now`, new data, new geocoder answers); the "dry-run list and apply list agree" comment only holds inside one process. Options: (a) apply must match the dry run (expected count or plan hash); (b) accept it and correct the comment.
+- [ ] [Review][Patch] HIGH, proven: a write role that is not the owner and has no BYPASSRLS sees 0 rows (migration 0084), the dry run prints `planned: 0` and exits 0; the new doc recommends such a role. Set `row_security = off` in both transactions and state the role requirement. [data-script-harness.ts:255-273, docs/infrastructure/3-database.md]
+- [ ] [Review][Patch] HIGH, proven: the runner does not start on Windows (`import()` of a `c:` path; the message is only "Data script runner failed"). Use `pathToFileURL`, print the import error, smoke-test the runner. [scripts/run-data-script.ts:26,44]
+- [ ] [Review][Patch] HIGH, proven: restore reverts a change the script never made: the rollback file lists every planned row, so a row the apply skipped because someone else had already written the planned value gets the old value back. Record the applied rows after commit and restore only those. [data-script-harness.ts:449-475, 244-253]
+- [ ] [Review][Patch] HIGH: the guard checks only the written columns, so a value computed from another column (a geocode from the location text) is still written after that column changed. Add guard-only columns to `PlannedChange`. [data-script-harness.ts:86-94, 285-295]
+- [ ] [Review][Patch] MEDIUM: `PlannedChange` has no outcome label, which Design Decision 7 included and Story 11.21 needs (counts of replaced, cleared, unchanged, inherited). [data-script-harness.ts:86-94]
+- [ ] [Review][Patch] MEDIUM: neither dry run evaluates the real SQL guard; the restore dry run compares in JavaScript and can disagree with the apply. Select with the same guard condition. [data-script-harness.ts:314-322, 425-440]
+- [ ] [Review][Patch] MEDIUM, proven: `assertLocalDatabase` accepts `postgres://…@db.example.com/db?host=localhost` while the driver connects to `db.example.com`. Do not trust `?host=`. [assert-local-database.ts:23-25]
+- [ ] [Review][Patch] MEDIUM, proven: the rollback file's mode 0600 is not enforced on Windows; two assertions fail there and the harness test file then hangs. Skip the assertion on win32 and document the limit. [data-script-harness.test.ts:257, rollback-file.test.ts]
+- [ ] [Review][Patch] MEDIUM: a jsonb value passed as an already stringified string is encoded again and passes validation. Refuse jsonb values that are not null, an object or an array. [data-script-harness.ts:194-228, 302-312]
+- [ ] [Review][Patch] MEDIUM: nothing shows which database a run targets, so a dry run on a local database and an apply on production look alike. Print a non-secret fingerprint, store it in the rollback file, check it on restore. [data-script-harness.ts:386-398]
+- [ ] [Review][Patch] MEDIUM: a lost COMMIT reply is reported as "nothing was changed" although the server may have committed. Say the outcome is unknown. [data-script-harness.ts:467-483]
+- [ ] [Review][Patch] LOW: restore should replay changes in reverse order (unique rules such as one main schedule). [data-script-harness.ts:243-253]
+- [ ] [Review][Patch] LOW: an update that matches more than one row is counted as skipped and committed; throw instead. [data-script-harness.ts:340-345]
+- [ ] [Review][Patch] LOW: unsupported column types are a deny list; allow only the tested types. [data-script-harness.ts:178-183]
+- [ ] [Review][Patch] LOW: test gaps: `integer` is claimed but untested; the boolean guard test cannot see an overwrite; plain `timestamp`, the 50-id cap and the original end dates in the output-hygiene list are not covered. [data-script-harness.test.ts]
+
+Dismissed (7): SQLSTATE never printed (drizzle 0.30.10 does not wrap errors); a NUL or lone surrogate aborting a batch; a real jsonb scalar changing form (no such column); `updatedAt` bumped on restore; the `.env` loading claim (older than this story); exit 0 when every row is skipped (Design Decision 10 defines the codes; covered by recording skipped ids); one long transaction (fine at the current volumes).
 
 ## Dev Notes
 
