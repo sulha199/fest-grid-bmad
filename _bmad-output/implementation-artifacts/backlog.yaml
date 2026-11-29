@@ -3393,3 +3393,20 @@ items:
      ref: [apps/backend/src/lib/ai-processor/detect-and-blur-faces.ts],
      touches: [app:backend, cross:ai-extraction],
      note: "Not now (owner 2026-11-28): bundle is 20 MB and most memory growth looks native. A new detector needs a face-recall comparison first (privacy)."}
+
+  # -- 2026-11-29 (code review of Story 11.9) --
+  FIND-261129-qrc:
+    {type: finding, status: backlog, created: 2026-11-29, parent: CC-261124-vjh,
+     impact: internal, effort: s,
+     title: "EXPERIENCE.md says a related event's location renders as a map link, but the compact card renders plain text",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [cross:ux, pkg:ui],
+     note: "Older than Story 11.9: the sentence sits in the Related Events paragraph while the map link lives in the event detail's Schedules block."}
+
+  FIND-261129-9ym:
+    {type: finding, status: backlog, created: 2026-11-29, parent: CC-261124-vjh,
+     impact: user-visible, effort: s,
+     title: "An online-sounding keyword mixed with place keywords is still sent to the geocoder",
+     ref: [packages/domain/src/events/normalize-location-keywords.ts, implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain, web:events],
+     note: "GENERIC_KEYWORDS knows fewer online words than ONLINE_WORDS. Since 2026-11-29 a list with ONLY online keywords is skipped (isOnlineOnlyPlace); a mixed list such as 'Instagram Live' plus a city still queries the online word."}

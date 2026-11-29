@@ -2578,7 +2578,7 @@ development_status:
   11-6-extract-prizes-promos-inclusions-free-flag-and-speaker-performers: backlog
   11-7-port-the-highlight-composer-and-store-the-card-highlight-on-every-write-path: backlog
   11-8-merge-location-keywords-tiers-and-core-event-name-into-one-post-extraction-call: backlog
-  11-9-skip-geocoding-for-online-only-locations: in-progress
+  11-9-skip-geocoding-for-online-only-locations: done
   11-10-match-new-race-pack-posts-into-the-main-event-through-the-dedup-scoring: backlog
   11-11-backfill-active-events-from-stored-data-layer-1: backlog
   11-12-recompute-display-flags-of-active-events-in-the-scheduled-sweep-and-report-drift: backlog

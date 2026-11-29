@@ -3,7 +3,7 @@ import { socialMediaAccountProfiles } from '@festgrid/database';
 import { eq } from 'drizzle-orm';
 import { Coordinates, LocationDetails, LocationResolution } from '@festgrid/shared-types';
 import { GeminiSchedulePayload } from '@festgrid/domain';
-import { isOnlineOnlyLocation, normalizeLocationKeywords } from '@festgrid/domain/events';
+import { isOnlineOnlyPlace, normalizeLocationKeywords } from '@festgrid/domain/events';
 import {
   buildFallbackLocationQueries,
   buildKeywordQueries,
@@ -157,8 +157,9 @@ export async function resolveAccountAndLocations(
       source = { text: eventText, keywords: options?.event?.locationKeywords, countryCode: options?.event?.locationCountryCode };
     }
 
-    // An online-only text names no place: no lookup, no coordinates, never the account default, with or without the kill switch.
-    if (source && isOnlineOnlyLocation(source.text)) {
+    // An online-only location (its text, or all of its keywords) names no place: no lookup, no coordinates, never the account
+    // default, with or without the kill switch.
+    if (source && isOnlineOnlyPlace(source.text, source.keywords)) {
       resolvedScheduleResolutions.set(i, 'online');
       console.info(`[resolveLocations] schedule=${i} step=online`);
       continue;

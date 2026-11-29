@@ -315,6 +315,17 @@ describe('EventDetailView', () => {
       expect(screen.queryByText('Gedung Y')).not.toBeInTheDocument();
     });
 
+    it('renders plain text when the keywords of that location are all online-only', () => {
+      const schedules = [{ ...scheduleWith('YouTube Channel Contoh')[0], locationKeywords: ['YouTube'] }];
+      render(<EventDetailView {...fullProps} schedules={schedules} />);
+      expect(screen.getByText('YouTube Channel Contoh').closest('address')!.querySelector('a')).toBeNull();
+    });
+
+    it('keeps the map link for a schedule place when only the event keywords are online-only', () => {
+      render(<EventDetailView {...fullProps} locationKeywords={['Zoom']} schedules={scheduleWith('Gedung Y')} />);
+      expect(screen.getByRole('link', { name: /Gedung Y/i })).toBeInTheDocument();
+    });
+
     it('leaves a normal place unchanged', () => {
       render(<EventDetailView {...fullProps} schedules={scheduleWith('Gedung Y')} />);
       expect(screen.getByRole('link', { name: /Gedung Y/i })).toBeInTheDocument();

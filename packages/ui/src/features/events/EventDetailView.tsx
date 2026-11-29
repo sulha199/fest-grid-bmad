@@ -1,7 +1,7 @@
 import React from 'react';
 import { CalendarDays, CalendarPlus, ExternalLink, Heart, User, DollarSign, MoreVertical, AlertCircle, Instagram, Phone, Link as LinkIcon } from 'lucide-react';
 import { detectPlatformFromUrl } from '@festgrid/domain';
-import { isOnlineOnlyLocation } from '@festgrid/domain/events';
+import { isOnlineOnlyPlace } from '@festgrid/domain/events';
 import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
 import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventDetailViewCoauthor, EventDetailViewSourcePost, EventDetailViewRelatedEventGroup, EventDetailViewRelatedEvent } from './EventDetailView.types';
 import { EventImage } from './EventImage';
@@ -20,15 +20,23 @@ import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
 const RELATED_EVENTS_INLINE_CAP = 5;
 
 /**
- * Story 11.9 — one location line: the map link for a place, plain text for an online-only text ("Zoom", "Online"). An online-only
- * text has no place to open on a map, so it renders no link and no icon, and keeps the inherited text colour. The decision reads the
- * text itself (not a stored resolution), so it also holds for old rows and follows a moderator's edit.
+ * Story 11.9 — one location line: the map link for a place, plain text for an online-only location ("Zoom", "Online"). An
+ * online-only location has no place to open on a map, so it renders no link and no icon, and keeps the inherited text colour. The
+ * decision reads the text and its keywords (not a stored resolution), so it also holds for old rows and follows a moderator's edit.
  *
- * [Review][Patch] `searchQuery` is built here, not by the caller, so an online-only text never pays for
- * `buildLocationSearchQuery`'s work only to discard the result (code review of story 11.9, 2026-11-28).
+ * `ownKeywords` are the keywords that belong to `name`, the same ones the backend decides with; `keywords` are the ones the map
+ * search uses, which may be borrowed from the event. `searchQuery` is built here so an online-only line never pays for it.
  */
-function LocationLine({ name, keywords }: { name: string; keywords?: readonly string[] | null }) {
-  if (isOnlineOnlyLocation(name)) return <span>{name}</span>;
+function LocationLine({
+  name,
+  keywords,
+  ownKeywords,
+}: {
+  name: string;
+  keywords?: readonly string[] | null;
+  ownKeywords?: readonly string[] | null;
+}) {
+  if (isOnlineOnlyPlace(name, ownKeywords)) return <span>{name}</span>;
   return <LocationLink name={name} searchQuery={buildLocationSearchQuery({ keywords, name })} />;
 }
 
@@ -593,6 +601,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                         <LocationLine
                           name={schedule.location}
                           keywords={schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords}
+                          ownKeywords={schedule.locationKeywords}
                         />
                       </address>
                     ) : location ? (
@@ -601,6 +610,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                         <LocationLine
                           name={location}
                           keywords={locationKeywords}
+                          ownKeywords={locationKeywords}
                         />
                       </address>
                     ) : null}

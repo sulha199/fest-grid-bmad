@@ -490,6 +490,42 @@ test('resolveAccountAndLocations integration tests', async (t) => {
     });
   });
 
+  await t.test('a text whose keywords are all online-only is skipped; one place keyword keeps the ladder', async () => {
+    const queries = countingSeam();
+    await withProfile(mockDefaultLocation, async (id) => {
+      const channel = await resolveAccountAndLocations(
+        id,
+        [{ ...placeSchedule('YouTube Channel Contoh'), locationKeywords: ['YouTube'] }],
+        undefined,
+        { config: ID_CONFIG }
+      );
+      assert.strictEqual(queries.length, 0);
+      assert.strictEqual(channel.resolvedScheduleLocations.size, 0);
+      assert.strictEqual(channel.resolvedScheduleResolutions.get(0), 'online');
+
+      const mixed = await resolveAccountAndLocations(
+        id,
+        [{ ...placeSchedule('Studio Contoh'), locationKeywords: ['YouTube', 'Yogyakarta'] }],
+        undefined,
+        { config: ID_CONFIG }
+      );
+      assert.ok(queries.length > 0);
+      assert.ok(mixed.resolvedScheduleLocations.get(0));
+    });
+  });
+
+  await t.test('a schedule with its own place text is not judged by the online keywords of the event', async () => {
+    const queries = countingSeam();
+    await withProfile(null, async (id) => {
+      const result = await resolveAccountAndLocations(id, [placeSchedule('Pasar Porosjayan')], 'Online', {
+        event: { locationKeywords: ['Zoom'] },
+        config: ID_CONFIG,
+      });
+      assert.ok(queries.length > 0);
+      assert.ok(result.resolvedScheduleLocations.get(0));
+    });
+  });
+
   await t.test('an online schedule spends nothing of a shared GeocodeSession', async () => {
     countingSeam();
     const session = createGeocodeSession({ budget: 5 });

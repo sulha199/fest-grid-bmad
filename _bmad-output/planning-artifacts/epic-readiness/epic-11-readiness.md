@@ -77,6 +77,7 @@ Stories 0.52 to 0.54 have no section in `epics.md` (they are standalone, see `sp
 
 **Applied to `epics.md` now:**
 - 11.5 (title rule v2) and 11.16 (clear online-only pins): the POC path is `_bmad-output/poc/registration-extraction/`, not `poc/...`.
+- 11.16 (added 2026-11-29, from the review of 11.9): choose the pins to clear with `isOnlineOnlyPlace(text, keywords)`, not with the text predicate or the POC SQL alone; the SQL misses locations that are online only by their keywords.
 - 11.11 (layer-1 backfill): Depends now includes 11.8, whose tier schema it uses. The story order already had 11.8 first.
 - 11.7, 11.11, 11.12, 11.15, 11.16 and 11.21: Depends now includes Story 0.55.
 

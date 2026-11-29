@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_LOCATION_KEYWORDS, MAX_LOCATION_KEYWORD_LENGTH, isOnlineOnlyLocation, normalizeCountryCode, normalizeLocationKeywords, normalizeLocationText, stripMalformedLocationKeywords } from './normalize-location-keywords.js';
+import { MAX_LOCATION_KEYWORDS, MAX_LOCATION_KEYWORD_LENGTH, isOnlineOnlyLocation, isOnlineOnlyPlace, normalizeCountryCode, normalizeLocationKeywords, normalizeLocationText, stripMalformedLocationKeywords } from './normalize-location-keywords.js';
 
 test('normalizeLocationKeywords keeps a clean list as it is, most specific first', () => {
   assert.deepEqual(normalizeLocationKeywords(['Pasar Porosjayan', 'Gamping', 'Sleman']), ['Pasar Porosjayan', 'Gamping', 'Sleman']);
@@ -158,4 +158,20 @@ test('isOnlineOnlyLocation is false for a hybrid text or a venue name with a pla
 test('isOnlineOnlyLocation is false for a script outside the word list', () => {
   assert.equal(isOnlineOnlyLocation('オンライン'), false);
   assert.equal(isOnlineOnlyLocation('Онлайн'), false);
+});
+
+test('isOnlineOnlyPlace is true for an online-only text, whatever the keywords say', () => {
+  assert.equal(isOnlineOnlyPlace('Zoom Meeting', ['Hotel X']), true);
+  assert.equal(isOnlineOnlyPlace('Online', undefined), true);
+});
+
+test('isOnlineOnlyPlace is true when every keyword is online-only, even if the text looks like a name', () => {
+  assert.equal(isOnlineOnlyPlace('YouTube Channel Contoh', ['YouTube']), true);
+  assert.equal(isOnlineOnlyPlace('Kanal Contoh', ['YouTube', 'Instagram Live']), true);
+});
+
+test('isOnlineOnlyPlace is false without keywords, or when any keyword is not online-only', () => {
+  for (const keywords of [undefined, null, [], ['Hotel X'], ['YouTube', 'Yogyakarta'], ['']]) {
+    assert.equal(isOnlineOnlyPlace('Gedung Y', keywords), false, JSON.stringify(keywords));
+  }
 });

@@ -62,6 +62,16 @@ export function isOnlineOnlyLocation(text: string | null | undefined): boolean {
 }
 
 /**
+ * The rule geocoding and the event detail apply to one location: the text is online-only, or it has keywords and every one of
+ * them is online-only. The second half covers a channel name ("YouTube Channel X" with the keyword "YouTube"), which the text
+ * alone cannot tell from a venue. Pass the keywords that belong to that text, never another text's keywords.
+ */
+export function isOnlineOnlyPlace(text: string | null | undefined, keywords: readonly string[] | null | undefined): boolean {
+  if (isOnlineOnlyLocation(text)) return true;
+  return !!keywords?.length && keywords.every((keyword) => isOnlineOnlyLocation(keyword));
+}
+
+/**
  * "Berbagai lokasi di Kabupaten Sleman", "various locations", "beberapa tempat": a summary of several places, not one place a
  * geocoder or a map search can find. The model wrote exactly this for a flyer with a different place per date.
  */
