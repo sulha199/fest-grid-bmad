@@ -1,12 +1,13 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { eq, inArray, like, sql } from 'drizzle-orm';
-import { json, pgTable, uuid } from 'drizzle-orm/pg-core';
+import { integer, json, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import * as schema from '@festgrid/database';
 import { events, schedules } from '@festgrid/database';
 import { db } from '../../db/client.js';
@@ -24,7 +25,7 @@ import {
   type DataScriptIO,
   type PlannedChange,
 } from './data-script-harness.js';
-import { parseRollbackFile } from './rollback-file.js';
+import { appliedFilePath, parseAppliedFile, parseRollbackFile } from './rollback-file.js';
 
 /**
  * Story 0.55 -- the data-script harness, on the LOCAL database only. Every run uses a synthetic
@@ -49,13 +50,16 @@ type Snapshot = { id: string; title: string | null; eventEndDate: string | null;
 
 test('parseDataScriptArgs and readWriterCredential', async (t) => {
   await t.test('no flag is a dry run; --apply is apply; --restore and --rollback-dir take a value', () => {
-    assert.deepStrictEqual(parseDataScriptArgs([]), { ok: true, mode: 'dry-run', restoreFile: undefined, rollbackDir: undefined });
-    assert.deepStrictEqual(parseDataScriptArgs(['--dry-run']), { ok: true, mode: 'dry-run', restoreFile: undefined, rollbackDir: undefined });
-    assert.deepStrictEqual(parseDataScriptArgs(['--apply', '--restore', 'a.json', '--rollback-dir=out']), { ok: true, mode: 'apply', restoreFile: 'a.json', rollbackDir: 'out' });
+    const defaults = { ok: true, restoreFile: undefined, rollbackDir: undefined, expectPlan: undefined, allPlanned: false };
+    assert.deepStrictEqual(parseDataScriptArgs([]), { ...defaults, mode: 'dry-run' });
+    assert.deepStrictEqual(parseDataScriptArgs(['--dry-run']), { ...defaults, mode: 'dry-run' });
+    assert.deepStrictEqual(parseDataScriptArgs(['--apply', '--restore', 'a.json', '--rollback-dir=out', '--expect-plan', 'abc', '--all-planned']), {
+      ok: true, mode: 'apply', restoreFile: 'a.json', rollbackDir: 'out', expectPlan: 'abc', allPlanned: true,
+    });
   });
 
   await t.test('--apply with --dry-run, an unknown flag, a stray argument and a missing value are usage errors', () => {
-    for (const argv of [['--apply', '--dry-run'], ['--force'], ['stray'], ['--restore'], ['--rollback-dir', '--apply'], ['--apply=yes']]) {
+    for (const argv of [['--apply', '--dry-run'], ['--force'], ['stray'], ['--restore'], ['--rollback-dir', '--apply'], ['--apply=yes'], ['--all-planned'], ['--expect-plan']]) {
       assert.strictEqual(parseDataScriptArgs(argv).ok, false, argv.join(' '));
     }
   });
@@ -141,7 +145,26 @@ test('the data-script harness (local database)', async (t) => {
     connectCalls: string[];
   }
 
-  async function run(argv: string[], opts: { env?: Record<string, string | undefined>; definition?: DataScriptDefinition; rollbackDir?: string; io?: Partial<DataScriptIO>; neverConnect?: boolean } = {}): Promise<RunResult> {
+  interface RunOptions {
+    env?: Record<string, string | undefined>;
+    definition?: DataScriptDefinition;
+    /** What the reviewing dry run uses; set it when `definition` edits rows between plan and apply. */
+    reviewDefinition?: DataScriptDefinition;
+    rollbackDir?: string;
+    io?: Partial<DataScriptIO>;
+    neverConnect?: boolean;
+  }
+
+  /** Like an operator: an `--apply` is preceded by the dry run whose fingerprint it passes on. */
+  async function run(argv: string[], opts: RunOptions = {}): Promise<RunResult> {
+    if (!argv.includes('--apply') || argv.includes('--expect-plan') || argv.includes('--dry-run') || opts.neverConnect) return runOnce(argv, opts);
+    const review = await runOnce(argv.filter((arg) => arg !== '--apply'), { ...opts, definition: opts.reviewDefinition ?? opts.definition });
+    // A review that was refused gives no fingerprint; a made-up one lets the apply reach its own validation.
+    const fingerprint = review.out.find((line) => line.startsWith('Plan fingerprint: '))?.slice('Plan fingerprint: '.length) ?? '000000000000';
+    return runOnce([...argv, '--expect-plan', fingerprint], opts);
+  }
+
+  async function runOnce(argv: string[], opts: RunOptions): Promise<RunResult> {
     const out: string[] = [];
     const err: string[] = [];
     const connectCalls: string[] = [];
@@ -165,8 +188,9 @@ test('the data-script harness (local database)', async (t) => {
     return { code, out, err, connectCalls };
   }
 
+  /** The rollback files only (each apply also leaves an `.applied.json`). */
   function filesIn(dir: string): string[] {
-    return fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
+    return fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => !name.endsWith('.applied.json')).sort() : [];
   }
 
   // (a), (b)
@@ -254,7 +278,8 @@ test('the data-script harness (local database)', async (t) => {
     assert.strictEqual(filesIn(dir).length, 1);
     assert.ok(applied.out.some((line) => line === `Rollback file: ${path.join(dir, applyFileName)}`), 'the path is printed');
     const applyFilePath = path.join(dir, applyFileName);
-    assert.strictEqual(fs.statSync(applyFilePath).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.strictEqual(fs.statSync(applyFilePath).mode & 0o777, 0o600);
+    assert.deepStrictEqual(parseAppliedFile(fs.readFileSync(appliedFilePath(applyFilePath), 'utf8')).applied.sort(), ids.map((id) => `schedules:${id}`));
     const applyFileText = fs.readFileSync(applyFilePath, 'utf8');
     const file = parseRollbackFile(applyFileText);
     assert.strictEqual(file.script, 'test-shift-end-date');
@@ -301,7 +326,7 @@ test('the data-script harness (local database)', async (t) => {
         await db.update(schedules).set({ title: 'EDITED-SINCE-PLAN' }).where(eq(schedules.id, ids[1]));
       },
     });
-    const result = await run(['--apply', '--rollback-dir', dir], { definition });
+    const result = await run(['--apply', '--rollback-dir', dir], { definition, reviewDefinition: makeDefinition() });
     assert.strictEqual(result.code, EXIT_OK);
     assert.ok(result.out.includes('applied: 2'));
     assert.ok(result.out.includes('skipped-changed-since-plan: 1'));
@@ -315,6 +340,7 @@ test('the data-script harness (local database)', async (t) => {
     const [fileName] = filesIn(dir);
     const restoreAll = await run(['--apply', '--restore', path.join(dir, fileName), '--rollback-dir', dir]);
     assert.strictEqual(restoreAll.code, EXIT_OK);
+    assert.ok(restoreAll.out.includes('applied: 2') && restoreAll.out.includes('not-applied-by-that-run: 1'));
     assert.deepStrictEqual(await snapshot(), original);
   });
 
@@ -419,7 +445,7 @@ test('the data-script harness (local database)', async (t) => {
     fs.writeFileSync(damaged, '{ not json');
     assert.strictEqual((await run(['--restore', damaged])).code, EXIT_REFUSED);
     const other = path.join(dir, 'other.json');
-    fs.writeFileSync(other, JSON.stringify({ version: 1, script: 'another-script', kind: 'apply', createdAt: new Date(BASE_TIME).toISOString(), changes: [] }));
+    fs.writeFileSync(other, JSON.stringify({ version: 1, script: 'another-script', kind: 'apply', createdAt: new Date(BASE_TIME).toISOString(), target: 'abcd1234', changes: [] }));
     assert.strictEqual((await run(['--restore', other])).code, EXIT_REFUSED);
   });
 
@@ -486,6 +512,8 @@ test('the data-script harness (local database)', async (t) => {
     { type: 'number (double precision)', column: 'latitude', start: -7.25, next: 12.5, edit: 3.75 },
     { type: 'boolean', column: 'isMainSchedule', start: true, next: false, edit: false },
     { type: 'text array', column: 'performers', start: ['perf-a', 'perf-b'], next: ['perf-c'], edit: ['perf-d', 'perf-e'] },
+    { type: 'enum', column: 'timezoneStatus', start: 'RESOLVED', next: 'NEEDS_CLARIFICATION', edit: null },
+    { type: 'time', column: 'eventStartTime', start: '09:00:00', next: '10:30:00', edit: '11:45:00' },
     { type: 'jsonb (object)', column: 'locationDetails', start: { formattedAddress: `${DETAILS_MARKER} one`, coordinates: { latitude: 1.5, longitude: 2.5 } }, next: { formattedAddress: `${DETAILS_MARKER} two` }, edit: { formattedAddress: `${DETAILS_MARKER} edited` } },
   ];
 
@@ -528,7 +556,7 @@ test('the data-script harness (local database)', async (t) => {
       assert.ok(restored.out.includes('applied: 1'), `${type}: restore`);
       assert.deepStrictEqual(await readColumn(column), start);
 
-      const guarded = await run(['--apply', '--rollback-dir', dir], { definition: columnDefinition(column, next, () => writeColumn(column, edit)) });
+      const guarded = await run(['--apply', '--rollback-dir', dir], { definition: columnDefinition(column, next, () => writeColumn(column, edit)), reviewDefinition: columnDefinition(column, next) });
       assert.strictEqual(guarded.code, EXIT_OK);
       assert.ok(guarded.out.includes('skipped-changed-since-plan: 1') && guarded.out.includes('applied: 0'), `${type}: guard skips the changed row`);
       assert.deepStrictEqual(await readColumn(column), edit, 'the edited value was not overwritten');
@@ -588,7 +616,7 @@ test('the data-script harness (local database)', async (t) => {
     await writeColumn('locationDetails', DETAILS_A);
 
     // the guard skips a row changed between plan and apply
-    const guarded = await run(['--apply', '--rollback-dir', dir], { definition: columnDefinition('locationDetails', DETAILS_B, () => writeColumn('locationDetails', DETAILS_C)) });
+    const guarded = await run(['--apply', '--rollback-dir', dir], { definition: columnDefinition('locationDetails', DETAILS_B, () => writeColumn('locationDetails', DETAILS_C)), reviewDefinition: columnDefinition('locationDetails', DETAILS_B) });
     assert.ok(guarded.out.includes('skipped-changed-since-plan: 1') && guarded.out.includes('applied: 0'));
     assert.deepStrictEqual(await readColumn('locationDetails'), DETAILS_C);
     assert.strictEqual(await storedForm(), 'string');
@@ -625,11 +653,267 @@ test('the data-script harness (local database)', async (t) => {
 
     // the guard skips an object-form row changed between plan and apply
     await writeRealObject(DETAILS_A);
-    const guarded = await run(['--apply', '--rollback-dir', dir], { definition: columnDefinition('locationDetails', DETAILS_B, () => writeRealObject(DETAILS_C)) });
+    const guarded = await run(['--apply', '--rollback-dir', dir], { definition: columnDefinition('locationDetails', DETAILS_B, () => writeRealObject(DETAILS_C)), reviewDefinition: columnDefinition('locationDetails', DETAILS_B) });
     assert.ok(guarded.out.includes('skipped-changed-since-plan: 1') && guarded.out.includes('applied: 0'));
     assert.deepStrictEqual(await readColumn('locationDetails'), DETAILS_C);
     assert.strictEqual(await storedForm(), 'object');
     await writeColumn('locationDetails', null);
+  });
+
+  // Layered review of Story 0.55 (2026-11-29): one test per fix.
+  const endDateOnly = (options: { guard?: boolean; outcome?: string; afterRead?: () => Promise<void> } = {}): DataScriptDefinition => ({
+    name: 'test-review-fixes',
+    tables: { schedules },
+    async plan(executor) {
+      const rows = await executor.select({ id: schedules.id, title: schedules.title, eventEndDate: schedules.eventEndDate }).from(schedules).where(inArray(schedules.id, ids)).orderBy(schedules.id);
+      await options.afterRead?.();
+      return rows.map((row) => ({
+        table: 'schedules',
+        id: row.id,
+        before: { eventEndDate: row.eventEndDate },
+        after: { eventEndDate: NEW_END_DATE },
+        ...(options.guard ? { guard: { title: row.title } } : {}),
+        ...(options.outcome ? { outcome: options.outcome } : {}),
+      }));
+    },
+  });
+  const resetFixtures = async () => {
+    for (const [n, id] of ids.entries()) await db.update(schedules).set({ title: `${BEFORE_CAPTION}-r${n}`, eventEndDate: '2033-04-02' }).where(eq(schedules.id, id));
+  };
+  const fingerprintOf = (result: { out: string[] }) => result.out.find((line) => line.startsWith('Plan fingerprint: '))!.slice('Plan fingerprint: '.length);
+
+  await t.test('apply needs the fingerprint of the reviewed plan, and refuses when the plan changed since', async () => {
+    await resetFixtures();
+    const dir = path.join(tempDir(), 'rollback');
+    const missing = await run(['--apply', '--rollback-dir', dir, '--dry-run'], { neverConnect: true });
+    assert.strictEqual(missing.code, EXIT_REFUSED);
+    const none = await run(['--apply', '--rollback-dir', dir], { neverConnect: true });
+    assert.strictEqual(none.code, EXIT_REFUSED);
+    assert.ok(none.err.join('\n').includes('--expect-plan'));
+
+    const review = await run([], { definition: endDateOnly() });
+    const fingerprint = fingerprintOf(review);
+    assert.strictEqual(fingerprintOf(await run([], { definition: endDateOnly() })), fingerprint, 'the same data gives the same fingerprint');
+    await db.update(schedules).set({ eventEndDate: '2033-04-30' }).where(eq(schedules.id, ids[0]));
+    const stale = await run(['--apply', '--expect-plan', fingerprint, '--rollback-dir', dir], { definition: endDateOnly() });
+    assert.strictEqual(stale.code, EXIT_REFUSED);
+    assert.ok(stale.err.join('\n').includes('not the reviewed one'));
+    assert.ok(!fs.existsSync(dir), 'no file and no write');
+    assert.ok((await snapshot()).slice(1).every((row) => row.eventEndDate === '2033-04-02'));
+    await resetFixtures();
+  });
+
+  await t.test('restore leaves alone a row the apply skipped, even when that row already holds the planned value', async () => {
+    await resetFixtures();
+    const dir = path.join(tempDir(), 'rollback');
+    const someoneElse = () => db.update(schedules).set({ eventEndDate: NEW_END_DATE }).where(eq(schedules.id, ids[0])).then(() => undefined);
+    const applied = await run(['--apply', '--rollback-dir', dir], { definition: endDateOnly({ afterRead: someoneElse }), reviewDefinition: endDateOnly() });
+    assert.ok(applied.out.includes('applied: 2') && applied.out.includes('skipped-changed-since-plan: 1'));
+    const file = path.join(dir, filesIn(dir)[0]);
+    const restored = await run(['--apply', '--restore', file, '--rollback-dir', dir], { definition: endDateOnly() });
+    assert.ok(restored.out.includes('applied: 2') && restored.out.includes('not-applied-by-that-run: 1'));
+    const after = await snapshot();
+    assert.strictEqual(after[0].eventEndDate, NEW_END_DATE, "the other writer's value is kept");
+    assert.ok(after.slice(1).every((row) => row.eventEndDate === '2033-04-02'));
+    await resetFixtures();
+  });
+
+  await t.test('without the applied-rows file a restore is refused unless --all-planned is given', async () => {
+    await resetFixtures();
+    const dir = path.join(tempDir(), 'rollback');
+    assert.strictEqual((await run(['--apply', '--rollback-dir', dir], { definition: endDateOnly() })).code, EXIT_OK);
+    const file = path.join(dir, filesIn(dir)[0]);
+    fs.rmSync(appliedFilePath(file));
+    const refused = await run(['--restore', file], { definition: endDateOnly() });
+    assert.strictEqual(refused.code, EXIT_REFUSED);
+    assert.ok(refused.err.join('\n').includes('--all-planned'));
+    const forced = await run(['--apply', '--restore', file, '--all-planned', '--rollback-dir', dir], { definition: endDateOnly() });
+    assert.ok(forced.out.includes('applied: 3'));
+    assert.ok((await snapshot()).every((row) => row.eventEndDate === '2033-04-02'));
+  });
+
+  await t.test('a restore file made on another database is refused', async () => {
+    await resetFixtures();
+    const dir = path.join(tempDir(), 'rollback');
+    assert.strictEqual((await run(['--apply', '--rollback-dir', dir], { definition: endDateOnly() })).code, EXIT_OK);
+    const file = path.join(dir, filesIn(dir)[0]);
+    const content = JSON.parse(fs.readFileSync(file, 'utf8')) as { target: string };
+    fs.writeFileSync(file, JSON.stringify({ ...content, target: 'ffffffff' }));
+    const refused = await run(['--restore', file], { definition: endDateOnly() });
+    assert.strictEqual(refused.code, EXIT_REFUSED);
+    assert.ok(refused.err.join('\n').includes('different database'));
+    await resetFixtures();
+  });
+
+  await t.test('a guard column that changed since the plan skips the row; guard columns are never written', async () => {
+    await resetFixtures();
+    const dir = path.join(tempDir(), 'rollback');
+    const editInput = () => db.update(schedules).set({ title: 'EDITED-SINCE-PLAN' }).where(eq(schedules.id, ids[1])).then(() => undefined);
+    const result = await run(['--apply', '--rollback-dir', dir], { definition: endDateOnly({ guard: true, afterRead: editInput }), reviewDefinition: endDateOnly({ guard: true }) });
+    assert.ok(result.out.includes('applied: 2') && result.out.includes('skipped-changed-since-plan: 1'));
+    assert.strictEqual((await snapshot())[1].eventEndDate, '2033-04-02', 'the value computed from the old input is not written');
+    const both = await run([], { definition: { name: 'x', tables: { schedules }, plan: async () => [{ table: 'schedules', id: ids[0], before: { title: 'a' }, after: { title: 'b' }, guard: { title: 'a' } }] } });
+    assert.strictEqual(both.code, EXIT_REFUSED);
+    await resetFixtures();
+  });
+
+  await t.test('outcome labels are counted, and a label that is not a short word is refused without being echoed', async () => {
+    await resetFixtures();
+    const dir = path.join(tempDir(), 'rollback');
+    assert.ok((await run([], { definition: endDateOnly({ outcome: 'replaced' }) })).out.includes('planned replaced: 3'));
+    assert.ok((await run(['--apply', '--rollback-dir', dir], { definition: endDateOnly({ outcome: 'replaced' }) })).out.includes('applied replaced: 3'));
+    const bad = await run([], { definition: endDateOnly({ outcome: 'Jalan Contoh No. 1' }) });
+    assert.strictEqual(bad.code, EXIT_REFUSED);
+    assert.ok(![...bad.out, ...bad.err].join('\n').includes('Contoh'));
+    await resetFixtures();
+  });
+
+  await t.test('the dry run reports would-skip for a row its own guard cannot match (spaced double-encoded jsonb)', async () => {
+    await db.execute(sql`update schedules set location_details = to_jsonb(${'{ "formattedAddress": "spaced" }'}::text) where id = ${ids[0]}`);
+    const result = await run([], { definition: columnDefinition('locationDetails', DETAILS_B) });
+    assert.ok(result.out.includes('planned: 0') && result.out.includes('would-skip: 1'));
+    await writeColumn('locationDetails', null);
+  });
+
+  await t.test('a jsonb value that is already a string, or a scalar, is refused', async () => {
+    for (const next of [JSON.stringify(DETAILS_B), 5, true]) {
+      const result = await run([], { definition: columnDefinition('locationDetails', next) });
+      assert.strictEqual(result.code, EXIT_REFUSED);
+      assert.ok(result.err.join('\n').includes('jsonb'));
+    }
+  });
+
+  await t.test('a lost commit reply is reported as an unknown outcome, not as "nothing was changed"', async () => {
+    await resetFixtures();
+    const dir = path.join(tempDir(), 'rollback');
+    const lostReply: DataScriptIO['connect'] = async () => {
+      const client = postgres(LOCAL_URL, { max: 1, prepare: false });
+      const real = drizzle(client, { schema });
+      const wrapped = {
+        transaction: async (work: Parameters<typeof real.transaction>[0], config?: Parameters<typeof real.transaction>[1]) => {
+          const value = await real.transaction(work, config);
+          if (config) throw new Error('connection reset'); // only the write transaction passes a config
+          return value;
+        },
+      };
+      return { db: wrapped as unknown as typeof real, close: () => client.end() };
+    };
+    const result = await run(['--apply', '--rollback-dir', dir], { definition: endDateOnly(), io: { connect: lostReply } });
+    assert.strictEqual(result.code, EXIT_FAILURE);
+    assert.ok(result.err.join('\n').includes('OUTCOME IS UNKNOWN'));
+    assert.ok(!result.err.join('\n').includes('nothing was changed'));
+    await resetFixtures();
+  });
+
+  await t.test('restore replays the changes last first, so a value that moved between rows can come back', async () => {
+    await db.update(schedules).set({ isMainSchedule: false }).where(eq(schedules.eventId, eventId));
+    await db.update(schedules).set({ isMainSchedule: true }).where(eq(schedules.id, ids[0]));
+    const move: DataScriptDefinition = {
+      name: 'test-move-main',
+      tables: { schedules },
+      plan: async () => [
+        { table: 'schedules', id: ids[0], before: { isMainSchedule: true }, after: { isMainSchedule: false } },
+        { table: 'schedules', id: ids[1], before: { isMainSchedule: false }, after: { isMainSchedule: true } },
+      ],
+    };
+    // The review runs before the apply, on the same rows.
+    const dir = path.join(tempDir(), 'rollback');
+    assert.ok((await run(['--apply', '--rollback-dir', dir], { definition: move })).out.includes('applied: 2'));
+    const restored = await run(['--apply', '--restore', path.join(dir, filesIn(dir)[0]), '--rollback-dir', dir], { definition: move });
+    assert.strictEqual(restored.code, EXIT_OK);
+    assert.ok(restored.out.includes('applied: 2'));
+    const [main] = await db.select({ id: schedules.id }).from(schedules).where(sql`${schedules.eventId} = ${eventId} and ${schedules.isMainSchedule}`);
+    assert.strictEqual(main.id, ids[0]);
+  });
+
+  await t.test('integer, uuid and varchar work; plain timestamp is refused; at most 50 ids are printed', async () => {
+    await db.execute(sql`drop table if exists harness_type_probe`);
+    await db.execute(sql`create table harness_type_probe (id uuid primary key, amount integer, ref uuid, label varchar(20), seen_at timestamp)`);
+    try {
+      const probe = pgTable('harness_type_probe', { id: uuid('id').primaryKey(), amount: integer('amount'), ref: uuid('ref'), label: varchar('label', { length: 20 }), seenAt: timestamp('seen_at') });
+      await db.execute(sql`insert into harness_type_probe (id, amount, ref, label) select gen_random_uuid(), 1, '00000000-0000-0000-0000-000000000001', 'old' from generate_series(1, 51)`);
+      const all: DataScriptDefinition = {
+        name: 'test-probe-types',
+        tables: { probe },
+        async plan(executor) {
+          const rows = await executor.select().from(probe).orderBy(probe.id);
+          return rows.map((row) => ({
+            table: 'probe', id: row.id,
+            before: { amount: row.amount, ref: row.ref, label: row.label },
+            after: { amount: 2, ref: '00000000-0000-0000-0000-000000000002', label: 'new' },
+          }));
+        },
+      };
+      const dir = path.join(tempDir(), 'rollback');
+      const applied = await run(['--apply', '--rollback-dir', dir], { definition: all });
+      assert.ok(applied.out.includes('applied: 51'));
+      const idLine = applied.out.find((line) => line.startsWith('applied probe ids'))!;
+      assert.ok(idLine.includes('first 50 of 51'));
+      assert.strictEqual(idLine.split(': ')[1].split(', ').length, 50);
+      const restored = await run(['--apply', '--restore', path.join(dir, filesIn(dir)[0]), '--rollback-dir', dir], { definition: all });
+      assert.ok(restored.out.includes('applied: 51'));
+      const plain = await run([], { definition: { name: 'x', tables: { probe }, plan: async () => [{ table: 'probe', id: ids[0], before: { seenAt: null }, after: { seenAt: new Date(BASE_TIME) } }] } });
+      assert.strictEqual(plain.code, EXIT_REFUSED);
+      assert.ok(plain.err.join('\n').includes('timestamp'));
+    } finally {
+      await db.execute(sql`drop table if exists harness_type_probe`);
+    }
+  });
+
+  await t.test('an update that matches more than one row aborts the whole run', async () => {
+    await db.execute(sql`drop table if exists harness_dupe_probe`);
+    await db.execute(sql`create table harness_dupe_probe (id uuid, label text)`);
+    try {
+      const dupe = pgTable('harness_dupe_probe', { id: uuid('id'), label: text('label') });
+      const rowId = '00000000-0000-0000-0000-00000000000a';
+      await db.execute(sql`insert into harness_dupe_probe values (${rowId}, 'old'), (${rowId}, 'old')`);
+      const definition: DataScriptDefinition = { name: 'test-dupe', tables: { dupe }, plan: async () => [{ table: 'dupe', id: rowId, before: { label: 'old' }, after: { label: 'new' } }] };
+      const dir = path.join(tempDir(), 'rollback');
+      const result = await run(['--apply', '--rollback-dir', dir], { definition });
+      assert.strictEqual(result.code, EXIT_FAILURE);
+      assert.ok(result.err.join('\n').includes('more than one row'));
+      const left = await db.execute(sql`select count(*)::int as n from harness_dupe_probe where label = 'old'`);
+      assert.strictEqual((left[0] as { n: number }).n, 2, 'nothing was committed');
+    } finally {
+      await db.execute(sql`drop table if exists harness_dupe_probe`);
+    }
+  });
+
+  await t.test('a role that row level security would filter gets an error, not an empty plan', async () => {
+    const role = `harness_rls_probe_${process.pid}`;
+    await db.execute(sql.raw(`create role ${role}`));
+    try {
+      await db.execute(sql.raw(`grant usage on schema public to ${role}`));
+      await db.execute(sql.raw(`grant select, update on all tables in schema public to ${role}`));
+      const asRole: DataScriptIO['connect'] = async () => {
+        const client = postgres(LOCAL_URL, { max: 1, prepare: false });
+        await client.unsafe(`set role ${role}`);
+        return { db: drizzle(client, { schema }), close: () => client.end() };
+      };
+      const result = await run([], { definition: endDateOnly(), io: { connect: asRole } });
+      assert.strictEqual(result.code, EXIT_FAILURE);
+      assert.ok(result.err.join('\n').includes('BYPASSRLS'));
+      assert.ok(!result.out.some((line) => line.startsWith('planned')));
+    } finally {
+      await db.execute(sql.raw(`drop owned by ${role}`));
+      await db.execute(sql.raw(`drop role ${role}`));
+    }
+  });
+
+  await t.test('the runner loads a definition module by path (also on Windows) and says why one cannot load', async () => {
+    const dir = tempDir();
+    const module = path.join(dir, 'definition.mjs');
+    fs.writeFileSync(module, "export const definition = { name: 'runner-smoke', tables: {}, plan: async () => [] };\n");
+    const runner = path.resolve(process.cwd(), 'scripts', 'run-data-script.ts');
+    const spawn = (target: string) =>
+      spawnSync(process.execPath, [require.resolve('tsx/cli'), runner, target], { encoding: 'utf8', env: { ...process.env, DATABASE_URL: LOCAL_URL }, timeout: 120_000 });
+    const ok = spawn(module);
+    assert.strictEqual(ok.status, 0, ok.stderr);
+    assert.ok(ok.stdout.includes('DRY RUN: nothing was written (runner-smoke)'));
+    const missing = spawn(path.join(dir, 'nope.mjs'));
+    assert.strictEqual(missing.status, EXIT_REFUSED);
+    assert.ok(missing.stderr.includes('Could not load the definition module'));
+    await resetFixtures();
   });
 
   // (h)
@@ -643,7 +927,7 @@ test('the data-script harness (local database)', async (t) => {
     // The slug values are in the list because test (g) provokes a unique violation whose raw database message quotes them.
     const slugs = (await snapshot()).map((row) => row.slug);
     assert.ok(slugs.length === 3 && slugs.every((slug) => slug.length > 0));
-    for (const secret of [BEFORE_CAPTION, AFTER_CAPTION, 'EDITED-SINCE-PLAN', 'EDITED-AFTER-APPLY', NEW_END_DATE, DETAILS_MARKER, READ_MARKER, WRITER_MARKER, LOCAL_URL, ...slugs]) {
+    for (const secret of [BEFORE_CAPTION, AFTER_CAPTION, 'EDITED-SINCE-PLAN', 'EDITED-AFTER-APPLY', NEW_END_DATE, '2033-04-01', '2033-04-02', DETAILS_MARKER, READ_MARKER, WRITER_MARKER, LOCAL_URL, ...slugs]) {
       assert.ok(!all.includes(secret), 'a value or connection string leaked into the output');
     }
     // put the fixture back

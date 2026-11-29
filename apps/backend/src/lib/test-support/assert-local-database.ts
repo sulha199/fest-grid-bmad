@@ -20,9 +20,9 @@ export function isLocalDatabaseUrl(connectionString: string | undefined, pgHost?
     return false;
   }
   if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') return false;
-  // `?host=/var/run/postgresql` selects a socket directory whatever the authority says.
-  const hostParam = url.searchParams.get('host');
-  if (hostParam !== null) return hostParam.startsWith('/') || LOOPBACK_HOSTS.has(hostParam.toLowerCase());
+  // postgres.js ignores a `?host=` parameter and connects to the authority (or `PGHOST`), so a URL carrying one could
+  // look local and be remote. Refuse it.
+  if (url.searchParams.has('host')) return false;
   let host = url.hostname.toLowerCase();
   try {
     host = decodeURIComponent(host);

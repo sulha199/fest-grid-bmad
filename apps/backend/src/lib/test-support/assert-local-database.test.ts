@@ -8,7 +8,6 @@ test('isLocalDatabaseUrl accepts loopback hosts and unix sockets', () => {
     'postgresql://u:p@127.0.0.1/db',
     'postgres://u:p@[::1]:5432/db',
     'postgres://u:p@LOCALHOST/db',
-    'postgres:///db?host=/var/run/postgresql',
     'postgres://u:p@%2Fvar%2Frun%2Fpostgresql/db',
   ]) {
     assert.strictEqual(isLocalDatabaseUrl(url), true, url.replace(/:[^:@/]*@/, ':***@'));
@@ -23,6 +22,10 @@ test('isLocalDatabaseUrl refuses remote hosts, look-alikes, other schemes and ga
     'postgres://u:p@127.0.0.1.example.com/db',
     'postgres://localhost:p@db.example.com/db',
     'postgres://u:p@db.example.com/db?host=db.example.com',
+    // postgres.js ignores `?host=` and connects to the authority or PGHOST, so any URL carrying it is refused.
+    'postgres://u:p@db.example.com/db?host=localhost',
+    'postgres:///db?host=/var/run/postgresql',
+    'postgres://u:p@localhost/db?host=localhost',
     'http://localhost/db',
     'not a url',
     '',

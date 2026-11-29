@@ -1,7 +1,7 @@
 /**
  * Story 0.55 (Design Decision 6 and 7) -- the rollback copy of a data script: a versioned JSON file,
  * written (mode 0600, fsynced) before the first update, holding for each changed row its table, id and
- * the before and after values of the changed columns, and nothing else. The file can hold real event
+ * the before and after values of the changed columns (plus its guard columns and outcome label). The file can hold real event
  * values, so it is git-ignored by default and its contents are never printed.
  *
  * Values must be JSON-safe: null, booleans, finite numbers, strings, arrays and plain objects of those,
@@ -24,6 +24,9 @@ export interface RollbackChange {
   table: string;
   id: string;
   columns: Record<string, RollbackColumnChange>;
+  /** Columns the new value was computed from: checked, never written. */
+  guard?: Record<string, EncodedValue>;
+  outcome?: string;
 }
 
 export interface RollbackFile {
@@ -31,7 +34,16 @@ export interface RollbackFile {
   script: string;
   kind: 'apply' | 'restore';
   createdAt: string;
+  /** Hash of the database the file was made on; a restore refuses another one. */
+  target: string;
   changes: RollbackChange[];
+}
+
+/** Written after the commit: which planned rows (`table:id`) were updated, and which were skipped. */
+export interface AppliedFile {
+  version: typeof ROLLBACK_FILE_VERSION;
+  applied: string[];
+  skipped: string[];
 }
 
 export class RollbackFileError extends Error {}
@@ -97,6 +109,7 @@ export function parseRollbackFile(text: string): RollbackFile {
   if (typeof raw.script !== 'string' || raw.script === '') throw new RollbackFileError('the rollback file has no script name');
   if (raw.kind !== 'apply' && raw.kind !== 'restore') throw new RollbackFileError('the rollback file has an unknown kind');
   if (typeof raw.createdAt !== 'string') throw new RollbackFileError('the rollback file has no creation time');
+  if (typeof raw.target !== 'string' || raw.target === '') throw new RollbackFileError('the rollback file does not name its database');
   if (!Array.isArray(raw.changes)) throw new RollbackFileError('the rollback file has no changes list');
   const changes: RollbackChange[] = raw.changes.map((entry: unknown, index: number) => {
     if (!isRecord(entry) || typeof entry.table !== 'string' || typeof entry.id !== 'string' || !isRecord(entry.columns)) {
@@ -110,9 +123,39 @@ export function parseRollbackFile(text: string): RollbackFile {
       columns[column] = { before: change.before as EncodedValue, after: change.after as EncodedValue };
     }
     if (Object.keys(columns).length === 0) throw new RollbackFileError(`change #${index + 1} has no columns`);
-    return { table: entry.table, id: entry.id, columns };
+    if (entry.guard !== undefined && !isRecord(entry.guard)) throw new RollbackFileError(`change #${index + 1} has a malformed guard`);
+    if (entry.outcome !== undefined && typeof entry.outcome !== 'string') throw new RollbackFileError(`change #${index + 1} has a malformed outcome`);
+    return {
+      table: entry.table,
+      id: entry.id,
+      columns,
+      ...(entry.guard !== undefined ? { guard: entry.guard as Record<string, EncodedValue> } : {}),
+      ...(entry.outcome !== undefined ? { outcome: entry.outcome } : {}),
+    };
   });
-  return { version: ROLLBACK_FILE_VERSION, script: raw.script, kind: raw.kind, createdAt: raw.createdAt, changes };
+  return { version: ROLLBACK_FILE_VERSION, script: raw.script, kind: raw.kind, createdAt: raw.createdAt, target: raw.target, changes };
+}
+
+export function appliedFilePath(rollbackFilePath: string): string {
+  return `${rollbackFilePath.replace(/\.json$/, '')}.applied.json`;
+}
+
+export function serializeAppliedFile(file: AppliedFile): string {
+  return `${JSON.stringify(file, null, 2)}\n`;
+}
+
+export function parseAppliedFile(text: string): AppliedFile {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new RollbackFileError('the applied-rows file is not valid JSON');
+  }
+  const isList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string');
+  if (!isRecord(raw) || raw.version !== ROLLBACK_FILE_VERSION || !isList(raw.applied) || !isList(raw.skipped)) {
+    throw new RollbackFileError('the applied-rows file is malformed');
+  }
+  return { version: ROLLBACK_FILE_VERSION, applied: raw.applied, skipped: raw.skipped };
 }
 
 export function serializeRollbackFile(file: RollbackFile): string {
@@ -131,7 +174,8 @@ export type RollbackSink = (filePath: string, contents: string) => Promise<void>
 /**
  * The default sink: creates the directory (0700), writes the file exclusively (`wx`, so an existing
  * file, such as the one a restore reads, is never overwritten) with mode 0600, fsyncs, closes. A
- * partial file is removed when the write fails.
+ * partial file is removed when the write fails. Windows has no POSIX modes: there the file gets the folder's
+ * permissions, so keep the rollback folder in a place only the operator can read.
  */
 export const writeRollbackFileToDisk: RollbackSink = async (filePath, contents) => {
   await fs.promises.mkdir(path.dirname(filePath), { recursive: true, mode: 0o700 });
