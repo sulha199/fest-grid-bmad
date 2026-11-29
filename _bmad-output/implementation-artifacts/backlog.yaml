@@ -3421,9 +3421,9 @@ items:
      note: "Source-only wiring test for the stepped path; one extra profile query; event-level default text copied even when all schedules have text; label provider only in [locale]."}
 
   FIND-261129-fsd:
-    {type: finding, status: backlog, created: 2026-11-29, parent: CC-261124-vjh,
+    {type: finding, status: done, created: 2026-11-29, parent: CC-261124-vjh,
      impact: user-visible, effort: s,
      title: "One confirmed organizer account has a default location abroad, so its place-less events are pinned there",
      ref: [implementation-artifacts/11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it.md],
      touches: [web:events, cross:process],
-     note: "Seen read-only on 2026-11-29 (19 organizer defaults, 1 abroad). A data fix through the moderator tools; Story 11.19 inherits the stored default as it is."}
+     note: "Fixed 2026-11-29 on production with the owner's approval: default set to city-level Yogyakarta, the open AI request superseded, one MODERATOR audit row. 5 old pins left."}
