@@ -3400,8 +3400,8 @@ items:
      impact: internal, effort: s,
      title: "EXPERIENCE.md says a related event's location renders as a map link, but the compact card renders plain text",
      ref: [implementation-artifacts/deferred-work.md],
-     touches: [cross:ux, pkg:ui],
-     note: "Older than Story 11.9: the sentence sits in the Related Events paragraph while the map link lives in the event detail's Schedules block."}
+     touches: [cross:ux-tokens, pkg:ui],
+     note: "Older than 11.9: the map link lives in the Schedules block, not in Related Events. See deferred-work.md heading 'Deferred from: code review of 11-9-skip-geocoding-for-online-only-locations (2026-11-28)'."}
 
   FIND-261129-9ym:
     {type: finding, status: backlog, created: 2026-11-29, parent: CC-261124-vjh,
@@ -3409,4 +3409,4 @@ items:
      title: "An online-sounding keyword mixed with place keywords is still sent to the geocoder",
      ref: [packages/domain/src/events/normalize-location-keywords.ts, implementation-artifacts/deferred-work.md],
      touches: [pkg:domain, web:events],
-     note: "GENERIC_KEYWORDS knows fewer online words than ONLINE_WORDS. Since 2026-11-29 a list with ONLY online keywords is skipped (isOnlineOnlyPlace); a mixed list such as 'Instagram Live' plus a city still queries the online word."}
+     note: "A list with only online keywords is skipped since 2026-11-29; a mixed list still queries the online word. See deferred-work.md heading 'Deferred from: code review of 11-9-skip-geocoding-for-online-only-locations (2026-11-28)'."}
