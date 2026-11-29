@@ -5,9 +5,9 @@
  * script the same behaviour:
  *
  *  - DRY RUN is the default (no flag, or `--dry-run`). The plan runs in a read-only transaction, so
- *    the database itself refuses a write. It prints counts and ids, the target database and a PLAN
- *    FINGERPRINT, checks every planned row against the same guard the apply uses, and writes nothing.
- *    It reads only `DATABASE_URL` (which may be a read-only role).
+ *    the database itself refuses a write. It prints counts and ids, the target database (a hash of its name and
+ *    oid, never of the network address) and a PLAN FINGERPRINT (which also covers the order of the changes), checks every planned row against the same guard the apply uses, and writes nothing.
+ *    It reads only `DATABASE_URL`, a role that can read the tables: with `BYPASSRLS` (see below), read-only is fine.
  *  - `--apply` needs the writer credential, `DATA_SCRIPT_WRITER_DATABASE_URL`, and
  *    `--expect-plan <fingerprint>` from the dry run that was reviewed. Without either the run is
  *    refused (exit 2) before any connection is opened. The plan is computed again and the run is
@@ -154,11 +154,15 @@ export function parseDataScriptArgs(argv: string[]): ParsedArgs {
   let restoreFile: string | undefined;
   let rollbackDir: string | undefined;
   let expectPlan: string | undefined;
+  const seen = new Set<string>();
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const eqIndex = arg.startsWith('--') ? arg.indexOf('=') : -1;
     const flag = eqIndex >= 0 ? arg.slice(0, eqIndex) : arg;
     const inline = eqIndex >= 0 ? arg.slice(eqIndex + 1) : undefined;
+    // A flag given twice is a typo or a paste error; the last one winning silently could pick another file or directory.
+    if (arg.startsWith('--') && seen.has(flag)) return { ok: false, error: `${flag} was given twice` };
+    seen.add(flag);
     if (flag === '--apply' && inline === undefined) apply = true;
     else if (flag === '--dry-run' && inline === undefined) dryRun = true;
     else if (flag === '--all-planned' && inline === undefined) allPlanned = true;
@@ -173,6 +177,7 @@ export function parseDataScriptArgs(argv: string[]): ParsedArgs {
     }
   }
   if (apply && dryRun) return { ok: false, error: '--apply and --dry-run cannot be used together' };
+  if (expectPlan !== undefined && !apply) return { ok: false, error: '--expect-plan only works with --apply' };
   if (allPlanned && restoreFile === undefined) return { ok: false, error: '--all-planned only works with --restore' };
   return { ok: true, mode: apply ? 'apply' : 'dry-run', restoreFile, rollbackDir, expectPlan, allPlanned };
 }
@@ -194,6 +199,7 @@ interface PreparedChange {
 }
 
 class HarnessUsageError extends Error {}
+class AmbiguousRowError extends Error {}
 
 function columnsOf(tableDef: PgTable): Record<string, PgColumn> {
   return getTableColumns(tableDef) as Record<string, PgColumn>;
@@ -205,7 +211,7 @@ function isJsonb(column: PgColumn): boolean {
 
 function isSupportedType(column: PgColumn): boolean {
   const sqlType = column.getSQLType();
-  return SUPPORTED_SQL_TYPES.has(sqlType) || sqlType.startsWith('varchar') || column.columnType === 'PgEnumColumn';
+  return SUPPORTED_SQL_TYPES.has(sqlType) || (sqlType.startsWith('varchar') && !sqlType.endsWith('[]')) || column.columnType === 'PgEnumColumn';
 }
 
 /** Checks one column and value of a planned change; throws with the column name, never the value. */
@@ -304,21 +310,22 @@ function changesFromRollbackFile(definition: DataScriptDefinition, file: Rollbac
   return prepareChanges(definition, planned).changes;
 }
 
-/** Which database a transaction is on, from the server itself (not the connection string). Hashed before printing. */
+/** Which database a transaction is on, from the server itself (not the connection string or the network path). Hashed before printing. */
 async function readTarget(executor: DbExecutor): Promise<{ hash: string; database: string }> {
   const rows = await executor.execute(
-    sql`select current_database() as database, coalesce(host(inet_server_addr()), 'local') as address, coalesce(inet_server_port(), 0) as port`
+    sql`select current_database() as database, (select oid::text from pg_database where datname = current_database()) as oid`
   );
-  const row = rows[0] as { database: string; address: string; port: number };
-  const hash = createHash('sha256').update(`${row.database}|${row.address}|${row.port}`).digest('hex').slice(0, 8);
+  // The name and the oid of the database, not the server address or port: a unix socket, a TCP address, a pooler and a
+  // replica reach the same database by different addresses, and the dry run and the apply may use different URLs.
+  const row = rows[0] as { database: string; oid: string };
+  const hash = createHash('sha256').update(`${row.database}|${row.oid}`).digest('hex').slice(0, 8);
   return { hash, database: row.database };
 }
 
 /** One short value that stands for "these rows, these values, this database". */
 function planFingerprint(script: string, kind: RollbackFile['kind'], target: string, changes: PreparedChange[]): string {
-  const rows = toRollbackChanges(changes)
-    .map((change) => canonicalize(change as unknown as EncodedValue))
-    .sort();
+  // In plan order, not sorted: the apply and the restore run in this order, so the reviewed order is part of the plan.
+  const rows = toRollbackChanges(changes).map((change) => canonicalize(change as unknown as EncodedValue));
   return createHash('sha256').update(JSON.stringify([script, kind, target, rows])).digest('hex').slice(0, 12);
 }
 
@@ -388,6 +395,8 @@ async function matchingRows(executor: DbExecutor, changes: PreparedChange[]): Pr
   const flags: boolean[] = [];
   for (const change of changes) {
     const rows = await executor.select({ id: columnsOf(change.tableDef).id }).from(change.tableDef).where(guardCondition(change));
+    // Like the apply: a non-unique id aborts instead of reading as a skip.
+    if (rows.length > 1) throw new AmbiguousRowError(`the id of a row in "${change.table}" matches more than one row`);
     flags.push(rows.length === 1);
   }
   return flags;
@@ -397,8 +406,6 @@ interface ApplyResult {
   applied: PreparedChange[];
   skipped: PreparedChange[];
 }
-
-class AmbiguousRowError extends Error {}
 
 /** Guarded updates in the given transaction: applied or skipped-changed-since-plan per row. */
 async function applyChanges(executor: DbExecutor, changes: PreparedChange[]): Promise<ApplyResult> {
@@ -504,12 +511,19 @@ export async function runDataScript(definition: DataScriptDefinition, io: DataSc
         let text: string;
         try {
           text = await readFile(appliedFilePath(restoreFile));
-        } catch {
+        } catch (error) {
+          if (errorCode(error) !== 'ENOENT') {
+            throw new HarnessUsageError('the applied-rows file next to the rollback file could not be read; fix that (permissions, a directory in its place) and run again');
+          }
           throw new HarnessUsageError(
             'there is no applied-rows file next to the rollback file, so it is not known which rows that run changed. Check the rows, then use --all-planned to restore every planned row'
           );
         }
-        only = new Set(parseAppliedFile(text).applied);
+        const appliedFile = parseAppliedFile(text);
+        if (appliedFile.script !== file.script || appliedFile.target !== file.target || appliedFile.createdAt !== file.createdAt) {
+          throw new HarnessUsageError('the applied-rows file belongs to another run than this rollback file (renamed or copied files?)');
+        }
+        only = new Set(appliedFile.applied);
       }
       source = { file, only };
     }
@@ -517,14 +531,18 @@ export async function runDataScript(definition: DataScriptDefinition, io: DataSc
     connection = await io.connect(connectionString);
     const database = connection.db;
 
-    const { changes, unchanged, target } = await runReadOnly(database, async (executor) => {
+    // One snapshot for the plan and, in a dry run, for the check of every row against the real guard, so the printed
+    // counts and the fingerprint describe the same moment.
+    const { changes, unchanged, target, matching } = await runReadOnly(database, async (executor) => {
       const where = await readTarget(executor);
+      let prepared: { changes: PreparedChange[]; unchanged: number };
       if (source) {
         if (source.file.target !== where.hash) throw new HarnessUsageError('the rollback file was made on a different database');
-        return { changes: changesFromRollbackFile(definition, source.file, source.only), unchanged: 0, target: where };
+        prepared = { changes: changesFromRollbackFile(definition, source.file, source.only), unchanged: 0 };
+      } else {
+        prepared = prepareChanges(definition, await definition.plan(executor, { now }));
       }
-      const prepared = prepareChanges(definition, await definition.plan(executor, { now }));
-      return { ...prepared, target: where };
+      return { ...prepared, target: where, matching: apply ? [] : await matchingRows(executor, prepared.changes) };
     });
 
     const fingerprint = planFingerprint(definition.name, kind, target.hash, changes);
@@ -536,7 +554,6 @@ export async function runDataScript(definition: DataScriptDefinition, io: DataSc
     }
 
     if (!apply) {
-      const matching = await runReadOnly(database, (executor) => matchingRows(executor, changes));
       const matched = changes.filter((_, i) => matching[i]);
       const missed = changes.filter((_, i) => !matching[i]);
       printCounts(io, { planned: matched.length, 'would-skip': missed.length, ...extra });
@@ -607,7 +624,7 @@ export async function runDataScript(definition: DataScriptDefinition, io: DataSc
     try {
       await writeFile(
         appliedPath,
-        serializeAppliedFile({ version: ROLLBACK_FILE_VERSION, applied: result.applied.map(refOf), skipped: result.skipped.map(refOf) })
+        serializeAppliedFile({ version: ROLLBACK_FILE_VERSION, script: definition.name, target: target.hash, createdAt: file.createdAt, applied: result.applied.map(refOf), skipped: result.skipped.map(refOf) })
       );
     } catch (error) {
       io.error(`The changes are committed, but the applied-rows file could not be written (${safeErrorSummary(error)}). Every applied row follows.`);
@@ -621,7 +638,7 @@ export async function runDataScript(definition: DataScriptDefinition, io: DataSc
       io.error(`Refused: ${error.message}. Nothing was changed.`);
       return EXIT_REFUSED;
     }
-    io.error(`Failed: ${safeErrorSummary(error)}. ${apply ? 'No change was committed.' : 'Nothing was written.'}`);
+    io.error(`Failed: ${error instanceof AmbiguousRowError ? error.message : safeErrorSummary(error)}. ${apply ? 'No change was committed.' : 'Nothing was written.'}`);
     return EXIT_FAILURE;
   } finally {
     await connection?.close().catch(() => undefined);

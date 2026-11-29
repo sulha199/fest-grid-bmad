@@ -24,12 +24,14 @@ async function main(): Promise<number> {
   try {
     loaded = await import(pathToFileURL(path.resolve(modulePath)).href);
   } catch (error) {
-    console.error(`Could not load the definition module: ${error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error'}`);
+    // The class only: an import-time error text written by a script can quote a value or a connection string.
+    console.error(`Could not load the definition module (${error instanceof Error ? error.name : 'unknown error'}).`);
     return EXIT_REFUSED;
   }
-  const definition = loaded.definition ?? loaded.default;
-  if (!definition) {
-    console.error('The definition module must export `definition` or a default export.');
+  const candidate = loaded.definition ?? loaded.default;
+  const definition = candidate && typeof candidate === 'object' && 'definition' in candidate ? (candidate as { definition: DataScriptDefinition }).definition : candidate;
+  if (!definition || typeof definition.name !== 'string' || definition.name === '' || typeof definition.plan !== 'function' || typeof definition.tables !== 'object' || definition.tables === null) {
+    console.error('The definition module must export `definition` (or a default export) with a name, tables and a plan function.');
     return EXIT_REFUSED;
   }
   return runDataScript(definition, {
