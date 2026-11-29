@@ -6,7 +6,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { db } from '../db/client.js';
 import { users, userLocations } from '@festgrid/database';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { registerGeolocationCacheCleanup } from '../lib/test-support/geolocation-cache-cleanup.js';
 
 // Read all required schema fragments dynamically from the schema directory
@@ -81,14 +82,22 @@ test('user locations resolvers integration', async (t) => {
     fetchMock.mock.resetCalls();
   });
 
-  await t.test('setup - get test users and clear existing data', async () => {
-    const seededUsers = await db.select().from(users).limit(2);
-    assert.ok(seededUsers.length >= 2, 'Should have at least 2 users for cross-user tests');
-    testUser = seededUsers[0];
-    anotherUser = seededUsers[1];
+  // This file owns its two users. Borrowing "the first two users" (an unordered `limit(2)`) deleted the seeded
+  // locations when it picked their owners, and left one extra row behind when it picked anyone else, which failed the
+  // row-count ratchet at random.
+  await t.test('setup - create the two users of this file', async () => {
+    const suffix = randomUUID();
+    [testUser, anotherUser] = await db
+      .insert(users)
+      .values([{ email: `user-locations-a-${suffix}@example.com` }, { email: `user-locations-b-${suffix}@example.com` }])
+      .returning();
+  });
 
-    await db.delete(userLocations).where(eq(userLocations.userId, testUser.id));
-    await db.delete(userLocations).where(eq(userLocations.userId, anotherUser.id));
+  t.after(async () => {
+    const ownIds = [testUser, anotherUser].filter(Boolean).map((user) => user.id);
+    if (ownIds.length === 0) return;
+    await db.delete(userLocations).where(inArray(userLocations.userId, ownIds));
+    await db.delete(users).where(inArray(users.id, ownIds));
   });
 
   await t.test('unauthenticated calls are rejected', async () => {
