@@ -4,7 +4,7 @@
 - **`_bmad/`**: Core BMad directory containing agents, workflows, tasks, and system configurations. Read definitions from here when invoked.
 - **`_bmad-output/`**: The strictly designated location for all generated planning, architecture, epics, stories, and sprint artifacts.
 - **`_bmad-output/project-context.md`**: Global project rules (tech stack, conventions). MUST read, check, and adhere to this file whenever generating code, technical documents, or performing updates.
-- **`_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`**: Active Product Requirement Document (PRD). MUST read, check, and adhere to this file whenever modifying, updating, or implementing application code.
+- **`_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`**: Active Product Requirement Document (PRD). MUST check and adhere to the sections relevant to the task whenever modifying, updating, or implementing application code. It is about 200 KB: grep for the feature or FR number and read only those sections, not the whole file.
 
 ## 2. Handling `bmad-*` Skill Commands
 When the user enters a `bmad-*` command (e.g., `bmad-agent-architect`, `bmad-architecture`, `bmad-prd`, `bmad-help`):
@@ -17,7 +17,7 @@ When the user enters a `bmad-*` command (e.g., `bmad-agent-architect`, `bmad-arc
 - **Sprint & Story Tracking**: During implementation (`bmad-dev-story`), only update story files and `_bmad-output/implementation-artifacts/sprint-status.yaml` as directed by the workflow.
 - **Mandatory References**: For any updates, code edits, or implementation tasks, the active agent/skill MUST explicitly read and reference:
   1. `_bmad-output/project-context.md` (for tech stack, conventions, and design tokens)
-  2. `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (for features, constraints, and business logic)
+  2. `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (for features, constraints, and business logic): the relevant sections only, found by grep. Tooling-only changes (orchestrator, BMad configuration, scripts that no feature depends on) do not need it.
 - **Planned Epics 11 and 12**: before touching extraction, schedules, the list query, the event card, registration, outbound links or geocoding, read the block 'Planned changes in flight: Epic 11 and Epic 12 (CC-261124-vjh)' in `_bmad-output/project-context.md`.
 - **Fresh Chat Reminder**: If you notice the chat history contains remnants of a previous, unrelated workflow, remind the user to open a fresh chat for better LLM context hygiene.
 - **No Unrequested Worktrees**: Never call `EnterWorktree` (or otherwise relocate the session into `.claude/worktrees/*`) unless the user explicitly asked for an isolated worktree in this conversation. This applies to background/remote-control sessions too. A session that relocates itself mid-run breaks VS Code tab attachment and Remote Control's ability to reconnect to it — this has caused unrecoverable "can't reach your computer" sessions before. If isolation seems useful, ask first instead of doing it unilaterally.

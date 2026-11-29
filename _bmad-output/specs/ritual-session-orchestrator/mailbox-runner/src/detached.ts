@@ -21,10 +21,12 @@ export const EXIT_MARKER = /^\[exit code (-?\d+)\]$/;
 /**
  * The lines worth waking the orchestrator for -- the same signal set the Monitor
  * grep used to carry. Anchored where it can be so a prompt that merely mentions
- * "Error" in its own text does not match.
+ * "Error" in its own text does not match. A "request <id> resolved" line is left out
+ * on purpose: the orchestrator wrote that answer itself, so waking on it costs a turn
+ * (two where a stop hook follows every turn) and tells it nothing.
  */
 export const DEFAULT_SIGNAL =
-  /writing mailbox request|request .* resolved|session ended|final result|\[run-act-with-checks\]|\[run-check|HALT|^\s*(Error|ERROR)\b|\[run-ritual\] (fatal|result subtype)|error TS[0-9]|Failed:|FAILED|Tasks:|\[exit code/;
+  /writing mailbox request|session ended|final result|\[run-act-with-checks\]|\[run-check|HALT|^\s*(Error|ERROR)\b|\[run-ritual\] (fatal|result subtype|usage)|error TS[0-9]|Failed:|FAILED|Tasks:|\[exit code/;
 
 export function safeLabel(label: string): string {
   return label.replace(/[^a-zA-Z0-9._-]/g, "_");

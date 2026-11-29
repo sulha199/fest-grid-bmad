@@ -38,6 +38,7 @@ import { ensureMailboxDirs, writePendingRequest, pollForAnswer, markResolved } f
 import { getSkillConfig, knownSkills, setConfigOverride, activeConfigPath, type ClaudeEffort } from "./skill-config.js";
 import { loadDotEnv } from "./load-env.js";
 import { assertNotParentSession, childProcessEnv } from "./child-env.js";
+import { appendUsageRecord, formatUsageLine, ritualSucceeded, type UsageSource } from "./usage.js";
 
 interface Args {
   prompt: string;
@@ -145,6 +146,16 @@ async function main() {
   let sessionId: string | undefined;
   let finalText = "";
   let exitedCleanly = false;
+  // Totals are cumulative per query(), so only the latest result is kept.
+  let lastResult: UsageSource | undefined;
+  const reportUsage = async () => {
+    if (!lastResult) return;
+    console.log(formatUsageLine(args.label, lastResult));
+    // Bookkeeping only: a failed write must not turn a finished ritual into a failed one.
+    await appendUsageRecord(args.mailbox, args.label, lastResult).catch((err) =>
+      console.log(`[run-ritual] usage record not saved: ${err?.message ?? err}`),
+    );
+  };
 
   try {
     for await (const message of query({
@@ -204,20 +215,23 @@ async function main() {
       }
       if (message.type === "result") {
         sessionId = message.session_id;
-        if (message.subtype === "success") {
-          finalText = message.result;
-          exitedCleanly = true;
-        } else {
-          console.error(`[run-ritual] result subtype: ${message.subtype}`);
+        lastResult = message;
+        exitedCleanly = ritualSucceeded(message);
+        // Kept even on an error result: it carries the reason, e.g. the usage-limit reset time.
+        if (message.subtype === "success") finalText = message.result;
+        if (!exitedCleanly) {
+          console.error(`[run-ritual] result subtype: ${message.subtype} is_error=${message.is_error}`);
         }
       }
     }
   } catch (err) {
     console.error(`[run-ritual] fatal error:`, err);
+    await reportUsage();
     process.exitCode = 1;
     return;
   }
 
+  await reportUsage();
   console.log(`\n[run-ritual] session_id=${sessionId}`);
   console.log(`[run-ritual] final result:\n${finalText}`);
   process.exitCode = exitedCleanly ? 0 : 1;

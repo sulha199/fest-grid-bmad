@@ -3,10 +3,10 @@ import { describe, it } from "node:test";
 import { DEFAULT_SIGNAL, EXIT_MARKER, logPaths, safeLabel, splitComplete } from "./detached.js";
 
 describe("DEFAULT_SIGNAL", () => {
-  it("wakes on mailbox requests, resolutions, results and failures", () => {
+  it("wakes on mailbox requests, results, usage and failures", () => {
     for (const line of [
       "[run-ritual] canUseTool: Bash -> writing mailbox request 8d6b475b-a619",
-      "[run-ritual] request 8d6b475b-a619 resolved",
+      "[run-ritual] usage label=\"x\" turns=3 is_error=false",
       "[run-ritual] final result:",
       "[run-act-with-checks] step 1/2: dispatching",
       "[run-check:test] finished in 60s, exit code 1",
@@ -22,6 +22,7 @@ describe("DEFAULT_SIGNAL", () => {
     for (const line of [
       "[run-ritual] label=\"3.6u/bmad-dev-story\" model=(session default)",
       "[run-ritual] prompt: /bmad-dev-story 3.6u (+12 more lines, 2204 chars)",
+      "[run-ritual] request 8d6b475b-a619 resolved",
       "the previous session died on an AbortError: Stream closed",
       "  at async Test.run (node:internal/test_runner/test:1054:7)",
     ]) {
