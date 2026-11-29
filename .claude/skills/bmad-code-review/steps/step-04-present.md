@@ -109,10 +109,11 @@ If `{story_key}` is not set, skip this subsection and note that sprint status wa
 
 If `{sprint_status}` file exists:
 
-1. Load the FULL `{sprint_status}` file.
-2. Find the `development_status` entry matching `{story_key}`.
-3. If found: update `development_status[{story_key}]` to `{new_status}`. Update `last_updated` to current date. Save the file, preserving ALL comments and structure including STATUS DEFINITIONS.
-4. If `{story_key}` not found in sprint status: warn the user that the story file was updated but sprint-status sync failed.
+Do not read `{sprint_status}` into context: it is about 200 KB. Use the tool.
+
+1. Run `python3 {project-root}/scripts/sprint-status-tool.py set {story_key} {new_status}`. It changes that one line, refreshes `last_updated`, and leaves everything else untouched.
+2. Exit code 1 means `{story_key}` was not found: warn the user that the story file was updated but sprint-status sync failed.
+3. Only if the script itself cannot run (e.g. python3 unavailable): grep `{sprint_status}` for the `{story_key}` line, then edit that line and `last_updated` alone.
 
 If `{sprint_status}` file does not exist, note that story status was updated in the story file only.
 

@@ -1,6 +1,7 @@
 [workflow]
 persistent_facts = [
   "Deferrals are tracked on the backlog board. `deferred-work.md` is tier-1 capture, not a tracker — an entry that exists only there is invisible to every query, which is how 89 entries accumulated across 33 sections before being folded in. Keep writing the prose entry as this workflow already does, and additionally register the deferral on `_bmad-output/implementation-artifacts/backlog.yaml` per `backlog-spec.md` §12.",
+  "Token and relay efficiency: to read or search files use the Read, Grep and Glob tools, not cat/sed/grep through Bash. Keep each Bash call to one plain command with no `$( )`, variable assignment, loop or heredoc: a compound command needs a human approval, which in an orchestrated run costs several turns in the supervising session. For large files (PRD, epics.md, sprint-status.yaml, long story files) grep for the section first and read only that range, except where this workflow requires a complete read.",
 ]
 
 on_complete = """
