@@ -254,8 +254,8 @@ test('poll-and-drain-queue per-message budget', async (t) => {
     });
     setDeleteSqsMessage(async () => {});
 
-    // 270s budget / 135s per message = 2 messages per receive
-    await pollAndDrainQueue('https://queue', async () => {}, { timeBudgetMs: 270_000, perMessageBudgetMs: 135_000 });
+    // 300s budget / 135s per message = 2 messages per receive (not an exact multiple, see the long-poll test below)
+    await pollAndDrainQueue('https://queue', async () => {}, { timeBudgetMs: 300_000, perMessageBudgetMs: 135_000 });
     assert.strictEqual(asked[0], 2);
   });
 
@@ -612,8 +612,9 @@ test('poll-and-drain-queue empty-tick gate', async (t) => {
     const calls = scriptReceives([[]]);
     setGetQueueDepth(async () => 1);
 
-    // 270s budget / 135s per message = 2 messages per receive, on the short poll and on the long poll.
-    await pollAndDrainQueue('https://queue', async () => {}, { timeBudgetMs: 270_000, perMessageBudgetMs: 135_000 });
+    // 300s budget / 135s per message = 2 messages per receive, on the short poll and on the long poll. Not an exact multiple:
+    // the queue floors the time left, so 270s gave 2 only when not one millisecond had passed since the deadline was set.
+    await pollAndDrainQueue('https://queue', async () => {}, { timeBudgetMs: 300_000, perMessageBudgetMs: 135_000 });
 
     assert.deepStrictEqual(calls, [[2, 0], [2, 20]]);
   });
