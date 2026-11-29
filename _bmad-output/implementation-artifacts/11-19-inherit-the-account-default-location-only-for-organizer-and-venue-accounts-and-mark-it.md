@@ -8,7 +8,7 @@ baseline_commit: 3df38c65d1408c2a810304eaed2c1a935887ebaa
 
 - Epic: 11
 - Story ID: 11.19
-- Status: review
+- Status: done
 
 <!-- Backlog row: CC-261124-vjh (proposal, promoted by this story). Slice C1 (cloud), branch `claude/slice-c1`, slice PR #275 (do not open another); run it after Story 11.9, which is done on this branch (`epic-11-12-execution-slices.md`). Never commit on master. Story 0.55 (active-event selector and data-script harness) is ordered AFTER 11.19 and is not a prerequisite. -->
 
@@ -327,3 +327,23 @@ claude-sonnet-5-5 (story creation)
 - 2026-11-29: Story created (ready-for-dev) by `bmad-create-story` in the cloud slice session. Pre-Coding Approval Gate pending; nothing implemented.
 - 2026-11-29: Gate approved by the supervising local session under the owner's delegation; AC 11a added (owner decision, option B); the scale figures in AC 11 corrected.
 - 2026-11-29: Implemented by `bmad-dev-story`; status review.
+
+## Senior Developer Review (AI), 2026-11-29
+
+Scope: commit be77272 against 3df38c6, reviewed against AC 1-12, AC 11a and the approved Design Decisions 1-7. Review only; no application code or test changed. Backend suites for 11.19 re-run locally: 101 tests, 101 pass (deciding account, resolver, builder, decision-point guard, enum lock, re-extract Apply). The known `trigger-brightdata-for-target` failure is outside this story and untouched.
+
+**Verdict: approve with minor follow-ups. No blocking finding. No owner decision is required.**
+
+Checked and found correct: the decision function (CONFIRMED + ORGANIZER_VENUE_EVENT only); the resolver keeps the 11.9 online branch first, removes the default-address geocode, inherits the stored default with no seam call, no budget and the same `[resolveLocations] schedule=<i> step=account_default` log, and works with the kill switch off; a default without coordinates is not inherited; the bias, timezone tier and backfill still read the `posts.account_id` default (Decision 4); the transform field rename is complete (preview and the PoC script pass no default); the placeholder is hidden on the detail view and shown as a localized label on the cards and calendar surfaces through one shared helper; ICS omits `LOCATION`; docs updated; no migration, no GraphQL change.
+
+Findings (all minor):
+
+1. **AC 7, stepped path has no behavioural test (accepted deviation).** `inheritance-decision-point.test.ts` is a source-regex guard (e.g. `[^}]*` matching on call text) and is brittle against reformatting. It does prove wiring, and the single decision point is real. Recommend: keep, and add a behavioural test when Story 0.55's harness lands.
+2. **AD-14 "Built" bullet misstates the fail-safe.** It says "a failed lookup means no inheritance". The code and AC 2 fall back to the `posts.account_id` profile, which can still inherit if that profile is a confirmed organizer. Fix the sentence (doc only).
+3. **Extra query.** `resolveDecidingAccount` re-reads the `posts.account_id` profile that `resolveAccountAndLocations` already loaded. Harmless; could skip the second read by returning null when no publisher row exists. Optional.
+4. **Event-level text for organizers with all-own-text schedules.** The organizer's default address is still copied into the event-level `location` even when every schedule has its own text. Unchanged from before and matches AC 6; noted for Story 11.21.
+5. **Provider coverage.** The label provider is mounted in the `[locale]` layout only; the English default covers any surface rendered outside it (for example embeds). Not a defect; worth a glance when widgets are touched.
+
+Owner decisions needed: none.
+
+**Follow-up applied after the review (2026-11-29):** finding 2 fixed (the AD-14 "Built" bullet now says a failed publisher lookup falls back to the `posts.account_id` profile). Findings 1, 3, 4 and 5 are optional follow-ups, none blocking.
