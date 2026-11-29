@@ -179,4 +179,19 @@ describe('buildIcsCalendar', () => {
     const sched: IcsScheduleInput = { ...baseSchedule, title: null };
     expect(buildIcsCalendar(baseEvent, [sched])).toMatch(/SUMMARY:Test Event\r\n/);
   });
+
+  it('omits LOCATION for the "Location not specified" placeholder (Story 11.19, AC 11a)', () => {
+    const result = buildIcsCalendar({ ...baseEvent, location: 'Location not specified' }, [
+      { ...baseSchedule, location: 'Location not specified' },
+    ]);
+    expect(result).not.toMatch(/LOCATION:/);
+    expect(result).not.toMatch(/Location not specified/);
+  });
+
+  it('skips a placeholder schedule location and uses a real event location', () => {
+    const result = buildIcsCalendar({ ...baseEvent, location: 'Gelora Hall' }, [
+      { ...baseSchedule, location: 'Location not specified' },
+    ]);
+    expect(result).toMatch(/LOCATION:Gelora Hall/);
+  });
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_LOCATION_KEYWORDS, MAX_LOCATION_KEYWORD_LENGTH, normalizeCountryCode, normalizeLocationKeywords, normalizeLocationText, stripMalformedLocationKeywords } from './normalize-location-keywords.js';
+import { MAX_LOCATION_KEYWORDS, MAX_LOCATION_KEYWORD_LENGTH, isOnlineOnlyLocation, isOnlineOnlyPlace, normalizeCountryCode, normalizeLocationKeywords, normalizeLocationText, stripMalformedLocationKeywords } from './normalize-location-keywords.js';
 
 test('normalizeLocationKeywords keeps a clean list as it is, most specific first', () => {
   assert.deepEqual(normalizeLocationKeywords(['Pasar Porosjayan', 'Gamping', 'Sleman']), ['Pasar Porosjayan', 'Gamping', 'Sleman']);
@@ -131,4 +131,47 @@ test('stripMalformedLocationKeywords removes a non-string locationCountryCode so
   assert.ok(!('locationCountryCode' in event.schedules[0]));
   assert.equal(event.schedules[1].locationCountryCode, 'ID');
   assert.equal(event.schedules[2].locationCountryCode, null);
+});
+
+test('isOnlineOnlyLocation is true for a text made only of online words', () => {
+  for (const text of [
+    'Online', 'Zoom Meeting', 'Google Meet', 'Instagram Live', 'Online / Zoom', 'Daring via Zoom', 'Online dan Zoom',
+    'YouTube Live Streaming', 'link zoom', 'ONLINE', 'Online.', 'Live Zoom Meeting & Live Streaming YouTube Private',
+    'Microsoft Teams webinar', 'Virtual atau Daring',
+  ]) {
+    assert.equal(isOnlineOnlyLocation(text), true, text);
+  }
+});
+
+test('isOnlineOnlyLocation is false for no text, blank text and symbols only', () => {
+  for (const text of [null, undefined, '', '   ', '-', '…', '🎉', 'via', 'dan', 'via dan atau']) {
+    assert.equal(isOnlineOnlyLocation(text), false, String(text));
+  }
+});
+
+test('isOnlineOnlyLocation is false for a hybrid text or a venue name with a place word', () => {
+  for (const text of ['Online di Hotel X', 'Zoom + Gedung Y', 'Live at Hotel X', 'Jakarta Online Fest']) {
+    assert.equal(isOnlineOnlyLocation(text), false, text);
+  }
+});
+
+test('isOnlineOnlyLocation is false for a script outside the word list', () => {
+  assert.equal(isOnlineOnlyLocation('オンライン'), false);
+  assert.equal(isOnlineOnlyLocation('Онлайн'), false);
+});
+
+test('isOnlineOnlyPlace is true for an online-only text, whatever the keywords say', () => {
+  assert.equal(isOnlineOnlyPlace('Zoom Meeting', ['Hotel X']), true);
+  assert.equal(isOnlineOnlyPlace('Online', undefined), true);
+});
+
+test('isOnlineOnlyPlace is true when every keyword is online-only, even if the text looks like a name', () => {
+  assert.equal(isOnlineOnlyPlace('YouTube Channel Contoh', ['YouTube']), true);
+  assert.equal(isOnlineOnlyPlace('Kanal Contoh', ['YouTube', 'Instagram Live']), true);
+});
+
+test('isOnlineOnlyPlace is false without keywords, or when any keyword is not online-only', () => {
+  for (const keywords of [undefined, null, [], ['Hotel X'], ['YouTube', 'Yogyakarta'], ['']]) {
+    assert.equal(isOnlineOnlyPlace('Gedung Y', keywords), false, JSON.stringify(keywords));
+  }
 });

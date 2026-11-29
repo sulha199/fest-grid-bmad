@@ -31,13 +31,14 @@ export async function buildExtractedEventMessage(
   event: GeminiEventPayload,
   context: BuildExtractedEventMessageContext
 ): Promise<{ eventMessage: ExtractedEventMessage; defaultLocation: LocationDetails | undefined }> {
-  const { sourceSocialMediaAccountId, defaultLocation, resolvedScheduleLocations, resolvedScheduleResolutions } = await resolveAccountAndLocations(
+  const { sourceSocialMediaAccountId, defaultLocation, inheritedDefaultLocation, resolvedScheduleLocations, resolvedScheduleResolutions } = await resolveAccountAndLocations(
     context.accountId,
     event.schedules,
     event.location,
     {
       event: { locationKeywords: event.locationKeywords, locationCountryCode: event.locationCountryCode },
       session: context.geocodeSession,
+      postId: context.postId,
     }
   );
 
@@ -51,7 +52,7 @@ export async function buildExtractedEventMessage(
   const eventMessage = transformGeminiResponseToEventInfo(event, {
     postId: context.postId,
     sourceSocialMediaAccountId,
-    defaultLocation,
+    inheritedDefaultLocation,
     resolvedScheduleLocations,
     resolvedScheduleResolutions,
     scheduleTimezoneResolutions,

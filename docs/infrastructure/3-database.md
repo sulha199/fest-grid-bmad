@@ -40,6 +40,10 @@ The [Dedup Review Apply](../../.github/workflows/dedup-review-apply.yml) workflo
 *   **Where it must not be:** the write secret is created only in `dedup-review-live`, never in `dedup-review` and never at repository or organization level (those are visible to every job, which would let a `validate` run read it). **It is created only after the actions in the apply workflow are pinned by commit SHA** (owner decision 2026-11-01); they are pinned since 2026-11-03.
 *   **Privacy:** the role reads every table, `users` included. The apply script reads no account username, account id, caption or email into its output; the invoker is matched by a hash of the email in SQL.
 
+## Write access for data scripts (backfills and sweeps)
+
+Data scripts (Story 0.55, `apps/backend/src/lib/data-scripts/`) run through one harness. A run is a **dry run unless `--apply` is given**: the plan is read in a `REPEATABLE READ, READ ONLY` transaction, so nothing is written and no rollback file is made. `--apply` reads only `DATA_SCRIPT_WRITER_DATABASE_URL` and never falls back to `DATABASE_URL`; a missing or blank value is refused before any connection. Use a dedicated write-capable role, not the owner role, and keep the value out of the repository and the output. Before the first update an apply writes a rollback file (mode `0600`, default `apps/backend/.data-script-rollback/`, git-ignored, `--rollback-dir` overrides) holding the before and after values of every planned row; `--restore <file>` puts the old values back under the same per-row guard. The output lists counts and row ids only, never a column value. The harness updates existing rows only.
+
 ## Backups
 
 The Supabase free plan has **no managed backups** (daily backups and point-in-time recovery need Pro), so the only backup is the nightly `pg_dump` run by the [Production DB Backup](../../.github/workflows/prod-db-backup.yml) GitHub Actions workflow. It also runs on demand (Actions → Production DB Backup → Run workflow).

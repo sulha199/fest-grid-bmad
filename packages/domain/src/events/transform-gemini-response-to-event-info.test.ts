@@ -103,7 +103,7 @@ describe('transformGeminiResponseToEventInfo', () => {
 
     const result = transformGeminiResponseToEventInfo(payload, {
       ...dummyContext,
-      defaultLocation: { coordinates: { latitude: -7.7, longitude: 110.3 }, formattedAddress: 'Sleman, DIY' }
+      inheritedDefaultLocation: { coordinates: { latitude: -7.7, longitude: 110.3 }, formattedAddress: 'Sleman, DIY' }
     });
 
     assert.strictEqual(result.location, 'Sleman, DIY');
@@ -132,7 +132,7 @@ describe('transformGeminiResponseToEventInfo', () => {
     assert.deepStrictEqual(result.categories, [EventCategory.OTHER]);
   });
 
-  it('should resolve location: explicit wins over defaultLocation', () => {
+  it('should resolve location: explicit wins over inheritedDefaultLocation', () => {
     const defaultLocation: LocationDetails = {
       coordinates: { latitude: 10, longitude: 20 },
       formattedAddress: 'Default Address',
@@ -150,13 +150,13 @@ describe('transformGeminiResponseToEventInfo', () => {
 
     const result = transformGeminiResponseToEventInfo(payload, {
       ...dummyContext,
-      defaultLocation
+      inheritedDefaultLocation: defaultLocation
     });
 
     assert.strictEqual(result.location, 'Explicit Location');
   });
 
-  it('should resolve location: fallback to defaultLocation address or place name if no explicit location', () => {
+  it('should resolve location: the inherited default location address or place name is copied when there is no explicit location', () => {
     const defaultLocation: LocationDetails = {
       coordinates: { latitude: 10, longitude: 20 },
       formattedAddress: 'Default Address',
@@ -173,7 +173,7 @@ describe('transformGeminiResponseToEventInfo', () => {
 
     const result = transformGeminiResponseToEventInfo(payload, {
       ...dummyContext,
-      defaultLocation
+      inheritedDefaultLocation: defaultLocation
     });
 
     assert.strictEqual(result.location, 'Default Address');
@@ -186,10 +186,24 @@ describe('transformGeminiResponseToEventInfo', () => {
 
     const resultNoAddress = transformGeminiResponseToEventInfo(payload, {
       ...dummyContext,
-      defaultLocation: defaultLocationNoAddress
+      inheritedDefaultLocation: defaultLocationNoAddress
     });
 
     assert.strictEqual(resultNoAddress.location, 'Default Place Only');
+  });
+
+  it('should resolve location: no text when nothing is inherited (curator account, Story 11.19)', () => {
+    const payload: GeminiEventPayload = {
+      eventName: 'Event On A Curator Account',
+      types: ['OTHER'],
+      categories: ['OTHER'],
+      schedules: [],
+      confidenceScore: 0.9
+    };
+
+    const result = transformGeminiResponseToEventInfo(payload, { ...dummyContext, inheritedDefaultLocation: undefined });
+
+    assert.strictEqual(result.location, undefined);
   });
 
   it('should resolve location: undefined when neither exists', () => {

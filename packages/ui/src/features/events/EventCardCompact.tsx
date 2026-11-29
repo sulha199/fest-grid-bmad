@@ -36,6 +36,7 @@ import {
   EVENT_CARD_CONTAINER_CLASS,
 } from './EventCardMediaPrimitives';
 import { useHoverFocusTooltip, useEventTimezone } from '../../hooks';
+import { useLocationDisplayText } from './LocationNotSpecifiedLabel';
 import { formatEventStatus } from './format-event-date';
 import {
   badgeFontSizeStyleFor,
@@ -117,6 +118,7 @@ export function EventCardCompact({
   // Resolved here (explicit prop -> ScopedLocaleProvider), so a caller that omits `timezone` gets
   // the app timezone, never the viewer's device zone.
   const timezone = useEventTimezone(timezoneProp);
+  const locationText = useLocationDisplayText()(locationName);
 
   // Story 1.3k Task 4 (AC11), kept from the extraction source — needed even though the
   // grid-only time-range tooltip itself is dropped (AC2): the same hover/focus state also
@@ -216,9 +218,9 @@ export function EventCardCompact({
                 all" -- single line (`line-clamp-1`) with mid-word breaking (`break-all`) if a
                 single long word overflows, matching masonry's own locationName treatment
                 (minus the centering, which wasn't asked for here). */}
-            {locationName && (
+            {locationText && (
               <span className="text-xs text-muted-foreground line-clamp-1 break-all mt-0.5">
-                {locationName}
+                {locationText}
               </span>
             )}
             {/* AC2/AC3/AC4 (Story 1.i1j) — status + nearby badges, appended as the content

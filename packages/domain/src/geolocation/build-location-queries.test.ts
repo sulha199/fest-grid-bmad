@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type { LocationResolution } from '@festgrid/shared-types';
 import { buildFallbackLocationQueries, buildKeywordQueries, planLocationLookups } from './build-location-queries.js';
+import type { LocationLadderStepName } from './build-location-queries.js';
 
 test('keywords ladder: all keywords, then without the most specific', () => {
   assert.deepEqual(buildKeywordQueries(['Pasar Porosjayan', 'Gamping', 'Sleman']), [
@@ -98,4 +100,16 @@ test('fallback ladder: step 2 is the last two of ALL segments, step 1 only the f
 
 test('fallback ladder: a segment with no letters (stray punctuation, numbers) is dropped', () => {
   assert.deepEqual(buildFallbackLocationQueries('Hall A, ., 3 -, Yogyakarta'), [{ step: 'fb1', query: 'Hall A, Yogyakarta' }]);
+});
+
+// Type-level lock: this stops compiling if a fifth ladder name is added or one is removed, or if an outcome of `LocationResolution`
+// (`none`, `skipped`, `online`, `account_default`) leaks into the ladder union.
+test('LocationLadderStepName is exactly kw1, kw2, fb1, fb2 (compile-time lock)', () => {
+  const ladderNames: Record<LocationLadderStepName, true> = { kw1: true, kw2: true, fb1: true, fb2: true };
+  type Outcomes = Exclude<LocationResolution, LocationLadderStepName>;
+  const outcomes: Record<Outcomes, true> = { none: true, skipped: true, online: true, account_default: true };
+  const notLadder: Extract<Outcomes, LocationLadderStepName> extends never ? true : false = true;
+  assert.deepEqual(Object.keys(ladderNames).sort(), ['fb1', 'fb2', 'kw1', 'kw2']);
+  assert.deepEqual(Object.keys(outcomes).sort(), ['account_default', 'none', 'online', 'skipped']);
+  assert.equal(notLadder, true);
 });
