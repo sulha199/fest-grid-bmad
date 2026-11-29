@@ -1,0 +1,95 @@
+import test from 'node:test';
+import * as assert from 'node:assert';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import {
+  ROLLBACK_FILE_VERSION,
+  RollbackFileError,
+  canonicalize,
+  decodeValue,
+  encodeValue,
+  parseRollbackFile,
+  rollbackFileName,
+  serializeRollbackFile,
+  writeRollbackFileToDisk,
+  type RollbackFile,
+} from './rollback-file.js';
+
+test('encodeValue and decodeValue', async (t) => {
+  await t.test('round-trip null, booleans, numbers, strings, arrays, plain objects and Date', () => {
+    const value = { a: null, b: [1, 'x', true], c: { d: new Date('2033-01-02T03:04:05.678Z') } };
+    const decoded = decodeValue(encodeValue(value, 'x.y')) as typeof value;
+    assert.deepStrictEqual(decoded, value);
+    assert.ok(decoded.c.d instanceof Date);
+  });
+
+  await t.test('rejects unsupported values with a message that names the column and never the value', () => {
+    const secret = 'secret-value-marker';
+    for (const value of [undefined, () => secret, 10n, Symbol(secret), NaN, Infinity, new Date('nope'), new Map([[secret, 1]]), { $date: secret }]) {
+      assert.throws(
+        () => encodeValue(value, 'events.name'),
+        (error: Error) => error instanceof RollbackFileError && error.message.includes('events.name') && !error.message.includes(secret)
+      );
+    }
+  });
+
+  await t.test('canonicalize ignores key order and tells different values apart', () => {
+    assert.strictEqual(canonicalize({ a: 1, b: [2] }), canonicalize({ b: [2], a: 1 }));
+    assert.notStrictEqual(canonicalize({ a: 1 }), canonicalize({ a: '1' }));
+    assert.notStrictEqual(canonicalize(null), canonicalize('null'));
+  });
+});
+
+test('parseRollbackFile and serializeRollbackFile', async (t) => {
+  const file: RollbackFile = {
+    version: ROLLBACK_FILE_VERSION,
+    script: 's',
+    kind: 'apply',
+    createdAt: '2033-01-01T00:00:00.000Z',
+    changes: [{ table: 'schedules', id: 'id-1', columns: { title: { before: 'a', after: null } } }],
+  };
+
+  await t.test('a serialized file parses back to the same content', () => {
+    assert.deepStrictEqual(parseRollbackFile(serializeRollbackFile(file)), file);
+  });
+
+  await t.test('malformed files are refused, and the message never echoes file content', () => {
+    const marker = 'content-marker-xyz';
+    const bad = [
+      '{ nope',
+      JSON.stringify([]),
+      JSON.stringify({ ...file, version: 2 }),
+      JSON.stringify({ ...file, script: '' }),
+      JSON.stringify({ ...file, kind: marker }),
+      JSON.stringify({ ...file, changes: 'x' }),
+      JSON.stringify({ ...file, changes: [{ table: 'schedules', id: marker }] }),
+      JSON.stringify({ ...file, changes: [{ table: 'schedules', id: 'i', columns: {} }] }),
+      JSON.stringify({ ...file, changes: [{ table: 'schedules', id: 'i', columns: { c: { before: marker } } }] }),
+    ];
+    for (const text of bad) {
+      assert.throws(() => parseRollbackFile(text), (error: Error) => error instanceof RollbackFileError && !error.message.includes(marker));
+    }
+  });
+});
+
+test('rollbackFileName', () => {
+  const name = rollbackFileName('my script/../x', 'restore', new Date('2033-03-10T17:30:00.123Z'));
+  assert.strictEqual(name, 'my-script-..-x-restore-2033-03-10T173000-123Z.json');
+  assert.ok(!name.includes('/'));
+  assert.strictEqual(rollbackFileName('///', 'apply', new Date(0)).startsWith('script-apply-'), true);
+});
+
+test('writeRollbackFileToDisk writes mode 0600, creates the directory, and never overwrites', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rollback-file-test-'));
+  try {
+    const target = path.join(root, 'nested', 'dir', 'f.json');
+    await writeRollbackFileToDisk(target, 'one');
+    assert.strictEqual(fs.readFileSync(target, 'utf8'), 'one');
+    assert.strictEqual(fs.statSync(target).mode & 0o777, 0o600);
+    await assert.rejects(writeRollbackFileToDisk(target, 'two'));
+    assert.strictEqual(fs.readFileSync(target, 'utf8'), 'one');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

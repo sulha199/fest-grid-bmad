@@ -64,3 +64,6 @@ apps/backend/scripts/.poc-cache/
 
 # Raw model answers of a live extraction-accuracy eval run (real posts: never commit; docs/infrastructure/extraction-accuracy-eval.md)
 extraction-eval-recorded.json
+
+# Data-script rollback files (Story 0.55)
+apps/backend/.data-script-rollback/
