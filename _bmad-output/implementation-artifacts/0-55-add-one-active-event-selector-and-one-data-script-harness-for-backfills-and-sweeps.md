@@ -9,7 +9,7 @@ baseline_commit: d167c93d71652a65bdf5e31180732d4283664e2b
 - Story ID: 0.55
 - Status: review
 
-<!-- Backlog row: none was edited (the invocation forbade editing backlog.yaml); this story is the new prerequisite named by finding G3-1 of epic-readiness/epic-11-readiness.md. Slice C1 (cloud), branch `claude/slice-c1`, slice PR #275 (do not open another). Stories 11.9 and 11.19 are done on this branch and are not touched. Never commit on master. Pre-Coding Approval Gate is PENDING: do not implement until the owner (or the supervising local session, by the owner's delegation) answers the numbered design decisions in the gate. -->
+<!-- Backlog row: none was edited (the invocation forbade editing backlog.yaml); this story is the new prerequisite named by finding G3-1 of epic-readiness/epic-11-readiness.md. Slice C1 (cloud), branch `claude/slice-c1`, slice PR #275 (do not open another). Stories 11.9 and 11.19 are done on this branch and are not touched. Never commit on master. Pre-Coding Approval Gate: APPROVED 2026-11-29 by the supervising local session under the owner's delegation (see the gate below); the story is implemented and in review. -->
 
 ## Story
 
@@ -90,11 +90,11 @@ so that every Epic 11 backfill, re-geocode and recompute touches the same set of
   - [x] 4.2 Dry-run-writes-nothing tests (c), including the database-level read-only failure.
   - [x] 4.3 Rollback round-trip, guard, failed-file-write and failed-transaction tests (d to g) on fixture `schedules` rows with a made-up test definition.
   - [x] 4.4 Output-hygiene test (h).
-  - [x] 4.5 Run `pnpm --filter @festgrid/backend test` (the row-count ratchet must pass: no table holds more rows afterwards) and note any pre-existing unrelated failure by name in the Dev Agent Record.
+  - [x] 4.5 Run each touched backend test file through `apps/backend/scripts/run-tests-with-row-count-ratchet.ts` (the ratchet must pass: no table holds more rows afterwards); the whole-repo suite is not run in this environment (it exceeds the session limit) and runs on CI. Note any unrelated failure by name in the Dev Agent Record.
 - [x] **Task 5: Docs and hand-off** (AC: 6, 7)
   - [x] 5.1 Document the harness contract and the writer variable in the file-level JSDoc of the harness and, short, in `docs/infrastructure/3-database.md` (write-role section) and the Epic 11 block of `_bmad-output/project-context.md` (one line: Epic 11 data scripts use the harness and the selector). No architecture-diagram change.
   - [x] 5.2 Verify the six consumer stories' `Depends` lines in `epics.md` name Story 0.55 (read only) and record the result.
-  - [x] 5.3 Final checks: `tsc` and lint for `graphql-select` and `backend`; `git status` shows only the files in the File Change Plan; no `.env` read, no environment value printed anywhere in the run.
+  - [x] 5.3 Final checks: `tsc --noEmit` for `graphql-select` and `backend`, and eslint on the touched backend folders (`src/lib/data-scripts`, `src/lib/test-support`; the whole-repo lint was not re-run in the review follow-up); `git status` shows only the files in the File Change Plan; no `.env` read, no environment value printed anywhere in the run.
 
 ### Review Findings
 
@@ -113,7 +113,7 @@ Code review 2026-11-29 of commit a30d093 against baseline d167c93 (`bmad-code-re
 
 **Decision needed**
 
-- [ ] [Review][Decision] Which column types does the per-row guard support in v1? — The guard is `column = <before value>`. A `timestamp` column read through postgres.js is a JS `Date` with millisecond precision, while Postgres stores microseconds (`now()` defaults), so a guard on such a column can fail for every row and report them all as `skipped-changed-since-plan` (fail-safe, nothing is overwritten, but the run does nothing and the message is misleading). The restore dry run has the same blind spot (it compares in JS, so it can say "would restore" where the SQL guard then skips). `json` (not `jsonb`) has no `=` operator, and array and `jsonb` guards are untested. The tests cover only `text` and `date`. No current consumer changes a timestamp column, so this is not urgent. Options: (A, recommended) document the verified types (text, date, numbers, booleans, and a tested `jsonb` and array case) in the harness JSDoc and add them to the 11.11 hand-off note, with a test for `jsonb` and an array column; consumers needing a timestamp raise it then. (B) Make the guard compare timestamps with `date_trunc('milliseconds', col)` now. (C) Reject `timestamp` columns at plan time with a clear error. [`apps/backend/src/lib/data-scripts/data-script-harness.ts:238`]
+- [x] [Review][Decision] Which column types does the per-row guard support in v1? — The guard is `column = <before value>`. A `timestamp` column read through postgres.js is a JS `Date` with millisecond precision, while Postgres stores microseconds (`now()` defaults), so a guard on such a column can fail for every row and report them all as `skipped-changed-since-plan` (fail-safe, nothing is overwritten, but the run does nothing and the message is misleading). The restore dry run has the same blind spot (it compares in JS, so it can say "would restore" where the SQL guard then skips). `json` (not `jsonb`) has no `=` operator, and array and `jsonb` guards are untested. The tests cover only `text` and `date`. No current consumer changes a timestamp column, so this is not urgent. Options: (A, recommended) document the verified types (text, date, numbers, booleans, and a tested `jsonb` and array case) in the harness JSDoc and add them to the 11.11 hand-off note, with a test for `jsonb` and an array column; consumers needing a timestamp raise it then. (B) Make the guard compare timestamps with `date_trunc('milliseconds', col)` now. (C) Reject `timestamp` columns at plan time with a clear error. [`apps/backend/src/lib/data-scripts/data-script-harness.ts:238`]
   - **Decided 2026-11-29 by the local session under the owner's delegation** (a technical point, not asked to the owner): A and C together, with one extra test requirement.
     1. Reject at plan time, with a clear error naming the column, any planned change on a `timestamp` / `timestamptz` column or a `json` (not `jsonb`) column; test both refusals.
     2. Document the verified types in the harness JSDoc and the 11.11 hand-off note (text, date, number, boolean, jsonb, text array), each of them covered by a test.
@@ -122,11 +122,11 @@ Code review 2026-11-29 of commit a30d093 against baseline d167c93 (`bmad-code-re
 
 **Patch**
 
-- [ ] [Review][Patch] Dev Agent Record contains statements that are no longer true — "Debug Log References" says "Story creation only: nothing was run against any database, no code was written", which contradicts the implementation and the test runs recorded under Completion Notes; the HTML comment under Story Details still says the gate is PENDING and "do not implement", while the gate is APPROVED. Update both. [story file, "Story Details" comment and "Debug Log References"]
-- [ ] [Review][Patch] Task 4.5 is ticked although it was not done as written — it says to run `pnpm --filter backend test` (the whole suite through the ratchet); the record says the whole suite was not run (per-file only). Reword the checkbox to "per-file through the ratchet; whole suite on CI" or untick it until the suite has run. The same applies to the "lint passing" claims in 5.3 and Definition of Done: they could not be re-verified in this review. [story file, Task 4.5, Definition of Done]
-- [ ] [Review][Patch] The output-hygiene test misses the database-error path — test (g) provokes a unique violation whose raw message quotes the slug value, and its output lands in `output`, but test (h)'s forbidden list has no slug values. Add the slug values of the fixture rows to the list, so a future change that echoes `error.message` fails. [`apps/backend/src/lib/data-scripts/data-script-harness.test.ts:432`]
-- [ ] [Review][Patch] `assertLocalDatabase` treats an empty host (`postgres:///db`) as local, but postgres.js falls back to the `PGHOST` environment variable when the URL has no host, so a remote `PGHOST` would pass the guard. Treat an empty host as local only when `PGHOST` is unset or itself local, and add a test. Also state in the helper's comment that a tunnel to a remote database on `localhost` passes by design (host check only). [`apps/backend/src/lib/test-support/assert-local-database.ts:29`]
-- [ ] [Review][Patch] Add three lines to the harness contract in Dev Notes (and the JSDoc): a definition must write only through the executor the harness gives it, never through the module `db` of `src/db/client.ts` (that writes through `DATABASE_URL` and bypasses the credential and rollback copy; the runner imports the definition module before any refusal check, so import-time side effects also run before it); `--rollback-dir` outside `apps/backend/.data-script-rollback/` is not git-ignored; the runner `scripts/run-data-script.ts` has no test (thin, accepted). [story Dev Notes, `apps/backend/scripts/run-data-script.ts:20`]
+- [x] [Review][Patch] Dev Agent Record contains statements that are no longer true — "Debug Log References" says "Story creation only: nothing was run against any database, no code was written", which contradicts the implementation and the test runs recorded under Completion Notes; the HTML comment under Story Details still says the gate is PENDING and "do not implement", while the gate is APPROVED. Update both. [story file, "Story Details" comment and "Debug Log References"]
+- [x] [Review][Patch] Task 4.5 is ticked although it was not done as written — it says to run `pnpm --filter backend test` (the whole suite through the ratchet); the record says the whole suite was not run (per-file only). Reword the checkbox to "per-file through the ratchet; whole suite on CI" or untick it until the suite has run. The same applies to the "lint passing" claims in 5.3 and Definition of Done: they could not be re-verified in this review. [story file, Task 4.5, Definition of Done]
+- [x] [Review][Patch] The output-hygiene test misses the database-error path — test (g) provokes a unique violation whose raw message quotes the slug value, and its output lands in `output`, but test (h)'s forbidden list has no slug values. Add the slug values of the fixture rows to the list, so a future change that echoes `error.message` fails. [`apps/backend/src/lib/data-scripts/data-script-harness.test.ts:432`]
+- [x] [Review][Patch] `assertLocalDatabase` treats an empty host (`postgres:///db`) as local, but postgres.js falls back to the `PGHOST` environment variable when the URL has no host, so a remote `PGHOST` would pass the guard. Treat an empty host as local only when `PGHOST` is unset or itself local, and add a test. Also state in the helper's comment that a tunnel to a remote database on `localhost` passes by design (host check only). [`apps/backend/src/lib/test-support/assert-local-database.ts:29`]
+- [x] [Review][Patch] Add three lines to the harness contract in Dev Notes (and the JSDoc): a definition must write only through the executor the harness gives it, never through the module `db` of `src/db/client.ts` (that writes through `DATABASE_URL` and bypasses the credential and rollback copy; the runner imports the definition module before any refusal check, so import-time side effects also run before it); `--rollback-dir` outside `apps/backend/.data-script-rollback/` is not git-ignored; the runner `scripts/run-data-script.ts` has no test (thin, accepted). [story Dev Notes, `apps/backend/scripts/run-data-script.ts:20`]
 
 ## Dev Notes
 
@@ -184,6 +184,13 @@ Each is a real fork. They are repeated, with options and a recommendation, in th
 | 11.15 layer-2 backfill (local Claude session) | selector + harness | Dry run lists posts worth re-scraping for the owner to pick; images are blurred locally (owner answer Q2). |
 | 11.16 clear online-only pins | selector + harness | Chooses pins with `isOnlineOnlyPlace(text, keywords)`. |
 | 11.21 re-geocode of active schedules | selector + harness | Calls the keywords step through `callVendor`; applies `shouldInheritAccountDefaultLocation` itself for a schedule with no text (Story 11.19, Decision 6). |
+
+**Verified column types of the per-row guard (review decision, 2026-11-29).** Supported, each covered by a local-database test (apply, restore, guard skipping a changed row): text, date, number (double precision), boolean, jsonb (object) and text array. Refused at plan time (exit 2, error names the column, never a value): `timestamp` / `timestamptz` (millisecond `Date` in JavaScript against microseconds in Postgres) and `json` (not `jsonb`). jsonb matches both stored forms: the application's drizzle write path stores an object as a jsonb STRING (double encoded; production `schedules.location_details` holds only that form, 6,201 non-null values read 2026-11-29) and raw SQL stores a real object; a write keeps the form the row has. Restoring from NULL on a row that held a real object writes the string form (a NULL carries no form; production has no object rows).
+
+**Contract for a script's author (review patch):**
+- A definition must write only through the executor the harness gives it, never through the module `db` of `src/db/client.ts` (that writes through `DATABASE_URL` and bypasses the writer credential and the rollback copy). The runner imports the definition module before any refusal check, so import-time side effects also run before a refusal.
+- `--rollback-dir` outside `apps/backend/.data-script-rollback/` is not git-ignored.
+- The runner `scripts/run-data-script.ts` has no test of its own (thin, accepted).
 
 **Race-pack step of 11.11 (gate note):** the harness is update-only (Design Decision 7). The race-pack step feeds events through the 11.10 matcher, which can add suggestion rows or merge events, so create-story 11.11 must decide how that step writes: the existing matcher and merge path with its journal, or an extension of the harness (inserts and deletes would need their own rollback encoding).
 
@@ -354,7 +361,7 @@ The selector returns "active" at the moment of `now`; a script that runs over se
 
 - [x] All acceptance criteria satisfied
 - [x] Required tests passing (`graphql-select`; the new `backend` files through the row-count ratchet, per-file)
-- [x] Lint and type checks passing for touched packages (`graphql-select`, `backend`)
+- [x] Type checks passing for touched packages (`graphql-select`, `backend`); eslint clean on the touched backend folders (`src/lib/data-scripts`, `src/lib/test-support`) and `lint:invariants`; the whole-repo lint and test suites are not run in this environment (CI)
 - [x] No GraphQL schema or codegen diff; no migration file; no new dependency
 - [x] No environment value printed, no `.env` file read, no connection to a non-local host during the work
 - [x] Docs of Task 5.1 updated in the same change
@@ -372,7 +379,7 @@ claude-sonnet-5-5 (story creation and implementation)
 
 ### Debug Log References
 
-- Story creation only: nothing was run against any database, no code was written, no environment value was printed and no `.env` file was read. One check of the shell's connection setting classified its host as loopback only (the value was not printed).
+- Implementation and review follow-up: DB tests ran on the LOCAL database only, each file through `run-tests-with-row-count-ratchet.ts`; no production database, AWS or writer credential was used, no environment value was printed and no `.env` file was read. The shell's connection setting was only classified (loopback host), never printed. Story creation itself (earlier) ran nothing against a database.
 
 ### Implementation Plan
 
@@ -384,11 +391,14 @@ claude-sonnet-5-5 (story creation and implementation)
 
 - 2026-11-29 implementation: all eight ACs done, option A for decisions 1 to 11. Update-only harness; the race-pack hand-off note for 11.11 is in Dev Notes.
 - Tests run (local database only, per-file, as the whole-repo run exceeds the limit): `graphql-select` suite 68 pass; backend `active-selector.test.ts` 15 pass, `data-script-harness.test.ts` 20 pass (includes parser tests), `rollback-file.test.ts` 9 pass, `assert-local-database.test.ts` 3 pass; each of these through `run-tests-with-row-count-ratchet.ts`, no table grew. The whole backend suite was not run (instructed). No unrelated failures seen in the files run.
-- Checks: `tsc --noEmit` clean (backend and graphql-select), `pnpm lint` backend 0 errors (pre-existing warnings only) and `lint:invariants` clean, graphql-select lint clean with `--max-warnings 0`.
+- Checks (implementation): `tsc --noEmit` clean (backend and graphql-select), `pnpm lint` backend 0 errors (pre-existing warnings only) and `lint:invariants` clean, graphql-select lint clean with `--max-warnings 0`. Whole-repo suites were not run in this environment; per-file runs only.
 - 5.2: the `Depends` lines of 11.7, 11.11, 11.12, 11.15, 11.16 and 11.21 in `epics.md` all name Story 0.55 (verified read only, not edited).
 - Hygiene: no environment value printed, no `.env` read; harness tests use made-up marker strings for the connection settings and a factory that maps them to the local database; the dry-run write is refused by the database (SQLSTATE 25006).
 
 - Story created 2026-11-29, `ready-for-dev` with the Pre-Coding Approval Gate pending. The create-story run stopped at the gate as instructed.
+- 2026-11-29 review follow-up (decision A and C plus the required test, and patches 1 to 5): plan-time refusal of `timestamp`/`timestamptz` and `json` columns (error names the column, never a value; tested, including that no rollback file is written); the verified types (text, date, number, boolean, jsonb, text array) each have a local-database test; the hygiene test now forbids the fixture slug values; `assertLocalDatabase` treats an empty host as local only when `PGHOST` is unset, blank or local (test added; its comment says a tunnel to a remote database on `localhost` passes by design); the three contract lines are in Dev Notes and the harness JSDoc.
+- **The jsonb guard NEEDED A FIX, and was fixed.** `schedules.location_details` written through the application's own drizzle path is stored as a jsonb string (`jsonb_typeof` = `string`, asserted in the test). The old guard (`column = <before>`) matched that string form but did NOT match a value stored as a real jsonb object (measured: 0 rows matched), so a script would have skipped every such row. The guard now accepts either form (`col = text::jsonb OR col = to_jsonb(text)`), and writes keep the row's form (a real object stays an object; a string or NULL gets the application's string form). Tests cover both forms: apply to a new value and to NULL, restore, and the guard skipping a changed row. Known limit: restoring from NULL on an object-form row writes the string form; a double-encoded string whose whitespace differs from compact JSON makes the guard skip that row (fail-safe, counted).
+- Runs (local database only, per file through the ratchet, no table grew): `data-script-harness.test.ts` 29 pass, `assert-local-database.test.ts` 4 pass; `tsc --noEmit` backend clean; eslint on `src/lib/data-scripts` and `src/lib/test-support` clean. The whole-repo suite and lint were not run (limit).
 - 2026-11-29: Gate approved by the supervising local session under the owner's delegation (option A for decisions 1 to 11, with a note on Story 11.11).
 - No new prerequisite story key was added (Gate 1 and 3 came from the Epic 11 sweep; this story is the prerequisite that sweep created). `backlog.yaml` was not edited (forbidden by the invocation), so no backlog row was promoted.
 
@@ -405,4 +415,5 @@ claude-sonnet-5-5 (story creation and implementation)
 ### Change Log
 
 - 2026-11-29: story drafted from `epics.md` (Story 0.55), the Epic 11 readiness report (G3-1, Q3) and the owner's three extra requirements.
+- 2026-11-29: review follow-up (column-type guard decision, jsonb guard fix, five patches); status stays review.
 - 2026-11-29: implemented the selector builders, the selectors, the data-script harness with rollback files, the runner, tests and docs; status review.

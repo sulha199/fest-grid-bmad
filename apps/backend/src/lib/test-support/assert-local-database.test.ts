@@ -47,3 +47,21 @@ test('assertLocalDatabase throws without echoing any part of the connection stri
   assert.throws(() => assertLocalDatabase({}), /local database/);
   assert.doesNotThrow(() => assertLocalDatabase({ DATABASE_URL: 'postgres://u:p@localhost:5432/db' }));
 });
+
+test('an empty host is local only when PGHOST is unset, blank or itself local (postgres.js falls back to PGHOST)', () => {
+  const emptyHost = 'postgres:///db';
+  for (const pgHost of [undefined, '', '  ', 'localhost', '127.0.0.1', '::1', '/var/run/postgresql']) {
+    assert.strictEqual(isLocalDatabaseUrl(emptyHost, pgHost), true, `PGHOST ${pgHost === undefined ? 'unset' : 'local'}`);
+    assert.doesNotThrow(() => assertLocalDatabase({ DATABASE_URL: emptyHost, PGHOST: pgHost }));
+  }
+  for (const pgHost of ['db.example.com', '10.0.0.5', 'localhost.example.com']) {
+    assert.strictEqual(isLocalDatabaseUrl(emptyHost, pgHost), false, 'a remote PGHOST was accepted');
+    assert.throws(() => assertLocalDatabase({ DATABASE_URL: emptyHost, PGHOST: pgHost }), (error: Error) => {
+      assert.ok(!error.message.includes(pgHost));
+      return true;
+    });
+  }
+  // A URL that names its own host ignores PGHOST (it is only the fallback).
+  assert.strictEqual(isLocalDatabaseUrl('postgres://u:p@localhost/db', 'db.example.com'), true);
+  assert.strictEqual(isLocalDatabaseUrl('postgres://u:p@db.example.com/db', 'localhost'), false);
+});

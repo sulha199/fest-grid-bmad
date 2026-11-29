@@ -24,6 +24,25 @@
  *    credential, guard on the file's "after" values, one transaction, its own rollback file, so a
  *    restore can itself be restored).
  *
+ * Column types (verified by tests on the local database). The guard supports: text, date, number (integer,
+ * double precision), boolean, jsonb and text arrays. A planned change on a `timestamp` / `timestamptz` column
+ * (millisecond `Date` in JavaScript, microseconds in Postgres) or on a `json` (not `jsonb`) column is refused at
+ * plan time, exit code 2, with an error that names the column and never a value. jsonb matches both stored forms:
+ * the application's own drizzle write path stores an object as a jsonb STRING (double encoded; production
+ * `schedules.location_details` holds only that form) and raw SQL stores a real jsonb object. A write keeps the
+ * form the row has (a real object stays an object; a string or NULL gets the application's string form), so
+ * apply then restore returns the stored form it started from. Whitespace differences inside a double-encoded
+ * string make the guard skip that row (fail-safe, counted).
+ *
+ * Contract for a script's author:
+ *  - A definition must write only through the executor the harness gives it, never through the module `db` of
+ *    `src/db/client.ts`: that writes through `DATABASE_URL` and bypasses the writer credential and the rollback
+ *    copy. The runner imports the definition module before any refusal check, so import-time side effects of
+ *    that module also run before a refusal.
+ *  - `--rollback-dir` outside `apps/backend/.data-script-rollback/` is not git-ignored; the file can hold real
+ *    event values, so keep it out of the repository.
+ *  - The runner `scripts/run-data-script.ts` has no test of its own (it is thin and holds no logic; accepted).
+ *
  * v1 updates existing rows only (no insert, no delete); the file format carries a version number.
  * Output is counts by outcome, row ids (the first 50 per table) and the rollback path: never a
  * column value, a caption, a name or a connection string, and error text from the database is not
@@ -151,6 +170,22 @@ interface PreparedChange {
 
 class HarnessUsageError extends Error {}
 
+/**
+ * Column types the per-row guard cannot compare reliably, so a planned change on them is refused at plan time:
+ * `timestamp` / `timestamptz` (postgres.js hands back a millisecond `Date`, Postgres stores microseconds, so the
+ * guard could fail for every row) and `json` (no `=` operator; use `jsonb`).
+ */
+function unsupportedGuardType(column: PgColumn): string | undefined {
+  const sqlType = column.getSQLType();
+  if (sqlType.startsWith('timestamp')) return 'timestamp';
+  if (sqlType === 'json') return 'json (not jsonb)';
+  return undefined;
+}
+
+function isJsonb(column: PgColumn): boolean {
+  return column.getSQLType() === 'jsonb';
+}
+
 function columnsOf(tableDef: PgTable): Record<string, PgColumn> {
   return getTableColumns(tableDef) as Record<string, PgColumn>;
 }
@@ -179,6 +214,8 @@ function prepareChanges(definition: DataScriptDefinition, planned: PlannedChange
         throw new HarnessUsageError(`"${change.table}.${column}" is not a changeable column`);
       }
       const where = `${change.table}.${column}`;
+      const unsupported = unsupportedGuardType(columns[column]);
+      if (unsupported) throw new HarnessUsageError(`"${where}" is a ${unsupported} column, which the per-row guard cannot compare reliably, so the harness does not change it`);
       if (canonicalize(encodeValue(change.before[column], where)) !== canonicalize(encodeValue(change.after[column], where))) differs = true;
     }
     if (!differs) {
@@ -235,11 +272,42 @@ async function runWrite<T>(database: Database, work: (executor: DbExecutor) => P
   );
 }
 
+/**
+ * jsonb guard. The application's own drizzle write path stores an object as a jsonb STRING holding its JSON text
+ * (double encoded; this is what production `schedules.location_details` holds), while a value written by raw SQL
+ * is a real jsonb object. Both must match, so the guard accepts the real jsonb value or the double-encoded text.
+ */
+function jsonbGuard(column: PgColumn, value: unknown) {
+  const text = JSON.stringify(value);
+  return sql`(${column} = ${text}::text::jsonb OR ${column} = to_jsonb(${text}::text))`;
+}
+
 function guardCondition(change: PreparedChange) {
   const columns = columnsOf(change.tableDef);
   return and(
     eq(columns.id, change.id),
-    ...Object.keys(change.before).map((column) => (change.before[column] === null ? isNull(columns[column]) : eq(columns[column], change.before[column])))
+    ...Object.keys(change.before).map((column) => {
+      const value = change.before[column];
+      if (value === null) return isNull(columns[column]);
+      return isJsonb(columns[column]) ? jsonbGuard(columns[column], value) : eq(columns[column], value);
+    })
+  );
+}
+
+/**
+ * The SET values. A jsonb column keeps the form it has: a row holding a real jsonb object or array gets one back,
+ * anything else (a string, or NULL) gets the application's double-encoded form, so apply then restore returns the
+ * stored form it started from.
+ */
+function setValues(change: PreparedChange): Record<string, unknown> {
+  const columns = columnsOf(change.tableDef);
+  return Object.fromEntries(
+    Object.entries(change.after).map(([name, value]) => {
+      const column = columns[name];
+      if (value === null || !isJsonb(column)) return [name, value];
+      const text = JSON.stringify(value);
+      return [name, sql`CASE WHEN jsonb_typeof(${column}) IN ('object', 'array') THEN ${text}::text::jsonb ELSE to_jsonb(${text}::text) END`];
+    })
   );
 }
 
@@ -266,7 +334,7 @@ async function applyChanges(executor: DbExecutor, changes: PreparedChange[]): Pr
   for (const change of changes) {
     const updated = await executor
       .update(change.tableDef)
-      .set(change.after)
+      .set(setValues(change))
       .where(guardCondition(change))
       .returning({ id: columnsOf(change.tableDef).id });
     if (updated.length === 1) {
