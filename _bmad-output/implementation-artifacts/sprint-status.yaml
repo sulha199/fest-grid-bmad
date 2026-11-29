@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-11-29T06:14:36Z
+last_updated: 2026-11-29T10:15:17Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -371,7 +371,7 @@ development_status:
   # rule, SCIENCE_AND_ENGINEERING (23rd value), golden-corpus re-derivation + live re-run + CC-024 rescrape.
   0-54-amend-event-category-cardinality-and-add-science-and-engineering: done
   # Added 2026-11-27 by bmad-epic-readiness-check for Epic 11 (Gate 3, G3-1): prerequisite of 11.7, 11.11, 11.12, 11.15, 11.16, 11.21.
-  0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps: review
+  0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps: done
   epic-0-retrospective: optional
   # added 2026-09-08 via bmad-form-epics (epic-formation-gate.md) formation pass:
   # six improvement epics clustered from open backlog.yaml rows sharing a mechanism.

@@ -7,7 +7,7 @@ baseline_commit: d167c93d71652a65bdf5e31180732d4283664e2b
 
 - Epic: 0
 - Story ID: 0.55
-- Status: review
+- Status: done
 
 <!-- Backlog row: none was edited (the invocation forbade editing backlog.yaml); this story is the new prerequisite named by finding G3-1 of epic-readiness/epic-11-readiness.md. Slice C1 (cloud), branch `claude/slice-c1`, slice PR #275 (do not open another). Stories 11.9 and 11.19 are done on this branch and are not touched. Never commit on master. Pre-Coding Approval Gate: APPROVED 2026-11-29 by the supervising local session under the owner's delegation (see the gate below); the story is implemented and in review. -->
 
@@ -417,3 +417,4 @@ claude-sonnet-5-5 (story creation and implementation)
 - 2026-11-29: story drafted from `epics.md` (Story 0.55), the Epic 11 readiness report (G3-1, Q3) and the owner's three extra requirements.
 - 2026-11-29: review follow-up (column-type guard decision, jsonb guard fix, five patches); status stays review.
 - 2026-11-29: implemented the selector builders, the selectors, the data-script harness with rollback files, the runner, tests and docs; status review.
+- 2026-11-29: review follow-up verified by the orchestrator (per-file ratchet runs: harness 29, assert-local-database 4, active-selector 15, rollback-file 9; graphql-select 68; tsc and eslint clean); status done.
