@@ -1,6 +1,7 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -60,6 +61,12 @@ test('parseDataScriptArgs and readWriterCredential', async (t) => {
 
   await t.test('--apply with --dry-run, an unknown flag, a stray argument and a missing value are usage errors', () => {
     for (const argv of [['--apply', '--dry-run'], ['--force'], ['stray'], ['--restore'], ['--rollback-dir', '--apply'], ['--apply=yes'], ['--all-planned'], ['--expect-plan']]) {
+      assert.strictEqual(parseDataScriptArgs(argv).ok, false, argv.join(' '));
+    }
+  });
+
+  await t.test('a flag given twice, and --expect-plan without --apply, are usage errors', () => {
+    for (const argv of [['--restore', 'a', '--restore', 'b'], ['--rollback-dir', 'a', '--rollback-dir=b'], ['--apply', '--expect-plan', 'a', '--expect-plan', 'b'], ['--expect-plan', 'abc'], ['--apply', '--apply'], ['--dry-run', '--dry-run']]) {
       assert.strictEqual(parseDataScriptArgs(argv).ok, false, argv.join(' '));
     }
   });
@@ -739,6 +746,8 @@ test('the data-script harness (local database)', async (t) => {
     const file = path.join(dir, filesIn(dir)[0]);
     const content = JSON.parse(fs.readFileSync(file, 'utf8')) as { target: string };
     fs.writeFileSync(file, JSON.stringify({ ...content, target: 'ffffffff' }));
+    const appliedContent = JSON.parse(fs.readFileSync(appliedFilePath(file), 'utf8')) as object;
+    fs.writeFileSync(appliedFilePath(file), JSON.stringify({ ...appliedContent, target: 'ffffffff' }));
     const refused = await run(['--restore', file], { definition: endDateOnly() });
     assert.strictEqual(refused.code, EXIT_REFUSED);
     assert.ok(refused.err.join('\n').includes('different database'));
@@ -860,16 +869,23 @@ test('the data-script harness (local database)', async (t) => {
     }
   });
 
-  await t.test('an update that matches more than one row aborts the whole run', async () => {
+  await t.test('an update that matches more than one row (a duplicate that appeared after the review) aborts the whole run', async () => {
     await db.execute(sql`drop table if exists harness_dupe_probe`);
     await db.execute(sql`create table harness_dupe_probe (id uuid, label text)`);
     try {
       const dupe = pgTable('harness_dupe_probe', { id: uuid('id'), label: text('label') });
       const rowId = '00000000-0000-0000-0000-00000000000a';
-      await db.execute(sql`insert into harness_dupe_probe values (${rowId}, 'old'), (${rowId}, 'old')`);
-      const definition: DataScriptDefinition = { name: 'test-dupe', tables: { dupe }, plan: async () => [{ table: 'dupe', id: rowId, before: { label: 'old' }, after: { label: 'new' } }] };
+      await db.execute(sql`insert into harness_dupe_probe values (${rowId}, 'old')`);
+      const definition = (addDuplicate: boolean): DataScriptDefinition => ({
+        name: 'test-dupe',
+        tables: { dupe },
+        plan: async () => {
+          if (addDuplicate) await db.execute(sql`insert into harness_dupe_probe values (${rowId}, 'old')`);
+          return [{ table: 'dupe', id: rowId, before: { label: 'old' }, after: { label: 'new' } }];
+        },
+      });
       const dir = path.join(tempDir(), 'rollback');
-      const result = await run(['--apply', '--rollback-dir', dir], { definition });
+      const result = await run(['--apply', '--rollback-dir', dir], { definition: definition(true), reviewDefinition: definition(false) });
       assert.strictEqual(result.code, EXIT_FAILURE);
       assert.ok(result.err.join('\n').includes('more than one row'));
       const left = await db.execute(sql`select count(*)::int as n from harness_dupe_probe where label = 'old'`);
@@ -914,6 +930,109 @@ test('the data-script harness (local database)', async (t) => {
     assert.strictEqual(missing.status, EXIT_REFUSED);
     assert.ok(missing.stderr.includes('Could not load the definition module'));
     await resetFixtures();
+  });
+
+  // Re-review of PR #277 (claude/0-55-rereview)
+  await t.test('the target hash names the database, not the network path to it (socket, TCP and a replica reach one database by different addresses)', async () => {
+    const [row] = (await db.execute(sql`select current_database() as name, (select oid::text from pg_database where datname = current_database()) as oid`)) as unknown as { name: string; oid: string }[];
+    const expected = createHash('sha256').update(`${row.name}|${row.oid}`).digest('hex').slice(0, 8);
+    const result = await run([], { definition: endDateOnly() });
+    assert.ok(result.out.includes(`Target: ${expected} (database ${row.name})`), 'the target hash is derived from the database name and oid only');
+  });
+
+  await t.test('the fingerprint covers the order of the changes, because the apply and the restore run in that order', async () => {
+    const reversed = (): DataScriptDefinition => {
+      const base = endDateOnly();
+      return { ...base, plan: async (executor, context) => (await base.plan(executor, context)).reverse() };
+    };
+    const forward = fingerprintOf(await run([], { definition: endDateOnly() }));
+    assert.strictEqual(fingerprintOf(await run([], { definition: endDateOnly() })), forward);
+    assert.notStrictEqual(fingerprintOf(await run([], { definition: reversed() })), forward, 'same rows in another order is another plan');
+  });
+
+  await t.test('the dry run counts come from the snapshot of the plan, and a duplicate id fails the dry run like the apply', async () => {
+    await resetFixtures();
+    const editAfterRead = () => db.update(schedules).set({ eventEndDate: '2033-04-30' }).where(eq(schedules.id, ids[0])).then(() => undefined);
+    const dry = await run([], { definition: endDateOnly({ afterRead: editAfterRead }) });
+    assert.ok(dry.out.includes('planned: 3') && dry.out.includes('would-skip: 0'), 'plan and counts describe one moment');
+    await resetFixtures();
+
+    await db.execute(sql`drop table if exists harness_dupe_probe`);
+    await db.execute(sql`create table harness_dupe_probe (id uuid, label text)`);
+    try {
+      const dupe = pgTable('harness_dupe_probe', { id: uuid('id'), label: text('label') });
+      const rowId = '00000000-0000-0000-0000-00000000000b';
+      await db.execute(sql`insert into harness_dupe_probe values (${rowId}, 'old'), (${rowId}, 'old')`);
+      const definition: DataScriptDefinition = { name: 'test-dupe-dry', tables: { dupe }, plan: async () => [{ table: 'dupe', id: rowId, before: { label: 'old' }, after: { label: 'new' } }] };
+      const result = await run([], { definition });
+      assert.strictEqual(result.code, EXIT_FAILURE);
+      assert.ok(result.err.join('\n').includes('more than one row'));
+      assert.ok(!result.out.some((line) => line.startsWith('Plan fingerprint')));
+    } finally {
+      await db.execute(sql`drop table if exists harness_dupe_probe`);
+    }
+  });
+
+  await t.test('the applied-rows file is tied to its rollback file, and an unreadable one is not reported as missing', async () => {
+    await resetFixtures();
+    const dir = path.join(tempDir(), 'rollback');
+    assert.strictEqual((await run(['--apply', '--rollback-dir', dir], { definition: endDateOnly() })).code, EXIT_OK);
+    const file = path.join(dir, filesIn(dir)[0]);
+    const appliedPath = appliedFilePath(file);
+    const original = fs.readFileSync(appliedPath, 'utf8');
+
+    for (const field of ['createdAt', 'target', 'script']) {
+      fs.writeFileSync(appliedPath, JSON.stringify({ ...JSON.parse(original), [field]: 'other' }));
+      const refused = await run(['--restore', file], { definition: endDateOnly() });
+      assert.strictEqual(refused.code, EXIT_REFUSED, field);
+      assert.ok(refused.err.join('\n').includes('another run'), field);
+    }
+
+    fs.rmSync(appliedPath);
+    fs.mkdirSync(appliedPath);
+    const unreadable = await run(['--restore', file], { definition: endDateOnly() });
+    assert.strictEqual(unreadable.code, EXIT_REFUSED);
+    assert.ok(unreadable.err.join('\n').includes('could not be read'));
+    assert.ok(!unreadable.err.join('\n').includes('--all-planned'), 'no nudge towards the dangerous flag');
+    fs.rmSync(appliedPath, { recursive: true });
+    fs.writeFileSync(appliedPath, original);
+    assert.strictEqual((await run(['--restore', file], { definition: endDateOnly() })).code, EXIT_OK);
+    await resetFixtures();
+  });
+
+  await t.test('a restore dry run reports would-skip for a row its guard cannot match', async () => {
+    await resetFixtures();
+    const dir = path.join(tempDir(), 'rollback');
+    assert.strictEqual((await run(['--apply', '--rollback-dir', dir], { definition: endDateOnly() })).code, EXIT_OK);
+    await db.update(schedules).set({ eventEndDate: '2033-04-30' }).where(eq(schedules.id, ids[0]));
+    const dry = await run(['--restore', path.join(dir, filesIn(dir)[0])], { definition: endDateOnly() });
+    assert.ok(dry.out.includes('planned: 2') && dry.out.includes('would-skip: 1'));
+    await resetFixtures();
+  });
+
+  await t.test('a varchar array column is refused at plan time (only text arrays are verified)', async () => {
+    const probe = pgTable('harness_varchar_array_probe', { id: uuid('id').primaryKey(), tags: varchar('tags', { length: 10 }).array() });
+    const result = await run([], { definition: { name: 'x', tables: { probe }, plan: async () => [{ table: 'probe', id: ids[0], before: { tags: ['a'] }, after: { tags: ['b'] } }] } });
+    assert.strictEqual(result.code, EXIT_REFUSED);
+    assert.ok(result.err.join('\n').includes('probe.tags'));
+  });
+
+  await t.test('the runner refuses a definition of the wrong shape, and never echoes the text of an import error', async () => {
+    const dir = tempDir();
+    const runner = path.resolve(process.cwd(), 'scripts', 'run-data-script.ts');
+    const spawn = (target: string) =>
+      spawnSync(process.execPath, [require.resolve('tsx/cli'), runner, target], { encoding: 'utf8', env: { ...process.env, DATABASE_URL: LOCAL_URL }, timeout: 120_000 });
+    const noPlan = path.join(dir, 'no-plan.mjs');
+    fs.writeFileSync(noPlan, "export const definition = { name: 'no-plan', tables: {} };\n");
+    const shape = spawn(noPlan);
+    assert.strictEqual(shape.status, EXIT_REFUSED, shape.stderr);
+    assert.ok(shape.stderr.includes('name, tables and a plan function'));
+    const throwing = path.join(dir, 'throws.mjs');
+    fs.writeFileSync(throwing, "throw new Error('IMPORT-ERROR-TEXT-MARKER');\n");
+    const failed = spawn(throwing);
+    assert.strictEqual(failed.status, EXIT_REFUSED);
+    assert.ok(failed.stderr.includes('Could not load the definition module'));
+    assert.ok(!failed.stderr.includes('IMPORT-ERROR-TEXT-MARKER'));
   });
 
   // (h)

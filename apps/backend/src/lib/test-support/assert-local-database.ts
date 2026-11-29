@@ -11,7 +11,7 @@
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
 /** True when `connectionString` names a loopback host or a unix-socket directory. Never throws. */
-export function isLocalDatabaseUrl(connectionString: string | undefined, pgHost?: string): boolean {
+export function isLocalDatabaseUrl(connectionString: string | undefined, pgHost?: string, otherEnv: Record<string, string | undefined> = {}): boolean {
   if (!connectionString) return false;
   let url: URL;
   try {
@@ -23,6 +23,10 @@ export function isLocalDatabaseUrl(connectionString: string | undefined, pgHost?
   // postgres.js ignores a `?host=` parameter and connects to the authority (or `PGHOST`), so a URL carrying one could
   // look local and be remote. Refuse it.
   if (url.searchParams.has('host')) return false;
+  // Fail closed on the other libpq settings that can retarget a connection (postgres.js does not read them today; a driver
+  // change must not turn a loopback-looking URL into a remote one).
+  if (url.searchParams.has('hostaddr') || url.searchParams.has('service')) return false;
+  if ((otherEnv.PGHOSTADDR ?? '').trim() !== '' || (otherEnv.PGSERVICE ?? '').trim() !== '') return false;
   let host = url.hostname.toLowerCase();
   try {
     host = decodeURIComponent(host);
@@ -42,7 +46,7 @@ function isLocalPgHost(pgHost: string | undefined): boolean {
 }
 
 export function assertLocalDatabase(env: Record<string, string | undefined> = process.env): void {
-  if (!isLocalDatabaseUrl(env.DATABASE_URL, env.PGHOST)) {
+  if (!isLocalDatabaseUrl(env.DATABASE_URL, env.PGHOST, env)) {
     throw new Error('Refusing to run: DATABASE_URL is missing, unreadable or does not point at a local database (loopback host or unix socket).');
   }
 }

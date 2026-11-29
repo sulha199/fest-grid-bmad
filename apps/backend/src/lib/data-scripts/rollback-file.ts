@@ -42,6 +42,10 @@ export interface RollbackFile {
 /** Written after the commit: which planned rows (`table:id`) were updated, and which were skipped. */
 export interface AppliedFile {
   version: typeof ROLLBACK_FILE_VERSION;
+  /** Script, database hash and creation time of the rollback file this one belongs to; a restore refuses a mismatch. */
+  script: string;
+  target: string;
+  createdAt: string;
   applied: string[];
   skipped: string[];
 }
@@ -152,10 +156,13 @@ export function parseAppliedFile(text: string): AppliedFile {
     throw new RollbackFileError('the applied-rows file is not valid JSON');
   }
   const isList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string');
-  if (!isRecord(raw) || raw.version !== ROLLBACK_FILE_VERSION || !isList(raw.applied) || !isList(raw.skipped)) {
+  if (
+    !isRecord(raw) || raw.version !== ROLLBACK_FILE_VERSION || !isList(raw.applied) || !isList(raw.skipped) ||
+    typeof raw.script !== 'string' || typeof raw.target !== 'string' || typeof raw.createdAt !== 'string'
+  ) {
     throw new RollbackFileError('the applied-rows file is malformed');
   }
-  return { version: ROLLBACK_FILE_VERSION, applied: raw.applied, skipped: raw.skipped };
+  return { version: ROLLBACK_FILE_VERSION, script: raw.script, target: raw.target, createdAt: raw.createdAt, applied: raw.applied, skipped: raw.skipped };
 }
 
 export function serializeRollbackFile(file: RollbackFile): string {

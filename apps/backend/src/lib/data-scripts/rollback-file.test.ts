@@ -90,9 +90,9 @@ test('guard columns, outcome labels and the applied-rows file round trip', () =>
     changes: [{ table: 't', id: 'i', columns: { c: { before: 1, after: 2 } }, guard: { g: 'x' }, outcome: 'replaced' }],
   };
   assert.deepStrictEqual(parseRollbackFile(serializeRollbackFile(file)), file);
-  const applied = { version: ROLLBACK_FILE_VERSION as typeof ROLLBACK_FILE_VERSION, applied: ['t:i'], skipped: ['t:j'] };
+  const applied = { version: ROLLBACK_FILE_VERSION as typeof ROLLBACK_FILE_VERSION, script: 's', target: 'abcd1234', createdAt: '2033-01-01T00:00:00.000Z', applied: ['t:i'], skipped: ['t:j'] };
   assert.deepStrictEqual(parseAppliedFile(serializeAppliedFile(applied)), applied);
-  for (const text of ['{', '[]', '{"version":1,"applied":[1],"skipped":[]}']) assert.throws(() => parseAppliedFile(text), RollbackFileError);
+  for (const text of ['{', '[]', '{"version":1,"applied":[1],"skipped":[]}', '{"version":1,"applied":[],"skipped":[]}']) assert.throws(() => parseAppliedFile(text), RollbackFileError);
   assert.strictEqual(appliedFilePath('dir/a.json'), 'dir/a.applied.json');
 });
 

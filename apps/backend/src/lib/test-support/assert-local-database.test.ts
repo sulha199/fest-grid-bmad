@@ -68,3 +68,11 @@ test('an empty host is local only when PGHOST is unset, blank or itself local (p
   assert.strictEqual(isLocalDatabaseUrl('postgres://u:p@localhost/db', 'db.example.com'), true);
   assert.strictEqual(isLocalDatabaseUrl('postgres://u:p@db.example.com/db', 'localhost'), false);
 });
+
+test('hostaddr and service (URL parameters or environment) that could retarget a loopback-looking URL are refused', () => {
+  assert.strictEqual(isLocalDatabaseUrl('postgres://u:p@localhost/db?hostaddr=10.0.0.5'), false);
+  assert.strictEqual(isLocalDatabaseUrl('postgres://u:p@localhost/db?service=prod'), false);
+  assert.throws(() => assertLocalDatabase({ DATABASE_URL: 'postgres://u:p@localhost/db', PGHOSTADDR: '10.0.0.5' }), /local database/);
+  assert.throws(() => assertLocalDatabase({ DATABASE_URL: 'postgres://u:p@localhost/db', PGSERVICE: 'prod' }), /local database/);
+  assert.doesNotThrow(() => assertLocalDatabase({ DATABASE_URL: 'postgres://u:p@localhost/db', PGHOSTADDR: '', PGSERVICE: ' ' }));
+});
