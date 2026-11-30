@@ -633,6 +633,23 @@ This document defines the core architectural invariants for the FestDaily applic
         endpoint supports photo/video/Reel/Feed posts but only show a `/p/` example; independent
         tooling (microlink.io's embed generator, community shortcode-parsing regexes) treats `/p/`,
         `/reel/`, and `/reels/` as distinct, non-interchangeable path prefixes. Given that ambiguity,
+         **Amended 2026-11-30 (duplicate post identity):** the identity is also the post's **lookup key**,
+         not only a stored value. A partial unique index `posts_platform_post_identity_idx` on
+         `(platform, platformPostType, platformPostId) WHERE platform_post_id IS NOT NULL AND
+         platform_post_type IS NOT NULL` makes it unique, and one post has several URL forms (host with or
+         without `www.`, trailing slash, query string, `/<username>/p/<id>/`). `persistScrapedPost()`
+         therefore derives the identity first and treats a post as already existing when **either** the URL
+         (`postUrl`, then `originalPostUrl`, tried first, so the result is deterministic when URL and identity
+         name two rows) **or** a complete identity matches (for Instagram `p`, `reel` and `reels` count as one
+         type, because they share one shortcode space and the two vendors disagree on the type of one reel; the
+         exact type is preferred when rows of several types exist): same already-existed branch (media backfill,
+         associations, `alreadyExisted: true`, no `PostsSaved`, no second AI job). The insert is
+         `ON CONFLICT DO NOTHING` with no target (it must cover both the URL and the partial identity
+         constraint) and `RETURNING`; no row back means a concurrent writer won, and the caller resolves to
+         that row and takes the already-existed branch, never to an undefined post. **Residual race, accepted:** the
+         index includes the type, so two concurrent inserts of one reel under `/p/` and `/reel/` can both
+         succeed (closing it needs a migration or an advisory lock; not done). Any new writer of
+         `posts` identity columns must do the same or catch the unique violation.
         the real scraped path type is captured and replayed verbatim, never assumed.
     3.  **Slug construction moves out of the DB-level default.** Drizzle's `$defaultFn` has no join
         access to the referenced `posts` row, so it cannot see `platform`/`platformPostId`/

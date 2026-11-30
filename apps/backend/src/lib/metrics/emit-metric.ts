@@ -9,6 +9,8 @@ export const OPS_METRICS_NAMESPACE = 'FestGrid/Backend';
 export const OpsMetric = {
   /** One per newly inserted post, from any Lambda: the vendor-agnostic "is data arriving" signal. */
   PostsSaved: 'PostsSaved',
+  /** Posts a scrape job skipped because the database rejected their own data (deterministic, never retried); the value is the count. No alarm is wired to it yet. */
+  PostPersistSkipped: 'PostPersistSkipped',
   /** A scraper provider entered the degraded state (the daily batch logged the transition). */
   ProviderDegraded: 'ProviderDegraded',
   /** A scraper provider left the degraded state. */
