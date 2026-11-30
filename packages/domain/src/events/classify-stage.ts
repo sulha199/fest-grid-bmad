@@ -3,8 +3,9 @@ import type { ScheduleStage } from '@festgrid/shared-types';
 /**
  * Title rule v2 (Story 11.5, AD-58 Rule 1): the stage of a schedule row decided from its title and dates alone.
  * Ported from the POC `stage-classifier-v2` (tuned by reading the errors on the odd-numbered hand labels only; the even ones were the
- * held-out check) with three fixes: a ticket-sale row with one date is the event day, "collection" in a product post is an event,
- * and an announcement mixed with a presentation or a prize-giving is the final day. Pure and dependency-free.
+ * held-out check) with three fixes: a ticket-sale row with one date is the event day (only when its event has no other `event` row, so
+ * it lives in `classifyEventStages`, not in `classifyStage`), "collection" in a product post is an event, and an announcement mixed
+ * with a presentation or a prize-giving is the final day. Pure and dependency-free.
  */
 
 /** What the rule can return: `other` is kept for a moderator or the model (AD-58). */
@@ -23,9 +24,9 @@ export interface ClassifyStageInput {
 const MAIN_DAY_RE =
   /(acara puncak|main event|match day|race day|grand final|final day|day \d+ (main|music|stage)|konser|festival opening|opening ceremony)/i;
 
-// Fix 2: the bare word "collection" is not here; only the pickup phrases are.
+// Fix 2: the bare word "collection" is not here; only the pickup phrases are ("collection schedule" is a pickup row too).
 const PREPARATION_RE =
-  /(registrasi ulang|daftar ulang|re-?registration|check-?in|penukaran|redeem|technical meeting|teknikal meeting|\btm\b|race ?pack|rpc\b|pengambilan|\b(race|kit|jersey|bib(\s+number)?|ticket|tiket|wristband)[\s-]+collection\b|gladi|rehearsal|check sound|load[- ]?in|briefing|rapat manajer|manager meeting|congress)/i;
+  /(registrasi ulang|daftar ulang|re-?registration|check-?in|penukaran|redeem|technical meeting|teknikal meeting|\btm\b|race ?pack|rpc\b|pengambilan|\b(race|kit|jersey|bib(\s+number)?|ticket|tiket|wristband)[\s-]+collection\b|\bcollection\s+schedule\b|gladi|rehearsal|check sound|load[- ]?in|briefing|rapat manajer|manager meeting|congress)/i;
 
 const ANNOUNCEMENT_RE = /(pengumuman|announcement|announce\b)/i;
 
@@ -39,7 +40,7 @@ const REGISTRATION_RE =
 const SUBMISSION_RE =
   /(pengumpulan|pengiriman|submission|submit|batas (akhir )?(kirim|pengumpulan)|open call|call for (papers?|entries|submission))/i;
 
-// Fix 1: ticket-sale wording (the owner's list) and the registration-process words that keep a row a registration.
+// Fix 1 (per event, `classifyEventStages`): ticket-sale wording (the owner's list) and the registration-process words that keep a row a registration.
 const TICKET_SALE_RE = /(early ?bird|pre-?sale|penjualan tiket|ticket ?sale)/i;
 const REGISTRATION_PROCESS_RE = /(pendaftaran|registrasi|registration|\bdaftar\b|register|application|open recruitment)/i;
 
@@ -60,12 +61,24 @@ function classifyByTitle(title: string): TitleRuleStage {
   return 'event';
 }
 
-/** The stage of a schedule row by the title rule. First match wins; never returns `other`. */
+/** The stage of ONE schedule row by the title rule alone (no dates, no other rows). First match wins; never returns `other`. */
 export function classifyStage(row: ClassifyStageInput): TitleRuleStage {
-  const title = String(row.title ?? '');
-  const stage = classifyByTitle(title);
-  if (stage === 'registration' && TICKET_SALE_RE.test(title) && !REGISTRATION_PROCESS_RE.test(title) && isOneDate(row.startDate, row.endDate)) {
-    return 'event';
-  }
-  return stage;
+  return classifyByTitle(String(row.title ?? ''));
+}
+
+/**
+ * The stages of all rows of ONE event, in the same order. Each row is classified by `classifyStage`; then, only when NO row of the
+ * event came out `event`, every `registration` row with ticket-sale wording, no registration-process word and one date becomes `event`
+ * (fix 1: a lone ticket-sale row is the event day, but not when the event has a real event-day row). Pass the rows of one event only.
+ */
+export function classifyEventStages(rows: readonly ClassifyStageInput[]): TitleRuleStage[] {
+  const stages = rows.map(classifyStage);
+  if (stages.includes('event')) return stages;
+  return stages.map((stage, i) => {
+    const { title, startDate, endDate } = rows[i];
+    const text = String(title); // a registration row always has a title: a null title is `event`
+    return stage === 'registration' && TICKET_SALE_RE.test(text) && !REGISTRATION_PROCESS_RE.test(text) && isOneDate(startDate, endDate)
+      ? 'event'
+      : stage;
+  });
 }

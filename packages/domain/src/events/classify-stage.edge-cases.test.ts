@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { classifyStage, TITLE_RULE_STAGES } from './classify-stage.js';
+import { classifyEventStages, classifyStage, TITLE_RULE_STAGES } from './classify-stage.js';
 
 test('a null, undefined, empty or whitespace title is the default event', () => {
   assert.strictEqual(classifyStage({ title: null, startDate: null, endDate: null }), 'event');
@@ -11,20 +11,28 @@ test('a null, undefined, empty or whitespace title is the default event', () => 
 
 test('start date: null, empty or whitespace is not one date', () => {
   for (const startDate of [null, '', '   ']) {
-    assert.strictEqual(classifyStage({ title: 'Presale 2', startDate, endDate: null }), 'registration');
-    assert.strictEqual(classifyStage({ title: 'Presale 2', startDate, endDate: startDate }), 'registration');
+    assert.deepStrictEqual(classifyEventStages([{ title: 'Presale 2', startDate, endDate: null }]), ['registration']);
+    assert.deepStrictEqual(classifyEventStages([{ title: 'Presale 2', startDate, endDate: startDate }]), ['registration']);
   }
 });
 
 test('end date: null, empty, same day, same day with a time suffix are one date; another day is not', () => {
   const start = '2026-12-01';
-  assert.strictEqual(classifyStage({ title: 'Presale 2', startDate: start, endDate: null }), 'event');
-  assert.strictEqual(classifyStage({ title: 'Presale 2', startDate: start, endDate: '' }), 'event');
-  assert.strictEqual(classifyStage({ title: 'Presale 2', startDate: start, endDate: '   ' }), 'event');
-  assert.strictEqual(classifyStage({ title: 'Presale 2', startDate: start, endDate: '2026-12-01' }), 'event');
-  assert.strictEqual(classifyStage({ title: 'Presale 2', startDate: '2026-12-01T20:00:00Z', endDate: '2026-12-01' }), 'event');
-  assert.strictEqual(classifyStage({ title: 'Presale 2', startDate: start, endDate: '2026-12-02' }), 'registration');
-  assert.strictEqual(classifyStage({ title: 'Presale 2', startDate: start, endDate: '2026-12-01T20:00:00Z' }), 'event');
+  const stageFor = (startDate: string, endDate: string | null) => classifyEventStages([{ title: 'Presale 2', startDate, endDate }])[0];
+  assert.strictEqual(stageFor(start, null), 'event');
+  assert.strictEqual(stageFor(start, ''), 'event');
+  assert.strictEqual(stageFor(start, '   '), 'event');
+  assert.strictEqual(stageFor(start, '2026-12-01'), 'event');
+  assert.strictEqual(stageFor('2026-12-01T20:00:00Z', '2026-12-01'), 'event');
+  assert.strictEqual(stageFor(start, '2026-12-02'), 'registration');
+  assert.strictEqual(stageFor(start, '2026-12-01T20:00:00Z'), 'event');
+});
+
+test('classifyEventStages: a null or empty title is event and blocks the promotion of a ticket-sale row', () => {
+  const one = { startDate: '2026-12-01', endDate: null };
+  assert.deepStrictEqual(classifyEventStages([{ title: null, ...one }]), ['event']);
+  assert.deepStrictEqual(classifyEventStages([{ title: 'Presale 2', ...one }, { title: null, ...one }]), ['registration', 'event']);
+  assert.deepStrictEqual(classifyEventStages([{ title: undefined as unknown as null, ...one }, { title: '', ...one }]), ['event', 'event']);
 });
 
 test('the dates never change a title the rule does not call registration', () => {

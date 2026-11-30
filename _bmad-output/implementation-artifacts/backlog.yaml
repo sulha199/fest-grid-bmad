@@ -3443,3 +3443,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, cross:ai-extraction],
      note: "Deferred from: code review of 11-1-add-a-prompt-seam-to-the-extraction-request-builder (2026-11-30). 2 findings, hand-off to Story 11.2."}
+
+  FIND-261130-ebv:
+    {type: finding, status: backlog, created: 2026-11-30, parent: CC-261124-vjh,
+     impact: internal, effort: s,
+     title: "Title rule v2 port: inherited POC substring, separator and rule-order gaps, and one weak parity test",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain, cross:ai-extraction],
+     note: "Deferred from: code review (2026-11-30). 5 findings on Story 11.5, all inherited from the POC rule; fix only with evidence from the owner's local re-check."}

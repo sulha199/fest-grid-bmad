@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import type { ScheduleStage } from '@festgrid/shared-types';
-import { classifyStage, TITLE_RULE_STAGES, type TitleRuleStage } from './classify-stage.js';
+import { classifyEventStages, classifyStage, TITLE_RULE_STAGES, type TitleRuleStage } from './classify-stage.js';
 
 // Compile-time lock (the method of Story 11.9's LocationLadderStepName): tsc fails when either union gains or loses a member.
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -159,25 +159,10 @@ test('POC parity: no rule word is the default event', () => {
   assertAll(['Konferensi Tahunan', 'Webinar', 'Workshop Fotografi'], 'event');
 });
 
-test('fix 1: a ticket-sale row with one date is the event day', () => {
-  assertAll(['Presale 2', 'Normal Ticket Sale', 'Penjualan Tiket Tahap 1', 'Early Bird Ticket'], 'event', ONE_DATE);
-  assertAll(['Pre-sale', 'Earlybird Day', 'Ticketsale'], 'event', ONE_DATE);
-  assert.strictEqual(stageOf('Presale 1', { startDate: '2026-12-01', endDate: '2026-12-01' }), 'event');
-  assert.strictEqual(stageOf('Presale 1', { startDate: '2026-12-01T10:00:00Z', endDate: '2026-12-01T20:00:00Z' }), 'event');
-  assert.strictEqual(stageOf('Presale 1', { startDate: '2026-12-01', endDate: '' }), 'event');
-});
-
-test('fix 1: the same titles with a range or no dates stay registration', () => {
+test('fix 1 is not in classifyStage: a ticket-sale row stays registration for any dates', () => {
   const range = { startDate: '2026-12-01', endDate: '2026-12-05' };
-  const titles = ['Presale 2', 'Normal Ticket Sale', 'Penjualan Tiket Tahap 1', 'Early Bird Ticket'];
-  assertAll(titles, 'registration', range);
-  assertAll(titles, 'registration', NO_DATES);
-  assert.strictEqual(stageOf('Early Bird'), 'registration');
-});
-
-test('fix 1: a one-date registration and non ticket-sale wording stay registration', () => {
-  assertAll(['Early Bird Registration', 'Pendaftaran Peserta', 'Presale Registrasi', 'Register Early Bird'], 'registration', ONE_DATE);
-  assertAll(['Normal Ticket', 'Tiket Dibuka', 'Tiket On Sale', 'Last Call', 'Open Recruitment'], 'registration', ONE_DATE);
+  const titles = ['Presale 2', 'Normal Ticket Sale', 'Penjualan Tiket Tahap 1', 'Early Bird Ticket', 'Pre-sale', 'Ticketsale'];
+  for (const dates of [ONE_DATE, range, NO_DATES]) assertAll(titles, 'registration', dates);
 });
 
 test('fix 1: other stages are never touched', () => {
@@ -185,6 +170,73 @@ test('fix 1: other stages are never touched', () => {
   assert.strictEqual(stageOf('Submission Karya', ONE_DATE), 'submission');
   assert.strictEqual(stageOf('Check-in Presale', ONE_DATE), 'preparation');
   assert.strictEqual(stageOf('Konser Presale', ONE_DATE), 'event');
+});
+
+type Row = { title: string | null } & Dates;
+const row = (title: string | null, dates: Dates = ONE_DATE): Row => ({ title, ...dates });
+const RANGE: Dates = { startDate: '2026-12-01', endDate: '2026-12-05' };
+
+test('fix 1: a sole ticket-sale row with one date is the event day (EN and ID)', () => {
+  for (const title of ['Presale 2', 'Normal Ticket Sale', 'Penjualan Tiket Tahap 1', 'Early Bird Ticket', 'Pre-sale', 'Ticketsale']) {
+    assert.deepStrictEqual(classifyEventStages([row(title)]), ['event'], title);
+  }
+  assert.deepStrictEqual(classifyEventStages([row('Presale 1', { startDate: '2026-12-01', endDate: '2026-12-01' })]), ['event']);
+});
+
+test('fix 1: a ticket-sale row stays registration when the event has a later event row', () => {
+  assert.deepStrictEqual(
+    classifyEventStages([row('Presale 2'), row('Festival Musik Kota', { startDate: '2026-12-20', endDate: null })]),
+    ['registration', 'event'],
+  );
+  assert.deepStrictEqual(
+    classifyEventStages([row('Penjualan Tiket Tahap 1'), row('Webinar Fotografi', { startDate: '2026-12-20', endDate: null })]),
+    ['registration', 'event'],
+  );
+});
+
+test('fix 1: a ticket-sale row with only preparation and announcement rows around it is the event day', () => {
+  assert.deepStrictEqual(
+    classifyEventStages([row('Presale 2'), row('Race Pack Collection'), row('Pengumuman Pemenang'), row('Open Call'), row('Check-in')]),
+    ['event', 'preparation', 'announcement', 'submission', 'preparation'],
+  );
+});
+
+test('fix 1: two ticket-sale rows and no event row are both the event day', () => {
+  assert.deepStrictEqual(
+    classifyEventStages([row('Early Bird Ticket'), row('Normal Ticket Sale', { startDate: '2026-12-10', endDate: null })]),
+    ['event', 'event'],
+  );
+});
+
+test('fix 1: a range, no date, or a registration word keeps the row registration', () => {
+  assert.deepStrictEqual(classifyEventStages([row('Presale 2', RANGE)]), ['registration']);
+  assert.deepStrictEqual(classifyEventStages([row('Presale 2', NO_DATES)]), ['registration']);
+  assert.deepStrictEqual(classifyEventStages([row('Early Bird')]), ['event']);
+  assert.deepStrictEqual(classifyEventStages([row('Early Bird', NO_DATES)]), ['registration']);
+  for (const title of ['Early Bird Registration', 'Pendaftaran Peserta', 'Presale Registrasi', 'Register Early Bird']) {
+    assert.deepStrictEqual(classifyEventStages([row(title)]), ['registration'], title);
+  }
+});
+
+test('fix 1: a registration row without ticket-sale wording stays registration', () => {
+  for (const title of ['Normal Ticket', 'Tiket Dibuka', 'Tiket On Sale', 'Last Call', 'Open Recruitment']) {
+    assert.deepStrictEqual(classifyEventStages([row(title)]), ['registration'], title);
+  }
+});
+
+test('fix 1: only the ticket-sale rows with one date are promoted, the others keep their stage', () => {
+  assert.deepStrictEqual(
+    classifyEventStages([row('Presale 1'), row('Presale 2', RANGE), row('Pendaftaran Peserta'), row('Pengumuman Presale')]),
+    ['event', 'registration', 'registration', 'announcement'],
+  );
+});
+
+test('fix 1: empty input gives an empty list, order is preserved', () => {
+  assert.deepStrictEqual(classifyEventStages([]), []);
+  assert.deepStrictEqual(
+    classifyEventStages([row('Pengumuman Pemenang'), row('Presale 2'), row('Rehearsal'), row('Open Call')]),
+    ['announcement', 'event', 'preparation', 'submission'],
+  );
 });
 
 test('fix 2: pickup phrases stay preparation', () => {
@@ -203,6 +255,8 @@ test('fix 2: pickup phrases stay preparation', () => {
       'Tiket Collection',
       'Bib Number Collection',
       'Bib  Number  Collection',
+      'Collection Schedule',
+      'Jadwal Collection Schedule Peserta',
     ],
     'preparation',
   );
@@ -210,7 +264,7 @@ test('fix 2: pickup phrases stay preparation', () => {
 
 test('fix 2: "collection" in a product post is an event, and "launch" is never a phase', () => {
   assertAll(
-    ['Summer Collection Launch', 'Peluncuran Koleksi Terbaru', 'Product Launch', 'Collection Day', 'Collection', 'Launching Party', 'Number Collection'],
+    ['Summer Collection Launch', 'Peluncuran Koleksi Terbaru', 'Product Launch', 'Collection Day', 'Collection', 'Launching Party', 'Number Collection', 'Collection Scheduled Talk', 'Collection Launch Schedule'],
     'event',
   );
   // "launch" next to a registration word is decided by the registration word, not by "launch"

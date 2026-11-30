@@ -20,7 +20,7 @@ so that stored schedule rows get a stage by rule (Story 11.11 backfill) and new 
 
 ## Acceptance Criteria
 
-1. **Function and input.** `classifyStage(row: ClassifyStageInput): TitleRuleStage` is a pure function in `packages/domain/src/events/classify-stage.ts`, exported through `@festgrid/domain/events` (`events/index.ts` gets one `export *` line).
+1. **Function and input.** `classifyStage(row: ClassifyStageInput): TitleRuleStage` is a pure function in `packages/domain/src/events/classify-stage.ts`, exported through `@festgrid/domain/events` (`events/index.ts` gets one `export *` line). The same file exports the pure `classifyEventStages(rows: readonly ClassifyStageInput[]): TitleRuleStage[]` (rows of ONE event, stages in the same order; fix 1, AC 4).
    - `ClassifyStageInput` is `{ title: string | null; startDate: string | null; endDate: string | null }`. All three keys are **required** and nullable (a caller cannot forget the dates), dates are date-only strings (`YYYY-MM-DD`, as in `ScheduleInsertValues.eventStartDate` / `eventEndDate`).
    - `TitleRuleStage` is `Exclude<ScheduleStage, 'other'>`: the function returns one of `event | registration | submission | announcement | preparation` and **never `'other'`** (AD-58 keeps `other` for a moderator or the model). A `null`, `undefined` or empty title returns `event` (the POC's default, `String(title ?? '')`).
    - The module also exports `TITLE_RULE_STAGES`, the five values in the POC's order (the POC's `STAGES_V2`), so a later caller and the tests can list them.
@@ -34,14 +34,15 @@ so that stored schedule rows get a stage by rule (Story 11.11 backfill) and new 
    - "batch" / "gelombang" alone is `event` ("Webinar Batch 2", "Workshop Gelombang 3"), while "Batch 2 Registration" and "Gelombang 1 Pendaftaran" stay `registration`;
    - "Race Pack Collection" stays `preparation` ("race pack" matches before the changed word).
 
-4. **Fix 1: a ticket-sale row with one date is the event day.**
-   - A row the rule would call `registration` becomes `event` when **all three** hold: the title has ticket-sale wording (`early bird` / `earlybird`, `presale` / `pre-sale`, `ticket sale` / `ticketsale`, `penjualan tiket`, case-insensitive); the title has **no** registration-process word (`pendaftaran`, `registrasi`, `registration`, `daftar`, `register`, `application`, `open recruitment`); and the row has **one date**.
+4. **Fix 1: a ticket-sale row with one date is the event day, only when the event has no other `event` row** (owner decision after the external review of PR #285, 2026-11-30). `classifyStage(row)` does not apply it: a ticket-sale row stays `registration`. `classifyEventStages(rows)` classifies each row with `classifyStage`; then, only if **no** row of the event came out `event`, it turns into `event` every `registration` row where **all three** hold: the title has ticket-sale wording (`early bird` / `earlybird`, `presale` / `pre-sale`, `ticket sale` / `ticketsale`, `penjualan tiket`, case-insensitive); the title has **no** registration-process word (`pendaftaran`, `registrasi`, `registration`, `daftar`, `register`, `application`, `open recruitment`); and the row has **one date**. The function is not part of `computeDisplayFlags` (a flagged `registration` row is a dummy date under AD-58 and would label a real event day as a registration deadline).
    - **One date** = `startDate` is a non-empty (after trim) string **and** `endDate` is `null`, empty, or the same calendar day as `startDate` (first 10 characters equal, so `2026-12-01` equals `2026-12-01T20:00:00Z`). No start date = not one date.
-   - Cases: "Presale 2", "Normal Ticket Sale", "Penjualan Tiket Tahap 1", "Early Bird Ticket" with one date are `event`; the same titles with a range (`2026-12-01` to `2026-12-05`) or with no dates stay `registration`; "Early Bird Registration" and "Pendaftaran Peserta" with one date stay `registration` (a one-date competition registration stays registration); "Normal Ticket" (no "sale") with one date stays `registration`.
+   - Cases: a sole ticket row with one date ("Presale 2", "Normal Ticket Sale", "Penjualan Tiket Tahap 1", "Early Bird Ticket") is `event`; the same row plus a later `event` row stays `registration`; the same row plus only preparation, announcement or submission rows is `event`; two ticket rows and no `event` row are both `event`; a range or no date stays `registration`; "Early Bird Registration" and "Pendaftaran Peserta" with one date stay `registration`; "Normal Ticket" (no "sale") stays `registration`; an empty list gives an empty list and the order is preserved.
    - Titles the rule gives another stage (preparation, announcement, submission, event) are never touched by this fix.
+   - **Open question (owner, not decided):** with several ticket-sale rows and no `event` row, all of them become `event` and the nearest date is shown.
 
 5. **Fix 2: "collection" and "launch" in a product post are an event.** Decided from the title only, never from the event's types.
    - `collection` is **removed** from the preparation word list. Preparation keeps `race pack`, `rpc`, `pengambilan` and gains the pickup phrases `\b(race|kit|jersey|bib(\s+number)?|ticket|tiket|wristband)[\s-]+collection\b` (the word and "collection" separated by spaces or hyphens, whole words; the owner's change of 2026-11-30 added `ticket`, `tiket`, `wristband` and `bib number`).
+   - `\bcollection\s+schedule\b` is added to the preparation list too (a race-pack pickup row the port missed; owner decision after the review of PR #285): "Collection Schedule" is `preparation`; "Summer Collection Launch" and "Collection Day" stay `event`.
    - So "Race Collection", "Kit Collection", "Jersey Collection Day", "Bib-Collection", "Bib Number Collection", "Wristband Collection", "Ticket Collection", "Race Pack Collection", "Pengambilan Kit" are `preparation`, and "Summer Collection Launch", "Peluncuran Koleksi Terbaru", "Product Launch", "Collection Day" are `event`.
    - "launch" has no phase meaning in any rule and is not added to one: a title with "launch" and no other rule's word returns `event` (locked by cases, so a later word-list edit cannot turn a product launch into a phase).
 
@@ -52,7 +53,7 @@ so that stored schedule rows get a stage by rule (Story 11.11 backfill) and new 
 7. **Tests: 100% coverage, bilingual.** `classify-stage.test.ts` (and `classify-stage.edge-cases.test.ts` for the null / empty / date boundary cases, the repo's convention) gives the file **100% statements, branches, functions and lines** (`pnpm --filter @festgrid/domain test`, `.c8rc.json`), Indonesian and English titles for every fix and every POC alternative, and a check that no case ever returns `'other'`. Fixtures are made-up titles that exercise each pattern; **no real caption, name or phone number** appears in any file.
    - **Deviation from the epic text, recorded here:** the epic says "with the POC's cases as fixtures (sample ids only)". The POC's hand-labelled titles are in the gitignored `private/` folder and are not in this repository, so they cannot be fixtures. The tests use the made-up titles above and do not claim to be the POC's cases. The re-check against the real labels is a hand-off (AC 8).
 
-8. **Hand-off, recorded and not done in this story.** The Dev Agent Record carries a "Hand-off to the owner (local)" entry stating the re-check the owner runs against the real hand labels: v2 scored 254 of 260 exact (235 of 235 on confident labels); run the port on the same 260 titles (title only, dates null: the private sample has no dates for fix 1), report exact, confident-label and counting-boundary counts and **sample ids only**, and explain each difference from v2 by fix 2 (a bare "collection" title is now `event`) or fix 3. Nothing in this story reads or copies the private folder.
+8. **Hand-off, recorded and not done in this story.** The Dev Agent Record carries a "Hand-off to the owner (local)" entry: the owner's re-check against the real hand labels is done before the per-event change (v2 254 of 260 exact, the port without dates 252 of 260). The private sample does have dates; fix 1 now lives in `classifyEventStages` and is scored on its own, per event, not on this title-only run. Nothing in this story reads or copies the private folder.
 
 9. **No behaviour change anywhere else.** No migration, no GraphQL change, no UI, no backend change, no new dependency; production extraction and the list query behave exactly as before. `computeDisplayFlags` and the stage guard are not built here (Stories 11.13, 11.4), and the rule does not flag "mixed" titles.
 
@@ -73,7 +74,7 @@ so that stored schedule rows get a stage by rule (Story 11.11 backfill) and new 
   - [x] 3.3 Type-level lock (compile-time `Equal` check in the test file) for `TitleRuleStage` and `ScheduleStage`.
   - [x] 3.4 `pnpm --filter @festgrid/domain test` exits 0 with the 100% gate; `public-api.test.ts` still passes (barrel loads).
 - [x] Task 4: One-off POC parity run (AC: 3)
-  - [x] 4.1 Run the POC's `stage-classifier-v2.mjs` and the port on every fixture title (dates null) from a scratch script outside the repo; list every difference. Each difference must be explained by fix 2 or fix 3 (fix 1 needs dates, so it cannot differ on null dates). Record the table in the Dev Agent Record. Not committed.
+  - [x] 4.1 Run the POC's `stage-classifier-v2.mjs` and the port on every fixture title (dates null) from a scratch script outside the repo; list every difference. Each difference must be explained by fix 2 or fix 3 (fix 1 lives in `classifyEventStages` and needs dates, so `classifyStage` cannot differ on it). Record the table in the Dev Agent Record. Not committed.
 - [x] Task 5: Docs and hand-off (AC: 8, 10)
   - [x] 5.1 AD-58 status line in `festgrid-architecture-spine.md`.
   - [x] 5.2 Fill the Dev Agent Record hand-off entry (AC 8).
@@ -82,12 +83,12 @@ so that stored schedule rows get a stage by rule (Story 11.11 backfill) and new 
 
 ### Review Findings
 
-Code review 2026-11-30 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; range 562b6eb..HEAD). Domain checks run: `pnpm --filter @festgrid/domain test` passes (100% on `classify-stage.ts`), `tsc --noEmit` and `eslint --max-warnings 0` clean. Acceptance Auditor: no AC or owner-decision violation (fix 2 and fix 3 regexes match the owner's text exactly). 0 decision-needed, 1 patch (applied), 5 defer, 20 dismissed.
+Code review 2026-11-30 (the 5 defers are recorded in `deferred-work.md`, section "Deferred from: code review (2026-11-30)", and on backlog row FIND-261130-ebv; Blind Hunter, Edge Case Hunter, Acceptance Auditor; range 562b6eb..HEAD). Domain checks run: `pnpm --filter @festgrid/domain test` passes (100% on `classify-stage.ts`), `tsc --noEmit` and `eslint --max-warnings 0` clean. Acceptance Auditor: no AC or owner-decision violation (fix 2 and fix 3 regexes match the owner's text exactly). 0 decision-needed, 1 patch (applied), 5 defer, 20 dismissed.
 
 - [x] [Review][Patch] (fixed, owner approved 2026-11-30; negative test added, 2021 tests pass) `presentasi|presentation` in `PRIZE_OR_PRESENTATION_RE` has no leading word boundary, so "representation" / "representasi" in an announcement title flips it to `event` (low; add `\b` before the two words) [packages/domain/src/events/classify-stage.ts:34]
 - [x] [Review][Defer] Unanchored POC substrings (`check-?in`, `load[- ]?in`, `gladi`, `konser`, `congress`, `redeem`, `pengambilan`, `grand final`, `day \d+ (main|music|stage)`) match longer words ("Checking", "Download instructions", "Konservasi") — inherited verbatim from the POC, which the story says to port unchanged [packages/domain/src/events/classify-stage.ts:24,28] — deferred, pre-existing
 - [x] [Review][Defer] Separator variants fall to the default `event` ("Check In", "Early-Bird", "Pre Sale", "Race-Pack", "Ticket-Sale", "Re registration", double spaces or NBSP in literal-space phrases); also "Announced" is not matched — POC behaviour [packages/domain/src/events/classify-stage.ts:24-44] — deferred, pre-existing
-- [x] [Review][Defer] Rule order is the POC's: a main-day word beats ticket-sale ("Presale Tiket Konser" is `event` for any dates, so fix 1 never runs there) and `REGISTRATION_RE` beats `SUBMISSION_RE` ("Last Call for Papers" is `registration`) [packages/domain/src/events/classify-stage.ts:55-59] — deferred, pre-existing
+- [x] [Review][Defer] Rule order is the POC's: a main-day word beats ticket-sale ("Presale Tiket Konser" is `event` by title, so it also counts as an event row for `classifyEventStages`) and `REGISTRATION_RE` beats `SUBMISSION_RE` ("Last Call for Papers" is `registration`) [packages/domain/src/events/classify-stage.ts:55-59] — deferred, pre-existing
 - [x] [Review][Defer] `congress` and `pengambilan` in the preparation list win over registration/submission rows ("Call for Papers - Congress", "Pengambilan Keputusan") — POC list [packages/domain/src/events/classify-stage.ts:28] — deferred, pre-existing
 - [x] [Review][Defer] Test strength: "Registration Batch 2" and "Pendaftaran Gelombang 3" also match the plain `registration`/`pendaftaran` words, so they do not isolate the `batch|gelombang` alternatives (AC 3, minor) [packages/domain/src/events/classify-stage.test.ts] — deferred, pre-existing
 
@@ -110,14 +111,14 @@ Port the POC's table. Order matters (first match wins). Regexes are case-insensi
 | # | Stage returned | Test |
 |---|---|---|
 | 1 | `event` (main day) | POC regex unchanged: `acara puncak`, `main event`, `match day`, `race day`, `grand final`, `final day`, `day \d+ (main|music|stage)`, `konser`, `festival opening`, `opening ceremony` |
-| 2 | `preparation` | POC list **changed**: `registrasi ulang`, `daftar ulang`, `re-?registration`, `check-?in`, `penukaran`, `redeem`, `technical meeting`, `teknikal meeting`, `\btm\b`, `race ?pack`, `rpc\b`, `pengambilan`, **`\b(race|kit|jersey|bib(\s+number)?|ticket|tiket|wristband)[\s-]+collection\b` (new, replaces bare `collection`)**, `gladi`, `rehearsal`, `check sound`, `load[- ]?in`, `briefing`, `rapat manajer`, `manager meeting`, `congress` |
+| 2 | `preparation` | POC list **changed**: `registrasi ulang`, `daftar ulang`, `re-?registration`, `check-?in`, `penukaran`, `redeem`, `technical meeting`, `teknikal meeting`, `\btm\b`, `race ?pack`, `rpc\b`, `pengambilan`, **`\b(race|kit|jersey|bib(\s+number)?|ticket|tiket|wristband)[\s-]+collection\b` (new, replaces bare `collection`)**, **`\bcollection\s+schedule\b` (new)**, `gladi`, `rehearsal`, `check sound`, `load[- ]?in`, `briefing`, `rapat manajer`, `manager meeting`, `congress` |
 | 3 | `event` (**new**, fix 3) | announcement regex **and** `presentasi\|presentation\|penyerahan\s+hadiah\|pembagian\s+hadiah\|\bawarding\b\|\bawards?\s+(night\|ceremony)\b\|penganugerahan` both match |
 | 4 | `announcement` | POC unchanged: `pengumuman`, `announcement`, `announce\b` |
 | 5 | `registration` | POC unchanged: `pendaftaran`, `registrasi`, `registration`, `\bdaftar\b`, `register`, `early ?bird`, `presale`, `pre-?sale`, `penjualan tiket`, `ticket ?sale`, `tiket (dibuka\|on ?sale)`, `(normal\|regular\|reguler) tickets?`, `open recruitment`, `last call`, `application`, `(batch\|gelombang) \d+ (registration\|pendaftaran)`, `(registration\|pendaftaran) (batch\|gelombang)` |
 | 6 | `submission` | POC unchanged: `pengumpulan`, `pengiriman`, `submission`, `submit`, `batas (akhir )?(kirim\|pengumpulan)`, `open call`, `call for (papers?\|entries\|submission)` |
 | - | `event` | default |
 
-After the table (**new**, fix 1): if the result is `registration`, **and** the title matches `early ?bird\|pre-?sale\|penjualan tiket\|ticket ?sale`, **and** the title does not match `pendaftaran\|registrasi\|registration\|\bdaftar\b\|register\|application\|open recruitment`, **and** `isOneDate(startDate, endDate)`, return `event`.
+After the table (**new**, fix 1; **not in `classifyStage`**): `classifyEventStages(rows)` takes the rows of ONE event, classifies each with `classifyStage`, and only if **no** row came out `event` turns into `event` every `registration` row whose title matches `early ?bird|pre-?sale|penjualan tiket|ticket ?sale`, does not match `pendaftaran|registrasi|registration|\bdaftar\b|register|application|open recruitment`, and for which `isOneDate(startDate, endDate)` holds.
 
 I prototyped this table outside the repository and ran every fixture below against it: all give the expected stage. The dev still writes and runs the real tests (Task 3); the prototype is not a deliverable.
 
@@ -125,19 +126,25 @@ I prototyped this table outside the repository and ran every fixture below again
 
 Dates are given as `start` / `end`; "-" = none; "1d" = one date (`2026-12-01`, no end).
 
+Fix 1 rows go through `classifyEventStages`; "alone" means the only row of the event. `classifyStage` returns `registration` for every ticket-sale row, with any dates.
+
 | Title | Dates | Expected | Proves |
 |---|---|---|---|
-| Presale 2 | 1d | event | fix 1 |
-| Normal Ticket Sale | 1d | event | fix 1 (EN) |
-| Penjualan Tiket Tahap 1 | 1d | event | fix 1 (ID) |
-| Early Bird Ticket | 1d | event | fix 1, early bird |
-| Presale 1 | `2026-12-01` / `2026-12-01` | event | end equals start is one date |
-| Presale 1 | `2026-12-01T10:00:00Z` / `2026-12-01T20:00:00Z` | event | same day with a time suffix |
-| Presale 2 | `2026-12-01` / `2026-12-05` | registration | a range is not one date |
-| Early Bird | - | registration | no start date |
-| Normal Ticket | 1d | registration | not ticket-sale wording (owner list) |
-| Early Bird Registration | 1d | registration | one-date registration stays registration |
-| Pendaftaran Peserta | 1d | registration | registration word, one date |
+| Presale 2 (alone) | 1d | event | fix 1 |
+| Normal Ticket Sale (alone) | 1d | event | fix 1 (EN) |
+| Penjualan Tiket Tahap 1 (alone) | 1d | event | fix 1 (ID) |
+| Early Bird Ticket (alone) | 1d | event | fix 1, early bird |
+| Presale 1 (alone) | `2026-12-01` / `2026-12-01` | event | end equals start is one date |
+| Presale 1 (alone) | `2026-12-01T10:00:00Z` / `2026-12-01T20:00:00Z` | event | same day with a time suffix |
+| Presale 2 + a later "Festival Musik Kota" row | 1d, 1d | registration, event | the event has an `event` row |
+| Presale 2 + Race Pack Collection + Pengumuman Pemenang + Open Call | 1d | event, preparation, announcement, submission | no `event` row, promoted |
+| Early Bird Ticket + Normal Ticket Sale | 1d, 1d | event, event | two ticket rows, no `event` row (open question) |
+| Presale 2 (alone) | `2026-12-01` / `2026-12-05` | registration | a range is not one date |
+| Early Bird (alone) | - | registration | no start date |
+| Normal Ticket (alone) | 1d | registration | not ticket-sale wording (owner list) |
+| Early Bird Registration (alone) | 1d | registration | one-date registration stays registration |
+| Pendaftaran Peserta (alone) | 1d | registration | registration word, one date |
+| (empty list) | - | (empty list) | empty input; order preserved on longer lists |
 | Technical Meeting & Match Day | - | event | parity: main-day override |
 | Acara Puncak & Pengumuman | - | event | parity: main-day override (ID) |
 | Pengumuman Hasil Pendaftaran Batch 2 | - | announcement | parity: announcement before registration |
@@ -147,6 +154,7 @@ Dates are given as `start` / `end`; "-" = none; "1d" = one date (`2026-12-01`, n
 | Batch 2 Registration | - | registration | parity |
 | Gelombang 1 Pendaftaran | - | registration | parity |
 | Race Pack Collection | - | preparation | parity: stays preparation |
+| Collection Schedule | - | preparation | fix 2, pickup row (owner, 2026-11-30) |
 | Race Collection / Kit Collection / Bib-Collection | - | preparation | fix 2, listed words |
 | Wristband Collection | - | preparation | fix 2, owner's added word |
 | Ticket Collection | - | preparation | fix 2, owner's added word |
@@ -156,6 +164,7 @@ Dates are given as `start` / `end`; "-" = none; "1d" = one date (`2026-12-01`, n
 | Summer Collection Launch | - | event | fix 2 |
 | Peluncuran Koleksi Terbaru | - | event | fix 2 (ID) |
 | Collection Day | - | event | bare "collection" is no longer a phase |
+| Collection Scheduled Talk | - | event | `collection schedule` needs the whole word |
 | Product Launch | - | event | "launch" never a phase |
 | Pengumuman & Penyerahan Hadiah | - | event | fix 3 (ID) |
 | Pengumuman Pemenang & Pembagian Hadiah | - | event | fix 3 |
@@ -183,7 +192,7 @@ Add one title per remaining alternative of the POC rules (for example `Day 2 Mus
 
 Owner answers (2026-11-30, `decisions/slice-c2.md`), applied without asking:
 
-- **D1 Input.** `classifyStage({title, startDate, endDate})`, date keys required but nullable; one date = start exists and end is null or the same day; fix 1 only for ticket-sale wording (presale, early bird, ticket sale, "penjualan tiket"); a one-date competition registration stays registration.
+- **D1 Input.** `classifyStage({title, startDate, endDate})`, date keys required but nullable; one date = start exists and end is null or the same day; fix 1 only for ticket-sale wording (presale, early bird, ticket sale, "penjualan tiket"); a one-date competition registration stays registration. **Changed by the owner after the review of PR #285 (2026-11-30):** `classifyStage(row)` keeps the same input and no longer applies fix 1; the new pure `classifyEventStages(rows)` (rows of ONE event) applies it only when no row of the event is `event`.
 - **D2 "collection".** Removed from the preparation list; the pickup phrases `\b(race|kit|jersey|bib(\s+number)?|ticket|tiket|wristband)[\s-]+collection\b`, race pack, rpc and "pengambilan" stay preparation (the owner's change of 2026-11-30 added ticket, tiket, wristband and bib number). Title only, never the event's types (so the `EventType.PROMOTION` option was not taken).
 - **D3 Fix 3 words.** Announcement word AND one of presentasi, presentation, penyerahan hadiah, pembagian hadiah, awarding, `awards? (night|ceremony)`, penganugerahan → `event`; an announcement word alone stays `announcement`. The bare word "awards" was removed from the list (the owner's change of 2026-11-30), so "Pengumuman Pemenang XYZ Awards" and "Awards Announcement" stay `announcement`.
 - **D4 Stage type.** `ScheduleStage`, all six values, in `packages/shared-types`, reused by Story 11.3.
@@ -196,6 +205,7 @@ Choices this story made inside those answers (mechanical or forced by them; the 
 - **M4 "launch" is not a rule word.** Adding it to the main-day override would turn "Launching Pendaftaran" (a registration launch) into an event. Today no rule contains "launch", so a product launch is already `event` by default; the story locks that with cases.
 - **M5 Same-day test.** First 10 characters of both strings; the rows hold date-only strings, and the time-suffix case is a safety for an ISO date-time. Time zones are not interpreted.
 - **M6 Fixtures.** Made-up titles instead of the POC's cases (AC 7 deviation, forced by the private folder).
+- **M8 Fix 1 per event (owner, 2026-11-30).** Not in `computeDisplayFlags`: a flagged `registration` row is a dummy date under AD-58 and would label a real event day as a registration deadline. Reason: on 4 of 10 affected production events the same event has a later event-day row.
 - **M7 Word boundaries.** `awarding` and the start of `awards? (night|ceremony)` sit on a word boundary (so "rewarding" and "rewards night" do not count); `presentation` and `presentasi` are substrings (so "presentations" counts), as in the POC's style for most words.
 
 ### Architecture & UX Gate Findings
@@ -300,7 +310,7 @@ Choices this story made inside those answers (mechanical or forced by them; the 
 ## Deliverables Checklist
 
 - [x] `ScheduleStage` exported from `@festgrid/shared-types`
-- [x] `classifyStage` (with `ClassifyStageInput`, `TitleRuleStage`, `TITLE_RULE_STAGES`) exported from `@festgrid/domain/events`, 100% covered, no `'other'` output
+- [x] `classifyStage` and `classifyEventStages` (with `ClassifyStageInput`, `TitleRuleStage`, `TITLE_RULE_STAGES`) exported from `@festgrid/domain/events`, 100% covered, no `'other'` output
 - [x] Fix 1, fix 2 and fix 3 each proved with bilingual cases, and the four POC parity cases by name
 - [x] AD-58 status line updated
 - [x] Dev Agent Record: parity table and the hand-off to the owner (local re-check on the real labels, sample ids only)
@@ -350,7 +360,7 @@ Claude Sonnet 5.5 (claude-sonnet-5-5)
 
 ### Hand-off to the owner (local, not done in this story)
 
-Re-check the ported rule on the real hand labels (`_bmad-output/poc/registration-extraction/private/`, gitignored). v2 scored 254 of 260 exact (235 of 235 on confident labels, countingBoundary as reported by `eval-title-rule.mjs`). Run the port on the same 260 titles with `startDate` and `endDate` null (the sample has no dates, so fix 1 cannot be scored there), through a local uncommitted adapter that calls `classifyStage({title, startDate: null, endDate: null})`. Report the exact, confident-label and counting-boundary counts and the sample ids that differ from v2, never titles. Expected differences are only titles with a bare "collection" (now `event`) and mixed announcement titles (fix 3); anything else is a defect to report. Result to be recorded here by the owner (slot: ________).
+The owner's re-check on the real hand labels (`_bmad-output/poc/registration-extraction/private/`, gitignored) is done before the per-event change: v2 scored 254 of 260 exact, the port without dates 252 of 260. The private sample does have dates; fix 1 is now decided per event by `classifyEventStages` and is not part of that title-only count. Sample ids only, never titles, in any record.
 
 ### File List
 
@@ -358,6 +368,7 @@ Re-check the ported rule on the real hand labels (`_bmad-output/poc/registration
 - `packages/domain/src/events/classify-stage.ts` (new)
 - `packages/domain/src/events/classify-stage.test.ts` (new)
 - `packages/domain/src/events/classify-stage.edge-cases.test.ts` (new)
+- `_bmad-output/implementation-artifacts/deferred-work.md`, `backlog.yaml` (review defers, FIND-261130-ebv); `_bmad-output/planning-artifacts/epics.md`, `prds/.../prd.md` (wording)
 - `packages/domain/src/events/index.ts` (modified)
 - `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (modified, AD-58 status line)
 - `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md` (this story)
@@ -365,4 +376,5 @@ Re-check the ported rule on the real hand labels (`_bmad-output/poc/registration
 
 ### Change Log
 
+- 2026-11-30 (after the external review of PR #285): fix 1 moved from `classifyStage` to the new `classifyEventStages` (promotion only when the event has no `event` row); `\bcollection\s+schedule\b` added to the preparation list; 5 review defers recorded; planning text aligned.
 - 2026-11-30: Gate approved by the owner with two changes (fix 2 pickup phrases, fix 3 `awards? (night|ceremony)`); story updated to match. Implemented Story 11.5 (title rule v2 port, `ScheduleStage`, tests at 100%, AD-58 status line). Status: review.
