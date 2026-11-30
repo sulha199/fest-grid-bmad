@@ -8,7 +8,7 @@ baseline_commit: f9070e5b33d4d0fd6215f062e4a45ea2568a7483
 
 - Epic: 11
 - Story ID: 11.1
-- Status: ready-for-dev
+- Status: review
 
 <!-- Backlog row: CC-261124-vjh (proposal, `promoted`; this story's key is appended to its `stories:`). Slice C2 (cloud), branch `claude/slice-c2`, one pull request per slice, never merged by an agent (`epic-11-12-execution-slices.md`; owner decisions of this batch in `_bmad-output/specs/ritual-session-orchestrator/decisions/slice-c2.md`). Order inside the slice: 11.1, 11.3, 11.5, 11.22. -->
 
@@ -72,30 +72,30 @@ so that the replay gate (Story 11.2) can run a candidate prompt against the prod
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Lock the production request from the unchanged code (AC: 1, 6) — own commit, before any refactor**
-  - [ ] 1.1 Write a throwaway capture script **in the scratchpad, not in the repo** (it imports the unchanged builder with the fetch and blur seam stubbed as in `build-gemini-request.test.ts`) and generate the golden fixtures under `apps/backend/src/lib/ai-processor/__fixtures__/extraction-request-lock/`: the two system-instruction texts (L1 and L2 differ in publish date and `maxEvents`; the other cases reuse them), the one `responseSchema` text, and one serialized request per case L1 to L7 with the instruction held by reference to its text file. All inputs are made up (captions such as "Test festival caption", image bytes such as `fake-cover-bytes`).
-  - [ ] 1.2 Write `build-gemini-request.request-lock.test.ts` (node:test, style of `build-gemini-request.test.ts`) that rebuilds each case and compares the serialized request byte for byte; make it pin and restore the env values it depends on.
-  - [ ] 1.3 Measure the production schema size offline again (`measureGeminiSchemaComplexity(buildGeminiExtractionResponseSchema())`, no database, no Gemini, no AWS; build `@festgrid/domain` first, its `dist` is git-ignored) and record the figures for AC 6.
-  - [ ] 1.4 Run the test against the **unchanged** builder: green. Prove it bites: change one character of the prompt locally, see it fail with the AC 1 message, revert. Commit fixtures and test alone (`test(backend): lock the production extraction request byte for byte (Story 11.1)`).
-- [ ] **Task 2: The variant module and the production variant (AC: 2, 3, 4)**
-  - [ ] 2.1 Create `extraction-variant.ts` (types and `buildExtractionRequestParts`).
-  - [ ] 2.2 Move the prompt template, `geminiEventResponseSchema` and `buildGeminiExtractionResponseSchema` into `production-extraction-variant.ts` **by cut and paste, with no re-typing**; export `PRODUCTION_EXTRACTION_VARIANT` whose `validationSchema` is `extractedEventSchema`. Keep every code comment that explains why a field is or is not in the schema (the `maxItems` bisection note, the `groupingReason` required note, the flat-primitives note).
-  - [ ] 2.3 In `build-gemini-request.ts`: add the `variant` option, render the glossary once, call `buildExtractionRequestParts`, re-export the two schema names; leave the image, blur and fallback code untouched. Run Task 1's test after each step: it must stay green at every commit.
-  - [ ] 2.4 Tests (AC 3, 4): production default equals the golden (already AC 1); a candidate and the production arm give an identical `contents` for the same post (stubs for fetch and blur); `PRODUCTION_EXTRACTION_VARIANT.validationSchema === extractedEventSchema`; `buildExtractionRequestParts` for production equals the builder's request fields.
-- [ ] **Task 3: Structure and size checks (AC: 5, 6)**
-  - [ ] 3.1 Create `extraction-variant-checks.ts` with `checkExtractionVariant` and `measureExtractionVariantSize`; reuse `measureGeminiSchemaComplexity`.
-  - [ ] 3.2 Tests: production passes; the three negative controls of AC 5; the size result for production (delta zero, `largerThanProduction` false) and for a made-up larger candidate (flagged, never throws); the pinned production figure; the report line text.
-- [ ] **Task 4: Eval harness (AC: 7)**
-  - [ ] 4.1 `recordLive`: `variant` option, structure check before any call, size line, pass the variant to the builder. `parseLikePipeline`: schema argument and per-schema validator cache.
-  - [ ] 4.2 Tests in `extraction-eval-run.test.ts`: the stub-call test of AC 7; a candidate with a parity problem makes `recordLive` throw with no call made; the production hash is unchanged; the existing tests are untouched and green.
-- [ ] **Task 5: The "only place" ratchet (AC: 8)**
-  - [ ] 5.1 Add the scan test with its positive confirmation and negative control (next to `extract-event-data-routes-through-ai-lambda.test.ts` or in `ai-processor/`, following whichever the neighbouring ratchets use).
-- [ ] **Task 6: Docs (AC: 10)**
-  - [ ] 6.1 Amend AD-61 and the FR141 marker; update `extraction-accuracy-eval.md` and the `project-context.md` bullet. Do not edit `epics.md` acceptance wording.
-- [ ] **Task 7: Verify (AC: all)**
-  - [ ] 7.1 `pnpm --filter @festgrid/backend test` for the touched files (`ai-processor`, `ai-gateway`, the source-scan tests in `schema`), then the backend lint (`pnpm --filter @festgrid/backend lint`, including `lint:invariants`) and `tsc` for the backend and `@festgrid/domain` if its exports are touched (they should not be).
-  - [ ] 7.2 `git diff <Task 1 commit> -- apps/backend/src/lib/ai-processor/__fixtures__/extraction-request-lock/` is empty; `git diff --stat` lists no `.graphql`, migration, UI or infrastructure file.
-  - [ ] 7.3 In the Dev Agent Record, list every file that imports `build-gemini-request.ts` and confirm none needed an edit (the callers: `process-ai-job.ts`, `process-extraction-step.ts`, `extract-events-with-gemini.ts`, `extraction-eval-run.ts`, `scripts/poc-ingestion-preview.ts`, `scripts/replay-keywords-oneoff.ts`, `event-category-golden-corpus.live-eval.test.ts`).
+- [x] **Task 1: Lock the production request from the unchanged code (AC: 1, 6) — own commit, before any refactor**
+  - [x] 1.1 Write a throwaway capture script **in the scratchpad, not in the repo** (it imports the unchanged builder with the fetch and blur seam stubbed as in `build-gemini-request.test.ts`) and generate the golden fixtures under `apps/backend/src/lib/ai-processor/__fixtures__/extraction-request-lock/`: the two system-instruction texts (L1 and L2 differ in publish date and `maxEvents`; the other cases reuse them), the one `responseSchema` text, and one serialized request per case L1 to L7 with the instruction held by reference to its text file. All inputs are made up (captions such as "Test festival caption", image bytes such as `fake-cover-bytes`).
+  - [x] 1.2 Write `build-gemini-request.request-lock.test.ts` (node:test, style of `build-gemini-request.test.ts`) that rebuilds each case and compares the serialized request byte for byte; make it pin and restore the env values it depends on.
+  - [x] 1.3 Measure the production schema size offline again (`measureGeminiSchemaComplexity(buildGeminiExtractionResponseSchema())`, no database, no Gemini, no AWS; build `@festgrid/domain` first, its `dist` is git-ignored) and record the figures for AC 6.
+  - [x] 1.4 Run the test against the **unchanged** builder: green. Prove it bites: change one character of the prompt locally, see it fail with the AC 1 message, revert. Commit fixtures and test alone (`test(backend): lock the production extraction request byte for byte (Story 11.1)`).
+- [x] **Task 2: The variant module and the production variant (AC: 2, 3, 4)**
+  - [x] 2.1 Create `extraction-variant.ts` (types and `buildExtractionRequestParts`).
+  - [x] 2.2 Move the prompt template, `geminiEventResponseSchema` and `buildGeminiExtractionResponseSchema` into `production-extraction-variant.ts` **by cut and paste, with no re-typing**; export `PRODUCTION_EXTRACTION_VARIANT` whose `validationSchema` is `extractedEventSchema`. Keep every code comment that explains why a field is or is not in the schema (the `maxItems` bisection note, the `groupingReason` required note, the flat-primitives note).
+  - [x] 2.3 In `build-gemini-request.ts`: add the `variant` option, render the glossary once, call `buildExtractionRequestParts`, re-export the two schema names; leave the image, blur and fallback code untouched. Run Task 1's test after each step: it must stay green at every commit.
+  - [x] 2.4 Tests (AC 3, 4): production default equals the golden (already AC 1); a candidate and the production arm give an identical `contents` for the same post (stubs for fetch and blur); `PRODUCTION_EXTRACTION_VARIANT.validationSchema === extractedEventSchema`; `buildExtractionRequestParts` for production equals the builder's request fields.
+- [x] **Task 3: Structure and size checks (AC: 5, 6)**
+  - [x] 3.1 Create `extraction-variant-checks.ts` with `checkExtractionVariant` and `measureExtractionVariantSize`; reuse `measureGeminiSchemaComplexity`.
+  - [x] 3.2 Tests: production passes; the three negative controls of AC 5; the size result for production (delta zero, `largerThanProduction` false) and for a made-up larger candidate (flagged, never throws); the pinned production figure; the report line text.
+- [x] **Task 4: Eval harness (AC: 7)**
+  - [x] 4.1 `recordLive`: `variant` option, structure check before any call, size line, pass the variant to the builder. `parseLikePipeline`: schema argument and per-schema validator cache.
+  - [x] 4.2 Tests in `extraction-eval-run.test.ts`: the stub-call test of AC 7; a candidate with a parity problem makes `recordLive` throw with no call made; the production hash is unchanged; the existing tests are untouched and green.
+- [x] **Task 5: The "only place" ratchet (AC: 8)**
+  - [x] 5.1 Add the scan test with its positive confirmation and negative control (next to `extract-event-data-routes-through-ai-lambda.test.ts` or in `ai-processor/`, following whichever the neighbouring ratchets use).
+- [x] **Task 6: Docs (AC: 10)**
+  - [x] 6.1 Amend AD-61 and the FR141 marker; update `extraction-accuracy-eval.md` and the `project-context.md` bullet. Do not edit `epics.md` acceptance wording.
+- [x] **Task 7: Verify (AC: all)**
+  - [x] 7.1 `pnpm --filter @festgrid/backend test` for the touched files (`ai-processor`, `ai-gateway`, the source-scan tests in `schema`), then the backend lint (`pnpm --filter @festgrid/backend lint`, including `lint:invariants`) and `tsc` for the backend and `@festgrid/domain` if its exports are touched (they should not be).
+  - [x] 7.2 `git diff <Task 1 commit> -- apps/backend/src/lib/ai-processor/__fixtures__/extraction-request-lock/` is empty; `git diff --stat` lists no `.graphql`, migration, UI or infrastructure file.
+  - [x] 7.3 In the Dev Agent Record, list every file that imports `build-gemini-request.ts` and confirm none needed an edit (the callers: `process-ai-job.ts`, `process-extraction-step.ts`, `extract-events-with-gemini.ts`, `extraction-eval-run.ts`, `scripts/poc-ingestion-preview.ts`, `scripts/replay-keywords-oneoff.ts`, `event-category-golden-corpus.live-eval.test.ts`).
 
 ## Dev Notes
 
@@ -211,30 +211,30 @@ No external research needed: no library is added or upgraded (Ajv, `node:test`, 
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation (the ten acceptance criteria; the prompt text, schema fields, env, GraphQL, UI and migrations stay out; Story 11.8's post-extraction call stays out)
-- [ ] Architecture and boundary confirmation (backend-only modules in `ai-processor/`; `ajv` stays in `apps/backend`; the AD-32 gateway client is still injected; no `packages/domain` placement)
-- [ ] Testing plan confirmation (Task 1 lock first, in its own commit; Tasks 2.4, 3.2, 4.2, 5.1)
-- [ ] Design Decisions D1 to D3 are the owner's (decisions file, 2026-11-30); D4 to D7 confirmed
-- [ ] Explicit human approval state: **PENDING approval**
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: epic-11 sweep, no 11.1 prerequisite; Gate 2: not applicable, no UI)
+- [x] Scope confirmation (the ten acceptance criteria; the prompt text, schema fields, env, GraphQL, UI and migrations stay out; Story 11.8's post-extraction call stays out)
+- [x] Architecture and boundary confirmation (backend-only modules in `ai-processor/`; `ajv` stays in `apps/backend`; the AD-32 gateway client is still injected; no `packages/domain` placement)
+- [x] Testing plan confirmation (Task 1 lock first, in its own commit; Tasks 2.4, 3.2, 4.2, 5.1)
+- [x] Design Decisions D1 to D3 are the owner's (decisions file, 2026-11-30); D4 to D7 confirmed
+- [x] Explicit human approval state: **APPROVED** by the owner in the orchestrator session, 2026-11-30 (decisions file `slice-c2.md`: D4 to D7 as written, plus the AC 9 addition about the workflow `paths`)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: epic-11 sweep, no 11.1 prerequisite; Gate 2: not applicable, no UI)
 
 ## Testing Requirements
 
-- [ ] Unit tests: variant parts, production variant identity with `extractedEventSchema`, structure checks with negative controls, size report, pinned production figure, harness variant option and `parseLikePipeline` schema argument.
-- [ ] Lock test: seven input cases, whole serialized request, green on the unchanged code before the refactor and on the final code.
-- [ ] Source-scan ratchet with positive confirmation and negative control.
-- [ ] Integration tests: none needed (no database, no network, no AWS; fetch and the blur seam are stubbed). The backend suite still runs under the row-count ratchet and must not leak rows.
-- [ ] Component, accessibility and E2E tests: none (no UI).
+- [x] Unit tests: variant parts, production variant identity with `extractedEventSchema`, structure checks with negative controls, size report, pinned production figure, harness variant option and `parseLikePipeline` schema argument.
+- [x] Lock test: seven input cases, whole serialized request, green on the unchanged code before the refactor and on the final code.
+- [x] Source-scan ratchet with positive confirmation and negative control.
+- [x] Integration tests: none needed (no database, no network, no AWS; fetch and the blur seam are stubbed). The backend suite still runs under the row-count ratchet and must not leak rows.
+- [x] Component, accessibility and E2E tests: none (no UI).
 
 ## Deliverables Checklist
 
-- [ ] Lock fixtures and test committed first, from the unchanged code
-- [ ] `extraction-variant.ts`, `production-extraction-variant.ts`, `extraction-variant-checks.ts` with tests
-- [ ] `variant?` option on the builder; production default; callers unedited
-- [ ] `recordLive` runs a variant; `parseLikePipeline` takes a validation schema
-- [ ] "Only place" ratchet
-- [ ] AD-61, FR141 marker, eval docs and project-context bullet updated
-- [ ] Dev Agent Record filled in (caller list of Task 7.3, the re-measured production size)
+- [x] Lock fixtures and test committed first, from the unchanged code
+- [x] `extraction-variant.ts`, `production-extraction-variant.ts`, `extraction-variant-checks.ts` with tests
+- [x] `variant?` option on the builder; production default; callers unedited
+- [x] `recordLive` runs a variant; `parseLikePipeline` takes a validation schema
+- [x] "Only place" ratchet
+- [x] AD-61, FR141 marker, eval docs and project-context bullet updated
+- [x] Dev Agent Record filled in (caller list of Task 7.3, the re-measured production size)
 
 ## Out of Scope
 
@@ -248,17 +248,17 @@ No external research needed: no library is added or upgraded (Ajv, `node:test`, 
 
 ## Definition of Done
 
-- [ ] All acceptance criteria satisfied
-- [ ] Required tests passing (`ai-processor`, `ai-gateway`, source-scan tests)
-- [ ] Lint (including `lint:invariants`) and type checks passing for `apps/backend`
-- [ ] Task 1's fixtures unchanged since their commit; the lock green on the final code
-- [ ] No GraphQL schema or codegen diff; no migration file; no UI file
-- [ ] Docs of AC 10 updated in the same change
-- [ ] Committed on `claude/slice-c2` (never on master, never merged by an agent), with the sprint status moved by the workflow tools
+- [x] All acceptance criteria satisfied
+- [x] Required tests passing (`ai-processor`, `ai-gateway`, source-scan tests)
+- [x] Lint (including `lint:invariants`) and type checks passing for `apps/backend`
+- [x] Task 1's fixtures unchanged since their commit; the lock green on the final code
+- [x] No GraphQL schema or codegen diff; no migration file; no UI file
+- [x] Docs of AC 10 updated in the same change
+- [x] Committed on `claude/slice-c2` (never on master, never merged by an agent), with the sprint status moved by the workflow tools
 
 ## Completion Status
 
-- [ ] Ready for development (status `ready-for-dev`, 2026-11-30)
+- [x] Implemented, status `review` (2026-11-30)
 
 ## Dev Agent Record
 
@@ -272,16 +272,56 @@ claude-sonnet-5-5 (story creation)
 
 ### Implementation Plan
 
-(filled in by the dev agent)
+Task 1 first, from the unchanged builder: the lock cases (`build-gemini-request.request-lock.cases.ts`, shared by the test and by whoever regenerates fixtures in a later story) were run once through a throwaway capture script kept in the scratchpad (not in the repo) to write the fixtures. The lock test was then proven to bite (one prompt character changed locally, all cases failed with the AC 1 message, reverted) and committed alone as `fd9ec72`. Then the refactor: the prompt template, `geminiEventResponseSchema` and `buildGeminiExtractionResponseSchema` were cut by line range with a script and pasted into `production-extraction-variant.ts` (no re-typing); the template's four enum-derived lists are computed inside that module, while `publishDate`, `maxEvents` and the glossary come from the context. The builder renders the glossary once, calls `buildExtractionRequestParts`, and keeps the request object's key order. The lock was re-run after the refactor with unchanged fixtures.
+
+Design points, as decided by the owner (decisions file): variant as an option on the builder, with its own `validationSchema`; the size check reports and never fails, no ceiling constant; D4 to D7 as written.
+
+Decisions taken inside the story's room, for the reviewer:
+- `recordLive` always runs the structure check (production included: free, and it cannot fail), but logs the size line only when a `variant` was passed explicitly: an existing test asserts the exact log lines of a default run and the story says existing tests stay untouched.
+- The size report line prints the delta in serialized characters (`+<delta> vs production`); the report object carries all three per-field deltas.
+- The lock and the harness test share a made-up candidate from `extraction-variant.test-support.ts` (a non-test file name on purpose; it holds no prompt text).
+- AC 9 addition (owner): `.github/workflows/extraction-accuracy-eval.yml` `paths` gets `apps/backend/src/lib/ai-processor/*extraction-variant*.ts`; `extraction-prompt-single-place.ratchet.test.ts` also fails when a file holding the prompt or schema is not covered by that list (negative control included).
+
+Finding for Story 11.2 (not fixed here, outside scope): `buildGeminiExtractionResponseSchema()` returns a fresh top-level object, but `events.items` is the module-level `geminiEventResponseSchema` constant, shared across calls. A candidate that mutates a nested node of a schema it took from the production variant would change production's schema in the same process. The tests deep-copy before mutating; a candidate must do the same (or build its own schema).
 
 ### Completion Notes List
 
-(filled in by the dev agent)
+- All ten acceptance criteria implemented. The production request is byte-identical: the seven-case lock (`build-gemini-request.request-lock.test.ts`) is green on the unchanged code (commit `fd9ec72`) and on the final code with the same fixtures (`git diff fd9ec72 -- .../__fixtures__/extraction-request-lock/` is empty).
+- Production schema size re-measured offline (Task 1.3): `{"enumValues":52,"nodes":51,"serializedChars":2595}`, equal to the story's figure; pinned in `extraction-variant-checks.test.ts` as a lock, not a limit. No ceiling constant exists.
+- Verification Plan commands run by me and exit 0: `pnpm lint` (includes `lint:invariants`; 8 of 8 tasks), `pnpm build` (8 of 8; the first run's `web#build` failed with no diagnostic and did not reproduce: `pnpm --filter web build` passed alone and the unfiltered build passed on the rerun), `tsc --noEmit` for the backend, and the targeted backend tests (below).
+- Test result (2026-11-30, local seeded database): `pnpm turbo run test --filter=backend -- 'src/lib/ai-processor/*.test.ts' 'src/lib/ai-gateway/*.test.ts'` exits 0 with 596 tests, 592 passed, 0 failed, 0 cancelled, 4 skipped (the skips are existing tests). The lock, variant, checks, single-place ratchet and the new `recordLive` variant tests are all in that run and pass. The foreign-key and 403 lines in that log are logged errors from existing tests, not failures. **The full backend suite was not run in this cloud session (time limit); CI covers it.** The earlier unfiltered run's output was lost with the previous session and is not relied on.
+- No Gemini call, no database write, no AWS, no real caption: all inputs are made up, and the fetch, the blur seam and `callGemini` are stubs.
+- Callers of `build-gemini-request.ts` (Task 7.3), none edited: `process-ai-job.ts`, `process-extraction-step.ts`, `extract-events-with-gemini.ts`, `scripts/poc-ingestion-preview.ts`, `scripts/replay-keywords-oneoff.ts`, `event-category-golden-corpus.live-eval.test.ts`, `build-gemini-request.live-*.test.ts`, `build-gemini-request.test.ts`, `process-ai-job.cc024-grouping.test.ts`, `extract-event-data-routes-through-ai-lambda.test.ts`. The one importer edited is `ai-gateway/extraction-eval-run.ts`, for AC 7 only. Other files only mention the name in comments (`event-category-definitions.ratchet.test.ts`, `render-event-category-glossary.ts`, `build-filter-extraction-request.ts`, `instagram-adapter.ts`, `extracted-event.schema.ts`, `lambda-sharp-isolation.test.ts`, `build-instagram-permalink.ts`).
+- `backlog.yaml` was not edited by this run (the File Change Plan lists it; the story creation run owns it).
+- `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md`: no update needed (no service, queue, Lambda, scraper, database, host or library change).
 
 ### File List
 
-(filled in by the dev agent)
+New:
+- `apps/backend/src/lib/ai-processor/extraction-variant.ts`
+- `apps/backend/src/lib/ai-processor/production-extraction-variant.ts`
+- `apps/backend/src/lib/ai-processor/extraction-variant-checks.ts`
+- `apps/backend/src/lib/ai-processor/extraction-variant.test.ts`
+- `apps/backend/src/lib/ai-processor/extraction-variant-checks.test.ts`
+- `apps/backend/src/lib/ai-processor/extraction-variant.test-support.ts`
+- `apps/backend/src/lib/ai-processor/extraction-prompt-single-place.ratchet.test.ts`
+- `apps/backend/src/lib/ai-processor/build-gemini-request.request-lock.test.ts`
+- `apps/backend/src/lib/ai-processor/build-gemini-request.request-lock.cases.ts`
+- `apps/backend/src/lib/ai-processor/__fixtures__/extraction-request-lock/` (`instruction-default.txt`, `instruction-L2.txt`, `response-schema.json`, `request-L1.json` to `request-L7.json`)
+
+Changed:
+- `apps/backend/src/lib/ai-processor/build-gemini-request.ts`
+- `apps/backend/src/lib/ai-gateway/extraction-eval-run.ts`
+- `apps/backend/src/lib/ai-gateway/extraction-eval-run.test.ts` (tests appended only)
+- `.github/workflows/extraction-accuracy-eval.yml`
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-61)
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (FR141 marker)
+- `_bmad-output/project-context.md` (one bullet)
+- `docs/infrastructure/extraction-accuracy-eval.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (by the workflow tool)
+- this story file
 
 ### Change Log
 
 - 2026-11-30: story created (bmad-create-story); owner decisions D1 to D3 from `decisions/slice-c2.md`.
+- 2026-11-30: implemented (bmad-dev-story): lock first (`fd9ec72`), variant seam, structure and size checks, harness `variant` option, single-place and workflow-paths ratchet, docs; status review.

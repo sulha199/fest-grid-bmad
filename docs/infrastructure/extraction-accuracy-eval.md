@@ -272,12 +272,26 @@ git-ignored.
 The report and the baseline carry a hash of the extraction instruction and the response schema. The instruction embeds each
 post's own publish date, so the date is masked before hashing: the hash identifies the prompt, not the first post.
 
+The prompt and the response schema come from an **extraction variant** (Story 11.1, AD-61): `recordLive` takes an optional
+`variant` (default: the production variant, `PRODUCTION_EXTRACTION_VARIANT` in
+`apps/backend/src/lib/ai-processor/production-extraction-variant.ts`). A candidate prompt has a different hash; the production hash
+did not change when the seam was introduced (a test compares it with the locked request). Before any call the harness checks the
+variant's structure and refuses one whose model-facing schema declares a property its own validator does not; it then logs the
+schema size against production's (`variant <id>: schema ... size not proven by a live call`): reported, never refused, because
+nothing offline can ask Gemini what it accepts. Score a variant's answers with `parseLikePipeline(text, variant.validationSchema)`.
+
 ## Code map
 
 The logic is in `packages/domain/src/extraction-eval/` (pure: matcher, scorers, aggregation, baseline comparison, report) and
 `apps/backend/src/lib/ai-gateway/extraction-eval-run.ts` (loading, the paced live loop, retries, the exit rule). The script
 `apps/backend/scripts/run-extraction-accuracy-eval.ts` is argument parsing and the report around them. Both have unit tests; one
 domain test loads the committed synthetic labels, recording and baseline and asserts the numbers above, so they cannot drift.
+
+The variant seam (Story 11.1) is in `apps/backend/src/lib/ai-processor/`: `extraction-variant.ts` (the `ExtractionVariant` type and
+`buildExtractionRequestParts`), `production-extraction-variant.ts` (the production prompt, response schema and the default
+variant), `extraction-variant-checks.ts` (the structure check and the size report). `build-gemini-request.request-lock.test.ts`
+locks the whole production request byte for byte against `__fixtures__/extraction-request-lock/`, and
+`extraction-prompt-single-place.ratchet.test.ts` fails when the prompt or schema is defined anywhere else.
 
 The draft review tool is `packages/domain/src/extraction-eval/draft-review.ts` (flags, preparing a verified label, the progress
 record; pure and fully tested) and `apps/backend/src/lib/extraction-eval-review/` (storage through the `aws` CLI or a local
@@ -287,7 +301,8 @@ Its tests use the synthetic fixtures only.
 ## CI
 
 `.github/workflows/extraction-accuracy-eval.yml`: path-filtered `pull_request` (the request builder and everything it interpolates:
-`packages/domain/src/posts/**` and `events/**`, the schema, the gateway, the env, shared types, and the eval itself), weekly
+`packages/domain/src/posts/**` and `events/**`, the schema, the gateway, the env, shared types, the variant modules
+`apps/backend/src/lib/ai-processor/*extraction-variant*.ts` that hold the prompt, and the eval itself), weekly
 schedule, `workflow_dispatch`.
 
 **A pull request never gets the live path.** The run executes the runner and the scorer from the PR's own code, and a same-repo
