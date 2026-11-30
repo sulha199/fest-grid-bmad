@@ -3,18 +3,7 @@
  * so that a resume dispatched with a label only gets the same treatment.
  */
 
-import type { PermissionMode } from "@anthropic-ai/claude-agent-sdk";
-
 const isCodeReview = (name: string): boolean => name.includes("bmad-code-review");
-
-/**
- * Temporary (2026-11-30): in a cloud run under "auto", code-review's three subagents were refused
- * and nothing reached the mailbox. Cause unknown and not reproduced locally. Remove once a run's
- * "[run-ritual] denied" lines have explained it.
- */
-export function defaultPermissionMode(name: string): PermissionMode {
-  return isCodeReview(name) ? "acceptEdits" : "auto";
-}
 
 /**
  * A headless child that asks in plain text simply ends, with exit 0, and code-review's first step
