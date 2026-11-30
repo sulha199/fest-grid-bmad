@@ -1,7 +1,7 @@
 import { pgTable, uuid, text, timestamp, boolean, date, time, jsonb, doublePrecision, integer, smallint, pgEnum, index, unique, uniqueIndex, primaryKey, customType as drizzleCustomType, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
-import { LocationDetails, LocationResolution, EventLink } from '@festgrid/shared-types';
+import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource } from '@festgrid/shared-types';
 import type { ProposedEventCorrection } from '@festgrid/domain/events';
 import type { ExtractionAuditEventCompleteness } from '@festgrid/domain/events';
 import { POST_ACCOUNT_ROLES } from '@festgrid/domain/posts';
@@ -511,6 +511,24 @@ export const events = pgTable('events', {
   // linktree/etc.), array of objects so it mirrors the locationDetails/proposedData typed-
   // jsonb-array precedent below, not contactInfo's plain text() column.
   links: jsonb('links').$type<EventLink[]>(),
+  // Story 11.3 (AD-59, AD-60) -- all nullable, no default: NULL = the post did not say / not composed yet.
+  // prizes/promos/inclusions: NULL and {} mean the same to the highlight composer (11.7).
+  prizes: text('prizes').array(),
+  promos: text('promos').array(),
+  inclusions: text('inclusions').array(),
+  // NULL = the post did not say; false would claim the entry is known to be paid.
+  isFree: boolean('is_free'),
+  // Composed highlight line: text, no length limit, no CHECK (AD-59). highlightRulesVersion NULL = none composed.
+  highlight: text('highlight'),
+  highlightRulesVersion: integer('highlight_rules_version'),
+  // Matching inputs only, never displayed and never exposed through GraphQL (AD-60, ratchet 11.18z).
+  // activityType is plain text, not a pgEnum: the closed list lives in the domain package (11.8/11.10).
+  coreEventName: text('core_event_name'),
+  activityType: text('activity_type'),
+  // Price tiers (AD-60 Rule 3): jsonb array, validated by a domain schema in 11.8. TRAP: like `links`, a value written through
+  // Drizzle is stored as a jsonb STRING holding the array, so raw SQL must unwrap with `#>> '{}'` first. `low_confidence` is a key
+  // inside each tier object, not a column. Typed unknown[] until 11.8 supplies the type.
+  priceTiers: jsonb('price_tiers').$type<unknown[]>(),
   sourceSocialMediaAccountId: text('source_social_media_account_id'),
   // Story 3.6r / AD-30 — events.postId is kept as the PRIMARY-post pointer; it is no longer
   // 1:1 with posts (its unique() below is dropped in favor of postIdExtractionOrdinalUnq).
@@ -783,8 +801,29 @@ export const schedules = pgTable('schedules', {
   // matching the `events.types`/`events.categories` convention ("expect values from the
   // DayOfWeek enum", not a strict Postgres enum type) rather than a DB-level enum constraint.
   applicableDaysOfWeek: text('applicable_days_of_week').array(),
+  // Story 11.3 / AD-58 Rules 1 and 4. text + CHECK on the closed list (migration 0106), not a Postgres enum. Written by 11.4 (stage,
+  // stage_source) and 11.13 (is_display); until then every row keeps the defaults, which is today's behaviour.
+  stage: text('stage').$type<ScheduleStage>().default('event').notNull(),
+  stageSource: text('stage_source').$type<ScheduleStageSource>().default('default').notNull(),
+  isDisplay: boolean('is_display').default(true).notNull(),
+  // The next three are GENERATED ALWAYS ... STORED by the hand-edited migration 0106 (AD-58 Rule 3); drizzle-orm 0.30.10 has no
+  // generated-column builder, so they are declared here as plain columns (owner decision, Option A) so they can be read like any
+  // other `schedules` column (the AD-17 field map takes PgColumn). They are NEVER written: Postgres refuses any value, even NULL
+  // (a source-scan ratchet fails a write path that names them). Do NOT "fix" the SQL from this declaration, and do not
+  // `drizzle-kit generate` over it expecting the generation to be kept. Expressions (real column names):
+  //   display_start_date = CASE WHEN is_display THEN (CASE WHEN stage = 'registration' THEN COALESCE(event_end_date, event_start_date) ELSE event_start_date END) END
+  //   display_end_date   = CASE WHEN is_display AND stage <> 'registration' THEN event_end_date END
+  //   display_is_dummy   = is_display AND stage NOT IN ('event', 'other')
+  // A later migration that changes event_start_date, event_end_date, stage or is_display must DROP the three display columns and
+  // schedule_display_date_idx first and re-create them in the same migration (Postgres refuses to alter a column they read).
+  displayStartDate: date('display_start_date'),
+  displayEndDate: date('display_end_date'),
+  displayIsDummy: boolean('display_is_dummy'),
   ...timestamps,
 }, (t) => ({
+  // schedule_display_date_idx (migration 0106, hand-written, not declared here): ON schedules
+  // (event_id, COALESCE(display_end_date, display_start_date), display_start_date) WHERE is_display -- an expression index plus
+  // WHERE, which drizzle-kit 0.21.4 cannot express (same gap as eventDateIdx below).
   performersIdx: index('schedule_performers_idx').on(t.performers),
   locationIdx: index('schedule_location_idx').on(t.location),
   coordinatesIdx: index('schedule_coordinates_idx').on(t.latitude, t.longitude),

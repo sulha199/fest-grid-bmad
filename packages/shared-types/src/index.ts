@@ -81,6 +81,12 @@ export type LocationResolution = 'kw1' | 'kw2' | 'fb1' | 'fb2' | 'none' | 'skipp
  */
 export type ScheduleStage = 'event' | 'registration' | 'submission' | 'announcement' | 'preparation' | 'other';
 
+/**
+ * Where a schedule row's `stage` came from (AD-58, column `schedules.stage_source`, Story 11.3). `default` = never set (the column default),
+ * `model` = the extraction, `rule_v2` = the title rule (`classifyStage`), `moderator` = a person; a moderator-set stage is never overwritten.
+ */
+export type ScheduleStageSource = 'default' | 'model' | 'rule_v2' | 'moderator';
+
 export interface LocationDetails {
   coordinates: Coordinates;
   placeName?: string;

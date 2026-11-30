@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-11-30T15:36:24Z
+last_updated: 2026-11-30T19:10:49Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2572,7 +2572,7 @@ development_status:
   epic-11: in-progress
   11-1-add-a-prompt-seam-to-the-extraction-request-builder: done
   11-2-build-the-replay-release-gate-with-a-fresh-caption-set-per-release: backlog
-  11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns: ready-for-dev
+  11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns: review
   11-4-require-a-stage-per-schedule-row-and-keep-the-main-flag-derived-in-code: backlog
   11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package: done
   11-6-extract-prizes-promos-inclusions-free-flag-and-speaker-performers: backlog

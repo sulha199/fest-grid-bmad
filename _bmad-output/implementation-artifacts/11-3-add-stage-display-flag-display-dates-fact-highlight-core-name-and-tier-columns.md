@@ -1,10 +1,14 @@
+---
+baseline_commit: c072639b32b6c313c2f576e700ceb075a824b7c5
+---
+
 # Story 11.3: Add stage, display flag, display dates, fact, highlight, core-name and tier columns
 
 ## Story Details
 
 - Epic: 11
 - Story ID: 11.3
-- Status: ready-for-dev
+- Status: review
 
 <!-- Backlog row: CC-261124-vjh (proposal, already promoted; this story key is appended to its `stories`). Slice C2 (cloud), branch `claude/slice-c2`. Never merge: the owner approves every merge, and a merge to master runs this migration on production (ci.yml `db-migrate`). Owner instructions for this story: `_bmad-output/specs/ritual-session-orchestrator/decisions/slice-c2.md`, section "Story 11.3" and section "Story 11.3: owner answers to questions (a), (b) and (c)" (2026-11-30). Neither is a Pre-Coding Approval Gate approval: the gate below is still pending and is to be asked once this story file exists. -->
 
@@ -36,32 +40,32 @@ Types, nullability and defaults, the representation of the generated columns in 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Gate and re-check (AC 1, 2, 4, 6, 7)**
-  - [ ] 1.1 Pre-Coding Approval Gate: questions (a), (b), (c) are answered (owner, 2026-11-30, Dev Notes "Decisions of the owner"); the owner still approves the gate and confirms the stage-carry-over owner. Do not start Task 2 before the approval.
-  - [ ] 1.2 Re-read `_bmad-output/project-rules/backend-database.md`, `security.md` and `testing.md`; confirm each "Fact check" row of Dev Notes against the code once more (the code moves).
-- [ ] **Task 2: Schema and types (AC 1, 4, 6)**
-  - [ ] 2.1 `packages/shared-types/src/index.ts`: add `ScheduleStageSource = 'default' | 'model' | 'rule_v2' | 'moderator'` next to `ScheduleStage`. Reuse `ScheduleStage`; add no second copy. Extensionless relative imports only.
-  - [ ] 2.2 `packages/database/schema.ts`: add the `events` columns and the three writable `schedules` columns with the decided types; declare `displayStartDate` (`date`), `displayEndDate` (`date`) and `displayIsDummy` (`boolean`) as plain columns on `schedules` (Option A) with a comment, in the style of the `eventDateIdx` comment, that these three are **GENERATED ALWAYS ... STORED by the hand-edited migration 0106** (AD-58 Rule 3), are never written, and the SQL must not be "fixed" from the declaration; also note there that a later migration changing `event_start_date`, `event_end_date`, `stage` or `is_display` must drop and re-create them. No `.references`, no new table (so no RLS change).
-- [ ] **Task 3: Migration (AC 1, 2, 3, 4, 5, 9)**
-  - [ ] 3.1 Run `pnpm --filter @festgrid/database run generate --name=add_stage_display_columns` (no `--` before the flag). Read the SQL it wrote. It must contain only this story's columns; if it holds anything else (snapshot drift), stop and tell the owner, do not delete the other lines on your own.
-  - [ ] 3.2 Edit the file: put the generated columns after `stage` and `is_display` in separate statements, replace drizzle-kit's plain `date`/`boolean` lines for the display columns with the `GENERATED ALWAYS AS (...) STORED` forms, add the CHECKs, the partial index and the trigram index (draft in Dev Notes). Keep `--> statement-breakpoint` between statements.
-  - [ ] 3.3 `pnpm --filter @festgrid/database run migrate` on the local database; run it twice (the second is a no-op). Check `migrations-journal-order.ratchet.test.ts`.
-  - [ ] 3.4 Time the migration on a volume-sized local copy (`seed:volume`, then `seed:volume:clean`), and write the number in the Dev Agent Record. Never against production.
-  - [ ] 3.5 `pnpm --filter @festgrid/database build`.
-- [ ] **Task 4: Tests (AC 1 to 7)**
-  - [ ] 4.1 `apps/backend/src/schema/schedule-display-columns.test.ts` (real Postgres, the Yoga harness of `events-past-cutoff-timezone.test.ts`, fixtures in far-future dates with a prefix, cleaned in `after`): columns and defaults on existing and new rows, `is_generated`, expressions on both fixtures of AC 7 (fixture 1 through `Query.events`; fixture 2 by `UPDATE` of `stage`, including `is_display = false`), the three negative cases and the `DEFAULT` case of AC 6, the two indexes' definitions and validity, a 5,000-character highlight round trip, `Query.events` listing the fixture event in the same order as the real dates give.
-  - [ ] 4.2 `apps/backend/src/schema/schedule-display-columns-write-ratchet.test.ts` (source scan in the style of `events-postid-write-ratchet.test.ts`): a file under `apps/backend/src`, `apps/backend/scripts` or `packages/database` (except `schema.ts`, migrations and tests) that writes `schedules` (insert or update) and names `displayStartDate`, `displayEndDate`, `displayIsDummy` or the snake_case names fails. Any other file naming them must be on an explicit allowlist of read-only files, **empty today**, with a comment that Story 11.13 adds its reader files there; a writer on the allowlist still fails. Negative controls with synthetic source strings for the three cases.
-  - [ ] 4.3 A test pinning `CHECK` lists equal `ScheduleStage` / `ScheduleStageSource` (an object typed `Record<ScheduleStage, true>` gives the runtime list; a missing or extra value fails at compile time and at run time).
-- [ ] **Task 5: Run every write path on the new schema (AC 6)**
-  - [ ] 5.1 Run the existing suites of each path in Dev Notes "Write-path audit" (ingestion write, merge and undo, set primary post, corrections, timezone clarification, overnight end-date backfill, data-script harness restore, seed, seed-volume) and record that they pass unchanged.
-- [ ] **Task 6: Production notes (AC 9)**
-  - [ ] 6.1 Re-check the lock and rewrite statement in Dev Notes against the final SQL; fix it if the SQL changed. Put the verification query in the hand-off text.
-- [ ] **Task 7: Verify (AC 10)**
-  - [ ] 7.1 `pnpm --filter @festgrid/database build` and test; `pnpm --filter backend exec tsc --noEmit` (or the repo's backend type-check script); `pnpm --filter backend test`; `pnpm --filter @festgrid/shared-types` type-check; `pnpm --filter web build`; lint for touched packages.
-  - [ ] 7.2 `git diff --stat` shows no `.graphql`, resolver, mapper or UI file.
-- [ ] **Task 6b: Spine status line (owner, 2026-11-30)**
-  - [ ] 6b.1 Update the **Status** line of AD-58 in `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (find it with `python3 scripts/md-outline.py find "^AD-58:" ...`): add "**Built (Story 11.3):**" with the columns, the generated display columns, the partial index and the trigram index of migration 0106, next to the existing "Built (Story 11.5)" text. Edit nothing else in the spine.
-- [ ] **Task 8: Hand-off text (AC 9)** in the Dev Agent Record: documents that need a change but were not edited here (list in Dev Notes "Documents that need a change").
+- [x] **Task 1: Gate and re-check (AC 1, 2, 4, 6, 7)**
+  - [x] 1.1 Pre-Coding Approval Gate: questions (a), (b), (c) are answered (owner, 2026-11-30, Dev Notes "Decisions of the owner"); the owner still approves the gate and confirms the stage-carry-over owner. Do not start Task 2 before the approval.
+  - [x] 1.2 Re-read `_bmad-output/project-rules/backend-database.md`, `security.md` and `testing.md`; confirm each "Fact check" row of Dev Notes against the code once more (the code moves).
+- [x] **Task 2: Schema and types (AC 1, 4, 6)**
+  - [x] 2.1 `packages/shared-types/src/index.ts`: add `ScheduleStageSource = 'default' | 'model' | 'rule_v2' | 'moderator'` next to `ScheduleStage`. Reuse `ScheduleStage`; add no second copy. Extensionless relative imports only.
+  - [x] 2.2 `packages/database/schema.ts`: add the `events` columns and the three writable `schedules` columns with the decided types; declare `displayStartDate` (`date`), `displayEndDate` (`date`) and `displayIsDummy` (`boolean`) as plain columns on `schedules` (Option A) with a comment, in the style of the `eventDateIdx` comment, that these three are **GENERATED ALWAYS ... STORED by the hand-edited migration 0106** (AD-58 Rule 3), are never written, and the SQL must not be "fixed" from the declaration; also note there that a later migration changing `event_start_date`, `event_end_date`, `stage` or `is_display` must drop and re-create them. No `.references`, no new table (so no RLS change).
+- [x] **Task 3: Migration (AC 1, 2, 3, 4, 5, 9)**
+  - [x] 3.1 Run `pnpm --filter @festgrid/database run generate --name=add_stage_display_columns` (no `--` before the flag). Read the SQL it wrote. It must contain only this story's columns; if it holds anything else (snapshot drift), stop and tell the owner, do not delete the other lines on your own.
+  - [x] 3.2 Edit the file: put the generated columns after `stage` and `is_display` in separate statements, replace drizzle-kit's plain `date`/`boolean` lines for the display columns with the `GENERATED ALWAYS AS (...) STORED` forms, add the CHECKs, the partial index and the trigram index (draft in Dev Notes). Keep `--> statement-breakpoint` between statements.
+  - [x] 3.3 `pnpm --filter @festgrid/database run migrate` on the local database; run it twice (the second is a no-op). Check `migrations-journal-order.ratchet.test.ts`.
+  - [x] 3.4 Time the migration on a volume-sized local copy (`seed:volume`, then `seed:volume:clean`), and write the number in the Dev Agent Record. Never against production.
+  - [x] 3.5 `pnpm --filter @festgrid/database build`.
+- [x] **Task 4: Tests (AC 1 to 7)**
+  - [x] 4.1 `apps/backend/src/schema/schedule-display-columns.test.ts` (real Postgres, the Yoga harness of `events-past-cutoff-timezone.test.ts`, fixtures in far-future dates with a prefix, cleaned in `after`): columns and defaults on existing and new rows, `is_generated`, expressions on both fixtures of AC 7 (fixture 1 through `Query.events`; fixture 2 by `UPDATE` of `stage`, including `is_display = false`), the three negative cases and the `DEFAULT` case of AC 6, the two indexes' definitions and validity, a 5,000-character highlight round trip, `Query.events` listing the fixture event in the same order as the real dates give.
+  - [x] 4.2 `apps/backend/src/schema/schedule-display-columns-write-ratchet.test.ts` (source scan in the style of `events-postid-write-ratchet.test.ts`): a file under `apps/backend/src`, `apps/backend/scripts` or `packages/database` (except `schema.ts`, migrations and tests) that writes `schedules` (insert or update) and names `displayStartDate`, `displayEndDate`, `displayIsDummy` or the snake_case names fails. Any other file naming them must be on an explicit allowlist of read-only files, **empty today**, with a comment that Story 11.13 adds its reader files there; a writer on the allowlist still fails. Negative controls with synthetic source strings for the three cases.
+  - [x] 4.3 A test pinning `CHECK` lists equal `ScheduleStage` / `ScheduleStageSource` (an object typed `Record<ScheduleStage, true>` gives the runtime list; a missing or extra value fails at compile time and at run time).
+- [x] **Task 5: Run every write path on the new schema (AC 6)**
+  - [x] 5.1 Run the existing suites of each path in Dev Notes "Write-path audit" (ingestion write, merge and undo, set primary post, corrections, timezone clarification, overnight end-date backfill, data-script harness restore, seed, seed-volume) and record that they pass unchanged.
+- [x] **Task 6: Production notes (AC 9)**
+  - [x] 6.1 Re-check the lock and rewrite statement in Dev Notes against the final SQL; fix it if the SQL changed. Put the verification query in the hand-off text.
+- [x] **Task 7: Verify (AC 10)**
+  - [x] 7.1 `pnpm --filter @festgrid/database build` and test; `pnpm --filter backend exec tsc --noEmit` (or the repo's backend type-check script); `pnpm --filter backend test`; `pnpm --filter @festgrid/shared-types` type-check; `pnpm --filter web build`; lint for touched packages.
+  - [x] 7.2 `git diff --stat` shows no `.graphql`, resolver, mapper or UI file.
+- [x] **Task 6b: Spine status line (owner, 2026-11-30)**
+  - [x] 6b.1 Update the **Status** line of AD-58 in `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (find it with `python3 scripts/md-outline.py find "^AD-58:" ...`): add "**Built (Story 11.3):**" with the columns, the generated display columns, the partial index and the trigram index of migration 0106, next to the existing "Built (Story 11.5)" text. Edit nothing else in the spine.
+- [x] **Task 8: Hand-off text (AC 9)** in the Dev Agent Record: documents that need a change but were not edited here (list in Dev Notes "Documents that need a change").
 
 ## Dev Notes
 
@@ -362,6 +366,13 @@ Claude Sonnet 5.5 (claude-sonnet-5-5)
 ### Completion Notes List
 
 - Ultimate context engine analysis completed - comprehensive developer guide created.
+- **Implemented (Story 11.3, dev, 2026-11-30):** migration `0106_add_stage_display_columns` (drizzle-kit generated, journal idx 106, then hand-edited: CHECKs on `stage`/`stage_source`, the three `GENERATED ALWAYS ... STORED` display columns, `schedule_display_date_idx`, `idx_events_core_event_name_trgm` after the `SET LOCAL search_path` line). `schema.ts` has the nine `events` columns, `stage`/`stageSource`/`isDisplay`, and the three display columns as plain columns with the GENERATED comment (Option A). `ScheduleStageSource` added to shared-types; `ScheduleStage` reused. Migration applied to the LOCAL database only, run twice (second a no-op); `migrations-journal-order.ratchet.test.ts` passes. Spine AD-58 Status line updated (Task 6b); its first sentence ("Today `schedules` has no `stage`...") was no longer true and was reworded in the same line.
+- **Tests:** `apps/backend/src/schema/schedule-display-columns.test.ts` (13 subtests, real Postgres: columns and defaults, refused values outside the CHECK lists, CHECK lists pinned to `ScheduleStage`/`ScheduleStageSource`, generated expressions, the refused writes (value, explicit NULL, Drizzle null, update) and the `DEFAULT` case, fixture 1 through `Query.events`, fixture 2 for every stage and `is_display = false`, both indexes, nine events columns, 5,000-character highlight, `price_tiers`). `schedule-display-columns-write-ratchet.test.ts` (3 tests: real scan, stale-allowlist guard, negative controls; allowlist EMPTY, Story 11.13 adds its readers). Fact recorded by the `price_tiers` test: a Drizzle write leaves a jsonb STRING (`jsonb_typeof = 'string'`), like `events.links`; raw SQL must use `#>> '{}'`.
+- **Task 3.4, local volume timing:** on a clone of the local database seeded with `seed:volume` (30,012 events, 41,948 schedules, `schedules` 34 MB total), applying migration 0106 took **about 2.5 s wall clock** (whole `pnpm migrate` process, including node start-up), and every one of the 41,948 rows came out with display dates equal to the real dates and `display_is_dummy = false`. This is a local figure only, NOT a production measurement (no production access). The clone was a separate database (`festgrid_vol`) and was dropped afterwards, so the main local database holds only the fixture seed and `seed:volume:clean` was not needed.
+- **Production lock statement (as the story states it):** the three `STORED` generated columns force a full rewrite of `schedules` and a rebuild of all its indexes under `ACCESS EXCLUSIVE`; each `ALTER TABLE events ADD COLUMN` takes `ACCESS EXCLUSIVE` on `events`, and the migrator runs the whole migration in ONE transaction, so that lock is held until commit, including the whole `schedules` rewrite and both index builds. **Reads and writes of BOTH `events` and `schedules` wait for the whole migration** (list, event detail, ingestion, the 5-minute sweep). Not `CONCURRENTLY` (single transaction); the single migration is accepted by the owner. Forward-only; `prod-db-backup` can be run before the merge. The read-only verification query is in Dev Notes "Production migration" (four statements; run after `db-migrate`). Nothing was run on production.
+- **Write-path audit (Task 5):** no write path was changed; the full backend suite (all the existing suites of ingestion write, merge, set primary post, corrections, timezone, overnight backfill, data-script harness, seed) passed unchanged on the new schema, with the row-count ratchet.
+- **Verification commands run (project rule):** `pnpm --filter @festgrid/database build` OK; `run-check --kind build` (`pnpm build`, includes backend `tsc` and `web build`) 8/8 OK on the second run (the first run failed once in `web#build` with no diagnostic and did not reproduce; `pnpm --filter web build` also passed on its own); `run-check --kind lint` 8/8 OK; database vitest (journal-order ratchet, 22 tests) OK; domain 2028 tests OK; backend suite OK. **`run-check --kind test` exits 1 only because of `infrastructure#test` (25 CDK tests): the CDK asset bundling fetches `sharp` from registry.npmjs.org and fails with "self-signed certificate in certificate chain" behind this sandbox's agent proxy.** It is environmental and unrelated to this change (no file under `apps/infrastructure` changed); `pnpm --filter @festgrid/infrastructure test` run alone exits 0. To be confirmed in CI.
+- No `.graphql`, resolver, mapper or UI file changed (`git diff --stat`).
 
 ### Hand-off to the owner (local, not done in this story)
 
@@ -370,9 +381,19 @@ Claude Sonnet 5.5 (claude-sonnet-5-5)
 
 ### File List
 
-- (filled in by the dev)
+- `packages/shared-types/src/index.ts` (modified)
+- `packages/database/schema.ts` (modified)
+- `packages/database/migrations/0106_add_stage_display_columns.sql` (new)
+- `packages/database/migrations/meta/0106_snapshot.json` (new)
+- `packages/database/migrations/meta/_journal.json` (modified)
+- `apps/backend/src/schema/schedule-display-columns.test.ts` (new)
+- `apps/backend/src/schema/schedule-display-columns-write-ratchet.test.ts` (new)
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (modified, AD-58 Status line only)
+- `_bmad-output/implementation-artifacts/11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns.md` (this file)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status moved by the tool)
 
 ### Change Log
 
 - 2026-11-30: story created.
 - 2026-11-30: owner answers to (a), (b), (c) applied (text + CHECK, nullable event columns, Option A, both fixtures); gate approved with three changes, applied.
+- 2026-11-30: implemented: migration 0106, schema.ts, `ScheduleStageSource`, two backend test files, spine AD-58 Status line; status set to review.
