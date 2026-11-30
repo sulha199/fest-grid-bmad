@@ -12,8 +12,14 @@ import { join, relative, resolve, sep } from 'path';
 //      whether or not it is on the allowlist.
 //   2. Any other file that names a display column must be on READ_ONLY_ALLOWLIST (a reader).
 //
-// It is a regex scan of non-test .ts files, not an AST parse: a row built elsewhere and spread into `.values(...)` is not
-// seen here (Postgres refuses it at run time, and the real-Postgres test of schedule-display-columns.test.ts proves that).
+// It is a regex scan of non-test source files (.ts, .mts, .cts, .js, .mjs, .cjs), not an AST parse. LIMIT (owner decision,
+// 2026-11-30): the write check only sees `insert(schedules)` / `update(schedules)` with the column named inside
+// `.values(...)` / `.set(...)`. It does not see `schema.schedules`, an aliased import, `onConflictDoUpdate`, raw SQL, or a
+// row built elsewhere and spread into `.values(...)`. It is a second guard: Postgres refuses any such write at run time
+// (the real-Postgres test of schedule-display-columns.test.ts proves that), and the name check (rule 2, allowlist empty)
+// already fails any scanned file that names a column. Only `packages/database/migrations` is skipped, plus node_modules,
+// dist and generated folders. Story 11.13 allowlists resolvers.ts, which also writes `schedules`: its writes are then
+// covered only by this limited check and by Postgres.
 
 /**
  * Files that only READ a display column, as paths relative to the repository root, with a reason each.
@@ -30,9 +36,22 @@ const SCAN_ROOTS = [
   join(REPO_ROOT, 'apps', 'backend', 'scripts'),
   join(REPO_ROOT, 'packages', 'database'),
 ];
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'generated', 'migrations', '.turbo']);
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'generated', '.turbo']);
+// Only the Drizzle migrations folder is skipped (its SQL names the columns); a `migrations` folder elsewhere is scanned.
+const SKIPPED_PATHS = new Set([join(REPO_ROOT, 'packages', 'database', 'migrations')]);
 // schema.ts declares the columns and holds the comment about them; it is the one file that must name them.
 const SKIP_FILES = new Set([join(REPO_ROOT, 'packages', 'database', 'schema.ts')]);
+const SCANNED_EXTENSION = /\.(ts|mts|cts|js|mjs|cjs)$/;
+
+/** True for a directory the scan does not enter. */
+export function isSkippedDir(name: string, fullPath: string): boolean {
+  return SKIP_DIRS.has(name) || SKIPPED_PATHS.has(fullPath);
+}
+
+/** True for a source file the scan reads: a script or source file that is neither a declaration nor a test. */
+export function isScannedFileName(name: string): boolean {
+  return SCANNED_EXTENSION.test(name) && !/\.d\.(ts|mts|cts)$/.test(name) && !/\.test\.(ts|mts|cts|js|mjs|cjs)$/.test(name);
+}
 
 const DISPLAY_COLUMN_PATTERN = /\b(displayStartDate|displayEndDate|displayIsDummy|display_start_date|display_end_date|display_is_dummy)\b/;
 const SCHEDULES_WRITE_PATTERN = /\.(insert|update)\(\s*schedules\s*\)/g;
@@ -45,9 +64,9 @@ function collectTsFiles(dir: string): string[] {
     const fullPath = join(dir, entry);
     const stats = statSync(fullPath);
     if (stats.isDirectory()) {
-      if (SKIP_DIRS.has(entry)) continue;
+      if (isSkippedDir(entry, fullPath)) continue;
       out.push(...collectTsFiles(fullPath));
-    } else if (entry.endsWith('.ts') && !entry.endsWith('.d.ts') && !/\.test\.ts$/.test(entry) && !SKIP_FILES.has(fullPath)) {
+    } else if (isScannedFileName(entry) && !SKIP_FILES.has(fullPath)) {
       out.push(fullPath);
     }
   }
@@ -168,6 +187,13 @@ test('negative controls: the scan catches each shape it exists for (not vacuousl
   assert.ok(namesDisplayColumn(updateReadingInWhere));
   // Another table's insert is not a schedules write.
   assert.ok(!writesDisplayColumn(otherTableInsert));
+
+  // Scan scope: every script extension is read, tests and declarations are not; only the Drizzle migrations folder is skipped.
+  for (const name of ['a.ts', 'a.mts', 'a.cts', 'a.js', 'a.mjs', 'a.cjs']) assert.ok(isScannedFileName(name), name);
+  for (const name of ['a.test.ts', 'a.test.mjs', 'a.d.ts', 'a.d.mts', 'a.sql', 'a.json', 'a.tsx']) assert.ok(!isScannedFileName(name), name);
+  assert.ok(isSkippedDir('migrations', join(REPO_ROOT, 'packages', 'database', 'migrations')));
+  assert.ok(!isSkippedDir('migrations', join(REPO_ROOT, 'apps', 'backend', 'src', 'lib', 'migrations')));
+  for (const name of ['node_modules', 'dist', 'generated']) assert.ok(isSkippedDir(name, join(REPO_ROOT, 'apps', 'backend', name)), name);
 
   const files = [
     { path: 'apps/backend/src/writer.ts', content: insertWithColumn },

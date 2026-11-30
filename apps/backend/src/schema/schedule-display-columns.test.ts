@@ -79,7 +79,6 @@ test('schedules and events columns of migration 0106 (Story 11.3)', async (t) =>
     return event.id;
   }
 
-  const ourIds = () => sql.join(createdEventIds.map((id) => sql`${id}::uuid`), sql`, `);
 
   t.after(async () => {
     await db.delete(events).where(inArray(events.id, createdEventIds));
@@ -99,17 +98,14 @@ test('schedules and events columns of migration 0106 (Story 11.3)', async (t) =>
     );
   });
 
-  await t.test('a new schedule that names none of them reads back event, default, displayed; existing rows are unchanged', async () => {
+  await t.test('a new schedule that names none of them reads back event, default, displayed', async () => {
     const eventId = await createEvent('defaults');
     const [row] = await db.insert(schedules).values({ eventId, eventStartDate: '2034-05-01', isMainSchedule: true }).returning();
     assert.strictEqual(row.stage, 'event');
     assert.strictEqual(row.stageSource, 'default');
     assert.strictEqual(row.isDisplay, true);
-    // Rows that existed before (the seed, other suites' rows): nothing else has a different stage yet.
-    const changed = await db.execute(sql`
-      SELECT count(*)::int AS n FROM schedules
-      WHERE NOT (stage = 'event' AND stage_source = 'default' AND is_display) AND event_id NOT IN (${ourIds()})`);
-    assert.strictEqual(changed[0].n, 0);
+    // Existing rows: Postgres applies the NOT NULL DEFAULT definitions checked above to them. No whole-table count here:
+    // it is not evidence (CI migrates first, then seeds) and fails once 11.4 writes a stage.
   });
 
   await t.test('a value outside the closed lists is refused by the database (unhappy path)', async () => {
@@ -169,7 +165,8 @@ test('schedules and events columns of migration 0106 (Story 11.3)', async (t) =>
 
   await t.test('the three generated columns refuse every write that names a value; omitting them or DEFAULT works', async () => {
     const eventId = await createEvent('generated writes');
-    const refused = /generated column|non-DEFAULT|DEFAULT/i;
+    // Postgres 16 wording: "cannot insert a non-DEFAULT value into column ..." and "column ... can only be updated to DEFAULT".
+    const refused = /cannot insert a non-DEFAULT value into column|can only be updated to DEFAULT/;
     await assertRefused(
       () => db.execute(sql`INSERT INTO schedules (slug, event_id, event_start_date, is_main_schedule, display_start_date) VALUES (${newSlug()}, ${eventId}, '2034-05-01', true, '2034-05-01')`),
       refused,
@@ -248,6 +245,9 @@ test('schedules and events columns of migration 0106 (Story 11.3)', async (t) =>
       { name: 'event', stage: 'event', start: '2034-05-10', end: '2034-05-11', expect: { start: '2034-05-10', end: '2034-05-11', dummy: false } },
       { name: 'registration, not displayed', stage: 'registration', start: '2034-05-12', end: '2034-05-13', isDisplay: false, expect: { start: null, end: null, dummy: false } },
       { name: 'preparation, not displayed', stage: 'preparation', start: '2034-05-14', end: null, isDisplay: false, expect: { start: null, end: null, dummy: false } },
+      { name: 'event, not displayed', stage: 'event', start: '2034-05-15', end: '2034-05-16', isDisplay: false, expect: { start: null, end: null, dummy: false } },
+      { name: 'other, not displayed', stage: 'other', start: '2034-05-17', end: '2034-05-18', isDisplay: false, expect: { start: null, end: null, dummy: false } },
+      { name: 'submission, not displayed', stage: 'submission', start: '2034-05-19', end: '2034-05-20', isDisplay: false, expect: { start: null, end: null, dummy: false } },
     ];
     const ids: string[] = [];
     for (const [i, c] of cases.entries()) {
@@ -282,7 +282,7 @@ test('schedules and events columns of migration 0106 (Story 11.3)', async (t) =>
     );
   });
 
-  await t.test('events: the nine new columns are nullable, have no default and read NULL on every existing event', async () => {
+  await t.test('events: the nine new columns are nullable with no default and no length limit', async () => {
     const rows = await db.execute(sql`
       SELECT column_name, data_type, udt_name, is_nullable, column_default, character_maximum_length FROM information_schema.columns
       WHERE table_schema = 'public' AND table_name = 'events'
@@ -300,12 +300,8 @@ test('schedules and events columns of migration 0106 (Story 11.3)', async (t) =>
       assert.strictEqual(r.column_default, null, String(r.column_name));
       assert.strictEqual(r.character_maximum_length, null, `${String(r.column_name)} has no length limit`);
     }
-    const nonNull = await db.execute(sql`
-      SELECT count(*)::int AS n FROM events
-      WHERE (prizes IS NOT NULL OR promos IS NOT NULL OR inclusions IS NOT NULL OR is_free IS NOT NULL OR highlight IS NOT NULL
-        OR highlight_rules_version IS NOT NULL OR core_event_name IS NOT NULL OR activity_type IS NOT NULL OR price_tiers IS NOT NULL)
-        AND id NOT IN (${ourIds()})`);
-    assert.strictEqual(nonNull[0].n, 0);
+    // Existing rows: Postgres applies these column definitions (nullable, no default) to them, so they read NULL. No
+    // whole-table count here: it is not evidence (CI migrates first, then seeds) and fails once 11.7 writes a highlight.
   });
 
   await t.test('events: a 5,000-character highlight is stored whole, and the new columns round trip', async () => {
