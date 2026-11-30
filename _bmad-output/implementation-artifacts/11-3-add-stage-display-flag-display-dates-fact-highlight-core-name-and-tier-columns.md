@@ -6,7 +6,7 @@
 - Story ID: 11.3
 - Status: ready-for-dev
 
-<!-- Backlog row: CC-261124-vjh (proposal, already promoted; this story key is appended to its `stories`). Slice C2 (cloud), branch `claude/slice-c2`. Never merge: the owner approves every merge, and a merge to master runs this migration on production (ci.yml `db-migrate`). Owner instructions for this story: `_bmad-output/specs/ritual-session-orchestrator/decisions/slice-c2.md`, section "Story 11.3" (they are NOT a Pre-Coding Approval Gate approval: the gate below is still pending, and the three open questions (a), (b), (c) are asked there). -->
+<!-- Backlog row: CC-261124-vjh (proposal, already promoted; this story key is appended to its `stories`). Slice C2 (cloud), branch `claude/slice-c2`. Never merge: the owner approves every merge, and a merge to master runs this migration on production (ci.yml `db-migrate`). Owner instructions for this story: `_bmad-output/specs/ritual-session-orchestrator/decisions/slice-c2.md`, section "Story 11.3" and section "Story 11.3: owner answers to questions (a), (b) and (c)" (2026-11-30). Neither is a Pre-Coding Approval Gate approval: the gate below is still pending and is to be asked once this story file exists. -->
 
 ## Story
 
@@ -16,9 +16,9 @@
 
 ## Acceptance Criteria
 
-Types, nullability and defaults marked **[gate a]** and the way `schema.ts` shows the generated columns, marked **[gate b]**, are fixed by the owner at the Pre-Coding Approval Gate. The recommended values are in "Open decisions" in Dev Notes and are what the draft SQL uses.
+Types, nullability and defaults, the representation of the generated columns in `schema.ts` and the test fixtures were decided by the owner on 2026-11-30 (Dev Notes "Decisions of the owner"; the Pre-Coding Approval Gate itself is still pending).
 
-1. **Schedule columns (AC-1).** After the migration, `schedules` has `stage` (NOT NULL, default `event`), `stage_source` (NOT NULL, default `default`; the values are `default | model | rule_v2 | moderator`) and `is_display boolean NOT NULL DEFAULT true`. Every row that existed before has `stage = 'event'`, `stage_source = 'default'`, `is_display = true`. A value outside the closed lists is refused by the database **[gate a: CHECK or enum]**. The TypeScript type of `stage` is the existing `ScheduleStage` from `@festgrid/shared-types` (Story 11.5); this story declares no second copy of it.
+1. **Schedule columns (AC-1).** After the migration, `schedules` has `stage` (NOT NULL, default `event`), `stage_source` (NOT NULL, default `default`; the values are `default | model | rule_v2 | moderator`) and `is_display boolean NOT NULL DEFAULT true`. Every row that existed before has `stage = 'event'`, `stage_source = 'default'`, `is_display = true`. A value outside the closed lists is refused by the database (`text` with a CHECK on the closed list, not a Postgres enum; the TypeScript type of `stage_source` is a new `ScheduleStageSource`). The TypeScript type of `stage` is the existing `ScheduleStage` from `@festgrid/shared-types` (Story 11.5); this story declares no second copy of it.
 2. **Generated columns (AC-1, AD-58 Rule 3).** `schedules.display_start_date`, `display_end_date` and `display_is_dummy` are `GENERATED ALWAYS AS (...) STORED`, with exactly these expressions (the real columns are `event_start_date` and `event_end_date`, and the end is nullable):
    - `display_start_date` = `CASE WHEN is_display THEN (CASE WHEN stage = 'registration' THEN COALESCE(event_end_date, event_start_date) ELSE event_start_date END) END`
    - `display_end_date` = `CASE WHEN is_display AND stage <> 'registration' THEN event_end_date END`
@@ -26,22 +26,22 @@ Types, nullability and defaults marked **[gate a]** and the way `schema.ts` show
 
    `information_schema.columns` reports `is_generated = 'ALWAYS'` for all three, and the stored expression is the one above.
 3. **Partial index (AC-1).** `schedule_display_date_idx` exists as `ON schedules (event_id, COALESCE(display_end_date, display_start_date), display_start_date) WHERE is_display`, written by hand in the migration SQL (drizzle-kit cannot express it, like the 0055 expression index). `pg_indexes.indexdef` shows the expression and the `WHERE`; the index is valid.
-4. **Event columns (AC-2).** `events` has `prizes`, `promos`, `inclusions`, `is_free`, `highlight`, `highlight_rules_version`, `core_event_name`, `activity_type` and `price_tiers` **[gate a: SQL types, nullability, defaults]**. Fixed by planning: `highlight` is `text` with no length limit (`character_maximum_length IS NULL`, no `varchar(n)`, no CHECK on it: a test stores a 5,000-character value whole), and `price_tiers` is `jsonb` (AD-60 Rule 3; `low_confidence` is a key inside each tier object, not a column). Every existing event row reads the columns as the chosen defaults.
+4. **Event columns (AC-2).** `events` has `prizes`, `promos`, `inclusions`, `is_free`, `highlight`, `highlight_rules_version`, `core_event_name`, `activity_type` and `price_tiers`, all **nullable with no default** (`text[]` for `prizes`, `promos`, `inclusions`; `boolean` `is_free`, NULL = the post did not say; `integer` `highlight_rules_version`; `text` `highlight`, `core_event_name`, `activity_type`; `jsonb` `price_tiers`). Fixed by planning: `highlight` is `text` with no length limit (`character_maximum_length IS NULL`, no `varchar(n)`, no CHECK on it: a test stores a 5,000-character value whole), and `price_tiers` is `jsonb` (AD-60 Rule 3; `low_confidence` is a key inside each tier object, not a column). Every existing event row reads NULL in all nine columns.
 5. **Core-name index (AC-4 of the readiness report).** `idx_events_core_event_name_trgm` is a GIN trigram index on `events.core_event_name` (`gin_trgm_ops`), the same shape as `idx_events_event_name_trgm` of migration 0065 (partial, `WHERE deleted_at IS NULL`; created after the same `SET LOCAL search_path TO public, extensions` line so `gin_trgm_ops` resolves on Supabase). A wider race-pack date window is Story 11.10's half of that AC and is not touched: `DATE_WINDOW_DAYS` stays as it is.
-6. **No write path sends a generated column (fact 2).** Every code path that writes `schedules` is listed in Dev Notes "Write-path audit" with its verdict, and each still works on the new schema. A test proves the three negative cases against real Postgres (an insert that names a generated column with a value, one that names it with `null`, an update that sets one) and that omitting the column, or the `DEFAULT` keyword, works. How `schema.ts` shows the columns is **[gate b]**; whichever is chosen, a source-scan ratchet fails when a file other than `schema.ts` writes or names a display column (negative control included).
-7. **No change in behaviour (AC-3).** Given the migration has run and nothing else, `Query.events` returns what it returned before (the existing suites pass unchanged), and on a fixture event with a registration-style row and an event-day row every schedule has `is_display = true` and `display_start_date`, `display_end_date` equal the real dates and `display_is_dummy = false`. A second fixture covers a **flagged non-event stage** **[gate c]**: with `stage` set to `registration` the start is the end of the window (or the start date when there is no end), the end is NULL and the dummy flag is true; `submission`, `announcement` and `preparation` keep their real dates with the dummy flag true; `other` keeps them with the flag false; `is_display = false` gives NULL, NULL, false.
+6. **No write path sends a generated column (fact 2).** Every code path that writes `schedules` is listed in Dev Notes "Write-path audit" with its verdict, and each still works on the new schema. A test proves the three negative cases against real Postgres (an insert that names a generated column with a value, one that names it with `null`, an update that sets one) and that omitting the column, or the `DEFAULT` keyword, works. `schema.ts` declares the three display columns as plain columns on `schedules` with a comment that they are GENERATED by the hand-edited migration (owner decision, Option A), and a source-scan ratchet fails when a file other than `schema.ts` writes or names a display column (negative control included).
+7. **No change in behaviour (AC-3).** Given the migration has run and nothing else, `Query.events` returns what it returned before (the existing suites pass unchanged), and **fixture 1**, an event with a registration window (by title and dates, default stage) and an event-day row, run through `Query.events`, is listed and ordered as the real dates give, and its schedules read back `is_display = true`, `display_start_date` and `display_end_date` equal to the real dates and `display_is_dummy = false`. **Fixture 2** (owner decision: both fixtures) sets `stage` by `UPDATE` in the test setup: `registration` with an end date gives start = end of the window, end NULL, dummy true; `registration` without an end date gives start = the start date, end NULL, dummy true; `submission`, `announcement` and `preparation` keep their real dates with the dummy flag true; `other` keeps them with the flag false; a row with `is_display = false` has `display_start_date` NULL, `display_end_date` NULL and `display_is_dummy` false.
 8. **No GraphQL change (readiness G1-1).** No `.graphql` file, no resolver, no `graphql-mappers.ts` mapping and no generated type changes: the fields that expose the new columns belong to 11.13 (`stage`, `isDisplay`, `displayStartDate`, `displayEndDate`, `displayIsDummy`), 11.7 (`Event.highlight` and the detail list) and 12.7 (tiers and `fromPrice`). `coreEventName` is never exposed (ratchet 11.18z). No reader moves to the display columns (that is 11.13).
 9. **Migration shape.** One new migration `0106_*.sql` with journal index 106, created by `drizzle-kit generate` (never a hand-set `when`, so `migrations-journal-order.ratchet.test.ts` passes) and then edited by hand for the parts drizzle-kit cannot write (generated columns, partial index, trigram index, CHECKs). It is applied to the **local** database only. Dev Notes say which tables it rewrites or locks on production and give the read-only query that confirms the result after the merge.
 10. **Build chain.** `packages/database` is rebuilt (`pnpm --filter @festgrid/database build`) before backend `tsc` or tests; `apps/backend` type-checks and its suite passes (including the row-count ratchet); `pnpm --filter web build` passes because `packages/shared-types` changed.
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Settle the open decisions (AC 1, 2, 4, 6, 7)**
-  - [ ] 1.1 Pre-Coding Approval Gate: the owner answers (a), (b), (c) and confirms the stage-carry-over owner (Dev Notes "Open decisions"). Do not start Task 2 before.
+- [ ] **Task 1: Gate and re-check (AC 1, 2, 4, 6, 7)**
+  - [ ] 1.1 Pre-Coding Approval Gate: questions (a), (b), (c) are answered (owner, 2026-11-30, Dev Notes "Decisions of the owner"); the owner still approves the gate and confirms the stage-carry-over owner. Do not start Task 2 before the approval.
   - [ ] 1.2 Re-read `_bmad-output/project-rules/backend-database.md`, `security.md` and `testing.md`; confirm each "Fact check" row of Dev Notes against the code once more (the code moves).
 - [ ] **Task 2: Schema and types (AC 1, 4, 6)**
-  - [ ] 2.1 `packages/shared-types/src/index.ts`: add `ScheduleStageSource = 'default' | 'model' | 'rule_v2' | 'moderator'` next to `ScheduleStage` (if the owner picks text columns). Reuse `ScheduleStage`; add no second copy. Extensionless relative imports only.
-  - [ ] 2.2 `packages/database/schema.ts`: add the `events` columns and the three writable `schedules` columns with the chosen types; show the generated columns as decided in gate (b), with a comment pointing at migration 0106 and AD-58 Rule 3 (same style as the `eventDateIdx` comment). No `.references`, no new table (so no RLS change).
+  - [ ] 2.1 `packages/shared-types/src/index.ts`: add `ScheduleStageSource = 'default' | 'model' | 'rule_v2' | 'moderator'` next to `ScheduleStage`. Reuse `ScheduleStage`; add no second copy. Extensionless relative imports only.
+  - [ ] 2.2 `packages/database/schema.ts`: add the `events` columns and the three writable `schedules` columns with the decided types; declare `displayStartDate` (`date`), `displayEndDate` (`date`) and `displayIsDummy` (`boolean`) as plain columns on `schedules` (Option A) with a comment, in the style of the `eventDateIdx` comment, that these three are **GENERATED ALWAYS ... STORED by the hand-edited migration 0106** (AD-58 Rule 3), are never written, and the SQL must not be "fixed" from the declaration; also note there that a later migration changing `event_start_date`, `event_end_date`, `stage` or `is_display` must drop and re-create them. No `.references`, no new table (so no RLS change).
 - [ ] **Task 3: Migration (AC 1, 2, 3, 4, 5, 9)**
   - [ ] 3.1 Run `pnpm --filter @festgrid/database run generate --name=add_stage_display_columns` (no `--` before the flag). Read the SQL it wrote. It must contain only this story's columns; if it holds anything else (snapshot drift), stop and tell the owner, do not delete the other lines on your own.
   - [ ] 3.2 Edit the file: put the generated columns after `stage` and `is_display` in separate statements, replace drizzle-kit's plain `date`/`boolean` lines for the display columns with the `GENERATED ALWAYS AS (...) STORED` forms, add the CHECKs, the partial index and the trigram index (draft in Dev Notes). Keep `--> statement-breakpoint` between statements.
@@ -49,7 +49,7 @@ Types, nullability and defaults marked **[gate a]** and the way `schema.ts` show
   - [ ] 3.4 Time the migration on a volume-sized local copy (`seed:volume`, then `seed:volume:clean`), and write the number in the Dev Agent Record. Never against production.
   - [ ] 3.5 `pnpm --filter @festgrid/database build`.
 - [ ] **Task 4: Tests (AC 1 to 7)**
-  - [ ] 4.1 `apps/backend/src/schema/schedule-display-columns.test.ts` (real Postgres, the Yoga harness of `events-past-cutoff-timezone.test.ts`, fixtures in far-future dates with a prefix, cleaned in `after`): columns and defaults on existing and new rows, `is_generated`, expressions on both fixtures of AC 7 (**both**, gate c), the three negative cases and the `DEFAULT` case of AC 6, the two indexes' definitions and validity, a 5,000-character highlight round trip, `Query.events` listing the fixture event in the same order as the real dates give.
+  - [ ] 4.1 `apps/backend/src/schema/schedule-display-columns.test.ts` (real Postgres, the Yoga harness of `events-past-cutoff-timezone.test.ts`, fixtures in far-future dates with a prefix, cleaned in `after`): columns and defaults on existing and new rows, `is_generated`, expressions on both fixtures of AC 7 (fixture 1 through `Query.events`; fixture 2 by `UPDATE` of `stage`, including `is_display = false`), the three negative cases and the `DEFAULT` case of AC 6, the two indexes' definitions and validity, a 5,000-character highlight round trip, `Query.events` listing the fixture event in the same order as the real dates give.
   - [ ] 4.2 `apps/backend/src/schema/schedule-display-columns-write-ratchet.test.ts` (source scan in the style of `events-postid-write-ratchet.test.ts`): no file under `apps/backend/src`, `apps/backend/scripts` or `packages/database` (except `schema.ts`, migrations and tests) names `displayStartDate`, `displayEndDate`, `displayIsDummy` or the snake_case names; negative control with a synthetic source string.
   - [ ] 4.3 A test pinning `CHECK` lists equal `ScheduleStage` / `ScheduleStageSource` (an object typed `Record<ScheduleStage, true>` gives the runtime list; a missing or extra value fails at compile time and at run time).
 - [ ] **Task 5: Run every write path on the new schema (AC 6)**
@@ -69,7 +69,7 @@ Types, nullability and defaults marked **[gate a]** and the way `schema.ts` show
 - **AD-59** binds `events.highlight` (`text`, no length limit) and `events.highlight_rules_version`. **AD-60** binds `core_event_name`, `activity_type` (matching inputs only, never displayed) and `events.price_tiers` jsonb (validated by a domain schema in 11.8, not a table).
 - **drizzle-orm 0.30.10, drizzle-kit 0.21.4** (packages/database/package.json). The installed `drizzle-orm/pg-core` has no `generatedAlwaysAs` (searched). So the generated columns, the partial index with an expression and the trigram index are hand-written SQL in the migration. **Do not upgrade drizzle without asking the owner.** drizzle-kit's snapshot (`migrations/meta/0106_snapshot.json`) is built from `schema.ts`, so what the hand edit changes in the SQL is not in the snapshot: this is the same accepted gap as `schedule_event_date_idx` (0055) and `idx_events_event_name_trgm` (0065). Do not run `drizzle-kit generate` over a hand edit expecting it to preserve it.
 - **Generated columns constrain later migrations.** Postgres refuses to change the type of, or drop, a column a generated column reads (`event_start_date`, `event_end_date`, `stage`, `is_display`). Any later migration that alters one of them must drop the three display columns and the index first and re-create them in the same migration. Put that comment above the generated block in `schema.ts`.
-- **Query.events and the field map are not touched** (project-context "Planned changes in flight": the list query, sorting and the temporal filter are 11.13's). The AD-17 field-map descriptor takes `PgColumn` for `startCol`/`endCol` (`packages/graphql-select/drizzle-where.ts`), which is why gate (b) matters for 11.13.
+- **Query.events and the field map are not touched** (project-context "Planned changes in flight": the list query, sorting and the temporal filter are 11.13's). The AD-17 field-map descriptor takes `PgColumn` for `startCol`/`endCol` (`packages/graphql-select/drizzle-where.ts`), which is why the display columns are declared on `schedules` (Option A).
 - **`events.links` trap, applies to `price_tiers`:** drizzle/postgres.js stores a jsonb value written through Drizzle as a jsonb *string* holding the array. Any raw SQL over `events.price_tiers` must unwrap with `#>> '{}'` first (backend-database.md, event dedup). 11.3 declares the column the same way as `links` (`jsonb('price_tiers')`), and the test of Task 4.1 stores one array through Drizzle and records which form the database holds, so 11.8 and 11.13 start from a fact. Do not "fix" the storage form here.
 - **Package boundaries:** nothing here is reusable logic, so nothing goes to `packages/domain` (the SQL expressions live in the migration; `computeDisplayFlags` is 11.13). `packages/shared-types` gets one type. No `zod`, no `ajv`, no React, no state management. Backend tests use the backend runner already in place.
 - **Schema lives in TypeScript and SQL together:** the Drizzle schema and the PRD interfaces are the source of truth (backend-database.md "Data Schemas"); `@festgrid/database` is consumed from `dist`, so rebuild it (fact 8).
@@ -103,13 +103,13 @@ Rows left alone by 11.3 still get `stage = 'event'`, `stage_source = 'default'`,
 | `lib/events/backfill-overnight-end-dates.ts` (~80) | `update(schedules).set({eventEndDate, updatedAt})` | Safe. Changing `event_end_date` recomputes the stored display columns by itself. (The orchestrator's list missed it.) |
 | `lib/data-scripts/data-script-harness.ts` `applyChanges` and `--restore` | generic `update(tableDef).set(setValues(change))`: only the columns a script's change names, "before" values written back on restore | Safe today (no script names a display column). A future script that names one fails loudly. 11.11 and 11.12 write `stage`, `stage_source`, `is_display`, never `display_*` (writable columns). The ratchet of Task 4.2 scans `apps/backend/scripts` and `src` for the names. |
 | `packages/database/seed.ts` (~1698) | `FIXTURE_SCHEDULES` literals, explicit fields | Safe. |
-| `packages/database/seed-volume.ts` (~340) | `Array<typeof schedules.$inferInsert>` built field by field | Safe **only if** the generated columns are not part of the insert type, or are left out of the literals, which they are. Re-check after gate (b). |
+| `packages/database/seed-volume.ts` (~340) | `Array<typeof schedules.$inferInsert>` built field by field | Safe. With Option A the display columns are optional keys of `$inferInsert`; the literals do not set them, so Drizzle emits `default`. Keep it so. |
 | Other whole-row reads (`merge-events.ts`, `drain-match-backlog.ts`, `match-event-to-existing.ts`, `resolvers.ts`) | `select()` then read fields | Safe: no spread of a selected `schedules` row into a write was found. `dedup-review-export.ts` maps schedule fields one by one, so `evidenceHash` does not change. |
 | Many test files insert schedules with explicit values | | Safe. |
 
 **Who owns the stage and `stage_source` carry-over on merge (`merge-events.ts`), and on the re-extraction enrichment and manual correction?** Neither 11.3 nor 11.13. 11.3 writes no stage anywhere. **11.4 owns it**: its AC says "manual correction and merge write their own source", and the moment 11.4 makes extraction write `registration` rows, a merged copy that falls back to `event` would put a registration window on the card. So 11.4 must copy `stage` and set `stage_source` in `merge-events.ts`, `mergeSchedules` and the correction path in the same story, with a merge test. 11.13 only recomputes `is_display` and `is_main_schedule` after the merge (its AC lists merge). The 11.4 AC text does not say "copy the stage" in so many words: see "Documents that need a change".
 
-### Draft migration (applies if the owner accepts the recommendations in "Open decisions")
+### Draft migration (matches the owner's decisions of 2026-11-30)
 
 ```sql
 -- 0106: written by drizzle-kit (events columns, stage, stage_source, is_display), then edited by hand.
@@ -183,38 +183,36 @@ FROM schedules;
 SELECT count(*) AS schedule_rows, pg_size_pretty(pg_total_relation_size('schedules')) AS schedules_total_size FROM schedules;
 ```
 
-### Open decisions (put to the owner at the Pre-Coding Approval Gate, each with a recommendation)
+### Decisions of the owner (questions (a), (b), (c), answered 2026-11-30)
 
-**(a) Types, nullability, defaults.**
+Recorded in `_bmad-output/specs/ritual-session-orchestrator/decisions/slice-c2.md`, section "Story 11.3: owner answers to questions (a), (b) and (c)". They are **not** the Pre-Coding Approval Gate approval: the gate below stays pending until the owner is asked once more with this story file in hand.
 
-| Column | Recommendation | Why | Alternative |
-|---|---|---|---|
-| `events.prizes`, `promos`, `inclusions` | `text[]`, nullable, no default | Same as `types`, `performers`, `location_keywords`: NULL means none stated; composer treats NULL and `{}` alike. PRD: optional bounded lists. | `NOT NULL DEFAULT '{}'`: two spellings of "none" removed, but every reader and the 11.6 mapper must then never write null. |
-| `events.is_free` | `boolean`, nullable, no default | NULL = the post did not say; `false` would claim we know the entry is paid, for all old events. PRD: "True when the post states free entry in words". 11.6 decides whether it replaces the `ticketPrice ILIKE` free filter. | `NOT NULL DEFAULT false`. |
-| `events.highlight` | `text`, nullable (fixed: no length limit) | Planning. NULL = none composed yet. | none |
-| `events.highlight_rules_version` | `integer`, nullable, no default | NULL = no composed highlight. Whether NULL counts as older is 11.7's call (readiness AC-8). | `smallint`. |
-| `events.core_event_name` | `text`, nullable | Matching input only; the code rule (11.11) fills it where empty. | none |
-| `events.activity_type` | `text`, nullable, **not** a Postgres enum | The list is set in 11.8/11.10 (`RACE_PACK_COLLECTION` and others) and is a closed list in the domain package, like `event_category` (retired as a pgEnum) and the dedup clues ("plain `text[]`, never an enum"). | pgEnum. |
-| `events.price_tiers` | `jsonb`, nullable, no default, typed `unknown[]` until 11.8 supplies the domain schema | Planning fixes jsonb. Empty array and NULL would both mean "no tiers"; NULL keeps `events` metadata-only to alter. | `NOT NULL DEFAULT '[]'::jsonb`. |
-| `schedules.stage`, `stage_source` | `text` NOT NULL with defaults and a **CHECK** on the closed list, typed in TypeScript with `ScheduleStage` and a new `ScheduleStageSource` | One source of the six values (the shared type, fact 9; a pgEnum would be a second declaration of the same set). The generated columns hard-wire the values, so a stray value must be refused by the database. Adding a value later is one constraint swap in a transaction, not an `ALTER TYPE ... ADD VALUE`. A test pins the CHECK list to the types. | Postgres enums (`timezone_status` is one): native in drizzle-kit, no hand-written CHECK; `ADD VALUE` is awkward and the TypeScript union needs a manual equality check. |
+**(a) Types, nullability, defaults (decided).**
 
-**(b) How `schema.ts` shows the generated columns so that no write path can send them.**
+| Column | Decision | Note |
+|---|---|---|
+| `events.prizes`, `promos`, `inclusions` | `text[]`, nullable, no default | NULL means none stated, like `types`, `performers`, `location_keywords`; the composer (11.7) treats NULL and `{}` alike. |
+| `events.is_free` | `boolean`, nullable, no default | NULL = the post did not say; `false` would claim the entry is known to be paid. 11.6 decides whether it replaces the `ticketPrice ILIKE` free filter. |
+| `events.highlight` | `text`, nullable (no length limit, no CHECK) | Planning. |
+| `events.highlight_rules_version` | `integer`, nullable, no default | NULL = no composed highlight. Whether NULL counts as older is 11.7's call (readiness AC-8). |
+| `events.core_event_name` | `text`, nullable | Matching input only. |
+| `events.activity_type` | `text`, nullable, **not** a Postgres enum | The list is set in 11.8/11.10 and kept as a closed list in the domain package (precedent: `event_category` retired as a pgEnum; dedup clues are plain text). |
+| `events.price_tiers` | `jsonb`, nullable, no default; TypeScript type `unknown[]` until 11.8 supplies the domain schema | Planning fixes jsonb. |
+| `schedules.stage`, `schedules.stage_source` | `text` NOT NULL with defaults `event` and `default`, a **CHECK** on the closed list; TypeScript types `ScheduleStage` (existing, Story 11.5) and a new `ScheduleStageSource`; a test pins the CHECK lists to the types | Not Postgres enums. Adding a value later is one constraint swap in a transaction. |
 
-| Option | What it is | For | Against |
-|---|---|---|---|
-| **A (recommended)** | Declare the three as ordinary `date()`/`boolean()` columns on `schedules` (the hand-edited SQL makes them generated; the snapshot shows plain columns, the accepted gap above), with a comment and the Task 4.2 ratchet | The AD-17 field map and `buildOptimizedDrizzleSelect(schedules, ...)` take `PgColumn`s of `schedules`, so 11.13 reads `schedules.displayStartDate` as it reads `schedules.eventStartDate`; `$inferSelect` has the fields. Drizzle emits `default` for every omitted column (checked), so no existing writer sends them. | Types do not stop `.values({...selectedRow})` (it fails at run time, on the first test that runs it: explicit `null` is refused too). Protection is the ratchet plus Postgres, not the compiler. |
-| B | The writable `schedules` table has no display columns; a second, read-only `pgTable('schedules', {id, eventId, isDisplay, displayStartDate, ...})` lives outside `schema.ts` (drizzle-kit never sees it) and is exported for readers | The compiler rejects any write that names a display column. | Two table objects for one table; 11.13's field map and GraphQL select need the twin (`virtualFields` or a changed builder); a self-join would clash on the name. |
-| C | Declare nothing; readers use `sql` fragments | Smallest change. | The field map's `startCol`/`endCol` must be `PgColumn`, so 11.13 would have to rewrite `drizzle-where.ts`. Not recommended. |
+**(b) Representation of the generated columns in `schema.ts` (decided: Option A).** The three display columns are declared as ordinary `date()` / `boolean()` columns on `schedules`; the hand-edited migration makes them generated (the snapshot shows plain columns: the same accepted gap as `schedule_event_date_idx`). `schema.ts` carries a comment at that declaration, in the style of the `eventDateIdx` comment, saying the three columns are **GENERATED ALWAYS ... STORED by the hand-edited migration 0106** (expressions in AD-58 Rule 3), are never written, and that the SQL must not be "fixed" from the declaration (a drizzle-kit generate over it would not preserve them). This story includes the source-scan ratchet (Task 4.2) that fails when a write path names them. Why A works for 11.13: the AD-17 field map and `buildOptimizedDrizzleSelect(schedules, ...)` take `PgColumn`s of `schedules`, so `schedules.displayStartDate` is read like `schedules.eventStartDate`. Known limit, accepted by the owner: the types do not stop `.values({...selectedRow})`; it fails at run time on the first test that runs it (explicit `null` is refused as well). Protection is the ratchet plus Postgres.
 
-**(c) Which fixtures the generated-column test covers.** Right after the migration every row has stage `event`, so display dates equal the real dates; a flagged `registration` row behaves differently (start = end of the window, a dummy). **Recommendation: both**, as the owner expects. Fixture 1 is the epic's literal AC (a registration-style row that has the default stage `event`, so the display dates equal the real ones: "identical to today"). Fixture 2 sets `stage` through a plain `UPDATE` in the test setup (the column is writable; no production code writes it before 11.4) and proves the expressions of AC 2 for `registration` (with and without an end date), `submission`, `announcement`, `preparation`, `other` and `is_display = false`. Fixture 1 alone proves nothing about the generated expressions beyond the identity case, and 11.13 would find a wrong expression only after readers have moved.
+**(c) Fixtures of the generated-column test (decided: both).**
+- **Fixture 1:** a registration window, identified by its title and dates, with the **default stage** (`event`), run through `Query.events` as the epic's AC says. It must be listed and ordered as the real dates give, and read back from the same rows, every schedule has `is_display = true` and display dates equal to the real dates, `display_is_dummy = false` ("identical to today").
+- **Fixture 2:** `stage` set by a plain `UPDATE` in the test setup (the column is writable; no production code writes it before 11.4). It proves the expressions of AC 2 for `registration` with an end date and `registration` without one (start = end of the window, or the start date when there is no end; end NULL; dummy true), `submission`, `announcement` and `preparation` (real dates, dummy true), and `other` (real dates, dummy false). It also asserts that a row with `is_display = false` has `display_start_date` NULL, `display_end_date` NULL and `display_is_dummy` false.
 
-**Stage carry-over owner (decided in this story from the existing ACs, for the owner to confirm):** 11.4 for `stage` and `stage_source`; 11.13 for `is_display` and `is_main_schedule` (above).
+**Still to confirm at the gate: stage carry-over owner (decided in this story from the existing ACs):** 11.4 for `stage` and `stage_source` on merge, re-extraction enrichment and manual correction; 11.13 for `is_display` and `is_main_schedule` (see "Write-path audit").
 
 ### Data Type Compatibility & Migration Requirements
 
 | Field | PRD / AD | Database | TypeScript | GraphQL |
 |---|---|---|---|---|
-| `Schedule.stage` (PRD optional while PLANNED) | AD-58 Rule 1, six values | `text NOT NULL DEFAULT 'event'` + CHECK [gate a] | `ScheduleStage` (shared-types) | none yet (11.13); the enum there must use the same six values in the same spelling |
+| `Schedule.stage` (PRD optional while PLANNED) | AD-58 Rule 1, six values | `text NOT NULL DEFAULT 'event'` + CHECK | `ScheduleStage` (shared-types) | none yet (11.13); the enum there must use the same six values in the same spelling |
 | `stage_source` | AD-58 | `text NOT NULL DEFAULT 'default'` + CHECK | new `ScheduleStageSource` | none |
 | `Schedule.isDisplay` | AD-58 | `boolean NOT NULL DEFAULT true` | `boolean` | none yet (11.13) |
 | display dates and dummy flag | AD-58 Rule 3 | generated, `date`, `date`, `boolean` (start and end nullable; dummy never null) | `string \| null` (drizzle `date` mode) | none yet (11.13) |
@@ -275,7 +273,7 @@ Per the owner, only this story's own files change. For the owner to apply:
 
 - **File Change Plan**
   - `packages/shared-types/src/index.ts`: add `ScheduleStageSource`.
-  - `packages/database/schema.ts`: nine `events` columns; `stage`, `stage_source`, `is_display`; the three display columns per gate (b); comments.
+  - `packages/database/schema.ts`: nine `events` columns; `stage`, `stage_source`, `is_display`; the three display columns declared as plain columns with the GENERATED comment (Option A); comments.
   - `packages/database/migrations/0106_*.sql`, `meta/0106_snapshot.json`, `meta/_journal.json`: generated, then SQL hand-edited.
   - `apps/backend/src/schema/schedule-display-columns.test.ts` (new) and `schedule-display-columns-write-ratchet.test.ts` (new).
   - Story file, `sprint-status.yaml` and `backlog.yaml` (append this key to `CC-261124-vjh`) move by the workflow tools.
@@ -284,7 +282,7 @@ Per the owner, only this story's own files change. For the owner to apply:
   - Drizzle-kit generated migration checked in, hand-written where it cannot express → AD-3; project-context journal rule; 0055 and 0065 precedents.
   - Generated columns and partial index per AD-58 Rule 3 and Binds → AC 2, 3.
   - Indexing for search columns → AC 5 (backend-database.md "Database Indexing for Performance"; AD-30 Rule 7 matching).
-  - `PgColumn`-typed field map for 11.13 → gate (b).
+  - `PgColumn`-typed field map for 11.13 → Option A (plain columns on `schedules`).
   - No behaviour change, no reader moved, no GraphQL field → AD-58 Rule 4, readiness G1-1.
   - Backend tests leave no rows → testing.md row-count ratchet (fixtures deleted in `after`).
   - Batch rules: no production database, no AWS, no writer credential, no Gemini; invented fixtures only; named files only; never merge.
@@ -299,9 +297,9 @@ Per the owner, only this story's own files change. For the owner to apply:
 - [ ] Scope confirmation (the ten ACs; no GraphQL field, no reader moved, no stage writer, no `computeDisplayFlags`, no backfill)
 - [ ] Architecture and boundary confirmation (hand-written SQL for the generated columns and indexes, drizzle not upgraded, `ScheduleStage` reused)
 - [ ] Testing plan confirmation (Task 4; tests in `apps/backend`, because the `packages/database` `*.integration.test.ts` files are excluded from the vitest run and not run in CI)
-- [ ] **(a)** SQL types, nullability, defaults; `stage` and `stage_source` as text + CHECK or enum, answered
-- [ ] **(b)** representation of the generated columns in `schema.ts`, answered
-- [ ] **(c)** fixtures of the generated-column test (both recommended), answered
+- [x] **(a)** SQL types, nullability, defaults; `stage` and `stage_source` as text + CHECK: answered by the owner, 2026-11-30 (not the gate approval)
+- [x] **(b)** generated columns declared as plain columns on `schedules` (Option A), with the ratchet and the schema.ts comment: answered by the owner, 2026-11-30 (not the gate approval)
+- [x] **(c)** both fixtures (default-stage registration window through `Query.events`; stages set by `UPDATE`, including `is_display = false`): answered by the owner, 2026-11-30 (not the gate approval)
 - [ ] Stage carry-over owner (11.4) confirmed
 - [ ] Production migration notes read (full `schedules` rewrite under a lock; not `CONCURRENTLY`)
 - [ ] Explicit human approval state (Default: **pending approval**)
@@ -346,7 +344,7 @@ Per the owner, only this story's own files change. For the owner to apply:
 
 ## Completion Status
 
-- [ ] Story created, ready for development. The Pre-Coding Approval Gate is pending the owner's answers to (a), (b), (c).
+- [ ] Story created, ready for development. Questions (a), (b), (c) are answered and applied (owner, 2026-11-30). The Pre-Coding Approval Gate itself is **pending**: the owner approves scope, boundaries, testing plan, the stage carry-over owner (11.4) and the production migration notes before coding.
 
 ## Dev Agent Record
 
@@ -374,3 +372,4 @@ Claude Sonnet 5.5 (claude-sonnet-5-5)
 ### Change Log
 
 - 2026-11-30: story created.
+- 2026-11-30: owner answers to (a), (b), (c) applied (text + CHECK, nullable event columns, Option A, both fixtures); gate still pending.
