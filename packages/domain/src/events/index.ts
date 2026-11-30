@@ -33,6 +33,7 @@ export * from './match-scoring.js';
 export * from './match-suggestion-expiry.js';
 export * from './venue-text-match.js';
 export * from './unfilled.js';
+export * from './classify-stage.js';
 export * from './__fixtures__/ended-cases.js';
 
 export const DEFAULT_CANCELLED_REPORT_THRESHOLD = 3;

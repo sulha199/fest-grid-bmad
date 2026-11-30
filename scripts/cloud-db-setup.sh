@@ -43,6 +43,11 @@ set -a
 set +a
 pnpm --filter @festgrid/database migrate
 
+# The seed imports @festgrid/domain through its dist/ folder, which is not committed: a fresh
+# container has none, so the seed fails with MODULE_NOT_FOUND. tsc rebuilds incrementally, so
+# this also keeps a resumed session's dist in step with the source.
+pnpm --filter @festgrid/domain build
+
 # Some backend tests need seeded rows. The seed deletes every table first, so it runs only while
 # the local database has no users (a resumed session keeps its data). The flag is forced off so
 # the seed's own guard still refuses any database that is not local.

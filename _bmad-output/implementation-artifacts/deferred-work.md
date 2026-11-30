@@ -1018,3 +1018,22 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/11-1-add-a-prompt-seam-to-the-extraction-request-builder.md`
   summary: The per-event object `geminiEventResponseSchema` is one module-level constant shared by every `buildResponseSchema()` call and by `geminiExtractionResponseSchema`, so a candidate built from the production schema that mutates a nested node changes production's schema in the same process.
   evidence: Same in the baseline (`f9070e5`); the seam makes candidates likely. Recorded by the dev in the story's Dev Agent Record as a finding for Story 11.2; the new tests deep-copy before mutating, and the `ExtractionVariant.buildResponseSchema` comment now says so. A code fix (a fresh per-event object per call) belongs with 11.2 or the first candidate, with the lock re-run.
+
+
+## Deferred from: code review (2026-11-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
+  summary: Unanchored POC substrings (`check-?in`, `load[- ]?in`, `gladi`, `konser`, `congress`, `redeem`, `pengambilan`, `grand final`, `day \d+ (main|music|stage)`) match longer words ("Checking", "Download instructions", "Konservasi").
+  evidence: Inherited verbatim from the POC, which the story says to port unchanged (`classify-stage.ts`, `MAIN_DAY_RE` and `PREPARATION_RE`). Pre-existing.
+- source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
+  summary: Separator variants fall to the default `event` ("Check In", "Early-Bird", "Pre Sale", "Race-Pack", "Ticket-Sale", "Re registration", double spaces or NBSP in literal-space phrases); "Announced" is not matched.
+  evidence: POC behaviour (`classify-stage.ts`, the word lists). Pre-existing.
+- source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
+  summary: Rule order is the POC's: a main-day word beats ticket-sale ("Presale Tiket Konser" is `event` by title, so it also counts as an event row for `classifyEventStages` and blocks the promotion of the event's other ticket-sale rows) and `REGISTRATION_RE` beats `SUBMISSION_RE` ("Last Call for Papers" is `registration`).
+  evidence: POC rule order (`classifyByTitle` in `classify-stage.ts`). Pre-existing.
+- source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
+  summary: `congress` and `pengambilan` in the preparation list win over registration and submission rows ("Call for Papers - Congress", "Pengambilan Keputusan").
+  evidence: POC word list (`PREPARATION_RE` in `classify-stage.ts`). Pre-existing.
+- source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
+  summary: Test strength: "Registration Batch 2" and "Pendaftaran Gelombang 3" also match the plain `registration` / `pendaftaran` words, so they do not isolate the `batch|gelombang` alternatives (AC 3, minor).
+  evidence: `classify-stage.test.ts`, the POC parity test for batch and gelombang. Pre-existing.
