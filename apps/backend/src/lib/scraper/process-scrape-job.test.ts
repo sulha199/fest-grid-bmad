@@ -5,7 +5,8 @@ import { socialMediaAccountProfiles, posts, users, apiKeys, subscriptions, vendo
 import { registerScraperAdapter, ScraperAdapter, ScraperAccountRef, ScrapedPost, AccountProfileLookupResult } from '@festgrid/domain';
 import { ApifyMonthlyUsageLimitError } from './instagram-adapter.js';
 import { ScraperCapacityExceededError } from '@festgrid/domain';
-import { processScrapeJob } from './process-scrape-job.js';
+import { processScrapeJob, setPersistScrapedPostSeam } from './process-scrape-job.js';
+import { persistScrapedPost } from '../posts/persist-scraped-post.js';
 import { eq, inArray } from 'drizzle-orm';
 import { setSendSqsMessage, sendSqsMessage } from '../aws/send-sqs-message.js';
 import { setRememberExhaustedCapacity } from './usage-store.js';
@@ -1081,5 +1082,121 @@ test('process-scrape-job integration tests', async (t) => {
     assert.ok(await seededAt());
     const dbPosts = await db.select().from(posts).where(eq(posts.accountId, profile.id));
     createdPosts.push(...dbPosts.map((post) => post.id));
+  });
+
+  await t.test('one post that can never be stored does not cost the rest of the batch, and the job still completes', async () => {
+    const mockPlatform = 'test-fake-platform-poison' as any;
+    const tag = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    registerScraperAdapter(mockPlatform, {
+      supportsNewerThanAndLimitFiltering: true,
+      async getNewestPosts(): Promise<ScrapedPost[]> {
+        return [
+          { content: 'first', postUrl: `https://fake.com/${tag}/p/1`, publishedAt: '2026-08-08T12:00:00Z' },
+          // A NUL byte is rejected by Postgres (22021, character not in repertoire) every time: replaying cannot help.
+          { content: 'poison', postUrl: `https://fake.com/${tag}/p/\u0000bad`, publishedAt: '2026-08-08T12:00:00Z' },
+          { content: 'third', postUrl: `https://fake.com/${tag}/p/3`, publishedAt: '2026-08-08T12:00:00Z' },
+        ];
+      },
+      async lookupAccountProfile(): Promise<AccountProfileLookupResult | null> { return null; },
+      async getAccountClassificationProfile(): Promise<any> { return null; },
+      async getPostByUrl(): Promise<ScrapedPost | null> { return null; },
+    });
+    const [profile] = await db.insert(socialMediaAccountProfiles).values({
+      accountId: 'fake-acc-poison-' + tag,
+      platform: mockPlatform,
+      displayName: 'Fake Poison',
+      username: 'fake_poison',
+    }).returning();
+    createdProfiles.push(profile.id);
+    const job = { profileId: profile.id, platform: mockPlatform, accountId: profile.accountId, username: profile.username };
+
+    await assert.doesNotReject(() => processScrapeJob(job, { rethrowOnFailure: true }));
+
+    const stored = await db.select().from(posts).where(eq(posts.accountId, profile.id));
+    assert.deepStrictEqual(stored.map((p) => p.content).sort(), ['first', 'third']);
+    const [after] = await db.select().from(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, profile.id));
+    assert.ok(after.lastScrapedAt, 'a batch whose only failure is deterministic still counts as done');
+  });
+
+  await t.test('a retryable failure stops the batch oldest-first, so the redelivery (cursor from the newest stored post) requests the failed post again', async () => {
+    const mockPlatform = 'test-fake-platform-transient' as any;
+    const tag = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const now = Date.now();
+    const at = (hoursAgo: number) => new Date(now - hoursAgo * 3600_000).toISOString();
+    // Returned newest first, as a vendor does; the job must still save oldest first.
+    const all: ScrapedPost[] = [
+      { content: 'newest', postUrl: `https://fake.com/${tag}/p/3`, publishedAt: at(1) },
+      { content: 'middle', postUrl: `https://fake.com/${tag}/p/2`, publishedAt: at(2) },
+      { content: 'oldest', postUrl: `https://fake.com/${tag}/p/1`, publishedAt: at(3) },
+    ];
+    const requestedNewerThan: string[] = [];
+    registerScraperAdapter(mockPlatform, {
+      supportsNewerThanAndLimitFiltering: true,
+      // Honours the cursor like the vendor does: only posts newer than it come back.
+      async getNewestPosts(_account: ScraperAccountRef, options?: { newerThan?: string }): Promise<ScrapedPost[]> {
+        requestedNewerThan.push(options?.newerThan ?? '');
+        const since = options?.newerThan ? Date.parse(options.newerThan) : 0;
+        return all.filter((post) => Date.parse(post.publishedAt) > since);
+      },
+      async lookupAccountProfile(): Promise<AccountProfileLookupResult | null> { return null; },
+      async getAccountClassificationProfile(): Promise<any> { return null; },
+      async getPostByUrl(): Promise<ScrapedPost | null> { return null; },
+    });
+    const [profile] = await db.insert(socialMediaAccountProfiles).values({
+      accountId: 'fake-acc-transient-' + tag,
+      platform: mockPlatform,
+      displayName: 'Fake Transient',
+      username: 'fake_transient',
+      historySeededAt: new Date(now - 48 * 3600_000),
+    }).returning();
+    createdProfiles.push(profile.id);
+    const job = { profileId: profile.id, platform: mockPlatform, accountId: profile.accountId, username: profile.username };
+
+    let failMiddle = true;
+    setPersistScrapedPostSeam(async (params) => {
+      if (failMiddle && params.postUrl.endsWith('/p/2')) {
+        throw Object.assign(new Error('connection terminated'), { code: 'CONNECTION_ENDED' });
+      }
+      return persistScrapedPost(params);
+    });
+    t.after(() => setPersistScrapedPostSeam(persistScrapedPost));
+
+    await assert.rejects(() => processScrapeJob(job, { rethrowOnFailure: true }), /connection terminated/);
+    let stored = await db.select().from(posts).where(eq(posts.accountId, profile.id));
+    assert.deepStrictEqual(stored.map((p) => p.content), ['oldest'], 'only what is older than the failure was saved');
+    const [unfinished] = await db.select().from(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, profile.id));
+    assert.strictEqual(unfinished.lastScrapedAt, null, 'an unfinished scrape is not stamped as done');
+
+    failMiddle = false;
+    await processScrapeJob(job, { rethrowOnFailure: true });
+    stored = await db.select().from(posts).where(eq(posts.accountId, profile.id));
+    assert.deepStrictEqual(stored.map((p) => p.content).sort(), ['middle', 'newest', 'oldest'], 'the redelivery recovered the failed post and the newer one');
+    assert.ok(Date.parse(requestedNewerThan[1]) < Date.parse(at(2)), 'the redelivery cursor stayed before the failed post');
+  });
+
+  await t.test('a foreign-key failure is retried, not skipped as deterministic', async () => {
+    const mockPlatform = 'test-fake-platform-fk' as any;
+    const tag = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    registerScraperAdapter(mockPlatform, {
+      supportsNewerThanAndLimitFiltering: true,
+      async getNewestPosts(): Promise<ScrapedPost[]> {
+        return [{ content: 'fk', postUrl: `https://fake.com/${tag}/p/1`, publishedAt: new Date().toISOString() }];
+      },
+      async lookupAccountProfile(): Promise<AccountProfileLookupResult | null> { return null; },
+      async getAccountClassificationProfile(): Promise<any> { return null; },
+      async getPostByUrl(): Promise<ScrapedPost | null> { return null; },
+    });
+    const [profile] = await db.insert(socialMediaAccountProfiles).values({
+      accountId: 'fake-acc-fk-' + tag, platform: mockPlatform, displayName: 'Fake FK', username: 'fake_fk',
+    }).returning();
+    createdProfiles.push(profile.id);
+    setPersistScrapedPostSeam(async () => {
+      throw Object.assign(new Error('violates foreign key constraint'), { code: '23503' });
+    });
+    t.after(() => setPersistScrapedPostSeam(persistScrapedPost));
+    await assert.rejects(
+      () => processScrapeJob({ profileId: profile.id, platform: mockPlatform, accountId: profile.accountId, username: profile.username }, { rethrowOnFailure: true }),
+      /foreign key/
+    );
   });
 });
