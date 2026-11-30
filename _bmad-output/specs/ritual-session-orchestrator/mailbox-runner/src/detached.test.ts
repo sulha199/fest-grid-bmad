@@ -1,6 +1,41 @@
 import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
-import { DEFAULT_SIGNAL, EXIT_MARKER, isHeartbeat, logPaths, safeLabel, splitComplete } from "./detached.js";
+import {
+  archivePreviousLog,
+  DEFAULT_SIGNAL,
+  EXIT_MARKER,
+  isHeartbeat,
+  logPaths,
+  safeLabel,
+  splitComplete,
+} from "./detached.js";
+
+describe("archivePreviousLog", () => {
+  it("keeps every earlier run's log and does nothing when there is none", async () => {
+    const mailbox = await mkdtemp(path.join(tmpdir(), "detached-"));
+    try {
+      const paths = logPaths(mailbox, "11.5/bmad-code-review");
+      await mkdir(paths.dir, { recursive: true });
+      assert.equal(await archivePreviousLog(paths), undefined);
+
+      await writeFile(paths.log, "first run");
+      const first = await archivePreviousLog(paths);
+      await writeFile(paths.log, "second run");
+      const second = await archivePreviousLog(paths);
+
+      assert.equal(first, path.join(paths.dir, "11.5_bmad-code-review.run1.log"));
+      assert.equal(second, path.join(paths.dir, "11.5_bmad-code-review.run2.log"));
+      assert.equal(await readFile(first!, "utf-8"), "first run");
+      assert.equal(await readFile(second!, "utf-8"), "second run");
+      await assert.rejects(readFile(paths.log), { code: "ENOENT" });
+    } finally {
+      await rm(mailbox, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("DEFAULT_SIGNAL", () => {
   it("wakes on mailbox requests, results, usage and failures", () => {
