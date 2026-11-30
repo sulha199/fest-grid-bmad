@@ -1,6 +1,6 @@
 import { db } from '../../db/client.js';
 import { posts } from '@festgrid/database';
-import { and, asc, eq, or } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { parseImageUrlExpiry, parsePlatformPostIdentity } from '@festgrid/domain/scraper';
 import { getOrCreateDiscoveredAccountProfile } from '../accounts/get-or-create-discovered-account-profile.js';
 import { persistPostAccountAssociations } from './persist-post-account-associations.js';
@@ -273,8 +273,7 @@ async function insertPostOrNothing(values: typeof posts.$inferInsert): Promise<t
 }
 
 /**
- * Finds the stored post for a scraped one. Deterministic order: a URL match (`postUrl` or `originalPostUrl`,
- * the long-standing key) always wins; only when no row has the URL is the platform identity tried. The two
+ * Finds the stored post for a scraped one. Deterministic order: `postUrl` (unique), then `originalPostUrl`, then the platform identity. The two
  * could name different rows (a legacy row without identity, or a URL stored under another form), and the
  * URL row is the one this post was already attached to. The identity lookup runs only when the identity is
  * complete, which is exactly the partial index's predicate.
@@ -292,18 +291,26 @@ async function findExistingPost({
   platformPostId: string | null;
   platformPostType: string | null;
 }): Promise<typeof posts.$inferSelect | undefined> {
-  const urlConditions = originalPostUrl
-    ? or(eq(posts.postUrl, postUrl), eq(posts.originalPostUrl, originalPostUrl))
-    : eq(posts.postUrl, postUrl);
-
-  const byUrl = await db
+  // Strict order, one query each, so two rows that match different keys never depend on row order:
+  // postUrl, then originalPostUrl, then the identity.
+  const byPostUrl = await db
     .select()
     .from(posts)
-    .where(urlConditions)
-    .orderBy(asc(posts.id))
+    .where(eq(posts.postUrl, postUrl))
     .limit(1)
     .then((rows) => rows[0]);
-  if (byUrl) return byUrl;
+  if (byPostUrl) return byPostUrl;
+
+  if (originalPostUrl) {
+    const byOriginalUrl = await db
+      .select()
+      .from(posts)
+      .where(eq(posts.originalPostUrl, originalPostUrl))
+      .orderBy(asc(posts.id))
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (byOriginalUrl) return byOriginalUrl;
+  }
 
   if (platformPostId === null || platformPostType === null) return undefined;
 
