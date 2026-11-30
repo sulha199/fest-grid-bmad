@@ -18,3 +18,12 @@ here without asking, and asks about everything else.
 - Design decisions D4 to D7 of the story file are approved as written. (owner, 2026-11-30)
 - Addition to AC 9: `.github/workflows/extraction-accuracy-eval.yml` is changed in this story. Add `apps/backend/src/lib/ai-processor/*extraction-variant*.ts` to its `paths` list, and add a ratchet test that fails when a file holding the production prompt or schema is not covered by that workflow's `paths` list (with a negative control). Without it, a prompt change in a later story does not trigger the eval. (owner, 2026-11-30)
 - Pre-Coding Approval Gate: approved by the owner in the orchestrator session on 2026-11-30, with the addition above and D4 to D7 as written.
+
+## Story 11.5 (Port title rule v2 with its three fixes to the domain package)
+
+Answered by the owner in the orchestrator session on 2026-11-30 (the owner confirmed drafted answers from their local session as their own). Not a Pre-Coding Approval Gate approval: the gate is still to be asked.
+
+- Input: `classifyStage({title, startDate, endDate})`. The date fields are required but nullable. "One date" means startDate exists and endDate is null or the same day. Fix 1 applies only to ticket-sale wording (presale, early bird, ticket sale, "penjualan tiket"); a one-date competition registration stays registration. (owner, 2026-11-30)
+- "collection": remove it from the preparation word list, but "race collection", "kit collection", "jersey collection", "bib collection", race pack, rpc and "pengambilan" stay preparation. Decide from the title only, not from the event types. (owner, 2026-11-30)
+- Fix 3: a title that has an announcement word AND one of presentasi/presentation, "penyerahan hadiah", "pembagian hadiah", awarding, awards, penganugerahan is event. An announcement word alone stays announcement. (owner, 2026-11-30)
+- Stage type: a `ScheduleStage` union of all six values (event, registration, submission, announcement, preparation, other) in packages/shared-types, to be reused by Story 11.3. (owner, 2026-11-30)
