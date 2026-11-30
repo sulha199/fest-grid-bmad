@@ -6,7 +6,7 @@
 - Story ID: 11.5
 - Status: ready-for-dev
 
-<!-- Backlog row: CC-261124-vjh (proposal, promoted by this story). Slice C2 (cloud), branch `claude/slice-c2` (`epic-11-12-execution-slices.md`). Never commit on master; the owner approves every merge. Owner answers to the four design points: `_bmad-output/specs/ritual-session-orchestrator/decisions/slice-c2.md`, section "Story 11.5". Those answers are NOT the Pre-Coding Approval Gate; that approval is still pending. -->
+<!-- Backlog row: CC-261124-vjh (proposal, promoted by this story). Slice C2 (cloud), branch `claude/slice-c2` (`epic-11-12-execution-slices.md`). Never commit on master; the owner approves every merge. Owner answers to the four design points: `_bmad-output/specs/ritual-session-orchestrator/decisions/slice-c2.md`, section "Story 11.5". The Pre-Coding Approval Gate was approved by the owner on 2026-11-30 with two changes (fix 2 pickup phrases, fix 3 `awards? (night|ceremony)` companion), applied below. -->
 
 ## Story
 
@@ -37,13 +37,13 @@ so that stored schedule rows get a stage by rule (Story 11.11 backfill) and new 
    - Titles the rule gives another stage (preparation, announcement, submission, event) are never touched by this fix.
 
 5. **Fix 2: "collection" and "launch" in a product post are an event.** Decided from the title only, never from the event's types.
-   - `collection` is **removed** from the preparation word list. Preparation keeps `race pack`, `rpc`, `pengambilan` and gains `race collection`, `kit collection`, `jersey collection`, `bib collection` (the word and "collection" separated by spaces or hyphens, whole words).
-   - So "Race Collection", "Kit Collection", "Jersey Collection Day", "Bib-Collection", "Race Pack Collection", "Pengambilan Kit" are `preparation`, and "Summer Collection Launch", "Peluncuran Koleksi Terbaru", "Product Launch", "Collection Day" are `event`.
+   - `collection` is **removed** from the preparation word list. Preparation keeps `race pack`, `rpc`, `pengambilan` and gains the pickup phrases `\b(race|kit|jersey|bib(\s+number)?|ticket|tiket|wristband)[\s-]+collection\b` (the word and "collection" separated by spaces or hyphens, whole words; the owner's change of 2026-11-30 added `ticket`, `tiket`, `wristband` and `bib number`).
+   - So "Race Collection", "Kit Collection", "Jersey Collection Day", "Bib-Collection", "Bib Number Collection", "Wristband Collection", "Ticket Collection", "Race Pack Collection", "Pengambilan Kit" are `preparation`, and "Summer Collection Launch", "Peluncuran Koleksi Terbaru", "Product Launch", "Collection Day" are `event`.
    - "launch" has no phase meaning in any rule and is not added to one: a title with "launch" and no other rule's word returns `event` (locked by cases, so a later word-list edit cannot turn a product launch into a phase).
 
-6. **Fix 3: an announcement mixed with a presentation or a prize-giving is the final day.** A title with an announcement word (`pengumuman`, `announcement`, `announce`, the POC's list) **and** one of `presentasi`, `presentation`, `penyerahan hadiah`, `pembagian hadiah`, `awarding`, `awards`, `penganugerahan` (case-insensitive, whole words for `awarding` and `awards`, any run of spaces inside the two-word phrases) is `event`.
+6. **Fix 3: an announcement mixed with a presentation or a prize-giving is the final day.** A title with an announcement word (`pengumuman`, `announcement`, `announce`, the POC's list) **and** one of `presentasi`, `presentation`, `penyerahan hadiah`, `pembagian hadiah`, `awarding`, `awards? (night|ceremony)`, `penganugerahan` (case-insensitive, whole word for `awarding`, any run of spaces inside the multi-word phrases) is `event`. The bare word "awards" is **not** a companion (the owner's change of 2026-11-30).
    - The check sits **immediately before** the announcement rule, so exactly the titles that returned `announcement` before can change; titles that hit the main-day or preparation rule first are unchanged ("Check-in & Pengumuman & Presentasi" stays `preparation`).
-   - An announcement word alone stays `announcement` ("Pengumuman Pemenang", "Winner Announcement", "Award Announcement" with the singular "award"). A companion word alone is `event` by default ("Presentation Day"). Cases for each companion word in both languages. By the owner's list, "Awards Announcement" is `event`.
+   - An announcement word alone stays `announcement` ("Pengumuman Pemenang", "Winner Announcement", "Award Announcement" with the singular "award", "Pengumuman Pemenang XYZ Awards" and "Awards Announcement": a bare "awards" is a contest's name, not a prize-giving). A companion word alone is `event` by default ("Presentation Day"). Cases for each companion word in both languages. "Announcement & Awards Night" and "Awards Ceremony Announcement" are `event`.
 
 7. **Tests: 100% coverage, bilingual.** `classify-stage.test.ts` (and `classify-stage.edge-cases.test.ts` for the null / empty / date boundary cases, the repo's convention) gives the file **100% statements, branches, functions and lines** (`pnpm --filter @festgrid/domain test`, `.c8rc.json`), Indonesian and English titles for every fix and every POC alternative, and a check that no case ever returns `'other'`. Fixtures are made-up titles that exercise each pattern; **no real caption, name or phone number** appears in any file.
    - **Deviation from the epic text, recorded here:** the epic says "with the POC's cases as fixtures (sample ids only)". The POC's hand-labelled titles are in the gitignored `private/` folder and are not in this repository, so they cannot be fixtures. The tests use the made-up titles above and do not claim to be the POC's cases. The re-check against the real labels is a hand-off (AC 8).
@@ -93,8 +93,8 @@ Port the POC's table. Order matters (first match wins). Regexes are case-insensi
 | # | Stage returned | Test |
 |---|---|---|
 | 1 | `event` (main day) | POC regex unchanged: `acara puncak`, `main event`, `match day`, `race day`, `grand final`, `final day`, `day \d+ (main|music|stage)`, `konser`, `festival opening`, `opening ceremony` |
-| 2 | `preparation` | POC list **changed**: `registrasi ulang`, `daftar ulang`, `re-?registration`, `check-?in`, `penukaran`, `redeem`, `technical meeting`, `teknikal meeting`, `\btm\b`, `race ?pack`, `rpc\b`, `pengambilan`, **`\b(race|kit|jersey|bib)[\s-]+collection\b` (new, replaces bare `collection`)**, `gladi`, `rehearsal`, `check sound`, `load[- ]?in`, `briefing`, `rapat manajer`, `manager meeting`, `congress` |
-| 3 | `event` (**new**, fix 3) | announcement regex **and** `presentasi\|presentation\|penyerahan\s+hadiah\|pembagian\s+hadiah\|\bawarding\b\|\bawards\b\|penganugerahan` both match |
+| 2 | `preparation` | POC list **changed**: `registrasi ulang`, `daftar ulang`, `re-?registration`, `check-?in`, `penukaran`, `redeem`, `technical meeting`, `teknikal meeting`, `\btm\b`, `race ?pack`, `rpc\b`, `pengambilan`, **`\b(race|kit|jersey|bib(\s+number)?|ticket|tiket|wristband)[\s-]+collection\b` (new, replaces bare `collection`)**, `gladi`, `rehearsal`, `check sound`, `load[- ]?in`, `briefing`, `rapat manajer`, `manager meeting`, `congress` |
+| 3 | `event` (**new**, fix 3) | announcement regex **and** `presentasi\|presentation\|penyerahan\s+hadiah\|pembagian\s+hadiah\|\bawarding\b\|\bawards?\s+(night\|ceremony)\b\|penganugerahan` both match |
 | 4 | `announcement` | POC unchanged: `pengumuman`, `announcement`, `announce\b` |
 | 5 | `registration` | POC unchanged: `pendaftaran`, `registrasi`, `registration`, `\bdaftar\b`, `register`, `early ?bird`, `presale`, `pre-?sale`, `penjualan tiket`, `ticket ?sale`, `tiket (dibuka\|on ?sale)`, `(normal\|regular\|reguler) tickets?`, `open recruitment`, `last call`, `application`, `(batch\|gelombang) \d+ (registration\|pendaftaran)`, `(registration\|pendaftaran) (batch\|gelombang)` |
 | 6 | `submission` | POC unchanged: `pengumpulan`, `pengiriman`, `submission`, `submit`, `batas (akhir )?(kirim\|pengumpulan)`, `open call`, `call for (papers?\|entries\|submission)` |
@@ -131,6 +131,9 @@ Dates are given as `start` / `end`; "-" = none; "1d" = one date (`2026-12-01`, n
 | Gelombang 1 Pendaftaran | - | registration | parity |
 | Race Pack Collection | - | preparation | parity: stays preparation |
 | Race Collection / Kit Collection / Bib-Collection | - | preparation | fix 2, listed words |
+| Wristband Collection | - | preparation | fix 2, owner's added word |
+| Ticket Collection | - | preparation | fix 2, owner's added word |
+| Bib Number Collection | - | preparation | fix 2, owner's added phrase |
 | Jersey Collection Day | - | preparation | fix 2 |
 | Pengambilan Kit | - | preparation | parity (ID) |
 | Summer Collection Launch | - | event | fix 2 |
@@ -142,7 +145,10 @@ Dates are given as `start` / `end`; "-" = none; "1d" = one date (`2026-12-01`, n
 | Announcement and Presentation | - | event | fix 3 (EN) |
 | Pengumuman & Presentasi | - | event | fix 3 |
 | Announcement & Awarding | - | event | fix 3 |
-| Awards Announcement | - | event | fix 3, owner's "awards" |
+| Announcement & Awards Night | - | event | fix 3, `awards? (night\|ceremony)` |
+| Awards Ceremony Announcement | - | event | fix 3, `awards? (night\|ceremony)` |
+| Awards Announcement | - | announcement | a bare "awards" is not a companion |
+| Pengumuman Pemenang XYZ Awards | - | announcement | a bare "awards" is not a companion |
 | Penganugerahan & Pengumuman | - | event | fix 3 (ID) |
 | Pengumuman Pemenang | - | announcement | alone stays announcement |
 | Winner Announcement | - | announcement | alone stays announcement |
@@ -161,8 +167,8 @@ Add one title per remaining alternative of the POC rules (for example `Day 2 Mus
 Owner answers (2026-11-30, `decisions/slice-c2.md`), applied without asking:
 
 - **D1 Input.** `classifyStage({title, startDate, endDate})`, date keys required but nullable; one date = start exists and end is null or the same day; fix 1 only for ticket-sale wording (presale, early bird, ticket sale, "penjualan tiket"); a one-date competition registration stays registration.
-- **D2 "collection".** Removed from the preparation list; "race / kit / jersey / bib collection", race pack, rpc and "pengambilan" stay preparation. Title only, never the event's types (so the `EventType.PROMOTION` option was not taken).
-- **D3 Fix 3 words.** Announcement word AND one of presentasi, presentation, penyerahan hadiah, pembagian hadiah, awarding, awards, penganugerahan → `event`; an announcement word alone stays `announcement`.
+- **D2 "collection".** Removed from the preparation list; the pickup phrases `\b(race|kit|jersey|bib(\s+number)?|ticket|tiket|wristband)[\s-]+collection\b`, race pack, rpc and "pengambilan" stay preparation (the owner's change of 2026-11-30 added ticket, tiket, wristband and bib number). Title only, never the event's types (so the `EventType.PROMOTION` option was not taken).
+- **D3 Fix 3 words.** Announcement word AND one of presentasi, presentation, penyerahan hadiah, pembagian hadiah, awarding, `awards? (night|ceremony)`, penganugerahan → `event`; an announcement word alone stays `announcement`. The bare word "awards" was removed from the list (the owner's change of 2026-11-30), so "Pengumuman Pemenang XYZ Awards" and "Awards Announcement" stay `announcement`.
 - **D4 Stage type.** `ScheduleStage`, all six values, in `packages/shared-types`, reused by Story 11.3.
 
 Choices this story made inside those answers (mechanical or forced by them; the owner can overrule each at the Pre-Coding Approval Gate):
@@ -173,7 +179,7 @@ Choices this story made inside those answers (mechanical or forced by them; the 
 - **M4 "launch" is not a rule word.** Adding it to the main-day override would turn "Launching Pendaftaran" (a registration launch) into an event. Today no rule contains "launch", so a product launch is already `event` by default; the story locks that with cases.
 - **M5 Same-day test.** First 10 characters of both strings; the rows hold date-only strings, and the time-suffix case is a safety for an ISO date-time. Time zones are not interpreted.
 - **M6 Fixtures.** Made-up titles instead of the POC's cases (AC 7 deviation, forced by the private folder).
-- **M7 Word boundaries.** `awarding` and `awards` are whole words (so "rewards" does not count); `presentation` and `presentasi` are substrings (so "presentations" counts), as in the POC's style for most words.
+- **M7 Word boundaries.** `awarding` and the start of `awards? (night|ceremony)` sit on a word boundary (so "rewarding" and "rewards night" do not count); `presentation` and `presentasi` are substrings (so "presentations" counts), as in the POC's style for most words.
 
 ### Architecture & UX Gate Findings
 
@@ -260,12 +266,12 @@ Choices this story made inside those answers (mechanical or forced by them; the 
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation (the ten ACs; stage guard, `computeDisplayFlags`, mixed-title flagging and any caller stay out)
-- [ ] Architecture and boundary confirmation (domain function, shared type in `shared-types`, no DB, GraphQL, UI or backend change)
-- [ ] Testing plan confirmation (Tasks 3 and 4; made-up fixtures; hand-off for the real labels)
-- [ ] Choices M1 to M7 confirmed or overruled (M1 registration-word guard on fix 1, M2 ticket-sale list, M3 fix 3 placement, M4 "launch", M5 same-day test, M6 fixtures, M7 word boundaries)
-- [ ] Explicit human approval state (Default: pending approval): **pending approval** (the owner's answers of 2026-11-30 to the four design points are recorded in `decisions/slice-c2.md` but are not this gate)
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: epic-11 sweep, no 11.5 prerequisite; Gate 2: not applicable, no UI)
+- [x] Scope confirmation (the ten ACs; stage guard, `computeDisplayFlags`, mixed-title flagging and any caller stay out)
+- [x] Architecture and boundary confirmation (domain function, shared type in `shared-types`, no DB, GraphQL, UI or backend change)
+- [x] Testing plan confirmation (Tasks 3 and 4; made-up fixtures; hand-off for the real labels)
+- [x] Choices M1 to M7 confirmed or overruled (M1 registration-word guard on fix 1, M2 ticket-sale list, M3 fix 3 placement, M4 "launch", M5 same-day test, M6 fixtures, M7 word boundaries)
+- [x] Explicit human approval state (Default: pending approval): **approved (owner, 2026-11-30)**, with two changes (fix 2 pickup phrases, fix 3 `awards? (night|ceremony)`); M1 to M7 approved as written; recorded in `decisions/slice-c2.md`, section "Story 11.5\"
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: epic-11 sweep, no 11.5 prerequisite; Gate 2: not applicable, no UI)
 
 ## Testing Requirements
 
@@ -303,7 +309,7 @@ Choices this story made inside those answers (mechanical or forced by them; the 
 
 ## Completion Status
 
-- [ ] Not started (story created `ready-for-dev`; Pre-Coding Approval Gate pending)
+- [ ] Not started (story created `ready-for-dev`; Pre-Coding Approval Gate approved 2026-11-30)
 
 ## Dev Agent Record
 
