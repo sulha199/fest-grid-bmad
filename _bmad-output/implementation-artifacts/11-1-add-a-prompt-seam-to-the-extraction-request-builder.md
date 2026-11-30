@@ -8,7 +8,7 @@ baseline_commit: f9070e5b33d4d0fd6215f062e4a45ea2568a7483
 
 - Epic: 11
 - Story ID: 11.1
-- Status: review
+- Status: done
 
 <!-- Backlog row: CC-261124-vjh (proposal, `promoted`; this story's key is appended to its `stories:`). Slice C2 (cloud), branch `claude/slice-c2`, one pull request per slice, never merged by an agent (`epic-11-12-execution-slices.md`; owner decisions of this batch in `_bmad-output/specs/ritual-session-orchestrator/decisions/slice-c2.md`). Order inside the slice: 11.1, 11.3, 11.5, 11.22. -->
 
@@ -96,6 +96,24 @@ so that the replay gate (Story 11.2) can run a candidate prompt against the prod
   - [x] 7.1 `pnpm --filter @festgrid/backend test` for the touched files (`ai-processor`, `ai-gateway`, the source-scan tests in `schema`), then the backend lint (`pnpm --filter @festgrid/backend lint`, including `lint:invariants`) and `tsc` for the backend and `@festgrid/domain` if its exports are touched (they should not be).
   - [x] 7.2 `git diff <Task 1 commit> -- apps/backend/src/lib/ai-processor/__fixtures__/extraction-request-lock/` is empty; `git diff --stat` lists no `.graphql`, migration, UI or infrastructure file.
   - [x] 7.3 In the Dev Agent Record, list every file that imports `build-gemini-request.ts` and confirm none needed an edit (the callers: `process-ai-job.ts`, `process-extraction-step.ts`, `extract-events-with-gemini.ts`, `extraction-eval-run.ts`, `scripts/poc-ingestion-preview.ts`, `scripts/replay-keywords-oneoff.ts`, `event-category-golden-corpus.live-eval.test.ts`).
+
+### Review Findings
+
+Code review of 2026-11-30, commit range `fd9ec72^..66b3d43` on `claude/slice-c2`, with this story as the spec and the owner's decisions file as given. **Method note:** the three review layers (Blind Hunter on the diff alone, Edge Case Hunter, Acceptance Auditor against the ten ACs and the decisions file) were run **inline, one after another, by a single agent in the review session, not as parallel subagents**. Three subagents were launched first, but the permission layer refused their file reads and their report handback, and that refusal could not be relayed to the owner, so none returned a report; their output was discarded and nothing from it is used. Because the layers share one reader, they are less independent than the workflow intends.
+
+**Own checks:**
+- Baseline: the diff of `f9070e5` against `fd9ec72` for `build-gemini-request.ts` is empty, so the Task 1 commit holds the lock test and fixtures on top of the unchanged builder. The lock test was also run with `build-gemini-request.ts` temporarily restored to its `f9070e5` content (restored right after; the working tree was clean before and after): 10 of 10 pass. It passes on the final code with the same fixtures. The fixtures directory is unchanged between `fd9ec72` and `66b3d43`.
+- The new and touched tests pass (`extraction-variant`, `extraction-variant-checks`, the single-place ratchet, `extraction-eval-run`, `build-gemini-request`): 111 of 111.
+- The diff has no `.graphql`, migration, UI or infrastructure file (the workflow `paths` addition is the owner's). No real caption, name or phone number was found in the fixtures or tests; the prompt text carries its existing generic examples.
+- Acceptance Auditor result: all ten ACs and every item of the decisions file are met. One recorded trade-off (below, dismissed).
+
+0 `decision-needed`, 1 `patch`, 2 `defer`, 4 dismissed as noise. All findings are low severity.
+
+- [x] [Review][Patch] The `ExtractionVariant.buildResponseSchema` comment said "A fresh object per call", but the per-event object inside the production schema is one shared module-level constant, so a candidate author following the comment could mutate production's schema [apps/backend/src/lib/ai-processor/extraction-variant.ts:1809] — fixed in the review (comment only; no prompt text, schema field or request byte changed).
+- [x] [Review][Defer] The parity check compares property names only: an enum value or type changed on the Gemini side but not in the variant's `validationSchema` passes the check and fails AJV on live answers [apps/backend/src/lib/ai-processor/extraction-variant-checks.ts:1579] — deferred, beyond AC 5; the Story 11.2 live run is the guard, or 11.2 adds enum and type parity.
+- [x] [Review][Defer] The shared per-event schema object (`geminiEventResponseSchema`) is mutable across calls and across variants built from the production schema [apps/backend/src/lib/ai-processor/production-extraction-variant.ts:1858] — deferred, pre-existing (same at `f9070e5`); already noted by the dev as a hand-off to 11.2. Registered as `FIND-261130-24y` with the finding above.
+
+Dismissed (4): the size line is logged only when a `variant` is passed, not for a default production run (AC 7 reads "logs once"; the Dev Agent Record documents the reason, an existing test asserts the exact log lines of a default run, and the production figure is pinned by test); two new tests assume the default env values (`8192`, `10`) without pinning them (the same assumption as the existing tests, and no CI or env file sets either variable); the text fixtures would break loudly under CRLF conversion (no `.gitattributes`, CI is Linux, a failure is loud, not silent); the workflow `paths` parser in the ratchet stops at an unexpected line (guarded by the "more than 5 paths read" assertion and by the negative control).
 
 ## Dev Notes
 

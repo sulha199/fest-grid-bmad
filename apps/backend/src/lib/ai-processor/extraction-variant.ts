@@ -24,7 +24,10 @@ export interface ExtractionPromptContext {
 export interface ExtractionVariant {
   id: string;
   buildSystemInstruction(context: ExtractionPromptContext): string;
-  /** The Gemini-facing response schema (upper-case `OBJECT`/`ARRAY`). A fresh object per call. */
+  /**
+   * The Gemini-facing response schema (upper-case `OBJECT`/`ARRAY`). The top-level object is fresh per call, but the production
+   * schema's per-event object (`events.items`) is one shared module-level constant: deep-copy before mutating any nested node.
+   */
   buildResponseSchema(): unknown;
   /** The AJV schema this arm's answer is validated against (the gate scores each arm with its own). */
   validationSchema: Schema;
