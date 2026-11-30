@@ -1,0 +1,17 @@
+{
+  "contents": [
+    {
+      "text": "Test festival caption"
+    },
+    {
+      "inlineData": {
+        "mimeType": "image/jpeg",
+        "data": "ZmFrZS1ieXRlcy1vZi1mYWtlLWNvdmVyLmpwZw=="
+      }
+    }
+  ],
+  "systemInstruction": "@instruction-default.txt",
+  "responseSchema": "@response-schema.json",
+  "responseMimeType": "application/json",
+  "maxOutputTokens": 8192
+}
