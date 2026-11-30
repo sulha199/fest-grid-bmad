@@ -1082,4 +1082,79 @@ test('process-scrape-job integration tests', async (t) => {
     const dbPosts = await db.select().from(posts).where(eq(posts.accountId, profile.id));
     createdPosts.push(...dbPosts.map((post) => post.id));
   });
+
+  await t.test('one post that can never be stored does not cost the rest of the batch, and the job still completes', async () => {
+    const mockPlatform = 'test-fake-platform-poison' as any;
+    const tag = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    registerScraperAdapter(mockPlatform, {
+      supportsNewerThanAndLimitFiltering: true,
+      async getNewestPosts(): Promise<ScrapedPost[]> {
+        return [
+          { content: 'first', postUrl: `https://fake.com/${tag}/p/1`, publishedAt: '2026-08-08T12:00:00Z' },
+          // A NUL byte is rejected by Postgres (22021, character not in repertoire) every time: replaying cannot help.
+          { content: 'poison', postUrl: `https://fake.com/${tag}/p/\u0000bad`, publishedAt: '2026-08-08T12:00:00Z' },
+          { content: 'third', postUrl: `https://fake.com/${tag}/p/3`, publishedAt: '2026-08-08T12:00:00Z' },
+        ];
+      },
+      async lookupAccountProfile(): Promise<AccountProfileLookupResult | null> { return null; },
+      async getAccountClassificationProfile(): Promise<any> { return null; },
+      async getPostByUrl(): Promise<ScrapedPost | null> { return null; },
+    });
+    const [profile] = await db.insert(socialMediaAccountProfiles).values({
+      accountId: 'fake-acc-poison-' + tag,
+      platform: mockPlatform,
+      displayName: 'Fake Poison',
+      username: 'fake_poison',
+    }).returning();
+    createdProfiles.push(profile.id);
+    const job = { profileId: profile.id, platform: mockPlatform, accountId: profile.accountId, username: profile.username };
+
+    await assert.doesNotReject(() => processScrapeJob(job, { rethrowOnFailure: true }));
+
+    const stored = await db.select().from(posts).where(eq(posts.accountId, profile.id));
+    assert.deepStrictEqual(stored.map((p) => p.content).sort(), ['first', 'third']);
+    const [after] = await db.select().from(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, profile.id));
+    assert.ok(after.lastScrapedAt, 'a batch whose only failure is deterministic still counts as done');
+  });
+
+  await t.test('a post that failed for a possibly transient reason is retried: the rest of the batch is saved, then the job rethrows', async () => {
+    const mockPlatform = 'test-fake-platform-transient' as any;
+    const tag = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    let secondPublishedAt = 'not a date';
+    registerScraperAdapter(mockPlatform, {
+      supportsNewerThanAndLimitFiltering: true,
+      async getNewestPosts(): Promise<ScrapedPost[]> {
+        return [
+          { content: 'first', postUrl: `https://fake.com/${tag}/p/1`, publishedAt: '2026-08-08T12:00:00Z' },
+          // Not a database rejection (the date cannot even be serialised): nothing says it is deterministic, so it is retried.
+          { content: 'unknown failure', postUrl: `https://fake.com/${tag}/p/2`, publishedAt: secondPublishedAt },
+          { content: 'third', postUrl: `https://fake.com/${tag}/p/3`, publishedAt: '2026-08-08T12:00:00Z' },
+        ];
+      },
+      async lookupAccountProfile(): Promise<AccountProfileLookupResult | null> { return null; },
+      async getAccountClassificationProfile(): Promise<any> { return null; },
+      async getPostByUrl(): Promise<ScrapedPost | null> { return null; },
+    });
+    const [profile] = await db.insert(socialMediaAccountProfiles).values({
+      accountId: 'fake-acc-transient-' + tag,
+      platform: mockPlatform,
+      displayName: 'Fake Transient',
+      username: 'fake_transient',
+    }).returning();
+    createdProfiles.push(profile.id);
+    const job = { profileId: profile.id, platform: mockPlatform, accountId: profile.accountId, username: profile.username };
+
+    await assert.rejects(() => processScrapeJob(job, { rethrowOnFailure: true }), /1 of 3 scraped posts failed to persist/);
+
+    const stored = await db.select().from(posts).where(eq(posts.accountId, profile.id));
+    assert.deepStrictEqual(stored.map((p) => p.content).sort(), ['first', 'third'], 'the posts around the failure were saved');
+    const [after] = await db.select().from(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, profile.id));
+    assert.strictEqual(after.lastScrapedAt, null, 'an unfinished scrape is not stamped as done');
+
+    // The redelivery after the fix finds the saved posts and stores only what is missing.
+    secondPublishedAt = '2026-08-08T12:00:00Z';
+    await processScrapeJob(job, { rethrowOnFailure: true });
+    const afterRetry = await db.select().from(posts).where(eq(posts.accountId, profile.id));
+    assert.strictEqual(afterRetry.length, 3);
+  });
 });

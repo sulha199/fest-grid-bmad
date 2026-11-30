@@ -20,28 +20,62 @@ const NEW_SUBSCRIBE_RETRY_WINDOWS_DAYS = [3, 7, 10, 14, 17, 21, 24, 27, 30];
 const MAX_TOTAL_RETURNED = 15;
 const MAX_UNIQUE_NEW_POSTS = 10;
 
+/**
+ * True when the database rejected the post's own data (SQLSTATE class 22 data exception, class 23
+ * integrity violation): the same post fails the same way on every redelivery, so retrying the message
+ * cannot save it. Anything else -- a connection or timeout error, a non-database error, an unknown one --
+ * may be transient and is retried.
+ */
+function isDeterministicPersistFailure(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && (code.startsWith('22') || code.startsWith('23'));
+}
+
+/**
+ * Persists a scrape's posts one by one. One post's failure never costs the rest of its account's batch (the
+ * Bright Data and Apify webhook processors already isolate per post), but a failure is not swallowed:
+ *  - deterministic (the database rejected this post's data, see `isDeterministicPersistFailure`): logged, the
+ *    post is skipped, and the job still completes -- redelivery would fail the same way and only fill the DLQ;
+ *  - anything else: logged, the remaining posts are still saved, and then the job throws, so the caller
+ *    leaves the queue message undeleted (`rethrowOnFailure`) and SQS redelivers it. Redelivery is harmless:
+ *    posts already stored take `persistScrapedPost`'s already-existed branch (no second AI job).
+ * Returns how many posts were stored or already existed.
+ */
 async function persistScrapedPosts(job: ScrapeTarget, scrapedPosts: ScrapedPost[], scraperActorRunId?: string): Promise<number> {
   let persisted = 0;
+  const retryableFailures: unknown[] = [];
   for (const post of scrapedPosts) {
-    const { post: persistedPost, alreadyExisted } = await persistScrapedPost({
-      accountId: job.profileId,
-      platform: job.platform,
-      content: post.content,
-      imageUrl: post.imageUrl || null,
-      videoUrl: post.videoUrl || null,
-      postUrl: post.postUrl,
-      originalPostUrl: post.originalPostUrl || null,
-      publishedAt: post.publishedAt,
-      scraperActorRunId,
-      locationName: post.locationName || null,
-      ownerDisplayName: post.ownerDisplayName || null,
-      ownerUsername: post.ownerUsername || null,
-      hashtags: post.hashtags || null,
-      additionalImageUrls: post.additionalImageUrls || null,
-      ownerId: post.ownerId,
-      coauthors: post.coauthors,
-      discoverySourceVendor: 'apify',
-    });
+    let result: Awaited<ReturnType<typeof persistScrapedPost>>;
+    try {
+      result = await persistScrapedPost({
+        accountId: job.profileId,
+        platform: job.platform,
+        content: post.content,
+        imageUrl: post.imageUrl || null,
+        videoUrl: post.videoUrl || null,
+        postUrl: post.postUrl,
+        originalPostUrl: post.originalPostUrl || null,
+        publishedAt: post.publishedAt,
+        scraperActorRunId,
+        locationName: post.locationName || null,
+        ownerDisplayName: post.ownerDisplayName || null,
+        ownerUsername: post.ownerUsername || null,
+        hashtags: post.hashtags || null,
+        additionalImageUrls: post.additionalImageUrls || null,
+        ownerId: post.ownerId,
+        coauthors: post.coauthors,
+        discoverySourceVendor: 'apify',
+      });
+    } catch (err) {
+      if (isDeterministicPersistFailure(err)) {
+        console.error(`[processScrapeJob] skipping post ${post.postUrl} of ${job.profileId}: the database rejected it`, err);
+      } else {
+        console.error(`[processScrapeJob] failed to persist post ${post.postUrl} of ${job.profileId}; continuing with the rest of the batch`, err);
+        retryableFailures.push(err);
+      }
+      continue;
+    }
+    const { post: persistedPost, alreadyExisted } = result;
     persisted += 1;
 
     // Story 3.6z (AC1) — automatically enqueue a genuinely new post for extraction, subject
@@ -51,6 +85,13 @@ async function persistScrapedPosts(job: ScrapeTarget, scrapedPosts: ScrapedPost[
     // here must never stop the loop or fail the whole scrape job -- mirrors this file's own
     // outer-catch isolation principle one level down, per post.
     await autoEnqueueNewPostForExtraction({ post: persistedPost, alreadyExisted }, 'processScrapeJob');
+  }
+  if (retryableFailures.length > 0) {
+    throw new Error(
+      `${retryableFailures.length} of ${scrapedPosts.length} scraped posts failed to persist for profile ${job.profileId}; first failure: ${
+        retryableFailures[0] instanceof Error ? retryableFailures[0].message : String(retryableFailures[0])
+      }`
+    );
   }
   return persisted;
 }
