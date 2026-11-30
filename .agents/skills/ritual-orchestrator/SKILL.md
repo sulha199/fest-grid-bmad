@@ -9,7 +9,7 @@ description: 'Invoke and drive one or more bmad-* ritual skills (bmad-create-sto
 
 **Full design rationale, verified findings, and rejected alternatives:** `_bmad-output/specs/ritual-session-orchestrator/README.md`. This skill packages that document's "batch procedure" section into a runnable workflow — read the README if something here is ambiguous or if a script's flags appear to have changed; do not re-derive the mechanism from scratch.
 
-**Mailbox-runner location:** `_bmad-output/specs/ritual-session-orchestrator/mailbox-runner/` (its own `package.json`, outside the pnpm workspace on purpose). Run `npm install` there once if `node_modules/` doesn't exist yet; all commands below assume that directory as cwd unless stated otherwise.
+**Mailbox-runner location:** `_bmad-output/specs/ritual-session-orchestrator/mailbox-runner/` (its own `package.json`, outside the pnpm workspace on purpose). Run `npm install` there if `node_modules/` doesn't exist yet or `package.json` has changed since it was filled (an Agent SDK older than 0.3.281 cannot run children in auto mode); all commands below assume that directory as cwd unless stated otherwise.
 
 ## Step 1: Gather batch parameters (ask once, up front)
 
@@ -22,6 +22,8 @@ Before dispatching anything, resolve these — ask the user in a single consolid
 - **Fresh batch or resume** — if the user references a prior run or a `.batch-state.json`-style file exists that looks relevant, ask whether to resume it via `resume-batch.ts` instead of re-resolving from scratch.
 
 Pick a `--mailbox` dir once for the whole batch (default `../mailbox`, i.e. `_bmad-output/specs/ritual-session-orchestrator/mailbox`) and a state file path (default `.batch-state.json` inside `mailbox-runner/`) — reuse both for every step below.
+
+**Write the decisions file before the first dispatch.** A child sees none of this conversation, so whatever the user has already decided here gets asked again unless it is written down. Copy `_bmad-output/specs/ritual-session-orchestrator/decisions-template.md` to `decisions/<batch>.md` beside it, fill it with what the user actually decided (never a recommendation or a guess, and a gate approval only if the user gave or delegated it), and pass `--decisions <path>` on every dispatch (a path relative to the repo root). When the user answers a relayed question that later children could meet too, add the answer to the file. Skip the file only when there is nothing to put in it.
 
 ## Step 2: Resolve targets (or resume)
 
@@ -79,7 +81,7 @@ For each target story, in resolved order:
    cd "_bmad-output/specs/ritual-session-orchestrator/mailbox-runner" && \
        npx tsx src/launch-detached.ts --mailbox <mailbox-dir> --label "<story-id>/<skill>" -- \
        npx tsx src/<run-act-with-checks.ts|dispatch-ritual.ts> --skill <skill> --story <id> \
-       --mailbox <mailbox-dir> --cwd <repo-root> [--config <preset>] [--checks test] [--prompt "/<skill> <story>
+       --mailbox <mailbox-dir> --cwd <repo-root> [--config <preset>] [--checks test] [--decisions <path>] [--prompt "/<skill> <story>
 
 <context>"]
    ```
@@ -93,6 +95,8 @@ For each target story, in resolved order:
    description: "<story-id>/<skill> dispatch"
    ```
    `watch-log.ts` prints only the signal lines (mailbox requests, token usage, final result, check verdicts, errors, the exit code; not `resolved` lines, since you wrote those answers yourself) and ignores the rest, including the child's own prompt echo. It saves how far it has read, so **when the Monitor expires, simply start the same watch command again**: it resumes where it stopped, with no replay and no loss (`--from-start` replays everything). It exits when the child's `[exit code N]` line arrives, or with a `[watch-log] child pid ... is gone` message (exit 4) if the child was killed without writing one: treat that as a dead child, not a finished one. Both Claude-side (`run-ritual.ts`) and Cline-side (`run-ritual-cline.ts`) children work through the same log, and `run-act-with-checks.ts` surfaces its own check verdict lines through it. A story that goes far longer than usual with no notification deserves a look at the log file, not an assumption.
+
+**What reaches the mailbox** (since 2026-11-30): children run with `--permission-mode auto`, so a classifier settles routine tool calls. Expect `AskUserQuestion`, calls the classifier leaves undecided, and the guarded commands (`git push`, `gh pr merge`, `gh workflow run`, see `src/guard.ts`), which always come to you. A `[run-ritual] warning: permission mode is ...` line means auto mode did not take effect and every command will be relayed: tell the user. `--permission-mode acceptEdits` restores the old behaviour. The classifier is not a guarantee, so read a relayed command before approving it.
 
 3. **On a `writing mailbox request <id>` notification** — relay it:
    - Read `<mailbox-dir>/pending/<id>.json`. Its `questions` array (for `toolName: "AskUserQuestion"`) is already in this session's own `AskUserQuestion` shape (`question`/`header`/`options`/`multiSelect`) — pass it through directly, prefixed with the file's `childLabel` so the real user knows which story/skill is asking. For any other `toolName` (a plain tool-approval request), summarize `rawInput` and ask the user a simple approve/deny question instead.

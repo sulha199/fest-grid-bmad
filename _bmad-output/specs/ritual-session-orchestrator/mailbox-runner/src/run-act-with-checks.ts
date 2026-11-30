@@ -79,6 +79,10 @@ interface Args {
   commands: Record<CheckKind, string>;
   checkTimeoutMs: number;
   skipQuickDevOnFailure: boolean;
+  /** The story's own prompt override; passed to the act step only. */
+  prompt?: string;
+  /** --decisions / --permission-mode, passed to every dispatch. */
+  childFlags: string[];
 }
 
 function parseChecks(raw: string | undefined): CheckKind[] {
@@ -106,7 +110,7 @@ function parseArgs(argv: string[]): Args {
     throw new Error(
       "Required: --skill <name> --story <id> --mailbox <dir> --cwd <repo-root> " +
         '[--config <preset>] [--checks lint,build,test] [--lint-command "pnpm lint"] [--build-command "pnpm build"] [--test-command "pnpm test"] ' +
-        "[--check-timeout-ms N] [--skip-quick-dev-on-failure]",
+        "[--check-timeout-ms N] [--skip-quick-dev-on-failure] [--prompt <text>] [--decisions <file>] [--permission-mode <mode>]",
     );
   }
   const checks = parseChecks(get("--checks"));
@@ -127,6 +131,11 @@ function parseArgs(argv: string[]): Args {
     },
     checkTimeoutMs: Number(get("--check-timeout-ms") ?? 20 * 60 * 1000),
     skipQuickDevOnFailure: argv.includes("--skip-quick-dev-on-failure"),
+    prompt: get("--prompt"),
+    childFlags: ["--decisions", "--permission-mode"].flatMap((flag) => {
+      const value = get(flag);
+      return value ? [flag, value] : [];
+    }),
   };
 }
 
@@ -165,6 +174,8 @@ async function main() {
     "--mailbox", args.mailbox,
     "--cwd", args.cwd,
     ...configFlags,
+    ...args.childFlags,
+    ...(args.prompt ? ["--prompt", args.prompt] : []),
   ]);
 
   if (dispatchExit !== 0) {
@@ -215,6 +226,7 @@ async function main() {
       "--mailbox", args.mailbox,
       "--cwd", args.cwd,
       ...configFlags,
+      ...args.childFlags,
     ]);
 
     console.log(

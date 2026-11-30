@@ -8,6 +8,7 @@ describe("DEFAULT_SIGNAL", () => {
       "[run-ritual] canUseTool: Bash -> writing mailbox request 8d6b475b-a619",
       "[run-ritual] usage label=\"x\" turns=3 is_error=false",
       "[run-ritual] final result:",
+      "[run-ritual] warning: permission mode is \"default\", not \"auto\"",
       "[run-act-with-checks] step 1/2: dispatching",
       "[run-check:test] finished in 60s, exit code 1",
       "[run-ritual] fatal error: Error: boom",
