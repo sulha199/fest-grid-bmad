@@ -8,7 +8,7 @@ baseline_commit: ffb41de145735de84f0f2755717822ebd54ed3f1
 
 - Epic: 11
 - Story ID: 11.5
-- Status: review
+- Status: done
 
 <!-- Backlog row: CC-261124-vjh (proposal, promoted by this story). Slice C2 (cloud), branch `claude/slice-c2` (`epic-11-12-execution-slices.md`). Never commit on master; the owner approves every merge. Owner answers to the four design points: `_bmad-output/specs/ritual-session-orchestrator/decisions/slice-c2.md`, section "Story 11.5". The Pre-Coding Approval Gate was approved by the owner on 2026-11-30 with two changes (fix 2 pickup phrases, fix 3 `awards? (night|ceremony)` companion), applied below. -->
 
@@ -79,6 +79,19 @@ so that stored schedule rows get a stage by rule (Story 11.11 backfill) and new 
   - [x] 5.2 Fill the Dev Agent Record hand-off entry (AC 8).
 - [x] Task 6: Checks (AC: 9)
   - [x] 6.1 `tsc` and lint for `shared-types` and `domain`; `git diff --stat` shows no file outside the File Change Plan; no migration file, no `.graphql`, no `package.json` dependency change.
+
+### Review Findings
+
+Code review 2026-11-30 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; range 562b6eb..HEAD). Domain checks run: `pnpm --filter @festgrid/domain test` passes (100% on `classify-stage.ts`), `tsc --noEmit` and `eslint --max-warnings 0` clean. Acceptance Auditor: no AC or owner-decision violation (fix 2 and fix 3 regexes match the owner's text exactly). 0 decision-needed, 1 patch (applied), 5 defer, 20 dismissed.
+
+- [x] [Review][Patch] (fixed, owner approved 2026-11-30; negative test added, 2021 tests pass) `presentasi|presentation` in `PRIZE_OR_PRESENTATION_RE` has no leading word boundary, so "representation" / "representasi" in an announcement title flips it to `event` (low; add `\b` before the two words) [packages/domain/src/events/classify-stage.ts:34]
+- [x] [Review][Defer] Unanchored POC substrings (`check-?in`, `load[- ]?in`, `gladi`, `konser`, `congress`, `redeem`, `pengambilan`, `grand final`, `day \d+ (main|music|stage)`) match longer words ("Checking", "Download instructions", "Konservasi") — inherited verbatim from the POC, which the story says to port unchanged [packages/domain/src/events/classify-stage.ts:24,28] — deferred, pre-existing
+- [x] [Review][Defer] Separator variants fall to the default `event` ("Check In", "Early-Bird", "Pre Sale", "Race-Pack", "Ticket-Sale", "Re registration", double spaces or NBSP in literal-space phrases); also "Announced" is not matched — POC behaviour [packages/domain/src/events/classify-stage.ts:24-44] — deferred, pre-existing
+- [x] [Review][Defer] Rule order is the POC's: a main-day word beats ticket-sale ("Presale Tiket Konser" is `event` for any dates, so fix 1 never runs there) and `REGISTRATION_RE` beats `SUBMISSION_RE` ("Last Call for Papers" is `registration`) [packages/domain/src/events/classify-stage.ts:55-59] — deferred, pre-existing
+- [x] [Review][Defer] `congress` and `pengambilan` in the preparation list win over registration/submission rows ("Call for Papers - Congress", "Pengambilan Keputusan") — POC list [packages/domain/src/events/classify-stage.ts:28] — deferred, pre-existing
+- [x] [Review][Defer] Test strength: "Registration Batch 2" and "Pendaftaran Gelombang 3" also match the plain `registration`/`pendaftaran` words, so they do not isolate the `batch|gelombang` alternatives (AC 3, minor) [packages/domain/src/events/classify-stage.test.ts] — deferred, pre-existing
+
+Dismissed (20), not written as items: owner-decided behaviour (jersey/kit collection stays preparation; announcement plus presentation or prize word is `event`; ticket-sale wording list; `awards? (night|ceremony)` needs whitespace; "Bib-Number-Collection" is `event`; end-only or reversed dates are not one date), `isOneDate` contract questions (time zones, non-ISO strings, non-string dates; the type and doc say date-only strings), duplicated keyword lists and dead alternatives, overlapping tests, the compile-time `Equal` lock (Auditor confirmed `tsc` compiles it), `String(title)` coercion, and the `ScheduleStage` comment.
 
 ## Dev Notes
 

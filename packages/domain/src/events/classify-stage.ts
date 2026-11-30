@@ -31,7 +31,7 @@ const ANNOUNCEMENT_RE = /(pengumuman|announcement|announce\b)/i;
 
 // Fix 3: a bare "awards" is a contest's name, not a prize-giving, so only "awards night" and "awards ceremony" count.
 const PRIZE_OR_PRESENTATION_RE =
-  /(presentasi|presentation|penyerahan\s+hadiah|pembagian\s+hadiah|\bawarding\b|\bawards?\s+(night|ceremony)\b|penganugerahan)/i;
+  /(\bpresentasi|\bpresentation|penyerahan\s+hadiah|pembagian\s+hadiah|\bawarding\b|\bawards?\s+(night|ceremony)\b|penganugerahan)/i;
 
 const REGISTRATION_RE =
   /(pendaftaran|registrasi|registration|\bdaftar\b|register|early ?bird|presale|pre-?sale|penjualan tiket|ticket ?sale|tiket (dibuka|on ?sale)|(normal|regular|reguler) tickets?|open recruitment|last call|application|(batch|gelombang) \d+ (registration|pendaftaran)|(registration|pendaftaran) (batch|gelombang))/i;

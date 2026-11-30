@@ -253,6 +253,11 @@ test('fix 3: an announcement word alone, or with a bare "awards", stays announce
   );
 });
 
+test('fix 3: "representation" and "representasi" are not a presentation (leading word boundary); "presentations" still counts', () => {
+  assertAll(['Announcement: Representation of Delegates', 'Pengumuman Representasi Peserta'], 'announcement');
+  assert.strictEqual(stageOf('Announcement Presentations'), 'event');
+});
+
 test('fix 3: a companion word alone is the default event', () => {
   assertAll(['Presentation Day', 'Presentasi Karya', 'Awarding', 'Awards Night', 'Penganugerahan', 'Penyerahan Hadiah', 'Pembagian Hadiah'], 'event');
 });
