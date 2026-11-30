@@ -41,7 +41,8 @@ import { assertNotParentSession, childProcessEnv } from "./child-env.js";
 import { appendUsageRecord, formatUsageLine, ritualSucceeded, type UsageSource } from "./usage.js";
 import { guardHook } from "./guard.js";
 import { withDecisions } from "./decisions.js";
-import { defaultPermissionMode, withChildNotes } from "./child-defaults.js";
+import { withChildNotes } from "./child-defaults.js";
+import { holdInputOpen } from "./held-input.js";
 
 interface Args {
   prompt: string;
@@ -93,7 +94,7 @@ function parseArgs(argv: string[]): Args {
   const resume = get("--resume");
   const resumeLabel = get("--resume-label");
   const name = skill ?? label ?? "";
-  const permissionMode = (get("--permission-mode") ?? defaultPermissionMode(name)) as (typeof PERMISSION_MODES)[number];
+  const permissionMode = (get("--permission-mode") ?? "auto") as (typeof PERMISSION_MODES)[number];
   if (!PERMISSION_MODES.includes(permissionMode)) {
     throw new Error(`--permission-mode must be one of ${PERMISSION_MODES.join(", ")}, got "${permissionMode}"`);
   }
@@ -180,9 +181,16 @@ async function main() {
     );
   };
 
+  // A string prompt would close the control stream at the first result and refuse every tool call of a
+  // subagent still running in the background (held-input.ts).
+  const held = holdInputOpen(args.prompt, {
+    onSilenceClose: (pending) =>
+      console.log(`[run-ritual] warning: closing input after a long silence with ${pending} background task(s) unfinished`),
+  });
+
   try {
     for await (const message of query({
-      prompt: args.prompt,
+      prompt: held.stream,
       options: {
         cwd: args.cwd,
         // The child must mint its own session id; see child-env.ts.
@@ -209,7 +217,7 @@ async function main() {
             createdAt: new Date().toISOString(),
           });
 
-          const answer = await pollForAnswer(args.mailbox, requestId);
+          const answer = await held.whileWaiting(() => pollForAnswer(args.mailbox, requestId));
           await markResolved(args.mailbox, requestId);
 
           console.log(`[run-ritual] request ${requestId} resolved`);
@@ -226,6 +234,7 @@ async function main() {
         },
       },
     })) {
+      held.observe(message);
       // Captured from the init message, not just the final result: this is
       // what makes resume actually useful for a process that gets killed
       // mid-flight -- by the time a "result" message would arrive, it's too
@@ -268,6 +277,8 @@ async function main() {
     await reportUsage();
     process.exitCode = 1;
     return;
+  } finally {
+    held.close(); // clears the timer so the process can exit
   }
 
   await reportUsage();
