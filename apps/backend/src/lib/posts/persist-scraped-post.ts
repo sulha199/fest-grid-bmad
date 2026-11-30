@@ -1,6 +1,6 @@
 import { db } from '../../db/client.js';
 import { posts } from '@festgrid/database';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { parseImageUrlExpiry, parsePlatformPostIdentity } from '@festgrid/domain/scraper';
 import { getOrCreateDiscoveredAccountProfile } from '../accounts/get-or-create-discovered-account-profile.js';
 import { persistPostAccountAssociations } from './persist-post-account-associations.js';
@@ -314,18 +314,26 @@ async function findExistingPost({
 
   if (platformPostId === null || platformPostType === null) return undefined;
 
-  return db
+  // Instagram's `p`, `reel` and `reels` permalinks share one shortcode space, and the two vendors do not agree
+  // on the type of one reel (Bright Data `/reel/<code>/`, Apify `/p/<code>/`), so the type is not part of what
+  // makes two scraped posts the same post. Rows of more than one type may already exist: prefer the exact type,
+  // then the others in a fixed order, then id.
+  const types = equivalentPostTypes(platform, platformPostType);
+  const matches = await db
     .select()
     .from(posts)
-    .where(
-      and(
-        eq(posts.platform, platform),
-        eq(posts.platformPostType, platformPostType),
-        eq(posts.platformPostId, platformPostId)
-      )
-    )
-    .limit(1)
-    .then((rows) => rows[0]);
+    .where(and(eq(posts.platform, platform), inArray(posts.platformPostType, types), eq(posts.platformPostId, platformPostId)))
+    .orderBy(asc(posts.id));
+  matches.sort((a, b) => types.indexOf(a.platformPostType ?? '') - types.indexOf(b.platformPostType ?? ''));
+  return matches[0];
+}
+
+const INSTAGRAM_PERMALINK_TYPES = ['p', 'reel', 'reels'];
+
+/** The permalink types that name the same post as `type` on `platform`, `type` itself first. */
+function equivalentPostTypes(platform: string, type: string): string[] {
+  if (platform !== 'instagram' || !INSTAGRAM_PERMALINK_TYPES.includes(type)) return [type];
+  return [type, ...INSTAGRAM_PERMALINK_TYPES.filter((t) => t !== type)];
 }
 
 /** The already-existed branch: media backfill patch, association rows, `alreadyExisted: true`. */

@@ -4,6 +4,7 @@ import { getScraperAdapter, HISTORY_SEED_LOOKBACK_DAYS, ScraperCapacityExceededE
 import { persistScrapedPost } from '../posts/persist-scraped-post.js';
 import { autoEnqueueNewPostForExtraction } from '../posts/auto-enqueue-new-post.js';
 import { loadBackendEnv } from '../../env.js';
+import { emitOpsMetric, OpsMetric } from '../metrics/emit-metric.js';
 import { eq } from 'drizzle-orm';
 import { getScrapeCursor } from './get-scrape-cursor.js';
 import { markHistorySeeded } from './history-seeded-store.js';
@@ -21,33 +22,51 @@ const MAX_TOTAL_RETURNED = 15;
 const MAX_UNIQUE_NEW_POSTS = 10;
 
 /**
- * True when the database rejected the post's own data (SQLSTATE class 22 data exception, class 23
- * integrity violation): the same post fails the same way on every redelivery, so retrying the message
- * cannot save it. Anything else -- a connection or timeout error, a non-database error, an unknown one --
- * may be transient and is retried.
+ * True when the database rejected the post's own data (SQLSTATE class 22 data exception, class 23 integrity
+ * violation): the same post fails the same way on every redelivery, so retrying the message cannot save it.
+ * 23503 (foreign key) is excluded: it can come from the profile being merged or deleted mid-job, which says
+ * nothing about this post alone and would otherwise skip the whole batch and still count the job as done.
+ * Anything else -- a connection or timeout error, a non-database error, an unknown one -- may be transient.
  */
 function isDeterministicPersistFailure(err: unknown): boolean {
   const code = (err as { code?: unknown } | null)?.code;
-  return typeof code === 'string' && (code.startsWith('22') || code.startsWith('23'));
+  return typeof code === 'string' && (code.startsWith('22') || code.startsWith('23')) && code !== '23503';
+}
+
+/** Test seam: the per-post persist call, so a test can inject a failure that is not a database rejection. */
+export let persistScrapedPostSeam: typeof persistScrapedPost = persistScrapedPost;
+export function setPersistScrapedPostSeam(fn: typeof persistScrapedPost) {
+  persistScrapedPostSeam = fn;
+}
+
+function publishedAtMs(post: ScrapedPost): number {
+  const ms = Date.parse(post.publishedAt);
+  return Number.isNaN(ms) ? Number.MAX_SAFE_INTEGER : ms;
 }
 
 /**
- * Persists a scrape's posts one by one. One post's failure never costs the rest of its account's batch (the
- * Bright Data and Apify webhook processors already isolate per post), but a failure is not swallowed:
- *  - deterministic (the database rejected this post's data, see `isDeterministicPersistFailure`): logged, the
- *    post is skipped, and the job still completes -- redelivery would fail the same way and only fill the DLQ;
- *  - anything else: logged, the remaining posts are still saved, and then the job throws, so the caller
- *    leaves the queue message undeleted (`rethrowOnFailure`) and SQS redelivers it. Redelivery is harmless:
- *    posts already stored take `persistScrapedPost`'s already-existed branch (no second AI job).
+ * Persists a scrape's posts one by one, OLDEST FIRST. One post's failure never costs the rest of its account's
+ * batch, but a failure is not swallowed:
+ *  - deterministic (the database rejected this post's own data, see `isDeterministicPersistFailure`): logged,
+ *    the post is skipped, the batch carries on and the job still completes -- redelivery would fail the same
+ *    way and only fill the DLQ. One summary line and a `PostPersistSkipped` metric count what was skipped;
+ *  - anything else: the loop STOPS and the error is rethrown, so the caller leaves the queue message undeleted
+ *    (`rethrowOnFailure`) and SQS redelivers it. Oldest first plus stopping matters: the next scrape's cursor is
+ *    the newest stored post of the profile plus one second (`getScrapeCursor`), so a newer post saved before
+ *    the failed one would move the cursor past it and the redelivery would never request it again. Everything
+ *    newer than the failure stays unsaved, so the cursor stays before it. (A post of this profile stored through
+ *    another profile's scrape can still move the cursor; that is not prevented here.)
+ * Posts already stored take `persistScrapedPost`'s already-existed branch on redelivery (no second AI job).
  * Returns how many posts were stored or already existed.
  */
 async function persistScrapedPosts(job: ScrapeTarget, scrapedPosts: ScrapedPost[], scraperActorRunId?: string): Promise<number> {
   let persisted = 0;
-  const retryableFailures: unknown[] = [];
-  for (const post of scrapedPosts) {
+  let skipped = 0;
+  const oldestFirst = [...scrapedPosts].sort((a, b) => publishedAtMs(a) - publishedAtMs(b));
+  for (const post of oldestFirst) {
     let result: Awaited<ReturnType<typeof persistScrapedPost>>;
     try {
-      result = await persistScrapedPost({
+      result = await persistScrapedPostSeam({
         accountId: job.profileId,
         platform: job.platform,
         content: post.content,
@@ -68,12 +87,16 @@ async function persistScrapedPosts(job: ScrapeTarget, scrapedPosts: ScrapedPost[
       });
     } catch (err) {
       if (isDeterministicPersistFailure(err)) {
+        skipped += 1;
         console.error(`[processScrapeJob] skipping post ${post.postUrl} of ${job.profileId}: the database rejected it`, err);
-      } else {
-        console.error(`[processScrapeJob] failed to persist post ${post.postUrl} of ${job.profileId}; continuing with the rest of the batch`, err);
-        retryableFailures.push(err);
+        continue;
       }
-      continue;
+      console.error(
+        `[processScrapeJob] failed to persist post ${post.postUrl} of ${job.profileId}; stopping so the job is retried (${persisted} stored, ${skipped} skipped, ${oldestFirst.length - persisted - skipped} not stored)`,
+        err
+      );
+      if (skipped > 0) emitOpsMetric(OpsMetric.PostPersistSkipped, skipped);
+      throw err;
     }
     const { post: persistedPost, alreadyExisted } = result;
     persisted += 1;
@@ -86,12 +109,9 @@ async function persistScrapedPosts(job: ScrapeTarget, scrapedPosts: ScrapedPost[
     // outer-catch isolation principle one level down, per post.
     await autoEnqueueNewPostForExtraction({ post: persistedPost, alreadyExisted }, 'processScrapeJob');
   }
-  if (retryableFailures.length > 0) {
-    throw new Error(
-      `${retryableFailures.length} of ${scrapedPosts.length} scraped posts failed to persist for profile ${job.profileId}; first failure: ${
-        retryableFailures[0] instanceof Error ? retryableFailures[0].message : String(retryableFailures[0])
-      }`
-    );
+  if (skipped > 0) {
+    console.error(`[processScrapeJob] ${skipped} of ${oldestFirst.length} posts of ${job.profileId} were skipped (rejected by the database, not retried)`);
+    emitOpsMetric(OpsMetric.PostPersistSkipped, skipped);
   }
   return persisted;
 }

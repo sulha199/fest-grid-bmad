@@ -3360,7 +3360,7 @@ items:
      title: "A scraped post stored under one URL form violates posts_platform_post_identity_idx when it arrives under another, failing the queue job and its batch",
      ref: [apps/backend/src/lib/posts/persist-scraped-post.ts, apps/backend/src/lib/scraper/process-scrape-job.ts, backlog/BUG-261130-5gu-duplicate-post-identity-fails-scrape-jobs.md],
      touches: [app:backend, cross:architecture],
-     note: "Fix is in the PR on branch fix/duplicate-post-identity (status stays backlog until it is merged and deployed; redriving the DLQ is the owner's step). Open: which vendor URL forms differ in production is unproven; the process-ingestion-job identity heal can still hit the index (see the note)."}
+     note: "Fix is in the PR on branch fix/duplicate-post-identity (status stays backlog until it is merged and deployed; redriving the DLQ is the owner's step). Open: which vendor URL forms differ in production is unproven; reels already stored twice (p vs reel) are not repaired or measured; the process-ingestion-job identity heal can still hit the index (see the note)."}
 
   FIND-261127-prm:
     {type: finding, status: backlog, created: 2026-11-27,

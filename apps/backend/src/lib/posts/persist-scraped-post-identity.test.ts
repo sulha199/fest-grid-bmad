@@ -127,12 +127,48 @@ test('persistScrapedPost: platform identity is part of "already exists"', async 
     assert.ok(assoc.length >= 1, 'the scraping account is associated');
   });
 
-  await t.test('a different post type with the same id is a different post', async () => {
+  await t.test('Instagram p, reel and reels permalinks of one shortcode are one post, in both directions', async () => {
     const code = newShortcode();
-    const asPost = await persistScrapedPost(base(`https://www.instagram.com/p/${code}/`));
     const asReel = await persistScrapedPost(base(`https://www.instagram.com/reel/${code}/`));
-    assert.strictEqual(asReel.alreadyExisted, false);
-    assert.notStrictEqual(asReel.post.id, asPost.post.id);
+    const asPost = await persistScrapedPost(base(`https://www.instagram.com/p/${code}/`));
+    assert.strictEqual(asPost.alreadyExisted, true, 'stored as /reel/, scraped as /p/');
+    assert.strictEqual(asPost.post.id, asReel.post.id);
+
+    const code2 = newShortcode();
+    const first = await persistScrapedPost(base(`https://www.instagram.com/p/${code2}/`));
+    for (const form of [`https://www.instagram.com/reel/${code2}/`, `https://www.instagram.com/reels/${code2}/`]) {
+      const again = await persistScrapedPost(base(form));
+      assert.strictEqual(again.alreadyExisted, true, form);
+      assert.strictEqual(again.post.id, first.post.id, form);
+    }
+    assert.strictEqual((await rowsFor(code2)).length, 1);
+  });
+
+  await t.test('when rows of several types already exist the exact type wins, then a fixed order', async () => {
+    const code = newShortcode();
+    // Two rows of one shortcode under different types (what the production gap produced), inserted directly.
+    const insert = (type: string) =>
+      db
+        .insert(posts)
+        .values({
+          accountId: profile.id, platform: 'instagram', content: type, postUrl: `https://www.instagram.com/${type}/${code}/`,
+          publishedAt: new Date(), platformPostId: code, platformPostType: type,
+        })
+        .returning();
+    const [reelRow] = await insert('reel');
+    const [postRow] = await insert('p');
+    const viaReels = await persistScrapedPost(base(`https://other.example.com/reels/${code}/`));
+    assert.strictEqual(viaReels.post.id, postRow.id, 'no exact "reels" row: the first equivalent type in the fixed order p, reel, reels');
+    const viaReel = await persistScrapedPost(base(`https://other.example.com/reel/${code}/`));
+    assert.strictEqual(viaReel.post.id, reelRow.id, 'the exact type wins over an earlier type in the fixed order');
+  });
+
+  await t.test('another platform keeps the type in the identity', async () => {
+    const code = newShortcode();
+    const mk = (type: string) => base(`https://example.test/${type}/${code}/`, { platform: 'other-platform' });
+    const a = await persistScrapedPost(mk('p'));
+    const b = await persistScrapedPost(mk('reel'));
+    assert.notStrictEqual(a.post.id, b.post.id);
   });
 
   await t.test('a URL match wins over an identity match when they are two different rows', async () => {
