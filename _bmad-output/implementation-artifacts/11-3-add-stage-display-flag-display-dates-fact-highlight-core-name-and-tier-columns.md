@@ -247,7 +247,7 @@ Last commits on `claude/slice-c2`: `749e1e33` decisions for Story 11.3; `d5a9fce
 Per the owner, only this story's own files change. For the owner to apply:
 - `festgrid-architecture-spine.md` AD-58 status line: columns built (Story 11.3); the generated columns, the partial index and the trigram index are in migration 0106.
 - `_bmad-output/project-context.md` "Planned changes in flight" and `project-rules/backend-database.md`: one line that `schedules.display_*` are generated and never written, and that `events.price_tiers` has the `links` double-encoding trap.
-- `epics.md` Story 11.4: add that `merge-events.ts`, `mergeSchedules` and the correction path copy `stage` and set `stage_source` (the AC says "write their own source" only).
+- (Done in this story by the owner's instruction of 2026-11-30: `epics.md` Story 11.4 now has the carry-over line for `merge-events.ts`, `mergeSchedules` and the correction path.)
 - PRD 4.1 / 4.4 `[PLANNED]` markers: columns built.
 
 ### References
@@ -300,8 +300,8 @@ Per the owner, only this story's own files change. For the owner to apply:
 - [x] **(a)** SQL types, nullability, defaults; `stage` and `stage_source` as text + CHECK: answered by the owner, 2026-11-30 (not the gate approval)
 - [x] **(b)** generated columns declared as plain columns on `schedules` (Option A), with the ratchet and the schema.ts comment: answered by the owner, 2026-11-30 (not the gate approval)
 - [x] **(c)** both fixtures (default-stage registration window through `Query.events`; stages set by `UPDATE`, including `is_display = false`): answered by the owner, 2026-11-30 (not the gate approval)
-- [ ] Stage carry-over owner (11.4) confirmed
-- [ ] Production migration notes read (full `schedules` rewrite under a lock; not `CONCURRENTLY`)
+- [x] Stage carry-over owner (11.4) confirmed (owner, 2026-11-30); one line added to Story 11.4's AC in `epics.md`
+- [x] Production migration notes read and accepted as written (owner, 2026-11-30)
 - [ ] Explicit human approval state (Default: **pending approval**)
 - [x] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gates 1 and 3: epic-11 sweep, no 11.3 prerequisite; Gate 2: not applicable, no UI)
 
