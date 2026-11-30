@@ -1,0 +1,242 @@
+{
+  "type": "OBJECT",
+  "properties": {
+    "isEvent": {
+      "type": "BOOLEAN"
+    },
+    "events": {
+      "type": "ARRAY",
+      "items": {
+        "type": "OBJECT",
+        "properties": {
+          "eventName": {
+            "type": "STRING"
+          },
+          "types": {
+            "type": "ARRAY",
+            "items": {
+              "type": "STRING",
+              "enum": [
+                "EXHIBITION",
+                "COMPETITION",
+                "FESTIVAL",
+                "PERFORMANCE",
+                "WORKSHOP",
+                "SEMINAR",
+                "MARKET",
+                "GATHERING",
+                "PROMOTION",
+                "FUNDRAISER",
+                "CIVIC",
+                "OTHER"
+              ]
+            }
+          },
+          "categories": {
+            "type": "ARRAY",
+            "items": {
+              "type": "STRING",
+              "enum": [
+                "MUSIC",
+                "ARTS_AND_CULTURE",
+                "FOOD_AND_DRINK",
+                "SPORTS_AND_FITNESS",
+                "FAMILY_AND_KIDS",
+                "HOBBIES_AND_INTERESTS",
+                "BUSINESS_AND_NETWORKING",
+                "HEALTH_AND_WELLNESS",
+                "HOLIDAY",
+                "CHARITY_AND_CAUSES",
+                "CIVIC_AND_COMMUNITY",
+                "RELIGION_AND_SPIRITUALITY",
+                "TECHNOLOGY",
+                "TRAVEL_AND_TOURISM",
+                "EDUCATION",
+                "CAREER",
+                "AUTOMOTIVE",
+                "HOME_AND_LIVING",
+                "FASHION_AND_BEAUTY",
+                "FINANCE_AND_INVESTMENT",
+                "GADGETS_AND_DEVICES",
+                "SCIENCE_AND_ENGINEERING",
+                "OTHER"
+              ]
+            }
+          },
+          "schedules": {
+            "type": "ARRAY",
+            "items": {
+              "type": "OBJECT",
+              "properties": {
+                "isMainSchedule": {
+                  "type": "BOOLEAN"
+                },
+                "eventStartDate": {
+                  "type": "STRING"
+                },
+                "eventEndDate": {
+                  "type": "STRING"
+                },
+                "eventStartTime": {
+                  "type": "STRING"
+                },
+                "eventEndTime": {
+                  "type": "STRING"
+                },
+                "title": {
+                  "type": "STRING"
+                },
+                "performers": {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING"
+                  }
+                },
+                "location": {
+                  "type": "STRING"
+                },
+                "ticketPrice": {
+                  "type": "STRING"
+                },
+                "applicableDaysOfWeek": {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "STRING",
+                    "enum": [
+                      "MON",
+                      "TUE",
+                      "WED",
+                      "THU",
+                      "FRI",
+                      "SAT",
+                      "SUN"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "isMainSchedule",
+                "eventStartDate"
+              ]
+            }
+          },
+          "location": {
+            "type": "STRING"
+          },
+          "organizerName": {
+            "type": "STRING"
+          },
+          "contactInfo": {
+            "type": "STRING"
+          },
+          "hasPrivateContact": {
+            "type": "BOOLEAN"
+          },
+          "description": {
+            "type": "STRING"
+          },
+          "links": {
+            "type": "ARRAY",
+            "items": {
+              "type": "OBJECT",
+              "properties": {
+                "url": {
+                  "type": "STRING"
+                },
+                "label": {
+                  "type": "STRING"
+                }
+              },
+              "required": [
+                "url"
+              ]
+            }
+          },
+          "confidenceScore": {
+            "type": "NUMBER"
+          },
+          "minScheduleCount": {
+            "type": "NUMBER"
+          },
+          "expectedScheduleNames": {
+            "type": "ARRAY",
+            "items": {
+              "type": "STRING"
+            }
+          },
+          "organizerHandle": {
+            "type": "STRING"
+          }
+        },
+        "required": [
+          "eventName",
+          "types",
+          "categories",
+          "schedules",
+          "confidenceScore"
+        ]
+      }
+    },
+    "groupingReason": {
+      "type": "STRING",
+      "enum": [
+        "single-event",
+        "program-lineup",
+        "dependent-stages",
+        "separate-events",
+        "roundup"
+      ]
+    },
+    "groupingRationale": {
+      "type": "STRING"
+    },
+    "postTitle": {
+      "type": "STRING"
+    },
+    "minEventCount": {
+      "type": "NUMBER"
+    },
+    "skippedItems": {
+      "type": "ARRAY",
+      "items": {
+        "type": "STRING"
+      }
+    },
+    "hasFaceImage": {
+      "type": "BOOLEAN"
+    },
+    "faceImageCount": {
+      "type": "NUMBER"
+    },
+    "claimedItemCount": {
+      "type": "NUMBER"
+    },
+    "slideRoles": {
+      "type": "ARRAY",
+      "items": {
+        "type": "STRING",
+        "enum": [
+          "intro",
+          "list",
+          "outro",
+          "ad",
+          "other"
+        ]
+      }
+    },
+    "itemsPerListSlide": {
+      "type": "NUMBER"
+    },
+    "dateRangeCovered": {
+      "type": "STRING"
+    },
+    "moreItemsLikely": {
+      "type": "BOOLEAN"
+    }
+  },
+  "required": [
+    "isEvent",
+    "events",
+    "groupingReason"
+  ]
+}

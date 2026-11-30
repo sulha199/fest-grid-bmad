@@ -1,0 +1,7 @@
+{
+  "contents": "Test festival caption",
+  "systemInstruction": "@instruction-default.txt",
+  "responseSchema": "@response-schema.json",
+  "responseMimeType": "application/json",
+  "maxOutputTokens": 8192
+}

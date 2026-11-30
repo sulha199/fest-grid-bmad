@@ -1,0 +1,7 @@
+{
+  "contents": "Account Name Metadata: \"Test Display Name\"\nPost Content:\n\"Second made-up caption\nwith a second line\"",
+  "systemInstruction": "@instruction-L2.txt",
+  "responseSchema": "@response-schema.json",
+  "responseMimeType": "application/json",
+  "maxOutputTokens": 4096
+}

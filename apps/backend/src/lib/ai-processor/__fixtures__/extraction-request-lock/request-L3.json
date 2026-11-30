@@ -1,0 +1,7 @@
+{
+  "contents": "Account Name Metadata: \"test_username\"\nPost Content:\n\"(no caption)\"",
+  "systemInstruction": "@instruction-default.txt",
+  "responseSchema": "@response-schema.json",
+  "responseMimeType": "application/json",
+  "maxOutputTokens": 8192
+}
