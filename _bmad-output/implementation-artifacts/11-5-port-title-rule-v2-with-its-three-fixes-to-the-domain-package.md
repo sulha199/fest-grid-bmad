@@ -1,10 +1,14 @@
+---
+baseline_commit: ffb41de145735de84f0f2755717822ebd54ed3f1
+---
+
 # Story 11.5: Port title rule v2 with its three fixes to the domain package
 
 ## Story Details
 
 - Epic: 11
 - Story ID: 11.5
-- Status: ready-for-dev
+- Status: review
 
 <!-- Backlog row: CC-261124-vjh (proposal, promoted by this story). Slice C2 (cloud), branch `claude/slice-c2` (`epic-11-12-execution-slices.md`). Never commit on master; the owner approves every merge. Owner answers to the four design points: `_bmad-output/specs/ritual-session-orchestrator/decisions/slice-c2.md`, section "Story 11.5". The Pre-Coding Approval Gate was approved by the owner on 2026-11-30 with two changes (fix 2 pickup phrases, fix 3 `awards? (night|ceremony)` companion), applied below. -->
 
@@ -56,25 +60,25 @@ so that stored schedule rows get a stage by rule (Story 11.11 backfill) and new 
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Stage type in `packages/shared-types` (AC: 2)
-  - [ ] 1.1 Add `export type ScheduleStage = 'event' | 'registration' | 'submission' | 'announcement' | 'preparation' | 'other';` to `packages/shared-types/src/index.ts`, with a doc line (next to `LocationResolution`'s style).
-  - [ ] 1.2 No runtime export, no tuple (Story 11.3 may add one if its Drizzle column needs it).
-- [ ] Task 2: The rule (AC: 1, 3, 4, 5, 6)
-  - [ ] 2.1 Create `packages/domain/src/events/classify-stage.ts` with the rule table in Dev Notes ("The rule, exactly"): port the POC regexes verbatim except for the listed changes; keep the POC header comment's provenance (tuned on odd-numbered labels) as a short comment.
-  - [ ] 2.2 Implement `isOneDate(startDate, endDate)` as a non-exported helper, and the ticket-sale remap after the rule table.
-  - [ ] 2.3 Export `classifyStage`, `ClassifyStageInput`, `TitleRuleStage`, `TITLE_RULE_STAGES`; add `export * from './classify-stage.js';` to `packages/domain/src/events/index.ts`. Check with `grep -rn "classifyStage"` that no other symbol of that name exists in `packages/` or `apps/` (none today outside the POC `.mjs` files).
-- [ ] Task 3: Tests (AC: 3, 4, 5, 6, 7)
-  - [ ] 3.1 `classify-stage.test.ts`: the fixture table in Dev Notes, one `test` per group (POC parity per rule alternative and the four named parity cases, fix 1, fix 2, fix 3), bilingual titles.
-  - [ ] 3.2 `classify-stage.edge-cases.test.ts`: `null` / `undefined` / empty / whitespace title; start null, empty, whitespace; end null, empty, same day, same day with a time suffix, different day; no case returns `'other'`; `TITLE_RULE_STAGES` equals the five values.
-  - [ ] 3.3 Type-level lock (compile-time `Equal` check in the test file) for `TitleRuleStage` and `ScheduleStage`.
-  - [ ] 3.4 `pnpm --filter @festgrid/domain test` exits 0 with the 100% gate; `public-api.test.ts` still passes (barrel loads).
-- [ ] Task 4: One-off POC parity run (AC: 3)
-  - [ ] 4.1 Run the POC's `stage-classifier-v2.mjs` and the port on every fixture title (dates null) from a scratch script outside the repo; list every difference. Each difference must be explained by fix 2 or fix 3 (fix 1 needs dates, so it cannot differ on null dates). Record the table in the Dev Agent Record. Not committed.
-- [ ] Task 5: Docs and hand-off (AC: 8, 10)
-  - [ ] 5.1 AD-58 status line in `festgrid-architecture-spine.md`.
-  - [ ] 5.2 Fill the Dev Agent Record hand-off entry (AC 8).
-- [ ] Task 6: Checks (AC: 9)
-  - [ ] 6.1 `tsc` and lint for `shared-types` and `domain`; `git diff --stat` shows no file outside the File Change Plan; no migration file, no `.graphql`, no `package.json` dependency change.
+- [x] Task 1: Stage type in `packages/shared-types` (AC: 2)
+  - [x] 1.1 Add `export type ScheduleStage = 'event' | 'registration' | 'submission' | 'announcement' | 'preparation' | 'other';` to `packages/shared-types/src/index.ts`, with a doc line (next to `LocationResolution`'s style).
+  - [x] 1.2 No runtime export, no tuple (Story 11.3 may add one if its Drizzle column needs it).
+- [x] Task 2: The rule (AC: 1, 3, 4, 5, 6)
+  - [x] 2.1 Create `packages/domain/src/events/classify-stage.ts` with the rule table in Dev Notes ("The rule, exactly"): port the POC regexes verbatim except for the listed changes; keep the POC header comment's provenance (tuned on odd-numbered labels) as a short comment.
+  - [x] 2.2 Implement `isOneDate(startDate, endDate)` as a non-exported helper, and the ticket-sale remap after the rule table.
+  - [x] 2.3 Export `classifyStage`, `ClassifyStageInput`, `TitleRuleStage`, `TITLE_RULE_STAGES`; add `export * from './classify-stage.js';` to `packages/domain/src/events/index.ts`. Check with `grep -rn "classifyStage"` that no other symbol of that name exists in `packages/` or `apps/` (none today outside the POC `.mjs` files).
+- [x] Task 3: Tests (AC: 3, 4, 5, 6, 7)
+  - [x] 3.1 `classify-stage.test.ts`: the fixture table in Dev Notes, one `test` per group (POC parity per rule alternative and the four named parity cases, fix 1, fix 2, fix 3), bilingual titles.
+  - [x] 3.2 `classify-stage.edge-cases.test.ts`: `null` / `undefined` / empty / whitespace title; start null, empty, whitespace; end null, empty, same day, same day with a time suffix, different day; no case returns `'other'`; `TITLE_RULE_STAGES` equals the five values.
+  - [x] 3.3 Type-level lock (compile-time `Equal` check in the test file) for `TitleRuleStage` and `ScheduleStage`.
+  - [x] 3.4 `pnpm --filter @festgrid/domain test` exits 0 with the 100% gate; `public-api.test.ts` still passes (barrel loads).
+- [x] Task 4: One-off POC parity run (AC: 3)
+  - [x] 4.1 Run the POC's `stage-classifier-v2.mjs` and the port on every fixture title (dates null) from a scratch script outside the repo; list every difference. Each difference must be explained by fix 2 or fix 3 (fix 1 needs dates, so it cannot differ on null dates). Record the table in the Dev Agent Record. Not committed.
+- [x] Task 5: Docs and hand-off (AC: 8, 10)
+  - [x] 5.1 AD-58 status line in `festgrid-architecture-spine.md`.
+  - [x] 5.2 Fill the Dev Agent Record hand-off entry (AC 8).
+- [x] Task 6: Checks (AC: 9)
+  - [x] 6.1 `tsc` and lint for `shared-types` and `domain`; `git diff --stat` shows no file outside the File Change Plan; no migration file, no `.graphql`, no `package.json` dependency change.
 
 ## Dev Notes
 
@@ -275,18 +279,18 @@ Choices this story made inside those answers (mechanical or forced by them; the 
 
 ## Testing Requirements
 
-- [ ] Unit tests: `classify-stage` (100% statements, branches, functions, lines), type-level lock, barrel load (`public-api.test.ts`).
-- [ ] Integration tests: none required (no database, no HTTP, no caller).
-- [ ] E2E tests: none required (no route, control or popup).
-- [ ] One-off parity run against the POC on the fixture titles (not committed).
+- [x] Unit tests: `classify-stage` (100% statements, branches, functions, lines), type-level lock, barrel load (`public-api.test.ts`).
+- [x] Integration tests: none required (no database, no HTTP, no caller).
+- [x] E2E tests: none required (no route, control or popup).
+- [x] One-off parity run against the POC on the fixture titles (not committed).
 
 ## Deliverables Checklist
 
-- [ ] `ScheduleStage` exported from `@festgrid/shared-types`
-- [ ] `classifyStage` (with `ClassifyStageInput`, `TitleRuleStage`, `TITLE_RULE_STAGES`) exported from `@festgrid/domain/events`, 100% covered, no `'other'` output
-- [ ] Fix 1, fix 2 and fix 3 each proved with bilingual cases, and the four POC parity cases by name
-- [ ] AD-58 status line updated
-- [ ] Dev Agent Record: parity table and the hand-off to the owner (local re-check on the real labels, sample ids only)
+- [x] `ScheduleStage` exported from `@festgrid/shared-types`
+- [x] `classifyStage` (with `ClassifyStageInput`, `TitleRuleStage`, `TITLE_RULE_STAGES`) exported from `@festgrid/domain/events`, 100% covered, no `'other'` output
+- [x] Fix 1, fix 2 and fix 3 each proved with bilingual cases, and the four POC parity cases by name
+- [x] AD-58 status line updated
+- [x] Dev Agent Record: parity table and the hand-off to the owner (local re-check on the real labels, sample ids only)
 
 ## Out of Scope
 
@@ -300,27 +304,52 @@ Choices this story made inside those answers (mechanical or forced by them; the 
 
 ## Definition of Done
 
-- [ ] All acceptance criteria satisfied
-- [ ] Required tests passing (`pnpm --filter @festgrid/domain test` with the 100% gate)
-- [ ] Lint and type checks passing for touched packages (`shared-types`, `domain`)
-- [ ] No GraphQL schema or codegen diff; no migration file; no dependency change
-- [ ] AD-58 status line updated in the same change
-- [ ] Committed on `claude/slice-c2` (never on master, never merged by the agent), with the sprint status moved by the workflow tools
+- [x] All acceptance criteria satisfied
+- [x] Required tests passing (`pnpm --filter @festgrid/domain test` with the 100% gate)
+- [x] Lint and type checks passing for touched packages (`shared-types`, `domain`)
+- [x] No GraphQL schema or codegen diff; no migration file; no dependency change
+- [x] AD-58 status line updated in the same change
+- [x] Committed on `claude/slice-c2` (never on master, never merged by the agent), with the sprint status moved by the workflow tools
 
 ## Completion Status
 
-- [ ] Not started (story created `ready-for-dev`; Pre-Coding Approval Gate approved 2026-11-30)
+- [x] Implemented, in review (Pre-Coding Approval Gate approved 2026-11-30)
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
+Claude Sonnet 5.5 (claude-sonnet-5-5)
+
 ### Debug Log References
 
+- Red phase: `classify-stage.test.ts` run before the module existed failed (module not found). Green: `pnpm --filter @festgrid/domain test` 2020 tests pass, 0 fail, 100% statements / branches / functions / lines (all files). `docs/badges/domain-coverage.json` unchanged (still 100%).
+- First `tsc --noEmit` on `domain` flagged my test helper (a default `NO_DATES` made the `dates` parameter type `null`); fixed by typing the dates as `{ startDate: string | null; endDate: string | null }`.
+- Two of my own draft cases were wrong and were fixed in the tests, not the rule: "Presale Submission" with one date is `event` (ticket-sale wording, no registration-process word; not `registration`), and "Bib-Number-Collection" is `event` because the owner's regex allows only whitespace inside "bib number".
+
 ### Completion Notes List
+
+- Applied the owner's two gate changes to the story first (commit `ffb41de`), then implemented: fix 2 pickup regex `\b(race|kit|jersey|bib(\s+number)?|ticket|tiket|wristband)[\s-]+collection\b`; fix 3 companion `\bawards?\s+(night|ceremony)\b` instead of a bare "awards" ("awarding" and "penganugerahan" stay).
+- `ScheduleStage` (six values) added to `packages/shared-types`; `classifyStage`, `ClassifyStageInput`, `TitleRuleStage`, `TITLE_RULE_STAGES` in `packages/domain/src/events/classify-stage.ts`, exported through `events/index.ts`. Compile-time `Equal` lock for `TitleRuleStage` and `ScheduleStage` in the test file. Nothing calls the function.
+- Verification run, as the owner asked (domain package only; the repo-wide test, lint and build gate was deliberately not run, so the workflow's unfiltered run-check was skipped on the owner's instruction): `pnpm --filter @festgrid/domain test` exit 0 (2020 pass, 100% gate); `tsc --noEmit` clean for `shared-types` and `domain`; `eslint . --max-warnings 0` clean for both. `git diff --stat` shows no migration, `.graphql`, `package.json` or `apps/*` change.
+- AD-58 status line added in `festgrid-architecture-spine.md`. `docs/infrastructure/*` unchanged.
+- Task 4 parity run (scratch script outside the repo, not committed): the POC v2 and the port on all 163 distinct fixture titles (dates null). 16 differences, all explained: fix 2 (bare "collection" now `event`): Summer Collection Launch, Collection Day, Collection, Number Collection; fix 3 (announcement mixed with a presentation or prize-giving now `event`): Pengumuman & Penyerahan Hadiah, Pengumuman Pemenang & Pembagian Hadiah, Pengumuman  Pembagian   Hadiah, Announcement and Presentation, Pengumuman & Presentasi, Announcement & Awarding, Penganugerahan & Pengumuman, Announcement & Awards Night, Awards Ceremony Announcement, Announce Award Night, Pengumuman Awards  Ceremony, Announcement Presentations. No unexplained difference; fix 1 cannot differ on null dates.
 
 ### Hand-off to the owner (local, not done in this story)
 
 Re-check the ported rule on the real hand labels (`_bmad-output/poc/registration-extraction/private/`, gitignored). v2 scored 254 of 260 exact (235 of 235 on confident labels, countingBoundary as reported by `eval-title-rule.mjs`). Run the port on the same 260 titles with `startDate` and `endDate` null (the sample has no dates, so fix 1 cannot be scored there), through a local uncommitted adapter that calls `classifyStage({title, startDate: null, endDate: null})`. Report the exact, confident-label and counting-boundary counts and the sample ids that differ from v2, never titles. Expected differences are only titles with a bare "collection" (now `event`) and mixed announcement titles (fix 3); anything else is a defect to report. Result to be recorded here by the owner (slot: ________).
 
 ### File List
+
+- `packages/shared-types/src/index.ts` (modified)
+- `packages/domain/src/events/classify-stage.ts` (new)
+- `packages/domain/src/events/classify-stage.test.ts` (new)
+- `packages/domain/src/events/classify-stage.edge-cases.test.ts` (new)
+- `packages/domain/src/events/index.ts` (modified)
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (modified, AD-58 status line)
+- `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md` (this story)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status moved by the tool)
+
+### Change Log
+
+- 2026-11-30: Gate approved by the owner with two changes (fix 2 pickup phrases, fix 3 `awards? (night|ceremony)`); story updated to match. Implemented Story 11.5 (title rule v2 port, `ScheduleStage`, tests at 100%, AD-58 status line). Status: review.

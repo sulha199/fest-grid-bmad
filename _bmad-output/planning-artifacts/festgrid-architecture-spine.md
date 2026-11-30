@@ -3999,7 +3999,7 @@ This document defines the core architectural invariants for the FestDaily applic
 
 ### AD-58: Stage per Schedule Row; One Function Writes the Display and Main Flags; Generated Display Dates [PLANNED: Epic 11, Stories 11.3, 11.4, 11.5, 11.11, 11.12, 11.13 and 11.z; NOT YET BUILT]
 
-*   **Status:** Planned by CC-261124-vjh. Today `schedules` has no `stage`, no `is_display` and no display columns; the list reads the real dates and the model's main flag.
+*   **Status:** Planned by CC-261124-vjh. Today `schedules` has no `stage`, no `is_display` and no display columns; the list reads the real dates and the model's main flag. **Built (Story 11.5):** the title rule, `classifyStage({title, startDate, endDate})` in `packages/domain/src/events/classify-stage.ts` (returns the five `TitleRuleStage` values, never `other`), and the `ScheduleStage` type in `packages/shared-types`; nothing calls the rule yet, the rest stays PLANNED.
 *   **Binds:** columns `schedules.stage` (NOT NULL, default `event`), `schedules.stage_source` (`default | model | rule_v2 | moderator`, default `default`), `schedules.is_display boolean NOT NULL DEFAULT true`; generated columns `display_start_date`, `display_end_date`, `display_is_dummy`; partial index `schedule_display_date_idx ON schedules (event_id, COALESCE(display_end_date, display_start_date), display_start_date) WHERE is_display` (hand-written SQL); `computeDisplayFlags(rowsOfOneEvent)` and the stage guard and title rule v2 in `packages/domain`; every schedule write path.
 *   **Prevents:** a registration window winning the card date; a model-chosen main flag; flags drifting because one write path forgot them; a date copy on `events`; a database trigger duplicating the rules in plpgsql.
 *   **Rule:**

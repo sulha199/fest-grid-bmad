@@ -74,6 +74,13 @@ export type GeolocationProvider = 'GEOAPIFY';
  */
 export type LocationResolution = 'kw1' | 'kw2' | 'fb1' | 'fb2' | 'none' | 'skipped' | 'online' | 'account_default';
 
+/**
+ * The phase of an event a schedule row stands for (AD-58 Rule 1). `event` is a day of the event itself; the others are the lead-up phases.
+ * `other` is kept for a moderator or the model: the title rule (`classifyStage`, Story 11.5) never returns it. The column and the stage guard
+ * are written by Stories 11.3 and 11.4; the GraphQL enum has the same six values in the same spelling.
+ */
+export type ScheduleStage = 'event' | 'registration' | 'submission' | 'announcement' | 'preparation' | 'other';
+
 export interface LocationDetails {
   coordinates: Coordinates;
   placeName?: string;
