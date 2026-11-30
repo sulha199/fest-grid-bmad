@@ -6,6 +6,10 @@ import { join, resolve } from 'node:path';
 import type { RecordedOutputs, RecordedRun } from '@festgrid/domain/extraction-eval';
 import { detectAndBlurFacesSeam, setDetectAndBlurFacesSeam } from '../ai-processor/detect-and-blur-faces.js';
 import { EVAL_MAX_ATTEMPTS } from './eval-retry-policy.js';
+import type { ExtractionVariant } from '../ai-processor/extraction-variant.js';
+import { makeCandidate } from '../ai-processor/extraction-variant.test-support.js';
+import { PRODUCTION_EXTRACTION_VARIANT } from '../ai-processor/production-extraction-variant.js';
+import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
 import { hashPrompt, liveExitCode, loadLabelledPosts, parseLikePipeline, readJsonFile, recordLive, serveImages, type CallGemini, type RecordLiveOptions } from './extraction-eval-run.js';
 
 /**
@@ -323,4 +327,79 @@ test('recordLive: an error before any run was recorded leaves no recording and s
   await assert.rejects(recordLive(loadLabelledPosts(dir, undefined), 1, 'fake-key', opts(callGemini, { recordPath })), /400 INVALID_ARGUMENT/);
   assert.equal(existsSync(recordPath), false);
   assert.deepEqual(errors, []);
+});
+
+// ---- Story 11.1 (AD-61, AC 7): the harness runs an extraction variant; there is no second harness. ----
+
+const LOCK_FIXTURES = resolve(__dirname, '../ai-processor/__fixtures__/extraction-request-lock');
+const maskDate = (text: string): string => text.replace(/published on \d{4}-\d{2}-\d{2}/g, 'published on <date>');
+
+/** The made-up candidate with an extra optional field, validated by an EXTENDED copy of the production AJV schema. */
+function candidateWithValidator(): ExtractionVariant {
+  const validationSchema = JSON.parse(JSON.stringify(extractedEventSchema)) as { properties: Record<string, unknown> };
+  validationSchema.properties.candidateNote = { type: 'string', nullable: true };
+  return { ...makeCandidate(), validationSchema: validationSchema as never };
+}
+
+test('recordLive with a variant: the stub receives the candidate request, the production request keeps the golden one, and each arm is scored by its own validator', async () => {
+  const dir = makeSet({ p: ['cover.png'] });
+  const received: Array<{ systemInstruction: string; responseSchema: unknown; maxOutputTokens?: number }> = [];
+  const callGemini: CallGemini = async (_key, request) => {
+    received.push({ systemInstruction: String(request.systemInstruction), responseSchema: request.responseSchema, maxOutputTokens: request.maxOutputTokens });
+    return answer();
+  };
+  const logs: string[] = [];
+  const candidate = candidateWithValidator();
+  await recordLive(loadLabelledPosts(dir, undefined), 1, 'fake-key', opts(callGemini, { variant: candidate, log: (l) => void logs.push(l) }));
+  await recordLive(loadLabelledPosts(dir, undefined), 1, 'fake-key', opts(callGemini));
+  assert.equal(received.length, 2);
+  const [cand, prod] = received;
+
+  const goldenInstruction = readFileSync(join(LOCK_FIXTURES, 'instruction-default.txt'), 'utf8');
+  const goldenSchema = JSON.parse(readFileSync(join(LOCK_FIXTURES, 'response-schema.json'), 'utf8')) as unknown;
+  assert.equal(maskDate(prod!.systemInstruction), maskDate(goldenInstruction));
+  assert.deepEqual(prod!.responseSchema, goldenSchema);
+  assert.equal(prod!.maxOutputTokens, 8192);
+
+  assert.ok(cand!.systemInstruction.endsWith('\nCANDIDATE LINE'));
+  assert.ok('candidateNote' in (cand!.responseSchema as { properties: object }).properties);
+  assert.equal(cand!.maxOutputTokens, 1234);
+  assert.ok(logs.some((l) => l.startsWith('variant candidate-test: schema ') && l.endsWith('size not proven by a live call')), 'the size line is logged once');
+  assert.equal(logs.filter((l) => l.startsWith('variant candidate-test:')).length, 1);
+
+  const withExtra = '{"isEvent":false,"events":[],"candidateNote":"x"}';
+  assert.ok(parseLikePipeline(withExtra, candidate.validationSchema), 'the candidate validator accepts its own field');
+  assert.equal(parseLikePipeline(withExtra), undefined, 'the production validator rejects it (additionalProperties: false)');
+  assert.ok(parseLikePipeline('{"isEvent":false,"events":[]}'), 'control: a production-shaped answer passes the default validator');
+});
+
+test('recordLive with a variant that has a parity problem throws before any call', async () => {
+  const dir = makeSet({ p: ['cover.png'] });
+  let calls = 0;
+  const callGemini: CallGemini = async () => {
+    calls += 1;
+    return answer();
+  };
+  await assert.rejects(
+    recordLive(loadLabelledPosts(dir, undefined), 1, 'fake-key', opts(callGemini, { variant: makeCandidate() })),
+    /candidate-test.*candidateNote/s
+  );
+  assert.equal(calls, 0);
+});
+
+test('parseLikePipeline: compiled validators are cached per schema object', () => {
+  const schema = JSON.parse(JSON.stringify(extractedEventSchema)) as object;
+  assert.ok(parseLikePipeline('{"isEvent":false,"events":[]}', schema as never));
+  assert.ok(parseLikePipeline('{"isEvent":false,"events":[]}', schema as never));
+  assert.equal(parseLikePipeline('not json', schema as never), undefined);
+});
+
+test('recordLive: the prompt hash of the production variant is the hash of the golden instruction and schema (unchanged by the seam)', async () => {
+  const dir = makeSet({ p: ['cover.png'] });
+  const goldenInstruction = readFileSync(join(LOCK_FIXTURES, 'instruction-default.txt'), 'utf8');
+  const goldenSchema = JSON.parse(readFileSync(join(LOCK_FIXTURES, 'response-schema.json'), 'utf8')) as unknown;
+  const recorded = await recordLive(loadLabelledPosts(dir, undefined), 1, 'fake-key', opts(async () => answer(), { variant: PRODUCTION_EXTRACTION_VARIANT, log: () => {} }));
+  assert.equal(recorded.promptHash, hashPrompt(goldenInstruction, goldenSchema));
+  const defaulted = await recordLive(loadLabelledPosts(dir, undefined), 1, 'fake-key', opts(async () => answer()));
+  assert.equal(defaulted.promptHash, recorded.promptHash);
 });

@@ -21,6 +21,10 @@ on:
   pull_request:
     paths:
       - 'apps/backend/src/lib/ai-processor/build-gemini-request.ts'
+      # Story 11.1 (AD-61): the production prompt and response schema live in production-extraction-variant.ts, behind the variant seam
+      # (extraction-variant.ts, extraction-variant-checks.ts). A prompt change in any later story must trigger this eval; the
+      # extraction-prompt-single-place ratchet fails when the file holding the prompt or schema is not covered by this list.
+      - 'apps/backend/src/lib/ai-processor/*extraction-variant*.ts'
       - 'apps/backend/src/validation/extracted-event.schema.ts'
       - 'apps/backend/src/lib/ai-gateway/gemini-client.ts'
       - 'apps/backend/src/lib/ai-gateway/render-event-category-glossary.ts'

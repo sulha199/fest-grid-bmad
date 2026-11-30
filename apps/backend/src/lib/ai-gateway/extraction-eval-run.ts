@@ -21,6 +21,8 @@ import { evalExitCode } from './eval-exit-policy.js';
 import { compileValidator } from '../../validation/validate.js';
 import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
 import type { buildGeminiExtractionRequest } from '../ai-processor/build-gemini-request.js';
+import type { ExtractionVariant } from '../ai-processor/extraction-variant.js';
+import type { Schema, ValidateFunction } from 'ajv';
 
 /** The request the production builder makes, and the slice of the gateway client's answer the eval reads. */
 export type EvalRequest = Awaited<ReturnType<typeof buildGeminiExtractionRequest>>['request'];
@@ -75,12 +77,23 @@ export function loadLabelledPosts(dir: string, only: string | undefined): Loaded
 }
 
 // The same post-answer step the pipeline applies (process-extraction-step.ts): parse, strip malformed keywords, validate.
-const validatePayload = compileValidator<ScorablePayload>(extractedEventSchema);
-export function parseLikePipeline(text: string): ScorablePayload | undefined {
+// Story 11.1: `validationSchema` is the schema of the arm being scored (a variant brings its own; default: production's). Compiled
+// validators are cached per schema object, so a gate run does not recompile per answer.
+const validatorCache = new WeakMap<object, ValidateFunction<ScorablePayload>>();
+function validatorFor(schema: Schema): ValidateFunction<ScorablePayload> {
+  if (typeof schema !== 'object' || schema === null) return compileValidator<ScorablePayload>(schema);
+  let validate = validatorCache.get(schema);
+  if (!validate) {
+    validate = compileValidator<ScorablePayload>(schema);
+    validatorCache.set(schema, validate);
+  }
+  return validate;
+}
+export function parseLikePipeline(text: string, validationSchema: Schema = extractedEventSchema): ScorablePayload | undefined {
   try {
     const parsed: unknown = JSON.parse(text);
     stripMalformedLocationKeywords(parsed as Parameters<typeof stripMalformedLocationKeywords>[0]);
-    return validatePayload(parsed) ? (parsed as ScorablePayload) : undefined;
+    return validatorFor(validationSchema)(parsed) ? (parsed as ScorablePayload) : undefined;
   } catch {
     return undefined;
   }
@@ -127,6 +140,12 @@ export interface RecordLiveOptions {
    * default, and the stricter side). The blur is in-process (a WASM detector and sharp); it needs no database and no AWS.
    */
   blurFaces?: boolean;
+  /**
+   * Story 11.1 (AD-61): the prompt and response schema to run. Default: the production variant. Before any call the structure
+   * check runs and a problem throws (nothing is paid for), then, when a variant was passed, the schema-size line is logged once; the size is reported, never
+   * refused. Score the answers with `parseLikePipeline(text, variant.validationSchema)`.
+   */
+  variant?: ExtractionVariant;
   /** Test seams; the defaults are the real clock and `setTimeout`. */
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -148,6 +167,13 @@ export async function recordLive(posts: LoadedPost[], runs: number, apiKey: stri
   const env = loadBackendEnv();
   const model = env.geminiModel;
   const blurFaces = options.blurFaces ?? env.blurFacesBeforeAi;
+  const { PRODUCTION_EXTRACTION_VARIANT } = await import('../ai-processor/production-extraction-variant.js');
+  const variant = options.variant ?? PRODUCTION_EXTRACTION_VARIANT;
+  const { checkExtractionVariant, formatExtractionVariantSizeReport, measureExtractionVariantSize } = await import('../ai-processor/extraction-variant-checks.js');
+  const problems = checkExtractionVariant(variant, env);
+  if (problems.length > 0) throw new Error(`extraction variant ${variant.id} refused before any call:\n${problems.join('\n')}`);
+  // The size line is for a variant someone chose; a default (production) run keeps its log exactly as before.
+  if (options.variant) log(formatExtractionVariantSizeReport(measureExtractionVariantSize(variant)));
 
   const recorded: RecordedRun[] = [];
   let promptHash = '';
@@ -183,6 +209,7 @@ export async function recordLive(posts: LoadedPost[], runs: number, apiKey: stri
           {
             maxCarouselImages: slides.length,
             ...(blurFaces ? { blurFacesBeforeAi: { isOwnerOptedIn: false, getRemainingTimeInMillis: () => Number.POSITIVE_INFINITY } } : {}),
+            variant,
           }
         );
         promptHash ||= hashPrompt(String(built.request.systemInstruction ?? ''), built.request.responseSchema);

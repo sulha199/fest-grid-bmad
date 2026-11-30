@@ -1,0 +1,29 @@
+{
+  "contents": [
+    {
+      "text": "Account Name Metadata: \"test_username\"\nPost Content:\n\"Test festival caption\""
+    },
+    {
+      "inlineData": {
+        "mimeType": "image/jpeg",
+        "data": "Ymx1cnJlZChmYWtlLWJ5dGVzLW9mLWZha2UtY292ZXIuanBnKQ=="
+      }
+    },
+    {
+      "inlineData": {
+        "mimeType": "image/jpeg",
+        "data": "Ymx1cnJlZChmYWtlLWJ5dGVzLW9mLWZha2Utc2xpZGUtMS5qcGcp"
+      }
+    },
+    {
+      "inlineData": {
+        "mimeType": "image/jpeg",
+        "data": "Ymx1cnJlZChmYWtlLWJ5dGVzLW9mLWZha2Utc2xpZGUtMi5qcGcp"
+      }
+    }
+  ],
+  "systemInstruction": "@instruction-default.txt",
+  "responseSchema": "@response-schema.json",
+  "responseMimeType": "application/json",
+  "maxOutputTokens": 8192
+}
