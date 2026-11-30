@@ -41,6 +41,7 @@ import { assertNotParentSession, childProcessEnv } from "./child-env.js";
 import { appendUsageRecord, formatUsageLine, ritualSucceeded, type UsageSource } from "./usage.js";
 import { guardHook } from "./guard.js";
 import { withDecisions } from "./decisions.js";
+import { defaultPermissionMode, withChildNotes } from "./child-defaults.js";
 
 interface Args {
   prompt: string;
@@ -91,7 +92,8 @@ function parseArgs(argv: string[]): Args {
   const effort = (get("--effort") as ClaudeEffort | undefined) ?? skillConfig?.effort;
   const resume = get("--resume");
   const resumeLabel = get("--resume-label");
-  const permissionMode = (get("--permission-mode") ?? "auto") as (typeof PERMISSION_MODES)[number];
+  const name = skill ?? label ?? "";
+  const permissionMode = (get("--permission-mode") ?? defaultPermissionMode(name)) as (typeof PERMISSION_MODES)[number];
   if (!PERMISSION_MODES.includes(permissionMode)) {
     throw new Error(`--permission-mode must be one of ${PERMISSION_MODES.join(", ")}, got "${permissionMode}"`);
   }
@@ -107,7 +109,7 @@ function parseArgs(argv: string[]): Args {
     throw new Error("Pass either --resume <session-id> or --resume-label <label>, not both.");
   }
   return {
-    prompt: withDecisions(prompt, get("--decisions"), cwd),
+    prompt: withChildNotes(withDecisions(prompt, get("--decisions"), cwd), name, Boolean(resume || resumeLabel)),
     mailbox,
     label,
     cwd,
@@ -241,12 +243,21 @@ async function main() {
           console.log(`[run-ritual] warning: permission mode is "${message.permissionMode}", not "${args.permissionMode}"`);
         }
       }
+      // Calls refused without reaching the mailbox, subagents' included. Not a watch-log signal:
+      // the usage line's denials=N says whether there is anything to look up.
+      if (message.type === "system" && message.subtype === "permission_denied") {
+        console.log(
+          `[run-ritual] denied tool=${message.tool_name} agent=${message.agent_id ?? "main"} ` +
+            `type=${message.decision_reason_type ?? "?"} reason=${(message.decision_reason ?? message.message).replace(/\s+/g, " ").slice(0, 300)}`,
+        );
+      }
       if (message.type === "result") {
         sessionId = message.session_id;
         lastResult = message;
         exitedCleanly = ritualSucceeded(message);
         // Kept even on an error result: it carries the reason, e.g. the usage-limit reset time.
-        if (message.subtype === "success") finalText = message.result;
+        // With background subagents there are several results and the last one can be empty.
+        if (message.subtype === "success" && message.result.trim()) finalText = message.result;
         if (!exitedCleanly) {
           console.error(`[run-ritual] result subtype: ${message.subtype} is_error=${message.is_error}`);
         }

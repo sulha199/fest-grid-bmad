@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DEFAULT_SIGNAL, EXIT_MARKER, logPaths, safeLabel, splitComplete } from "./detached.js";
+import { DEFAULT_SIGNAL, EXIT_MARKER, isHeartbeat, logPaths, safeLabel, splitComplete } from "./detached.js";
 
 describe("DEFAULT_SIGNAL", () => {
   it("wakes on mailbox requests, results, usage and failures", () => {
@@ -29,6 +29,14 @@ describe("DEFAULT_SIGNAL", () => {
     ]) {
       assert.equal(DEFAULT_SIGNAL.test(line), false, line);
     }
+  });
+});
+
+describe("isHeartbeat", () => {
+  it("drops run-check's progress lines but not its verdicts", () => {
+    assert.ok(isHeartbeat("[run-check:test] still running (60s elapsed) -- last output: Tasks: 1 FAILED"));
+    assert.equal(isHeartbeat("[run-check:test] finished in 60s, exit code 1"), false);
+    assert.equal(isHeartbeat("[run-check:build] running \"pnpm build\""), false);
   });
 });
 

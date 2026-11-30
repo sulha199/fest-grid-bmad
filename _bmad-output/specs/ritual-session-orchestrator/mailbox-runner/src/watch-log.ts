@@ -14,7 +14,7 @@
  */
 
 import { open, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { DEFAULT_SIGNAL, EXIT_MARKER, isAlive, logPaths, splitComplete } from "./detached.js";
+import { DEFAULT_SIGNAL, EXIT_MARKER, isAlive, isHeartbeat, logPaths, splitComplete } from "./detached.js";
 
 function parseArgs(argv: string[]) {
   const get = (name: string): string | undefined => {
@@ -74,7 +74,7 @@ async function main() {
         carry = rest;
         for (const line of lines) {
           const exit = EXIT_MARKER.exec(line);
-          if (exit || filter.test(line)) console.log(line);
+          if (exit || (filter.test(line) && !isHeartbeat(line))) console.log(line);
           if (exit) {
             await writeFile(paths.offset, String(offset), "utf-8");
             return;

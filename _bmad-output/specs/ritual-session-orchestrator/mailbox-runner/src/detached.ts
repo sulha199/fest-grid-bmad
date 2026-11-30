@@ -28,6 +28,14 @@ export const EXIT_MARKER = /^\[exit code (-?\d+)\]$/;
 export const DEFAULT_SIGNAL =
   /writing mailbox request|session ended|final result|\[run-act-with-checks\]|\[run-check|HALT|^\s*(Error|ERROR)\b|\[run-ritual\] (fatal|result subtype|usage|warning)|error TS[0-9]|Failed:|FAILED|Tasks:|\[exit code/;
 
+/**
+ * run-check's "still running" line, printed every 30 seconds. It matches DEFAULT_SIGNAL (and can
+ * quote a failing line of output), but waking on it costs the orchestrator turns for nothing.
+ */
+export function isHeartbeat(line: string): boolean {
+  return /^\[run-check[^\]]*\] still running\b/.test(line);
+}
+
 export function safeLabel(label: string): string {
   return label.replace(/[^a-zA-Z0-9._-]/g, "_");
 }

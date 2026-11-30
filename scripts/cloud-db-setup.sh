@@ -43,6 +43,13 @@ set -a
 set +a
 pnpm --filter @festgrid/database migrate
 
+# Some backend tests need seeded rows. The seed deletes every table first, so it runs only while
+# the local database has no users (a resumed session keeps its data). The flag is forced off so
+# the seed's own guard still refuses any database that is not local.
+if [ "$(su postgres -c "psql -d festgrid -tAc 'SELECT count(*) FROM users'")" = "0" ]; then
+  ALLOW_DESTRUCTIVE_SEED=false pnpm --filter @festgrid/database seed
+fi
+
 # Time-zone-dependent fixtures assume UTC (FIND-062)
 if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
   echo 'export TZ=UTC' >> "$CLAUDE_ENV_FILE"
