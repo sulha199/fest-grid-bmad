@@ -33,12 +33,14 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { query } from "@anthropic-ai/claude-agent-sdk";
+import { query, type PermissionMode } from "@anthropic-ai/claude-agent-sdk";
 import { ensureMailboxDirs, writePendingRequest, pollForAnswer, markResolved } from "./mailbox.js";
 import { getSkillConfig, knownSkills, setConfigOverride, activeConfigPath, type ClaudeEffort } from "./skill-config.js";
 import { loadDotEnv } from "./load-env.js";
 import { assertNotParentSession, childProcessEnv } from "./child-env.js";
 import { appendUsageRecord, formatUsageLine, ritualSucceeded, type UsageSource } from "./usage.js";
+import { guardHook } from "./guard.js";
+import { withDecisions } from "./decisions.js";
 
 interface Args {
   prompt: string;
@@ -49,7 +51,11 @@ interface Args {
   effort?: ClaudeEffort;
   resume?: string;
   resumeLabel?: string;
+  permissionMode: PermissionMode;
 }
+
+// No bypassPermissions or dontAsk here: neither relays anything to the mailbox.
+const PERMISSION_MODES = ["auto", "acceptEdits", "default"] as const;
 
 function parseArgs(argv: string[]): Args {
   const get = (flag: string): string | undefined => {
@@ -85,17 +91,32 @@ function parseArgs(argv: string[]): Args {
   const effort = (get("--effort") as ClaudeEffort | undefined) ?? skillConfig?.effort;
   const resume = get("--resume");
   const resumeLabel = get("--resume-label");
+  const permissionMode = (get("--permission-mode") ?? "auto") as (typeof PERMISSION_MODES)[number];
+  if (!PERMISSION_MODES.includes(permissionMode)) {
+    throw new Error(`--permission-mode must be one of ${PERMISSION_MODES.join(", ")}, got "${permissionMode}"`);
+  }
   if (!prompt || !mailbox || !label) {
     throw new Error(
       "Required: --mailbox <dir> --label <string> (or --skill <name> --story <id> to derive prompt/label), " +
         "[--cwd <path>] [--model <id>] [--effort <level>] " +
-        "[--resume <session-id> | --resume-label <label, looked up from <mailbox>/sessions/>]"
+        "[--resume <session-id> | --resume-label <label, looked up from <mailbox>/sessions/>] " +
+        "[--decisions <file>] [--permission-mode auto|acceptEdits|default]"
     );
   }
   if (resume && resumeLabel) {
     throw new Error("Pass either --resume <session-id> or --resume-label <label>, not both.");
   }
-  return { prompt, mailbox, label, cwd, model, effort, resume, resumeLabel };
+  return {
+    prompt: withDecisions(prompt, get("--decisions"), cwd),
+    mailbox,
+    label,
+    cwd,
+    model,
+    effort,
+    resume,
+    resumeLabel,
+    permissionMode,
+  };
 }
 
 function sessionFilePath(mailboxDir: string, label: string): string {
@@ -130,7 +151,7 @@ async function main() {
   // saved before the child does any work.
   const freshSessionId = resumeSessionId ? undefined : randomUUID();
 
-  console.log(`[run-ritual] label="${args.label}" model=${args.model ?? "(session default)"} effort=${args.effort ?? "(default)"} cwd=${args.cwd}`);
+  console.log(`[run-ritual] label="${args.label}" model=${args.model ?? "(session default)"} effort=${args.effort ?? "(default)"} permissionMode=${args.permissionMode} cwd=${args.cwd}`);
   // First line only: a long multi-line prompt echoed in full also trips any grep-based
   // watcher on words like "Error" that merely appear in the prompt's own context text.
   const promptLines = args.prompt.split("\n");
@@ -167,7 +188,10 @@ async function main() {
         ...(args.model ? { model: args.model } : {}),
         ...(args.effort ? { effort: args.effort } : {}),
         ...(resumeSessionId ? { resume: resumeSessionId } : { sessionId: freshSessionId }),
-        permissionMode: "acceptEdits",
+        // "auto": a classifier approves routine calls, so only what it cannot settle, questions,
+        // and the guarded commands (guard.ts) reach the mailbox.
+        permissionMode: args.permissionMode,
+        hooks: { PreToolUse: [{ hooks: [guardHook] }] },
         canUseTool: async (toolName, input) => {
           const requestId = randomUUID();
           const isQuestion = toolName === "AskUserQuestion";
@@ -212,6 +236,10 @@ async function main() {
           throw new Error(`The child's init message reports session ${sessionId}, expected ${expected}; refusing to save a mismatched id.`);
         }
         if (!freshSessionId) console.log(`[run-ritual] session_id=${sessionId} (resumed)`);
+        // A model or account that cannot use "auto" would leave every command to be relayed.
+        if (message.permissionMode !== args.permissionMode) {
+          console.log(`[run-ritual] warning: permission mode is "${message.permissionMode}", not "${args.permissionMode}"`);
+        }
       }
       if (message.type === "result") {
         sessionId = message.session_id;

@@ -26,7 +26,7 @@ export const EXIT_MARKER = /^\[exit code (-?\d+)\]$/;
  * (two where a stop hook follows every turn) and tells it nothing.
  */
 export const DEFAULT_SIGNAL =
-  /writing mailbox request|session ended|final result|\[run-act-with-checks\]|\[run-check|HALT|^\s*(Error|ERROR)\b|\[run-ritual\] (fatal|result subtype|usage)|error TS[0-9]|Failed:|FAILED|Tasks:|\[exit code/;
+  /writing mailbox request|session ended|final result|\[run-act-with-checks\]|\[run-check|HALT|^\s*(Error|ERROR)\b|\[run-ritual\] (fatal|result subtype|usage|warning)|error TS[0-9]|Failed:|FAILED|Tasks:|\[exit code/;
 
 export function safeLabel(label: string): string {
   return label.replace(/[^a-zA-Z0-9._-]/g, "_");

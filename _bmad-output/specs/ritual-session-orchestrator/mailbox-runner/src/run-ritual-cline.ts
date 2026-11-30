@@ -170,6 +170,7 @@ import type { CoreSessionEvent, AgentToolContext } from "@cline/core";
 import { ensureMailboxDirs, writePendingRequest, pollForAnswer, markResolved } from "./mailbox.js";
 import { getSkillConfig, knownSkills, setConfigOverride, activeConfigPath, type ReasoningEffort } from "./skill-config.js";
 import { loadDotEnv } from "./load-env.js";
+import { withDecisions } from "./decisions.js";
 
 interface Args {
   prompt: string;
@@ -214,7 +215,8 @@ function parseArgs(argv: string[]): Args {
     throw new Error(`--skill "${skill}" is configured for runtime "${skillConfig.runtime}" in ${activeConfigPath()}, not "cline" -- use run-ritual.ts instead (or dispatch-ritual.ts, which reads this automatically).`);
   }
 
-  const prompt = get("--prompt") ?? (skill && story ? `/${skill} ${story}` : undefined);
+  const basePrompt = get("--prompt") ?? (skill && story ? `/${skill} ${story}` : undefined);
+  const prompt = basePrompt && withDecisions(basePrompt, get("--decisions"), get("--cwd") ?? process.cwd());
   const mailbox = get("--mailbox");
   const label = get("--label") ?? (skill && story ? `${story}/${skill}` : undefined);
   const cwd = get("--cwd") ?? process.cwd();
