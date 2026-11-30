@@ -9,10 +9,12 @@
  *
  * Files, all under <mailbox>/logs/ and keyed by the sanitized label:
  *   <label>.log      combined stdout+stderr of the child, ending with "[exit code N]"
+ *   <label>.runN.log earlier runs under the same label, oldest first
  *   <label>.pid      pid of the child's process group leader
  *   <label>.offset   byte offset the watcher has already delivered
  */
 
+import { rename, stat } from "node:fs/promises";
 import path from "node:path";
 
 /** The line the wrapper appends when the child exits; the watcher stops on it. */
@@ -56,6 +58,30 @@ export function logPaths(mailboxDir: string, label: string): LogPaths {
     pid: path.join(dir, `${safe}.pid`),
     offset: path.join(dir, `${safe}.offset`),
   };
+}
+
+const exists = (file: string): Promise<boolean> =>
+  stat(file).then(
+    () => true,
+    (err: NodeJS.ErrnoException) => {
+      if (err.code === "ENOENT") return false;
+      throw err;
+    },
+  );
+
+/**
+ * Moves an earlier run's log aside, so a resume or re-dispatch under the same label does not erase
+ * its usage and denial lines. The current log stays one run long, which is what the watcher expects.
+ * Returns the archive path, or undefined when there was no earlier log.
+ */
+export async function archivePreviousLog(paths: LogPaths): Promise<string | undefined> {
+  if (!(await exists(paths.log))) return undefined;
+  const stem = paths.log.replace(/\.log$/, "");
+  let run = 1;
+  while (await exists(`${stem}.run${run}.log`)) run++;
+  const archive = `${stem}.run${run}.log`;
+  await rename(paths.log, archive);
+  return archive;
 }
 
 /** True when a process with this pid is alive (signal 0 only probes). */

@@ -7,7 +7,8 @@
  * Everything after `--` is the command, run verbatim (no shell parsing, so prompts with quotes
  * and newlines pass through untouched). The child gets its own session (detached) so neither the
  * caller's exit nor a Monitor expiring takes it down. Its combined output goes to
- * <mailbox>/logs/<label>.log, ending with an "[exit code N]" line.
+ * <mailbox>/logs/<label>.log, ending with an "[exit code N]" line. An earlier run's log under the
+ * same label is kept as <label>.runN.log.
  *
  * Refuses to start a second child under a label whose first is still alive, so a re-issued
  * launch cannot double-dispatch a story. Watch it with watch-log.ts.
@@ -17,7 +18,7 @@ import { spawn } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { isAlive, logPaths } from "./detached.js";
+import { archivePreviousLog, isAlive, logPaths } from "./detached.js";
 
 function parseArgs(argv: string[]): { mailbox: string; label: string; cwd: string; command: string[] } {
   const sep = argv.indexOf("--");
@@ -51,8 +52,9 @@ async function main() {
     return;
   }
 
-  // A fresh launch starts a fresh log and a fresh watch position.
+  // A fresh launch starts a fresh log and a fresh watch position; an earlier run's log is kept.
   await rm(paths.offset, { force: true });
+  const archived = await archivePreviousLog(paths);
   const out = openSync(paths.log, "w");
 
   // The wrapper records the child's real exit status in the log, which is what the watcher stops on.
@@ -71,6 +73,7 @@ async function main() {
   await writeFile(paths.pid, String(child.pid), "utf-8");
   console.log(`[launch-detached] started "${label}" pid=${child.pid}`);
   console.log(`[launch-detached] log: ${paths.log}`);
+  if (archived) console.log(`[launch-detached] earlier log kept: ${archived}`);
   console.log(`[launch-detached] watch: tsx src/watch-log.ts --mailbox ${mailbox} --label "${label}"`);
 }
 

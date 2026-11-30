@@ -41,6 +41,9 @@ fi
 set -a
 . ./.env
 set +a
+# The schema imports runtime values from @festgrid/domain, which resolves to its dist/ output.
+# A fresh container has none, and the seed below fails without it.
+pnpm --filter @festgrid/domain build
 pnpm --filter @festgrid/database migrate
 
 # Some backend tests need seeded rows. The seed deletes every table first, so it runs only while
