@@ -1,5 +1,6 @@
 [workflow]
 persistent_facts = [
+  "`_bmad-output/project-context.md` is only the core and the index of the project rules. The area rule files in `_bmad-output/project-rules/` (backend-database.md, security.md, frontend-ui.md, testing.md) hold the rest of its Critical Implementation Rules, and the index in the core says which ones to read for the paths in scope. Read the area files for every path in scope as mandatory reading; a story that spans areas reads all of them. Read them before coding, not only the core.",
   "file:{project-root}/_bmad-output/planning-artifacts/story-content-structure.md",
   "Treat story-content-structure.md as the implementation contract for upcoming stories.",
   "When a story is materially non-compliant with the canonical structure, pause and instruct running bmad-create-story validate before continuing implementation.",

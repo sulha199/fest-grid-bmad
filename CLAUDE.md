@@ -3,7 +3,7 @@
 ## 1. Directory Structure Awareness
 - **`_bmad/`**: Core BMad directory containing agents, workflows, tasks, and system configurations. Read definitions from here when invoked.
 - **`_bmad-output/`**: The strictly designated location for all generated planning, architecture, epics, stories, and sprint artifacts.
-- **`_bmad-output/project-context.md`**: Global project rules (tech stack, conventions). MUST read, check, and adhere to this file whenever generating code, technical documents, or performing updates.
+- **`_bmad-output/project-context.md`**: Core of the project rules and the index to the area files (tech stack, conventions). The area files in `_bmad-output/project-rules/` (backend-database, security, frontend-ui, testing) hold the rest of the rules: MUST also read the ones the index lists for the paths in scope (a story that spans areas reads all of them). MUST read, check, and adhere to this file whenever generating code, technical documents, or performing updates.
 - **`_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`**: Active Product Requirement Document (PRD). MUST check and adhere to the sections relevant to the task whenever modifying, updating, or implementing application code. It is about 200 KB: grep for the feature or FR number and read only those sections, not the whole file.
 
 ## 2. Handling `bmad-*` Skill Commands
@@ -16,7 +16,7 @@ When the user enters a `bmad-*` command (e.g., `bmad-agent-architect`, `bmad-arc
 - **Planning Isolation**: Do NOT modify main application source code during planning phases (`bmad-prd`, `bmad-architecture`, `bmad-create-epics-and-stories`). Output must go to `_bmad-output/`.
 - **Sprint & Story Tracking**: During implementation (`bmad-dev-story`), only update story files and `_bmad-output/implementation-artifacts/sprint-status.yaml` as directed by the workflow.
 - **Mandatory References**: For any updates, code edits, or implementation tasks, the active agent/skill MUST explicitly read and reference:
-  1. `_bmad-output/project-context.md` (for tech stack, conventions, and design tokens)
+  1. `_bmad-output/project-context.md` (core and index: tech stack, conventions) plus the area files in `_bmad-output/project-rules/` that its index lists for the paths in scope (design tokens and UI rules are in `frontend-ui.md`)
   2. `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (for features, constraints, and business logic): the relevant sections only, found by grep. Tooling-only changes (orchestrator, BMad configuration, scripts that no feature depends on) do not need it.
 - **Planned Epics 11 and 12**: before touching extraction, schedules, the list query, the event card, registration, outbound links or geocoding, read the block 'Planned changes in flight: Epic 11 and Epic 12 (CC-261124-vjh)' in `_bmad-output/project-context.md`.
 - **Fresh Chat Reminder**: If you notice the chat history contains remnants of a previous, unrelated workflow, remind the user to open a fresh chat for better LLM context hygiene.
