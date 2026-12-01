@@ -24,7 +24,7 @@ Given after the first readiness run. Applied to the report, `epics.md` and `spri
 - Q2: Story 0.57 stays in Epic 0. A missing or wrong proxy secret puts all browser visitors in the proxy's IP bucket, so it must be logged and alerted.
 - Q3: a lettered story 12.4a for the moderator page; it does not block 12.5.
 - Q4: do not exempt `contactInfo` entirely. Official office numbers stay; a number detected as a registration phone is removed from it (FR133).
-- Q5: a domain rule in code in 12.1, recorded as an AC change to "caption links". A `wa.me` link carries a phone number: never stored as type `LINK`.
+- Q5: a domain rule in code in 12.1, recorded as an AC change to "caption links". The rule applies to every link in `events.links`, which holds caption and image links (prompt rule 5b): a link whose URL is in the caption is source CAPTION, otherwise IMAGE with low_confidence. A `wa.me` link carries a phone number: never stored as type `LINK`.
 - Q6: no change to Story 4.10's three-state rule. The dialog fix is: links disabled until the gated read succeeds, then remount; tests for paths (a) and (b).
 - 12.4 checks whether a `next.config` rewrite to the API can carry the Story 0.57 proxy secret; if not, 12.10's per-IP budget on `/go/` does not see the visitor's IP.
-- The web half of 12.1 (`reextract.graphql` and the preview UI) is lettered story 12.1a, so 12.1 is API only.
+- The web half of 12.1 (`reextract.graphql` and the preview UI) is lettered story 12.1a, so 12.1 is API only. "API only" means no `.graphql` document and no UI file under `apps/web` changes; the regenerated, committed `apps/web/src/generated/graphql.ts` is allowed.

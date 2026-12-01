@@ -61,7 +61,7 @@ Rule for every Epic 12 story:
 
 | Story | Changes schema and web queries? | Split |
 |---|---|---|
-| 12.1 | schema, and the preview field | **API only** (owner answer, 2026-12-01): table, write path, `ReextractionPreviewEvent.registrationOptions`, with `QR` in the `source` enum from the start. The web half (`reextract.graphql` and the preview UI) is the new lettered Story 12.1a, in a later pull request after 12.1's `deploy-infrastructure` job is green. The 12.1 pull request holds no `apps/web` change. |
+| 12.1 | schema, and the preview field | **API only** (owner answer, 2026-12-01): table, write path, `ReextractionPreviewEvent.registrationOptions`, with `QR` in the `source` enum from the start. The web half (`reextract.graphql` and the preview UI) is the new lettered Story 12.1a, in a later pull request after 12.1's `deploy-infrastructure` job is green. The 12.1 pull request changes no `.graphql` document and no UI file under `apps/web`; the only `apps/web` file it may change is the regenerated, committed `apps/web/src/generated/graphql.ts`. |
 | 12.3 | schema only | API only. Its first web reader ships with 12.5, after 12.3 is deployed. |
 | 12.4 | yes, including a removal | see G1-2 |
 | 12.5, 12.6 | web only | No split, as long as 12.3 and 12.4-A are deployed. 12.5 also stops selecting the dead `Schedule.ticketUrl` and `registrationUrl` (`queries.graphql:154-155`). They have no column and no resolver, so they are always null. Removing them from the schema is a later API-only pull request, or they stay. |
@@ -190,7 +190,7 @@ So:
 - **12.1:** code sets `source` and `low_confidence`. A link whose URL appears in the caption text is `CAPTION`; otherwise it is `IMAGE`, with `low_confidence = true`. This is the same code-side rule 11.8 uses for tiers, and needs no prompt change. Until 12.4 adds `isAllowedDestination`, 12.1 validates on write with `sanitizeEventLinks`.
 - **12.8:** detects phones and `wa.me` links in the caption text only.
 - **Reading a phone or a `wa.me` link from the image needs a prompt or schema change, so it is blocked on 11.2.** Not scheduled earlier.
-- Which caption links become registration options, as opposed to plain event links, is not something the model marks. Owner answer Q5: one domain rule in code in 12.1 (form and ticketing hosts, label cues). This changes 12.1's AC "caption links" (applied in `epics.md`). A `wa.me` link carries a phone number, so it is never stored as type `LINK`; it is detected by 12.8 and stored only as a phone option.
+- Which caption links become registration options, as opposed to plain event links, is not something the model marks. Owner answer Q5: one domain rule in code in 12.1 (form and ticketing hosts, label cues), applied to every link in `events.links`, which holds caption links and image links (prompt rule 5b); the source is set as above: `CAPTION` when the URL appears in the caption text, otherwise `IMAGE` with `low_confidence`. This changes 12.1's AC "caption links" (applied in `epics.md`). A `wa.me` link carries a phone number, so it is never stored as type `LINK`; it is detected by 12.8 and stored only as a phone option.
 
 ### G1-8. Merge, undo and delete (AD-30 Rule 9, AD-8)
 
