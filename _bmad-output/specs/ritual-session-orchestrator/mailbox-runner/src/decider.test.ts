@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { citationHolds, deciderPrompt, parseDecisionLine, resolveDecision, type DecideRequest } from "./decider.js";
+import { citationHolds, deciderPrompt, markdownHeadings, parseDecisionLine, resolveDecision, type DecideRequest } from "./decider.js";
 
 const gate: DecideRequest = { kind: "gate", story: "1.1", title: "First thing", storyFile: "a/1-1.md" };
 const rq: DecideRequest = {
@@ -22,7 +22,11 @@ const rq: DecideRequest = {
 async function repo() {
   const root = await mkdtemp(path.join(tmpdir(), "dec-"));
   await mkdir(path.join(root, "docs"));
-  await writeFile(path.join(root, "docs", "rules.md"), "# Rules\n\n## Review findings\n\nFix all HIGH.\n", "utf-8");
+  await writeFile(
+    path.join(root, "docs", "rules.md"),
+    "# Rules\n\n## Review findings (2026-11-30)\n\nFix all HIGH. Escalation policy applies here.\n\n- Escalation policy item\n\n```\n# Hidden heading in code\n```\n",
+    "utf-8",
+  );
   return { root, done: () => rm(root, { recursive: true, force: true }) };
 }
 
@@ -54,7 +58,7 @@ describe("citationHolds", () => {
   it("accepts an existing file with the heading, case-insensitively", async () => {
     const r = await repo();
     try {
-      assert.equal(await citationHolds("docs/rules.md#review findings", r.root), true);
+      assert.equal(await citationHolds("docs/rules.md#review findings", r.root), true, "a long citation may be the start of a heading");
       assert.equal(await citationHolds("docs/rules.md#Nope", r.root), false);
       assert.equal(await citationHolds("docs/missing.md#Rules", r.root), false);
       assert.equal(await citationHolds("docs/rules.md", r.root), false, "a file alone is not a citation");
@@ -64,6 +68,34 @@ describe("citationHolds", () => {
     } finally {
       await r.done();
     }
+  });
+});
+
+describe("citationHolds needs a heading line", () => {
+  it("rejects text that is on a line but is not a Markdown heading", async () => {
+    const r = await repo();
+    try {
+      assert.equal(await citationHolds("docs/rules.md#Fix all HIGH", r.root), false, "paragraph text");
+      assert.equal(await citationHolds("docs/rules.md#Escalation policy item", r.root), false, "list item");
+      assert.equal(await citationHolds("docs/rules.md#Hidden heading in code", r.root), false, "inside a code fence");
+      assert.equal(await citationHolds("docs/rules.md#Escalation policy", r.root), false, "words of a paragraph");
+    } finally {
+      await r.done();
+    }
+  });
+  it("rejects a heading that is too short, or only a short prefix of a longer one", async () => {
+    const r = await repo();
+    try {
+      assert.equal(await citationHolds("docs/rules.md#Rul", r.root), false, "under 4 characters");
+      assert.equal(await citationHolds("docs/rules.md#Review", r.root), false, "a short prefix is not the heading");
+      assert.equal(await citationHolds("docs/rules.md#Rules", r.root), true, "an exact short heading is fine");
+      assert.equal(await citationHolds("docs/rules.md## Rules", r.root), true, "the hashes of the citation are ignored");
+    } finally {
+      await r.done();
+    }
+  });
+  it("markdownHeadings lists headings only, closing hashes removed", () => {
+    assert.deepEqual(markdownHeadings("# A title #\ntext # not\n  ## Indented?\n###### Deep\n#nospace\n"), ["a title", "deep"]);
   });
 });
 

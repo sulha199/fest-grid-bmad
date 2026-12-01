@@ -69,19 +69,42 @@ export function parseDecisionLine(text: string): unknown | undefined {
 
 const escalate = (reason: string): Decision => ({ kind: "escalate", reason: reason.replace(/\s+/g, " ").slice(0, 400) });
 
-/** `file#heading` -> true when the file is inside the repo and a line of it holds the heading text. */
+/** Shortest heading text accepted as a citation, and shortest for a prefix match. */
+export const MIN_HEADING = 4;
+export const MIN_PREFIX_HEADING = 8;
+
+const norm = (t: string) => t.replace(/[`*_]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** The text of every Markdown heading line (`#` to `######`), outside code fences. */
+export function markdownHeadings(text: string): string[] {
+  const out: string[] = [];
+  let fenced = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    const m = !fenced && /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
+    if (m && m[1]) out.push(norm(m[1]));
+  }
+  return out;
+}
+
+/**
+ * `file#heading` -> true when the file is inside the repo and one of its Markdown heading lines is
+ * that text: equal to it, or starting with it when the citation is long enough (8 characters) not to
+ * match by accident. The same words in a paragraph, a list item or a code block do not count.
+ */
 export async function citationHolds(source: unknown, repoRoot: string): Promise<boolean> {
   if (typeof source !== "string") return false;
   const hash = source.indexOf("#");
   if (hash <= 0) return false;
   const file = source.slice(0, hash).trim();
-  const heading = source.slice(hash + 1).trim().toLowerCase();
-  if (!file || !heading) return false;
+  const heading = norm(source.slice(hash + 1).replace(/^#+\s*/, ""));
+  if (!file || heading.length < MIN_HEADING) return false;
   const resolved = path.resolve(repoRoot, file);
   const rel = path.relative(repoRoot, resolved);
   if (rel.startsWith("..") || path.isAbsolute(rel)) return false;
   const text = await readFile(resolved, "utf-8").catch(() => undefined);
-  return text !== undefined && text.split(/\r?\n/).some((l) => l.toLowerCase().includes(heading));
+  if (text === undefined) return false;
+  return markdownHeadings(text).some((h) => h === heading || (heading.length >= MIN_PREFIX_HEADING && h.startsWith(heading)));
 }
 
 export async function resolveDecision(raw: unknown, r: DecideRequest, repoRoot: string): Promise<Decision> {
