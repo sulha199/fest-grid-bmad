@@ -201,3 +201,27 @@ that basis. If it does not, one typed line per session is needed.
 
 A decision with no citable source, a change to an AC, scope or architecture, deleting or rewriting
 production data, and any review layer that did not run or did not read its rules.
+
+## Token baseline and how to measure
+
+Total tokens = input + cache_write + cache_read + output, from `usage-summary.ts`. The raw lines are in
+the `DONE:` commit messages on `master`.
+
+| Story (before the pipeline) | Children | Orchestrator | Orchestrator ÷ children |
+|---|---|---|---|
+| 11.3 "Add stage, display flag, display dates, fact, highlight, core-name and tier columns" (`403aa01c`) | 13.3M, $4.15 | 25.0M, 118 requests, average context 211k | 1.9 |
+| 11.5 "Port title rule v2 with its three fixes to the domain package", with its review follow-up (`1ab7dc43`) | 7.6M, $2.85 | 15.8M, 97 requests, average context 162k | 2.1 |
+| 11.1 "Add a prompt seam to the extraction request builder" (`34702a77`) | 22.7M, $6.82 | not measured | - |
+
+The 11.1 commit prints a total of $10.43: it counts resumed sessions twice; $6.82 is right.
+
+Rules for a comparison:
+
+- Compare the ratio, not absolute figures: stories differ in size.
+- **Overhead = orchestrator + every decider child.** Children = create, dev, review and fix children only.
+  Target: overhead ÷ children below 1.
+- Run the trial in a fresh session that does nothing else: the orchestrator figure covers the whole session.
+- Report relayed questions, delegated answers, escalations, resumes and stop-hook interruptions with it.
+- Children figures are a lower bound when a killed child was resumed.
+- Review children now read the area rule files (about 8% more in one test), and the 11.3 orchestrator
+  figure also includes the writing of a measurement report.
