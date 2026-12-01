@@ -379,6 +379,28 @@ describe("--resume", () => {
 
 const SRC_OK = { kind: "approve", source: "docs/rules.md#Rules" } as const;
 
+describe("setup before the first dev", () => {
+  it("runs once per run, before dev and not before create", async () => {
+    const { w, deps } = world({ "1.1": "backlog", "1.2": "backlog" });
+    w.gateAnswers = [{ kind: "approve", by: "owner" }, { kind: "approve", by: "owner" }];
+    const order: string[] = [];
+    deps.beforeDev = async () => (order.push(`setup@${w.specs.length}`), "done");
+    await runPipeline({ ...OPTS, stories: ["1.1", "1.2"] }, deps);
+    assert.deepEqual(order, ["setup@1"], "after create of the first story, once");
+    assert.ok(w.logs.includes("STEP setup: done"));
+  });
+  it("stops the pipeline when setup fails", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" }, { decisions: DECISIONS.replace("- Use A.", "- Pre-Coding Approval Gate: approved.") });
+    const { Stop } = await import("./pipeline-core.js");
+    deps.beforeDev = async () => {
+      throw new Stop("setup failed: no postgres");
+    };
+    const out = await runPipeline(OPTS, deps);
+    assert.match(out.reason!, /no postgres/);
+    assert.equal(w.specs.length, 0);
+  });
+});
+
 describe("the decider", () => {
   it("approves the gate with a source, and the approval is recorded as a delegate's", async () => {
     const { w, deps } = world({ "1.1": "ready-for-dev" });

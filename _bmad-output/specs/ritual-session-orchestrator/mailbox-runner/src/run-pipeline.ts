@@ -24,7 +24,7 @@ import { logPaths, EXIT_MARKER, isAlive, safeLabel } from "./detached.js";
 import { updateFile, writeExtract } from "./decisions-context.js";
 import { ensureMailboxDirs, markResolved, pollForAnswer, writePendingRequest, type MailboxAnswer, type PendingRequest } from "./mailbox.js";
 import { mergeStep, realGh, repoFromRemote } from "./merge.js";
-import { runPipeline, SKILL, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type StoryInfo } from "./pipeline-core.js";
+import { runPipeline, SKILL, Stop, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type StoryInfo } from "./pipeline-core.js";
 
 const exec = promisify(execFile);
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -42,7 +42,7 @@ export function parseArgs(argv: string[]) {
   if (!batch || !stories?.length || !cwd) {
     throw new Error(
       "Required: --batch <name> --stories a,b --cwd <repo-root> [--mailbox <dir>] [--config <preset>] [--decisions <file>] " +
-        '[--implementation-artifacts <dir>] [--test-command "<cmd>"] [--check-timeout-ms N] [--resume] [--push] [--merge]',
+        '[--implementation-artifacts <dir>] [--test-command "<cmd>"] [--check-timeout-ms N] [--resume] [--push] [--merge] [--no-setup]',
     );
   }
   const root = path.resolve(cwd);
@@ -59,6 +59,7 @@ export function parseArgs(argv: string[]) {
     resume: argv.includes("--resume"),
     push: argv.includes("--push"),
     merge: argv.includes("--merge"),
+    setup: argv.includes("--no-setup") ? undefined : "scripts/cloud-db-setup.sh",
     pollMs: Number(get("--poll-ms") ?? 3000),
   };
 }
@@ -321,6 +322,16 @@ export function makeDeps(a: Args): Deps {
     runChild,
     askGate,
     decide,
+    beforeDev: async () => {
+      if (!a.setup || !existsSync(path.join(a.cwd, a.setup))) return "no setup script, skipped";
+      try {
+        await exec("bash", [a.setup], { cwd: a.cwd, maxBuffer: 64 * 1024 * 1024 });
+      } catch (e) {
+        const err = e as { stderr?: string; stdout?: string; message: string };
+        throw new Stop(`${a.setup} failed: ${(err.stderr || err.stdout || err.message).trim().split("\n").slice(-3).join(" ").slice(0, 300)}`);
+      }
+      return `${a.setup} done`;
+    },
     runCheck,
     decisions: a.decisions
       ? {

@@ -100,6 +100,8 @@ export interface Deps {
   runChild(spec: ChildSpec, hooks: ChildHooks): Promise<ChildResult>;
   /** `note` carries the decider's reason when it escalated. */
   askGate(story: string, info: StoryInfo, note?: string): Promise<GateAnswer>;
+  /** Runs once, before the first dev step of this run (cloud database setup); a throw stops the pipeline. */
+  beforeDev?(): Promise<string>;
   /** One-shot decider child; absent = everything goes to the owner. */
   decide?(r: DecideRequest): Promise<Decision>;
   runCheck(kind: "test" | "lint" | "build"): Promise<{ pass: boolean; summary: string }>;
@@ -155,6 +157,7 @@ const NEVER_STAGE = [/(^|\/)\.batch-snapshot-epic10-create-story\.json$/, /-oneo
 export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
   const finished: string[] = [];
   let skippedDone = false;
+  let setupDone = false;
   let state: PipelineState = {
     batch: opts.batch,
     stories: opts.stories,
@@ -347,6 +350,10 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
       }
       if (step === "dev") {
         info = await deps.readStory(story);
+        if (deps.beforeDev && !setupDone) {
+          setupDone = true;
+          deps.log(`STEP setup: ${await deps.beforeDev()}`);
+        }
         const b = await runChildStep(story, "dev", info, savedCurrent?.story === story && savedCurrent.step === "dev");
         await finishStep(story, "dev", info, b);
         step = "review";
