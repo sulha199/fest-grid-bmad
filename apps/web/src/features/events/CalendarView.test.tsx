@@ -137,6 +137,7 @@ const screen = {
 };
 
 const mockRouterPush = vi.fn();
+vi.mock('@/features/events/use-viewer-timezone', () => ({ useViewerTimezone: () => 'Asia/Jakarta' }));
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({
     push: mockRouterPush,

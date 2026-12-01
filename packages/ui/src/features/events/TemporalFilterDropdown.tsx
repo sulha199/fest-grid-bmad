@@ -35,10 +35,13 @@ export function TemporalFilterDropdown({ value, onChange, labels, className }: T
     { value: 'NEXT_7_DAYS', label: labels.next7Days },
     { value: 'TODAY', label: labels.today },
   ];
-  const selectedLabel = options.find((o) => o.value === radixValue)?.label ?? labels.anytime;
+  const known = options.some((o) => o.value === radixValue);
+  // An unlisted value (a legacy string through an untyped caller) reads, and is styled, as Anytime.
+  const effectiveValue = known ? radixValue : ANYTIME;
+  const selectedLabel = options.find((o) => o.value === effectiveValue)?.label ?? labels.anytime;
 
   const commit = (next: string) => {
-    if (next !== radixValue) onChange((next === ANYTIME ? null : next) as TemporalFilterValue);
+    if (next !== effectiveValue) onChange((next === ANYTIME ? null : next) as TemporalFilterValue);
     setOpen(false);
   };
 
@@ -46,7 +49,7 @@ export function TemporalFilterDropdown({ value, onChange, labels, className }: T
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
-          variant={value === null ? 'outline' : 'default'}
+          variant={effectiveValue === ANYTIME ? 'outline' : 'default'}
           className={cn('h-auto min-h-11 w-full justify-between gap-1.5 sm:w-auto', className)}
         >
           <span>{selectedLabel}</span>
@@ -64,10 +67,16 @@ export function TemporalFilterDropdown({ value, onChange, labels, className }: T
         }}
       >
         <RadioGroup
-          value={radixValue}
+          value={effectiveValue}
           aria-label={labels.groupLabel}
           onKeyDownCapture={(event) => {
             lastKeyRef.current = event.key;
+          }}
+          // An arrow press Radix does not turn into a click (a modifier arrow) must not swallow the
+          // next genuine click: a pointer press always clears the remembered key. (Not cleared on
+          // keyup: Radix's focus-click can land after it.)
+          onPointerDownCapture={() => {
+            lastKeyRef.current = null;
           }}
         >
           {options.map((option) => (

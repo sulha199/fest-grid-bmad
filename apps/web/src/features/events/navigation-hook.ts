@@ -6,6 +6,7 @@ import { useContextAwareListNavigation } from "@festgrid/ui"
 import { useSearchParams } from "next/navigation"
 import { useMemo } from "react"
 import { buildEventsQueryCondition } from "@festgrid/domain/events"
+import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
 
 const FAVORITES_PAGE_SIZE = 10;
 // Story 3.6x (AC5) -- same page size convention as the favorites branch; the Post Collection
@@ -15,6 +16,7 @@ const POST_PAGE_SIZE = 10;
 
 export function useListNavigationForEvent(currentEventId: string, isModal: boolean) {
   const searchParams = useSearchParams()
+  const timezone = useViewerTimezone()
   const [q] = useQueryState('q', parseAsString.withDefault(''))
   const [types] = useQueryState('types', parseAsArrayOf(parseAsString).withDefault([]))
   const [categories] = useQueryState('categories', parseAsArrayOf(parseAsString).withDefault([]))
@@ -58,12 +60,13 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
     hasNextPage,
     isFetchingNextPage
   } = useInfiniteQuery<GetEventsQuery, Error, InfiniteData<GetEventsQuery>, any[], number>({
-    queryKey: ['events', { q, types, categories }],
+    queryKey: ['events', { q, types, categories, timezone }],
     queryFn: async ({ pageParam }) => {
       return graphqlClient.request<GetEventsQuery>(GetEventsDocument, {
         limit: 10,
         offset: pageParam as number,
-        query: buildEventsQueryCondition({ search: q, types, categories }) as EventQueryConditionInput | undefined
+        query: buildEventsQueryCondition({ search: q, types, categories }) as EventQueryConditionInput | undefined,
+        timezone
       })
     },
     initialPageParam: 0,
@@ -101,6 +104,7 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
           operator: 'and',
           conditions: [{ field: 'id', operator: 'in', value: batchIds }],
         },
+        timezone,
       });
 
       const indexMap = new Map(batchIds.map((id, index) => [id, index]));
@@ -157,6 +161,7 @@ export function useListNavigationForEvent(currentEventId: string, isModal: boole
           operator: 'and',
           conditions: [{ field: 'id', operator: 'in', value: batchIds }],
         },
+        timezone,
       });
 
       const indexMap = new Map(batchIds.map((id, index) => [id, index]));

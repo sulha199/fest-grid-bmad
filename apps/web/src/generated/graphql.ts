@@ -2419,6 +2419,7 @@ export type GetEventsForCalendarQueryVariables = Exact<{
   offset?: number | null | undefined;
   perDayLimit?: number | null | undefined;
   query?: EventQueryConditionInput | null | undefined;
+  timezone?: string | null | undefined;
 }>;
 
 
@@ -2428,6 +2429,7 @@ export type GetEventsForMyCalendarQueryVariables = Exact<{
   limit?: number | null | undefined;
   offset?: number | null | undefined;
   query?: EventQueryConditionInput | null | undefined;
+  timezone?: string | null | undefined;
 }>;
 
 
@@ -2436,6 +2438,7 @@ export type GetEventsForMyCalendarQuery = { events: { hasMore: boolean, totalCou
 export type GetArchivedEventsQueryVariables = Exact<{
   limit?: number | null | undefined;
   offset?: number | null | undefined;
+  timezone?: string | null | undefined;
 }>;
 
 
@@ -4298,8 +4301,14 @@ export const useGetEventForIcsExportQuery = <
     )};
 
 export const GetEventsForCalendarDocument = new TypedDocumentString(`
-    query getEventsForCalendar($limit: Int, $offset: Int, $perDayLimit: Int, $query: EventQueryConditionInput) {
-  events(limit: $limit, offset: $offset, perDayLimit: $perDayLimit, query: $query) {
+    query getEventsForCalendar($limit: Int, $offset: Int, $perDayLimit: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(
+    limit: $limit
+    offset: $offset
+    perDayLimit: $perDayLimit
+    query: $query
+    timezone: $timezone
+  ) {
     items {
       id
       eventName
@@ -4357,8 +4366,8 @@ export const useGetEventsForCalendarQuery = <
     )};
 
 export const GetEventsForMyCalendarDocument = new TypedDocumentString(`
-    query getEventsForMyCalendar($limit: Int, $offset: Int, $query: EventQueryConditionInput) {
-  events(limit: $limit, offset: $offset, query: $query) {
+    query getEventsForMyCalendar($limit: Int, $offset: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(limit: $limit, offset: $offset, query: $query, timezone: $timezone) {
     items {
       id
       eventName
@@ -4417,8 +4426,13 @@ export const useGetEventsForMyCalendarQuery = <
     )};
 
 export const GetArchivedEventsDocument = new TypedDocumentString(`
-    query getArchivedEvents($limit: Int, $offset: Int) {
-  events(limit: $limit, offset: $offset, includeMyArchived: true) {
+    query getArchivedEvents($limit: Int, $offset: Int, $timezone: String) {
+  events(
+    limit: $limit
+    offset: $offset
+    includeMyArchived: true
+    timezone: $timezone
+  ) {
     items {
       id
       slug

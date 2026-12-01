@@ -5,7 +5,7 @@ import { cn } from "../../lib/utils"
 
 // Thin, unstyled structural wrapper around @radix-ui/react-radio-group, mirroring
 // tabs.tsx's own wrapper conventions in this repo (Story 0.i5d, Task 5): visual styling
-// stays in the consuming component (e.g. TemporalFilterToggle), not baked in here.
+// stays in the consuming component (e.g. TemporalFilterDropdown), not baked in here.
 const RadioGroup = React.forwardRef<
   React.ElementRef<typeof RadioGroupPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof RadioGroupPrimitive.Root>

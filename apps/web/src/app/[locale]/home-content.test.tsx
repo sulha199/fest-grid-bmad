@@ -209,6 +209,8 @@ afterEach(() => {
   }
 });
 
+let lastQueryClient: QueryClient | undefined;
+
 function renderWithProviders(locale: 'en' | 'id' = 'en') {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -223,6 +225,7 @@ function renderWithProviders(locale: 'en' | 'id' = 'en') {
 
   const messages = locale === 'id' ? idMessages : enMessages;
 
+  lastQueryClient = queryClient;
   return render(
     <NextIntlClientProvider locale={locale} messages={messages}>
       <QueryClientProvider client={queryClient}>
@@ -420,6 +423,16 @@ describe('HomeContent - Story 0.i5d (temporal filter)', () => {
     mockPosthogCapture.mockClear();
     await choose('Next 7 days', 'Anytime');
     expect(mockPosthogCapture).toHaveBeenCalledWith('temporal_filter_changed', { value: 'ALL' });
+  });
+
+  it('puts the viewer timezone in the list query key (Story 11.22, AC 15)', async () => {
+    renderWithProviders();
+    await waitFor(() => {
+      expect(mockRequestSpy).toHaveBeenCalled();
+    });
+    const sent = mockRequestSpy.mock.calls[0][1].timezone;
+    const keys = lastQueryClient!.getQueryCache().findAll({ queryKey: ['events'] }).map((q) => q.queryKey as any[]);
+    expect(keys[0][1].timezone).toBe(sent);
   });
 
   it('sends the viewer timezone as a variable and builds NEXT_7_DAYS from it (Story 11.22)', async () => {

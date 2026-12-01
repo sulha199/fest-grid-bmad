@@ -178,6 +178,23 @@ describe('keyboard: event list', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('time dropdown: Tab from an open popover moves focus to a real control and never strands it', async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <TemporalFilterDropdown value="NEXT_7_DAYS" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />
+        <button type="button">after</button>
+      </div>,
+    );
+    screen.getByRole('button', { name: 'Next 7 days' }).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('radiogroup');
+    await user.tab();
+    expect(document.body).not.toHaveFocus();
+    expect(document.activeElement).toBeInstanceOf(HTMLElement);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
   it('calendar range filter: Space and Enter toggle each pressed button', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

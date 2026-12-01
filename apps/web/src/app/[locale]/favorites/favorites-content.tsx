@@ -34,7 +34,7 @@ import { buildEventsQueryCondition, EventFilterInput, NearbyFilterInput, DayOfWe
 import type { FilterNode } from "@festgrid/domain/ai-event-filters"
 import { useAIFilter } from "@/features/events/use-ai-filter"
 import { useTemporalFilter } from "@/features/events/use-temporal-filter"
-import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
+import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone"
 import { useNearbyFilter } from "../use-nearby-filter"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 
@@ -171,13 +171,7 @@ export function FavoritesContent() {
   )
 
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter()
-  const timezone = useViewerTimezone()
-
-  const favoritesQuery = useMemo(
-    () =>
-      buildFavoritesQueryCondition(q, types, categories, aiFilter.activeFilter ?? undefined, resolvedNearby, temporalFilter, aiFilter.activeExpression ?? undefined, timezone),
-    [q, types, categories, aiFilter.activeFilter, resolvedNearby, temporalFilter, aiFilter.activeExpression, timezone]
-  )
+  const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
 
   // AC1: do not fetch any data if user is unauthenticated.
   useEffect(() => {
@@ -216,11 +210,12 @@ export function FavoritesContent() {
     queryKey: ["favoriteIds", { q, types, categories, filter: aiFilter.activeFilter, expression: aiFilter.activeExpression, nearby: resolvedNearby, temporalFilter, timezone }],
     queryFn: async () => {
       return graphqlClient.request<GetFavoritedEventIdsQuery>(GetFavoritedEventIdsDocument, {
-        query: favoritesQuery,
+        // Built per request, not memoized: `now` and `today` must be the clock of the fetch.
+        query: buildFavoritesQueryCondition(q, types, categories, aiFilter.activeFilter ?? undefined, resolvedNearby, temporalFilter, aiFilter.activeExpression ?? undefined, timezone),
         timezone,
       })
     },
-    enabled: !!session && !isLoading,
+    enabled: !!session && !isLoading && timezoneSettled,
     gcTime: 0,
   })
 

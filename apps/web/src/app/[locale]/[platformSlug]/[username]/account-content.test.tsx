@@ -161,7 +161,9 @@ const defaultProfile = {
 };
 
 describe('AccountContent', () => {
-  const renderWithProviders = (ui: React.ReactElement) => {
+  let lastQueryClient: QueryClient | undefined;
+
+const renderWithProviders = (ui: React.ReactElement) => {
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -170,6 +172,7 @@ describe('AccountContent', () => {
       },
     });
 
+    lastQueryClient = queryClient;
     return render(
       <NextIntlClientProvider locale="en" messages={enMessages}>
         <QueryClientProvider client={queryClient}>
@@ -203,6 +206,18 @@ describe('AccountContent', () => {
     await waitFor(() => {
       expect(screen.getByText('Account Event 1')).toBeInTheDocument();
     });
+  });
+
+  it('puts the viewer timezone in the list query key (Story 11.22, AC 15)', async () => {
+    renderWithProviders(
+      <AccountContent platformSlug="ig" profile={defaultProfile} />
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Account Event 1')).toBeInTheDocument();
+    });
+    const sent = mockRequestSpy.mock.calls.find((args: any) => args[1]?.timezone)![1].timezone;
+    const key = lastQueryClient!.getQueryCache().findAll({ queryKey: ['events', 'account'] })[0].queryKey as any[];
+    expect(key[2].timezone).toBe(sent);
   });
 
   it('sends the viewer timezone as a variable with the list request (Story 11.22)', async () => {

@@ -8,7 +8,7 @@ import { EventCategory, EventType } from "@festgrid/shared-types"
 import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
 import { useTemporalFilter } from "@/features/events/use-temporal-filter"
-import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
+import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone"
 import { useQueryState, parseAsString, parseAsArrayOf } from "nuqs"
 import { usePostHog } from "@festgrid/analytics"
 import { useRouter } from "@/i18n/navigation"
@@ -80,7 +80,7 @@ export function HomeContent() {
   // Story 11.22: the time dropdown's URL state, labels and analytics live in one hook shared
   // with feed, favorites and account (no private copy of `?temporal=` here).
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter()
-  const timezone = useViewerTimezone()
+  const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
   const queryClient = useQueryClient()
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false)
 
@@ -248,7 +248,9 @@ export function HomeContent() {
     staleTime: 30_000,
     getNextPageParam: (lastPage, allPages) => {
       return lastPage.events.hasMore ? allPages.length * 10 : undefined
-    }
+    },
+    // Wait for the viewer's stored zone: no request with the browser zone that is then repeated.
+    enabled: timezoneSettled,
   })
 
   const { sentinelRef } = useInfiniteScroll({

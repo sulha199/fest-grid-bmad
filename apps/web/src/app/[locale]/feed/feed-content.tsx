@@ -13,7 +13,7 @@ import { useRouter, Link } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
 import { useTemporalFilter } from "@/features/events/use-temporal-filter";
-import { useViewerTimezone } from "@/features/events/use-viewer-timezone";
+import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone";
 import { buildFeedQueryCondition } from "@festgrid/domain/events";
 import { FeedCalendarView } from "./FeedCalendarView";
 import { SubscriptionPicker } from "@festgrid/ui";
@@ -135,21 +135,7 @@ export function FeedContent() {
 
   const resolvedNearby = nearbyFilter.resolvedFilter;
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter();
-  const timezone = useViewerTimezone();
-
-  const queryCondition = useMemo(() => {
-    return buildFeedQueryCondition({
-      search: q,
-      types,
-      categories,
-      subscriptions: subscriptionsQuery,
-      nearby: resolvedNearby,
-      filter: aiFilter.activeExpression ? undefined : aiFilter.activeFilter ?? undefined,
-      expression: aiFilter.activeExpression ?? undefined,
-      temporalFilter,
-      timezone,
-    });
-  }, [q, types, categories, subscriptionsQuery, resolvedNearby, aiFilter.activeFilter, aiFilter.activeExpression, temporalFilter, timezone]);
+  const { timezone, settled: timezoneSettled } = useViewerTimezoneState();
 
   const prefersReducedMotion = usePrefersReducedMotion();
   const pagination = useListPaginationController({
@@ -175,7 +161,19 @@ export function FeedContent() {
       return graphqlClient.request<GetEventsQuery>(GetEventsDocument, {
         limit: 10,
         offset: pageParam as number,
-        query: queryCondition,
+        // Built per request, not memoized: `now` and `today` must be the clock of the fetch, so a tab
+        // left open past midnight does not page with yesterday's day.
+        query: buildFeedQueryCondition({
+          search: q,
+          types,
+          categories,
+          subscriptions: subscriptionsQuery,
+          nearby: resolvedNearby,
+          filter: aiFilter.activeExpression ? undefined : aiFilter.activeFilter ?? undefined,
+          expression: aiFilter.activeExpression ?? undefined,
+          temporalFilter,
+          timezone,
+        }),
         timezone,
       });
     },
@@ -186,7 +184,7 @@ export function FeedContent() {
     getNextPageParam: (lastPage, allPages) => {
       return lastPage.events.hasMore ? allPages.length * 10 : undefined;
     },
-    enabled: !!session && !isLoading,
+    enabled: !!session && !isLoading && timezoneSettled,
   });
 
   const { sentinelRef } = useInfiniteScroll({

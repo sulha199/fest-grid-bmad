@@ -433,8 +433,8 @@ onReset: () => {
 
 ### Time Filter Dropdown (Next 7 Days) [BUILT: Epic 11, Story 11.22, 2026-12-01]
 
-*Added 2026-11-27 by a headless `bmad-ux` update from `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` (backlog CC-261124-vjh, approved by the owner 2026-11-27), section 4.4. Not built: today's control is the Today /
-Upcoming / All toggle above, which Story 11.22 replaced on 2026-12-01 (`TemporalFilterDropdown`: a `Popover` with a core
+*Added 2026-11-27 by a headless `bmad-ux` update from `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` (backlog CC-261124-vjh, approved by the owner 2026-11-27), section 4.4. Built on 2026-12-01 by Story 11.22, which replaced the old Today /
+Upcoming / All toggle with `TemporalFilterDropdown` (a `Popover` with a core
 `RadioGroup`; arrow keys move focus, Enter, Space or a click select and close).*
 
 - A dropdown **Kapan saja | 7 hari ke depan | Hari ini** (EN **Anytime | Next 7 days | Today**) replaces the toggle on

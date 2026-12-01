@@ -27,6 +27,7 @@ import { usePostHog } from '@festgrid/analytics';
 import { NearbyFilterInput } from '@festgrid/domain/events';
 import { DayOfWeek as DomainDayOfWeek } from '@festgrid/domain/events';
 import { mapDaysOfWeekToDomain } from '@/lib/day-of-week-mapping';
+import { useViewerTimezone } from "@/features/events/use-viewer-timezone";
 
 // Falls back to the raw enum value if a translation key is missing, matching the same
 // pattern already established in home-content.tsx/feed-content.tsx/etc.
@@ -116,6 +117,7 @@ export function CalendarView({ q, types, categories, nearby, viewerCoord, nearby
     });
   }, [q, types, categories, weekStart, weekEnd, nearby]);
 
+  const timezone = useViewerTimezone();
   const { data, status: queryStatus, error: queryError } = useGetEventsForCalendarQuery(
     graphqlClient,
     {
@@ -124,10 +126,11 @@ export function CalendarView({ q, types, categories, nearby, viewerCoord, nearby
       // old `limit: 1000` is deliberately dropped rather than kept as a no-op.
       perDayLimit: CALENDAR_PER_DAY_LIMIT,
       query: queryCondition,
+      timezone,
     },
     {
       // Refetch when the query condition changes
-      queryKey: ['events', 'calendar', queryCondition],
+      queryKey: ['events', 'calendar', queryCondition, timezone],
     }
   );
 
@@ -194,12 +197,13 @@ export function CalendarView({ q, types, categories, nearby, viewerCoord, nearby
           nearby,
         });
         return {
-          queryKey: ['events', 'calendar-day', date, condition, pageIdx],
+          queryKey: ['events', 'calendar-day', date, condition, pageIdx, timezone],
           queryFn: () =>
             graphqlClient.request<GetEventsForCalendarQuery>(GetEventsForCalendarDocument, {
               offset: CALENDAR_PER_DAY_LIMIT + pageIdx * CALENDAR_DAY_PAGE_SIZE,
               limit: CALENDAR_DAY_PAGE_SIZE,
               query: condition as EventQueryConditionInput | undefined,
+              timezone,
             }),
         };
       })

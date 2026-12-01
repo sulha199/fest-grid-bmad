@@ -22,6 +22,7 @@ import { graphqlClient } from "@/lib/graphql-client"
 import { useRouter } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
+import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
 
 const PAGE_SIZE = 10
 
@@ -58,6 +59,7 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
     initialCursor: 0,
   })
 
+  const timezone = useViewerTimezone()
   const { data: idSnapshotData, status: idSnapshotStatus, error: idSnapshotError } = useGetRelatedEventIdsByPostQuery<GetRelatedEventIdsByPostQuery, Error>(
     graphqlClient,
     { postId },
@@ -99,6 +101,7 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
           operator: "and",
           conditions: [{ field: "id", operator: "in", value: batchIds }] as EventQueryConditionInput[],
         },
+        timezone,
       })
 
       const orderMap = new Map(batchIds.map((id, index) => [id, index]))

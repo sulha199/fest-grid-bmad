@@ -50,10 +50,10 @@ describe('useTemporalFilter (Story 11.22)', () => {
   it('a user change writes the value and fires temporal_filter_changed (null as ALL)', () => {
     const { result } = renderHook(() => useTemporalFilter());
     act(() => result.current.panelProps.onTemporalFilterChange('NEXT_7_DAYS'));
-    expect(setRaw).toHaveBeenLastCalledWith('NEXT_7_DAYS', { history: 'replace' });
+    expect(setRaw).toHaveBeenLastCalledWith('NEXT_7_DAYS');
     expect(capture).toHaveBeenLastCalledWith('temporal_filter_changed', { value: 'NEXT_7_DAYS' });
     act(() => result.current.panelProps.onTemporalFilterChange(null));
-    expect(setRaw).toHaveBeenLastCalledWith(null, { history: 'replace' });
+    expect(setRaw).toHaveBeenLastCalledWith(null);
     expect(capture).toHaveBeenLastCalledWith('temporal_filter_changed', { value: 'ALL' });
   });
 

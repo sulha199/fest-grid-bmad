@@ -13,7 +13,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
 import { useTemporalFilter } from "@/features/events/use-temporal-filter";
-import { useViewerTimezone } from "@/features/events/use-viewer-timezone";
+import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone";
 import { buildAccountEventsQueryCondition } from "@festgrid/domain/events";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { LoginContent } from "../../login/login-content";
@@ -125,18 +125,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
   );
 
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter();
-  const timezone = useViewerTimezone();
-
-  const queryCondition = useMemo(() => {
-    return buildAccountEventsQueryCondition({
-      search: q,
-      types,
-      categories,
-      profileId: profile.id,
-      temporalFilter,
-      timezone,
-    });
-  }, [q, types, categories, profile.id, temporalFilter, timezone]);
+  const { timezone, settled: timezoneSettled } = useViewerTimezoneState();
 
   const {
     data,
@@ -151,7 +140,15 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
       return graphqlClient.request<GetEventsQuery>(GetEventsDocument, {
         limit: 10,
         offset: pageParam as number,
-        query: queryCondition,
+        // Built per request, not memoized: `now` and `today` must be the clock of the fetch.
+        query: buildAccountEventsQueryCondition({
+          search: q,
+          types,
+          categories,
+          profileId: profile.id,
+          temporalFilter,
+          timezone,
+        }),
         timezone,
       });
     },
@@ -159,7 +156,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
     getNextPageParam: (lastPage, allPages) => {
       return lastPage.events.hasMore ? allPages.length * 10 : undefined;
     },
-    enabled: true,
+    enabled: timezoneSettled,
   });
 
   const { sentinelRef } = useInfiniteScroll({

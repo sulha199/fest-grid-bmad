@@ -35,7 +35,8 @@ export function useTemporalFilter() {
 
   const onTemporalFilterChange = useMemo(
     () => (value: TemporalFilterValue | null) => {
-      setRawTemporal(value, { history: "replace" })
+      // A user's own choice adds a history entry (Back undoes it); only the legacy-link rewrite replaces.
+      setRawTemporal(value)
       posthog.capture("temporal_filter_changed", { value: value ?? "ALL" })
     },
     [setRawTemporal, posthog]

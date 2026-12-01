@@ -114,4 +114,28 @@ describe('TemporalFilterDropdown', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
   });
+
+  it('a pointer press clears a remembered arrow key, so the next genuine click commits', () => {
+    const { trigger, onChange } = setup();
+    fireEvent.click(trigger);
+    const group = screen.getByRole('radiogroup');
+    // An arrow press Radix does not follow with a click (a modifier arrow) leaves the key remembered.
+    fireEvent.keyDown(group, { key: 'ArrowDown', altKey: true });
+    const today = screen.getByRole('radio', { name: 'Today' });
+    fireEvent.pointerDown(today);
+    fireEvent.click(today);
+    expect(onChange).toHaveBeenCalledWith('TODAY');
+  });
+
+  it('an unlisted value reads and is styled as Anytime', () => {
+    cleanup();
+    const onChange = vi.fn();
+    render(<TemporalFilterDropdown value={'UPCOMING' as unknown as TemporalFilterValue} onChange={onChange} labels={labels} />);
+    const trigger = screen.getByRole('button', { name: 'Anytime' });
+    expect(trigger).toHaveClass('border-input');
+    expect(trigger).not.toHaveClass('bg-primary');
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('radio', { name: 'Anytime' }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
