@@ -1,0 +1,16 @@
+{
+  "recordedAt": "2026-12-01T06:03:15.438Z",
+  "masterSha": "2297c44b3d4f2c723411f7b8f4f9b38be4e3a59e",
+  "command": "pnpm test -- --continue (GEOAPIFY_API_KEY=test-api-key via test-env.ts)",
+  "failedTasks": 1,
+  "failures": [
+    {
+      "package": "backend",
+      "description": "returns CAPACITY_EXHAUSTED when capacity unavailable"
+    },
+    {
+      "package": "backend",
+      "description": "trigger-brightdata-for-target"
+    }
+  ]
+}
