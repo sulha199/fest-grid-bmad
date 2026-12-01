@@ -1,0 +1,32 @@
+---
+name: ritual-pipeline
+description: 'Run stories through create, gate, dev and review with the pipeline script, so this session only writes the decisions file, starts it, relays questions and reports. Use when the user says "/ritual-pipeline 11.4", "run the pipeline for story X", "pipeline this batch" or "resume the pipeline".'
+---
+
+# Ritual pipeline
+
+The script `mailbox-runner/src/run-pipeline.ts` (in `_bmad-output/specs/ritual-session-orchestrator/`) sequences the children. This session only starts it, waits and relays. Design: `pipeline-design.md` beside it. One-off dispatches stay with `ritual-orchestrator`.
+
+## Standing delegation (approved by the owner, 2026-12-01)
+
+The owner calling this skill authorizes, for the stories named and nothing else:
+- the gate and review questions are answered by the decider child when it cites a file and heading that settle the point; each answer lands in the decisions file as `delegate`;
+- commits and pushes on `claude/<batch>`, and, with `--merge`, a pull request with auto-merge when every step finished, no review item is open and every delegated answer is recorded.
+
+Always escalated to the owner, never decided here: a change to an acceptance criterion, scope or architecture; deleting or rewriting production data; a decision with no citable source; a review layer that did not run. A diff touching `packages/database/migrations/`, `apps/infrastructure/`, `.github/workflows/` or auth code is never auto-merged (the script holds it). Never merge by hand, never edit the script's guards, never call `EnterWorktree`. If the permission layer refuses the launch with `--merge`, ask the owner for one line ("merge allowed for <batch>") and retry.
+
+## Steps
+
+1. **Parameters, one question at most:** stories (with titles, from `sprint-status.yaml` and the epics), batch name (default `p-<first story>`), config preset (all-Claude only in cloud). Stay on `claude/<batch>` (create it from `master` first; never run on `master`).
+2. **Decisions file:** write `decisions/<batch>.md` from `decisions-template.md` with only what the owner already decided here (sections `For every story in this batch`, `Shared references` as path plus heading, `Story <id>`; a story's first line may be `Also read: Story <id>`). Commit and push it.
+3. **Setup (cloud):** `npm install` in `mailbox-runner/`. The script runs `scripts/cloud-db-setup.sh` once before the first dev.
+4. **Start,** from `mailbox-runner/`: `npx tsx src/launch-detached.ts --mailbox ../mailbox --label pipeline/<batch> -- npx tsx src/run-pipeline.ts --batch <batch> --stories <ids> --cwd <repo root> --config <preset> --decisions _bmad-output/specs/ritual-session-orchestrator/decisions/<batch>.md --push [--merge] --test-command "pnpm exec turbo run test --filter='...[origin/master]'"` (the last flag tests only the packages the branch touched, so known sandbox failures on a clean `master` do not trigger a fix). Add `--resume` after a restart or usage limit.
+5. **Wait:** run `npx tsx src/wait-for-signal.ts --mailbox ../mailbox --label pipeline/<batch>` in the foreground; it returns after at most 9.5 minutes. Act on what it printed, then call it again. Do not poll, do not read child logs.
+6. **On each line:**
+   - `QUESTION <id> [label]: ...`: read `../mailbox/pending/<id>.json`, put the question to the owner with its story title, write `../mailbox/answers/<id>.json` (`{"requestId","answers":{<question>:<answer>},"answeredAt"}`; a gate answer is `Approve`, `Stop` or the change text). The script writes the answer back to the decisions file.
+   - `DELEGATED ...`, `STEP ...`, `CHECK ...`: no reply; one short line to the owner at most.
+   - `STOP: <reason>`: stop and report the reason with the story ID and title. Do not retry or guess.
+   - `HOLD: ...`: tell the owner what must be merged by hand.
+   - `MERGE: auto-merge enabled`: start `watch-deploy.ts` as in the line printed, wait on it the same way, report `DEPLOY` and `STOP` lines.
+   - `DONE`: go to step 7.
+7. **Report, briefly:** per story (ID and title) the outcome, delegated decisions with their sources, the `ANSWERS` list for the owner to promote to a permanent home, and `npx tsx src/usage-summary.ts --mailbox ../mailbox`. Copy the usage output into the closing commit message; `mailbox/` is lost with the container.
