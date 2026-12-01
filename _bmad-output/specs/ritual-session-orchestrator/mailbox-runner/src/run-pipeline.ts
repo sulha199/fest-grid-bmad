@@ -65,7 +65,7 @@ export function parseArgs(argv: string[]) {
     // Baseline of failures on a clean master (test-baseline.ts); only new failures count. With one, turbo must
     // keep going past a failing task, or the failures of the other packages would never show.
     baseline: baselineFile(get("--baseline"), root),
-    testCommand: get("--test-command") ?? (baselineFile(get("--baseline"), root) ? "pnpm test --continue" : "pnpm test"),
+    testCommand: get("--test-command") ?? (baselineFile(get("--baseline"), root) ? "pnpm test -- --continue" : "pnpm test"),
     checkTimeoutMs: Number(get("--check-timeout-ms") ?? 60 * 60 * 1000),
     resume: argv.includes("--resume"),
     push: argv.includes("--push"),
