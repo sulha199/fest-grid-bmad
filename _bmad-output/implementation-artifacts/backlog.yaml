@@ -3148,7 +3148,7 @@ items:
      impact: user-visible, effort: l,
      title: "Registration options, CTA bar, composed highlight, honest dates and the extraction update",
      ref: [planning-artifacts/registration-extraction-correct-course-input-2026-11-24.md, planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
-     stories: [11-9-skip-geocoding-for-online-only-locations, 11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it, 0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps, 11-1-add-a-prompt-seam-to-the-extraction-request-builder, 11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package],
+     stories: [11-9-skip-geocoding-for-online-only-locations, 11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it, 0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps, 11-1-add-a-prompt-seam-to-the-extraction-request-builder, 11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package, 11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns],
      touches: [cross:ai-extraction, cross:prd, cross:architecture, web:events, pkg:domain, pkg:database, pkg:ui, app:backend],
      note: "Approved 2026-11-27; PRD, UX, spine (AD-55..AD-61), epics.md and sprint-status keys applied; Epics 11 and 12 (32 stories) in sprint-status. Story files are created one by one, `stories:` lists those created so far (11.9 first, 2026-11-28; then 11.19); the rest are tracked in sprint-status."}
 
