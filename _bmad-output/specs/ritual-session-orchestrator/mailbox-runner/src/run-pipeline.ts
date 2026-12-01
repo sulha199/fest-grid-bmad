@@ -1,0 +1,297 @@
+/**
+ * Runs create -> gate -> dev -> review for a list of stories without an LLM in the loop
+ * (pipeline-design.md). The engine is pipeline-core.ts; this file is the CLI and the real Deps.
+ * It makes no model call itself: children are started with launch-detached and watched by their log.
+ *
+ *   tsx src/launch-detached.ts --mailbox ../mailbox --label pipeline/<batch> -- \
+ *     tsx src/run-pipeline.ts --batch <batch> --stories 11.4,11.7 --cwd <root> --config <preset> \
+ *       --decisions decisions/<batch>.md [--resume] [--push] [--test-command "<cmd>"]
+ *
+ * Its own log carries only: QUESTION lines, one STEP line per finished step, STOP: <reason>, DONE.
+ * Child output stays in the child logs under <mailbox>/logs/.
+ */
+
+import { execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { loadSprintStatus, findStatusEntry, findStoryFile } from "./bmad-artifacts.js";
+import { logPaths, EXIT_MARKER, isAlive, safeLabel } from "./detached.js";
+import { updateFile, writeExtract } from "./decisions-context.js";
+import { ensureMailboxDirs, markResolved, pollForAnswer, writePendingRequest, type MailboxAnswer, type PendingRequest } from "./mailbox.js";
+import { runPipeline, SKILL, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type StoryInfo } from "./pipeline-core.js";
+
+const exec = promisify(execFile);
+const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
+const TSX_CLI = path.join(SRC_DIR, "..", "node_modules", "tsx", "dist", "cli.mjs");
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function parseArgs(argv: string[]) {
+  const get = (f: string) => {
+    const i = argv.indexOf(f);
+    return i >= 0 ? argv[i + 1] : undefined;
+  };
+  const batch = get("--batch");
+  const stories = get("--stories")?.split(",").map((s) => s.trim()).filter(Boolean);
+  const cwd = get("--cwd");
+  if (!batch || !stories?.length || !cwd) {
+    throw new Error(
+      "Required: --batch <name> --stories a,b --cwd <repo-root> [--mailbox <dir>] [--config <preset>] [--decisions <file>] " +
+        '[--implementation-artifacts <dir>] [--test-command "<cmd>"] [--check-timeout-ms N] [--resume] [--push]',
+    );
+  }
+  const root = path.resolve(cwd);
+  return {
+    batch,
+    stories,
+    cwd: root,
+    mailbox: path.resolve(get("--mailbox") ?? path.join(SRC_DIR, "..", "..", "mailbox")),
+    config: get("--config"),
+    decisions: get("--decisions") ? path.resolve(root, get("--decisions")!) : undefined,
+    artifacts: path.resolve(root, get("--implementation-artifacts") ?? "_bmad-output/implementation-artifacts"),
+    testCommand: get("--test-command") ?? "pnpm test",
+    checkTimeoutMs: Number(get("--check-timeout-ms") ?? 60 * 60 * 1000),
+    resume: argv.includes("--resume"),
+    push: argv.includes("--push"),
+    pollMs: Number(get("--poll-ms") ?? 3000),
+  };
+}
+type Args = ReturnType<typeof parseArgs>;
+
+async function git(cwd: string, ...args: string[]): Promise<string> {
+  return (await exec("git", args, { cwd, maxBuffer: 64 * 1024 * 1024 })).stdout;
+}
+
+/** A line that says when a usage limit lifts, from a child's closing text. */
+export function findUsageLimit(log: string): string | undefined {
+  const tail = log.split("[run-ritual] final result:").pop() ?? log;
+  return tail.split(/\r?\n/).find((l) => /(usage|rate) limit|limit (reached|hit)|resets? (at|in|on)/i.test(l))?.trim().slice(0, 200);
+}
+
+/** Paths from `git status --porcelain -z`; a rename or copy lists its old path as a second entry, skipped here. */
+export function parsePorcelainZ(raw: string): string[] {
+  const parts = raw.split("\0").filter(Boolean);
+  const paths: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    paths.push(parts[i].slice(3));
+    if (/^[RC]/.test(parts[i])) i++;
+  }
+  return paths;
+}
+
+/**
+ * The command of one child, after `launch-detached.ts ... --`. dev runs through the act script (tests
+ * included); a resumed dev goes through dispatch-ritual and the engine repeats the tests itself. The
+ * label is left to the child's default, "<story>/<skill>", which is what spec.label holds.
+ */
+export function childCommand(spec: ChildSpec, a: Pick<Args, "mailbox" | "cwd" | "config" | "testCommand" | "checkTimeoutMs">): string[] {
+  const viaAct = spec.step === "dev" && !spec.resume;
+  return [
+    TSX_CLI,
+    path.join("src", viaAct ? "run-act-with-checks.ts" : "dispatch-ritual.ts"),
+    "--skill", spec.skill, "--story", spec.story,
+    "--mailbox", a.mailbox, "--cwd", a.cwd,
+    ...(a.config ? ["--config", a.config] : []),
+    ...(spec.decisions ? ["--decisions", spec.decisions] : []),
+    ...(viaAct ? ["--checks", "test", "--test-command", a.testCommand, "--check-timeout-ms", String(a.checkTimeoutMs)] : []),
+    ...(spec.resume ? ["--resume-label", spec.label] : []),
+    ...(spec.prompt ? ["--prompt", spec.prompt] : []),
+  ];
+}
+
+export function makeDeps(a: Args): Deps {
+  const stateFile = path.join(a.mailbox, "pipeline", `${safeLabel(a.batch)}.json`);
+  const dirs = { pending: path.join(a.mailbox, "pending"), resolved: path.join(a.mailbox, "resolved") };
+  const out = (line: string) => console.log(line);
+
+  const readStory = async (id: string): Promise<StoryInfo> => {
+    const { devStatus } = await loadSprintStatus(a.artifacts);
+    const entry = findStatusEntry(devStatus, id);
+    const file = await findStoryFile(a.artifacts, id);
+    let title: string | undefined;
+    if (file) {
+      const head = (await readFile(path.join(a.artifacts, file), "utf-8")).split(/\r?\n/).find((l) => l.startsWith("# "));
+      title = head?.replace(/^#\s*Story\s+[\w.]+[:.\s-]*/i, "").trim() || undefined;
+    }
+    return { status: entry?.status, storyFile: file, title };
+  };
+
+  /** Starts (or re-attaches to) one child and waits for its log's exit marker, relaying its mailbox. */
+  const runChild = async (spec: ChildSpec, hooks: ChildHooks): Promise<ChildResult> => {
+    const lp = logPaths(a.mailbox, spec.label);
+    const alive = async () => {
+      const pid = Number.parseInt(await readFile(lp.pid, "utf-8").catch(() => ""), 10);
+      return Number.isFinite(pid) && isAlive(pid);
+    };
+    const finishedLog = async () => {
+      const text = await readFile(lp.log, "utf-8").catch(() => "");
+      return EXIT_MARKER.test(text.trimEnd().split(/\r?\n/).pop() ?? "") ? text : undefined;
+    };
+
+    // --resume after a worker restart: attach to a live child, or take a finished one's result.
+    const attach = spec.resume && !spec.prompt;
+    if (!(attach && (await alive())) && !(attach && (await finishedLog()))) {
+      const childArgs = childCommand(spec, a);
+      const r = await exec(process.execPath, [TSX_CLI, path.join("src", "launch-detached.ts"), "--mailbox", a.mailbox, "--label", spec.label, "--", process.execPath, ...childArgs], {
+        cwd: path.join(SRC_DIR, ".."),
+      }).catch((e) => ({ stdout: "", stderr: String(e.stderr ?? e) }));
+      if (r.stderr && /already running/.test(r.stderr)) out(`${spec.label}: attached to the running child`);
+      else if (r.stderr) throw new Error(`launch failed for ${spec.label}: ${r.stderr.trim().slice(0, 300)}`);
+    }
+
+    const seen = new Set<string>();
+    const answered = new Set<string>();
+    for (;;) {
+      for (const f of await readdir(dirs.pending).catch(() => [] as string[])) {
+        const req = JSON.parse(await readFile(path.join(dirs.pending, f), "utf-8")) as PendingRequest;
+        if (req.childLabel !== spec.label || seen.has(req.requestId)) continue;
+        seen.add(req.requestId);
+        hooks.onPending(req);
+        const q = req.questions?.[0]?.question ?? `${req.toolName} ${JSON.stringify(req.rawInput).slice(0, 120)}`;
+        out(`QUESTION ${req.requestId} [${spec.label}]: ${q.replace(/\s+/g, " ").slice(0, 200)}`);
+      }
+      for (const id of seen) {
+        if (answered.has(id)) continue;
+        const p = path.join(dirs.resolved, `${id}.pending.json`);
+        const an = path.join(dirs.resolved, `${id}.answer.json`);
+        if (existsSync(p) && existsSync(an)) {
+          answered.add(id);
+          await hooks.onAnswered(JSON.parse(await readFile(p, "utf-8")), JSON.parse(await readFile(an, "utf-8")));
+        }
+      }
+      const done = await finishedLog();
+      if (done) {
+        const code = Number(/\[exit code (-?\d+)\]\s*$/.exec(done)![1]);
+        // answers resolved in the last poll interval
+        for (const id of seen) {
+          const p = path.join(dirs.resolved, `${id}.pending.json`);
+          const an = path.join(dirs.resolved, `${id}.answer.json`);
+          if (!answered.has(id) && existsSync(p) && existsSync(an)) await hooks.onAnswered(JSON.parse(await readFile(p, "utf-8")), JSON.parse(await readFile(an, "utf-8")));
+        }
+        const fixAttempted = /bmad-quick-dev dispatched/.test(done);
+        return {
+          exitCode: code,
+          usageLimit: code !== 0 ? findUsageLimit(done) : undefined,
+          fixAttempted,
+          testsPassed: spec.step === "dev" && code === 0 && !fixAttempted && /\[run-act-with-checks\] test passed/.test(done),
+        };
+      }
+      if (!(await alive())) {
+        // killed without an exit line (worker restart): take it as a failure, --resume continues it.
+        return { exitCode: 143 };
+      }
+      await sleep(a.pollMs);
+    }
+  };
+
+  let gateSeq = 0;
+  const askGate = async (story: string, info: StoryInfo): Promise<GateAnswer> => {
+    await ensureMailboxDirs(a.mailbox);
+    // a gate question left over from an earlier run of this story would only confuse the relay
+    for (const f of await readdir(dirs.pending).catch(() => [] as string[])) {
+      if (f.startsWith(`gate-${safeLabel(story)}-`)) await rm(path.join(dirs.pending, f), { force: true });
+    }
+    const requestId = `gate-${safeLabel(story)}-${Date.now()}-${++gateSeq}`;
+    const file = info.storyFile ? path.relative(a.cwd, path.join(a.artifacts, info.storyFile)) : "(no story file)";
+    const question = `Pre-Coding Approval Gate for Story ${story}${info.title ? ` (${info.title})` : ""}. Read ${file}, then approve it to start bmad-dev-story.`;
+    const req: PendingRequest = {
+      requestId,
+      childLabel: `${story}/gate`,
+      toolName: "AskUserQuestion",
+      questions: [
+        {
+          question,
+          header: "Gate",
+          multiSelect: false,
+          options: [
+            { label: "Approve", description: "Scope, architecture and testing plan are approved as written; start dev." },
+            { label: "Stop", description: "Stop the pipeline here." },
+          ],
+        },
+      ],
+      rawInput: {},
+      createdAt: new Date().toISOString(),
+    };
+    await writePendingRequest(a.mailbox, req);
+    out(`QUESTION ${requestId} [${story}/gate]: ${question} (any other text = a change request for the create session)`);
+    const ans: MailboxAnswer = await pollForAnswer(a.mailbox, requestId, { pollIntervalMs: a.pollMs });
+    await markResolved(a.mailbox, requestId);
+    const raw = ans.answers?.[question] ?? Object.values(ans.answers ?? {})[0];
+    const text = (Array.isArray(raw) ? raw.join(", ") : raw ?? "").trim();
+    const by = ans.answeredBy ?? "the owner";
+    if (/^approve$/i.test(text)) return { kind: "approve", by };
+    if (/^stop$/i.test(text) || !text) return { kind: "stop" };
+    return { kind: "change", text, by };
+  };
+
+  const runCheck = async (kind: "test" | "lint" | "build") => {
+    const logFile = path.join(a.mailbox, `${kind}-pipeline-${safeLabel(a.batch)}-${Date.now()}.log`);
+    const r = await new Promise<{ code: number; out: string }>((resolve) => {
+      const p = spawn(process.execPath, [TSX_CLI, path.join(SRC_DIR, "run-check.ts"), "--kind", kind, "--cwd", a.cwd, "--timeout-ms", String(a.checkTimeoutMs), "--log-file", logFile, ...(kind === "test" ? ["--command", a.testCommand] : [])], { stdio: ["ignore", "pipe", "pipe"] });
+      let text = "";
+      p.stdout.on("data", (c) => (text += c));
+      p.stderr.on("data", (c) => (text += c));
+      p.on("exit", (code) => resolve({ code: code ?? 1, out: text }));
+    });
+    // summary: the lines after the last blank line, which run-check prints as its verdict
+    const summary = r.out.trim().split(/\n\s*\n/).pop()!.replace(/\s+/g, " ").slice(0, 400) + ` (log ${logFile})`;
+    return { pass: r.code === 0, summary };
+  };
+
+  return {
+    today: () => new Date().toISOString().slice(0, 10),
+    log: out,
+    readStory,
+    snapshot: async () => {
+      const head = (await git(a.cwd, "rev-parse", "HEAD")).trim();
+      return { head, dirty: parsePorcelainZ(await git(a.cwd, "status", "--porcelain", "-z", "--untracked-files=all")) };
+    },
+    commit: async (paths, message) => {
+      if (!paths.length) return false;
+      await git(a.cwd, "add", "--", ...paths); // named paths only
+      const staged = (await git(a.cwd, "diff", "--cached", "--name-only", "-z")).split("\0").filter(Boolean);
+      if (!staged.length) return false;
+      await git(a.cwd, "commit", "-m", message, "--", ...paths);
+      return true;
+    },
+    push: async () => {
+      const branch = (await git(a.cwd, "rev-parse", "--abbrev-ref", "HEAD")).trim();
+      if (/^(master|main)$/.test(branch)) throw new Error(`--push refuses to push ${branch}`);
+      await git(a.cwd, "push", "-u", "origin", branch);
+    },
+    runChild,
+    askGate,
+    runCheck,
+    decisions: a.decisions
+      ? {
+          read: () => readFile(a.decisions!, "utf-8"),
+          update: (fn) => updateFile(a.decisions!, fn),
+          makeExtract: (story, label) => writeExtract({ source: a.decisions!, mailbox: a.mailbox, label, storyId: story }),
+        }
+      : undefined,
+    loadState: async () => readFile(stateFile, "utf-8").then((t) => JSON.parse(t) as PipelineState, () => undefined),
+    saveState: async (s) => {
+      await mkdir(path.dirname(stateFile), { recursive: true });
+      await writeFile(stateFile, JSON.stringify(s, null, 2), "utf-8");
+    },
+  };
+}
+
+async function main() {
+  const a = parseArgs(process.argv.slice(2));
+  const branch = (await git(a.cwd, "rev-parse", "--abbrev-ref", "HEAD")).trim();
+  if (/^(master|main)$/.test(branch)) throw new Error(`refusing to run on ${branch}: the pipeline commits after every step; use a claude/<batch> branch`);
+  await ensureMailboxDirs(a.mailbox);
+  console.log(`[run-pipeline] batch=${a.batch} branch=${branch} stories=${a.stories.join(",")} resume=${a.resume} push=${a.push}`);
+  const outcome = await runPipeline({ batch: a.batch, stories: a.stories, resume: a.resume, push: a.push }, makeDeps(a));
+  process.exitCode = outcome.ok ? 0 : 1;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  main().catch((err) => {
+    console.log(`STOP: ${err instanceof Error ? err.message : String(err)}`);
+    process.exitCode = 1;
+  });
+}
