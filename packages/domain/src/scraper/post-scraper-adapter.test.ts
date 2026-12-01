@@ -115,7 +115,7 @@ test("runPostScraperChain: when every adapter fails the FIRST adapter's error is
 test("runPostScraperChain: an adapter needing more than the time left is skipped for budget, never called", async () => {
   const slow = adapter("brightdata", 90_000, async () => post);
   const fast = adapter("apify", 0, async () => post);
-  const result = await runPostScraperChain({ adapters: [slow, fast], url: URL_, budgetMs: 20_000, credential });
+  const result = await runPostScraperChain({ adapters: [slow, fast], url: URL_, budgetMs: 20_000, credential, now: () => 0 });
   assert.equal(slow.calls.length, 0);
   assert.equal(result.post, post);
   const skipped = result.attempts[0] as Extract<PostAdapterAttempt, { outcome: "skipped" }>;
