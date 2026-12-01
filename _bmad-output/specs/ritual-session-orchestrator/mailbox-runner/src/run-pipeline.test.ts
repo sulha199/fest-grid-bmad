@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
-import { childCommand, findUsageLimit, makeDeps, parseArgs, parsePorcelainZ } from "./run-pipeline.js";
+import { childCommand, contentHash, findUsageLimit, makeDeps, parseArgs, parsePorcelainZ } from "./run-pipeline.js";
 
 const git = (cwd: string, ...a: string[]) => execFileSync("git", a, { cwd, encoding: "utf-8" });
 
@@ -87,6 +87,25 @@ describe("real git and sprint-status deps", () => {
       assert.deepEqual((await r.deps.snapshot()).dirty, ["keep.txt"]);
       assert.equal(git(r.root, "show", "--stat", "--format=", "HEAD").includes("keep.txt"), false);
       assert.equal(await r.deps.commit([], "empty"), false);
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("the snapshot's content hash changes when an already-dirty file is edited, or an untracked one", async () => {
+    const r = await repo();
+    try {
+      await writeFile(path.join(r.root, "keep.txt"), "first", "utf-8");
+      await writeFile(path.join(r.root, "new.ts"), "a", "utf-8");
+      const s1 = await r.deps.snapshot();
+      assert.equal((await r.deps.snapshot()).diff, s1.diff, "stable when nothing changes");
+      await writeFile(path.join(r.root, "keep.txt"), "second", "utf-8");
+      const s2 = await r.deps.snapshot();
+      assert.deepEqual(s2.dirty, s1.dirty);
+      assert.notEqual(s2.diff, s1.diff);
+      await writeFile(path.join(r.root, "new.ts"), "b", "utf-8");
+      assert.notEqual((await r.deps.snapshot()).diff, s2.diff);
+      assert.equal(typeof (await contentHash(r.root, [])), "string");
     } finally {
       await r.done();
     }

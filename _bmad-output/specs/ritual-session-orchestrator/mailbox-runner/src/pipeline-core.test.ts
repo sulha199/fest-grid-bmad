@@ -29,6 +29,7 @@ const DECISIONS = `# Decisions for batch b
 function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { decisions?: string | null } = {}) {
   const status: Record<string, string> = { ...init };
   let head = 0;
+  let content = 0; // stands for the hash of the tree's content
   const dirty = new Set<string>(["unrelated.txt"]);
   let md: string | null = opts.decisions === undefined ? DECISIONS : opts.decisions;
   let saved: PipelineState | undefined;
@@ -58,6 +59,7 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
     skipEffects: (_s: ChildSpec) => false,
     checkResult: (_k: string) => ({ pass: true, summary: "" }),
     committedHead: () => head,
+    editInPlace: () => void content++,
   };
   const effect = (s: ChildSpec) => {
     if (w.skipEffects(s)) return;
@@ -73,7 +75,7 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
       storyFile: status[id] && status[id] !== "backlog" ? `story-${id}.md` : undefined,
       title: `Title ${id}`,
     }),
-    snapshot: async () => ({ head: String(head), dirty: [...dirty] }),
+    snapshot: async () => ({ head: String(head), dirty: [...dirty], diff: String(content) }),
     commit: async (paths, message) => {
       if (!paths.length) return false;
       w.commits.push({ paths, message });
@@ -427,7 +429,47 @@ describe("the decider", () => {
     w.decider = () => SRC_OK;
     w.deciderSideEffect = () => void w.dirty.add("story-1.1.md");
     const out = await runPipeline(OPTS, deps);
-    assert.match(out.reason!, /decider changed files at the gate of Story 1.1/);
+    assert.match(out.reason!, /decider changed the working tree while deciding the gate of Story 1.1/);
+  });
+
+  it("stops when the decider edits a file that was already dirty (content hash)", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = () => SRC_OK;
+    w.deciderSideEffect = () => w.editInPlace();
+    assert.match((await runPipeline(OPTS, deps)).reason!, /changed the working tree/);
+  });
+
+  it("stops when the decider moves HEAD", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = () => SRC_OK;
+    const orig = deps.commit;
+    w.deciderSideEffect = () => void orig(["x"], "sneaky commit");
+    assert.match((await runPipeline(OPTS, deps)).reason!, /changed the working tree/);
+  });
+
+  it("stops when the decider changes the tree while the review child waits on a question", async () => {
+    const { w, deps } = world();
+    w.decider = (r) => (r.kind === "gate" ? SRC_OK : { kind: "answer", answers: { "Type?": "x" }, source: "docs/rules.md#Rules" });
+    w.deciderSideEffect = (r) => r.kind === "review-question" && w.dirty.add("apps/web/sneaky.ts");
+    const req = { requestId: "rq1", childLabel: "1.1/bmad-code-review", toolName: "AskUserQuestion", rawInput: {}, createdAt: "", questions: [{ question: "Type?", header: "T", options: [{ label: "x", description: "" }], multiSelect: false }] };
+    w.onChild = async (s, h) => {
+      if (s.step === "review") await h.decide!(req);
+    };
+    const out = await runPipeline(OPTS, deps);
+    assert.match(out.reason!, /decider changed the working tree while deciding the review question of Story 1.1/);
+    assert.equal(out.ok, false);
+  });
+
+  it("lets a review question through when the tree is untouched", async () => {
+    const { w, deps } = world();
+    w.decider = () => SRC_OK;
+    const req = { requestId: "rq1", childLabel: "1.1/bmad-code-review", toolName: "AskUserQuestion", rawInput: {}, createdAt: "", questions: [] };
+    let got = "";
+    w.onChild = async (s, h) => {
+      if (s.step === "review") got = (await h.decide!(req)).kind;
+    };
+    assert.equal((await runPipeline(OPTS, deps)).ok, true);
+    assert.equal(got, "approve");
   });
 
   it("after a change request the owner confirms; the decider is not asked again", async () => {

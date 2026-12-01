@@ -12,6 +12,7 @@
  */
 
 import { execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -104,6 +105,15 @@ export function childCommand(spec: ChildSpec, a: Pick<Args, "mailbox" | "cwd" | 
     ...(spec.resume ? ["--resume-label", spec.label] : []),
     ...(spec.prompt ? ["--prompt", spec.prompt] : []),
   ];
+}
+
+/** sha1 of `git diff HEAD` and of each untracked file's content, so an edit of an already-dirty file shows. */
+export async function contentHash(cwd: string, dirty: string[]): Promise<string> {
+  const h = createHash("sha1");
+  h.update(await git(cwd, "diff", "HEAD", "--no-ext-diff", "--binary"));
+  const untracked = (await git(cwd, "ls-files", "-o", "--exclude-standard", "-z")).split("\0").filter(Boolean).sort();
+  for (const f of untracked) h.update(`${f}\0${await readFile(path.join(cwd, f)).then((b) => createHash("sha1").update(b).digest("hex"), () => "gone")}\0`);
+  return h.update(String(dirty.length)).digest("hex");
 }
 
 export function makeDeps(a: Args): Deps {
@@ -304,7 +314,8 @@ export function makeDeps(a: Args): Deps {
     readStory,
     snapshot: async () => {
       const head = (await git(a.cwd, "rev-parse", "HEAD")).trim();
-      return { head, dirty: parsePorcelainZ(await git(a.cwd, "status", "--porcelain", "-z", "--untracked-files=all")) };
+      const dirty = parsePorcelainZ(await git(a.cwd, "status", "--porcelain", "-z", "--untracked-files=all"));
+      return { head, dirty, diff: await contentHash(a.cwd, dirty) };
     },
     commit: async (paths, message) => {
       if (!paths.length) return false;

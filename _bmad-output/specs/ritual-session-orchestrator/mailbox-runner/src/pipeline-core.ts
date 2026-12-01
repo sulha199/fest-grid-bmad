@@ -40,6 +40,8 @@ export interface StoryInfo {
 export interface Snapshot {
   head: string;
   dirty: string[];
+  /** Hash of the content of every tracked change and every untracked file; catches an edit of an already-dirty file. */
+  diff?: string;
 }
 
 export interface ChildSpec {
@@ -193,10 +195,14 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     const calls = (state.deciderCalls![r.story] = (state.deciderCalls![r.story] ?? 0) + 1);
     await save();
     if (calls > MAX_DECIDER_CALLS) return { kind: "escalate", reason: `the decider has been called ${MAX_DECIDER_CALLS} times for this story; the owner decides` };
-    // At the gate nothing else runs, so any change is the decider's. (A review child edits files while it asks.)
-    const before = r.kind === "gate" ? await deps.snapshot() : undefined;
+    // Nothing else runs while it works: at the gate no child exists, and the review child is blocked on
+    // its question. So any change to HEAD, the status or the content of the tree is the decider's (Bash
+    // is not restricted for it), and it must never edit.
+    const before = await deps.snapshot();
     const d = await deps.decide(r);
-    if (before && changed(before, await deps.snapshot())) throw new Stop(`the decider changed files at the gate of Story ${r.story}; it must never edit`);
+    if (!sameTree(before, await deps.snapshot())) {
+      throw new Stop(`the decider changed the working tree while deciding the ${r.kind === "gate" ? "gate" : "review question"} of Story ${r.story}; it must never edit`);
+    }
     return d;
   };
 
@@ -384,6 +390,11 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
   const unrecorded = state.delegated!.filter((id) => !state.relayed.includes(id));
   deps.log(`DONE: ${finished.length} stories finished (${finished.join(", ")})${unrecorded.length ? `; ${unrecorded.length} delegated answers not recorded` : ""}`);
   return { ok: true, finished, unrecorded, delegations: state.delegated!.length + (state.gateDelegations ?? 0) };
+}
+
+/** HEAD, the set of dirty paths and the content hash are all equal. */
+export function sameTree(a: Snapshot, b: Snapshot): boolean {
+  return a.head === b.head && a.diff === b.diff && a.dirty.length === b.dirty.length && a.dirty.every((p) => b.dirty.includes(p));
 }
 
 function changed(a: Snapshot, b: Snapshot): boolean {
