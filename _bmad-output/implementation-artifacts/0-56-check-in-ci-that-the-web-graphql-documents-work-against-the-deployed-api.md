@@ -6,7 +6,7 @@
 - Story ID: 0.56
 - Status: ready-for-dev
 
-<!-- Prerequisite created by finding G3-1 of epic-readiness/epic-12-readiness.md (Gate 3, tooling gap). Runs before Story 12.1 (owner answer Q1, 2026-12-01). Pre-Coding Approval Gate: PENDING. Two owner questions (Q-a, Q-b) are open and the dev agent must not start until the owner answers them (see the gate). Nothing in this story merges, touches production, AWS or a secret. -->
+<!-- Prerequisite created by finding G3-1 of epic-readiness/epic-12-readiness.md (Gate 3, tooling gap). Runs before Story 12.1 (owner answer Q1, 2026-12-01). Owner answered Q-a and Q-b on 2026-12-01 (both Option A), approved the AC 4 rewording and Design Decisions 3 to 5 (Option A), and added the merge-commit rule; all recorded below. Pre-Coding Approval Gate: still PENDING (the owner has not approved the gate itself). The dev agent must not start until it is approved. Nothing in this story merges, touches production, AWS or a secret. -->
 
 ## Story
 
@@ -16,17 +16,22 @@ so that the 2.5 to 3 minutes between the web going live (Vercel) and the API goi
 
 ## Acceptance Criteria
 
-The ACs are the text of `epics.md` "Story 0.56". AC 4 is quoted verbatim and has an open owner question (Q-a, Q-b in the gate); the dev agent changes neither `epics.md` nor the wording of any AC on its own.
+The ACs are the text of `epics.md` "Story 0.56". AC 4 was reworded on 2026-12-01 with the owner's approval (answer to Q-a); the same wording is now in `epics.md` and here. AC 1, 2, 3 and 5 are unchanged. The dev agent changes neither `epics.md` nor the wording of any AC on its own.
 
 1. **Given** a pull request, **when** CI runs, **then** a job validates every document under `apps/web/src/**/*.graphql` of the pull request against the backend schema (`apps/backend/src/schema/**/*.graphql`) of the base branch, and fails on any unknown field, argument, type or enum input value. That schema is the API that answers the new web while the API deploy is still running.
 2. **And** the same job validates every web document of the base branch against the pull request's schema, and fails on a removed field, argument or type, or on a field that became non-null in an input. Those documents are what the deployed web and stale open tabs keep sending after the API deploys.
 3. **And** a failure names the document, the field and the fix: put the API addition in an earlier pull request and merge the web change only after that pull request's `deploy-infrastructure` job is green; or stop reading a field in a web pull request before an API pull request removes it.
-4. **And** an accepted exception is a named entry with a reason and a source in one file, visible in review; the job reads only files in the repository (no network, no secrets) and runs in the `ci` job of `.github/workflows/ci.yml`, after codegen.
+4. **And** an accepted exception is a named entry with a reason and a source in one file, visible in review; the check itself makes no network call and reads no secret: it reads only the repository's files and local git objects, and the history it needs is provided by the checkout step; it runs in the `ci` job of `.github/workflows/ci.yml`, after codegen.
 5. **And** tests: a fixture pair where the web adds a field the base schema lacks fails; a pair where the API removes a field a base document reads fails; an additive API change with an unchanged web passes; a listed exception passes.
 
 **Behaviour the ACs imply and the dev agent owns** (the system must work end to end, not only satisfy the five lines):
-- "The base branch's schema and documents" must come from somewhere inside a checkout that is shallow today (Q-a). "The job reads only files in the repository" is read as: the check script reads working-tree files and git objects that are already in the clone; any history it needs comes from the checkout step.
-- The check must pass on current master (owner, 2026-12-01): see AC-implied check V3 in the Verification Plan.
+- **Owner answers of 2026-12-01 (recorded in `decisions/p-0-56.md`, section "Story 0.56"):**
+  - **Q-a = Option A.** The `ci` job's checkout gets `fetch-depth: 2`; on a pull request the checked-out commit is GitHub's merge commit, so `HEAD^1` is the base. The script takes the base as a parameter (`--base-ref`, default `HEAD^1`). The checkout step is what fetches history; the check itself makes no network call and reads no secret (AC 4).
+  - **Q-b = Option A.** The step runs only when `github.event_name == 'pull_request'`. The condition is on the step, not on the job; the job names stay. **Accepted risk (owner):** a pull request that was checked against an older base is not rechecked when another pull request merges first.
+  - **Merge-commit rule (owner).** In a `pull_request` run, a missing base OR a `HEAD` that is not a merge commit makes the check FAIL. A missing base is already an error (Task 1.3). A non-merge `HEAD` is **not** caught by that: with depth 2 a single-parent commit still has `HEAD^1` (checked locally on 2026-12-01: `HEAD^1` resolves, `HEAD^2` is missing), so `HEAD^1` would be silently taken as a base that is not the base branch. Task 1.4 closes this.
+  - **When the merge-commit rule applies (decided here, because V3 must still pass).** It applies if and only if the runner is given `--require-merge-commit`. The CI step passes it; a manual or local run does not, so V3 (master or a local branch, including `--base-ref HEAD`) is not subject to it. The rule checks the head commit (`HEAD`, or `--head-ref` when given) for a second parent, whatever `--base-ref` is. The wiring test pins that the CI step passes the flag (Task 4.3), so the rule cannot be dropped silently.
+- "The base branch's schema and documents" come from the git objects of the clone that `fetch-depth: 2` provides; the working tree is the pull request's merged result.
+- The check must pass on current master (owner, 2026-12-01): see V3 in the Verification Plan.
 - The job names in `ci.yml` stay (`Continuous Integration`, `End-to-End Tests`, `Backlog IDs`): `apps/infrastructure/lib/ci-wiring.test.ts` checks them (owner, 2026-12-01).
 - The web-vs-base-schema direction validates the whole set of web documents as one document, as codegen does (`apps/web/codegen.ts`: `documents: 'src/**/*.graphql'`), because fragments may be used across files.
 
@@ -35,7 +40,8 @@ The ACs are the text of `epics.md` "Story 0.56". AC 4 is quoted verbatim and has
 - [ ] **Task 1: Load a schema and a document set from a source (AC: 1, 2, 4)**
   - [ ] 1.1 Read `apps/backend/src/server.ts` (how the API builds its schema: every `src/schema/*.graphql` file in `readdirSync` order, joined, passed to `createSchema`) and `apps/web/codegen.ts` again; confirm the glob and the merge before writing code.
   - [ ] 1.2 A pure function builds a `GraphQLSchema` from an array of `{ path, text }` SDL files with `buildASTSchema` and **merges duplicate `scalar` declarations first** (`scalar JSON` is declared in both `events.graphql` and `unprocessed-payloads.graphql`; graphql-yoga's merge accepts that, `buildASTSchema` throws "There can be only one type named JSON", proven 2026-12-01). The dev agent checks for any other duplicate the real files hold and handles it the way the API's own merge does, never by editing the `.graphql` files.
-  - [ ] 1.3 A source reader returns `{ schemaFiles, documentFiles }` from either the working tree or a git ref (`git ls-tree -r --name-only <ref> -- <dir>` and `git show <ref>:<path>`), local git only. A missing ref is an error that says which ref and why (Q-a), never a silent pass.
+  - [ ] 1.3 A source reader returns `{ schemaFiles, documentFiles }` from either the working tree or a git ref (`git ls-tree -r --name-only <ref> -- <dir>` and `git show <ref>:<path>`), local git only. A missing ref is an error that says which ref and why (a shallow clone is the likely cause), never a silent pass. This task covers a missing base only; it does not catch a non-merge `HEAD` (Task 1.4).
+  - [ ] 1.4 **Merge-commit check (owner rule, Q-a).** A function `assertHeadIsMergeCommit(ref)` verifies that `<ref>^2` resolves (`git rev-parse --verify -q <ref>^2`), where `<ref>` is `--head-ref` when given and `HEAD` otherwise. When it does not, the run exits non-zero with a message that names the ref, says that on a pull request the `ci` job must check out GitHub's merge commit (not the pull request head, and not a push) and that `fetch-depth: 2` keeps its parents, and says that without a second parent `HEAD^1` is not the base branch. The runner calls it if and only if `--require-merge-commit` is given (Design: "When the merge-commit rule applies" in Dev Notes), before any schema is read, so a non-merge `HEAD` never reaches the validation and never ends in a pass.
 - [ ] **Task 2: The check (AC: 1, 2, 3, 5)**
   - [ ] 2.1 `checkSkew({ base, head, exceptions })`: (A) head documents against base schema, (B) base documents against head schema. Each runs `validate(schema, combinedDocument, rules)` with `specifiedRules` minus `NoUnusedFragmentsRule`; each error becomes a finding with the document path and line (from the error's source and locations), the validator's message (which names the field, argument, type or value), the direction and the fix text of AC 3 for that direction.
   - [ ] 2.2 Findings matching an exception are dropped and listed as "accepted" in the output (Task 3).
@@ -44,9 +50,9 @@ The ACs are the text of `epics.md` "Story 0.56". AC 4 is quoted verbatim and has
   - [ ] 3.1 One JSON file, `apps/web/graphql-skew-exceptions.json` (Design Decision 4), with `[]` at the start. An entry holds `name`, `direction`, `document`, `message` (the validator message, exact), `reason` and `source` (a pull request, story or finding id). The file's validator rejects an entry with a blank `reason` or `source`, an unknown key or an unknown `direction`.
   - [ ] 3.2 An entry that matches no finding in this run prints a warning, never a failure (Design Decision 4).
 - [ ] **Task 4: The runner and the CI step (AC: 1, 2, 4)**
-  - [ ] 4.1 Thin runner `apps/web/scripts/graphql-skew/run.ts` and a `check:graphql-skew` script in `apps/web/package.json`; `--base-ref <ref>` (default `HEAD^1`) and optional `--head-ref <ref>` (default: the working tree; used by the replay in V4).
-  - [ ] 4.2 In `.github/workflows/ci.yml`, in the `ci` job only: the checkout depth the owner chose in Q-a, then a step after `Run build`, named for what it checks, running `pnpm --filter web run check:graphql-skew`, with the condition the owner chose in Q-b. No new job, no `needs`, no secret, no job renamed.
-  - [ ] 4.3 Add a wiring test to `apps/infrastructure/lib/ci-wiring.test.ts`: the `ci` job holds the step, the checkout depth and the condition chosen in Q-a and Q-b, and `db-migrate` / `deploy-infrastructure` still need `ci` and `e2e`. The existing tests stay unchanged.
+  - [ ] 4.1 Thin runner `apps/web/scripts/graphql-skew/run.ts` and a `check:graphql-skew` script in `apps/web/package.json`; `--base-ref <ref>` (default `HEAD^1`), optional `--head-ref <ref>` (default: the working tree; used by the replay in V4) and `--require-merge-commit` (default off; Task 1.4).
+  - [ ] 4.2 In `.github/workflows/ci.yml`, in the `ci` job only: `fetch-depth: 2` on its checkout (Q-a, Option A), then one step after `Run build`, named for what it checks, running `pnpm --filter web run check:graphql-skew --require-merge-commit` (pnpm passes options after the script name to the script; the dev agent verifies locally that the flag reaches the runner, and that a stray `--` is not forwarded as an argument), with `if: github.event_name == 'pull_request'` on the **step** and no `if:` on the job (Q-b, Option A). No new job, no `needs`, no secret, no job renamed. A comment above the step says why: depth 2 gives `HEAD^1` and `HEAD^2` of the merge commit; a push is not checked because a red `ci` on push would block the API deploy; the accepted risk (a pull request checked against an older base is not rechecked when another merges first).
+  - [ ] 4.3 Add a wiring test to `apps/infrastructure/lib/ci-wiring.test.ts`: the `ci` job's checkout has `fetch-depth: 2`; the `ci` job holds the step, the step has the condition `github.event_name == 'pull_request'` and its command contains `--require-merge-commit`; the `ci` job block has no job-level `if:`; `db-migrate` / `deploy-infrastructure` still need `ci` and `e2e`. The existing tests stay unchanged.
 - [ ] **Task 5: Tests (AC: 5)**
   - [ ] 5.1 Vitest tests of `checkSkew` with inline SDL and document strings (`// @vitest-environment node`): the four named cases of AC 5, each its own test, plus the cases in Testing Requirements.
   - [ ] 5.2 One test of the git source reader in a temporary repository (`git init` in the OS temp directory, two commits), asserting it reads a ref without any network and fails clearly on a missing ref.
@@ -63,7 +69,7 @@ The ACs are the text of `epics.md` "Story 0.56". AC 4 is quoted verbatim and has
   - **G3-1** created this story: nothing compares the web's documents with the deployed schema (`apps/web/codegen.ts` checks them only against the schema of the same commit). Consumers: Epic 12 (12.1, 12.3, 12.4, 12.7, 12.10) and Epic 11 (11.7, 11.13; 11.22 had the 2m41s break).
   - **Owner answer Q1 (2026-12-01):** keep this story and run it before 12.1. CI cannot tell whether the API is deployed, so a web pull request that reads a new field still waits for a green `deploy-infrastructure`; this check fails only the pull request that would open the window.
   - **No IaC gap:** no Lambda, queue, host or database object is added.
-- **Lightweight guard (no subagent call):** the scope is one pure checker, one runner, one JSON file, one workflow step and tests. No new external service, data entity, migration, GraphQL change or infrastructure. The one thing the sweep did not spell out is the shallow checkout of the `ci` job (depth 1, so the base is not in the clone); that is an open owner question (Q-a), not a missing prerequisite. No fresh Gate 1 or Gate 3.
+- **Lightweight guard (no subagent call):** the scope is one pure checker, one runner, one JSON file, one workflow step and tests. No new external service, data entity, migration, GraphQL change or infrastructure. The one thing the sweep did not spell out is the shallow checkout of the `ci` job (depth 1, so the base is not in the clone); the owner settled it on 2026-12-01 (Q-a = `fetch-depth: 2`), so it is a decision, not a missing prerequisite. No fresh Gate 1 or Gate 3.
 - **Gate 2 (UI complexity and reusability): not applicable.** No UI, component, hook or copy. No split. No gap found by any gate, so no new prerequisite story and no `epics.md` or `sprint-status.yaml` addition other than this story's own status.
 
 ### What the check can and cannot catch
@@ -82,13 +88,17 @@ The ACs are the text of `epics.md` "Story 0.56". AC 4 is quoted verbatim and has
 
 ### Design Decisions
 
-The story is drafted on the recommended option of each. Each is repeated, with options and a recommendation, in the Pre-Coding Approval Gate. Q-a and Q-b are the owner's own questions (decisions file, 2026-12-01).
+All five are **answered by the owner on 2026-12-01: Option A in each** (recorded in `decisions/p-0-56.md`, section "Story 0.56"). They are repeated, with the options that were offered, in the Pre-Coding Approval Gate. The gate itself is still PENDING.
 
-- **Q-a** how the base reaches a depth-1 checkout, and whether that is compatible with AC 4's "no network, no secrets".
-- **Q-b** what the base is on a push to master, and whether the check may fail there.
-- **3.** Where the checker lives and how it runs.
-- **4.** The exceptions file: format, matching and stale entries.
-- **5.** Which validation rules run.
+- **Q-a (Option A)** how the base reaches a depth-1 checkout, and whether that is compatible with AC 4: `fetch-depth: 2`, `HEAD^1` as the base, the base is a script parameter; AC 4 reworded.
+- **Q-b (Option A)** the base on a push to master: no check on push; the step runs only on `pull_request`, with the condition on the step.
+- **3 (Option A).** The checker lives in `apps/web/scripts/graphql-skew/` and runs with `tsx`.
+- **4 (Option A).** The exceptions file `apps/web/graphql-skew-exceptions.json`; an unmatched entry warns, it does not fail.
+- **5 (Option A).** graphql-js `specifiedRules` except `NoUnusedFragmentsRule`, over all web documents combined.
+
+**Accepted risk (owner, Q-b):** a pull request that was checked against an older base is not rechecked when another pull request merges first, and nothing runs on the push. Record this in the docs paragraph (Task 6.1).
+
+**When the merge-commit rule applies.** The rule "a `HEAD` that is not a merge commit fails" applies if and only if the runner gets `--require-merge-commit`, which only the CI step passes (the step itself runs only in a `pull_request` run). Without the flag the runner checks no parent count: V3 (manual, master or a local branch, `--base-ref HEAD`) therefore still passes, and so does any local replay with `--head-ref`. A missing base ref is an error with or without the flag.
 
 ### Data Type Compatibility & Migration Requirements
 
@@ -132,16 +142,18 @@ No changes required. The story adds no database column, no GraphQL type, field o
   - `apps/web/scripts/graphql-skew/exceptions.ts` (new, load and validate) + `exceptions.test.ts` (new).
   - `apps/web/scripts/graphql-skew/run.ts` (new, thin runner: argument parsing, exit code, output).
   - `apps/web/graphql-skew-exceptions.json` (new, `[]`).
-  - `apps/web/package.json` (script `check:graphql-skew`; devDependency `tsx` only if Design Decision 3 option A is approved) and `pnpm-lock.yaml` (only in that case).
+  - `apps/web/package.json` (script `check:graphql-skew`; devDependency `tsx`, Design Decision 3 Option A, chosen by the owner) and `pnpm-lock.yaml` (changes with it; CI installs with `--frozen-lockfile`).
   - `.github/workflows/ci.yml` (`ci` job only: checkout depth, one step).
   - `apps/infrastructure/lib/ci-wiring.test.ts` (one additive test).
   - `docs/infrastructure/1-frontend.md` (or the shard Task 6.1 finds): one paragraph.
-  - **Not touched:** `epics.md` (unless the owner approves a rewording of AC 4 and says so; then that one edit), `backlog.yaml`, any `.graphql` file, `apps/web/src/generated/graphql.ts`, any migration, IaC, `SETUP_WALKTHROUGH.md`, `architecture-diagram.md`, `high-level-overview.md`, the `e2e`, `db-migrate`, `deploy-infrastructure` and `backlog-ids` jobs.
+  - **Not touched:** `epics.md` (its AC 4 rewording, approved by the owner, is already applied by story creation on 2026-12-01; the dev agent makes no further edit), `backlog.yaml`, any `.graphql` file, `apps/web/src/generated/graphql.ts`, any migration, IaC, `SETUP_WALKTHROUGH.md`, `architecture-diagram.md`, `high-level-overview.md`, the `e2e`, `db-migrate`, `deploy-infrastructure` and `backlog-ids` jobs.
 - **Rule Mapping**
   - Validate both directions → AC 1, 2; readiness G1-1.
   - One shared schema build that matches the API's own merge → `server.ts`; Task 1.2.
   - Exceptions visible in review, with reason and source → AC 4; Task 3.
-  - No network, no secret in the script → AC 4; Q-a; the runner calls only local `git` and reads files.
+  - No network, no secret in the check → AC 4; Q-a; the runner calls only local `git` and reads files; the history comes from the checkout step.
+  - Missing base or non-merge `HEAD` fails the pull request run → owner rule (Q-a); Tasks 1.3, 1.4, 4.2; Testing Requirements.
+  - Step on `pull_request` only, condition on the step → Q-b; Tasks 4.2, 4.3.
   - Job names and wiring kept → owner decision; `ci-wiring.test.ts`.
   - Testing trophy: tests beside the code with Vitest; `tsx --test` is not used for `apps/*` → `testing.md`.
   - Must pass on master → owner decision; V3.
@@ -149,7 +161,8 @@ No changes required. The story adds no database column, no GraphQL type, field o
 - **Verification Plan** (all local)
   - **V1** `pnpm --filter web exec vitest run scripts/graphql-skew` passes (every test of Testing Requirements).
   - **V2** `pnpm --filter web exec tsc --noEmit`, `pnpm --filter web run lint`, `pnpm --filter infrastructure test` (the wiring test) pass.
-  - **V3 (current master):** on master, `pnpm --filter web run check:graphql-skew` with the default base (`HEAD^1`) exits 0, and `--base-ref HEAD` (same commit both sides) exits 0. Record both outputs. If it fails on master, the failure is a real skew or a defect of the checker; fix the checker or stop and ask, never add an exception to make it pass.
+  - **V3 (current master):** on master, `pnpm --filter web run check:graphql-skew` with the default base (`HEAD^1`) exits 0, and `--base-ref HEAD` (same commit both sides) exits 0. Record both outputs. Neither run passes `--require-merge-commit`, so neither is subject to the merge-commit rule (Dev Notes, "When the merge-commit rule applies"). If it fails on master, the failure is a real skew or a defect of the checker; fix the checker or stop and ask, never add an exception to make it pass.
+  - **V3b (the merge-commit rule, by hand):** with `--require-merge-commit`, a run on a single-parent `HEAD` (this branch's tip is one) exits non-zero with the message of Task 1.4, and a run with `--head-ref <a merge commit>` (for example `2fef976`) passes that check. Record both. This is manual proof of the rule; the temporary-repository test is the permanent one.
   - **V4 (replay of PR #293):** `--base-ref 2fef976^1 --head-ref 2fef976` fails and names the `timezone` argument in a web document, or, if the base schema already served it (the line counts above show the schema side changed too), fails in direction B or passes; record which, and say honestly if the replay does not reproduce the break, with the reason. Do not tune the checker to force a failure.
   - **V5 (synthetic proof in the real repository):** in a scratch copy of the working tree (not committed), add a field to a web document that the base schema lacks, then remove a field a base document reads; both runs exit 1 with the fix text. Then revert.
   - **V6 (CI):** the first pull request run of the `ci` job shows the new step green and the job names unchanged. This is checked by the owner in the pull request (the dev agent opens none that merges).
@@ -157,42 +170,43 @@ No changes required. The story adds no database column, no GraphQL type, field o
 
 ## Pre-Coding Approval Gate
 
-**Approval state: PENDING. Not approved. The gate is not delegated** (owner decisions, batch, 2026-12-01): the dev agent does not start until the owner answers Q-a and Q-b and confirms the rest. Each point has options, their consequences and a recommendation; the story is drafted on the recommended option. Nothing below has been answered.
+**Approval state: PENDING. Not approved. The gate is not delegated** (owner decisions, batch, 2026-12-01): the dev agent does not start until the owner approves the gate. On 2026-12-01 the owner answered Q-a and Q-b (both Option A), approved the AC 4 rewording and Design Decisions 3 to 5 (Option A), and added the merge-commit rule (relayed answer, request `gate-0.56-1`, recorded in `decisions/p-0-56.md`). Those points are answered and are no longer open; the gate approval itself has not been given. Each point below keeps the options that were offered; the chosen option is marked.
 
 - [ ] Scope confirmation (AC 1 to 5; one checker, one runner, one JSON file, one workflow step, tests, one docs paragraph; no `.graphql` change, no migration, no IaC, no secret)
 - [ ] Architecture and boundary confirmation (checker in `apps/web/scripts/graphql-skew/`, reads `graphql` already in `apps/web`, runs in the `ci` job, no new job)
-- [ ] Testing plan confirmation (Vitest tests with inline SDL, one temporary git repository test, wiring test, V1 to V5)
-- [ ] **Q-a answered** (how the base is reached in a shallow checkout; AC 4 wording)
-- [ ] **Q-b answered** (the base and the failure rule on a push to master)
-- [ ] Design Decisions 3 to 5 answered (below)
+- [ ] Testing plan confirmation (Vitest tests with inline SDL, temporary git repository tests including the non-merge `HEAD` case, wiring test, V1 to V5)
+- [x] **Q-a answered: Option A** (owner, 2026-12-01): `fetch-depth: 2`, `HEAD^1` as the base, the base is a script parameter; AC 4 reworded and approved (applied in `epics.md` and above).
+- [x] **Q-b answered: Option A** (owner, 2026-12-01): step only on `pull_request`, condition on the step, job names unchanged; accepted risk: a pull request checked against an older base is not rechecked when another merges first.
+- [x] **Merge-commit rule added** (owner, 2026-12-01): in a `pull_request` run a missing base or a non-merge `HEAD` fails; Tasks 1.4, 4.2, 4.3 and Testing Requirements carry it; it applies only with `--require-merge-commit` so V3 still passes.
+- [x] Design Decisions 3, 4 and 5 answered: **Option A** each (owner, 2026-12-01).
 - [ ] Explicit human approval state: **PENDING**
 - [ ] Gate 1/2/3 prerequisites: none open (Gate 1 and 3: Epic 12 sweep, this story is the prerequisite it created; Gate 2: not applicable, no UI)
 
-### Design decisions to confirm
+### Design decisions (answered 2026-12-01; options kept for the record)
 
-**Q-a (owner's question). Is the base fetch compatible with AC 4 ("no network, no secrets")?** Today the `ci` job's checkout is depth 1, so the base branch's schema and web documents are not in the clone. The checkout step itself is a network read (with the job's default read-only token); the question is whether that counts.
-- Option A (recommended): `fetch-depth: 2` on the `ci` job's existing checkout. On a pull request the checked-out commit is GitHub's merge commit, so `HEAD^1` is the base-branch tip the merge was made against and the working tree is the merged result. The script runs only `git ls-tree` and `git show` on objects already in the clone: no `git fetch`, no network, no secret of its own. Compatible with AC 4 if AC 4 is read as "the check script reads only the repository"; the dev agent would propose rewording AC 4 in `epics.md` to say exactly that, only if the owner approves the wording. Cost: one extra commit in the clone. Risk: if a run ever checks out a single-parent commit on a pull request (it does not today), `HEAD^1` is not the base; the script then fails loudly and says so (Task 1.3).
+**Q-a. Is the base fetch compatible with AC 4 ("no network, no secrets")?** Today the `ci` job's checkout is depth 1, so the base branch's schema and web documents are not in the clone. The checkout step itself is a network read (with the job's default read-only token); the question was whether that counts.
+- **Option A (CHOSEN by the owner, 2026-12-01):** `fetch-depth: 2` on the `ci` job's existing checkout. On a pull request the checked-out commit is GitHub's merge commit, so `HEAD^1` is the base-branch tip the merge was made against and the working tree is the merged result. The check runs only `git ls-tree` and `git show` on objects already in the clone: no `git fetch`, no network, no secret of its own; the checkout step provides the history. The base is a parameter of the script (`--base-ref`, default `HEAD^1`). AC 4 is reworded accordingly (approved). Cost: one extra commit in the clone. **Correction to the first draft:** the draft said that a single-parent commit checked out on a pull request would be caught by Task 1.3 ("missing ref"). That was wrong: with depth 2 a single-parent commit still has `HEAD^1` (verified locally), so nothing is missing and the wrong base would be used silently. The owner's rule closes this: in a `pull_request` run a `HEAD` without a second parent fails the check (Task 1.4, which looks for `HEAD^2`; applies with `--require-merge-commit`, see Dev Notes).
 - Option B: keep depth 1 and add a step `git fetch --depth=1 origin <base_ref>` before the check. Same AC 4 reading and rewording, a second network call inside the job, and the base branch name must be passed in. Gives the live tip of the base rather than the merge-time tip.
 - Option C: `fetch-depth: 0`, as the `backlog-ids` job does. Simplest to reason about; slows the `ci` job, the longest job, on every run, for a check that needs two commits.
 - Option D: keep AC 4 literal. Not possible in the `ci` job without some fetch; it would mean committing a snapshot of the deployed schema, which goes stale and defeats the check.
 
-**Q-b (owner's question). `ci.yml` also runs on push to master; what is the base there?**
-- Option A (recommended): the skew steps run only when `github.event_name == 'pull_request'`; the job, its name and its other steps are unchanged, so `ci-wiring.test.ts` stays green. Reason: on a push the web is already live, and `db-migrate` and `deploy-infrastructure` both need `ci`, so a red `ci` on push blocks the very API deploy that closes the skew window and makes the break longer. The pull request run already checked the same pair. Accepted gap, recorded in Dev Notes: two pull requests merged in a race are not rechecked. "Passes on current master" is then true because the step does not run there; V3 still runs it by hand and records the result.
+**Q-b. `ci.yml` also runs on push to master; what is the base there?**
+- **Option A (CHOSEN by the owner, 2026-12-01):** the skew step runs only when `github.event_name == 'pull_request'`; the condition is on the step, not on the job; the job, its name and its other steps are unchanged, so `ci-wiring.test.ts` stays green. Accepted risk (owner): a pull request checked against an older base is not rechecked when another pull request merges first. Reason: on a push the web is already live, and `db-migrate` and `deploy-infrastructure` both need `ci`, so a red `ci` on push blocks the very API deploy that closes the skew window and makes the break longer. The pull request run already checked the same pair. Accepted gap, recorded in Dev Notes: two pull requests merged in a race are not rechecked. "Passes on current master" is then true because the step does not run there; V3 still runs it by hand and records the result.
 - Option B: run on push too, base `HEAD^1`, blocking. Catches the race. A red run stops the migration and the AWS deploy after the web is live: the worst moment for it.
 - Option C: run on push, advisory (`continue-on-error: true`). Catches the race without blocking the deploy; a check nobody has to fix tends to be ignored, and the wiring test then pins an advisory step.
 
 **3. Where the checker lives and how it runs.**
-- Option A (recommended): `apps/web/scripts/graphql-skew/` in TypeScript, run by `tsx` (added to `apps/web` devDependencies; the backend already uses `tsx ^4.16.2`), tests with Vitest. It checks the web contract and uses only `graphql`, already a web dependency.
+- **Option A (CHOSEN by the owner, 2026-12-01):** `apps/web/scripts/graphql-skew/` in TypeScript, run by `tsx` (added to `apps/web` devDependencies; the backend already uses `tsx ^4.16.2`), tests with Vitest. It checks the web contract and uses only `graphql`, already a web dependency.
 - Option B: the same files run with Node's built-in type stripping, no new dependency. CI pins Node 24 and local Node 22.23 strips types unflagged, but every relative import needs a `.ts` extension, which `tsc` in `apps/web` rejects without `allowImportingTsExtensions` (a tsconfig change shared with the Next build). Rejected as the default.
 - Option C: a new `packages/` tooling package with `tsx --test` (the `graphql-select` pattern). Rejected: a package, a `turbo` task and a build graph entry for one script that only the web contract needs.
 
 **4. The exceptions file.**
-- Option A (recommended): `apps/web/graphql-skew-exceptions.json`, entries `{ name, direction, document, message, reason, source }`, matched on direction, document path and the validator's exact message; the file is validated on load; an entry that matches nothing prints a warning, not a failure (a failure would make every pull request after the API deploys fail until the entry is deleted, and the file is visible in review either way).
+- **Option A (CHOSEN by the owner, 2026-12-01):** `apps/web/graphql-skew-exceptions.json`, entries `{ name, direction, document, message, reason, source }`, matched on direction, document path and the validator's exact message; the file is validated on load; an entry that matches nothing prints a warning, not a failure (a failure would make every pull request after the API deploys fail until the entry is deleted, and the file is visible in review either way).
 - Option B: same file, but a stale entry fails the run. Keeps the file clean; blocks unrelated pull requests the moment an API deploy makes an entry stale.
 - Option C: match on `Type.field` coordinates instead of messages. Rejected: graphql-js does not give a stable coordinate for every rule (unknown type, variable position), so the matcher would need its own parser.
 
 **5. Which validation rules run.**
-- Option A (recommended): graphql-js `specifiedRules` except `NoUnusedFragmentsRule`, over all web documents combined into one document (as codegen reads them). An unused fragment is not a skew.
+- **Option A (CHOSEN by the owner, 2026-12-01):** graphql-js `specifiedRules` except `NoUnusedFragmentsRule`, over all web documents combined into one document (as codegen reads them). An unused fragment is not a skew.
 - Option B: only `FieldsOnCorrectTypeRule`, `KnownArgumentNamesRule`, `KnownTypeNamesRule`, `ValuesOfCorrectTypeRule`, `ProvidedRequiredArgumentsRule`, `VariablesInAllowedPositionRule`. Narrower and quieter, but a rule left out (a scalar leaf, a sub-selection) is a silent gap, which is the failure this story exists to prevent.
 
 ## Testing Requirements
@@ -205,19 +219,20 @@ Vitest in `apps/web` (testing trophy, `testing.md`), `// @vitest-environment nod
 - The schema builder accepts the duplicate `scalar JSON` of the real schema files and an `extend type Query` split across files; one test builds the **real** `apps/backend/src/schema/*.graphql` and validates the **real** web documents against it (head against head passes: the "passes on master" proof in the suite, not only in V3).
 - Exceptions: a blank `reason`, a blank `source`, an unknown key and an unknown `direction` each fail the file's validation; an entry for another document does not hide a finding; a stale entry warns and does not fail.
 - Source reader: a temporary git repository with two commits; reading `HEAD^1` returns the first commit's files; a missing ref fails with a message naming the ref; the reader opens no network connection (it runs only `git ls-tree` and `git show`).
+- **Merge-commit rule (owner rule, Task 1.4), in a temporary git repository, each its own test:** (1) a repository whose `HEAD` is a **non-merge** commit with one parent (so `HEAD^1` resolves and `HEAD^2` does not): `assertHeadIsMergeCommit` fails, and the runner with `--require-merge-commit` exits non-zero with a message that names the ref and says the `ci` job must check out the merge commit, and it fails **before** any schema is read (no validation output, never a pass). (2) a repository whose `HEAD` is a real merge commit (two branches merged with `--no-ff`): the same call passes and the check then runs with `HEAD^1` as the base. (3) a **root** commit as `HEAD` with `--require-merge-commit`: fails (no parent at all), and without the flag the missing base fails with the missing-ref message. (4) the same non-merge `HEAD` **without** `--require-merge-commit` and with `--base-ref HEAD` (the V3 shape) passes: the rule does not apply to manual runs. (5) `--head-ref` pointing at a merge commit passes the rule while `HEAD` itself is not a merge commit (the V3b shape).
 - Output: a failure's text contains the document path, the validator message and the fix; no environment variable value appears.
-- Wiring test (Task 4.3) in `apps/infrastructure/lib/ci-wiring.test.ts`.
+- Wiring test (Task 4.3) in `apps/infrastructure/lib/ci-wiring.test.ts`: `fetch-depth: 2` on the `ci` checkout, the step's `if: github.event_name == 'pull_request'`, `--require-merge-commit` in the step's command, no job-level `if:` on `ci`, and the job names and `needs` unchanged.
 - Definition of Done for Testing (`testing.md`): the happy path (a clean pair) and unhappy paths (each failure above) both exist; coverage does not drop.
 
 ## Deliverables Checklist
 
 - [ ] `apps/web/scripts/graphql-skew/` (checker, sources, exceptions, runner) with tests
 - [ ] `apps/web/graphql-skew-exceptions.json` (empty list)
-- [ ] `check:graphql-skew` script (and `tsx` devDependency with the lockfile, only if Design Decision 3 option A is approved)
-- [ ] `.github/workflows/ci.yml`: checkout depth and one step in the `ci` job, per the answers to Q-a and Q-b
+- [ ] `check:graphql-skew` script and the `tsx` devDependency with the lockfile (Design Decision 3, Option A, chosen)
+- [ ] `.github/workflows/ci.yml`: `fetch-depth: 2` and one step (on `pull_request`, with `--require-merge-commit`) in the `ci` job
 - [ ] `apps/infrastructure/lib/ci-wiring.test.ts`: one additive test
-- [ ] One paragraph in `docs/infrastructure/` (deploy order and what the check proves)
-- [ ] Dev Agent Record with the V1 to V5 output
+- [ ] One paragraph in `docs/infrastructure/` (deploy order, what the check proves and does not, the accepted risk)
+- [ ] Dev Agent Record with the V1 to V5 output (and V3b)
 
 ## Out of Scope
 
@@ -239,7 +254,7 @@ Vitest in `apps/web` (testing trophy, `testing.md`), `// @vitest-environment nod
 
 ## Completion Status
 
-Ready for development once the Pre-Coding Approval Gate is approved by the owner (currently PENDING: Q-a and Q-b open). Ultimate context engine analysis completed - comprehensive developer guide created.
+Ready for development once the Pre-Coding Approval Gate is approved by the owner. The gate is still PENDING; its questions are answered: Q-a and Q-b (both Option A), the AC 4 rewording, Design Decisions 3 to 5 (Option A) and the merge-commit rule were given by the owner on 2026-12-01 and are applied in this story, in `epics.md` (AC 4) and in `decisions/p-0-56.md`. Ultimate context engine analysis completed - comprehensive developer guide created.
 
 ## Dev Agent Record
 
@@ -265,4 +280,5 @@ Story creation only: nothing was implemented. On 2026-12-01 a throwaway probe (n
 
 ### Change Log
 
-- 2026-12-01: story created by `bmad-create-story` (status ready-for-dev; Pre-Coding Approval Gate PENDING with open owner questions Q-a and Q-b).
+- 2026-12-01: story created by `bmad-create-story` (status ready-for-dev; Pre-Coding Approval Gate PENDING).
+- 2026-12-01: story revised on the owner's relayed answer (request `gate-0.56-1`, "change requested"): Q-a and Q-b recorded (Option A each); AC 4 reworded in the story and in `epics.md`; merge-commit rule added (Task 1.4, Tasks 4.1 to 4.3, Testing Requirements, V3b) with its scope stated (only with `--require-merge-commit`, so V3 still passes); wrong claim that Task 1.3 catches a non-merge `HEAD` corrected; Design Decisions 3 to 5 recorded as Option A; header, gate and Completion Status updated. Gate still PENDING. No other scope change; no code written.
