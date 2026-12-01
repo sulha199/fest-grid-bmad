@@ -21,6 +21,7 @@ import { useRouter } from "@/i18n/navigation"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events"
+import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
 
 
 const PAGE_SIZE = 10
@@ -67,6 +68,7 @@ export function ArchiveContent() {
     }
   }, [isLoading, session, router])
 
+  const timezone = useViewerTimezone()
   const {
     data,
     fetchNextPage,
@@ -75,7 +77,7 @@ export function ArchiveContent() {
     status,
     error,
   } = useInfiniteQuery<GetArchivedEventsQuery, Error, InfiniteData<GetArchivedEventsQuery>, any[], number>({
-    queryKey: ["archivedEvents"],
+    queryKey: ["archivedEvents", timezone],
     queryFn: async ({ pageParam }) => {
       const offset = pageParam as number
       return graphqlClient.request<GetArchivedEventsQuery>(
@@ -83,6 +85,7 @@ export function ArchiveContent() {
         {
           limit: PAGE_SIZE,
           offset,
+          timezone,
         }
       )
     },

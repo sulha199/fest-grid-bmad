@@ -558,13 +558,13 @@ describe('formatEventCardDateBoxLine (BUG-047, VM1 single-line date-box text)', 
 describe('isEventEnded (shared ended-cases fixture, Story 0.i5d Task 3/AC5/AC9)', () => {
   for (const fixture of ENDED_CASE_FIXTURES) {
     it(fixture.description, () => {
-      // `timezone: undefined` deliberately -- matches the no-timezone-conversion scope this
-      // story's Dev Notes ("Timezone scope of the `!ended` mirror") documents as the correct
-      // interpretation of "exactly mirror" the new SQL `notEnded` condition.
+      // A case without `timezone` stays `undefined` (the no-timezone-conversion scope of the
+      // original Story 0.i5d cases); a case with one (Story 11.22, BUG-097) is the viewer's zone,
+      // the same zone the SQL `notEnded` side receives through the page-style query condition.
       expect(
         isEventEnded(
           new Date(fixture.now),
-          undefined,
+          fixture.timezone,
           fixture.startDate,
           fixture.startTime,
           fixture.endDate,

@@ -218,6 +218,8 @@ afterEach(() => {
   }
 });
 
+let lastQueryClient: QueryClient | undefined;
+
 function renderWithProviders() {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -230,6 +232,7 @@ function renderWithProviders() {
     },
   });
 
+  lastQueryClient = queryClient;
   return render(
     <NextIntlClientProvider locale="en" messages={enMessages}>
       <QueryClientProvider client={queryClient}>
@@ -251,6 +254,30 @@ describe('FeedContent', () => {
 
     expect(mockRequestSpy).not.toHaveBeenCalled();
     expect(container.firstChild).toBeNull();
+  });
+
+  it('sends the viewer timezone as a variable with the list request (Story 11.22)', async () => {
+    renderWithProviders();
+
+    await waitFor(() => {
+      expect(screen.getByText('Event Feed 1')).toBeInTheDocument();
+    });
+
+    const call = mockRequestSpy.mock.calls.find((args: any) => args[1]?.limit === 10);
+    expect(call).toBeDefined();
+    expect(call![1].timezone).toEqual(expect.any(String));
+    expect(call![1].timezone.length).toBeGreaterThan(0);
+  });
+
+  it('puts the viewer timezone in the list query key (Story 11.22, AC 15)', async () => {
+    renderWithProviders();
+    await waitFor(() => {
+      expect(screen.getByText('Event Feed 1')).toBeInTheDocument();
+    });
+    const sent = mockRequestSpy.mock.calls.find((args: any) => args[1]?.limit === 10)![1].timezone;
+    const keys = lastQueryClient!.getQueryCache().findAll({ queryKey: ['events', 'feed'] }).map((q) => q.queryKey as any[]);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys[0][2].timezone).toBe(sent);
   });
 
   it('renders populated feed with event cards when authenticated', async () => {

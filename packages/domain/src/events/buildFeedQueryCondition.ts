@@ -19,6 +19,10 @@ export interface BuildFeedQueryConditionInput {
    */
   expression?: FilterNode;
   temporalFilter?: EventFilterInput['temporalFilter'];
+  /** Story 11.22: the viewer's IANA zone, forwarded so "today" is the viewer's day (BUG-097). */
+  timezone?: string | null;
+  /** Story 11.22: the request instant (test-pinnable); defaults to now. */
+  currentDate?: Date;
 }
 
 export function buildFeedQueryCondition({
@@ -30,6 +34,8 @@ export function buildFeedQueryCondition({
   filter,
   expression,
   temporalFilter,
+  timezone,
+  currentDate,
 }: BuildFeedQueryConditionInput): QueryCondition {
   const baseConditions: QueryCondition[] = [
     {
@@ -48,10 +54,10 @@ export function buildFeedQueryCondition({
   }
 
   const filterCondition = expression
-    ? buildEventsQueryCondition({ expression, search, temporalFilter })
+    ? buildEventsQueryCondition({ expression, search, temporalFilter, timezone, currentDate })
     : filter
-      ? buildEventsQueryCondition({ filter: { ...filter, temporalFilter: temporalFilter ?? filter.temporalFilter } })
-      : buildEventsQueryCondition({ search, types, categories, nearby, temporalFilter });
+      ? buildEventsQueryCondition({ filter: { ...filter, temporalFilter: temporalFilter ?? filter.temporalFilter }, timezone, currentDate })
+      : buildEventsQueryCondition({ search, types, categories, nearby, temporalFilter, timezone, currentDate });
 
   return scopeFilterCondition(baseConditions, filterCondition);
 }

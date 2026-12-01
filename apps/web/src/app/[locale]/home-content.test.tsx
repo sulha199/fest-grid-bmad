@@ -2,6 +2,8 @@ import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { render, screen, waitFor, cleanup, act, within } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import enMessages from '../../../locales/en.json';
@@ -207,6 +209,8 @@ afterEach(() => {
   }
 });
 
+let lastQueryClient: QueryClient | undefined;
+
 function renderWithProviders(locale: 'en' | 'id' = 'en') {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -221,6 +225,7 @@ function renderWithProviders(locale: 'en' | 'id' = 'en') {
 
   const messages = locale === 'id' ? idMessages : enMessages;
 
+  lastQueryClient = queryClient;
   return render(
     <NextIntlClientProvider locale={locale} messages={messages}>
       <QueryClientProvider client={queryClient}>
@@ -391,30 +396,75 @@ describe('HomeContent - Story 0.i5d (temporal filter)', () => {
     expect(serialized).not.toContain('scheduleEndedBoundary');
   });
 
-  it('fires temporal_filter_changed with the correct payload when the filter changes, and "ALL" on reset to default', async () => {
+  it('fires temporal_filter_changed with the correct payload for TODAY, NEXT_7_DAYS and "ALL" (Story 11.22)', async () => {
     renderWithProviders();
 
     await waitFor(() => {
       expect(screen.getByText('Event Home 1')).toBeInTheDocument();
     });
 
-    const toggleGroup = screen.getByRole('radiogroup', { name: 'Filter events by time' });
-    const todayOption = within(toggleGroup).getByRole('radio', { name: 'Today' });
+    const choose = async (triggerName: string, optionName: string) => {
+      await act(async () => {
+        screen.getByRole('button', { name: triggerName }).click();
+      });
+      const group = await screen.findByRole('radiogroup', { name: 'Filter events by time' });
+      await act(async () => {
+        within(group).getByRole('radio', { name: optionName }).click();
+      });
+    };
 
-    await act(async () => {
-      todayOption.click();
-    });
-
+    await choose('Anytime', 'Today');
     expect(mockPosthogCapture).toHaveBeenCalledWith('temporal_filter_changed', { value: 'TODAY' });
 
-    const allOption = within(toggleGroup).getByRole('radio', { name: 'All' });
     mockPosthogCapture.mockClear();
+    await choose('Today', 'Next 7 days');
+    expect(mockPosthogCapture).toHaveBeenCalledWith('temporal_filter_changed', { value: 'NEXT_7_DAYS' });
 
-    await act(async () => {
-      allOption.click();
-    });
-
+    mockPosthogCapture.mockClear();
+    await choose('Next 7 days', 'Anytime');
     expect(mockPosthogCapture).toHaveBeenCalledWith('temporal_filter_changed', { value: 'ALL' });
+  });
+
+  it('puts the viewer timezone in the list query key (Story 11.22, AC 15)', async () => {
+    renderWithProviders();
+    await waitFor(() => {
+      expect(mockRequestSpy).toHaveBeenCalled();
+    });
+    const sent = mockRequestSpy.mock.calls[0][1].timezone;
+    const keys = lastQueryClient!.getQueryCache().findAll({ queryKey: ['events'] }).map((q) => q.queryKey as any[]);
+    expect(keys[0][1].timezone).toBe(sent);
+  });
+
+  it('sends the viewer timezone as a variable and builds NEXT_7_DAYS from it (Story 11.22)', async () => {
+    renderWithProviders();
+    await waitFor(() => {
+      expect(screen.getByText('Event Home 1')).toBeInTheDocument();
+    });
+    expect(mockRequestSpy.mock.calls[0][1].timezone).toEqual(expect.any(String));
+
+    mockRequestSpy.mockClear();
+    await act(async () => {
+      (global as any).__setNuqsValue('temporal', 'NEXT_7_DAYS');
+    });
+    await waitFor(() => {
+      expect(mockRequestSpy).toHaveBeenCalled();
+    });
+    const { query, timezone } = mockRequestSpy.mock.calls[0][1];
+    expect(timezone).toEqual(expect.any(String));
+    const serialized = JSON.stringify(query);
+    expect(serialized).toContain('scheduleEndedBoundary');
+    // The window is seven calendar days: from today to today + 6.
+    const range = JSON.stringify(query).match(/"from":"(\d{4}-\d{2}-\d{2})","to":"(\d{4}-\d{2}-\d{2})"/);
+    expect(range).not.toBeNull();
+    const days = (new Date(range![2] + 'T00:00:00Z').getTime() - new Date(range![1] + 'T00:00:00Z').getTime()) / 86_400_000;
+    expect(days).toBe(6);
+  });
+
+  it('keeps no private copy of the temporal URL state or its analytics event (AC 7)', () => {
+    const source = readFileSync(join(__dirname, 'home-content.tsx'), 'utf8');
+    expect(source).not.toMatch(/['"]temporal['"]/);
+    expect(source).not.toContain('temporal_filter_changed');
+    expect(source).toContain('useTemporalFilter');
   });
 });
 

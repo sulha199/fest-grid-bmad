@@ -9,7 +9,13 @@ export type NearbyFilterInput =
 export enum DateAnchor { TODAY = 'TODAY', THIS_WEEK = 'THIS_WEEK', THIS_MONTH = 'THIS_MONTH' }
 export enum DateOffsetUnit { DAY = 'DAY', WEEK = 'WEEK', MONTH = 'MONTH' }
 export enum DayOfWeek { MON = 'MON', TUE = 'TUE', WED = 'WED', THU = 'THU', FRI = 'FRI', SAT = 'SAT', SUN = 'SUN' }
-export enum TemporalFilter { TODAY = 'TODAY', UPCOMING = 'UPCOMING' }
+export enum TemporalFilter { TODAY = 'TODAY', UPCOMING = 'UPCOMING', NEXT_7_DAYS = 'NEXT_7_DAYS' }
+/**
+ * Story 11.22 (AC 12): the temporal vocabulary the AI filter may use. `NEXT_7_DAYS` is a manual
+ * time-dropdown choice only; the AI prompt, its response schema, the node schema and the Gemini
+ * transform are pinned to this pair (same order as before the enum grew) so the model never sees it.
+ */
+export const AI_TEMPORAL_FILTER_VALUES = [TemporalFilter.TODAY, TemporalFilter.UPCOMING] as const;
 /**
  * DW-077: the single, shared bound table for `offsetAmount` (every caller) and `spanAmount`
  * (Story 9.1b) -- keyed by the respective `offsetUnit`/`spanUnit`. Never re-declared elsewhere;
@@ -97,13 +103,17 @@ export interface EventFilterInput {
   location?: LocationFilter | null;
   venueType?: string | null;
   isFree?: boolean | null;
-  temporalFilter?: TemporalFilter | 'TODAY' | 'UPCOMING' | null;
+  temporalFilter?: TemporalFilter | 'TODAY' | 'UPCOMING' | 'NEXT_7_DAYS' | null;
 }
 export interface BuildEventsQueryConditionInput {
   search?: string; types?: string[]; categories?: string[]; nearby?: NearbyFilterInput;
   filter?: EventFilterInput; currentDate?: Date;
-  temporalFilter?: TemporalFilter | 'TODAY' | 'UPCOMING' | null;
-  /** DW-074: optional IANA timezone used to resolve "today" (date boundaries only -- never the `notEnded` instant). */
+  temporalFilter?: TemporalFilter | 'TODAY' | 'UPCOMING' | 'NEXT_7_DAYS' | null;
+  /**
+   * DW-074 / Story 11.22: optional IANA timezone of the viewer. It resolves "today" (date
+   * boundaries) and the `notEnded` wall-clock `now` (`resolveZonedNowISO`), so both come from the
+   * same zone and cannot disagree.
+   */
   timezone?: string | null;
   /**
    * Story 9.4a (AC2) -- an alternative, expression-shaped source for the same concern as
@@ -117,9 +127,9 @@ const fmt = (d: Date) => d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).
 /**
  * DW-074: computes the zoned Y-M-D "today" as seen in `timezone`, degrading gracefully to the
  * instant's own UTC calendar date (via `fmt`) when `timezone` is absent, invalid, or `Intl` throws
- * -- matching `project-context.md`'s established Intl-degradation convention. Used only for
+ * -- matching `project-context.md`'s established Intl-degradation convention. Used for
  * date-boundary computation (the resolved `dateRange`/`dayOfWeek` window, and `buildTemporalCondition`'s
- * `today`/`tomorrow`), never for the `notEnded` check's real-time instant comparison.
+ * `today`/`tomorrow`); the `notEnded` clock comes from `resolveZonedNowISO` in the same zone.
  */
 export function resolveTodayISO(instant: Date, timezone?: string | null): string {
   if (timezone && isValidIanaTimezone(timezone)) {
@@ -131,6 +141,28 @@ export function resolveTodayISO(instant: Date, timezone?: string | null): string
     }
   }
   return fmt(instant);
+}
+/**
+ * Story 11.22 (AC 16, Q2 option A): the viewer's wall-clock instant in `timezone`, as
+ * `YYYY-MM-DDTHH:mm:ss` with no offset -- the shape the `notEnded` condition compares against a
+ * schedule's local end date + end time. `hourCycle: 'h23'` makes midnight `00`, never `24`.
+ * Degrades to the instant's UTC ISO string when the zone is absent, invalid or `Intl` throws, as
+ * `resolveTodayISO` does (`notEnded` strips the trailing `Z`).
+ */
+export function resolveZonedNowISO(instant: Date, timezone?: string | null): string {
+  if (timezone && isValidIanaTimezone(timezone)) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: timezone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+      }).formatToParts(instant);
+      const v = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+      return `${v.year}-${v.month}-${v.day}T${v.hour}:${v.minute}:${v.second}`;
+    } catch {
+      return instant.toISOString();
+    }
+  }
+  return instant.toISOString();
 }
 function checkOffsetAmountBound(amount: number, unit: 'DAY' | 'WEEK' | 'MONTH', label: string): void {
   const bound = DATE_OFFSET_AMOUNT_BOUNDS[unit];
@@ -232,8 +264,10 @@ export function getDays(fromStr: string, toStr: string, dow: DayOfWeek[]): strin
  * AD-20 Rules 2-3: translates the temporal filter's committed value into a `QueryCondition`.
  * `UPCOMING` reuses the existing, unmodified `scheduleDateRange`/`overlaps` mechanism (zero new
  * SQL). `TODAY` ANDs that same `overlaps` condition with exactly one new `scheduleEndedBoundary`/
- * `notEnded` condition, whose literal `now` instant is `now.toISOString()` -- never a live SQL
- * `NOW()` -- so both sides of the DSL/SQL boundary agree on a single resolved instant.
+ * `notEnded` condition, whose literal `now` is `resolveZonedNowISO(now, timezone)` (the viewer's
+ * wall clock; the UTC ISO string without a zone) -- never a live SQL `NOW()` -- so both sides of
+ * the DSL/SQL boundary agree on a single resolved instant. `NEXT_7_DAYS` (Story 11.22) is seven
+ * calendar days, today included: `overlaps {today, today + 6}` plus the same `notEnded` as `TODAY`.
  * Shared by both the `filter`/AI-filter branch and the top-level-param branch below so the
  * translation logic itself is never duplicated (Dev Notes).
  */
@@ -255,7 +289,18 @@ function buildTemporalCondition(
       operator: 'and',
       conditions: [
         { field: 'scheduleDateRange', operator: 'overlaps', value: { from: todayISO, to: todayISO } },
-        { field: 'scheduleEndedBoundary', operator: 'notEnded', value: { now: now.toISOString(), today: todayISO } },
+        { field: 'scheduleEndedBoundary', operator: 'notEnded', value: { now: resolveZonedNowISO(now, timezone), today: todayISO } },
+      ],
+    };
+  }
+  if (temporalFilter === 'NEXT_7_DAYS') {
+    const todayDate = new Date(todayISO + 'T00:00:00Z');
+    const lastDayISO = fmt(new Date(Date.UTC(todayDate.getUTCFullYear(), todayDate.getUTCMonth(), todayDate.getUTCDate() + 6)));
+    return {
+      operator: 'and',
+      conditions: [
+        { field: 'scheduleDateRange', operator: 'overlaps', value: { from: todayISO, to: lastDayISO } },
+        { field: 'scheduleEndedBoundary', operator: 'notEnded', value: { now: resolveZonedNowISO(now, timezone), today: todayISO } },
       ],
     };
   }
@@ -439,8 +484,8 @@ export function buildEventsQueryCondition({
   const conditions: QueryCondition[] = [];
   const now = currentDate ?? new Date();
   // DW-074: zoned "today" is used for every date-boundary computation below (the resolved
-  // dateRange/dayOfWeek window, buildTemporalCondition's today/tomorrow) -- never for the
-  // notEnded instant comparison, which stays `now.toISOString()` inside buildTemporalCondition.
+  // dateRange/dayOfWeek window, buildTemporalCondition's today/tomorrow); the notEnded `now` is
+  // the same zone's wall clock (resolveZonedNowISO, Story 11.22).
   const { zonedTodayISO, zonedCurrentDate } = resolveZonedToday(now, timezone);
   if (filter) {
     const accountIdCondition = buildAccountIdCondition(filter.accountId);

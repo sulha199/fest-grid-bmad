@@ -815,6 +815,8 @@ export type Me = {
   email: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   role: Scalars['String']['output'];
+  /** The caller's own stored IANA time zone (users.timezone); null until captured. */
+  timezone?: Maybe<Scalars['String']['output']>;
 };
 
 export type ModeratorAccountProfileFilters = {
@@ -1464,6 +1466,7 @@ export type QueryEventsArgs = {
   offset?: InputMaybe<Scalars['Int']['input']>;
   perDayLimit?: InputMaybe<Scalars['Int']['input']>;
   query?: InputMaybe<EventQueryConditionInput>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -1910,6 +1913,7 @@ export type SuggestedEventMatchStatus =
   | 'rejected';
 
 export type TemporalFilter =
+  | 'NEXT_7_DAYS'
   | 'TODAY'
   | 'UPCOMING';
 
@@ -2858,6 +2862,7 @@ export type MeResolvers<ContextType = GraphQLContext, ParentType extends Resolve
   email?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   role?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  timezone?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 

@@ -12,6 +12,7 @@ import { useSearchParams } from 'next/navigation';
 import { usePostHog } from '@festgrid/analytics';
 import { DayOfWeek as DomainDayOfWeek } from '@festgrid/domain/events';
 import { mapDaysOfWeekToDomain } from '@/lib/day-of-week-mapping';
+import { useViewerTimezone } from "@/features/events/use-viewer-timezone";
 
 // Falls back to the raw enum value if a translation key is missing, matching the same
 // pattern already established in home-content.tsx/feed-content.tsx/etc.
@@ -81,14 +82,16 @@ export function FeedCalendarView({ q, types, categories, subscriptions, onFavori
     });
   }, [q, types, categories, weekStart, weekEnd, subscriptions]);
 
+  const timezone = useViewerTimezone();
   const { data, status: queryStatus, error: queryError } = useGetEventsForCalendarQuery(
     graphqlClient,
     {
       limit: 1000,
       query: queryCondition,
+      timezone,
     },
     {
-      queryKey: ['events', 'feed-calendar', queryCondition],
+      queryKey: ['events', 'feed-calendar', queryCondition, timezone],
     }
   );
 

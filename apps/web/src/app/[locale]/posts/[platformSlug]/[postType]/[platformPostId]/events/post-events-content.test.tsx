@@ -13,6 +13,7 @@ import PostEventsContent from './post-events-content';
 // with only `useInfiniteScroll` swapped for a manually-triggerable stub).
 
 const mockRouterPush = vi.fn();
+vi.mock('@/features/events/use-viewer-timezone', () => ({ useViewerTimezone: () => 'Asia/Jakarta' }))
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({
     push: mockRouterPush,

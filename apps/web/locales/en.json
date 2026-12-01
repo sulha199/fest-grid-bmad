@@ -559,9 +559,9 @@
     "calendarMultiDaySegmentLabel": "Day {dayNumber} of {totalDays}",
     "calendarErrorState": "Failed to load calendar events.",
     "calendarBelowLabel": "+{count} below",
+    "temporalFilterAnytimeLabel": "Anytime",
+    "temporalFilterNext7DaysLabel": "Next 7 days",
     "temporalFilterTodayLabel": "Today",
-    "temporalFilterUpcomingLabel": "Upcoming",
-    "temporalFilterAllLabel": "All",
     "temporalFilterGroupLabel": "Filter events by time"
   },
   "FeedPage": {

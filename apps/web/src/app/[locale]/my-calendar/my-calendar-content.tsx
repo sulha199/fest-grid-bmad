@@ -14,6 +14,7 @@ import { usePostHog } from '@festgrid/analytics';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
 import { DayOfWeek as DomainDayOfWeek } from '@festgrid/domain/events';
 import { mapDaysOfWeekToDomain } from '@/lib/day-of-week-mapping';
+import { useViewerTimezone } from "@/features/events/use-viewer-timezone";
 
 // Falls back to the raw enum value if a translation key is missing, matching the same
 // pattern already established in home-content.tsx/feed-content.tsx/etc.
@@ -89,14 +90,16 @@ export function MyCalendarContent() {
     });
   }, [weekStart, weekEnd]);
 
+  const timezone = useViewerTimezone();
   const { data, status: queryStatus, error: queryError } = useGetEventsForMyCalendarQuery(
     graphqlClient,
     {
       limit: 1000,
       query: queryCondition,
+      timezone,
     },
     {
-      queryKey: ['events', 'my-calendar', queryCondition],
+      queryKey: ['events', 'my-calendar', queryCondition, timezone],
       enabled: !!session && !isLoading,
     }
   );

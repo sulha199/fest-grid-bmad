@@ -72,6 +72,16 @@ async function openEventCapDialog(page: Page): Promise<Locator> {
 
 const scenarios: PopupScenario[] = [
   {
+    name: 'discovery: time dropdown popover',
+    route: '/en',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Anytime', exact: true }).click();
+      // The last option must be reachable inside the viewport-capped popover.
+      await page.getByRole('radio', { name: 'Today' }).scrollIntoViewIfNeeded();
+      return page.locator(POPOVER);
+    },
+  },
+  {
     name: 'discovery: Type filter popover',
     route: '/en',
     open: async (page) => {

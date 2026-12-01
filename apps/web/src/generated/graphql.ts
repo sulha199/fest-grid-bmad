@@ -846,6 +846,8 @@ export type Me = {
   email: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   role: Scalars['String']['output'];
+  /** The caller's own stored IANA time zone (users.timezone); null until captured. */
+  timezone?: Maybe<Scalars['String']['output']>;
 };
 
 export type ModeratorAccountProfileFilters = {
@@ -1498,6 +1500,7 @@ export type QueryEventsArgs = {
   offset?: InputMaybe<Scalars['Int']['input']>;
   perDayLimit?: InputMaybe<Scalars['Int']['input']>;
   query?: InputMaybe<EventQueryConditionInput>;
+  timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -1954,6 +1957,7 @@ export enum SuggestedEventMatchStatus {
 }
 
 export enum TemporalFilter {
+  Next_7Days = 'NEXT_7_DAYS',
   Today = 'TODAY',
   Upcoming = 'UPCOMING'
 }
@@ -2260,7 +2264,7 @@ export type UpdateUserTimezoneMutation = { updateUserTimezone: boolean };
 export type MeQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MeQuery = { me: { id: string, email: string, role: string } };
+export type MeQuery = { me: { id: string, email: string, role: string, timezone: string | null } };
 
 export type SubmitCorrectionMutationVariables = Exact<{
   eventId: string | number;
@@ -2345,6 +2349,7 @@ export type GetEventsQueryVariables = Exact<{
   limit?: number | null | undefined;
   offset?: number | null | undefined;
   query?: EventQueryConditionInput | null | undefined;
+  timezone?: string | null | undefined;
 }>;
 
 
@@ -2352,6 +2357,7 @@ export type GetEventsQuery = { events: { hasMore: boolean, totalCount: number, i
 
 export type GetFavoritedEventIdsQueryVariables = Exact<{
   query?: EventQueryConditionInput | null | undefined;
+  timezone?: string | null | undefined;
 }>;
 
 
@@ -2413,6 +2419,7 @@ export type GetEventsForCalendarQueryVariables = Exact<{
   offset?: number | null | undefined;
   perDayLimit?: number | null | undefined;
   query?: EventQueryConditionInput | null | undefined;
+  timezone?: string | null | undefined;
 }>;
 
 
@@ -2422,6 +2429,7 @@ export type GetEventsForMyCalendarQueryVariables = Exact<{
   limit?: number | null | undefined;
   offset?: number | null | undefined;
   query?: EventQueryConditionInput | null | undefined;
+  timezone?: string | null | undefined;
 }>;
 
 
@@ -2430,6 +2438,7 @@ export type GetEventsForMyCalendarQuery = { events: { hasMore: boolean, totalCou
 export type GetArchivedEventsQueryVariables = Exact<{
   limit?: number | null | undefined;
   offset?: number | null | undefined;
+  timezone?: string | null | undefined;
 }>;
 
 
@@ -3432,6 +3441,7 @@ export const MeDocument = new TypedDocumentString(`
     id
     email
     role
+    timezone
   }
 }
     `);
@@ -3872,8 +3882,8 @@ export const useDeleteAiEventFilterMutation = <
     )};
 
 export const GetEventsDocument = new TypedDocumentString(`
-    query getEvents($limit: Int, $offset: Int, $query: EventQueryConditionInput) {
-  events(limit: $limit, offset: $offset, query: $query) {
+    query getEvents($limit: Int, $offset: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(limit: $limit, offset: $offset, query: $query, timezone: $timezone) {
     items {
       id
       eventName
@@ -3931,8 +3941,8 @@ export const useGetEventsQuery = <
     )};
 
 export const GetFavoritedEventIdsDocument = new TypedDocumentString(`
-    query getFavoritedEventIds($query: EventQueryConditionInput) {
-  events(query: $query) {
+    query getFavoritedEventIds($query: EventQueryConditionInput, $timezone: String) {
+  events(query: $query, timezone: $timezone) {
     items {
       id
     }
@@ -4291,8 +4301,14 @@ export const useGetEventForIcsExportQuery = <
     )};
 
 export const GetEventsForCalendarDocument = new TypedDocumentString(`
-    query getEventsForCalendar($limit: Int, $offset: Int, $perDayLimit: Int, $query: EventQueryConditionInput) {
-  events(limit: $limit, offset: $offset, perDayLimit: $perDayLimit, query: $query) {
+    query getEventsForCalendar($limit: Int, $offset: Int, $perDayLimit: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(
+    limit: $limit
+    offset: $offset
+    perDayLimit: $perDayLimit
+    query: $query
+    timezone: $timezone
+  ) {
     items {
       id
       eventName
@@ -4350,8 +4366,8 @@ export const useGetEventsForCalendarQuery = <
     )};
 
 export const GetEventsForMyCalendarDocument = new TypedDocumentString(`
-    query getEventsForMyCalendar($limit: Int, $offset: Int, $query: EventQueryConditionInput) {
-  events(limit: $limit, offset: $offset, query: $query) {
+    query getEventsForMyCalendar($limit: Int, $offset: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(limit: $limit, offset: $offset, query: $query, timezone: $timezone) {
     items {
       id
       eventName
@@ -4410,8 +4426,13 @@ export const useGetEventsForMyCalendarQuery = <
     )};
 
 export const GetArchivedEventsDocument = new TypedDocumentString(`
-    query getArchivedEvents($limit: Int, $offset: Int) {
-  events(limit: $limit, offset: $offset, includeMyArchived: true) {
+    query getArchivedEvents($limit: Int, $offset: Int, $timezone: String) {
+  events(
+    limit: $limit
+    offset: $offset
+    includeMyArchived: true
+    timezone: $timezone
+  ) {
     items {
       id
       slug

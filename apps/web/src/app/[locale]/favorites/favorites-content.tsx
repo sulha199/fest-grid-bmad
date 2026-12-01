@@ -34,6 +34,7 @@ import { buildEventsQueryCondition, EventFilterInput, NearbyFilterInput, DayOfWe
 import type { FilterNode } from "@festgrid/domain/ai-event-filters"
 import { useAIFilter } from "@/features/events/use-ai-filter"
 import { useTemporalFilter } from "@/features/events/use-temporal-filter"
+import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone"
 import { useNearbyFilter } from "../use-nearby-filter"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 
@@ -57,14 +58,15 @@ function buildFavoritesQueryCondition(
   categories: string[],
   filter?: EventFilterInput | null,
   nearby?: NearbyFilterInput,
-  temporalFilter?: "TODAY" | "UPCOMING" | null,
-  expression?: FilterNode | null
+  temporalFilter?: "TODAY" | "NEXT_7_DAYS" | null,
+  expression?: FilterNode | null,
+  timezone?: string | null
 ): EventQueryConditionInput {
   const dynamicQuery = (expression
-    ? buildEventsQueryCondition({ expression, search: q, temporalFilter })
+    ? buildEventsQueryCondition({ expression, search: q, temporalFilter, timezone })
     : filter
-      ? buildEventsQueryCondition({ filter: { ...filter, temporalFilter: temporalFilter ?? filter.temporalFilter } })
-      : buildEventsQueryCondition({ search: q, types, categories, nearby, temporalFilter })) as
+      ? buildEventsQueryCondition({ filter: { ...filter, temporalFilter: temporalFilter ?? filter.temporalFilter }, timezone })
+      : buildEventsQueryCondition({ search: q, types, categories, nearby, temporalFilter, timezone })) as
     | EventQueryConditionInput
     | undefined
 
@@ -169,12 +171,7 @@ export function FavoritesContent() {
   )
 
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter()
-
-  const favoritesQuery = useMemo(
-    () =>
-      buildFavoritesQueryCondition(q, types, categories, aiFilter.activeFilter ?? undefined, resolvedNearby, temporalFilter, aiFilter.activeExpression ?? undefined),
-    [q, types, categories, aiFilter.activeFilter, resolvedNearby, temporalFilter, aiFilter.activeExpression]
-  )
+  const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
 
   // AC1: do not fetch any data if user is unauthenticated.
   useEffect(() => {
@@ -188,7 +185,7 @@ export function FavoritesContent() {
     // Deliberately keyed on the same {q, types, categories, nearby, aiFilter} snapshot
     // idSnapshotData itself uses, NOT on frozenIds (a derived value) -- see Dev Notes
     // "Why the controller's filterKey deliberately excludes frozenIds (Favorites)".
-    filterKey: { q, types, categories, nearby: resolvedNearby, aiFilter: aiFilter.activeFilter, expression: aiFilter.activeExpression, temporalFilter },
+    filterKey: { q, types, categories, nearby: resolvedNearby, aiFilter: aiFilter.activeFilter, expression: aiFilter.activeExpression, temporalFilter, timezone },
     initialCursor: 0,
     onReset: () => {
       if (typeof window !== 'undefined') {
@@ -210,13 +207,15 @@ export function FavoritesContent() {
     status: idSnapshotStatus,
     error: idSnapshotError,
   } = useQuery<GetFavoritedEventIdsQuery, Error>({
-    queryKey: ["favoriteIds", { q, types, categories, filter: aiFilter.activeFilter, expression: aiFilter.activeExpression, nearby: resolvedNearby, temporalFilter }],
+    queryKey: ["favoriteIds", { q, types, categories, filter: aiFilter.activeFilter, expression: aiFilter.activeExpression, nearby: resolvedNearby, temporalFilter, timezone }],
     queryFn: async () => {
       return graphqlClient.request<GetFavoritedEventIdsQuery>(GetFavoritedEventIdsDocument, {
-        query: favoritesQuery,
+        // Built per request, not memoized: `now` and `today` must be the clock of the fetch.
+        query: buildFavoritesQueryCondition(q, types, categories, aiFilter.activeFilter ?? undefined, resolvedNearby, temporalFilter, aiFilter.activeExpression ?? undefined, timezone),
+        timezone,
       })
     },
-    enabled: !!session && !isLoading,
+    enabled: !!session && !isLoading && timezoneSettled,
     gcTime: 0,
   })
 
@@ -250,7 +249,7 @@ export function FavoritesContent() {
     status,
     error,
   } = useInfiniteQuery<GetEventsQuery, Error, InfiniteData<GetEventsQuery>, any[], number>({
-    queryKey: ["favoriteEvents", { ids: frozenIds, q, types, categories, filter: aiFilter.activeFilter, expression: aiFilter.activeExpression, nearby: resolvedNearby, temporalFilter }, pagination.resetToken],
+    queryKey: ["favoriteEvents", { ids: frozenIds, q, types, categories, filter: aiFilter.activeFilter, expression: aiFilter.activeExpression, nearby: resolvedNearby, temporalFilter, timezone }, pagination.resetToken],
     queryFn: async ({ pageParam }) => {
       const start = pageParam as number
       const batchIds = frozenIds.slice(start, start + PAGE_SIZE)
@@ -272,10 +271,10 @@ export function FavoritesContent() {
       }]
 
       const filterCondition = (aiFilter.activeExpression
-        ? buildEventsQueryCondition({ expression: aiFilter.activeExpression, search: q, temporalFilter })
+        ? buildEventsQueryCondition({ expression: aiFilter.activeExpression, search: q, temporalFilter, timezone })
         : aiFilter.activeFilter
-          ? buildEventsQueryCondition({ filter: { ...aiFilter.activeFilter, temporalFilter: temporalFilter ?? aiFilter.activeFilter.temporalFilter } })
-          : buildEventsQueryCondition({ search: q, types, categories, nearby: resolvedNearby, temporalFilter })) as
+          ? buildEventsQueryCondition({ filter: { ...aiFilter.activeFilter, temporalFilter: temporalFilter ?? aiFilter.activeFilter.temporalFilter }, timezone })
+          : buildEventsQueryCondition({ search: q, types, categories, nearby: resolvedNearby, temporalFilter, timezone })) as
         | EventQueryConditionInput
         | undefined
 
@@ -290,6 +289,7 @@ export function FavoritesContent() {
           operator: "and",
           conditions,
         },
+        timezone,
       })
 
       const orderMap = new Map(batchIds.map((id, index) => [id, index]))

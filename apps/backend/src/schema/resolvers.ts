@@ -34,13 +34,13 @@ import '../lib/job-engine/register-job-retry-starters.js'; // Story 10.4: the re
 import { getReextractPreviewJobStatus } from '../lib/extraction/reextract-preview-job.js';
 import { resolveLocationInputMode, validateRadiusMeters, InvalidUserLocationInputError } from '@festgrid/domain/user-locations';
 import { validateHidePastEventsAfterDays, InvalidUserSettingsInputError } from '@festgrid/domain/user-settings';
-import { isValidIanaTimezone } from '@festgrid/domain/users';
+import { isValidIanaTimezone, resolveViewerTimezone } from '@festgrid/domain/users';
 import { getOrCreateUserSettings } from '../lib/user-settings/get-or-create-user-settings.js';
 import { resolveLocation, getAddressPredictions, resolveAdminRegion } from '../lib/geolocation/adapter.js';
 import { resolveInstagramOEmbed } from '../lib/instagram-oembed/adapter.js';
 import { GraphQLJSON } from 'graphql-scalars';
 import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
-import { buildEventsQueryCondition, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, DedupDecisionClueError } from '@festgrid/domain/events';
+import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, DedupDecisionClueError } from '@festgrid/domain/events';
 import { transformGeminiResponseToFilterExpression, dropUnsupportedVenueTypes, validateFilterNode, compileFilterNodeToQueryCondition, resolveStoredFilter, flatFilterFromExpression, expressionFromFlatFilter, isFilterGroupNode } from '@festgrid/domain/ai-event-filters';
 import type { FilterValidationIssue } from '@festgrid/domain/ai-event-filters';
 import type { EventFilterInput } from '@festgrid/domain/events';
@@ -3291,6 +3291,7 @@ export const resolvers: Resolvers = {
         id: users.id,
         email: users.email,
         role: users.role,
+        timezone: users.timezone,
       }).from(users).where(eq(users.id, authUser.userId));
 
       if (rows.length === 0) {
@@ -3534,9 +3535,16 @@ export const resolvers: Resolvers = {
       }
       return false;
     },
-    events: async (_, { query, filter, expression, limit, offset, perDayLimit, includeSoftDeleted, includeMyArchived }, context, info) => {
+    events: async (_, { query, filter, expression, limit, offset, perDayLimit, includeSoftDeleted, includeMyArchived, timezone: timezoneArg }, context, info) => {
       if (filter && expression) {
         throw new GraphQLError('Provide either the flat filter or the expression, not both.', {
+          extensions: { code: 'BAD_USER_INPUT' }
+        });
+      }
+      // Story 11.22 (BUG-097, G1-2): the viewer's zone, sent by the page, decides "today". A
+      // non-null value must be a valid IANA zone; null/absent falls back below.
+      if (timezoneArg != null && !isValidIanaTimezone(timezoneArg)) {
+        throw new GraphQLError('Invalid IANA timezone.', {
           extensions: { code: 'BAD_USER_INPUT' }
         });
       }
@@ -3619,10 +3627,24 @@ export const resolvers: Resolvers = {
       const now = resolveRequestNow(context);
       const pastCutoff = { instant: now.toISOString(), hidePastEventsAfterDays };
 
+      // Story 11.22 (AC 14): the viewer's zone = the argument; when it is absent, for a signed-in
+      // user the stored `users.timezone` (one select, issued ONLY when the argument is absent: no
+      // new unconditional secondary query on this hot endpoint); then Asia/Jakarta. The same
+      // `resolveViewerTimezone` the pages call, so the order cannot drift.
+      let storedTimezone: string | null = null;
+      if (timezoneArg == null && userId) {
+        const storedRows = await db.select({ timezone: users.timezone }).from(users)
+          .where(eq(users.id, userId))
+          .limit(1);
+        storedTimezone = storedRows[0]?.timezone ?? null;
+      }
+      const viewerTimezone = resolveViewerTimezone({ requested: timezoneArg, stored: storedTimezone });
+
       // Story 2.7 — the display/sort key uses the next-upcoming schedule,
-      // defined as one whose (end ?? start) date is today or later (UTC),
-      // picked by the earliest start date, falling back to the main schedule.
-      const today = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(now.getUTCDate()).padStart(2, '0')}`;
+      // defined as one whose (end ?? start) date is today or later, counted on the VIEWER's
+      // day (Story 11.22; it was the UTC date), picked by the earliest start date, falling back
+      // to the main schedule.
+      const today = resolveTodayISO(now, viewerTimezone);
 
       // Story 0.36 AC7: pass the same `now` explicitly so isPastEvent (above) and the
       // default-visibility gate always agree on the same instant within this request,
@@ -3632,7 +3654,7 @@ export const resolvers: Resolvers = {
       let baseQuery = query;
       if (filter) {
         try {
-          const filterQuery = buildEventsQueryCondition({ filter, currentDate: now });
+          const filterQuery = buildEventsQueryCondition({ filter, currentDate: now, timezone: viewerTimezone });
           if (filterQuery) {
             if (baseQuery) {
               baseQuery = {
@@ -3655,7 +3677,7 @@ export const resolvers: Resolvers = {
           });
         }
         try {
-          const expressionQuery = compileFilterNodeToQueryCondition(validation.node, { currentDate: now });
+          const expressionQuery = compileFilterNodeToQueryCondition(validation.node, { currentDate: now, timezone: viewerTimezone });
           if (expressionQuery) {
             if (baseQuery) {
               baseQuery = {

@@ -12,6 +12,7 @@ import { useListNavigationForEvent } from './navigation-hook';
 // branches.
 
 let mockSearchParams = new URLSearchParams();
+vi.mock('@/features/events/use-viewer-timezone', () => ({ useViewerTimezone: () => 'Asia/Jakarta' }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => mockSearchParams,
 }));

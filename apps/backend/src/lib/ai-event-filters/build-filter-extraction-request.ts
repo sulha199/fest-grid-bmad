@@ -1,5 +1,5 @@
 import { EventType } from '@festgrid/shared-types';
-import { DateAnchor, DateOffsetUnit, DayOfWeek, TemporalFilter } from '@festgrid/domain/events';
+import { DateAnchor, DateOffsetUnit, DayOfWeek, AI_TEMPORAL_FILTER_VALUES } from '@festgrid/domain/events';
 import { FILTER_NODE_MAX_DEPTH, FILTER_NODE_MAX_NODES } from '@festgrid/domain/ai-event-filters';
 import { renderEventCategoryGlossary } from '../ai-gateway/render-event-category-glossary.js';
 
@@ -24,7 +24,7 @@ ${renderEventCategoryGlossary()}
 - dayOfWeek: optional array of one or more weekday strings: ${Object.values(DayOfWeek).join(', ')} (e.g. "weekends" -> ["SAT", "SUN"]).
 - location: optional object -- EITHER { adminArea: a province/city/regency string, e.g. Yogyakarta, Sleman, Bantul, Jakarta } OR { coordinates: { lat, lng }, radiusMeters: optional positive integer } -- never both on the same leaf.
 - isFree: optional boolean.
-- temporalFilter: optional string, one of ${Object.values(TemporalFilter).join(', ')} ("happening now" vs. "upcoming").
+- temporalFilter: optional string, one of ${AI_TEMPORAL_FILTER_VALUES.join(', ')} ("happening now" vs. "upcoming").
 
 NOT FILTERABLE: the kind or setting of a place (cafe, mall, stadium, indoor, outdoor, rooftop, ...) has NO field. Never invent one and never map such a word to a type, category or keyword -- list it in "caveats" and keep every other condition.
 
@@ -118,7 +118,7 @@ function buildLeafProperties(): Record<string, object> {
       },
     },
     isFree: { type: 'BOOLEAN' },
-    temporalFilter: { type: 'STRING', enum: Object.values(TemporalFilter) },
+    temporalFilter: { type: 'STRING', enum: [...AI_TEMPORAL_FILTER_VALUES] },
   };
 }
 

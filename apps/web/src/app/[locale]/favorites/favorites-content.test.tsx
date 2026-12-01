@@ -222,6 +222,8 @@ afterEach(() => {
   }
 });
 
+let lastQueryClient: QueryClient | undefined;
+
 function renderWithProviders() {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -234,6 +236,7 @@ function renderWithProviders() {
     },
   });
 
+  lastQueryClient = queryClient;
   return render(
     <NextIntlClientProvider locale="en" messages={enMessages}>
       <QueryClientProvider client={queryClient}>
@@ -285,6 +288,29 @@ describe('FavoritesContent', () => {
     });
 
     expect(eventsCalls.length).toBeGreaterThan(1);
+  }, 10000);
+
+  it('puts the viewer timezone in the id snapshot query key (Story 11.22, AC 15)', async () => {
+    renderWithProviders();
+    await waitFor(() => {
+      expect(snapshotCalls.length).toBeGreaterThan(0);
+    });
+    const sent = snapshotCalls[0].timezone;
+    const key = lastQueryClient!.getQueryCache().findAll({ queryKey: ['favoriteIds'] })[0].queryKey as any[];
+    expect(key[1].timezone).toBe(sent);
+  });
+
+  it('sends the same viewer timezone with the id snapshot and the list request (Story 11.22)', async () => {
+    renderWithProviders();
+
+    await waitFor(() => {
+      expect(screen.getByText('Event evt-1')).toBeInTheDocument();
+    });
+
+    const snapshotZone = snapshotCalls[0].timezone;
+    const listZone = eventsCalls[0].timezone;
+    expect(snapshotZone).toEqual(expect.any(String));
+    expect(listZone).toBe(snapshotZone);
   }, 10000);
 
   it('refetches a fresh snapshot when filters change', async () => {

@@ -1,6 +1,6 @@
 # Story 3.7c AC1: do not add sourceSocialMediaAccountProfile/profileImageUrl here — see queries.graphql.test.ts.
-query getEvents($limit: Int, $offset: Int, $query: EventQueryConditionInput) {
-  events(limit: $limit, offset: $offset, query: $query) {
+query getEvents($limit: Int, $offset: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(limit: $limit, offset: $offset, query: $query, timezone: $timezone) {
     items {
       id
       eventName
@@ -37,8 +37,8 @@ query getEvents($limit: Int, $offset: Int, $query: EventQueryConditionInput) {
   }
 }
 
-query getFavoritedEventIds($query: EventQueryConditionInput) {
-  events(query: $query) {
+query getFavoritedEventIds($query: EventQueryConditionInput, $timezone: String) {
+  events(query: $query, timezone: $timezone) {
     items {
       id
     }
@@ -237,8 +237,8 @@ query getEventForIcsExport($id: ID!) {
   }
 }
 
-query getEventsForCalendar($limit: Int, $offset: Int, $perDayLimit: Int, $query: EventQueryConditionInput) {
-  events(limit: $limit, offset: $offset, perDayLimit: $perDayLimit, query: $query) {
+query getEventsForCalendar($limit: Int, $offset: Int, $perDayLimit: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(limit: $limit, offset: $offset, perDayLimit: $perDayLimit, query: $query, timezone: $timezone) {
     items {
       id
       eventName
@@ -275,8 +275,8 @@ query getEventsForCalendar($limit: Int, $offset: Int, $perDayLimit: Int, $query:
   }
 }
 
-query getEventsForMyCalendar($limit: Int, $offset: Int, $query: EventQueryConditionInput) {
-  events(limit: $limit, offset: $offset, query: $query) {
+query getEventsForMyCalendar($limit: Int, $offset: Int, $query: EventQueryConditionInput, $timezone: String) {
+  events(limit: $limit, offset: $offset, query: $query, timezone: $timezone) {
     items {
       id
       eventName
@@ -314,8 +314,8 @@ query getEventsForMyCalendar($limit: Int, $offset: Int, $query: EventQueryCondit
   }
 }
 
-query getArchivedEvents($limit: Int, $offset: Int) {
-  events(limit: $limit, offset: $offset, includeMyArchived: true) {
+query getArchivedEvents($limit: Int, $offset: Int, $timezone: String) {
+  events(limit: $limit, offset: $offset, includeMyArchived: true, timezone: $timezone) {
     items {
       id
       slug

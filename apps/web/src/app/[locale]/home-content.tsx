@@ -7,7 +7,9 @@ import { EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, A
 import { EventCategory, EventType } from "@festgrid/shared-types"
 import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
-import { useQueryState, parseAsString, parseAsArrayOf, parseAsStringEnum } from "nuqs"
+import { useTemporalFilter } from "@/features/events/use-temporal-filter"
+import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone"
+import { useQueryState, parseAsString, parseAsArrayOf } from "nuqs"
 import { usePostHog } from "@festgrid/analytics"
 import { useRouter } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
@@ -75,12 +77,10 @@ export function HomeContent() {
   const [q, setQ] = useQueryState('q', parseAsString.withDefault(''))
   const [types] = useQueryState('types', parseAsArrayOf(parseAsString).withDefault([]))
   const [categories] = useQueryState('categories', parseAsArrayOf(parseAsString).withDefault([]))
-  // No `.withDefault(...)` -- absent/null means "All" (AC7), matching the committed value's
-  // own null-means-All contract used throughout `buildEventsQueryCondition`/`TemporalFilterToggle`.
-  const [temporalFilter, setTemporalFilter] = useQueryState(
-    'temporal',
-    parseAsStringEnum<'TODAY' | 'UPCOMING'>(['TODAY', 'UPCOMING'])
-  )
+  // Story 11.22: the time dropdown's URL state, labels and analytics live in one hook shared
+  // with feed, favorites and account (no private copy of `?temporal=` here).
+  const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter()
+  const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
   const queryClient = useQueryClient()
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false)
 
@@ -211,7 +211,7 @@ export function HomeContent() {
 
   const prefersReducedMotion = usePrefersReducedMotion();
   const pagination = useListPaginationController({
-    filterKey: { q, types, categories, nearby: resolvedNearby, aiFilter: aiFilter.activeFilter, aiExpression: aiFilter.activeExpression, temporalFilter },
+    filterKey: { q, types, categories, nearby: resolvedNearby, aiFilter: aiFilter.activeFilter, aiExpression: aiFilter.activeExpression, temporalFilter, timezone },
     initialCursor: 0,
     onReset: () => {
       if (typeof window !== 'undefined') {
@@ -228,17 +228,18 @@ export function HomeContent() {
     status,
     error
   } = useInfiniteQuery<GetEventsQuery, Error, InfiniteData<GetEventsQuery>, any[], number>({
-    queryKey: ['events', { q, types, categories, nearby: resolvedNearby, aiFilter: aiFilter.activeFilter, aiExpression: aiFilter.activeExpression, temporalFilter }, pagination.resetToken],
+    queryKey: ['events', { q, types, categories, nearby: resolvedNearby, aiFilter: aiFilter.activeFilter, aiExpression: aiFilter.activeExpression, temporalFilter, timezone }, pagination.resetToken],
     queryFn: async ({ pageParam }) => {
       const condition = aiFilter.activeExpression
-        ? buildEventsQueryCondition({ expression: aiFilter.activeExpression, search: q, temporalFilter })
+        ? buildEventsQueryCondition({ expression: aiFilter.activeExpression, search: q, temporalFilter, timezone })
         : aiFilter.activeFilter
-          ? buildEventsQueryCondition({ filter: { ...aiFilter.activeFilter, temporalFilter: temporalFilter ?? aiFilter.activeFilter.temporalFilter } })
-          : buildEventsQueryCondition({ search: q, types, categories, nearby: resolvedNearby, temporalFilter });
+          ? buildEventsQueryCondition({ filter: { ...aiFilter.activeFilter, temporalFilter: temporalFilter ?? aiFilter.activeFilter.temporalFilter }, timezone })
+          : buildEventsQueryCondition({ search: q, types, categories, nearby: resolvedNearby, temporalFilter, timezone });
       return graphqlClient.request<GetEventsQuery>(GetEventsDocument, {
         limit: 10,
         offset: pageParam as number,
-        query: condition as EventQueryConditionInput | undefined
+        query: condition as EventQueryConditionInput | undefined,
+        timezone
       })
     },
     initialPageParam: 0,
@@ -247,7 +248,9 @@ export function HomeContent() {
     staleTime: 30_000,
     getNextPageParam: (lastPage, allPages) => {
       return lastPage.events.hasMore ? allPages.length * 10 : undefined
-    }
+    },
+    // Wait for the viewer's stored zone: no request with the browser zone that is then repeated.
+    enabled: timezoneSettled,
   })
 
   const { sentinelRef } = useInfiniteScroll({
@@ -279,18 +282,6 @@ export function HomeContent() {
       posthog.capture('search_submitted', { query: searchQuery })
     }
   }, [posthog]);
-
-  const handleTemporalFilterChange = useMemo(() => (value: 'TODAY' | 'UPCOMING' | null) => {
-    setTemporalFilter(value)
-    posthog.capture('temporal_filter_changed', { value: value ?? 'ALL' })
-  }, [setTemporalFilter, posthog]);
-
-  const temporalFilterLabels = useMemo(() => ({
-    today: t('temporalFilterTodayLabel'),
-    upcoming: t('temporalFilterUpcomingLabel'),
-    all: t('temporalFilterAllLabel'),
-    groupLabel: t('temporalFilterGroupLabel'),
-  }), [t]);
 
   return (
     <PageContainer>
@@ -328,9 +319,7 @@ export function HomeContent() {
         aiCaveatsText={aiFilter.filterHubProps.aiCaveatsText}
         onAIClear={aiFilter.filterHubProps.onAIClear}
         onAIExpand={aiFilter.filterHubProps.onAIExpand}
-        temporalFilter={temporalFilter}
-        onTemporalFilterChange={handleTemporalFilterChange}
-        temporalFilterLabels={temporalFilterLabels}
+        {...temporalFilterPanelProps}
         views={[
           {
             id: 'card',

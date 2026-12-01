@@ -237,7 +237,7 @@ type FilterNode {
 }
 
 extend type Query {
-  events(query: EventQueryConditionInput, filter: EventFilterInput, expression: FilterNodeInput, limit: Int, offset: Int, perDayLimit: Int, includeSoftDeleted: Boolean, includeMyArchived: Boolean): EventConnection!
+  events(query: EventQueryConditionInput, filter: EventFilterInput, expression: FilterNodeInput, limit: Int, offset: Int, perDayLimit: Int, includeSoftDeleted: Boolean, includeMyArchived: Boolean, timezone: String): EventConnection!
   event(id: ID!, includeMyArchived: Boolean): Event
   eventBySlug(slug: String!, includeMyArchived: Boolean): Event
   instagramEmbedBySlug(slug: String!): InstagramEmbedBySlug!
@@ -306,6 +306,7 @@ input LocationFilterInput {
 enum TemporalFilter {
   TODAY
   UPCOMING
+  NEXT_7_DAYS
 }
 
 input EventFilterInput {

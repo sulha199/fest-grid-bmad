@@ -28,8 +28,8 @@ export interface CalendarRangeFilterToggleProps {
   className?: string;
 }
 
-// Same segmented-control tokens as `TemporalFilterToggle` (DESIGN.md components.temporal_filter), so
-// the two read as one family and share its responsiveness: full width on mobile, content width from `sm`.
+// Segmented-control tokens from DESIGN.md components.temporal_filter (the temporal toggle that
+// shared them became `TemporalFilterDropdown`, Story 11.22): full width on mobile, content width from `sm`.
 const BASE_CLASS =
   'inline-flex items-center rounded-md border border-gray-200 p-0.5 gap-0.5 w-full sm:w-auto';
 const OPTION_CLASS =
@@ -40,7 +40,7 @@ const OPTION_INACTIVE_CLASS = 'text-gray-600 hover:bg-gray-100 dark:text-gray-40
 /**
  * Two independent toggles — "Starts [context]" and "Ends [context]" — where the context is the
  * displayed week on desktop and the displayed day on mobile. Neither, one, or both can be on; with
- * neither on the calendar is unfiltered. Unlike `TemporalFilterToggle` this is multi-select, so it is
+ * neither on the calendar is unfiltered. Unlike the single-choice time dropdown this is multi-select, so it is
  * a `role="group"` of `aria-pressed` buttons rather than a radio group.
  */
 export function CalendarRangeFilterToggle({ value, onChange, labels, className = '' }: CalendarRangeFilterToggleProps) {

@@ -5,6 +5,7 @@ import {
   DayOfWeek,
   EventFilterInput,
   TemporalFilter,
+  AI_TEMPORAL_FILTER_VALUES,
   DATE_OFFSET_AMOUNT_BOUNDS,
 } from '../events/buildEventsQueryCondition.js';
 
@@ -156,7 +157,8 @@ export function transformGeminiResponseToEventFilter(
   // did not read at all before this story.
   if (typeof source.temporalFilter === 'string') {
     const tf = source.temporalFilter.toUpperCase() as TemporalFilter;
-    if (Object.values(TemporalFilter).includes(tf)) {
+    // Story 11.22 (AC 12): pinned to the AI vocabulary -- a `NEXT_7_DAYS` from the model is dropped.
+    if ((AI_TEMPORAL_FILTER_VALUES as readonly TemporalFilter[]).includes(tf)) {
       result.temporalFilter = tf;
     } else {
       dropped('The "happening now / upcoming" setting in your prompt was not recognised and was ignored.');

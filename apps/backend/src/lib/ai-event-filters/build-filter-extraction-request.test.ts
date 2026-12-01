@@ -74,3 +74,25 @@ test('the response schema forbids a non-positive radiusMeters at every unrolled 
     assert.deepEqual(schema, { type: 'INTEGER', minimum: 1 });
   }
 });
+
+// Story 11.22 (AC 12): NEXT_7_DAYS is a manual time-dropdown value. It must never reach the model.
+test('the prompt and the response schema offer only TODAY and UPCOMING as temporalFilter, never NEXT_7_DAYS', () => {
+  const instruction = buildFilterExtractionSystemInstruction();
+  assert.ok(instruction.includes('one of TODAY, UPCOMING ("happening now" vs. "upcoming")'));
+  assert.ok(!instruction.includes('NEXT_7_DAYS'));
+
+  const schemaText = JSON.stringify(buildFilterExtractionResponseSchema());
+  assert.ok(!schemaText.includes('NEXT_7_DAYS'));
+  const temporalEnums: unknown[] = [];
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (node === null || typeof node !== 'object') return;
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'temporalFilter') temporalEnums.push((value as { enum?: unknown }).enum);
+      else visit(value);
+    }
+  };
+  visit(buildFilterExtractionResponseSchema());
+  assert.ok(temporalEnums.length > 0, 'the schema must still declare temporalFilter');
+  for (const e of temporalEnums) assert.deepEqual(e, ['TODAY', 'UPCOMING']);
+});

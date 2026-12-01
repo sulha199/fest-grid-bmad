@@ -12,7 +12,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { AppShell } from '../core/app-shell/AppShell';
 import { EventCard } from '../features/events/EventCard';
 import { SearchBar } from '../features/events/SearchBar';
-import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
+import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
 import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
@@ -123,27 +123,76 @@ describe('keyboard: event list', () => {
     expect(onChange).toHaveBeenCalledWith('');
   });
 
-  it('temporal filter: a single tab stop, arrow keys move the selection, Tab leaves the group', async () => {
+  it('time dropdown: Enter opens it with focus on the selected option, arrows move focus, Enter selects and focus returns to the trigger', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(
       <div>
-        <TemporalFilterToggle value={null} onChange={onChange} labels={{ today: 'Today', upcoming: 'Upcoming', all: 'All', groupLabel: 'Filter events by time' }} />
+        <TemporalFilterDropdown value="NEXT_7_DAYS" onChange={onChange} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />
         <button type="button">after</button>
       </div>,
     );
+    const trigger = screen.getByRole('button', { name: 'Next 7 days' });
     await user.tab();
-    expect(document.activeElement).toHaveAttribute('role', 'radio');
-    const start = document.activeElement;
-    await user.keyboard('{ArrowRight}');
-    // The arrow key moves focus to the next radio; Space then selects it. (Radix also selects on arrow in a real browser,
-    // on the next animation frame, which jsdom does not reproduce.)
-    expect(document.activeElement).not.toBe(start);
-    expect(document.activeElement).toHaveAttribute('role', 'radio');
-    await user.keyboard(' ');
+    expect(trigger).toHaveFocus();
+    await user.keyboard('{Enter}');
+    const selected = await screen.findByRole('radio', { name: 'Next 7 days' });
+    expect(selected).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('radio', { name: 'Today' })).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
     expect(onChange).toHaveBeenCalledWith('TODAY');
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('time dropdown: Space selects, re-selecting the selected option closes, Escape closes, focus returns to the trigger each time', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<TemporalFilterDropdown value="TODAY" onChange={onChange} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />);
+    const trigger = screen.getByRole('button', { name: 'Today' });
+    trigger.focus();
+
+    await user.keyboard('{Enter}');
+    await screen.findByRole('radiogroup');
+    await user.keyboard('{ArrowUp}');
+    expect(screen.getByRole('radio', { name: 'Next 7 days' })).toHaveFocus();
+    await user.keyboard(' ');
+    expect(onChange).toHaveBeenLastCalledWith('NEXT_7_DAYS');
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+
+    onChange.mockClear();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('radio', { name: 'Today' })).toHaveFocus();
+    await user.keyboard(' ');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    await screen.findByRole('radiogroup');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('time dropdown: Tab from an open popover moves focus to a real control and never strands it', async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <TemporalFilterDropdown value="NEXT_7_DAYS" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />
+        <button type="button">after</button>
+      </div>,
+    );
+    screen.getByRole('button', { name: 'Next 7 days' }).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('radiogroup');
     await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'after' }));
+    expect(document.body).not.toHaveFocus();
+    expect(document.activeElement).toBeInstanceOf(HTMLElement);
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it('calendar range filter: Space and Enter toggle each pressed button', async () => {

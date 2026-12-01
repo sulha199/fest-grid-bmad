@@ -2,6 +2,8 @@ type Me {
   id: ID!
   email: String!
   role: String!
+  """The caller's own stored IANA time zone (users.timezone); null until captured."""
+  timezone: String
 }
 
 extend type Query {

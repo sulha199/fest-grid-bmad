@@ -13,6 +13,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
 import { useTemporalFilter } from "@/features/events/use-temporal-filter";
+import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone";
 import { buildAccountEventsQueryCondition } from "@festgrid/domain/events";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { LoginContent } from "../../login/login-content";
@@ -124,16 +125,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
   );
 
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter();
-
-  const queryCondition = useMemo(() => {
-    return buildAccountEventsQueryCondition({
-      search: q,
-      types,
-      categories,
-      profileId: profile.id,
-      temporalFilter,
-    });
-  }, [q, types, categories, profile.id, temporalFilter]);
+  const { timezone, settled: timezoneSettled } = useViewerTimezoneState();
 
   const {
     data,
@@ -143,19 +135,28 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
     status: listStatus,
     error,
   } = useInfiniteQuery<GetEventsQuery, Error, InfiniteData<GetEventsQuery>, any[], number>({
-    queryKey: ["events", "account", { q, types, categories, profileId: profile.id, temporalFilter }],
+    queryKey: ["events", "account", { q, types, categories, profileId: profile.id, temporalFilter, timezone }],
     queryFn: async ({ pageParam }) => {
       return graphqlClient.request<GetEventsQuery>(GetEventsDocument, {
         limit: 10,
         offset: pageParam as number,
-        query: queryCondition,
+        // Built per request, not memoized: `now` and `today` must be the clock of the fetch.
+        query: buildAccountEventsQueryCondition({
+          search: q,
+          types,
+          categories,
+          profileId: profile.id,
+          temporalFilter,
+          timezone,
+        }),
+        timezone,
       });
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) => {
       return lastPage.events.hasMore ? allPages.length * 10 : undefined;
     },
-    enabled: true,
+    enabled: timezoneSettled,
   });
 
   const { sentinelRef } = useInfiniteScroll({

@@ -92,6 +92,25 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   }
 }
 
+// Story 11.22: the time dropdown ("Anytime | Next 7 days | Today"), opened, in both themes at desktop and phone width.
+for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
+  for (const theme of THEMES) {
+    test.describe(`time dropdown, opened (${vpName}, ${theme})`, () => {
+      test.use({ viewport });
+
+      test('has no axe violations with the options visible', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto('/en');
+        await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
+        await page.getByRole('button', { name: 'Anytime', exact: true }).click();
+        await expect(page.getByRole('radiogroup', { name: 'Filter events by time' })).toBeVisible();
+        await expect(page.getByRole('radio', { name: 'Next 7 days' })).toBeVisible();
+        await audit(page, `time dropdown open ${vpName} ${theme}`);
+      });
+    });
+  }
+}
+
 test.describe('popups (desktop, light)', () => {
   test.use({ viewport: VIEWPORTS.desktop });
 

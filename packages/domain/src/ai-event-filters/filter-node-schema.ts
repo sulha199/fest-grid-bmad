@@ -4,7 +4,7 @@ import {
   DateAnchor,
   DateOffsetUnit,
   DayOfWeek,
-  TemporalFilter,
+  AI_TEMPORAL_FILTER_VALUES,
   DATE_OFFSET_AMOUNT_BOUNDS,
   MAX_WEEKDAY_DATE_TERMS,
   estimateWeekdayDateTerms,
@@ -111,7 +111,7 @@ export const FilterLeafSchema: z.ZodType<FilterLeaf> = z.discriminatedUnion('fie
   z.object({ field: z.literal('locationProximity'), value: locationProximityValueSchema }),
   z.object({ field: z.literal('venueType'), value: z.string().min(1).max(MAX_LEAF_TEXT_LENGTH) }),
   z.object({ field: z.literal('isFree'), value: z.boolean() }),
-  z.object({ field: z.literal('temporalFilter'), value: z.nativeEnum(TemporalFilter) }),
+  z.object({ field: z.literal('temporalFilter'), value: z.enum(AI_TEMPORAL_FILTER_VALUES) }),
 ]);
 
 /**

@@ -17,7 +17,7 @@ import { EventListView } from '../features/events/EventListView';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { LocationNotSpecifiedLabelProvider } from '../features/events/LocationNotSpecifiedLabel';
 import { SearchBar } from '../features/events/SearchBar';
-import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
+import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
 import { LocationRadiusFilter } from '../features/events/LocationRadiusFilter';
 import { FilterHub } from '../features/events/FilterHub';
@@ -157,10 +157,17 @@ describe('WCAG automated ratchet', () => {
         unmount();
       }
     });
-    it('temporal filter (radio group) and calendar range filter (pressed buttons)', async () => {
+    it('time dropdown (closed and open) and calendar range filter (pressed buttons)', async () => {
+      // No nested interactive element in the trigger (axe `nested-interactive`), closed then open.
+      const dropdown = render(<TemporalFilterDropdown value="NEXT_7_DAYS" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />);
+      await expectNoViolations(dropdown.container);
+      fireEvent.click(screen.getByRole('button', { name: 'Next 7 days' }));
+      expect(screen.getByRole('radiogroup', { name: 'Filter events by time' })).toBeInTheDocument();
+      await expectNoViolations(document.body);
+      dropdown.unmount();
       const { container } = render(
         <div>
-          <TemporalFilterToggle value="TODAY" onChange={vi.fn()} labels={{ today: 'Today', upcoming: 'Upcoming', all: 'All', groupLabel: 'Filter events by time' }} />
+          <TemporalFilterDropdown value="TODAY" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />
           <CalendarRangeFilterToggle value={{ start: true, end: false }} onChange={vi.fn()} labels={{ groupLabel: 'Filter by date range', startsWeek: 'Starts this week', endsWeek: 'Ends this week', startsDay: 'Starts today', endsDay: 'Ends today' }} />
         </div>,
       );
