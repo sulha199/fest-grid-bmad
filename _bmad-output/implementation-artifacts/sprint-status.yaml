@@ -372,6 +372,11 @@ development_status:
   0-54-amend-event-category-cardinality-and-add-science-and-engineering: done
   # Added 2026-11-27 by bmad-epic-readiness-check for Epic 11 (Gate 3, G3-1): prerequisite of 11.7, 11.11, 11.12, 11.15, 11.16, 11.21.
   0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps: done
+  # Added 2026-12-01 by bmad-epic-readiness-check for Epic 12 (Gate 3, G3-1): web/API schema-skew check in CI.
+  # Epic 12 stories do not wait for it (the report gives the split per story).
+  0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api: backlog
+  # Added 2026-12-01 by bmad-epic-readiness-check for Epic 12 (Gate 3, G3-2): prerequisite of 12.10.
+  0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit: backlog
   epic-0-retrospective: optional
   # added 2026-09-08 via bmad-form-epics (epic-formation-gate.md) formation pass:
   # six improvement epics clustered from open backlog.yaml rows sharing a mechanism.
