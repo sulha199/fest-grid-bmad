@@ -22,6 +22,10 @@ export interface MailboxAnswer {
   approve?: boolean; // plain tool-approval responses
   denyMessage?: string;
   answeredAt: string;
+  /** Who answered, recorded in the decisions file: "owner" (default) or "delegate: <name>". */
+  answeredBy?: string;
+  /** For a delegate's answer: the file and heading that settles it. */
+  source?: string;
 }
 
 function dirs(mailboxDir: string) {
