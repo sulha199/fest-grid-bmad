@@ -339,6 +339,7 @@ Story created by claude-sonnet-5-5 (bmad-create-story). Implemented by claude-so
 
 ### Change Log
 
+- 2026-12-01 (PR #293 review): owner decision, ONE PR for backend and web, not two. Known risk, accepted: Vercel production can go live about 2.4 to 3 minutes before the AWS deploy finishes (six latest merges), and in that window the old API rejects the `timezone` argument and `Me.timezone` for every list and `me`. Merge at a quiet hour and watch the deploy. Two non-blocking review findings became backlog rows under BUG-097: BUG-261201-w44 (two schedules satisfy `overlaps` and `notEnded` separately; pinned by a seeded test in `resolvers.test.ts`) and BUG-261201-f7g (modal previous/next ignores the time filter, pre-existing). The `post-scraper-adapter.test.ts` budget flake is not touched here.
 - 2026-12-01: Story 11.22 implemented. Time dropdown (Anytime / Next 7 days / Today) replaces the temporal toggle; `NEXT_7_DAYS` in the domain, GraphQL and URL parser; the viewer's zone reaches client and server (`Me.timezone`, `Query.events(timezone)`, `resolveViewerTimezone`); `notEnded` receives the viewer's wall clock (`resolveZonedNowISO`); AI vocabulary pinned to TODAY and UPCOMING; ended-cases fixture extended with viewer-zone cases; docs of AC 22 corrected.
 
 ### Review Findings

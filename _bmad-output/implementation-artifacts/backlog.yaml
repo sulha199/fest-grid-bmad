@@ -3468,3 +3468,19 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:ui, pkg:domain, web:system],
      note: "Deferred from: code review of 11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date (2026-12-01). 3 findings."}
+
+  BUG-261201-w44:
+    {type: bug, parent: BUG-097, status: backlog, created: 2026-12-01,
+     impact: user-visible, effort: m,
+     title: "Today and Next 7 days can list an event whose only schedule in the window already ended, because overlaps and notEnded are two separate EXISTS subqueries",
+     ref: [packages/domain/src/events/buildEventsQueryCondition.ts, packages/graphql-select/drizzle-where.ts, apps/backend/src/schema/resolvers.test.ts, implementation-artifacts/11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date.md],
+     touches: [pkg:domain, pkg:graphql-select, app:backend],
+     note: "Found by the owner's review of PR #293 (reading the SQL, not reproduced live; pinned by a seeded test in resolvers.test.ts). An event with one schedule that ended earlier today and another a month ahead passes both conditions, so it is listed under Next 7 days although nothing in the window is still on. TODAY already behaved this way; Story 11.22 reused the TODAY pair as its AC required. A fix needs one condition that tests the overlap and the not-ended check on the same schedule row; flip the pinning test when it lands."}
+
+  BUG-261201-f7g:
+    {type: bug, parent: BUG-097, status: backlog, created: 2026-12-01,
+     impact: user-visible, effort: s,
+     title: "Previous and next in the event modal walk a list without the time filter and without the viewer zone, so next can open an event outside Today or Next 7 days",
+     ref: [apps/web/src/features/events/navigation-hook.ts, implementation-artifacts/11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date.md],
+     touches: [web:system],
+     note: "Pre-existing, found by the owner's review of PR #293 (not caused by Story 11.22). The navigation hook builds its condition from q, types and categories only, so ?temporal= is ignored; Story 11.22 only added the timezone variable to its request. Pass temporalFilter and the zone to the condition builder, and add a test that previous/next stay inside the selected window."}

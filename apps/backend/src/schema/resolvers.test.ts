@@ -611,6 +611,39 @@ test('events resolver integration via Yoga', async (t) => {
       }
     });
 
+    await t.test('TODAY and NEXT_7_DAYS pin a known limit: two schedules can satisfy overlaps and notEnded separately (BUG-261201-w44)', async () => {
+      // `overlaps` and `notEnded` compile to two separate EXISTS subqueries, so they may be satisfied by
+      // different schedule rows. This event has one schedule that ended earlier today (it overlaps the
+      // window but is ended) and one a month ahead (it is not ended but is outside the window). Nothing
+      // in the window is still on, yet the event is listed. This test PINS today's behaviour so a change
+      // is deliberate; when BUG-261201-w44 lands (one condition on the same row), flip the assertions.
+      mockNow = new Date('2030-08-15T12:00:00Z');
+      const event = await createEventWithSchedule({
+        eventName: '0.i5d two-schedule limit - ended today',
+        scheduleStartDate: '2030-08-15',
+        scheduleStartTime: '08:00',
+        scheduleEndDate: '2030-08-15',
+        scheduleEndTime: '10:00',
+        scheduleTimezone: 'UTC',
+      });
+      await db.insert(schedules).values({
+        eventId: event.id,
+        eventStartDate: '2030-09-15',
+        eventEndDate: '2030-09-15',
+        isMainSchedule: false,
+      });
+
+      for (const temporalFilter of ['TODAY', 'NEXT_7_DAYS'] as const) {
+        for (const asPageQuery of [false, true]) {
+          const ids = await queryTemporalFilter(temporalFilter, { timezone: 'UTC', asPageQuery });
+          assert.ok(
+            ids.has(event.id),
+            `${temporalFilter} (${asPageQuery ? 'page query' : 'filter'} path): the known limit lists this event; if it no longer does, BUG-261201-w44 is fixed, flip this test`
+          );
+        }
+      }
+    });
+
     await t.test('UPCOMING matches the existing scheduleDateRange.overlaps{tomorrow, null} condition (AC2)', async () => {
       mockNow = new Date('2030-08-15T12:00:00Z');
 
