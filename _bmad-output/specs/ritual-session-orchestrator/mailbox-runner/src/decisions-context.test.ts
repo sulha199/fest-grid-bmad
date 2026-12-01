@@ -193,3 +193,13 @@ describe("relayedEntries", () => {
     assert.deepEqual(relayedEntries({ ...req, toolName: "Bash" }, { requestId: "q1", approve: true, answeredAt: "" }, "d"), []);
   });
 });
+
+describe("the committed trial file decisions/p-11-22.md", () => {
+  it("hands Story 11.22's context to its children and keeps the gate with the owner", async () => {
+    const md = await readFile(path.join(import.meta.dirname, "..", "..", "decisions", "p-11-22.md"), "utf-8");
+    const extract = buildExtract(md, "11.22");
+    assert.ok(extract.includes("Traps found by reading the code") && extract.includes("Shared references") && extract.includes("run WITHOUT `--merge`"));
+    assert.equal(gateGranted(md, "11.22"), false);
+    assert.ok(!buildExtract(md, "11.1").includes("Traps found"), "another story does not get it");
+  });
+});
