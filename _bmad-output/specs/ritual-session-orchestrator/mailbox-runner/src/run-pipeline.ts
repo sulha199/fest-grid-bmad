@@ -32,6 +32,13 @@ const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
 const TSX_CLI = path.join(SRC_DIR, "..", "node_modules", "tsx", "dist", "cli.mjs");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** The baseline file to use: --baseline, else test-baseline.json beside the runner's package.json when it exists. */
+function baselineFile(flag: string | undefined, root: string): string | undefined {
+  if (flag) return path.resolve(root, flag);
+  const dflt = path.join(SRC_DIR, "..", "test-baseline.json");
+  return existsSync(dflt) ? dflt : undefined;
+}
+
 export function parseArgs(argv: string[]) {
   const get = (f: string) => {
     const i = argv.indexOf(f);
@@ -55,7 +62,10 @@ export function parseArgs(argv: string[]) {
     config: get("--config"),
     decisions: get("--decisions") ? path.resolve(root, get("--decisions")!) : undefined,
     artifacts: path.resolve(root, get("--implementation-artifacts") ?? "_bmad-output/implementation-artifacts"),
-    testCommand: get("--test-command") ?? "pnpm test",
+    // Baseline of failures on a clean master (test-baseline.ts); only new failures count. With one, turbo must
+    // keep going past a failing task, or the failures of the other packages would never show.
+    baseline: baselineFile(get("--baseline"), root),
+    testCommand: get("--test-command") ?? (baselineFile(get("--baseline"), root) ? "pnpm test --continue" : "pnpm test"),
     checkTimeoutMs: Number(get("--check-timeout-ms") ?? 60 * 60 * 1000),
     resume: argv.includes("--resume"),
     push: argv.includes("--push"),
@@ -92,7 +102,7 @@ export function parsePorcelainZ(raw: string): string[] {
  * included); a resumed dev goes through dispatch-ritual and the engine repeats the tests itself. The
  * label is left to the child's default, "<story>/<skill>", which is what spec.label holds.
  */
-export function childCommand(spec: ChildSpec, a: Pick<Args, "mailbox" | "cwd" | "config" | "testCommand" | "checkTimeoutMs">): string[] {
+export function childCommand(spec: ChildSpec, a: Pick<Args, "mailbox" | "cwd" | "config" | "testCommand" | "checkTimeoutMs"> & { baseline?: string }): string[] {
   const viaAct = spec.step === "dev" && !spec.resume;
   return [
     TSX_CLI,
@@ -101,7 +111,7 @@ export function childCommand(spec: ChildSpec, a: Pick<Args, "mailbox" | "cwd" | 
     "--mailbox", a.mailbox, "--cwd", a.cwd,
     ...(a.config ? ["--config", a.config] : []),
     ...(spec.decisions ? ["--decisions", spec.decisions] : []),
-    ...(viaAct ? ["--checks", "test", "--test-command", a.testCommand, "--check-timeout-ms", String(a.checkTimeoutMs)] : []),
+    ...(viaAct ? ["--checks", "test", "--test-command", a.testCommand, "--check-timeout-ms", String(a.checkTimeoutMs), ...(a.baseline ? ["--baseline", a.baseline] : [])] : []),
     ...(spec.resume ? ["--resume-label", spec.label] : []),
     ...(spec.prompt ? ["--prompt", spec.prompt] : []),
   ];
@@ -297,7 +307,7 @@ export function makeDeps(a: Args): Deps {
   const runCheck = async (kind: "test" | "lint" | "build") => {
     const logFile = path.join(a.mailbox, `${kind}-pipeline-${safeLabel(a.batch)}-${Date.now()}.log`);
     const r = await new Promise<{ code: number; out: string }>((resolve) => {
-      const p = spawn(process.execPath, [TSX_CLI, path.join(SRC_DIR, "run-check.ts"), "--kind", kind, "--cwd", a.cwd, "--timeout-ms", String(a.checkTimeoutMs), "--log-file", logFile, ...(kind === "test" ? ["--command", a.testCommand] : [])], { stdio: ["ignore", "pipe", "pipe"] });
+      const p = spawn(process.execPath, [TSX_CLI, path.join(SRC_DIR, "run-check.ts"), "--kind", kind, "--cwd", a.cwd, "--timeout-ms", String(a.checkTimeoutMs), "--log-file", logFile, ...(kind === "test" ? ["--command", a.testCommand, ...(a.baseline ? ["--baseline", a.baseline] : [])] : [])], { stdio: ["ignore", "pipe", "pipe"] });
       let text = "";
       p.stdout.on("data", (c) => (text += c));
       p.stderr.on("data", (c) => (text += c));

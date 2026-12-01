@@ -8,7 +8,7 @@
  * Usage:
  *   tsx src/run-check.ts --kind test|build|lint [--cwd C:/projects/portfolio/festgrid/bmad] \
  *       [--filter @festgrid/ui] [--command "pnpm build"] [--timeout-ms 1200000] \
- *       [--heartbeat-ms 30000] [--log-file <path to save the full raw output>]
+ *       [--heartbeat-ms 30000] [--log-file <path to save the full raw output>] [--baseline <file>]
  *
  * --cwd defaults to the repo root (derived from this file's location). If
  * neither --filter nor --command is given, defaults to "pnpm <kind>" (the
@@ -40,6 +40,7 @@ import path from "node:path";
 import { summarizeTestOutput, formatSummary } from "./test-output-summary.js";
 import { summarizeBuildOrLintOutput, formatBuildLintSummary } from "./build-lint-output-summary.js";
 import { killTree, treeSpawnOptions } from "./kill-tree.js";
+import { formatVerdict, judgeAgainstBaseline, loadBaseline } from "./test-baseline.js";
 import { checkPreflight, formatPreflightFailure } from "./preflight-check.js";
 
 // src/ -> mailbox-runner -> ritual-session-orchestrator -> specs -> _bmad-output -> repo root
@@ -54,6 +55,8 @@ interface Args {
   timeoutMs: number;
   heartbeatMs: number;
   logFile?: string;
+  /** test only: failures listed in this file are ignored; only new ones fail the run. */
+  baseline?: string;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -88,6 +91,7 @@ function parseArgs(argv: string[]): Args {
     timeoutMs: Number(get("--timeout-ms") ?? 20 * 60 * 1000), // 20 min default -- a full monorepo run is a genuinely long task
     heartbeatMs: Number(get("--heartbeat-ms") ?? 30 * 1000),
     logFile: get("--log-file"),
+    baseline: get("--baseline"),
   };
 }
 
@@ -177,6 +181,13 @@ async function main() {
   if (args.kind === "test") {
     const summary = summarizeTestOutput(output);
     console.log(`\n${formatSummary(summary)}`);
+    const baseline = args.baseline && summary.overallPass === false ? await loadBaseline(args.baseline) : undefined;
+    if (baseline) {
+      const verdict = judgeAgainstBaseline(summary, baseline);
+      console.log(`\n[run-check:test] against baseline ${args.baseline} (master ${baseline.masterSha?.slice(0, 8) ?? "?"}):\n${formatVerdict(verdict)}`);
+      process.exitCode = verdict.pass ? 0 : 1;
+      return;
+    }
     process.exitCode = summary.overallPass === false || (summary.overallPass === undefined && exitCode !== 0) ? 1 : 0;
   } else {
     const summary = summarizeBuildOrLintOutput(output);

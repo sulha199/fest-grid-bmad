@@ -34,6 +34,13 @@ describe("parsers", () => {
     assert.match(findUsageLimit(log)!, /resets at 3:00pm/);
     assert.equal(findUsageLimit("[run-ritual] final result:\nall good\n"), undefined);
   });
+  it("uses `pnpm test --continue` with a baseline, plain `pnpm test` without", () => {
+    const withB = parseArgs(["--batch", "x", "--stories", "1", "--cwd", "/r", "--baseline", "b.json"]);
+    assert.deepEqual([withB.testCommand, withB.baseline], ["pnpm test --continue", path.resolve("/r", "b.json")]);
+    const without = parseArgs(["--batch", "x", "--stories", "1", "--cwd", "/r"]);
+    assert.equal(without.testCommand, without.baseline ? "pnpm test --continue" : "pnpm test");
+    assert.equal(parseArgs(["--batch", "x", "--stories", "1", "--cwd", "/r", "--test-command", "mine"]).testCommand, "mine");
+  });
   it("parseArgs requires batch, stories and cwd", () => {
     assert.throws(() => parseArgs(["--batch", "x"]), /Required/);
     const a = parseArgs(["--batch", "x", "--stories", "1.1, 1.2", "--cwd", "/r", "--resume", "--push"]);
@@ -51,6 +58,11 @@ describe("childCommand", () => {
     assert.ok(c[1].endsWith("run-act-with-checks.ts"));
     assert.ok(has(c, "--checks", "test", "--decisions", "/m/context/x.md", "--config", "all-claude-low"));
     assert.ok(!c.includes("--label") && !c.includes("--resume-label"));
+  });
+  it("passes the baseline to the act script's test check", () => {
+    const c = childCommand(base, { ...a, baseline: "/r/test-baseline.json" });
+    assert.ok(has(c, "--baseline", "/r/test-baseline.json"));
+    assert.ok(!childCommand(base, a).includes("--baseline"));
   });
   it("sends a resumed child through dispatch-ritual with its label and the prompt", () => {
     const c = childCommand({ ...base, resume: true, prompt: "do it" }, a);
