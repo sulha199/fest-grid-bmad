@@ -23,6 +23,7 @@ import { loadSprintStatus, findStatusEntry, findStoryFile } from "./bmad-artifac
 import { logPaths, EXIT_MARKER, isAlive, safeLabel } from "./detached.js";
 import { updateFile, writeExtract } from "./decisions-context.js";
 import { ensureMailboxDirs, markResolved, pollForAnswer, writePendingRequest, type MailboxAnswer, type PendingRequest } from "./mailbox.js";
+import { mergeStep, realGh, repoFromRemote } from "./merge.js";
 import { runPipeline, SKILL, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type StoryInfo } from "./pipeline-core.js";
 
 const exec = promisify(execFile);
@@ -41,7 +42,7 @@ export function parseArgs(argv: string[]) {
   if (!batch || !stories?.length || !cwd) {
     throw new Error(
       "Required: --batch <name> --stories a,b --cwd <repo-root> [--mailbox <dir>] [--config <preset>] [--decisions <file>] " +
-        '[--implementation-artifacts <dir>] [--test-command "<cmd>"] [--check-timeout-ms N] [--resume] [--push]',
+        '[--implementation-artifacts <dir>] [--test-command "<cmd>"] [--check-timeout-ms N] [--resume] [--push] [--merge]',
     );
   }
   const root = path.resolve(cwd);
@@ -57,6 +58,7 @@ export function parseArgs(argv: string[]) {
     checkTimeoutMs: Number(get("--check-timeout-ms") ?? 60 * 60 * 1000),
     resume: argv.includes("--resume"),
     push: argv.includes("--push"),
+    merge: argv.includes("--merge"),
     pollMs: Number(get("--poll-ms") ?? 3000),
   };
 }
@@ -341,8 +343,26 @@ async function main() {
   if (/^(master|main)$/.test(branch)) throw new Error(`refusing to run on ${branch}: the pipeline commits after every step; use a claude/<batch> branch`);
   await ensureMailboxDirs(a.mailbox);
   console.log(`[run-pipeline] batch=${a.batch} branch=${branch} stories=${a.stories.join(",")} resume=${a.resume} push=${a.push}`);
-  const outcome = await runPipeline({ batch: a.batch, stories: a.stories, resume: a.resume, push: a.push }, makeDeps(a));
+  const deps = makeDeps(a);
+  const outcome = await runPipeline({ batch: a.batch, stories: a.stories, resume: a.resume, push: a.push || a.merge }, deps);
   process.exitCode = outcome.ok ? 0 : 1;
+  if (!outcome.ok || !a.merge) return;
+
+  // --merge: push the branch, open the PR and turn on auto-merge. No model is involved.
+  const repo = repoFromRemote(await git(a.cwd, "remote", "get-url", "origin"));
+  if (!repo) throw new Error("--merge: origin is not a github.com remote");
+  await git(a.cwd, "push", "-u", "origin", branch);
+  const titles = await Promise.all(a.stories.map(async (id) => ({ id, title: (await deps.readStory(id)).title })));
+  const result = await mergeStep(
+    {
+      repo, branch, base: "master", batch: a.batch, stories: titles, finished: outcome.finished,
+      unrecorded: outcome.unrecorded, delegations: outcome.delegations,
+      summary: ["every step finished, no review item open", "lint and build passed after the last story", "tests passed per story (run-act-with-checks)"],
+    },
+    realGh,
+    (l) => console.log(l),
+  );
+  if (result.kind === "enabled") console.log(`MERGE: next, watch the deploy: tsx src/watch-deploy.ts --repo ${repo} --pr ${result.pr}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

@@ -37,7 +37,8 @@ describe("parsers", () => {
   it("parseArgs requires batch, stories and cwd", () => {
     assert.throws(() => parseArgs(["--batch", "x"]), /Required/);
     const a = parseArgs(["--batch", "x", "--stories", "1.1, 1.2", "--cwd", "/r", "--resume", "--push"]);
-    assert.deepEqual([a.stories, a.resume, a.push], [["1.1", "1.2"], true, true]);
+    assert.deepEqual([a.stories, a.resume, a.push, a.merge], [["1.1", "1.2"], true, true, false]);
+    assert.equal(parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--merge"]).merge, true);
   });
 });
 
