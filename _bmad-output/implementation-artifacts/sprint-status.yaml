@@ -372,6 +372,11 @@ development_status:
   0-54-amend-event-category-cardinality-and-add-science-and-engineering: done
   # Added 2026-11-27 by bmad-epic-readiness-check for Epic 11 (Gate 3, G3-1): prerequisite of 11.7, 11.11, 11.12, 11.15, 11.16, 11.21.
   0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps: done
+  # Added 2026-12-01 by bmad-epic-readiness-check for Epic 12 (Gate 3, G3-1): web/API schema-skew check in CI.
+  # Epic 12 stories do not wait for it (the report gives the split per story).
+  0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api: backlog
+  # Added 2026-12-01 by bmad-epic-readiness-check for Epic 12 (Gate 3, G3-2): prerequisite of 12.10.
+  0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit: backlog
   epic-0-retrospective: optional
   # added 2026-09-08 via bmad-form-epics (epic-formation-gate.md) formation pass:
   # six improvement epics clustered from open backlog.yaml rows sharing a mechanism.
@@ -2594,9 +2599,13 @@ development_status:
   epic-11-retrospective: optional
   epic-12: backlog
   12-1-store-registration-links-in-their-own-table: backlog
+  # Added 2026-12-01 (owner answer to the Epic 12 readiness report): the web half of 12.1.
+  12-1a-show-registration-options-in-the-moderator-re-extract-preview: backlog
   12-2-decode-qr-codes-into-registration-links-behind-the-memory-gate: backlog
   12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only: backlog
   12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it: backlog
+  # Added 2026-12-01 (owner answer Q3): moderator page for the blocklist and kill switch. Does not block 12.5.
+  12-4a-add-a-moderator-page-for-the-destination-blocklist-and-kill-switch: backlog
   12-5-show-the-event-action-bar-on-phones-and-the-side-card-on-desktop: backlog
   12-6-open-a-sheet-when-an-event-has-several-registration-options: backlog
   12-7-show-the-events-price-tiers-and-the-from-price-beside-the-registration-buttons: backlog
