@@ -1,0 +1,227 @@
+# Pipeline runner and decisions file: design
+
+Status: approved by the owner for building, 2026-12-01. Nothing here is built.
+
+## Goal
+
+The supervising LLM session costs about twice its children (Story 11.3: about 25M tokens against 13M;
+Story 11.5: 15.8M against 7.6M). Move the sequencing out of the LLM. The LLM then only writes the
+decisions file, starts the pipeline, relays questions and reports the result.
+
+Success test: on one story, the orchestrator uses fewer tokens than its children. No saving has been
+measured yet.
+
+## Part 1: `mailbox-runner/src/run-pipeline.ts`
+
+Reuses `resolve-targets.ts`, `dispatch-ritual.ts`, `run-act-with-checks.ts`, `verify-story.ts`,
+`launch-detached.ts`, `watch-log.ts`, `usage-summary.ts`. It makes no model call itself.
+
+```
+tsx src/launch-detached.ts --mailbox ../mailbox --label pipeline/<batch> -- \
+  tsx src/run-pipeline.ts --batch <batch> --stories 11.4,11.7 --cwd <root> --config <preset> [--resume] [--push]
+```
+
+### Steps per story
+
+| Step | Runs | Passes when |
+|---|---|---|
+| create | `bmad-create-story` | status `ready-for-dev`, story file exists |
+| gate | no child; the script writes a mailbox question | approved. Skipped if the decisions file grants this story's gate |
+| dev | `bmad-dev-story` with `--checks test` | status `review`, tests pass |
+| review | `bmad-code-review` | status `done` |
+
+- Gate answer "change this": resume the create session with that text, then ask again.
+- The first step is chosen from `sprint-status.yaml`, so a story that is already `ready-for-dev` starts at the gate.
+- One story at a time. Lint and build run once after the last story, and before any merge.
+
+### The script stops, and does not guess, when
+
+- a child exits non-zero, or hits a usage limit (it prints the reset time);
+- the status after a step is not the expected one (for review: action items left open);
+- a step changed nothing (one automatic resume first);
+- a check fails after the one `bmad-quick-dev` fix attempt.
+
+### What wakes the LLM
+
+The pipeline log carries only: a pending mailbox question, one line per finished step, `STOP: <reason>`
+and the exit code. Child output stays in the child logs. The script watches `mailbox/pending/` itself.
+
+### State and resume
+
+`mailbox/pipeline/<batch>.json` records story, step and child label. `mailbox/` is gitignored and dies
+with a cloud container, so it only serves the same session.
+
+| What happened | How it resumes | What is lost |
+|---|---|---|
+| Child killed, same session (worker restart) | `--resume` continues that child with `--resume-label` | nothing |
+| New session (container gone, or you start over) | check out the batch branch; the step comes from `sprint-status.yaml`, the committed story file and the decisions file | work of the unfinished step |
+| Usage limit | the script stops and prints the reset time; say "resume" afterwards | as above |
+
+The second row works only if every finished step is committed **and pushed**. A finished `review` and a
+finished `dev` must be distinguishable from the repository alone, which the status values already do.
+The gate approval is not a status, so the script writes it into the decisions file.
+
+### Commits
+
+Before each step the script records which paths are already dirty. After it, it stages by name only the
+paths that became dirty during the step, and commits. It merges only as described under Autonomy. With `--push` it pushes after
+each step, and only a non-`master` branch. In cloud, `--push` is required for resume in a new session.
+
+## Part 1b: running it in Claude Code on the web
+
+Started from a phone: open a new cloud session on the repository and call the skill. Relayed questions
+show up in that session and are answered there.
+
+- Setup, done by the script: `npm install` in `mailbox-runner/`, `scripts/cloud-db-setup.sh` before the first `dev`.
+- Branch `claude/<batch>` (cloud sessions push only `claude/*`). All-Claude config only.
+- Check timeout: the backend suite alone took about 21 minutes in the sandbox, above the 1200 s default.
+- Known sandbox failures: backend tests that also fail on a clean `master` (seen in Story 11.3) must not
+  trigger the `bmad-quick-dev` fix. The script runs a baseline once, or checks only the touched packages.
+- Waiting: instead of `Monitor` (30 minutes, then re-armed), one blocking `wait-for-signal.ts` call that
+  returns on the next signal or after 9.5 minutes. The turn does not end while a child works, so the
+  "uncommitted changes" stop hook does not fire. Not yet tried.
+- A long wait for an answer can still end in a worker restart; `--resume` covers it.
+
+Not proven until one story has run this way in a cloud session.
+
+## Part 1c: skill
+
+A new small skill, `ritual-pipeline` (target: under 60 lines): write the decisions file, start, wait,
+relay, report. `ritual-orchestrator` (158 lines, loaded into the parent and re-read on every request)
+stays for one-off dispatches and other skills.
+
+## Token estimate (not measured)
+
+| | Story 11.3 as run | Pipeline, estimate |
+|---|---|---|
+| Orchestrator | about 25M (118 requests, average context 211k) | 2M to 4M (about 30 to 45 requests, 50k to 90k each) |
+| Children | about 13M | about 13M, unchanged |
+| Total | about 38M | about 15M to 17M |
+
+The estimate assumes a fresh session, about five relayed questions and no side work. Building the
+pipeline costs tokens once and is not included.
+
+## Part 2: decisions file
+
+### Source: one file per batch, committed
+
+`decisions/<batch>.md`, as today, with these sections:
+
+```
+## For every story in this batch
+## Shared references        <- path + section heading, never a copy of the text
+## Story <id>               <- optional first line: "Also read: Story <id>"
+```
+
+### Per child: a disposable extract
+
+The script builds `mailbox/context/<label>.md` (gitignored) from: the batch section, the shared
+references, this story's section and any section named by "Also read". That file is what `--decisions`
+points to. A child no longer reads other stories' decisions (`slice-c2.md` is 15.8 KB today).
+
+### Writing answers back
+
+When a relayed question is answered, the script appends question, answer, date and who answered
+(owner, or a named delegate) to that story's section of the source file. Nothing depends on the
+orchestrator's chat history.
+
+### Where each kind of information lives
+
+| Information | Home | Lifetime |
+|---|---|---|
+| Project rule | `project-context.md`, `project-rules/` | permanent |
+| Design or scope decision others depend on | epics, architecture spine, story file | permanent |
+| Rule or answer for this batch only | batch section | the batch |
+| Answer about one story | story section, and the story file | the batch / permanent |
+| Per-child extract | `mailbox/context/` | one run |
+
+At the end of a batch the script lists the answers it appended. The owner picks the ones that must
+outlive the batch, and those are moved to a permanent home. The batch file stays as a record and later
+batches do not read it. A decision needed by a second batch is a sign it should have been promoted.
+
+Precedence: story section over batch section. A conflict with a permanent document is asked, not resolved.
+
+## Build order
+
+1. Fix `run-check.ts`: its timeout leaves the test process tree running.
+2. Decisions extract and answer write-back, with tests.
+3. `run-pipeline.ts`, tested against a fake dispatch (no model calls).
+   Then the decider child, `wait-for-signal.ts`, auto-merge and `watch-deploy.ts`.
+4. Update the `ritual-orchestrator` skill and its `.agents/` and `.cline/` copies.
+5. Run one real story and compare `usage-summary.ts` with Story 11.3.
+
+## Owner decisions (2026-12-01)
+
+- The pipeline may commit and push its own `claude/*` branch after each step.
+- Review that leaves action items: the pipeline stops. No automatic fix round by the script.
+- More autonomy wanted: gate and review results are decided from the context files, and only a new
+  decision is escalated. A finished story merges automatically.
+
+## Autonomy (approved 2026-12-01)
+
+### Who decides: a one-shot "decider" child, not the parent
+
+For the gate and for review questions the script starts a child with a fresh context. It reads the
+story, the decisions extract, the rules, the spine/epics/PRD sections, and the diff and code it needs. It
+answers, or escalates to the owner through the parent. The parent stays small and only relays.
+
+- It may answer only when it can cite the source that settles the point (file and heading). No citation
+  means escalate. Answer and citation are written to the decisions file as `delegate`.
+- It never edits files.
+- One apply round per review. Items still open afterwards stop the pipeline.
+- Estimate (not measured): 1M to 2M tokens per call, at most two or three calls per story.
+
+Why not let the parent read code: every file it reads is re-read on all its later requests, which
+brings back the cost this design removes. Smaller risks: it becomes a second author instead of a
+check, and it may start fixing code outside the dev and review steps.
+
+### Merge and deployment, no model involved
+
+`master` has the ruleset `protect-master`: pull request required, and the checks
+`Continuous Integration` and `End-to-End Tests` required, no approvals. The repository setting
+"Allow auto-merge" is off (2026-12-01).
+
+- The owner allows turning that setting on when the merge part is built. With it on, the script runs `gh pr merge --auto --merge`; GitHub merges when the checks
+  pass, even if the cloud session is gone.
+- Merge only if: every step finished, no open review item, every delegated answer recorded.
+- Held for the owner: the diff touches `packages/database/migrations/`,
+  `apps/infrastructure/`, `.github/workflows/`, or auth code. Path rule, no judgement.
+- `watch-deploy.ts` (polls `gh run view`) reports the `db-migrate` and deploy jobs of the merge commit.
+  On failure it stops and tells the owner. No automatic rollback: migrations are forward-only.
+- Not verified: that `gh pr merge` and `gh run view` work from a cloud session.
+
+### Delegation without retyping
+
+The standing delegation is written into the committed `ritual-pipeline` skill (or a policy file it
+reads), approved once by the owner. The owner's own call of the skill starts it, for example
+`/ritual-pipeline 11.4`. Not verified: that the permission layer of a cloud session accepts a merge on
+that basis. If it does not, one typed line per session is needed.
+
+### Always escalated
+
+A decision with no citable source, a change to an AC, scope or architecture, deleting or rewriting
+production data, and any review layer that did not run or did not read its rules.
+
+## Token baseline and how to measure
+
+Total tokens = input + cache_write + cache_read + output, from `usage-summary.ts`. The raw lines are in
+the `DONE:` commit messages on `master`.
+
+| Story (before the pipeline) | Children | Orchestrator | Orchestrator ÷ children |
+|---|---|---|---|
+| 11.3 "Add stage, display flag, display dates, fact, highlight, core-name and tier columns" (`403aa01c`) | 13.3M, $4.15 | 25.0M, 118 requests, average context 211k | 1.9 |
+| 11.5 "Port title rule v2 with its three fixes to the domain package", with its review follow-up (`1ab7dc43`) | 7.6M, $2.85 | 15.8M, 97 requests, average context 162k | 2.1 |
+| 11.1 "Add a prompt seam to the extraction request builder" (`34702a77`) | 22.7M, $6.82 | not measured | - |
+
+The 11.1 commit prints a total of $10.43: it counts resumed sessions twice; $6.82 is right.
+
+Rules for a comparison:
+
+- Compare the ratio, not absolute figures: stories differ in size.
+- **Overhead = orchestrator + every decider child.** Children = create, dev, review and fix children only.
+  Target: overhead ÷ children below 1.
+- Run the trial in a fresh session that does nothing else: the orchestrator figure covers the whole session.
+- Report relayed questions, delegated answers, escalations, resumes and stop-hook interruptions with it.
+- Children figures are a lower bound when a killed child was resumed.
+- Review children now read the area rule files (about 8% more in one test), and the 11.3 orchestrator
+  figure also includes the writing of a measurement report.

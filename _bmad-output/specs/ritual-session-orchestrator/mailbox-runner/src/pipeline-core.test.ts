@@ -1,0 +1,532 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { DecideRequest, Decision } from "./decider.js";
+import { gateGranted, parseDecisions } from "./decisions-context.js";
+import {
+  runPipeline,
+  startStep,
+  type ChildHooks,
+  type ChildResult,
+  type ChildSpec,
+  type Deps,
+  type GateAnswer,
+  type PipelineState,
+  type StoryInfo,
+} from "./pipeline-core.js";
+
+const DECISIONS = `# Decisions for batch b
+
+## For every story in this batch
+
+- Never merge. (owner)
+
+## Story 1.1
+
+- Use A. (owner)
+`;
+
+/** A fake world: sprint status, a dirty set, a decisions file, scripted children. No model, no git. */
+function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { decisions?: string | null } = {}) {
+  const status: Record<string, string> = { ...init };
+  let head = 0;
+  let content = 0; // stands for the hash of the tree's content
+  const dirty = new Set<string>(["unrelated.txt"]);
+  let md: string | null = opts.decisions === undefined ? DECISIONS : opts.decisions;
+  let saved: PipelineState | undefined;
+  const w = {
+    status,
+    dirty,
+    logs: [] as string[],
+    specs: [] as ChildSpec[],
+    commits: [] as { paths: string[]; message: string }[],
+    pushes: 0,
+    checks: [] as string[],
+    gateAsks: 0,
+    get md() {
+      return md;
+    },
+    get saved() {
+      return saved;
+    },
+    // scripted behaviour, overridable per test
+    gateAnswers: [{ kind: "approve", by: "owner" }] as GateAnswer[],
+    gateNotes: [] as (string | undefined)[],
+    deciderCalls: [] as DecideRequest[],
+    decider: undefined as undefined | ((r: DecideRequest) => Decision),
+    deciderSideEffect: (_r: DecideRequest) => {},
+    childResult: (_s: ChildSpec): ChildResult => ({ exitCode: 0, testsPassed: true }),
+    onChild: (_s: ChildSpec, _h: ChildHooks): Promise<void> => Promise.resolve(),
+    skipEffects: (_s: ChildSpec) => false,
+    checkResult: (_k: string) => ({ pass: true, summary: "" }),
+    committedHead: () => head,
+    editInPlace: () => void content++,
+  };
+  const effect = (s: ChildSpec) => {
+    if (w.skipEffects(s)) return;
+    const next = { create: "ready-for-dev", dev: "review", review: "done" }[s.step];
+    status[s.story] = next;
+    dirty.add(`story-${s.story}.md`).add("sprint-status.yaml");
+  };
+  const deps: Deps = {
+    today: () => "2026-12-01",
+    log: (l) => void w.logs.push(l),
+    readStory: async (id): Promise<StoryInfo> => ({
+      status: status[id],
+      storyFile: status[id] && status[id] !== "backlog" ? `story-${id}.md` : undefined,
+      title: `Title ${id}`,
+    }),
+    snapshot: async () => ({ head: String(head), dirty: [...dirty], diff: String(content) }),
+    commit: async (paths, message) => {
+      if (!paths.length) return false;
+      w.commits.push({ paths, message });
+      paths.forEach((p) => dirty.delete(p));
+      head++;
+      return true;
+    },
+    push: async () => void w.pushes++,
+    runChild: async (spec, hooks) => {
+      w.specs.push(spec);
+      await w.onChild(spec, hooks);
+      const r = w.childResult(spec);
+      if (r.exitCode === 0) effect(spec);
+      return r;
+    },
+    askGate: async (_s, _i, note) => {
+      w.gateAsks++;
+      w.gateNotes.push(note);
+      return w.gateAnswers.shift() ?? { kind: "stop" };
+    },
+    decide: undefined,
+    runCheck: async (k) => {
+      w.checks.push(k);
+      return w.checkResult(k);
+    },
+    decisions:
+      md === null
+        ? undefined
+        : {
+            read: async () => md!,
+            update: async (fn) => {
+              const before = md!;
+              md = fn(before);
+              if (md !== before) dirty.add("decisions/b.md");
+            },
+            makeExtract: async (story, label) => `ctx/${story}-${label}.md`,
+          },
+    loadState: async () => saved,
+    saveState: async (s) => void (saved = structuredClone(s)),
+  };
+  // the decider is wired only when a test sets one
+  Object.defineProperty(deps, "decide", {
+    get: () =>
+      w.decider
+        ? async (r: DecideRequest) => {
+            w.deciderCalls.push(r);
+            w.deciderSideEffect(r);
+            return w.decider!(r);
+          }
+        : undefined,
+  });
+  return { w, deps };
+}
+
+const OPTS = { batch: "b", stories: ["1.1"], resume: false, push: false };
+
+describe("startStep", () => {
+  it("maps statuses to the first step", () => {
+    assert.equal(startStep("backlog", false), "create");
+    assert.equal(startStep("ready-for-dev", false), "gate");
+    assert.equal(startStep("ready-for-dev", true), "dev");
+    assert.equal(startStep("in-progress", false), "dev");
+    assert.equal(startStep("review", false), "review");
+    assert.equal(startStep("done", false), "skip");
+    assert.throws(() => startStep("weird", false), /no pipeline step/);
+    assert.throws(() => startStep(undefined, false), /missing/);
+  });
+});
+
+describe("happy path", () => {
+  it("runs create, gate, dev, review, then lint and build once, one commit per step", async () => {
+    const { w, deps } = world();
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, true);
+    assert.deepEqual(w.specs.map((s) => s.skill), ["bmad-create-story", "bmad-dev-story", "bmad-code-review"]);
+    assert.equal(w.gateAsks, 1);
+    assert.deepEqual(w.checks, ["lint", "build"]);
+    assert.equal(w.commits.length, 4); // create, gate (decisions file), dev, review
+    assert.ok(w.commits.every((c) => !c.paths.includes("unrelated.txt")), "pre-existing dirty paths are never staged");
+    assert.ok(w.commits[0].paths.includes("story-1.1.md") && w.commits[0].message.includes("Story 1.1 (Title 1.1)"));
+    assert.deepEqual(w.commits[1].paths, ["decisions/b.md"]);
+    assert.ok(w.logs.some((l) => /^DONE: 1 stories/.test(l)));
+    assert.ok(gateGranted(w.md!, "1.1"), "the gate approval is written to the decisions file");
+    assert.deepEqual(w.saved!.done["1.1"], ["create", "gate", "dev", "review"]);
+    assert.equal(w.saved!.current, undefined);
+  });
+
+  it("gives every child its decisions extract", async () => {
+    const { w, deps } = world();
+    await runPipeline(OPTS, deps);
+    assert.ok(w.specs.every((s) => s.decisions === `ctx/1.1-${s.label}.md`));
+  });
+
+  it("pushes after each commit only with --push", async () => {
+    const a = world();
+    await runPipeline(OPTS, a.deps);
+    assert.equal(a.w.pushes, 0);
+    const b = world();
+    await runPipeline({ ...OPTS, push: true }, b.deps);
+    assert.equal(b.w.pushes, 4);
+  });
+
+  it("runs several stories in order, one at a time", async () => {
+    const { w, deps } = world({ "1.1": "backlog", "1.2": "backlog" });
+    w.gateAnswers = [{ kind: "approve", by: "owner" }, { kind: "approve", by: "owner" }];
+    await runPipeline({ ...OPTS, stories: ["1.1", "1.2"] }, deps);
+    assert.deepEqual(w.specs.map((s) => `${s.story}:${s.step}`), ["1.1:create", "1.1:dev", "1.1:review", "1.2:create", "1.2:dev", "1.2:review"]);
+    assert.deepEqual(w.checks, ["lint", "build"], "lint and build once, after the last story");
+  });
+});
+
+describe("where it starts", () => {
+  it("starts at the gate for a ready-for-dev story and skips it when the file grants it", async () => {
+    const a = world({ "1.1": "ready-for-dev" });
+    await runPipeline(OPTS, a.deps);
+    assert.equal(a.w.gateAsks, 1);
+    assert.equal(a.w.specs[0].step, "dev");
+
+    const granted = world({ "1.1": "ready-for-dev" }, { decisions: DECISIONS.replace("- Use A. (owner)", "- Pre-Coding Approval Gate: approved by the owner on 2026-11-30.") });
+    await runPipeline(OPTS, granted.deps);
+    assert.equal(granted.w.gateAsks, 0);
+    assert.equal(granted.w.specs[0].step, "dev");
+  });
+
+  it("skips a done story and still checks lint and build", async () => {
+    const { w, deps } = world({ "1.1": "done" });
+    await runPipeline(OPTS, deps);
+    assert.equal(w.specs.length, 0);
+    assert.deepEqual(w.checks, ["lint", "build"]);
+  });
+
+  it("asks the gate every time and records nothing without a decisions file", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" }, { decisions: null });
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, true);
+    assert.equal(w.specs[0].decisions, undefined);
+  });
+});
+
+describe("the gate", () => {
+  it("'change this' resumes the create session with the text, then asks again", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.gateAnswers = [{ kind: "change", text: "make AC 3 smaller", by: "owner" }, { kind: "approve", by: "owner" }];
+    await runPipeline(OPTS, deps);
+    assert.equal(w.gateAsks, 2);
+    const first = w.specs[0];
+    assert.deepEqual([first.step, first.resume, first.prompt], ["create", true, "make AC 3 smaller"]);
+    assert.ok(w.md!.includes("make AC 3 smaller"), "the change request is recorded");
+  });
+
+  it("stops when the owner stops", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.gateAnswers = [{ kind: "stop" }];
+    const out = await runPipeline(OPTS, deps);
+    assert.match(out.reason!, /owner stopped at the gate of Story 1.1 \(Title 1.1\)/);
+    assert.equal(w.specs.length, 0);
+  });
+});
+
+describe("it stops, and does not guess", () => {
+  it("on a child exit code", async () => {
+    const { w, deps } = world();
+    w.childResult = () => ({ exitCode: 3 });
+    const out = await runPipeline(OPTS, deps);
+    assert.match(out.reason!, /1.1\/bmad-create-story exited 3/);
+    assert.ok(w.logs.at(-1)!.startsWith("STOP: "));
+    assert.equal(w.commits.length, 0);
+    assert.equal(w.saved!.current?.step, "create", "state keeps the unfinished step for --resume");
+  });
+
+  it("on a usage limit, printing the reset time", async () => {
+    const { w, deps } = world();
+    w.childResult = () => ({ exitCode: 1, usageLimit: "resets at 3pm" });
+    const out = await runPipeline(OPTS, deps);
+    assert.match(out.reason!, /usage limit.*resets at 3pm/);
+  });
+
+  it("when the status is not the expected one, naming open review items", async () => {
+    const { w, deps } = world({ "1.1": "review" });
+    w.skipEffects = () => false;
+    const orig = deps.runChild;
+    deps.runChild = async (s, h) => {
+      const r = await orig(s, h);
+      w.status["1.1"] = "in-progress"; // the review left action items
+      return r;
+    };
+    const out = await runPipeline(OPTS, deps);
+    assert.match(out.reason!, /review of Story 1.1 \(Title 1.1\) left action items open \(status in-progress/);
+    assert.equal(out.finished.length, 0);
+  });
+
+  it("when a step changes nothing: one automatic resume, then stop", async () => {
+    const a = world();
+    let n = 0;
+    a.w.skipEffects = (s) => s.step === "create" && n++ === 0; // the first call does nothing
+    const ok = await runPipeline(OPTS, a.deps);
+    assert.equal(ok.ok, true);
+    assert.deepEqual([a.w.specs[0].resume, a.w.specs[1].resume, a.w.specs[1].step], [false, true, "create"]);
+    assert.match(a.w.specs[1].prompt!, /without changing anything/);
+
+    const b = world();
+    b.w.skipEffects = () => true;
+    const stop = await runPipeline(OPTS, b.deps);
+    assert.match(stop.reason!, /changed nothing, even after a resume/);
+    assert.equal(b.w.specs.length, 2);
+  });
+
+  it("when tests fail after dev, naming the fix attempt", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" }, { decisions: DECISIONS.replace("- Use A.", "- Pre-Coding Approval Gate: approved.") });
+    w.childResult = (s) => (s.step === "dev" ? { exitCode: 0, fixAttempted: true } : { exitCode: 0 });
+    w.checkResult = (k) => ({ pass: k !== "test", summary: "3 failed" });
+    const out = await runPipeline(OPTS, deps);
+    assert.match(out.reason!, /tests fail after dev of Story 1.1.*and its one bmad-quick-dev fix: 3 failed/);
+    assert.deepEqual(w.checks, ["test"]);
+  });
+
+  it("skips its own test run when the act script already passed them", async () => {
+    const { w, deps } = world();
+    await runPipeline(OPTS, deps);
+    assert.ok(!w.checks.includes("test"));
+  });
+
+  it("repeats the tests itself when a fix was attempted, and goes on when they now pass", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" }, { decisions: DECISIONS.replace("- Use A.", "- Pre-Coding Approval Gate: approved.") });
+    w.childResult = (s) => (s.step === "dev" ? { exitCode: 0, fixAttempted: true } : { exitCode: 0 });
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, true);
+    assert.deepEqual(w.checks, ["test", "lint", "build"]);
+  });
+
+  it("when lint or build fails after the last story", async () => {
+    const { w, deps } = world();
+    w.checkResult = (k) => ({ pass: k !== "build", summary: "TS2322" });
+    const out = await runPipeline(OPTS, deps);
+    assert.match(out.reason!, /build fails after the last story: TS2322/);
+    assert.deepEqual(w.checks, ["lint", "build"]);
+  });
+
+  it("when the story is not in sprint-status.yaml", async () => {
+    const { deps } = world({});
+    await assert.rejects(runPipeline(OPTS, deps), /missing from sprint-status/);
+  });
+});
+
+describe("staging", () => {
+  it("never stages the two files the owner keeps out", async () => {
+    const { w, deps } = world();
+    const orig = deps.runChild;
+    deps.runChild = async (s, h) => {
+      w.dirty.add(".batch-snapshot-epic10-create-story.json").add("scripts/x-oneoff.ts");
+      return orig(s, h);
+    };
+    await runPipeline(OPTS, deps);
+    const all = w.commits.flatMap((c) => c.paths);
+    assert.ok(!all.some((p) => p.includes("snapshot") || p.endsWith("-oneoff.ts")));
+  });
+});
+
+describe("answers", () => {
+  const req = { requestId: "q1", childLabel: "1.1/bmad-create-story", toolName: "AskUserQuestion", rawInput: {}, createdAt: "", questions: [{ question: "Type?", header: "Type", options: [], multiSelect: false }] };
+  const ans = { requestId: "q1", answers: { "Type?": "text" }, answeredAt: "" };
+
+  it("writes a relayed answer to the story's section once, and lists it at the end", async () => {
+    const { w, deps } = world();
+    w.onChild = async (s, h) => {
+      if (s.step === "create") {
+        await h.onAnswered(req, ans);
+        await h.onAnswered(req, ans); // a repeat changes nothing
+      }
+    };
+    await runPipeline(OPTS, deps);
+    const sec = parseDecisions(w.md!).sections.find((s) => s.heading === "Story 1.1")!;
+    assert.equal(sec.lines.filter((l) => l.startsWith("### Relayed answer")).length, 1);
+    assert.deepEqual(w.saved!.relayed, ["q1"]);
+    assert.ok(w.logs.some((l) => l.includes("ANSWERS appended")) && w.logs.some((l) => l.includes("Type? -> text")));
+    assert.ok(w.commits[0].paths.includes("decisions/b.md"), "the decisions file is committed with the step");
+  });
+});
+
+describe("--resume", () => {
+  it("continues the unfinished child with its saved session", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    await deps.saveState({ batch: "b", stories: ["1.1"], done: {}, relayed: [], startedAt: "x", current: { story: "1.1", step: "dev", label: "1.1/bmad-dev-story" } });
+    await runPipeline({ ...OPTS, resume: true }, deps);
+    assert.equal(w.specs[0].resume, true);
+    assert.equal(w.specs[0].step, "dev");
+  });
+
+  it("without saved state it starts from sprint-status.yaml, as a new session does", async () => {
+    const { w, deps } = world({ "1.1": "review" });
+    await runPipeline({ ...OPTS, resume: true }, deps);
+    assert.equal(w.specs[0].resume, false);
+    assert.equal(w.specs[0].step, "review");
+    assert.ok(w.logs.some((l) => l.includes("no saved state")));
+  });
+
+  it("a fresh run starts every child fresh", async () => {
+    const { w, deps } = world();
+    await runPipeline(OPTS, deps);
+    assert.ok(w.specs.every((s) => !s.resume));
+  });
+});
+
+const SRC_OK = { kind: "approve", source: "docs/rules.md#Rules" } as const;
+
+describe("setup before the first dev", () => {
+  it("runs once per run, before dev and not before create", async () => {
+    const { w, deps } = world({ "1.1": "backlog", "1.2": "backlog" });
+    w.gateAnswers = [{ kind: "approve", by: "owner" }, { kind: "approve", by: "owner" }];
+    const order: string[] = [];
+    deps.beforeDev = async () => (order.push(`setup@${w.specs.length}`), "done");
+    await runPipeline({ ...OPTS, stories: ["1.1", "1.2"] }, deps);
+    assert.deepEqual(order, ["setup@1"], "after create of the first story, once");
+    assert.ok(w.logs.includes("STEP setup: done"));
+  });
+  it("stops the pipeline when setup fails", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" }, { decisions: DECISIONS.replace("- Use A.", "- Pre-Coding Approval Gate: approved.") });
+    const { Stop } = await import("./pipeline-core.js");
+    deps.beforeDev = async () => {
+      throw new Stop("setup failed: no postgres");
+    };
+    const out = await runPipeline(OPTS, deps);
+    assert.match(out.reason!, /no postgres/);
+    assert.equal(w.specs.length, 0);
+  });
+});
+
+describe("the decider", () => {
+  it("approves the gate with a source, and the approval is recorded as a delegate's", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = () => SRC_OK;
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, true);
+    assert.equal(w.gateAsks, 0, "the owner is not asked");
+    assert.ok(gateGranted(w.md!, "1.1"));
+    assert.ok(w.md!.includes("approved by delegate: decider") && w.md!.includes("Source: docs/rules.md#Rules"));
+    assert.ok(w.logs.some((l) => l.startsWith("DELEGATED gate of Story 1.1 (Title 1.1)")));
+    assert.equal(out.delegations, 1);
+  });
+
+  it("escalates to the owner with the decider's reason", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = () => ({ kind: "escalate", reason: "AC 3 conflicts with the epic" });
+    await runPipeline(OPTS, deps);
+    assert.deepEqual(w.gateNotes, ["AC 3 conflicts with the epic"]);
+    assert.equal(w.gateAsks, 1);
+  });
+
+  it("stops when the decider changed a file at the gate", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = () => SRC_OK;
+    w.deciderSideEffect = () => void w.dirty.add("story-1.1.md");
+    const out = await runPipeline(OPTS, deps);
+    assert.match(out.reason!, /decider changed the working tree while deciding the gate of Story 1.1/);
+  });
+
+  it("stops when the decider edits a file that was already dirty (content hash)", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = () => SRC_OK;
+    w.deciderSideEffect = () => w.editInPlace();
+    assert.match((await runPipeline(OPTS, deps)).reason!, /changed the working tree/);
+  });
+
+  it("stops when the decider moves HEAD", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = () => SRC_OK;
+    const orig = deps.commit;
+    w.deciderSideEffect = () => void orig(["x"], "sneaky commit");
+    assert.match((await runPipeline(OPTS, deps)).reason!, /changed the working tree/);
+  });
+
+  it("stops when the decider changes the tree while the review child waits on a question", async () => {
+    const { w, deps } = world();
+    w.decider = (r) => (r.kind === "gate" ? SRC_OK : { kind: "answer", answers: { "Type?": "x" }, source: "docs/rules.md#Rules" });
+    w.deciderSideEffect = (r) => r.kind === "review-question" && w.dirty.add("apps/web/sneaky.ts");
+    const req = { requestId: "rq1", childLabel: "1.1/bmad-code-review", toolName: "AskUserQuestion", rawInput: {}, createdAt: "", questions: [{ question: "Type?", header: "T", options: [{ label: "x", description: "" }], multiSelect: false }] };
+    w.onChild = async (s, h) => {
+      if (s.step === "review") await h.decide!(req);
+    };
+    const out = await runPipeline(OPTS, deps);
+    assert.match(out.reason!, /decider changed the working tree while deciding the review question of Story 1.1/);
+    assert.equal(out.ok, false);
+  });
+
+  it("lets a review question through when the tree is untouched", async () => {
+    const { w, deps } = world();
+    w.decider = () => SRC_OK;
+    const req = { requestId: "rq1", childLabel: "1.1/bmad-code-review", toolName: "AskUserQuestion", rawInput: {}, createdAt: "", questions: [] };
+    let got = "";
+    w.onChild = async (s, h) => {
+      if (s.step === "review") got = (await h.decide!(req)).kind;
+    };
+    assert.equal((await runPipeline(OPTS, deps)).ok, true);
+    assert.equal(got, "approve");
+  });
+
+  it("after a change request the owner confirms; the decider is not asked again", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = (r) => (w.deciderCalls.length === 1 ? { kind: "escalate", reason: "x" } : SRC_OK);
+    w.gateAnswers = [{ kind: "change", text: "smaller", by: "owner" }, { kind: "approve", by: "owner" }];
+    await runPipeline(OPTS, deps);
+    assert.equal(w.deciderCalls.length, 1);
+    assert.equal(w.gateAsks, 2);
+  });
+
+  it("goes to the owner once a story has used up its decider calls", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    await deps.saveState({ batch: "b", stories: ["1.1"], done: {}, relayed: [], startedAt: "x", deciderCalls: { "1.1": 4 } });
+    w.decider = () => SRC_OK;
+    await runPipeline({ ...OPTS, resume: true }, deps);
+    assert.equal(w.deciderCalls.length, 0);
+    assert.match(w.gateNotes[0]!, /called 4 times/);
+  });
+
+  it("is offered to the review child only", async () => {
+    const { w, deps } = world();
+    w.decider = () => SRC_OK;
+    const seen: Record<string, boolean> = {};
+    w.onChild = async (s, h) => void (seen[s.step] = !!h.decide);
+    const out = await runPipeline(OPTS, deps);
+    assert.deepEqual(seen, { create: false, dev: false, review: true });
+    assert.equal(out.ok, true);
+  });
+
+  it("names delegated answers that never reached the decisions file", async () => {
+    const { w, deps } = world();
+    w.decider = (r) =>
+      r.kind === "gate"
+        ? SRC_OK
+        : { kind: "answer", answers: { "Type?": "x" }, source: "docs/rules.md#Rules" };
+    const req = { requestId: "rq1", childLabel: "1.1/bmad-code-review", toolName: "AskUserQuestion", rawInput: {}, createdAt: "", questions: [{ question: "Type?", header: "T", options: [{ label: "x", description: "" }], multiSelect: false }] };
+    w.onChild = async (s, h) => {
+      if (s.step === "review") await h.decide!(req);
+    };
+    const out = await runPipeline(OPTS, deps);
+    assert.deepEqual(out.unrecorded, ["rq1"]);
+    assert.equal(out.delegations, 2);
+  });
+
+  it("a delegated answer that was written back is not unrecorded", async () => {
+    const { w, deps } = world();
+    w.decider = (r) => (r.kind === "gate" ? SRC_OK : { kind: "answer", answers: { "Type?": "x" }, source: "docs/rules.md#Rules" });
+    const req = { requestId: "rq1", childLabel: "1.1/bmad-code-review", toolName: "AskUserQuestion", rawInput: {}, createdAt: "", questions: [{ question: "Type?", header: "T", options: [{ label: "x", description: "" }], multiSelect: false }] };
+    w.onChild = async (s, h) => {
+      if (s.step === "review") {
+        await h.decide!(req);
+        await h.onAnswered(req, { requestId: "rq1", answers: { "Type?": "x" }, answeredAt: "", answeredBy: "delegate: decider", source: "docs/rules.md#Rules" });
+      }
+    };
+    const out = await runPipeline(OPTS, deps);
+    assert.deepEqual(out.unrecorded, []);
+    assert.ok(w.md!.includes("(delegate: decider)") && w.md!.includes("- Source: docs/rules.md#Rules"));
+  });
+});

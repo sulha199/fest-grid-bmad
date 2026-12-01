@@ -98,3 +98,52 @@ export async function readUsageRecords(mailboxDir: string): Promise<UsageRecord[
     .filter((line) => line.trim())
     .map((line) => JSON.parse(line) as UsageRecord);
 }
+
+/** A decider child's label, e.g. "11.4/decider-gate-xyz-1": overhead, not one of the story's own children. */
+export const isDeciderLabel = (label: string): boolean => /\/decider-/.test(label);
+
+export function totalTokens(modelUsage: Record<string, ModelUsage>): number {
+  return Object.values(modelUsage).reduce((n, u) => n + u.inputTokens + u.cacheCreationInputTokens + u.cacheReadInputTokens + u.outputTokens, 0);
+}
+
+export interface Group {
+  lines: string[];
+  sessions: number;
+  costUsd: number;
+  tokens: number;
+}
+
+function group(records: UsageRecord[]): Group {
+  const { lines, totalCostUsd } = summarizeUsage(records);
+  // summarizeUsage keeps the latest record of each session: the same rule gives the token total.
+  const latest = new Map<string, UsageRecord>();
+  for (const r of records) latest.set(r.sessionId ?? r.label, r);
+  const tokens = [...latest.values()].reduce((n, r) => n + totalTokens(r.modelUsage), 0);
+  return { lines, sessions: latest.size, costUsd: totalCostUsd, tokens };
+}
+
+const M = (n: number) => `${(n / 1e6).toFixed(2)}M`;
+
+/**
+ * The closing report. Children are the create, dev, review and fix sessions; the deciders are counted
+ * with the orchestrator as overhead (pipeline-design.md, "Token baseline"). Target: overhead / children < 1.
+ */
+export function usageReport(records: UsageRecord[], orchestrator: { line: string; tokens?: number }): string[] {
+  const children = group(records.filter((r) => !isDeciderLabel(r.label)));
+  const deciders = group(records.filter((r) => isDeciderLabel(r.label)));
+  const overhead = deciders.tokens + (orchestrator.tokens ?? 0);
+  const ratio =
+    orchestrator.tokens === undefined
+      ? "overhead not complete: the orchestrator is not measured"
+      : children.tokens
+        ? `overhead / children = ${(overhead / children.tokens).toFixed(2)} (target below 1)`
+        : "no children recorded";
+  return [
+    ...(children.sessions ? children.lines : ["- children: no usage records"]),
+    `- children total (create, dev, review, fix): sessions=${children.sessions} tokens=${M(children.tokens)} cost_usd=${children.costUsd.toFixed(2)}`,
+    ...(deciders.sessions ? deciders.lines : []),
+    `- deciders subtotal (overhead): calls=${deciders.sessions} tokens=${M(deciders.tokens)} cost_usd=${deciders.costUsd.toFixed(2)}`,
+    orchestrator.line,
+    `- overhead (orchestrator + deciders): tokens=${orchestrator.tokens === undefined ? "?" : M(overhead)}; ${ratio}`,
+  ];
+}

@@ -54,6 +54,8 @@ interface Args {
   resume?: string;
   resumeLabel?: string;
   permissionMode: PermissionMode;
+  /** The decider: file-editing tools are removed (Bash is not restricted; the pipeline checks its diff). */
+  readOnly: boolean;
 }
 
 // No bypassPermissions or dontAsk here: neither relays anything to the mailbox.
@@ -103,7 +105,7 @@ function parseArgs(argv: string[]): Args {
       "Required: --mailbox <dir> --label <string> (or --skill <name> --story <id> to derive prompt/label), " +
         "[--cwd <path>] [--model <id>] [--effort <level>] " +
         "[--resume <session-id> | --resume-label <label, looked up from <mailbox>/sessions/>] " +
-        "[--decisions <file>] [--permission-mode auto|acceptEdits|default]"
+        "[--decisions <file>] [--permission-mode auto|acceptEdits|default] [--read-only]"
     );
   }
   if (resume && resumeLabel) {
@@ -119,6 +121,7 @@ function parseArgs(argv: string[]): Args {
     resume,
     resumeLabel,
     permissionMode,
+    readOnly: argv.includes("--read-only"),
   };
 }
 
@@ -201,6 +204,7 @@ async function main() {
         // "auto": a classifier approves routine calls, so only what it cannot settle, questions,
         // and the guarded commands (guard.ts) reach the mailbox.
         permissionMode: args.permissionMode,
+        ...(args.readOnly ? { disallowedTools: ["Edit", "Write", "NotebookEdit"] } : {}),
         hooks: { PreToolUse: [{ hooks: [guardHook] }] },
         canUseTool: async (toolName, input) => {
           const requestId = randomUUID();

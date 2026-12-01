@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { DEFAULT_SIGNAL } from "./detached.js";
-import { appendUsageRecord, formatUsageLine, ritualSucceeded, summarizeUsage, type UsageRecord, type UsageSource } from "./usage.js";
+import { appendUsageRecord, formatUsageLine, isDeciderLabel, ritualSucceeded, summarizeUsage, usageReport, totalTokens, type UsageRecord, type UsageSource } from "./usage.js";
 
 const result: UsageSource = {
   num_turns: 12,
@@ -84,5 +84,58 @@ describe("appendUsageRecord", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("usageReport", () => {
+  const rec = (label: string, sessionId: string, tokens: number, cost: number): UsageRecord => ({
+    label,
+    sessionId,
+    at: "t",
+    turns: 1,
+    isError: false,
+    costUsd: cost,
+    modelUsage: { m: { inputTokens: tokens, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, webSearchRequests: 0, costUSD: cost, contextWindow: 1, maxOutputTokens: 1 } },
+  });
+
+  it("recognises a decider by its label", () => {
+    assert.equal(isDeciderLabel("11.22/decider-gate-abc-1"), true);
+    assert.equal(isDeciderLabel("11.22/bmad-dev-story"), false);
+    assert.equal(isDeciderLabel("11.22/bmad-quick-dev(test-fix)"), false);
+  });
+
+  it("keeps the deciders out of the children total and adds them to the overhead", () => {
+    const records = [
+      rec("11.22/bmad-create-story", "s1", 4_000_000, 1),
+      rec("11.22/bmad-dev-story", "s2", 6_000_000, 2),
+      rec("11.22/decider-gate-x-1", "s3", 1_000_000, 0.3),
+      rec("11.22/decider-review-question-y-2", "s4", 1_000_000, 0.3),
+    ];
+    const out = usageReport(records, { line: "- orchestrator (session abc): requests=40", tokens: 2_000_000 }).join("\n");
+    assert.match(out, /children total \(create, dev, review, fix\): sessions=2 tokens=10.00M cost_usd=3.00/);
+    assert.match(out, /deciders subtotal \(overhead\): calls=2 tokens=2.00M cost_usd=0.60/);
+    assert.match(out, /overhead \(orchestrator \+ deciders\): tokens=4.00M; overhead \/ children = 0.40 \(target below 1\)/);
+    assert.ok(!/children total.*tokens=12/.test(out));
+  });
+
+  it("counts a resumed session once, at its latest record", () => {
+    const out = usageReport([rec("a/bmad-dev-story", "s1", 1_000_000, 1), rec("a/bmad-dev-story", "s1", 3_000_000, 2)], { line: "o", tokens: 0 }).join("\n");
+    assert.match(out, /sessions=1 tokens=3.00M cost_usd=2.00/);
+  });
+
+  it("says the overhead is incomplete when the orchestrator is not measured", () => {
+    const out = usageReport([rec("a/bmad-dev-story", "s1", 1_000_000, 1)], { line: "- orchestrator: not measured (no transcript)" }).join("\n");
+    assert.match(out, /tokens=\?; overhead not complete: the orchestrator is not measured/);
+  });
+
+  it("survives no records and no deciders", () => {
+    const out = usageReport([], { line: "o", tokens: 1_000_000 }).join("\n");
+    assert.match(out, /children: no usage records/);
+    assert.match(out, /deciders subtotal \(overhead\): calls=0 tokens=0.00M/);
+    assert.match(out, /no children recorded/);
+  });
+
+  it("totalTokens adds input, cache write, cache read and output", () => {
+    assert.equal(totalTokens({ m: { inputTokens: 1, outputTokens: 2, cacheReadInputTokens: 3, cacheCreationInputTokens: 4 } as never }), 10);
   });
 });

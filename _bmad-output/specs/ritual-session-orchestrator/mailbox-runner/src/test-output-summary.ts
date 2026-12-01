@@ -43,6 +43,9 @@ export interface TestFailure {
 export interface TestSummary {
   overallPass: boolean | undefined; // undefined if turbo's own summary line was never found (unexpected output shape)
   turboSummaryLine?: string;
+  /** From turbo's "Tasks: X successful, Y total" line. */
+  tasksSuccessful?: number;
+  tasksTotal?: number;
   failures: TestFailure[];
   totalLines: number;
 }
@@ -62,6 +65,8 @@ export function summarizeTestOutput(rawOutput: string): TestSummary {
 
   let turboSummaryLine: string | undefined;
   let overallPass: boolean | undefined;
+  let tasksSuccessful: number | undefined;
+  let tasksTotal: number | undefined;
   const failures: TestFailure[] = [];
   const vitestFailedPackages = new Set<string>();
 
@@ -70,6 +75,8 @@ export function summarizeTestOutput(rawOutput: string): TestSummary {
     if (turboMatch) {
       turboSummaryLine = line.trim();
       overallPass = turboMatch[1] === turboMatch[2];
+      tasksSuccessful = Number(turboMatch[1]);
+      tasksTotal = Number(turboMatch[2]);
       continue;
     }
 
@@ -101,7 +108,7 @@ export function summarizeTestOutput(rawOutput: string): TestSummary {
     }
   }
 
-  return { overallPass, turboSummaryLine, failures, totalLines: lines.length };
+  return { overallPass, turboSummaryLine, tasksSuccessful, tasksTotal, failures, totalLines: lines.length };
 }
 
 export function formatSummary(summary: TestSummary): string {

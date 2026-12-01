@@ -62,6 +62,7 @@ import { readFile } from "node:fs/promises";
 import { summarizeTestOutput, formatSummary } from "./test-output-summary.js";
 import { summarizeBuildOrLintOutput, formatBuildLintSummary } from "./build-lint-output-summary.js";
 import { loadDotEnv } from "./load-env.js";
+import { formatVerdict, judgeAgainstBaseline, loadBaseline } from "./test-baseline.js";
 
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
 const TSX_CLI_PATH = path.join(SRC_DIR, "..", "node_modules", "tsx", "dist", "cli.mjs");
@@ -79,6 +80,8 @@ interface Args {
   commands: Record<CheckKind, string>;
   checkTimeoutMs: number;
   skipQuickDevOnFailure: boolean;
+  /** test only: failures in this baseline file (clean master) are ignored; only new ones count. */
+  baseline?: string;
   /** The story's own prompt override; passed to the act step only. */
   prompt?: string;
   /** --decisions / --permission-mode, passed to every dispatch. */
@@ -110,7 +113,7 @@ function parseArgs(argv: string[]): Args {
     throw new Error(
       "Required: --skill <name> --story <id> --mailbox <dir> --cwd <repo-root> " +
         '[--config <preset>] [--checks lint,build,test] [--lint-command "pnpm lint"] [--build-command "pnpm build"] [--test-command "pnpm test"] ' +
-        "[--check-timeout-ms N] [--skip-quick-dev-on-failure] [--prompt <text>] [--decisions <file>] [--permission-mode <mode>]",
+        "[--check-timeout-ms N] [--skip-quick-dev-on-failure] [--baseline <file>] [--prompt <text>] [--decisions <file>] [--permission-mode <mode>]",
     );
   }
   const checks = parseChecks(get("--checks"));
@@ -131,6 +134,7 @@ function parseArgs(argv: string[]): Args {
     },
     checkTimeoutMs: Number(get("--check-timeout-ms") ?? 20 * 60 * 1000),
     skipQuickDevOnFailure: argv.includes("--skip-quick-dev-on-failure"),
+    baseline: get("--baseline"),
     prompt: get("--prompt"),
     childFlags: ["--decisions", "--permission-mode"].flatMap((flag) => {
       const value = get(flag);
@@ -155,9 +159,12 @@ function runScript(scriptName: string, args: string[]): Promise<number> {
   });
 }
 
-function formatFailureSummary(kind: CheckKind, rawOutput: string): string {
+async function formatFailureSummary(kind: CheckKind, rawOutput: string, baselineFile?: string): Promise<string> {
   if (kind === "test") {
-    return formatSummary(summarizeTestOutput(rawOutput));
+    const summary = summarizeTestOutput(rawOutput);
+    const baseline = baselineFile ? await loadBaseline(baselineFile) : undefined;
+    // The fixer is told about new failures only: a failure already on a clean master is not its to fix.
+    return baseline ? formatVerdict(judgeAgainstBaseline(summary, baseline)) : formatSummary(summary);
   }
   return formatBuildLintSummary(kind, summarizeBuildOrLintOutput(rawOutput));
 }
@@ -195,6 +202,7 @@ async function main() {
       "--command", args.commands[kind],
       "--timeout-ms", String(args.checkTimeoutMs),
       "--log-file", logFile,
+      ...(args.baseline && kind === "test" ? ["--baseline", args.baseline] : []),
     ]);
 
     if (checkExit === 0) {
@@ -211,7 +219,7 @@ async function main() {
     }
 
     const rawOutput = await readFile(logFile, "utf-8").catch(() => "");
-    const summaryText = formatFailureSummary(kind, rawOutput);
+    const summaryText = await formatFailureSummary(kind, rawOutput, args.baseline);
 
     console.log(`\n[run-act-with-checks] dispatching bmad-quick-dev with the ${kind} failure summary`);
 
