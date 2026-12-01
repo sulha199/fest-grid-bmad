@@ -1037,3 +1037,15 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package.md`
   summary: Test strength: "Registration Batch 2" and "Pendaftaran Gelombang 3" also match the plain `registration` / `pendaftaran` words, so they do not isolate the `batch|gelombang` alternatives (AC 3, minor).
   evidence: `classify-stage.test.ts`, the POC parity test for batch and gelombang. Pre-existing.
+
+## Deferred from: code review of 11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date (2026-12-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date.md`
+  summary: An AI-applied TODAY or UPCOMING filter still applies while the time dropdown shows "Anytime" when `?temporal=` is absent, so the user cannot see or clear it from the control; the UPCOMING option left the UI without a replacement display.
+  evidence: `EventDiscoveryPanel.tsx` uses `filter.temporalFilter` only as a fallback when the dropdown value is null. Design follow-up under IDEA-261124-15a.
+- source_spec: `_bmad-output/implementation-artifacts/11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date.md`
+  summary: `NEXT_7_DAYS` is not mapped in the AI filter summary labels, so the summary would print the raw string if a flat filter ever carried it.
+  evidence: `summary-clause-formatters.ts:118` falls back to `String(temporalFilter)`. Unreachable from the AI paths today (pinned to TODAY and UPCOMING by tests).
+- source_spec: `_bmad-output/implementation-artifacts/11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date.md`
+  summary: The documented residual (a schedule zone different from the viewer's zone can disagree with the card's Ended badge for a few hours) is asserted by no test, and old PostHog dashboards keyed on `UPCOMING` / `ALL` values are not migrated.
+  evidence: Fixtures use schedule zone equal to viewer zone; the residual itself is already tracked by BUG-261201-r71.

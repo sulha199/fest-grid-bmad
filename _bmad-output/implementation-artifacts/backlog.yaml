@@ -3460,3 +3460,11 @@ items:
      ref: [packages/graphql-select/drizzle-where.ts, packages/domain/src/events/__fixtures__/ended-cases.ts, packages/ui/src/features/events/format-event-date.ts, implementation-artifacts/11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date.md],
      touches: [pkg:graphql-select, pkg:domain, app:backend, cross:architecture],
      note: "Carved out of BUG-097 by Story 11.22 (Q2 option A, the viewer's wall clock). The per-schedule zone rule of BUG-096 for notEnded needs a SQL function and a migration. Drop this row if the owner picks Q2 option B for 11.22 (then the story does it)."}
+
+  FIND-261201-e3u:
+    {type: finding, status: backlog, created: 2026-12-01, parent: BUG-097,
+     impact: internal, effort: s,
+     title: "Time dropdown follow-ups: an AI-applied filter is invisible in the control, NEXT_7_DAYS has no AI summary label, and the zone residual has no test",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, pkg:domain, web:system],
+     note: "Deferred from: code review of 11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date (2026-12-01). 3 findings."}
