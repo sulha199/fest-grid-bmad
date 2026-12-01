@@ -39,6 +39,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { summarizeTestOutput, formatSummary } from "./test-output-summary.js";
 import { summarizeBuildOrLintOutput, formatBuildLintSummary } from "./build-lint-output-summary.js";
+import { withTestEnv } from "./test-env.js";
 import { killTree, treeSpawnOptions } from "./kill-tree.js";
 import { formatVerdict, judgeAgainstBaseline, loadBaseline } from "./test-baseline.js";
 import { checkPreflight, formatPreflightFailure } from "./preflight-check.js";
@@ -122,6 +123,8 @@ async function main() {
 
   const child = spawn(args.command, {
     cwd: args.cwd,
+    // A test run gets the dummy values a fresh checkout lacks (test-env.ts); lint and build are left alone.
+    ...(args.kind === "test" ? { env: withTestEnv(process.env) } : {}),
     ...treeSpawnOptions(), // own process group on POSIX, so the timeout can kill pnpm/turbo/the runner too
     shell: true, // pnpm is a .cmd shim on Windows; the command itself is fixed/simple, not a caller-supplied multi-word argument, so this doesn't hit the argv-re-tokenization bug found in dispatch-ritual.ts
   });
