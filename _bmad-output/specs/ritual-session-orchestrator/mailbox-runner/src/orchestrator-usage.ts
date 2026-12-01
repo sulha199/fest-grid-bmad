@@ -103,3 +103,8 @@ export function formatOrchestratorLine(sessionId: string, usage: TranscriptUsage
     `avg_context=${usage.avgContext} | ${models.join(" | ") || "no model usage found"}`
   );
 }
+
+/** Tokens of every kind across models: input + cache_write + cache_read + output. */
+export function transcriptTokens(usage: TranscriptUsage): number {
+  return Object.values(usage.models).reduce((n, t) => n + t.input + t.cacheWrite + t.cacheRead + t.output, 0);
+}
