@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { DecideRequest, Decision } from "./decider.js";
 import { gateGranted, parseDecisions } from "./decisions-context.js";
 import {
   runPipeline,
@@ -48,6 +49,10 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
     },
     // scripted behaviour, overridable per test
     gateAnswers: [{ kind: "approve", by: "owner" }] as GateAnswer[],
+    gateNotes: [] as (string | undefined)[],
+    deciderCalls: [] as DecideRequest[],
+    decider: undefined as undefined | ((r: DecideRequest) => Decision),
+    deciderSideEffect: (_r: DecideRequest) => {},
     childResult: (_s: ChildSpec): ChildResult => ({ exitCode: 0, testsPassed: true }),
     onChild: (_s: ChildSpec, _h: ChildHooks): Promise<void> => Promise.resolve(),
     skipEffects: (_s: ChildSpec) => false,
@@ -84,10 +89,12 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
       if (r.exitCode === 0) effect(spec);
       return r;
     },
-    askGate: async () => {
+    askGate: async (_s, _i, note) => {
       w.gateAsks++;
+      w.gateNotes.push(note);
       return w.gateAnswers.shift() ?? { kind: "stop" };
     },
+    decide: undefined,
     runCheck: async (k) => {
       w.checks.push(k);
       return w.checkResult(k);
@@ -107,6 +114,17 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
     loadState: async () => saved,
     saveState: async (s) => void (saved = structuredClone(s)),
   };
+  // the decider is wired only when a test sets one
+  Object.defineProperty(deps, "decide", {
+    get: () =>
+      w.decider
+        ? async (r: DecideRequest) => {
+            w.deciderCalls.push(r);
+            w.deciderSideEffect(r);
+            return w.decider!(r);
+          }
+        : undefined,
+  });
   return { w, deps };
 }
 
@@ -356,5 +374,95 @@ describe("--resume", () => {
     const { w, deps } = world();
     await runPipeline(OPTS, deps);
     assert.ok(w.specs.every((s) => !s.resume));
+  });
+});
+
+const SRC_OK = { kind: "approve", source: "docs/rules.md#Rules" } as const;
+
+describe("the decider", () => {
+  it("approves the gate with a source, and the approval is recorded as a delegate's", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = () => SRC_OK;
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, true);
+    assert.equal(w.gateAsks, 0, "the owner is not asked");
+    assert.ok(gateGranted(w.md!, "1.1"));
+    assert.ok(w.md!.includes("approved by delegate: decider") && w.md!.includes("Source: docs/rules.md#Rules"));
+    assert.ok(w.logs.some((l) => l.startsWith("DELEGATED gate of Story 1.1 (Title 1.1)")));
+    assert.equal(out.delegations, 1);
+  });
+
+  it("escalates to the owner with the decider's reason", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = () => ({ kind: "escalate", reason: "AC 3 conflicts with the epic" });
+    await runPipeline(OPTS, deps);
+    assert.deepEqual(w.gateNotes, ["AC 3 conflicts with the epic"]);
+    assert.equal(w.gateAsks, 1);
+  });
+
+  it("stops when the decider changed a file at the gate", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = () => SRC_OK;
+    w.deciderSideEffect = () => void w.dirty.add("story-1.1.md");
+    const out = await runPipeline(OPTS, deps);
+    assert.match(out.reason!, /decider changed files at the gate of Story 1.1/);
+  });
+
+  it("after a change request the owner confirms; the decider is not asked again", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = (r) => (w.deciderCalls.length === 1 ? { kind: "escalate", reason: "x" } : SRC_OK);
+    w.gateAnswers = [{ kind: "change", text: "smaller", by: "owner" }, { kind: "approve", by: "owner" }];
+    await runPipeline(OPTS, deps);
+    assert.equal(w.deciderCalls.length, 1);
+    assert.equal(w.gateAsks, 2);
+  });
+
+  it("goes to the owner once a story has used up its decider calls", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    await deps.saveState({ batch: "b", stories: ["1.1"], done: {}, relayed: [], startedAt: "x", deciderCalls: { "1.1": 4 } });
+    w.decider = () => SRC_OK;
+    await runPipeline({ ...OPTS, resume: true }, deps);
+    assert.equal(w.deciderCalls.length, 0);
+    assert.match(w.gateNotes[0]!, /called 4 times/);
+  });
+
+  it("is offered to the review child only", async () => {
+    const { w, deps } = world();
+    w.decider = () => SRC_OK;
+    const seen: Record<string, boolean> = {};
+    w.onChild = async (s, h) => void (seen[s.step] = !!h.decide);
+    const out = await runPipeline(OPTS, deps);
+    assert.deepEqual(seen, { create: false, dev: false, review: true });
+    assert.equal(out.ok, true);
+  });
+
+  it("names delegated answers that never reached the decisions file", async () => {
+    const { w, deps } = world();
+    w.decider = (r) =>
+      r.kind === "gate"
+        ? SRC_OK
+        : { kind: "answer", answers: { "Type?": "x" }, source: "docs/rules.md#Rules" };
+    const req = { requestId: "rq1", childLabel: "1.1/bmad-code-review", toolName: "AskUserQuestion", rawInput: {}, createdAt: "", questions: [{ question: "Type?", header: "T", options: [{ label: "x", description: "" }], multiSelect: false }] };
+    w.onChild = async (s, h) => {
+      if (s.step === "review") await h.decide!(req);
+    };
+    const out = await runPipeline(OPTS, deps);
+    assert.deepEqual(out.unrecorded, ["rq1"]);
+    assert.equal(out.delegations, 2);
+  });
+
+  it("a delegated answer that was written back is not unrecorded", async () => {
+    const { w, deps } = world();
+    w.decider = (r) => (r.kind === "gate" ? SRC_OK : { kind: "answer", answers: { "Type?": "x" }, source: "docs/rules.md#Rules" });
+    const req = { requestId: "rq1", childLabel: "1.1/bmad-code-review", toolName: "AskUserQuestion", rawInput: {}, createdAt: "", questions: [{ question: "Type?", header: "T", options: [{ label: "x", description: "" }], multiSelect: false }] };
+    w.onChild = async (s, h) => {
+      if (s.step === "review") {
+        await h.decide!(req);
+        await h.onAnswered(req, { requestId: "rq1", answers: { "Type?": "x" }, answeredAt: "", answeredBy: "delegate: decider", source: "docs/rules.md#Rules" });
+      }
+    };
+    const out = await runPipeline(OPTS, deps);
+    assert.deepEqual(out.unrecorded, []);
+    assert.ok(w.md!.includes("(delegate: decider)") && w.md!.includes("- Source: docs/rules.md#Rules"));
   });
 });

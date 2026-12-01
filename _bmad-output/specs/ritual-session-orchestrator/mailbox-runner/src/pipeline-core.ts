@@ -16,6 +16,7 @@ import {
   recordGate,
   relayedEntries,
 } from "./decisions-context.js";
+import type { DecideRequest, Decision } from "./decider.js";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
 
 export type Step = "create" | "gate" | "dev" | "review";
@@ -65,6 +66,11 @@ export interface ChildResult {
 }
 
 export interface ChildHooks {
+  /**
+   * Review only: asks the decider before the question goes to the owner. An "answer" is written to the
+   * mailbox by the caller as a delegate's answer; "escalate" sends the question on, with the reason.
+   */
+  decide?(req: PendingRequest): Promise<Decision>;
   onPending(req: PendingRequest): void;
   onAnswered(req: PendingRequest, ans: MailboxAnswer): Promise<void>;
 }
@@ -77,6 +83,9 @@ export interface PipelineState {
   current?: { story: string; step: Step; label: string };
   done: Record<string, Step[]>;
   relayed: string[]; // request ids written back to the decisions file
+  gateDelegations?: number;
+  delegated?: string[]; // request ids the decider answered; each must reach `relayed` before a merge
+  deciderCalls?: Record<string, number>;
   startedAt: string;
 }
 
@@ -89,7 +98,10 @@ export interface Deps {
   commit(paths: string[], message: string): Promise<boolean>;
   push(): Promise<void>;
   runChild(spec: ChildSpec, hooks: ChildHooks): Promise<ChildResult>;
-  askGate(story: string, info: StoryInfo): Promise<GateAnswer>;
+  /** `note` carries the decider's reason when it escalated. */
+  askGate(story: string, info: StoryInfo, note?: string): Promise<GateAnswer>;
+  /** One-shot decider child; absent = everything goes to the owner. */
+  decide?(r: DecideRequest): Promise<Decision>;
   runCheck(kind: "test" | "lint" | "build"): Promise<{ pass: boolean; summary: string }>;
   /** The decisions source file; absent when the batch has none. */
   decisions?: { read(): Promise<string>; update(fn: (md: string) => string): Promise<void>; makeExtract(story: string, label: string): Promise<string> };
@@ -108,7 +120,14 @@ export interface Outcome {
   ok: boolean;
   reason?: string;
   finished: string[];
+  /** Delegated answers not yet in the decisions file; a merge waits for none. */
+  unrecorded: string[];
+  /** Every delegated answer and gate approval, for the merge description. */
+  delegations: number;
 }
+
+/** Decider calls allowed per story (gate plus review questions); beyond it the owner is asked. */
+export const MAX_DECIDER_CALLS = 4;
 
 const NOTHING_CHANGED =
   "You ended without changing anything. Do the work now: run the skill to completion for this story and leave the result in the repository. " +
@@ -141,11 +160,13 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     stories: opts.stories,
     done: {},
     relayed: [],
+    delegated: [],
+    deciderCalls: {},
     startedAt: deps.today(),
   };
   if (opts.resume) {
     const saved = await deps.loadState();
-    if (saved) state = { ...saved, stories: opts.stories };
+    if (saved) state = { ...saved, stories: opts.stories, delegated: saved.delegated ?? [], deciderCalls: saved.deciderCalls ?? {} };
     else deps.log(`resume: no saved state for ${opts.batch}; starting from sprint-status.yaml`);
   }
 
@@ -163,6 +184,19 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     await save();
   };
 
+  /** Calls the decider within its per-story cap; the owner is asked when there is no decider or the cap is spent. */
+  const decide = async (r: DecideRequest): Promise<Decision> => {
+    if (!deps.decide) return { kind: "escalate", reason: "no decider" };
+    const calls = (state.deciderCalls![r.story] = (state.deciderCalls![r.story] ?? 0) + 1);
+    await save();
+    if (calls > MAX_DECIDER_CALLS) return { kind: "escalate", reason: `the decider has been called ${MAX_DECIDER_CALLS} times for this story; the owner decides` };
+    // At the gate nothing else runs, so any change is the decider's. (A review child edits files while it asks.)
+    const before = r.kind === "gate" ? await deps.snapshot() : undefined;
+    const d = await deps.decide(r);
+    if (before && changed(before, await deps.snapshot())) throw new Stop(`the decider changed files at the gate of Story ${r.story}; it must never edit`);
+    return d;
+  };
+
   /** Runs one child and applies the stop rules; returns its result once the step is verified. */
   const runChildStep = async (story: string, step: ChildStep, info: StoryInfo, resume: boolean, prompt?: string) => {
     const lab = label(story, step);
@@ -178,6 +212,17 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
       decisions: deps.decisions ? await deps.decisions.makeExtract(story, lab) : undefined,
     });
     const hooks: ChildHooks = {
+      decide:
+        step === "review"
+          ? async (req) => {
+              const d = await decide({ kind: "review-question", story, title: info.title, req });
+              if (d.kind === "answer") {
+                state.delegated!.push(req.requestId);
+                await save();
+              }
+              return d;
+            }
+          : undefined,
       onPending: () => undefined, // the real Deps print the QUESTION line themselves
       onAnswered: (req, ans) => writeBack(story, req, ans),
     };
@@ -229,6 +274,7 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
   };
 
   const gateStep = async (story: string, info: StoryInfo) => {
+    let ownerAsked = false; // after a change request the owner, not the decider, confirms the revised story
     for (;;) {
       const md = deps.decisions ? await deps.decisions.read() : "";
       if (md && gateGranted(md, story)) {
@@ -236,13 +282,27 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
         return;
       }
       const before = await deps.snapshot();
-      const a = await deps.askGate(story, info);
+      let note: string | undefined;
+      const d: Decision = ownerAsked
+        ? { kind: "escalate", reason: "the story was revised at the owner's request; the owner confirms" }
+        : await decide({ kind: "gate", story, title: info.title, storyFile: info.storyFile });
+      if (d.kind === "approve") {
+        const by = "delegate: decider";
+        await deps.decisions?.update((m) => recordGate(m, story, by, deps.today(), `Source: ${d.source}`));
+        deps.log(`DELEGATED gate of ${titled(story, info)}: approved (source ${d.source})`);
+        state.gateDelegations = (state.gateDelegations ?? 0) + 1;
+        await finishStep(story, "gate", info, before, `approved by ${by}, source ${d.source}`);
+        return;
+      }
+      if (d.kind === "escalate" && (deps.decide || ownerAsked)) note = d.reason;
+      const a = await deps.askGate(story, info, note);
       if (a.kind === "stop") throw new Stop(`owner stopped at the gate of ${titled(story, info)}`);
       if (a.kind === "approve") {
         await deps.decisions?.update((m) => recordGate(m, story, a.by, deps.today()));
         await finishStep(story, "gate", info, before, `approved by ${a.by}`);
         return;
       }
+      ownerAsked = true;
       // "change this": the create session gets the text, then the gate is asked again.
       await deps.decisions?.update((m) =>
         appendRelayedAnswer(m, story, {
@@ -314,8 +374,9 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
   }
 
   await reportAnswers(state, deps);
-  deps.log(`DONE: ${finished.length} stories finished (${finished.join(", ")})`);
-  return { ok: true, finished };
+  const unrecorded = state.delegated!.filter((id) => !state.relayed.includes(id));
+  deps.log(`DONE: ${finished.length} stories finished (${finished.join(", ")})${unrecorded.length ? `; ${unrecorded.length} delegated answers not recorded` : ""}`);
+  return { ok: true, finished, unrecorded, delegations: state.delegated!.length + (state.gateDelegations ?? 0) };
 }
 
 function changed(a: Snapshot, b: Snapshot): boolean {
@@ -324,7 +385,7 @@ function changed(a: Snapshot, b: Snapshot): boolean {
 
 function stopped(reason: string, finished: string[], deps: Deps): Outcome {
   deps.log(`STOP: ${reason}`);
-  return { ok: false, reason, finished };
+  return { ok: false, reason, finished, unrecorded: [], delegations: 0 };
 }
 
 /** The answers appended during this batch, for the owner to pick the ones that must outlive it. */

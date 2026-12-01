@@ -167,6 +167,67 @@ describe("watching a child through its log and the mailbox", () => {
     }
   });
 
+  it("lets the decider answer a review question: a whole answer file from a delegate, no QUESTION line", async () => {
+    const r = await repo();
+    try {
+      const label = "1.1/bmad-code-review";
+      const lp = path.join(r.mailbox, "logs", "1.1_bmad-code-review");
+      await mkdir(path.join(r.mailbox, "logs"), { recursive: true });
+      await mkdir(path.join(r.mailbox, "pending"), { recursive: true });
+      await writeFile(`${lp}.log`, "[run-ritual] started\n", "utf-8");
+      await writeFile(`${lp}.pid`, String(process.pid), "utf-8"); // alive: the runner attaches instead of launching
+      await writeFile(path.join(r.mailbox, "pending", "q1.json"), JSON.stringify({ ...req, childLabel: label }), "utf-8");
+      const lines: string[] = [];
+      const log = console.log;
+      console.log = (l: string) => void lines.push(String(l));
+      const hooks = {
+        decide: async () => ({ kind: "answer" as const, answers: { "Type?": "text" }, source: "docs/x.md#Rules" }),
+        onPending: () => undefined,
+        onAnswered: async () => undefined,
+      };
+      const run = r.deps.runChild({ ...spec, step: "review", skill: "bmad-code-review", label }, hooks);
+      // the child consumes the answer, then exits
+      const answerFile = path.join(r.mailbox, "answers", "q1.json");
+      for (let i = 0; i < 200; i++) {
+        const body = await readFile(answerFile, "utf-8").catch(() => "");
+        if (body) {
+          const a = JSON.parse(body) as MailboxAnswer;
+          assert.deepEqual([a.answers, a.answeredBy, a.source], [{ "Type?": "text" }, "delegate: decider", "docs/x.md#Rules"]);
+          await writeFile(`${lp}.log`, "[run-ritual] started\n\n[exit code 0]\n", "utf-8");
+          break;
+        }
+        await new Promise((x) => setTimeout(x, 20));
+      }
+      const res = await run;
+      console.log = log;
+      assert.equal(res.exitCode, 0);
+      assert.ok(lines.some((l) => l.startsWith("DELEGATED q1 [1.1/bmad-code-review]")));
+      assert.ok(!lines.some((l) => l.startsWith("QUESTION")));
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("sends an escalated review question on to the owner, with the reason", async () => {
+    const r = await repo();
+    try {
+      const label = "1.1/bmad-code-review";
+      const lp = path.join(r.mailbox, "logs", "1.1_bmad-code-review");
+      await mkdir(path.join(r.mailbox, "logs"), { recursive: true });
+      await mkdir(path.join(r.mailbox, "pending"), { recursive: true });
+      await writeFile(`${lp}.log`, "[run-ritual] final result:\nx\n\n[exit code 0]\n", "utf-8");
+      await writeFile(path.join(r.mailbox, "pending", "q1.json"), JSON.stringify({ ...req, childLabel: label }), "utf-8");
+      const lines: string[] = [];
+      const log = console.log;
+      console.log = (l: string) => void lines.push(String(l));
+      await r.deps.runChild({ ...spec, step: "review", skill: "bmad-code-review", label }, { decide: async () => ({ kind: "escalate" as const, reason: "AC change" }), onPending: () => undefined, onAnswered: async () => undefined });
+      console.log = log;
+      assert.ok(lines.some((l) => l.startsWith("QUESTION q1") && l.includes("decider escalated: AC change")));
+    } finally {
+      await r.done();
+    }
+  });
+
   it("asks the gate through the mailbox and reads approve, stop and change", async () => {
     const r = await repo();
     try {

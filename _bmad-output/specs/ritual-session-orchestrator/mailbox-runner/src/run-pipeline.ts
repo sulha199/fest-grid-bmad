@@ -13,10 +13,12 @@
 
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { deciderPrompt, parseDecisionLine, resolveDecision, type DecideRequest, type Decision } from "./decider.js";
+import { getSkillConfig, setConfigOverride } from "./skill-config.js";
 import { loadSprintStatus, findStatusEntry, findStoryFile } from "./bmad-artifacts.js";
 import { logPaths, EXIT_MARKER, isAlive, safeLabel } from "./detached.js";
 import { updateFile, writeExtract } from "./decisions-context.js";
@@ -118,6 +120,52 @@ export function makeDeps(a: Args): Deps {
     return { status: entry?.status, storyFile: file, title };
   };
 
+  /** Starts a detached child under `label`; it keeps running whatever happens to this process. */
+  const launch = async (label: string, childArgs: string[]) => {
+    const r = await exec(process.execPath, [TSX_CLI, path.join("src", "launch-detached.ts"), "--mailbox", a.mailbox, "--label", label, "--", process.execPath, ...childArgs], {
+      cwd: path.join(SRC_DIR, ".."),
+    }).catch((e) => ({ stdout: "", stderr: String(e.stderr ?? e) }));
+    if (r.stderr && /already running/.test(r.stderr)) out(`${label}: attached to the running child`);
+    else if (r.stderr) throw new Error(`launch failed for ${label}: ${r.stderr.trim().slice(0, 300)}`);
+  };
+
+  /** A delegate's answer, written whole in one rename so the child never reads half of it. */
+  const writeDelegateAnswer = async (req: PendingRequest, answers: Record<string, string>, source: string) => {
+    const file = path.join(a.mailbox, "answers", `${req.requestId}.json`);
+    const body: MailboxAnswer = { requestId: req.requestId, answers, answeredAt: new Date().toISOString(), answeredBy: "delegate: decider", source };
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(`${file}.tmp`, JSON.stringify(body, null, 2), "utf-8");
+    await rename(`${file}.tmp`, file);
+  };
+
+  /** Runs the one-shot decider child to its end and applies the script's own rules to what it says. */
+  let deciderSeq = 0;
+  const decide = async (r: DecideRequest): Promise<Decision> => {
+    const cfg = getSkillConfig("bmad-code-review"); // the decider runs at the review's model tier
+    if (!cfg || cfg.runtime !== "claude") return { kind: "escalate", reason: "the decider needs a claude config for bmad-code-review" };
+    const label = `${r.story}/decider-${r.kind}-${Date.now().toString(36)}-${++deciderSeq}`;
+    const extract = a.decisions ? await writeExtract({ source: a.decisions, mailbox: a.mailbox, label, storyId: r.story }) : undefined;
+    await launch(label, [
+      TSX_CLI, path.join("src", "run-ritual.ts"),
+      "--prompt", deciderPrompt(r), "--label", label, "--mailbox", a.mailbox, "--cwd", a.cwd,
+      "--model", cfg.model, ...(cfg.effort ? ["--effort", cfg.effort] : []),
+      "--read-only", ...(extract ? ["--decisions", extract] : []),
+    ]);
+    const lp = logPaths(a.mailbox, label);
+    for (;;) {
+      const text = await readFile(lp.log, "utf-8").catch(() => "");
+      const m = EXIT_MARKER.exec(text.trimEnd().split(/\r?\n/).pop() ?? "");
+      if (m) {
+        if (m[1] !== "0") return { kind: "escalate", reason: `the decider exited ${m[1]}${findUsageLimit(text) ? `: ${findUsageLimit(text)}` : ""}` };
+        return resolveDecision(parseDecisionLine(text.split("[run-ritual] final result:").pop() ?? ""), r, a.cwd);
+      }
+      const pid = Number.parseInt(await readFile(lp.pid, "utf-8").catch(() => ""), 10);
+      if (Number.isFinite(pid) && !isAlive(pid)) return { kind: "escalate", reason: "the decider process died" };
+      await sleep(a.pollMs);
+    }
+  };
+  if (a.config) setConfigOverride(a.config);
+
   /** Starts (or re-attaches to) one child and waits for its log's exit marker, relaying its mailbox. */
   const runChild = async (spec: ChildSpec, hooks: ChildHooks): Promise<ChildResult> => {
     const lp = logPaths(a.mailbox, spec.label);
@@ -133,12 +181,7 @@ export function makeDeps(a: Args): Deps {
     // --resume after a worker restart: attach to a live child, or take a finished one's result.
     const attach = spec.resume && !spec.prompt;
     if (!(attach && (await alive())) && !(attach && (await finishedLog()))) {
-      const childArgs = childCommand(spec, a);
-      const r = await exec(process.execPath, [TSX_CLI, path.join("src", "launch-detached.ts"), "--mailbox", a.mailbox, "--label", spec.label, "--", process.execPath, ...childArgs], {
-        cwd: path.join(SRC_DIR, ".."),
-      }).catch((e) => ({ stdout: "", stderr: String(e.stderr ?? e) }));
-      if (r.stderr && /already running/.test(r.stderr)) out(`${spec.label}: attached to the running child`);
-      else if (r.stderr) throw new Error(`launch failed for ${spec.label}: ${r.stderr.trim().slice(0, 300)}`);
+      await launch(spec.label, childCommand(spec, a));
     }
 
     const seen = new Set<string>();
@@ -149,8 +192,18 @@ export function makeDeps(a: Args): Deps {
         if (req.childLabel !== spec.label || seen.has(req.requestId)) continue;
         seen.add(req.requestId);
         hooks.onPending(req);
-        const q = req.questions?.[0]?.question ?? `${req.toolName} ${JSON.stringify(req.rawInput).slice(0, 120)}`;
-        out(`QUESTION ${req.requestId} [${spec.label}]: ${q.replace(/\s+/g, " ").slice(0, 200)}`);
+        const q = (req.questions?.[0]?.question ?? `${req.toolName} ${JSON.stringify(req.rawInput).slice(0, 120)}`).replace(/\s+/g, " ").slice(0, 200);
+        let note = "";
+        if (hooks.decide && req.toolName === "AskUserQuestion") {
+          const d = await hooks.decide(req);
+          if (d.kind === "answer") {
+            await writeDelegateAnswer(req, d.answers, d.source);
+            out(`DELEGATED ${req.requestId} [${spec.label}]: ${q} -> ${Object.values(d.answers).join(" | ").slice(0, 120)} (source ${d.source})`);
+            continue;
+          }
+          note = d.kind === "escalate" ? ` (decider escalated: ${d.reason})` : "";
+        }
+        out(`QUESTION ${req.requestId} [${spec.label}]: ${q}${note}`);
       }
       for (const id of seen) {
         if (answered.has(id)) continue;
@@ -187,7 +240,7 @@ export function makeDeps(a: Args): Deps {
   };
 
   let gateSeq = 0;
-  const askGate = async (story: string, info: StoryInfo): Promise<GateAnswer> => {
+  const askGate = async (story: string, info: StoryInfo, note?: string): Promise<GateAnswer> => {
     await ensureMailboxDirs(a.mailbox);
     // a gate question left over from an earlier run of this story would only confuse the relay
     for (const f of await readdir(dirs.pending).catch(() => [] as string[])) {
@@ -195,7 +248,9 @@ export function makeDeps(a: Args): Deps {
     }
     const requestId = `gate-${safeLabel(story)}-${Date.now()}-${++gateSeq}`;
     const file = info.storyFile ? path.relative(a.cwd, path.join(a.artifacts, info.storyFile)) : "(no story file)";
-    const question = `Pre-Coding Approval Gate for Story ${story}${info.title ? ` (${info.title})` : ""}. Read ${file}, then approve it to start bmad-dev-story.`;
+    const question =
+      `Pre-Coding Approval Gate for Story ${story}${info.title ? ` (${info.title})` : ""}. Read ${file}, then approve it to start bmad-dev-story.` +
+      (note ? ` The decider did not approve: ${note}` : "");
     const req: PendingRequest = {
       requestId,
       childLabel: `${story}/gate`,
@@ -263,6 +318,7 @@ export function makeDeps(a: Args): Deps {
     },
     runChild,
     askGate,
+    decide,
     runCheck,
     decisions: a.decisions
       ? {
