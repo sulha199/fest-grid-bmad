@@ -18,7 +18,7 @@
     "run-act-with-checks": "tsx src/run-act-with-checks.ts",
     "launch-detached": "tsx src/launch-detached.ts",
     "watch-log": "tsx src/watch-log.ts",
-    "test": "tsx --test src/child-env.test.ts src/detached.test.ts src/usage.test.ts src/guard.test.ts src/decisions.test.ts src/child-defaults.test.ts src/orchestrator-usage.test.ts src/held-input.test.ts"
+    "test": "tsx --test src/child-env.test.ts src/detached.test.ts src/usage.test.ts src/guard.test.ts src/decisions.test.ts src/child-defaults.test.ts src/orchestrator-usage.test.ts src/held-input.test.ts src/kill-tree.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.332",
