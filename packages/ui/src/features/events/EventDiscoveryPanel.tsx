@@ -5,7 +5,7 @@ import { useQueryState, parseAsString } from 'nuqs';
 import { SlidersHorizontal } from 'lucide-react';
 import { SearchBar } from './SearchBar';
 import { FilterHub } from './FilterHub';
-import { TemporalFilterToggle } from './TemporalFilterToggle';
+import { TemporalFilterDropdown } from './TemporalFilterDropdown';
 import { EventDiscoveryPanelProps } from './EventDiscoveryPanel.types';
 import { useCollapseHeaderOnScroll } from '../../hooks';
 
@@ -104,7 +104,7 @@ export function EventDiscoveryPanel({
               onChange={onFilterChange}
               leadingControl={
                 currentViewId === 'card' && temporalFilterLabels && onTemporalFilterChange ? (
-                  <TemporalFilterToggle
+                  <TemporalFilterDropdown
                     value={temporalFilter ?? null}
                     onChange={onTemporalFilterChange}
                     labels={temporalFilterLabels}

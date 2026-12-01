@@ -253,6 +253,19 @@ describe('FeedContent', () => {
     expect(container.firstChild).toBeNull();
   });
 
+  it('sends the viewer timezone as a variable with the list request (Story 11.22)', async () => {
+    renderWithProviders();
+
+    await waitFor(() => {
+      expect(screen.getByText('Event Feed 1')).toBeInTheDocument();
+    });
+
+    const call = mockRequestSpy.mock.calls.find((args: any) => args[1]?.limit === 10);
+    expect(call).toBeDefined();
+    expect(call![1].timezone).toEqual(expect.any(String));
+    expect(call![1].timezone.length).toBeGreaterThan(0);
+  });
+
   it('renders populated feed with event cards when authenticated', async () => {
     renderWithProviders();
 

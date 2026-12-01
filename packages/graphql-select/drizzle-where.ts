@@ -176,11 +176,14 @@ export function buildDrizzleWhere(
       )`;
     }
     case "notEnded": {
-      // AD-20 Rule 2/4 -- exactly mirrors `isEventEnded`'s (packages/ui/src/features/events/
-      // format-event-date.ts) own boolean, with NO timezone conversion on either side (see this
-      // story's Dev Notes, "Timezone scope of the `!ended` mirror" -- a deliberate scope
-      // decision, not an oversight: no call site in this codebase passes a real per-event
-      // timezone today, so both sides already agree on the same lack of conversion).
+      // AD-20 Rule 2/4 -- mirrors `isEventEnded`'s (packages/ui/src/features/events/
+      // format-event-date.ts) boolean. The schedule's end date + end time is a local wall-clock
+      // value, so `now` must be a wall clock too: since Story 11.22 (BUG-097, Q2 option A) the
+      // caller sends the VIEWER's wall-clock instant (`resolveZonedNowISO`, `YYYY-MM-DDTHH:mm:ss`,
+      // no offset) and `today` is the viewer's day, from the same zone. A caller with no zone sends
+      // the UTC ISO string, whose trailing `Z` is stripped below. Known residual: a schedule whose
+      // own zone differs from the viewer's is compared on the viewer's clock (see the `ended-cases`
+      // fixture header), so the card badge can disagree for a few hours.
       const { now, today } = value as { now: string; today: string };
       const { table, eventIdCol, correlateCol, startCol, endCol, endTimeCol } = column as {
         table: PgTable;
@@ -191,7 +194,7 @@ export function buildDrizzleWhere(
         endTimeCol: PgColumn;
       };
       // Strip any trailing 'Z'/offset before interpolating into a `::timestamp`
-      // (timezone-naive) cast -- see Dev Notes "Timezone scope of the !ended mirror."
+      // (timezone-naive) cast (a no-op for the viewer wall-clock string).
       // Casting a tz-qualified string to a naive `timestamp` type makes Postgres
       // silently reinterpret it via the session's `TimeZone` GUC, which this app's
       // connection (apps/backend/src/db/client.ts) does not pin to UTC.

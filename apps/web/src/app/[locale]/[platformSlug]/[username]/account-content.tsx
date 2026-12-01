@@ -13,6 +13,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
 import { useTemporalFilter } from "@/features/events/use-temporal-filter";
+import { useViewerTimezone } from "@/features/events/use-viewer-timezone";
 import { buildAccountEventsQueryCondition } from "@festgrid/domain/events";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { LoginContent } from "../../login/login-content";
@@ -124,6 +125,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
   );
 
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter();
+  const timezone = useViewerTimezone();
 
   const queryCondition = useMemo(() => {
     return buildAccountEventsQueryCondition({
@@ -132,8 +134,9 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
       categories,
       profileId: profile.id,
       temporalFilter,
+      timezone,
     });
-  }, [q, types, categories, profile.id, temporalFilter]);
+  }, [q, types, categories, profile.id, temporalFilter, timezone]);
 
   const {
     data,
@@ -143,12 +146,13 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
     status: listStatus,
     error,
   } = useInfiniteQuery<GetEventsQuery, Error, InfiniteData<GetEventsQuery>, any[], number>({
-    queryKey: ["events", "account", { q, types, categories, profileId: profile.id, temporalFilter }],
+    queryKey: ["events", "account", { q, types, categories, profileId: profile.id, temporalFilter, timezone }],
     queryFn: async ({ pageParam }) => {
       return graphqlClient.request<GetEventsQuery>(GetEventsDocument, {
         limit: 10,
         offset: pageParam as number,
         query: queryCondition,
+        timezone,
       });
     },
     initialPageParam: 0,

@@ -9,7 +9,7 @@ import * as path from 'path';
 import { db, enableQueryDebug, resetExecutedQueryCount, getExecutedQueryCount, setSqlCaptureSink } from '../db/client.js';
 import { users, events, schedules, userLocations, userSettings, posts, socialMediaAccountProfiles, reports, favorites, calendarAdditions, unprocessedScraperPayloads, instagramOembedCache, accountVotes, postAccountAssociations, eventPosts, eventSlugAliases, subscriptions } from '@festgrid/database';
 import { eq, inArray, count, sql } from 'drizzle-orm';
-import { ENDED_CASE_FIXTURES } from '@festgrid/domain/events';
+import { ENDED_CASE_FIXTURES, buildEventsQueryCondition, resolveTodayISO } from '@festgrid/domain/events';
 import { healPostPlatformIdentity, reslugLegacyEvents } from '../lib/events/backfill-legacy-event-slugs-support.js';
 
 // read the generated schema for the yoga server
@@ -522,6 +522,8 @@ test('events resolver integration via Yoga', async (t) => {
       scheduleStartTime?: string | null;
       scheduleEndDate?: string | null;
       scheduleEndTime?: string | null;
+      /** Story 11.22: the schedule's own resolved zone (the viewer's, for a zoned fixture case). */
+      scheduleTimezone?: string;
     }) {
       const [event] = await db.insert(events).values({
         eventName: opts.eventName,
@@ -535,6 +537,7 @@ test('events resolver integration via Yoga', async (t) => {
         eventEndDate: opts.scheduleEndDate ?? null,
         eventEndTime: opts.scheduleEndTime ?? null,
         isMainSchedule: true,
+        ...(opts.scheduleTimezone ? { timezone: opts.scheduleTimezone, timezoneStatus: 'RESOLVED' as const } : {}),
       });
       return event;
     }
@@ -544,19 +547,30 @@ test('events resolver integration via Yoga', async (t) => {
       await db.delete(events).where(inArray(events.id, createdEventIds));
     });
 
-    async function queryTemporalFilter(temporalFilter: 'TODAY' | 'UPCOMING') {
+    async function queryTemporalFilter(
+      temporalFilter: 'TODAY' | 'UPCOMING' | 'NEXT_7_DAYS',
+      opts: { timezone?: string; asPageQuery?: boolean } = {}
+    ) {
+      // `asPageQuery` mirrors what the pages do (Story 11.22): the browser builds the condition
+      // with the viewer's zone and sends it as `query`; otherwise the server builds it from `filter`.
+      const variables = opts.asPageQuery
+        ? {
+            query: buildEventsQueryCondition({ temporalFilter, currentDate: mockNow ?? new Date(), timezone: opts.timezone }),
+            timezone: opts.timezone ?? null,
+          }
+        : { filter: { temporalFilter }, timezone: opts.timezone ?? null };
       const response = await yoga.fetch('http://yoga/graphql', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           query: `
-            query Events($filter: EventFilterInput) {
-              events(filter: $filter, limit: 1000) {
+            query Events($query: EventQueryConditionInput, $filter: EventFilterInput, $timezone: String) {
+              events(query: $query, filter: $filter, limit: 1000, timezone: $timezone) {
                 items { id }
               }
             }
           `,
-          variables: { filter: { temporalFilter } },
+          variables,
         }),
       });
       const result = await response.json();
@@ -567,7 +581,11 @@ test('events resolver integration via Yoga', async (t) => {
     await t.test('TODAY includes/excludes exactly per the shared ended-cases fixture (AC3, AC5)', async () => {
       for (const fixture of ENDED_CASE_FIXTURES) {
         const now = new Date(fixture.now);
-        const todayISO = fixture.now.slice(0, 10);
+        // Story 11.22: a fixture with a `timezone` is the viewer's: "today" is the viewer's day.
+        // Story 11.22: a case with no `timezone` is UTC-pinned, so it sends 'UTC' explicitly (a
+        // request with no zone now falls back to Asia/Jakarta, no longer the UTC date).
+        const viewerTimezone = fixture.timezone ?? 'UTC';
+        const todayISO = resolveTodayISO(now, viewerTimezone);
         const effectiveEnd = fixture.endDate ?? fixture.startDate;
         const overlapsToday = fixture.startDate <= todayISO && todayISO <= effectiveEnd;
         const expectedIncluded = overlapsToday && !fixture.expectedEnded;
@@ -578,15 +596,18 @@ test('events resolver integration via Yoga', async (t) => {
           scheduleStartTime: fixture.startTime,
           scheduleEndDate: fixture.endDate,
           scheduleEndTime: fixture.endTime,
+          scheduleTimezone: fixture.timezone,
         });
 
         mockNow = now;
-        const ids = await queryTemporalFilter('TODAY');
-        assert.strictEqual(
-          ids.has(event.id),
-          expectedIncluded,
-          `case "${fixture.description}": expected included=${expectedIncluded} (overlapsToday=${overlapsToday}, expectedEnded=${fixture.expectedEnded})`
-        );
+        for (const asPageQuery of [false, true]) {
+          const ids = await queryTemporalFilter('TODAY', { timezone: viewerTimezone, asPageQuery });
+          assert.strictEqual(
+            ids.has(event.id),
+            expectedIncluded,
+            `case "${fixture.description}" (${asPageQuery ? 'page query' : 'filter'} path): expected included=${expectedIncluded} (overlapsToday=${overlapsToday}, expectedEnded=${fixture.expectedEnded})`
+          );
+        }
       }
     });
 
@@ -5033,10 +5054,12 @@ test('events - query-count is a constant, not O(N), when batched fields are requ
   // regardless of whatever other events already exist in the database (e.g. local dev seed
   // fixtures dated ahead of these, which would otherwise crowd the 3 seeded events out of a
   // plain `limit: 10` page).
+  // Story 11.22: the pages always send `timezone`; with it sent the resolver issues no extra
+  // stored-zone select (without it, a signed-in caller costs one more), so the constant holds.
   const idsFilter = JSON.stringify([eventA.id, eventB.id, eventC.id]);
   const baseQuery = `
     query {
-      events(limit: 10, query: { field: "id", operator: "in", value: ${idsFilter} }) {
+      events(limit: 10, timezone: "Asia/Jakarta", query: { field: "id", operator: "in", value: ${idsFilter} }) {
         items {
           id
           schedules { id }
@@ -5051,7 +5074,7 @@ test('events - query-count is a constant, not O(N), when batched fields are requ
   `;
   const queryWithoutTotalCount = `
     query {
-      events(limit: 10, query: { field: "id", operator: "in", value: ${idsFilter} }) {
+      events(limit: 10, timezone: "Asia/Jakarta", query: { field: "id", operator: "in", value: ${idsFilter} }) {
         items {
           id
           schedules { id }

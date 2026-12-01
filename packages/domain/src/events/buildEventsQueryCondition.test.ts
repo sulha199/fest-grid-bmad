@@ -305,7 +305,7 @@ describe('buildEventsQueryCondition: multi-weekday, timezone, and sentinel compo
     });
   });
 
-  it('resolves the TODAY temporalFilter boundary from the timezone param, leaving the notEnded instant untouched', () => {
+  it('resolves the TODAY temporalFilter boundary and the notEnded wall-clock now from the timezone param (Story 11.22: the viewer clock, not UTC)', () => {
     const lateUtcInstant = new Date('2026-08-29T23:30:00Z');
     const res = buildEventsQueryCondition({
       temporalFilter: 'TODAY',
@@ -318,7 +318,7 @@ describe('buildEventsQueryCondition: multi-weekday, timezone, and sentinel compo
         operator: 'and',
         conditions: [
           { field: 'scheduleDateRange', operator: 'overlaps', value: { from: '2026-08-30', to: '2026-08-30' } },
-          { field: 'scheduleEndedBoundary', operator: 'notEnded', value: { now: lateUtcInstant.toISOString(), today: '2026-08-30' } }
+          { field: 'scheduleEndedBoundary', operator: 'notEnded', value: { now: '2026-08-30T06:30:00', today: '2026-08-30' } }
         ]
       }]
     });

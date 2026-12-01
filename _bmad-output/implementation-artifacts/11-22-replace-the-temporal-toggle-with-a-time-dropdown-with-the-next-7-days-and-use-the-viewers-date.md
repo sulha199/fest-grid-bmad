@@ -1,3 +1,7 @@
+---
+baseline_commit: 4d5e07341ec5bd9b0bc2e84645dd119ee9cd1de3
+---
+
 # Story 11.22: Replace the temporal toggle with a time dropdown with the next 7 days, and use the viewer's date
 
 ## Story Details
@@ -5,7 +9,7 @@
 - Epic: 11 (Extraction and honest dates)
 - Story ID: 11.22
 - Story key: `11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date`
-- Status: ready-for-dev
+- Status: review
 - Depends on: none
 - Backlog row: BUG-097 (fixed in this story; see Dev Notes "Backlog promotion")
 - Pre-Coding Approval Gate: **NOT approved** (owner, 2026-12-01). Two questions are open and the dev must not start coding until the owner answers them (see "Pre-Coding Approval Gate").
@@ -60,23 +64,23 @@ Items marked **[Q1]** or **[Q2]** follow the recommended answer to the open Pre-
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0: Start (AC: 18, 20).** Wait for the owner's answers to Q1 and Q2 (Pre-Coding Approval Gate) and rewrite the **[Q1]**/**[Q2]** items if they differ from the recommendation. `git merge origin/master`. Read the rule files named in Global Rules References. Check the status of `11-13-...` (AC 18).
-- [ ] **Task 1: Domain, vocabulary (AC: 9, 10, 12, 13, 16).** In `packages/domain/src/events/`: add `NEXT_7_DAYS` to `TemporalFilter` and the literal unions; `buildTemporalCondition` branch; `resolveZonedNowISO`; thread `timezone` through `buildFeedQueryCondition` and `buildAccountEventsQueryCondition` (both branches of each); `AI_TEMPORAL_FILTER_VALUES`; `packages/domain/src/users/resolveViewerTimezone.ts` and `DEFAULT_VIEWER_TIMEZONE`; export from the barrels (`src/public-api.test.ts` loads them). Tests to 100% (`pnpm --filter @festgrid/domain test`).
-  - [ ] 1.1 `buildEventsQueryCondition.test.ts`: the five NEXT_7_DAYS cases of AC 10 on both branches (top-level `temporalFilter` and `filter.temporalFilter`), with and without `timezone`; the `expression` branch ANDs it.
-  - [ ] 1.2 `ended-cases.ts` fixture: optional `timezone`, the cases of AC 17(a) to (d) with the header comment updated.
-  - [ ] 1.3 AI pin: `filter-node-schema.ts`, `transform-gemini-response-to-event-filter.ts` use the pinned values; tests of AC 12.
-- [ ] **Task 2: GraphQL and backend (AC: 9, 11, 12, 14, 15, 16, 17).**
-  - [ ] 2.1 `events.graphql`: enum value, `Query.events(... timezone: String)`; `auth.graphql`: `Me.timezone: String`; `me` resolver returns it; run both codegens and commit the generated files.
-  - [ ] 2.2 `resolvers.ts` `Query.events`: validate the argument (`BAD_USER_INPUT`), resolve the zone (AC 14), sort key `today`, `filter` and `expression` paths. Keep the guard first (`auth-surface.ratchet.test.ts` unaffected: `events` is already public).
-  - [ ] 2.3 `build-filter-extraction-request.ts` uses the pinned constant (output byte-identical).
-  - [ ] 2.4 `drizzle-where.ts`: comment only (AC 16), no SQL change; `drizzle-where.test.ts` gains a case with a zoned wall-clock `now`.
-  - [ ] 2.5 Backend tests (AC 11, 14, 17): `resolvers.test.ts` NEXT_7_DAYS through `query` and `filter`; the page-style 00:00-07:00 WIB cases through the real SQL; sort key in Jakarta vs UTC (an event with schedules on D-1 and D+5, `now` = D-1 20:00Z: UTC picks D-1, Jakarta picks D+5); zone argument invalid, absent for a signed-in user with a stored zone, absent for a visitor. Clean up created rows (`user-settings-cleanup.ts`; row-count ratchet).
-- [ ] **Task 3: UI component (AC: 1, 2, 3, 4, 21).** `packages/ui/src/features/events/TemporalFilterDropdown.tsx` + `.types.ts` + test; remove `TemporalFilterToggle*`; update `index.ts`, `EventDiscoveryPanel.tsx`, `EventDiscoveryPanel.types.ts`, `EventDiscoveryPanel.test.tsx`; check the comments in `CalendarRangeFilterToggle.tsx` that name the old toggle.
-- [ ] **Task 4: Web wiring (AC: 5, 6, 7, 8, 15).** `use-viewer-timezone.ts`; `use-temporal-filter.ts` (enum `["TODAY","NEXT_7_DAYS"]`, legacy handling, labels, PostHog); `home-content.tsx` onto the hook; feed, favorites (both the id snapshot and the list), account pages pass `timezone` and add it to keys and `filterKey`; `GetEvents` / `GetFavoritedEventIds` documents get `$timezone`; locale keys in `en.json` and `id.json`.
-- [ ] **Task 5: Accessibility suites and e2e (AC: 21).** Replace the four a11y suite cases (`wcag-automated`, `wcag-automated-extended`, `wcag-keyboard`, `wcag-screen-reader`); add the `a11y.spec.ts` and `responsive-popups.spec.ts` scenarios; `token-contrast.test.ts` pairs; `pnpm run test:a11y`.
-- [ ] **Task 6: Tests on the web side (AC: 6, 7, 8, 15).** `home-content.test.tsx` (existing `temporal_filter_changed` cases move to the new values: `TODAY`, `NEXT_7_DAYS`, `ALL`); a `use-temporal-filter` test (legacy `UPCOMING` rewrite uses replace, no capture, no history entry); a `use-viewer-timezone` test (stored zone wins, browser fallback, invalid skipped); feed, favorites and account tests assert the `timezone` variable is sent and is part of the query key.
-- [ ] **Task 7: Docs (AC: 22).** The minimal edits listed in AC 22.
-- [ ] **Task 8: Verify (all).** `pnpm --filter @festgrid/domain test`; `pnpm --filter backend test` on local Postgres (through the row-count ratchet harness); `pnpm --filter @festgrid/ui test`; `pnpm --filter web test`; `pnpm --filter web build` (type check and shared-types import rule); `pnpm run test:a11y`; the locale parity ratchet; lint of the touched packages; fill the UI checklist of the PR template, and say plainly if no manual keyboard pass was done. State in the PR that the trial ran without `--merge`.
+- [x] **Task 0: Start (AC: 18, 20).** Wait for the owner's answers to Q1 and Q2 (Pre-Coding Approval Gate) and rewrite the **[Q1]**/**[Q2]** items if they differ from the recommendation. `git merge origin/master`. Read the rule files named in Global Rules References. Check the status of `11-13-...` (AC 18).
+- [x] **Task 1: Domain, vocabulary (AC: 9, 10, 12, 13, 16).** In `packages/domain/src/events/`: add `NEXT_7_DAYS` to `TemporalFilter` and the literal unions; `buildTemporalCondition` branch; `resolveZonedNowISO`; thread `timezone` through `buildFeedQueryCondition` and `buildAccountEventsQueryCondition` (both branches of each); `AI_TEMPORAL_FILTER_VALUES`; `packages/domain/src/users/resolveViewerTimezone.ts` and `DEFAULT_VIEWER_TIMEZONE`; export from the barrels (`src/public-api.test.ts` loads them). Tests to 100% (`pnpm --filter @festgrid/domain test`).
+  - [x] 1.1 `buildEventsQueryCondition.test.ts`: the five NEXT_7_DAYS cases of AC 10 on both branches (top-level `temporalFilter` and `filter.temporalFilter`), with and without `timezone`; the `expression` branch ANDs it.
+  - [x] 1.2 `ended-cases.ts` fixture: optional `timezone`, the cases of AC 17(a) to (d) with the header comment updated.
+  - [x] 1.3 AI pin: `filter-node-schema.ts`, `transform-gemini-response-to-event-filter.ts` use the pinned values; tests of AC 12.
+- [x] **Task 2: GraphQL and backend (AC: 9, 11, 12, 14, 15, 16, 17).**
+  - [x] 2.1 `events.graphql`: enum value, `Query.events(... timezone: String)`; `auth.graphql`: `Me.timezone: String`; `me` resolver returns it; run both codegens and commit the generated files.
+  - [x] 2.2 `resolvers.ts` `Query.events`: validate the argument (`BAD_USER_INPUT`), resolve the zone (AC 14), sort key `today`, `filter` and `expression` paths. Keep the guard first (`auth-surface.ratchet.test.ts` unaffected: `events` is already public).
+  - [x] 2.3 `build-filter-extraction-request.ts` uses the pinned constant (output byte-identical).
+  - [x] 2.4 `drizzle-where.ts`: comment only (AC 16), no SQL change; `drizzle-where.test.ts` gains a case with a zoned wall-clock `now`.
+  - [x] 2.5 Backend tests (AC 11, 14, 17): `resolvers.test.ts` NEXT_7_DAYS through `query` and `filter`; the page-style 00:00-07:00 WIB cases through the real SQL; sort key in Jakarta vs UTC (an event with schedules on D-1 and D+5, `now` = D-1 20:00Z: UTC picks D-1, Jakarta picks D+5); zone argument invalid, absent for a signed-in user with a stored zone, absent for a visitor. Clean up created rows (`user-settings-cleanup.ts`; row-count ratchet).
+- [x] **Task 3: UI component (AC: 1, 2, 3, 4, 21).** `packages/ui/src/features/events/TemporalFilterDropdown.tsx` + `.types.ts` + test; remove `TemporalFilterToggle*`; update `index.ts`, `EventDiscoveryPanel.tsx`, `EventDiscoveryPanel.types.ts`, `EventDiscoveryPanel.test.tsx`; check the comments in `CalendarRangeFilterToggle.tsx` that name the old toggle.
+- [x] **Task 4: Web wiring (AC: 5, 6, 7, 8, 15).** `use-viewer-timezone.ts`; `use-temporal-filter.ts` (enum `["TODAY","NEXT_7_DAYS"]`, legacy handling, labels, PostHog); `home-content.tsx` onto the hook; feed, favorites (both the id snapshot and the list), account pages pass `timezone` and add it to keys and `filterKey`; `GetEvents` / `GetFavoritedEventIds` documents get `$timezone`; locale keys in `en.json` and `id.json`.
+- [x] **Task 5: Accessibility suites and e2e (AC: 21).** Replace the four a11y suite cases (`wcag-automated`, `wcag-automated-extended`, `wcag-keyboard`, `wcag-screen-reader`); add the `a11y.spec.ts` and `responsive-popups.spec.ts` scenarios; `token-contrast.test.ts` pairs; `pnpm run test:a11y`.
+- [x] **Task 6: Tests on the web side (AC: 6, 7, 8, 15).** `home-content.test.tsx` (existing `temporal_filter_changed` cases move to the new values: `TODAY`, `NEXT_7_DAYS`, `ALL`); a `use-temporal-filter` test (legacy `UPCOMING` rewrite uses replace, no capture, no history entry); a `use-viewer-timezone` test (stored zone wins, browser fallback, invalid skipped); feed, favorites and account tests assert the `timezone` variable is sent and is part of the query key.
+- [x] **Task 7: Docs (AC: 22).** The minimal edits listed in AC 22.
+- [x] **Task 8: Verify (all).** `pnpm --filter @festgrid/domain test`; `pnpm --filter backend test` on local Postgres (through the row-count ratchet harness); `pnpm --filter @festgrid/ui test`; `pnpm --filter web test`; `pnpm --filter web build` (type check and shared-types import rule); `pnpm run test:a11y`; the locale parity ratchet; lint of the touched packages; fill the UI checklist of the PR template, and say plainly if no manual keyboard pass was done. State in the PR that the trial ran without `--merge`.
 
 ## Dev Notes
 
@@ -237,10 +241,102 @@ Facts: `notEnded` compares the schedule's end date and time (a wall-clock value)
 
 ### Agent Model Used
 
-Story created by claude-sonnet-5-5 (bmad-create-story).
+Story created by claude-sonnet-5-5 (bmad-create-story). Implemented by claude-sonnet-5-5 (bmad-dev-story, 2026-12-01).
 
-### Debug Log References
+### Implementation Plan
+
+- Gate: the owner's decisions file (2026-12-01) approved the Pre-Coding Approval Gate for this story but did not name the options. Asked the owner in the session: **Q1 option A** (stored zone, then browser, then Asia/Jakarta; `Me.timezone`; `Query.events(timezone)`), **Q2 option A** (viewer wall-clock `now`, `resolveZonedNowISO`, SQL unchanged). The ACs were implemented as written. (The story file's own Gate section still reads "pending": the dev may not edit it; the approval is the owner's, recorded here.)
+- Domain: `NEXT_7_DAYS`, `AI_TEMPORAL_FILTER_VALUES`, `resolveZonedNowISO`, `resolveViewerTimezone` / `DEFAULT_VIEWER_TIMEZONE` (`@festgrid/domain/users`, an existing sub-path), `timezone` and `currentDate` threaded through the feed and account builders.
+- Backend: `Query.events(timezone)` validated with `isValidIanaTimezone` (`BAD_USER_INPUT`), stored `users.timezone` read only when the argument is absent, sort key `today` from `resolveTodayISO(now, viewerZone)`, same zone to the `filter` and `expression` paths; `Me.timezone`; both codegens run.
+- UI: `TemporalFilterDropdown` (Popover + core RadioGroup). Arrow keys only move focus (Radix clicks the newly focused radio on an arrow key; the item `onClick` ignores a click that follows an arrow key), choice is committed by click, Space or Enter, re-selecting closes without an `onChange`.
+- Web: `useViewerTimezone`, `useTemporalFilter` (raw `parseAsString` state, typed to TODAY / NEXT_7_DAYS, unknown values rewritten with `history: 'replace'` and no analytics event), `home-content.tsx` folded onto the hook, `timezone` in every events/id-snapshot request, query key and pagination `filterKey`.
+
+### Debug Log
+
+- Domain test coverage first fell below 100% on the `catch` of `resolveZonedNowISO`: `isValidIanaTimezone` also builds an `Intl.DateTimeFormat`, so the test lets the first call through and throws on the second.
+- A request with no zone now counts "today" in Jakarta (AC 14). `resolvers.test.ts` cases pinned to UTC send `timezone: 'UTC'` explicitly (fixture cases with no `timezone`); the Story 1.3j query-count test sends the zone, as the pages do (without it a signed-in caller costs one more select, by design).
+- Zoned fixture cases seed the schedule with the viewer's zone as its own RESOLVED zone: otherwise the (untouched) BUG-096 past cutoff, judged in the schedule's default zone, hides the America/Los_Angeles evening row before `notEnded` is reached.
+- A stray duplicate `./users` export in `packages/domain/package.json` and `src/index.ts` was added and reverted (the sub-path already existed).
 
 ### Completion Notes List
 
+- All 22 ACs implemented. Q1 and Q2 answered by the owner as option A (see Implementation Plan).
+- **Verification commands run (results):** `pnpm --filter @festgrid/domain test` 2052 tests pass, 100% coverage gate met, coverage badge current. `pnpm --filter backend test` (row-count ratchet harness, local Postgres): 3208 tests, 3170 pass, 34 fail, **all 34 in the scraper lambda and scrape-target tests (`scraper.test.ts`, `get-scrape-targets`, `scrape-backoff`, `trigger-brightdata-for-target`: `RangeError: Invalid time value` while building batch scrape targets)**; the same files fail identically on the untouched baseline (stashed this change: 32 of 48 fail there), so they pre-date this story and are not caused by it. Every events, resolver, `events-viewer-timezone` and AI-request test passes and the row-count ratchet reports no leftover rows from this story's tests. `@festgrid/graphql-select` 69 pass. `@festgrid/ui` 87 test files pass (incl. `test:a11y`: 60 tests). `pnpm --filter web test` 1098 pass (116 files). `pnpm run test:a11y` pass (ui 60, web 35). Locale parity ratchet (`mapper.test.ts`) passes inside the web run. `pnpm lint` (unfiltered, includes web `lint:a11y`): all pass. Both codegens re-run with no further diff.
+- **Not green in this sandbox, unrelated to the change (environment):** (1) `pnpm build` fails in `web#build` at `next/font` fetching `Inter` from Google Fonts (`self-signed certificate in certificate chain` through the agent proxy) before any code compiles; all other packages build. Instead, `tsc --noEmit` on `apps/web` reports no error in any non-test source file and none in the new or edited test files (the remaining errors are in older e2e and `posts` tests this story does not touch). (2) `apps/infrastructure` tests fail: 23 on the same proxy TLS error fetching `sharp` from the npm registry (clear with `NPM_CONFIG_CAFILE=/root/.ccr/ca-bundle.crt`), 2 left on an env-var type mismatch in the stack test (`Expected 12 but received "12"`), a file this story does not touch. The full `pnpm test` therefore exits non-zero on `infrastructure` only; web, backend, ui, domain and graphql-select were run directly.
+- **Not run:** the Playwright scenarios added to `apps/web/e2e/a11y.spec.ts` and `responsive-popups.spec.ts` (no local browser stack in this run); they follow the existing scenarios' shape and need a run with `E2E_FAKE_AUTH=1`. **No manual keyboard pass was done**; the keyboard behaviour is covered by the jsdom keyboard suite only.
+- AC 18: `11-13-...` is `backlog` (not done), so **11.13 carries both the registration-window fixture test and the EXPLAIN proof for `NEXT_7_DAYS`**; no display columns, no index, no migration here (put this in the PR).
+- AC 6 / PR note: the PostHog `temporal_filter_changed` value `UPCOMING` no longer occurs; `NEXT_7_DAYS` is new (analytics owner to adjust dashboards). The trial ran without `--merge`.
+- Token contrast: the dropdown reuses pairs already in `token-contrast.test.ts` (`popover-foreground`/`popover`, `accent-foreground`/`accent`, `primary-foreground`/`primary`, `ring`/`background`), so no new pair was added.
+- Test gap, stated plainly: the feed, favorites and account tests assert the `timezone` request variable; that `timezone` is part of the React Query key and `filterKey` is by code (visible in the diff), not by a dedicated test.
+- `navigation-hook.ts` (detail-page Next/Previous) still sends no `timezone`, so its list uses the server fallback chain (stored zone, then Jakarta). It is outside the story's task list; a follow-up if the zones ever differ.
+- Backlog: BUG-097 was already `promoted` to this story and its child row BUG-261201-r71 (per-schedule zone for `notEnded`) already exists; nothing to add.
+
 ### File List
+
+- _bmad-output/implementation-artifacts/11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
+- _bmad-output/planning-artifacts/festgrid-architecture-spine.md
+- _bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md
+- _bmad-output/project-rules/frontend-ui.md
+- design-artifacts/UX-festgrid-run-1/EXPERIENCE.md
+- apps/backend/src/generated/resolvers-types.ts
+- apps/backend/src/lib/ai-event-filters/build-filter-extraction-request.test.ts
+- apps/backend/src/lib/ai-event-filters/build-filter-extraction-request.ts
+- apps/backend/src/schema/auth.graphql
+- apps/backend/src/schema/events.graphql
+- apps/backend/src/schema/events-viewer-timezone.test.ts (new)
+- apps/backend/src/schema/resolvers.test.ts
+- apps/backend/src/schema/resolvers.ts
+- apps/web/e2e/a11y.spec.ts
+- apps/web/e2e/responsive-popups.spec.ts
+- apps/web/locales/en.json
+- apps/web/locales/id.json
+- apps/web/src/app/[locale]/[platformSlug]/[username]/account-content.test.tsx
+- apps/web/src/app/[locale]/[platformSlug]/[username]/account-content.tsx
+- apps/web/src/app/[locale]/favorites/favorites-content.test.tsx
+- apps/web/src/app/[locale]/favorites/favorites-content.tsx
+- apps/web/src/app/[locale]/feed/feed-content.test.tsx
+- apps/web/src/app/[locale]/feed/feed-content.tsx
+- apps/web/src/app/[locale]/home-content.test.tsx
+- apps/web/src/app/[locale]/home-content.tsx
+- apps/web/src/features/auth/queries.graphql
+- apps/web/src/features/events/queries.graphql
+- apps/web/src/features/events/use-temporal-filter.ts
+- apps/web/src/features/events/use-temporal-filter.test.ts (new)
+- apps/web/src/features/events/use-viewer-timezone.ts (new)
+- apps/web/src/features/events/use-viewer-timezone.test.ts (new)
+- apps/web/src/generated/graphql.ts
+- packages/domain/src/ai-event-filters/ai-temporal-vocabulary.test.ts (new)
+- packages/domain/src/ai-event-filters/filter-node-schema.ts
+- packages/domain/src/ai-event-filters/transform-gemini-response-to-event-filter.ts
+- packages/domain/src/events/__fixtures__/ended-cases.ts
+- packages/domain/src/events/buildAccountEventsQueryCondition.ts
+- packages/domain/src/events/buildEventsQueryCondition.next-7-days.test.ts (new)
+- packages/domain/src/events/buildEventsQueryCondition.test.ts
+- packages/domain/src/events/buildEventsQueryCondition.ts
+- packages/domain/src/events/buildFeedQueryCondition.ts
+- packages/domain/src/users/index.ts
+- packages/domain/src/users/resolveViewerTimezone.ts (new)
+- packages/domain/src/users/resolveViewerTimezone.test.ts (new)
+- packages/graphql-select/drizzle-where.test.ts
+- packages/graphql-select/drizzle-where.ts
+- packages/ui/src/a11y/wcag-automated-extended.test.tsx
+- packages/ui/src/a11y/wcag-automated.test.tsx
+- packages/ui/src/a11y/wcag-keyboard.test.tsx
+- packages/ui/src/a11y/wcag-screen-reader.test.tsx
+- packages/ui/src/features/events/CalendarRangeFilterToggle.tsx
+- packages/ui/src/features/events/EventDiscoveryPanel.test.tsx
+- packages/ui/src/features/events/EventDiscoveryPanel.tsx
+- packages/ui/src/features/events/EventDiscoveryPanel.types.ts
+- packages/ui/src/features/events/TemporalFilterDropdown.tsx (new)
+- packages/ui/src/features/events/TemporalFilterDropdown.types.ts (new)
+- packages/ui/src/features/events/TemporalFilterDropdown.test.tsx (new)
+- packages/ui/src/features/events/TemporalFilterToggle.tsx (deleted)
+- packages/ui/src/features/events/TemporalFilterToggle.types.ts (deleted)
+- packages/ui/src/features/events/TemporalFilterToggle.test.tsx (deleted)
+- packages/ui/src/features/events/format-event-date.test.ts
+- packages/ui/src/features/events/index.ts
+
+### Change Log
+
+- 2026-12-01: Story 11.22 implemented. Time dropdown (Anytime / Next 7 days / Today) replaces the temporal toggle; `NEXT_7_DAYS` in the domain, GraphQL and URL parser; the viewer's zone reaches client and server (`Me.timezone`, `Query.events(timezone)`, `resolveViewerTimezone`); `notEnded` receives the viewer's wall clock (`resolveZonedNowISO`); AI vocabulary pinned to TODAY and UPCOMING; ended-cases fixture extended with viewer-zone cases; docs of AC 22 corrected.

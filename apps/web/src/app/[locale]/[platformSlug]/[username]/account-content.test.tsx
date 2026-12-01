@@ -205,6 +205,19 @@ describe('AccountContent', () => {
     });
   });
 
+  it('sends the viewer timezone as a variable with the list request (Story 11.22)', async () => {
+    renderWithProviders(
+      <AccountContent platformSlug="ig" profile={defaultProfile} />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Account Event 1')).toBeInTheDocument();
+    });
+
+    const call = mockRequestSpy.mock.calls.find((args: any) => args[1]?.limit === 10);
+    expect(call?.[1].timezone).toEqual(expect.any(String));
+  });
+
   it('never renders the account profile avatar URL inside an event card image slot (Story 3.7c AC2)', async () => {
     renderWithProviders(
       <AccountContent platformSlug="ig" profile={defaultProfile} />

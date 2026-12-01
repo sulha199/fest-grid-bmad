@@ -13,6 +13,7 @@ import { useRouter, Link } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
 import { useTemporalFilter } from "@/features/events/use-temporal-filter";
+import { useViewerTimezone } from "@/features/events/use-viewer-timezone";
 import { buildFeedQueryCondition } from "@festgrid/domain/events";
 import { FeedCalendarView } from "./FeedCalendarView";
 import { SubscriptionPicker } from "@festgrid/ui";
@@ -134,6 +135,7 @@ export function FeedContent() {
 
   const resolvedNearby = nearbyFilter.resolvedFilter;
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter();
+  const timezone = useViewerTimezone();
 
   const queryCondition = useMemo(() => {
     return buildFeedQueryCondition({
@@ -145,12 +147,13 @@ export function FeedContent() {
       filter: aiFilter.activeExpression ? undefined : aiFilter.activeFilter ?? undefined,
       expression: aiFilter.activeExpression ?? undefined,
       temporalFilter,
+      timezone,
     });
-  }, [q, types, categories, subscriptionsQuery, resolvedNearby, aiFilter.activeFilter, aiFilter.activeExpression, temporalFilter]);
+  }, [q, types, categories, subscriptionsQuery, resolvedNearby, aiFilter.activeFilter, aiFilter.activeExpression, temporalFilter, timezone]);
 
   const prefersReducedMotion = usePrefersReducedMotion();
   const pagination = useListPaginationController({
-    filterKey: { q, types, categories, subscriptions: subscriptionsQuery, nearby: resolvedNearby, aiFilter: aiFilter.activeFilter, aiExpression: aiFilter.activeExpression, temporalFilter },
+    filterKey: { q, types, categories, subscriptions: subscriptionsQuery, nearby: resolvedNearby, aiFilter: aiFilter.activeFilter, aiExpression: aiFilter.activeExpression, temporalFilter, timezone },
     initialCursor: 0,
     onReset: () => {
       if (typeof window !== 'undefined') {
@@ -167,12 +170,13 @@ export function FeedContent() {
     status: listStatus,
     error,
   } = useInfiniteQuery<GetEventsQuery, Error, InfiniteData<GetEventsQuery>, any[], number>({
-    queryKey: ["events", "feed", { q, types, categories, subscriptions: subscriptionsQuery, nearby: resolvedNearby, aiFilter: aiFilter.activeFilter, aiExpression: aiFilter.activeExpression, temporalFilter }, pagination.resetToken],
+    queryKey: ["events", "feed", { q, types, categories, subscriptions: subscriptionsQuery, nearby: resolvedNearby, aiFilter: aiFilter.activeFilter, aiExpression: aiFilter.activeExpression, temporalFilter, timezone }, pagination.resetToken],
     queryFn: async ({ pageParam }) => {
       return graphqlClient.request<GetEventsQuery>(GetEventsDocument, {
         limit: 10,
         offset: pageParam as number,
         query: queryCondition,
+        timezone,
       });
     },
     initialPageParam: 0,

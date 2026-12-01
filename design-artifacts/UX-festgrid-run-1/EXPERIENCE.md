@@ -309,9 +309,8 @@ onReset: () => {
 
 ### Temporal Filter: Today / Upcoming / All (Card View Only)
 
-> **[PLANNED: Epic 11, Story 11.22; not yet built]** This toggle is what ships today. It will be replaced by the time
-> dropdown described in "Planned: Time Filter Dropdown (Next 7 Days)" below; until Story 11.22 ships, this section
-> stays authoritative.
+> **[SUPERSEDED by Story 11.22, built 2026-12-01]** This toggle was replaced by the time dropdown described in
+> "Time Filter Dropdown (Next 7 Days)" below. The section is kept as history of the earlier decision.
 
 *Added via a targeted `bmad-ux` pass, 2026-09-17 — IDEA-019, a coaching-path session grounded directly in `EventDiscoveryPanel.tsx`/`FilterHub.tsx`/`format-event-date.ts`'s actual current code rather than the backlog note's own description alone. **Amended same day, user-directed:** the first option was originally labeled and defined as "Happening now" (`started && !ended`, clock-time-strict); renamed to **"Today"** and redefined to cover anything scheduled today regardless of whether it's started yet, so a user planning their day sees a later-today event (e.g. an 8pm concert at 2pm) under this option instead of missing it. Reasoning: "Happening now," read strictly, answers "is this in progress this exact second" — useful, but not what someone planning their day is actually asking, which is closer to "what's on today."*
 
@@ -432,10 +431,11 @@ onReset: () => {
 
   *(Added 2026-10-01, ad-hoc accessibility lens, `review-accessibility-cc-024.md`.)* **The confirmation step itself is new surface area the inherited Soft Delete with Undo pattern does not define** — that pattern's own Trigger is a single click that commits immediately, with no prior dialog, so its Accessibility Floor entry only specifies focus behavior for the *toast*, never for a pre-commit step. Merge's confirmation is a standard focus-trapping modal dialog (unlike the toast, which stays deliberately non-modal/no-trap): opening it moves focus into the dialog; **Cancel** returns focus to the row's merge-trigger control, dialog closes, nothing else happens; **Confirm** commits the merge, closes the dialog, returns focus to that same trigger control, and only then does the Undo toast appear and its live-region announcement fire (State Patterns § Soft Delete with Undo's existing Trigger-focus rule and Accessibility Floor § Soft Delete with Undo (Notification Toast)'s live-region rule both apply unchanged from that point on — only the step before Trigger is new).
 
-### Planned: Time Filter Dropdown (Next 7 Days) [PLANNED: Epic 11, Story 11.22; not yet built]
+### Time Filter Dropdown (Next 7 Days) [BUILT: Epic 11, Story 11.22, 2026-12-01]
 
 *Added 2026-11-27 by a headless `bmad-ux` update from `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` (backlog CC-261124-vjh, approved by the owner 2026-11-27), section 4.4. Not built: today's control is the Today /
-Upcoming / All toggle above.*
+Upcoming / All toggle above, which Story 11.22 replaced on 2026-12-01 (`TemporalFilterDropdown`: a `Popover` with a core
+`RadioGroup`; arrow keys move focus, Enter, Space or a click select and close).*
 
 - A dropdown **Kapan saja | 7 hari ke depan | Hari ini** (EN **Anytime | Next 7 days | Today**) replaces the toggle on
   the home, feed, favorites and account pages. It sits first in the facet row and uses the existing facet trigger

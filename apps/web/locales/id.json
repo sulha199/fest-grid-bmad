@@ -559,9 +559,9 @@
     "calendarMultiDaySegmentLabel": "Hari {dayNumber} dari {totalDays}",
     "calendarErrorState": "Gagal memuat acara kalender.",
     "calendarBelowLabel": "+{count} di bawah",
-    "temporalFilterTodayLabel": "Hari Ini",
-    "temporalFilterUpcomingLabel": "Mendatang",
-    "temporalFilterAllLabel": "Semua",
+    "temporalFilterAnytimeLabel": "Kapan saja",
+    "temporalFilterNext7DaysLabel": "7 hari ke depan",
+    "temporalFilterTodayLabel": "Hari ini",
     "temporalFilterGroupLabel": "Filter acara berdasarkan waktu"
   },
   "FeedPage": {

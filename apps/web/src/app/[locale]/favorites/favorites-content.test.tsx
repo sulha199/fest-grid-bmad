@@ -287,6 +287,19 @@ describe('FavoritesContent', () => {
     expect(eventsCalls.length).toBeGreaterThan(1);
   }, 10000);
 
+  it('sends the same viewer timezone with the id snapshot and the list request (Story 11.22)', async () => {
+    renderWithProviders();
+
+    await waitFor(() => {
+      expect(screen.getByText('Event evt-1')).toBeInTheDocument();
+    });
+
+    const snapshotZone = snapshotCalls[0].timezone;
+    const listZone = eventsCalls[0].timezone;
+    expect(snapshotZone).toEqual(expect.any(String));
+    expect(listZone).toBe(snapshotZone);
+  }, 10000);
+
   it('refetches a fresh snapshot when filters change', async () => {
     renderWithProviders();
 

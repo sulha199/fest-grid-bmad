@@ -413,6 +413,18 @@ test('buildDrizzleWhere', async (t) => {
     assert.ok(query.params.includes('2026-06-15T18:00:00'));
   });
 
+  await t.test('notEnded takes a viewer wall-clock `now` (no offset) through unchanged (Story 11.22)', () => {
+    const condition: QueryCondition = {
+      field: 'scheduleEndedBoundary',
+      operator: 'notEnded',
+      value: { now: '2026-06-15T06:30:00', today: '2026-06-15' }
+    };
+    const query = new PgDialect().sqlToQuery(buildDrizzleWhere(condition, fieldMap)!);
+    // The strip is a no-op for a string with no `Z` or offset: the Jakarta wall clock reaches the SQL as is.
+    assert.ok(query.params.includes('2026-06-15T06:30:00'));
+    assert.ok(query.params.includes('2026-06-15'));
+  });
+
   await t.test('handles withinRadius operator on scheduleCoordinates field', () => {
     const condition: QueryCondition = {
       field: 'scheduleCoordinates',

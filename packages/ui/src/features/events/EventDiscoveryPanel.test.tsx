@@ -120,9 +120,9 @@ describe('EventDiscoveryPanel', () => {
     temporalFilter: null,
     onTemporalFilterChange: vi.fn(),
     temporalFilterLabels: {
+      anytime: 'Anytime',
+      next7Days: 'Next 7 days',
       today: 'Today',
-      upcoming: 'Upcoming',
-      all: 'All',
       groupLabel: 'Filter events by time',
     },
   };
@@ -201,30 +201,40 @@ describe('EventDiscoveryPanel', () => {
     expect(screen.getByTestId('calendar-view')).toBeInTheDocument();
   });
 
-  describe('temporal filter toggle (Story 0.i5d, AC6)', () => {
-    it('renders the temporal filter toggle when currentViewId === "card" (the default)', () => {
+  describe('temporal filter dropdown (Story 11.22, replaces the Story 0.i5d toggle)', () => {
+    it('renders the time dropdown trigger (showing the selected label) when currentViewId === "card" (the default)', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
-      expect(screen.getByRole('radiogroup', { name: 'Filter events by time' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Anytime' })).toBeInTheDocument();
     });
 
-    it('places the toggle inside the facet-filter row: own full-width line on mobile, inline from sm up', () => {
+    it('places the dropdown first in the facet-filter row: own full-width line on mobile, inline from sm up', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
-      const toggle = screen.getByRole('radiogroup', { name: 'Filter events by time' });
-      const slot = toggle.parentElement as HTMLElement;
+      const trigger = screen.getByRole('button', { name: 'Anytime' });
+      const slot = trigger.parentElement as HTMLElement;
       expect(slot).toHaveClass('w-full');
       expect(slot).toHaveClass('sm:w-auto');
-      // Same wrapping flex row as the type/category facet buttons.
+      // Same wrapping flex row as the type/category facet buttons, and first in it.
       const row = slot.parentElement as HTMLElement;
       expect(row).toHaveClass('flex-wrap');
+      expect(row.firstElementChild).toBe(slot);
       expect(row).toContainElement(screen.getByRole('button', { name: /type/i }));
     });
 
-    it('does not render the temporal filter toggle when currentViewId === "calendar"', () => {
+    it('opens a radio group with the three options and reports a choice', () => {
+      const onTemporalFilterChange = vi.fn();
+      render(<EventDiscoveryPanel {...defaultProps} onTemporalFilterChange={onTemporalFilterChange} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Anytime' }));
+      expect(screen.getByRole('radiogroup', { name: 'Filter events by time' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('radio', { name: 'Next 7 days' }));
+      expect(onTemporalFilterChange).toHaveBeenCalledWith('NEXT_7_DAYS');
+    });
+
+    it('does not render the time dropdown when currentViewId === "calendar"', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
 
       fireEvent.click(screen.getByRole('tab', { name: 'Calendar View' }));
 
-      expect(screen.queryByRole('radiogroup', { name: 'Filter events by time' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Anytime' })).not.toBeInTheDocument();
     });
   });
 

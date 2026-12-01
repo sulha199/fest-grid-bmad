@@ -16,6 +16,10 @@ export interface BuildAccountEventsQueryConditionInput {
    */
   expression?: FilterNode;
   temporalFilter?: EventFilterInput['temporalFilter'];
+  /** Story 11.22: the viewer's IANA zone, forwarded so "today" is the viewer's day (BUG-097). */
+  timezone?: string | null;
+  /** Story 11.22: the request instant (test-pinnable); defaults to now. */
+  currentDate?: Date;
 }
 
 export function buildAccountEventsQueryCondition({
@@ -25,6 +29,8 @@ export function buildAccountEventsQueryCondition({
   profileId,
   expression,
   temporalFilter,
+  timezone,
+  currentDate,
 }: BuildAccountEventsQueryConditionInput): QueryCondition {
   const baseConditions: QueryCondition[] = [
     {
@@ -35,8 +41,8 @@ export function buildAccountEventsQueryCondition({
   ];
 
   const filterCondition = expression
-    ? buildEventsQueryCondition({ expression, search, temporalFilter })
-    : buildEventsQueryCondition({ search, types, categories, temporalFilter });
+    ? buildEventsQueryCondition({ expression, search, temporalFilter, timezone, currentDate })
+    : buildEventsQueryCondition({ search, types, categories, temporalFilter, timezone, currentDate });
 
   return scopeFilterCondition(baseConditions, filterCondition);
 }
