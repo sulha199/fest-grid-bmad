@@ -28,6 +28,10 @@ export const HELD_PATHS: Array<{ re: RegExp; why: string }> = [
   { re: /^packages\/database\/migrations\//, why: "database migration" },
   { re: /^apps\/infrastructure\//, why: "infrastructure" },
   { re: /^\.github\/workflows\//, why: "workflow" },
+  // The pipeline's own guards and instructions: it must not be able to merge a change to them.
+  { re: /^\.claude\//, why: "pipeline guard (.claude)" },
+  { re: /^_bmad\//, why: "pipeline guard (_bmad)" },
+  { re: /^_bmad-output\/specs\/ritual-session-orchestrator\//, why: "pipeline guard (ritual-session-orchestrator)" },
   // Auth code: a path segment or file name that is, or starts or ends a word with, auth or login
   // (apps/backend/src/lib/auth/, features/auth/, auth-session-provider.tsx, app/auth/callback, login/).
   { re: /(^|[/._-])(auth|login)([/._-]|$)/i, why: "auth" },
@@ -35,6 +39,43 @@ export const HELD_PATHS: Array<{ re: RegExp; why: string }> = [
 
 export function heldPaths(files: string[]): string[] {
   return files.filter((f) => HELD_PATHS.some((h) => h.re.test(f))).map((f) => `${f} (${HELD_PATHS.find((h) => h.re.test(f))!.why})`);
+}
+
+/**
+ * Authorization lives outside any auth directory too (resolvers call `requireModerator(ctx)`), so a
+ * path rule is not enough: an added or removed line that calls an authentication or role check holds
+ * the PR. Context lines do not count, only lines the PR adds or removes.
+ */
+export const AUTH_CALL =
+  /\b(requireAuth|requireModerator|requireAdmin|isModerator|isAdmin|hasRole|hasPermission|checkRole|checkPermission|assertRole\w*|authorize\w*|authenticat\w*|verifyToken|verifySupabaseJwt|verifyJwt|signOut|signInWith\w*|UNAUTHENTICATED|FORBIDDEN|getSession|getUser|Authorization|Bearer)\b|\.role\b|\brole\s*(===|!==|==|!=)|\b(context|ctx|session)\.user\b/;
+
+/** The first added or removed line of a patch that calls an auth or role check. */
+export function authDiffHit(patch: string | undefined): string | undefined {
+  for (const line of (patch ?? "").split("\n")) {
+    if (!/^[+-]/.test(line) || /^(\+\+\+|---)/.test(line)) continue;
+    if (AUTH_CALL.test(line)) return line.trim().slice(0, 80);
+  }
+  return undefined;
+}
+
+const CODE_FILE = /\.(tsx?|jsx?|mjs|cjs|graphql|sql)$/;
+
+export interface ChangedFile {
+  filename: string;
+  previous_filename?: string;
+  patch?: string;
+  changes?: number;
+}
+
+/** Everything that holds a PR: held paths, and auth or role calls in the diff of any file. */
+export function heldReasons(files: ChangedFile[]): string[] {
+  const out = heldPaths(files.flatMap((f) => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]));
+  for (const f of files) {
+    const hit = authDiffHit(f.patch);
+    if (hit) out.push(`${f.filename} (changes a line that calls authentication or role checks: ${hit})`);
+    else if (f.patch === undefined && (f.changes ?? 0) > 0 && CODE_FILE.test(f.filename)) out.push(`${f.filename} (GitHub gave no patch to scan for auth or role checks)`);
+  }
+  return out;
 }
 
 export interface MergeInput {
@@ -64,11 +105,11 @@ export function mergeBlocker(i: Pick<MergeInput, "stories" | "finished" | "unrec
 
 const json = <T>(s: string): T => JSON.parse(s) as T;
 
-async function changedFiles(gh: Gh, repo: string, pr: number): Promise<string[]> {
-  const files: string[] = [];
+async function changedFiles(gh: Gh, repo: string, pr: number): Promise<ChangedFile[]> {
+  const files: ChangedFile[] = [];
   for (let page = 1; ; page++) {
-    const rows = json<Array<{ filename: string; previous_filename?: string }>>(await gh(["api", `repos/${repo}/pulls/${pr}/files?per_page=100&page=${page}`]));
-    for (const r of rows) files.push(r.filename, ...(r.previous_filename ? [r.previous_filename] : []));
+    const rows = json<ChangedFile[]>(await gh(["api", `repos/${repo}/pulls/${pr}/files?per_page=100&page=${page}`]));
+    files.push(...rows);
     if (rows.length < 100) return files;
   }
 }
@@ -96,9 +137,9 @@ export async function mergeStep(i: MergeInput, gh: Gh, log: (line: string) => vo
     pr = created.number;
     log(`MERGE: opened PR ${i.repo}#${pr}`);
   }
-  const held = heldPaths(await changedFiles(gh, i.repo, pr));
+  const held = heldReasons(await changedFiles(gh, i.repo, pr));
   if (held.length) {
-    const reason = `PR ${i.repo}#${pr} touches held paths, the owner merges: ${held.slice(0, 5).join("; ")}${held.length > 5 ? `; +${held.length - 5} more` : ""}`;
+    const reason = `PR ${i.repo}#${pr} is held, the owner merges: ${held.slice(0, 5).join("; ")}${held.length > 5 ? `; +${held.length - 5} more` : ""}`;
     log(`HOLD: ${reason}`);
     return { kind: "held", reason, pr };
   }

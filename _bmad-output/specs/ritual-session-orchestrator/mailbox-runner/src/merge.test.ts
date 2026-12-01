@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { heldPaths, mergeBlocker, mergeStep, repoFromRemote, type Gh, type MergeInput } from "./merge.js";
+import { authDiffHit, heldPaths, heldReasons, mergeBlocker, mergeStep, repoFromRemote, type Gh, type MergeInput } from "./merge.js";
 
 const input: MergeInput = {
   repo: "o/r",
@@ -15,7 +15,7 @@ const input: MergeInput = {
 };
 
 /** A fake gh: records calls, answers by path. */
-function fakeGh(opts: { open?: number[]; files?: string[]; refuse?: boolean } = {}) {
+function fakeGh(opts: { open?: number[]; files?: string[]; refuse?: boolean; patch?: string } = {}) {
   const calls: string[][] = [];
   const gh: Gh = async (args) => {
     calls.push(args);
@@ -23,7 +23,7 @@ function fakeGh(opts: { open?: number[]; files?: string[]; refuse?: boolean } = 
     if (p.includes("/files")) {
       const page = Number(/[?&]page=(\d+)/.exec(p)![1]);
       const all = opts.files ?? ["apps/web/src/a.ts"];
-      return JSON.stringify(all.slice((page - 1) * 100, page * 100).map((filename) => ({ filename })));
+      return JSON.stringify(all.slice((page - 1) * 100, page * 100).map((filename) => ({ filename, changes: 1, patch: opts.patch ?? "@@ -1 +1 @@\n+  const x = 1;" })));
     }
     if (p.includes("/ccr/auto_merge")) {
       if (opts.refuse) throw new Error("HTTP 422: Auto merge is not allowed for this repository");
@@ -51,8 +51,56 @@ describe("heldPaths", () => {
     ]);
     assert.equal(held.length, 9);
   });
+  it("holds the pipeline's own guards, so it cannot merge a change to them", () => {
+    const held = heldPaths([
+      ".claude/skills/ritual-pipeline/SKILL.md",
+      ".claude/settings.json",
+      "_bmad/core/config.yaml",
+      "_bmad-output/specs/ritual-session-orchestrator/mailbox-runner/src/merge.ts",
+      "_bmad-output/specs/ritual-session-orchestrator/decisions/b.md",
+    ]);
+    assert.equal(held.length, 5);
+  });
+  it("does not hold the other _bmad-output files a story changes", () => {
+    assert.deepEqual(heldPaths(["_bmad-output/implementation-artifacts/sprint-status.yaml", "_bmad-output/implementation-artifacts/11-22-x.md", "_bmad-output/specs/other/spec.md"]), []);
+  });
   it("does not hold ordinary code, even a name that merely contains the letters", () => {
     assert.deepEqual(heldPaths(["apps/web/src/features/author-card.tsx", "packages/domain/src/title-rule.ts", "packages/database/src/schema.ts", "docs/infrastructure/architecture-diagram.md", "apps/backend/src/lib/authority/x.ts"]), []);
+  });
+});
+
+describe("authDiffHit", () => {
+  const patch = (...lines: string[]) => `@@ -1,3 +1,3 @@\n${lines.join("\n")}`;
+  it("holds an added or removed call to an auth or role check", () => {
+    assert.match(authDiffHit(patch(" a", "+  requireModerator(ctx);", " b"))!, /requireModerator/);
+    assert.match(authDiffHit(patch("-  await requireAuth(ctx);"))!, /requireAuth/);
+    assert.ok(authDiffHit(patch("+  if (user.role === 'admin') return;")));
+    assert.ok(authDiffHit(patch("+  const u = ctx.user;")));
+    assert.ok(authDiffHit(patch("-  if (!isModerator(user)) throw new GraphQLError('x', { extensions: { code: 'FORBIDDEN' } });")));
+  });
+  it("ignores context lines, other lines, and an empty patch", () => {
+    assert.equal(authDiffHit(patch(" requireAuth(ctx);", "+  const x = 1;")), undefined);
+    assert.equal(authDiffHit(patch("+  title.trim();")), undefined);
+    assert.equal(authDiffHit(undefined), undefined);
+    assert.equal(authDiffHit(patch("+++ b/x.ts", "--- a/x.ts")), undefined);
+  });
+});
+
+describe("heldReasons", () => {
+  it("holds apps/backend/src/schema/resolvers.ts when the diff calls an auth check, though the path is ordinary", () => {
+    const r = heldReasons([{ filename: "apps/backend/src/schema/resolvers.ts", changes: 3, patch: "@@ -1 +1 @@\n+  requireModerator(ctx);" }]);
+    assert.equal(r.length, 1);
+    assert.match(r[0], /resolvers.ts \(changes a line that calls authentication or role checks: \+  requireModerator/);
+  });
+  it("lets the same file through when the diff does not touch auth", () => {
+    assert.deepEqual(heldReasons([{ filename: "apps/backend/src/schema/resolvers.ts", changes: 3, patch: "@@ -1 +1 @@\n+  return 1;" }]), []);
+  });
+  it("holds a code file with no patch from GitHub, but not a binary one", () => {
+    assert.equal(heldReasons([{ filename: "apps/backend/src/big.ts", changes: 4000 }]).length, 1);
+    assert.deepEqual(heldReasons([{ filename: "apps/web/public/logo.png", changes: 0 }]), []);
+  });
+  it("holds a rename out of a held path", () => {
+    assert.equal(heldReasons([{ filename: "docs/a.md", previous_filename: ".github/workflows/ci.yml", changes: 0, patch: "" }]).length, 1);
   });
 });
 
@@ -93,6 +141,14 @@ describe("mergeStep", () => {
     assert.match((r as { reason: string }).reason, /0043.sql \(database migration\)/);
     assert.ok(!calls.some((c) => c.includes("PUT")));
     assert.ok(logs.at(-1)!.startsWith("HOLD: "));
+  });
+
+  it("holds a PR whose diff calls an auth check in an ordinary file, and does not enable auto-merge", async () => {
+    const { gh, calls } = fakeGh({ files: ["apps/backend/src/schema/resolvers.ts"], patch: "@@ -1 +1 @@\n-  requireModerator(ctx);" });
+    const r = await mergeStep(input, gh, () => {});
+    assert.equal(r.kind, "held");
+    assert.match((r as { reason: string }).reason, /resolvers.ts \(changes a line that calls authentication/);
+    assert.ok(!calls.some((c) => c.includes("PUT")));
   });
 
   it("does nothing when the batch is not clean", async () => {
