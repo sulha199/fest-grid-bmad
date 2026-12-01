@@ -25,7 +25,7 @@ _This file contains critical rules and patterns that AI agents must follow when 
 
 This file is the core and the index. The rules for each area live in `_bmad-output/project-rules/`. The files listed for the paths in scope are **mandatory reading** before you edit, review or write a story about those paths. Original section headings are kept in the area files (for example `Accessibility (WCAG 2.2 AA)` is in `frontend-ui.md`, under `UI Patterns & UX Invariants`; `Testing Rules` is in `testing.md`).
 
-| Touched path | Read before editing |
+| Touched path | Read before editing or reviewing |
 | --- | --- |
 | `apps/backend`, `apps/infrastructure`, `packages/database`, `packages/graphql-select` | `_bmad-output/project-rules/backend-database.md` and `_bmad-output/project-rules/security.md` |
 | `apps/web`, `packages/ui`, `packages/visual-audit`, `packages/analytics` | `_bmad-output/project-rules/frontend-ui.md`; also `security.md` when the `apps/web` code touches auth, user data or API routes |
