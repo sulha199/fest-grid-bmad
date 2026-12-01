@@ -1385,7 +1385,7 @@ The project is set up with a solid foundation and CI/CD pipeline.
 4. **And** an accepted exception is a named entry with a reason and a source in one file, visible in review; the job reads only files in the repository (no network, no secrets) and runs in the `ci` job of `.github/workflows/ci.yml`, after codegen.
 5. **And** tests: a fixture pair where the web adds a field the base schema lacks fails; a pair where the API removes a field a base document reads fails; an additive API change with an unchanged web passes; a listed exception passes.
 
-**Note:** Added 2026-12-01 by `bmad-epic-readiness-check` for Epic 12 (Gate 3, tooling gap; report `epic-readiness/epic-12-readiness.md`, finding G3-1). Five Epic 12 stories (12.1, 12.3, 12.4, 12.7, 12.10) and three Epic 11 stories (11.7, 11.13, and 11.22 as built) change the schema and the web queries together. Vercel deploys the web from Git on its own, before `db-migrate` and `deploy-infrastructure` run, and the web codegen (`apps/web/codegen.ts`) checks documents only against the schema of the same commit, so nothing catches a mismatch. The readiness report gives the split for each Epic 12 story by hand; this story makes CI enforce it. Epic 12 stories do not wait for it. The owner may prefer to deploy the web from CI after the API (question Q1 of the report); that would fix additions but not removals or stale tabs.
+**Note:** Added 2026-12-01 by `bmad-epic-readiness-check` for Epic 12 (Gate 3, tooling gap; report `epic-readiness/epic-12-readiness.md`, finding G3-1). Five Epic 12 stories (12.1, 12.3, 12.4, 12.7, 12.10) and three Epic 11 stories (11.7, 11.13, and 11.22 as built) change the schema and the web queries together. Vercel deploys the web from Git on its own, before `db-migrate` and `deploy-infrastructure` run, and the web codegen (`apps/web/codegen.ts`) checks documents only against the schema of the same commit, so nothing catches a mismatch. The readiness report gives the split for each Epic 12 story by hand; this story makes CI enforce it. Owner answer Q1 (2026-12-01): keep this story and run it before Story 12.1. CI cannot tell whether the API is deployed, so a web pull request that reads a new field still waits for a green `deploy-infrastructure` job; this check only fails the pull request that would break the window.
 
 ### Story 0.57: Pass a trusted client IP to the API and add a per-IP fixed-window rate limit
 
@@ -1399,9 +1399,10 @@ The project is set up with a solid foundation and CI/CD pipeline.
 2. **And** one limiter, generalised from `takeAlertEmailBudget` (`alert-email-budget-store.ts`, same compare-and-swap fixed window, same pure rule `evaluatePromptFilterRateLimit`), takes a key and limits; an IP key is stored hashed, never as the raw IP.
 3. **And** a prune step for IP keys runs in the job-engine sweep's `retention` step (today's prune matches only `moderator-notify:` keys); the infra docs are updated for the new step.
 4. **And** `Mutation.reportSystemError` keeps its global budget unchanged; whether it also gets a per-IP limit is left to a later story.
-5. **And** tests: concurrent calls from one IP never exceed the maximum; two IPs have separate budgets; a missing or wrong proxy secret falls back to the source IP.
+5. **And** a missing or wrong proxy secret puts all browser visitors in the proxy's IP bucket, so it is logged (no secret value) and alerted through the existing system alert path, rate-limited like other alerts (owner answer Q2, 2026-12-01); `bmad-create-story` names the path.
+6. **And** tests: concurrent calls from one IP never exceed the maximum; two IPs have separate budgets; a missing or wrong proxy secret falls back to the source IP and raises the log and the alert.
 
-**Note:** Added 2026-12-01 by `bmad-epic-readiness-check` for Epic 12 (Gate 3, tooling gap; report `epic-readiness/epic-12-readiness.md`, finding G3-2). Today no per-IP limit can work: the browser's GraphQL calls reach the API from the web proxy's addresses, the proxy forwards only `authorization`, and nothing in `apps/backend` reads a client IP. Consumers: Story 12.10 (the reveal, and the per-IP budget on `/go/` for WhatsApp and phone options, finding G1-4) and any later public operation. It changes the shared proxy, the auth context and the rate-limit store, so it is tooling, not one story's task; the owner may fold it into 12.10 instead (question Q2 of the report).
+**Note:** Added 2026-12-01 by `bmad-epic-readiness-check` for Epic 12 (Gate 3, tooling gap; report `epic-readiness/epic-12-readiness.md`, finding G3-2). Today no per-IP limit can work: the browser's GraphQL calls reach the API from the web proxy's addresses, the proxy forwards only `authorization`, and nothing in `apps/backend` reads a client IP. Consumers: Story 12.10 (the reveal, and the per-IP budget on `/go/` for WhatsApp and phone options, finding G1-4) and any later public operation. It changes the shared proxy, the auth context and the rate-limit store, so it is tooling, not one story's task; owner answer Q2 (2026-12-01): it stays in Epic 0.
 
 ### Epic 1: Core App and Event Discovery
 
@@ -6802,8 +6803,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Capability:** A visitor sees how to register for an event in a bottom bar on phones and a side card on desktop, with several options in a sheet, the event's price tiers and "from" price beside the buttons, and WhatsApp and phone actions that reveal the number only on action. Every organizer or scraped destination, including the event links of Story 0.37, goes through a first-party `/go/` endpoint. QR-decoded links come last, behind a memory gate.
 **Spec:** PRD §3.19 (FR131 to FR134), §3.16 and §5 Security, §4.22 and §4.23; spine AD-55, AD-56, AD-57 and the planned amendments to AD-7, AD-8, AD-29, AD-30 Rule 9, AD-33, AD-40; UX `DESIGN.md` "Planned components" and `EXPERIENCE.md` "Planned: Event Registration and Call to Action"; prototypes `prototypes/registration-cta/`.
 **FRs covered:** FR131, FR132, FR133, FR134, FR137 (display side).
-**Order:** (5) 12.1 -> 12.3 -> 12.4 -> 12.5 -> 12.6 -> 12.7; (6) 12.8 -> 12.9 -> 12.10; (8) 12.z; (9) 12.2 last. Epic 12 needs Epic 11 only for prices (12.7 waits for 11.8) and the replay gate (12.2 waits for 11.2).
-**Readiness swept 2026-12-01** (`bmad-epic-readiness-check`, Gate 1 + Gate 3, `epic-readiness/epic-12-readiness.md`): two new Epic 0 stories, 0.56 (CI check of web queries against the deployed schema) and 0.57 (trusted client IP and per-IP limiter, needed by 12.10); no Epic 12 story split and no story order changed. Every story that changes both the schema and the web queries (12.1, 12.3, 12.4, 12.7, 12.10) carries a **Deploy order** line: the web goes live 2.5 to 3 minutes before the API, so an API addition merges and deploys before the web reads it, and the web stops reading a field before the API removes it. 12.7 is blocked on Story 11.2 through 11.8. AC corrections for `bmad-create-story` and owner questions are in the report.
+**Order:** (5) 12.1 -> 12.1a -> 12.3 -> 12.4 -> 12.5 -> 12.6 -> 12.7, with 12.4a after 12.4 and not blocking 12.5; (6) 12.8 -> 12.9 -> 12.10; (8) 12.z; (9) 12.2 last. Epic 12 needs Epic 11 only for prices (12.7 waits for 11.8) and the replay gate (12.2 waits for 11.2).
+**Readiness swept 2026-12-01** (`bmad-epic-readiness-check`, Gate 1 + Gate 3, `epic-readiness/epic-12-readiness.md`; owner answers to Q1 to Q6 applied the same day): two new Epic 0 stories, 0.56 (CI check of web queries against the deployed schema, run before 12.1) and 0.57 (trusted client IP and per-IP limiter, needed by 12.10); two lettered Epic 12 stories, 12.1a (the web half of 12.1, so 12.1 is API only) and 12.4a (moderator page for the blocklist and kill switch). Every story that changes both the schema and the web queries (12.1, 12.3, 12.4, 12.7, 12.10) carries a **Deploy order** line: the web goes live 2.5 to 3 minutes before the API, so an API addition merges and deploys before the web reads it, and the web stops reading a field before the API removes it. 12.7 is blocked on Story 11.2 through 11.8. The other AC corrections for `bmad-create-story` are in the report.
 
 ### Story 12.1: Store registration links in their own table
 
@@ -6814,11 +6815,29 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** the migration, **then** `registration_options` exists as AD-55 defines it, with RLS and **no price column** (decision 10); an option whose value was read from an image gets `lowConfidence` (decision 9).
-*   **And** extraction writes the caption links of an event into it; enrich and merge union the options (AD-30 Rule 9); the re-extract preview shows them without writing (AD-40).
+*   **And** extraction writes the registration links of an event into it, chosen by one rule in code in `packages/domain` (owner answer Q5, 2026-12-01; this replaces "the caption links": no prompt or schema change, because Story 11.2 is not built): a link in the caption whose host is on a list of form and ticketing hosts, or whose label has a registration cue. Other links stay in `events.links`. A `wa.me` link carries a phone number: it is never stored as type `LINK`; Story 12.8 detects it and stores it only as a phone option. Enrich and merge union the options (AD-30 Rule 9); the re-extract preview exposes them through `ReextractionPreviewEvent.registrationOptions` without writing (AD-40).
 
-**Depends on:** AD-55.
+**Depends on:** AD-55, Story 0.56 (run before this story, owner answer Q1).
 
-**Deploy order:** two pull requests. (A, API) the table, the write path and `ReextractionPreviewEvent.registrationOptions` (its `source` enum includes `QR` from the start, so 12.2 changes no schema). (B, web) `reextract.graphql` and the preview UI, merged only after A's `deploy-infrastructure` job is green.
+**Deploy order:** API only (owner answer, 2026-12-01). The table, the write path and `ReextractionPreviewEvent.registrationOptions` (its `source` enum includes `QR` from the start, so 12.2 changes no schema). This pull request contains no `apps/web` change: `reextract.graphql` and the preview UI belong to Story 12.1a, in a later pull request after this one's `deploy-infrastructure` job is green.
+
+### Story 12.1a: Show registration options in the moderator re-extract preview
+
+**As a** moderator,
+**I want** to see the registration options a re-extraction found before I apply it,
+**So that** I can check them like every other proposed change.
+
+**Acceptance Criteria:**
+
+*   **Given** a re-extract preview whose event has registration options, **then** `moderation/reextract.graphql` selects `registrationOptions` and the preview UI lists each option with its type, label, destination host, masked phone (never a full number) and low-confidence mark; an event with none shows nothing extra.
+*   **And** the preview shows no full URL beyond what the moderator-only `ReextractionPreviewLink` type already carries, and no phone number.
+*   **And** the UI follows the project's UI rules and has a case in the axe, keyboard and screen-reader suites (Gate 2, in `bmad-create-story`).
+
+**Depends on:** Story 12.1 merged and deployed (its `deploy-infrastructure` job green).
+
+**Deploy order:** web only. The field it reads is already served by the API from Story 12.1.
+
+**Note:** Added 2026-12-01 from the owner's answer to the Epic 12 readiness report: the web half of 12.1 is lettered so that 12.1 is API only.
 
 ### Story 12.3: Read registration options through a separate uncached query that returns safe descriptors only
 
@@ -6847,12 +6866,32 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** event links of Story 0.37 (owner decision, input 14): given an event with `events.links`, when its detail page renders (page and `@modal` route, both cached through `get-event-by-slug-cached.ts`), then each link is `<a href="/go/{opaqueId}" target="_blank" rel="noopener noreferrer">` showing its label and destination host; the full URL is not in the HTML (test on the rendered page).
 *   **And** the public `Event.links` read returns descriptors (opaque id, label, host) and no `url`; the correction dialog (`correction-dialog.tsx`) and the moderator re-extract preview get the full URL through a gated read (owner answer Q10).
 *   **And** the endpoint applies to event links the same checks as to options (blocklist effective for past events too, kill switch per link, first-party page for an unknown, blocked or removed id); writes still pass `sanitizeEventLinks`.
-*   **And** the opaque id of an event link is derived at read time (event id plus a keyed hash of the link URL, AD-57) and resolved from `events.links`; no stored id, no data write; test: a link of a past fixture event redirects through `/go/` with no row written. Where the endpoint runs (web route or API Lambda) is decided in this story (AD-57 Deferred).
+*   **And** the opaque id of an event link is derived at read time (event id plus a keyed hash of the link URL, AD-57) and resolved from `events.links`; no stored id, no data write; test: a link of a past fixture event redirects through `/go/` with no row written. Where the endpoint runs (web route or API Lambda) is decided in this story (AD-57 Deferred). The decision records whether a `next.config` rewrite or middleware plus rewrite can carry the Story 0.57 proxy secret and the visitor IP to the API on Vercel (readiness G1-3; a plain `next.config` rewrite cannot add a request header). If the chosen route cannot carry them, Story 12.10's per-IP budget on `/go/` does not see the visitor's IP, and the story says so.
+*   **And** this story builds the blocklist and kill-switch table and the `requireModerator` mutations that manage it; the moderator page is Story 12.4a (owner answer Q3).
+*   **And** Story 4.10's three-state `links` rule is unchanged (owner answer Q6). The correction dialog's links field is disabled until the gated full-URL read has succeeded, then the form remounts with the real seed. Tests: (a) the read fails, the field stays disabled and a submit omits `links`; (b) the data arrives after the form mounted, the form remounts with the seeded links and no submit sends `links: []` unless the user removed every seeded link.
 *   **And** ratchet 12.z covers `EventDetailView.tsx`'s link list.
 
 **Depends on:** AD-55, AD-57, Story 12.1 (the event-link part needs only AD-57).
 
-**Deploy order:** never change `Event.links` so that `links { url label }` stops validating, and never remove `url` from the shared `EventLink` type (`ProposedEventCorrectionData.links` uses it, read by `corrections.graphql`). (A, API, additive) a new output type for `Event.links` with `id`, `label`, `host` and `url` still served; `EventLink` stays for corrections; the gated full-URL read for the correction dialog; the server fix for clearing links on `[]`; the blocklist and kill-switch store; the API side of `/go/`; the keyed-hash secret, created locally before A merges. (B, web, merged after A's `deploy-infrastructure` is green) `getEventBySlug` selects `links { id label host }`; `EventDetailView.tsx` renders `/go/` links; the dialog reads the gated query; the `/go/` route or rewrite. The API may make `url` nullable and always null in the same pull request as B (order-safe: old documents still validate). Removing the field from the schema is a later API-only pull request. The re-extract preview (`reextract.graphql`) uses its own moderator-only `ReextractionPreviewLink` type and needs no change. Details: readiness report, G1-2.
+**Deploy order:** never change `Event.links` so that `links { url label }` stops validating, and never remove `url` from the shared `EventLink` type (`ProposedEventCorrectionData.links` uses it, read by `corrections.graphql`). (A, API, additive) a new output type for `Event.links` with `id`, `label`, `host` and `url` still served; `EventLink` stays for corrections; the gated full-URL read for the correction dialog; the blocklist and kill-switch store and its `requireModerator` mutations; the API side of `/go/`; the keyed-hash secret, created locally before A merges. (B, web, merged after A's `deploy-infrastructure` is green) `getEventBySlug` selects `links { id label host }`; `EventDetailView.tsx` renders `/go/` links; the dialog reads the gated query, with its links field disabled until that read succeeds and the form remounted (no server change to Story 4.10's rule); the `/go/` route or rewrite. The API may make `url` nullable and always null in the same pull request as B (order-safe: old documents still validate). Removing the field from the schema is a later API-only pull request. The re-extract preview (`reextract.graphql`) uses its own moderator-only `ReextractionPreviewLink` type and needs no change. Details: readiness report, G1-2.
+
+### Story 12.4a: Add a moderator page for the destination blocklist and kill switch
+
+**As a** moderator,
+**I want** to block a host or switch off one link from a page, including on my phone,
+**So that** a bad destination is stopped at once without a developer.
+
+**Acceptance Criteria:**
+
+*   **Given** a moderator, **then** a page lists the host blocklist entries and the kill-switch entries, and adds or removes them through the `requireModerator` mutations of Story 12.4; a non-moderator cannot reach the page or the mutations.
+*   **And** a new entry takes effect at once on `/go/` (the endpoint is `no-store`), for past events too; the page shows each entry's reason and who added it.
+*   **And** the page works at phone width; the UI follows the project's UI rules and has a case in the accessibility suites (Gate 2, in `bmad-create-story`).
+
+**Depends on:** Story 12.4. Does not block Story 12.5.
+
+**Deploy order:** web only. The mutations are already served by the API from Story 12.4.
+
+**Note:** Added 2026-12-01 from the owner's answer Q3 to the Epic 12 readiness report.
 
 ### Story 12.5: Show the event action bar on phones and the side card on desktop
 
@@ -6905,6 +6944,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** a post, **then** `detectRegistrationPhones` (AD-56, `libphonenumber-js`, mobile only, a registration cue near the number) stores a found number only in `registration_options` as E.164, never with a person's name; every other free-text field passes `scrubContactData`; both 100% unit tested.
+*   **And** `contactInfo` is not exempt from the scrub (owner answer Q4, 2026-12-01): official office numbers (Story 3.6i) stay there, and a number detected as a registration phone is removed from it, because FR133 stores it only in its registration option; a test covers both.
 *   **And** every other private contact is still discarded (Story 3.6i); the audit log stores no number (AD-29); the PRD privacy amendment (FR133) is in force before this ships.
 
 **Depends on:** AD-56, Story 12.1.

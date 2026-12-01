@@ -15,3 +15,16 @@ here without asking, and asks about everything else.
 - Epic 11 stories already built: 11.1, 11.3 (new columns, including `events.price_tiers`), 11.5, 11.9, 11.19, 11.22, and Story 0.55 (active-event selector and data-script harness; the owner names it as a candidate for Story 12.9). Not built: 11.2. The "Planned changes in flight" block in `project-context.md` still says none of this is built; that is known, and the readiness check reports against the code, not against that block. (owner, 2026-12-01)
 - Epic 11 readiness correction G1-1 (GraphQL fields for the new columns) touches Story 12.7; carry it into the Epic 12 findings. (owner, 2026-12-01)
 - Everything above that reads "built" or "not built" is the owner's account and is to be verified against the code, not trusted. A disagreement is a finding. (owner, 2026-12-01)
+
+## Owner answers to the Epic 12 readiness report (owner, 2026-12-01)
+
+Given after the first readiness run. Applied to the report, `epics.md` and `sprint-status.yaml` in the same pull request (#295).
+
+- Q1: keep Story 0.56 and run it before 12.1. CI cannot tell whether the API is deployed; the web pull request still waits for a green `deploy-infrastructure`.
+- Q2: Story 0.57 stays in Epic 0. A missing or wrong proxy secret puts all browser visitors in the proxy's IP bucket, so it must be logged and alerted.
+- Q3: a lettered story 12.4a for the moderator page; it does not block 12.5.
+- Q4: do not exempt `contactInfo` entirely. Official office numbers stay; a number detected as a registration phone is removed from it (FR133).
+- Q5: a domain rule in code in 12.1, recorded as an AC change to "caption links". A `wa.me` link carries a phone number: never stored as type `LINK`.
+- Q6: no change to Story 4.10's three-state rule. The dialog fix is: links disabled until the gated read succeeds, then remount; tests for paths (a) and (b).
+- 12.4 checks whether a `next.config` rewrite to the API can carry the Story 0.57 proxy secret; if not, 12.10's per-IP budget on `/go/` does not see the visitor's IP.
+- The web half of 12.1 (`reextract.graphql` and the preview UI) is lettered story 12.1a, so 12.1 is API only.

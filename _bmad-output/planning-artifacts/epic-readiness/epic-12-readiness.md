@@ -2,7 +2,8 @@
 epic: 12
 swept: true
 date: 2026-12-01
-stories_covered: [12.1, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9, 12.10, 12.11z, 12.2]
+stories_covered: [12.1, 12.1a, 12.3, 12.4, 12.4a, 12.5, 12.6, 12.7, 12.8, 12.9, 12.10, 12.11z, 12.2]
+owner_answers: 2026-12-01
 ---
 
 # Epic 12 readiness: Registration, CTA bar and prices
@@ -14,6 +15,8 @@ The owner's decisions for this batch are in `_bmad-output/specs/ritual-session-o
 This sweep does not reopen the decisions, scope or story order of CC-261124-vjh. Any finding that would change them is listed under "Questions for the owner".
 
 Gate 2 (UI) stays per story, in `bmad-create-story`.
+
+**Updated 2026-12-01 with the owner's answers to Q1 to Q6** (section "Owner answers" at the end). Where an answer changed a finding, the finding below is rewritten and says so. The first draft's data-loss finding in G1-2 was wrong and is replaced.
 
 ## Owner's built and not-built account, checked against the code
 
@@ -58,7 +61,7 @@ Rule for every Epic 12 story:
 
 | Story | Changes schema and web queries? | Split |
 |---|---|---|
-| 12.1 | yes | (A, API) table, write path, `ReextractionPreviewEvent.registrationOptions`, with `QR` in the `source` enum from the start. (B, web) `reextract.graphql` and the preview UI. |
+| 12.1 | schema, and the preview field | **API only** (owner answer, 2026-12-01): table, write path, `ReextractionPreviewEvent.registrationOptions`, with `QR` in the `source` enum from the start. The web half (`reextract.graphql` and the preview UI) is the new lettered Story 12.1a, in a later pull request after 12.1's `deploy-infrastructure` job is green. The 12.1 pull request holds no `apps/web` change. |
 | 12.3 | schema only | API only. Its first web reader ships with 12.5, after 12.3 is deployed. |
 | 12.4 | yes, including a removal | see G1-2 |
 | 12.5, 12.6 | web only | No split, as long as 12.3 and 12.4-A are deployed. 12.5 also stops selecting the dead `Schedule.ticketUrl` and `registrationUrl` (`queries.graphql:154-155`). They have no column and no resolver, so they are always null. Removing them from the schema is a later API-only pull request, or they stay. |
@@ -68,7 +71,7 @@ Rule for every Epic 12 story:
 | 12.11z | test only | none |
 | 12.2 | AI processor only | none, if 12.1's enum already has `QR` |
 
-The **Deploy order** line was written into `epics.md` for 12.1, 12.3, 12.4, 12.7 and 12.10. Story 0.56 (G3-1) makes CI enforce this rule.
+The **Deploy order** line was written into `epics.md` for 12.1, 12.1a, 12.3, 12.4, 12.7 and 12.10. Story 0.56 (G3-1) makes CI enforce this rule.
 
 ### G1-2. Story 12.4: how to move `Event.links` without breaking a deployed document
 
@@ -87,14 +90,13 @@ So **`url` must never be removed from `EventLink`**. Doing so breaks the URL ext
   - a new output type for `Event.links` with `id` (opaque), `label`, `host`, and `url` still served;
   - `EventLink` stays as it is for `ProposedEventCorrectionData`;
   - the gated full-URL read for the correction dialog (`requireAuth`);
-  - the fix for the data-loss trap below;
   - the blocklist and kill-switch store (G1-5);
   - the API side of `/go/` (G1-3);
   - the keyed-hash secret. Create it locally before A merges: if CDK points at a secret that does not exist yet, the deploy fails.
 - **12.4-B (web), merged after A's `deploy-infrastructure` job is green:**
   - `getEventBySlug` selects `links { id label host }`;
   - `EventDetailView.tsx` renders `<a href="/go/{id}">` with the label and host;
-  - the correction dialog prefills from the gated read;
+  - the correction dialog prefills from the gated read, with its links field disabled until that read succeeds and the form remounted with the real seed (see the trap below);
   - the dialog's cache patch (`correction-dialog.tsx:258`, `:314`) refetches instead of writing `{url,label}`;
   - the `/go/` route or rewrite;
   - the rendered-page test.
@@ -104,14 +106,17 @@ So **`url` must never be removed from `EventLink`**. Doing so breaks the URL ext
   - This meets the AC "returns descriptors and no `url`".
 - **Optional, later, API only:** remove `url` from the type, once breaking stale tabs is accepted.
 
-**Data-loss trap (AC correction, in 12.4-A):**
-- The correction dialog prefills `links` from the public `event.links` (`correction-dialog.tsx:99`) and always submits them.
-- The apply path follows Story 4.10's three-state rule (`resolvers.ts:1686-1689`): `[]` clears the column.
-- Once the public read has no URLs, any correction sent from a stale tab, or from a dialog whose gated read failed, would wipe the event's links.
-- **Fix:**
-  - The dialog sends `links` only when the user edited them.
-  - The server refuses to clear links unless the input says so explicitly.
-  - This changes Story 4.10's rule → Q6.
+**Data-loss trap, re-checked against the code on 2026-12-01 (owner answer Q6: Story 4.10's three-state rule stays, no server change).**
+
+The first draft of this report said a correction sent from a stale tab would wipe the event's links. The code does not allow that:
+- `EventLinkInput.url` is `String!` (`corrections.graphql:26-29`). A stale tab whose seed has `url: null` sends an input the API rejects before the resolver runs. Nothing is cleared. The user sees a failed submission; that is accepted and recorded here.
+- `CorrectionForm.tsx:221-225` omits `links` when the list is empty and the seed was empty, and sends `[]` only when the seed had links and the user emptied them. An empty seed that the user does not touch changes nothing (`resolvers.ts:1686-1689`).
+
+The two paths that do lose data, once the public read has no URLs and the dialog seeds from a gated read:
+- **(a) Failed or slow gated read.** The seed is empty, the user adds one link, `links.length > 0`, so the form sends `[that link]`, and the apply path replaces every stored link with it.
+- **(b) Gated data arrives after the form mounted, with no remount.** `CorrectionForm` takes `initialValues.links` only as the initial value of `useState` (line 56). The `links` state stays `[]` while `initialValues.links` is now non-empty, so a submit sends `[]` and clears every stored link. The dialog remounts only on `isOpen` or `event` changes (`correction-dialog.tsx:113`), not when the gated read lands.
+
+**Fix, in 12.4-B (web only):** the links field is disabled until the gated read has succeeded; when it succeeds the form remounts (`formKey` + 1) with the real seed. Tests: (a) the read fails, the field stays disabled, and a submit omits `links`; (b) the data arrives after mount, the form remounts with the seeded links, and no submit sends `links: []` unless the user removed every seeded link.
 
 ### G1-3. Where `/go/` runs: constraints for both choices (the choice stays with 12.4, AD-57)
 
@@ -130,6 +135,13 @@ The two choices:
   - a Vercel rewrite in `next.config` for the first-party path, because the execute-api host is not first-party;
   - the API pull request deploys before the web pull request that adds the rewrite;
   - the infra docs are updated in the same change (CLAUDE.md §4).
+
+**Can a `next.config` rewrite to the API carry the Story 0.57 proxy secret? (owner request, 2026-12-01)** Checked in the Next 15.5.20 source in this repository; not tested live.
+- A rewrite in `next.config.ts` cannot add a request header. `headers()` in that file (line 43) sets response headers only.
+- Middleware can. In Next's own router (`next/dist/server/lib/router-utils/resolve-routes.js:378-404`), the request headers a middleware sets with `NextResponse.next` or `NextResponse.rewrite` (`{ request: { headers } }`) overwrite `req.headers`, and `proxy-request.js` forwards those headers to an external rewrite destination (it adds only `x-forwarded-host`). So middleware plus a rewrite can carry the secret and the visitor IP when Next serves the request itself.
+- **Not verified:** the web app runs on Vercel, which routes rewrites in its own layer, not in Next's router. Whether Vercel forwards middleware-set request headers to an external destination, and what client IP the API Gateway then sees, cannot be shown from this repository. It needs a test on a Vercel preview, which is a local step. The first thing 12.4 must settle for the Lambda choice.
+- A web route handler needs no such check: it can add the secret and the IP like `apps/web/src/app/api/graphql/route.ts` does.
+- **Consequence:** if `/go/` runs in the API Lambda behind a rewrite that cannot carry the secret, 12.10's per-IP budget on `/go/` for WhatsApp and phone options does not see the visitor's IP. 12.4's AC now requires this check, and the choice must account for it.
 
 ### G1-4. `/go/` would give away the phone number without the reveal
 
@@ -156,7 +168,7 @@ AC correction to 12.4:
 - One table holds host blocklist entries and kill-switch entries. A kill-switch entry targets an option id or a derived event-link id. Writing an entry is a moderator action, so "no stored id, no write when rendering" still holds.
 - `requireModerator` mutations manage the table.
 - `isAllowedDestination` in `packages/domain` stays pure: it receives the blocklist as an argument.
-- Whether a moderator page is in scope → Q3.
+- The moderator page is in scope as a lettered story, **12.4a**, after 12.4 and not blocking 12.5 (owner answer Q3). 12.4 builds the table and the mutations only.
 
 ### G1-6. Phone numbers would be stored in job result rows
 
@@ -178,7 +190,7 @@ So:
 - **12.1:** code sets `source` and `low_confidence`. A link whose URL appears in the caption text is `CAPTION`; otherwise it is `IMAGE`, with `low_confidence = true`. This is the same code-side rule 11.8 uses for tiers, and needs no prompt change. Until 12.4 adds `isAllowedDestination`, 12.1 validates on write with `sanitizeEventLinks`.
 - **12.8:** detects phones and `wa.me` links in the caption text only.
 - **Reading a phone or a `wa.me` link from the image needs a prompt or schema change, so it is blocked on 11.2.** Not scheduled earlier.
-- Which caption links become registration options, as opposed to plain event links, is not something the model marks → Q5.
+- Which caption links become registration options, as opposed to plain event links, is not something the model marks. Owner answer Q5: one domain rule in code in 12.1 (form and ticketing hosts, label cues). This changes 12.1's AC "caption links" (applied in `epics.md`). A `wa.me` link carries a phone number, so it is never stored as type `LINK`; it is detected by 12.8 and stored only as a phone option.
 
 ### G1-8. Merge, undo and delete (AD-30 Rule 9, AD-8)
 
@@ -213,7 +225,7 @@ Each needs an entry in `PUBLIC_ROOT_FIELDS` (`auth-surface.ratchet.test.ts`) wit
 - Consumers:
   - Epic 12: 12.1, 12.3, 12.4, 12.7, 12.10;
   - Epic 11: 11.7 and 11.13 add fields (Epic 11 G1-1); 11.22 added an argument and had the 2m41s break.
-- → **New Story 0.56.** Epic 12 stories do not wait for it: G1-1 gives the split by hand. → Q1
+- → **New Story 0.56**, to be run before 12.1 (owner answer Q1). CI cannot tell whether the API is deployed, so a web pull request that reads a new field still waits for a green `deploy-infrastructure`; G1-1 gives the split by hand.
 
 **G3-2. No trusted client IP and no per-IP limiter.** Tooling gap, so a new Epic 0 story.
 - Why no per-IP limit works today:
@@ -222,7 +234,7 @@ Each needs an entry in `PUBLIC_ROOT_FIELDS` (`auth-surface.ratchet.test.ts`) wit
   - the execute-api URL is public, so a forwarded IP header can be trusted only with a proxy secret.
 - The fixed-window store (`alert-email-budget-store.ts`) is keyed but has no prune for new key families.
 - Consumers: 12.10 (the reveal, and `/go/` for WhatsApp and phone, G1-4). Reuse: any later public operation, for example `Mutation.reportSystemError`, which has only a global budget.
-- → **New Story 0.57**, a dependency of 12.10. → Q2
+- → **New Story 0.57**, in Epic 0 (owner answer Q2), a dependency of 12.10. A missing or wrong proxy secret puts all browser visitors in the proxy's IP bucket, so it must be logged and alerted (added to its AC).
 
 **G3-3. Single-owner items** (AC corrections, no new stories):
 - **12.4:** the HMAC secret and the blocklist store.
@@ -243,7 +255,14 @@ Each needs an entry in `PUBLIC_ROOT_FIELDS` (`auth-surface.ratchet.test.ts`) wit
 | `0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api` (`backlog`) | Story 0.56, after Story 0.55 | tooling | G3-1: CI validates the pull request's web documents against the base branch's schema, and the base branch's documents against the pull request's schema. |
 | `0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit` (`backlog`) | Story 0.57, after Story 0.56 | tooling | G3-2: a trusted client IP through the web proxy, plus one hashed-key fixed-window limiter with a prune step. Needed by 12.10. |
 
-No Epic 12 story was split, and no story order changed.
+Two lettered Epic 12 stories were added after the owner's answers (2026-12-01):
+
+| Key | Section in `epics.md` | Why |
+|---|---|---|
+| `12-1a-show-registration-options-in-the-re-extract-preview` (`backlog`) | Story 12.1a, after 12.1 | The web half of 12.1 (`reextract.graphql` and the preview UI), so 12.1 is API only (deploy order A). |
+| `12-4a-add-a-moderator-page-for-the-destination-blocklist-and-kill-switch` (`backlog`) | Story 12.4a, after 12.4 | Q3: blocking a bad link from a phone is not practical without a page. Does not block 12.5. |
+
+No other Epic 12 story was split, and the story order is otherwise unchanged.
 
 ## AC corrections
 
@@ -254,9 +273,11 @@ No Epic 12 story was split, and no story order changed.
   - the API exposes the tiers and `fromPrice`, and never `coreEventName` (carried from Epic 11 G1-1);
   - "blocked on Story 11.2 through 11.8".
 - 12.10: Depends now includes Story 0.57.
+- After the owner's answers (2026-12-01): 12.1 (rule for registration links replaces "caption links", `wa.me` never a `LINK`, API only, depends on 0.56); new 12.1a; 12.4 (links field disabled until the gated read succeeds, tests (a) and (b), rewrite and secret check, table and mutations only); new 12.4a; 12.8 (`contactInfo` is not exempt); 0.56 (run before 12.1, CI cannot see the deploy); 0.57 (missing or wrong secret is logged and alerted).
 
 **For `bmad-create-story`, to carry when each story is created:**
-- **12.1:**
+- **12.1** (API only; the web half is 12.1a):
+  - the registration-link rule in code, `wa.me` never stored as `LINK` (Q5, applied to `epics.md`);
   - code sets `source` / `low_confidence` from whether the URL appears in the caption (G1-7);
   - write-time validation with `sanitizeEventLinks`;
   - merge journal and undo, and `delete-order.ts` (G1-8);
@@ -266,7 +287,8 @@ No Epic 12 story was split, and no story order changed.
   - `PUBLIC_ROOT_FIELDS` entry (G1-9);
   - hides expired phones with the shared predicate (G3-3).
 - **12.4:**
-  - the G1-2 sequence and its data-loss fix;
+  - the G1-2 sequence and the dialog fix (links disabled until the gated read succeeds, remount, tests (a) and (b)); Story 4.10's rule is unchanged;
+  - the rewrite and proxy-secret check (G1-3);
   - the `/go/` constraints (G1-3);
   - the blocklist and kill-switch store (G1-5);
   - the secret is created locally before 12.4-A merges.
@@ -278,6 +300,7 @@ No Epic 12 story was split, and no story order changed.
   - **D4 moves to 12.8.** D4 (which event a phone attaches to on a multi-event post) is a write rule, and phones do not exist before 12.8.
 - **12.7:** reads tiers through one parser that accepts the jsonb-string form (G1-8).
 - **12.8:**
+  - `contactInfo` keeps official office numbers and loses a number detected as a registration phone (Q4, applied to `epics.md`);
   - caption-only detection; a number on the image is blocked on 11.2 (G1-7);
   - D4;
   - masked phones in stored previews;
@@ -289,19 +312,14 @@ No Epic 12 story was split, and no story order changed.
 - **12.11z:** names how the post-reveal `tel:` action is allowed (G1-4).
 - **11.8 (Epic 11):** store `price_tiers` as a real jsonb array; merge unions tiers and undo restores them.
 
-## Questions for the owner (not applied)
+## Owner answers (2026-12-01)
 
-- **Q1 (G3-1).** Keep Story 0.56, or deploy the web from CI after the API instead?
-  - *Recommendation:* keep 0.56, and land it before 12.1 if possible. Deploying the web after the API fixes additions, but not removals or stale tabs.
-- **Q2 (G3-2).** Story 0.57 in Epic 0, or folded into 12.10?
-  - *Recommendation:* Epic 0. It changes the shared proxy, the auth context and the rate-limit store.
-- **Q3 (G1-5).** Is a moderator page for the blocklist and the kill switch in Epic 12's scope?
-  - *Recommendation:* 12.4 builds the table and the moderator mutations. A small moderator page becomes a lettered story, 12.4a, with Gate 2.
-- **Q4 (12.8).** Does `scrubContactData` apply to `contactInfo`?
-  - Story 3.6i keeps official business phones there, but AD-56 says to scrub "every other free-text field".
-  - *Recommendation:* exempt `contactInfo`; scrub description, performers, highlight and schedule titles.
-- **Q5 (G1-7).** Which caption links become registration options?
-  - The model does not mark them, and a prompt change is blocked on 11.2.
-  - *Recommendation:* a domain rule in code in 12.1 (`wa.me`, form and ticketing hosts, label cues). `events.links` stays as it is, and 12.5 drops duplicates by URL.
-- **Q6 (G1-2).** May 12.4 change Story 4.10's three-state `links` rule, so that `[]` clears links only with an explicit flag?
-  - *Recommendation:* yes, in 12.4-A, before the public read loses its URLs.
+All six questions were answered by the owner and applied to this report and, where an AC changes, to `epics.md`.
+
+- **Q1 (G3-1).** Keep Story 0.56 and run it before 12.1. CI cannot tell whether the API is deployed, so the web pull request still waits for a green `deploy-infrastructure`. Applied: 0.56's note, 12.1 depends on 0.56.
+- **Q2 (G3-2).** Story 0.57 stays in Epic 0. A missing or wrong proxy secret puts all browser visitors in the proxy's IP bucket, so it is logged and alerted. Applied: a new AC in 0.57.
+- **Q3 (G1-5).** A lettered story 12.4a for the moderator page; it does not block 12.5. Applied: Story 12.4a.
+- **Q4 (12.8).** `contactInfo` is not exempt. Official office numbers stay; a number detected as a registration phone is removed from it (PRD FR133: stored only in its registration option). Applied: 12.8's AC.
+- **Q5 (G1-7).** A domain rule in code in 12.1, recorded as an AC change to "caption links". A `wa.me` link carries a phone number and is never stored as `LINK`. Applied: 12.1's AC.
+- **Q6 (G1-2).** No change to Story 4.10's three-state rule. The data-loss trap was re-checked (see G1-2) and the fix moved into the dialog. Applied: 12.4's AC and Deploy order.
+- **Also:** the web half of 12.1 is lettered Story 12.1a, so 12.1 is API only (applied); whether a rewrite can carry the 0.57 proxy secret is answered in G1-3 (middleware yes in Next's own router, Vercel not verified).
