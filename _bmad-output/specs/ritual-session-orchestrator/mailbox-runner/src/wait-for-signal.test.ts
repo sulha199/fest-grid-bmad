@@ -17,7 +17,7 @@ const fast = { pollMs: 10, settleMs: 10 };
 
 describe("PIPELINE_SIGNAL", () => {
   it("matches the lines the pipeline prints and nothing else", () => {
-    for (const l of ["QUESTION q1 [1.1/x]: ?", "STEP Story 1.1: dev done", "STOP: tests fail", "DONE: 1 stories", "HOLD: migrations", "MERGE: enabled", "DEPLOY db-migrate: success", "[exit code 0]", "  Story 1.1, 2026-12-01, owner: Q -> A"]) {
+    for (const l of ["QUESTION q1 [1.1/x]: ?", "STEP Story 1.1: dev done", "WARNING: bmad-dev-story runs on haiku", "STOP: tests fail", "DONE: 1 stories", "HOLD: migrations", "MERGE: enabled", "DEPLOY db-migrate: success", "[exit code 0]", "  Story 1.1, 2026-12-01, owner: Q -> A"]) {
       assert.ok(PIPELINE_SIGNAL.test(l), l);
     }
     for (const l of ["[run-ritual] usage", "some child output", "STEPS"]) assert.ok(!PIPELINE_SIGNAL.test(l), l);

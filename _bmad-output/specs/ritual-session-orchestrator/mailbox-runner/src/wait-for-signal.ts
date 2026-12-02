@@ -18,7 +18,7 @@ import { uptime } from "node:os";
 import { EXIT_MARKER, isAlive, logPaths, splitComplete } from "./detached.js";
 
 /** What the pipeline log says that is worth a turn. Child output never appears in it. */
-export const PIPELINE_SIGNAL = /^(QUESTION|DELEGATED|STEP|CHECK|ANSWERS|STOP|DONE|HOLD|MERGE|DEPLOY)\b|^\s+Story \S|^\[exit code /;
+export const PIPELINE_SIGNAL = /^(QUESTION|DELEGATED|STEP|CHECK|ANSWERS|STOP|DONE|HOLD|MERGE|DEPLOY|WARNING)\b|^\s+Story \S|^\[exit code /;
 
 export interface WaitResult {
   lines: string[];

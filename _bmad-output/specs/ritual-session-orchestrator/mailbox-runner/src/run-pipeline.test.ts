@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
-import { childCommand, contentHash, findUsageLimit, makeDeps, parseArgs, parsePorcelainZ } from "./run-pipeline.js";
+import { DEFAULT_CONFIG, childCommand, contentHash, findUsageLimit, makeDeps, parseArgs, parsePorcelainZ, permissionModeWarnings } from "./run-pipeline.js";
 
 const git = (cwd: string, ...a: string[]) => execFileSync("git", a, { cwd, encoding: "utf-8" });
 
@@ -46,6 +46,24 @@ describe("parsers", () => {
     const a = parseArgs(["--batch", "x", "--stories", "1.1, 1.2", "--cwd", "/r", "--resume", "--push"]);
     assert.deepEqual([a.stories, a.resume, a.push, a.merge], [["1.1", "1.2"], true, true, false]);
     assert.equal(parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--merge"]).merge, true);
+  });
+});
+
+describe("the default preset and the auto-mode warning", () => {
+  it("runs every ritual with all-claude-medium unless --config says otherwise", () => {
+    assert.equal(DEFAULT_CONFIG, "all-claude-medium");
+    assert.equal(parseArgs(["--batch", "x", "--stories", "1", "--cwd", "/r"]).config, "all-claude-medium");
+    assert.equal(parseArgs(["--batch", "x", "--stories", "1", "--cwd", "/r", "--config", "ritual-config.json"]).config, "ritual-config.json");
+  });
+  it("the shipped all-claude-medium preset has no model that lacks auto mode", async () => {
+    const { readFileSync } = await import("node:fs");
+    const cfg = JSON.parse(readFileSync(new URL("../config-presets/all-claude-medium.json", import.meta.url), "utf-8")) as Record<string, { runtime?: string; model?: string }>;
+    assert.deepEqual(permissionModeWarnings((s) => cfg[s]), []);
+  });
+  it("warns for a haiku step, and not for sonnet, opus or a Cline step", () => {
+    const w = permissionModeWarnings((s) => (s === "bmad-dev-story" ? { runtime: "claude", model: "claude-haiku-4-5" } : s === "bmad-code-review" ? { runtime: "cline", model: "haiku" } : { runtime: "claude", model: "claude-sonnet-5-5" }));
+    assert.equal(w.length, 1);
+    assert.match(w[0], /^WARNING: bmad-dev-story runs on claude-haiku-4-5.*auto/);
   });
 });
 

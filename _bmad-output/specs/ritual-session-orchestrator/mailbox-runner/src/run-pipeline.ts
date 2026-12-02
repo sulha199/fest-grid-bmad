@@ -41,6 +41,25 @@ function baselineFile(flag: string | undefined, root: string): string | undefine
   return existsSync(dflt) ? dflt : undefined;
 }
 
+/**
+ * The preset every ritual runs with unless --config says otherwise. Without it the active `ritual-config.json`
+ * applies, which sends dev to Cline/Gemini (not usable in the cloud). Pass `--config ritual-config.json` for that.
+ */
+export const DEFAULT_CONFIG = "all-claude-medium";
+
+/**
+ * One line per Claude step whose model cannot run in "auto" permission mode (haiku): the SDK then falls back to
+ * "default" and every Bash command of that child is relayed to the owner, so the batch stalls (seen 2026-12-02).
+ */
+export function permissionModeWarnings(configOf: (skill: string) => { runtime?: string; model?: string } | undefined): string[] {
+  return Object.values(SKILL).flatMap((skill) => {
+    const c = configOf(skill);
+    return c?.runtime === "claude" && /haiku/i.test(c.model ?? "")
+      ? [`WARNING: ${skill} runs on ${c.model}, which does not support the "auto" permission mode: every command of its child would be relayed to the owner. Use a sonnet or opus preset (all-claude-medium)`]
+      : [];
+  });
+}
+
 export function parseArgs(argv: string[]) {
   const get = (f: string) => {
     const i = argv.indexOf(f);
@@ -51,7 +70,7 @@ export function parseArgs(argv: string[]) {
   const cwd = get("--cwd");
   if (!batch || !stories?.length || !cwd) {
     throw new Error(
-      "Required: --batch <name> --stories a,b --cwd <repo-root> [--mailbox <dir>] [--config <preset>] [--decisions <file>] " +
+      "Required: --batch <name> --stories a,b --cwd <repo-root> [--mailbox <dir>] [--config <preset>, default " + DEFAULT_CONFIG + "] [--decisions <file>] " +
         '[--implementation-artifacts <dir>] [--test-command "<cmd>"] [--check-timeout-ms N] [--resume] [--push] [--merge] [--no-setup]',
     );
   }
@@ -61,7 +80,7 @@ export function parseArgs(argv: string[]) {
     stories,
     cwd: root,
     mailbox: path.resolve(get("--mailbox") ?? path.join(SRC_DIR, "..", "..", "mailbox")),
-    config: get("--config"),
+    config: get("--config") ?? DEFAULT_CONFIG,
     decisions: get("--decisions") ? path.resolve(root, get("--decisions")!) : undefined,
     artifacts: path.resolve(root, get("--implementation-artifacts") ?? "_bmad-output/implementation-artifacts"),
     // Baseline of failures on a clean master (test-baseline.ts); only new failures count. With one, turbo must
@@ -427,6 +446,7 @@ async function main() {
   await ensureMailboxDirs(a.mailbox);
   console.log(`[run-pipeline] batch=${a.batch} branch=${branch} stories=${a.stories.join(",")} resume=${a.resume} push=${a.push}`);
   const deps = makeDeps(a);
+  for (const w of permissionModeWarnings((s) => getSkillConfig(s))) console.log(w);
   const outcome = await runPipeline({ batch: a.batch, stories: a.stories, resume: a.resume, push: a.push || a.merge }, deps);
   process.exitCode = outcome.ok ? 0 : 1;
   if (!outcome.ok || !a.merge) return;

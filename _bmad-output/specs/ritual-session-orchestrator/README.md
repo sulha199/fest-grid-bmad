@@ -105,6 +105,8 @@ Both scripts are read-only against `epics.md`/`sprint-status.yaml` — writing t
 
 ### Presets — select per invocation, don't hand-edit the active file
 
+**Default for the pipeline:** `run-pipeline.ts` uses `all-claude-medium` when `--config` is left out (pass `--config ritual-config.json` for the active file). Never use a `*-low` preset in the cloud for steps that run commands: haiku-4-5 does not support the "auto" permission mode, so the child falls back to "default" and every Bash command waits for the owner. The pipeline prints a `WARNING:` line for such a preset.
+
 `config-presets/` holds six ready-made combinations — the two variants × three cost tiers:
 
 | | **mixed** (Claude plan+review, Gemini/Cline act) | **all-claude** (everything on Claude) |
