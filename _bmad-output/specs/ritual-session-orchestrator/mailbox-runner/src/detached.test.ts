@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -8,9 +8,12 @@ import {
   DEFAULT_SIGNAL,
   EXIT_MARKER,
   isHeartbeat,
+  isOurProcess,
   logPaths,
+  processStartMs,
   safeLabel,
   splitComplete,
+  startedAfterPidFile,
 } from "./detached.js";
 
 describe("archivePreviousLog", () => {
@@ -98,5 +101,36 @@ describe("logPaths / safeLabel", () => {
     assert.equal(p.log, "/m/logs/3.6u_bmad-dev-story.log");
     assert.equal(p.pid, "/m/logs/3.6u_bmad-dev-story.pid");
     assert.equal(p.offset, "/m/logs/3.6u_bmad-dev-story.offset");
+  });
+});
+
+describe("a pid that was handed out again after a restart", () => {
+  it("startedAfterPidFile: a process younger than the pid file is another process", () => {
+    assert.equal(startedAfterPidFile(100_000, 50_000), true);
+    assert.equal(startedAfterPidFile(52_000, 50_000), false, "within the grace");
+    assert.equal(startedAfterPidFile(10_000, 50_000), false);
+    assert.equal(startedAfterPidFile(undefined, 50_000), false, "no /proc: trust the probe");
+  });
+
+  it("processStartMs reads this process's start from /proc, when there is one", () => {
+    const t = processStartMs(process.pid);
+    if (t === undefined) return; // not Linux
+    assert.ok(t <= Date.now() && t > Date.now() - 7 * 24 * 3600_000, String(t));
+  });
+
+  it("isOurProcess: alive and older than the pid file is ours; a pid file older than the process is not", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pid-"));
+    try {
+      const f = path.join(dir, "x.pid");
+      await writeFile(f, String(process.pid));
+      assert.equal(isOurProcess(process.pid, f), true, "pid file written just now");
+      if (processStartMs(process.pid) === undefined) return;
+      const old = new Date(Date.now() - 30 * 24 * 3600_000); // written long before this process started
+      await utimes(f, old, old);
+      assert.equal(isOurProcess(process.pid, f), false, "this process started after that file was written");
+      assert.equal(isOurProcess(2 ** 22 - 3, f), false, "no such process");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
