@@ -6870,6 +6870,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** the registration read, **then** it is a separate **uncached** query (never through `get-event-by-slug-cached.ts`, never part of `Query.events`) that returns only option id (opaque), label, type (`LINK | WHATSAPP | PHONE | FILE | CONTACT`), destination host and masked phone (for example `+62 8** **** 12`); it never returns the full URL or the phone number (test).
 *   **And** options are excluded from meta tags, share payloads and analytics events.
 
+*   **And** (owner readiness corrections, 2026-12-02) the descriptor also carries `lowConfidence` (shown by 12.5); the query is a public root field listed in `PUBLIC_ROOT_FIELDS` (`auth-surface.ratchet.test.ts`) with a reason and a source, and nothing reachable from its type carries a user identifier; an option is hidden once past retention by the shared "event end + 1 day" predicate.
+*   **And** (owner answers, 2026-12-02, at story creation): **(1)** Story 12.3 creates the shared predicate (`buildEventWithinRetentionCondition`, `packages/graphql-select/retention-sql.ts`); 12.9 reuses it for the sweep and writes no second one. It is judged per schedule in the schedule's own time zone (`schedule_past_cutoff_date`, UTC when unresolved); the event stays inside retention through the whole calendar day after its latest end date; deleted and merged events return nothing. **(2)** Only options that carry a number (`phone_e164`) are hidden by date; `LINK`, `FILE` and `CONTACT` options stay readable on past events. **(3)** A label that contains a URL-like token or a run of six or more digits is returned as `null` (pure rule `toSafeRegistrationLabel`; 12.8 makes it use `scrubContactData`). The opaque id is `ro_<uuid>`, parsed by a domain helper that Story 12.4 uses.
+
 **Depends on:** Story 12.1.
 
 **Deploy order:** API only. No web document reads the new query in this story; its first web reader ships with 12.5, after this story's API is deployed.
@@ -6979,6 +6982,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** a registration phone, **then** a step of the 5-minute job-engine sweep (AD-55, AD-58 host, decided 2026-11-27) hard-deletes it at event end + 1 day; it is also deleted on takedown, on permanent delete and when a re-extract no longer finds it; the read predicate hides it once past retention even before the sweep runs.
 *   **And** raw captions are blanked 30 days after expiry (existing rule kept); the infra docs are updated for the new sweep step.
+*   **And** (owner answer, 2026-12-02, at the creation of Story 12.3) the "event end + 1 day" predicate already exists: Story 12.3 builds `buildEventWithinRetentionCondition` (`packages/graphql-select/retention-sql.ts`). The sweep uses its negation and never writes a second definition.
 
 **Depends on:** Story 12.8.
 

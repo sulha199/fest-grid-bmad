@@ -239,7 +239,7 @@ Each needs an entry in `PUBLIC_ROOT_FIELDS` (`auth-surface.ratchet.test.ts`) wit
 **G3-3. Single-owner items** (AC corrections, no new stories):
 - **12.4:** the HMAC secret and the blocklist store.
 - **12.8:** `libphonenumber-js`. It is pure JS, so it is allowed in `packages/domain`. Add it to `docs/infrastructure/architecture-diagram.md` (CLAUDE.md §4).
-- **12.9:** one SQL predicate for "event end + 1 day", next to 0.55's `active-sql.ts`. 12.3's read uses the same predicate to hide expired phones. 12.9 runs as a sweep step, not a script, so 0.55's harness applies only if a one-time backfill is needed.
+- **12.9:** one SQL predicate for "event end + 1 day", next to 0.55's `active-sql.ts`. 12.3's read uses the same predicate to hide expired phones. 12.9 runs as a sweep step, not a script, so 0.55's harness applies only if a one-time backfill is needed. **Updated 2026-12-02 (owner answer at the creation of 12.3):** 12.3 ships first, so 12.3 builds the predicate (`buildEventWithinRetentionCondition`, `packages/graphql-select/retention-sql.ts`, `active-sql.ts` untouched) and 12.9 reuses its negation.
 
 **G3-4. Click logging.** No story owns it, and AD-57 allows GET logging "accepted as noisy" or none. Recommendation: build none in Epic 12. Then the click-log POST of the AD-7 amendment is not built, and nothing else is needed.
 
