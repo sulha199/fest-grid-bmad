@@ -2217,6 +2217,7 @@ export enum WidgetTheme {
 
 
 
+
 export type QueryActorRunsQueryVariables = Exact<{
   filters?: ActorRunFilters | null | undefined;
   first?: number | null | undefined;
@@ -2703,7 +2704,7 @@ export type PostReextractionPreviewQueryVariables = Exact<{
 }>;
 
 
-export type PostReextractionPreviewQuery = { postReextractionPreview: { status: ExtractionJobState, errorCode: ExtractionErrorCode | null, errorMessage: string | null, preview: { applicable: boolean, groupingReason: PostGroupingReason | null, postStored: boolean, rescraped: boolean, imagesAvailable: number, imagesSent: number, applied: { groupingReason: PostGroupingReason | null, queuedForReview: number, skippedDeleted: number, reused: Array<{ slug: string, eventName: string, ordinal: number }>, created: Array<{ slug: string, eventName: string, ordinal: number }>, linkedToExisting: Array<{ slug: string, eventName: string }>, orphans: Array<{ slug: string, eventName: string }> } | null, events: Array<{ extractionOrdinal: number, eventName: string, alreadyRepresentedBySlug: string | null, isStub: boolean, links: Array<{ url: string, label: string | null }>, schedules: Array<{ title: string | null, startDate: string | null, endDate: string | null, isMain: boolean }>, dedup: { tier: ReextractionDedupTier, score: number | null, candidateSlug: string | null, candidateName: string | null } }> } | null } };
+export type PostReextractionPreviewQuery = { postReextractionPreview: { status: ExtractionJobState, errorCode: ExtractionErrorCode | null, errorMessage: string | null, preview: { applicable: boolean, groupingReason: PostGroupingReason | null, postStored: boolean, rescraped: boolean, imagesAvailable: number, imagesSent: number, applied: { groupingReason: PostGroupingReason | null, queuedForReview: number, skippedDeleted: number, reused: Array<{ slug: string, eventName: string, ordinal: number }>, created: Array<{ slug: string, eventName: string, ordinal: number }>, linkedToExisting: Array<{ slug: string, eventName: string }>, orphans: Array<{ slug: string, eventName: string }> } | null, events: Array<{ extractionOrdinal: number, eventName: string, alreadyRepresentedBySlug: string | null, isStub: boolean, links: Array<{ url: string, label: string | null }>, registrationOptions: Array<{ type: RegistrationOptionType, label: string | null, destinationHost: string | null, maskedPhone: string | null, lowConfidence: boolean }>, schedules: Array<{ title: string | null, startDate: string | null, endDate: string | null, isMain: boolean }>, dedup: { tier: ReextractionDedupTier, score: number | null, candidateSlug: string | null, candidateName: string | null } }> } | null } };
 
 export type ApplyReextractionSummaryFieldsFragment = { groupingReason: PostGroupingReason | null, queuedForReview: number, skippedDeleted: number, reused: Array<{ slug: string, eventName: string, ordinal: number }>, created: Array<{ slug: string, eventName: string, ordinal: number }>, linkedToExisting: Array<{ slug: string, eventName: string }>, orphans: Array<{ slug: string, eventName: string }> };
 
@@ -5798,6 +5799,13 @@ export const PostReextractionPreviewDocument = new TypedDocumentString(`
         links {
           url
           label
+        }
+        registrationOptions {
+          type
+          label
+          destinationHost
+          maskedPhone
+          lowConfidence
         }
         schedules {
           title

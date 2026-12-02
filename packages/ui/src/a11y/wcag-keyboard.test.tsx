@@ -17,6 +17,7 @@ import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilte
 import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
+import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 
 vi.mock('nuqs', async () => {
   const ReactMock = await vi.importActual<typeof import('react')>('react');
@@ -300,5 +301,27 @@ describe('keyboard: event detail', () => {
     await user.keyboard('{Escape}');
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(within(document.body).getByRole('button', { name: 'More actions' })).toHaveFocus();
+  });
+
+  it('registration options list: adds no tab stop and does not trap focus', async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <button type="button">Before</button>
+        <ReextractOptionList
+          labels={{ heading: 'Registration options found', host: (h) => `to ${h}`, lowConfidence: 'Low confidence' }}
+          options={[{ typeLabel: 'Link', label: 'Register now', host: 'tickets.example.test', maskedPhone: null, lowConfidence: true }]}
+        />
+        <button type="button">After</button>
+      </div>,
+    );
+    const list = screen.getByRole('list', { name: 'Registration options found' });
+    expect(list.querySelectorAll('a, button, input, select, textarea, [tabindex]')).toHaveLength(0);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
   });
 });

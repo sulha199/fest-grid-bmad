@@ -53,6 +53,7 @@ const PREVIEW = {
       alreadyRepresentedBySlug: null,
       isStub: false,
       links: [],
+      registrationOptions: [],
       schedules: [{ title: 'Race day', startDate: '2026-11-08', endDate: null, isMain: true }],
       dedup: { tier: ReextractionDedupTier.None, score: null, candidateSlug: null, candidateName: null },
     },

@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-02T10:38:16Z
+last_updated: 2026-12-02T14:11:05Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2600,7 +2600,7 @@ development_status:
   epic-12: in-progress
   12-1-store-registration-links-in-their-own-table: done
   # Added 2026-12-01 (owner answer to the Epic 12 readiness report): the web half of 12.1.
-  12-1a-show-registration-options-in-the-moderator-re-extract-preview: backlog
+  12-1a-show-registration-options-in-the-moderator-re-extract-preview: done
   # Added 2026-12-02 (owner answer at Story 12.1 creation): the local backfill of options for existing events.
   12-1b-backfill-registration-options-for-existing-active-events: backlog
   12-2-decode-qr-codes-into-registration-links-behind-the-memory-gate: backlog

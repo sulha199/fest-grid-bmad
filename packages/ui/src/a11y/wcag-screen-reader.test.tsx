@@ -17,6 +17,7 @@ import { EventDetailSkeleton } from '../features/events/EventDetailSkeleton';
 import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
 import { SearchBar } from '../features/events/SearchBar';
+import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 
 afterEach(cleanup);
 
@@ -182,5 +183,38 @@ describe('screen reader: event detail', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add to Calendar' }));
     log = await spoken(document.body, 200);
     expect(log.some((p) => p.startsWith('dialog') && p.includes('Select Schedules'))).toBe(true);
+  });
+
+  describe('registration options list (moderator re-extract preview)', () => {
+    const labels = { heading: 'Registration options found', host: (h: string) => `to ${h}`, lowConfidence: 'Low confidence' };
+
+    it('speaks the list name, then type, label, host and the mark in that order', async () => {
+      const { container } = render(
+        <ReextractOptionList labels={labels} options={[{ typeLabel: 'Link', label: 'Register now', host: 'tickets.example.test', maskedPhone: null, lowConfidence: true }]} />,
+      );
+      const log = await spoken(container, 40);
+      const text = log.join(' | ');
+      expect(has(log, 'Registration options found')).toBe(true);
+      const itemStart = text.indexOf('listitem');
+      expect(itemStart, text).toBeGreaterThanOrEqual(0);
+      const order = ['Link', 'Register now', 'to tickets.example.test', 'Low confidence'].map((s) => text.indexOf(s, itemStart));
+      expect(order.every((i) => i >= 0), text).toBe(true);
+      // the visually hidden commas that make the reader pause between the parts of one row
+      expect(container.querySelectorAll('[data-testid="option-sep"]').length).toBe(3);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
+      expect(log.some((p) => p.includes('graphics-document'))).toBe(false);
+      expect(log.some((p) => p === 'list')).toBe(false);
+    });
+
+    it('a type-only row speaks only its type', async () => {
+      const { container } = render(
+        <ReextractOptionList labels={labels} options={[{ typeLabel: 'File', label: null, host: null, maskedPhone: null, lowConfidence: false }]} />,
+      );
+      const log = await spoken(container, 40);
+      const item = log.filter((p) => p.includes('File'));
+      expect(item.length).toBeGreaterThan(0);
+      expect(log.some((p) => p.includes('Low confidence') || /\bto\b/.test(p))).toBe(false);
+      expect(container.querySelectorAll('[data-testid="option-sep"]').length).toBe(0);
+    });
   });
 });

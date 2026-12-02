@@ -5,7 +5,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import enMessages from '../../../locales/en.json';
-import { ReextractionDedupTier, PostGroupingReason } from '@/generated/graphql';
+import idMessages from '../../../locales/id.json';
+import { ReextractionDedupTier, PostGroupingReason, RegistrationOptionType } from '@/generated/graphql';
 import { ReextractPreviewResult } from './reextract-preview-result';
 import type { ReextractionPreview } from './use-post-reextraction-preview';
 
@@ -39,6 +40,7 @@ function makePreview(overrides: Partial<ReextractionPreview> = {}): Reextraction
         alreadyRepresentedBySlug: null,
         isStub: false,
         links: [{ url: 'http://www.gembirunloka.id', label: null }],
+        registrationOptions: [],
         schedules: [{ title: 'Race day', startDate: '2026-11-08', endDate: null, isMain: true }],
         dedup: { tier: ReextractionDedupTier.Mid, score: 0.87, candidateSlug: 'ig_p_DeZE84tha0E', candidateName: 'GembiRun Loka 2026 (race day)' },
       },
@@ -178,5 +180,98 @@ describe('ReextractPreviewResult (AD-40)', () => {
     render(wrap(<ReextractPreviewResult preview={preview} />));
     expect(screen.getByTestId('reextract-tier')).toHaveTextContent('No similar event, new event');
     expect(screen.queryByText('Closest existing event:')).not.toBeInTheDocument();
+  });
+  describe('Registration options (Story 12.1a)', () => {
+    type Option = ReextractionPreview['events'][number]['registrationOptions'][number];
+    const option = (overrides: Partial<Option> = {}): Option => ({
+      type: RegistrationOptionType.Link,
+      label: 'Register now',
+      destinationHost: 'tickets.example.test',
+      maskedPhone: null,
+      lowConfidence: false,
+      ...overrides,
+    });
+    const previewWith = (options: Option[]) => {
+      const base = makePreview();
+      return makePreview({ events: [{ ...base.events[0], registrationOptions: options }] });
+    };
+
+    it('lists the option with the translated type, safe label, host line and low-confidence mark', () => {
+      render(wrap(<ReextractPreviewResult preview={previewWith([option({ lowConfidence: true })])} />));
+      const list = screen.getByRole('list', { name: 'Registration options found' });
+      expect(list).toHaveTextContent('Link');
+      expect(list).toHaveTextContent('Register now');
+      expect(list).toHaveTextContent('to tickets.example.test');
+      expect(list).toHaveTextContent('Low confidence');
+    });
+
+    it('shows nothing extra for an event without options', () => {
+      render(wrap(<ReextractPreviewResult preview={previewWith([])} />));
+      expect(screen.queryByText('Registration options found')).not.toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'Registration options found' })).not.toBeInTheDocument();
+      expect(screen.getByTestId('reextract-preview-result')).toHaveTextContent('GembiRun Loka 2026');
+    });
+
+    it.each([
+      ['a run of six digits', 'Call 081234567890'],
+      ['a link-like token', 'www.tickets.example.test/join'],
+    ])('does not render a label holding %s; the row keeps its type and host', (_name, label) => {
+      render(wrap(<ReextractPreviewResult preview={previewWith([option({ label })])} />));
+      const list = screen.getByRole('list', { name: 'Registration options found' });
+      expect(list).not.toHaveTextContent(label);
+      expect(list).not.toHaveTextContent('081234567890');
+      expect(list).toHaveTextContent('Link');
+      expect(list).toHaveTextContent('to tickets.example.test');
+    });
+
+    it('leaves a null label and a null host out without a placeholder', () => {
+      render(wrap(<ReextractPreviewResult preview={previewWith([option({ label: null, destinationHost: null })])} />));
+      const item = screen.getByRole('list', { name: 'Registration options found' }).querySelector('li')!;
+      expect(item.textContent).toBe('Link');
+    });
+
+    it('renders the masked phone as served and no number of more than five digits anywhere', () => {
+      render(wrap(<ReextractPreviewResult preview={previewWith([option({ type: RegistrationOptionType.Whatsapp, maskedPhone: '+62 8** **** 12' })])} />));
+      const list = screen.getByRole('list', { name: 'Registration options found' });
+      expect(list).toHaveTextContent('+62 8** **** 12');
+      expect(screen.getByTestId('reextract-preview-result').textContent).not.toMatch(/\d{6,}/);
+    });
+
+    it('has no href in any option row, while the links line still prints the URL', () => {
+      render(wrap(<ReextractPreviewResult preview={previewWith([option(), option({ label: null })])} />));
+      const list = screen.getByRole('list', { name: 'Registration options found' });
+      expect(list.querySelector('a, [href]')).toBeNull();
+      expect(screen.getByTestId('reextract-preview-result')).toHaveTextContent('http://www.gembirunloka.id');
+    });
+
+    it('translates every option type', () => {
+      render(
+        wrap(
+          <ReextractPreviewResult
+            preview={previewWith([
+              option({ type: RegistrationOptionType.Whatsapp }),
+              option({ type: RegistrationOptionType.Phone }),
+              option({ type: RegistrationOptionType.File }),
+              option({ type: RegistrationOptionType.Contact }),
+            ])}
+          />,
+        ),
+      );
+      const text = screen.getByRole('list', { name: 'Registration options found' }).textContent;
+      for (const name of ['WhatsApp', 'Phone', 'File', 'Contact']) expect(text).toContain(name);
+      expect(text).not.toMatch(/WHATSAPP|PHONE|CONTACT/);
+    });
+
+    it('renders the Indonesian strings for the id locale', () => {
+      render(
+        <NextIntlClientProvider locale="id" messages={idMessages as any}>
+          <ReextractPreviewResult preview={previewWith([option({ lowConfidence: true })])} />
+        </NextIntlClientProvider>,
+      );
+      const list = screen.getByRole('list', { name: 'Opsi pendaftaran yang ditemukan' });
+      expect(list).toHaveTextContent('Tautan');
+      expect(list).toHaveTextContent('ke tickets.example.test');
+      expect(list).toHaveTextContent('Keyakinan rendah');
+    });
   });
 });

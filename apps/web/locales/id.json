@@ -138,7 +138,17 @@
     "appliedQueued": "{count, plural, other {# kemungkinan duplikat masuk antrean tinjauan}}",
     "appliedSkippedDeleted": "{count, plural, other {# item dilewati: acaranya sudah dihapus moderator}}",
     "appliedOrphans": "Acara-acara postingan ini tidak cocok dengan ekstraksi ini dan dibiarkan apa adanya:",
-    "previewOnlyNote": "Pencocokan lokasi di pratinjau ini hanya memakai teks lokasi (tanpa geocoding). Ingesti melewati item yang pasangan postingan dan posisinya sudah punya acara, sehingga menjalankan ulang tidak mengubah acara yang ada; hanya Terapkan yang mengubahnya."
+    "previewOnlyNote": "Pencocokan lokasi di pratinjau ini hanya memakai teks lokasi (tanpa geocoding). Ingesti melewati item yang pasangan postingan dan posisinya sudah punya acara, sehingga menjalankan ulang tidak mengubah acara yang ada; hanya Terapkan yang mengubahnya.",
+    "optionsHeading": "Opsi pendaftaran yang ditemukan",
+    "optionHost": "ke {host}",
+    "optionLowConfidence": "Keyakinan rendah"
+  },
+  "RegistrationOptionType": {
+    "LINK": "Tautan",
+    "WHATSAPP": "WhatsApp",
+    "PHONE": "Telepon",
+    "FILE": "Berkas",
+    "CONTACT": "Kontak"
   },
   "DuplicateEventsPage": {
     "pageDescription": "Tinjau saran acara duplikat dan gabungkan, sambil tetap menyimpan favorit dan entri kalender pengguna serta mengalihkan tautan lama ke acara yang dipertahankan.",

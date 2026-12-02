@@ -19,6 +19,7 @@ import { LocationLink } from '../core/LocationLink';
 import { PwaInstallBanner } from '../core/PwaInstallBanner';
 import { AmbientLocationBanner } from '../core/AmbientLocationBanner';
 import { UserMenu } from '../core/app-shell/UserMenu';
+import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { ScopedLocaleProvider } from '../hooks/useScopedLocale';
 import { describeViolations, wcagViolations } from './axe-helper';
 
@@ -182,6 +183,23 @@ describe('WCAG automated ratchet, shared components', () => {
     it('pre-filled form', async () => {
       const { container } = render(
         <CorrectionForm initialValues={initialValues} typeOptions={[{ value: EventType.FESTIVAL, label: 'Festival' }, { value: EventType.PERFORMANCE, label: 'Gig' }]} categoryOptions={[{ value: EventCategory.MUSIC, label: 'Music' }]} onSubmit={vi.fn()} onCancel={vi.fn()} labels={correctionLabels as never} />,
+      );
+      await expectNoViolations(container);
+    });
+  });
+
+  describe('registration options list (moderator re-extract preview)', () => {
+    const labels = { heading: 'Registration options found', host: (h: string) => `to ${h}`, lowConfidence: 'Low confidence' };
+    it('a full row, a type-only row and a low-confidence row', async () => {
+      const { container } = render(
+        <ReextractOptionList
+          labels={labels}
+          options={[
+            { typeLabel: 'Link', label: 'Register now', host: 'tickets.example.test', maskedPhone: null, lowConfidence: false },
+            { typeLabel: 'File', label: null, host: null, maskedPhone: null, lowConfidence: false },
+            { typeLabel: 'WhatsApp', label: null, host: null, maskedPhone: '+62 8** **** 12', lowConfidence: true },
+          ]}
+        />,
       );
       await expectNoViolations(container);
     });
