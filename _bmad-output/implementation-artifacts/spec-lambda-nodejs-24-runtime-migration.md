@@ -2,7 +2,8 @@
 title: 'Migrate all application Lambdas from Node.js 22 to Node.js 24'
 type: 'chore'
 created: '2026-12-02'
-status: 'draft'
+status: 'in-progress'
+baseline_commit: 'a346ecf'
 review_loop_iteration: 0
 context:
   - '{project-root}/_bmad-output/project-rules/backend-database.md'
@@ -50,12 +51,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `apps/infrastructure/lib/festgrid-backend-stack.ts` -- `NODEJS_22_X` to `NODEJS_24_X`; extend the AI-processor memory comment with the Node 24 numbers and the caveat that the fixtures are synthetic (faces=0) -- one constant drives every function
-- [ ] `apps/infrastructure/lib/lambda-sharp-isolation.test.ts` -- esbuild target `node22` to `node24`, with a comment pointing to `sharedLambdaProps.runtime` as the value to keep in step
-- [ ] `apps/infrastructure/lib/invariant-sweep.test.ts` -- add a per-stage test over every `AWS::Lambda::Function`: `Runtime === 'nodejs24.x'`, exempting only the S3 auto-delete provider prefix; keep the "seven application Lambdas present" check; the literal stays on purpose so the next bump is a deliberate edit
-- [ ] `apps/infrastructure/package.json` and `pnpm-lock.yaml` -- `@types/node` `^22.0.0` to `^24.0.0`; regenerate with `pnpm install` (then confirm with `--frozen-lockfile`); drop the bump if it conflicts with the other packages' `^20`
-- [ ] `apps/backend/scripts/measure-ai-processor-runtime.cjs` -- comment-only: "the deployed Lambda's Node major (24 since Dec 2026)" instead of Node 22
-- [ ] `docs/infrastructure/2-backend.md`, `docs/infrastructure/architecture-diagram.md` -- name "Node.js 24"
+- [x] `apps/infrastructure/lib/festgrid-backend-stack.ts` -- `NODEJS_22_X` to `NODEJS_24_X`; extend the AI-processor memory comment with the Node 24 numbers and the caveat that the fixtures are synthetic (faces=0) -- one constant drives every function
+- [x] `apps/infrastructure/lib/lambda-sharp-isolation.test.ts` -- esbuild target `node22` to `node24`, with a comment pointing to `sharedLambdaProps.runtime` as the value to keep in step
+- [x] `apps/infrastructure/lib/invariant-sweep.test.ts` -- add a per-stage test over every `AWS::Lambda::Function`: `Runtime === 'nodejs24.x'`, exempting only the S3 auto-delete provider prefix; keep the "seven application Lambdas present" check; the literal stays on purpose so the next bump is a deliberate edit
+- [x] `apps/infrastructure/package.json` and `pnpm-lock.yaml` -- `@types/node` `^22.0.0` to `^24.0.0`; regenerate with `pnpm install` (then confirm with `--frozen-lockfile`); drop the bump if it conflicts with the other packages' `^20`
+- [x] `apps/backend/scripts/measure-ai-processor-runtime.cjs` -- comment-only: "the deployed Lambda's Node major (24 since Dec 2026)" instead of Node 22
+- [x] `docs/infrastructure/2-backend.md`, `docs/infrastructure/architecture-diagram.md` -- name "Node.js 24"
 
 **Acceptance Criteria:**
 - Given the synthesized dev and prod stacks, when the invariant sweep runs, then every function except the S3 auto-delete provider reports `nodejs24.x`.
@@ -70,6 +71,10 @@ Measured 2026-12-02, linux/x64, 4 CPUs, same script and fixtures: worst-case pea
 
 CDK derives the esbuild target from the runtime when none is set, so the deployed bundle becomes `node24` automatically.
 
+**Docker check not run:** the sandbox has the Docker CLI but no daemon, so the AI-processor asset was not run under `public.ecr.aws/lambda/nodejs:24`. Until the first prod deploy, that artefact is covered only by the post-deploy invoke below.
+
+**Deferred:** the `node-version-file` workflows are on the board as FIND-261202-csu.
+
 **Rollback:** revert the commit and let CI redeploy. A runtime change is an in-place update (no function replacement; no fixed `functionName`). The stack has no versions, aliases or provisioned concurrency, so `$LATEST` is the only target. CloudFormation reports success even if sharp or WASM then fails to load at cold start (`ci.yml:317` deploys with `--require-approval never`), so the post-deploy check matters.
 
 **Separate follow-up, not in this change:** ten workflows use `node-version-file: 'package.json'` (`engines >=22.0.0`) and so run backend scripts on whatever Node major is newest, not 24 (CI pins 24 because Node 26 breaks `apps/web` tests). Pin them to `'24'` or bound `engines` (`>=22 <27`); `.npmrc` has no `engine-strict`, so a bound would not block local installs. Raising `engines` to `>=24` is not wanted: it forces every developer off Node 22.
@@ -78,7 +83,7 @@ CDK derives the esbuild target from the runtime when none is set, so the deploye
 
 **Commands:**
 - `pnpm --filter infrastructure test` -- expected: all tests pass, including the new runtime check for dev and prod
-- `pnpm --filter infrastructure exec tsc --noEmit` -- expected: no type errors with `@types/node` 24
+- `pnpm --filter infrastructure exec tsc --noEmit` -- expected: the same 16 errors as before the change (11 in `festgrid-backend-stack.test.ts`, 5 in `festgrid-backend-stack.ts`), none new. Counted with `@types/node` 22 and with 24: identical. Infra has no `build` script, so CI never type-checks it; not fixed here.
 - `pnpm install --frozen-lockfile` -- expected: succeeds after the lockfile update
 - `node apps/backend/scripts/measure-ai-processor-runtime.cjs` on Node 24 -- expected: peak RSS below 2048 MB
 

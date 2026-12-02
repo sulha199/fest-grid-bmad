@@ -8,6 +8,8 @@ import { FestgridBackendStack } from './festgrid-backend-stack.js';
 // synthesized stack, so a new Lambda cannot be added without them applying to it.
 //
 //   - Every Lambda declares a timeout (Story 0.i3b): this file.
+//   - Every Lambda runs the one supported Node.js runtime (Node 22 leaves Lambda support on
+//     2027-05-30): this file. The literal is on purpose, so the next bump is a deliberate edit here.
 //   - Every queue-url env var has a matching sqs:* grant (Story 0.i3c): the
 //     "every Lambda queue-url env var has a matching SQS IAM grant" walker in
 //     festgrid-backend-stack.test.ts. It is the 0.i3c check; no secret-ARN env var exists to cover
@@ -31,6 +33,15 @@ const APPLICATION_LAMBDAS = ['ApiLambda', 'ScraperLambda', 'AIProcessorLambda', 
 
 /** Lambda's own ceiling. CDK refuses to synthesize a larger value, so this guards a typo in a template edit. */
 const LAMBDA_MAX_TIMEOUT_SECONDS = 900;
+
+/** The runtime every function of this stack must report. Moved with `sharedLambdaProps.runtime` in festgrid-backend-stack.ts. */
+const EXPECTED_LAMBDA_RUNTIME = 'nodejs24.x';
+
+/**
+ * CDK's own singleton provider (dev only, S3 auto-delete) picks its own runtime; the stack does not own it.
+ * Same exemption, same prefix, as the queue-grant walker in festgrid-backend-stack.test.ts.
+ */
+const CDK_MANAGED_LAMBDA_PREFIXES = ['CustomS3AutoDeleteObjectsCustomResourceProviderHandler'] as const;
 
 function synthesizedLambdas(stageName: 'dev' | 'prod'): Array<[string, Record<string, unknown>]> {
   const original: Record<string, string | undefined> = {};
@@ -81,5 +92,29 @@ for (const stageName of ['dev', 'prod'] as const) {
       }
     }
     assert.deepStrictEqual(problems, [], `Lambda timeout check failed in the ${stageName} stack:\n  - ${problems.join('\n  - ')}`);
+  });
+
+  test(`invariant sweep: every ${stageName} Lambda runs ${EXPECTED_LAMBDA_RUNTIME}`, () => {
+    const lambdas = synthesizedLambdas(stageName);
+
+    // Not vacuous: the seven application Lambdas are in the template (the walk below covers every
+    // function, so a function added under any other construct id is checked too).
+    for (const required of APPLICATION_LAMBDAS) {
+      assert.ok(
+        lambdas.some(([logicalId]) => logicalId.startsWith(required)),
+        `expected the ${required} function in the ${stageName} stack`,
+      );
+    }
+
+    const problems: string[] = [];
+    for (const [logicalId, properties] of lambdas) {
+      if (CDK_MANAGED_LAMBDA_PREFIXES.some((prefix) => logicalId.startsWith(prefix))) continue;
+      if (properties.Runtime !== EXPECTED_LAMBDA_RUNTIME) {
+        problems.push(
+          `${logicalId}: runtime is ${JSON.stringify(properties.Runtime)}, expected "${EXPECTED_LAMBDA_RUNTIME}". Set the runtime once on sharedLambdaProps in festgrid-backend-stack.ts and do not override it per function.`,
+        );
+      }
+    }
+    assert.deepStrictEqual(problems, [], `Lambda runtime check failed in the ${stageName} stack:\n  - ${problems.join('\n  - ')}`);
   });
 }
