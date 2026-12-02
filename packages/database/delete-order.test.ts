@@ -50,3 +50,8 @@ test('getTablesInDeleteOrder produces a valid FK deletion order', () => {
     }
   }
 });
+test('registration_options (Story 12.1) is deleted before events', () => {
+  const names = getTablesInDeleteOrder().map((t) => getTableConfig(t).name);
+  expect(names.indexOf('registration_options')).toBeGreaterThanOrEqual(0);
+  expect(names.indexOf('registration_options')).toBeLessThan(names.indexOf('events'));
+});

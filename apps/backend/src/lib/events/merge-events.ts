@@ -9,8 +9,10 @@ import {
   eventSlugAliases,
   eventMatchCandidates,
   eventMerges,
+  registrationOptions,
   resolutionSourceEnum,
 } from '@festgrid/database';
+import { normalizeEventLinkUrl } from '@festgrid/domain/events';
 import { activeOnly } from '@festgrid/graphql-select';
 import type { DbExecutor } from './set-event-primary-post.js';
 import { findScheduleByStartDate } from './schedule-date-match.js';
@@ -221,6 +223,23 @@ export async function mergeEvents(
     }
   }
 
+  // Step 6b (Story 12.1, AD-55): registration options -- move the loser's to the winner, except one the winner already has (same type and
+  // normalized URL; phones will compare `phone_e164` in Story 12.8), which stays on the soft-deleted loser, unseen. Only ids are journalled:
+  // never a URL, label or number.
+  const repointedRegistrationOptionIds: string[] = [];
+  const loserOptions = await executor.select().from(registrationOptions).where(eq(registrationOptions.eventId, loserId));
+  if (loserOptions.length > 0) {
+    const winnerOptions = await executor.select().from(registrationOptions).where(eq(registrationOptions.eventId, winnerId));
+    const optionKey = (o: { type: string; url: string | null }) => `${o.type}|${o.url === null ? '' : normalizeEventLinkUrl(o.url)}`;
+    const winnerOptionKeys = new Set(winnerOptions.filter((o) => o.url !== null).map(optionKey));
+    for (const option of loserOptions) {
+      if (option.url !== null && winnerOptionKeys.has(optionKey(option))) continue;
+      await executor.update(registrationOptions).set({ eventId: winnerId }).where(eq(registrationOptions.id, option.id));
+      repointedRegistrationOptionIds.push(option.id);
+      if (option.url !== null) winnerOptionKeys.add(optionKey(option));
+    }
+  }
+
   // Step 7: slug aliases -- the loser's own slug becomes a permanent alias of the winner; every
   // existing alias that targeted the loser is repointed to the winner too (no alias chains).
   await executor.insert(eventSlugAliases).values({ slug: loser.slug, eventId: winnerId });
@@ -262,6 +281,7 @@ export async function mergeEvents(
       repointedReportIds,
       repointedEventPostIds,
       repointedAliasIds,
+      repointedRegistrationOptionIds,
     })
     .returning();
 
@@ -359,6 +379,16 @@ export async function undoEventMerge(executor: DbExecutor, mergeId: string, _mod
       .update(eventPosts)
       .set({ eventId: merge.loserEventId })
       .where(and(eq(eventPosts.eventId, merge.winnerEventId), eq(eventPosts.postId, postId)));
+  }
+
+  // Step 8b (Story 12.1): registration options -- move the journalled ids back to the loser. A row that no longer exists (a later sweep
+  // hard-deletes phones) or that is no longer on the winner simply matches nothing: no error. A journal row from before this story has [].
+  const repointedRegistrationOptionIds = merge.repointedRegistrationOptionIds ?? [];
+  if (repointedRegistrationOptionIds.length > 0) {
+    await executor
+      .update(registrationOptions)
+      .set({ eventId: merge.loserEventId })
+      .where(and(inArray(registrationOptions.id, repointedRegistrationOptionIds), eq(registrationOptions.eventId, merge.winnerEventId)));
   }
 
   // Step 9: the suggestion that drove this merge, if any, becomes reviewable again.

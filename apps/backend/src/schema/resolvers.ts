@@ -6,6 +6,7 @@ import { events, schedules, posts, users, favorites, calendarAdditions, userLoca
 import { buildOptimizedDrizzleSelect, buildDrizzleWhere, activeOnly, getRequestedFieldNames, buildPastCutoffDateSql } from '@festgrid/graphql-select';
 import { requireAuth, requireModerator, type GraphQLContext } from '../lib/auth/context.js';
 import { buildEventAccountMatchCondition } from '../lib/events/event-account-match.js';
+import { removeLinkOptionsNotListed } from '../lib/events/registration-options.js';
 import { eq, ne, count, sql, asc, and, exists, desc, inArray, notInArray, or, lt, gte, lte, isNull, isNotNull, ilike, type SQL } from 'drizzle-orm';
 import { parse as parseTld } from 'tldts';
 import { QueryCondition, resolveWithinRadiusConditions, UnknownLocationPreferenceError } from '@festgrid/domain/query';
@@ -1697,6 +1698,12 @@ export const resolvers: Resolvers = {
           })
           .where(eq(events.id, eventId));
 
+        // Story 12.1 (AD-55, AC7): a correction that SETS `links` removes the registration options made from a link that is no longer
+        // listed, and never adds one (it needs only a signed-in user, so it does not vouch for a link). Omitted `links` changes nothing.
+        if (proposedData.links !== undefined) {
+          await removeLinkOptionsNotListed(tx, eventId, proposedData.links ?? undefined);
+        }
+
         // Update/insert schedules
         for (const s of proposedData.schedules) {
           const fields = {
@@ -3193,7 +3200,8 @@ export const resolvers: Resolvers = {
                 result.groupingReason && isPostGroupingReason(result.groupingReason)
                   ? postGroupingReasonToGraphQL(result.groupingReason)
                   : null,
-              events: result.events.map((e) => ({ ...e, dedup: { ...e.dedup, tier: e.dedup.tier.toUpperCase() } })),
+              // Story 12.1: a preview finished before the registration options existed has no field: served as an empty list.
+              events: result.events.map((e) => ({ ...e, registrationOptions: e.registrationOptions ?? [], dedup: { ...e.dedup, tier: e.dedup.tier.toUpperCase() } })),
             }
           : null,
         errorCode: job.errorCode,

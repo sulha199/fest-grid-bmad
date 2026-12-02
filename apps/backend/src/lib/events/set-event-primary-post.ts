@@ -6,6 +6,8 @@ import type { EventInsertValues, ScheduleInsertValues, ProposedEventCorrection }
 import { isOrganizerAuthoredPost } from '../posts/is-organizer-authored-post.js';
 import { activeOnly } from '@festgrid/graphql-select';
 import { findScheduleByStartDate } from './schedule-date-match.js';
+import { unionRegistrationOptions } from './registration-options.js';
+import type { RegistrationOptionDraft } from '@festgrid/domain/events';
 
 /**
  * AD-30 Rule 2's "drift guard" -- a single backend module owns every write to `events.postId`.
@@ -223,6 +225,11 @@ export interface EnrichOptions {
    * The default (false) is the organizer-authoritative behavior: the new post overwrites and prunes.
    */
   additive?: boolean;
+  /**
+   * Story 12.1 (AD-55): the registration options the new extraction picked. They are UNIONED into the event's existing ones (never deleted,
+   * never overwriting a better one), unless an applied correction named `links` (the same protection `links` has). Absent = none.
+   */
+  registrationOptions?: RegistrationOptionDraft[];
 }
 
 function hasCompleteDateAndLocation(s: { eventStartDate?: string | null; location?: string | null }): boolean {
@@ -548,6 +555,13 @@ export async function enrichAndPromoteEvent(
       .insert(eventPosts)
       .values({ eventId: candidateEvent.id, postId: newPostId, extractionOrdinal: newExtractionOrdinal })
       .onConflictDoNothing();
+  }
+
+  // Story 12.1: registration options union (never `events.links`'s overwrite). Skipped when a correction named `links` (the same protection
+  // `links` has) and on an additive enrich (a stub repeat): that path leaves `events.links` alone by design, so it must not put a link from a
+  // thin repost into the future call-to-action bar either (PR review of Story 12.1, the Q3b reasoning).
+  if (!additive && !protectedFields.event.has('links')) {
+    await unionRegistrationOptions(executor, candidateEvent.id, options.registrationOptions);
   }
 
   // Schedule merge (AC4), using the pre-enrichment snapshot fetched above.

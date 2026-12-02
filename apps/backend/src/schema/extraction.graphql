@@ -144,8 +144,21 @@ type ReextractionPreviewEvent {
   # A roundup- or curator-sourced event is a stub (AD-30 Rule 10).
   isStub: Boolean!
   links: [ReextractionPreviewLink!]!
+  # Story 12.1 (AD-55, AD-40) -- the registration options the extraction would store. Write-free; host only, never a URL or a number.
+  registrationOptions: [ReextractionPreviewRegistrationOption!]!
   schedules: [ReextractionPreviewSchedule!]!
   dedup: ReextractionPreviewDedup!
+}
+
+# Story 12.1 -- what a moderator sees of one registration option in a preview. There is deliberately NO url and NO phone field:
+# the destination host stands for a link, and a phone is shown masked (always null until Story 12.8).
+type ReextractionPreviewRegistrationOption {
+  type: RegistrationOptionType!
+  label: String
+  destinationHost: String
+  maskedPhone: String
+  source: RegistrationOptionSource!
+  lowConfidence: Boolean!
 }
 
 # AD-40 (Apply) -- what an apply did. Every list names events by slug.

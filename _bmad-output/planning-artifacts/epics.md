@@ -6803,7 +6803,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Capability:** A visitor sees how to register for an event in a bottom bar on phones and a side card on desktop, with several options in a sheet, the event's price tiers and "from" price beside the buttons, and WhatsApp and phone actions that reveal the number only on action. Every organizer or scraped destination, including the event links of Story 0.37, goes through a first-party `/go/` endpoint. QR-decoded links come last, behind a memory gate.
 **Spec:** PRD §3.19 (FR131 to FR134), §3.16 and §5 Security, §4.22 and §4.23; spine AD-55, AD-56, AD-57 and the planned amendments to AD-7, AD-8, AD-29, AD-30 Rule 9, AD-33, AD-40; UX `DESIGN.md` "Planned components" and `EXPERIENCE.md` "Planned: Event Registration and Call to Action"; prototypes `prototypes/registration-cta/`.
 **FRs covered:** FR131, FR132, FR133, FR134, FR137 (display side).
-**Order:** (5) 12.1 -> 12.1a -> 12.3 -> 12.4 -> 12.5 -> 12.6 -> 12.7, with 12.4a after 12.4 and not blocking 12.5; (6) 12.8 -> 12.9 -> 12.10; (8) 12.z; (9) 12.2 last. Epic 12 needs Epic 11 only for prices (12.7 waits for 11.8) and the replay gate (12.2 waits for 11.2).
+**Order:** (5) 12.1 -> 12.1a -> 12.1b (a local data step, before 12.5 ships) -> 12.3 -> 12.4 -> 12.5 -> 12.6 -> 12.7, with 12.4a after 12.4 and not blocking 12.5; (6) 12.8 -> 12.9 -> 12.10; (8) 12.z; (9) 12.2 last. Epic 12 needs Epic 11 only for prices (12.7 waits for 11.8) and the replay gate (12.2 waits for 11.2).
 **Readiness swept 2026-12-01** (`bmad-epic-readiness-check`, Gate 1 + Gate 3, `epic-readiness/epic-12-readiness.md`; owner answers to Q1 to Q6 applied the same day): two new Epic 0 stories, 0.56 (CI check of web queries against the deployed schema, run before 12.1) and 0.57 (trusted client IP and per-IP limiter, needed by 12.10); two lettered Epic 12 stories, 12.1a (the web half of 12.1, so 12.1 is API only) and 12.4a (moderator page for the blocklist and kill switch). Every story that changes both the schema and the web queries (12.1, 12.3, 12.4, 12.7, 12.10) carries a **Deploy order** line: the web goes live 2.5 to 3 minutes before the API, so an API addition merges and deploys before the web reads it, and the web stops reading a field before the API removes it. 12.7 is blocked on Story 11.2 through 11.8. The other AC corrections for `bmad-create-story` are in the report.
 
 ### Story 12.1: Store registration links in their own table
@@ -6816,6 +6816,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** the migration, **then** `registration_options` exists as AD-55 defines it, with RLS and **no price column** (decision 10); an option whose value was read from an image gets `lowConfidence` (decision 9).
 *   **And** extraction writes the registration links of an event into it, chosen by one rule in code in `packages/domain` (owner answer Q5, 2026-12-01; this replaces "the caption links": no prompt or schema change, because Story 11.2 is not built): a link in `events.links` (which holds the links from the caption and the links read from the image, production prompt rule 5b) whose host is on a list of form and ticketing hosts, or whose label has a registration cue. The rule does not look only at the caption. Code sets the source: a link whose URL appears in the caption text is `CAPTION`; any other is `IMAGE` with `lowConfidence = true` (decision 9). Other links stay in `events.links`. A `wa.me` link carries a phone number: it is never stored as type `LINK`; Story 12.8 detects it and stores it only as a phone option. Enrich and merge union the options (AD-30 Rule 9); the re-extract preview exposes them through `ReextractionPreviewEvent.registrationOptions` without writing (AD-40).
+
+*   **And** (owner answers, 2026-12-02, at story creation): of the AD-55 Rule 2 deletions this story implements only **permanent delete** (the foreign key from `registration_options.event_id` to `events.id` is `ON DELETE CASCADE`; a test proves it). Takedown, "a re-extract no longer finds it" and "event end + 1 day" belong to Story 12.9, where phones first exist; this story writes no phone and adds no post column. A moderator or user **correction that sets `links`** deletes the `LINK` options (source `CAPTION` or `IMAGE`) whose URL is no longer listed and never adds one (a correction needs only a signed-in user, so its input never reaches the call-to-action bar); a correction that omits `links` changes nothing (Story 4.10). The AI dedup review role `dedup_review_apply` needs `SELECT, UPDATE` on the new table because `mergeEvents` repoints options; the owner runs that grant on production right after the migration, and this story documents it and tests that `mergeEvents` writes only documented tables. Existing events get options through Story 12.1b, not here.
 
 **Depends on:** AD-55, Story 0.56 (run before this story, owner answer Q1).
 
@@ -6838,6 +6840,24 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Deploy order:** web only. The field it reads is already served by the API from Story 12.1.
 
 **Note:** Added 2026-12-01 from the owner's answer to the Epic 12 readiness report: the web half of 12.1 is lettered so that 12.1 is API only.
+
+### Story 12.1b: Backfill registration options for existing active events
+
+**As a** visitor,
+**I want** the events that are already live to show their registration options too,
+**So that** the action bar is not empty for every event posted before Story 12.1 was deployed.
+
+**Acceptance Criteria:**
+
+*   **Given** the active events (Story 0.55's `buildActiveEventCondition` / `selectActiveEventIds`), **then** a data script reads each event's stored `links`, unwraps the double-encoded jsonb string the way `match-event-to-existing.ts` does (`#>> '{}'`, BUG-063), runs Story 12.1's `selectRegistrationOptions` rule from `packages/domain` (no second copy) and inserts the options that do not exist yet. The caption is no longer stored, so the stored link cannot show where it came from: every backfilled option has source `IMAGE` and `low_confidence = true`.
+*   **And** the script is dry run by default and prints counts and ids only (no URL, no caption, no phone); `--apply` needs the writer credential and the reviewed plan fingerprint, writes a rollback file and is insert-only into `registration_options` (it never touches `events.links` or any other table). The Story 0.55 harness is update-only in v1: this story extends it with an insert mode (rollback deletes the inserted ids) or states why it does not, as a decision at its own creation.
+*   **And** it is a local step: it runs from the owner's machine after Story 12.1's `deploy-infrastructure` job is green and before Story 12.5 ships. It is never run in a cloud session, and the dry-run output is recorded in the story.
+
+**Depends on:** Story 12.1 merged and deployed; Story 0.55.
+
+**Deploy order:** none (a data script; no API, web or schema change).
+
+**Note:** Added 2026-12-02 from the owner's answer to the Story 12.1 creation question ("Does 12.1 backfill registration options for existing events?": no, a separate story). Gate: this is a single-story split off 12.1, hence the letter.
 
 ### Story 12.3: Read registration options through a separate uncached query that returns safe descriptors only
 

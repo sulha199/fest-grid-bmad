@@ -1,7 +1,7 @@
 import { pgTable, uuid, text, timestamp, boolean, date, time, jsonb, doublePrecision, integer, smallint, pgEnum, index, unique, uniqueIndex, primaryKey, customType as drizzleCustomType, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
-import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource } from '@festgrid/shared-types';
+import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource, REGISTRATION_OPTION_TYPES, REGISTRATION_OPTION_SOURCES } from '@festgrid/shared-types';
 import type { ProposedEventCorrection } from '@festgrid/domain/events';
 import type { ExtractionAuditEventCompleteness } from '@festgrid/domain/events';
 import { POST_ACCOUNT_ROLES } from '@festgrid/domain/posts';
@@ -90,6 +90,11 @@ export const postAccountRoleEnum = pgEnum('post_account_role', POST_ACCOUNT_ROLE
 // Story 3.6r / AD-30 Rule 1.
 export const eventDetailLevelEnum = pgEnum('event_detail_level', EVENT_DETAIL_LEVELS);
 export const postGroupingReasonEnum = pgEnum('post_grouping_reason', POST_GROUPING_REASONS);
+
+// Story 12.1 / AD-55 Rule 1 -- built from the shared closed lists, so the Postgres enums, the TypeScript unions and the GraphQL enums line up
+// (an alignment test pins all of them).
+export const registrationOptionTypeEnum = pgEnum('registration_option_type', REGISTRATION_OPTION_TYPES);
+export const registrationOptionSourceEnum = pgEnum('registration_option_source', REGISTRATION_OPTION_SOURCES);
 
 export const brightdataPendingJobs = pgTable('brightdata_pending_jobs', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -597,6 +602,27 @@ export const eventSlugAliases = pgTable('event_slug_aliases', {
   eventIdIdx: index('idx_event_slug_aliases_event_id').on(t.eventId),
 }));
 
+// Story 12.1 / AD-55 Rule 1 -- how a person can register for an event, apart from the schedules (own retention, own reads). 12.1 writes
+// only `type = 'LINK'` rows; `phone_e164` exists for Story 12.8 and is never written before it. NO price column (Epic 11 / Story 12.7 own
+// prices) and NO `deleted_at`: the only deletion is a hard delete (AD-8 amendment), by the FK cascade when the event is permanently
+// deleted. "url or phone present" is enforced in code (a CHECK would be hand-written SQL). Row level security is enabled by the migration
+// (server-only table, no policy). Postgres treats NULL urls as distinct, so the unique index constrains link rows only; phone uniqueness
+// is Story 12.8's.
+export const registrationOptions = pgTable('registration_options', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }).notNull(),
+  type: registrationOptionTypeEnum('type').notNull(),
+  label: text('label'),
+  url: text('url'),
+  phoneE164: text('phone_e164'),
+  source: registrationOptionSourceEnum('source').notNull(),
+  lowConfidence: boolean('low_confidence').default(false).notNull(),
+  ...timestamps,
+}, (t) => ({
+  eventIdIdx: index('idx_registration_options_event_id').on(t.eventId),
+  eventTypeUrlUnq: uniqueIndex('registration_options_event_type_url_unq').on(t.eventId, t.type, t.url),
+}));
+
 // Story 3.6w -- the suggestion's own review lifecycle. Closed vocabulary, declared once per the
 // correctionStatusEnum/reportStatusEnum convention.
 // `expired` (IDEA-107): closed by the system because an event of the pair is deleted or merged, or
@@ -671,6 +697,8 @@ export const eventMerges = pgTable('event_merges', {
   repointedReportIds: jsonb('repointed_report_ids').$type<string[]>().default([]).notNull(),
   repointedEventPostIds: jsonb('repointed_event_post_ids').$type<string[]>().default([]).notNull(),
   repointedAliasIds: jsonb('repointed_alias_ids').$type<string[]>().default([]).notNull(),
+  // Story 12.1 -- ids only, never a URL, label or number (a phone option is personal data). Undo moves them back and tolerates a row that no longer exists.
+  repointedRegistrationOptionIds: jsonb('repointed_registration_option_ids').$type<string[]>().default([]).notNull(),
   ...timestamps,
   undoneAt: timestamp('undone_at', { withTimezone: true }),
 });
