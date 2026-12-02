@@ -2057,6 +2057,11 @@ This document defines the core architectural invariants for the FestDaily applic
         **no server-side expiry** (it rejects only an unknown or already-undone journal row), so
         undo stays callable after the toast closes. This is the accepted behavior; adding a server
         expiry is a spine amendment.
+        **Amended 2026-12-02 (Story 12.1, registration options):** enrichment **unions** the new registration
+        options into the existing ones (never deletes, never overwrites) except on an additive enrich (a stub repeat) and
+        when an applied correction named `links`; a merge moves the loser's options to the winner and records only their
+        ids in the journal; `undoEventMerge` moves them back and tolerates a deleted row. A correction that sets `links`
+        only removes `LINK` options whose URL is gone and never adds one (AD-55).
         **Amended 2026-10-30 (one accept/reject entry point; design record:
         `_bmad-output/specs/ai-dedup-review/DESIGN.md`, Piece A).** A moderator's accept or reject of a pending
         suggestion is `resolveSuggestedMatch()` (`apps/backend/src/lib/events/resolve-suggested-match.ts`);
@@ -3982,7 +3987,7 @@ This document defines the core architectural invariants for the FestDaily applic
 
 ### AD-55: Registration Options Live in Their Own Table; Contact Is Bounded; the Read Is Uncached and Safe [Epic 12; table BUILT by Story 12.1, the rest PLANNED]
 
-*   **Status:** Planned by CC-261124-vjh (`sprint-change-proposal-2026-11-24-registration-extraction.md`, approved 2026-11-27). **Built by Story 12.1 (2026-12-02):** rule 1, the table `registration_options` (migration 0107; `LINK` rows only, no phone is written), the selection rule `selectRegistrationOptions` (`packages/domain`), the write in ingestion, enrich, merge, undo and the re-extract preview, and the permanent-delete cascade of rule 2. **Still planned:** the phone and its deletions (Stories 12.8, 12.9), the public read (rule 3, Story 12.3), the reveal (12.10), QR (12.2) and the UI.
+*   **Status:** Planned by CC-261124-vjh (`sprint-change-proposal-2026-11-24-registration-extraction.md`, approved 2026-11-27). **Built by Story 12.1 (2026-12-02):** rule 1, the table `registration_options` (migration 0107; `LINK` rows only, no phone is written), the selection rule `selectRegistrationOptions` (`packages/domain`), the write in ingestion, enrich, merge, undo and the re-extract preview, and the permanent-delete cascade of rule 2. **Correction rule (owner answer Q3b, 2026-12-02):** a correction that sets `links` only **removes** the `LINK` options (source `CAPTION` or `IMAGE`) whose URL is no longer listed; it never adds an option, because `submitCorrection` needs only a signed-in user and applies at once, so no unreviewed user input may reach the call-to-action bar. A correction that omits `links` changes nothing (Story 4.10's three-state rule). **Enrich rule:** an additive enrich (a stub repeat) does not union options either, since it leaves `events.links` alone. **Size rule:** a URL over 2000 bytes stays in `events.links` and is not an option (the unique index row limit). **Still planned:** the phone and its deletions (Stories 12.8, 12.9), the public read (rule 3, Story 12.3), the reveal (12.10), QR (12.2) and the UI.
 *   **Binds:** a new table `registration_options` (Story 12.1), the registration read (Story 12.3), the phone-reveal operation (Story 12.10), the retention sweep step (Story 12.9), enrich and merge (AD-30 Rule 9).
 *   **Prevents:** registration links and phones stored on schedules or events; a price on a button; a phone or full organizer URL in cached HTML, meta tags, share cards or analytics; a soft-deleted phone that lives on.
 *   **Rule:**

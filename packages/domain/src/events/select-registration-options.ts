@@ -84,8 +84,17 @@ const LABEL_CUE_PATTERN = new RegExp(
   'iu'
 );
 
-/** Hosts whose every link carries a phone number (Story 12.8 stores it as a phone option, never as a `LINK`). */
+/**
+ * Hosts whose every link carries a phone number (Story 12.8 stores it as a phone option, never as a `LINK`). Matched as the host or any
+ * subdomain of it, so `m.wa.me` is dropped like `wa.me`.
+ */
 const WHATSAPP_NUMBER_HOSTS: readonly string[] = ['wa.me', 'wa.link', 'api.whatsapp.com'];
+
+/**
+ * The longest URL (in UTF-8 bytes) that becomes an option. The unique index `(event_id, type, url)` has a btree row limit of 2704 bytes;
+ * a longer URL would fail the insert and roll back the whole ingestion transaction, so such a link stays in `events.links` only.
+ */
+export const MAX_REGISTRATION_OPTION_URL_BYTES = 2000;
 
 /**
  * The host of a URL, lower-case and without a leading `www.`; `null` when the URL does not parse. Shared with the registration read
@@ -105,10 +114,11 @@ function isHostOrSubdomain(host: string, candidate: string): boolean {
 }
 
 function carriesPhoneNumber(host: string, pathname: string): boolean {
-  if (WHATSAPP_NUMBER_HOSTS.includes(host)) {
+  if (WHATSAPP_NUMBER_HOSTS.some((candidate) => isHostOrSubdomain(host, candidate))) {
     return true;
   }
-  return host === 'whatsapp.com' && (pathname === '/send' || pathname.startsWith('/send/'));
+  // `whatsapp.com/send` and `web.whatsapp.com/send`; `chat.whatsapp.com/<code>` (a group invite, no number) is not dropped.
+  return isHostOrSubdomain(host, 'whatsapp.com') && (pathname === '/send' || pathname.startsWith('/send/'));
 }
 
 function isRegistrationLink(link: EventLink, host: string, pathname: string): boolean {
@@ -139,6 +149,7 @@ function toCaptionSearchForm(url: string): string {
  *
  * - Links go through `sanitizeEventLinks` first (idempotent), so no unvalidated URL reaches the table.
  * - A WhatsApp link that carries a number is never a `LINK` option, even with a registration label (Story 12.8 stores a number as a phone).
+ * - A URL longer than `MAX_REGISTRATION_OPTION_URL_BYTES` is skipped (it would break the table's unique index); it stays in `events.links`.
  * - The source is code's, never the model's: a URL that appears in the caption text is `CAPTION`; any other is `IMAGE` with
  *   `lowConfidence`. `captionText` of `undefined` means "no caption available" (`IMAGE`); `''` is a real, empty caption (also `IMAGE`).
  * - The result is deduplicated by normalized URL in source order (the first wins, a missing label is filled from a later duplicate). Duplicates
@@ -160,6 +171,9 @@ export function selectRegistrationOptions(
     const parsed = new URL(link.url);
     const host = getDestinationHost(link.url) as string;
     if (carriesPhoneNumber(host, parsed.pathname) || !isRegistrationLink(link, host, parsed.pathname)) {
+      continue;
+    }
+    if (new TextEncoder().encode(link.url).length > MAX_REGISTRATION_OPTION_URL_BYTES) {
       continue;
     }
 

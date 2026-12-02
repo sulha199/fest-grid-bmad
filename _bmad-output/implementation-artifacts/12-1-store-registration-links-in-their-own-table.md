@@ -202,13 +202,13 @@ All take the caller's `DbExecutor` (the transaction); none opens a transaction; 
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` (core; "Planned changes in flight: Epic 11 and Epic 12" block applied: extraction prompt and schema untouched; list query, event card, `/go/` and geocoding untouched)
-- [ ] Area rules: `project-rules/backend-database.md`, `security.md` (backend, database), `testing.md` (tests in every package)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md`
-- [ ] `_bmad-output/planning-artifacts/story-split-gate.md` and the Epic 12 readiness sweep
-- [ ] Architecture spine: AD-55, AD-8 (amendment), AD-30 Rule 9, AD-40, AD-7 (no new root field)
-- [ ] Infrastructure docs: `docs/infrastructure/3-database.md` and `7-event-dedup.md` updated; diagram files checked (CLAUDE.md §4)
-- [ ] PRD: §4.22, FR131 (markers updated for what ships)
+- [x] `_bmad-output/project-context.md` (core; "Planned changes in flight: Epic 11 and Epic 12" block applied: extraction prompt and schema untouched; list query, event card, `/go/` and geocoding untouched)
+- [x] Area rules: `project-rules/backend-database.md`, `security.md` (backend, database), `testing.md` (tests in every package)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md`
+- [x] `_bmad-output/planning-artifacts/story-split-gate.md` and the Epic 12 readiness sweep
+- [x] Architecture spine: AD-55, AD-8 (amendment), AD-30 Rule 9, AD-40, AD-7 (no new root field)
+- [x] Infrastructure docs: `docs/infrastructure/3-database.md` and `7-event-dedup.md` updated; diagram files checked (CLAUDE.md §4)
+- [x] PRD: §4.22, FR131 (markers updated for what ships)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -219,7 +219,7 @@ All take the caller's `DbExecutor` (the transaction); none opens a transaction; 
   - `apps/backend/src/lib/events/registration-options.ts` (new) + `.test.ts`; `merge-events.ts` + `merge-events.test.ts`; `merge-events-grants.test.ts` (new, AC 10); `set-event-primary-post.ts` (+ test); `lib/ingestor/write-ingestion-decision.ts` (+ test); `lib/ai-processor/build-extracted-event-message.ts`, `build-reextraction-preview.ts` (+ tests); `lib/extraction/apply-post-reextraction.ts` (+ test); `schema/resolvers.ts` (`submitCorrection`, and the resolver that serves a stored preview, default `[]`); `schema/registration-options.graphql` (new), `schema/extraction.graphql`; `src/generated/resolvers-types.ts`.
   - `apps/web/src/generated/graphql.ts` (regenerated; the only `apps/web` file).
   - Docs: `docs/infrastructure/3-database.md`, `docs/infrastructure/7-event-dedup.md`, PRD, spine, `project-rules/backend-database.md`, `event-dedup-flow.html` only if needed; `_bmad-output/implementation-artifacts/sprint-status.yaml` (status moves only, as the workflow directs).
-  - **Not touched:** any `.graphql` document under `apps/web`, any UI file, `production-extraction-variant.ts` and the request-lock fixtures, `get-event-by-slug-cached.ts`, `Query.events`, `auth-surface.ratchet.test.ts`, `apps/infrastructure`, `SETUP_WALKTHROUGH.md`, `epics.md`, `backlog.yaml`.
+  - **Not touched:** any `.graphql` document under `apps/web`, any UI file, `production-extraction-variant.ts` and the request-lock fixtures, `get-event-by-slug-cached.ts`, `Query.events`, `auth-surface.ratchet.test.ts`, `apps/infrastructure`, `SETUP_WALKTHROUGH.md`. (`epics.md` and `backlog.yaml` are touched: they carry new Story 12.1b, added at creation from the backfill answer.)
 - **Rule Mapping**
   - Table, enums, RLS, no price → AC 1; AD-55 Rule 1; migration 0084 and its test; project-context "Soft-Delete Convention" (not bound; hard delete only, AD-8 amendment).
   - One rule in `packages/domain`, pure → project-context "Code Organization"; the persistent "reusable mechanism" rule.
@@ -243,14 +243,14 @@ All take the caller's `DbExecutor` (the transaction); none opens a transaction; 
 
 ## Pre-Coding Approval Gate
 
-**Approval state: PENDING.** The gate is not delegated (owner batch rule, 2026-12-02): the owner types the approval in the orchestrating session. No agent, including the decider, approves it.
+**Approval state: APPROVED by the owner, 2026-12-02.** The gate was not delegated (owner batch rule): the owner approved it with a typed answer "Approve" to the gate question in the orchestrating session (request `gate-12.1-1796182983141-1`; commit 72c237b), after the four design questions and the Q3b correction were answered. The four confirmation points below were accepted as recommended. No agent, including the decider, approved it.
 
-- [ ] Scope confirmation (AC 1 to 10; API only; one rule, one table, one helper module, merge/undo, preview field, correction removal, grants documentation; no phone, no QR, no read query, no UI, no backfill)
-- [ ] Architecture and boundary confirmation (rule in `packages/domain`; DB code in `apps/backend`; constants in `shared-types`; no new root field; additive GraphQL; Gate 2 not applicable)
-- [ ] Testing plan confirmation (Testing Requirements; V1 to V7)
-- [ ] Explicit human approval state (Default: **pending approval**)
-- [ ] Gate 1/2/3 prerequisites: none open (Story 0.56 done; the two findings of the lightweight guard are handled in this story and in new Story 12.1b)
-- [ ] **Owner-run production step acknowledged:** after the `db-migrate` job creates the table, run `GRANT SELECT, UPDATE ON registration_options TO dedup_review_apply;` (the pull request description repeats it).
+- [x] Scope confirmation (AC 1 to 10; API only; one rule, one table, one helper module, merge/undo, preview field, correction removal, grants documentation; no phone, no QR, no read query, no UI, no backfill)
+- [x] Architecture and boundary confirmation (rule in `packages/domain`; DB code in `apps/backend`; constants in `shared-types`; no new root field; additive GraphQL; Gate 2 not applicable)
+- [x] Testing plan confirmation (Testing Requirements; V1 to V7)
+- [x] Explicit human approval state: approved by the owner, 2026-12-02
+- [x] Gate 1/2/3 prerequisites: none open (Story 0.56 done; the two findings of the lightweight guard are handled in this story and in new Story 12.1b)
+- [x] **Owner-run production step acknowledged:** after the `db-migrate` job creates the table, run `GRANT SELECT, UPDATE ON registration_options TO dedup_review_apply;` (the pull request description repeats it).
 
 **Points for the owner to confirm at the gate, each with a recommendation** (none changes an AC; the owner already answered the four design questions above):
 1. **The RLS line.** The migration is drizzle-kit generated plus one appended `ENABLE ROW LEVEL SECURITY` statement, because drizzle-kit 0.21 cannot emit it and CI requires it. *Recommendation: accept (precedent 0091, 0092, 0096, 0103).* The alternative, no RLS, fails `row-level-security.test.ts`.
@@ -280,14 +280,14 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. B
 
 ## Deliverables Checklist
 
-- [ ] `select-registration-options` (domain) with tests at 100% and the exports
-- [ ] Shared constants, `ExtractedEventMessage` and `transformGeminiResponseToEventInfo` change
-- [ ] Schema, generated migration 0107 (with the one RLS line), snapshot and journal
-- [ ] `registration-options.ts` helpers with tests; ingestion, enrich, Apply and correction wiring
-- [ ] Merge and undo step, journal column, grants test
-- [ ] Preview field, `extracted` drafts, GraphQL enums and type, both generated files
-- [ ] Docs: `3-database.md`, `7-event-dedup.md`, markers (PRD, spine), `backend-database.md` sentence
-- [ ] Dev Agent Record with V1 to V7 output; the pull request description with the owner-run grant statement; no merge
+- [x] `select-registration-options` (domain) with tests at 100% and the exports
+- [x] Shared constants, `ExtractedEventMessage` and `transformGeminiResponseToEventInfo` change
+- [x] Schema, generated migration 0107 (with the one RLS line), snapshot and journal
+- [x] `registration-options.ts` helpers with tests; ingestion, enrich, Apply and correction wiring
+- [x] Merge and undo step, journal column, grants test
+- [x] Preview field, `extracted` drafts, GraphQL enums and type, both generated files
+- [x] Docs: `3-database.md`, `7-event-dedup.md`, markers (PRD, spine), `backend-database.md` sentence
+- [x] Dev Agent Record with V1 to V7 output; the pull request description with the owner-run grant statement; no merge
 
 ## Out of Scope
 
@@ -305,11 +305,11 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. B
 - All tests of Testing Requirements pass, including the 100% domain gate, the row-count ratchet and the skew check; V1 to V7 recorded.
 - Lint and type checks pass for domain, database, backend and web.
 - `git status` shows only the files of the File Change Plan; the only `apps/web` change is `src/generated/graphql.ts`; `origin/master` merged before every push.
-- The pull request is opened and **not merged**; its description carries the grant statement, the one hand-added migration line and the open gate points.
+- The pull request is opened; its description carries the grant statement, the one hand-added migration line and what happens between the merge and the grant. The pipeline never merges; the owner asked on 2026-12-02 (typed in the orchestrating session) for the pull request to be merged once its checks are green.
 
 ## Completion Status
 
-Status: ready-for-dev. Context analysis completed on 2026-12-02: the epic and readiness findings, AD-55/56/8/30/40/7, the PRD sections, the area rules, and the code this story changes were read. Four creation questions and one correction were answered by the owner the same day (above). **The Pre-Coding Approval Gate is pending the owner.**
+Status: review (pull request open; follow-up of the PR review applied 2026-12-02, see Change Log). Gate approved by the owner 2026-12-02. Context analysis completed on 2026-12-02: the epic and readiness findings, AD-55/56/8/30/40/7, the PRD sections, the area rules, and the code this story changes were read. Four creation questions and one correction were answered by the owner the same day (above). The Pre-Coding Approval Gate was approved by the owner on 2026-12-02.
 
 ## Dev Agent Record
 
@@ -356,10 +356,18 @@ Claude Sonnet 5.5 (claude-sonnet-5-5), orchestrated batch p-12-1, 2026-12-02.
 - `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts`
 - `docs/infrastructure/3-database.md`, `docs/infrastructure/7-event-dedup.md`
 - `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `_bmad-output/project-rules/backend-database.md`
-- `_bmad-output/implementation-artifacts/12-1-store-registration-links-in-their-own-table.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/implementation-artifacts/12-1-store-registration-links-in-their-own-table.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/implementation-artifacts/backlog.yaml` (new Story 12.1b row), `_bmad-output/planning-artifacts/epics.md` (Story 12.1b)
+- `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-1.md` (owner decisions and relayed answers of the batch)
 
 ### Change Log
 
 - 2026-12-02: Story 12.1 implemented (registration options table, selection rule, write paths, merge/undo, preview field, correction removal, docs); status set to review.
+- 2026-12-02: `origin/master` merged before the push (merge commit 353a672), and again for the PR review follow-up (merge commit 489eec4, one conflict: the `last_updated` timestamp of `sprint-status.yaml`, the later one kept).
+- 2026-12-02, PR review follow-up (pull request comments, owner's review):
+  1. A URL longer than 2000 UTF-8 bytes (`MAX_REGISTRATION_OPTION_URL_BYTES`) is skipped by `selectRegistrationOptions` and stays in `events.links`: the unique index `(event_id, type, url)` has a btree row limit of 2704 bytes and a longer URL rolled back the whole ingestion transaction. Tests: at the limit kept, 3000 characters and a multi-byte URL over the byte limit skipped.
+  2. **Design decision (the review asked for a confirmation; the owner's rule of Q3b applies):** an additive enrich (a stub repeat) does **not** union options, because it leaves `events.links` alone by design and a thin repost must not put a link into the future call-to-action bar. A normal enrich, an ingestion `high` match and a re-extract Apply still union. AC 4 is read accordingly: the union runs on enrichment of an existing event except on an additive enrich. The test now asserts both.
+  3. The number-link rule matches the host or any subdomain (`web.whatsapp.com/send`, `m.wa.me`, `m.wa.link`); `chat.whatsapp.com` (a group invite) is still kept. Tests added.
+  4. Records updated: this file, the architecture spine (AD-55 status line and AD-30 Rule 9: the correction rule and the additive rule), PRD 4.22/FR131, and the decisions file (five relayed entries, provenance of the gate approval).
+  5. Raised in the review and not fixed here (backlog, nits): the `includes` prefix match for `CAPTION`, `normalizeEventLinkUrl` lower-casing a whole URL, an `http://` and `https://` twin of one link, the winner's `IMAGE` option kept against the loser's `CAPTION` twin, free-text labels in the preview (Story 12.3 question 4), `epics.md` Story 12.9 still listing "on permanent delete", `project-context.md` lines about "none of it is built" and the harness being update-only (12.1b needs an insert mode), and whether captions are stored for Story 12.1b.
 
 ### Review Findings

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import {
+  MAX_REGISTRATION_OPTION_URL_BYTES,
   REGISTRATION_LABEL_CUES,
   REGISTRATION_LINK_HOSTS,
   getDestinationHost,
@@ -90,6 +91,35 @@ test('selectRegistrationOptions - WhatsApp links that carry a number are never a
     undefined
   );
   assert.deepStrictEqual(result, []);
+});
+
+test('selectRegistrationOptions - a subdomain of a number-carrying WhatsApp host is dropped too (web.whatsapp.com/send, m.wa.me)', () => {
+  const result = selectRegistrationOptions(
+    [
+      { url: 'https://web.whatsapp.com/send?phone=000', label: 'Daftar' },
+      { url: 'https://m.wa.me/000', label: 'Daftar' },
+      { url: 'https://m.wa.link/abc', label: 'Daftar' },
+      { url: 'https://forms.gle/ok', label: 'Daftar' }
+    ],
+    undefined
+  );
+  assert.deepStrictEqual(urls(result), ['https://forms.gle/ok']);
+});
+
+test('selectRegistrationOptions - a URL longer than the index limit is skipped, one at the limit is kept (it stays in events.links)', () => {
+  const prefix = 'https://forms.gle/';
+  const atLimit = prefix + 'a'.repeat(MAX_REGISTRATION_OPTION_URL_BYTES - prefix.length);
+  const tooLong = prefix + 'b'.repeat(3000);
+  const multiByte = prefix + 'é'.repeat(1200); // 1218 characters but about 2400 bytes: over the byte limit
+  const result = selectRegistrationOptions(
+    [
+      { url: tooLong, label: 'Daftar' },
+      { url: atLimit, label: 'Daftar' },
+      { url: multiByte, label: 'Daftar' }
+    ],
+    undefined
+  );
+  assert.deepStrictEqual(urls(result), [atLimit]);
 });
 
 test('selectRegistrationOptions - a WhatsApp group invite (no number) is not dropped by the phone rule', () => {

@@ -169,7 +169,7 @@ test('ingestion and enrichment write registration options', async (t) => {
     assert.strictEqual((await optionsOf(seed.id)).length, 2);
   });
 
-  await t.test('enrichAndPromoteEvent: additive (stub repeat) also unions; an applied correction naming links blocks the union', async () => {
+  await t.test('enrichAndPromoteEvent: an additive enrich (stub repeat) does not union; a normal enrich does; an applied correction naming links blocks the union', async () => {
     const candidatePost = await makePost('enr-c');
     await processIngestionJob(message(candidatePost.id, { eventName: 'RO Enrich ' + suffix, registrationOptions: [draft('https://forms.gle/e0')] }));
     const candidate = await eventOf(candidatePost.id);
@@ -178,6 +178,13 @@ test('ingestion and enrichment write registration options', async (t) => {
     const additivePost = await makePost('enr-a');
     await enrichAndPromoteEvent(db, candidate, newEvent(additivePost.id), [], additivePost.id, 0, {
       additive: true,
+      registrationOptions: [draft('https://forms.gle/curator')],
+    });
+    // events.links is left alone on an additive enrich, so the options stay as they were too.
+    assert.deepStrictEqual((await optionsOf(candidate.id)).map((r) => r.url), ['https://forms.gle/e0']);
+
+    const normalPost = await makePost('enr-n');
+    await enrichAndPromoteEvent(db, candidate, newEvent(normalPost.id), [], normalPost.id, 0, {
       registrationOptions: [draft('https://tally.so/e1')],
     });
     assert.strictEqual((await optionsOf(candidate.id)).length, 2);

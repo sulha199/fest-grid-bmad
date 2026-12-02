@@ -557,8 +557,10 @@ export async function enrichAndPromoteEvent(
       .onConflictDoNothing();
   }
 
-  // Story 12.1: registration options union (never `events.links`'s overwrite), skipped when a correction named `links`.
-  if (!protectedFields.event.has('links')) {
+  // Story 12.1: registration options union (never `events.links`'s overwrite). Skipped when a correction named `links` (the same protection
+  // `links` has) and on an additive enrich (a stub repeat): that path leaves `events.links` alone by design, so it must not put a link from a
+  // thin repost into the future call-to-action bar either (PR review of Story 12.1, the Q3b reasoning).
+  if (!additive && !protectedFields.event.has('links')) {
     await unionRegistrationOptions(executor, candidateEvent.id, options.registrationOptions);
   }
 
