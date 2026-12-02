@@ -31,6 +31,12 @@ tsx src/launch-detached.ts --mailbox ../mailbox --label pipeline/<batch> -- \
 | review | `bmad-code-review` | status `done` |
 
 - Gate answer "change this": resume the create session with that text, then ask again.
+- A gate approval is kept in the pipeline state (`gateApproved`) as well as in the decisions file, so a resume in a new container does not ask again. The decisions file is committed with the gate step even when it was already dirty.
+- A decisions file that says "Pre-Coding Approval Gate ... NOT delegated" keeps the decider away from that gate.
+- After a restart (`--resume`): the dead child's pending questions go to `resolved/`, and an answer already given to the same question of the same child (same text and options) is written to the new request (`REUSED` line). An answer written to an old gate question that nobody read is used.
+- An answer given to a question the dead child never read (it sits in `answers/` when the pipeline restarts) is put into the resumed child's prompt and written to the decisions file; a resumed session does not ask its open question again, so without this the answer would never reach it. A pid in a pid file counts only if that process started before the file was written (pids are handed out again after a restart).
+- A resume after more than 55 minutes idle prints a `NOTE`: the prompt cache is cold. The tokens of a run killed without a `result` line are taken from its transcript into `usage.jsonl` (same session id, so a later complete record replaces it).
+- A decider's source must be a file git tracks; the extract under `mailbox/context/` (gitignored) names the tracked decisions file to cite.
 - The first step is chosen from `sprint-status.yaml`, so a story that is already `ready-for-dev` starts at the gate.
 - One story at a time. Lint and build run once after the last story, and before any merge.
 
@@ -78,7 +84,7 @@ show up in that session and are answered there.
 - Known sandbox failures: backend tests that also fail on a clean `master` (seen in Story 11.3) must not
   trigger the `bmad-quick-dev` fix. The script runs a baseline once, or checks only the touched packages.
 - Waiting: instead of `Monitor` (30 minutes, then re-armed), one blocking `wait-for-signal.ts` call that
-  returns on the next signal or after 9.5 minutes. The turn does not end while a child works, so the
+  returns on the next signal or after 9.5 minutes (`--max-wait-s`; run it as a background command with up to 55 minutes to cut the orchestrator's turns, each of which carries the whole context). The turn does not end while a child works, so the
   "uncommitted changes" stop hook does not fire. Not yet tried.
 - A long wait for an answer can still end in a worker restart; `--resume` covers it.
 

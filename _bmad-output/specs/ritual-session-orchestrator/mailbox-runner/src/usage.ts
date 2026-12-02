@@ -72,6 +72,12 @@ export async function appendUsageRecord(mailboxDir: string, label: string, resul
   await appendFile(path.join(mailboxDir, "usage.jsonl"), `${JSON.stringify(record)}\n`, "utf-8");
 }
 
+/** Appends a record as it is (a killed run's tokens come from its transcript, not from a result message). */
+export async function appendUsageRecordRaw(mailboxDir: string, record: UsageRecord): Promise<void> {
+  await mkdir(mailboxDir, { recursive: true });
+  await appendFile(path.join(mailboxDir, "usage.jsonl"), `${JSON.stringify(record)}\n`, "utf-8");
+}
+
 /** One line per session (its latest record) and the total cost across sessions. */
 export function summarizeUsage(records: UsageRecord[]): { lines: string[]; totalCostUsd: number } {
   const sessions = new Map<string, { labels: string[]; latest: UsageRecord }>();

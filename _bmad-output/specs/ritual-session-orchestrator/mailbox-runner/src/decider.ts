@@ -20,7 +20,7 @@ export type Decision =
   | { kind: "escalate"; reason: string };
 
 const ESCALATE_ALWAYS =
-  "Always escalate: a decision with no source you can cite; any change to an acceptance criterion, scope or architecture; " +
+  "Cite only a file that is tracked in git, with its heading (the decisions source file named in the extract, never the extract under mailbox/context/). Always escalate: a decision with no source you can cite; any change to an acceptance criterion, scope or architecture; " +
   "deleting or rewriting production data; a review layer that did not run or did not read its rules; anything the files leave open.";
 
 const READ_LIST =
@@ -92,7 +92,7 @@ export function markdownHeadings(text: string): string[] {
  * that text: equal to it, or starting with it when the citation is long enough (8 characters) not to
  * match by accident. The same words in a paragraph, a list item or a code block do not count.
  */
-export async function citationHolds(source: unknown, repoRoot: string): Promise<boolean> {
+export async function citationHolds(source: unknown, repoRoot: string, isTracked?: (relPath: string) => Promise<boolean>): Promise<boolean> {
   if (typeof source !== "string") return false;
   const hash = source.indexOf("#");
   if (hash <= 0) return false;
@@ -102,18 +102,20 @@ export async function citationHolds(source: unknown, repoRoot: string): Promise<
   const resolved = path.resolve(repoRoot, file);
   const rel = path.relative(repoRoot, resolved);
   if (rel.startsWith("..") || path.isAbsolute(rel)) return false;
+  // A source that git does not track (mailbox/context/ is gitignored) is lost with the container and cannot be checked from the repo.
+  if (isTracked && !(await isTracked(rel.split(path.sep).join("/")))) return false;
   const text = await readFile(resolved, "utf-8").catch(() => undefined);
   if (text === undefined) return false;
   return markdownHeadings(text).some((h) => h === heading || (heading.length >= MIN_PREFIX_HEADING && h.startsWith(heading)));
 }
 
-export async function resolveDecision(raw: unknown, r: DecideRequest, repoRoot: string): Promise<Decision> {
+export async function resolveDecision(raw: unknown, r: DecideRequest, repoRoot: string, isTracked?: (relPath: string) => Promise<boolean>): Promise<Decision> {
   if (!raw || typeof raw !== "object") return escalate("the decider ended without a DECISION line");
   const d = raw as Record<string, unknown>;
   if (d.decision === "escalate") return escalate(typeof d.reason === "string" && d.reason ? d.reason : "the decider escalated without a reason");
 
   const source = d.source as string;
-  if (!(await citationHolds(source, repoRoot))) return escalate(`the decider's source does not check out (${String(d.source).slice(0, 120)}); no answer without a citable file and heading`);
+  if (!(await citationHolds(source, repoRoot, isTracked))) return escalate(`the decider's source does not check out (${String(d.source).slice(0, 120)}); no answer without a citable file (tracked in git) and heading`);
 
   if (r.kind === "gate") {
     return d.decision === "approve" ? { kind: "approve", source } : escalate("the decider gave no approval for the gate");

@@ -3491,3 +3491,10 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:system],
      note: "Deferred from: code review of story-0-56 (2026-12-02). 2 findings."}
+  FIND-261202-bj2:
+    {type: finding, status: backlog, created: 2026-12-02,
+     impact: internal, effort: s,
+     title: "AD-8 lint selector: other soft-delete spellings pass, possible over-match, enforcement test gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-0-22 (2026-12-02). 3 findings."}

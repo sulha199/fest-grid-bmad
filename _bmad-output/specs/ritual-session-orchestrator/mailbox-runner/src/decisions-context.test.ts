@@ -7,6 +7,7 @@ import {
   alsoRead,
   appendRelayedAnswer,
   buildExtract,
+  gateDelegable,
   gateGranted,
   listRelayedAnswers,
   parseDecisions,
@@ -195,11 +196,33 @@ describe("relayedEntries", () => {
 });
 
 describe("the committed trial file decisions/p-11-22.md", () => {
-  it("hands Story 11.22's context to its children and keeps the gate with the owner", async () => {
+  it("hands Story 11.22's context to its children, with the gate not delegated and approved by the owner", async () => {
     const md = await readFile(path.join(import.meta.dirname, "..", "..", "decisions", "p-11-22.md"), "utf-8");
     const extract = buildExtract(md, "11.22");
     assert.ok(extract.includes("Traps found by reading the code") && extract.includes("Shared references") && extract.includes("run WITHOUT `--merge`"));
-    assert.equal(gateGranted(md, "11.22"), false);
+    // The file was a trial before the batch ran; the pipeline then recorded the owner's approval in it (2026-12-01).
+    assert.equal(gateDelegable(md, "11.22"), false, "the gate stays the owner's");
+    assert.equal(gateGranted(md, "11.22"), true);
+    assert.ok(md.includes("Pre-Coding Approval Gate: approved by the owner on 2026-12-01."));
     assert.ok(!buildExtract(md, "11.1").includes("Traps found"), "another story does not get it");
+  });
+});
+
+describe("gateDelegable", () => {
+  const md = (line: string, where = "For every story in this batch") => `# D\n\n## ${where}\n\n- ${line}\n`;
+  it("is false when a batch or story section says the gate is NOT delegated", () => {
+    assert.equal(gateDelegable(md("The Pre-Coding Approval Gate is NOT delegated: ask the owner."), "1.1"), false);
+    assert.equal(gateDelegable(md("The Pre-Coding Approval Gate is not delegated.", "Story 1.1"), "1.1"), false);
+  });
+  it("is true otherwise, and another story's line does not count", () => {
+    assert.equal(gateDelegable(md("Use A."), "1.1"), true);
+    assert.equal(gateDelegable(md("The Pre-Coding Approval Gate is NOT delegated.", "Story 2.2"), "1.1"), true);
+  });
+});
+
+describe("the extract names its tracked source", () => {
+  it("only when asked", () => {
+    assert.ok(buildExtract(SRC, "11.4", "a/decisions/x.md").includes("a/decisions/x.md"));
+    assert.ok(!buildExtract(SRC, "11.4").includes("Tracked source"));
   });
 });

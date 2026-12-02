@@ -18,7 +18,7 @@ import { spawn } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { archivePreviousLog, isAlive, logPaths } from "./detached.js";
+import { archivePreviousLog, isOurProcess, logPaths } from "./detached.js";
 
 function parseArgs(argv: string[]): { mailbox: string; label: string; cwd: string; command: string[] } {
   const sep = argv.indexOf("--");
@@ -46,7 +46,7 @@ async function main() {
     (raw) => Number.parseInt(raw, 10),
     () => NaN,
   );
-  if (Number.isFinite(previous) && isAlive(previous)) {
+  if (Number.isFinite(previous) && isOurProcess(previous, paths.pid)) {
     console.error(`[launch-detached] "${label}" is already running (pid ${previous}); not starting a second one. Watch it with watch-log.ts.`);
     process.exitCode = 2;
     return;

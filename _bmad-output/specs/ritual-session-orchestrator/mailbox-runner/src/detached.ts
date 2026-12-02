@@ -14,6 +14,8 @@
  *   <label>.offset   byte offset the watcher has already delivered
  */
 
+import { readFileSync, statSync } from "node:fs";
+import { uptime } from "node:os";
 import { rename, stat } from "node:fs/promises";
 import path from "node:path";
 
@@ -91,6 +93,39 @@ export function isAlive(pid: number): boolean {
     return true;
   } catch (err) {
     return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/**
+ * When a process started, from /proc (Linux); undefined where there is none. Clock ticks are 100 per second on
+ * every Linux build in use.
+ */
+export function processStartMs(pid: number, nowMs = Date.now(), uptimeS = uptime()): number | undefined {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf-8");
+    const ticks = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]); // field 22 of stat
+    return Number.isFinite(ticks) ? nowMs - uptimeS * 1000 + ticks * 10 : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A process that started after the pid file was written is not the one the file names (the pid was reused). */
+export function startedAfterPidFile(startMs: number | undefined, pidFileMtimeMs: number, graceMs = 5000): boolean {
+  return startMs !== undefined && startMs > pidFileMtimeMs + graceMs;
+}
+
+/**
+ * True when `pid` is alive AND is the process the pid file was written for. After a container restart the pids
+ * of the dead processes are handed out again (seen 2026-12-02: the dead child's pid was the new pipeline's own
+ * `sh`), and a bare isAlive() then waits for a child that does not exist.
+ */
+export function isOurProcess(pid: number, pidFile: string): boolean {
+  if (!isAlive(pid)) return false;
+  try {
+    return !startedAfterPidFile(processStartMs(pid), statSync(pidFile).mtimeMs);
+  } catch {
+    return true;
   }
 }
 
