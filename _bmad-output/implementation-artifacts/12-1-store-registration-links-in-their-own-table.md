@@ -8,7 +8,7 @@ baseline_commit: 649025a5699ee6492629636e4806dd22852259cc
 
 - Epic: 12
 - Story ID: 12.1
-- Status: ready-for-dev
+- Status: review
 
 <!-- Created 2026-12-02 by bmad-create-story in an orchestrated batch (p-12-1: 12.1 then 12.3, one pull request). Decisions from the batch file `mailbox/context/12.1_bmad-create-story.md` are applied. Four more questions were put to the owner at creation and answered the same day (section "Owner answers at creation"). The Pre-Coding Approval Gate is NOT delegated: it stays PENDING until the owner types the approval in the orchestrating session. The dev agent must not start until it is approved. Nothing in this story merges, touches production, AWS, a secret or Gemini. -->
 
@@ -50,34 +50,34 @@ The ACs are the text of `epics.md` "Story 12.1" (rule for registration links fro
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Shared constants and domain rule (AC: 1, 2, 6)**
-  - [ ] 1.1 In `packages/shared-types/src/` add the closed lists `REGISTRATION_OPTION_TYPES` (`LINK`, `WHATSAPP`, `PHONE`, `FILE`, `CONTACT`) and `REGISTRATION_OPTION_SOURCES` (`CAPTION`, `IMAGE`, `QR`) with their union types, following where `ScheduleStage` lives (extensionless relative imports; verify with `pnpm --filter web build`).
-  - [ ] 1.2 `packages/domain/src/events/select-registration-options.ts` (+ export from `events/index.ts`): `RegistrationOptionDraft`, `selectRegistrationOptions(links, captionText)`, `getDestinationHost(url)`, `toRegistrationOptionPreview(draft)` (Dev Notes, "The selection rule" for the exact contract and starting lists).
-  - [ ] 1.3 `ExtractedEventMessage` gains optional `registrationOptions?: RegistrationOptionDraft[]` (absent when none). `transformGeminiResponseToEventInfo` sets it from the sanitized links and `context.sourcePostText`; a new optional context field `registrationOptions` **wins when present, including `[]`** (the re-extract Apply has no caption).
-- [ ] **Task 2: Schema and migration (AC: 1, 5, 8)**
-  - [ ] 2.1 `packages/database/schema.ts`: two `pgEnum`s (`registration_option_type`, `registration_option_source`) built from the shared constants, the `registrationOptions` table, and `eventMerges.repointedRegistrationOptionIds` (Dev Notes, "Data Type Compatibility").
-  - [ ] 2.2 `pnpm --filter @festgrid/database run generate` (drizzle-kit, no `--custom`); review the SQL, the snapshot and the journal `when` (strictly increasing; `migrations-journal-order.ratchet.test.ts`). Add the one RLS line (Dev Notes, "The migration").
-  - [ ] 2.3 `delete-order.ts` needs no edit (it is derived from the FK graph); add the assertion to `delete-order.test.ts` that `registration_options` comes before `events`.
-- [ ] **Task 3: Write path (AC: 3, 4, 7)**
-  - [ ] 3.1 `apps/backend/src/lib/events/registration-options.ts` (new): `insertRegistrationOptions`, `unionRegistrationOptions`, `removeLinkOptionsNotListed` (Dev Notes, "The write helpers").
-  - [ ] 3.2 `write-ingestion-decision.ts`: insert path calls `insertRegistrationOptions` after `insertEventWithPrimaryPost`; the `high` path passes `registrationOptions` to `enrichAndPromoteEvent`.
-  - [ ] 3.3 `set-event-primary-post.ts`: `EnrichOptions.registrationOptions`; `enrichAndPromoteEvent` unions them unless `protectedFields.event.has('links')`.
-  - [ ] 3.4 `apply-post-reextraction.ts`: the reuse branch (`existing.postId === post.id`) passes the message's options to `enrichAndPromoteEvent`; messages are built with the precomputed options from `extracted` (Task 4.2).
-  - [ ] 3.5 `resolvers.ts` `submitCorrection`: inside the existing transaction, when `proposedData.links !== undefined`, call `removeLinkOptionsNotListed` with the sanitized list (empty list removes all `LINK` CAPTION/IMAGE options).
-- [ ] **Task 4: Merge, undo and the preview (AC: 5, 6)**
-  - [ ] 4.1 `merge-events.ts`: a new step moves options and journals the ids; `undoEventMerge` restores them (Dev Notes, "Merge and undo").
-  - [ ] 4.2 `build-reextraction-preview.ts`: each preview event gets `registrationOptions` (preview shape, no URL, `maskedPhone: null`); `extracted` gains `registrationOptions` (drafts, index-aligned with `extracted.events`). `packages/domain/src/posts/types.ts` gets the types. `build-extracted-event-message.ts` accepts and forwards `registrationOptions`.
-  - [ ] 4.3 `apply-post-reextraction.ts`: build each message with `registrationOptions: extracted.registrationOptions?.[i] ?? []`.
-- [ ] **Task 5: GraphQL and codegen (AC: 6, 9)**
-  - [ ] 5.1 New `apps/backend/src/schema/registration-options.graphql` with the two enums; `extraction.graphql` gets `ReextractionPreviewRegistrationOption` and `ReextractionPreviewEvent.registrationOptions: [ReextractionPreviewRegistrationOption!]!`. The resolver that serves a stored preview defaults a missing field to `[]`.
-  - [ ] 5.2 Run both codegens; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` only. Run `pnpm --filter web run check:graphql-skew`.
-- [ ] **Task 6: Tests (AC: all)** — Testing Requirements below, written with each task, not at the end.
-- [ ] **Task 7: Docs and markers (AC: 10)**
-  - [ ] 7.1 `docs/infrastructure/3-database.md`: the `dedup_review_apply` grant list gains `registration_options` (SELECT and UPDATE) and says the owner runs the statement after the migration; the dedup runbook (`docs/infrastructure/7-event-dedup.md`) gets the same note.
-  - [ ] 7.2 Remove the **PLANNED** markers this story ships: PRD §4.22 `RegistrationOption` (table, `source`, `lowConfidence`; keep the phone and read parts planned), the FR131 storage sentence; spine AD-55 status (table built), AD-8 amendment (the table and cascade built; phone deletions still 12.9), AD-30 Rule 9 amendment (options union and merge journal built), AD-40 (preview field built). Say plainly what stays planned.
-  - [ ] 7.3 One sentence in `_bmad-output/project-rules/backend-database.md` ("Event dedup entry points": enrich and `mergeEvents` also move `registration_options`; the helper is `registration-options.ts`).
-  - [ ] 7.4 Open `_bmad-output/planning-artifacts/diagrams/event-dedup-flow.html`; change it only if it lists what a merge repoints.
-- [ ] **Task 8: Verification (AC: all)** — run V1 to V7 of the Verification Plan and record the output in the Dev Agent Record.
+- [x] **Task 1: Shared constants and domain rule (AC: 1, 2, 6)**
+  - [x] 1.1 In `packages/shared-types/src/` add the closed lists `REGISTRATION_OPTION_TYPES` (`LINK`, `WHATSAPP`, `PHONE`, `FILE`, `CONTACT`) and `REGISTRATION_OPTION_SOURCES` (`CAPTION`, `IMAGE`, `QR`) with their union types, following where `ScheduleStage` lives (extensionless relative imports; verify with `pnpm --filter web build`).
+  - [x] 1.2 `packages/domain/src/events/select-registration-options.ts` (+ export from `events/index.ts`): `RegistrationOptionDraft`, `selectRegistrationOptions(links, captionText)`, `getDestinationHost(url)`, `toRegistrationOptionPreview(draft)` (Dev Notes, "The selection rule" for the exact contract and starting lists).
+  - [x] 1.3 `ExtractedEventMessage` gains optional `registrationOptions?: RegistrationOptionDraft[]` (absent when none). `transformGeminiResponseToEventInfo` sets it from the sanitized links and `context.sourcePostText`; a new optional context field `registrationOptions` **wins when present, including `[]`** (the re-extract Apply has no caption).
+- [x] **Task 2: Schema and migration (AC: 1, 5, 8)**
+  - [x] 2.1 `packages/database/schema.ts`: two `pgEnum`s (`registration_option_type`, `registration_option_source`) built from the shared constants, the `registrationOptions` table, and `eventMerges.repointedRegistrationOptionIds` (Dev Notes, "Data Type Compatibility").
+  - [x] 2.2 `pnpm --filter @festgrid/database run generate` (drizzle-kit, no `--custom`); review the SQL, the snapshot and the journal `when` (strictly increasing; `migrations-journal-order.ratchet.test.ts`). Add the one RLS line (Dev Notes, "The migration").
+  - [x] 2.3 `delete-order.ts` needs no edit (it is derived from the FK graph); add the assertion to `delete-order.test.ts` that `registration_options` comes before `events`.
+- [x] **Task 3: Write path (AC: 3, 4, 7)**
+  - [x] 3.1 `apps/backend/src/lib/events/registration-options.ts` (new): `insertRegistrationOptions`, `unionRegistrationOptions`, `removeLinkOptionsNotListed` (Dev Notes, "The write helpers").
+  - [x] 3.2 `write-ingestion-decision.ts`: insert path calls `insertRegistrationOptions` after `insertEventWithPrimaryPost`; the `high` path passes `registrationOptions` to `enrichAndPromoteEvent`.
+  - [x] 3.3 `set-event-primary-post.ts`: `EnrichOptions.registrationOptions`; `enrichAndPromoteEvent` unions them unless `protectedFields.event.has('links')`.
+  - [x] 3.4 `apply-post-reextraction.ts`: the reuse branch (`existing.postId === post.id`) passes the message's options to `enrichAndPromoteEvent`; messages are built with the precomputed options from `extracted` (Task 4.2).
+  - [x] 3.5 `resolvers.ts` `submitCorrection`: inside the existing transaction, when `proposedData.links !== undefined`, call `removeLinkOptionsNotListed` with the sanitized list (empty list removes all `LINK` CAPTION/IMAGE options).
+- [x] **Task 4: Merge, undo and the preview (AC: 5, 6)**
+  - [x] 4.1 `merge-events.ts`: a new step moves options and journals the ids; `undoEventMerge` restores them (Dev Notes, "Merge and undo").
+  - [x] 4.2 `build-reextraction-preview.ts`: each preview event gets `registrationOptions` (preview shape, no URL, `maskedPhone: null`); `extracted` gains `registrationOptions` (drafts, index-aligned with `extracted.events`). `packages/domain/src/posts/types.ts` gets the types. `build-extracted-event-message.ts` accepts and forwards `registrationOptions`.
+  - [x] 4.3 `apply-post-reextraction.ts`: build each message with `registrationOptions: extracted.registrationOptions?.[i] ?? []`.
+- [x] **Task 5: GraphQL and codegen (AC: 6, 9)**
+  - [x] 5.1 New `apps/backend/src/schema/registration-options.graphql` with the two enums; `extraction.graphql` gets `ReextractionPreviewRegistrationOption` and `ReextractionPreviewEvent.registrationOptions: [ReextractionPreviewRegistrationOption!]!`. The resolver that serves a stored preview defaults a missing field to `[]`.
+  - [x] 5.2 Run both codegens; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` only. Run `pnpm --filter web run check:graphql-skew`.
+- [x] **Task 6: Tests (AC: all)** — Testing Requirements below, written with each task, not at the end.
+- [x] **Task 7: Docs and markers (AC: 10)**
+  - [x] 7.1 `docs/infrastructure/3-database.md`: the `dedup_review_apply` grant list gains `registration_options` (SELECT and UPDATE) and says the owner runs the statement after the migration; the dedup runbook (`docs/infrastructure/7-event-dedup.md`) gets the same note.
+  - [x] 7.2 Remove the **PLANNED** markers this story ships: PRD §4.22 `RegistrationOption` (table, `source`, `lowConfidence`; keep the phone and read parts planned), the FR131 storage sentence; spine AD-55 status (table built), AD-8 amendment (the table and cascade built; phone deletions still 12.9), AD-30 Rule 9 amendment (options union and merge journal built), AD-40 (preview field built). Say plainly what stays planned.
+  - [x] 7.3 One sentence in `_bmad-output/project-rules/backend-database.md` ("Event dedup entry points": enrich and `mergeEvents` also move `registration_options`; the helper is `registration-options.ts`).
+  - [x] 7.4 Open `_bmad-output/planning-artifacts/diagrams/event-dedup-flow.html`; change it only if it lists what a merge repoints.
+- [x] **Task 8: Verification (AC: all)** — run V1 to V7 of the Verification Plan and record the output in the Dev Agent Record.
 
 ## Dev Notes
 
@@ -315,14 +315,51 @@ Status: ready-for-dev. Context analysis completed on 2026-12-02: the epic and re
 
 ### Agent Model Used
 
+Claude Sonnet 5.5 (claude-sonnet-5-5), orchestrated batch p-12-1, 2026-12-02.
+
 ### Debug Log References
+
+- The `PostgresError`-free local run: migration 0107 applied twice cleanly (`pnpm --filter @festgrid/database run migrate`).
+- A first `pnpm build` failed on two test-file type errors (`import.meta` in a CommonJS build, a readonly tuple); fixed. One later harness build failed on `web#build` with no diagnostic and passed on rerun; `pnpm --filter web build` alone exited 0.
 
 ### Implementation Plan
 
+- Constants in `packages/shared-types` (`REGISTRATION_OPTION_TYPES`, `REGISTRATION_OPTION_SOURCES`); one pure rule `selectRegistrationOptions` in `packages/domain` (sanitizes, drops WhatsApp number links, qualifies by host list or label cue, code sets `source`/`lowConfidence`); `getDestinationHost`, `toRegistrationOptionPreview`.
+- Schema: two pgEnums built from the constants, table `registration_options` (no price, no `deleted_at`, FK cascade, unique `(event_id, type, url)`), journal column `event_merges.repointed_registration_option_ids`. Migration 0107 generated by drizzle-kit plus the one appended RLS statement with its comment.
+- Backend helpers `insertRegistrationOptions`, `unionRegistrationOptions`, `removeLinkOptionsNotListed` (`lib/events/registration-options.ts`), wired into `writeIngestionDecision` (insert and `high` paths), `enrichAndPromoteEvent` (union unless a correction named `links`), Apply (stored drafts; `[]` for an old preview), `submitCorrection` (remove only), `mergeEvents` (step 6b, ids only) and `undoEventMerge` (step 8b, tolerant).
+- Preview: `ReextractionPreviewEvent.registrationOptions` (host only, `maskedPhone: null`), drafts in `extracted.registrationOptions` aligned with `extracted.events`; GraphQL additive, resolver defaults a missing field to `[]`.
+- Decisions of the owner applied: only permanent delete (FK cascade); no backfill (Story 12.1b); correction removes only; doc plus owner-run grant (`GRANT SELECT, UPDATE ON registration_options TO dedup_review_apply;`).
+
 ### Completion Notes List
+
+- All 10 ACs implemented. Verification Plan results: V1 `pnpm --filter @festgrid/domain test` 2076 pass, c8 100% on lines/statements/functions/branches, coverage badge current, `build` ok. V3 `@festgrid/database` vitest 27 pass, migrate twice ok. V4 both codegens run; `apps/web/src/generated/graphql.ts` diff is additions only (25 lines), no other `apps/web` file changed. V5 `pnpm --filter web run check:graphql-skew` passed ("0 accepted exception(s)"). V6 `run-check --kind lint` and `--kind build` both ALL PASSED (8 of 8 tasks), `pnpm --filter web build` exit 0.
+- V2 backend: new/changed files all pass singly (registration-options 8, merge-events-grants 2, ingestion 7, corrections 4, preview 1, graphql 4, apply 20). `pnpm --filter backend test` through the row-count ratchet: 3236 tests, 3177 pass, 55 fail, and the ratchet reported no row growth. **The 55 failures are pre-existing and outside this story:** scraper daily-batch, scrape targets/backoff, trigger-brightdata, geolocation, account default location and user locations suites (cause seen: `Invalid time value`, geocoder and scrape-window tests). I re-ran `scrape-backoff.test.ts` and `geolocation.test.ts` on the stashed baseline: the same 5 failures (16 pass, 5 fail). Flagged to the owner; not fixed here.
+- `run-check --kind test` (all packages) exited 1: the infrastructure CDK suite fails here because bundling fetches `sharp` from the npm registry through the sandbox proxy (self-signed certificate), unrelated to this change; the backend failures above are the other part.
+- V7: `origin/master` merged before the push (see Change Log).
+- Behaviour the story owns: a pre-deploy `DataIngestionQueue` message (no field) writes none; a pre-story stored preview writes none on Apply; `permanent delete` cascade proven by test; `merge-events-grants.test.ts` pins `mergeEvents`' written tables to the documented grant list.
+- Hand-added migration line (flagged at the gate): `ALTER TABLE "registration_options" ENABLE ROW LEVEL SECURITY;` with the comment `-- Server-only table: RLS on, no policy (migration 0084).`. The generated file name is `0107_exotic_mister_sinister.sql` (drizzle-kit's name, kept so the journal tag matches).
+- Owner-run production step: after `db-migrate`, run `GRANT SELECT, UPDATE ON registration_options TO dedup_review_apply;`.
+- Docs: `3-database.md`, `7-event-dedup.md`, PRD 4.22 and FR131, spine AD-55, AD-8, AD-30 Rule 9, AD-40 markers, `backend-database.md` sentence. `event-dedup-flow.html` only says "links repointed": not changed. `architecture-diagram.md`/`high-level-overview.md`: no table list, not changed.
 
 ### File List
 
+- `packages/shared-types/src/index.ts`
+- `packages/domain/src/events/select-registration-options.ts` (new), `select-registration-options.test.ts` (new), `index.ts`, `types.ts`, `transform-gemini-response-to-event-info.ts`, `transform-gemini-response-to-event-info.test.ts`
+- `packages/domain/src/posts/types.ts`
+- `packages/database/schema.ts`, `delete-order.test.ts`, `registration-options.schema.test.ts` (new)
+- `packages/database/migrations/0107_exotic_mister_sinister.sql` (new), `migrations/meta/0107_snapshot.json` (new), `migrations/meta/_journal.json`
+- `apps/backend/src/lib/events/registration-options.ts` (new), `registration-options.test.ts` (new), `merge-events-grants.test.ts` (new), `merge-events.ts`, `set-event-primary-post.ts`
+- `apps/backend/src/lib/ingestor/write-ingestion-decision.ts`, `process-ingestion-job.registration-options.test.ts` (new)
+- `apps/backend/src/lib/ai-processor/build-extracted-event-message.ts`, `build-reextraction-preview.ts`, `build-reextraction-preview.registration-options.test.ts` (new)
+- `apps/backend/src/lib/extraction/apply-post-reextraction.ts`, `apply-post-reextraction.test.ts`
+- `apps/backend/src/schema/resolvers.ts`, `extraction.graphql`, `registration-options.graphql` (new), `registration-options.graphql.test.ts` (new), `corrections.registration-options.test.ts` (new)
+- `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts`
+- `docs/infrastructure/3-database.md`, `docs/infrastructure/7-event-dedup.md`
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `_bmad-output/project-rules/backend-database.md`
+- `_bmad-output/implementation-artifacts/12-1-store-registration-links-in-their-own-table.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`
+
 ### Change Log
+
+- 2026-12-02: Story 12.1 implemented (registration options table, selection rule, write paths, merge/undo, preview field, correction removal, docs); status set to review.
 
 ### Review Findings

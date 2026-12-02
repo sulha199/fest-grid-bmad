@@ -1662,6 +1662,7 @@ export type ReextractionPreviewEvent = {
   extractionOrdinal: Scalars['Int']['output'];
   isStub: Scalars['Boolean']['output'];
   links: Array<ReextractionPreviewLink>;
+  registrationOptions: Array<ReextractionPreviewRegistrationOption>;
   schedules: Array<ReextractionPreviewSchedule>;
 };
 
@@ -1669,6 +1670,16 @@ export type ReextractionPreviewLink = {
   __typename?: 'ReextractionPreviewLink';
   label?: Maybe<Scalars['String']['output']>;
   url: Scalars['String']['output'];
+};
+
+export type ReextractionPreviewRegistrationOption = {
+  __typename?: 'ReextractionPreviewRegistrationOption';
+  destinationHost?: Maybe<Scalars['String']['output']>;
+  label?: Maybe<Scalars['String']['output']>;
+  lowConfidence: Scalars['Boolean']['output'];
+  maskedPhone?: Maybe<Scalars['String']['output']>;
+  source: RegistrationOptionSource;
+  type: RegistrationOptionType;
 };
 
 export type ReextractionPreviewSchedule = {
@@ -1684,6 +1695,20 @@ export type RegionVoteBucket = {
   label: Scalars['String']['output'];
   voterCount: Scalars['Int']['output'];
 };
+
+export enum RegistrationOptionSource {
+  Caption = 'CAPTION',
+  Image = 'IMAGE',
+  Qr = 'QR'
+}
+
+export enum RegistrationOptionType {
+  Contact = 'CONTACT',
+  File = 'FILE',
+  Link = 'LINK',
+  Phone = 'PHONE',
+  Whatsapp = 'WHATSAPP'
+}
 
 export type RelatedEventGroup = {
   __typename?: 'RelatedEventGroup';

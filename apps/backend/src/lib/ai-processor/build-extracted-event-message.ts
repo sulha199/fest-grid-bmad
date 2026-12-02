@@ -1,4 +1,4 @@
-import type { ExtractedEventMessage, GeminiEventPayload } from '@festgrid/domain';
+import type { ExtractedEventMessage, GeminiEventPayload, RegistrationOptionDraft } from '@festgrid/domain';
 import { transformGeminiResponseToEventInfo } from '@festgrid/domain/events';
 import type { LocationDetails } from '@festgrid/shared-types';
 import { resolveAccountAndLocations } from './resolve-account-and-locations.js';
@@ -14,6 +14,11 @@ export interface BuildExtractedEventMessageContext {
   sourcePostText?: string;
   /** The filter's verdict, when the caller no longer has the caption (the re-extract Apply). */
   childrensDataMatch?: boolean;
+  /**
+   * Story 12.1: this event's registration options as the preview computed them while the caption existed (the re-extract Apply has
+   * no caption). Wins over the rule when present, including `[]`.
+   */
+  registrationOptions?: RegistrationOptionDraft[];
   /**
    * Shared by everything one request geocodes: its memo spans events (a place used by many events is looked up once) and its
    * budget bounds the uncached lookups. Omitted = a private, unbudgeted one per event.
@@ -58,6 +63,7 @@ export async function buildExtractedEventMessage(
     scheduleTimezoneResolutions,
     sourcePostText: context.sourcePostText,
     childrensDataMatch: context.childrensDataMatch,
+    registrationOptions: context.registrationOptions,
   });
 
   return { eventMessage, defaultLocation };

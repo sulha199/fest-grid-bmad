@@ -3,7 +3,7 @@ import { eventPosts, events, posts, socialMediaAccountProfiles } from '@festgrid
 import { assignExtractionOrdinals } from '@festgrid/domain';
 import type { GeminiEventPayload } from '@festgrid/domain/events';
 import { transformGeminiResponseToEventInfo } from '@festgrid/domain/events';
-import { matchesChildrensDataKeywordFilter } from '@festgrid/domain/events';
+import { matchesChildrensDataKeywordFilter, toRegistrationOptionPreview } from '@festgrid/domain/events';
 import { parsePlatformPostIdentity } from '@festgrid/domain/scraper';
 import { buildReextractImageReport, type ProcessingJobMessage, type ReextractImageOutcomes, type ReextractionPreviewResult } from '@festgrid/domain/posts';
 import type { DbExecutor } from '../events/set-event-primary-post.js';
@@ -117,6 +117,8 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
       alreadyRepresentedBySlug,
       isStub: evaluation.isStub,
       links: (evaluation.event.links ?? []).map((link) => ({ url: link.url, label: link.label ?? null })),
+      // Story 12.1 (AD-40, write-free): what the extraction would store, as host only, never a URL or a number.
+      registrationOptions: (eventMessage.registrationOptions ?? []).map(toRegistrationOptionPreview),
       schedules: evaluation.scheduleValues.map((s) => ({
         title: s.title ?? null,
         startDate: s.eventStartDate ?? null,
@@ -153,6 +155,9 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
         groupingReason: payload.groupingReason ?? null,
         postTitle: payload.postTitle?.trim().slice(0, 200) || null,
         childrensDataMatch,
+        // Story 12.1: the drafts computed from the caption NOW (Apply has none), index-aligned with `events` (payload order, before the
+        // ordinals reorder `ordered`). Never a phone, never the caption.
+        registrationOptions: eventMessages.map((message) => message.registrationOptions ?? []),
       };
     })(),
   };

@@ -639,6 +639,42 @@ describe('transformGeminiResponseToEventInfo', () => {
     });
   });
 
+  describe('registration options (Story 12.1, AC2/AC3)', () => {
+    const basePayload: GeminiEventPayload = {
+      eventName: 'Options Test Event',
+      types: ['OTHER'],
+      categories: ['OTHER'],
+      schedules: [],
+      confidenceScore: 0.9,
+      links: [{ url: 'https://forms.gle/abc', label: 'Daftar' }, { url: 'https://instagram.com/acme' }]
+    };
+
+    it('carries the registration options picked from the links, with the caption deciding the source', () => {
+      const inCaption = transformGeminiResponseToEventInfo(basePayload, { ...dummyContext, sourcePostText: 'Daftar: forms.gle/abc' });
+      assert.deepStrictEqual(inCaption.registrationOptions, [
+        { type: 'LINK', url: 'https://forms.gle/abc', label: 'Daftar', source: 'CAPTION', lowConfidence: false }
+      ]);
+      const fromImage = transformGeminiResponseToEventInfo(basePayload, dummyContext);
+      assert.deepStrictEqual(fromImage.registrationOptions?.map((o) => [o.source, o.lowConfidence]), [['IMAGE', true]]);
+    });
+
+    it('omits the key when no link qualifies', () => {
+      const result = transformGeminiResponseToEventInfo(
+        { ...basePayload, links: [{ url: 'https://instagram.com/acme' }] },
+        dummyContext
+      );
+      assert.ok(!('registrationOptions' in result));
+    });
+
+    it('a context list wins over the rule, and an empty one means none', () => {
+      const draft = { type: 'LINK' as const, url: 'https://tally.so/x', label: null, source: 'QR' as never, lowConfidence: false };
+      const wins = transformGeminiResponseToEventInfo(basePayload, { ...dummyContext, registrationOptions: [draft] });
+      assert.deepStrictEqual(wins.registrationOptions, [draft]);
+      const none = transformGeminiResponseToEventInfo(basePayload, { ...dummyContext, registrationOptions: [] });
+      assert.ok(!('registrationOptions' in none));
+    });
+  });
+
   describe('Story 3.6s — per-event fields and no-shared-mutable-state (Task 6.2)', () => {
     it('threads organizerHandle and schedule.applicableDaysOfWeek through unchanged', () => {
       const payload: GeminiEventPayload = {

@@ -86,12 +86,15 @@ export async function applyPostReextraction(userId: string, jobId: string, now: 
     // One geocode session for the whole Apply: the same place across events is looked up once, and the budget keeps the request
     // inside the API Lambda's 28 s (schedules left over are recorded as `skipped`; a second Apply reuses everything cached).
     const geocodeSession = createGeocodeSession({ budget: APPLY_GEOCODE_BUDGET });
-    for (const event of extracted.events) {
+    for (const [index, event] of extracted.events.entries()) {
       const { eventMessage } = await buildExtractedEventMessage(event, {
         postId: post.id,
         accountId: post.accountId,
         subscriberUserIds,
         childrensDataMatch: extracted.childrensDataMatch,
+        // Story 12.1: exactly the options the preview computed from the caption. A preview finished before this story has none, and `[]`
+        // wins over the rule: Apply never recomputes them from a caption that is gone, and never labels one `IMAGE`.
+        registrationOptions: extracted.registrationOptions?.[index] ?? [],
         geocodeSession,
       });
       messages.push(eventMessage);
@@ -240,7 +243,9 @@ async function applyInTransaction(
         const { event, schedules: scheduleValues } = buildEventInsertValues(message, sourcePost ?? null);
         warnDroppedScheduleTimes(message);
         const { slug: _derivedSlug, ...eventWithoutSlug } = event;
-        const enriched = await enrichAndPromoteEvent(tx, existing, eventWithoutSlug, scheduleValues, post.id, ordinal);
+        const enriched = await enrichAndPromoteEvent(tx, existing, eventWithoutSlug, scheduleValues, post.id, ordinal, {
+          registrationOptions: message.registrationOptions,
+        });
         reusedRow = enriched.event;
         // A stub means "this roundup post is all there is": demoted only because this post is its
         // primary post (and the post is a roundup or curator post).

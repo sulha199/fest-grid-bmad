@@ -2,6 +2,7 @@ import { EventType, EventCategory, LocationDetails, LocationResolution } from '@
 import { GeminiEventPayload, ExtractedEventMessage, ExtractedScheduleMessage, ScheduleTimezoneResolution } from './types.js';
 import { matchesChildrensDataKeywordFilter } from './matches-childrens-data-keyword-filter.js';
 import { sanitizeEventLinks } from './sanitize-event-links.js';
+import { selectRegistrationOptions, type RegistrationOptionDraft } from './select-registration-options.js';
 import { normalizeLocationKeywords } from './normalize-location-keywords.js';
 
 // Story 3.6s — retyped from GeminiExtractionPayload (now the post-level wrapper carrying
@@ -31,6 +32,12 @@ export function transformGeminiResponseToEventInfo(
      * records the verdict while it still had it). Wins over `sourcePostText` when present.
      */
     childrensDataMatch?: boolean;
+    /**
+     * The registration options already decided for this event (Story 12.1), when the caller no longer has the caption (the moderator
+     * re-extract Apply: the preview computed them while the caption existed). Wins over the rule when present, including `[]`: an
+     * empty list means "none", never "recompute from a caption that is gone".
+     */
+    registrationOptions?: RegistrationOptionDraft[];
   }
 ): ExtractedEventMessage {
   // 1. Filter valid types and categories, fallback to OTHER if empty
@@ -110,6 +117,10 @@ export function transformGeminiResponseToEventInfo(
   // trims/discards empty labels, and caps at 10 entries.
   const links = sanitizeEventLinks(payload.links);
 
+  // 6. Registration options (Story 12.1, AD-55): picked by the one domain rule from every sanitized link; the caption decides `source`.
+  // Present only when there is at least one (absent-not-empty, so an old-shape message stays identical).
+  const registrationOptions = context.registrationOptions ?? selectRegistrationOptions(links, context.sourcePostText);
+
   return {
     postId: context.postId,
     sourceSocialMediaAccountId: context.sourceSocialMediaAccountId,
@@ -127,6 +138,7 @@ export function transformGeminiResponseToEventInfo(
     description: payload.description,
     confidenceScore: payload.confidenceScore,
     links,
+    ...(registrationOptions.length > 0 ? { registrationOptions } : {}),
     organizerHandle: payload.organizerHandle
   };
 }

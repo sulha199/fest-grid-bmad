@@ -87,6 +87,21 @@ export type ScheduleStage = 'event' | 'registration' | 'submission' | 'announcem
  */
 export type ScheduleStageSource = 'default' | 'model' | 'rule_v2' | 'moderator';
 
+/**
+ * How a person can register for an event (AD-55 Rule 1, table `registration_options`). Closed list, declared once: the Postgres enum
+ * `registration_option_type` and the GraphQL enum `RegistrationOptionType` are built from / aligned with it (a test pins all of them).
+ * Story 12.1 only ever writes `LINK`; `WHATSAPP`, `PHONE`, `FILE` and `CONTACT` belong to later stories of Epic 12.
+ */
+export const REGISTRATION_OPTION_TYPES = ['LINK', 'WHATSAPP', 'PHONE', 'FILE', 'CONTACT'] as const;
+export type RegistrationOptionType = (typeof REGISTRATION_OPTION_TYPES)[number];
+
+/**
+ * Where a registration option's value was read from (AD-55 Rule 1): the caption text, an image (low confidence), or a decoded QR code
+ * (written by Story 12.2; the value exists from the start so the enum never changes). Postgres enum `registration_option_source`.
+ */
+export const REGISTRATION_OPTION_SOURCES = ['CAPTION', 'IMAGE', 'QR'] as const;
+export type RegistrationOptionSource = (typeof REGISTRATION_OPTION_SOURCES)[number];
+
 export interface LocationDetails {
   coordinates: Coordinates;
   placeName?: string;

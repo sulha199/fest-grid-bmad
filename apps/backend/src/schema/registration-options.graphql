@@ -1,0 +1,16 @@
+# Story 12.1 (AD-55 Rule 1) -- the closed lists of a registration option. Declared once in @festgrid/shared-types
+# (REGISTRATION_OPTION_TYPES, REGISTRATION_OPTION_SOURCES); a test pins the Postgres enums, the constants and these enums to the same values.
+# Story 12.1 only ever writes LINK; QR exists from the start so the enum never changes when Story 12.2 decodes QR codes.
+enum RegistrationOptionType {
+  LINK
+  WHATSAPP
+  PHONE
+  FILE
+  CONTACT
+}
+
+enum RegistrationOptionSource {
+  CAPTION
+  IMAGE
+  QR
+}

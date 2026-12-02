@@ -1,5 +1,6 @@
 import { EventType, EventCategory, LocationDetails, LocationResolution, EventLink } from '@festgrid/shared-types';
 import { type PostGroupingReason } from '../posts/types.js';
+import type { RegistrationOptionDraft } from './select-registration-options.js';
 
 // Closed set for events.detail_level (Architecture Spine AD-30 Rule 1, Story 3.6r). A 'stub'
 // event is created from a roundup item with no readable date/location (3.6s); every event
@@ -164,6 +165,12 @@ export interface ExtractedEventMessage {
   confidenceScore: number;
   // Story 0.37 — sanitized via sanitizeEventLinks before reaching this message shape.
   links?: EventLink[];
+  /**
+   * Story 12.1 (AD-55) -- the registration links picked from `links` by `selectRegistrationOptions`, written to `registration_options`
+   * in the event's own transaction. Absent when there are none, and on a `DataIngestionQueue` message enqueued before the deploy:
+   * ingestion treats absence as "none". Never carries a phone number (Story 12.8).
+   */
+  registrationOptions?: RegistrationOptionDraft[];
   // Story 3.6s (AD-30 Rule 5) — threaded through from GeminiEventPayload.organizerHandle for
   // Story 3.6v's matching pass to read later. Not read by anything in this story. Mapping into
   // EventInsertValues is explicitly Story 3.6t's job, not this story's.

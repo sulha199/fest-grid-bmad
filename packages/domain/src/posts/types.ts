@@ -1,5 +1,6 @@
 import type { ExtractionCursor } from './extraction-cursor.js';
 import type { GeminiEventPayload } from '../events/types.js';
+import type { RegistrationOptionDraft, RegistrationOptionPreview } from '../events/select-registration-options.js';
 import type { ReextractRefreshReport } from './reextract-image-refresh.js';
 import type { ReextractImageEntry } from './reextract-image-report.js';
 
@@ -100,6 +101,11 @@ export interface ReextractionPreviewEvent {
   /** Roundup- or curator-sourced events are stubs (AD-30 Rule 10). */
   isStub: boolean;
   links: Array<{ url: string; label?: string | null }>;
+  /**
+   * Story 12.1 (AD-55, AD-40) -- the registration options the extraction would store, write-free: host only, never a URL, and a masked phone
+   * (always `null` until Story 12.8), never a number. Absent on a preview finished before Story 12.1 (served as `[]`).
+   */
+  registrationOptions?: RegistrationOptionPreview[];
   schedules: Array<{ title: string | null; startDate: string | null; endDate: string | null; isMain: boolean }>;
   dedup: {
     tier: ReextractionPreviewTier;
@@ -120,6 +126,12 @@ export interface ReextractionExtracted {
   groupingReason: string | null;
   postTitle: string | null;
   childrensDataMatch: boolean;
+  /**
+   * Story 12.1 -- the registration options computed while the caption still existed, index-aligned with `events` (payload order, before
+   * `assignExtractionOrdinals` reorders). Apply writes exactly these; a preview finished before Story 12.1 has none, and Apply then writes
+   * none (it never recomputes them from a caption that is gone, and never labels one `IMAGE`).
+   */
+  registrationOptions?: RegistrationOptionDraft[][];
 }
 
 export interface ApplyReextractionEventRef {

@@ -5,6 +5,7 @@ import { insertEventWithPrimaryPost, enrichAndPromoteEvent, type DbExecutor } fr
 import type { IngestionMatchEvaluation } from './evaluate-ingestion-match.js';
 import { buildDedupDecisionLog, type DedupDecisionLog } from './build-dedup-decision-log.js';
 import { logIngestScheduleCounts } from '../events/schedule-count-log.js';
+import { insertRegistrationOptions } from '../events/registration-options.js';
 
 type EventRow = typeof events.$inferSelect;
 
@@ -70,7 +71,8 @@ export async function writeIngestionDecision(
       extractionOrdinal,
       // A stub repeat (AD-30 Rule 7, 2026-10-25) only adds to the existing event: a thin curator
       // repost must not overwrite its fields or delete its schedules.
-      { additive: match.signals.stubRepeat }
+      // Story 12.1: the new post's registration options are unioned into the event's own (a pre-deploy message has none).
+      { additive: match.signals.stubRepeat, registrationOptions: message.registrationOptions }
     );
 
     // Diagnostic only: the message's schedules vs the enriched event's schedules afterwards (a merge, so
@@ -107,6 +109,9 @@ export async function writeIngestionDecision(
     console.log(`Skipped duplicate ingestion for postId: ${message.postId}, extractionOrdinal: ${extractionOrdinal}`);
     return { inserted: false, event: null, shouldNotify: false, dedupDecisionLog: null };
   }
+
+  // Story 12.1 (AD-55): the options of a NEW event are written in the event's own transaction; an idempotent skip (above) writes none.
+  await insertRegistrationOptions(tx, insertedRow.id, message.registrationOptions);
 
   if (scheduleValues.length > 0) {
     const schedulesToInsert = scheduleValues.map((s) => ({

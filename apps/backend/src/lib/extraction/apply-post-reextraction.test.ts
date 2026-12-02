@@ -19,6 +19,8 @@ import type { ManualExtractionRequestPayload, ReextractionPreviewResult } from '
 import { applyPostReextraction, APPLY_GEOCODE_BUDGET } from './apply-post-reextraction.js';
 import { findEventsInconsistentWithEventPosts, insertEventWithPrimaryPost } from '../events/set-event-primary-post.js';
 import { resolveLocationSeam, setResolveLocationSeam } from '../ai-processor/resolve-account-and-locations.js';
+import { registrationOptions } from '@festgrid/database';
+import type { RegistrationOptionDraft } from '@festgrid/domain/events';
 
 // AD-40 (Apply) -- real-DB tests. The extraction is handed to Apply the way a finished preview job
 // stores it, so nothing here calls Gemini; geocoding is stubbed to a failure (best-effort, ignored).
@@ -130,7 +132,7 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
   async function makeJob(
     post: { id: string; postUrl: string },
     extractedEvents: unknown[],
-    overrides: { userId?: string; status?: 'SUCCEEDED' | 'FAILED'; completedAt?: Date; postStored?: boolean; withExtracted?: boolean } = {}
+    overrides: { userId?: string; status?: 'SUCCEEDED' | 'FAILED'; completedAt?: Date; postStored?: boolean; withExtracted?: boolean; registrationOptions?: RegistrationOptionDraft[][] } = {}
   ) {
     const result: ReextractionPreviewResult = {
       groupingReason: 'roundup',
@@ -142,7 +144,13 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
       extracted:
         overrides.withExtracted === false
           ? null
-          : { events: extractedEvents as never, groupingReason: 'roundup', postTitle: 'Weekend roundup', childrensDataMatch: false },
+          : {
+              events: extractedEvents as never,
+              groupingReason: 'roundup',
+              postTitle: 'Weekend roundup',
+              childrensDataMatch: false,
+              ...(overrides.registrationOptions ? { registrationOptions: overrides.registrationOptions } : {}),
+            },
     };
     const payload: ManualExtractionRequestPayload = {
       message: { postId: post.id, accountId: account.id, content: '', postUrl: post.postUrl, publishedAt: '2026-10-01T00:00:00Z' },
@@ -549,4 +557,52 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
     assert.deepStrictEqual(a.summary, b.summary);
     assert.strictEqual((await linkRows(post.id)).length, 2, 'two events, not four');
   });
+  // Story 12.1 (AD-55, AC4/AC6) -- Apply writes exactly the options the preview computed from the caption, and none when the preview has none.
+  await t.test('Story 12.1: Apply writes the stored options for new items, unions them for a reused event, and writes none for a preview without them', async () => {
+    const draft = (url: string, over: Partial<RegistrationOptionDraft> = {}): RegistrationOptionDraft => ({
+      type: 'LINK',
+      url,
+      label: null,
+      source: 'CAPTION',
+      lowConfidence: false,
+      ...over,
+    });
+    const optionsOfPost = async (postId: string) => {
+      const rows = await db
+        .select({ name: events.eventName, url: registrationOptions.url, source: registrationOptions.source, low: registrationOptions.lowConfidence, phone: registrationOptions.phoneE164 })
+        .from(eventPosts)
+        .innerJoin(events, eq(events.id, eventPosts.eventId))
+        .innerJoin(registrationOptions, eq(registrationOptions.eventId, events.id))
+        .where(eq(eventPosts.postId, postId));
+      return rows.map((r) => `${r.name}|${r.url}|${r.source}|${r.low}|${r.phone}`).sort();
+    };
+
+    const post = await makePost();
+    const reusedName = `Options Reused ${suffix}`;
+    const existing = await makeEvent(post, 0, reusedName, '2026-09-01');
+    await db.insert(registrationOptions).values({ eventId: existing.id, type: 'LINK', url: 'https://forms.gle/old', source: 'IMAGE', lowConfidence: true });
+    const newName = `Options New ${suffix}`;
+    const job = await makeJob(post, [rawEvent(reusedName, '2026-09-01'), rawEvent(newName, '2026-09-02')], {
+      registrationOptions: [
+        [draft('https://forms.gle/old'), draft('https://tally.so/added')],
+        [draft('https://typeform.com/new', { source: 'IMAGE', lowConfidence: true })],
+      ],
+    });
+    const result = await applyPostReextraction(moderator.id, job.id);
+    assert.ok('summary' in result, JSON.stringify(result));
+    assert.deepStrictEqual(await optionsOfPost(post.id), [
+      `${newName}|https://typeform.com/new|IMAGE|true|null`,
+      `${reusedName}|https://forms.gle/old|CAPTION|false|null`,
+      `${reusedName}|https://tally.so/added|CAPTION|false|null`,
+    ].sort());
+
+    // A preview finished before this story has no `registrationOptions` in `extracted`: Apply writes none (never recomputed, never IMAGE).
+    const olderPost = await makePost();
+    const olderJob = await makeJob(olderPost, [rawEvent(`Options Older ${suffix}`, '2026-09-03')]);
+    const olderResult = await applyPostReextraction(moderator.id, olderJob.id);
+    assert.ok('summary' in olderResult, JSON.stringify(olderResult));
+    assert.strictEqual((await linkRows(olderPost.id)).length, 1);
+    assert.deepStrictEqual(await optionsOfPost(olderPost.id), []);
+  });
+
 });

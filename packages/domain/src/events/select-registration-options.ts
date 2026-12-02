@@ -1,0 +1,199 @@
+import type { EventLink, RegistrationOptionSource, RegistrationOptionType } from '@festgrid/shared-types';
+import { sanitizeEventLinks } from './sanitize-event-links.js';
+import { normalizeEventLinkUrl } from './match-scoring.js';
+
+/**
+ * One registration link picked from an event's links (Story 12.1, AD-55 Rule 1). Story 12.1 only ever produces `LINK`; the phone,
+ * WhatsApp, file and contact types are later stories', and the `QR` source is the decoder's (Story 12.2). There is no phone field at all.
+ */
+export interface RegistrationOptionDraft {
+  type: Extract<RegistrationOptionType, 'LINK'>;
+  /** A sanitized http(s) URL, as stored in `events.links`. */
+  url: string;
+  label: string | null;
+  source: Extract<RegistrationOptionSource, 'CAPTION' | 'IMAGE'>;
+  /** True exactly when `source` is `IMAGE` (the value was read from a picture, AD-55 Rule 1). */
+  lowConfidence: boolean;
+}
+
+/** What a moderator preview shows of an option: the host only (never the URL) and a masked phone (always `null` until Story 12.8). */
+export interface RegistrationOptionPreview {
+  type: RegistrationOptionType;
+  label: string | null;
+  destinationHost: string | null;
+  maskedPhone: string | null;
+  source: RegistrationOptionSource;
+  lowConfidence: boolean;
+}
+
+/**
+ * Form and ticketing hosts: a link to one of them (or a subdomain) is a registration link. One place; an addition is a one-line change
+ * with a test. Starting list, reviewed by the owner at the Story 12.1 gate.
+ */
+export const REGISTRATION_LINK_HOSTS: readonly string[] = [
+  'forms.gle',
+  'forms.office.com',
+  'typeform.com',
+  'tally.so',
+  'jotform.com',
+  'eventbrite.com',
+  'eventbrite.co.id',
+  'tiket.com',
+  'loket.com',
+  'kiostix.com',
+  'goersapp.com',
+  'yesplis.com',
+  'lu.ma',
+  'meetup.com',
+  'ticketmaster.com',
+  'bookmyshow.com'
+];
+
+/** A host plus a path prefix (a host that serves more than forms is qualified by its path). */
+export const REGISTRATION_LINK_PATHS: ReadonlyArray<{ host: string; pathPrefix: string }> = [
+  { host: 'docs.google.com', pathPrefix: '/forms' }
+];
+
+/** Words in a link label that make it a registration link, English and Indonesian. Matched as whole words, case-insensitive. */
+export const REGISTRATION_LABEL_CUES: readonly string[] = [
+  'daftar',
+  'pendaftaran',
+  'registrasi',
+  'register',
+  'registration',
+  'rsvp',
+  'tiket',
+  'ticket',
+  'tickets',
+  'beli',
+  'pesan',
+  'booking',
+  'reservasi',
+  'reserve',
+  'sign up',
+  'signup',
+  'join',
+  'gabung',
+  'ikuti',
+  'form',
+  'formulir'
+];
+
+const LABEL_CUE_PATTERN = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${REGISTRATION_LABEL_CUES.map((cue) => cue.replace(/ /g, '\\s+')).join('|')})(?![\\p{L}\\p{N}])`,
+  'iu'
+);
+
+/** Hosts whose every link carries a phone number (Story 12.8 stores it as a phone option, never as a `LINK`). */
+const WHATSAPP_NUMBER_HOSTS: readonly string[] = ['wa.me', 'wa.link', 'api.whatsapp.com'];
+
+/**
+ * The host of a URL, lower-case and without a leading `www.`; `null` when the URL does not parse. Shared with the registration read
+ * (Story 12.3) so the host a person sees is computed in one place.
+ */
+export function getDestinationHost(url: string): string | null {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host.startsWith('www.') ? host.slice(4) : host;
+  } catch {
+    return null;
+  }
+}
+
+function isHostOrSubdomain(host: string, candidate: string): boolean {
+  return host === candidate || host.endsWith(`.${candidate}`);
+}
+
+function carriesPhoneNumber(host: string, pathname: string): boolean {
+  if (WHATSAPP_NUMBER_HOSTS.includes(host)) {
+    return true;
+  }
+  return host === 'whatsapp.com' && (pathname === '/send' || pathname.startsWith('/send/'));
+}
+
+function isRegistrationLink(link: EventLink, host: string, pathname: string): boolean {
+  if (REGISTRATION_LINK_HOSTS.some((candidate) => isHostOrSubdomain(host, candidate))) {
+    return true;
+  }
+  if (
+    REGISTRATION_LINK_PATHS.some(
+      (entry) =>
+        isHostOrSubdomain(host, entry.host) &&
+        (pathname === entry.pathPrefix || pathname.startsWith(`${entry.pathPrefix}/`))
+    )
+  ) {
+    return true;
+  }
+  return link.label !== undefined && LABEL_CUE_PATTERN.test(link.label);
+}
+
+/** A URL without its query string, scheme and leading `www.`, lower-case: the form a caption is searched for. */
+function toCaptionSearchForm(url: string): string {
+  return normalizeEventLinkUrl(url).replace(/^https?:\/\//, '').replace(/^www\./, '');
+}
+
+/**
+ * Picks the registration links of an event (Story 12.1, owner answer Q5 of the Epic 12 readiness, AC2). One pure rule over EVERY link of
+ * `events.links`, not only the ones in the caption: a link qualifies when its host is a form or ticketing host, or its label carries a
+ * registration cue. Links that do not qualify stay in `events.links` only.
+ *
+ * - Links go through `sanitizeEventLinks` first (idempotent), so no unvalidated URL reaches the table.
+ * - A WhatsApp link that carries a number is never a `LINK` option, even with a registration label (Story 12.8 stores a number as a phone).
+ * - The source is code's, never the model's: a URL that appears in the caption text is `CAPTION`; any other is `IMAGE` with
+ *   `lowConfidence`. `captionText` of `undefined` means "no caption available" (`IMAGE`); `''` is a real, empty caption (also `IMAGE`).
+ * - The result is deduplicated by normalized URL in source order (the first wins, a missing label is filled from a later duplicate). Duplicates
+ *   share one normalized URL, so they always share one source: `CAPTION` can never be lowered by an `IMAGE` twin.
+ */
+export function selectRegistrationOptions(
+  links: EventLink[] | undefined,
+  captionText: string | undefined
+): RegistrationOptionDraft[] {
+  const sanitized = sanitizeEventLinks(links);
+  if (!sanitized) {
+    return [];
+  }
+
+  const caption = captionText === undefined ? undefined : captionText.toLowerCase();
+  const byKey = new Map<string, RegistrationOptionDraft>();
+
+  for (const link of sanitized) {
+    const parsed = new URL(link.url);
+    const host = getDestinationHost(link.url) as string;
+    if (carriesPhoneNumber(host, parsed.pathname) || !isRegistrationLink(link, host, parsed.pathname)) {
+      continue;
+    }
+
+    const inCaption = caption !== undefined && caption.includes(toCaptionSearchForm(link.url));
+    const source = inCaption ? 'CAPTION' : 'IMAGE';
+    const key = normalizeEventLinkUrl(link.url);
+    const existing = byKey.get(key);
+
+    if (!existing) {
+      byKey.set(key, {
+        type: 'LINK',
+        url: link.url,
+        label: link.label ?? null,
+        source,
+        lowConfidence: !inCaption
+      });
+      continue;
+    }
+    if (existing.label === null && link.label !== undefined) {
+      existing.label = link.label;
+    }
+  }
+
+  return Array.from(byKey.values());
+}
+
+/** The shape a moderator preview shows of an option: host only, no URL, no phone (AD-40, Story 12.1 AC6). */
+export function toRegistrationOptionPreview(draft: RegistrationOptionDraft): RegistrationOptionPreview {
+  return {
+    type: draft.type,
+    label: draft.label,
+    destinationHost: getDestinationHost(draft.url),
+    maskedPhone: null,
+    source: draft.source,
+    lowConfidence: draft.lowConfidence
+  };
+}
