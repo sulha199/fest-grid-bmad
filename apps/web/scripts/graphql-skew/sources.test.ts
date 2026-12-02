@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -216,14 +217,19 @@ describe('runner', () => {
 
 describe('cli entry point', () => {
   it('always runs main: an unknown argument exits 2 with the message, never a silent exit 0', () => {
+    // Start the CLI with the current node and tsx's own entry: no `pnpm` (a `.cmd` shim on Windows), no shell, any cwd.
+    const webDir = join(__dirname, '..', '..');
+    const tsxCli = createRequire(join(webDir, 'package.json')).resolve('tsx/cli');
     const cli = join(__dirname, 'cli.ts');
-    let status = 0;
+    let status: unknown = 0;
     let stderr = '';
     try {
-      execFileSync('pnpm', ['exec', 'tsx', cli, '--bogus'], { encoding: 'utf8', stdio: 'pipe' });
+      execFileSync(process.execPath, [tsxCli, cli, '--bogus'], { cwd: webDir, encoding: 'utf8', stdio: 'pipe', windowsHide: true });
     } catch (error) {
-      const failure = error as { status?: number; stderr?: string };
-      status = failure.status ?? -1;
+      const failure = error as { status?: number | null; stderr?: string };
+      // A spawn failure has no numeric `status`: fail with the real error instead of a number that merely mismatches.
+      if (typeof failure.status !== 'number') throw new Error(`the CLI process could not be run: ${String(error)}`);
+      status = failure.status;
       stderr = failure.stderr ?? '';
     }
     expect(status).toBe(2);
