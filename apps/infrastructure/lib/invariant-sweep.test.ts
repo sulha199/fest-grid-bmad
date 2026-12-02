@@ -8,8 +8,9 @@ import { FestgridBackendStack } from './festgrid-backend-stack.js';
 // synthesized stack, so a new Lambda cannot be added without them applying to it.
 //
 //   - Every Lambda declares a timeout (Story 0.i3b): this file.
-//   - Every Lambda runs the one supported Node.js runtime (Node 22 leaves Lambda support on
-//     2027-05-30): this file. The literal is on purpose, so the next bump is a deliberate edit here.
+//   - Every Lambda of the stack runs the one supported Node.js runtime (Node 22 leaves Lambda support on
+//     2027-05-30), except CDK's own non-prod S3 auto-delete provider: this file. The literal is on
+//     purpose, so the next bump is a deliberate edit here.
 //   - Every queue-url env var has a matching sqs:* grant (Story 0.i3c): the
 //     "every Lambda queue-url env var has a matching SQS IAM grant" walker in
 //     festgrid-backend-stack.test.ts. It is the 0.i3c check; no secret-ARN env var exists to cover
@@ -38,8 +39,10 @@ const LAMBDA_MAX_TIMEOUT_SECONDS = 900;
 const EXPECTED_LAMBDA_RUNTIME = 'nodejs24.x';
 
 /**
- * CDK's own singleton provider (dev only, S3 auto-delete) picks its own runtime; the stack does not own it.
- * Same exemption, same prefix, as the queue-grant walker in festgrid-backend-stack.test.ts.
+ * CDK's own singleton provider (S3 auto-delete) picks its own runtime; the stack does not own it. It exists
+ * only outside prod, so the exemption is applied only there: a prod function with this prefix is still checked.
+ * Same prefix as the queue-grant walker in festgrid-backend-stack.test.ts. (Synthesized with the installed CDK
+ * it reports nodejs24.x, 2026-12-02; a CDK upgrade changes that, which is why CDK owns it.)
  */
 const CDK_MANAGED_LAMBDA_PREFIXES = ['CustomS3AutoDeleteObjectsCustomResourceProviderHandler'] as const;
 
@@ -108,7 +111,7 @@ for (const stageName of ['dev', 'prod'] as const) {
 
     const problems: string[] = [];
     for (const [logicalId, properties] of lambdas) {
-      if (CDK_MANAGED_LAMBDA_PREFIXES.some((prefix) => logicalId.startsWith(prefix))) continue;
+      if (stageName !== 'prod' && CDK_MANAGED_LAMBDA_PREFIXES.some((prefix) => logicalId.startsWith(prefix))) continue;
       if (properties.Runtime !== EXPECTED_LAMBDA_RUNTIME) {
         problems.push(
           `${logicalId}: runtime is ${JSON.stringify(properties.Runtime)}, expected "${EXPECTED_LAMBDA_RUNTIME}". Set the runtime once on sharedLambdaProps in festgrid-backend-stack.ts and do not override it per function.`,

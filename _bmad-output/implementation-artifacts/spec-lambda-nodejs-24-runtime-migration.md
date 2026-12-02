@@ -2,7 +2,7 @@
 title: 'Migrate all application Lambdas from Node.js 22 to Node.js 24'
 type: 'chore'
 created: '2026-12-02'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'a346ecf'
 review_loop_iteration: 0
 context:
@@ -90,3 +90,41 @@ CDK derives the esbuild target from the runtime when none is set, so the deploye
 **Manual checks (after the first prod deploy, region us-east-1):**
 - `aws lambda list-functions --region us-east-1 --function-version ALL --query "Functions[?Runtime=='nodejs22.x'].FunctionArn"` returns nothing from this stack.
 - Invoke the API (any GraphQL query), the Scraper's `poll-and-drain`, and the AI-processor once; in CloudWatch, search each log group for `Runtime.ImportModuleError` and `Could not load the sharp module` (expected: none) and check the AI-processor's memory-used line.
+
+## Suggested Review Order
+
+**The runtime switch**
+
+- The one constant that moves every application Lambda to Node.js 24; CDK derives the esbuild target from it.
+  [`festgrid-backend-stack.ts:265`](../../apps/infrastructure/lib/festgrid-backend-stack.ts#L265)
+
+- AI-processor memory stays 2048 MB: Node 24 peaks about 1.2 GB on synthetic fixtures, with the caveats stated.
+  [`festgrid-backend-stack.ts:512`](../../apps/infrastructure/lib/festgrid-backend-stack.ts#L512)
+
+**The guard against drift**
+
+- Expected runtime is a deliberate literal, so the next bump is an explicit edit.
+  [`invariant-sweep.test.ts:39`](../../apps/infrastructure/lib/invariant-sweep.test.ts#L39)
+
+- Walks every function in the stack; only CDK's non-prod S3 auto-delete provider is exempt.
+  [`invariant-sweep.test.ts:100`](../../apps/infrastructure/lib/invariant-sweep.test.ts#L100)
+
+**Supporting changes**
+
+- esbuild target follows the runtime so the sharp-isolation check bundles like the deploy.
+  [`lambda-sharp-isolation.test.ts:48`](../../apps/infrastructure/lib/lambda-sharp-isolation.test.ts#L48)
+
+- Types match the runtime for the infra package only; lockfile gains `@types/node` 24.
+  [`package.json:17`](../../apps/infrastructure/package.json#L17)
+
+- Stack docs name Node.js 24.
+  [`2-backend.md:11`](../../docs/infrastructure/2-backend.md#L11)
+  [`architecture-diagram.md:138`](../../docs/infrastructure/architecture-diagram.md#L138)
+
+- Measurement script header no longer claims Node 22 is the deployed runtime.
+  [`measure-ai-processor-runtime.cjs:10`](../../apps/backend/scripts/measure-ai-processor-runtime.cjs#L10)
+
+**Deferred**
+
+- The `node-version-file` workflows are on the board, not fixed here.
+  [`backlog.yaml:3488`](backlog.yaml#L3488)

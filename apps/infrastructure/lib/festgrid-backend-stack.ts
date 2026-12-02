@@ -509,12 +509,15 @@ export class FestgridBackendStack extends cdk.Stack {
     // apps/backend/scripts/measure-ai-processor-runtime.cjs and this story's Dev Notes):
     // the local-machine worst-case stage (model load + WASM-backed SSD MobileNetV1 detection
     // + sharp Gaussian blur + resize) peaked at ~903 MB RSS on a 4000x3000 fixture on Node 22.
-    // Re-measured on Node 24.23.0 (2026-12-02, same script, linux/x64): ~1163 MB worst case and
-    // ~1186 MB in the six-image stage, about 17% more. 2048 MB still gives ~1.7x headroom over
-    // that, but the fixtures are synthetic (no real faces, `faces=0`) and the script runs from
-    // source rather than the deployed bundle, so it shows the stack loads and runs on Node 24,
-    // not the memory of a real photo. Lambda bills CPU proportional to memory, which
-    // also buys this already comfortably-fast stage (~1s total, see Dev Notes) more CPU share
+    // Re-measured 2026-12-02 (same script, same linux/x64 box, 4 CPUs): Node 22.23.5 peaked at
+    // ~1002 MB and Node 24.23.0 at ~1163 MB on the two-fixture stage (about 16% more) and ~1186 MB
+    // overall in the six-image stage, so against the original ~903 MB the Node 24 peak is about
+    // 30% higher. 2048 MB still gives ~1.7x headroom over ~1186 MB, but the fixtures are synthetic
+    // (no real faces, `faces=0`) and the script runs from source on a developer box, not the
+    // deployed bundle on Lambda, so it shows the stack loads and runs on Node 24, not the memory
+    // of a real photo: check the AI-processor's CloudWatch max-memory-used after the first
+    // deploy. Stage time was about 1.0-1.5 s on both. Lambda bills CPU proportional to memory,
+    // which also buys this already comfortably-fast stage (~1s total, see Dev Notes) more CPU share
     // without materially changing cost math (a handful of seconds of extra compute at a low
     // invocation volume). architecture is X86_64: it must match whatever host builds the
     // asset's `nodeModules` (sharp's native binary is platform/arch-specific, resolved via npm
