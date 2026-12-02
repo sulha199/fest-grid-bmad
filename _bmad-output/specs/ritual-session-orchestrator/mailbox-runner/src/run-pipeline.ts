@@ -25,7 +25,7 @@ import { logPaths, EXIT_MARKER, isOurProcess, safeLabel } from "./detached.js";
 import { updateFile, writeExtract } from "./decisions-context.js";
 import { ensureMailboxDirs, markResolved, pollForAnswer, writePendingRequest, type MailboxAnswer, type PendingRequest } from "./mailbox.js";
 import { mergeStep, realGh, repoFromRemote } from "./merge.js";
-import { findReusableAnswer, retireGateQuestions, retireStale, takeUnconsumedGateAnswer } from "./stale-requests.js";
+import { answeredWhileDown, findReusableAnswer, retireGateQuestions, retireStale, takeUnconsumedGateAnswer } from "./stale-requests.js";
 import { recordKilledRun } from "./killed-run-usage.js";
 import { runPipeline, SKILL, Stop, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type StoryInfo } from "./pipeline-core.js";
 
@@ -238,13 +238,21 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
       }
       // A new process starts: whatever the earlier one left in pending/ is stale, and would be shown again as a QUESTION.
       const stale = await retireStale(a.mailbox, spec.label);
-      if (stale.length) out(`${spec.label}: ${stale.length} stale question(s) of the earlier run moved to resolved/ (${stale.map((i) => i.slice(0, 8)).join(", ")})`);
+      if (stale.length) out(`${spec.label}: ${stale.length} stale question(s) of the earlier run moved to resolved/ (${stale.map((s) => s.id.slice(0, 8)).join(", ")})`);
+      // An answer given to a question the dead child never read: tell the resumed child, and write it to the decisions file.
+      let toLaunch = spec;
+      const told = spec.resume ? answeredWhileDown(stale) : "";
+      if (told) {
+        toLaunch = { ...spec, prompt: [spec.prompt, told].filter(Boolean).join("\n\n") };
+        for (const s of stale) if (s.answer?.answers) await hooks.onAnswered(s.req, s.answer);
+        out(`${spec.label}: the owner's answer to the open question is passed to the resumed child`);
+      }
       if (spec.resume) {
         // The prompt cache lives about an hour: a resume after a longer pause writes the whole context again.
         const idleMin = await stat(lp.log).then((s) => Math.round((Date.now() - s.mtimeMs) / 60_000), () => 0);
         if (idleMin > 55) out(`NOTE ${spec.label}: resumed after ${idleMin} min idle; the prompt cache is cold and the first turn rewrites the whole context`);
       }
-      await launch(spec.label, childCommand(spec, a));
+      await launch(spec.label, childCommand(toLaunch, a));
     }
 
     const seen = new Set<string>();

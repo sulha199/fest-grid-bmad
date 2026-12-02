@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { ensureMailboxDirs, type MailboxAnswer, type PendingRequest } from "./mailbox.js";
-import { findReusableAnswer, retireGateQuestions, retireStale, sameQuestions, takeUnconsumedGateAnswer } from "./stale-requests.js";
+import { answeredWhileDown, findReusableAnswer, retireGateQuestions, retireStale, sameQuestions, takeUnconsumedGateAnswer } from "./stale-requests.js";
 
 const req = (id: string, label = "1.1/bmad-create-story", q = "Which option?", opts = ["A", "B"]): PendingRequest => ({
   requestId: id,
@@ -41,7 +41,8 @@ describe("retireStale", () => {
       await b.put("answers", "old.json", answer("old"));
       await b.put("pending", "other.json", req("other", "2.2/bmad-dev-story"));
       const moved = await retireStale(b.mailbox, "1.1/bmad-create-story");
-      assert.deepEqual(moved, ["old"]);
+      assert.deepEqual(moved.map((m) => m.id), ["old"]);
+      assert.equal(moved[0].answer?.answers?.["Which option?"], "A", "the answer written to it is returned");
       assert.deepEqual(await b.ls("pending"), ["other.json"]);
       assert.deepEqual((await b.ls("resolved")).sort(), ["old.answer.json", "old.pending.json"]);
     } finally {
@@ -108,5 +109,15 @@ describe("gate questions", () => {
     } finally {
       await b.done();
     }
+  });
+});
+
+describe("answeredWhileDown", () => {
+  it("names each answered question for the resumed child, and is empty without an answer", () => {
+    const t = answeredWhileDown([{ id: "o", req: req("o"), answer: answer("o", "B") }]);
+    assert.match(t, /answered while the session was down/);
+    assert.ok(t.includes('"Which option?" -> B'));
+    assert.equal(answeredWhileDown([{ id: "o", req: req("o") }]), "");
+    assert.equal(answeredWhileDown([{ id: "o", req: { ...req("o"), toolName: "Bash" }, answer: answer("o") }]), "");
   });
 });
