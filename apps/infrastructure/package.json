@@ -14,7 +14,7 @@
     "constructs": "^10.4.2"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^24.0.0",
     "aws-cdk": "^2.262.0",
     "esbuild": "^0.21.5",
     "tsx": "^4.16.2",

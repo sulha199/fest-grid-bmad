@@ -1050,6 +1050,12 @@ Not implemented here per this investigation's explicit scope (investigation only
   summary: The documented residual (a schedule zone different from the viewer's zone can disagree with the card's Ended badge for a few hours) is asserted by no test, and old PostHog dashboards keyed on `UPCOMING` / `ALL` values are not migrated.
   evidence: Fixtures use schedule zone equal to viewer zone; the residual itself is already tracked by BUG-261201-r71.
 
+## Deferred from: quick-dev spec-lambda-nodejs-24-runtime-migration, architect review (2026-12-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-lambda-nodejs-24-runtime-migration.md`
+  summary: Ten workflows set up Node with `node-version-file: 'package.json'`, and the root `engines` is `>=22.0.0`, so they run backend scripts (backfills, dedup review, evals) on whatever Node major is newest, not on 24 like CI and the Lambdas. Pin them to `'24'`, or bound `engines` (`>=22 <27`); raising `engines` to `>=24` is not wanted because it forces every developer off Node 22.
+  evidence: `grep -l node-version-file .github/workflows/*.yml` lists ten files (for example `dedup-review-apply.yml:232` and `:403`); `ci.yml` pins `'24'` because Node 26 breaks `apps/web` tests (FIND-261126-lxi); `.npmrc` has no `engine-strict`, so a bound would not block local installs. Found by the architect review of the Node 24 migration spec; out of that change's scope.
+
 ## Deferred from: code review of story-0-56 (2026-12-02)
 
 - source_spec: `_bmad-output/implementation-artifacts/0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api.md`

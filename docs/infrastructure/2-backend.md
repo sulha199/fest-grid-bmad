@@ -8,7 +8,7 @@ The backend is built entirely with TypeScript on a serverless architecture using
     *   **Reasoning:** Amazon API Gateway is a feature-rich, providing crucial capabilities like request validation, authentication, and, most importantly, **native throttling and rate limiting**. These features are essential for fulfilling the requirements in Section 3.8 of the PRD to protect the backend and the Gemini API from abuse. The AWS Free Tier includes 1 million API calls per month for the first 12 months.
 
 *   **Compute Layer (Business Logic, Workers):**
-    *   **Service:** **AWS Lambda** (Node.js runtime)
+    *   **Service:** **AWS Lambda** (Node.js 24 runtime)
     *   **Description:** All backend logic, from handling API requests to scraping and AI processing, will be implemented as TypeScript functions running on AWS Lambda.
     *   **Reasoning:** Lambda is the core of the serverless architecture. It's highly scalable, cost-effective (with a permanent free tier of 1 million requests per month), and eliminates server management.
 

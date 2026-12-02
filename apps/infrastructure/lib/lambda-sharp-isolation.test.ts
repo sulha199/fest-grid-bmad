@@ -43,7 +43,9 @@ async function bundleInputs(entry: string, external: string[]): Promise<string[]
     bundle: true,
     platform: 'node',
     format: 'cjs',
-    target: 'node22',
+    // Mirrors the deployed Lambda runtime: sharedLambdaProps.runtime in festgrid-backend-stack.ts
+    // (CDK derives the real bundle's esbuild target from it). Change both together.
+    target: 'node24',
     write: false,
     metafile: true,
     logLevel: 'silent',

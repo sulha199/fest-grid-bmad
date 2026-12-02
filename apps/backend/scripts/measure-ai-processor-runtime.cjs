@@ -7,9 +7,9 @@
  * never invoked by them (AC7). It exists purely to produce the measured numbers
  * this story's Dev Notes record: peak process memory and per-image detection
  * latency for the WASM-backed face-api SSD MobileNetV1 detector plus a sharp
- * Gaussian-blur + resize pass, run locally with Node 22 (the same major runtime
- * as the deployed Lambda, modulo OS/CPU architecture -- this script's own output
- * says exactly which).
+ * Gaussian-blur + resize pass, run locally with the deployed Lambda's Node major
+ * (24 since Dec 2026; first measured on Node 22), modulo OS/CPU architecture --
+ * this script's own output says exactly which Node and platform it ran on.
  *
  * Fixtures: this story generates its own synthetic JPEG fixtures in-process
  * (see makeFixture below) rather than using a real photograph, because no real
