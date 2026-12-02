@@ -3484,3 +3484,10 @@ items:
      ref: [apps/web/src/features/events/navigation-hook.ts, implementation-artifacts/11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date.md],
      touches: [web:system],
      note: "Pre-existing, found by the owner's review of PR #293 (not caused by Story 11.22). The navigation hook builds its condition from q, types and categories only, so ?temporal= is ignored; Story 11.22 only added the timezone variable to its request. Pass temporalFilter and the zone to the condition builder, and add a test that previous/next stay inside the selected window."}
+  FIND-261202-k0p:
+    {type: finding, status: backlog, created: 2026-12-02,
+     impact: internal, effort: s,
+     title: "GraphQL skew check: inline gql documents unchecked; --head-ref default base",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:system],
+     note: "Deferred from: code review of story-0-56 (2026-12-02). 2 findings."}

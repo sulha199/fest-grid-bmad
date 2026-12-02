@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-01T09:05:05Z
+last_updated: 2026-12-02T00:25:54Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -374,7 +374,7 @@ development_status:
   0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps: done
   # Added 2026-12-01 by bmad-epic-readiness-check for Epic 12 (Gate 3, G3-1): web/API schema-skew check in CI.
   # Epic 12 stories do not wait for it (the report gives the split per story).
-  0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api: backlog
+  0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api: done
   # Added 2026-12-01 by bmad-epic-readiness-check for Epic 12 (Gate 3, G3-2): prerequisite of 12.10.
   0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit: backlog
   epic-0-retrospective: optional
