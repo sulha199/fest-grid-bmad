@@ -1049,3 +1049,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date.md`
   summary: The documented residual (a schedule zone different from the viewer's zone can disagree with the card's Ended badge for a few hours) is asserted by no test, and old PostHog dashboards keyed on `UPCOMING` / `ALL` values are not migrated.
   evidence: Fixtures use schedule zone equal to viewer zone; the residual itself is already tracked by BUG-261201-r71.
+
+## Deferred from: code review of story-0-56 (2026-12-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api.md`
+  summary: Four inline `gql` documents in `unprocessed-payloads-hooks.ts` are read by neither the skew check nor codegen, so a skew in them is not caught.
+  evidence: AC 1 and `codegen.ts` both scope to `apps/web/src/**/*.graphql`; `grep gql` finds the inline documents at lines 17, 49, 58 and 64. Pre-existing, outside this story's AC.
+- source_spec: `_bmad-output/implementation-artifacts/0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api.md`
+  summary: `run.ts --head-ref X` without `--base-ref` compares against `HEAD^1` of the checked-out commit, not `X^1`.
+  evidence: `parseArgs` defaults `baseRef` to `HEAD^1` independently of `headRef`. Manual runs only; the CI step passes neither flag.

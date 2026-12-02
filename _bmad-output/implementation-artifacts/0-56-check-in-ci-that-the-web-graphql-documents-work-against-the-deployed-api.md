@@ -8,7 +8,7 @@ baseline_commit: a37181371fdd56d94ac19caeaa7285866ef5a710
 
 - Epic: 0
 - Story ID: 0.56
-- Status: review
+- Status: done
 
 <!-- Prerequisite created by finding G3-1 of epic-readiness/epic-12-readiness.md (Gate 3, tooling gap). Runs before Story 12.1 (owner answer Q1, 2026-12-01). Owner answered Q-a and Q-b on 2026-12-01 (both Option A), approved the AC 4 rewording and Design Decisions 3 to 5 (Option A), and added the merge-commit rule; all recorded below. Pre-Coding Approval Gate: still PENDING (the owner has not approved the gate itself). The dev agent must not start until it is approved. Nothing in this story merges, touches production, AWS or a secret. -->
 
@@ -321,3 +321,12 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-01.
 - 2026-12-01: story created by `bmad-create-story` (status ready-for-dev; Pre-Coding Approval Gate PENDING).
 - 2026-12-01: story revised on the owner's relayed answer (request `gate-0.56-1`, "change requested"): Q-a and Q-b recorded (Option A each); AC 4 reworded in the story and in `epics.md`; merge-commit rule added (Task 1.4, Tasks 4.1 to 4.3, Testing Requirements, V3b) with its scope stated (only with `--require-merge-commit`, so V3 still passes); wrong claim that Task 1.3 catches a non-merge `HEAD` corrected; Design Decisions 3 to 5 recorded as Option A; header, gate and Completion Status updated. Gate still PENDING. No other scope change; no code written.
 - 2026-12-01: implemented by `bmad-dev-story` (status review): GraphQL skew checker in `apps/web/scripts/graphql-skew/`, `check:graphql-skew` script and `tsx` devDependency, `fetch-depth: 2` and one pull-request-only step in the `ci` job, wiring test, docs paragraph; 43 new Vitest tests; V1 to V5 recorded.
+
+### Review Findings
+
+Code review 2026-12-02 (range a371813..6ec65bd; Blind Hunter, Edge Case Hunter, Acceptance Auditor all returned). No AC is violated. 0 decision-needed, 2 patch, 2 defer, 21 dismissed.
+
+- [x] [Review][Patch] A `.graphql` set that is empty on either side passes silently (renamed `apps/backend/src/schema` or `apps/web/src`, or a ref lacking them): fail with a message naming the dir and ref, so the check can never "pass" while checking nothing [apps/web/scripts/graphql-skew/sources.ts:46-62]
+- [x] [Review][Patch] `git ls-tree` without `-z` quotes non-ASCII paths (`core.quotePath`), so such a file fails `endsWith('.graphql')` and is skipped unvalidated: use `-z` and split on NUL [apps/web/scripts/graphql-skew/sources.ts:55-60]
+- [x] [Review][Defer] `unprocessed-payloads-hooks.ts` holds four inline `gql` documents that neither this check nor codegen reads (AC 1 names `apps/web/src/**/*.graphql`) [apps/web/src/app/[locale]/moderator/tools/unprocessed-payloads-hooks.ts:17] — deferred, pre-existing
+- [x] [Review][Defer] `--head-ref` without `--base-ref` keeps the base at `HEAD^1` of the checked-out commit, not of the named head (manual runs only; CI never passes `--head-ref`) [apps/web/scripts/graphql-skew/run.ts:25] — deferred, manual-run foot-gun

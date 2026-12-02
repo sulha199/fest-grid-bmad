@@ -87,6 +87,22 @@ describe('source reader', () => {
     expect(() => readGitRef(root, 'no-such-ref', locations)).toThrow(/"no-such-ref"/);
   });
 
+  it('fails when a side holds no .graphql file, in a ref and in the working tree (never a pass over nothing)', () => {
+    const root = newRepo();
+    expect(() => readGitRef(root, 'HEAD', { schemaDir: 'schema', documentDir: 'moved-docs' })).toThrow(/No \.graphql file under moved-docs in HEAD/);
+    expect(() => readGitRef(root, 'HEAD', { schemaDir: 'moved-schema', documentDir: 'docs' })).toThrow(/No \.graphql file under moved-schema/);
+    mkdirSync(join(root, 'docs/empty'));
+    expect(() => readWorkingTree(root, { schemaDir: 'schema', documentDir: 'docs/empty' })).toThrow(/No \.graphql file under docs\/empty in the working tree/);
+  });
+
+  it('reads a document whose path has non-ASCII characters (ls-tree -z, no quoted path)', () => {
+    const root = newRepo();
+    write(root, 'docs/événements.graphql', 'query Fete { events { id } }');
+    commit(root, 'accented path');
+    const files = readGitRef(root, 'HEAD', locations).documentFiles.map((file) => file.path);
+    expect(files).toContain('docs/événements.graphql');
+  });
+
   it('runs only local git reads: no fetch, pull or clone appears in the reader', () => {
     const text = readFileSync(join(__dirname, 'sources.ts'), 'utf8');
     const gitCalls = [...text.matchAll(/git\(root, \[\s*'([a-z-]+)'/g)].map((m) => m[1]);

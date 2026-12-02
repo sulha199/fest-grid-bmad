@@ -32,12 +32,19 @@ function walkGraphql(root: string, dir: string, out: string[]): void {
   }
 }
 
+/** A side with no `.graphql` file would validate clean: a renamed directory must fail, never pass. */
+function requireFiles(files: SourceFile[], dir: string, where: string): SourceFile[] {
+  if (files.length === 0) throw new Error(`No .graphql file under ${dir} in ${where}: the check would validate nothing. Was the directory moved or renamed?`);
+  return files;
+}
+
 /** The pull request's merged result: the files of the working tree. */
 export function readWorkingTree(root: string, locations: SourceLocations = DEFAULT_LOCATIONS): SourceSet {
   const read = (dir: string): SourceFile[] => {
     const paths: string[] = [];
     walkGraphql(root, dir, paths);
-    return paths.map((path) => ({ path, text: readFileSync(join(root, path), 'utf8') })).sort(byPath);
+    const files = paths.map((path) => ({ path, text: readFileSync(join(root, path), 'utf8') })).sort(byPath);
+    return requireFiles(files, dir, 'the working tree');
   };
   return { schemaFiles: read(locations.schemaDir), documentFiles: read(locations.documentDir) };
 }
@@ -53,11 +60,16 @@ export function readGitRef(root: string, ref: string, locations: SourceLocations
     );
   }
   const read = (dir: string): SourceFile[] =>
-    git(root, ['ls-tree', '-r', '--name-only', ref, '--', dir])
-      .split('\n')
-      .filter((path) => path.endsWith('.graphql'))
-      .map((path) => ({ path, text: git(root, ['show', `${ref}:${path}`]) }))
-      .sort(byPath);
+    requireFiles(
+      // -z: paths are NUL-separated and never quoted, so a non-ASCII path is not skipped.
+      git(root, ['ls-tree', '-r', '-z', '--name-only', ref, '--', dir])
+        .split('\0')
+        .filter((path) => path.endsWith('.graphql'))
+        .map((path) => ({ path, text: git(root, ['show', `${ref}:${path}`]) }))
+        .sort(byPath),
+      dir,
+      ref,
+    );
   return { schemaFiles: read(locations.schemaDir), documentFiles: read(locations.documentDir) };
 }
 
