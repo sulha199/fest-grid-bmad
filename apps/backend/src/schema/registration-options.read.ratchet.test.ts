@@ -6,18 +6,22 @@ import { createSchema } from 'graphql-yoga';
 import { GraphQLObjectType, getNamedType, isObjectType, type GraphQLNamedType } from 'graphql';
 import { resolvers } from './resolvers.js';
 
-// Story 12.3 (AC 5, AD-55 Rule 4) -- registration options never reach meta tags, share payloads or analytics, and nothing but the one
-// future reader (Story 12.5) may mention the field in the web or UI sources. A source-scan ratchet, like `codegen-consistency.test.ts`.
+// Story 12.3 (AC 5, AD-55 Rule 4) -- registration options never reach meta tags, share payloads or analytics, and nothing but the listed
+// readers (Stories 12.1a and 12.5, each added in its own pull request) may mention the field in the web or UI sources, `.graphql` documents
+// included. A source-scan ratchet, like `codegen-consistency.test.ts`.
 
 const repoRoot = path.resolve(process.cwd(), '../..');
 const SCANNED_ROOTS = ['apps/web/src', 'packages/ui/src', 'packages/analytics/src'];
 const SKIPPED_DIRS = new Set(['generated', 'node_modules', '.next', 'dist', 'coverage']);
 const MENTION = /registrationOptions|RegistrationOptionDescriptor|RegistrationOptions/;
-const CONCERN_PATH = /(metadata|opengraph|og-image|share|analytics|posthog|seo|json-ld|sitemap)/i;
+// Never allowed, even when listed: metadata, share and analytics files, and the cached event read.
+const CONCERN_PATH = /(metadata|opengraph|og-image|share|analytics|posthog|seo|json-ld|sitemap|get-event-by-slug-cached)/i;
 
 /**
- * Files that may mention the field. EMPTY in Story 12.3: Story 12.5 adds its one reader here, in its own pull request, with a reason and
- * the story. A file of a metadata, share or analytics concern is never allowed, even when listed.
+ * Files (`.ts`, `.tsx` and `.graphql`) that may mention the field. EMPTY in Story 12.3. Owner decision, 2026-12-02: two readers may be
+ * listed, each added in its own pull request with a reason and the story: Story 12.1a's moderator preview document
+ * (`moderation/reextract.graphql`, which selects the preview field of the same name) and Story 12.5's reader. A file of a metadata, share
+ * or analytics concern and the cached event read are never allowed, even when listed.
  */
 export const ALLOWED_READERS: ReadonlyArray<{ file: string; reason: string; story: string }> = [];
 
@@ -44,8 +48,12 @@ function collectSources(dir: string, out: Record<string, string>) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       collectSources(full, out);
-    } else if (/\.(tsx?|jsx?|mjs|cjs|graphql|gql)$/.test(entry.name) && !isTestFile(path.relative(repoRoot, full))) {
-      out[path.relative(repoRoot, full)] = fs.readFileSync(full, 'utf8');
+    } else {
+      // Forward slashes on every platform, so the allow-list and the root prefix match on Windows too.
+      const key = path.relative(repoRoot, full).split(path.sep).join('/');
+      if (/\.(tsx?|jsx?|mjs|cjs|graphql|gql)$/.test(entry.name) && !isTestFile(key)) {
+        out[key] = fs.readFileSync(full, 'utf8');
+      }
     }
   }
 }
@@ -73,19 +81,21 @@ test('registration options are excluded from the web, UI and analytics sources',
     assert.ok(Object.keys(sources).length > 50, `scanned ${Object.keys(sources).length} files`);
   });
 
-  await t.test('no web, UI or analytics source mentions the field or the descriptor type (allow-list is empty)', () => {
+  await t.test('no web, UI or analytics source, .graphql documents included, mentions the field or the descriptor type (allow-list is empty in this story)', () => {
     assert.deepStrictEqual(ALLOWED_READERS, []);
     assert.deepStrictEqual(findMentions(sources, ALLOWED_READERS), []);
   });
 
-  await t.test('get-event-by-slug-cached.ts and every .graphql under apps/web/src do not mention the field', () => {
+  await t.test('the cached event read is scanned and does not mention the field', () => {
     const cached = Object.entries(sources).filter(([file]) => file.endsWith('get-event-by-slug-cached.ts'));
     assert.ok(cached.length >= 1);
-    for (const [file, source] of Object.entries(sources)) {
-      if (file.endsWith('get-event-by-slug-cached.ts') || /\.(graphql|gql)$/.test(file)) {
-        assert.ok(!MENTION.test(source), file);
-      }
+    for (const [file, source] of cached) {
+      assert.ok(!MENTION.test(source), file);
     }
+  });
+
+  await t.test('.graphql documents are scanned too', () => {
+    assert.ok(Object.keys(sources).some((file) => /\.(graphql|gql)$/.test(file)));
   });
 
   await t.test('no Event, EventConnection or preview type has a field of the descriptor type; only Query.registrationOptions returns it', () => {
@@ -120,6 +130,23 @@ test('the detector (self-test)', async (t) => {
   await t.test('lets an allow-listed reader mention it', () => {
     const files = { 'apps/web/src/features/events/bar.tsx': 'registrationOptions' };
     assert.deepStrictEqual(findMentions(files, [{ file: 'apps/web/src/features/events/bar.tsx' }]), []);
+  });
+
+  await t.test('lets an allow-listed .graphql reader mention it, and flags one that is not listed', () => {
+    const file = 'apps/web/src/graphql/moderation/reextract.graphql';
+    const files = { [file]: 'query { reextractionPreview { event { registrationOptions { type } } } }' };
+    assert.deepStrictEqual(findMentions(files, [{ file }]), []);
+    assert.deepStrictEqual(findMentions(files, []), [file]);
+  });
+
+  await t.test('flags the cached event read even when it is allow-listed', () => {
+    const file = 'apps/web/src/lib/events/get-event-by-slug-cached.ts';
+    assert.deepStrictEqual(findMentions({ [file]: 'registrationOptions' }, [{ file }]), [file]);
+  });
+
+  await t.test('a .graphql file of a metadata, share or analytics concern is flagged even when listed', () => {
+    const file = 'apps/web/src/graphql/share/payload.graphql';
+    assert.deepStrictEqual(findMentions({ [file]: 'registrationOptions' }, [{ file }]), [file]);
   });
 
   await t.test('flags a metadata, share or analytics file even when it is allow-listed', () => {

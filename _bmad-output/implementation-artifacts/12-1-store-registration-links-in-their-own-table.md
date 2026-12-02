@@ -8,7 +8,7 @@ baseline_commit: 649025a5699ee6492629636e4806dd22852259cc
 
 - Epic: 12
 - Story ID: 12.1
-- Status: review
+- Status: done
 
 <!-- Created 2026-12-02 by bmad-create-story in an orchestrated batch (p-12-1: 12.1 then 12.3, one pull request). Decisions from the batch file `mailbox/context/12.1_bmad-create-story.md` are applied. Four more questions were put to the owner at creation and answered the same day (section "Owner answers at creation"). The Pre-Coding Approval Gate is NOT delegated: it stays PENDING until the owner types the approval in the orchestrating session. The dev agent must not start until it is approved. Nothing in this story merges, touches production, AWS, a secret or Gemini. -->
 
@@ -309,7 +309,7 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. B
 
 ## Completion Status
 
-Status: review (pull request open; follow-up of the PR review applied 2026-12-02, see Change Log). Gate approved by the owner 2026-12-02. Context analysis completed on 2026-12-02: the epic and readiness findings, AD-55/56/8/30/40/7, the PRD sections, the area rules, and the code this story changes were read. Four creation questions and one correction were answered by the owner the same day (above). The Pre-Coding Approval Gate was approved by the owner on 2026-12-02.
+Status: done (pull request #303 merged 2026-12-02 as 2e2e6db; follow-up of the PR review applied, see Change Log). Gate approved by the owner 2026-12-02. Context analysis completed on 2026-12-02: the epic and readiness findings, AD-55/56/8/30/40/7, the PRD sections, the area rules, and the code this story changes were read. Four creation questions and one correction were answered by the owner the same day (above). The Pre-Coding Approval Gate was approved by the owner on 2026-12-02.
 
 ## Dev Agent Record
 

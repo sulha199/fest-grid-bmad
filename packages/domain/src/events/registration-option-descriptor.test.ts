@@ -113,6 +113,27 @@ test('toSafeRegistrationLabel', async (t) => {
     assert.strictEqual(toSafeRegistrationLabel('Versi 2.5'), 'Versi 2.5');
   });
 
+  await t.test('gives null for a number split by any separator class (dashes of any width, dots, pipe, zero-width space, keycap emoji)', () => {
+    const cases = [
+      'WA 0812\u20133456\u20137890', // en dash
+      'WA 0812\u20143456\u20147890', // em dash
+      'WA 0812\u20113456\u20117890', // non-breaking hyphen
+      'WA 0812\u00b73456\u00b77890', // middle dot
+      'WA 0812|3456|7890',
+      'WA 0812\u200b3456\u200b7890', // zero-width space
+      'WA 0\ufe0f\u20e38\ufe0f\u20e31\ufe0f\u20e32\ufe0f\u20e33\ufe0f\u20e34\ufe0f\u20e35\ufe0f\u20e3', // keycap digits
+      'WA 0812-3456-7890' // ASCII hyphen still works
+    ];
+    for (const label of cases) {
+      assert.strictEqual(toSafeRegistrationLabel(label), null, JSON.stringify(label));
+    }
+  });
+
+  await t.test('keeps a short price or a numbered round, whatever the separators', () => {
+    assert.strictEqual(toSafeRegistrationLabel('Rp 75.000'), 'Rp 75.000');
+    assert.strictEqual(toSafeRegistrationLabel('Daftar Gelombang 2'), 'Daftar Gelombang 2');
+  });
+
   await t.test('gives null for a run of six or more digits, separators ignored', () => {
     assert.strictEqual(toSafeRegistrationLabel('Hubungi 0800 1234 5678'), null);
     assert.strictEqual(toSafeRegistrationLabel('(0800)-123-456'), null);

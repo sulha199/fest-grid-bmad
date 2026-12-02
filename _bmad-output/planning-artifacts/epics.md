@@ -6834,6 +6834,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** a re-extract preview whose event has registration options, **then** `moderation/reextract.graphql` selects `registrationOptions` and the preview UI lists each option with its type, label, destination host, masked phone (never a full number) and low-confidence mark; an event with none shows nothing extra.
 *   **And** the preview shows no full URL beyond what the moderator-only `ReextractionPreviewLink` type already carries, and no phone number.
 *   **And** the UI follows the project's UI rules and has a case in the axe, keyboard and screen-reader suites (Gate 2, in `bmad-create-story`).
+*   **And** this story adds `moderation/reextract.graphql` (its preview document) to `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts` with a reason and the story, in its own pull request (owner decision, 2026-12-02, Story 12.3 PR review; Story 12.3 leaves the list empty).
 
 **Depends on:** Story 12.1 merged and deployed (its `deploy-infrastructure` job green).
 

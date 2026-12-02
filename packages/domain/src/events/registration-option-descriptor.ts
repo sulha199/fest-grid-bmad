@@ -33,7 +33,9 @@ const E164_PATTERN = /^\+[1-9]\d{7,14}$/;
 const URL_LIKE_PATTERN = /https?:\/\/|www\.|[\p{L}\p{N}-]+\.[a-z]{2,}/iu;
 // Any decimal digit of any script (fullwidth digits become ASCII under NFKC; Arabic-Indic and others stay), so a number cannot hide in them.
 const LONG_DIGIT_RUN_PATTERN = /\p{Nd}{6,}/u;
-const DIGIT_SEPARATORS = /[\s.\-()+/,_*:]/g;
+// Every separator class, not a fixed list: whitespace, punctuation (dashes of any width, middle dot, ...), symbols (`|`, `+`), marks (keycap and
+// variation selectors) and format characters (zero-width space), so digits split by any of them still count as one run.
+const DIGIT_SEPARATORS = /[\s\p{P}\p{S}\p{M}\p{Cf}]/gu;
 
 /**
  * The public id of an option: `ro_` plus the lower-case row uuid. The uuid is random, so the id discloses nothing about the option.

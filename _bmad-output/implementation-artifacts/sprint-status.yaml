@@ -2598,7 +2598,7 @@ development_status:
   11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date: done
   epic-11-retrospective: optional
   epic-12: in-progress
-  12-1-store-registration-links-in-their-own-table: review
+  12-1-store-registration-links-in-their-own-table: done
   # Added 2026-12-01 (owner answer to the Epic 12 readiness report): the web half of 12.1.
   12-1a-show-registration-options-in-the-moderator-re-extract-preview: backlog
   # Added 2026-12-02 (owner answer at Story 12.1 creation): the local backfill of options for existing events.
