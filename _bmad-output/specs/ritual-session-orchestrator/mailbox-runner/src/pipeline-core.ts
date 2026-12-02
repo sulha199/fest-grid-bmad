@@ -414,8 +414,13 @@ export function sameTree(a: Snapshot, b: Snapshot): boolean {
   return a.head === b.head && a.diff === b.diff && a.dirty.length === b.dirty.length && a.dirty.every((p) => b.dirty.includes(p));
 }
 
+/**
+ * HEAD moved, a path became dirty, or the content of the tree changed. The content hash matters after a resume: the
+ * dead run's partial edits are already dirty when the step starts, so a resumed child that only finishes editing
+ * those files adds no new path (seen 2026-12-02: a review was wrongly nudged with "you changed nothing").
+ */
 function changed(a: Snapshot, b: Snapshot): boolean {
-  return a.head !== b.head || b.dirty.some((p) => !a.dirty.includes(p));
+  return a.head !== b.head || b.dirty.some((p) => !a.dirty.includes(p)) || (a.diff !== undefined && b.diff !== undefined && a.diff !== b.diff);
 }
 
 function stopped(reason: string, finished: string[], deps: Deps): Outcome {

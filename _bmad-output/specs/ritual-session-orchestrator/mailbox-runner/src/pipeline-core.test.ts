@@ -283,6 +283,15 @@ describe("it stops, and does not guess", () => {
     assert.equal(b.w.specs.length, 2);
   });
 
+  it("an edit of a file that was already dirty counts as a change: no 'changed nothing' resume", async () => {
+    const { w, deps } = world();
+    w.skipEffects = () => true; // no status change either, so the run stops on the status, not on 'nothing changed'
+    w.onChild = async () => w.editInPlace();
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(w.specs.length, 1, "the child was not resumed with the 'you changed nothing' nudge");
+    assert.match(out.reason!, /after create of Story 1.1 .* the status is backlog/);
+  });
+
   it("when tests fail after dev, naming the fix attempt", async () => {
     const { w, deps } = world({ "1.1": "ready-for-dev" }, { decisions: DECISIONS.replace("- Use A.", "- Pre-Coding Approval Gate: approved.") });
     w.childResult = (s) => (s.step === "dev" ? { exitCode: 0, fixAttempted: true } : { exitCode: 0 });
