@@ -18,10 +18,11 @@ const MENTION = /registrationOptions|RegistrationOptionDescriptor|RegistrationOp
 const CONCERN_PATH = /(metadata|opengraph|og-image|share|analytics|posthog|seo|json-ld|sitemap|get-event-by-slug-cached)/i;
 
 /**
- * Files (`.ts`, `.tsx` and `.graphql`) that may mention the field. EMPTY in Story 12.3. Owner decision, 2026-12-02: two readers may be
- * listed, each added in its own pull request with a reason and the story: Story 12.1a's moderator preview document
- * (`moderation/reextract.graphql`, which selects the preview field of the same name) and Story 12.5's reader. A file of a metadata, share
- * or analytics concern and the cached event read are never allowed, even when listed.
+ * Files (`.ts`, `.tsx` and `.graphql`) that may mention the field. EMPTY in Story 12.3. Owner decision, 2026-12-02: a "reader" is every
+ * file the story owns, document and components alike, so a story that reads the field lists several entries (Story 12.1a: the
+ * `moderation/reextract.graphql` document and the preview component(s); Story 12.5: its document and the action bar, side card and modal
+ * footer components). Each entry has a reason and the story, and is added in that story's own pull request, written when the story is
+ * created. A file of a metadata, share or analytics concern and the cached event read are never allowed, even when listed.
  */
 export const ALLOWED_READERS: ReadonlyArray<{ file: string; reason: string; story: string }> = [];
 

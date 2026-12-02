@@ -6834,7 +6834,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** a re-extract preview whose event has registration options, **then** `moderation/reextract.graphql` selects `registrationOptions` and the preview UI lists each option with its type, label, destination host, masked phone (never a full number) and low-confidence mark; an event with none shows nothing extra.
 *   **And** the preview shows no full URL beyond what the moderator-only `ReextractionPreviewLink` type already carries, and no phone number.
 *   **And** the UI follows the project's UI rules and has a case in the axe, keyboard and screen-reader suites (Gate 2, in `bmad-create-story`).
-*   **And** this story adds `moderation/reextract.graphql` (its preview document) to `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts` with a reason and the story, in its own pull request (owner decision, 2026-12-02, Story 12.3 PR review; Story 12.3 leaves the list empty).
+*   **And** this story adds **every file it owns that mentions the field** to `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts`, each with a reason and the story, in its own pull request: the `moderation/reextract.graphql` document and the preview component(s) that show the options (owner decision, 2026-12-02: a "reader" is every file of the story, not one file; Story 12.3 leaves the list empty). List the files when the story is created.
 
 **Depends on:** Story 12.1 merged and deployed (its `deploy-infrastructure` job green).
 
@@ -6928,6 +6928,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** the event detail, **then** below `lg` a bottom action bar, at `lg` and up a sticky side card, and in the `@modal` route a sticky modal footer (D11), on the `z-overlay-sticky` tier (AD-33); one primary call to action, up to three icons and a kebab, chosen by the handoff's state table (first match wins); the call-to-action label per event type with fallback "Register" (D8); Share in the bar and the header's heart, calendar and share moved to it (D10).
 *   **And** every action links through `/go/` (12.4) and shows its destination host (trust line); an option read from an image shows the low-confidence mark with a link to the original post.
 *   **And** tokens only, lucide icons, EN + ID copy; the flow follows `EXPERIENCE.md` "Planned: Event Registration and Call to Action"; prototypes are translated, not copied.
+*   **And** this story adds **every file it owns that mentions `registrationOptions` or the descriptor type** to `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts` (its `.graphql` document and the action bar, side card and modal footer components), each with a reason and the story, in its own pull request; metadata, share and analytics files and the cached event read stay banned even when listed (owner decision, 2026-12-02). List the files when the story is created.
 
 **Depends on:** Stories 12.3, 12.4; UX.
 
