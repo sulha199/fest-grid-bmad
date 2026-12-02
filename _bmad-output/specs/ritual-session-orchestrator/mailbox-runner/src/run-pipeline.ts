@@ -14,7 +14,7 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -25,6 +25,8 @@ import { logPaths, EXIT_MARKER, isAlive, safeLabel } from "./detached.js";
 import { updateFile, writeExtract } from "./decisions-context.js";
 import { ensureMailboxDirs, markResolved, pollForAnswer, writePendingRequest, type MailboxAnswer, type PendingRequest } from "./mailbox.js";
 import { mergeStep, realGh, repoFromRemote } from "./merge.js";
+import { findReusableAnswer, retireGateQuestions, retireStale, takeUnconsumedGateAnswer } from "./stale-requests.js";
+import { recordKilledRun } from "./killed-run-usage.js";
 import { runPipeline, SKILL, Stop, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type StoryInfo } from "./pipeline-core.js";
 
 const exec = promisify(execFile);
@@ -39,6 +41,25 @@ function baselineFile(flag: string | undefined, root: string): string | undefine
   return existsSync(dflt) ? dflt : undefined;
 }
 
+/**
+ * The preset every ritual runs with unless --config says otherwise. Without it the active `ritual-config.json`
+ * applies, which sends dev to Cline/Gemini (not usable in the cloud). Pass `--config ritual-config.json` for that.
+ */
+export const DEFAULT_CONFIG = "all-claude-medium";
+
+/**
+ * One line per Claude step whose model cannot run in "auto" permission mode (haiku): the SDK then falls back to
+ * "default" and every Bash command of that child is relayed to the owner, so the batch stalls (seen 2026-12-02).
+ */
+export function permissionModeWarnings(configOf: (skill: string) => { runtime?: string; model?: string } | undefined): string[] {
+  return Object.values(SKILL).flatMap((skill) => {
+    const c = configOf(skill);
+    return c?.runtime === "claude" && /haiku/i.test(c.model ?? "")
+      ? [`WARNING: ${skill} runs on ${c.model}, which does not support the "auto" permission mode: every command of its child would be relayed to the owner. Use a sonnet or opus preset (all-claude-medium)`]
+      : [];
+  });
+}
+
 export function parseArgs(argv: string[]) {
   const get = (f: string) => {
     const i = argv.indexOf(f);
@@ -49,7 +70,7 @@ export function parseArgs(argv: string[]) {
   const cwd = get("--cwd");
   if (!batch || !stories?.length || !cwd) {
     throw new Error(
-      "Required: --batch <name> --stories a,b --cwd <repo-root> [--mailbox <dir>] [--config <preset>] [--decisions <file>] " +
+      "Required: --batch <name> --stories a,b --cwd <repo-root> [--mailbox <dir>] [--config <preset>, default " + DEFAULT_CONFIG + "] [--decisions <file>] " +
         '[--implementation-artifacts <dir>] [--test-command "<cmd>"] [--check-timeout-ms N] [--resume] [--push] [--merge] [--no-setup]',
     );
   }
@@ -59,7 +80,7 @@ export function parseArgs(argv: string[]) {
     stories,
     cwd: root,
     mailbox: path.resolve(get("--mailbox") ?? path.join(SRC_DIR, "..", "..", "mailbox")),
-    config: get("--config"),
+    config: get("--config") ?? DEFAULT_CONFIG,
     decisions: get("--decisions") ? path.resolve(root, get("--decisions")!) : undefined,
     artifacts: path.resolve(root, get("--implementation-artifacts") ?? "_bmad-output/implementation-artifacts"),
     // Baseline of failures on a clean master (test-baseline.ts); only new failures count. With one, turbo must
@@ -126,7 +147,8 @@ export async function contentHash(cwd: string, dirty: string[]): Promise<string>
   return h.update(String(dirty.length)).digest("hex");
 }
 
-export function makeDeps(a: Args): Deps {
+/** `overrides.launch` replaces the detached child launch (tests only). */
+export function makeDeps(a: Args, overrides: { launch?: (label: string, childArgs: string[]) => Promise<void> } = {}): Deps {
   const stateFile = path.join(a.mailbox, "pipeline", `${safeLabel(a.batch)}.json`);
   const dirs = { pending: path.join(a.mailbox, "pending"), resolved: path.join(a.mailbox, "resolved") };
   const out = (line: string) => console.log(line);
@@ -144,22 +166,27 @@ export function makeDeps(a: Args): Deps {
   };
 
   /** Starts a detached child under `label`; it keeps running whatever happens to this process. */
-  const launch = async (label: string, childArgs: string[]) => {
+  const launch = overrides.launch ?? (async (label: string, childArgs: string[]) => {
     const r = await exec(process.execPath, [TSX_CLI, path.join("src", "launch-detached.ts"), "--mailbox", a.mailbox, "--label", label, "--", process.execPath, ...childArgs], {
       cwd: path.join(SRC_DIR, ".."),
     }).catch((e) => ({ stdout: "", stderr: String(e.stderr ?? e) }));
     if (r.stderr && /already running/.test(r.stderr)) out(`${label}: attached to the running child`);
     else if (r.stderr) throw new Error(`launch failed for ${label}: ${r.stderr.trim().slice(0, 300)}`);
-  };
+  });
 
   /** A delegate's answer, written whole in one rename so the child never reads half of it. */
-  const writeDelegateAnswer = async (req: PendingRequest, answers: Record<string, string>, source: string) => {
+  const writeAnswer = async (req: PendingRequest, body: MailboxAnswer) => {
     const file = path.join(a.mailbox, "answers", `${req.requestId}.json`);
-    const body: MailboxAnswer = { requestId: req.requestId, answers, answeredAt: new Date().toISOString(), answeredBy: "delegate: decider", source };
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(`${file}.tmp`, JSON.stringify(body, null, 2), "utf-8");
     await rename(`${file}.tmp`, file);
   };
+  const writeDelegateAnswer = (req: PendingRequest, answers: Record<string, string>, source: string) =>
+    writeAnswer(req, { requestId: req.requestId, answers, answeredAt: new Date().toISOString(), answeredBy: "delegate: decider", source });
+
+  /** True when git tracks the file: a decider's source must be in the repo, not in the gitignored mailbox. */
+  const isTracked = (rel: string) =>
+    exec("git", ["ls-files", "--error-unmatch", "--", rel], { cwd: a.cwd }).then(() => true, () => false);
 
   /** Runs the one-shot decider child to its end and applies the script's own rules to what it says. */
   let deciderSeq = 0;
@@ -167,7 +194,7 @@ export function makeDeps(a: Args): Deps {
     const cfg = getSkillConfig("bmad-code-review"); // the decider runs at the review's model tier
     if (!cfg || cfg.runtime !== "claude") return { kind: "escalate", reason: "the decider needs a claude config for bmad-code-review" };
     const label = `${r.story}/decider-${r.kind}-${Date.now().toString(36)}-${++deciderSeq}`;
-    const extract = a.decisions ? await writeExtract({ source: a.decisions, mailbox: a.mailbox, label, storyId: r.story }) : undefined;
+    const extract = a.decisions ? await writeExtract({ source: a.decisions, mailbox: a.mailbox, label, storyId: r.story, sourceName: path.relative(a.cwd, a.decisions).split(path.sep).join("/") }) : undefined;
     await launch(label, [
       TSX_CLI, path.join("src", "run-ritual.ts"),
       "--prompt", deciderPrompt(r), "--label", label, "--mailbox", a.mailbox, "--cwd", a.cwd,
@@ -180,7 +207,7 @@ export function makeDeps(a: Args): Deps {
       const m = EXIT_MARKER.exec(text.trimEnd().split(/\r?\n/).pop() ?? "");
       if (m) {
         if (m[1] !== "0") return { kind: "escalate", reason: `the decider exited ${m[1]}${findUsageLimit(text) ? `: ${findUsageLimit(text)}` : ""}` };
-        return resolveDecision(parseDecisionLine(text.split("[run-ritual] final result:").pop() ?? ""), r, a.cwd);
+        return resolveDecision(parseDecisionLine(text.split("[run-ritual] final result:").pop() ?? ""), r, a.cwd, isTracked);
       }
       const pid = Number.parseInt(await readFile(lp.pid, "utf-8").catch(() => ""), 10);
       if (Number.isFinite(pid) && !isAlive(pid)) return { kind: "escalate", reason: "the decider process died" };
@@ -204,6 +231,19 @@ export function makeDeps(a: Args): Deps {
     // --resume after a worker restart: attach to a live child, or take a finished one's result.
     const attach = spec.resume && !spec.prompt;
     if (!(attach && (await alive())) && !(attach && (await finishedLog()))) {
+      // A restart kills the pipeline and its child together, so nobody saw the child die: a resume over a log with no exit line
+      // is the first and only chance to take the dead run's tokens from its transcript (it printed no `result`).
+      if (spec.resume && existsSync(lp.log) && !(await finishedLog()) && (await recordKilledRun(a.mailbox, spec.label))) {
+        out(`${spec.label}: the killed run's tokens were recorded from its transcript`);
+      }
+      // A new process starts: whatever the earlier one left in pending/ is stale, and would be shown again as a QUESTION.
+      const stale = await retireStale(a.mailbox, spec.label);
+      if (stale.length) out(`${spec.label}: ${stale.length} stale question(s) of the earlier run moved to resolved/ (${stale.map((i) => i.slice(0, 8)).join(", ")})`);
+      if (spec.resume) {
+        // The prompt cache lives about an hour: a resume after a longer pause writes the whole context again.
+        const idleMin = await stat(lp.log).then((s) => Math.round((Date.now() - s.mtimeMs) / 60_000), () => 0);
+        if (idleMin > 55) out(`NOTE ${spec.label}: resumed after ${idleMin} min idle; the prompt cache is cold and the first turn rewrites the whole context`);
+      }
       await launch(spec.label, childCommand(spec, a));
     }
 
@@ -216,6 +256,18 @@ export function makeDeps(a: Args): Deps {
         seen.add(req.requestId);
         hooks.onPending(req);
         const q = (req.questions?.[0]?.question ?? `${req.toolName} ${JSON.stringify(req.rawInput).slice(0, 120)}`).replace(/\s+/g, " ").slice(0, 200);
+        const reuse = await findReusableAnswer(a.mailbox, req);
+        if (reuse) {
+          await writeAnswer(req, {
+            ...reuse.answer,
+            requestId: req.requestId,
+            answeredAt: new Date().toISOString(),
+            source: reuse.answer.source ?? `reused: the same question of ${spec.label} was answered as request ${reuse.id}`,
+          });
+          await markResolved(a.mailbox, reuse.id);
+          out(`REUSED ${req.requestId} [${spec.label}]: ${q} -> the answer already given to request ${reuse.id} (${reuse.answer.answeredBy ?? "owner"})`);
+          continue;
+        }
         let note = "";
         if (hooks.decide && req.toolName === "AskUserQuestion") {
           const d = await hooks.decide(req);
@@ -256,18 +308,32 @@ export function makeDeps(a: Args): Deps {
       }
       if (!(await alive())) {
         // killed without an exit line (worker restart): take it as a failure, --resume continues it.
+        // Its tokens would be lost (no result line), so they are taken from its transcript.
+        if (await recordKilledRun(a.mailbox, spec.label)) out(`${spec.label}: the killed run's tokens were recorded from its transcript`);
         return { exitCode: 143 };
       }
       await sleep(a.pollMs);
     }
   };
 
+  const gateAnswerOf = (ans: MailboxAnswer, question: string | undefined): GateAnswer => {
+    const raw = (question !== undefined ? ans.answers?.[question] : undefined) ?? Object.values(ans.answers ?? {})[0];
+    const text = (Array.isArray(raw) ? raw.join(", ") : raw ?? "").trim();
+    const by = ans.answeredBy ?? "the owner";
+    if (/^approve$/i.test(text)) return { kind: "approve", by };
+    if (/^stop$/i.test(text) || !text) return { kind: "stop" };
+    return { kind: "change", text, by };
+  };
+
   let gateSeq = 0;
   const askGate = async (story: string, info: StoryInfo, note?: string): Promise<GateAnswer> => {
     await ensureMailboxDirs(a.mailbox);
-    // a gate question left over from an earlier run of this story would only confuse the relay
-    for (const f of await readdir(dirs.pending).catch(() => [] as string[])) {
-      if (f.startsWith(`gate-${safeLabel(story)}-`)) await rm(path.join(dirs.pending, f), { force: true });
+    // An answer written to an earlier gate question that the dead pipeline never read still counts; the other old ones are retired.
+    const left = await takeUnconsumedGateAnswer(a.mailbox, safeLabel(story));
+    await retireGateQuestions(a.mailbox, safeLabel(story));
+    if (left) {
+      out(`REUSED ${left.id} [${story}/gate]: the owner's answer to the gate question of the earlier run`);
+      return gateAnswerOf(left.answer, undefined);
     }
     const requestId = `gate-${safeLabel(story)}-${Date.now()}-${++gateSeq}`;
     const file = info.storyFile ? path.relative(a.cwd, path.join(a.artifacts, info.storyFile)) : "(no story file)";
@@ -296,12 +362,7 @@ export function makeDeps(a: Args): Deps {
     out(`QUESTION ${requestId} [${story}/gate]: ${question} (any other text = a change request for the create session)`);
     const ans: MailboxAnswer = await pollForAnswer(a.mailbox, requestId, { pollIntervalMs: a.pollMs });
     await markResolved(a.mailbox, requestId);
-    const raw = ans.answers?.[question] ?? Object.values(ans.answers ?? {})[0];
-    const text = (Array.isArray(raw) ? raw.join(", ") : raw ?? "").trim();
-    const by = ans.answeredBy ?? "the owner";
-    if (/^approve$/i.test(text)) return { kind: "approve", by };
-    if (/^stop$/i.test(text) || !text) return { kind: "stop" };
-    return { kind: "change", text, by };
+    return gateAnswerOf(ans, question);
   };
 
   const runCheck = async (kind: "test" | "lint" | "build") => {
@@ -351,14 +412,23 @@ export function makeDeps(a: Args): Deps {
         const err = e as { stderr?: string; stdout?: string; message: string };
         throw new Stop(`${a.setup} failed: ${(err.stderr || err.stdout || err.message).trim().split("\n").slice(-3).join(" ").slice(0, 300)}`);
       }
-      return `${a.setup} done`;
+      // apps/infrastructure bundles apps/backend with esbuild, which needs these two packages built (dist/): without them
+      // 30+ infrastructure tests fail with 'Could not resolve "@festgrid/database"' on a fresh checkout, a failure no story caused.
+      try {
+        await exec("pnpm", ["--filter", "@festgrid/database", "--filter", "@festgrid/graphql-select", "build"], { cwd: a.cwd, maxBuffer: 64 * 1024 * 1024 });
+      } catch (e) {
+        const err = e as { stderr?: string; stdout?: string; message: string };
+        throw new Stop(`building packages/database and packages/graphql-select failed: ${(err.stderr || err.stdout || err.message).trim().split("\n").slice(-3).join(" ").slice(0, 300)}`);
+      }
+      return `${a.setup} done, database and graphql-select built`;
     },
     runCheck,
     decisions: a.decisions
       ? {
+          file: path.relative(a.cwd, a.decisions).startsWith("..") ? undefined : path.relative(a.cwd, a.decisions).split(path.sep).join("/"),
           read: () => readFile(a.decisions!, "utf-8"),
           update: (fn) => updateFile(a.decisions!, fn),
-          makeExtract: (story, label) => writeExtract({ source: a.decisions!, mailbox: a.mailbox, label, storyId: story }),
+          makeExtract: (story, label) => writeExtract({ source: a.decisions!, mailbox: a.mailbox, label, storyId: story, sourceName: path.relative(a.cwd, a.decisions!).split(path.sep).join("/") }),
         }
       : undefined,
     loadState: async () => readFile(stateFile, "utf-8").then((t) => JSON.parse(t) as PipelineState, () => undefined),
@@ -376,6 +446,7 @@ async function main() {
   await ensureMailboxDirs(a.mailbox);
   console.log(`[run-pipeline] batch=${a.batch} branch=${branch} stories=${a.stories.join(",")} resume=${a.resume} push=${a.push}`);
   const deps = makeDeps(a);
+  for (const w of permissionModeWarnings((s) => getSkillConfig(s))) console.log(w);
   const outcome = await runPipeline({ batch: a.batch, stories: a.stories, resume: a.resume, push: a.push || a.merge }, deps);
   process.exitCode = outcome.ok ? 0 : 1;
   if (!outcome.ok || !a.merge) return;

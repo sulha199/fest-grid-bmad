@@ -14,14 +14,22 @@
  */
 
 import { open, readFile, stat, writeFile } from "node:fs/promises";
+import { uptime } from "node:os";
 import { EXIT_MARKER, isAlive, logPaths, splitComplete } from "./detached.js";
 
 /** What the pipeline log says that is worth a turn. Child output never appears in it. */
-export const PIPELINE_SIGNAL = /^(QUESTION|DELEGATED|STEP|CHECK|ANSWERS|STOP|DONE|HOLD|MERGE|DEPLOY)\b|^\s+Story \S|^\[exit code /;
+export const PIPELINE_SIGNAL = /^(QUESTION|DELEGATED|STEP|CHECK|ANSWERS|STOP|DONE|HOLD|MERGE|DEPLOY|WARNING)\b|^\s+Story \S|^\[exit code /;
 
 export interface WaitResult {
   lines: string[];
   reason: "signal" | "timeout" | "exit" | "gone";
+  /** For "gone": the likely cause, when it can be told. */
+  cause?: string;
+}
+
+/** The pid file is older than the last boot of the machine: the process died with a container restart, not by itself. */
+export function diedWithRestart(pidFileMtimeMs: number, nowMs = Date.now(), uptimeS = uptime()): boolean {
+  return pidFileMtimeMs < nowMs - uptimeS * 1000;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -87,7 +95,10 @@ export async function waitForSignal(opts: {
     if (Number.isFinite(pid) && !isAlive(pid)) {
       await pull();
       await save();
-      return { lines: matched, reason: exited || matched.length ? (exited ? "exit" : "signal") : "gone" };
+      if (exited || matched.length) return { lines: matched, reason: exited ? "exit" : "signal" };
+      const born = await stat(paths.pid).then((s) => s.mtimeMs, () => undefined);
+      const cause = born !== undefined && diedWithRestart(born) ? "the machine restarted after the process started (container restart); run it again with --resume" : "the process ended with no exit line (killed or crashed); see its log";
+      return { lines: matched, reason: "gone", cause };
     }
     if (Date.now() >= deadline) {
       await save();
@@ -114,6 +125,7 @@ async function main() {
     fromStart: argv.includes("--from-start"),
   });
   for (const l of r.lines) console.log(l);
+  if (r.cause) console.log(`[wait-for-signal] cause: ${r.cause}`);
   console.log(`[wait-for-signal] ${r.reason}`);
   process.exitCode = r.reason === "gone" ? 4 : 0;
 }

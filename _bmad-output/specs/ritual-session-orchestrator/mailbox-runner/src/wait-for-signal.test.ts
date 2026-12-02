@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { logPaths } from "./detached.js";
-import { PIPELINE_SIGNAL, waitForSignal } from "./wait-for-signal.js";
+import { PIPELINE_SIGNAL, diedWithRestart, waitForSignal } from "./wait-for-signal.js";
 
 async function setup() {
   const mailbox = await mkdtemp(path.join(tmpdir(), "wfs-"));
@@ -17,7 +17,7 @@ const fast = { pollMs: 10, settleMs: 10 };
 
 describe("PIPELINE_SIGNAL", () => {
   it("matches the lines the pipeline prints and nothing else", () => {
-    for (const l of ["QUESTION q1 [1.1/x]: ?", "STEP Story 1.1: dev done", "STOP: tests fail", "DONE: 1 stories", "HOLD: migrations", "MERGE: enabled", "DEPLOY db-migrate: success", "[exit code 0]", "  Story 1.1, 2026-12-01, owner: Q -> A"]) {
+    for (const l of ["QUESTION q1 [1.1/x]: ?", "STEP Story 1.1: dev done", "WARNING: bmad-dev-story runs on haiku", "STOP: tests fail", "DONE: 1 stories", "HOLD: migrations", "MERGE: enabled", "DEPLOY db-migrate: success", "[exit code 0]", "  Story 1.1, 2026-12-01, owner: Q -> A"]) {
       assert.ok(PIPELINE_SIGNAL.test(l), l);
     }
     for (const l of ["[run-ritual] usage", "some child output", "STEPS"]) assert.ok(!PIPELINE_SIGNAL.test(l), l);
@@ -80,6 +80,7 @@ describe("waitForSignal", () => {
       await writeFile(s.p.pid, String(2 ** 22 - 3), "utf-8");
       const r = await waitForSignal({ mailbox: s.mailbox, label: "pipeline/b", maxWaitMs: 2000, ...fast });
       assert.equal(r.reason, "gone");
+      assert.match(r.cause ?? "", /ended with no exit line|restarted/);
     } finally {
       await s.done();
     }
@@ -93,5 +94,12 @@ describe("waitForSignal", () => {
     } finally {
       await s.done();
     }
+  });
+});
+
+describe("diedWithRestart", () => {
+  it("is true when the pid file is older than the last boot", () => {
+    assert.equal(diedWithRestart(1_000, 100_000, 50), true); // boot at 50_000, pid file at 1_000
+    assert.equal(diedWithRestart(60_000, 100_000, 50), false);
   });
 });

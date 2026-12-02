@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
-import { childCommand, contentHash, findUsageLimit, makeDeps, parseArgs, parsePorcelainZ } from "./run-pipeline.js";
+import { DEFAULT_CONFIG, childCommand, contentHash, findUsageLimit, makeDeps, parseArgs, parsePorcelainZ, permissionModeWarnings } from "./run-pipeline.js";
 
 const git = (cwd: string, ...a: string[]) => execFileSync("git", a, { cwd, encoding: "utf-8" });
 
@@ -46,6 +46,24 @@ describe("parsers", () => {
     const a = parseArgs(["--batch", "x", "--stories", "1.1, 1.2", "--cwd", "/r", "--resume", "--push"]);
     assert.deepEqual([a.stories, a.resume, a.push, a.merge], [["1.1", "1.2"], true, true, false]);
     assert.equal(parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--merge"]).merge, true);
+  });
+});
+
+describe("the default preset and the auto-mode warning", () => {
+  it("runs every ritual with all-claude-medium unless --config says otherwise", () => {
+    assert.equal(DEFAULT_CONFIG, "all-claude-medium");
+    assert.equal(parseArgs(["--batch", "x", "--stories", "1", "--cwd", "/r"]).config, "all-claude-medium");
+    assert.equal(parseArgs(["--batch", "x", "--stories", "1", "--cwd", "/r", "--config", "ritual-config.json"]).config, "ritual-config.json");
+  });
+  it("the shipped all-claude-medium preset has no model that lacks auto mode", async () => {
+    const { readFileSync } = await import("node:fs");
+    const cfg = JSON.parse(readFileSync(new URL("../config-presets/all-claude-medium.json", import.meta.url), "utf-8")) as Record<string, { runtime?: string; model?: string }>;
+    assert.deepEqual(permissionModeWarnings((s) => cfg[s]), []);
+  });
+  it("warns for a haiku step, and not for sonnet, opus or a Cline step", () => {
+    const w = permissionModeWarnings((s) => (s === "bmad-dev-story" ? { runtime: "claude", model: "claude-haiku-4-5" } : s === "bmad-code-review" ? { runtime: "cline", model: "haiku" } : { runtime: "claude", model: "claude-sonnet-5-5" }));
+    assert.equal(w.length, 1);
+    assert.match(w[0], /^WARNING: bmad-dev-story runs on claude-haiku-4-5.*auto/);
   });
 });
 
@@ -285,6 +303,212 @@ describe("watching a child through its log and the mailbox", () => {
       assert.deepEqual(await ask("Approve"), { kind: "approve", by: "the owner" });
       assert.deepEqual(await ask("Stop"), { kind: "stop" });
       assert.deepEqual(await ask("make AC 3 smaller"), { kind: "change", text: "make AC 3 smaller", by: "the owner" });
+    } finally {
+      await r.done();
+    }
+  });
+});
+
+describe("after a restart: stale questions, reused answers, cold cache, killed runs", () => {
+  const LABEL = "1.1/bmad-create-story";
+  const q = (id: string, label = LABEL): PendingRequest => ({
+    requestId: id,
+    childLabel: label,
+    toolName: "AskUserQuestion",
+    questions: [{ question: "Which way?", header: "W", multiSelect: false, options: [{ label: "A", description: "" }, { label: "B", description: "" }] }],
+    rawInput: {},
+    createdAt: "2026-12-01T00:00:00Z",
+  });
+  const put = (dir: string, name: string, v: unknown) => writeFile(dir + path.sep + name, typeof v === "string" ? v : JSON.stringify(v), "utf-8");
+  const FINISHED = "[run-ritual] final result:\ndone\n\n[exit code 0]\n";
+  const hooks = { onPending: () => undefined, onAnswered: async () => undefined };
+  const noop = { onPending: () => undefined, onAnswered: async () => undefined };
+  const spec = (over: object) => ({ story: "1.1", step: "create" as const, skill: "bmad-create-story", label: LABEL, resume: true, ...over });
+
+  async function dirs(root: string) {
+    const d = { logs: path.join(root, "mailbox", "logs"), pending: path.join(root, "mailbox", "pending"), answers: path.join(root, "mailbox", "answers"), resolved: path.join(root, "mailbox", "resolved") };
+    for (const x of Object.values(d)) await mkdir(x, { recursive: true });
+    return d;
+  }
+  async function captured<T>(fn: () => Promise<T>): Promise<{ value: T; lines: string[] }> {
+    const lines: string[] = [];
+    const orig = console.log;
+    console.log = (...x: unknown[]) => void lines.push(x.join(" "));
+    try {
+      return { value: await fn(), lines };
+    } finally {
+      console.log = orig;
+    }
+  }
+  const withLaunch = (r: Awaited<ReturnType<typeof repo>>, launch: (label: string, args: string[]) => Promise<void>) =>
+    makeDeps(parseArgs(["--batch", "t", "--stories", "1.1", "--cwd", r.root, "--mailbox", r.mailbox, "--poll-ms", "20"]), { launch });
+
+  it("answers a repeated question from the answer already given, with no QUESTION line", async () => {
+    const r = await repo();
+    try {
+      const d = await dirs(r.root);
+      await put(d.logs, "1.1_bmad-create-story.log", FINISHED);
+      await put(d.resolved, "old.pending.json", q("old"));
+      await put(d.resolved, "old.answer.json", { requestId: "old", answers: { "Which way?": "B" }, answeredAt: "2026-12-01T01:00:00Z", answeredBy: "owner" });
+      await put(d.pending, "new.json", q("new"));
+      const { value, lines } = await captured(() => r.deps.runChild(spec({}), hooks));
+      assert.equal(value.exitCode, 0);
+      const written = JSON.parse(await readFile(path.join(d.answers, "new.json"), "utf-8")) as MailboxAnswer;
+      assert.deepEqual([written.requestId, written.answers, written.answeredBy], ["new", { "Which way?": "B" }, "owner"]);
+      assert.match(written.source ?? "", /answered as request old/);
+      assert.ok(lines.some((l) => l.startsWith("REUSED new")), lines.join("\n"));
+      assert.ok(!lines.some((l) => l.startsWith("QUESTION")));
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("still asks a question nobody answered before", async () => {
+    const r = await repo();
+    try {
+      const d = await dirs(r.root);
+      await put(d.logs, "1.1_bmad-create-story.log", FINISHED);
+      await put(d.pending, "new.json", q("new"));
+      const { lines } = await captured(() => r.deps.runChild(spec({}), hooks));
+      assert.ok(lines.some((l) => l.startsWith("QUESTION new")));
+      assert.deepEqual(await readdir(d.answers), []);
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("retires the dead run's pending questions before a new process starts, and says the cache is cold after a long idle", async () => {
+    const r = await repo();
+    try {
+      const d = await dirs(r.root);
+      const log = path.join(d.logs, "1.1_bmad-create-story.log");
+      await put(d.logs, "1.1_bmad-create-story.log", "old run\n");
+      const old = new Date(Date.now() - 2 * 3600_000);
+      await utimes(log, old, old);
+      await put(d.pending, "dead1.json", q("dead1"));
+      await put(d.pending, "other.json", q("other", "2.2/bmad-dev-story"));
+      let launched = 0;
+      const deps = withLaunch(r, async () => {
+        launched++;
+        assert.deepEqual(await readdir(d.pending), ["other.json"], "the stale question is gone before the launch");
+        await put(d.logs, "1.1_bmad-create-story.log", FINISHED);
+      });
+      const { value, lines } = await captured(() => deps.runChild(spec({ prompt: "continue" }), noop));
+      assert.equal(value.exitCode, 0);
+      assert.equal(launched, 1);
+      assert.deepEqual((await readdir(d.resolved)).sort(), ["dead1.pending.json"]);
+      assert.ok(lines.some((l) => /1 stale question/.test(l)));
+      assert.ok(lines.some((l) => /^NOTE 1\.1\/bmad-create-story: resumed after 1[12]\d min idle; the prompt cache is cold/.test(l)), lines.join("\n"));
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("no cold-cache note for a fresh start or a short pause", async () => {
+    const r = await repo();
+    try {
+      const d = await dirs(r.root);
+      await put(d.logs, "1.1_bmad-create-story.log", "recent\n");
+      const deps = withLaunch(r, async () => put(d.logs, "1.1_bmad-create-story.log", FINISHED));
+      const { lines } = await captured(() => deps.runChild(spec({ prompt: "continue" }), noop));
+      assert.ok(!lines.some((l) => l.startsWith("NOTE")));
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("a child killed without an exit line is a failure, and its tokens come from its transcript", async () => {
+    const r = await repo();
+    const prev = process.env.CLAUDE_CONFIG_DIR;
+    try {
+      const d = await dirs(r.root);
+      const cfg = path.join(r.root, "claude-config");
+      process.env.CLAUDE_CONFIG_DIR = cfg;
+      await mkdir(path.join(cfg, "projects", "p"), { recursive: true });
+      await mkdir(path.join(r.mailbox, "sessions"), { recursive: true });
+      await put(path.join(r.mailbox, "sessions"), "1.1_bmad-create-story.json", { sessionId: "sess-9" });
+      await put(
+        path.join(cfg, "projects", "p"),
+        "sess-9.jsonl",
+        JSON.stringify({ type: "assistant", message: { id: "m1", model: "claude-x", usage: { input_tokens: 2, cache_creation_input_tokens: 50, cache_read_input_tokens: 0, output_tokens: 4 } } }),
+      );
+      const deps = withLaunch(r, async () => {
+        await put(d.logs, "1.1_bmad-create-story.log", "started\n");
+        await put(d.logs, "1.1_bmad-create-story.pid", String(2 ** 22 - 3)); // a pid nobody has
+      });
+      const { value, lines } = await captured(() => deps.runChild(spec({ resume: false }), noop));
+      assert.equal(value.exitCode, 143);
+      const rec = JSON.parse((await readFile(path.join(r.mailbox, "usage.jsonl"), "utf-8")).trim());
+      assert.equal(rec.sessionId, "sess-9");
+      assert.equal(rec.modelUsage["claude-x"].cacheCreationInputTokens, 50);
+      assert.ok(lines.some((l) => /killed run's tokens were recorded/.test(l)));
+    } finally {
+      if (prev === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = prev;
+      await r.done();
+    }
+  });
+
+  it("a resume over a log with no exit line records the dead run's tokens (pipeline and child died together)", async () => {
+    const r = await repo();
+    const prev = process.env.CLAUDE_CONFIG_DIR;
+    try {
+      const d = await dirs(r.root);
+      const cfg = path.join(r.root, "claude-config");
+      process.env.CLAUDE_CONFIG_DIR = cfg;
+      await mkdir(path.join(cfg, "projects", "p"), { recursive: true });
+      await mkdir(path.join(r.mailbox, "sessions"), { recursive: true });
+      await put(path.join(r.mailbox, "sessions"), "1.1_bmad-create-story.json", { sessionId: "sess-7" });
+      await put(path.join(cfg, "projects", "p"), "sess-7.jsonl", JSON.stringify({ type: "assistant", message: { id: "m1", model: "claude-x", usage: { input_tokens: 1, cache_creation_input_tokens: 70, cache_read_input_tokens: 0, output_tokens: 2 } } }));
+      await put(d.logs, "1.1_bmad-create-story.log", "started, then the machine restarted\n");
+      const deps = withLaunch(r, async () => put(d.logs, "1.1_bmad-create-story.log", FINISHED));
+      const { lines } = await captured(() => deps.runChild(spec({ prompt: "continue" }), noop));
+      const rec = JSON.parse((await readFile(path.join(r.mailbox, "usage.jsonl"), "utf-8")).trim());
+      assert.equal(rec.sessionId, "sess-7");
+      assert.equal(rec.modelUsage["claude-x"].cacheCreationInputTokens, 70);
+      assert.ok(lines.some((l) => /killed run's tokens were recorded/.test(l)));
+    } finally {
+      if (prev === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = prev;
+      await r.done();
+    }
+  });
+
+  it("takes the owner's unread answer to an old gate question instead of asking again", async () => {
+    const r = await repo();
+    try {
+      const d = await dirs(r.root);
+      const id = "gate-1.1-100-1";
+      await put(d.pending, `${id}.json`, { ...q(id, "1.1/gate"), questions: [{ question: "Gate?", header: "Gate", multiSelect: false, options: [{ label: "Approve", description: "" }] }] });
+      await put(d.answers, `${id}.json`, { requestId: id, answers: { "Gate?": "Approve" }, answeredAt: "", answeredBy: "the owner" });
+      const { value, lines } = await captured(() => r.deps.askGate("1.1", { status: "ready-for-dev", title: "First thing" }));
+      assert.deepEqual(value, { kind: "approve", by: "the owner" });
+      assert.ok(lines.some((l) => l.startsWith(`REUSED ${id}`)));
+      assert.ok(!lines.some((l) => l.startsWith("QUESTION")));
+      assert.deepEqual(await readdir(d.pending), [], "no new gate question was written");
+      assert.deepEqual((await readdir(d.resolved)).sort(), [`${id}.answer.json`, `${id}.pending.json`]);
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("moves an unanswered old gate question to resolved/ and asks one new question", async () => {
+    const r = await repo();
+    try {
+      const d = await dirs(r.root);
+      await put(d.pending, "gate-1.1-100-1.json", q("gate-1.1-100-1", "1.1/gate"));
+      const p = r.deps.askGate("1.1", { status: "ready-for-dev", title: "First thing" });
+      let fresh: string | undefined;
+      for (let i = 0; i < 100 && !fresh; i++) {
+        fresh = (await readdir(d.pending)).find((f) => f.startsWith("gate-1.1-") && f !== "gate-1.1-100-1.json");
+        if (!fresh) await new Promise((x) => setTimeout(x, 20));
+      }
+      assert.ok(fresh, "a new gate question appears");
+      assert.deepEqual((await readdir(d.pending)).filter((f) => f.startsWith("gate-")), [fresh], "the old one is gone from pending/");
+      assert.ok((await readdir(d.resolved)).includes("gate-1.1-100-1.pending.json"));
+      const id = fresh!.replace(/\.json$/, "");
+      await put(d.answers, fresh!, { requestId: id, answers: { x: "Stop" }, answeredAt: "" });
+      assert.deepEqual(await p, { kind: "stop" });
     } finally {
       await r.done();
     }
