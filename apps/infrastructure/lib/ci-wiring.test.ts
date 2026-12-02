@@ -92,6 +92,28 @@ test('CI wiring (backlog IDs): the Backlog IDs job runs check 17 with full histo
   }
 });
 
+// Story 0.56: the web/API skew check. Depth 2 gives the merge commit's two parents; the step runs on a pull
+// request only (the condition sits on the step, never on the job, so the job names and the push run stay as
+// they are) and passes --require-merge-commit so that dropping the rule is a red test, not a silent change.
+test('CI wiring (Story 0.56): the ci job runs the GraphQL skew check on pull requests with depth 2 and the merge-commit rule', () => {
+  const ci = jobBlock('ci');
+  const checkout = ci.match(/- name: Checkout Repository\n\s+uses: actions\/checkout@v4\n((?: {8,}[^\n]*\n?)*)/);
+  assert.ok(checkout, 'the ci job has a checkout step');
+  assert.match(checkout[1], /^ {10}fetch-depth: 2$/m, 'the ci checkout needs fetch-depth: 2 so HEAD^1 and HEAD^2 exist');
+
+  const step = ci.match(/^ {6}- name: [^\n]*\n(?: {8}[^\n]*\n?)*?^ {8}run: pnpm --filter web run check:graphql-skew[^\n]*$/m);
+  assert.ok(step, 'the ci job must run `pnpm --filter web run check:graphql-skew`');
+  assert.match(step[0], /^ {8}if: github\.event_name == 'pull_request'$/m, 'the step runs on pull requests only');
+  assert.match(step[0], /--require-merge-commit/, 'the step must pass --require-merge-commit');
+
+  assert.doesNotMatch(ci, /^ {4}if:/m, 'the condition belongs on the step, not on the ci job');
+  assert.match(ci, /^ {4}name: Continuous Integration$/m);
+  for (const jobId of ['db-migrate', 'deploy-infrastructure']) {
+    const needs = needsOf(jobId);
+    assert.ok(needs.includes('ci') && needs.includes('e2e'), `job "${jobId}" must still need ci and e2e`);
+  }
+});
+
 test('CI wiring (Story 0.i3z): a red check stops the database migration and the AWS deploy', () => {
   for (const jobId of ['db-migrate', 'deploy-infrastructure']) {
     const needs = needsOf(jobId);

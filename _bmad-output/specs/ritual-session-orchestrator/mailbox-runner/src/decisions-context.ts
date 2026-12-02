@@ -66,14 +66,15 @@ export function selectSections(parsed: Parsed, storyId: string): Section[] {
   return [...batch, ...own, ...alsoSections];
 }
 
-export function buildExtract(md: string, storyId: string): string {
+export function buildExtract(md: string, storyId: string, sourceName?: string): string {
   const parsed = parseDecisions(md);
   const title = parsed.preamble.find((l) => l.startsWith("# "))?.slice(2) ?? "decisions";
   const head =
     `# Decisions for Story ${storyId} (extract of: ${title})\n\n` +
     `Disposable copy made for this child. A story section wins over a batch section. ` +
     `A conflict with a permanent document (project rules, epics, architecture, story file) is asked, not resolved. ` +
-    `Sections of other stories appear only where this story's section says "Also read".\n\n`;
+    `Sections of other stories appear only where this story's section says "Also read".\n\n` +
+    (sourceName ? `Tracked source (cite this file, never this extract, which is not in git): ${sourceName}\n\n` : "");
   return head + render(selectSections(parsed, storyId));
 }
 
@@ -82,11 +83,13 @@ export async function writeExtract(opts: {
   mailbox: string;
   label: string;
   storyId: string;
+  /** Repo-relative path of `source`, named in the extract so a citation points at the tracked file. */
+  sourceName?: string;
 }): Promise<string> {
   const md = await readFile(opts.source, "utf-8");
   const out = path.join(opts.mailbox, "context", `${safeLabel(opts.label)}.md`);
   await mkdir(path.dirname(out), { recursive: true });
-  await writeFile(out, buildExtract(md, opts.storyId), "utf-8");
+  await writeFile(out, buildExtract(md, opts.storyId, opts.sourceName), "utf-8");
   return path.resolve(out);
 }
 
@@ -111,6 +114,16 @@ export function gateGranted(md: string, storyId: string): boolean {
   const batch = parsed.sections.filter((s) => storyIdOfHeading(s.heading) === undefined);
   const line = lastGateLine(own) ?? lastGateLine(batch);
   return line !== undefined && /^(approved|delegated)\b/i.test(line.trim());
+}
+
+/**
+ * False when the decisions file says the gate is not delegated ("The Pre-Coding Approval Gate is NOT
+ * delegated ..."), in a batch section or in this story's: the decider is then never called for it.
+ */
+export function gateDelegable(md: string, storyId: string): boolean {
+  const parsed = parseDecisions(md);
+  const sections = parsed.sections.filter((s) => { const id = storyIdOfHeading(s.heading); return id === undefined || id === storyId; });
+  return !sections.some((s) => s.lines.some((l) => /Pre-Coding Approval Gate[^\n]*\bNOT\s+delegated/i.test(l)));
 }
 
 // ---- write-back -------------------------------------------------------------

@@ -283,6 +283,36 @@ describe("it stops, and does not guess", () => {
     assert.equal(b.w.specs.length, 2);
   });
 
+  it("an edit of a file that was already dirty counts as a change: no 'changed nothing' resume", async () => {
+    const { w, deps } = world();
+    w.skipEffects = () => true; // no status change either, so the run stops on the status, not on 'nothing changed'
+    w.onChild = async () => w.editInPlace();
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(w.specs.length, 1, "the child was not resumed with the 'you changed nothing' nudge");
+    assert.match(out.reason!, /after create of Story 1.1 .* the status is backlog/);
+  });
+
+  it("a resumed step commits the files the dead run had already dirtied, and counts them as its change", async () => {
+    // run 1: the child edits story-1.1.md and the machine dies (exit 143) before the step finishes
+    const first = world({ "1.1": "ready-for-dev" }, { decisions: DECISIONS.replace("- Use A.", "- Pre-Coding Approval Gate: approved.") });
+    first.w.childResult = () => ({ exitCode: 143 });
+    first.w.onChild = async () => void first.w.dirty.add("partial-edit.md");
+    const stopped = await runPipeline(OPTS, first.deps);
+    assert.match(stopped.reason!, /exited 143/);
+    assert.deepEqual(first.w.saved!.current?.dirtyBefore, ["unrelated.txt"], "the dirty list of the first start is kept");
+
+    // new container: partial-edit.md is still dirty; the resumed child finishes the step
+    const second = world({ "1.1": "ready-for-dev" }, { decisions: DECISIONS.replace("- Use A.", "- Pre-Coding Approval Gate: approved.") });
+    second.w.dirty.add("partial-edit.md");
+    const state = first.w.saved!;
+    second.deps.loadState = async () => state;
+    const out = await runPipeline({ ...OPTS, resume: true }, second.deps);
+    assert.equal(out.ok, true);
+    const devCommit = second.w.commits.find((c) => /, dev/.test(c.message));
+    assert.ok(devCommit?.paths.includes("partial-edit.md"), `committed: ${JSON.stringify(devCommit?.paths)}`);
+    assert.ok(!devCommit?.paths.includes("unrelated.txt"), "what was dirty before the step is still left alone");
+  });
+
   it("when tests fail after dev, naming the fix attempt", async () => {
     const { w, deps } = world({ "1.1": "ready-for-dev" }, { decisions: DECISIONS.replace("- Use A.", "- Pre-Coding Approval Gate: approved.") });
     w.childResult = (s) => (s.step === "dev" ? { exitCode: 0, fixAttempted: true } : { exitCode: 0 });
@@ -528,5 +558,52 @@ describe("the decider", () => {
     const out = await runPipeline(OPTS, deps);
     assert.deepEqual(out.unrecorded, []);
     assert.ok(w.md!.includes("(delegate: decider)") && w.md!.includes("- Source: docs/rules.md#Rules"));
+  });
+});
+
+describe("the gate is not delegated", () => {
+  const NOT_DELEGATED = DECISIONS.replace("- Never merge. (owner)", "- Never merge. (owner)\n- The Pre-Coding Approval Gate is NOT delegated: ask the owner (owner, 2026-12-01).");
+
+  it("never calls the decider and asks the owner without a decider note", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" }, { decisions: NOT_DELEGATED });
+    w.decider = () => SRC_OK;
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, true);
+    assert.equal(w.deciderCalls.length, 0);
+    assert.deepEqual(w.gateNotes, [undefined]);
+  });
+
+  it("still goes to the decider when the file does not say so", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = () => SRC_OK;
+    await runPipeline(OPTS, deps);
+    assert.equal(w.deciderCalls.length, 1);
+  });
+});
+
+describe("the gate approval survives a restart", () => {
+  it("is kept in the pipeline state, and a resume does not ask again even if the decisions file lost it", async () => {
+    const first = world({ "1.1": "ready-for-dev" });
+    first.w.gateAnswers = [{ kind: "approve", by: "owner" }];
+    first.w.childResult = (s) => (s.step === "dev" ? { exitCode: 1 } : { exitCode: 0, testsPassed: true });
+    await runPipeline(OPTS, first.deps);
+    assert.deepEqual(first.w.saved!.gateApproved, ["1.1"]);
+
+    // a new container: the status is still ready-for-dev, the decisions file has no gate line, the state file is there
+    const second = world({ "1.1": "ready-for-dev" });
+    const state = first.w.saved!;
+    second.deps.loadState = async () => state;
+    await runPipeline({ ...OPTS, resume: true }, second.deps);
+    assert.equal(second.w.gateAsks, 0);
+    assert.equal(second.w.specs[0].step, "dev");
+  });
+
+  it("commits the decisions file with the gate step even when it was dirty before", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.dirty.add("decisions/b.md");
+    deps.decisions!.file = "decisions/b.md";
+    await runPipeline(OPTS, deps);
+    const gateCommit = w.commits.find((c) => /, gate/.test(c.message));
+    assert.ok(gateCommit?.paths.includes("decisions/b.md"));
   });
 });

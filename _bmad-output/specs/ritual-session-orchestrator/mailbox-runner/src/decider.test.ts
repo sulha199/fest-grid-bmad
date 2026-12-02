@@ -156,3 +156,23 @@ describe("resolveDecision", () => {
     }
   });
 });
+
+describe("citationHolds with a tracked-file check", () => {
+  it("refuses a file git does not track", async () => {
+    const r = await repo();
+    try {
+      assert.equal(await citationHolds("docs/rules.md#Rules", r.root, async () => true), true);
+      assert.equal(await citationHolds("docs/rules.md#Rules", r.root, async () => false), false);
+      const seen: string[] = [];
+      await citationHolds("docs/rules.md#Rules", r.root, async (rel) => (seen.push(rel), true));
+      assert.deepEqual(seen, ["docs/rules.md"]);
+      const d = await resolveDecision({ decision: "approve", source: "docs/rules.md#Rules" }, gate, r.root, async () => false);
+      assert.equal(d.kind, "escalate");
+    } finally {
+      await r.done();
+    }
+  });
+  it("tells the decider to cite tracked files only", () => {
+    assert.ok(deciderPrompt(gate).includes("tracked in git"));
+  });
+});

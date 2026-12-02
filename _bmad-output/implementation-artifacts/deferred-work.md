@@ -1055,3 +1055,24 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-lambda-nodejs-24-runtime-migration.md`
   summary: Ten workflows set up Node with `node-version-file: 'package.json'`, and the root `engines` is `>=22.0.0`, so they run backend scripts (backfills, dedup review, evals) on whatever Node major is newest, not on 24 like CI and the Lambdas. Pin them to `'24'`, or bound `engines` (`>=22 <27`); raising `engines` to `>=24` is not wanted because it forces every developer off Node 22.
   evidence: `grep -l node-version-file .github/workflows/*.yml` lists ten files (for example `dedup-review-apply.yml:232` and `:403`); `ci.yml` pins `'24'` because Node 26 breaks `apps/web` tests (FIND-261126-lxi); `.npmrc` has no `engine-strict`, so a bound would not block local installs. Found by the architect review of the Node 24 migration spec; out of that change's scope.
+
+## Deferred from: code review of story-0-56 (2026-12-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api.md`
+  summary: Six inline GraphQL documents (four `gql` documents in `unprocessed-payloads-hooks.ts`, two raw-string `previewLocation` queries in `set-default-location-dialog.tsx` and `location-form-dialog.tsx`, per the owner's review of #297) are read by neither the skew check nor codegen, so a skew in them is not caught.
+  evidence: AC 1 and `codegen.ts` both scope to `apps/web/src/**/*.graphql`; `grep gql` finds the inline documents at lines 17, 49, 58 and 64. Pre-existing, outside this story's AC.
+- source_spec: `_bmad-output/implementation-artifacts/0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api.md`
+  summary: `run.ts --head-ref X` without `--base-ref` compares against `HEAD^1` of the checked-out commit, not `X^1`.
+  evidence: `parseArgs` defaults `baseRef` to `HEAD^1` independently of `headRef`. Manual runs only; the CI step passes neither flag.
+
+## Deferred from: code review of story-0-22 (2026-12-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/0-22-build-the-shared-active-rows-query-filter-helper-for-ad-8.md`
+  summary: The AD-8 lint selector covers `isNull(x.deletedAt)` spellings only; `eq(t.deletedAt, null)`, raw ``sql`... deleted_at IS NULL` `` (resolvers.ts:3789, scan-stub-repeats.ts), `isNull(t.deleted_at)`, `d['isNull']`, an import alias and a template-literal key pass lint.
+  evidence: `AD8_NO_HAND_WRITTEN_SOFT_DELETE_FILTER` in `packages/eslint-config/invariants.js`; only the local-alias gap is documented there.
+- source_spec: `_bmad-output/implementation-artifacts/0-22-build-the-shared-active-rows-query-filter-helper-for-ad-8.md`
+  summary: The selector can over-match (descendant combinator, any `.isNull()` method, any `'deletedAt'` literal) and `noInlineConfig` leaves no escape hatch; no live false positive today.
+  evidence: `lint:invariants` exits 0 on `apps/backend`; no negative test for these shapes.
+- source_spec: `_bmad-output/implementation-artifacts/0-22-build-the-shared-active-rows-query-filter-helper-for-ad-8.md`
+  summary: Enforcement test gaps: no `@ts-expect-error` case for a table lacking `deletedAt`, only `eslint-disable-next-line` tested among inline-disable forms, and the lint-chain check is a regex on the script text.
+  evidence: `apps/backend/src/eslint-enforcement.test.ts`.
