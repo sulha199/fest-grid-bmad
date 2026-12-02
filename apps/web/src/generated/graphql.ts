@@ -1443,6 +1443,7 @@ export type Query = {
   queryModeratorAccountProfiles: SocialMediaAccountProfileConnection;
   queryUnprocessedPayloads: UnprocessedPayloadConnection;
   rankedVoteAccounts: Array<RankedAccountVote>;
+  registrationOptions: Array<RegistrationOptionDescriptor>;
   relatedEventIds: Array<RelatedEventGroup>;
   reportedEvents: Array<Report>;
   /**
@@ -1594,6 +1595,11 @@ export type QueryRankedVoteAccountsArgs = {
 };
 
 
+export type QueryRegistrationOptionsArgs = {
+  eventId: Scalars['ID']['input'];
+};
+
+
 export type QueryRelatedEventIdsArgs = {
   eventId?: InputMaybe<Scalars['ID']['input']>;
   postId?: InputMaybe<Scalars['ID']['input']>;
@@ -1694,6 +1700,16 @@ export type RegionVoteBucket = {
   __typename?: 'RegionVoteBucket';
   label: Scalars['String']['output'];
   voterCount: Scalars['Int']['output'];
+};
+
+export type RegistrationOptionDescriptor = {
+  __typename?: 'RegistrationOptionDescriptor';
+  destinationHost?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  label?: Maybe<Scalars['String']['output']>;
+  lowConfidence: Scalars['Boolean']['output'];
+  maskedPhone?: Maybe<Scalars['String']['output']>;
+  type: RegistrationOptionType;
 };
 
 export enum RegistrationOptionSource {

@@ -92,6 +92,11 @@ const PUBLIC_ROOT_FIELDS: Record<string, Exception> = {
     reason: 'Public event-detail page fetches the Instagram oEmbed for an event slug.',
     source: 'Stories 3.7h and 3.7i',
   },
+  'Query.registrationOptions': {
+    reason:
+      'Public event detail: the call-to-action bar reads safe descriptors (opaque id, label, type, destination host, masked phone) without a session. It returns no URL, no number and no user identifier; the number is revealed only by Story 12.10.',
+    source: 'Story 12.3; AD-55 Rule 3 and the AD-7 amendment (CC-261124-vjh); PRD FR131; epic-12-readiness G1-9',
+  },
   'Mutation.reportSystemError': {
     reason: 'Client-side error reporting must work for signed-out visitors and for a failed sign-in.',
     source: 'Story 0.23 ("deliberately never calls requireAuth")',

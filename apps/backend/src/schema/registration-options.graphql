@@ -14,3 +14,20 @@ enum RegistrationOptionSource {
   IMAGE
   QR
 }
+
+# Story 12.3 (AD-55 Rule 3, PRD FR131) -- what a visitor may read of an event's registration options: an opaque id, the type, a safe label,
+# the destination HOST and a masked phone. Never the full URL, a number, the source, the event id or a user identifier. A separate uncached
+# root query: never a field of Event and never part of Query.events or the cached event read. Unknown, malformed, deleted and merged events
+# return an empty list.
+type RegistrationOptionDescriptor {
+  id: ID!
+  type: RegistrationOptionType!
+  label: String
+  destinationHost: String
+  maskedPhone: String
+  lowConfidence: Boolean!
+}
+
+extend type Query {
+  registrationOptions(eventId: ID!): [RegistrationOptionDescriptor!]!
+}

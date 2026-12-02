@@ -1,0 +1,135 @@
+import test from 'node:test';
+import * as assert from 'node:assert';
+import * as fs from 'fs';
+import * as path from 'path';
+import { createSchema } from 'graphql-yoga';
+import { GraphQLObjectType, getNamedType, isObjectType, type GraphQLNamedType } from 'graphql';
+import { resolvers } from './resolvers.js';
+
+// Story 12.3 (AC 5, AD-55 Rule 4) -- registration options never reach meta tags, share payloads or analytics, and nothing but the one
+// future reader (Story 12.5) may mention the field in the web or UI sources. A source-scan ratchet, like `codegen-consistency.test.ts`.
+
+const repoRoot = path.resolve(process.cwd(), '../..');
+const SCANNED_ROOTS = ['apps/web/src', 'packages/ui/src', 'packages/analytics/src'];
+const SKIPPED_DIRS = new Set(['generated', 'node_modules', '.next', 'dist', 'coverage']);
+const MENTION = /registrationOptions|RegistrationOptionDescriptor|RegistrationOptions/;
+const CONCERN_PATH = /(metadata|opengraph|og-image|share|analytics|posthog|seo|json-ld|sitemap)/i;
+
+/**
+ * Files that may mention the field. EMPTY in Story 12.3: Story 12.5 adds its one reader here, in its own pull request, with a reason and
+ * the story. A file of a metadata, share or analytics concern is never allowed, even when listed.
+ */
+export const ALLOWED_READERS: ReadonlyArray<{ file: string; reason: string; story: string }> = [];
+
+export function isTestFile(file: string): boolean {
+  return /\.(test|spec)\.[cm]?[jt]sx?$/.test(file) || file.includes('__tests__');
+}
+
+/** Finds the offending files among `files` (repo-relative path to source text). */
+export function findMentions(files: Record<string, string>, allowed: ReadonlyArray<{ file: string }>): string[] {
+  const allowList = new Set(allowed.map((entry) => entry.file));
+  return Object.entries(files)
+    .filter(([file, source]) => {
+      if (!MENTION.test(source)) return false;
+      if (CONCERN_PATH.test(file)) return true;
+      return !allowList.has(file);
+    })
+    .map(([file]) => file);
+}
+
+function collectSources(dir: string, out: Record<string, string>) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (SKIPPED_DIRS.has(entry.name)) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectSources(full, out);
+    } else if (/\.(tsx?|jsx?|mjs|cjs|graphql|gql)$/.test(entry.name) && !isTestFile(entry.name)) {
+      out[path.relative(repoRoot, full)] = fs.readFileSync(full, 'utf8');
+    }
+  }
+}
+
+const schemaDir = path.resolve(process.cwd(), 'src/schema');
+const typeDefs = fs
+  .readdirSync(schemaDir)
+  .filter((f) => f.endsWith('.graphql'))
+  .map((f) => fs.readFileSync(path.join(schemaDir, f), 'utf8'))
+  .join('\n');
+const schema = createSchema({ typeDefs: `${typeDefs}\n type Query { health: Boolean }`, resolvers: resolvers as any });
+
+test('registration options are excluded from the web, UI and analytics sources', async (t) => {
+  const sources: Record<string, string> = {};
+  for (const root of SCANNED_ROOTS) collectSources(path.join(repoRoot, root), sources);
+
+  await t.test('the scan sees the web sources (it is not vacuously green)', () => {
+    assert.ok(Object.keys(sources).length > 50, `scanned ${Object.keys(sources).length} files`);
+  });
+
+  await t.test('no web, UI or analytics source mentions the field or the descriptor type (allow-list is empty)', () => {
+    assert.deepStrictEqual(ALLOWED_READERS, []);
+    assert.deepStrictEqual(findMentions(sources, ALLOWED_READERS), []);
+  });
+
+  await t.test('get-event-by-slug-cached.ts and every .graphql under apps/web/src do not mention the field', () => {
+    const cached = Object.entries(sources).filter(([file]) => file.endsWith('get-event-by-slug-cached.ts'));
+    assert.ok(cached.length >= 1);
+    for (const [file, source] of Object.entries(sources)) {
+      if (file.endsWith('get-event-by-slug-cached.ts') || /\.(graphql|gql)$/.test(file)) {
+        assert.ok(!MENTION.test(source), file);
+      }
+    }
+  });
+
+  await t.test('no Event, EventConnection or preview type has a field of the descriptor type; only Query.registrationOptions returns it', () => {
+    const returning = new Set<string>();
+    for (const type of Object.values(schema.getTypeMap()) as GraphQLNamedType[]) {
+      if (!isObjectType(type) || type.name.startsWith('__')) continue;
+      for (const [name, field] of Object.entries((type as GraphQLObjectType).getFields())) {
+        if (getNamedType(field.type).name === 'RegistrationOptionDescriptor') returning.add(`${type.name}.${name}`);
+      }
+    }
+    assert.deepStrictEqual([...returning], ['Query.registrationOptions']);
+    for (const name of ['Event', 'EventConnection', 'ReextractionPreviewEvent']) {
+      const type = schema.getType(name) as GraphQLObjectType;
+      assert.ok(type, name);
+      for (const field of Object.values(type.getFields())) {
+        assert.notStrictEqual(getNamedType(field.type).name, 'RegistrationOptionDescriptor', `${name}.${field.name}`);
+      }
+    }
+  });
+});
+
+test('the detector (self-test)', async (t) => {
+  await t.test('flags a mention in an ordinary file', () => {
+    assert.deepStrictEqual(findMentions({ 'apps/web/src/a.tsx': 'query { registrationOptions(eventId: $id) { id } }' }, []), ['apps/web/src/a.tsx']);
+    assert.deepStrictEqual(findMentions({ 'apps/web/src/b.ts': 'type X = RegistrationOptionDescriptor' }, []), ['apps/web/src/b.ts']);
+  });
+
+  await t.test('does not flag a file with no mention', () => {
+    assert.deepStrictEqual(findMentions({ 'apps/web/src/a.tsx': 'const registration = 1' }, []), []);
+  });
+
+  await t.test('lets an allow-listed reader mention it', () => {
+    const files = { 'apps/web/src/features/events/bar.tsx': 'registrationOptions' };
+    assert.deepStrictEqual(findMentions(files, [{ file: 'apps/web/src/features/events/bar.tsx' }]), []);
+  });
+
+  await t.test('flags a metadata, share or analytics file even when it is allow-listed', () => {
+    for (const file of [
+      'apps/web/src/app/event/opengraph-image.tsx',
+      'apps/web/src/lib/share/payload.ts',
+      'packages/analytics/src/events.ts',
+      'apps/web/src/features/events/generate-metadata.ts',
+      'apps/web/src/lib/posthog/capture.ts'
+    ]) {
+      assert.deepStrictEqual(findMentions({ [file]: 'registrationOptions' }, [{ file }]), [file], file);
+    }
+  });
+
+  await t.test('test files are not scanned', () => {
+    assert.ok(isTestFile('a.test.ts'));
+    assert.ok(isTestFile('a.spec.tsx'));
+    assert.ok(!isTestFile('a.tsx'));
+  });
+});

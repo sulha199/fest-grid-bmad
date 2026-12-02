@@ -8,7 +8,7 @@ baseline_commit: 9199d0b930686e98ff6e7bd61bf134243033b4de
 
 - Epic: 12
 - Story ID: 12.3
-- Status: ready-for-dev
+- Status: review
 
 <!-- Created 2026-12-02 by bmad-create-story in an orchestrated batch (p-12-3: one story, one pull request). Decisions from the batch file `mailbox/context/12.3_bmad-create-story.md` (tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-3.md`) are applied. Three questions were put to the owner at creation and answered the same day, all as recommended (section "Owner answers at creation"). The Pre-Coding Approval Gate was NOT delegated: the owner approved it in the same session (section "Pre-Coding Approval Gate"). Nothing in this story merges, touches production, AWS, a secret or Gemini. -->
 
@@ -49,24 +49,24 @@ The ACs are the text of `epics.md` "Story 12.3" plus the owner's readiness corre
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Domain rules, pure and 100% tested (AC: 2, 3, 8, 9)**
-  - [ ] 1.1 `packages/domain/src/events/registration-option-descriptor.ts` (new) + `.test.ts`, exported from `events/index.ts`: `toRegistrationOptionPublicId(uuid)`, `parseRegistrationOptionPublicId(id)`, `maskPhoneE164(e164)`, `toSafeRegistrationLabel(label)`, `toRegistrationOptionDescriptor(row)` (Dev Notes, "The domain rules" for the exact contracts) and the type `RegistrationOptionDescriptor`.
-  - [ ] 1.2 Reuse `getDestinationHost` from `select-registration-options.ts` (do not write a second host parser). Regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` if coverage moves; `src/public-api.test.ts` if it lists exports.
-- [ ] **Task 2: The shared retention builder (AC: 6, 7)**
-  - [ ] 2.1 `packages/graphql-select/retention-sql.ts` (new) + `retention-sql.test.ts`, exported from `index.ts`: `buildEventWithinRetentionCondition(instant, eventsTable)` built on `buildPastCutoffDateSql` with one grace day (Dev Notes, "The retention builder"). `active-sql.ts` and its tests are not edited.
-  - [ ] 2.2 `apps/backend/src/lib/events/event-retention.test.ts` (new): the fixture matrix on the local database with fixed instants.
-- [ ] **Task 3: Schema and resolver (AC: 1, 2, 4, 6, 7)**
-  - [ ] 3.1 `apps/backend/src/schema/registration-options.graphql`: `extend type Query { registrationOptions(eventId: ID!): [RegistrationOptionDescriptor!]! }` and `type RegistrationOptionDescriptor` (the two existing enums stay as they are).
-  - [ ] 3.2 `apps/backend/src/schema/resolvers.ts`: the inline `Query.registrationOptions` resolver (no auth helper; uuid check first; join to `events`; `activeOnly(events)`; `merged_into_event_id IS NULL`; retention only for rows with a number; ordered by `created_at, id`; limited; mapped by `toRegistrationOptionDescriptor`).
-  - [ ] 3.3 `auth-surface.ratchet.test.ts`: the `PUBLIC_ROOT_FIELDS` entry `Query.registrationOptions` (reason and source in Dev Notes).
-- [ ] **Task 4: Codegen (AC: 10)**
-  - [ ] 4.1 Run both codegens; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` only; the web diff is additions only. Run `pnpm --filter web run check:graphql-skew`.
-- [ ] **Task 5: Tests (AC: all)** — Testing Requirements below, written with each task, not at the end: `registration-options.read.test.ts` (resolver through Yoga), `registration-options.read.ratchet.test.ts` (exclusion), the domain, builder and matrix tests above.
-- [ ] **Task 6: Records and docs (AC: 5, 6)**
-  - [ ] 6.1 Remove the **PLANNED** markers this story ships: PRD §4.22 ("PLANNED (Stories 12.3, 12.8): the public read" becomes built for the read; the phone stays planned) and the FR131 sentence; spine AD-55 status line and rule 3 (read built; the reveal, phones and QR still planned), AD-55 rule 2 (the read predicate is built). Say plainly what stays planned.
-  - [ ] 6.2 One sentence in `_bmad-output/project-rules/backend-database.md` (the registration read is `Query.registrationOptions`, never through the cached event read; the retention rule is `buildEventWithinRetentionCondition`, the one definition 12.9 reuses).
-  - [ ] 6.3 `docs/infrastructure/2-backend.md`: grep it for a list of public GraphQL queries; add the new one only if such a list exists. `architecture-diagram.md` and `high-level-overview.md`: no service, queue, Lambda, database or library is added (CLAUDE.md §4), so they do not change; record that check in the Dev Agent Record.
-- [ ] **Task 7: Verification (AC: all)** — run V1 to V7 of the Verification Plan and record the output in the Dev Agent Record.
+- [x] **Task 1: Domain rules, pure and 100% tested (AC: 2, 3, 8, 9)**
+  - [x] 1.1 `packages/domain/src/events/registration-option-descriptor.ts` (new) + `.test.ts`, exported from `events/index.ts`: `toRegistrationOptionPublicId(uuid)`, `parseRegistrationOptionPublicId(id)`, `maskPhoneE164(e164)`, `toSafeRegistrationLabel(label)`, `toRegistrationOptionDescriptor(row)` (Dev Notes, "The domain rules" for the exact contracts) and the type `RegistrationOptionDescriptor`.
+  - [x] 1.2 Reuse `getDestinationHost` from `select-registration-options.ts` (do not write a second host parser). Regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` if coverage moves; `src/public-api.test.ts` if it lists exports.
+- [x] **Task 2: The shared retention builder (AC: 6, 7)**
+  - [x] 2.1 `packages/graphql-select/retention-sql.ts` (new) + `retention-sql.test.ts`, exported from `index.ts`: `buildEventWithinRetentionCondition(instant, eventsTable)` built on `buildPastCutoffDateSql` with one grace day (Dev Notes, "The retention builder"). `active-sql.ts` and its tests are not edited.
+  - [x] 2.2 `apps/backend/src/lib/events/event-retention.test.ts` (new): the fixture matrix on the local database with fixed instants.
+- [x] **Task 3: Schema and resolver (AC: 1, 2, 4, 6, 7)**
+  - [x] 3.1 `apps/backend/src/schema/registration-options.graphql`: `extend type Query { registrationOptions(eventId: ID!): [RegistrationOptionDescriptor!]! }` and `type RegistrationOptionDescriptor` (the two existing enums stay as they are).
+  - [x] 3.2 `apps/backend/src/schema/resolvers.ts`: the inline `Query.registrationOptions` resolver (no auth helper; uuid check first; join to `events`; `activeOnly(events)`; `merged_into_event_id IS NULL`; retention only for rows with a number; ordered by `created_at, id`; limited; mapped by `toRegistrationOptionDescriptor`).
+  - [x] 3.3 `auth-surface.ratchet.test.ts`: the `PUBLIC_ROOT_FIELDS` entry `Query.registrationOptions` (reason and source in Dev Notes).
+- [x] **Task 4: Codegen (AC: 10)**
+  - [x] 4.1 Run both codegens; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` only; the web diff is additions only. Run `pnpm --filter web run check:graphql-skew`.
+- [x] **Task 5: Tests (AC: all)** — Testing Requirements below, written with each task, not at the end: `registration-options.read.test.ts` (resolver through Yoga), `registration-options.read.ratchet.test.ts` (exclusion), the domain, builder and matrix tests above.
+- [x] **Task 6: Records and docs (AC: 5, 6)**
+  - [x] 6.1 Remove the **PLANNED** markers this story ships: PRD §4.22 ("PLANNED (Stories 12.3, 12.8): the public read" becomes built for the read; the phone stays planned) and the FR131 sentence; spine AD-55 status line and rule 3 (read built; the reveal, phones and QR still planned), AD-55 rule 2 (the read predicate is built). Say plainly what stays planned.
+  - [x] 6.2 One sentence in `_bmad-output/project-rules/backend-database.md` (the registration read is `Query.registrationOptions`, never through the cached event read; the retention rule is `buildEventWithinRetentionCondition`, the one definition 12.9 reuses).
+  - [x] 6.3 `docs/infrastructure/2-backend.md`: grep it for a list of public GraphQL queries; add the new one only if such a list exists. `architecture-diagram.md` and `high-level-overview.md`: no service, queue, Lambda, database or library is added (CLAUDE.md §4), so they do not change; record that check in the Dev Agent Record.
+- [x] **Task 7: Verification (AC: all)** — run V1 to V7 of the Verification Plan and record the output in the Dev Agent Record.
 
 ## Dev Notes
 
@@ -304,13 +304,13 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. `
 
 ## Deliverables Checklist
 
-- [ ] `registration-option-descriptor` (domain) with tests at 100% and the export
-- [ ] `retention-sql.ts` with unit tests and the database matrix test
-- [ ] `Query.registrationOptions` (schema and inline resolver) and the `PUBLIC_ROOT_FIELDS` entry
-- [ ] Exclusion ratchet with detector self-test and the empty allow-list
-- [ ] Both generated files regenerated and committed (additions only); skew check passed
-- [ ] Records: PRD and spine markers, `backend-database.md` sentence, `epics.md` (12.3 answers, 12.9 note), readiness G3-3 line, backlog row, sprint status
-- [ ] Dev Agent Record with V1 to V7 output; the pull request opened with a description that states: API only, no migration, the new public field and its text, the retention builder 12.9 reuses; no merge
+- [x] `registration-option-descriptor` (domain) with tests at 100% and the export
+- [x] `retention-sql.ts` with unit tests and the database matrix test
+- [x] `Query.registrationOptions` (schema and inline resolver) and the `PUBLIC_ROOT_FIELDS` entry
+- [x] Exclusion ratchet with detector self-test and the empty allow-list
+- [x] Both generated files regenerated and committed (additions only); skew check passed
+- [x] Records: PRD and spine markers, `backend-database.md` sentence, `epics.md` (12.3 answers, 12.9 note), readiness G3-3 line, backlog row, sprint status
+- [ ] Dev Agent Record with V1 to V7 output (done); the pull request opened with a description that states: API only, no migration, the new public field and its text, the retention builder 12.9 reuses; no merge
 
 ## Out of Scope
 
@@ -332,7 +332,7 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. `
 
 ## Completion Status
 
-Status: ready-for-dev. Context analysis completed on 2026-12-02: the epic, the readiness report, the batch decisions, Story 12.1 (merged), AD-55/56/57/7/8, the PRD sections, the area rules and the code this story builds on (`active-sql.ts`, `past-cutoff-sql.ts`, `select-registration-options.ts`, `auth-surface.ratchet.test.ts`, the public `relatedEventIds` and `eventBySlug` resolvers, the 12.1 tests) were read. Three questions were put to the owner and answered the same day (above). The Pre-Coding Approval Gate was approved by the owner on 2026-12-02 (section "Pre-Coding Approval Gate"); the dev agent may start.
+Status: review (implemented 2026-12-02). Context analysis completed on 2026-12-02: the epic, the readiness report, the batch decisions, Story 12.1 (merged), AD-55/56/57/7/8, the PRD sections, the area rules and the code this story builds on (`active-sql.ts`, `past-cutoff-sql.ts`, `select-registration-options.ts`, `auth-surface.ratchet.test.ts`, the public `relatedEventIds` and `eventBySlug` resolvers, the 12.1 tests) were read. Three questions were put to the owner and answered the same day (above). The Pre-Coding Approval Gate was approved by the owner on 2026-12-02 (section "Pre-Coding Approval Gate"); the dev agent may start.
 
 ## Dev Agent Record
 
@@ -342,15 +342,58 @@ Claude Sonnet 5.5 (claude-sonnet-5-5), orchestrated batch p-12-3, 2026-12-02.
 
 ### Debug Log References
 
+- The backend consumes `@festgrid/domain` and `@festgrid/graphql-select` through their built `dist`; both were rebuilt before the backend tests saw the new exports.
+
 ### Implementation Plan
+
+- Domain rules (pure, 100% covered) in `registration-option-descriptor.ts`, reusing `getDestinationHost`; no `libphonenumber-js`.
+- `buildEventWithinRetentionCondition` in `packages/graphql-select/retention-sql.ts`, built on `buildPastCutoffDateSql` with `REGISTRATION_RETENTION_GRACE_DAYS = 1`; no soft-delete guard (the resolver adds `activeOnly(events)`; 12.9 uses the negation).
+- Inline `Query.registrationOptions` resolver: uuid check first (existing `UUID_PATTERN`), join to `events`, `activeOnly`, `merged_into_event_id IS NULL`, retention only for rows with a number, order `created_at, id`, limit 20, mapped by `toRegistrationOptionDescriptor`.
+- Exclusion ratchet scans `apps/web/src`, `packages/ui/src`, `packages/analytics/src` with an empty `ALLOWED_READERS`.
 
 ### Completion Notes List
 
+- All ten ACs implemented; the three creation answers and the seven gate points applied. API only, additive, no migration (`git status` shows no migration file).
+- Tests added: domain 29 cases (100% gate holds, badge unchanged at 100%); builder unit 7; database matrix 12 (`event-retention.test.ts`, T1/T2, both sides of each boundary, negation exact); resolver 12 through Yoga (`registration-options.read.test.ts`); exclusion ratchet and detector self-test 11; `auth-surface.ratchet.test.ts` passes with the new entry.
+- Verification Plan, run locally and offline:
+  - V1 `pnpm --filter @festgrid/domain test` passes at 100%; `pnpm coverage:badge` and `node scripts/coverage-badge.mjs --check` current.
+  - V2 `pnpm --filter @festgrid/graphql-select test`: 77 pass.
+  - V3 backend tests singly first (retention matrix, both `registration-options.read` files, `auth-surface.ratchet`), then the full unfiltered `run-check --kind test`: every package except `infrastructure` passed, including backend through the row-count ratchet (no leftover rows, no new failures).
+  - V4 both codegens run; `apps/web/src/generated/graphql.ts` diff is 16 additions, 0 deletions; the only `apps/web` file changed.
+  - V5 `pnpm --filter web run check:graphql-skew`: passed, 0 accepted exceptions.
+  - V6 unfiltered `run-check --kind lint` (8/8) and `--kind build` (8/8, includes `web build`) pass; `pnpm --filter backend run lint:invariants` clean.
+  - V7 no migration file; `origin/master` is to be merged before the push (not pushed in this run).
+- **Flag for the owner:** `[infrastructure]` tests fail in this sandbox (27 in the full run; 2 files fail alone) with "Missing required environment variables for prod deploy: SUPABASE_URL, FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, SES_FROM_EMAIL_ADDRESS". The variables are absent here (CI sets them); `apps/infrastructure` is untouched by this story. The invariant-sweep file passes when run alone. Not fixed here; CI is the check.
+- Architecture check (CLAUDE.md section 4): no service, queue, Lambda, scraper, database, host or library added, so `architecture-diagram.md` and `high-level-overview.md` are unchanged. `docs/infrastructure/2-backend.md` lists no public GraphQL queries, so nothing added (Task 6.3).
+- Records: PRD section 3.19/4.22 and spine AD-55 markers updated (read built; phones, reveal, QR, UI still planned); one sentence in `project-rules/backend-database.md`. `epics.md` (12.3 answers, 12.9 note), readiness G3-3 line and the backlog row were already written at creation and needed no change.
+- Not done by design: no push, no pull request, no merge in this run.
+
 ### File List
+
+- `packages/domain/src/events/registration-option-descriptor.ts` (new)
+- `packages/domain/src/events/registration-option-descriptor.test.ts` (new)
+- `packages/domain/src/events/index.ts`
+- `packages/graphql-select/retention-sql.ts` (new)
+- `packages/graphql-select/retention-sql.test.ts` (new)
+- `packages/graphql-select/index.ts`
+- `apps/backend/src/schema/registration-options.graphql`
+- `apps/backend/src/schema/resolvers.ts`
+- `apps/backend/src/schema/auth-surface.ratchet.test.ts`
+- `apps/backend/src/schema/registration-options.read.test.ts` (new)
+- `apps/backend/src/schema/registration-options.read.ratchet.test.ts` (new)
+- `apps/backend/src/lib/events/event-retention.test.ts` (new)
+- `apps/backend/src/generated/resolvers-types.ts`
+- `apps/web/src/generated/graphql.ts`
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`
+- `_bmad-output/project-rules/backend-database.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/implementation-artifacts/12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only.md`
 
 ### Change Log
 
 - 2026-12-02: Story 12.3 created (ready-for-dev).
 - 2026-12-02: Pre-Coding Approval Gate approved by the owner (seven confirmation points accepted as recommended).
+- 2026-12-02: Implemented Story 12.3 (domain rules, shared retention builder, `Query.registrationOptions`, exclusion ratchet, codegen, records); status review.
 
 ### Review Findings
