@@ -10,7 +10,7 @@ baseline_commit: 9199d0b930686e98ff6e7bd61bf134243033b4de
 - Story ID: 12.3
 - Status: ready-for-dev
 
-<!-- Created 2026-12-02 by bmad-create-story in an orchestrated batch (p-12-3: one story, one pull request). Decisions from the batch file `mailbox/context/12.3_bmad-create-story.md` (tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-3.md`) are applied. Three questions were put to the owner at creation and answered the same day, all as recommended (section "Owner answers at creation"). The Pre-Coding Approval Gate is NOT delegated: it stays PENDING until the owner approves it (section "Pre-Coding Approval Gate"). The dev agent must not start until it is approved. Nothing in this story merges, touches production, AWS, a secret or Gemini. -->
+<!-- Created 2026-12-02 by bmad-create-story in an orchestrated batch (p-12-3: one story, one pull request). Decisions from the batch file `mailbox/context/12.3_bmad-create-story.md` (tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-3.md`) are applied. Three questions were put to the owner at creation and answered the same day, all as recommended (section "Owner answers at creation"). The Pre-Coding Approval Gate was NOT delegated: the owner approved it in the same session (section "Pre-Coding Approval Gate"). Nothing in this story merges, touches production, AWS, a secret or Gemini. -->
 
 ## Story
 
@@ -269,18 +269,18 @@ The project rule says an entry is a product decision, so ask rather than add one
 
 ## Pre-Coding Approval Gate
 
-**Approval state: PENDING.** The gate is not delegated (owner batch rule, 2026-12-02). The owner approves it with a typed answer; no agent, including the decider, approves it. The dev agent does not start before the owner records the approval here.
+**Approval state: APPROVED by the owner, 2026-12-02.** The gate was not delegated (owner batch rule): the owner answered the gate question in the create-story session (AskUserQuestion, request `a05fdf2e-c1d0-44d6-95cb-107dca548816`, answers relayed into the tracked decisions file `decisions/p-12-3.md`): "Approve", with points 1 to 7 below accepted as recommended. No agent, including the decider, approved it.
 
-- [ ] Scope confirmation (AC 1 to 10; API only; one query, one descriptor type, one domain module, one retention builder, one ratchet; no UI, no web document, no phone, no reveal, no `/go/`, no migration)
-- [ ] Architecture and boundary confirmation (rules in `packages/domain`; SQL in `packages/graphql-select`; resolver inline in `resolvers.ts`; no new root-field exception beyond the named `PUBLIC_ROOT_FIELDS` entry; additive GraphQL; Gate 2 not applicable)
-- [ ] Testing plan confirmation (Testing Requirements; V1 to V7)
-- [ ] Explicit human approval state: pending
-- [ ] Gate 1/2/3 prerequisites: none open (Story 0.56 done; Story 12.1 merged; the one finding of the lightweight guard is resolved by the owner's answer and handled inside this story)
-- [ ] Records edited by this story and approved here: `epics.md` (owner answers under 12.3, a note under 12.9), `epic-12-readiness.md` G3-3 (one line), PRD and spine markers
+- [x] Scope confirmation (AC 1 to 10; API only; one query, one descriptor type, one domain module, one retention builder, one ratchet; no UI, no web document, no phone, no reveal, no `/go/`, no migration)
+- [x] Architecture and boundary confirmation (rules in `packages/domain`; SQL in `packages/graphql-select`; resolver inline in `resolvers.ts`; no new root-field exception beyond the named `PUBLIC_ROOT_FIELDS` entry; additive GraphQL; Gate 2 not applicable)
+- [x] Testing plan confirmation (Testing Requirements; V1 to V7)
+- [x] Explicit human approval state: approved by the owner, 2026-12-02
+- [x] Gate 1/2/3 prerequisites: none open (Story 0.56 done; Story 12.1 merged; the one finding of the lightweight guard is resolved by the owner's answer and handled inside this story)
+- [x] Records edited by this story and approved here: `epics.md` (owner answers under 12.3, a note under 12.9), `epic-12-readiness.md` G3-3 (one line), PRD and spine markers
 
 **Decisions already made by the owner for this story** (2026-12-02, at creation): 12.3 builds the shared retention predicate; only number-carrying options are hidden by date; an unsafe label returns `null`.
 
-**Points for the owner to confirm at the gate, each with a recommendation** (none changes an AC; each is a mechanical choice the dev agent would otherwise make alone):
+**Points the owner confirmed at the gate (all seven accepted as recommended, 2026-12-02)**, each with the recommendation that was put (none changes an AC; each is a mechanical choice the dev agent would otherwise make alone):
 1. **Public id `ro_<uuid>`** (AC 3). The raw row uuid with a fixed prefix; Story 12.4 parses it and gives event links another prefix. *Recommendation: accept.* Alternative (an HMAC-derived id) needs a secret that 12.4 creates later and would make 12.3 depend on it.
 2. **Mask `+62 8** **** 12` built without `libphonenumber-js`** (AC 9). Shows at most five digits, assumes a two-digit country code as the owner's example does. *Recommendation: accept;* 12.8 can swap in a library-aware mask behind the same contract.
 3. **Argument is `eventId: ID!`, not a slug; unknown, malformed, deleted and merged events return `[]`** (AC 7). The page has already resolved the event, aliases are followed by `eventBySlug`, and an empty list reveals nothing. *Recommendation: accept.*
@@ -332,7 +332,7 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. `
 
 ## Completion Status
 
-Status: ready-for-dev. Context analysis completed on 2026-12-02: the epic, the readiness report, the batch decisions, Story 12.1 (merged), AD-55/56/57/7/8, the PRD sections, the area rules and the code this story builds on (`active-sql.ts`, `past-cutoff-sql.ts`, `select-registration-options.ts`, `auth-surface.ratchet.test.ts`, the public `relatedEventIds` and `eventBySlug` resolvers, the 12.1 tests) were read. Three questions were put to the owner and answered the same day (above). The Pre-Coding Approval Gate is PENDING: the owner approves it; the dev agent does not start before.
+Status: ready-for-dev. Context analysis completed on 2026-12-02: the epic, the readiness report, the batch decisions, Story 12.1 (merged), AD-55/56/57/7/8, the PRD sections, the area rules and the code this story builds on (`active-sql.ts`, `past-cutoff-sql.ts`, `select-registration-options.ts`, `auth-surface.ratchet.test.ts`, the public `relatedEventIds` and `eventBySlug` resolvers, the 12.1 tests) were read. Three questions were put to the owner and answered the same day (above). The Pre-Coding Approval Gate was approved by the owner on 2026-12-02 (section "Pre-Coding Approval Gate"); the dev agent may start.
 
 ## Dev Agent Record
 
@@ -350,6 +350,7 @@ Claude Sonnet 5.5 (claude-sonnet-5-5), orchestrated batch p-12-3, 2026-12-02.
 
 ### Change Log
 
-- 2026-12-02: Story 12.3 created (ready-for-dev; gate pending).
+- 2026-12-02: Story 12.3 created (ready-for-dev).
+- 2026-12-02: Pre-Coding Approval Gate approved by the owner (seven confirmation points accepted as recommended).
 
 ### Review Findings
