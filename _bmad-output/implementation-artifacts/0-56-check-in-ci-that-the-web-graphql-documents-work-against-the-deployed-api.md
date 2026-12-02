@@ -79,7 +79,7 @@ The ACs are the text of `epics.md` "Story 0.56". AC 4 was reworded on 2026-12-01
 ### What the check can and cannot catch
 
 - It uses graphql-js `validate`, so it catches: an unknown field, argument, type or enum literal; a missing required argument; a variable declared nullable and used where the schema now requires non-null (`VariablesInAllowedPosition`); a changed return type that breaks a sub-selection.
-- It does **not** catch: a changed response shape that a document still validates against (a field changing from object to list); an enum value sent as a variable value (a runtime value, not in the document); a resolver that now throws; whether the API deploy has finished. State these limits in the docs paragraph (Task 6.1).
+- It does **not** catch: a changed response shape that a document still validates against (a field changing from object to list); an enum value sent as a variable value (a runtime value, not in the document); a resolver that now throws; whether the API deploy has finished; **a required (non-null) field added to an input type that a document passes through a variable** (`query($f: Filter) { events(filter: $f) }`): the field is not visible in the document, so AC 2's "a field that became non-null in an input" is delivered only where the document shows the input (a literal that omits the field, an argument that became non-null and a document omits it, a nullable variable used where the argument is now non-null). Running graphql-js `findBreakingChanges` on input types would close it (reasoned, not tried; not in this story's scope). State these limits in the docs paragraph (Task 6.1).
 - Stale open tabs keep sending base documents after both deploys; direction B (base documents against the pull request's schema) is the check for them, and readiness G1-1 says a removal is never fully safe for them (return `null` from a nullable field instead, or take an exception with a reason).
 
 ### Current code state, what changes, and what must be preserved
@@ -174,7 +174,7 @@ No changes required. The story adds no database column, no GraphQL type, field o
 
 ## Pre-Coding Approval Gate
 
-**Approval state: PENDING. Not approved. The gate is not delegated** (owner decisions, batch, 2026-12-01): the dev agent does not start until the owner approves the gate. On 2026-12-01 the owner answered Q-a and Q-b (both Option A), approved the AC 4 rewording and Design Decisions 3 to 5 (Option A), and added the merge-commit rule (relayed answer, request `gate-0.56-1`, recorded in `decisions/p-0-56.md`). Those points are answered and are no longer open; the gate approval itself has not been given. Each point below keeps the options that were offered; the chosen option is marked.
+**Approval state: APPROVED by the owner (typed in the orchestrating session, 2026-12-02, after the story revision of commit 888600a).** The gate was not delegated (owner decisions, batch, 2026-12-01). On 2026-12-01 the owner answered Q-a and Q-b (both Option A), approved the AC 4 rewording and Design Decisions 3 to 5 (Option A), and added the merge-commit rule (relayed answer, request `gate-0.56-1`, recorded in `decisions/p-0-56.md`); the approval itself came on 2026-12-02. Each point below keeps the options that were offered; the chosen option is marked.
 
 - [ ] Scope confirmation (AC 1 to 5; one checker, one runner, one JSON file, one workflow step, tests, one docs paragraph; no `.graphql` change, no migration, no IaC, no secret)
 - [ ] Architecture and boundary confirmation (checker in `apps/web/scripts/graphql-skew/`, reads `graphql` already in `apps/web`, runs in the `ci` job, no new job)
@@ -183,7 +183,7 @@ No changes required. The story adds no database column, no GraphQL type, field o
 - [x] **Q-b answered: Option A** (owner, 2026-12-01): step only on `pull_request`, condition on the step, job names unchanged; accepted risk: a pull request checked against an older base is not rechecked when another merges first.
 - [x] **Merge-commit rule added** (owner, 2026-12-01): in a `pull_request` run a missing base or a non-merge `HEAD` fails; Tasks 1.4, 4.2, 4.3 and Testing Requirements carry it; it applies only with `--require-merge-commit` so V3 still passes.
 - [x] Design Decisions 3, 4 and 5 answered: **Option A** each (owner, 2026-12-01).
-- [ ] Explicit human approval state: **PENDING**
+- [x] Explicit human approval state: **APPROVED** (owner, 2026-12-02)
 - [ ] Gate 1/2/3 prerequisites: none open (Gate 1 and 3: Epic 12 sweep, this story is the prerequisite it created; Gate 2: not applicable, no UI)
 
 ### Design decisions (answered 2026-12-01; options kept for the record)
@@ -258,7 +258,7 @@ Vitest in `apps/web` (testing trophy, `testing.md`), `// @vitest-environment nod
 
 ## Completion Status
 
-Ready for development once the Pre-Coding Approval Gate is approved by the owner. The gate is still PENDING; its questions are answered: Q-a and Q-b (both Option A), the AC 4 rewording, Design Decisions 3 to 5 (Option A) and the merge-commit rule were given by the owner on 2026-12-01 and are applied in this story, in `epics.md` (AC 4) and in `decisions/p-0-56.md`. Ultimate context engine analysis completed - comprehensive developer guide created.
+Status: done (implemented and code-reviewed; the owner reviews and merges pull request #297). The Pre-Coding Approval Gate was approved by the owner on 2026-12-02 after the revision of commit 888600a; Q-a and Q-b (both Option A), the AC 4 rewording, Design Decisions 3 to 5 (Option A) and the merge-commit rule were given by the owner on 2026-12-01 and are applied in this story, in `epics.md` (AC 4) and in `decisions/p-0-56.md`.
 
 ## Dev Agent Record
 
@@ -269,7 +269,7 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-01.
 ### Debug Log References
 
 - Story creation: on 2026-12-01 a throwaway probe built the real backend schema with `buildASTSchema` and found the duplicate `scalar JSON` error (Task 1.2).
-- Gate: the story header still reads PENDING, but the owner's decisions file for 0.56 records the gate as approved (2026-12-01, and 2026-12-02 after commit 888600a). The gate checkboxes are outside the sections the dev workflow may edit, so they were left as written.
+- Gate: approved by the owner on 2026-12-02 (see the gate section); the checkboxes were updated in the review-fix commit of pull request #297.
 - Two fixture slips while writing tests (not checker defects): a `replace` hit the wrong `name: String`, and a schema that no longer references `Int` makes `Int` an unknown type (graphql-js only keeps referenced standard scalars, so the real API behaves the same).
 - V5 direction B: first attempt deleted only the field line and left its description string, so the schema did not parse (exit 2, "could not run"); redone with both lines removed.
 - `run-check --kind build` failed once (web#build, no diagnostic) and passed on the immediate rerun and on a direct `pnpm --filter web build`; not reproduced.
@@ -285,9 +285,9 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-01.
 
 ### Completion Notes List
 
-- All 6 tasks and their sub-tasks done. New tests: 43 Vitest tests in 3 files (`check-skew.test.ts` 24, `exceptions.test.ts` 7, `sources.test.ts` 12) covering the four AC 5 cases, AC 1 and 2 variants, fragments, the duplicate-scalar and `extend type` schema merge, the real backend schema against the real web documents, the exceptions validator, the git reader in temporary repositories, and the five merge-commit-rule cases; plus one wiring test in `ci-wiring.test.ts`.
+- All 6 tasks and their sub-tasks done. New tests: 46 Vitest tests in 3 files (`check-skew.test.ts` 24, `exceptions.test.ts` 7, `sources.test.ts` 15; at first implementation 43, the review patches added 2 and the review fix of pull request #297 added 1) covering the four AC 5 cases, AC 1 and 2 variants, fragments, the duplicate-scalar and `extend type` schema merge, the real backend schema against the real web documents, the exceptions validator, the git reader in temporary repositories, and the five merge-commit-rule cases; plus one wiring test in `ci-wiring.test.ts`.
 - **Verification Plan commands run, results:**
-  - V1 `pnpm --filter web exec vitest run scripts/graphql-skew`: 3 files, 43 tests pass.
+  - V1 `pnpm --filter web exec vitest run scripts/graphql-skew`: 3 files, 46 tests pass (43 at first implementation).
   - V2: `pnpm --filter infrastructure test` wiring test passes (7/7 in `ci-wiring.test.ts`); `pnpm lint` (8/8 tasks, includes `web` lint) passes. `pnpm --filter web exec tsc --noEmit` exits non-zero with 37 errors, all in files this story does not touch (`*.test.tsx`, `e2e/*.spec.ts`, `fake-auth.test.ts`); the same 37 appear with this story's changes stashed, and none is in `graphql-skew`. Flagged as pre-existing, out of scope.
   - V3 (this branch; its history holds the PR 295 merge but HEAD is single-parent): default base `HEAD^1` exit 0 and `--base-ref HEAD` exit 0, both "GraphQL skew check passed: 30 head and 30 base document files, 27 head and 27 base schema files, 0 accepted exception(s)". Neither run passes `--require-merge-commit`.
   - V3b: `--require-merge-commit` on this single-parent HEAD: exit 2, "\"HEAD\" is not a merge commit (it has no second parent). On a pull request the ci job must check out GitHub's merge commit ..."; `--require-merge-commit --head-ref 2fef976 --base-ref 2fef976^1` passes the rule and reaches the validation.
@@ -296,7 +296,7 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-01.
   - V6 (CI run) is the owner's check in the pull request; nothing was pushed or merged.
   - Final gates through `run-check.ts` (unfiltered): lint 8/8 pass; build 8/8 pass (after the one unreproduced failure noted above); `--kind test` exit 1: 11 of 13 tasks pass, the web suite passes, and the only failures are 25 tests in `apps/infrastructure` (`FestgridBackendStack ...` and `invariant sweep`). They are environmental and pre-existing: they need `apps/infrastructure/lib/festgrid-backend-stack.test.ts`'s clean environment, and this sandbox exports deploy-style variables (`SUPABASE_URL`, `FIREBASE_*`, `SES_*`, alert addresses, `GEOAPIFY_API_KEY`, `DATABASE_URL`). With those unset 42 of 43 infrastructure tests pass; the remaining one, "FestgridBackendStack provisions correct resources", and "the job engine wiring (Story 10.1a)" also fail on a clean baseline with every change of this story stashed. This story changes nothing they read. Flagged to the owner; not fixed here.
 - The check passes on current master (V3). On a push it does not run (Q-b).
-- `epics.md`, `backlog.yaml`, every `.graphql` file, the generated file, IaC, `SETUP_WALKTHROUGH.md` and the architecture diagrams were not touched.
+- `epics.md` (AC 4 reworded on the owner's answer) and `backlog.yaml` (row FIND-261202-k0p, by the review) changed; every `.graphql` file, the generated file, IaC, `SETUP_WALKTHROUGH.md` and the architecture diagrams were not touched.
 
 ### File List
 
@@ -312,9 +312,14 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-01.
 - `apps/web/scripts/graphql-skew/sources.ts` (new)
 - `apps/web/scripts/graphql-skew/sources.test.ts` (new)
 - `apps/web/scripts/graphql-skew/run.ts` (new)
+- `apps/web/scripts/graphql-skew/cli.ts` (new: unconditional entry point of `check:graphql-skew`)
 - `docs/infrastructure/1-frontend.md` (modified: "Web and API deploy order")
 - `_bmad-output/implementation-artifacts/0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api.md` (this story)
 - `_bmad-output/implementation-artifacts/sprint-status.yaml` (status)
+- `_bmad-output/implementation-artifacts/backlog.yaml` (modified: row FIND-261202-k0p)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (modified: the two deferred review findings)
+- `_bmad-output/planning-artifacts/epics.md` (modified: AC 4 reworded)
+- `_bmad-output/specs/ritual-session-orchestrator/decisions/p-0-56.md` (modified: owner answers, gate approval, delegated review answer)
 
 ### Change Log
 
@@ -322,11 +327,13 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-01.
 - 2026-12-01: story revised on the owner's relayed answer (request `gate-0.56-1`, "change requested"): Q-a and Q-b recorded (Option A each); AC 4 reworded in the story and in `epics.md`; merge-commit rule added (Task 1.4, Tasks 4.1 to 4.3, Testing Requirements, V3b) with its scope stated (only with `--require-merge-commit`, so V3 still passes); wrong claim that Task 1.3 catches a non-merge `HEAD` corrected; Design Decisions 3 to 5 recorded as Option A; header, gate and Completion Status updated. Gate still PENDING. No other scope change; no code written.
 - 2026-12-01: implemented by `bmad-dev-story` (status review): GraphQL skew checker in `apps/web/scripts/graphql-skew/`, `check:graphql-skew` script and `tsx` devDependency, `fetch-depth: 2` and one pull-request-only step in the `ci` job, wiring test, docs paragraph; 43 new Vitest tests; V1 to V5 recorded.
 
+- 2026-12-02: code review by `bmad-code-review` (0 decision-needed, 2 patch applied, 2 defer, 21 dismissed). Owner's review of pull request #297 (2026-12-02) found three should-fix items, fixed in the review-fix commit: unconditional `cli.ts` entry point with a spawn test (the start-up guard in `run.ts` could exit 0 without running); AC 2's limit for required input fields passed through variables documented here and in `docs/infrastructure/1-frontend.md`; record made consistent (gate section, Completion Status, File List, test count, decisions file).
+
 ### Review Findings
 
 Code review 2026-12-02 (range a371813..6ec65bd; Blind Hunter, Edge Case Hunter, Acceptance Auditor all returned). No AC is violated. 0 decision-needed, 2 patch, 2 defer, 21 dismissed.
 
 - [x] [Review][Patch] A `.graphql` set that is empty on either side passes silently (renamed `apps/backend/src/schema` or `apps/web/src`, or a ref lacking them): fail with a message naming the dir and ref, so the check can never "pass" while checking nothing [apps/web/scripts/graphql-skew/sources.ts:46-62]
 - [x] [Review][Patch] `git ls-tree` without `-z` quotes non-ASCII paths (`core.quotePath`), so such a file fails `endsWith('.graphql')` and is skipped unvalidated: use `-z` and split on NUL [apps/web/scripts/graphql-skew/sources.ts:55-60]
-- [x] [Review][Defer] `unprocessed-payloads-hooks.ts` holds four inline `gql` documents that neither this check nor codegen reads (AC 1 names `apps/web/src/**/*.graphql`) [apps/web/src/app/[locale]/moderator/tools/unprocessed-payloads-hooks.ts:17] — deferred, pre-existing
+- [x] [Review][Defer] `unprocessed-payloads-hooks.ts` holds inline `gql` documents (four in that file; six in all, see the owner's review of #297) that neither this check nor codegen reads (AC 1 names `apps/web/src/**/*.graphql`) [apps/web/src/app/[locale]/moderator/tools/unprocessed-payloads-hooks.ts:17] — deferred, pre-existing
 - [x] [Review][Defer] `--head-ref` without `--base-ref` keeps the base at `HEAD^1` of the checked-out commit, not of the named head (manual runs only; CI never passes `--head-ref`) [apps/web/scripts/graphql-skew/run.ts:25] — deferred, manual-run foot-gun

@@ -213,3 +213,20 @@ describe('runner', () => {
     expect(result.findings).toHaveLength(1);
   });
 });
+
+describe('cli entry point', () => {
+  it('always runs main: an unknown argument exits 2 with the message, never a silent exit 0', () => {
+    const cli = join(__dirname, 'cli.ts');
+    let status = 0;
+    let stderr = '';
+    try {
+      execFileSync('pnpm', ['exec', 'tsx', cli, '--bogus'], { encoding: 'utf8', stdio: 'pipe' });
+    } catch (error) {
+      const failure = error as { status?: number; stderr?: string };
+      status = failure.status ?? -1;
+      stderr = failure.stderr ?? '';
+    }
+    expect(status).toBe(2);
+    expect(stderr).toContain('Unknown argument');
+  });
+});

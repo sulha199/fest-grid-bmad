@@ -79,8 +79,3 @@ export function main(argv: string[], options: RunOptions = {}): number {
     return 2;
   }
 }
-
-// Run only when started directly (`tsx apps/web/scripts/graphql-skew/run.ts`), never when a test imports `main`.
-if (process.argv[1]?.replace(/\\/g, '/').endsWith('graphql-skew/run.ts')) {
-  process.exit(main(process.argv.slice(2)));
-}

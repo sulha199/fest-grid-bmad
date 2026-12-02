@@ -1053,7 +1053,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: code review of story-0-56 (2026-12-02)
 
 - source_spec: `_bmad-output/implementation-artifacts/0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api.md`
-  summary: Four inline `gql` documents in `unprocessed-payloads-hooks.ts` are read by neither the skew check nor codegen, so a skew in them is not caught.
+  summary: Six inline GraphQL documents (four `gql` documents in `unprocessed-payloads-hooks.ts`, two raw-string `previewLocation` queries in `set-default-location-dialog.tsx` and `location-form-dialog.tsx`, per the owner's review of #297) are read by neither the skew check nor codegen, so a skew in them is not caught.
   evidence: AC 1 and `codegen.ts` both scope to `apps/web/src/**/*.graphql`; `grep gql` finds the inline documents at lines 17, 49, 58 and 64. Pre-existing, outside this story's AC.
 - source_spec: `_bmad-output/implementation-artifacts/0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api.md`
   summary: `run.ts --head-ref X` without `--base-ref` compares against `HEAD^1` of the checked-out commit, not `X^1`.
