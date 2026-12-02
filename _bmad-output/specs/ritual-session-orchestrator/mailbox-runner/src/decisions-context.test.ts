@@ -196,11 +196,14 @@ describe("relayedEntries", () => {
 });
 
 describe("the committed trial file decisions/p-11-22.md", () => {
-  it("hands Story 11.22's context to its children and keeps the gate with the owner", async () => {
+  it("hands Story 11.22's context to its children, with the gate not delegated and approved by the owner", async () => {
     const md = await readFile(path.join(import.meta.dirname, "..", "..", "decisions", "p-11-22.md"), "utf-8");
     const extract = buildExtract(md, "11.22");
     assert.ok(extract.includes("Traps found by reading the code") && extract.includes("Shared references") && extract.includes("run WITHOUT `--merge`"));
-    assert.equal(gateGranted(md, "11.22"), false);
+    // The file was a trial before the batch ran; the pipeline then recorded the owner's approval in it (2026-12-01).
+    assert.equal(gateDelegable(md, "11.22"), false, "the gate stays the owner's");
+    assert.equal(gateGranted(md, "11.22"), true);
+    assert.ok(md.includes("Pre-Coding Approval Gate: approved by the owner on 2026-12-01."));
     assert.ok(!buildExtract(md, "11.1").includes("Traps found"), "another story does not get it");
   });
 });
