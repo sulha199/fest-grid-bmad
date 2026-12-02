@@ -36,9 +36,11 @@ test('FCM device token registry integration tests', async (t) => {
   let user1: any;
   let user2: any;
   const tokenString = 'test-fcm-token-12345';
+  let updatedAtBefore: Date;
+  let updatedAtAfterSameUser: Date;
 
   await t.test('setup - get two seeded test users', async () => {
-    const seededUsers = await db.select().from(users).limit(2);
+    const seededUsers = await db.select().from(users).orderBy(users.id).limit(2);
     assert.ok(seededUsers.length >= 2, 'Must have at least 2 seeded users to run FCM token ownership tests');
     user1 = seededUsers[0];
     user2 = seededUsers[1];
@@ -71,6 +73,25 @@ test('FCM device token registry integration tests', async (t) => {
     assert.strictEqual(rows.length, 0);
   });
 
+  await t.test('registerFcmToken - blank or oversized token rejected, no row written', async () => {
+    mockUser = { userId: user1.id, role: user1.role };
+    for (const bad of ['', '   ', 'x'.repeat(4097)]) {
+      const response = await yoga.fetch('http://yoga/graphql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: `mutation RegisterFcmToken($token: String!) { registerFcmToken(token: $token) }`,
+          variables: { token: bad }
+        })
+      });
+      const result = await response.json();
+      assert.ok(result.errors, 'should return errors');
+      assert.strictEqual(result.errors[0].extensions?.code, 'BAD_REQUEST');
+      const rows = await db.select().from(fcmTokens).where(eq(fcmTokens.token, bad));
+      assert.strictEqual(rows.length, 0);
+    }
+  });
+
   await t.test('registerFcmToken - authenticated user registers token', async () => {
     mockUser = { userId: user1.id, role: user1.role };
     const response = await yoga.fetch('http://yoga/graphql', {
@@ -97,6 +118,9 @@ test('FCM device token registry integration tests', async (t) => {
   });
 
   await t.test('registerFcmToken - same user registering same token is idempotent', async () => {
+    const [before] = await db.select().from(fcmTokens).where(eq(fcmTokens.token, tokenString));
+    updatedAtBefore = before.updatedAt;
+    await new Promise((resolve) => setTimeout(resolve, 20));
     mockUser = { userId: user1.id, role: user1.role };
     const response = await yoga.fetch('http://yoga/graphql', {
       method: 'POST',
@@ -115,10 +139,12 @@ test('FCM device token registry integration tests', async (t) => {
     assert.ok(!result.errors);
     assert.strictEqual(result.data.registerFcmToken, true);
 
-    // Confirm still exactly one row
+    // Confirm still exactly one row, and that updated_at moved forward
     const rows = await db.select().from(fcmTokens).where(eq(fcmTokens.token, tokenString));
     assert.strictEqual(rows.length, 1);
     assert.strictEqual(rows[0].userId, user1.id);
+    assert.ok(rows[0].updatedAt.getTime() > updatedAtBefore.getTime(), 'updated_at should refresh on re-register');
+    updatedAtAfterSameUser = rows[0].updatedAt;
   });
 
   await t.test('registerFcmToken - different user registering same token reassigns ownership', async () => {
@@ -144,6 +170,7 @@ test('FCM device token registry integration tests', async (t) => {
     const rows = await db.select().from(fcmTokens).where(eq(fcmTokens.token, tokenString));
     assert.strictEqual(rows.length, 1);
     assert.strictEqual(rows[0].userId, user2.id);
+    assert.ok(rows[0].updatedAt.getTime() > updatedAtAfterSameUser.getTime(), 'updated_at should refresh on reassignment');
   });
 
   await t.test('unregisterFcmToken - unauthenticated rejected', async () => {

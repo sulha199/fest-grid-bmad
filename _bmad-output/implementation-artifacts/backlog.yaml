@@ -3498,3 +3498,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-0-22 (2026-12-02). 3 findings."}
+
+  FIND-261202-7ap:
+    {type: finding, status: backlog, created: 2026-12-02,
+     impact: internal, effort: s,
+     title: "FCM token registry: no per-user cap or stale-token pruning, no cascade test, token stays on the previous user after a forced logout",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:database],
+     note: "Deferred from: code review of story-0-21 (2026-12-02). 3 findings; pruning is Story 3.8, logout wiring 2.9."}
