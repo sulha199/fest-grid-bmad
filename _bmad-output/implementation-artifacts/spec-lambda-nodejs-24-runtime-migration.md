@@ -2,7 +2,7 @@
 title: 'Migrate all application Lambdas from Node.js 22 to Node.js 24'
 type: 'chore'
 created: '2026-12-02'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: 'a346ecf'
 review_loop_iteration: 0
 context:
