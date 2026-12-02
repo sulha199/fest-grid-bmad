@@ -474,6 +474,30 @@ describe("after a restart: stale questions, reused answers, cold cache, killed r
     }
   });
 
+  it("tells a resumed child the answer given to its open question while it was down, and writes it to the decisions", async () => {
+    const r = await repo();
+    try {
+      const d = await dirs(r.root);
+      await put(d.logs, "1.1_bmad-create-story.log", "started, then the machine restarted\n");
+      await put(d.pending, "dead.json", q("dead"));
+      await put(d.answers, "dead.json", { requestId: "dead", answers: { "Which way?": "B" }, answeredAt: "", answeredBy: "the owner" });
+      let args: string[] = [];
+      const deps = withLaunch(r, async (_label, a) => {
+        args = a;
+        await put(d.logs, "1.1_bmad-create-story.log", FINISHED);
+      });
+      const got: string[] = [];
+      const { lines } = await captured(() => deps.runChild(spec({}), { onPending: () => undefined, onAnswered: async (rq, an) => void got.push(`${rq.requestId}=${JSON.stringify(an.answers)}`) }));
+      const prompt = args[args.indexOf("--prompt") + 1];
+      assert.match(prompt, /answered while the session was down/);
+      assert.ok(prompt.includes('"Which way?" -> B'));
+      assert.deepEqual(got, ['dead={"Which way?":"B"}']);
+      assert.ok(lines.some((l) => /answer to the open question is passed to the resumed child/.test(l)));
+    } finally {
+      await r.done();
+    }
+  });
+
   it("takes the owner's unread answer to an old gate question instead of asking again", async () => {
     const r = await repo();
     try {

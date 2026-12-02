@@ -8,7 +8,7 @@ baseline_commit: 3b506cdaeb473b829432d81ab69368828f0e5127
 
 - Epic: 0
 - Story ID: 0.21
-- Status: review
+- Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -192,3 +192,14 @@ so that the backend can reliably map a user to their active devices when sending
 ### Completion Notes List
 
 ### File List
+
+### Review Findings
+
+- [x] [Review][Patch] `updated_at` refresh is never asserted (AC4 / Task 5c): the same-user re-register and cross-user reassignment tests check only `userId` and row count, so removing `updatedAt: new Date()` from the resolver would still pass [apps/backend/src/schema/fcm-tokens.test.ts]
+- [x] [Review][Patch] `registerFcmToken` stores any string as the primary key: empty, whitespace-only or megabyte-sized tokens are accepted; reject blank and over-long (for example more than 4096 characters) with a `BAD_REQUEST` GraphQLError, and add an unhappy-path test (testing.md Definition of Done b) [apps/backend/src/schema/resolvers.ts:1512]
+- [x] [Review][Patch] Test picks users with `db.select().from(users).limit(2)` and no ordering, so the two users are not deterministic between runs [apps/backend/src/schema/fcm-tokens.test.ts:41]
+- [x] [Review][Defer] No per-user token cap and no pruning of stale tokens (`updated_at` is written but never read) — deferred, the owner's 2026-08-04 decision puts cleanup in Story 3.8
+- [x] [Review][Defer] No test for the `ON DELETE CASCADE` on `user_id` (delete the user, the token row goes) — deferred, low risk, the cascade is declared in the migration
+- [x] [Review][Defer] After a forced logout `unregisterFcmToken` fails with UNAUTHENTICATED, so the old token stays on the previous user until the next `registerFcmToken` on that device — deferred, client wiring belongs to Story 2.9
+
+Dismissed (8): `any`-typed resolver arguments (the current resolvers are typed); no RLS on `fcm_tokens` (migration 0084 enables RLS deliberately with no policy); token takeover by a caller who knows the token (AC4 requires reassignment, and a token is an unguessable secret); `IF NOT EXISTS` and the `DO $$` FK block (drizzle-kit output); `updatedAt` from the app clock (the `timestamps` helper has no `$onUpdate`, so it is needed); `apps/web/src/generated/graphql.ts` regenerated (codegen output); no soft delete (the spec says hard delete); test-style, copy-paste and `try/finally` remarks (style only).

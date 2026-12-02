@@ -1058,3 +1058,24 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api.md`
   summary: `run.ts --head-ref X` without `--base-ref` compares against `HEAD^1` of the checked-out commit, not `X^1`.
   evidence: `parseArgs` defaults `baseRef` to `HEAD^1` independently of `headRef`. Manual runs only; the CI step passes neither flag.
+
+## Deferred from: code review of story-0-22 (2026-12-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/0-22-build-the-shared-active-rows-query-filter-helper-for-ad-8.md`
+  summary: The AD-8 lint selector covers `isNull(x.deletedAt)` spellings only; `eq(t.deletedAt, null)`, raw ``sql`... deleted_at IS NULL` `` (resolvers.ts:3789, scan-stub-repeats.ts), `isNull(t.deleted_at)`, `d['isNull']`, an import alias and a template-literal key pass lint.
+  evidence: `AD8_NO_HAND_WRITTEN_SOFT_DELETE_FILTER` in `packages/eslint-config/invariants.js`; only the local-alias gap is documented there.
+- source_spec: `_bmad-output/implementation-artifacts/0-22-build-the-shared-active-rows-query-filter-helper-for-ad-8.md`
+  summary: The selector can over-match (descendant combinator, any `.isNull()` method, any `'deletedAt'` literal) and `noInlineConfig` leaves no escape hatch; no live false positive today.
+  evidence: `lint:invariants` exits 0 on `apps/backend`; no negative test for these shapes.
+- source_spec: `_bmad-output/implementation-artifacts/0-22-build-the-shared-active-rows-query-filter-helper-for-ad-8.md`
+  summary: Enforcement test gaps: no `@ts-expect-error` case for a table lacking `deletedAt`, only `eslint-disable-next-line` tested among inline-disable forms, and the lint-chain check is a regex on the script text.
+  evidence: `apps/backend/src/eslint-enforcement.test.ts`.
+
+## Deferred from: code review of story-0-21 (2026-12-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/0-21-set-up-fcm-device-token-registry.md`
+  summary: No per-user cap on `fcm_tokens` rows and no pruning of stale tokens; `updated_at` is written but nothing reads it.
+  evidence: `registerFcmToken` inserts any distinct token for a user. The owner's 2026-08-04 decision put invalid-token cleanup in Story 3.8.
+- source_spec: `_bmad-output/implementation-artifacts/0-21-set-up-fcm-device-token-registry.md`
+  summary: No test that deleting a user cascades to its `fcm_tokens` rows; and after a forced logout `unregisterFcmToken` fails UNAUTHENTICATED, so the old token stays on the previous user until the next register on that device.
+  evidence: The cascade is declared in migration 0012. The logout path needs the client wiring of Story 2.9.

@@ -15,7 +15,7 @@
 
 import { open, readFile, stat, writeFile } from "node:fs/promises";
 import { uptime } from "node:os";
-import { EXIT_MARKER, isAlive, logPaths, splitComplete } from "./detached.js";
+import { EXIT_MARKER, isOurProcess, logPaths, splitComplete } from "./detached.js";
 
 /** What the pipeline log says that is worth a turn. Child output never appears in it. */
 export const PIPELINE_SIGNAL = /^(QUESTION|DELEGATED|STEP|CHECK|ANSWERS|STOP|DONE|HOLD|MERGE|DEPLOY|WARNING)\b|^\s+Story \S|^\[exit code /;
@@ -92,7 +92,7 @@ export async function waitForSignal(opts: {
       return { lines: matched, reason: exited ? "exit" : "signal" };
     }
     const pid = Number.parseInt(await readFile(paths.pid, "utf-8").catch(() => ""), 10);
-    if (Number.isFinite(pid) && !isAlive(pid)) {
+    if (Number.isFinite(pid) && !isOurProcess(pid, paths.pid)) {
       await pull();
       await save();
       if (exited || matched.length) return { lines: matched, reason: exited ? "exit" : "signal" };

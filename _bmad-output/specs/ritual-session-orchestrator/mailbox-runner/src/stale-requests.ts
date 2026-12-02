@@ -26,18 +26,42 @@ async function readJson<T>(file: string): Promise<T | undefined> {
   return readFile(file, "utf-8").then((t) => JSON.parse(t) as T, () => undefined);
 }
 
-/** Moves every pending request of `childLabel` (and an answer already written to it) into resolved/. Returns the ids. */
-export async function retireStale(mailbox: string, childLabel: string, keep: ReadonlySet<string> = new Set()): Promise<string[]> {
+export interface RetiredRequest {
+  id: string;
+  req: PendingRequest;
+  /** The answer that had been written to it, when there was one: the dead child never read it. */
+  answer?: MailboxAnswer;
+}
+
+/** Moves every pending request of `childLabel` (and an answer already written to it) into resolved/. */
+export async function retireStale(mailbox: string, childLabel: string, keep: ReadonlySet<string> = new Set()): Promise<RetiredRequest[]> {
   const dir = path.join(mailbox, "pending");
-  const moved: string[] = [];
+  const moved: RetiredRequest[] = [];
   for (const f of await readdir(dir).catch(() => [] as string[])) {
     if (!f.endsWith(".json")) continue;
     const req = await readJson<PendingRequest>(path.join(dir, f));
     if (!req || req.childLabel !== childLabel || keep.has(req.requestId)) continue;
+    const answer = await readJson<MailboxAnswer>(path.join(mailbox, "answers", `${req.requestId}.json`));
     await markResolved(mailbox, req.requestId);
-    moved.push(req.requestId);
+    moved.push({ id: req.requestId, req, answer });
   }
   return moved;
+}
+
+/**
+ * What a resumed child must be told: the questions it had open when it died were answered, and a resumed session does
+ * not ask them again, so without this the answer never reaches it. Empty when no retired question has an answer.
+ */
+export function answeredWhileDown(retired: RetiredRequest[]): string {
+  const lines = retired.flatMap(({ req, answer }) =>
+    req.toolName === "AskUserQuestion" && answer?.answers
+      ? (req.questions ?? []).flatMap((q) => {
+          const a = answer.answers![q.question] ?? answer.answers![q.header];
+          return a === undefined ? [] : [`- "${q.question.replace(/\s+/g, " ").slice(0, 300)}" -> ${Array.isArray(a) ? a.join(", ") : a}`];
+        })
+      : [],
+  );
+  return lines.length ? `Your open question(s) were answered while the session was down; use the answer(s) and continue where you stopped:\n${lines.join("\n")}` : "";
 }
 
 /**
