@@ -1070,3 +1070,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/0-22-build-the-shared-active-rows-query-filter-helper-for-ad-8.md`
   summary: Enforcement test gaps: no `@ts-expect-error` case for a table lacking `deletedAt`, only `eslint-disable-next-line` tested among inline-disable forms, and the lint-chain check is a regex on the script text.
   evidence: `apps/backend/src/eslint-enforcement.test.ts`.
+
+## Deferred from: code review of story-0-21 (2026-12-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/0-21-set-up-fcm-device-token-registry.md`
+  summary: No per-user cap on `fcm_tokens` rows and no pruning of stale tokens; `updated_at` is written but nothing reads it.
+  evidence: `registerFcmToken` inserts any distinct token for a user. The owner's 2026-08-04 decision put invalid-token cleanup in Story 3.8.
+- source_spec: `_bmad-output/implementation-artifacts/0-21-set-up-fcm-device-token-registry.md`
+  summary: No test that deleting a user cascades to its `fcm_tokens` rows; and after a forced logout `unregisterFcmToken` fails UNAUTHENTICATED, so the old token stays on the previous user until the next register on that device.
+  evidence: The cascade is declared in migration 0012. The logout path needs the client wiring of Story 2.9.

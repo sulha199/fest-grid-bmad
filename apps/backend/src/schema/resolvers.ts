@@ -41,6 +41,9 @@ import { resolveLocation, getAddressPredictions, resolveAdminRegion } from '../l
 import { resolveInstagramOEmbed } from '../lib/instagram-oembed/adapter.js';
 import { GraphQLJSON } from 'graphql-scalars';
 import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
+
+// FCM registration tokens are about 160 characters; this cap only stops junk or huge strings becoming primary keys.
+const MAX_FCM_TOKEN_LENGTH = 4096;
 import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, DedupDecisionClueError } from '@festgrid/domain/events';
 import { transformGeminiResponseToFilterExpression, dropUnsupportedVenueTypes, validateFilterNode, compileFilterNodeToQueryCondition, resolveStoredFilter, flatFilterFromExpression, expressionFromFlatFilter, isFilterGroupNode } from '@festgrid/domain/ai-event-filters';
 import type { FilterValidationIssue } from '@festgrid/domain/ai-event-filters';
@@ -1512,6 +1515,9 @@ export const resolvers: Resolvers = {
     },
     registerFcmToken: async (_, { token }, context) => {
       const authUser = requireAuth(context);
+      if (token.trim().length === 0 || token.length > MAX_FCM_TOKEN_LENGTH) {
+        throw new GraphQLError('Invalid FCM token', { extensions: { code: 'BAD_REQUEST' } });
+      }
       await db.insert(fcmTokens).values({
         token,
         userId: authUser.userId,

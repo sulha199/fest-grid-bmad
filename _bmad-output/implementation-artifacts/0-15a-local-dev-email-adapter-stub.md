@@ -7,7 +7,7 @@ baseline_commit: bc6dfa48df07ac6e4a54c284c37859a67e90aba8
 
 - Epic: 0
 - Story ID: 0.15a
-- Status: review
+- Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -46,7 +46,13 @@ so that I can develop and test any feature that sends email (quota-exhaustion wa
   - [x] `pnpm --filter backend test` (full backend suite) passes — confirms no other test relies on the removed throw-on-missing-config behavior.
   - [x] `pnpm build` and `pnpm lint` clean at the repo root for `apps/backend`.
 
-## Dev Notes
+### Review Findings
+
+Code review of commit 596d8b0e (2026-12-02). Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor, all ran. Rules read: every layer read project-context.md, backend-database.md, security.md and testing.md.
+
+- [x] [Review][Patch] Env restore in `adapter.test.ts` writes the literal string `"undefined"` when the original `NODE_ENV` (and, in the two stub tests, `SES_FROM_EMAIL_ADDRESS`) was unset; AC5 says "restoring the original value". Restore with `delete process.env.X` when the saved value is `undefined`. [apps/backend/src/lib/email/adapter.test.ts: every `finally`]
+- [x] [Review][Patch] The two stub tests assert only the `local-dev-` id and `sendCalled === false`; neither the `Reason:` line (unset vs test) nor the logged `To:`/`Template:` is checked, so the two trigger arms are indistinguishable in the tests. Capture `console.info` (`t.mock.method`) and assert the reason text per arm. [apps/backend/src/lib/email/adapter.test.ts: the two stub tests]
+
 
 ### Scope Decision: Console Stub, Not a Local SMTP Catcher
 
