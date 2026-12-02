@@ -8,6 +8,15 @@ import { SESv2Client } from '@aws-sdk/client-sesv2';
 process.env.SES_FROM_EMAIL_ADDRESS = 'notifications@festdaily.app';
 process.env.BACKEND_PORT = '4000';
 
+// Assigning `undefined` to a process.env key stores the string "undefined", so an unset original is restored by deleting the key.
+function restoreEnv(key: string, original: string | undefined): void {
+  if (original === undefined) {
+    delete process.env[key];
+  } else {
+    process.env[key] = original;
+  }
+}
+
 test('sendTemplatedEmail adapter tests', async (t) => {
   const originalDecryptApiKey = decryptApiKey;
   t.after(() => {
@@ -48,7 +57,7 @@ test('sendTemplatedEmail adapter tests', async (t) => {
       assert.ok(simpleContent.Body.Html.Data.includes('Maria'));
       assert.ok(simpleContent.Body.Text.Data.includes('3'));
     } finally {
-      process.env.NODE_ENV = originalNodeEnv;
+      restoreEnv('NODE_ENV', originalNodeEnv);
     }
   });
 
@@ -77,7 +86,7 @@ test('sendTemplatedEmail adapter tests', async (t) => {
       assert.ok(simple.Body.Text.Data.includes(payload));
       assert.ok(!/[\r\n]/.test(simple.Subject.Data));
     } finally {
-      process.env.NODE_ENV = originalNodeEnv;
+      restoreEnv('NODE_ENV', originalNodeEnv);
     }
   });
 
@@ -105,7 +114,7 @@ test('sendTemplatedEmail adapter tests', async (t) => {
         /SES_SERVICE_DOWN/
       );
     } finally {
-      process.env.NODE_ENV = originalNodeEnv;
+      restoreEnv('NODE_ENV', originalNodeEnv);
     }
   });
 
@@ -126,6 +135,8 @@ test('sendTemplatedEmail adapter tests', async (t) => {
     
     setSesClient(mockSesClient);
 
+    const logSpy = t.mock.method(console, 'info', () => {});
+
     try {
       const messageId = await sendTemplatedEmail('DANGEROUS_EVENT_MODERATOR_ALERT', 'moderator@example.com', {
         eventName: 'Dangerous Event',
@@ -134,9 +145,15 @@ test('sendTemplatedEmail adapter tests', async (t) => {
 
       assert.match(messageId, /^local-dev-/);
       assert.equal(sendCalled, false);
+      assert.equal(logSpy.mock.callCount(), 1);
+      const logged = String(logSpy.mock.calls[0].arguments[0]);
+      assert.ok(logged.includes('Reason: SES_FROM_EMAIL_ADDRESS is unset'));
+      assert.ok(logged.includes('To: moderator@example.com'));
+      assert.ok(logged.includes('Template: DANGEROUS_EVENT_MODERATOR_ALERT'));
     } finally {
-      process.env.SES_FROM_EMAIL_ADDRESS = originalFrom;
-      process.env.NODE_ENV = originalNodeEnv;
+      logSpy.mock.restore();
+      restoreEnv('SES_FROM_EMAIL_ADDRESS', originalFrom);
+      restoreEnv('NODE_ENV', originalNodeEnv);
     }
   });
 
@@ -157,6 +174,8 @@ test('sendTemplatedEmail adapter tests', async (t) => {
 
     setSesClient(mockSesClient);
 
+    const logSpy = t.mock.method(console, 'info', () => {});
+
     try {
       const messageId = await sendTemplatedEmail('INVALID_API_KEY_ALERT', 'user@example.com', {
         userName: 'John',
@@ -166,9 +185,15 @@ test('sendTemplatedEmail adapter tests', async (t) => {
 
       assert.match(messageId, /^local-dev-/);
       assert.equal(sendCalled, false);
+      assert.equal(logSpy.mock.callCount(), 1);
+      const logged = String(logSpy.mock.calls[0].arguments[0]);
+      assert.ok(logged.includes('Reason: NODE_ENV is test'));
+      assert.ok(logged.includes('To: user@example.com'));
+      assert.ok(logged.includes('Template: INVALID_API_KEY_ALERT'));
     } finally {
-      process.env.SES_FROM_EMAIL_ADDRESS = originalFrom;
-      process.env.NODE_ENV = originalNodeEnv;
+      logSpy.mock.restore();
+      restoreEnv('SES_FROM_EMAIL_ADDRESS', originalFrom);
+      restoreEnv('NODE_ENV', originalNodeEnv);
     }
   });
 });
