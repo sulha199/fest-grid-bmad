@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { alias } from 'drizzle-orm/pg-core';
 import { Resolvers, type EventFilter, type FilterNode, type UnprocessedPayloadSource } from '../generated/resolvers-types.js';
 import { db } from '../db/client.js';
-import { events, schedules, posts, users, favorites, calendarAdditions, userLocations, userSettings, fcmTokens, socialMediaAccountProfiles, apiKeys, subscriptions, defaultLocationChangeRequests, corrections, reports, accountVotes, widgets, embedDomains, unprocessedScraperPayloads, parserVersionRegistry, scraperActorRuns, aiEventFilters, accountTypeClassificationReviews, postAccountAssociations, eventPosts, eventSlugAliases, eventMatchCandidates, eventMerges } from '@festgrid/database';
-import { buildOptimizedDrizzleSelect, buildDrizzleWhere, activeOnly, getRequestedFieldNames, buildPastCutoffDateSql } from '@festgrid/graphql-select';
+import { events, schedules, posts, users, favorites, calendarAdditions, userLocations, userSettings, fcmTokens, socialMediaAccountProfiles, apiKeys, subscriptions, defaultLocationChangeRequests, corrections, reports, accountVotes, widgets, embedDomains, unprocessedScraperPayloads, parserVersionRegistry, scraperActorRuns, aiEventFilters, accountTypeClassificationReviews, postAccountAssociations, eventPosts, eventSlugAliases, eventMatchCandidates, eventMerges, registrationOptions } from '@festgrid/database';
+import { buildOptimizedDrizzleSelect, buildDrizzleWhere, activeOnly, getRequestedFieldNames, buildPastCutoffDateSql, buildEventWithinRetentionCondition } from '@festgrid/graphql-select';
 import { requireAuth, requireModerator, type GraphQLContext } from '../lib/auth/context.js';
 import { buildEventAccountMatchCondition } from '../lib/events/event-account-match.js';
 import { removeLinkOptionsNotListed } from '../lib/events/registration-options.js';
@@ -44,7 +44,7 @@ import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 
 // FCM registration tokens are about 160 characters; this cap only stops junk or huge strings becoming primary keys.
 const MAX_FCM_TOKEN_LENGTH = 4096;
-import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, DedupDecisionClueError } from '@festgrid/domain/events';
+import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, DedupDecisionClueError, toRegistrationOptionDescriptor } from '@festgrid/domain/events';
 import { transformGeminiResponseToFilterExpression, dropUnsupportedVenueTypes, validateFilterNode, compileFilterNodeToQueryCondition, resolveStoredFilter, flatFilterFromExpression, expressionFromFlatFilter, isFilterGroupNode } from '@festgrid/domain/ai-event-filters';
 import type { FilterValidationIssue } from '@festgrid/domain/ai-event-filters';
 import type { EventFilterInput } from '@festgrid/domain/events';
@@ -84,6 +84,9 @@ import {
 // (Favorites, Discovery, ...). Such a value can never equal a real account id, so it is dropped
 // before it reaches SQL instead of being cast.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Story 12.3 -- the most options one unauthenticated read returns (10 links at most per event, plus phones, a file and a contact).
+const REGISTRATION_OPTIONS_READ_LIMIT = 20;
 
 const validateReportSystemError = compileValidator<any>(reportSystemErrorSchema);
 const validateProposedEventCorrection = compileValidator<ProposedEventCorrection>(proposedEventCorrectionSchema);
@@ -4548,6 +4551,36 @@ export const resolvers: Resolvers = {
       }
 
       return row;
+    },
+    // Story 12.3 (AD-55 Rule 3, PRD FR131) -- public, uncached, never part of `Query.events` or the cached event read. Returns safe
+    // descriptors only (host, masked phone, safe label); the URL and the number are selected to derive those and never leave here.
+    // A number-carrying option is hidden past "event end + 1 day" (`buildEventWithinRetentionCondition`). Unknown, malformed, deleted
+    // and merged events all give [] (no existence oracle). No rate limit: only the reveal (Story 12.10) has one.
+    registrationOptions: async (_, { eventId }: { eventId: string }) => {
+      if (!UUID_PATTERN.test(eventId)) {
+        return [];
+      }
+      const nowIso = new Date().toISOString();
+      const rows = await db
+        .select({
+          id: registrationOptions.id,
+          type: registrationOptions.type,
+          label: registrationOptions.label,
+          url: registrationOptions.url,
+          phoneE164: registrationOptions.phoneE164,
+          lowConfidence: registrationOptions.lowConfidence,
+        })
+        .from(registrationOptions)
+        .innerJoin(events, eq(events.id, registrationOptions.eventId))
+        .where(and(
+          eq(registrationOptions.eventId, eventId),
+          activeOnly(events),
+          isNull(events.mergedIntoEventId),
+          or(isNull(registrationOptions.phoneE164), buildEventWithinRetentionCondition(nowIso, events))
+        ))
+        .orderBy(asc(registrationOptions.createdAt), asc(registrationOptions.id))
+        .limit(REGISTRATION_OPTIONS_READ_LIMIT);
+      return rows.map(toRegistrationOptionDescriptor);
     },
     // Story 3.6u (AC3, AD-30 Rule 11) — a standalone, index-driven read of `event_posts`
     // self-joined on `post_id`, excluding the subject event itself and any soft-deleted/merged

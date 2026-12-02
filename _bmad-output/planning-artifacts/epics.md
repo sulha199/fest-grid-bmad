@@ -6834,6 +6834,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** a re-extract preview whose event has registration options, **then** `moderation/reextract.graphql` selects `registrationOptions` and the preview UI lists each option with its type, label, destination host, masked phone (never a full number) and low-confidence mark; an event with none shows nothing extra.
 *   **And** the preview shows no full URL beyond what the moderator-only `ReextractionPreviewLink` type already carries, and no phone number.
 *   **And** the UI follows the project's UI rules and has a case in the axe, keyboard and screen-reader suites (Gate 2, in `bmad-create-story`).
+*   **And** this story adds **every file it owns that mentions the field** to `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts`, each with a reason and the story, in its own pull request: the `moderation/reextract.graphql` document and the preview component(s) that show the options (owner decision, 2026-12-02: a "reader" is every file of the story, not one file; Story 12.3 leaves the list empty). List the files when the story is created.
 
 **Depends on:** Story 12.1 merged and deployed (its `deploy-infrastructure` job green).
 
@@ -6869,6 +6870,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** the registration read, **then** it is a separate **uncached** query (never through `get-event-by-slug-cached.ts`, never part of `Query.events`) that returns only option id (opaque), label, type (`LINK | WHATSAPP | PHONE | FILE | CONTACT`), destination host and masked phone (for example `+62 8** **** 12`); it never returns the full URL or the phone number (test).
 *   **And** options are excluded from meta tags, share payloads and analytics events.
+
+*   **And** (owner readiness corrections, 2026-12-02) the descriptor also carries `lowConfidence` (shown by 12.5); the query is a public root field listed in `PUBLIC_ROOT_FIELDS` (`auth-surface.ratchet.test.ts`) with a reason and a source, and nothing reachable from its type carries a user identifier; an option is hidden once past retention by the shared "event end + 1 day" predicate.
+*   **And** (owner answers, 2026-12-02, at story creation): **(1)** Story 12.3 creates the shared predicate (`buildEventWithinRetentionCondition`, `packages/graphql-select/retention-sql.ts`); 12.9 reuses it for the sweep and writes no second one. It is judged per schedule in the schedule's own time zone (`schedule_past_cutoff_date`, UTC when unresolved); the event stays inside retention through the whole calendar day after its latest end date; deleted and merged events return nothing. **(2)** Only options that carry a number (`phone_e164`) are hidden by date; `LINK`, `FILE` and `CONTACT` options stay readable on past events. **(3)** A label that contains a URL-like token or a run of six or more digits is returned as `null` (pure rule `toSafeRegistrationLabel`; 12.8 makes it use `scrubContactData`). The opaque id is `ro_<uuid>`, parsed by a domain helper that Story 12.4 uses.
 
 **Depends on:** Story 12.1.
 
@@ -6924,6 +6928,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** the event detail, **then** below `lg` a bottom action bar, at `lg` and up a sticky side card, and in the `@modal` route a sticky modal footer (D11), on the `z-overlay-sticky` tier (AD-33); one primary call to action, up to three icons and a kebab, chosen by the handoff's state table (first match wins); the call-to-action label per event type with fallback "Register" (D8); Share in the bar and the header's heart, calendar and share moved to it (D10).
 *   **And** every action links through `/go/` (12.4) and shows its destination host (trust line); an option read from an image shows the low-confidence mark with a link to the original post.
 *   **And** tokens only, lucide icons, EN + ID copy; the flow follows `EXPERIENCE.md` "Planned: Event Registration and Call to Action"; prototypes are translated, not copied.
+*   **And** this story adds **every file it owns that mentions `registrationOptions` or the descriptor type** to `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts` (its `.graphql` document and the action bar, side card and modal footer components), each with a reason and the story, in its own pull request; metadata, share and analytics files and the cached event read stay banned even when listed (owner decision, 2026-12-02). List the files when the story is created.
 
 **Depends on:** Stories 12.3, 12.4; UX.
 
@@ -6979,6 +6984,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** a registration phone, **then** a step of the 5-minute job-engine sweep (AD-55, AD-58 host, decided 2026-11-27) hard-deletes it at event end + 1 day; it is also deleted on takedown, on permanent delete and when a re-extract no longer finds it; the read predicate hides it once past retention even before the sweep runs.
 *   **And** raw captions are blanked 30 days after expiry (existing rule kept); the infra docs are updated for the new sweep step.
+*   **And** (owner answer, 2026-12-02, at the creation of Story 12.3) the "event end + 1 day" predicate already exists: Story 12.3 builds `buildEventWithinRetentionCondition` (`packages/graphql-select/retention-sql.ts`). The sweep uses its negation and never writes a second definition.
 
 **Depends on:** Story 12.8.
 

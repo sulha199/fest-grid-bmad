@@ -1409,6 +1409,7 @@ export type Query = {
   queryModeratorAccountProfiles: SocialMediaAccountProfileConnection;
   queryUnprocessedPayloads: UnprocessedPayloadConnection;
   rankedVoteAccounts: Array<RankedAccountVote>;
+  registrationOptions: Array<RegistrationOptionDescriptor>;
   relatedEventIds: Array<RelatedEventGroup>;
   reportedEvents: Array<Report>;
   /**
@@ -1560,6 +1561,11 @@ export type QueryRankedVoteAccountsArgs = {
 };
 
 
+export type QueryRegistrationOptionsArgs = {
+  eventId: Scalars['ID']['input'];
+};
+
+
 export type QueryRelatedEventIdsArgs = {
   eventId?: InputMaybe<Scalars['ID']['input']>;
   postId?: InputMaybe<Scalars['ID']['input']>;
@@ -1659,6 +1665,16 @@ export type RegionVoteBucket = {
   __typename?: 'RegionVoteBucket';
   label: Scalars['String']['output'];
   voterCount: Scalars['Int']['output'];
+};
+
+export type RegistrationOptionDescriptor = {
+  __typename?: 'RegistrationOptionDescriptor';
+  destinationHost?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  label?: Maybe<Scalars['String']['output']>;
+  lowConfidence: Scalars['Boolean']['output'];
+  maskedPhone?: Maybe<Scalars['String']['output']>;
+  type: RegistrationOptionType;
 };
 
 export type RegistrationOptionSource =
@@ -2267,6 +2283,7 @@ export type ResolversTypes = ResolversObject<{
   ReextractionPreviewRegistrationOption: ResolverTypeWrapper<ReextractionPreviewRegistrationOption>;
   ReextractionPreviewSchedule: ResolverTypeWrapper<ReextractionPreviewSchedule>;
   RegionVoteBucket: ResolverTypeWrapper<RegionVoteBucket>;
+  RegistrationOptionDescriptor: ResolverTypeWrapper<RegistrationOptionDescriptor>;
   RegistrationOptionSource: RegistrationOptionSource;
   RegistrationOptionType: RegistrationOptionType;
   RelatedEventGroup: ResolverTypeWrapper<RelatedEventGroup>;
@@ -2410,6 +2427,7 @@ export type ResolversParentTypes = ResolversObject<{
   ReextractionPreviewRegistrationOption: ReextractionPreviewRegistrationOption;
   ReextractionPreviewSchedule: ReextractionPreviewSchedule;
   RegionVoteBucket: RegionVoteBucket;
+  RegistrationOptionDescriptor: RegistrationOptionDescriptor;
   RelatedEventGroup: RelatedEventGroup;
   ReplayActorRunResult: ReplayActorRunResult;
   Report: ReportParent;
@@ -3091,6 +3109,7 @@ export type QueryResolvers<ContextType = GraphQLContext, ParentType extends Reso
   queryModeratorAccountProfiles?: Resolver<ResolversTypes['SocialMediaAccountProfileConnection'], ParentType, ContextType, Partial<QueryQueryModeratorAccountProfilesArgs>>;
   queryUnprocessedPayloads?: Resolver<ResolversTypes['UnprocessedPayloadConnection'], ParentType, ContextType, Partial<QueryQueryUnprocessedPayloadsArgs>>;
   rankedVoteAccounts?: Resolver<Array<ResolversTypes['RankedAccountVote']>, ParentType, ContextType, Partial<QueryRankedVoteAccountsArgs>>;
+  registrationOptions?: Resolver<Array<ResolversTypes['RegistrationOptionDescriptor']>, ParentType, ContextType, RequireFields<QueryRegistrationOptionsArgs, 'eventId'>>;
   relatedEventIds?: Resolver<Array<ResolversTypes['RelatedEventGroup']>, ParentType, ContextType, Partial<QueryRelatedEventIdsArgs>>;
   reportedEvents?: Resolver<Array<ResolversTypes['Report']>, ParentType, ContextType, Partial<QueryReportedEventsArgs>>;
   socialMediaAccountProfileByUsername?: Resolver<Maybe<ResolversTypes['SocialMediaAccountProfile']>, ParentType, ContextType, RequireFields<QuerySocialMediaAccountProfileByUsernameArgs, 'platform' | 'username'>>;
@@ -3154,6 +3173,16 @@ export type ReextractionPreviewScheduleResolvers<ContextType = GraphQLContext, P
 export type RegionVoteBucketResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['RegionVoteBucket'] = ResolversParentTypes['RegionVoteBucket']> = ResolversObject<{
   label?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   voterCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type RegistrationOptionDescriptorResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['RegistrationOptionDescriptor'] = ResolversParentTypes['RegistrationOptionDescriptor']> = ResolversObject<{
+  destinationHost?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  label?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  lowConfidence?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  maskedPhone?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  type?: Resolver<ResolversTypes['RegistrationOptionType'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -3503,6 +3532,7 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   ReextractionPreviewRegistrationOption?: ReextractionPreviewRegistrationOptionResolvers<ContextType>;
   ReextractionPreviewSchedule?: ReextractionPreviewScheduleResolvers<ContextType>;
   RegionVoteBucket?: RegionVoteBucketResolvers<ContextType>;
+  RegistrationOptionDescriptor?: RegistrationOptionDescriptorResolvers<ContextType>;
   RelatedEventGroup?: RelatedEventGroupResolvers<ContextType>;
   ReplayActorRunResult?: ReplayActorRunResultResolvers<ContextType>;
   Report?: ReportResolvers<ContextType>;
