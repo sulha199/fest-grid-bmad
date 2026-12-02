@@ -258,7 +258,11 @@ export class FestgridBackendStack extends cdk.Stack {
       : process.cwd();
 
     const sharedLambdaProps: Partial<nodejs.NodejsFunctionProps> = {
-      runtime: lambda.Runtime.NODEJS_22_X,
+      // Node.js 22 leaves Lambda support on 2027-05-30 (no updates after 2027-08-31), so every
+      // application Lambda runs Node.js 24. This is the ONE place a runtime is chosen: CDK derives
+      // the esbuild target from it, and invariant-sweep.test.ts fails if any function in the stack
+      // reports another runtime. Keep lambda-sharp-isolation.test.ts's esbuild target in step.
+      runtime: lambda.Runtime.NODEJS_24_X,
       depsLockFilePath: path.resolve(projectRoot, 'pnpm-lock.yaml'),
       bundling: {
         format: nodejs.OutputFormat.CJS,
@@ -504,9 +508,16 @@ export class FestgridBackendStack extends cdk.Stack {
     // memorySize/architecture are measurement-backed (see
     // apps/backend/scripts/measure-ai-processor-runtime.cjs and this story's Dev Notes):
     // the local-machine worst-case stage (model load + WASM-backed SSD MobileNetV1 detection
-    // + sharp Gaussian blur + resize) peaked at ~903 MB RSS on a 4000x3000 fixture. 2048 MB
-    // gives >2x headroom over that number, and Lambda bills CPU proportional to memory, which
-    // also buys this already comfortably-fast stage (~1s total, see Dev Notes) more CPU share
+    // + sharp Gaussian blur + resize) peaked at ~903 MB RSS on a 4000x3000 fixture on Node 22.
+    // Re-measured 2026-12-02 (same script, same linux/x64 box, 4 CPUs): Node 22.23.5 peaked at
+    // ~1002 MB and Node 24.23.0 at ~1163 MB on the two-fixture stage (about 16% more) and ~1186 MB
+    // overall in the six-image stage, so against the original ~903 MB the Node 24 peak is about
+    // 30% higher. 2048 MB still gives ~1.7x headroom over ~1186 MB, but the fixtures are synthetic
+    // (no real faces, `faces=0`) and the script runs from source on a developer box, not the
+    // deployed bundle on Lambda, so it shows the stack loads and runs on Node 24, not the memory
+    // of a real photo: check the AI-processor's CloudWatch max-memory-used after the first
+    // deploy. Stage time was about 1.0-1.5 s on both. Lambda bills CPU proportional to memory,
+    // which also buys this already comfortably-fast stage (~1s total, see Dev Notes) more CPU share
     // without materially changing cost math (a handful of seconds of extra compute at a low
     // invocation volume). architecture is X86_64: it must match whatever host builds the
     // asset's `nodeModules` (sharp's native binary is platform/arch-specific, resolved via npm

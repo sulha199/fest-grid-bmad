@@ -3484,6 +3484,14 @@ items:
      ref: [apps/web/src/features/events/navigation-hook.ts, implementation-artifacts/11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date.md],
      touches: [web:system],
      note: "Pre-existing, found by the owner's review of PR #293 (not caused by Story 11.22). The navigation hook builds its condition from q, types and categories only, so ?temporal= is ignored; Story 11.22 only added the timezone variable to its request. Pass temporalFilter and the zone to the condition builder, and add a test that previous/next stay inside the selected window."}
+
+  FIND-261202-csu:
+    {type: finding, status: backlog, created: 2026-12-02,
+     impact: latent, effort: xs,
+     title: "Ten workflows resolve Node from package.json engines (>=22.0.0), so they run backend scripts on the newest Node, not on 24 like CI and the Lambdas",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:infrastructure, cross:process],
+     note: "Deferred from: quick-dev spec-lambda-nodejs-24-runtime-migration, architect review (2026-12-02). 1 finding."}
   FIND-261202-k0p:
     {type: finding, status: backlog, created: 2026-12-02,
      impact: internal, effort: s,
