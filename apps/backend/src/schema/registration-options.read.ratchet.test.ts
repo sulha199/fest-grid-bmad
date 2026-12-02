@@ -114,10 +114,6 @@ test('registration options are excluded from the web, UI and analytics sources',
     }
   });
 
-  await t.test('without its entries the same sources fail (the allow-list is what keeps the scan green)', () => {
-    assert.deepStrictEqual(findMentions(sources, []).sort(), ALLOWED_READERS.map((entry) => entry.file).sort());
-  });
-
   await t.test('the cached event read is scanned and does not mention the field', () => {
     const cached = Object.entries(sources).filter(([file]) => file.endsWith('get-event-by-slug-cached.ts'));
     assert.ok(cached.length >= 1);

@@ -40,6 +40,10 @@ describe('EventCategory/EventType enums stay in sync with locale files', () => {
     expect(Object.keys(en.RegistrationOptionType).sort()).toEqual([...REGISTRATION_OPTION_TYPES].sort());
   });
 
+  it('every registration option type has a matching id.json "RegistrationOptionType" key, and no stale/extra key', () => {
+    expect(Object.keys(id.RegistrationOptionType).sort()).toEqual([...REGISTRATION_OPTION_TYPES].sort());
+  });
+
   it('every EventCategory member has a matching en.json "EventCategory" key, and no stale/extra key', () => {
     const enumMembers = Object.values(EventCategory).sort();
     const localeKeys = Object.keys(en.EventCategory).sort();

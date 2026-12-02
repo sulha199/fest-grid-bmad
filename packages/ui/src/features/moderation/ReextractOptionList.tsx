@@ -36,14 +36,21 @@ export function ReextractOptionList({ options, labels }: ReextractOptionListProp
       <p id={headingId} className="text-xs font-medium">
         {labels.heading}
       </p>
-      <ul aria-labelledby={headingId} className="space-y-1">
+      {/* role="list" restores the list semantics that Safari with VoiceOver drops when preflight sets list-style: none */}
+      <ul role="list" aria-labelledby={headingId} className="space-y-1">
         {options.map((option, index) => {
           const parts: React.ReactNode[] = [
             <span key="type" className="font-medium text-foreground">
               {option.typeLabel}
             </span>,
           ];
-          if (option.label !== null) parts.push(<span key="label">{option.label}</span>);
+          if (option.label !== null) {
+            parts.push(
+              <span key="label" className="min-w-0 break-words">
+                {option.label}
+              </span>,
+            );
+          }
           if (option.host !== null) {
             parts.push(
               <span key="host" className="min-w-0 break-all">
@@ -51,7 +58,13 @@ export function ReextractOptionList({ options, labels }: ReextractOptionListProp
               </span>,
             );
           }
-          if (option.maskedPhone !== null) parts.push(<span key="phone">{option.maskedPhone}</span>);
+          if (option.maskedPhone !== null) {
+            parts.push(
+              <span key="phone" className="min-w-0 break-words">
+                {option.maskedPhone}
+              </span>,
+            );
+          }
           if (option.lowConfidence) {
             parts.push(
               <span key="low" className="rounded border px-2 py-0.5 text-xs font-medium text-foreground">

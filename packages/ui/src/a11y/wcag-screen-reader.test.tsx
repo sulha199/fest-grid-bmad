@@ -195,8 +195,12 @@ describe('screen reader: event detail', () => {
       const log = await spoken(container, 40);
       const text = log.join(' | ');
       expect(has(log, 'Registration options found')).toBe(true);
-      const order = ['Link', 'Register now', 'to tickets.example.test', 'Low confidence'].map((s) => text.indexOf(s, text.indexOf('listitem')));
+      const itemStart = text.indexOf('listitem');
+      expect(itemStart, text).toBeGreaterThanOrEqual(0);
+      const order = ['Link', 'Register now', 'to tickets.example.test', 'Low confidence'].map((s) => text.indexOf(s, itemStart));
       expect(order.every((i) => i >= 0), text).toBe(true);
+      // the visually hidden commas that make the reader pause between the parts of one row
+      expect(container.querySelectorAll('[data-testid="option-sep"]').length).toBe(3);
       expect([...order].sort((a, b) => a - b)).toEqual(order);
       expect(log.some((p) => p.includes('graphics-document'))).toBe(false);
       expect(log.some((p) => p === 'list')).toBe(false);
@@ -209,7 +213,8 @@ describe('screen reader: event detail', () => {
       const log = await spoken(container, 40);
       const item = log.filter((p) => p.includes('File'));
       expect(item.length).toBeGreaterThan(0);
-      expect(log.some((p) => p.includes('Low confidence') || p.includes('to '))).toBe(false);
+      expect(log.some((p) => p.includes('Low confidence') || /\bto\b/.test(p))).toBe(false);
+      expect(container.querySelectorAll('[data-testid="option-sep"]').length).toBe(0);
     });
   });
 });

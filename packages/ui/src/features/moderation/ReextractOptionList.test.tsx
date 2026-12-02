@@ -80,6 +80,14 @@ describe('ReextractOptionList', () => {
     expect(container.innerHTML).not.toMatch(/truncate|text-ellipsis|[\s"]w-(\d|\[)/);
   });
 
+  it('lets a long unbroken label and masked phone wrap, and keeps the list role and name', () => {
+    const label = 'Registration'.repeat(12);
+    render(<ReextractOptionList options={[{ ...typeOnly, label, maskedPhone: '+62 *** **** 1234' }]} labels={labels} />);
+    expect(screen.getByText(label).className).toContain('break-words');
+    expect(screen.getByText('+62 *** **** 1234').className).toContain('break-words');
+    expect(screen.getByRole('list', { name: labels.heading })).toBeInTheDocument();
+  });
+
   it('renders Indonesian-length strings without a fixed width', () => {
     const id = { heading: 'Opsi pendaftaran yang ditemukan', host: (h: string) => `ke ${h}`, lowConfidence: 'Keyakinan rendah' };
     const { container } = render(<ReextractOptionList options={[{ ...full, typeLabel: 'Tautan' }]} labels={id} />);

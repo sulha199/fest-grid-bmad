@@ -8,7 +8,7 @@ baseline_commit: 9ddb100861a44872c760f1b1236773bae88c6baf
 
 - Epic: 12
 - Story ID: 12.1a
-- Status: review
+- Status: done
 
 <!-- Created 2026-12-02 by bmad-create-story in an orchestrated batch (p-12-1a: one story, one pull request). Decisions from the batch file `mailbox/context/12.1a_bmad-create-story.md` (tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-1a.md`) are applied. The two gate questions of that file were put to the owner with AskUserQuestion; the first two attempts were cut off by the session ending before an answer was recorded (mailbox requests 7b375870... and 2871bd97..., moved to `resolved/` with no answer file), and the third was answered the same day, all as recommended (sections "Owner answers at creation" and "Pre-Coding Approval Gate"). The Pre-Coding Approval Gate was NOT delegated: the owner approved it in this session. Nothing in this story merges, touches production, AWS, a secret or Gemini. -->
 
@@ -69,6 +69,20 @@ Gate 2's subagent (Freya persona) advised alternative (b) and called a new `pack
   - [x] 6.1 `reextract-preview.test.tsx`: the cases of Testing Requirements; add `registrationOptions` to the fixtures of this file, `reextract-job-host.test.tsx` and `job-detail-content.test.tsx`.
 - [x] **Task 7: Records (AC: 4, 5)** — Dev Notes, "Records"; no `epics.md` change.
 - [x] **Task 8: Verification (AC: all)** — run V1 to V6 of the Verification Plan and record the output in the Dev Agent Record.
+
+### Review Findings
+
+Code review 2026-12-02 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; range `6b4bf6d..HEAD`, apps and packages). Nothing deferred. 11 findings dismissed as noise or handled elsewhere.
+
+- [x] [Review][Decision] RESOLVED 2026-12-02 (owner, relayed from the owner's local session, R1): accept and amend the plan; the File Change Plan now lists `apps/web/fix-codegen.js`. Reviewer check: `generated/graphql.ts` keeps exactly one `RegistrationOptionType` declaration (the export enum, line 1721). Original finding: `apps/web/fix-codegen.js` gains a `RegistrationOptionType` de-dup regex that is not in the File Change Plan — the Definition of Done says `git status` shows only the planned files. The change looks needed (the generated file would otherwise declare the type twice), but the plan was not amended and the owner was not asked. Accept as a plan amendment, or find another way? Recommendation: accept and amend the File Change Plan.
+- [x] [Review][Patch] Label and masked-phone spans have no wrap guard; a long unbroken label that passes `toSafeRegistrationLabel` can overflow a 320 px viewport (Responsive Containment invariant). Add `min-w-0 break-words` (host already has `break-all`) and one test with a long label [packages/ui/src/features/moderation/ReextractOptionList.tsx:46,54]
+- [x] [Review][Patch] `<ul aria-labelledby>` has no `role="list"`; Tailwind preflight sets `list-style: none`, so Safari with VoiceOver drops the list role and its name [packages/ui/src/features/moderation/ReextractOptionList.tsx:39]
+- [x] [Review][Patch] Screen-reader case is weak: `text.indexOf(s, text.indexOf('listitem'))` degrades to `indexOf(s, -1)` when `listitem` is missing, the type-only check `includes('to ')` is loose, and no assertion covers the hidden separators [packages/ui/src/a11y/wcag-screen-reader.test.tsx]
+- [x] [Review][Patch] `locales.test.ts` checks the `RegistrationOptionType` keys for `en.json` only; check `id.json` too (it has all five keys today) [apps/web/locales/locales.test.ts:40]
+- [x] [Review][Patch] The committed test "without its entries the same sources fail" duplicates the exact-list assertion and couples the test to the list; the story asked for the negative check to be recorded once, not committed. Remove it [apps/backend/src/schema/registration-options.read.ratchet.test.ts]
+- [x] [Review][Patch] Story file: the 2026-12-02 "story created" line appears twice in the Change Log; remove the duplicate [12-1a-show-registration-options-in-the-moderator-re-extract-preview.md]
+
+Not verified in this review: no tests, `check:graphql-skew` or build were run by the reviewers; the Dev Agent Record notes that the unfiltered `run-check --kind test` timed out at 1200 s in `backend:test`, and V6 (merge `origin/master` before push) is still open.
 
 ## Dev Notes
 
@@ -192,7 +206,7 @@ New component and its test sit in `packages/ui/src/features/moderation/` (new fo
 - **File Change Plan** (the dev agent stages these by name, nothing else; placement (a), the owner's answer)
   - `apps/web/src/features/moderation/reextract.graphql`; `reextract-preview-result.tsx`; tests and fixtures: `reextract-preview.test.tsx`, `reextract-job-host.test.tsx`, `apps/web/src/app/[locale]/jobs/[jobId]/job-detail-content.test.tsx`.
   - `apps/web/locales/en.json`, `id.json`, `locales.test.ts`.
-  - `apps/web/src/generated/graphql.ts` (regenerated).
+  - `apps/web/src/generated/graphql.ts` (regenerated); `apps/web/fix-codegen.js` (one de-dup line for `RegistrationOptionType`; added at code review, owner decision R1 of 2026-12-02).
   - `apps/web/src/a11y/wcag-automated.test.tsx`.
   - `packages/ui/src/features/moderation/ReextractOptionList.tsx`, `ReextractOptionList.test.tsx`, `index.ts` (new); `packages/ui/src/index.ts`; `packages/ui/src/a11y/wcag-automated-extended.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`.
   - `apps/backend/src/schema/registration-options.read.ratchet.test.ts` (the only `apps/backend` file).
@@ -335,5 +349,4 @@ Followed the story's tasks in order: document + codegen; props-only `ReextractOp
 
 - 2026-12-02: story created; owner questions 1 and 2 answered and the Pre-Coding Approval Gate approved (all as recommended); status ready-for-dev.
 - 2026-12-02: implemented (document, props-only list in `packages/ui`, hook-up, locales, ratchet readers, a11y cases, records); status review.
-
-- 2026-12-02: story created; owner questions 1 and 2 answered and the Pre-Coding Approval Gate approved (all as recommended); status ready-for-dev.
+- 2026-12-02: code review (3 layers): 1 decision resolved by the owner (`fix-codegen.js` accepted into the File Change Plan), 6 patches applied; status per the review outcome.
