@@ -218,7 +218,7 @@ describe('JobDetailContent', () => {
         rescraped: false,
         imagesAvailable: 5,
         imagesSent: 2,
-        events: [{ extractionOrdinal: 0, eventName: 'GembiRun Loka 2026', alreadyRepresentedBySlug: null, isStub: false, links: [], schedules: [], dedup: { tier: 'NONE', score: null, candidateSlug: null, candidateName: null } }],
+        events: [{ extractionOrdinal: 0, eventName: 'GembiRun Loka 2026', alreadyRepresentedBySlug: null, isStub: false, links: [], registrationOptions: [], schedules: [], dedup: { tier: 'NONE', score: null, candidateSlug: null, candidateName: null } }],
       },
     };
     const report = {

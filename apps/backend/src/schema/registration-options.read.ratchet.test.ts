@@ -18,13 +18,25 @@ const MENTION = /registrationOptions|RegistrationOptionDescriptor|RegistrationOp
 const CONCERN_PATH = /(metadata|opengraph|og-image|share|analytics|posthog|seo|json-ld|sitemap|get-event-by-slug-cached)/i;
 
 /**
- * Files (`.ts`, `.tsx` and `.graphql`) that may mention the field. EMPTY in Story 12.3. Owner decision, 2026-12-02: a "reader" is every
+ * Files (`.ts`, `.tsx` and `.graphql`) that may mention the field. EMPTY in Story 12.3, filled by Story 12.1a (two entries). Owner decision, 2026-12-02: a "reader" is every
  * file the story owns, document and components alike, so a story that reads the field lists several entries (Story 12.1a: the
  * `moderation/reextract.graphql` document and the preview component(s); Story 12.5: its document and the action bar, side card and modal
  * footer components). Each entry has a reason and the story, and is added in that story's own pull request, written when the story is
  * created. A file of a metadata, share or analytics concern and the cached event read are never allowed, even when listed.
  */
-export const ALLOWED_READERS: ReadonlyArray<{ file: string; reason: string; story: string }> = [];
+export const ALLOWED_READERS: ReadonlyArray<{ file: string; reason: string; story: string }> = [
+  {
+    file: 'apps/web/src/features/moderation/reextract.graphql',
+    reason:
+      'the moderator-only re-extract preview document selects the previewed event\'s options (type, label, host, masked phone, low-confidence flag; never a URL or a number)',
+    story: '12.1a'
+  },
+  {
+    file: 'apps/web/src/features/moderation/reextract-preview-result.tsx',
+    reason: 'reads them from the preview and hands them to the props-only list component in packages/ui',
+    story: '12.1a'
+  }
+];
 
 export function isTestFile(file: string): boolean {
   return /\.(test|spec)\.[cm]?[jt]sx?$/.test(file) || file.includes('__tests__');
@@ -82,9 +94,28 @@ test('registration options are excluded from the web, UI and analytics sources',
     assert.ok(Object.keys(sources).length > 50, `scanned ${Object.keys(sources).length} files`);
   });
 
-  await t.test('no web, UI or analytics source, .graphql documents included, mentions the field or the descriptor type (allow-list is empty in this story)', () => {
-    assert.deepStrictEqual(ALLOWED_READERS, []);
+  await t.test('no web, UI or analytics source outside the allow-list mentions the field or the descriptor type', () => {
+    assert.deepStrictEqual(
+      ALLOWED_READERS.map(({ file, story }) => ({ file, story })),
+      [
+        { file: 'apps/web/src/features/moderation/reextract.graphql', story: '12.1a' },
+        { file: 'apps/web/src/features/moderation/reextract-preview-result.tsx', story: '12.1a' }
+      ]
+    );
+    for (const entry of ALLOWED_READERS) assert.ok(entry.reason.trim().length > 0, entry.file);
     assert.deepStrictEqual(findMentions(sources, ALLOWED_READERS), []);
+  });
+
+  await t.test('every listed reader exists, mentions the field and is not a banned concern (a stale or renamed entry fails)', () => {
+    for (const { file } of ALLOWED_READERS) {
+      assert.ok(file in sources, `${file} is listed but is not a scanned source`);
+      assert.ok(MENTION.test(sources[file]), `${file} is listed but does not mention the field`);
+      assert.ok(!CONCERN_PATH.test(file), `${file} is a banned concern path`);
+    }
+  });
+
+  await t.test('without its entries the same sources fail (the allow-list is what keeps the scan green)', () => {
+    assert.deepStrictEqual(findMentions(sources, []).sort(), ALLOWED_READERS.map((entry) => entry.file).sort());
   });
 
   await t.test('the cached event read is scanned and does not mention the field', () => {
@@ -134,7 +165,7 @@ test('the detector (self-test)', async (t) => {
   });
 
   await t.test('lets an allow-listed .graphql reader mention it, and flags one that is not listed', () => {
-    const file = 'apps/web/src/graphql/moderation/reextract.graphql';
+    const file = 'apps/web/src/features/moderation/reextract.graphql';
     const files = { [file]: 'query { reextractionPreview { event { registrationOptions { type } } } }' };
     assert.deepStrictEqual(findMentions(files, [{ file }]), []);
     assert.deepStrictEqual(findMentions(files, []), [file]);

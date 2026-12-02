@@ -57,6 +57,13 @@ query PostReextractionPreview($id: ID!) {
           url
           label
         }
+        registrationOptions {
+          type
+          label
+          destinationHost
+          maskedPhone
+          lowConfidence
+        }
         schedules {
           title
           startDate

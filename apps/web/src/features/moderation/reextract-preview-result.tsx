@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { BlockingLoader, ConfirmActionDialog } from '@festgrid/ui';
+import { BlockingLoader, ConfirmActionDialog, ReextractOptionList } from '@festgrid/ui';
+import { toSafeRegistrationLabel } from '@festgrid/domain/events';
 import { Link } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import { PostGroupingReason, ReextractionDedupTier } from '@/generated/graphql';
@@ -81,6 +82,7 @@ function ReextractApplySummary({ summary }: { summary: ReextractionApplySummary 
 /** AD-40 -- what the current extraction and dedup logic would do with a post; with `apply`, a confirmed way to make it so. */
 export function ReextractPreviewResult({ preview, apply, banner }: ReextractPreviewResultProps) {
   const t = useTranslations('ReextractPreview');
+  const tType = useTranslations('RegistrationOptionType');
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Only a roundup preview turns events into roundup stubs; any other grouping gets neutral wording.
   const isRoundup = preview.groupingReason === PostGroupingReason.Roundup;
@@ -141,6 +143,21 @@ export function ReextractPreviewResult({ preview, apply, banner }: ReextractPrev
                   </li>
                 ))}
               </ul>
+
+              <ReextractOptionList
+                options={event.registrationOptions.map((o) => ({
+                  typeLabel: tType(o.type),
+                  label: toSafeRegistrationLabel(o.label),
+                  host: o.destinationHost ?? null,
+                  maskedPhone: o.maskedPhone ?? null,
+                  lowConfidence: o.lowConfidence,
+                }))}
+                labels={{
+                  heading: t('optionsHeading'),
+                  host: (host) => t('optionHost', { host }),
+                  lowConfidence: t('optionLowConfidence'),
+                }}
+              />
 
               {event.links.length > 0 && (
                 <p className="text-xs text-muted-foreground break-all">{event.links.map((l) => l.url).join(' · ')}</p>

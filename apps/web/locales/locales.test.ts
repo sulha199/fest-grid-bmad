@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createTranslator } from 'next-intl';
-import { EventCategory, EventType } from '@festgrid/shared-types';
+import { EventCategory, EventType, REGISTRATION_OPTION_TYPES } from '@festgrid/shared-types';
 import { REEXTRACT_BANNER_CAUSES } from '@festgrid/domain/posts';
 import en from './en.json';
 import id from './id.json';
@@ -34,6 +34,10 @@ describe('EventCategory/EventType enums stay in sync with locale files', () => {
     const enumMembers = Object.values(EventType).sort();
     const localeKeys = Object.keys(en.EventType).sort();
     expect(localeKeys).toEqual(enumMembers);
+  });
+
+  it('every registration option type has a matching en.json "RegistrationOptionType" key, and no stale/extra key', () => {
+    expect(Object.keys(en.RegistrationOptionType).sort()).toEqual([...REGISTRATION_OPTION_TYPES].sort());
   });
 
   it('every EventCategory member has a matching en.json "EventCategory" key, and no stale/extra key', () => {
