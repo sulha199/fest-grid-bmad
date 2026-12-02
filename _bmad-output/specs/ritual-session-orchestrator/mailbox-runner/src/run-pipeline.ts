@@ -128,7 +128,8 @@ export async function contentHash(cwd: string, dirty: string[]): Promise<string>
   return h.update(String(dirty.length)).digest("hex");
 }
 
-export function makeDeps(a: Args): Deps {
+/** `overrides.launch` replaces the detached child launch (tests only). */
+export function makeDeps(a: Args, overrides: { launch?: (label: string, childArgs: string[]) => Promise<void> } = {}): Deps {
   const stateFile = path.join(a.mailbox, "pipeline", `${safeLabel(a.batch)}.json`);
   const dirs = { pending: path.join(a.mailbox, "pending"), resolved: path.join(a.mailbox, "resolved") };
   const out = (line: string) => console.log(line);
@@ -146,13 +147,13 @@ export function makeDeps(a: Args): Deps {
   };
 
   /** Starts a detached child under `label`; it keeps running whatever happens to this process. */
-  const launch = async (label: string, childArgs: string[]) => {
+  const launch = overrides.launch ?? (async (label: string, childArgs: string[]) => {
     const r = await exec(process.execPath, [TSX_CLI, path.join("src", "launch-detached.ts"), "--mailbox", a.mailbox, "--label", label, "--", process.execPath, ...childArgs], {
       cwd: path.join(SRC_DIR, ".."),
     }).catch((e) => ({ stdout: "", stderr: String(e.stderr ?? e) }));
     if (r.stderr && /already running/.test(r.stderr)) out(`${label}: attached to the running child`);
     else if (r.stderr) throw new Error(`launch failed for ${label}: ${r.stderr.trim().slice(0, 300)}`);
-  };
+  });
 
   /** A delegate's answer, written whole in one rename so the child never reads half of it. */
   const writeAnswer = async (req: PendingRequest, body: MailboxAnswer) => {
