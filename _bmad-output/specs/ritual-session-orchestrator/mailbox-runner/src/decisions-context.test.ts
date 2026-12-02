@@ -7,6 +7,7 @@ import {
   alsoRead,
   appendRelayedAnswer,
   buildExtract,
+  gateDelegable,
   gateGranted,
   listRelayedAnswers,
   parseDecisions,
@@ -201,5 +202,24 @@ describe("the committed trial file decisions/p-11-22.md", () => {
     assert.ok(extract.includes("Traps found by reading the code") && extract.includes("Shared references") && extract.includes("run WITHOUT `--merge`"));
     assert.equal(gateGranted(md, "11.22"), false);
     assert.ok(!buildExtract(md, "11.1").includes("Traps found"), "another story does not get it");
+  });
+});
+
+describe("gateDelegable", () => {
+  const md = (line: string, where = "For every story in this batch") => `# D\n\n## ${where}\n\n- ${line}\n`;
+  it("is false when a batch or story section says the gate is NOT delegated", () => {
+    assert.equal(gateDelegable(md("The Pre-Coding Approval Gate is NOT delegated: ask the owner."), "1.1"), false);
+    assert.equal(gateDelegable(md("The Pre-Coding Approval Gate is not delegated.", "Story 1.1"), "1.1"), false);
+  });
+  it("is true otherwise, and another story's line does not count", () => {
+    assert.equal(gateDelegable(md("Use A."), "1.1"), true);
+    assert.equal(gateDelegable(md("The Pre-Coding Approval Gate is NOT delegated.", "Story 2.2"), "1.1"), true);
+  });
+});
+
+describe("the extract names its tracked source", () => {
+  it("only when asked", () => {
+    assert.ok(buildExtract(SRC, "11.4", "a/decisions/x.md").includes("a/decisions/x.md"));
+    assert.ok(!buildExtract(SRC, "11.4").includes("Tracked source"));
   });
 });

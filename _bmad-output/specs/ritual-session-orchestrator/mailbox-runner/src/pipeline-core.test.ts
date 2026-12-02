@@ -530,3 +530,50 @@ describe("the decider", () => {
     assert.ok(w.md!.includes("(delegate: decider)") && w.md!.includes("- Source: docs/rules.md#Rules"));
   });
 });
+
+describe("the gate is not delegated", () => {
+  const NOT_DELEGATED = DECISIONS.replace("- Never merge. (owner)", "- Never merge. (owner)\n- The Pre-Coding Approval Gate is NOT delegated: ask the owner (owner, 2026-12-01).");
+
+  it("never calls the decider and asks the owner without a decider note", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" }, { decisions: NOT_DELEGATED });
+    w.decider = () => SRC_OK;
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, true);
+    assert.equal(w.deciderCalls.length, 0);
+    assert.deepEqual(w.gateNotes, [undefined]);
+  });
+
+  it("still goes to the decider when the file does not say so", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.decider = () => SRC_OK;
+    await runPipeline(OPTS, deps);
+    assert.equal(w.deciderCalls.length, 1);
+  });
+});
+
+describe("the gate approval survives a restart", () => {
+  it("is kept in the pipeline state, and a resume does not ask again even if the decisions file lost it", async () => {
+    const first = world({ "1.1": "ready-for-dev" });
+    first.w.gateAnswers = [{ kind: "approve", by: "owner" }];
+    first.w.childResult = (s) => (s.step === "dev" ? { exitCode: 1 } : { exitCode: 0, testsPassed: true });
+    await runPipeline(OPTS, first.deps);
+    assert.deepEqual(first.w.saved!.gateApproved, ["1.1"]);
+
+    // a new container: the status is still ready-for-dev, the decisions file has no gate line, the state file is there
+    const second = world({ "1.1": "ready-for-dev" });
+    const state = first.w.saved!;
+    second.deps.loadState = async () => state;
+    await runPipeline({ ...OPTS, resume: true }, second.deps);
+    assert.equal(second.w.gateAsks, 0);
+    assert.equal(second.w.specs[0].step, "dev");
+  });
+
+  it("commits the decisions file with the gate step even when it was dirty before", async () => {
+    const { w, deps } = world({ "1.1": "ready-for-dev" });
+    w.dirty.add("decisions/b.md");
+    deps.decisions!.file = "decisions/b.md";
+    await runPipeline(OPTS, deps);
+    const gateCommit = w.commits.find((c) => /, gate/.test(c.message));
+    assert.ok(gateCommit?.paths.includes("decisions/b.md"));
+  });
+});

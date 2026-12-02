@@ -11,6 +11,7 @@
 
 import {
   appendRelayedAnswer,
+  gateDelegable,
   gateGranted,
   listRelayedAnswers,
   recordGate,
@@ -86,6 +87,8 @@ export interface PipelineState {
   done: Record<string, Step[]>;
   relayed: string[]; // request ids written back to the decisions file
   gateDelegations?: number;
+  /** Stories whose gate was approved; a resume skips their gate even if the decisions file was lost with the container. */
+  gateApproved?: string[];
   delegated?: string[]; // request ids the decider answered; each must reach `relayed` before a merge
   deciderCalls?: Record<string, number>;
   startedAt: string;
@@ -108,7 +111,7 @@ export interface Deps {
   decide?(r: DecideRequest): Promise<Decision>;
   runCheck(kind: "test" | "lint" | "build"): Promise<{ pass: boolean; summary: string }>;
   /** The decisions source file; absent when the batch has none. */
-  decisions?: { read(): Promise<string>; update(fn: (md: string) => string): Promise<void>; makeExtract(story: string, label: string): Promise<string> };
+  decisions?: { /** repo-relative path, staged with the gate step */ file?: string; read(): Promise<string>; update(fn: (md: string) => string): Promise<void>; makeExtract(story: string, label: string): Promise<string> };
   loadState(): Promise<PipelineState | undefined>;
   saveState(state: PipelineState): Promise<void>;
 }
@@ -167,11 +170,12 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     relayed: [],
     delegated: [],
     deciderCalls: {},
+    gateApproved: [],
     startedAt: deps.today(),
   };
   if (opts.resume) {
     const saved = await deps.loadState();
-    if (saved) state = { ...saved, stories: opts.stories, delegated: saved.delegated ?? [], deciderCalls: saved.deciderCalls ?? {} };
+    if (saved) state = { ...saved, stories: opts.stories, delegated: saved.delegated ?? [], deciderCalls: saved.deciderCalls ?? {}, gateApproved: saved.gateApproved ?? [] };
     else deps.log(`resume: no saved state for ${opts.batch}; starting from sprint-status.yaml`);
   }
 
@@ -274,6 +278,9 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
   const finishStep = async (story: string, step: Step, info: StoryInfo, before: Snapshot, detail?: string) => {
     const now = await deps.snapshot();
     const paths = now.dirty.filter((p) => !before.dirty.includes(p) && !NEVER_STAGE.some((re) => re.test(p)));
+    // The gate approval is written into the decisions file; when that file was already dirty it is not "new", yet it must be committed.
+    const decisionsFile = deps.decisions?.file;
+    if (step === "gate" && decisionsFile && now.dirty.includes(decisionsFile) && !paths.includes(decisionsFile)) paths.push(decisionsFile);
     const made = await deps.commit(paths, `pipeline(${opts.batch}): ${titled(story, info)}, ${step}${detail ? ` (${detail})` : ""}`);
     if (made && opts.push) await deps.push();
     (state.done[story] ??= []).push(step);
@@ -290,24 +297,34 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
         deps.log(`STEP ${titled(story, info)}: gate granted in the decisions file`);
         return;
       }
+      if (state.gateApproved!.includes(story)) {
+        deps.log(`STEP ${titled(story, info)}: gate approved earlier in this batch (pipeline state)`);
+        return;
+      }
       const before = await deps.snapshot();
       let note: string | undefined;
+      // The decisions file may say the gate is not delegated: then the decider is not called, and the owner is asked without a note.
+      const delegable = !md || gateDelegable(md, story);
       const d: Decision = ownerAsked
         ? { kind: "escalate", reason: "the story was revised at the owner's request; the owner confirms" }
-        : await decide({ kind: "gate", story, title: info.title, storyFile: info.storyFile });
+        : !delegable
+          ? { kind: "escalate", reason: "the decisions file says the gate is not delegated" }
+          : await decide({ kind: "gate", story, title: info.title, storyFile: info.storyFile });
       if (d.kind === "approve") {
         const by = "delegate: decider";
         await deps.decisions?.update((m) => recordGate(m, story, by, deps.today(), `Source: ${d.source}`));
         deps.log(`DELEGATED gate of ${titled(story, info)}: approved (source ${d.source})`);
         state.gateDelegations = (state.gateDelegations ?? 0) + 1;
+        state.gateApproved!.push(story);
         await finishStep(story, "gate", info, before, `approved by ${by}, source ${d.source}`);
         return;
       }
-      if (d.kind === "escalate" && (deps.decide || ownerAsked)) note = d.reason;
+      if (d.kind === "escalate" && delegable && (deps.decide || ownerAsked)) note = d.reason;
       const a = await deps.askGate(story, info, note);
       if (a.kind === "stop") throw new Stop(`owner stopped at the gate of ${titled(story, info)}`);
       if (a.kind === "approve") {
         await deps.decisions?.update((m) => recordGate(m, story, a.by, deps.today()));
+        state.gateApproved!.push(story);
         await finishStep(story, "gate", info, before, `approved by ${a.by}`);
         return;
       }
@@ -332,7 +349,7 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
   for (const story of opts.stories) {
     let info = await deps.readStory(story);
     const md = deps.decisions ? await deps.decisions.read() : "";
-    let step = startStep(info.status, !!md && gateGranted(md, story));
+    let step = startStep(info.status, (!!md && gateGranted(md, story)) || state.gateApproved!.includes(story));
     if (step === "skip") {
       deps.log(`${titled(story, info)}: already done, skipped`);
       skippedDone = true;
