@@ -1058,3 +1058,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api.md`
   summary: `run.ts --head-ref X` without `--base-ref` compares against `HEAD^1` of the checked-out commit, not `X^1`.
   evidence: `parseArgs` defaults `baseRef` to `HEAD^1` independently of `headRef`. Manual runs only; the CI step passes neither flag.
+
+## Deferred from: code review of story-0-21 (2026-12-02)
+
+- source_spec: `_bmad-output/implementation-artifacts/0-21-set-up-fcm-device-token-registry.md`
+  summary: No per-user cap on `fcm_tokens` rows and no pruning of stale tokens; `updated_at` is written but nothing reads it.
+  evidence: `registerFcmToken` inserts any distinct token for a user. The owner's 2026-08-04 decision put invalid-token cleanup in Story 3.8.
+- source_spec: `_bmad-output/implementation-artifacts/0-21-set-up-fcm-device-token-registry.md`
+  summary: No test that deleting a user cascades to its `fcm_tokens` rows; and after a forced logout `unregisterFcmToken` fails UNAUTHENTICATED, so the old token stays on the previous user until the next register on that device.
+  evidence: The cascade is declared in migration 0012. The logout path needs the client wiring of Story 2.9.

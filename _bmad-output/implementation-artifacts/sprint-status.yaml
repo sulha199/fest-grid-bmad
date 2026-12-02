@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-02T00:25:54Z
+last_updated: 2026-12-02T04:20:28Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -93,7 +93,7 @@ development_status:
   # which now creates this exact geolocation_cache table. Not built independently;
   # tracked to completion via 0-16 instead. See epics.md Story 0.20 note.
   0-20-create-geolocation-cache-database-table: superseded-by-0.16
-  0-21-set-up-fcm-device-token-registry: review
+  0-21-set-up-fcm-device-token-registry: done
   # New 2026-08-06 via bmad-correct-course: AD-8 rule 2 ("enforced once, never
   # per-resolver") reviewer-gate finding -- 6 hand-written isNull() call sites,
   # no shared enforcement point. See sprint-change-proposal-2026-08-06.md.
