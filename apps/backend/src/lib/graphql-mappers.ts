@@ -71,6 +71,8 @@ type WithTimestamps<TRow> = Omit<TRow, 'createdAt' | 'updatedAt' | 'deletedAt'> 
   deletedAt: Date | string | null;
 };
 export type AccountVoteParent = WithTimestamps<OptimizedRow<typeof accountVotes>>;
+/** One stored event link as `Event.links` hands it to `EventLinkDescriptor`: the event id the lazy `id` field needs, and the stored values. */
+export type EventLinkDescriptorParent = { eventId: string | undefined; url: string; label?: string };
 export type EmbedDomainParent = WithTimestamps<OptimizedRow<typeof embedDomains>>;
 
 /** One ranked account: the profile is loaded by the `profile` field resolver when it is not already attached. */

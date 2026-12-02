@@ -109,11 +109,16 @@ export function getDestinationHost(url: string): string | null {
   }
 }
 
-function isHostOrSubdomain(host: string, candidate: string): boolean {
+/** True when `host` is `candidate` or a subdomain of it, matched on a label boundary (`notwa.me` is not `wa.me`). */
+export function isHostOrSubdomain(host: string, candidate: string): boolean {
   return host === candidate || host.endsWith(`.${candidate}`);
 }
 
-function carriesPhoneNumber(host: string, pathname: string): boolean {
+/**
+ * True when a link on this host and path carries a phone number (`wa.me`, `m.wa.me`, `wa.link`, `api.whatsapp.com`, `whatsapp.com/send`).
+ * The one matcher: the registration picker (Story 12.1) and the outbound link policy (Story 12.4) both call it; never write a second copy.
+ */
+export function carriesPhoneNumber(host: string, pathname: string): boolean {
   if (WHATSAPP_NUMBER_HOSTS.some((candidate) => isHostOrSubdomain(host, candidate))) {
     return true;
   }

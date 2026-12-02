@@ -1,0 +1,52 @@
+# Story 12.4 (AD-57, PRD FR132), part A -- the API side of the first-party link endpoint `/go/`. The route that answers 302 is part B.
+
+enum OutboundLinkOutcome {
+  REDIRECT
+  UNAVAILABLE
+}
+
+# `url` is set only for REDIRECT. UNAVAILABLE never says why (unknown, malformed, expired, blocked, killed, a number or a disallowed scheme look alike).
+type OutboundLinkResolution {
+  outcome: OutboundLinkOutcome!
+  url: String
+}
+
+enum OutboundLinkBlockKind {
+  HOST
+  LINK
+}
+
+# Moderator-only type: it carries the creator's user id and is not reachable from any public field.
+type OutboundLinkBlock {
+  id: ID!
+  kind: OutboundLinkBlockKind!
+  host: String
+  targetId: String
+  reason: String!
+  createdByUserId: ID!
+  createdAt: String!
+  deletedAt: String
+}
+
+# HOST needs `host` (a bare host or an http(s) URL) and no `targetId`; LINK needs `targetId` (`ro_...` or `el_...`) and no `host`.
+# The creator is the caller; there is no user argument.
+input AddOutboundLinkBlockInput {
+  kind: OutboundLinkBlockKind!
+  host: String
+  targetId: String
+  reason: String!
+}
+
+extend type Query {
+  # Public: takes only an opaque id, never a URL. Number-carrying destinations are UNAVAILABLE until Story 12.10.
+  resolveOutboundLink(id: ID!): OutboundLinkResolution!
+  # Any signed-in user (as submitCorrection): the raw stored links of one event for the correction dialog. Unknown, deleted and merged events give [].
+  eventLinksForCorrection(eventId: ID!): [EventLink!]!
+  # Moderator only, newest first, at most 500.
+  outboundLinkBlocks(includeDeleted: Boolean = false): [OutboundLinkBlock!]!
+}
+
+extend type Mutation {
+  addOutboundLinkBlock(input: AddOutboundLinkBlockInput!): OutboundLinkBlock!
+  deleteOutboundLinkBlock(id: ID!, action: SoftDeleteAction!): OutboundLinkBlock!
+}

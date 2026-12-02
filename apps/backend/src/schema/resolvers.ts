@@ -44,7 +44,10 @@ import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 
 // FCM registration tokens are about 160 characters; this cap only stops junk or huge strings becoming primary keys.
 const MAX_FCM_TOKEN_LENGTH = 4096;
-import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, DedupDecisionClueError, toRegistrationOptionDescriptor } from '@festgrid/domain/events';
+import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, DedupDecisionClueError, toRegistrationOptionDescriptor, readStoredEventLinks, toEventLinkPublicId, toSafeRegistrationLabel, getDestinationHost } from '@festgrid/domain/events';
+import { resolveOutboundLink } from '../lib/outbound-links/resolve-outbound-link.js';
+import { addOutboundLinkBlock, listOutboundLinkBlocks, setOutboundLinkBlockDeleted, type OutboundLinkBlockRow } from '../lib/outbound-links/outbound-link-blocks.js';
+import { deriveEventLinkHash, getLinkIdSecret } from '../lib/outbound-links/event-link-hash.js';
 import { transformGeminiResponseToFilterExpression, dropUnsupportedVenueTypes, validateFilterNode, compileFilterNodeToQueryCondition, resolveStoredFilter, flatFilterFromExpression, expressionFromFlatFilter, isFilterGroupNode } from '@festgrid/domain/ai-event-filters';
 import type { FilterValidationIssue } from '@festgrid/domain/ai-event-filters';
 import type { EventFilterInput } from '@festgrid/domain/events';
@@ -83,6 +86,11 @@ import {
 // "invalid input syntax for type uuid" -> a 500 on every `events` list that carries the filter
 // (Favorites, Discovery, ...). Such a value can never equal a real account id, so it is dropped
 // before it reaches SQL instead of being cast.
+// Story 12.4: the moderator-only shape of a block row (dates as ISO strings).
+function toOutboundLinkBlockResponse(row: OutboundLinkBlockRow) {
+  return { ...row, createdAt: row.createdAt.toISOString(), deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null };
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Story 12.3 -- the most options one unauthenticated read returns (10 links at most per event, plus phones, a file and a contact).
@@ -418,6 +426,15 @@ export const resolvers: Resolvers = {
     },
   },
   Mutation: {
+    // Story 12.4 (AD-57 Rule 1, owner decision B1) -- moderator only; the creator is the caller, never an argument.
+    addOutboundLinkBlock: async (_, { input }, context) => {
+      const moderator = requireModerator(context);
+      return toOutboundLinkBlockResponse(await addOutboundLinkBlock(input, moderator.userId));
+    },
+    deleteOutboundLinkBlock: async (_, { id, action }, context) => {
+      requireModerator(context);
+      return toOutboundLinkBlockResponse(await setOutboundLinkBlockDeleted(id, action));
+    },
     retryJob: async (_, { jobId }, context, info): Promise<any> => {
       const authUser = requireAuth(context);
       const viewer: JobViewer = { userId: authUser.userId, role: authUser.role };
@@ -2952,6 +2969,26 @@ export const resolvers: Resolvers = {
     },
   },
   Query: {
+    // Story 12.4 (AD-57 Rule 1, PRD FR132) -- public: the first-party `/go/` route reads it without a session. Takes only an opaque id, never
+    // a URL; never says why an id is unavailable; refuses number-carrying destinations until Story 12.10; carries no user identifier.
+    resolveOutboundLink: async (_, { id }) => resolveOutboundLink(id),
+    // Story 12.4 (readiness G1-2, owner decision G4) -- the raw stored links for the correction dialog, any signed-in user. No existence oracle.
+    eventLinksForCorrection: async (_, { eventId }, context) => {
+      requireAuth(context);
+      if (!UUID_PATTERN.test(eventId)) {
+        return [];
+      }
+      const [row] = await db
+        .select({ links: events.links })
+        .from(events)
+        .where(and(eq(events.id, eventId), activeOnly(events), isNull(events.mergedIntoEventId)))
+        .limit(1);
+      return row ? readStoredEventLinks(row.links) : [];
+    },
+    outboundLinkBlocks: async (_, { includeDeleted }, context) => {
+      requireModerator(context);
+      return (await listOutboundLinkBlocks(includeDeleted === true)).map(toOutboundLinkBlockResponse);
+    },
     health: () => true,
     job: async (_, { id }, context, info): Promise<any> => {
       const authUser = requireAuth(context);
@@ -5075,7 +5112,23 @@ export const resolvers: Resolvers = {
       return (rows[0]) || null;
     }
   },
+  // Story 12.4 (AD-57 Rule 3) -- the id is derived lazily, so an old document that asks only `links { url label }` never needs the secret.
+  EventLinkDescriptor: {
+    id: (parent) => {
+      const secret = getLinkIdSecret();
+      if (secret === null || !parent.eventId) {
+        throw new GraphQLError('Link ids are unavailable', { extensions: { code: 'LINK_ID_UNAVAILABLE' } });
+      }
+      return toEventLinkPublicId(parent.eventId, deriveEventLinkHash(secret, parent.eventId, parent.url));
+    },
+    label: (parent) => toSafeRegistrationLabel(parent.label),
+    host: (parent) => getDestinationHost(parent.url),
+  },
   Event: {
+    links: (parent) =>
+      parent.links === null || parent.links === undefined
+        ? null
+        : readStoredEventLinks(parent.links).map((link) => ({ eventId: parent.id, ...link })),
     sourceSocialMediaAccountProfile: async (parent, args, context, info) => {
       if (!parent.postId) {
         return null;

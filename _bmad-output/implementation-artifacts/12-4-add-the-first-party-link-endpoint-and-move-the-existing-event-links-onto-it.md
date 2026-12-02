@@ -8,7 +8,7 @@ baseline_commit: b9b77c7f30c38a07ba1121ffbd2db57333d2769d
 
 - Epic: 12
 - Story ID: 12.4
-- Status: ready-for-dev
+- Status: in-progress (part A built and in review; parts B and C not started; never `done` from part A)
 - Parts: **A** (API, additive: this batch `p-12-4`), **B** (web) and **C** (API follow-up), each its own pull request. **This story file covers all three so the plan is in one place; only part A is built in batch `p-12-4`.** Story 12.4 is NOT marked `done` here or in `sprint-status.yaml` by part A; it stays `in-progress` until B and C are merged (owner, 2026-12-02; `epic-11-12-execution-slices.md`, slice C5).
 
 <!-- Created 2026-12-02 by bmad-create-story in the orchestrated batch p-12-4 (one story, part A only). Decisions from the batch file `mailbox/context/12.4_bmad-create-story.md` (tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-4.md`) are applied. The design questions were put to the owner's local session and the answers relayed (section "Owner decisions at creation"); a relayed answer is never a gate approval. The Pre-Coding Approval Gate below was put to the owner and approved for part A through the owner's local session, the route the decisions file names; the decider never approves it. Nothing in this story merges, touches production, AWS, a secret value or Gemini. -->
@@ -65,33 +65,33 @@ Technical suggestions from the local session, applied here as plan, not as owner
 
 **Part A (this batch).**
 
-- [ ] **Task 1: Domain rules, pure and 100% tested (AC: 2, 3, 5, 7, 8)**
-  - [ ] 1.1 `packages/domain/src/events/outbound-link-policy.ts` (new) + `.test.ts`: `evaluateOutboundDestination(url, blockedHosts)`, `isAllowedDestination`, `normalizeBlockedHost`, `isHostBlocked` (contracts in Dev Notes). Export `carriesPhoneNumber` from `select-registration-options.ts` (it exists as a private function; **do not copy it**) and use it here.
-  - [ ] 1.2 `packages/domain/src/events/outbound-link-id.ts` (new) + `.test.ts`: `toEventLinkPublicId`, `parseEventLinkPublicId`, `parseOutboundLinkId` (option, event link or null; uses `parseRegistrationOptionPublicId`).
-  - [ ] 1.3 `packages/domain/src/events/stored-event-links.ts` (new) + `.test.ts`: `readStoredEventLinks(value: unknown): EventLink[]` (array, double-encoded string, `null`, garbage).
-  - [ ] 1.4 Export the three from `events/index.ts`; regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` if coverage moves; keep the 100% c8 gate.
-- [ ] **Task 2: Table and migration (AC: 6)**
-  - [ ] 2.1 `packages/database/schema.ts`: enum `outbound_link_block_kind` (`HOST`, `LINK`) and table `outbound_link_blocks`; run `drizzle-kit generate` (never hand-write the SQL beyond the one RLS line `ALTER TABLE "outbound_link_blocks" ENABLE ROW LEVEL SECURITY;` with its comment, as 0107). If generation reports anything else than this table and enum, stop and ask the owner. `migrations-journal-order.ratchet.test.ts` must pass (never hand-set a `when`).
-- [ ] **Task 3: Backend library (AC: 1, 4 to 9)**
-  - [ ] 3.1 `apps/backend/src/env.ts`: `linkIdHmacSecret?: string` from `LINK_ID_HMAC_SECRET`, no default (extend the env test).
-  - [ ] 3.2 `apps/backend/src/lib/outbound-links/event-link-hash.ts` (new) + test: `deriveEventLinkHash(secret, eventId, url)`, `findEventLinkByHash(secret, eventId, links, hash)` with `crypto.createHmac` and `timingSafeEqual`; `getLinkIdSecret()` that returns the secret or `null` (min 32 characters) and logs `link_id_secret_missing` once per process.
-  - [ ] 3.3 `apps/backend/src/lib/outbound-links/resolve-outbound-link.ts` (new) + integration test: the whole resolution (Dev Notes, "The resolution").
-  - [ ] 3.4 `apps/backend/src/lib/outbound-links/outbound-link-blocks.ts` (new) + test: list, add (restore or return existing), delete and restore, with the target-exists check.
-- [ ] **Task 4: Schema and resolvers (AC: 1, 6, 7, 10, 11)**
-  - [ ] 4.1 `apps/backend/src/schema/events.graphql`: `type EventLinkDescriptor { id: ID!, label: String, host: String, url: String! }`; `Event.links: [EventLinkDescriptor!]`. `type EventLink` stays as it is.
-  - [ ] 4.2 `apps/backend/src/schema/outbound-links.graphql` (new): `OutboundLinkOutcome`, `OutboundLinkResolution`, `OutboundLinkBlockKind`, `OutboundLinkBlock`, `AddOutboundLinkBlockInput`, `Query.resolveOutboundLink`, `Query.outboundLinkBlocks`, `Query.eventLinksForCorrection`, `Mutation.addOutboundLinkBlock`, `Mutation.deleteOutboundLinkBlock`.
-  - [ ] 4.3 `apps/backend/src/schema/resolvers.ts`: inline resolvers (`Event.links`, `EventLinkDescriptor.id|host|label`, the three queries, the two mutations); the guards are the first statement of each moderator and auth operation (the AD-7 ratchet reads statement shapes).
-  - [ ] 4.4 `apps/backend/src/schema/auth-surface.ratchet.test.ts`: `PUBLIC_ROOT_FIELDS` entry `Query.resolveOutboundLink` (reason and source in Dev Notes).
-- [ ] **Task 5: Infrastructure (AC: 9)**
-  - [ ] 5.1 `apps/infrastructure/lib/festgrid-backend-stack.ts`: a `secretsmanager.Secret` `festgrid-link-id-hmac-<stage>` (CDK-created, default generated value, `removalPolicy` as the others), `LINK_ID_HMAC_SECRET` in the **API Lambda only** through `secretValue.unsafeUnwrap()`, `grantRead(apiLambda)`. `festgrid-backend-stack.test.ts`: secret count 7 to 8, the env var and the grant on the API Lambda (and on no other), `GenerateSecretString` present, no `SecretString` literal. The 4 KB Lambda environment limit is checked (the invariant sweep).
-- [ ] **Task 6: Codegen (AC: 11)**
-  - [ ] 6.1 Run both codegens; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` only (the web diff is additions only plus the retyped `Event.links`); run `apps/web/fix-codegen.js` as the web codegen script does and check that exactly one `RegistrationOptionType` declaration remains. Run `pnpm --filter web run check:graphql-skew`, web `tsc` and `pnpm --filter web build` (the retyped field must not break a consumer).
-- [ ] **Task 7: Tests (AC: all)** — Testing Requirements below, written with each task, not at the end.
-- [ ] **Task 8: Records and docs (AC: 9, 11)**
-  - [ ] 8.1 `SETUP_WALKTHROUGH.md`: a short note after "One-Time Manual Secrets Population Steps": the link-id secret is created by CDK with a generated value, is **not** populated by hand and **not** created first, and rotating it changes every event-link id at the next deploy. `docs/infrastructure/architecture-diagram.md`: one clause in the "Secrets and keys" row. No service, queue, Lambda, scraper, database, host or library is added, so the diagram and `high-level-overview.md` need nothing else (CLAUDE.md section 4); record the check.
-  - [ ] 8.2 Markers: PRD FR132 and spine AD-57 (what part A built; the route, the unavailable page and the UI stay planned), the AD-7 amendment (the public field `resolveOutboundLink` is listed), AD-8 amendment sentence for `outbound_link_blocks` (soft delete, no exception), one sentence in `_bmad-output/project-rules/backend-database.md` (the outbound link policy and its single entry points) and in `security.md` (public field, secret, the number check).
-  - [ ] 8.3 This story file: Status stays `ready-for-dev` until the dev starts, then `in-progress`; **never `done`** from part A. `sprint-status.yaml` moves `12-4-...` to `in-progress` and no further (the sprint-status tool, one line). Gate state, File List and Change Log updated **before** the pull request is opened. `backlog.yaml`: the story key is already on the CC-261124-vjh row (check, do not duplicate).
-  - [ ] 8.4 Note for Story 12.4a in `epics.md` ("an event-link block does not follow a merge; a host block does").
+- [x] **Task 1: Domain rules, pure and 100% tested (AC: 2, 3, 5, 7, 8)**
+  - [x] 1.1 `packages/domain/src/events/outbound-link-policy.ts` (new) + `.test.ts`: `evaluateOutboundDestination(url, blockedHosts)`, `isAllowedDestination`, `normalizeBlockedHost`, `isHostBlocked` (contracts in Dev Notes). Export `carriesPhoneNumber` from `select-registration-options.ts` (it exists as a private function; **do not copy it**) and use it here.
+  - [x] 1.2 `packages/domain/src/events/outbound-link-id.ts` (new) + `.test.ts`: `toEventLinkPublicId`, `parseEventLinkPublicId`, `parseOutboundLinkId` (option, event link or null; uses `parseRegistrationOptionPublicId`).
+  - [x] 1.3 `packages/domain/src/events/stored-event-links.ts` (new) + `.test.ts`: `readStoredEventLinks(value: unknown): EventLink[]` (array, double-encoded string, `null`, garbage).
+  - [x] 1.4 Export the three from `events/index.ts`; regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` if coverage moves; keep the 100% c8 gate.
+- [x] **Task 2: Table and migration (AC: 6)**
+  - [x] 2.1 `packages/database/schema.ts`: enum `outbound_link_block_kind` (`HOST`, `LINK`) and table `outbound_link_blocks`; run `drizzle-kit generate` (never hand-write the SQL beyond the one RLS line `ALTER TABLE "outbound_link_blocks" ENABLE ROW LEVEL SECURITY;` with its comment, as 0107). If generation reports anything else than this table and enum, stop and ask the owner. `migrations-journal-order.ratchet.test.ts` must pass (never hand-set a `when`).
+- [x] **Task 3: Backend library (AC: 1, 4 to 9)**
+  - [x] 3.1 `apps/backend/src/env.ts`: `linkIdHmacSecret?: string` from `LINK_ID_HMAC_SECRET`, no default (extend the env test).
+  - [x] 3.2 `apps/backend/src/lib/outbound-links/event-link-hash.ts` (new) + test: `deriveEventLinkHash(secret, eventId, url)`, `findEventLinkByHash(secret, eventId, links, hash)` with `crypto.createHmac` and `timingSafeEqual`; `getLinkIdSecret()` that returns the secret or `null` (min 32 characters) and logs `link_id_secret_missing` once per process.
+  - [x] 3.3 `apps/backend/src/lib/outbound-links/resolve-outbound-link.ts` (new) + integration test: the whole resolution (Dev Notes, "The resolution").
+  - [x] 3.4 `apps/backend/src/lib/outbound-links/outbound-link-blocks.ts` (new) + test: list, add (restore or return existing), delete and restore, with the target-exists check.
+- [x] **Task 4: Schema and resolvers (AC: 1, 6, 7, 10, 11)**
+  - [x] 4.1 `apps/backend/src/schema/events.graphql`: `type EventLinkDescriptor { id: ID!, label: String, host: String, url: String! }`; `Event.links: [EventLinkDescriptor!]`. `type EventLink` stays as it is.
+  - [x] 4.2 `apps/backend/src/schema/outbound-links.graphql` (new): `OutboundLinkOutcome`, `OutboundLinkResolution`, `OutboundLinkBlockKind`, `OutboundLinkBlock`, `AddOutboundLinkBlockInput`, `Query.resolveOutboundLink`, `Query.outboundLinkBlocks`, `Query.eventLinksForCorrection`, `Mutation.addOutboundLinkBlock`, `Mutation.deleteOutboundLinkBlock`.
+  - [x] 4.3 `apps/backend/src/schema/resolvers.ts`: inline resolvers (`Event.links`, `EventLinkDescriptor.id|host|label`, the three queries, the two mutations); the guards are the first statement of each moderator and auth operation (the AD-7 ratchet reads statement shapes).
+  - [x] 4.4 `apps/backend/src/schema/auth-surface.ratchet.test.ts`: `PUBLIC_ROOT_FIELDS` entry `Query.resolveOutboundLink` (reason and source in Dev Notes).
+- [x] **Task 5: Infrastructure (AC: 9)**
+  - [x] 5.1 `apps/infrastructure/lib/festgrid-backend-stack.ts`: a `secretsmanager.Secret` `festgrid-link-id-hmac-<stage>` (CDK-created, default generated value, `removalPolicy` as the others), `LINK_ID_HMAC_SECRET` in the **API Lambda only** through `secretValue.unsafeUnwrap()`, `grantRead(apiLambda)`. `festgrid-backend-stack.test.ts`: secret count 7 to 8, the env var and the grant on the API Lambda (and on no other), `GenerateSecretString` present, no `SecretString` literal. The 4 KB Lambda environment limit is checked (the invariant sweep).
+- [x] **Task 6: Codegen (AC: 11)**
+  - [x] 6.1 Run both codegens; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` only (the web diff is additions only plus the retyped `Event.links`); run `apps/web/fix-codegen.js` as the web codegen script does and check that exactly one `RegistrationOptionType` declaration remains. Run `pnpm --filter web run check:graphql-skew`, web `tsc` and `pnpm --filter web build` (the retyped field must not break a consumer).
+- [x] **Task 7: Tests (AC: all)** — Testing Requirements below, written with each task, not at the end.
+- [x] **Task 8: Records and docs (AC: 9, 11)**
+  - [x] 8.1 `SETUP_WALKTHROUGH.md`: a short note after "One-Time Manual Secrets Population Steps": the link-id secret is created by CDK with a generated value, is **not** populated by hand and **not** created first, and rotating it changes every event-link id at the next deploy. `docs/infrastructure/architecture-diagram.md`: one clause in the "Secrets and keys" row. No service, queue, Lambda, scraper, database, host or library is added, so the diagram and `high-level-overview.md` need nothing else (CLAUDE.md section 4); record the check.
+  - [x] 8.2 Markers: PRD FR132 and spine AD-57 (what part A built; the route, the unavailable page and the UI stay planned), the AD-7 amendment (the public field `resolveOutboundLink` is listed), AD-8 amendment sentence for `outbound_link_blocks` (soft delete, no exception), one sentence in `_bmad-output/project-rules/backend-database.md` (the outbound link policy and its single entry points) and in `security.md` (public field, secret, the number check).
+  - [x] 8.3 This story file: Status stays `ready-for-dev` until the dev starts, then `in-progress`; **never `done`** from part A. `sprint-status.yaml` moves `12-4-...` to `in-progress` and no further (the sprint-status tool, one line). Gate state, File List and Change Log updated **before** the pull request is opened. `backlog.yaml`: the story key is already on the CC-261124-vjh row (check, do not duplicate).
+  - [x] 8.4 Note for Story 12.4a in `epics.md` ("an event-link block does not follow a merge; a host block does").
 - [ ] **Task 9: Verification (AC: all)** — V1 to V8 of the Verification Plan, output recorded in the Dev Agent Record; the pull request opened (no `--merge`, no auto-merge) with the owner-run steps in its description.
 
 **Part B (web, later batch; not built here).** Listed so the plan is complete.
@@ -315,13 +315,13 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. B
 
 ## Deliverables Checklist
 
-- [ ] The three domain modules with tests at 100% and the exports
-- [ ] The table, the enum and the generated migration (one RLS line)
-- [ ] `event-link-hash`, `resolve-outbound-link`, `outbound-link-blocks` with tests
-- [ ] `EventLinkDescriptor`, `Event.links`, `resolveOutboundLink`, `eventLinksForCorrection`, the two moderator mutations and the list, and the `PUBLIC_ROOT_FIELDS` entry
-- [ ] The secret, the environment variable, the grant and the infrastructure tests (count 8)
-- [ ] Both generated files regenerated and committed; skew check passed
-- [ ] Records: `SETUP_WALKTHROUGH.md`, the diagram clause, PRD and spine markers, the two area-rule sentences, the Story 12.4a note, the sprint status line (`in-progress`, never `done`)
+- [x] The three domain modules with tests at 100% and the exports
+- [x] The table, the enum and the generated migration (one RLS line)
+- [x] `event-link-hash`, `resolve-outbound-link`, `outbound-link-blocks` with tests
+- [x] `EventLinkDescriptor`, `Event.links`, `resolveOutboundLink`, `eventLinksForCorrection`, the two moderator mutations and the list, and the `PUBLIC_ROOT_FIELDS` entry
+- [x] The secret, the environment variable, the grant and the infrastructure tests (count 8)
+- [x] Both generated files regenerated and committed; skew check passed
+- [x] Records: `SETUP_WALKTHROUGH.md`, the diagram clause, PRD and spine markers, the two area-rule sentences, the Story 12.4a note, the sprint status line (`in-progress`, never `done`)
 - [ ] Dev Agent Record with V1 to V8 output, the File List and the Change Log updated **before** the pull request is opened; the pull request opened (no `--merge`, no auto-merge) with the owner-run steps; `origin/master` merged before every push
 - [ ] (Parts B and C, later batches) the web route, the link list, the dialog, the unavailable page, `url` nullable
 
@@ -344,7 +344,7 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. B
 
 ## Completion Status
 
-Status: ready-for-dev (part A); Pre-Coding Approval Gate approved for part A (2026-12-03, relayed). Context analysis completed on 2026-12-02: the epic, the readiness report, the batch decisions and the relayed owner answers, Stories 12.1 and 12.3 and their decisions files, AD-57, AD-55, AD-7, AD-8, the PRD FR132 text, the area rules, and the code this story builds on (`select-registration-options.ts`, `registration-option-descriptor.ts`, `sanitize-event-links.ts`, `Query.registrationOptions`, `submitCorrection`, `auth-surface.ratchet.test.ts`, the CDK stack and its test, the migration 0107, `delete-order.ts`, the web proxy route and middleware, the link-rendering code) were read. Seven design decisions were relayed from the owner's local session. Gate 2 (UI) was run and found no gap; Gates 1 and 3 are the epic-wide sweep. **The Pre-Coding Approval Gate was approved for part A on 2026-12-03 (relayed from the owner's local session, as the decisions file provides); the dev agent may start part A.**
+Status: in-progress. Part A implemented 2026-12-03 and awaiting review; parts B and C not started. Pre-Coding Approval Gate approved for part A (2026-12-03, relayed). Context analysis completed on 2026-12-02: the epic, the readiness report, the batch decisions and the relayed owner answers, Stories 12.1 and 12.3 and their decisions files, AD-57, AD-55, AD-7, AD-8, the PRD FR132 text, the area rules, and the code this story builds on (`select-registration-options.ts`, `registration-option-descriptor.ts`, `sanitize-event-links.ts`, `Query.registrationOptions`, `submitCorrection`, `auth-surface.ratchet.test.ts`, the CDK stack and its test, the migration 0107, `delete-order.ts`, the web proxy route and middleware, the link-rendering code) were read. Seven design decisions were relayed from the owner's local session. Gate 2 (UI) was run and found no gap; Gates 1 and 3 are the epic-wide sweep. **The Pre-Coding Approval Gate was approved for part A on 2026-12-03 (relayed from the owner's local session, as the decisions file provides); the dev agent may start part A.**
 
 ## Dev Agent Record
 
@@ -354,15 +354,25 @@ Claude Sonnet 5.5 (claude-sonnet-5-5), orchestrated batch p-12-4 (create-story),
 
 ### Debug Log References
 
-- None yet (story creation only).
+- Domain: `pnpm --filter @festgrid/domain test` 2162 pass, 0 fail, 100% lines, statements, functions and branches (the three new modules at 100%); `pnpm coverage:badge` was not needed, `node scripts/coverage-badge.mjs --check` says "current (100%)".
+- `drizzle-kit generate` produced exactly the enum `outbound_link_block_kind` and the table `outbound_link_blocks` (`0108_grey_pet_avengers`); the one hand-written line is the RLS statement with its comment (precedent 0107); a second `generate` reports "No schema changes"; applied locally with `pnpm migrate`; `migrations-journal-order.ratchet.test.ts` green.
+- Two issues found and fixed during development: the backend reads `@festgrid/domain` and `@festgrid/database` from their built `dist`, so both were rebuilt before the backend tests saw the new exports; the first descriptor test expected raw labels, but owner decision G3 makes the descriptor label a safe label, so a label holding a number or a link reads `null` through `links { url label }` too (the test now says so).
+- **Pre-existing failures, unchanged by this story** (compared on the stashed baseline): `festgrid-backend-stack.test.ts` "provisions correct resources" fails at its Scraper environment assertion (`Expected 12 but received "12"`, line 110, before and after this change; this story's own secret-count assertion at line 62 passes); `scraper.test.ts` daily-batch suites (on the 55-failure list of Story 12.1's record). In this sandbox the infrastructure tests also need the four deploy variables set to fictitious values, and under `run-check` (turbo) the Lambda bundling step fails with `self-signed certificate in certificate chain` fetching from the npm registry through the sandbox proxy; run directly (`pnpm test` in `apps/infrastructure` with the variables set) the package gives 45 pass and the one pre-existing failure. CI is the check for the turbo path.
+- `apps/web`: `tsc --noEmit` reports the same 37 pre-existing errors before and after (none mention links or the generated file); `pnpm --filter web build` passes; `check:graphql-skew` passes with 0 accepted exceptions.
 
 ### Implementation Plan
 
-- See "Implementation Plan (Rule-Compliant)".
+- Followed "Implementation Plan (Rule-Compliant)". Pure rules in `packages/domain/src/events/` (`outbound-link-policy.ts`, `outbound-link-id.ts`, `stored-event-links.ts`); the one number matcher `carriesPhoneNumber` is now exported from `select-registration-options.ts` (with `isHostOrSubdomain`) and wrapped, not copied, by `destinationCarriesPhoneNumber`. The HMAC, the resolution and the block store are in `apps/backend/src/lib/outbound-links/`. Resolvers are inline in `resolvers.ts` with the guard as the first statement; `Event.links` is a field resolver with a lazy `EventLinkDescriptor.id`, so an old `links { url label }` document needs neither the id nor the secret and adds no query.
+- Choices the story left to the dev: `tel:` counts as a number by definition in `destinationCarriesPhoneNumber` (so a `tel:` option URL is refused); a mapper `EventLinkDescriptor` was added to `apps/backend/codegen.ts` and `lib/graphql-mappers.ts` so the lazy id field can read the event id; `addOutboundLinkBlock` uses `ON CONFLICT DO NOTHING` then re-reads, instead of parsing a unique-violation error; the non-uuid `id` of `deleteOutboundLinkBlock` answers `NOT_FOUND`.
 
 ### Completion Notes List
 
-- Ultimate context engine analysis completed - comprehensive developer guide created. Nothing is implemented.
+- Part A is implemented: AC 1 to 11 are satisfied on the API side; AC 12 to 14 are parts B and C, not built. Story 12.4 stays `in-progress`, it is not `done`.
+- **V1** domain tests 2162/2162, 100% coverage, build and lint clean. **V2** migration as above. **V3** the new backend tests pass singly (resolve 20, blocks 10, descriptor 7, gated read 6, hash and env 26 with the ratchet) and through `run-tests-with-row-count-ratchet.ts` (48 pass, no row growth); the full backend run showed only the two pre-existing scraper failures. **V4** both codegens run; the web diff is additions plus the retyped `Event.links`; one `RegistrationOptionType` declaration; `git status` shows `apps/web/src/generated/graphql.ts` as the only `apps/web` file. **V5** `check:graphql-skew` passed, no exception. **V6** `run-check` build and lint: all tasks passed (8 of 8), `pnpm --filter web build` passes. **V7** infrastructure tests as recorded under Debug Log References; this story's new wiring test and the secret count of 8 pass. **V8** `origin/master` merged before the push (see the pull request).
+- The AC 5 gate suggestion is built: an option whose own URL is on a number host is UNAVAILABLE even with `phone_e164` null (tested for `wa.me`, `m.wa.me`, `api.whatsapp.com` and `tel:`).
+- Nothing touched production, AWS, a secret value, the writer credential or Gemini; no `GRANT` is needed (`mergeEvents` never writes `outbound_link_blocks`; `merge-events-grants.test.ts` untouched and green).
+- **Owner-run steps, in order:** (1) none before merge (do NOT create `festgrid-link-id-hmac-prod` by hand: the deploy would fail with "already exists"); (2) after the `db-migrate` job: nothing (no GRANT); (3) after the `deploy-infrastructure` job is green: optionally `aws secretsmanager describe-secret --secret-id festgrid-link-id-hmac-prod` (no value read) and ask the API for `resolveOutboundLink` with a test id, expecting UNAVAILABLE; (4) before Story 12.10: one Vercel preview request to confirm the route handler sees the visitor IP header, and Story 0.57. **Story 12.1b (backfill of options for existing events) is still `backlog` and must be done before Story 12.5 ships.**
+- What part B needs: the route handler `apps/web/src/app/go/[id]/route.ts` calls `resolveOutboundLink` server side and answers 302 or the first-party page; `api/graphql/route.ts` forwards only `authorization` today, so no proxy secret or visitor IP reaches the API before Story 0.57.
 
 ### File List
 
@@ -371,9 +381,20 @@ Claude Sonnet 5.5 (claude-sonnet-5-5), orchestrated batch p-12-4 (create-story),
 - `_bmad-output/planning-artifacts/epics.md` (Story 12.4 owner-answers bullet and Deploy order wording, Story 12.10 note)
 - `_bmad-output/planning-artifacts/epic-readiness/epic-12-readiness.md` (the two secret lines)
 - `_bmad-output/planning-artifacts/epic-11-12-execution-slices.md` (one line)
-- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-57 Rule 1: the `http` and number sentences)
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-57 Rule 1: the `http` and number sentences; part A built markers on AD-57, AD-7 and AD-8)
+- Part A (this implementation): `packages/domain/src/events/outbound-link-policy.ts`, `outbound-link-policy.test.ts`, `outbound-link-id.ts`, `outbound-link-id.test.ts`, `stored-event-links.ts`, `stored-event-links.test.ts`, `select-registration-options.ts`, `index.ts`
+- `packages/database/schema.ts`, `packages/database/migrations/0108_grey_pet_avengers.sql`, `migrations/meta/0108_snapshot.json`, `migrations/meta/_journal.json`, `packages/database/outbound-link-blocks.schema.test.ts`
+- `apps/backend/src/env.ts`, `env.test.ts`, `codegen.ts`, `src/lib/graphql-mappers.ts`, `src/generated/resolvers-types.ts`
+- `apps/backend/src/lib/outbound-links/event-link-hash.ts`, `event-link-hash.test.ts`, `resolve-outbound-link.ts`, `outbound-link-blocks.ts`
+- `apps/backend/src/schema/events.graphql`, `outbound-links.graphql`, `resolvers.ts`, `auth-surface.ratchet.test.ts`, `outbound-links.resolve.test.ts`, `outbound-links.blocks.test.ts`, `event-links.descriptor.test.ts`, `event-links-for-correction.test.ts`
+- `apps/infrastructure/lib/festgrid-backend-stack.ts`, `festgrid-backend-stack.test.ts`
+- `apps/web/src/generated/graphql.ts` (regenerated; the only `apps/web` file)
+- `SETUP_WALKTHROUGH.md`, `docs/infrastructure/architecture-diagram.md`, `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `_bmad-output/project-rules/backend-database.md`, `_bmad-output/project-rules/security.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status `in-progress`, never `done`), this story file
+- Checked, not changed: `epics.md` (the Story 12.4a note already says an event-link block does not follow a merge), `backlog.yaml` (the story key is already on the CC-261124-vjh row), `high-level-overview.md` (no service, queue, Lambda, scraper, database, host or library added)
 
 ### Change Log
 
 - 2026-12-02: Story 12.4 created (ready-for-dev), covering parts A, B and C; part A only is built in batch p-12-4. Owner decisions G1 to G4 and B1 to B3 applied. Gate 2 run: no gap.
 - 2026-12-03: Pre-Coding Approval Gate approved by the owner for part A (relayed from the owner's local session; source `decisions/p-12-4.md` line 11). Applied the relayed suggestion: `resolveOutboundLink` also checks `carriesPhoneNumber` on an option's destination URL (AC 5, resolution step 2, one more test). No AC changed.
+- 2026-12-03: Part A of Story 12.4 implemented (API, additive): the domain policy, id and stored-links modules; the table `outbound_link_blocks` (migration 0108, RLS line); `Query.resolveOutboundLink`, `Query.eventLinksForCorrection`, `Query.outboundLinkBlocks`, `Mutation.addOutboundLinkBlock` and `Mutation.deleteOutboundLinkBlock`; `Event.links` as `EventLinkDescriptor`; the CDK-generated secret `festgrid-link-id-hmac-<stage>` on the API Lambda only; regenerated types; docs and markers. Status stays `in-progress` until parts B and C are merged. No AC changed.

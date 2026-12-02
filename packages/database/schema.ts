@@ -96,6 +96,10 @@ export const postGroupingReasonEnum = pgEnum('post_grouping_reason', POST_GROUPI
 export const registrationOptionTypeEnum = pgEnum('registration_option_type', REGISTRATION_OPTION_TYPES);
 export const registrationOptionSourceEnum = pgEnum('registration_option_source', REGISTRATION_OPTION_SOURCES);
 
+// Story 12.4 / AD-57 Rule 1 -- HOST is a host blocklist entry, LINK the kill switch of one public id (`ro_...` or `el_...`). The GraphQL
+// enum `OutboundLinkBlockKind` has the same two values (an alignment test pins both).
+export const outboundLinkBlockKindEnum = pgEnum('outbound_link_block_kind', ['HOST', 'LINK']);
+
 export const brightdataPendingJobs = pgTable('brightdata_pending_jobs', {
   id: uuid('id').defaultRandom().primaryKey(),
   profileId: uuid('profile_id').references(() => socialMediaAccountProfiles.id, { onDelete: 'cascade' }).notNull(),
@@ -621,6 +625,26 @@ export const registrationOptions = pgTable('registration_options', {
 }, (t) => ({
   eventIdIdx: index('idx_registration_options_event_id').on(t.eventId),
   eventTypeUrlUnq: uniqueIndex('registration_options_event_type_url_unq').on(t.eventId, t.type, t.url),
+}));
+
+// Story 12.4 / AD-57 Rule 1 -- the host blocklist and the per-link kill switch of `/go/`, one soft-delete table (AD-8, no exception).
+// Exactly one of `host` (kind HOST: a normalized host, a block covers its subdomains) and `target_id` (kind LINK: a public id) is set per
+// row; that rule is enforced in code, because a CHECK would be hand-written SQL. Postgres treats NULLs as distinct, so a single unique
+// index over (kind, host, target_id) would accept duplicates: there is one unique index per column pair instead, and each constrains only
+// its own kind. No partial index (drizzle-kit drops the WHERE). `created_by_user_id` is set by the server from the moderator, never an
+// argument. Row level security is enabled by the migration (server-only table, no policy). `mergeEvents` never writes this table.
+export const outboundLinkBlocks = pgTable('outbound_link_blocks', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  kind: outboundLinkBlockKindEnum('kind').notNull(),
+  host: text('host'),
+  targetId: text('target_id'),
+  reason: text('reason').notNull(),
+  createdByUserId: uuid('created_by_user_id').references(() => users.id).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+}, (t) => ({
+  kindHostUnq: uniqueIndex('outbound_link_blocks_kind_host_unq').on(t.kind, t.host),
+  kindTargetUnq: uniqueIndex('outbound_link_blocks_kind_target_unq').on(t.kind, t.targetId),
 }));
 
 // Story 3.6w -- the suggestion's own review lifecycle. Closed vocabulary, declared once per the

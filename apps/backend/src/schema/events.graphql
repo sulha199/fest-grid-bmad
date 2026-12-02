@@ -94,6 +94,16 @@ type EventLink {
   label: String
 }
 
+# Story 12.4 (AD-57 Rule 3, part A) -- what a visitor reads of an event link: an opaque id derived at read time, a safe label, the destination
+# host and, until part C makes it null, the URL. A separate output type so `EventLink` (used by ProposedEventCorrectionData and the
+# correction dialog) keeps its `url`. `id` needs the server secret: without it the field fails and the `links` list becomes null.
+type EventLinkDescriptor {
+  id: ID!
+  label: String
+  host: String
+  url: String!
+}
+
 type Schedule {
   id: ID!
   eventId: ID!
@@ -143,7 +153,7 @@ type Event {
   organizerName: String
   contactInfo: String
   hasPrivateContact: Boolean!
-  links: [EventLink!]
+  links: [EventLinkDescriptor!]
   updatedAt: String!
   createdAt: String!
   schedules: [Schedule!]!
