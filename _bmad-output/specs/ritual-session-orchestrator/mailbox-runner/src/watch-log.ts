@@ -14,7 +14,7 @@
  */
 
 import { open, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { DEFAULT_SIGNAL, EXIT_MARKER, isAlive, isHeartbeat, logPaths, splitComplete } from "./detached.js";
+import { DEFAULT_SIGNAL, EXIT_MARKER, isOurProcess, isHeartbeat, logPaths, splitComplete } from "./detached.js";
 
 function parseArgs(argv: string[]) {
   const get = (name: string): string | undefined => {
@@ -92,7 +92,7 @@ async function main() {
       (raw) => Number.parseInt(raw, 10),
       () => NaN,
     );
-    if (Number.isFinite(pid) && !isAlive(pid)) {
+    if (Number.isFinite(pid) && !isOurProcess(pid, paths.pid)) {
       // One last look: the exit line may have landed between our read and the liveness probe.
       const after = await stat(paths.log).then((s) => s.size, () => size);
       if (after === size) {

@@ -21,7 +21,7 @@ import { promisify } from "node:util";
 import { deciderPrompt, parseDecisionLine, resolveDecision, type DecideRequest, type Decision } from "./decider.js";
 import { getSkillConfig, setConfigOverride } from "./skill-config.js";
 import { loadSprintStatus, findStatusEntry, findStoryFile } from "./bmad-artifacts.js";
-import { logPaths, EXIT_MARKER, isAlive, safeLabel } from "./detached.js";
+import { logPaths, EXIT_MARKER, isOurProcess, safeLabel } from "./detached.js";
 import { updateFile, writeExtract } from "./decisions-context.js";
 import { ensureMailboxDirs, markResolved, pollForAnswer, writePendingRequest, type MailboxAnswer, type PendingRequest } from "./mailbox.js";
 import { mergeStep, realGh, repoFromRemote } from "./merge.js";
@@ -210,7 +210,7 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
         return resolveDecision(parseDecisionLine(text.split("[run-ritual] final result:").pop() ?? ""), r, a.cwd, isTracked);
       }
       const pid = Number.parseInt(await readFile(lp.pid, "utf-8").catch(() => ""), 10);
-      if (Number.isFinite(pid) && !isAlive(pid)) return { kind: "escalate", reason: "the decider process died" };
+      if (Number.isFinite(pid) && !isOurProcess(pid, lp.pid)) return { kind: "escalate", reason: "the decider process died" };
       await sleep(a.pollMs);
     }
   };
@@ -221,7 +221,7 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
     const lp = logPaths(a.mailbox, spec.label);
     const alive = async () => {
       const pid = Number.parseInt(await readFile(lp.pid, "utf-8").catch(() => ""), 10);
-      return Number.isFinite(pid) && isAlive(pid);
+      return Number.isFinite(pid) && isOurProcess(pid, lp.pid);
     };
     const finishedLog = async () => {
       const text = await readFile(lp.log, "utf-8").catch(() => "");
