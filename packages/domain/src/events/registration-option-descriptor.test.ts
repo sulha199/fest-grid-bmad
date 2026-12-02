@@ -120,6 +120,16 @@ test('toSafeRegistrationLabel', async (t) => {
     assert.strictEqual(toSafeRegistrationLabel('Rp 150.000'), null);
   });
 
+  await t.test('gives null for a number split by / , _ * : or written in non-ASCII digits', () => {
+    assert.strictEqual(toSafeRegistrationLabel('0800/1234/567'), null);
+    assert.strictEqual(toSafeRegistrationLabel('0800,1234,567'), null);
+    assert.strictEqual(toSafeRegistrationLabel('0800_1234_567'), null);
+    assert.strictEqual(toSafeRegistrationLabel('0800*1234*567'), null);
+    assert.strictEqual(toSafeRegistrationLabel('0800:1234:567'), null);
+    assert.strictEqual(toSafeRegistrationLabel('０８００１２３４５６７'), null);
+    assert.strictEqual(toSafeRegistrationLabel('٠٨٠٠١٢٣٤٥٦٧'), null);
+  });
+
   await t.test('keeps a label with a five-digit run', () => {
     assert.strictEqual(toSafeRegistrationLabel('Batch 12345'), 'Batch 12345');
     assert.strictEqual(toSafeRegistrationLabel('Kelas 1 2 3 4 5'), 'Kelas 1 2 3 4 5');
@@ -151,6 +161,11 @@ test('toRegistrationOptionDescriptor', async (t) => {
     const descriptor = toRegistrationOptionDescriptor({ ...base, url: 'not a url marker-raw' });
     assert.strictEqual(descriptor.destinationHost, null);
     assert.ok(!JSON.stringify(descriptor).includes('marker-raw'));
+  });
+
+  await t.test('a URL with no hostname (mailto:, tel:) has host null, not an empty string', () => {
+    assert.strictEqual(toRegistrationOptionDescriptor({ ...base, url: 'mailto:someone@example.test' }).destinationHost, null);
+    assert.strictEqual(toRegistrationOptionDescriptor({ ...base, url: 'tel:+10000000000' }).destinationHost, null);
   });
 
   await t.test('a PHONE row with no url has host null and a masked phone', () => {

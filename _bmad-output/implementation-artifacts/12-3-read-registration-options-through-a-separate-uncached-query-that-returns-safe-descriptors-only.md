@@ -8,7 +8,7 @@ baseline_commit: 9199d0b930686e98ff6e7bd61bf134243033b4de
 
 - Epic: 12
 - Story ID: 12.3
-- Status: review
+- Status: done
 
 <!-- Created 2026-12-02 by bmad-create-story in an orchestrated batch (p-12-3: one story, one pull request). Decisions from the batch file `mailbox/context/12.3_bmad-create-story.md` (tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-3.md`) are applied. Three questions were put to the owner at creation and answered the same day, all as recommended (section "Owner answers at creation"). The Pre-Coding Approval Gate was NOT delegated: the owner approved it in the same session (section "Pre-Coding Approval Gate"). Nothing in this story merges, touches production, AWS, a secret or Gemini. -->
 
@@ -397,3 +397,11 @@ Claude Sonnet 5.5 (claude-sonnet-5-5), orchestrated batch p-12-3, 2026-12-02.
 - 2026-12-02: Implemented Story 12.3 (domain rules, shared retention builder, `Query.registrationOptions`, exclusion ratchet, codegen, records); status review.
 
 ### Review Findings
+
+Code review 2026-12-02 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; baseline 9199d0b..HEAD). 1 decision, 4 patch, 0 defer, 12 dismissed.
+
+- [x] [Review][Decision] RESOLVED 2026-12-02 (owner): keep AC 8 as built, "price or date" means only the 6+ digit run; dismissed, no change. Label rule: does "price or date" mean only the 6+ digit run? Owner decision 5 says a label that holds a price, a date or any run of 6+ digits becomes null; AC 8 and the code only cover a URL-like token or 6+ digits. `Rp 75.000`, `Rp 50k`, `08/12/2026` and `Daftar sebelum 12 Desember` are returned as stored. Changing it means new price and date patterns (AC 8 changes). [packages/domain/src/events/registration-option-descriptor.ts:70]
+- [x] [Review][Patch] Digit-run guard misses a number written with `/ , _ * :` separators or non-ASCII digits (`0812/3456/789`, fullwidth or Arabic-Indic digits): a phone number can pass as a label. Widen the separator set and normalise digits (NFKC / `\p{Nd}`) before the 6-digit test, with tests. [packages/domain/src/events/registration-option-descriptor.ts:78]
+- [x] [Review][Patch] `destinationHost` is `''` instead of `null` for a URL with no hostname (`mailto:`, `tel:`, `data:`); return `null` and add a test. [packages/domain/src/events/registration-option-descriptor.ts:90]
+- [x] [Review][Patch] Exclusion ratchet: `isTestFile` is given `entry.name`, so the `__tests__` directory check never matches. Pass the repo-relative path. [apps/backend/src/schema/registration-options.read.ratchet.test.ts:47]
+- [x] [Review][Patch] Exclusion ratchet can pass vacuously per root: a missing root directory is skipped silently and only a combined `> 50` file count guards it. Assert each of the three roots exists and has files. [apps/backend/src/schema/registration-options.read.ratchet.test.ts:41]

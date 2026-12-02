@@ -44,7 +44,7 @@ function collectSources(dir: string, out: Record<string, string>) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       collectSources(full, out);
-    } else if (/\.(tsx?|jsx?|mjs|cjs|graphql|gql)$/.test(entry.name) && !isTestFile(entry.name)) {
+    } else if (/\.(tsx?|jsx?|mjs|cjs|graphql|gql)$/.test(entry.name) && !isTestFile(path.relative(repoRoot, full))) {
       out[path.relative(repoRoot, full)] = fs.readFileSync(full, 'utf8');
     }
   }
@@ -61,6 +61,13 @@ const schema = createSchema({ typeDefs: `${typeDefs}\n type Query { health: Bool
 test('registration options are excluded from the web, UI and analytics sources', async (t) => {
   const sources: Record<string, string> = {};
   for (const root of SCANNED_ROOTS) collectSources(path.join(repoRoot, root), sources);
+
+  await t.test('every scanned root exists and holds sources (a renamed root cannot pass vacuously)', () => {
+    for (const root of SCANNED_ROOTS) {
+      assert.ok(fs.existsSync(path.join(repoRoot, root)), `${root} does not exist`);
+      assert.ok(Object.keys(sources).some((file) => file.startsWith(`${root}/`)), `${root} has no scanned source`);
+    }
+  });
 
   await t.test('the scan sees the web sources (it is not vacuously green)', () => {
     assert.ok(Object.keys(sources).length > 50, `scanned ${Object.keys(sources).length} files`);

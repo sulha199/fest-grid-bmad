@@ -31,7 +31,9 @@ const PUBLIC_ID_PREFIX = 'ro_';
 const PUBLIC_ID_PATTERN = /^ro_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const E164_PATTERN = /^\+[1-9]\d{7,14}$/;
 const URL_LIKE_PATTERN = /https?:\/\/|www\.|[\p{L}\p{N}-]+\.[a-z]{2,}/iu;
-const LONG_DIGIT_RUN_PATTERN = /\d{6,}/;
+// Any decimal digit of any script (fullwidth digits become ASCII under NFKC; Arabic-Indic and others stay), so a number cannot hide in them.
+const LONG_DIGIT_RUN_PATTERN = /\p{Nd}{6,}/u;
+const DIGIT_SEPARATORS = /[\s.\-()+/,_*:]/g;
 
 /**
  * The public id of an option: `ro_` plus the lower-case row uuid. The uuid is random, so the id discloses nothing about the option.
@@ -63,7 +65,8 @@ export function maskPhoneE164(e164: string | null | undefined): string | null {
 
 /**
  * The label a visitor may see: the stored label trimmed, or `null` when it is empty, contains a URL-like token (a scheme, `www.` or a
- * domain-like word) or holds a run of six or more digits once spaces, dots, dashes, brackets and plus signs are ignored. Conservative on
+ * domain-like word) or holds a run of six or more digits (any script, NFKC-normalised) once spaces and the separators `. - ( ) + / , _ * :`
+ * are ignored. Conservative on
  * purpose: a price or a date can become `null` and the client falls back to the type and the host. It is not a phone detector (AD-56's
  * detector is Story 12.8's, which this rule should then call).
  */
@@ -75,7 +78,7 @@ export function toSafeRegistrationLabel(label: string | null | undefined): strin
   if (trimmed === '' || URL_LIKE_PATTERN.test(trimmed)) {
     return null;
   }
-  if (LONG_DIGIT_RUN_PATTERN.test(trimmed.replace(/[\s.\-()+]/g, ''))) {
+  if (LONG_DIGIT_RUN_PATTERN.test(trimmed.normalize('NFKC').replace(DIGIT_SEPARATORS, ''))) {
     return null;
   }
   return trimmed;
@@ -87,7 +90,8 @@ export function toRegistrationOptionDescriptor(row: RegistrationOptionRow): Regi
     id: toRegistrationOptionPublicId(row.id),
     type: row.type,
     label: toSafeRegistrationLabel(row.label),
-    destinationHost: row.url === null ? null : getDestinationHost(row.url),
+    // A URL with no host (`mailto:`, `tel:`, `data:`) parses with an empty hostname: that is no host.
+    destinationHost: row.url === null ? null : getDestinationHost(row.url) || null,
     maskedPhone: maskPhoneE164(row.phoneE164),
     lowConfidence: row.lowConfidence
   };
