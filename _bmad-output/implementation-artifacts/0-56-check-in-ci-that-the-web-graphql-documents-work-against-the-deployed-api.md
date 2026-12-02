@@ -1,10 +1,14 @@
+---
+baseline_commit: a37181371fdd56d94ac19caeaa7285866ef5a710
+---
+
 # Story 0.56: Check in CI that the web's GraphQL documents work against the API that is live during the deploy
 
 ## Story Details
 
 - Epic: 0
 - Story ID: 0.56
-- Status: ready-for-dev
+- Status: review
 
 <!-- Prerequisite created by finding G3-1 of epic-readiness/epic-12-readiness.md (Gate 3, tooling gap). Runs before Story 12.1 (owner answer Q1, 2026-12-01). Owner answered Q-a and Q-b on 2026-12-01 (both Option A), approved the AC 4 rewording and Design Decisions 3 to 5 (Option A), and added the merge-commit rule; all recorded below. Pre-Coding Approval Gate: still PENDING (the owner has not approved the gate itself). The dev agent must not start until it is approved. Nothing in this story merges, touches production, AWS or a secret. -->
 
@@ -37,28 +41,28 @@ The ACs are the text of `epics.md` "Story 0.56". AC 4 was reworded on 2026-12-01
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Load a schema and a document set from a source (AC: 1, 2, 4)**
-  - [ ] 1.1 Read `apps/backend/src/server.ts` (how the API builds its schema: every `src/schema/*.graphql` file in `readdirSync` order, joined, passed to `createSchema`) and `apps/web/codegen.ts` again; confirm the glob and the merge before writing code.
-  - [ ] 1.2 A pure function builds a `GraphQLSchema` from an array of `{ path, text }` SDL files with `buildASTSchema` and **merges duplicate `scalar` declarations first** (`scalar JSON` is declared in both `events.graphql` and `unprocessed-payloads.graphql`; graphql-yoga's merge accepts that, `buildASTSchema` throws "There can be only one type named JSON", proven 2026-12-01). The dev agent checks for any other duplicate the real files hold and handles it the way the API's own merge does, never by editing the `.graphql` files.
-  - [ ] 1.3 A source reader returns `{ schemaFiles, documentFiles }` from either the working tree or a git ref (`git ls-tree -r --name-only <ref> -- <dir>` and `git show <ref>:<path>`), local git only. A missing ref is an error that says which ref and why (a shallow clone is the likely cause), never a silent pass. This task covers a missing base only; it does not catch a non-merge `HEAD` (Task 1.4).
-  - [ ] 1.4 **Merge-commit check (owner rule, Q-a).** A function `assertHeadIsMergeCommit(ref)` verifies that `<ref>^2` resolves (`git rev-parse --verify -q <ref>^2`), where `<ref>` is `--head-ref` when given and `HEAD` otherwise. When it does not, the run exits non-zero with a message that names the ref, says that on a pull request the `ci` job must check out GitHub's merge commit (not the pull request head, and not a push) and that `fetch-depth: 2` keeps its parents, and says that without a second parent `HEAD^1` is not the base branch. The runner calls it if and only if `--require-merge-commit` is given (Design: "When the merge-commit rule applies" in Dev Notes), before any schema is read, so a non-merge `HEAD` never reaches the validation and never ends in a pass.
-- [ ] **Task 2: The check (AC: 1, 2, 3, 5)**
-  - [ ] 2.1 `checkSkew({ base, head, exceptions })`: (A) head documents against base schema, (B) base documents against head schema. Each runs `validate(schema, combinedDocument, rules)` with `specifiedRules` minus `NoUnusedFragmentsRule`; each error becomes a finding with the document path and line (from the error's source and locations), the validator's message (which names the field, argument, type or value), the direction and the fix text of AC 3 for that direction.
-  - [ ] 2.2 Findings matching an exception are dropped and listed as "accepted" in the output (Task 3).
-  - [ ] 2.3 The run exits 1 with the findings printed, 0 with a one-line summary (counts of documents, files and accepted exceptions). Output holds no environment value.
-- [ ] **Task 3: The exceptions file (AC: 4, 5)**
-  - [ ] 3.1 One JSON file, `apps/web/graphql-skew-exceptions.json` (Design Decision 4), with `[]` at the start. An entry holds `name`, `direction`, `document`, `message` (the validator message, exact), `reason` and `source` (a pull request, story or finding id). The file's validator rejects an entry with a blank `reason` or `source`, an unknown key or an unknown `direction`.
-  - [ ] 3.2 An entry that matches no finding in this run prints a warning, never a failure (Design Decision 4).
-- [ ] **Task 4: The runner and the CI step (AC: 1, 2, 4)**
-  - [ ] 4.1 Thin runner `apps/web/scripts/graphql-skew/run.ts` and a `check:graphql-skew` script in `apps/web/package.json`; `--base-ref <ref>` (default `HEAD^1`), optional `--head-ref <ref>` (default: the working tree; used by the replay in V4) and `--require-merge-commit` (default off; Task 1.4).
-  - [ ] 4.2 In `.github/workflows/ci.yml`, in the `ci` job only: `fetch-depth: 2` on its checkout (Q-a, Option A), then one step after `Run build`, named for what it checks, running `pnpm --filter web run check:graphql-skew --require-merge-commit` (pnpm passes options after the script name to the script; the dev agent verifies locally that the flag reaches the runner, and that a stray `--` is not forwarded as an argument), with `if: github.event_name == 'pull_request'` on the **step** and no `if:` on the job (Q-b, Option A). No new job, no `needs`, no secret, no job renamed. A comment above the step says why: depth 2 gives `HEAD^1` and `HEAD^2` of the merge commit; a push is not checked because a red `ci` on push would block the API deploy; the accepted risk (a pull request checked against an older base is not rechecked when another merges first).
-  - [ ] 4.3 Add a wiring test to `apps/infrastructure/lib/ci-wiring.test.ts`: the `ci` job's checkout has `fetch-depth: 2`; the `ci` job holds the step, the step has the condition `github.event_name == 'pull_request'` and its command contains `--require-merge-commit`; the `ci` job block has no job-level `if:`; `db-migrate` / `deploy-infrastructure` still need `ci` and `e2e`. The existing tests stay unchanged.
-- [ ] **Task 5: Tests (AC: 5)**
-  - [ ] 5.1 Vitest tests of `checkSkew` with inline SDL and document strings (`// @vitest-environment node`): the four named cases of AC 5, each its own test, plus the cases in Testing Requirements.
-  - [ ] 5.2 One test of the git source reader in a temporary repository (`git init` in the OS temp directory, two commits), asserting it reads a ref without any network and fails clearly on a missing ref.
-- [ ] **Task 6: Docs and verification (AC: 3, 4)**
-  - [ ] 6.1 Add a short "Web and API deploy order" paragraph to `docs/infrastructure/1-frontend.md` (or the shard that already describes the Vercel deploy; the dev agent greps first): the rule of readiness G1-1, what the check does and does not prove (it cannot tell whether the API is deployed), how to add an exception. No diagram change.
-  - [ ] 6.2 Run V1 to V5 of the Verification Plan and record the output in the Dev Agent Record.
+- [x] **Task 1: Load a schema and a document set from a source (AC: 1, 2, 4)**
+  - [x] 1.1 Read `apps/backend/src/server.ts` (how the API builds its schema: every `src/schema/*.graphql` file in `readdirSync` order, joined, passed to `createSchema`) and `apps/web/codegen.ts` again; confirm the glob and the merge before writing code.
+  - [x] 1.2 A pure function builds a `GraphQLSchema` from an array of `{ path, text }` SDL files with `buildASTSchema` and **merges duplicate `scalar` declarations first** (`scalar JSON` is declared in both `events.graphql` and `unprocessed-payloads.graphql`; graphql-yoga's merge accepts that, `buildASTSchema` throws "There can be only one type named JSON", proven 2026-12-01). The dev agent checks for any other duplicate the real files hold and handles it the way the API's own merge does, never by editing the `.graphql` files.
+  - [x] 1.3 A source reader returns `{ schemaFiles, documentFiles }` from either the working tree or a git ref (`git ls-tree -r --name-only <ref> -- <dir>` and `git show <ref>:<path>`), local git only. A missing ref is an error that says which ref and why (a shallow clone is the likely cause), never a silent pass. This task covers a missing base only; it does not catch a non-merge `HEAD` (Task 1.4).
+  - [x] 1.4 **Merge-commit check (owner rule, Q-a).** A function `assertHeadIsMergeCommit(ref)` verifies that `<ref>^2` resolves (`git rev-parse --verify -q <ref>^2`), where `<ref>` is `--head-ref` when given and `HEAD` otherwise. When it does not, the run exits non-zero with a message that names the ref, says that on a pull request the `ci` job must check out GitHub's merge commit (not the pull request head, and not a push) and that `fetch-depth: 2` keeps its parents, and says that without a second parent `HEAD^1` is not the base branch. The runner calls it if and only if `--require-merge-commit` is given (Design: "When the merge-commit rule applies" in Dev Notes), before any schema is read, so a non-merge `HEAD` never reaches the validation and never ends in a pass.
+- [x] **Task 2: The check (AC: 1, 2, 3, 5)**
+  - [x] 2.1 `checkSkew({ base, head, exceptions })`: (A) head documents against base schema, (B) base documents against head schema. Each runs `validate(schema, combinedDocument, rules)` with `specifiedRules` minus `NoUnusedFragmentsRule`; each error becomes a finding with the document path and line (from the error's source and locations), the validator's message (which names the field, argument, type or value), the direction and the fix text of AC 3 for that direction.
+  - [x] 2.2 Findings matching an exception are dropped and listed as "accepted" in the output (Task 3).
+  - [x] 2.3 The run exits 1 with the findings printed, 0 with a one-line summary (counts of documents, files and accepted exceptions). Output holds no environment value.
+- [x] **Task 3: The exceptions file (AC: 4, 5)**
+  - [x] 3.1 One JSON file, `apps/web/graphql-skew-exceptions.json` (Design Decision 4), with `[]` at the start. An entry holds `name`, `direction`, `document`, `message` (the validator message, exact), `reason` and `source` (a pull request, story or finding id). The file's validator rejects an entry with a blank `reason` or `source`, an unknown key or an unknown `direction`.
+  - [x] 3.2 An entry that matches no finding in this run prints a warning, never a failure (Design Decision 4).
+- [x] **Task 4: The runner and the CI step (AC: 1, 2, 4)**
+  - [x] 4.1 Thin runner `apps/web/scripts/graphql-skew/run.ts` and a `check:graphql-skew` script in `apps/web/package.json`; `--base-ref <ref>` (default `HEAD^1`), optional `--head-ref <ref>` (default: the working tree; used by the replay in V4) and `--require-merge-commit` (default off; Task 1.4).
+  - [x] 4.2 In `.github/workflows/ci.yml`, in the `ci` job only: `fetch-depth: 2` on its checkout (Q-a, Option A), then one step after `Run build`, named for what it checks, running `pnpm --filter web run check:graphql-skew --require-merge-commit` (pnpm passes options after the script name to the script; the dev agent verifies locally that the flag reaches the runner, and that a stray `--` is not forwarded as an argument), with `if: github.event_name == 'pull_request'` on the **step** and no `if:` on the job (Q-b, Option A). No new job, no `needs`, no secret, no job renamed. A comment above the step says why: depth 2 gives `HEAD^1` and `HEAD^2` of the merge commit; a push is not checked because a red `ci` on push would block the API deploy; the accepted risk (a pull request checked against an older base is not rechecked when another merges first).
+  - [x] 4.3 Add a wiring test to `apps/infrastructure/lib/ci-wiring.test.ts`: the `ci` job's checkout has `fetch-depth: 2`; the `ci` job holds the step, the step has the condition `github.event_name == 'pull_request'` and its command contains `--require-merge-commit`; the `ci` job block has no job-level `if:`; `db-migrate` / `deploy-infrastructure` still need `ci` and `e2e`. The existing tests stay unchanged.
+- [x] **Task 5: Tests (AC: 5)**
+  - [x] 5.1 Vitest tests of `checkSkew` with inline SDL and document strings (`// @vitest-environment node`): the four named cases of AC 5, each its own test, plus the cases in Testing Requirements.
+  - [x] 5.2 One test of the git source reader in a temporary repository (`git init` in the OS temp directory, two commits), asserting it reads a ref without any network and fails clearly on a missing ref.
+- [x] **Task 6: Docs and verification (AC: 3, 4)**
+  - [x] 6.1 Add a short "Web and API deploy order" paragraph to `docs/infrastructure/1-frontend.md` (or the shard that already describes the Vercel deploy; the dev agent greps first): the rule of readiness G1-1, what the check does and does not prove (it cannot tell whether the API is deployed), how to add an exception. No diagram change.
+  - [x] 6.2 Run V1 to V5 of the Verification Plan and record the output in the Dev Agent Record.
 
 ## Dev Notes
 
@@ -260,25 +264,60 @@ Ready for development once the Pre-Coding Approval Gate is approved by the owner
 
 ### Agent Model Used
 
-(to be filled by the dev agent)
+Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, 2026-12-01.
 
 ### Debug Log References
 
-Story creation only: nothing was implemented. On 2026-12-01 a throwaway probe (not committed) built the real backend schema with graphql-js `buildASTSchema` and found the duplicate `scalar JSON` error described in Task 1.2.
+- Story creation: on 2026-12-01 a throwaway probe built the real backend schema with `buildASTSchema` and found the duplicate `scalar JSON` error (Task 1.2).
+- Gate: the story header still reads PENDING, but the owner's decisions file for 0.56 records the gate as approved (2026-12-01, and 2026-12-02 after commit 888600a). The gate checkboxes are outside the sections the dev workflow may edit, so they were left as written.
+- Two fixture slips while writing tests (not checker defects): a `replace` hit the wrong `name: String`, and a schema that no longer references `Int` makes `Int` an unknown type (graphql-js only keeps referenced standard scalars, so the real API behaves the same).
+- V5 direction B: first attempt deleted only the field line and left its description string, so the schema did not parse (exit 2, "could not run"); redone with both lines removed.
+- `run-check --kind build` failed once (web#build, no diagnostic) and passed on the immediate rerun and on a direct `pnpm --filter web build`; not reproduced.
 
 ### Implementation Plan
 
-(to be filled by the dev agent)
+- `check-skew.ts` (pure): `buildSchemaFromSdl` joins the SDL files like the API's `server.ts` and drops a repeated `scalar` declaration only; `checkSkew` validates all head documents against the base schema (direction A) and all base documents against the head schema (direction B), each as one combined document, with `specifiedRules` minus `NoUnusedFragmentsRule`; findings carry document, line, validator message and the direction's fix text; exceptions match on direction, document and exact message.
+- `exceptions.ts`: JSON file validator (blank `reason`/`source`, unknown key, unknown direction fail) and loader.
+- `sources.ts`: working-tree reader, git-ref reader (`rev-parse`, `ls-tree`, `show` only, no fetch, no env read) and `assertHeadIsMergeCommit` (`<ref>^2`).
+- `run.ts`: `main(argv, options)` returns 0 pass, 1 skew, 2 could not run; `--base-ref` (default `HEAD^1`), `--head-ref`, `--require-merge-commit` (checked before any schema is read). Starts only when run directly, so tests import `main`.
+- CI: `fetch-depth: 2` on the `ci` checkout and one step after `Run build`, `if: github.event_name == 'pull_request'` on the step, `pnpm --filter web run check:graphql-skew --require-merge-commit`. No job renamed, no job-level `if`, no `needs`, no secret.
+- pnpm forwards the flag without `--` (`tsx scripts/graphql-skew/run.ts "--require-merge-commit"`), checked locally; `run.ts` also ignores a stray `--`.
 
 ### Completion Notes List
 
-(to be filled by the dev agent)
+- All 6 tasks and their sub-tasks done. New tests: 43 Vitest tests in 3 files (`check-skew.test.ts` 24, `exceptions.test.ts` 7, `sources.test.ts` 12) covering the four AC 5 cases, AC 1 and 2 variants, fragments, the duplicate-scalar and `extend type` schema merge, the real backend schema against the real web documents, the exceptions validator, the git reader in temporary repositories, and the five merge-commit-rule cases; plus one wiring test in `ci-wiring.test.ts`.
+- **Verification Plan commands run, results:**
+  - V1 `pnpm --filter web exec vitest run scripts/graphql-skew`: 3 files, 43 tests pass.
+  - V2: `pnpm --filter infrastructure test` wiring test passes (7/7 in `ci-wiring.test.ts`); `pnpm lint` (8/8 tasks, includes `web` lint) passes. `pnpm --filter web exec tsc --noEmit` exits non-zero with 37 errors, all in files this story does not touch (`*.test.tsx`, `e2e/*.spec.ts`, `fake-auth.test.ts`); the same 37 appear with this story's changes stashed, and none is in `graphql-skew`. Flagged as pre-existing, out of scope.
+  - V3 (this branch; its history holds the PR 295 merge but HEAD is single-parent): default base `HEAD^1` exit 0 and `--base-ref HEAD` exit 0, both "GraphQL skew check passed: 30 head and 30 base document files, 27 head and 27 base schema files, 0 accepted exception(s)". Neither run passes `--require-merge-commit`.
+  - V3b: `--require-merge-commit` on this single-parent HEAD: exit 2, "\"HEAD\" is not a merge commit (it has no second parent). On a pull request the ci job must check out GitHub's merge commit ..."; `--require-merge-commit --head-ref 2fef976 --base-ref 2fef976^1` passes the rule and reaches the validation.
+  - V4 (replay of PR #293, `--base-ref 2fef976^1 --head-ref 2fef976`): exit 1, 6 findings in direction A: `Cannot query field "timezone" on type "Me"` (`apps/web/src/features/auth/queries.graphql:6`) and 5 x `Unknown argument "timezone" on field "Query.events"` (`events/queries.graphql` lines 3, 41, 241, 279, 318). The replay reproduces the break; the checker was not tuned.
+  - V5 (real repository, edits reverted): adding `syntheticNewField` to the `me` query: exit 1, direction A, "Cannot query field "syntheticNewField" on type "Me"" with the fix text; removing `Me.timezone` from `auth.graphql` (base = HEAD): exit 1, direction B, "Cannot query field "timezone" on type "Me"" with the fix text. `git status` shows neither file changed.
+  - V6 (CI run) is the owner's check in the pull request; nothing was pushed or merged.
+  - Final gates through `run-check.ts` (unfiltered): lint 8/8 pass; build 8/8 pass (after the one unreproduced failure noted above); `--kind test` exit 1: 11 of 13 tasks pass, the web suite passes, and the only failures are 25 tests in `apps/infrastructure` (`FestgridBackendStack ...` and `invariant sweep`). They are environmental and pre-existing: they need `apps/infrastructure/lib/festgrid-backend-stack.test.ts`'s clean environment, and this sandbox exports deploy-style variables (`SUPABASE_URL`, `FIREBASE_*`, `SES_*`, alert addresses, `GEOAPIFY_API_KEY`, `DATABASE_URL`). With those unset 42 of 43 infrastructure tests pass; the remaining one, "FestgridBackendStack provisions correct resources", and "the job engine wiring (Story 10.1a)" also fail on a clean baseline with every change of this story stashed. This story changes nothing they read. Flagged to the owner; not fixed here.
+- The check passes on current master (V3). On a push it does not run (Q-b).
+- `epics.md`, `backlog.yaml`, every `.graphql` file, the generated file, IaC, `SETUP_WALKTHROUGH.md` and the architecture diagrams were not touched.
 
 ### File List
 
-(to be filled by the dev agent)
+- `.github/workflows/ci.yml` (modified: `fetch-depth: 2`, one step)
+- `apps/infrastructure/lib/ci-wiring.test.ts` (modified: one test)
+- `apps/web/package.json` (modified: `check:graphql-skew`, `tsx` devDependency)
+- `pnpm-lock.yaml` (modified: `tsx` for `apps/web`)
+- `apps/web/graphql-skew-exceptions.json` (new)
+- `apps/web/scripts/graphql-skew/check-skew.ts` (new)
+- `apps/web/scripts/graphql-skew/check-skew.test.ts` (new)
+- `apps/web/scripts/graphql-skew/exceptions.ts` (new)
+- `apps/web/scripts/graphql-skew/exceptions.test.ts` (new)
+- `apps/web/scripts/graphql-skew/sources.ts` (new)
+- `apps/web/scripts/graphql-skew/sources.test.ts` (new)
+- `apps/web/scripts/graphql-skew/run.ts` (new)
+- `docs/infrastructure/1-frontend.md` (modified: "Web and API deploy order")
+- `_bmad-output/implementation-artifacts/0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api.md` (this story)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status)
 
 ### Change Log
 
 - 2026-12-01: story created by `bmad-create-story` (status ready-for-dev; Pre-Coding Approval Gate PENDING).
 - 2026-12-01: story revised on the owner's relayed answer (request `gate-0.56-1`, "change requested"): Q-a and Q-b recorded (Option A each); AC 4 reworded in the story and in `epics.md`; merge-commit rule added (Task 1.4, Tasks 4.1 to 4.3, Testing Requirements, V3b) with its scope stated (only with `--require-merge-commit`, so V3 still passes); wrong claim that Task 1.3 catches a non-merge `HEAD` corrected; Design Decisions 3 to 5 recorded as Option A; header, gate and Completion Status updated. Gate still PENDING. No other scope change; no code written.
+- 2026-12-01: implemented by `bmad-dev-story` (status review): GraphQL skew checker in `apps/web/scripts/graphql-skew/`, `check:graphql-skew` script and `tsx` devDependency, `fetch-depth: 2` and one pull-request-only step in the `ci` job, wiring test, docs paragraph; 43 new Vitest tests; V1 to V5 recorded.

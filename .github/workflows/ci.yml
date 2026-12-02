@@ -29,8 +29,13 @@ jobs:
     env:
       DATABASE_URL: postgresql://festgrid:festgrid@localhost:5432/festgrid_test
     steps:
+      # Depth 2 (Story 0.56): on a pull request the checked-out commit is GitHub's merge commit, so its two
+      # parents (HEAD^1 = the base branch, HEAD^2 = the pull request head) are in the clone. The GraphQL skew
+      # step below reads the base from them; it fetches nothing itself.
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v3
@@ -59,6 +64,19 @@ jobs:
 
       - name: Run build
         run: pnpm run build
+
+      # Web/API deploy skew (Story 0.56, readiness G1-1): Vercel deploys the web about 2.5 to 3 minutes before
+      # the API is live. This fails a pull request whose web documents name something the base schema lacks, or
+      # whose API change breaks a document the deployed web still sends. The codegen output is committed, so
+      # "after codegen" means after the build. Depth 2 gives HEAD^1 (base) and HEAD^2 of the merge commit;
+      # --require-merge-commit fails the step if HEAD is not a merge commit, since HEAD^1 would then not be the
+      # base. The condition is on the step, not the job (the job names are pinned by ci-wiring.test.ts). A push
+      # is not checked: a red `ci` on push would block the API deploy that closes the skew window. Accepted
+      # risk (owner): a pull request checked against an older base is not rechecked when another one merges
+      # first. The check reads only repository files and local git objects: no network, no secret.
+      - name: Check web GraphQL documents against the deployed API schema
+        if: github.event_name == 'pull_request'
+        run: pnpm --filter web run check:graphql-skew --require-merge-commit
 
       - name: Run Database Migrations (test DB)
         run: pnpm --filter @festgrid/database run migrate
