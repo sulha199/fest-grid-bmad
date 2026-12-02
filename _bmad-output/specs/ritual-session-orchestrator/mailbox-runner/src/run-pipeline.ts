@@ -212,6 +212,11 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
     // --resume after a worker restart: attach to a live child, or take a finished one's result.
     const attach = spec.resume && !spec.prompt;
     if (!(attach && (await alive())) && !(attach && (await finishedLog()))) {
+      // A restart kills the pipeline and its child together, so nobody saw the child die: a resume over a log with no exit line
+      // is the first and only chance to take the dead run's tokens from its transcript (it printed no `result`).
+      if (spec.resume && existsSync(lp.log) && !(await finishedLog()) && (await recordKilledRun(a.mailbox, spec.label))) {
+        out(`${spec.label}: the killed run's tokens were recorded from its transcript`);
+      }
       // A new process starts: whatever the earlier one left in pending/ is stale, and would be shown again as a QUESTION.
       const stale = await retireStale(a.mailbox, spec.label);
       if (stale.length) out(`${spec.label}: ${stale.length} stale question(s) of the earlier run moved to resolved/ (${stale.map((i) => i.slice(0, 8)).join(", ")})`);

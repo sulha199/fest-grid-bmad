@@ -431,6 +431,31 @@ describe("after a restart: stale questions, reused answers, cold cache, killed r
     }
   });
 
+  it("a resume over a log with no exit line records the dead run's tokens (pipeline and child died together)", async () => {
+    const r = await repo();
+    const prev = process.env.CLAUDE_CONFIG_DIR;
+    try {
+      const d = await dirs(r.root);
+      const cfg = path.join(r.root, "claude-config");
+      process.env.CLAUDE_CONFIG_DIR = cfg;
+      await mkdir(path.join(cfg, "projects", "p"), { recursive: true });
+      await mkdir(path.join(r.mailbox, "sessions"), { recursive: true });
+      await put(path.join(r.mailbox, "sessions"), "1.1_bmad-create-story.json", { sessionId: "sess-7" });
+      await put(path.join(cfg, "projects", "p"), "sess-7.jsonl", JSON.stringify({ type: "assistant", message: { id: "m1", model: "claude-x", usage: { input_tokens: 1, cache_creation_input_tokens: 70, cache_read_input_tokens: 0, output_tokens: 2 } } }));
+      await put(d.logs, "1.1_bmad-create-story.log", "started, then the machine restarted\n");
+      const deps = withLaunch(r, async () => put(d.logs, "1.1_bmad-create-story.log", FINISHED));
+      const { lines } = await captured(() => deps.runChild(spec({ prompt: "continue" }), noop));
+      const rec = JSON.parse((await readFile(path.join(r.mailbox, "usage.jsonl"), "utf-8")).trim());
+      assert.equal(rec.sessionId, "sess-7");
+      assert.equal(rec.modelUsage["claude-x"].cacheCreationInputTokens, 70);
+      assert.ok(lines.some((l) => /killed run's tokens were recorded/.test(l)));
+    } finally {
+      if (prev === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+      else process.env.CLAUDE_CONFIG_DIR = prev;
+      await r.done();
+    }
+  });
+
   it("takes the owner's unread answer to an old gate question instead of asking again", async () => {
     const r = await repo();
     try {
