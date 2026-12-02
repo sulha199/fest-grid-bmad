@@ -292,6 +292,27 @@ describe("it stops, and does not guess", () => {
     assert.match(out.reason!, /after create of Story 1.1 .* the status is backlog/);
   });
 
+  it("a resumed step commits the files the dead run had already dirtied, and counts them as its change", async () => {
+    // run 1: the child edits story-1.1.md and the machine dies (exit 143) before the step finishes
+    const first = world({ "1.1": "ready-for-dev" }, { decisions: DECISIONS.replace("- Use A.", "- Pre-Coding Approval Gate: approved.") });
+    first.w.childResult = () => ({ exitCode: 143 });
+    first.w.onChild = async () => void first.w.dirty.add("partial-edit.md");
+    const stopped = await runPipeline(OPTS, first.deps);
+    assert.match(stopped.reason!, /exited 143/);
+    assert.deepEqual(first.w.saved!.current?.dirtyBefore, ["unrelated.txt"], "the dirty list of the first start is kept");
+
+    // new container: partial-edit.md is still dirty; the resumed child finishes the step
+    const second = world({ "1.1": "ready-for-dev" }, { decisions: DECISIONS.replace("- Use A.", "- Pre-Coding Approval Gate: approved.") });
+    second.w.dirty.add("partial-edit.md");
+    const state = first.w.saved!;
+    second.deps.loadState = async () => state;
+    const out = await runPipeline({ ...OPTS, resume: true }, second.deps);
+    assert.equal(out.ok, true);
+    const devCommit = second.w.commits.find((c) => /, dev/.test(c.message));
+    assert.ok(devCommit?.paths.includes("partial-edit.md"), `committed: ${JSON.stringify(devCommit?.paths)}`);
+    assert.ok(!devCommit?.paths.includes("unrelated.txt"), "what was dirty before the step is still left alone");
+  });
+
   it("when tests fail after dev, naming the fix attempt", async () => {
     const { w, deps } = world({ "1.1": "ready-for-dev" }, { decisions: DECISIONS.replace("- Use A.", "- Pre-Coding Approval Gate: approved.") });
     w.childResult = (s) => (s.step === "dev" ? { exitCode: 0, fixAttempted: true } : { exitCode: 0 });

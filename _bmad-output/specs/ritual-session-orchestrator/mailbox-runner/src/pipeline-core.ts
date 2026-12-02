@@ -83,7 +83,8 @@ export type GateAnswer = { kind: "approve"; by: string } | { kind: "stop" } | { 
 export interface PipelineState {
   batch: string;
   stories: string[];
-  current?: { story: string; step: Step; label: string };
+  /** `dirtyBefore`: the dirty paths when the step first started; a resume still measures from there, not from the dead run's edits. */
+  current?: { story: string; step: Step; label: string; dirtyBefore?: string[] };
   done: Record<string, Step[]>;
   relayed: string[]; // request ids written back to the decisions file
   gateDelegations?: number;
@@ -213,7 +214,11 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
   /** Runs one child and applies the stop rules; returns its result once the step is verified. */
   const runChildStep = async (story: string, step: ChildStep, info: StoryInfo, resume: boolean, prompt?: string) => {
     const lab = label(story, step);
-    state.current = { story, step, label: lab };
+    // A resumed step keeps the dirty list of its first start: the dead run's partial edits are part of this step's work,
+    // and must be committed with it and count as its change (seen 2026-12-02: they were left out of the commit).
+    const first = await deps.snapshot();
+    const kept = resume && state.current?.story === story && state.current.step === step ? state.current.dirtyBefore : undefined;
+    state.current = { story, step, label: lab, dirtyBefore: kept ?? first.dirty };
     await save();
     const spec = async (r: boolean, p?: string): Promise<ChildSpec> => ({
       story,
@@ -247,7 +252,7 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
       return res;
     };
 
-    const before = await deps.snapshot();
+    const before: Snapshot = kept ? { ...first, dirty: kept } : first;
     let result = await run(resume, prompt);
     let after = await deps.snapshot();
     if (!changed(before, after)) {
