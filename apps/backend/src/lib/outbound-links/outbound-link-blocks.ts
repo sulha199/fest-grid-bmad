@@ -1,5 +1,5 @@
 import { GraphQLError } from 'graphql';
-import { and, asc, desc, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
 import { activeOnly } from '@festgrid/graphql-select';
 import { events, outboundLinkBlocks, registrationOptions } from '@festgrid/database';
 import { normalizeBlockedHost, parseOutboundLinkId, readStoredEventLinks } from '@festgrid/domain/events';
@@ -133,9 +133,10 @@ export async function addOutboundLinkBlock(
     const [restored] = await database
       .update(outboundLinkBlocks)
       .set({ deletedAt: null, reason, createdByUserId })
-      .where(eq(outboundLinkBlocks.id, existing.id))
+      .where(and(eq(outboundLinkBlocks.id, existing.id), isNotNull(outboundLinkBlocks.deletedAt)))
       .returning();
-    return restored;
+    // Zero rows: a concurrent restore won the race, so return the winner's row.
+    return restored ?? (await findExisting());
   }
 
   const [inserted] = await database
@@ -169,7 +170,16 @@ export async function setOutboundLinkBlockDeleted(
   const [updated] = await database
     .update(outboundLinkBlocks)
     .set({ deletedAt: action === 'DELETE' ? new Date() : null })
-    .where(eq(outboundLinkBlocks.id, id))
+    .where(
+      and(
+        eq(outboundLinkBlocks.id, id),
+        action === 'DELETE' ? activeOnly(outboundLinkBlocks) : isNotNull(outboundLinkBlocks.deletedAt)
+      )
+    )
     .returning();
+  if (!updated) {
+    // A concurrent call changed the state between the read and the update.
+    throw new GraphQLError('Block state changed', { extensions: { code: 'INVALID_STATE_TRANSITION' } });
+  }
   return updated;
 }

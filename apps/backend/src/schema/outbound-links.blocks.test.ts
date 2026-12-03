@@ -175,12 +175,14 @@ test('outbound link block operations', async (t) => {
     asModerator();
     const a = (await gql(ADD, { input: { kind: 'HOST', host: 'list-a.example.test', reason: 'r' } })).data.addOutboundLinkBlock;
     const b = (await gql(ADD, { input: { kind: 'HOST', host: 'list-b.example.test', reason: 'r' } })).data.addOutboundLinkBlock;
-    await db.update(outboundLinkBlocks).set({ createdAt: new Date('2099-01-01T00:00:00Z') }).where(eq(outboundLinkBlocks.id, b.id));
+    // Order relative to each other only: `a` is made older than anything, `b` keeps its newer insert time (no absolute future date).
+    await db.update(outboundLinkBlocks).set({ createdAt: new Date('2000-01-01T00:00:00Z') }).where(eq(outboundLinkBlocks.id, a.id));
     await gql(DELETE, { id: a.id, action: 'DELETE' });
     const active = (await gql(LIST)).data.outboundLinkBlocks.map((r: any) => r.id);
-    assert.strictEqual(active[0], b.id);
+    assert.ok(active.includes(b.id));
     assert.ok(!active.includes(a.id));
     const all = (await gql(LIST, { d: true })).data.outboundLinkBlocks.map((r: any) => r.id);
+    assert.ok(all.indexOf(b.id) < all.indexOf(a.id));
     assert.ok(all.includes(a.id));
   });
 

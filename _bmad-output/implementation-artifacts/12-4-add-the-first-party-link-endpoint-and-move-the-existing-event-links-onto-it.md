@@ -8,7 +8,7 @@ baseline_commit: b9b77c7f30c38a07ba1121ffbd2db57333d2769d
 
 - Epic: 12
 - Story ID: 12.4
-- Status: review (part A built and handed to the pipeline's code review at the owner's choice, 2026-12-03; parts B and C not started; NEVER `done` from part A: after the review set the status back to `in-progress`, and `sprint-status.yaml` keeps this story `in-progress` until parts B and C are merged)
+- Status: in-progress (part A reviewed 2026-12-03, review patches applied; was `review` for the pipeline's code review; parts B and C not started; NEVER `done` from part A: after the review set the status back to `in-progress`, and `sprint-status.yaml` keeps this story `in-progress` until parts B and C are merged)
 - Parts: **A** (API, additive: this batch `p-12-4`), **B** (web) and **C** (API follow-up), each its own pull request. **This story file covers all three so the plan is in one place; only part A is built in batch `p-12-4`.** Story 12.4 is NOT marked `done` here or in `sprint-status.yaml` by part A; it stays `in-progress` until B and C are merged (owner, 2026-12-02; `epic-11-12-execution-slices.md`, slice C5).
 
 <!-- Created 2026-12-02 by bmad-create-story in the orchestrated batch p-12-4 (one story, part A only). Decisions from the batch file `mailbox/context/12.4_bmad-create-story.md` (tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-4.md`) are applied. The design questions were put to the owner's local session and the answers relayed (section "Owner decisions at creation"); a relayed answer is never a gate approval. The Pre-Coding Approval Gate below was put to the owner and approved for part A through the owner's local session, the route the decisions file names; the decider never approves it. Nothing in this story merges, touches production, AWS, a secret value or Gemini. -->
@@ -377,7 +377,7 @@ Claude Sonnet 5.5 (claude-sonnet-5-5), orchestrated batch p-12-4 (create-story),
 ### File List
 
 - `_bmad-output/implementation-artifacts/12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it.md` (new)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status `ready-for-dev`)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (one line, see the last entry of this list)
 - `_bmad-output/planning-artifacts/epics.md` (Story 12.4 owner-answers bullet and Deploy order wording, Story 12.10 note)
 - `_bmad-output/planning-artifacts/epic-readiness/epic-12-readiness.md` (the two secret lines)
 - `_bmad-output/planning-artifacts/epic-11-12-execution-slices.md` (one line)
@@ -390,11 +390,25 @@ Claude Sonnet 5.5 (claude-sonnet-5-5), orchestrated batch p-12-4 (create-story),
 - `apps/infrastructure/lib/festgrid-backend-stack.ts`, `festgrid-backend-stack.test.ts`
 - `apps/web/src/generated/graphql.ts` (regenerated; the only `apps/web` file)
 - `SETUP_WALKTHROUGH.md`, `docs/infrastructure/architecture-diagram.md`, `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `_bmad-output/project-rules/backend-database.md`, `_bmad-output/project-rules/security.md`
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status `in-progress`, never `done`), this story file
-- Checked, not changed: `epics.md` (the Story 12.4a note already says an event-link block does not follow a merge), `backlog.yaml` (the story key is already on the CC-261124-vjh row), `high-level-overview.md` (no service, queue, Lambda, scraper, database, host or library added)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (`review` during the pipeline's code review, then `in-progress`, never `done`), this story file
+- Checked, not changed: `epics.md` (the Story 12.4a note already says an event-link block does not follow a merge), `backlog.yaml` (changed: the story key was added to the CC-261124-vjh row's `stories` list; no duplicate row), `high-level-overview.md` (no service, queue, Lambda, scraper, database, host or library added)
 
 ### Change Log
 
 - 2026-12-02: Story 12.4 created (ready-for-dev), covering parts A, B and C; part A only is built in batch p-12-4. Owner decisions G1 to G4 and B1 to B3 applied. Gate 2 run: no gap.
 - 2026-12-03: Pre-Coding Approval Gate approved by the owner for part A (relayed from the owner's local session; source `decisions/p-12-4.md` line 11). Applied the relayed suggestion: `resolveOutboundLink` also checks `carriesPhoneNumber` on an option's destination URL (AC 5, resolution step 2, one more test). No AC changed.
 - 2026-12-03: Part A of Story 12.4 implemented (API, additive): the domain policy, id and stored-links modules; the table `outbound_link_blocks` (migration 0108, RLS line); `Query.resolveOutboundLink`, `Query.eventLinksForCorrection`, `Query.outboundLinkBlocks`, `Mutation.addOutboundLinkBlock` and `Mutation.deleteOutboundLinkBlock`; `Event.links` as `EventLinkDescriptor`; the CDK-generated secret `festgrid-link-id-hmac-<stage>` on the API Lambda only; regenerated types; docs and markers. Status stays `in-progress` until parts B and C are merged. No AC changed.
+
+### Review Findings
+
+Code review of part A (2026-12-03, `bmad-code-review`, diff `fcd7fd9..HEAD`, mode full). Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor, all three completed and each reported reading the three area rule files. 1 `decision-needed`, 6 `patch`, 2 `defer`, 14 dismissed as noise or by-design.
+
+- [x] [Review][Decision] RESOLVED, accepted until part B (answer given in the review session, 2026-12-03; no code change; known cost: a stored label that holds a number or URL reads as null until part B moves the dialog to the gated raw read). Safe label on the shared `Event.links` path changes what old `links { url label }` documents return (owner decision G3 against the story's "old documents return exactly what they returned before"). The `EventLinkDescriptor.label` resolver always applies `toSafeRegistrationLabel`, so a stored label holding a number or URL comes back `null`; the correction dialog seeds its links field from `event.links` (`correction-dialog.tsx:99`), so between deploy A and part B a save could persist that link without its label. Options: keep the raw label on the shared path until part B (then the public label is unmasked until B), or accept the loss until B. [apps/backend/src/schema/resolvers.ts:5124]
+- [x] [Review][Patch] `setOutboundLinkBlockDeleted` and the restore branch of `addOutboundLinkBlock` update without a `deleted_at IS [NOT] NULL` guard, so two concurrent DELETEs (or DELETE against RESTORE) both succeed; zero rows updated must answer `INVALID_STATE_TRANSITION`, and the add-after-conflict re-read must not return a soft-deleted or missing row [apps/backend/src/lib/outbound-links/outbound-link-blocks.ts:135,171]
+- [x] [Review][Patch] `EventLinkDescriptor.host` returns `""` for a hostless stored URL (`tel:`, `mailto:`); the option descriptor guards with `|| null`, this resolver does not [apps/backend/src/schema/resolvers.ts:5125]
+- [x] [Review][Patch] Say in `SETUP_WALKTHROUGH.md` and the story that rotating the secret, editing a stored link's URL or merging the event gives the link a new `el_` id, so an `el_` kill-switch entry stops matching (only a HOST block keeps covering it) [SETUP_WALKTHROUGH.md]
+- [x] [Review][Patch] Records are stale: File List says `sprint-status.yaml` is `ready-for-dev`/`in-progress` while it is `review` (reset to `in-progress` after this review), and says `backlog.yaml` was "checked, not changed" while the diff adds the story key to a row [story file, File List]
+- [x] [Review][Patch] Test gaps: no test sends an upper-case `ro_<option id>` against a kill-switched option (the existing upper-case case uses an event id); the "newest first" blocks test mutates `created_at` to 2099 on a shared table [apps/backend/src/schema/outbound-links.resolve.test.ts, outbound-links.blocks.test.ts]
+- [x] [Review][Patch] AD-57 Rule 1 in the spine still reads "https, wa.me over https, tel" with the owner-decision note after it; mark the old wording as superseded by B2 and B3 [festgrid-architecture-spine.md]
+- [x] [Review][Defer] `carriesPhoneNumber` does not match a percent-encoded path such as `/%73end`, and `toComparableHost`'s `/\.+$/` is quadratic on a very long run of dots [packages/domain/src/events/select-registration-options.ts, outbound-link-policy.ts] — deferred, the matcher is Story 12.1's and is shared; hardening belongs with Story 12.10
+- [x] [Review][Defer] `outbound_link_blocks.created_by_user_id` is `ON DELETE no action`, so a moderator who created a block cannot be deleted, and restore overwrites the creator and reason without an actor trail [packages/database/schema.ts] — deferred, matches the approved design (B1); revisit with Story 12.4a

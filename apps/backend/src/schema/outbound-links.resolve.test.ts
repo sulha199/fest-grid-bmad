@@ -196,6 +196,13 @@ test('resolveOutboundLink', async (t) => {
     }
   });
 
+  await t.test('an upper-case option id does not evade a kill switch and is UNAVAILABLE', async () => {
+    const optionId = await addOption(pastId, { type: 'LINK', url: 'https://killed.example.test/a' });
+    await block({ kind: 'LINK', targetId: optionId });
+    await assertUnavailable(optionId);
+    await assertUnavailable(`ro_${optionId.slice(3).toUpperCase()}`);
+  });
+
   await t.test('a blocked host, and a subdomain of it, is UNAVAILABLE for a past event too; look-alikes are not', async () => {
     const blockId = await block({ kind: 'HOST', host: 'blocked.example.test' });
     const ids = {

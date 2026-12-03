@@ -5122,7 +5122,7 @@ export const resolvers: Resolvers = {
       return toEventLinkPublicId(parent.eventId, deriveEventLinkHash(secret, parent.eventId, parent.url));
     },
     label: (parent) => toSafeRegistrationLabel(parent.label),
-    host: (parent) => getDestinationHost(parent.url),
+    host: (parent) => getDestinationHost(parent.url) || null,
   },
   Event: {
     links: (parent) =>
