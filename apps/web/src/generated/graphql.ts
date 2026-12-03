@@ -111,6 +111,13 @@ export enum ActorRunVendor {
   Brightdata = 'BRIGHTDATA'
 }
 
+export type AddOutboundLinkBlockInput = {
+  host?: InputMaybe<Scalars['String']['input']>;
+  kind: OutboundLinkBlockKind;
+  reason: Scalars['String']['input'];
+  targetId?: InputMaybe<Scalars['String']['input']>;
+};
+
 export type AddressSuggestion = {
   __typename?: 'AddressSuggestion';
   description: Scalars['String']['output'];
@@ -334,7 +341,7 @@ export type Event = {
   isExpiredForCurrentUser: Scalars['Boolean']['output'];
   isFavorited: Scalars['Boolean']['output'];
   isHiddenForCurrentUser: Scalars['Boolean']['output'];
-  links?: Maybe<Array<EventLink>>;
+  links?: Maybe<Array<EventLinkDescriptor>>;
   location?: Maybe<Scalars['String']['output']>;
   /** Place names for searching `location` on a map, most specific first. Null when none are known: older rows, or the location text was corrected. */
   locationKeywords?: Maybe<Array<Scalars['String']['output']>>;
@@ -415,6 +422,14 @@ export type EventFilterInput = {
 
 export type EventLink = {
   __typename?: 'EventLink';
+  label?: Maybe<Scalars['String']['output']>;
+  url: Scalars['String']['output'];
+};
+
+export type EventLinkDescriptor = {
+  __typename?: 'EventLinkDescriptor';
+  host?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
   label?: Maybe<Scalars['String']['output']>;
   url: Scalars['String']['output'];
 };
@@ -857,6 +872,7 @@ export type ModeratorAccountProfileFilters = {
 export type Mutation = {
   __typename?: 'Mutation';
   acknowledgeJobEnded: Scalars['Boolean']['output'];
+  addOutboundLinkBlock: OutboundLinkBlock;
   applyPostReextraction: ApplyPostReextractionResult;
   castVote: AccountVote;
   clearAccountDefaultLocation: SocialMediaAccountProfile;
@@ -866,6 +882,7 @@ export type Mutation = {
   deleteAIEventFilter: AiEventFilter;
   deleteApiKey: ApiKey;
   deleteEventPermanently: Scalars['Boolean']['output'];
+  deleteOutboundLinkBlock: OutboundLinkBlock;
   deleteUnprocessedPayload: Scalars['Boolean']['output'];
   deleteUserLocation: UserLocation;
   deleteWidget: Widget;
@@ -939,6 +956,11 @@ export type MutationAcknowledgeJobEndedArgs = {
 };
 
 
+export type MutationAddOutboundLinkBlockArgs = {
+  input: AddOutboundLinkBlockInput;
+};
+
+
 export type MutationApplyPostReextractionArgs = {
   jobId: Scalars['ID']['input'];
 };
@@ -982,6 +1004,12 @@ export type MutationDeleteApiKeyArgs = {
 
 
 export type MutationDeleteEventPermanentlyArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationDeleteOutboundLinkBlockArgs = {
+  action: SoftDeleteAction;
   id: Scalars['ID']['input'];
 };
 
@@ -1227,6 +1255,34 @@ export type MutationWithdrawVoteArgs = {
   id: Scalars['ID']['input'];
 };
 
+export type OutboundLinkBlock = {
+  __typename?: 'OutboundLinkBlock';
+  createdAt: Scalars['String']['output'];
+  createdByUserId: Scalars['ID']['output'];
+  deletedAt?: Maybe<Scalars['String']['output']>;
+  host?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  kind: OutboundLinkBlockKind;
+  reason: Scalars['String']['output'];
+  targetId?: Maybe<Scalars['String']['output']>;
+};
+
+export enum OutboundLinkBlockKind {
+  Host = 'HOST',
+  Link = 'LINK'
+}
+
+export enum OutboundLinkOutcome {
+  Redirect = 'REDIRECT',
+  Unavailable = 'UNAVAILABLE'
+}
+
+export type OutboundLinkResolution = {
+  __typename?: 'OutboundLinkResolution';
+  outcome: OutboundLinkOutcome;
+  url?: Maybe<Scalars['String']['output']>;
+};
+
 export type PageInfo = {
   __typename?: 'PageInfo';
   endCursor?: Maybe<Scalars['String']['output']>;
@@ -1401,6 +1457,7 @@ export type Query = {
   embedDomainsForWidget: Array<EmbedDomain>;
   event?: Maybe<Event>;
   eventBySlug?: Maybe<Event>;
+  eventLinksForCorrection: Array<EventLink>;
   events: EventConnection;
   extractionJob: ExtractionJobStatus;
   health: Scalars['Boolean']['output'];
@@ -1432,6 +1489,7 @@ export type Query = {
   mySettings: UserSettings;
   mySubscriptions: Array<Subscription>;
   myWidgets: Array<Widget>;
+  outboundLinkBlocks: Array<OutboundLinkBlock>;
   parserVersions: Array<ParserVersion>;
   pendingAccountTypeClassificationReviews: Array<AccountTypeClassificationReview>;
   pendingDefaultLocationChanges: Array<DefaultLocationChangeRequest>;
@@ -1446,6 +1504,7 @@ export type Query = {
   registrationOptions: Array<RegistrationOptionDescriptor>;
   relatedEventIds: Array<RelatedEventGroup>;
   reportedEvents: Array<Report>;
+  resolveOutboundLink: OutboundLinkResolution;
   /**
    * Resolves an account page URL segment: the current username (case-insensitive) first, then, for an
    * all-digit segment, the platform's numeric account id (Architecture Spine AD-35).
@@ -1492,6 +1551,11 @@ export type QueryEventBySlugArgs = {
 };
 
 
+export type QueryEventLinksForCorrectionArgs = {
+  eventId: Scalars['ID']['input'];
+};
+
+
 export type QueryEventsArgs = {
   expression?: InputMaybe<FilterNodeInput>;
   filter?: InputMaybe<EventFilterInput>;
@@ -1531,6 +1595,11 @@ export type QueryMyJobsArgs = {
   filter?: InputMaybe<JobsFilter>;
   first?: InputMaybe<Scalars['Int']['input']>;
   onlyEnded?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+
+export type QueryOutboundLinkBlocksArgs = {
+  includeDeleted?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 
@@ -1609,6 +1678,11 @@ export type QueryRelatedEventIdsArgs = {
 export type QueryReportedEventsArgs = {
   reason?: InputMaybe<ReportReason>;
   status?: InputMaybe<ReportStatus>;
+};
+
+
+export type QueryResolveOutboundLinkArgs = {
+  id: Scalars['ID']['input'];
 };
 
 

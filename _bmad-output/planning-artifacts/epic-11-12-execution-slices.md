@@ -30,7 +30,7 @@ Notes:
 - C1, C2 and C5 do not depend on each other. Run them one at a time anyway: they share `sprint-status.yaml` and `epics.md`.
 - **11.14 precondition:** the grid card prototype is updated to the current colour tokens and approved by the owner before `bmad-create-story 11.14`.
 - Stories that add a sweep step or a library (11.7, 11.12, 12.9, 12.2) update `docs/infrastructure/` in the same change.
-- 12.4 derives link ids with a keyed hash. If that needs a new secret in AWS, creating the secret is a local step.
+- 12.4 derives link ids with a keyed hash. Its secret is a CDK-created placeholder like the existing seven (owner decision, 2026-12-02): no local step and nobody creates it by hand first.
 - 11.5 and 11.7 port POC rules. The hand-labelled sets are not in the repository, so cloud tests use made-up fixtures. A re-check on the real labels is a local step in L2.
 
 ## Running a cloud slice

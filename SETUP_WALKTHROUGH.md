@@ -163,6 +163,8 @@ aws secretsmanager put-secret-value --secret-id festgrid-brightdata-api-token-<s
 aws secretsmanager put-secret-value --secret-id festgrid-brightdata-webhook-secret-<stage> --secret-string "your_brightdata_webhook_secret"
 ```
 
+> **Note (Story 12.4, AD-57 Rule 3, owner decision of 2026-12-02):** the eighth secret, `festgrid-link-id-hmac-<stage>`, is the key of the event-link ids behind `/go/`. It is **not** populated by hand and **not** created first: `FestgridBackendStack` creates it with a generated value (32 characters) and the API Lambda alone reads it as `LINK_ID_HMAC_SECRET`. Do **not** create a secret of that name yourself; the deploy would fail with "already exists". Never rename its construct id or `secretName` (a replacement regenerates the value). Rotating the value changes every event-link id and takes effect at the next deploy; an `el_` kill-switch entry (a LINK block) then stops matching, and so does one after a correction edits the link's stored URL or the event is merged (the id binds the event id and the stored URL), so only a HOST block keeps covering such a link; moderators re-add the entry under the new id. If the secret is missing or shorter than 32 characters the API fails closed: event-link ids are unavailable and `/go/` answers "not available" for them, while option ids keep working.
+
 ### 7. Legacy Stack Cleanup
 
 Story 0.25 reconciles the old, standalone `FestgridEmailStack` into `FestgridBackendStack`. If you have previously deployed the legacy `FestgridEmailStack` in any of your environments, you must destroy it first to avoid IAM Role resource collisions:

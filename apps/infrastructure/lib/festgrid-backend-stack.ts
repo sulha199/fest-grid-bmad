@@ -166,6 +166,16 @@ export class FestgridBackendStack extends cdk.Stack {
       removalPolicy,
     });
 
+    // Story 12.4 / AD-57 Rule 3 -- the key of the event-link id hash. Unlike the seven above it is not populated by hand: CDK generates the
+    // value (the Secrets Manager default of 32 characters) and nobody creates a secret of this name first (the deploy would fail with
+    // "already exists"). Never rename the construct id or `secretName`: a replacement regenerates the value, and rotating it changes every
+    // event-link id at the next deploy. Read by the API Lambda only.
+    const linkIdHmacSecret = new secretsmanager.Secret(this, `LinkIdHmacSecret-${stageName}`, {
+      secretName: `festgrid-link-id-hmac-${stageName}`,
+      generateSecretString: { passwordLength: 32, excludePunctuation: true },
+      removalPolicy,
+    });
+
     // 2.7 S3 + CloudFront for durable post-media hosting (Story 0.33, Architecture Spine AD-12)
     // Private bucket (Origin Access Control only, no public S3 access) fronted by a CloudFront
     // distribution. No explicit bucketName: unlike this file's queueName/secretName conventions
@@ -387,6 +397,7 @@ export class FestgridBackendStack extends cdk.Stack {
         SUPABASE_URL: process.env.SUPABASE_URL || '',
         DATABASE_URL: dbUrlSecret.secretValue.unsafeUnwrap(),
         GEOAPIFY_API_KEY: geoapifyApiKeySecret.secretValue.unsafeUnwrap(),
+        LINK_ID_HMAC_SECRET: linkIdHmacSecret.secretValue.unsafeUnwrap(),
         SYSTEM_GEMINI_API_KEY: systemGeminiApiKeySecret.secretValue.unsafeUnwrap(),
         ...firebaseEnv,
         SES_FROM_EMAIL_ADDRESS: process.env.SES_FROM_EMAIL_ADDRESS || '',
@@ -902,6 +913,8 @@ export class FestgridBackendStack extends cdk.Stack {
     brightdataApiTokenSecret.grantRead(scraperLambda);
 
     brightdataWebhookSecretSecret.grantRead(apiLambda);
+
+    linkIdHmacSecret.grantRead(apiLambda);
 
     // 6. API Gateway Configuration
     const api = new apigateway.RestApi(this, `ApiGateway-${stageName}`, {

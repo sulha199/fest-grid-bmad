@@ -1,6 +1,6 @@
 /* eslint-disable */
 import { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
-import { SocialMediaAccountProfileParent, SubscriptionParent, EventParent, ReportParent, WidgetParent, PublicWidgetParent, AIEventFilterParent, AccountVoteParent, EmbedDomainParent, RankedAccountVoteParent, CoordinatesParent, ScheduleParent, UnprocessedScraperPayloadParent, PayloadContextParent } from '../lib/graphql-mappers.js';
+import { SocialMediaAccountProfileParent, SubscriptionParent, EventParent, EventLinkDescriptorParent, ReportParent, WidgetParent, PublicWidgetParent, AIEventFilterParent, AccountVoteParent, EmbedDomainParent, RankedAccountVoteParent, CoordinatesParent, ScheduleParent, UnprocessedScraperPayloadParent, PayloadContextParent } from '../lib/graphql-mappers.js';
 import { GraphQLContext } from '../lib/auth/context.js';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
@@ -97,6 +97,13 @@ export type ActorRunTriggerMode =
 export type ActorRunVendor =
   | 'APIFY'
   | 'BRIGHTDATA';
+
+export type AddOutboundLinkBlockInput = {
+  host?: InputMaybe<Scalars['String']['input']>;
+  kind: OutboundLinkBlockKind;
+  reason: Scalars['String']['input'];
+  targetId?: InputMaybe<Scalars['String']['input']>;
+};
 
 export type AddressSuggestion = {
   __typename?: 'AddressSuggestion';
@@ -313,7 +320,7 @@ export type Event = {
   isExpiredForCurrentUser: Scalars['Boolean']['output'];
   isFavorited: Scalars['Boolean']['output'];
   isHiddenForCurrentUser: Scalars['Boolean']['output'];
-  links?: Maybe<Array<EventLink>>;
+  links?: Maybe<Array<EventLinkDescriptor>>;
   location?: Maybe<Scalars['String']['output']>;
   /** Place names for searching `location` on a map, most specific first. Null when none are known: older rows, or the location text was corrected. */
   locationKeywords?: Maybe<Array<Scalars['String']['output']>>;
@@ -393,6 +400,14 @@ export type EventFilterInput = {
 
 export type EventLink = {
   __typename?: 'EventLink';
+  label?: Maybe<Scalars['String']['output']>;
+  url: Scalars['String']['output'];
+};
+
+export type EventLinkDescriptor = {
+  __typename?: 'EventLinkDescriptor';
+  host?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
   label?: Maybe<Scalars['String']['output']>;
   url: Scalars['String']['output'];
 };
@@ -826,6 +841,7 @@ export type ModeratorAccountProfileFilters = {
 export type Mutation = {
   __typename?: 'Mutation';
   acknowledgeJobEnded: Scalars['Boolean']['output'];
+  addOutboundLinkBlock: OutboundLinkBlock;
   applyPostReextraction: ApplyPostReextractionResult;
   castVote: AccountVote;
   clearAccountDefaultLocation: SocialMediaAccountProfile;
@@ -835,6 +851,7 @@ export type Mutation = {
   deleteAIEventFilter: AiEventFilter;
   deleteApiKey: ApiKey;
   deleteEventPermanently: Scalars['Boolean']['output'];
+  deleteOutboundLinkBlock: OutboundLinkBlock;
   deleteUnprocessedPayload: Scalars['Boolean']['output'];
   deleteUserLocation: UserLocation;
   deleteWidget: Widget;
@@ -908,6 +925,11 @@ export type MutationAcknowledgeJobEndedArgs = {
 };
 
 
+export type MutationAddOutboundLinkBlockArgs = {
+  input: AddOutboundLinkBlockInput;
+};
+
+
 export type MutationApplyPostReextractionArgs = {
   jobId: Scalars['ID']['input'];
 };
@@ -951,6 +973,12 @@ export type MutationDeleteApiKeyArgs = {
 
 
 export type MutationDeleteEventPermanentlyArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationDeleteOutboundLinkBlockArgs = {
+  action: SoftDeleteAction;
   id: Scalars['ID']['input'];
 };
 
@@ -1196,6 +1224,32 @@ export type MutationWithdrawVoteArgs = {
   id: Scalars['ID']['input'];
 };
 
+export type OutboundLinkBlock = {
+  __typename?: 'OutboundLinkBlock';
+  createdAt: Scalars['String']['output'];
+  createdByUserId: Scalars['ID']['output'];
+  deletedAt?: Maybe<Scalars['String']['output']>;
+  host?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  kind: OutboundLinkBlockKind;
+  reason: Scalars['String']['output'];
+  targetId?: Maybe<Scalars['String']['output']>;
+};
+
+export type OutboundLinkBlockKind =
+  | 'HOST'
+  | 'LINK';
+
+export type OutboundLinkOutcome =
+  | 'REDIRECT'
+  | 'UNAVAILABLE';
+
+export type OutboundLinkResolution = {
+  __typename?: 'OutboundLinkResolution';
+  outcome: OutboundLinkOutcome;
+  url?: Maybe<Scalars['String']['output']>;
+};
+
 export type PageInfo = {
   __typename?: 'PageInfo';
   endCursor?: Maybe<Scalars['String']['output']>;
@@ -1367,6 +1421,7 @@ export type Query = {
   embedDomainsForWidget: Array<EmbedDomain>;
   event?: Maybe<Event>;
   eventBySlug?: Maybe<Event>;
+  eventLinksForCorrection: Array<EventLink>;
   events: EventConnection;
   extractionJob: ExtractionJobStatus;
   health: Scalars['Boolean']['output'];
@@ -1398,6 +1453,7 @@ export type Query = {
   mySettings: UserSettings;
   mySubscriptions: Array<Subscription>;
   myWidgets: Array<Widget>;
+  outboundLinkBlocks: Array<OutboundLinkBlock>;
   parserVersions: Array<ParserVersion>;
   pendingAccountTypeClassificationReviews: Array<AccountTypeClassificationReview>;
   pendingDefaultLocationChanges: Array<DefaultLocationChangeRequest>;
@@ -1412,6 +1468,7 @@ export type Query = {
   registrationOptions: Array<RegistrationOptionDescriptor>;
   relatedEventIds: Array<RelatedEventGroup>;
   reportedEvents: Array<Report>;
+  resolveOutboundLink: OutboundLinkResolution;
   /**
    * Resolves an account page URL segment: the current username (case-insensitive) first, then, for an
    * all-digit segment, the platform's numeric account id (Architecture Spine AD-35).
@@ -1458,6 +1515,11 @@ export type QueryEventBySlugArgs = {
 };
 
 
+export type QueryEventLinksForCorrectionArgs = {
+  eventId: Scalars['ID']['input'];
+};
+
+
 export type QueryEventsArgs = {
   expression?: InputMaybe<FilterNodeInput>;
   filter?: InputMaybe<EventFilterInput>;
@@ -1497,6 +1559,11 @@ export type QueryMyJobsArgs = {
   filter?: InputMaybe<JobsFilter>;
   first?: InputMaybe<Scalars['Int']['input']>;
   onlyEnded?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+
+export type QueryOutboundLinkBlocksArgs = {
+  includeDeleted?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 
@@ -1575,6 +1642,11 @@ export type QueryRelatedEventIdsArgs = {
 export type QueryReportedEventsArgs = {
   reason?: InputMaybe<ReportReason>;
   status?: InputMaybe<ReportStatus>;
+};
+
+
+export type QueryResolveOutboundLinkArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -2168,6 +2240,7 @@ export type ResolversTypes = ResolversObject<{
   ActorRunStatus: ActorRunStatus;
   ActorRunTriggerMode: ActorRunTriggerMode;
   ActorRunVendor: ActorRunVendor;
+  AddOutboundLinkBlockInput: AddOutboundLinkBlockInput;
   AddressSuggestion: ResolverTypeWrapper<AddressSuggestion>;
   ApiKey: ResolverTypeWrapper<ApiKey>;
   ApplyPostReextractionResult: ResolverTypeWrapper<ApplyPostReextractionResult>;
@@ -2202,6 +2275,7 @@ export type ResolversTypes = ResolversObject<{
   EventFilter: ResolverTypeWrapper<Omit<EventFilter, 'location'> & { location?: Maybe<ResolversTypes['LocationFilter']> }>;
   EventFilterInput: EventFilterInput;
   EventLink: ResolverTypeWrapper<EventLink>;
+  EventLinkDescriptor: ResolverTypeWrapper<EventLinkDescriptorParent>;
   EventLinkInput: EventLinkInput;
   EventQueryConditionInput: EventQueryConditionInput;
   EventSourcePost: ResolverTypeWrapper<Omit<EventSourcePost, 'account' | 'coauthors'> & { account?: Maybe<ResolversTypes['SocialMediaAccountProfile']>, coauthors: Array<ResolversTypes['SocialMediaAccountProfile']> }>;
@@ -2259,6 +2333,10 @@ export type ResolversTypes = ResolversObject<{
   Me: ResolverTypeWrapper<Me>;
   ModeratorAccountProfileFilters: ModeratorAccountProfileFilters;
   Mutation: ResolverTypeWrapper<{}>;
+  OutboundLinkBlock: ResolverTypeWrapper<OutboundLinkBlock>;
+  OutboundLinkBlockKind: OutboundLinkBlockKind;
+  OutboundLinkOutcome: OutboundLinkOutcome;
+  OutboundLinkResolution: ResolverTypeWrapper<OutboundLinkResolution>;
   PageInfo: ResolverTypeWrapper<PageInfo>;
   ParserVersion: ResolverTypeWrapper<ParserVersion>;
   PayloadContext: ResolverTypeWrapper<PayloadContextParent>;
@@ -2347,6 +2425,7 @@ export type ResolversParentTypes = ResolversObject<{
   ActorRunConnection: ActorRunConnection;
   ActorRunEdge: ActorRunEdge;
   ActorRunFilters: ActorRunFilters;
+  AddOutboundLinkBlockInput: AddOutboundLinkBlockInput;
   AddressSuggestion: AddressSuggestion;
   ApiKey: ApiKey;
   ApplyPostReextractionResult: ApplyPostReextractionResult;
@@ -2372,6 +2451,7 @@ export type ResolversParentTypes = ResolversObject<{
   EventFilter: Omit<EventFilter, 'location'> & { location?: Maybe<ResolversParentTypes['LocationFilter']> };
   EventFilterInput: EventFilterInput;
   EventLink: EventLink;
+  EventLinkDescriptor: EventLinkDescriptorParent;
   EventLinkInput: EventLinkInput;
   EventQueryConditionInput: EventQueryConditionInput;
   EventSourcePost: Omit<EventSourcePost, 'account' | 'coauthors'> & { account?: Maybe<ResolversParentTypes['SocialMediaAccountProfile']>, coauthors: Array<ResolversParentTypes['SocialMediaAccountProfile']> };
@@ -2407,6 +2487,8 @@ export type ResolversParentTypes = ResolversObject<{
   Me: Me;
   ModeratorAccountProfileFilters: ModeratorAccountProfileFilters;
   Mutation: {};
+  OutboundLinkBlock: OutboundLinkBlock;
+  OutboundLinkResolution: OutboundLinkResolution;
   PageInfo: PageInfo;
   ParserVersion: ParserVersion;
   PayloadContext: PayloadContextParent;
@@ -2641,7 +2723,7 @@ export type EventResolvers<ContextType = GraphQLContext, ParentType extends Reso
   isExpiredForCurrentUser?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isFavorited?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isHiddenForCurrentUser?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-  links?: Resolver<Maybe<Array<ResolversTypes['EventLink']>>, ParentType, ContextType>;
+  links?: Resolver<Maybe<Array<ResolversTypes['EventLinkDescriptor']>>, ParentType, ContextType>;
   location?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   locationKeywords?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
   organizerName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -2682,6 +2764,14 @@ export type EventFilterResolvers<ContextType = GraphQLContext, ParentType extend
 }>;
 
 export type EventLinkResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventLink'] = ResolversParentTypes['EventLink']> = ResolversObject<{
+  label?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  url?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type EventLinkDescriptorResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['EventLinkDescriptor'] = ResolversParentTypes['EventLinkDescriptor']> = ResolversObject<{
+  host?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   label?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   url?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -2913,6 +3003,7 @@ export type MeResolvers<ContextType = GraphQLContext, ParentType extends Resolve
 
 export type MutationResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation']> = ResolversObject<{
   acknowledgeJobEnded?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationAcknowledgeJobEndedArgs, 'jobId'>>;
+  addOutboundLinkBlock?: Resolver<ResolversTypes['OutboundLinkBlock'], ParentType, ContextType, RequireFields<MutationAddOutboundLinkBlockArgs, 'input'>>;
   applyPostReextraction?: Resolver<ResolversTypes['ApplyPostReextractionResult'], ParentType, ContextType, RequireFields<MutationApplyPostReextractionArgs, 'jobId'>>;
   castVote?: Resolver<ResolversTypes['AccountVote'], ParentType, ContextType, RequireFields<MutationCastVoteArgs, 'input'>>;
   clearAccountDefaultLocation?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationClearAccountDefaultLocationArgs, 'accountId'>>;
@@ -2922,6 +3013,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   deleteAIEventFilter?: Resolver<ResolversTypes['AIEventFilter'], ParentType, ContextType, RequireFields<MutationDeleteAiEventFilterArgs, 'action' | 'id'>>;
   deleteApiKey?: Resolver<ResolversTypes['ApiKey'], ParentType, ContextType, RequireFields<MutationDeleteApiKeyArgs, 'action' | 'id'>>;
   deleteEventPermanently?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteEventPermanentlyArgs, 'id'>>;
+  deleteOutboundLinkBlock?: Resolver<ResolversTypes['OutboundLinkBlock'], ParentType, ContextType, RequireFields<MutationDeleteOutboundLinkBlockArgs, 'action' | 'id'>>;
   deleteUnprocessedPayload?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationDeleteUnprocessedPayloadArgs, 'payloadId'>>;
   deleteUserLocation?: Resolver<ResolversTypes['UserLocation'], ParentType, ContextType, RequireFields<MutationDeleteUserLocationArgs, 'action' | 'id'>>;
   deleteWidget?: Resolver<ResolversTypes['Widget'], ParentType, ContextType, RequireFields<MutationDeleteWidgetArgs, 'action' | 'id'>>;
@@ -2965,6 +3057,24 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   updateUserTimezone?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationUpdateUserTimezoneArgs, 'timezone'>>;
   updateWidget?: Resolver<ResolversTypes['Widget'], ParentType, ContextType, RequireFields<MutationUpdateWidgetArgs, 'id' | 'input'>>;
   withdrawVote?: Resolver<ResolversTypes['AccountVote'], ParentType, ContextType, RequireFields<MutationWithdrawVoteArgs, 'action' | 'id'>>;
+}>;
+
+export type OutboundLinkBlockResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['OutboundLinkBlock'] = ResolversParentTypes['OutboundLinkBlock']> = ResolversObject<{
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  createdByUserId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  deletedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  host?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  kind?: Resolver<ResolversTypes['OutboundLinkBlockKind'], ParentType, ContextType>;
+  reason?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  targetId?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type OutboundLinkResolutionResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['OutboundLinkResolution'] = ResolversParentTypes['OutboundLinkResolution']> = ResolversObject<{
+  outcome?: Resolver<ResolversTypes['OutboundLinkOutcome'], ParentType, ContextType>;
+  url?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
 export type PageInfoResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['PageInfo'] = ResolversParentTypes['PageInfo']> = ResolversObject<{
@@ -3080,6 +3190,7 @@ export type QueryResolvers<ContextType = GraphQLContext, ParentType extends Reso
   embedDomainsForWidget?: Resolver<Array<ResolversTypes['EmbedDomain']>, ParentType, ContextType, RequireFields<QueryEmbedDomainsForWidgetArgs, 'widgetId'>>;
   event?: Resolver<Maybe<ResolversTypes['Event']>, ParentType, ContextType, RequireFields<QueryEventArgs, 'id'>>;
   eventBySlug?: Resolver<Maybe<ResolversTypes['Event']>, ParentType, ContextType, RequireFields<QueryEventBySlugArgs, 'slug'>>;
+  eventLinksForCorrection?: Resolver<Array<ResolversTypes['EventLink']>, ParentType, ContextType, RequireFields<QueryEventLinksForCorrectionArgs, 'eventId'>>;
   events?: Resolver<ResolversTypes['EventConnection'], ParentType, ContextType, Partial<QueryEventsArgs>>;
   extractionJob?: Resolver<ResolversTypes['ExtractionJobStatus'], ParentType, ContextType, RequireFields<QueryExtractionJobArgs, 'id'>>;
   health?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
@@ -3098,6 +3209,7 @@ export type QueryResolvers<ContextType = GraphQLContext, ParentType extends Reso
   mySettings?: Resolver<ResolversTypes['UserSettings'], ParentType, ContextType>;
   mySubscriptions?: Resolver<Array<ResolversTypes['Subscription']>, ParentType, ContextType>;
   myWidgets?: Resolver<Array<ResolversTypes['Widget']>, ParentType, ContextType>;
+  outboundLinkBlocks?: Resolver<Array<ResolversTypes['OutboundLinkBlock']>, ParentType, ContextType, RequireFields<QueryOutboundLinkBlocksArgs, 'includeDeleted'>>;
   parserVersions?: Resolver<Array<ResolversTypes['ParserVersion']>, ParentType, ContextType, Partial<QueryParserVersionsArgs>>;
   pendingAccountTypeClassificationReviews?: Resolver<Array<ResolversTypes['AccountTypeClassificationReview']>, ParentType, ContextType>;
   pendingDefaultLocationChanges?: Resolver<Array<ResolversTypes['DefaultLocationChangeRequest']>, ParentType, ContextType>;
@@ -3112,6 +3224,7 @@ export type QueryResolvers<ContextType = GraphQLContext, ParentType extends Reso
   registrationOptions?: Resolver<Array<ResolversTypes['RegistrationOptionDescriptor']>, ParentType, ContextType, RequireFields<QueryRegistrationOptionsArgs, 'eventId'>>;
   relatedEventIds?: Resolver<Array<ResolversTypes['RelatedEventGroup']>, ParentType, ContextType, Partial<QueryRelatedEventIdsArgs>>;
   reportedEvents?: Resolver<Array<ResolversTypes['Report']>, ParentType, ContextType, Partial<QueryReportedEventsArgs>>;
+  resolveOutboundLink?: Resolver<ResolversTypes['OutboundLinkResolution'], ParentType, ContextType, RequireFields<QueryResolveOutboundLinkArgs, 'id'>>;
   socialMediaAccountProfileByUsername?: Resolver<Maybe<ResolversTypes['SocialMediaAccountProfile']>, ParentType, ContextType, RequireFields<QuerySocialMediaAccountProfileByUsernameArgs, 'platform' | 'username'>>;
   suggestedEventMatches?: Resolver<ResolversTypes['SuggestedEventMatchConnection'], ParentType, ContextType, Partial<QuerySuggestedEventMatchesArgs>>;
   voteRegionBreakdown?: Resolver<Array<ResolversTypes['RegionVoteBucket']>, ParentType, ContextType, RequireFields<QueryVoteRegionBreakdownArgs, 'accountId'>>;
@@ -3489,6 +3602,7 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   EventConnection?: EventConnectionResolvers<ContextType>;
   EventFilter?: EventFilterResolvers<ContextType>;
   EventLink?: EventLinkResolvers<ContextType>;
+  EventLinkDescriptor?: EventLinkDescriptorResolvers<ContextType>;
   EventSourcePost?: EventSourcePostResolvers<ContextType>;
   ExtractEventDataFromUrlResult?: ExtractEventDataFromUrlResultResolvers<ContextType>;
   ExtractionJobStatus?: ExtractionJobStatusResolvers<ContextType>;
@@ -3514,6 +3628,8 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   LocationFilter?: LocationFilterResolvers<ContextType>;
   Me?: MeResolvers<ContextType>;
   Mutation?: MutationResolvers<ContextType>;
+  OutboundLinkBlock?: OutboundLinkBlockResolvers<ContextType>;
+  OutboundLinkResolution?: OutboundLinkResolutionResolvers<ContextType>;
   PageInfo?: PageInfoResolvers<ContextType>;
   ParserVersion?: ParserVersionResolvers<ContextType>;
   PayloadContext?: PayloadContextResolvers<ContextType>;

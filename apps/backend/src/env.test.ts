@@ -218,3 +218,12 @@ test('loadBackendEnv reads BRIGHTDATA_SNAPSHOT_MAX_WAIT_MINUTES (Story 10.5): de
     );
   }
 });
+
+// Story 12.4 (AD-57 Rule 3): the event-link hash key has no default; the library, not the loader, decides what is too short.
+test('loadBackendEnv reads LINK_ID_HMAC_SECRET with no default and no fallback', () => {
+  assert.strictEqual(withRateLimitEnv('LINK_ID_HMAC_SECRET', undefined, () => loadBackendEnv().linkIdHmacSecret), undefined);
+  assert.strictEqual(
+    withRateLimitEnv('LINK_ID_HMAC_SECRET', 'test-only-fictitious-secret-0123456789', () => loadBackendEnv().linkIdHmacSecret),
+    'test-only-fictitious-secret-0123456789'
+  );
+});

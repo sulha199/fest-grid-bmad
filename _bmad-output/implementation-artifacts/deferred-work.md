@@ -1085,3 +1085,8 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/0-21-set-up-fcm-device-token-registry.md`
   summary: No test that deleting a user cascades to its `fcm_tokens` rows; and after a forced logout `unregisterFcmToken` fails UNAUTHENTICATED, so the old token stays on the previous user until the next register on that device.
   evidence: The cascade is declared in migration 0012. The logout path needs the client wiring of Story 2.9.
+
+## Deferred from: code review of story-12.4 part A (2026-12-03)
+
+- `carriesPhoneNumber` (Story 12.1's shared matcher) does not match a percent-encoded path such as `/%73end`, and `toComparableHost`'s `/\.+$/` is quadratic on a very long run of dots; harden with Story 12.10, which lifts the number check.
+- `outbound_link_blocks.created_by_user_id` is `ON DELETE no action` (a moderator who created a block cannot be deleted) and restore overwrites creator and reason without an actor trail; matches approved design B1, revisit with Story 12.4a.

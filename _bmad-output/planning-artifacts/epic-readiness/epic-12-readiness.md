@@ -92,7 +92,7 @@ So **`url` must never be removed from `EventLink`**. Doing so breaks the URL ext
   - the gated full-URL read for the correction dialog (`requireAuth`);
   - the blocklist and kill-switch store (G1-5);
   - the API side of `/go/` (G1-3);
-  - the keyed-hash secret. Create it locally before A merges: if CDK points at a secret that does not exist yet, the deploy fails.
+  - the keyed-hash secret. **Changed by the owner, 2026-12-02 (Story 12.4 creation):** a CDK-created placeholder secret like the existing seven, deployed with A; **no owner step before merge**, and nobody creates it by hand first (a secret of the same name made by hand makes the deploy fail with "already exists"). The first draft said "create it locally before A merges: if CDK points at a secret that does not exist yet, the deploy fails"; that holds only for an imported secret, which the owner did not choose.
 - **12.4-B (web), merged after A's `deploy-infrastructure` job is green:**
   - `getEventBySlug` selects `links { id label host }`;
   - `EventDetailView.tsx` renders `<a href="/go/{id}">` with the label and host;
@@ -291,7 +291,7 @@ No other Epic 12 story was split, and the story order is otherwise unchanged.
   - the rewrite and proxy-secret check (G1-3);
   - the `/go/` constraints (G1-3);
   - the blocklist and kill-switch store (G1-5);
-  - the secret is created locally before 12.4-A merges.
+  - the secret is a CDK-created placeholder deployed with 12.4-A (owner decision, 2026-12-02: no owner step before merge).
 - **12.5:**
   - stops selecting `Schedule.ticketUrl` / `registrationUrl`;
   - `ph-no-capture` on the bar (G1-10).
