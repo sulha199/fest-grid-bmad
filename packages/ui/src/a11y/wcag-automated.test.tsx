@@ -207,6 +207,19 @@ describe('WCAG automated ratchet', () => {
         unmount();
       }
     });
+    it('event links through /go/ (Story 12.4 part B): a label with its host, the host alone, and the generic text', async () => {
+      const props = {
+        ...detailFull,
+        links: [
+          { id: 'el_a', label: 'Tickets', host: 'tickets.example.test' },
+          { id: 'el_b', label: null, host: 'rsvp.example.test' },
+          { id: 'el_c', label: null, host: null },
+        ],
+      };
+      const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+      expect(container.querySelectorAll('a[href^="/go/"]')).toHaveLength(3);
+      await expectNoViolations(container);
+    });
     it('online-only schedule location is plain text with no nested interactive control', async () => {
       const props = { ...detailFull, schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', location: 'Zoom Meeting' }] };
       const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);

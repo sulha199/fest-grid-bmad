@@ -94,14 +94,17 @@ type EventLink {
   label: String
 }
 
-# Story 12.4 (AD-57 Rule 3, part A) -- what a visitor reads of an event link: an opaque id derived at read time, a safe label, the destination
-# host and, until part C makes it null, the URL. A separate output type so `EventLink` (used by ProposedEventCorrectionData and the
-# correction dialog) keeps its `url`. `id` needs the server secret: without it the field fails and the `links` list becomes null.
+# Story 12.4 (AD-57 Rule 3, parts A and C) -- what a visitor reads of an event link: an opaque id derived at read time, a safe label and the
+# destination HOST. `url` is nullable and ALWAYS null since part C: the destination reaches a client only through `Query.resolveOutboundLink`
+# (the `/go/` route) and, for a signed-in user, `Query.eventLinksForCorrection`. The field stays (not removed) so that a document of a
+# browser tab opened before part B still validates; its later removal is a separate API-only change. A separate output type so `EventLink`
+# (used by ProposedEventCorrectionData and the correction dialog) keeps its `url`. `id` needs the server secret: without it the field fails
+# and the `links` list becomes null.
 type EventLinkDescriptor {
   id: ID!
   label: String
   host: String
-  url: String!
+  url: String
 }
 
 type Schedule {

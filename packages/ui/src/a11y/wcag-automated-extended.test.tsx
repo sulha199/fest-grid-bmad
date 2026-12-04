@@ -188,6 +188,21 @@ describe('WCAG automated ratchet, shared components', () => {
     });
   });
 
+  describe('correction form, locked links (Story 12.4 part B)', () => {
+    const renderForm = (extra: Record<string, unknown>) =>
+      render(
+        <CorrectionForm initialValues={initialValues} typeOptions={[{ value: EventType.FESTIVAL, label: 'Festival' }, { value: EventType.PERFORMANCE, label: 'Gig' }]} categoryOptions={[{ value: EventCategory.MUSIC, label: 'Music' }]} onSubmit={vi.fn()} onCancel={vi.fn()} labels={correctionLabels as never} {...extra} />,
+      );
+    it('the stored links are being read: the whole form disabled, links described by a status hint', async () => {
+      const { container } = renderForm({ isFormDisabled: true, linksDisabled: true, linksDisabledHint: 'Loading current links…' });
+      await expectNoViolations(container);
+    });
+    it('the read failed: only the links field disabled, with its hint', async () => {
+      const { container } = renderForm({ linksDisabled: true, linksDisabledHint: "Current links couldn't be loaded. Your other changes will still be saved; links stay unchanged." });
+      await expectNoViolations(container);
+    });
+  });
+
   describe('registration options list (moderator re-extract preview)', () => {
     const labels = { heading: 'Registration options found', host: (h: string) => `to ${h}`, lowConfidence: 'Low confidence' };
     it('a full row, a type-only row and a low-confidence row', async () => {

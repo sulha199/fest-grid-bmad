@@ -371,6 +371,11 @@ export class FestgridBackendStack extends cdk.Stack {
       // first requests (prod 2026-10-15). API Gateway's integration timeout is 29s, so this is
       // the most headroom available without moving the lookup off the request path.
       timeout: cdk.Duration.seconds(28),
+      // 2026-12-04: at the 128 MB default, cold REPORT lines showed Max Memory Used 128 MB, and
+      // cold total (init + duration) over 7 days had a daily median of about 4.5-13 s and a p90 of
+      // 7-30 s, and valid /go/ links answered 503 (the web route then waited 5 s). Lambda CPU scales
+      // with memory, so this is 8x the CPU share. Whether it is enough is only known after deploy.
+      memorySize: 1024,
       bundling: {
         format: nodejs.OutputFormat.CJS,
         externalModules: LAMBDA_IMAGE_PROCESSING_EXTERNAL_MODULES,

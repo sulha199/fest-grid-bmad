@@ -41,6 +41,8 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     unsubscribeSuccessAnnouncement: t('unsubscribeSuccessAnnouncement'),
     unsubscribeErrorAnnouncement: t('unsubscribeErrorAnnouncement'),
     publishedLabel: t('publishedLabel'),
+    linkOpensNewTabLabel: t('linkOpensNewTabLabel'),
+    linkFallbackLabel: t('linkFallbackLabel'),
     today: t('today'),
     tomorrow: t('tomorrow'),
     yesterday: t('yesterday'),
@@ -183,7 +185,8 @@ export function mapGraphQLEventToDetailViewProps(
     publishedAt: event.publishedAt,
     hashtags: event.hashtags,
     contactInfo: event.contactInfo,
-    links: event.links?.map((link) => ({ url: link.url, label: link.label ?? undefined })) ?? null,
+    // A whitelist (Story 12.4 part B): only the opaque id, the safe label and the host reach the page, never a destination URL.
+    links: event.links?.map((link) => ({ id: link.id, label: link.label ?? null, host: link.host ?? null })) ?? null,
     hasPrivateContact: event.hasPrivateContact,
     isFavorited: event.isFavorited,
     favoriteCount: event.favoriteCount,

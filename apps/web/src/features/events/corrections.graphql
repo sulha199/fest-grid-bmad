@@ -73,3 +73,12 @@ query extractionJob($id: ID!) {
     errorMessage
   }
 }
+
+# The gated raw read of an event's stored links (Story 12.4 part B, AC 10): signed-in users only; raw label and full destination,
+# read by the correction dialog alone so the form is seeded with what is really stored. The public event page never selects `url`.
+query getEventLinksForCorrection($eventId: ID!) {
+  eventLinksForCorrection(eventId: $eventId) {
+    url
+    label
+  }
+}

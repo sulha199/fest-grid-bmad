@@ -170,6 +170,44 @@ test('normalizeBlockedHost', async (t) => {
     assert.strictEqual(normalizeBlockedHost('192.0.2.7'), '192.0.2.7');
   });
 
+  await t.test('null for a wildcard, which can never match (AC 15, finding 1 of the part A review)', () => {
+    assert.strictEqual(normalizeBlockedHost('*'), null);
+    assert.strictEqual(normalizeBlockedHost('*.example.test'), null);
+    assert.strictEqual(normalizeBlockedHost('https://*.example.test/'), null);
+  });
+
+  await t.test('null for a space and for a host without a dot behind a slash', () => {
+    assert.strictEqual(normalizeBlockedHost('a b'), null);
+    assert.strictEqual(normalizeBlockedHost('x/y'), null);
+  });
+
+  await t.test('a punycode host is accepted', () => {
+    assert.strictEqual(normalizeBlockedHost('xn--bcher-kva.example'), 'xn--bcher-kva.example');
+  });
+
+  await t.test('an IPv4 literal is accepted', () => {
+    assert.strictEqual(normalizeBlockedHost('1.2.3.4'), '1.2.3.4');
+  });
+
+  await t.test('an underscore host is accepted', () => {
+    assert.strictEqual(normalizeBlockedHost('a_b.example.test'), 'a_b.example.test');
+  });
+
+  await t.test('a hyphen at the edge of a label is accepted, because the URL parser accepts such a link host (P1, no hyphen-position rule)', () => {
+    assert.strictEqual(normalizeBlockedHost('foo-.example.test'), 'foo-.example.test');
+    assert.strictEqual(normalizeBlockedHost('-a.example.test'), '-a.example.test');
+  });
+
+  await t.test('a valid entry still blocks its host and its subdomains', () => {
+    const entry = normalizeBlockedHost('foo-.example.test');
+    assert.ok(entry !== null);
+    assert.deepStrictEqual(evaluateOutboundDestination('https://foo-.example.test/x', [entry]), { allowed: false, reason: 'host_blocked' });
+    assert.deepStrictEqual(evaluateOutboundDestination('https://a.foo-.example.test/x', [entry]), { allowed: false, reason: 'host_blocked' });
+    const plain = normalizeBlockedHost('example.test');
+    assert.ok(plain !== null);
+    assert.strictEqual(isHostBlocked('a.example.test', [plain]), true);
+  });
+
   await t.test('null for empty, a single label, a scheme other than http(s), userinfo and garbage', () => {
     for (const value of [
       '',

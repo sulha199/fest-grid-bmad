@@ -1,6 +1,15 @@
 import type { Ref } from 'react';
-import { EventLink } from '@festgrid/shared-types';
 import type { DayOfWeek as DomainDayOfWeek } from '@festgrid/domain/events';
+
+/**
+ * One organizer link of an event as the page may know it (Story 12.4 part B, AD-57 Rule 3): an opaque public id, the safe label and the
+ * destination host. The destination URL is never part of it; the anchor points at the first-party `/go/{id}` route.
+ */
+export interface EventDetailLink {
+  id: string;
+  label?: string | null;
+  host?: string | null;
+}
 
 /**
  * Represents the details of a single schedule for an event.
@@ -70,6 +79,10 @@ export interface EventDetailViewLabels {
   embedLoadingLabel?: string;
   embedRegionLabel?: string;
   publishedLabel: string;
+  /** Visually hidden suffix of every event link (Story 12.4 part B). English default "opens in a new tab". */
+  linkOpensNewTabLabel?: string;
+  /** Link text when an event link has neither a label nor a host (Story 12.4 part B). English default "Event link". */
+  linkFallbackLabel?: string;
   today?: string;
   tomorrow?: string;
   yesterday?: string;
@@ -224,7 +237,7 @@ export interface EventDetailViewProps {
   hasPrivateContact?: boolean | null;
 
   // Additional links (Story 0.37)
-  links?: EventLink[] | null;
+  links?: EventDetailLink[] | null;
   accountName?: string | null;
   accountUsername?: string | null;
   accountPlatform?: string | null;

@@ -917,64 +917,120 @@ describe('EventDetailView', () => {
     expect(screen.queryByText(minimalProps.labels.privateContactMessageLabel)).not.toBeInTheDocument();
   });
 
-  // Story 0.37 Task 5.4 Tests: additional links section
-  describe('additional links (Story 0.37, AC5)', () => {
+  // Story 12.4 part B (B-AC1, B-AC2, owner decision P4): every event link is a plain anchor to `/go/{id}`; the destination is never in the page.
+  describe('event links through /go/ (Story 12.4 part B)', () => {
+    const goLinks = () => screen.queryAllByRole('link').filter((a) => (a.getAttribute('href') ?? '').startsWith('/go/'));
+
     it('renders nothing when links is absent', () => {
       render(<EventDetailView {...minimalProps} />);
-      expect(screen.queryByRole('link', { name: /example\.com/i })).not.toBeInTheDocument();
+      expect(goLinks()).toHaveLength(0);
     });
 
     it('renders nothing when links is an empty array', () => {
       render(<EventDetailView {...minimalProps} links={[]} />);
-      // The schedule's own location renders as a Google Maps LocationLink -- not an extra link.
-      const nonMapLinks = screen.queryAllByRole('link').filter((a) => !a.getAttribute('href')?.includes('google.com/maps'));
-      expect(nonMapLinks).toHaveLength(0);
+      expect(goLinks()).toHaveLength(0);
     });
 
-    it('renders one row for a single link with a label', () => {
-      render(
-        <EventDetailView
-          {...minimalProps}
-          links={[{ url: 'https://example.com/tickets', label: 'Tickets' }]}
-        />
-      );
-      const link = screen.getByRole('link', { name: /Tickets/ });
-      expect(link).toHaveAttribute('href', 'https://example.com/tickets');
+    it('renders a plain anchor to /go/{id} that opens in a new tab, with label and host', () => {
+      render(<EventDetailView {...minimalProps} links={[{ id: 'el_one', label: 'Tickets', host: 'tickets.example.test' }]} />);
+      const link = goLinks()[0];
+      expect(link.tagName).toBe('A');
+      expect(link).toHaveAttribute('href', '/go/el_one');
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(link).toHaveTextContent('Tickets');
+      expect(link).toHaveTextContent('tickets.example.test');
     });
 
-    it('renders the raw url as text when a link has no label', () => {
-      render(
-        <EventDetailView
-          {...minimalProps}
-          links={[{ url: 'https://example.com/rsvp' }]}
-        />
-      );
-      const link = screen.getByRole('link', { name: /https:\/\/example\.com\/rsvp/ });
-      expect(link).toHaveAttribute('href', 'https://example.com/rsvp');
+    it('shows the host once as the text when the label is null', () => {
+      render(<EventDetailView {...minimalProps} links={[{ id: 'el_two', label: null, host: 'rsvp.example.test' }]} />);
+      const link = goLinks()[0];
+      expect(link.textContent?.match(/rsvp\.example\.test/g)).toHaveLength(1);
     });
 
-    it('renders N distinct rows for N links', () => {
+    it('review patch: shows the host once when the label equals the host (any case)', () => {
+      render(<EventDetailView {...minimalProps} links={[{ id: 'el_same', label: 'Tickets.Example.Test', host: 'tickets.example.test' }]} />);
+      const link = goLinks()[0];
+      expect(link.textContent?.match(/tickets\.example\.test/gi)).toHaveLength(1);
+    });
+
+    it('review patch: a whitespace-only label falls back to the host, and a whitespace-only host to the generic text', () => {
       render(
         <EventDetailView
           {...minimalProps}
           links={[
-            { url: 'https://example.com/tickets', label: 'Tickets' },
-            { url: 'https://example.com/merch', label: 'Merch' },
-            { url: 'https://example.com/rsvp' },
+            { id: 'el_ws1', label: '   ', host: 'rsvp.example.test' },
+            { id: 'el_ws2', label: ' ', host: '  ' },
           ]}
         />
       );
+      const [first, second] = goLinks();
+      expect(first.textContent?.match(/rsvp\.example\.test/g)).toHaveLength(1);
+      expect(second).toHaveTextContent('Event link');
+    });
 
-      const ticketsLink = screen.getByRole('link', { name: /Tickets/ });
-      const merchLink = screen.getByRole('link', { name: /Merch/ });
-      const rsvpLink = screen.getByRole('link', { name: /https:\/\/example\.com\/rsvp/ });
+    it('shows a generic text, never empty and never a URL, when label and host are both null', () => {
+      render(<EventDetailView {...minimalProps} links={[{ id: 'el_three', label: null, host: null }]} />);
+      const link = goLinks()[0];
+      expect(link).toHaveTextContent('Event link');
+      expect(link.textContent).not.toMatch(/https?:/);
+    });
 
-      for (const link of [ticketsLink, merchLink, rsvpLink]) {
-        expect(link).toHaveAttribute('target', '_blank');
-        expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-      }
+    it('uses the localized fallback and opens-in-new-tab labels when given', () => {
+      render(
+        <EventDetailView
+          {...minimalProps}
+          labels={{ ...minimalProps.labels, linkFallbackLabel: 'Tautan acara', linkOpensNewTabLabel: 'terbuka di tab baru' }}
+          links={[{ id: 'el_id', label: null, host: null }]}
+        />
+      );
+      expect(goLinks()[0]).toHaveTextContent('Tautan acara');
+      expect(screen.getByRole('link', { name: /Tautan acara.*terbuka di tab baru/ })).toBeInTheDocument();
+    });
+
+    it('ends the accessible name with the opens-in-new-tab text in every case', () => {
+      render(
+        <EventDetailView
+          {...minimalProps}
+          links={[
+            { id: 'el_a', label: 'Tickets', host: 'tickets.example.test' },
+            { id: 'el_b', label: null, host: 'rsvp.example.test' },
+            { id: 'el_c', label: null, host: null },
+          ]}
+        />
+      );
+      expect(screen.getByRole('link', { name: /Tickets.*opens in a new tab$/ })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^rsvp\.example\.test opens in a new tab$/ })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^Event link opens in a new tab$/ })).toBeInTheDocument();
+    });
+
+    it('marks the decorative icons aria-hidden', () => {
+      render(<EventDetailView {...minimalProps} links={[{ id: 'el_icon', label: 'Tickets', host: 'tickets.example.test' }]} />);
+      const svgs = goLinks()[0].querySelectorAll('svg');
+      expect(svgs.length).toBeGreaterThan(0);
+      svgs.forEach((svg) => expect(svg).toHaveAttribute('aria-hidden', 'true'));
+    });
+
+    it('renders two identical links without a key warning', () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      render(
+        <EventDetailView
+          {...minimalProps}
+          links={[
+            { id: 'el_same', label: 'Tickets', host: 'tickets.example.test' },
+            { id: 'el_same', label: 'Tickets', host: 'tickets.example.test' },
+          ]}
+        />
+      );
+      expect(goLinks()).toHaveLength(2);
+      expect(errorSpy.mock.calls.flat().join(' ')).not.toMatch(/same key|unique "key"/);
+      errorSpy.mockRestore();
+    });
+
+    it('never renders a stray url from the data', () => {
+      const links = [{ id: 'el_x', label: 'Tickets', host: 'tickets.example.test', url: 'https://marker.example.test/secret' }];
+      const { container } = render(<EventDetailView {...minimalProps} links={links} />);
+      expect(container.innerHTML).not.toContain('marker.example.test');
     });
   });
 
