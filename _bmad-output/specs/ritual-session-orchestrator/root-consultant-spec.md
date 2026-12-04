@@ -197,7 +197,7 @@ handshake of the spike records the first two; the third is tested by compacting 
 - How a slice with parts (12.4 A, B, C) is expressed to the guard: `parts` in the manifest is proposed, the batch decisions still say it in prose.
 - Token cost of the end-of-slice review, and the context threshold for replacing the root.
 - Whether a script can start child sessions (`create_session` is an MCP tool for a model, not a function a script can call).
-- Section 11: whether the second review should read only the follow-up diff or the whole story diff; whether the review's own "Apply every patch" option stays allowed next to `followup`; how a side-fix's allowed paths are derived (the `touches` tags of `backlog.yaml` name areas, not files, and their mapping to paths is not checked).
+- Section 11: the format of the spec file that `bmad-quick-dev` writes (the parser for `Files to change` is built against a real one); the pipeline state recording the commit before each `dev` step, which the second review needs.
 
 ## 9. Session hygiene and retention of diagnosis data (owner, 2026-12-04)
 
@@ -268,6 +268,13 @@ to `deferred-work.md` and a `backlog.yaml` row (`backlog-check.py` must pass).
 - The follow-up changes no acceptance criterion, scope or architecture. If fixing an item would, the step stops and the owner is asked.
 - `defer` findings are not touched: they stay in `deferred-work.md` and the backlog. `dismissed` stays dismissed.
 - `decision-needed` findings are resolved before any patch is applied (the review skill's own order), through the chain below.
+- **The reviewer never applies patches** (owner, 2026-12-04). The author lane fixes them, so the reviewer stays a check and not a second
+  author. Every review child of the pipeline gets this standing line in its context extract: answer the "apply every patch / leave as
+  action items" question with "Leave as action items". This replaces the line "One apply round per review" of `pipeline-design.md`
+  (Autonomy) for patch items.
+- **The second review is the escalated one** (owner, 2026-12-04): it reads the **whole story diff**, not only the follow-up. The range
+  is the commit before the story's `dev` step up to `HEAD`; the pipeline state records that commit when `dev` starts (to be built). Any
+  item it leaves open, and any decision it raises, goes through the consultant chain of 11.2. There is no third round.
 
 ### 11.2 Decisions that remain: the consultant chain
 
@@ -287,15 +294,32 @@ Default: not fixed in the slice. The reviewer or dev child records it as a backl
 Only a bug that **blocks the story** (an acceptance criterion or a check cannot pass without it) may become a side fix:
 
 1. The pipeline stops that step with `HOLD: <story> is blocked by <description>`.
-2. The owner decides: defer to the backlog, make it a prerequisite story, or approve a side fix. An approval is written to
-   `decisions/<batch>.md` as `Side-fix <backlog id> approved by owner <date>, blocks <story>, files <paths>` and into the pipeline state
-   (`sideFixes`). Without that line the slice guard of section 2 refuses the work.
-3. One one-shot child runs `bmad-quick-dev` with the backlog row and the named paths. Its spec approval checkpoint goes to the owner,
-   never to the decider.
+2. The owner decides: defer to the backlog, make it a prerequisite story, or approve a side fix. Approving writes
+   `Side-fix <backlog id> approved by owner <date>, blocks <story>` to `decisions/<batch>.md` and `sideFixes` in the pipeline state.
+   Without that line the slice guard of section 2 refuses the work. The files are not named yet (see 11.4).
+3. One one-shot child runs `bmad-quick-dev` with the backlog row. Its spec approval checkpoint goes to the owner, never to the decider.
+   The spec must contain a section `Files to change` listing every path it will touch, tests included.
 4. Its work is **one separate commit** in the slice's branch: `pipeline(<batch>): side-fix <backlog id> (blocks <story>)`. Only the paths that
-   became dirty during the step are staged (the rule that already applies to every step). A diff outside the named paths is a `HOLD`.
+   became dirty during the step are staged (the rule that already applies to every step). A path outside the allowed set of 11.4 is a `HOLD`
+   and nothing is committed.
 5. The backlog row is updated by that child as the backlog spec requires, and `backlog-check.py` must pass before the commit.
 6. The slice review (section 6) reads side-fix commits like any other, and the pull request description lists each one with its id,
    because the owner approves every merge and a merge deploys production.
 
 One side fix at a time. Side fixes are listed in the ledger with the story they unblocked.
+
+### 11.4 Which paths a side fix may touch (decided 2026-12-04)
+
+Checked first: the `touches` tags of `backlog.yaml` cannot say. The backlog spec (section 7) calls them "Coarse, not file paths", and
+`backlog-check.py` only checks that a tag is registered; no tag maps to files. Naming the files by hand would put the burden on the owner.
+
+Decision: **the allowed set is the `Files to change` list of the side-fix spec that the owner approves** at the `bmad-quick-dev`
+checkpoint, plus the backlog files the backlog spec requires for that row (its row in `backlog.yaml`, its `backlog/<id>-*.md` file and
+`deferred-work.md`, when the row cites it).
+
+- The script parses the section from the spec file the child names and shows it in the relayed question, so the owner approves the
+  files and the change in one answer. On approval the list is written to `decisions/<batch>.md` and the state.
+- No `Files to change` section, or an unparsable one, is a `HOLD`: the child is asked once to add it.
+- At the end of the step every dirty path must be in the allowed set. This is a path match, not a judgement.
+- The approval is per side fix. A second side fix needs its own.
+
