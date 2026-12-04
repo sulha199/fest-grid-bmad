@@ -138,29 +138,40 @@ describe('mapGraphQLEventToDetailViewProps locationDetails passthrough (Story 1.
   });
 });
 
-// Story 0.37 Task 5.2/5.4: `links` passthrough from the GraphQL event onto
-// `EventDetailViewProps`, normalizing GraphQL's `label: string | null` to the
-// shared-types `EventLink.label?: string` shape (undefined, not null).
-describe('mapGraphQLEventToDetailViewProps links passthrough (Story 0.37)', () => {
+// Story 12.4 part B (B-AC1): `links` reach the detail view as opaque descriptors `{ id, label, host }` only. The mapper is a
+// whitelist, so a stray `url` on the object (an older document, a mock) never reaches the page.
+describe('mapGraphQLEventToDetailViewProps links passthrough (Story 12.4 part B)', () => {
   it('maps links to null when the event has no links', () => {
     const event = buildEvent({});
     const props = mapGraphQLEventToDetailViewProps(event, LABELS, 'en', (k) => k, (k) => k);
     expect(props.links).toBeNull();
   });
 
-  it('passes through links, converting a null label to undefined', () => {
+  it('keeps id, label and host and turns an absent label or host into null', () => {
     const event = {
       ...buildEvent({}),
       links: [
-        { url: 'https://example.com/tickets', label: 'Tickets' },
-        { url: 'https://example.com/rsvp', label: null },
+        { id: 'el_a', label: 'Tickets', host: 'tickets.example.test' },
+        { id: 'el_b', label: null, host: 'rsvp.example.test' },
+        { id: 'el_c', label: null, host: null },
       ],
     };
     const props = mapGraphQLEventToDetailViewProps(event, LABELS, 'en', (k) => k, (k) => k);
     expect(props.links).toEqual([
-      { url: 'https://example.com/tickets', label: 'Tickets' },
-      { url: 'https://example.com/rsvp', label: undefined },
+      { id: 'el_a', label: 'Tickets', host: 'tickets.example.test' },
+      { id: 'el_b', label: null, host: 'rsvp.example.test' },
+      { id: 'el_c', label: null, host: null },
     ]);
+  });
+
+  it('drops a stray url from a link object', () => {
+    const event = {
+      ...buildEvent({}),
+      links: [{ id: 'el_a', label: 'Tickets', host: 'tickets.example.test', url: 'https://marker.example.test/secret-path' }],
+    };
+    const props = mapGraphQLEventToDetailViewProps(event, LABELS, 'en', (k) => k, (k) => k);
+    expect(JSON.stringify(props.links)).not.toContain('marker.example.test');
+    expect(props.links?.[0]).not.toHaveProperty('url');
   });
 });
 

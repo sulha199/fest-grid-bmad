@@ -629,4 +629,96 @@ describe("CorrectionForm", () => {
       expect(submittedData.links).toEqual([{ url: "https://tickets.example.com", label: "Tickets" }]);
     });
   });
+  describe("locked links and disabled form (Story 12.4 part B)", () => {
+    const withLinks = { ...initialValues, links: [{ url: "https://stored.example.test/x", label: "Stored" }] };
+
+    const submit = () => fireEvent.submit(document.querySelector("form") as HTMLFormElement);
+
+    it("locks the links fieldset with disabled, aria-disabled and a status hint that describes it", () => {
+      render(
+        <CorrectionForm
+          initialValues={initialValues}
+          typeOptions={typeOptions}
+          categoryOptions={categoryOptions}
+          onSubmit={vi.fn()}
+          onCancel={vi.fn()}
+          labels={mockLabels}
+          linksDisabled
+          linksDisabledHint="Loading current links…"
+        />
+      );
+      const group = screen.getByRole("group", { name: "Links" });
+      expect(group).toBeDisabled();
+      expect(group).toHaveAttribute("aria-disabled", "true");
+      const hint = screen.getByRole("status");
+      expect(hint).toHaveTextContent("Loading current links…");
+      expect(group).toHaveAttribute("aria-describedby", hint.id);
+      expect(screen.getByRole("button", { name: "Add link" })).toBeDisabled();
+      // The other fields stay enabled when only the links are locked.
+      expect(document.getElementById("eventName")).toBeEnabled();
+    });
+
+    it("never carries links in the payload while locked, even when the state holds some", () => {
+      const onSubmit = vi.fn();
+      render(
+        <CorrectionForm
+          initialValues={withLinks}
+          typeOptions={typeOptions}
+          categoryOptions={categoryOptions}
+          onSubmit={onSubmit}
+          onCancel={vi.fn()}
+          labels={mockLabels}
+          linksDisabled
+        />
+      );
+      submit();
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("links");
+    });
+
+    it("still sends the links when not locked (Story 4.10 rule unchanged)", () => {
+      const onSubmit = vi.fn();
+      render(
+        <CorrectionForm initialValues={withLinks} typeOptions={typeOptions} categoryOptions={categoryOptions} onSubmit={onSubmit} onCancel={vi.fn()} labels={mockLabels} />
+      );
+      submit();
+      expect(onSubmit.mock.calls[0][0].links).toEqual([{ url: "https://stored.example.test/x", label: "Stored" }]);
+    });
+
+    it("disables every field and the submit button, ignores a submit, and keeps Cancel usable when the form is disabled", () => {
+      const onSubmit = vi.fn();
+      const onCancel = vi.fn();
+      render(
+        <CorrectionForm
+          initialValues={initialValues}
+          typeOptions={typeOptions}
+          categoryOptions={categoryOptions}
+          onSubmit={onSubmit}
+          onCancel={onCancel}
+          labels={mockLabels}
+          isFormDisabled
+          linksDisabled
+          linksDisabledHint="Loading current links…"
+        />
+      );
+      expect(document.getElementById("eventName")).toBeDisabled();
+      expect(document.getElementById("location")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+      submit();
+      expect(onSubmit).not.toHaveBeenCalled();
+      const cancel = screen.getByRole("button", { name: "Cancel" });
+      expect(cancel).toBeEnabled();
+      fireEvent.click(cancel);
+      expect(onCancel).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows no hint and no lock by default", () => {
+      render(
+        <CorrectionForm initialValues={initialValues} typeOptions={typeOptions} categoryOptions={categoryOptions} onSubmit={vi.fn()} onCancel={vi.fn()} labels={mockLabels} />
+      );
+      expect(screen.getByRole("group", { name: "Links" })).toBeEnabled();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
+    });
+  });
 });

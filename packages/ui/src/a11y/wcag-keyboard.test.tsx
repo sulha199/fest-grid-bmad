@@ -18,6 +18,7 @@ import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
+import { CorrectionForm } from '../features/events/CorrectionForm';
 
 vi.mock('nuqs', async () => {
   const ReactMock = await vi.importActual<typeof import('react')>('react');
@@ -258,6 +259,34 @@ describe('keyboard: event detail', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('event links (Story 12.4 part B): Tab reaches each /go/ link in order and Enter follows it', async () => {
+    const user = userEvent.setup();
+    const props = {
+      ...detailProps,
+      links: [
+        { id: 'el_a', label: 'Tickets', host: 'tickets.example.test' },
+        { id: 'el_b', label: null, host: 'rsvp.example.test' },
+      ],
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    const first = screen.getByRole('link', { name: /Tickets/ });
+    const second = screen.getByRole('link', { name: /rsvp\.example\.test/ });
+    const followed: string[] = [];
+    for (const link of [first, second]) {
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        followed.push(link.getAttribute('href') ?? '');
+      });
+    }
+    first.focus();
+    expect(first).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await user.tab();
+    expect(second).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(followed).toEqual(['/go/el_a', '/go/el_b']);
+  });
+
   it('an online-only location is not a tab stop', async () => {
     const user = userEvent.setup();
     const props = { ...detailProps, location: 'Online', schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z' }] } as unknown as DetailProps;
@@ -323,5 +352,47 @@ describe('keyboard: event detail', () => {
     expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
     await user.tab({ shift: true });
     expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+  });
+});
+
+describe('keyboard: correction form, locked links (Story 12.4 part B)', () => {
+const correctionLabels = {
+    eventNameLabel: 'Event Name', typesLabel: 'Types', categoriesLabel: 'Categories', locationLabel: 'Location', organizerNameLabel: 'Organizer Name',
+    contactInfoLabel: 'Contact Info', descriptionLabel: 'Description', scheduleStartDateLabel: 'Start Date', scheduleEndDateLabel: 'End Date',
+    scheduleStartTimeLabel: 'Start Time', scheduleEndTimeLabel: 'End Time', scheduleTitleLabel: 'Schedule Title', schedulePerformersLabel: 'Performers',
+    scheduleLocationLabel: 'Schedule Location', scheduleTicketPriceLabel: 'Ticket Price', submitButtonLabel: 'Submit', cancelButtonLabel: 'Cancel',
+    unmatchedErrorFallbackLabel: 'Unmatched Errors Found', guardianPermissionCheckboxLabel: 'I confirm I have parent/guardian permission if this includes a minor',
+    linksLabel: 'Links', addLinkButtonLabel: 'Add link', maxLinksReachedLabel: 'Maximum of 10 links reached', linkUrlLabel: (n: number) => `Link ${n} URL`,
+    linkLabelLabel: (n: number) => `Link ${n} label (optional)`, removeLinkLabel: (n: number) => `Remove link ${n}`,
+  };
+  const correctionInitialValues = {
+    eventName: 'Initial Event', types: [], categories: [], location: 'Event Location',
+    schedules: [{ id: 'sched-1', isMainSchedule: true, eventStartDate: '2026-08-11' }],
+  };
+
+  it('while the stored links are read, Tab skips every field and reaches only Cancel; Cancel works from the keyboard', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+    render(
+      <CorrectionForm initialValues={correctionInitialValues as never} typeOptions={[]} categoryOptions={[]} onSubmit={vi.fn()} onCancel={onCancel} labels={correctionLabels as never} isFormDisabled linksDisabled linksDisabledHint="Loading current links…" />,
+    );
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('after a failed read the other fields are tab stops and the locked links field is skipped', async () => {
+    const user = userEvent.setup();
+    render(
+      <CorrectionForm initialValues={correctionInitialValues as never} typeOptions={[]} categoryOptions={[]} onSubmit={vi.fn()} onCancel={vi.fn()} labels={correctionLabels as never} linksDisabled linksDisabledHint="Links stay unchanged." />,
+    );
+    const stops: HTMLElement[] = [];
+    for (let i = 0; i < 25; i++) {
+      await user.tab();
+      stops.push(document.activeElement as HTMLElement);
+    }
+    expect(stops.some((el) => el.id === 'eventName')).toBe(true);
+    expect(stops.some((el) => el.textContent === 'Add link')).toBe(false);
   });
 });

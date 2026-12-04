@@ -123,6 +123,9 @@ test('outbound link block operations', async (t) => {
       { kind: 'LINK', host: 'a.example.test', targetId: optionId, reason: 'r' },
       { kind: 'LINK', host: 'a.example.test', reason: 'r' },
       { kind: 'HOST', host: 'localhost', reason: 'r' },
+      // AC 15 (finding 1 of the part A review): a wildcard can never match, so it is refused rather than stored as a no-op block.
+      { kind: 'HOST', host: '*', reason: 'r' },
+      { kind: 'HOST', host: '*.example.test', reason: 'r' },
       { kind: 'HOST', host: 'a.example.test', reason: '   ' },
       { kind: 'HOST', host: 'a.example.test', reason: 'x'.repeat(201) },
       { kind: 'LINK', targetId: 'https://example.test/x', reason: 'r' },

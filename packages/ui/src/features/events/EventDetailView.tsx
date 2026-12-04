@@ -499,24 +499,39 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         </section>
       )}
 
-      {/* Additional Links (Story 0.37): one row per link, styled after the private-contact
-          Instagram-link markup above (actionable, not plain display-only text). Entirely
-          omitted when links is absent or empty -- no empty-state placeholder. */}
+      {/* Event links (Story 12.4 part B, AD-57): every link is a plain anchor to the first-party `/go/{id}` route (never next/link, which would
+          prefetch it). The text is the label, or the host when there is no label (shown once), or a generic text when both are missing; when a
+          label is shown the host stays visible next to it. The destination URL never reaches this component. Entirely omitted when links is
+          absent or empty -- no empty-state placeholder. */}
       {links && links.length > 0 && (
         <section className="flex flex-col gap-2">
-          {links.map((link, index) => (
-            <a
-              key={`${link.url}-${index}`}
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400 hover:underline hover:text-primary"
-            >
-              <LinkIcon className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{link.label || link.url}</span>
-              <ExternalLink className="w-3 h-3 shrink-0 mt-0.5" />
-            </a>
-          ))}
+          {links.map((link, index) => {
+            const label = link.label || null;
+            const host = link.host || null;
+            return (
+              <a
+                // The index stays in the key: two identical stored URLs derive the same id.
+                key={`${link.id}-${index}`}
+                href={`/go/${link.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400 hover:underline hover:text-primary"
+              >
+                <LinkIcon className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  {label ?? host ?? labels.linkFallbackLabel ?? 'Event link'}
+                  {label && host && (
+                    <>
+                      {' '}
+                      <span className="ml-1 text-xs opacity-80">{host}</span>
+                    </>
+                  )}{' '}
+                  <span className="sr-only">{labels.linkOpensNewTabLabel ?? 'opens in a new tab'}</span>
+                </span>
+                <ExternalLink className="w-3 h-3 shrink-0 mt-0.5" aria-hidden="true" />
+              </a>
+            );
+          })}
         </section>
       )}
 
