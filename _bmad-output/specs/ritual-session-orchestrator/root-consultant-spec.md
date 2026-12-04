@@ -188,14 +188,14 @@ handshake of the spike records the first two; the third is tested by compacting 
 1. `resolve-slice.ts` with the refusals of section 2 and tests (fake manifest, no model). **Built 2026-12-04** (`resolve-slice.test.ts`; it also fails when the table and the manifest of the real registry disagree).
 2. The manifest block in `epic-11-12-execution-slices.md`. **Built 2026-12-04.**
 2a. The guard inside the pipeline. **Built 2026-12-04:** `run-pipeline.ts --slice <id>` (the story list comes from the slice when `--stories` is left out; refused before any child starts), slice id and manifest hash in `PipelineState` (a resume with another hash, another slice or no `--slice` is refused), and a `HOLD` that stops the step before its commit when a step adds or changes the `sprint-status.yaml` row of a story outside the slice, or puts another story's file in its changes. The child is not run again on resume; `--accept-held <ids>` (remembered in the state) lets the step commit that row. The story is still never built. Not built: an `Also read` line naming another story, and a decider or child that proposes another story (both only caught by the slice review of section 6). Code that changes another story's source without touching its row or file is not seen either (section 2, Limit).
-3. `local-session-consult-prompt.md` and the request templates; test the popup by hand with the local session.
+3. `local-session-consult-prompt.md` and the request templates. **Popup hand-tested 2026-12-04** (Always path only; section 10).
 4. Skill `ritual-root` (`.claude/skills/ritual-root/SKILL.md`, 37 lines): slice id, title, start, wait, relay, report. **Written 2026-12-04, not yet run on a real slice;** the ledger append in it is manual until step 5. `ritual-pipeline` stays for the pipeline run itself.
 5. Ledger append and the end-of-slice review step in `run-pipeline.ts`; then the `followup` and `side-fix` steps of section 11, tested against a fake dispatch.
 6. Spike on one story: tokens against `pipeline-design.md` baseline (Story 11.3), restarts, relayed questions, consult round trip.
 
 ## 8. Not verified
 
-- The `from` format a local session sees from a cloud sender; "always approve" surviving compaction.
+- How the local session sees a cloud sender's `from` (the reply direction is verified, section 10); "always approve" surviving compaction; the Reject path.
 - That `gh` works from a cloud session for the "needs merged" check (the fallback is `sprint-status.yaml` on `origin/master`).
 - How a slice with parts (12.4 A, B, C) is expressed to the guard: `parts` in the manifest is proposed, the batch decisions still say it in prose.
 - Token cost of the end-of-slice review, and the context threshold for replacing the root.
@@ -247,6 +247,10 @@ A report must be usable without the session that wrote it.
   cloud session by title with its own `[ref]`; a reply by title arrived (`pong`, `from="bridge:session_..."`, `from-mode="prompting"`).
 - The names in the cloud session's `ListAgents` changed between two resumes; the refs differed per viewer.
 - `list_computer_folders` was empty: no folder sharing was set up.
+- Popup hand test (handshake block B, batch `popup-test`, no data requested): the local session showed the popup, the owner chose
+  "Always approve for this session", and the reply `popup-test ok, pilihan pemilik: Always approve for this session` arrived by title
+  (`from="bridge:session_017B8j2Y...", from-mode="prompting"`; `from-name` read `yes`, so `from-name` is not an identifier: pin the
+  sender by session id). Not tested: Approve this time, Reject, a request that needs a file, "Always" after compaction.
 
 ## 11. Review follow-ups and side fixes (owner, 2026-12-04)
 
