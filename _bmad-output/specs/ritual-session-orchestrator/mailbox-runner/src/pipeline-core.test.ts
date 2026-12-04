@@ -3,8 +3,10 @@ import { describe, it } from "node:test";
 import type { DecideRequest, Decision } from "./decider.js";
 import { gateGranted, parseDecisions } from "./decisions-context.js";
 import {
+  outsideTouched,
   runPipeline,
   startStep,
+  storyIdOfPath,
   type ChildHooks,
   type ChildResult,
   type ChildSpec,
@@ -113,6 +115,7 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
             },
             makeExtract: async (story, label) => `ctx/${story}-${label}.md`,
           },
+    sprintRows: async () => ({ ...status }),
     loadState: async () => saved,
     saveState: async (s) => void (saved = structuredClone(s)),
   };
@@ -605,5 +608,151 @@ describe("the gate approval survives a restart", () => {
     await runPipeline(OPTS, deps);
     const gateCommit = w.commits.find((c) => /, gate/.test(c.message));
     assert.ok(gateCommit?.paths.includes("decisions/b.md"));
+  });
+});
+
+describe("slice guard (root-consultant-spec.md, section 2)", () => {
+  const SLICE = { id: "S1", hash: "a".repeat(64), stories: ["1.1", "1.2"] };
+  const ART = "_bmad-output/implementation-artifacts";
+  const run = (deps: Deps, extra: Partial<Parameters<typeof runPipeline>[0]> = {}) => runPipeline({ ...OPTS, slice: SLICE, ...extra }, deps);
+
+  it("storyIdOfPath reads story files under implementation-artifacts only", () => {
+    assert.equal(storyIdOfPath(`${ART}/11-4-slug.md`), "11.4");
+    assert.equal(storyIdOfPath(`${ART}/3-6h-slug.md`), "3.6h");
+    assert.equal(storyIdOfPath(`${ART}/0-i7a-slug.md`), "0.i7a");
+    assert.equal(storyIdOfPath(`${ART}/2026-12-04-notes.md`), undefined);
+    assert.equal(storyIdOfPath(`${ART}/sprint-status.yaml`), undefined);
+    assert.equal(storyIdOfPath("docs/11-4-slug.md"), undefined);
+  });
+
+  it("outsideTouched ignores slice stories and accepted ids, reports new, changed and removed rows", () => {
+    const base = { "1.1": "backlog", "2.1": "backlog", "2.2": "done" };
+    const rows = { "1.1": "ready-for-dev", "1.2": "backlog", "2.1": "ready-for-dev", "9.9": "backlog", "7.7": "backlog" };
+    const got = outsideTouched(["1.1", "1.2"], base, rows, [`${ART}/8-8-x.md`], ["7.7"]);
+    assert.deepEqual(got.map((t) => t.id).sort(), ["2.1", "2.2", "8.8", "9.9"]);
+  });
+
+  it("refuses a story outside the slice before any child starts", async () => {
+    const { w, deps } = world({ "1.1": "backlog", "3.3": "backlog" });
+    const out = await run(deps, { stories: ["1.1", "3.3"] });
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /REFUSED: Story 3\.3 is not in slice S1/);
+    assert.equal(w.specs.length, 0);
+  });
+
+  it("refuses to run without a way to see new rows", async () => {
+    const { w, deps } = world();
+    delete (deps as { sprintRows?: unknown }).sprintRows;
+    const out = await run(deps);
+    assert.match(out.reason!, /needs Deps\.sprintRows/);
+    assert.equal(w.specs.length, 0);
+  });
+
+  it("stores the slice and the rows in the state, and a clean run finishes", async () => {
+    const { w, deps } = world();
+    const out = await run(deps);
+    assert.equal(out.ok, true);
+    assert.deepEqual(w.saved?.slice, { id: "S1", hash: SLICE.hash });
+    assert.equal(w.saved?.sliceRows?.["1.1"], "done");
+  });
+
+  it("a story of the slice that is not in this batch is not a hold", async () => {
+    const { w, deps } = world({ "1.1": "backlog", "1.2": "backlog" });
+    w.onChild = async () => void (w.status["1.2"] = "ready-for-dev");
+    const out = await run(deps);
+    assert.equal(out.ok, true);
+  });
+
+  it("a resume with another manifest hash is refused, the scope changed mid-run", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    await deps.saveState({ batch: "b", stories: ["1.1"], done: {}, relayed: [], startedAt: "x", slice: { id: "S1", hash: "b".repeat(64) } });
+    const out = await run(deps, { resume: true });
+    assert.match(out.reason!, /manifest entry of slice S1 changed/);
+    assert.equal(w.specs.length, 0);
+  });
+
+  it("a resume for another slice, or without --slice, is refused", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    await deps.saveState({ batch: "b", stories: ["1.1"], done: {}, relayed: [], startedAt: "x", slice: { id: "S1", hash: SLICE.hash } });
+    assert.match((await run(deps, { resume: true, slice: { ...SLICE, id: "S2" } })).reason!, /started for slice S1, not S2/);
+    assert.match((await runPipeline({ ...OPTS, resume: true }, deps)).reason!, /resume it with --slice S1/);
+    assert.equal(w.specs.length, 0);
+  });
+
+  it("--accept-held without --slice is refused", async () => {
+    const { deps } = world();
+    assert.match((await runPipeline({ ...OPTS, acceptHeld: ["9.9"] }, deps)).reason!, /only applies to a run with --slice/);
+  });
+
+  it("a new row outside the slice holds the step: nothing committed, not added, state says held", async () => {
+    const { w, deps } = world();
+    w.onChild = async (s) => void (s.step === "create" && (w.status["9.9"] = "backlog"));
+    const out = await run(deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /^HOLD: Story 1\.1.*create: Story 9\.9 \(new row "backlog"/);
+    assert.match(out.reason!, /--accept-held 9\.9/);
+    assert.equal(w.commits.length, 0);
+    assert.deepEqual(w.specs.map((s) => s.story), ["1.1"]);
+    assert.equal(w.saved?.current?.held, true);
+    assert.ok(w.logs.some((l) => l.startsWith("STOP: HOLD:")));
+  });
+
+  it("a story file of another story in the step's changes holds it", async () => {
+    const { w, deps } = world();
+    w.onChild = async (s) => void (s.step === "create" && w.dirty.add(`${ART}/9-9-other.md`));
+    const out = await run(deps);
+    assert.match(out.reason!, /HOLD:.*Story 9\.9 \(story file/);
+  });
+
+  it("a changed row of another story holds it", async () => {
+    const { w, deps } = world({ "1.1": "backlog", "2.1": "backlog" });
+    w.onChild = async (s) => void (s.step === "create" && (w.status["2.1"] = "ready-for-dev"));
+    const out = await run(deps);
+    assert.match(out.reason!, /Story 2\.1 \(row changed "backlog" -> "ready-for-dev"/);
+  });
+
+  it("after a HOLD, a resume with the row reverted does not run the child again and finishes", async () => {
+    const { w, deps } = world();
+    w.onChild = async (s) => void (s.step === "create" && (w.status["9.9"] = "backlog"));
+    await run(deps);
+    delete w.status["9.9"];
+    w.onChild = async () => {};
+    const out = await run(deps, { resume: true });
+    assert.equal(out.ok, true);
+    assert.deepEqual(w.specs.map((s) => `${s.step}${s.resume ? "+r" : ""}`), ["create", "dev", "review"]);
+    assert.ok(w.commits.some((c) => /create/.test(c.message)));
+  });
+
+  it("after a HOLD, a resume that leaves the row still holds", async () => {
+    const { w, deps } = world();
+    w.onChild = async (s) => void (s.step === "create" && (w.status["9.9"] = "backlog"));
+    await run(deps);
+    const out = await run(deps, { resume: true });
+    assert.match(out.reason!, /^HOLD:/);
+    assert.equal(w.specs.length, 1);
+  });
+
+  it("--accept-held lets the step commit the row, is remembered, and the story is still never built", async () => {
+    const { w, deps } = world();
+    w.onChild = async (s) => void (s.step === "create" && (w.status["9.9"] = "backlog"));
+    await run(deps);
+    w.onChild = async () => {};
+    const out = await run(deps, { resume: true, acceptHeld: ["9.9"] });
+    assert.equal(out.ok, true);
+    assert.deepEqual(w.saved?.heldAccepted, ["9.9"]);
+    assert.ok(w.specs.every((s) => s.story === "1.1"));
+    // a later resume need not repeat the flag
+    const again = await run(deps, { resume: true });
+    assert.deepEqual(again.ok, true);
+  });
+
+  it("a dev test run is repeated after a HOLD resume, the child's own result is not known", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    w.onChild = async () => void (w.status["9.9"] = "backlog");
+    await run(deps);
+    w.onChild = async () => {};
+    await run(deps, { resume: true, acceptHeld: ["9.9"] });
+    assert.ok(w.checks.includes("test"));
+    assert.deepEqual(w.specs.map((s) => s.step), ["dev", "review"]);
   });
 });

@@ -84,7 +84,7 @@ export interface PipelineState {
   batch: string;
   stories: string[];
   /** `dirtyBefore`: the dirty paths when the step first started; a resume still measures from there, not from the dead run's edits. */
-  current?: { story: string; step: Step; label: string; dirtyBefore?: string[] };
+  current?: { story: string; step: Step; label: string; dirtyBefore?: string[]; /** The child finished but a HOLD stopped the step before its commit; a resume does not run the child again. */ held?: boolean };
   done: Record<string, Step[]>;
   relayed: string[]; // request ids written back to the decisions file
   gateDelegations?: number;
@@ -92,6 +92,12 @@ export interface PipelineState {
   gateApproved?: string[];
   delegated?: string[]; // request ids the decider answered; each must reach `relayed` before a merge
   deciderCalls?: Record<string, number>;
+  /** Set with --slice: the slice this batch runs and the hash of its manifest entry when it started (root-consultant-spec.md, section 2). */
+  slice?: { id: string; hash: string };
+  /** Dotted story id -> status of every sprint-status.yaml row as of the last commit; a step's change to a row outside the slice is measured against it. */
+  sliceRows?: Record<string, string>;
+  /** Stories outside the slice whose row or file the owner let a step commit (--accept-held); they are still never built. */
+  heldAccepted?: string[];
   startedAt: string;
 }
 
@@ -113,8 +119,18 @@ export interface Deps {
   runCheck(kind: "test" | "lint" | "build"): Promise<{ pass: boolean; summary: string }>;
   /** The decisions source file; absent when the batch has none. */
   decisions?: { /** repo-relative path, staged with the gate step */ file?: string; read(): Promise<string>; update(fn: (md: string) => string): Promise<void>; makeExtract(story: string, label: string): Promise<string> };
+  /** Dotted story id -> status of every story row of sprint-status.yaml in the working tree. Needed with `slice`; without it the guard cannot see a new row, so the run stops. */
+  sprintRows?(): Promise<Record<string, string>>;
   loadState(): Promise<PipelineState | undefined>;
   saveState(state: PipelineState): Promise<void>;
+}
+
+export interface SliceGuard {
+  id: string;
+  /** `sliceHash()` of the manifest entry, from resolve-slice.ts. */
+  hash: string;
+  /** Every story id of the slice. */
+  stories: string[];
 }
 
 export interface Options {
@@ -122,6 +138,10 @@ export interface Options {
   stories: string[];
   resume: boolean;
   push: boolean;
+  /** Runs only this slice: refuses a story outside it, a changed manifest entry on resume, and holds the step that touches another story. */
+  slice?: SliceGuard;
+  /** Ids the owner lets a step commit although they are outside the slice (after a HOLD). */
+  acceptHeld?: string[];
 }
 
 export interface Outcome {
@@ -160,6 +180,33 @@ export function startStep(status: string | undefined, gateOk: boolean): Step | "
 
 const NEVER_STAGE = [/(^|\/)\.batch-snapshot-epic10-create-story\.json$/, /-oneoff\.ts$/];
 
+/**
+ * The dotted story id of a story file path under implementation-artifacts ("11-4-slug.md" -> "11.4"), else undefined.
+ * The epic part is at most three digits, so a date-named file ("2026-12-04-notes.md") is not read as a story.
+ */
+export function storyIdOfPath(p: string): string | undefined {
+  if (!/(^|\/)implementation-artifacts\//.test(p)) return undefined;
+  const m = /^(\d{1,3})-(i?\d+[a-z]?\d?)-[^/]*\.md$/.exec(p.split("/").pop() ?? "");
+  return m ? `${m[1]}.${m[2]}` : undefined;
+}
+
+/** Story ids outside the slice whose row is new or changed against `baseline`, or whose story file is in `paths`. */
+export function outsideTouched(slice: string[], baseline: Record<string, string>, rows: Record<string, string>, paths: string[], accepted: string[]): { id: string; why: string }[] {
+  const out = new Map<string, string>();
+  const ok = (id: string) => slice.includes(id) || accepted.includes(id);
+  for (const [id, status] of Object.entries(rows)) {
+    if (ok(id)) continue;
+    if (!(id in baseline)) out.set(id, `new row "${status}" in sprint-status.yaml`);
+    else if (baseline[id] !== status) out.set(id, `row changed "${baseline[id]}" -> "${status}" in sprint-status.yaml`);
+  }
+  for (const id of Object.keys(baseline)) if (!(id in rows) && !ok(id)) out.set(id, "row removed from sprint-status.yaml");
+  for (const p of paths) {
+    const id = storyIdOfPath(p);
+    if (id && !ok(id) && !out.has(id)) out.set(id, `story file ${p} in the step's changes`);
+  }
+  return [...out].map(([id, why]) => ({ id, why }));
+}
+
 export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
   const finished: string[] = [];
   let skippedDone = false;
@@ -180,7 +227,31 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     else deps.log(`resume: no saved state for ${opts.batch}; starting from sprint-status.yaml`);
   }
 
+  const guard = opts.slice;
+  if (guard) {
+    const outside = opts.stories.filter((id) => !guard.stories.includes(id));
+    if (outside.length) return stopped(`REFUSED: ${outside.map((id) => `Story ${id}`).join(", ")} ${outside.length === 1 ? "is" : "are"} not in slice ${guard.id}`, [], deps);
+    if (!deps.sprintRows) return stopped(`REFUSED: slice ${guard.id} needs Deps.sprintRows to see new stories; none is wired`, [], deps);
+    if (state.slice && (state.slice.id !== guard.id || state.slice.hash !== guard.hash)) {
+      return stopped(
+        state.slice.id !== guard.id
+          ? `REFUSED: batch ${opts.batch} was started for slice ${state.slice.id}, not ${guard.id}`
+          : `REFUSED: the manifest entry of slice ${guard.id} changed since this batch started (hash ${state.slice.hash.slice(0, 12)} -> ${guard.hash.slice(0, 12)}); the scope changed mid-run, the owner decides`,
+        [], deps,
+      );
+    }
+    state.slice = { id: guard.id, hash: guard.hash };
+    state.heldAccepted = [...new Set([...(state.heldAccepted ?? []), ...(opts.acceptHeld ?? [])])];
+  } else if (state.slice) {
+    return stopped(`REFUSED: batch ${opts.batch} was started for slice ${state.slice.id}; resume it with --slice ${state.slice.id}, the guard cannot be dropped`, [], deps);
+  } else if (opts.acceptHeld?.length) {
+    return stopped("REFUSED: --accept-held only applies to a run with --slice", [], deps);
+  }
   const save = () => deps.saveState(state);
+  if (guard && !state.sliceRows) {
+    state.sliceRows = await deps.sprintRows!();
+    await save();
+  }
   const label = (story: string, step: ChildStep) => `${story}/${SKILL[step]}`;
   const titled = (id: string, info: StoryInfo) => `Story ${id}${info.title ? ` (${info.title})` : ""}`;
 
@@ -218,7 +289,8 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     // and must be committed with it and count as its change (seen 2026-12-02: they were left out of the commit).
     const first = await deps.snapshot();
     const kept = resume && state.current?.story === story && state.current.step === step ? state.current.dirtyBefore : undefined;
-    state.current = { story, step, label: lab, dirtyBefore: kept ?? first.dirty };
+    const resumingHold = resume && state.current?.story === story && state.current.step === step && state.current.held === true;
+    state.current = { story, step, label: lab, dirtyBefore: kept ?? first.dirty, ...(resumingHold ? { held: true } : {}) };
     await save();
     const spec = async (r: boolean, p?: string): Promise<ChildSpec> => ({
       story,
@@ -253,13 +325,18 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     };
 
     const before: Snapshot = kept ? { ...first, dirty: kept } : first;
-    let result = await run(resume, prompt);
+    // After a HOLD the child had finished; its work is in the tree, so it is not run again (the dev tests are repeated below).
+    let result: ChildResult = { exitCode: 0, testsPassed: false };
     let after = await deps.snapshot();
-    if (!changed(before, after)) {
-      deps.log(`${titled(story, info)}: ${step} changed nothing; resuming once`);
-      result = await run(true, NOTHING_CHANGED);
+    if (!resumingHold) {
+      result = await run(resume, prompt);
       after = await deps.snapshot();
-      if (!changed(before, after)) throw new Stop(`${lab} changed nothing, even after a resume`);
+      if (!changed(before, after)) {
+        deps.log(`${titled(story, info)}: ${step} changed nothing; resuming once`);
+        result = await run(true, NOTHING_CHANGED);
+        after = await deps.snapshot();
+        if (!changed(before, after)) throw new Stop(`${lab} changed nothing, even after a resume`);
+      }
     }
 
     const now = await deps.readStory(story);
@@ -271,6 +348,19 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
       );
     }
     if (step === "create" && !now.storyFile) throw new Stop(`create of ${titled(story, info)} left no story file`);
+
+    // Slice guard: another story's row or file in this step's changes is held for the owner, never committed or added.
+    if (guard) {
+      const touched = outsideTouched(guard.stories, state.sliceRows ?? {}, await deps.sprintRows!(), after.dirty.filter((p) => !before.dirty.includes(p)), state.heldAccepted ?? []);
+      if (touched.length) {
+        state.current = { ...state.current!, held: true };
+        await save();
+        throw new Stop(
+          `HOLD: ${titled(story, info)}, ${step}: ${touched.map((t) => `Story ${t.id} (${t.why})`).join("; ")} outside slice ${guard.id}. Nothing was committed and the story is not added to the batch. ` +
+            `Revert it and resume, or accept that the step commits it: resume with --accept-held ${touched.map((t) => t.id).join(",")}`,
+        );
+      }
+    }
 
     if (step === "dev" && !(result.testsPassed && !result.fixAttempted)) {
       const t = await deps.runCheck("test");
@@ -290,6 +380,7 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     if (made && opts.push) await deps.push();
     (state.done[story] ??= []).push(step);
     state.current = undefined;
+    if (guard) state.sliceRows = await deps.sprintRows!();
     await save();
     deps.log(`STEP ${titled(story, info)}: ${step} done${made ? "" : " (nothing to commit)"}${detail ? ` -- ${detail}` : ""}`);
   };

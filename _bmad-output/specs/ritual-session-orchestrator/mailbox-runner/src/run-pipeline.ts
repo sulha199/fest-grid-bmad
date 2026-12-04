@@ -7,6 +7,10 @@
  *     tsx src/run-pipeline.ts --batch <batch> --stories 11.4,11.7 --cwd <root> --config <preset> \
  *       --decisions decisions/<batch>.md [--resume] [--push] [--test-command "<cmd>"]
  *
+ * With --slice <id> (root-consultant-spec.md, section 2) the stories come from the slice manifest of
+ * epic-11-12-execution-slices.md, and a step that touches a story outside the slice stops with HOLD:
+ * (--accept-held <ids> on the resume lets it commit those rows).
+ *
  * Its own log carries only: QUESTION lines, one STEP line per finished step, STOP: <reason>, DONE.
  * Child output stays in the child logs under <mailbox>/logs/.
  */
@@ -20,7 +24,8 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { deciderPrompt, parseDecisionLine, resolveDecision, type DecideRequest, type Decision } from "./decider.js";
 import { getSkillConfig, setConfigOverride } from "./skill-config.js";
-import { loadSprintStatus, findStatusEntry, findStoryFile } from "./bmad-artifacts.js";
+import { loadSprintStatus, findStatusEntry, findStoryFile, dashKeyToDotted } from "./bmad-artifacts.js";
+import { resolveFromRepo } from "./resolve-slice.js";
 import { logPaths, EXIT_MARKER, isOurProcess, safeLabel } from "./detached.js";
 import { updateFile, writeExtract } from "./decisions-context.js";
 import { ensureMailboxDirs, markResolved, pollForAnswer, writePendingRequest, type MailboxAnswer, type PendingRequest } from "./mailbox.js";
@@ -65,12 +70,24 @@ export function parseArgs(argv: string[]) {
     const i = argv.indexOf(f);
     return i >= 0 ? argv[i + 1] : undefined;
   };
+  /** A flag that guards the run must carry a value: ignoring `--slice` with no value would switch the guard off. */
+  const guardValue = (f: string): string | undefined => {
+    if (!argv.includes(f)) return undefined;
+    const v = get(f);
+    if (!v || v.startsWith("--") || !v.trim()) throw new Error(`${f} needs a value`);
+    return v.trim();
+  };
+  const slice = guardValue("--slice");
+  const acceptHeld = guardValue("--accept-held")?.split(",").map((s) => s.trim()).filter(Boolean);
+  if (argv.includes("--accept-held") && !acceptHeld?.length) throw new Error("--accept-held needs at least one story id");
+  if (acceptHeld && !slice) throw new Error("--accept-held only applies to a run with --slice");
   const batch = get("--batch");
-  const stories = get("--stories")?.split(",").map((s) => s.trim()).filter(Boolean);
+  const stories = get("--stories")?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+  if (argv.includes("--stories") && !stories.length) throw new Error("--stories needs at least one story id");
   const cwd = get("--cwd");
-  if (!batch || !stories?.length || !cwd) {
+  if (!batch || (!stories.length && !slice) || !cwd) {
     throw new Error(
-      "Required: --batch <name> --stories a,b --cwd <repo-root> [--mailbox <dir>] [--config <preset>, default " + DEFAULT_CONFIG + "] [--decisions <file>] " +
+      "Required: --batch <name> (--stories a,b | --slice <id>, which takes the whole slice) --cwd <repo-root> [--accept-held a,b, after a HOLD] [--mailbox <dir>] [--config <preset>, default " + DEFAULT_CONFIG + "] [--decisions <file>] " +
         '[--implementation-artifacts <dir>] [--test-command "<cmd>"] [--check-timeout-ms N] [--resume] [--push] [--merge] [--no-setup]',
     );
   }
@@ -78,6 +95,8 @@ export function parseArgs(argv: string[]) {
   return {
     batch,
     stories,
+    slice,
+    acceptHeld,
     cwd: root,
     mailbox: path.resolve(get("--mailbox") ?? path.join(SRC_DIR, "..", "..", "mailbox")),
     config: get("--config") ?? DEFAULT_CONFIG,
@@ -439,6 +458,10 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
           makeExtract: (story, label) => writeExtract({ source: a.decisions!, mailbox: a.mailbox, label, storyId: story, sourceName: path.relative(a.cwd, a.decisions!).split(path.sep).join("/") }),
         }
       : undefined,
+    sprintRows: async () => {
+      const { devStatus } = await loadSprintStatus(a.artifacts);
+      return Object.fromEntries(Object.entries(devStatus).filter(([k]) => /^\d+-i?\d+[a-z]?\d?-/.test(k)).map(([k, v]) => [dashKeyToDotted(k), v]));
+    },
     loadState: async () => readFile(stateFile, "utf-8").then((t) => JSON.parse(t) as PipelineState, () => undefined),
     saveState: async (s) => {
       await mkdir(path.dirname(stateFile), { recursive: true });
@@ -452,10 +475,22 @@ async function main() {
   const branch = (await git(a.cwd, "rev-parse", "--abbrev-ref", "HEAD")).trim();
   if (/^(master|main)$/.test(branch)) throw new Error(`refusing to run on ${branch}: the pipeline commits after every step; use a claude/<batch> branch`);
   await ensureMailboxDirs(a.mailbox);
-  console.log(`[run-pipeline] batch=${a.batch} branch=${branch} stories=${a.stories.join(",")} resume=${a.resume} push=${a.push}`);
+  // The slice guard (root-consultant-spec.md, section 2): resolved before any child starts; the engine holds the rest.
+  let stories = a.stories;
+  let slice: { id: string; hash: string; stories: string[] } | undefined;
+  if (a.slice) {
+    const res = await resolveFromRepo({ slice: a.slice, runsIn: "cloud", stories: a.stories.length ? a.stories : undefined, cwd: a.cwd });
+    if (!res.ok) throw new Error(`REFUSED: ${res.refusals.join("; ")}`);
+    slice = { id: res.slice.id, hash: res.hash, stories: res.stories };
+    if (!stories.length) stories = res.stories;
+    if (!stories.length) throw new Error(`REFUSED: slice ${res.slice.id} has no story steps for the pipeline`);
+    const skills = res.slice.steps.flatMap((st) => ("skill" in st ? [`${st.skill} (epic ${st.epic})`] : []));
+    if (skills.length) console.log(`NOTE: slice ${res.slice.id} also has steps this pipeline does not run: ${skills.join(", ")}`);
+  }
+  console.log(`[run-pipeline] batch=${a.batch} branch=${branch} stories=${stories.join(",")}${slice ? ` slice=${slice.id} hash=${slice.hash.slice(0, 12)}` : ""} resume=${a.resume} push=${a.push}`);
   const deps = makeDeps(a);
   for (const w of permissionModeWarnings((s) => getSkillConfig(s))) console.log(w);
-  const outcome = await runPipeline({ batch: a.batch, stories: a.stories, resume: a.resume, push: a.push || a.merge }, deps);
+  const outcome = await runPipeline({ batch: a.batch, stories, resume: a.resume, push: a.push || a.merge, slice, acceptHeld: a.acceptHeld }, deps);
   process.exitCode = outcome.ok ? 0 : 1;
   if (!outcome.ok || !a.merge) return;
 
@@ -463,7 +498,7 @@ async function main() {
   const repo = repoFromRemote(await git(a.cwd, "remote", "get-url", "origin"));
   if (!repo) throw new Error("--merge: origin is not a github.com remote");
   await git(a.cwd, "push", "-u", "origin", branch);
-  const titles = await Promise.all(a.stories.map(async (id) => ({ id, title: (await deps.readStory(id)).title })));
+  const titles = await Promise.all(stories.map(async (id) => ({ id, title: (await deps.readStory(id)).title })));
   const result = await mergeStep(
     {
       repo, branch, base: "master", batch: a.batch, stories: titles, finished: outcome.finished,

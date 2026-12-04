@@ -47,6 +47,20 @@ describe("parsers", () => {
     assert.deepEqual([a.stories, a.resume, a.push, a.merge], [["1.1", "1.2"], true, true, false]);
     assert.equal(parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--merge"]).merge, true);
   });
+  it("--slice takes the place of --stories, and a guard flag without a value is refused, not ignored", () => {
+    const a = parseArgs(["--batch", "x", "--slice", "C5", "--cwd", "/r", "--accept-held", "9.9, 9.8"]);
+    assert.deepEqual([a.slice, a.stories, a.acceptHeld], ["C5", [], ["9.9", "9.8"]]);
+    for (const bad of [
+      ["--slice"],
+      ["--slice", "--resume"],
+      ["--slice", " "],
+      ["--slice", "C5", "--accept-held"],
+      ["--slice", "C5", "--accept-held", "--resume"],
+      ["--accept-held", "9.9", "--stories", "1.1"], // no slice: nothing to accept into
+      ["--slice", "C5", "--stories"],
+      ["--slice", "C5", "--stories", ""],
+    ]) assert.throws(() => parseArgs(["--batch", "x", "--cwd", "/r", ...bad]), /needs|only applies|Required/, bad.join(" "));
+  });
 });
 
 describe("the default preset and the auto-mode warning", () => {
@@ -99,6 +113,17 @@ describe("real git and sprint-status deps", () => {
     try {
       assert.deepEqual(await r.deps.readStory("1.1"), { status: "ready-for-dev", storyFile: "1-1-first-thing.md", title: "First thing" });
       assert.equal((await r.deps.readStory("9.9")).status, undefined);
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("sprintRows lists story rows by dotted id and leaves epic rows out", async () => {
+    const r = await repo();
+    try {
+      const f = path.join(r.root, "_bmad-output", "implementation-artifacts", "sprint-status.yaml");
+      await writeFile(f, "development_status:\n  epic-1: in-progress\n  1-1-first-thing: review\n  3-6h-other: backlog\n  0-i7a-x: done\n  epic-1-retrospective: optional\n", "utf-8");
+      assert.deepEqual(await r.deps.sprintRows!(), { "1.1": "review", "3.6h": "backlog", "0.i7a": "done" });
     } finally {
       await r.done();
     }

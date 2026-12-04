@@ -337,7 +337,7 @@ function parseArgs(argv: string[]): Args {
   };
 }
 
-async function loadStatusOf(a: Args): Promise<(story: string) => string | undefined> {
+async function loadStatusOf(a: Pick<Args, "cwd" | "sprintStatusFile" | "sprintStatusRef">): Promise<(story: string) => string | undefined> {
   const raw = a.sprintStatusFile
     ? await readFile(path.resolve(a.cwd, a.sprintStatusFile), "utf-8")
     : (await execFileP("git", ["-C", a.cwd, "show", `${a.sprintStatusRef}:${SPRINT_STATUS}`], { maxBuffer: 16 * 1024 * 1024 })).stdout;
@@ -346,8 +346,15 @@ async function loadStatusOf(a: Args): Promise<(story: string) => string | undefi
   return statusOfFrom(doc.development_status);
 }
 
-async function main() {
-  const a = parseArgs(process.argv.slice(2));
+export interface RepoRequest extends Pick<ResolveRequest, "slice" | "runsIn" | "stories" | "storedHash"> {
+  cwd: string;
+  manifestFile?: string;
+  sprintStatusFile?: string;
+  sprintStatusRef?: string;
+}
+
+/** resolveSlice over the registry file and sprint-status.yaml of a checkout; what both the CLI and run-pipeline.ts call. */
+export async function resolveFromRepo(a: RepoRequest): Promise<Resolution> {
   const manifest = parseManifest(await readFile(path.resolve(a.cwd, a.manifestFile ?? DEFAULT_MANIFEST), "utf-8"));
 
   // The status is read only when a needed slice has stories to check.
@@ -357,19 +364,26 @@ async function main() {
   let statusError: string | undefined;
   if (needsCheck) {
     try {
-      statusOf = await loadStatusOf(a);
+      statusOf = await loadStatusOf({ cwd: a.cwd, sprintStatusFile: a.sprintStatusFile, sprintStatusRef: a.sprintStatusRef ?? "origin/master" });
     } catch (e) {
       // git puts the reason ("fatal: invalid object name ...") on stderr; the message of the failed command only repeats the command line.
       const stderr = String((e as { stderr?: unknown }).stderr ?? "").trim().split("\n")[0];
-      statusError = `cannot read sprint-status.yaml (${a.sprintStatusFile ?? `${a.sprintStatusRef}:${SPRINT_STATUS}`}): ${stderr || (e as Error).message.split("\n")[0]}`;
+      statusError = `cannot read sprint-status.yaml (${a.sprintStatusFile ?? `${a.sprintStatusRef ?? "origin/master"}:${SPRINT_STATUS}`}): ${stderr || (e as Error).message.split("\n")[0]}`;
     }
   }
 
   const res = resolveSlice(manifest, { slice: a.slice, runsIn: a.runsIn, stories: a.stories, storedHash: a.storedHash, statusOf });
+  if (!res.ok && statusError) {
+    return { ok: false, refusals: [...res.refusals.filter((x) => !x.includes("no sprint-status was given")), statusError] };
+  }
+  return res;
+}
+
+async function main() {
+  const a = parseArgs(process.argv.slice(2));
+  const res = await resolveFromRepo(a);
   if (!res.ok) {
-    for (const r of statusError ? [...res.refusals.filter((x) => !x.includes("no sprint-status was given")), statusError] : res.refusals) {
-      console.error(`REFUSED: ${r}`);
-    }
+    for (const r of res.refusals) console.error(`REFUSED: ${r}`);
     process.exit(1);
   }
   if (a.json) {
