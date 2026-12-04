@@ -62,7 +62,7 @@ slices:
 - `where: local` while the root runs in the cloud;
 - a slice named in `needs` is not merged: every story of that slice is `done` in `sprint-status.yaml` on `origin/master` (proposed check);
 - `--stories` is given and contains an id outside the slice's `steps`;
-- the manifest on the batch branch differs from the hash stored in the pipeline state (scope changed mid-run).
+- the slice's own entry in the manifest differs from the hash stored in the pipeline state (scope changed mid-run; an edit to another slice does not count).
 
 ### Holds during the run (escalated to the owner, never auto-added)
 
@@ -183,8 +183,8 @@ handshake of the spike records the first two; the third is tested by compacting 
 
 ## 7. Build order
 
-1. `resolve-slice.ts` with the refusals of section 2 and tests (fake manifest, no model).
-2. The manifest block in `epic-11-12-execution-slices.md`.
+1. `resolve-slice.ts` with the refusals of section 2 and tests (fake manifest, no model). **Built 2026-12-04** (`resolve-slice.test.ts`; it also fails when the table and the manifest of the real registry disagree).
+2. The manifest block in `epic-11-12-execution-slices.md`. **Built 2026-12-04.**
 3. `local-session-consult-prompt.md` and the request templates; test the popup by hand with the local session.
 4. Skill `ritual-root` (under 60 lines): slice id, title, start, wait, relay, report. `ritual-pipeline` stays for the pipeline run itself.
 5. Ledger append and the end-of-slice review step in `run-pipeline.ts`; then the `followup` and `side-fix` steps of section 11, tested against a fake dispatch.
