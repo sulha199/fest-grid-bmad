@@ -8,7 +8,7 @@ baseline_commit: b9b77c7f30c38a07ba1121ffbd2db57333d2769d
 
 - Epic: 12
 - Story ID: 12.4
-- Status: review (part C built 2026-12-04 for the pipeline's code review; parts A and B are merged. Gate decision of part C: `done` after the code review of part C has passed, in this file and in `sprint-status.yaml`; never `done` before)
+- Status: done (parts A and B are merged; part C was built and reviewed on 2026-12-04 and closes the story, as decided at the part C gate by the owner; the later optional schema removal of `EventLinkDescriptor.url` is a separate API-only change)
 - Parts: **A** (API, additive: this batch `p-12-4`), **B** (web) and **C** (API follow-up), each its own pull request. **This story file covers all three so the plan is in one place; only part A is built in batch `p-12-4`.** Story 12.4 is NOT marked `done` here or in `sprint-status.yaml` by part A; it stays `in-progress` until B and C are merged (owner, 2026-12-02; `epic-11-12-execution-slices.md`, slice C5).
 
 <!-- Created 2026-12-02 by bmad-create-story in the orchestrated batch p-12-4 (one story, part A only). Decisions from the batch file `mailbox/context/12.4_bmad-create-story.md` (tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-4.md`) are applied. The design questions were put to the owner's local session and the answers relayed (section "Owner decisions at creation"); a relayed answer is never a gate approval. The Pre-Coding Approval Gate below was put to the owner and approved for part A through the owner's local session, the route the decisions file names; the decider never approves it. Nothing in this story merges, touches production, AWS, a secret value or Gemini. -->
