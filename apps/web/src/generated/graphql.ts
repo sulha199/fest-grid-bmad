@@ -431,7 +431,7 @@ export type EventLinkDescriptor = {
   host?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   label?: Maybe<Scalars['String']['output']>;
-  url: Scalars['String']['output'];
+  url?: Maybe<Scalars['String']['output']>;
 };
 
 export type EventLinkInput = {
