@@ -61,7 +61,7 @@ describe('resolveOutboundLinkViaApi (Story 12.4 part B, P2 and P3)', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('gives up after the timeout (5 s by default) with the reason timeout', async () => {
+  it('gives up after the timeout (15 s by default) with the reason timeout', async () => {
     vi.useFakeTimers();
     const fetchImpl = vi.fn<typeof fetch>(
       (_url, init) =>
@@ -70,7 +70,7 @@ describe('resolveOutboundLinkViaApi (Story 12.4 part B, P2 and P3)', () => {
         })
     );
     const pending = resolveOutboundLinkViaApi('el_a', { fetchImpl, backendUrl: BACKEND });
-    await vi.advanceTimersByTimeAsync(4999);
+    await vi.advanceTimersByTimeAsync(14999);
     let settled = false;
     void pending.then(() => {
       settled = true;
