@@ -63,6 +63,8 @@ slices:
 - a slice named in `needs` is not merged: every story of that slice is `done` in `sprint-status.yaml` on `origin/master` (proposed check);
 - `--stories` is given and contains an id outside the slice's `steps`;
 - the slice's own entry in the manifest differs from the hash stored in the pipeline state (scope changed mid-run; an edit to another slice does not count).
+- an argument the command does not know, a flag without a value, or an empty `--stories` (found by the independent review of 2026-12-04: a flag that is ignored switches a guard off). Leaving `--stories` out takes the whole slice.
+- a key the manifest does not know (a typo such as `need:` would drop a dependency).
 
 ### Holds during the run (escalated to the owner, never auto-added)
 

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import YAML from "yaml";
 import {
   ManifestError,
   outsideSlice,
@@ -77,6 +80,24 @@ describe("parseManifest", () => {
     bad(`slices:\n  C1:\n    where: cloud\n    needs: C2\n    steps:\n      - { story: "1.1" }`, /"needs" must be a list/);
   });
 
+  it("refuses a key it does not know, so a typo cannot drop a dependency", () => {
+    bad(`slices:\n  C2:\n    where: cloud\n    need: [C1]\n    steps:\n      - { story: "2.1" }`, /slice C2: unknown key "need" \(allowed: where, needs, steps, note\)/);
+    bad(`slices:\n  C2:\n    where: cloud\n    NEEDS: [C1]\n    steps:\n      - { story: "2.1" }`, /unknown key "NEEDS"/);
+    bad(`slices:\n  C2:\n    where: cloud\n    steps:\n      - { story: "2.1", part: [A] }`, /unknown key "part" \(allowed: story, parts\)/);
+    bad(`slices:\n  C2:\n    where: cloud\n    steps:\n      - { skill: bmad-dev-story, epics: 2 }`, /unknown key "epics" \(allowed: skill, epic\)/);
+    assert.throws(() => parseManifest(doc(`${GOOD}\nextra: 1`)), (e: unknown) => e instanceof ManifestError && /the manifest: unknown key "extra"/.test(e.message));
+  });
+
+  it("refuses a note that is not a string and an epic that is not one value", () => {
+    bad(`slices:\n  C2:\n    where: cloud\n    note: [a]\n    steps:\n      - { story: "2.1" }`, /"note" must be a string/);
+    bad(`slices:\n  C2:\n    where: cloud\n    steps:\n      - { skill: bmad-dev-story, epic: [1, 2] }`, /"epic" must be a single number or string/);
+  });
+
+  it("takes a marker line with a comment after it, as the spec example has", () => {
+    assert.equal(parseManifest(doc(GOOD, "# slice-manifest (read by resolve-slice.ts)")).size, 4);
+    assert.throws(() => parseManifest(doc(GOOD, "# slice-manifest-draft")), /no yaml block starting with/);
+  });
+
   it("refuses a need that is unknown or is the slice itself", () => {
     bad(`slices:\n  C1:\n    where: cloud\n    needs: [C9]\n    steps:\n      - { story: "1.1" }`, /"C9", which is not a slice/);
     bad(`slices:\n  C1:\n    where: cloud\n    needs: [C1]\n    steps:\n      - { story: "1.1" }`, /needs itself/);
@@ -113,6 +134,11 @@ describe("sliceHash", () => {
     assert.notEqual(sliceHash(edited.get("C1")!), a);
     const otherEdited = parseManifest(doc(GOOD.replace(`- { story: "12.5" }`, `- { story: "12.6" }`)));
     assert.equal(sliceHash(otherEdited.get("C1")!), a);
+  });
+
+  it("leaves the note out on purpose, and carries a version", () => {
+    const withNote = parseManifest(doc(GOOD.replace("  C1:\n    where: cloud", "  C1:\n    note: a precondition\n    where: cloud")));
+    assert.equal(sliceHash(withNote.get("C1")!), sliceHash(manifest().get("C1")!));
   });
 
   it("does not depend on the order of needs, and does depend on the order of steps", () => {
@@ -232,8 +258,13 @@ describe("the real registry", () => {
       assert.ok(slice, `slice ${id} is in the table but not in the manifest`);
       assert.equal(slice.where, where, `slice ${id}: where`);
       assert.deepEqual(storyIds(slice), storiesCell.match(/\b\d+\.[0-9a-z]+\b/g) ?? [], `slice ${id}: stories and their order`);
-      // The manifest may list more than the table's prose says (L5 names "all other Epic 12 stories"), never less.
-      for (const need of needsCell.match(/\b[CL]\d\b/g) ?? []) assert.ok(slice.needs.includes(need), `slice ${id}: the table needs ${need}`);
+      const tableNeeds = needsCell.match(/\b[CL]\d\b/g) ?? [];
+      if (id === "L5") {
+        // The one slice whose table cell is prose ("all other Epic 12 stories, L2, memory gate"): the manifest lists the slices that cover them.
+        for (const need of tableNeeds) assert.ok(slice.needs.includes(need), `slice ${id}: the table needs ${need}`);
+      } else {
+        assert.deepEqual([...slice.needs].sort(), [...tableNeeds].sort(), `slice ${id}: needs`);
+      }
     }
     assert.deepEqual([...m.keys()].sort(), rows.map((r) => r[1]).sort(), "the manifest has a slice the table does not, or the reverse");
   });
@@ -245,5 +276,91 @@ describe("the real registry", () => {
     if (ok.ok) assert.deepEqual(ok.stories, ["12.1", "12.3", "12.4"]);
     assert.ok(!resolveSlice(m, { slice: "L2", runsIn: "cloud", statusOf: () => "done" }).ok);
     assert.ok(!resolveSlice(m, { slice: "C5", runsIn: "cloud", stories: ["12.5"] }).ok);
+  });
+});
+
+describe("the real registry against sprint-status.yaml", () => {
+  const registry = fileURLToPath(new URL("../../../../planning-artifacts/epic-11-12-execution-slices.md", import.meta.url));
+  const sprint = fileURLToPath(new URL("../../../../implementation-artifacts/sprint-status.yaml", import.meta.url));
+
+  it("has exactly one sprint-status row for every story of the manifest, so a typo in an id shows up here and not in a run", async () => {
+    const m = parseManifest(await readFile(registry, "utf-8"));
+    const keys = Object.keys((YAML.parse(await readFile(sprint, "utf-8")) as { development_status: Record<string, string> }).development_status);
+    for (const slice of m.values()) {
+      for (const story of storyIds(slice)) {
+        const prefix = `${story.replace(/\./g, "-")}-`;
+        assert.equal(keys.filter((k) => k.startsWith(prefix)).length, 1, `story ${story} of slice ${slice.id}: rows in sprint-status.yaml`);
+      }
+    }
+  });
+});
+
+describe("the command line", () => {
+  const run = promisify(execFile);
+  const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
+  const tsx = here("../node_modules/tsx/dist/cli.mjs");
+  const script = here("./resolve-slice.ts");
+  const root = here("../../../../../");
+
+  /** Runs the real command; never throws, so a refusal can be asserted on. */
+  async function cli(...args: string[]): Promise<{ code: number; out: string; err: string }> {
+    try {
+      const r = await run(process.execPath, [tsx, script, "--cwd", root, ...args], { timeout: 30_000 });
+      return { code: 0, out: r.stdout, err: r.stderr };
+    } catch (e) {
+      const x = e as { code?: number; stdout?: string; stderr?: string };
+      return { code: typeof x.code === "number" ? x.code : -1, out: x.stdout ?? "", err: x.stderr ?? "" };
+    }
+  }
+
+  it("prints the slice's stories one per line, or on one line with --csv, and nothing else on stdout", async () => {
+    const lines = await cli("--slice", "C5");
+    assert.deepEqual([lines.code, lines.out], [0, "12.1\n12.3\n12.4\n"]);
+    const csv = await cli("--slice", "C5", "--csv");
+    assert.deepEqual([csv.code, csv.out], [0, "12.1,12.3,12.4\n"]);
+    const some = await cli("--slice", "C5", "--stories", "12.3, 12.1");
+    assert.equal(some.code, 0);
+  });
+
+  it("does not let a malformed flag switch a guard off", async () => {
+    const cases: string[][] = [
+      ["--slice", "C5", "--stories=12.5"],
+      ["--slice", "C5", "--stories"],
+      ["--slice", "C5", "--stories", ""],
+      ["--slice", "C5", "--stories", " "],
+      ["--slice", "C5", "--stories", ",,"],
+      ["--slice", "C5", "--stored-hash"],
+      ["--slice", "C5", "--stored-hash", ""],
+      ["--slice", "C5", "--stored-hash=deadbeef"],
+      ["--slice", "C5", "--story", "12.5"],
+      ["--slice", "C5", "--runs-in=local"],
+      ["--slice", "C5", "--runs-in", "moon"],
+      ["--slice", "C5", "extra"],
+      ["--slice", "C5", "--json", "--csv"],
+      ["--stories", "12.1"],
+      [],
+    ];
+    for (const args of cases) {
+      const r = await cli(...args);
+      assert.equal(r.code, 1, `args [${args.join(" ")}] should be refused, got exit ${r.code}: ${r.out}${r.err}`);
+      assert.equal(r.out, "", `args [${args.join(" ")}] printed on stdout`);
+      assert.match(r.err, /^REFUSED: /m, `args [${args.join(" ")}]`);
+    }
+  });
+
+  it("refuses a story outside the slice and a local slice, with nothing on stdout", async () => {
+    const outside = await cli("--slice", "C5", "--stories", "12.1,12.5");
+    assert.equal(outside.code, 1);
+    assert.equal(outside.out, "");
+    assert.match(outside.err, /stories 12\.5 are outside slice C5/);
+    const local = await cli("--slice", "L2", "--sprint-status-file", "_bmad-output/implementation-artifacts/sprint-status.yaml");
+    assert.equal(local.code, 1);
+    assert.match(local.err, /runs in local, and this root runs in cloud/);
+  });
+
+  it("says why git could not read the status, not only which command failed", async () => {
+    const r = await cli("--slice", "C6", "--sprint-status-ref", "origin/nope");
+    assert.equal(r.code, 1);
+    assert.match(r.err, /cannot read sprint-status\.yaml \(origin\/nope:.*\): (fatal|error)/i);
   });
 });
