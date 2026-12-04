@@ -506,8 +506,10 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
       {links && links.length > 0 && (
         <section className="flex flex-col gap-2">
           {links.map((link, index) => {
-            const label = link.label || null;
-            const host = link.host || null;
+            const label = link.label?.trim() || null;
+            const host = link.host?.trim() || null;
+            // The host is shown once: next to a label that differs from it, or as the text itself.
+            const showHostBesideLabel = label !== null && host !== null && label.toLowerCase() !== host.toLowerCase();
             return (
               <a
                 // The index stays in the key: two identical stored URLs derive the same id.
@@ -520,7 +522,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                 <LinkIcon className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
                   {label ?? host ?? labels.linkFallbackLabel ?? 'Event link'}
-                  {label && host && (
+                  {showHostBesideLabel && (
                     <>
                       {' '}
                       <span className="ml-1 text-xs opacity-80">{host}</span>

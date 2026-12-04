@@ -88,7 +88,7 @@ describe('GET /go/[id]', () => {
     expect(response.status).toBe(503);
     expect(await response.text()).toBe(PAGE_HTML);
     expectNoStoreNoindex(response);
-    expect(apiCalls.length).toBeLessThanOrEqual(1);
+    expect(apiCalls).toHaveLength(1);
     expect(console.error).toHaveBeenCalledWith('go_resolve_failed', { reason: expect.any(String) });
     // The log line never carries the id.
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(EVENT_LINK_ID);
@@ -110,7 +110,7 @@ describe('GET /go/[id]', () => {
   it.each(['not-a-real-id', 'https://example.test/x', '123e4567-e89b-42d3-a456-426614174000', 'EL_123e4567-e89b-42d3-a456-426614174000_AAAAAAAAAAAAAAAAAAAAAA', ''])(
     'a malformed id (%j) answers 404 and the API is not called',
     async (id) => {
-      const response = await get(id || 'x');
+      const response = await get(id);
       expect(response.status).toBe(404);
       expect(await response.text()).toBe(PAGE_HTML);
       expectNoStoreNoindex(response);
@@ -146,7 +146,9 @@ describe('GET /go/[id]', () => {
     expectNoStoreNoindex(response);
   });
 
-  it('exports only GET (other methods answer 405) and is dynamic', async () => {
+  // Proves only the exports: Next answers 405 for POST, PUT, PATCH and DELETE when no handler is exported. It also derives HEAD from GET, so a
+  // HEAD request runs the same resolution (harmless: the answer is the same 302 or page); that part is Next's behaviour and is not tested here.
+  it('exports only GET (no handler for the other methods) and is dynamic', async () => {
     const handlers = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].filter((m) => m in route);
     expect(handlers).toEqual(['GET']);
     expect(route.dynamic).toBe('force-dynamic');

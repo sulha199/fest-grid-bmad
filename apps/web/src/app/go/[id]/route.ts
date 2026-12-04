@@ -9,7 +9,8 @@ import { resolveGoLocale } from '@/features/go/resolve-go-locale';
  * only an opaque public id (`ro_...` or `el_...`), never a URL. It asks the public API field `resolveOutboundLink` server to server and answers
  * 302 with the destination, 404 with the first-party "link no longer available" page when the API says UNAVAILABLE (or the id is not of an
  * id form, without calling the API), or 503 with the same page when the call fails (network, 5 s timeout, non-2xx, GraphQL errors, bad shape).
- * No retry. Every answer carries `Cache-Control: no-store` and `X-Robots-Tag: noindex`. Only `GET` is exported, so other methods answer 405.
+ * No retry. Every answer carries `Cache-Control: no-store` and `X-Robots-Tag: noindex`. Only `GET` is exported, so POST, PUT, PATCH and DELETE
+ * answer 405 (Next derives HEAD from GET, so a HEAD request resolves the same way).
  * The visitor IP and the proxy secret do not reach the API before Story 0.57; nothing here forwards a cookie or an authorization header.
  */
 export const dynamic = 'force-dynamic';

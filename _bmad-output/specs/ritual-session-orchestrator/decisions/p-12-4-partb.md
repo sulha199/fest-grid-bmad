@@ -48,3 +48,23 @@ here without asking, and asks about everything else.
 - (a) Gate point 2 accepted: the whole correction form is disabled while the gated read is pending; closing the dialog stays possible; on a failed read the other fields are enabled and links stay unchanged.
 - (b) Approved for the plan as written plus these conditions, which the story file lists in "Conditions of the gate": (1) a real-browser check of the unavailable page, V6b (Playwright against `next start` with a stub API; no hydration or client router error, the text stays, no self-navigation; if it fails, stop and report, do not switch to another page mechanism alone); (2) self-fetch hardening (no redirects followed; the body used only for status 200 with `Content-Type: text/html`; otherwise the minimal fallback; tests for a redirect answer and a non-HTML answer); (3) seed once per dialog opening (the first successful read seeds the raw links; a later refetch, successful or failed, and an event refetch while the dialog is open must not remount the form, overwrite typed edits, disable the links field or drop `links` from the submit; the reset effect on `[isOpen, event]` must not wipe the seed; tests for each).
 
+
+### Backlog ID for the dead `apps/web/middleware.ts`, 2026-12-04 (owner's local session, at the owner's request; relayed)
+
+- The dead file `apps/web/middleware.ts` (plan point 6, deferred item) has the backlog ID **BUG-261204-h1g** ("Widget frame-ancestors never active: the middleware sits in a file Next does not load"). The row and its note exist only as uncommitted files in the owner's local checkout, not on `master` or any pushed branch yet.
+- Where the records of this batch mention the dead file (the deferred item in `deferred-work.md`, the story file, the pull request body and the final report), point to BUG-261204-h1g. **Do not create that row or its note**, and do not open a second backlog row for the same file (a duplicate when the local row is committed). If the `deferred-work.md` section needs its own backlog row for the other items (backlog check 14), keep the dead middleware out of that row's title and note.
+- No change to part B scope: the dead file stays untouched. For the report to the owner (read-only production requests on 2026-12-04, from the local session): the widget page sends no `frame-ancestors` and no `X-Frame-Options`; the old file should not be moved as it is, because it reads `NEXT_PUBLIC_GRAPHQL_ENDPOINT`, which nothing else in the repo declares, so its likely result is `frame-ancestors 'none'` on every embed.
+
+### Relayed answer 2026-12-04 (delegate: decider)
+
+- Question: Story 12.4 part B code review: the /go/[id] route fetches the first-party unavailable page from request.nextUrl.origin (as the approved plan says). On a self-hosted next start, a spoofed Host header could make the server fetch that path from another host and return its 200 text/html body to the caller. Vercel routes by host, so the risk there is small. What should the route do?
+- Answer: Keep as built (Recommended)
+- Source: _bmad-output/specs/ritual-session-orchestrator/decisions/p-12-4-partb.md#Gate of part B, 2026-12-04 (owner, chosen in a popup of the owner's local session; relayed)
+- Request: 8c9b1de6-5895-4e8e-b85b-3117646f150d
+
+### Relayed answer 2026-12-04 (delegate: decider)
+
+- Question: Story 12.4 part B code review: 6 patch findings are written to the story file (extraction drops seeded links, event id change not re-seeded, link row duplicate host and blank label, weak route tests, missing per-route rendered-page tests, overstated records). How should they be handled?
+- Answer: Apply every patch (Recommended)
+- Source: _bmad-output/specs/ritual-session-orchestrator/decisions/p-12-4-partb.md#Gate of part B, 2026-12-04 (owner, chosen in a popup of the owner's local session; relayed)
+- Request: d5844165-2b14-4836-8a88-382c4d16f7b7

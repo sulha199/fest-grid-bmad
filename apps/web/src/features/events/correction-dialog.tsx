@@ -127,7 +127,8 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
       // Raw URLs are not kept after the dialog closes, and the next opening must not start from the last opening's answer.
       queryClient.removeQueries({ queryKey: ["getEventLinksForCorrection"] });
     }
-  }, [isOpen, queryClient]);
+    // `event.id` (not `event`): a different event re-seeds, a refetch of the same event never resets typed edits or the seed.
+  }, [isOpen, event.id, queryClient]);
 
   useEffect(() => {
     // Only a settled read counts: right after a remount the cache can still hold the previous mount's answer while a fresh read is in flight.
@@ -147,7 +148,8 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
       ...data,
       // An extraction may carry links; they replace the stored ones only when the stored links were read (otherwise the form does not know
       // what it would replace, and `links` is never sent anyway).
-      links: linksPhase === "ready" ? data.links : undefined,
+      // An extraction without links keeps the seeded stored links (otherwise the form shows none and a link added later replaces all of them).
+      links: linksPhase === "ready" ? (data.links ?? prev.links) : undefined,
       schedules: [
         {
           ...data.schedules[0],

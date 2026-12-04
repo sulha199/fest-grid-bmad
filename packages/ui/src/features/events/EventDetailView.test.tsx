@@ -948,6 +948,27 @@ describe('EventDetailView', () => {
       expect(link.textContent?.match(/rsvp\.example\.test/g)).toHaveLength(1);
     });
 
+    it('review patch: shows the host once when the label equals the host (any case)', () => {
+      render(<EventDetailView {...minimalProps} links={[{ id: 'el_same', label: 'Tickets.Example.Test', host: 'tickets.example.test' }]} />);
+      const link = goLinks()[0];
+      expect(link.textContent?.match(/tickets\.example\.test/gi)).toHaveLength(1);
+    });
+
+    it('review patch: a whitespace-only label falls back to the host, and a whitespace-only host to the generic text', () => {
+      render(
+        <EventDetailView
+          {...minimalProps}
+          links={[
+            { id: 'el_ws1', label: '   ', host: 'rsvp.example.test' },
+            { id: 'el_ws2', label: ' ', host: '  ' },
+          ]}
+        />
+      );
+      const [first, second] = goLinks();
+      expect(first.textContent?.match(/rsvp\.example\.test/g)).toHaveLength(1);
+      expect(second).toHaveTextContent('Event link');
+    });
+
     it('shows a generic text, never empty and never a URL, when label and host are both null', () => {
       render(<EventDetailView {...minimalProps} links={[{ id: 'el_three', label: null, host: null }]} />);
       const link = goLinks()[0];

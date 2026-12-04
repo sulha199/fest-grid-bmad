@@ -618,6 +618,53 @@ describe("CorrectionDialog", () => {
       expect(capturedMutationVariables.proposedData.links).toBeUndefined();
     });
 
+    it("review patch: with the links read, an AI extraction that carries no links keeps the seeded stored links in the form and the submit", async () => {
+      linksReadAnswer = {
+        kind: "ok",
+        links: [
+          { url: "https://seed.example.test/a", label: "A" },
+          { url: "https://seed.example.test/b", label: "B" },
+        ],
+      };
+      server.use(
+        api.mutation("extractEventDataFromUrl", () =>
+          HttpResponse.json({ data: { extractEventDataFromUrl: { jobId: "job-links-2", data: null, errorCode: null, errorMessage: null } } })
+        ),
+        api.query("extractionJob", () =>
+          HttpResponse.json({
+            data: {
+              extractionJob: {
+                status: "SUCCEEDED",
+                errorCode: null,
+                errorMessage: null,
+                data: {
+                  eventName: "Extracted Event Name",
+                  types: ["CONCERT"],
+                  categories: ["MUSIC"],
+                  location: "Extracted Location",
+                  schedules: [{ isMainSchedule: true, eventStartDate: "2026-11-20" }],
+                },
+              },
+            },
+          })
+        )
+      );
+      renderComponent();
+      await waitForFormReady();
+      await waitFor(() => expect(document.getElementById("links-url-1")).not.toBeNull());
+
+      fireEvent.click(await screen.findByRole("button", { name: "AiAssistedCorrection.triggerButtonLabel" }));
+      fireEvent.change(await screen.findByLabelText("AiAssistedCorrection.urlInputLabel"), { target: { value: "https://instagram.com/p/123" } });
+      fireEvent.click(screen.getByRole("button", { name: "AiAssistedCorrection.extractButtonLabel" }));
+      await waitFor(() => expect(document.getElementById("eventName")).toHaveValue("Extracted Event Name"));
+
+      expect(document.getElementById("links-url-0")).toHaveValue("https://seed.example.test/a");
+      expect(document.getElementById("links-url-1")).toHaveValue("https://seed.example.test/b");
+      submitForm();
+      await waitFor(() => expect(handleClose).toHaveBeenCalled());
+      expect(capturedMutationVariables.proposedData.links).toHaveLength(2);
+    });
+
     describe("seed once per dialog opening (gate condition 3)", () => {
       const seedTwoLinks = () => {
         linksReadAnswer = {
@@ -699,6 +746,25 @@ describe("CorrectionDialog", () => {
         submitForm();
         await waitFor(() => expect(handleClose).toHaveBeenCalled());
         expect(capturedMutationVariables.proposedData.links).toHaveLength(2);
+      });
+
+      it("review patch: a different event (new id) while the dialog stays open starts a new opening and is seeded from its own read", async () => {
+        seedTwoLinks();
+        const view = renderComponent();
+        await waitForFormReady();
+        await waitFor(() => expect(document.getElementById("links-url-1")).not.toBeNull());
+        fireEvent.change(document.getElementById("eventName") as HTMLInputElement, { target: { value: "Typed name" } });
+
+        linksReadAnswer = { kind: "ok", links: [{ url: "https://other.example.test/z", label: "Z" }] };
+        view.rerender(
+          <QueryClientProvider client={queryClient}>
+            <CorrectionDialog isOpen={true} onClose={handleClose} event={{ ...mockEvent, id: "evt_2", eventName: "Other event" } as any} />
+          </QueryClientProvider>
+        );
+
+        await waitFor(() => expect(document.getElementById("eventName")).toHaveValue("Other event"));
+        await waitFor(() => expect(document.getElementById("links-url-0")).toHaveValue("https://other.example.test/z"));
+        expect(document.getElementById("links-url-1")).toBeNull();
       });
 
       it("a read that failed stays failed: a later successful refetch does not unlock the links or remount the form", async () => {
