@@ -5123,6 +5123,8 @@ export const resolvers: Resolvers = {
     },
     label: (parent) => toSafeRegistrationLabel(parent.label),
     host: (parent) => getDestinationHost(parent.url) || null,
+    // Part C (AC 13): the stored destination stays in the parent only so `id` and `host` can be derived; the public read never returns it.
+    url: () => null,
   },
   Event: {
     links: (parent) =>
