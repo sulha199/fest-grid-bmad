@@ -20,7 +20,11 @@ export interface ResolveOutboundLinkOptions {
   timeoutMs?: number;
 }
 
-export const GO_API_TIMEOUT_MS = 5000;
+/**
+ * 15 s (5 s until 2026-12-04, B-AC3 amendment): slow API requests in production made valid links answer 503. A change here must stay, together
+ * with `SELF_FETCH_TIMEOUT_MS`, inside the route's `maxDuration`.
+ */
+export const GO_API_TIMEOUT_MS = 15000;
 const DEFAULT_BACKEND_URL = 'http://localhost:4001/graphql';
 
 function isHttpsUrl(value: unknown): value is string {

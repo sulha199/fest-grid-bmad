@@ -3,6 +3,8 @@ import { http, HttpResponse, delay } from 'msw';
 import { setupServer } from 'msw/node';
 import { NextRequest } from 'next/server';
 import * as route from './route';
+import { SELF_FETCH_TIMEOUT_MS } from '@/features/go/go-response';
+import { GO_API_TIMEOUT_MS } from '@/features/go/resolve-outbound-link';
 
 // Story 12.4 part B (B-AC3): the `/go/[id]` route handler against a stub API and a stub page, both through msw.
 const BACKEND = 'https://api.example.test/graphql';
@@ -94,14 +96,14 @@ describe('GET /go/[id]', () => {
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(EVENT_LINK_ID);
   });
 
-  it('a timeout of 5 s answers 503', async () => {
+  it('a timeout of 15 s answers 503', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     apiAnswer = async () => {
       await delay('infinite');
       return HttpResponse.json({});
     };
     const pending = get(EVENT_LINK_ID);
-    await vi.advanceTimersByTimeAsync(5001);
+    await vi.advanceTimersByTimeAsync(15001);
     const response = await pending;
     expect(response.status).toBe(503);
     expectNoStoreNoindex(response);
@@ -152,5 +154,10 @@ describe('GET /go/[id]', () => {
     const handlers = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].filter((m) => m in route);
     expect(handlers).toEqual(['GET']);
     expect(route.dynamic).toBe('force-dynamic');
+  });
+
+  it('allows itself more time than the API timeout plus the page self-fetch', () => {
+    expect(route.maxDuration).toBe(30);
+    expect(route.maxDuration * 1000).toBeGreaterThan(GO_API_TIMEOUT_MS + SELF_FETCH_TIMEOUT_MS);
   });
 });
