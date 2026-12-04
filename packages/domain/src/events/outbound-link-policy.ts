@@ -28,10 +28,15 @@ export function isHostBlocked(host: string, blockedHosts: readonly string[]): bo
   return blockedHosts.some((entry) => isHostOrSubdomain(comparable, entry.toLowerCase()));
 }
 
+/** What a blocklist entry may contain (owner's local session, 2026-12-03): lower-case letters, digits, dot, hyphen and underscore. */
+const BLOCKED_HOST_CHARACTERS = /^[a-z0-9._-]+$/;
+
 /**
  * Turns what a moderator typed (a bare host or a full http(s) URL) into a blocklist entry: lower case, without `www.`, port, path or a
  * trailing dot. `null` for an empty value, userinfo, a value with no dot or a single label, a scheme other than http or https, or anything
- * that does not parse. IP literals are accepted as hosts (blocking one is legitimate).
+ * that does not parse. IP literals are accepted as hosts (blocking one is legitimate). Only `[a-z0-9._-]` hosts are entries, so a wildcard
+ * such as `*.example.test` is refused (an entry already covers its subdomains); there is no rule about the position of a hyphen in a label,
+ * because the URL parser accepts such hosts in a stored link and refusing them would make that host impossible to block.
  */
 export function normalizeBlockedHost(input: string): string | null {
   const trimmed = input.trim();
@@ -48,7 +53,7 @@ export function normalizeBlockedHost(input: string): string | null {
     return null;
   }
   const host = toComparableHost(parsed.hostname);
-  return host.includes('.') && !host.startsWith('.') ? host : null;
+  return host.includes('.') && !host.startsWith('.') && BLOCKED_HOST_CHARACTERS.test(host) ? host : null;
 }
 
 /**

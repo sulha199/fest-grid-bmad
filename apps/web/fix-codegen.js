@@ -112,6 +112,8 @@ content = content.replace(/export type PostGroupingReason =[\s\S]*?;\r?\n/g, '')
 
 // Replace duplicate RegistrationOptionType (Story 12.1a: union-type re-declaration of the enum above, once a document selects it)
 content = content.replace(/export type RegistrationOptionType =[\s\S]*?;\r?\n/g, '');
+// Replace duplicate OutboundLinkOutcome (Story 12.4 part B: the `/go/` route document selects it, so the operations plugin re-declares the enum above as a union type)
+content = content.replace(/export type OutboundLinkOutcome =[\s\S]*?;\r?\n/g, '');
 
 // Replace duplicate ReportOutcome, ReportReason and ReportStatus
 content = content.replace(/export type ReportOutcome =[\s\S]*?;\r?\n/g, '');
