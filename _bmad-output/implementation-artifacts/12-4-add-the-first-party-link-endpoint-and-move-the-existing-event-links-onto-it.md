@@ -108,6 +108,9 @@ Technical suggestions from the local session, applied here as plan, not as owner
 **Part C (API, after B is deployed).**
 
 - [ ] C1 `EventLinkDescriptor.url` nullable and always `null`; tests that old documents still validate; the owner decides when breaking stale tabs is accepted before the later API-only removal.
+- [ ] C2 (added 2026-12-04) The tests that pin it: the updated `event-links.descriptor.test.ts` and the new type-aware ratchet `event-link-descriptor-url.ratchet.test.ts` (C-AC2 to C-AC6).
+- [ ] C3 (added 2026-12-04) Regenerate the two generated files and record: PRD FR132, the AD-57 part C bullet, one rule sentence, `deferred-work.md` (BUG-261204-fxc and the optional later removal, no backlog row), the part B residual-risk note closed, this story's status, gate state, File List and Change Log before the pull request is opened.
+- **The Part C section below refines C1 (C-AC1 to C-AC7); where it is more specific it wins.** Its Pre-Coding Approval Gate is **pending**.
 
 ## Dev Notes
 
@@ -509,6 +512,152 @@ The owner chose (a) "Seluruh form nonaktif": gate point 2 is accepted, the whole
 7. **Event-link `href` is `/go/{id}` with no locale prefix** and the link opens in a new tab; the unavailable page itself is reached under the visitor's locale. *Recommendation: accept.*
 8. **Not proven in the plan, to be proven by the dev:** that `graphql-request` 7 passes an `AbortSignal` through the generated hook (otherwise a wrapper is used), and that V6 shows the self-fetch working under `next start`. If V6 fails, the dev stops and reports instead of switching to another page mechanism.
 
+## Part C: Plan, Decisions and Pre-Coding Approval Gate (PENDING)
+
+Written 2026-12-04 by `bmad-create-story` for the batch `p-12-4-partc` (decisions: `_bmad-output/specs/ritual-session-orchestrator/decisions/p-12-4-partc.md`; the facts below were checked on branch `claude/p-12-4-partc` at `acbb5c9`, which has `origin/master` merged: parts A (PR 307) and B (PR 308) and the cold-start fix (PR 310) are in). **Nothing of part C is built. The Pre-Coding Approval Gate of part C is pending and is not approved; the dev agent must not start until it says approved, with its provenance.** The plan covers task C1 and AC 13 only.
+
+**What part C is, in one sentence:** the public `Event.links` read stops returning the destination: `EventLinkDescriptor.url` becomes a nullable field that resolves to `null` for every descriptor, an API-only change that is order-safe (a document that selects `url` still validates and executes; it just reads `null`).
+
+**Status rule (owner, 2026-12-04):** the dev child sets this story file and `sprint-status.yaml` to `review` when part C is built (the pipeline needs it). Today `sprint-status.yaml` reads `ready-for-dev` for this story (the pipeline set it when it started this create step, commit `acbb5c9`) while the Status line of this file says `in-progress`: the dev moves the sprint status with `scripts/sprint-status-tool.py set ... review --expect ready-for-dev` and says so in the Dev Agent Record. After the code review the status is **decided at this gate** (gate point 1): `done` if part C closes Story 12.4, `in-progress` if the story stays open for the later schema removal. Never `done` before the review has passed.
+
+### Part C acceptance criteria
+
+AC 13 of this story is the contract; this list makes it testable. Part C satisfies AC 13 only.
+
+- **C-AC1 (schema).** `EventLinkDescriptor.url` is `String` (nullable). `id: ID!`, `label` and `host` are unchanged. The schema diff is that one nullability change and a comment: no field, argument, type, enum or directive is added or removed (in particular no `@deprecated`, which the owner's rule "the only change allowed is making `url` nullable" excludes). A schema test pins the field sets and types of `EventLinkDescriptor`, `EventLink`, `ReextractionPreviewLink` and the type of `ProposedEventCorrectionData.links`.
+- **C-AC2 (the resolver returns null for every descriptor).** `EventLinkDescriptor.url` resolves to `null` through `eventBySlug`, through `events` and through any other root that returns an `Event`, for **every** descriptor, **including** a link whose stored URL is valid (`https`, a stored `http`, a double-encoded jsonb row, a link over 2000 bytes, a link with a label, a link on a number host). `id` and `host` are still derived from the stored URL and are not `null`.
+- **C-AC3 (order-safe, old documents).** A document that selects `links { url label }` and one that selects `links { id label host url }` validate against the new schema and execute with no error, the first needing no secret; both read `url: null`. This is the document text a stale browser tab still sends.
+- **C-AC4 (nothing leaks).** The serialized response of an event whose stored link carries a marker path, query and token contains none of them anywhere (only the host appears); this holds with and without the secret, and in the error case of a missing secret.
+- **C-AC5 (what keeps its url).** `EventLink` (`url: String!`), `ReextractionPreviewLink` (`url: String!`), `ProposedEventCorrectionData.links` (`[EventLink!]`), `Query.eventLinksForCorrection` (still returns the raw URL and raw label to a signed-in user) and `Query.resolveOutboundLink` (still returns the destination on `REDIRECT`) are unchanged, and their existing tests pass unchanged.
+- **C-AC6 (no web consumer).** No `.graphql` document under `apps/web/src` selects `url` on `EventLinkDescriptor` (a type-aware ratchet fails the build if one does; see "How the null `url` is pinned"). `pnpm --filter web run check:graphql-skew` passes with **no added exception**.
+- **C-AC7 (the fence).** No migration; no `.graphql` document and no UI file under `apps/web`; the only `apps/web` file is the regenerated, committed `apps/web/src/generated/graphql.ts`; nothing under `apps/web/src/app/go`, `apps/web/src/features/go` or `apps/infrastructure` changes (the cold-start fix of PR 310 just changed them: `git diff origin/master -- <those paths>` is empty); no extraction prompt or response schema change.
+
+### Decisions already made (owner, 2026-12-04, from the batch file)
+
+- Part C is **API only** and does exactly AC 13: `EventLinkDescriptor.url` nullable and always `null`. Removing the field from the schema is a still later API-only pull request, **not** in this batch. A stale browser tab shows links without a destination (accepted by AC 13).
+- `EventLink` (shared with corrections) and `ReextractionPreviewLink` keep their `url`.
+- The fix for backlog row **BUG-261204-fxc** (the correction form disabled up to about 16 s) is web-only and is **not** in part C unless the owner says so at the gate; default: its own small web pull request. The dead `apps/web/middleware.ts` (BUG-261204-h1g) stays untouched. **No backlog row or note is created or edited by this batch** (the owner's local session holds the backlog ID scheme); the two rows already exist on `master` (pull request 309).
+- The gate question of part C goes to the owner's local session, at the owner's instruction typed in the orchestrating session on 2026-12-02 ("tanyakan gate juga ke sesi lokal"); the decider never answers it. Technical answers relayed that way are recorded with their source.
+
+### Facts checked in the code on 2026-12-04 (the plan relies on these)
+
+**Who reads `Event.links { url }`** (searched: every `.graphql`, `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs` and test file under `apps` and `packages`, the widget route, `public/embed.js`, the e2e specs, `docs/` and the planning documents):
+
+| Consumer | Selects the descriptor's `url`? | What it does when `url` is `null` |
+|---|---|---|
+| Web `getEventBySlug` (`apps/web/src/features/events/queries.graphql`, line 69) | **No**: `links { id label host }` since part B; pinned by `queries.graphql.test.ts` and `get-event-by-slug-cached.test.ts` ("never the url") | not applicable |
+| Every other web document that has `links` (`corrections.graphql` lines 35 and 67, `reextract.graphql` line 56) | No: they read `ProposedEventCorrectionData.links` (type `EventLink`) and `ReextractionPreviewLink`, different types that keep `url` | unchanged |
+| `corrections.graphql` `getEventLinksForCorrection` | No: `eventLinksForCorrection` returns `EventLink`, the raw read | unchanged |
+| The widget route `apps/web/src/app/[locale]/widget/[id]` and `public/embed.js` | No `links` reference at all | not applicable |
+| `event-preview-card.tsx`, `moderator-source-posts-panel.tsx`, `EventDetailWrapper.tsx` | They use the event query result or the view; none reads a link `url` | not applicable |
+| Web TypeScript importing the generated `EventLinkDescriptor` type | **None** outside `generated/graphql.ts` (line 429); `GetEventBySlugQuery` is derived from the selection, which has no `url`, so the regenerated `url?: Maybe<string>` breaks no compile | not applicable |
+| The `/go/` route (`apps/web/src/features/go`) | No: it reads `resolveOutboundLink`, its own type | unchanged |
+| Backend resolvers | `Event.links` hands the stored `{ eventId, url, label }` to `EventLinkDescriptor` as its **parent**; `id` and `host` derive from `parent.url`; **no resolver defines `url`**, so today the default property resolver returns `parent.url`. Part C adds the one resolver that returns `null` and leaves the parent as it is | `id`, `host` unchanged |
+| Backend tests | `apps/backend/src/schema/event-links.descriptor.test.ts` selects `url` (lines 55, 56, 75 to 100) and pins it served (lines 133 to 136: field set `host, id, label, url`). No other test selects it (`outbound-links.*`, `event-links-for-correction.test.ts` and `corrections.test.ts` use other types) | updated in part C |
+| **A stale browser tab** (opened before the part B deploy and not reloaded: it still runs the pre-B bundle, whose `getEventBySlug` selects `links { url label }`) | **Yes** | `graphql-request` does not validate the response, so no error: the old `EventDetailView` renders `<a href={link.url}>` with `href` `null` (React drops the attribute: an anchor with no destination, not focusable) and the text `link.label \|\| link.url`, which is the safe label or empty. The old dialog seeds the form with `url: null`; the old client validation (`z.string()`) rejects that row, so a submit is blocked on the client and **nothing is sent, nothing is cleared** (readiness G1-2). A reload heals it. Nothing in the repo forces a reload, and whether Vercel Skew Protection is on was **not verified** |
+| Unknown third-party clients of the public API | Possible (the API is public; none is in the repo) | they read `null`; AC 13 accepts it |
+
+**What keeps its `url`:** `EventLink` (`events.graphql` line 92, `url: String!`), `ReextractionPreviewLink` (`extraction.graphql` line 127, `url: String!`), `ProposedEventCorrectionData.links: [EventLink!]` (`extraction.graphql` line 40), `EventLinkInput.url: String!` (the correction input), `Query.eventLinksForCorrection` and `Query.resolveOutboundLink`. Part C touches none of them.
+
+**The current schema and resolver.** `apps/backend/src/schema/events.graphql` lines 97 to 105: `type EventLinkDescriptor { id: ID!  label: String  host: String  url: String! }` with a comment that says "until part C makes it null". `apps/backend/src/schema/resolvers.ts` lines 5115 to 5126: `EventLinkDescriptor: { id, label, host }` (no `url`); `Event.links` (line 5128 and on) maps `readStoredEventLinks(parent.links)` to `{ eventId: parent.id, ...link }`. The mapper `EventLinkDescriptorParent = { eventId: string | undefined; url: string; label?: string }` (`apps/backend/src/lib/graphql-mappers.ts` line 75, wired in `apps/backend/codegen.ts` line 21) stays as it is: it is the **parent**, not the output, and `id` and `host` need its `url`.
+
+**Generated files today.** Backend `src/generated/resolvers-types.ts`: the output type (line 407) and `EventLinkDescriptorResolvers` (line 2772, `url?: Resolver<ResolversTypes['String'], ...>`). Web `src/generated/graphql.ts` lines 429 to 435: `url: Scalars['String']['output']`.
+
+**Other facts.** `apps/web/graphql-skew-exceptions.json` is `[]`. The skew check validates every web document of the PR against the base schema and every base document against the PR schema (`scripts/graphql-skew/`); a nullability change alone fails neither direction, because no web document selects the field. The cold-start fix (PR 310, `37c2dbd`) changed `apps/web/src/app/go/[id]/route.ts` and `route.test.ts`, `apps/web/src/features/go/resolve-outbound-link.ts` and its test, `apps/infrastructure/lib/festgrid-backend-stack.ts` and its test, the spine's AD-57 note and this story file; none of them is a part C file. Production checks of 2026-12-04 by the owner's local session (decisions file): `robots.txt` disallows `/go/`, valid links answer 302, malformed and unknown ids answer 404 with the real page, forged `X-Forwarded-Host`, `x-forwarded-proto` and `Forwarded` are not followed and a forged `Host` is rejected by Vercel, so the residual-risk note of the part B review (self-fetch origin) **can be closed for production**; the Vercel preview request for the visitor IP stays open until Story 12.10.
+
+### The exact changes (all in `apps/backend` and two generated files)
+
+1. **`apps/backend/src/schema/events.graphql`** (lines 97 to 105):
+
+```graphql
+# Story 12.4 (AD-57 Rule 3, parts A and C) -- what a visitor reads of an event link: an opaque id derived at read time, a safe label and the
+# destination HOST. `url` is nullable and ALWAYS null since part C: the destination reaches a client only through `Query.resolveOutboundLink`
+# (the `/go/` route) and, for a signed-in user, `Query.eventLinksForCorrection`. The field stays (not removed) so that a document of a
+# browser tab opened before part B still validates; its later removal is a separate API-only change. A separate output type so `EventLink`
+# (used by ProposedEventCorrectionData and the correction dialog) keeps its `url`. `id` needs the server secret: without it the field fails
+# and the `links` list becomes null.
+type EventLinkDescriptor {
+  id: ID!
+  label: String
+  host: String
+  url: String
+}
+```
+
+   Only `String!` becomes `String`; the rest is a `#` comment (not part of the schema AST). No `@deprecated`.
+
+2. **`apps/backend/src/schema/resolvers.ts`** (the `EventLinkDescriptor` block, line 5116 on), one entry and an updated comment:
+
+```ts
+  // Story 12.4 (AD-57 Rule 3) -- the id is derived lazily, so an old document that asks only `links { url label }` never needs the secret.
+  EventLinkDescriptor: {
+    id: (parent) => { /* unchanged */ },
+    label: (parent) => toSafeRegistrationLabel(parent.label),
+    host: (parent) => getDestinationHost(parent.url) || null,
+    // Part C (AC 13): the stored destination stays in the parent only so `id` and `host` can be derived; the public read never returns it.
+    url: () => null,
+  },
+```
+
+   `Event.links` and the parent mapper are not edited. No new import, no database access.
+
+3. **`apps/backend/src/generated/resolvers-types.ts`**: run `pnpm --filter backend run codegen`. Expected diff, two lines: the output type `url?: Maybe<Scalars['String']['output']>;` and the resolver `url?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;`. Anything else in the diff is a signal to stop and look.
+4. **`apps/web/src/generated/graphql.ts`**: run `pnpm --filter web run codegen` (it runs `fix-codegen.js`; **do not edit that script**). Expected diff, one line: `url?: Maybe<Scalars['String']['output']>;` in `EventLinkDescriptor`. The declarations of `RegistrationOptionType` and `OutboundLinkOutcome` stay one each. No `.graphql` document changes, so no operation type changes.
+5. **No migration, no data change, no infrastructure change, no change to `apps/web/src/app/go`, `apps/web/src/features/go` or `apps/infrastructure`.**
+
+### How the null `url` is pinned in tests (gate point 4)
+
+- **Schema pin** (`event-links.descriptor.test.ts`, the existing last test rewritten): `EventLinkDescriptor` field names are `host, id, label, url`; `url` is `String`, `id` is `ID!`; `EventLink` is `label, url` with `url: String!`; `ReextractionPreviewLink.url` is `String!`; `ProposedEventCorrectionData.links` is `[EventLink!]`; `Event.links` is `[EventLinkDescriptor!]`.
+- **Resolver pin** (same file): the fixture event keeps its four links (a `www.` host with a query token, a stored `http`, a link whose label holds a number, a link whose label holds a URL); the first test now asserts `url` is `null` for **all four** through `eventBySlug` and through `events` and that `id` and `host` are still correct; a test with the double-encoded row (`to_jsonb(<json text>::text)`) and one with a valid `https` link over 2000 bytes assert `url: null` too. This is the "the resolver returns null for every descriptor, including a link whose stored URL is valid" proof.
+- **Old documents** (same file): `links { url label }`, `links { url }` and `links { id label host url }` each validate and execute with `errors === undefined`; the first runs with the secret deleted from the environment (no id needed) and returns `[{ url: null, label }]` with the safe labels; a missing or short secret still nulls `links` only when `id` is selected (existing test, kept).
+- **No leak** (same file): `JSON.stringify` of the responses for the marker event contains neither the marker path, the query token nor the full URL; the host appears.
+- **Type-aware ratchet** (new `apps/backend/src/schema/event-link-descriptor-url.ratchet.test.ts`, in the style of `registration-options.read.ratchet.test.ts`): it builds the merged schema as `event-links.descriptor.test.ts` does, parses every `.graphql` file under `apps/web/src` (keys with forward slashes via `path.relative(...).split(path.sep).join('/')`, no `pnpm` spawned), walks each document with `TypeInfo` and `visitWithTypeInfo`, and **fails when a field named `url` has parent type `EventLinkDescriptor`** (so a fragment or an alias cannot hide it). Self-tests: a synthetic document that selects `eventBySlug { links { url } }` is flagged, `links { id label host }` and `eventLinksForCorrection { url }` are not, a missing root directory fails (no vacuous pass), and at least one web document is scanned. Stated limit: it reads `.graphql` documents, not a raw query string inside a `.ts` file (the only raw query in `apps/web` is the generated document of the `/go/` route, which is a `.graphql` document).
+- **Existing pins stay and must still pass untouched:** `queries.graphql.test.ts` and `get-event-by-slug-cached.test.ts` (the event page never asks for `url`), the mapper and wrapper tests that feed a stray `url` and prove it is dropped, `outbound-links.resolve.test.ts`, `event-links-for-correction.test.ts`, `auth-surface.ratchet.test.ts`, `codegen-consistency.test.ts` and `schema-consistency.test.ts`.
+
+### File Change Plan (part C; the dev stages these by name, nothing else)
+
+- `apps/backend/src/schema/events.graphql` (`url: String`, the comment), `apps/backend/src/schema/resolvers.ts` (the one `url` entry and its comment).
+- `apps/backend/src/schema/event-links.descriptor.test.ts` (updated), `apps/backend/src/schema/event-link-descriptor-url.ratchet.test.ts` (new).
+- `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` (regenerated; the only `apps/web` file).
+- Records: this story file (status, gate state, Dev Agent Record: Part C, File List, Change Log); `_bmad-output/implementation-artifacts/sprint-status.yaml` (one line, by the tool); `_bmad-output/implementation-artifacts/deferred-work.md` (a line that cites **BUG-261204-fxc** as open and not part of part C, and one line for the optional later API-only removal of `EventLinkDescriptor.url`: **no backlog row**); PRD FR132 (the "Part C ... stays PLANNED" sentence becomes built); spine AD-57 (one "Built, part C" bullet, and the parenthetical "part C ... stays PLANNED" of the part B bullet; nothing else in the AD-57 note); one sentence in `_bmad-output/project-rules/backend-database.md` ("the public event read never returns a destination: `EventLinkDescriptor.url` is `null`; a URL reaches a client only through `resolveOutboundLink` and, for a signed-in user, `eventLinksForCorrection`"); the Review Findings note of part B: close the residual-risk item "a forged `Host` is untested" with the source "production check by the owner's local session, 2026-12-04, decisions file".
+- **Not touched:** every `.graphql` document and UI file under `apps/web`, `apps/web/src/app/go`, `apps/web/src/features/go`, `apps/web/fix-codegen.js`, `apps/web/middleware.ts` (the dead file, BUG-261204-h1g), `apps/infrastructure`, `packages/database` (no migration), `packages/domain`, `packages/ui`, `apps/backend/src/lib/**` (the parent mapper and the resolution stay), `EventLink`, `ReextractionPreviewLink`, the extraction prompt and schema, `backlog.yaml` and every file under `backlog/` (no row, no note).
+
+### Testing Requirements (part C)
+
+Backend `node:test` against the real local database as the neighbouring tests (`assertLocalDatabase`, made-up events with a unique suffix removed afterwards so the row-count ratchet stays green, fictitious `example.test` hosts, marker paths and tokens, a fixed fictitious secret set in the test only). Each case is its own test. The cases are those under "How the null `url` is pinned in tests" plus: the unhappy paths (a missing secret with `id` selected still gives `links: null` and the error code `LINK_ID_UNAVAILABLE`, never a URL in the error); `eventBySlug` for an event with no links still gives `null` or `[]`; and an unchanged-behaviour case that `eventLinksForCorrection` still returns the raw `url` and raw label to a signed-in user, so the one place a destination is read through `Event` is proven to be the gated one.
+
+### Verification Plan (part C)
+
+- **V1** `npx tsx --test src/schema/event-links.descriptor.test.ts` and `.../event-link-descriptor-url.ratchet.test.ts` singly from `apps/backend`; then `scripts/run-tests-with-row-count-ratchet.ts` over both (no row growth). The pre-existing failures recorded in the Dev Agent Records of parts A and B (two scraper daily-batch tests, the infrastructure test that needs the deploy variables) may appear in a full run: compare, add none.
+- **V2** `pnpm --filter backend run codegen` and `pnpm --filter web run codegen`; the diffs are exactly the lines listed above; `codegen-consistency.test.ts` and `schema-consistency.test.ts` pass; `git status` shows only the File Change Plan; **`git diff origin/master --stat -- apps/web/src/app/go apps/web/src/features/go apps/infrastructure` prints nothing.**
+- **V3** `pnpm --filter web run check:graphql-skew` (CI adds `--require-merge-commit`) passes with **no added exception**; if it fails: stop and ask the owner.
+- **V4** `pnpm --filter backend run lint` (including `lint:invariants`), `tsc --noEmit` for backend (the `url: () => null` entry must satisfy the regenerated `Resolver<Maybe<String>>`) and for web (the same 37 pre-existing errors recorded in part A; add none), and `pnpm --filter web build` (the generated file changed).
+- **V5** the web test files that touch events (`pnpm --filter web exec vitest run src/features/events src/app/[locale]/events`), unchanged and passing, to show no web code depends on the descriptor's `url`.
+- **V6** merge `origin/master` into the branch before every push and re-run V1 to V5; no migration file appears; the Story 12.4 file, `sprint-status.yaml`, `deferred-work.md`, the PRD and the spine are the only non-code files.
+- **Not run, by design:** a Vercel preview, anything against production, AWS, a secret, the writer credential or Gemini; a merge.
+
+### Owner-run steps (part C, in order, for the final report and the pull request)
+
+1. Before merge: none. 2. After the API `deploy-infrastructure` job is green: optional, read-only, by the owner's local session: one public GraphQL request for a known event, `eventBySlug { links { id label host url } }`, expecting `url: null` for every link and `id` and `host` filled; and one `/go/<id>` request still answering 302 (the redirect does not read `Event.links`' `url`). 3. Nothing for stale tabs: a reload heals them; there is no way in the repository to force one. 4. **Before Story 12.10** (not before this merge): one Vercel preview request to `/go/<id>` to see whether the route handler receives the visitor IP header; Story 0.57 must exist before the IP can be forwarded. **Reminders for the final report:** Story 12.1b (backfill of options for existing events) is still `backlog` and must be done before Story 12.5 ships; **BUG-261204-fxc** (the correction form disabled up to about 16 s) and **BUG-261204-h1g** (the dead widget middleware) are open and are not part of part C; the optional later API-only removal of `EventLinkDescriptor.url` has no story and no row, only a line in `deferred-work.md`.
+
+### Pre-Coding Approval Gate: part C
+
+**Approval state: PENDING. The owner has not approved this gate.** The gate question of part C goes to the owner's local session, at the owner's instruction typed in the orchestrating session on 2026-12-02 ("tanyakan gate juga ke sesi lokal"); that session shows it to the owner and relays the owner's choice. The decider never answers it. The dev agent does not start until this line says approved by the owner, with its provenance.
+
+- [ ] Scope confirmation (part C only: C-AC1 to C-AC7; `EventLinkDescriptor.url` nullable and always `null`; no web file but the regenerated types; no migration; no removal of the field; no BUG-261204-fxc; nothing under `apps/web/src/app/go`, `apps/web/src/features/go` or `apps/infrastructure`)
+- [ ] Architecture and boundary confirmation (one nullable output field and one constant resolver in `apps/backend`; the parent still carries the stored URL for `id` and `host`; `EventLink` and `ReextractionPreviewLink` keep their `url`; the URL reaches a client only through `resolveOutboundLink` and `eventLinksForCorrection`)
+- [ ] Testing plan confirmation (Testing Requirements (part C); V1 to V6)
+- [ ] Explicit human approval state: pending
+- [ ] Prerequisites: none open (parts A and B and PR 310 merged and deployed; the web no longer selects the descriptor's `url`; Story 0.56's skew check is in CI)
+
+**Points to confirm at the gate** (none changes an acceptance criterion; each is a choice the dev agent would otherwise make alone; each with its recommendation):
+
+1. **Does part C close Story 12.4?** *Recommendation: yes. Set `done` in the story file and in `sprint-status.yaml` after the code review of part C has passed, and record the schema removal as an optional later API-only change (a line in `deferred-work.md`, no story, no row).* Why: AC 13 is the last open acceptance criterion; AC 12 is built and reviewed; the removal is optional by the readiness report ("Optional, later, API only") and has no trigger the repository can measure (no stale-tab count exists), so holding the story open for it would leave it `in-progress` indefinitely and block the epic's accounting. Epic 12 stays `in-progress` (other stories remain). The alternative is `in-progress` until the removal, with the dev setting `review` and, after the review, back to `in-progress`, as for parts A and B. Two items stay open but belong to other stories: the Vercel preview IP check (Story 12.10) and BUG-261204-fxc.
+2. **The consumers of `Event.links { url }` and the stale-tab behaviour** (the table under "Facts"): no web document, no widget, no web TypeScript and no backend code other than one test reads the descriptor's `url`; the only reader is a stale tab running a pre-B bundle, which shows a link anchor without a destination (empty text when the label is unsafe) and cannot submit a correction (client validation rejects the null URL; nothing is sent or cleared); a reload heals it; whether Vercel Skew Protection is enabled was not verified. *Recommendation: accept.* It is exactly what AC 13 and owner answer Q6 accepted. The schema keeps the field in this batch so those tabs do not break at the query level.
+3. **BUG-261204-fxc stays out of part C** (its own web-only pull request; part C is API only and may change only the regenerated web types). *Recommendation: accept.* It shares no file with part C and has no deploy-order link to it: the dialog reads `eventLinksForCorrection`, which part C does not change. If the owner wants it in this pull request instead, that is a scope change and the plan must be rewritten (it would add `use-event-links-for-correction.ts`, its test and the dialog, all under `apps/web`).
+4. **How the null `url` is pinned** (above): the schema pin, the resolver pin for every descriptor including valid stored URLs, the old-document runs, the marker-leak check and a **type-aware ratchet** over the web documents. *Recommendation: accept all five.* Cheaper alternative: the resolver pin alone; it would not stop a future web document from selecting a field that is always `null`, which the ratchet does at the cost of one small test file. A `@deprecated` directive is **not** used (the owner limits the schema change to nullability); the later removal may add one first if the owner wants a warning period.
+5. **Records** (PRD FR132, the AD-57 bullet, one rule sentence, the part B residual-risk note closed from the owner's production check, the two `deferred-work.md` lines). *Recommendation: accept.* They only record what part C builds and what the owner's local session already verified; the AD-57 edit is limited to the part C bullet and the part B parenthetical, so the cold-start amendment of PR 310 is not touched.
+
 ## Testing Requirements
 
 Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. Backend: `node:test` with the real local test database (`assertLocalDatabase()`), as the neighbouring tests; made-up events with a unique prefix, every row removed afterwards (the row-count ratchet fails the run otherwise; the FK cascade removes options). Infrastructure: the existing `festgrid-backend-stack.test.ts`. No network; no real clock for an exact value; the test secret is a fixed fictitious string set in the test. Each case below is its own test.
@@ -558,6 +707,8 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. B
 - The pull request is opened (no `--merge`, no auto-merge) with the owner-run steps; the owner decides about the merge in the orchestrating session.
 
 ## Completion Status
+
+**Part C (2026-12-04): the plan and the gate section are written (section "Part C: Plan, Decisions and Pre-Coding Approval Gate"); the Pre-Coding Approval Gate of part C is PENDING and not approved; no part C code exists; the dev agent does not start part C until the gate says approved by the owner, with its provenance.** The paragraphs below are the states of parts B and A.
 
 **Part B (2026-12-04): built and set to `review`. The Pre-Coding Approval Gate of part B was APPROVED by the owner on 2026-12-04 with three conditions (relayed from the owner's local session), and all three are met (see Dev Agent Record, Part B).** Earlier text, kept for the record: **Part B (2026-12-03): the plan and the gate section are written (section "Part B: Plan, Decisions and Pre-Coding Approval Gate"); the Pre-Coding Approval Gate of part B is PENDING and not approved; no part B code exists; the dev agent does not start part B until the gate says approved by the owner, with its provenance.** The paragraph below is the state of part A.
 
@@ -664,6 +815,7 @@ Claude Sonnet 5.5 (claude-sonnet-5-5), orchestrated batch p-12-4 (create-story),
 - 2026-12-04: Pre-Coding Approval Gate of part B approved by the owner with three conditions (chosen in a popup of the owner's local session, relayed; not a merge approval). Part B of Story 12.4 built: the `normalizeBlockedHost` allow-list; the event links as `/go/{id}` anchors from `links { id label host }`; the `/go/[id]` route handler with the first-party unavailable page (404, 503, hardened self-fetch), `robots.ts` and the middleware matcher; the correction dialog seeded once per opening from `eventLinksForCorrection`; locale keys and a11y cases; records (deferred items, PRD, spine, `frontend-ui.md`). V6b passed. Status `review` for the pipeline's code review, then `in-progress` (part C open). No AC changed.
 - 2026-12-04: Code review of part B (Blind Hunter, Edge Case Hunter, Acceptance Auditor): 1 decision (self-fetch origin kept as built), 6 patches applied with tests, nothing deferred. Status back to `in-progress` (part C open; never `done` from part B).
 - 2026-12-04: **B-AC3 amended** (owner decision in a popup of the owner's local session, relayed): the `/go/` API timeout goes from 5 s to 15 s, still no retry, because slow API requests in production made valid links answer 503. `maxDuration = 30` added to the route; the API Lambda gets 1024 MB (it ran at the 128 MB default). Testing Requirements (part B) and the AD-57 "Built, part B" note updated; P2 and gate point 3 left as decided then.
+- 2026-12-04: Part C plan and Pre-Coding Approval Gate section written (create-story, batch `p-12-4-partc`); the gate of part C is **pending**, not approved; no part C code written; no backlog row or note created. Added tasks C2 and C3. No AC changed (AC 13 is the contract).
 
 ### Review Findings
 
