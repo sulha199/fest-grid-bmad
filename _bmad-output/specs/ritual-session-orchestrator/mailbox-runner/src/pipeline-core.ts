@@ -20,6 +20,7 @@ import {
 import type { DecideRequest, Decision } from "./decider.js";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
 import { addLedgerEntry, ledgerEntry, ledgerPath, type FileChange } from "./slice-ledger.js";
+import { parseSliceResult, reviewMayTouch, reviewPath, sliceFixPrompt, sliceReviewPrompt, type PromptStory } from "./slice-review.js";
 
 export type Step = "create" | "gate" | "dev" | "review";
 export type ChildStep = Exclude<Step, "gate">;
@@ -46,9 +47,12 @@ export interface Snapshot {
   diff?: string;
 }
 
+/** The end-of-slice children; `story` of their spec is the slice id. */
+export type SliceChildStep = "slice-review" | "slice-fix";
+
 export interface ChildSpec {
   story: string;
-  step: ChildStep;
+  step: ChildStep | SliceChildStep;
   skill: string;
   label: string;
   /** Continue the saved session of `label` instead of starting a fresh one. */
@@ -101,6 +105,8 @@ export interface PipelineState {
   heldAccepted?: string[];
   /** Per story of a slice run: HEAD when its first step started, and before its dev step (the second review's range starts there). */
   heads?: Record<string, { start: string; beforeDev?: string }>;
+  /** The end-of-slice review: phases finished, the phase whose child is running, and the dirty paths when it started. */
+  sliceReview?: { done: string[]; running?: string; dirtyBefore?: string[] };
   startedAt: string;
 }
 
@@ -155,6 +161,8 @@ export interface Options {
   slice?: SliceGuard;
   /** Ids the owner lets a step commit although they are outside the slice (after a HOLD). */
   acceptHeld?: string[];
+  /** Skips the end-of-slice review that otherwise follows lint and build of a slice run. */
+  noSliceReview?: boolean;
 }
 
 export interface Outcome {
@@ -169,6 +177,9 @@ export interface Outcome {
 
 /** Decider calls allowed per story (gate plus review questions); beyond it the owner is asked. */
 export const MAX_DECIDER_CALLS = 4;
+
+/** Resumed slice children get this, not the default "/<skill> <id>" that dispatch-ritual would derive from the slice id. */
+const SLICE_CONTINUE = "You were interrupted. Continue the same task from where you stopped, and leave the result in the repository.";
 
 const NOTHING_CHANGED =
   "You ended without changing anything. Do the work now: run the skill to completion for this story and leave the result in the repository. " +
@@ -526,6 +537,73 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     }
   }
 
+  /** One fresh review of the whole branch, one fix round, one more fresh review; then the owner (root-consultant-spec.md, section 6). */
+  const sliceReviewStep = async () => {
+    const id = guard!.id;
+    const sr = (state.sliceReview ??= { done: [] });
+    const stories: PromptStory[] = [];
+    for (const sid of opts.stories) {
+      const i = await deps.readStory(sid);
+      stories.push({ id: sid, title: i.title, storyFile: i.storyFile });
+    }
+    const phase = async (name: "review1" | "fix" | "review2", step: SliceChildStep, skill: string, prompt: string) => {
+      if (sr.done.includes(name)) return;
+      const resume = sr.running === name;
+      const first = await deps.snapshot();
+      sr.dirtyBefore = resume && sr.dirtyBefore ? sr.dirtyBefore : first.dirty;
+      sr.running = name;
+      await save();
+      const before: Snapshot = { ...first, dirty: sr.dirtyBefore };
+      const label = `${id}/${name}`;
+      const spec: ChildSpec = { story: id, step, skill, label, resume, prompt: resume ? SLICE_CONTINUE : prompt, decisions: deps.decisions ? await deps.decisions.makeExtract(id, label) : undefined };
+      const hooks: ChildHooks = { onPending: () => undefined, onAnswered: (req, ans) => writeBack(id, req, ans) };
+      const res = await deps.runChild(spec, hooks);
+      if (res.exitCode !== 0) {
+        throw new Stop(res.usageLimit ? `usage limit hit in ${label}; ${res.usageLimit}. Say "resume" after the reset` : `${label} exited ${res.exitCode}`);
+      }
+      const after = await deps.snapshot();
+      const fresh = after.dirty.filter((p) => !before.dirty.includes(p) && !NEVER_STAGE.some((re) => re.test(p)));
+      if (step === "slice-review") {
+        const bad = fresh.filter((p) => !reviewMayTouch(p));
+        if (bad.length) throw new Stop(`the slice review ${name} of ${id} changed ${bad.join(", ")}; a review child writes only its review file and the backlog files`);
+      }
+      const touched = outsideTouched(guard!.stories, state.sliceRows ?? {}, await deps.sprintRows!(), fresh, state.heldAccepted ?? []);
+      if (touched.length) {
+        throw new Stop(`HOLD: slice ${id}, ${name}: ${touched.map((t) => `Story ${t.id} (${t.why})`).join("; ")} outside slice ${id}. Nothing was committed. Revert it and resume, or resume with --accept-held ${touched.map((t) => t.id).join(",")}`);
+      }
+      if (step === "slice-fix") {
+        if (!changed(before, after)) throw new Stop(`${label} changed nothing; the patches of ${reviewPath(id, 1)} are still open`);
+        const t = await deps.runCheck("test");
+        if (!t.pass) throw new Stop(`tests fail after the slice fix round of ${id}: ${t.summary}`);
+      }
+      const made = await deps.commit(fresh, `pipeline(${opts.batch}): slice ${id}, ${name}`);
+      if (made && opts.push) await deps.push();
+      state.sliceRows = await deps.sprintRows!();
+      sr.done.push(name);
+      sr.running = undefined;
+      sr.dirtyBefore = undefined;
+      await save();
+      deps.log(`STEP slice ${id}: ${name} done${made ? "" : " (nothing to commit)"}`);
+    };
+    const resultOf = async (n: 1 | 2) => parseSliceResult(await deps.sliceFiles!.readText(reviewPath(id, n)));
+
+    await phase("review1", "slice-review", "bmad-code-review", sliceReviewPrompt(id, 1, stories));
+    const r1 = await resultOf(1);
+    deps.log(`SLICE REVIEW ${id}: review 1 -> ${r1 ?? "no Result line"}`);
+    if (!r1) throw new Stop(`the slice review of ${id} wrote no Result line in ${reviewPath(id, 1)}`);
+    if (r1 === "clean") return;
+    if (r1 === "decisions-needed") {
+      throw new Stop(`the slice review of ${id} raised decisions only the owner can take: ${reviewPath(id, 1)}. Record them in the decisions file, change its Result line to patches or clean, and resume`);
+    }
+    await phase("fix", "slice-fix", "bmad-quick-dev", sliceFixPrompt(id, stories));
+    await phase("review2", "slice-review", "bmad-code-review", sliceReviewPrompt(id, 2, stories));
+    const r2 = await resultOf(2);
+    deps.log(`SLICE REVIEW ${id}: review 2 -> ${r2 ?? "no Result line"}`);
+    if (r2 !== "clean") {
+      throw new Stop(`the slice review of ${id} still has open items after its fix round (${r2 ?? "no Result line"}): ${reviewPath(id, 2)}. There is no third round; the owner decides`);
+    }
+  };
+
   // Lint and build run once, after the last story and before any merge.
   // A story skipped as done went through dev in an earlier session, so it counts too.
   const ranDev = skippedDone || Object.values(state.done).some((s) => s.includes("dev"));
@@ -534,6 +612,18 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
       const r = await deps.runCheck(kind);
       if (!r.pass) return stopped(`${kind} fails after the last story: ${r.summary}`, finished, deps);
       deps.log(`CHECK ${kind} passed`);
+    }
+  }
+
+  if (guard && ranDev) {
+    if (opts.noSliceReview) deps.log(`SLICE REVIEW ${guard.id}: skipped (--no-slice-review)`);
+    else {
+      try {
+        await sliceReviewStep();
+      } catch (err) {
+        if (err instanceof Stop) return stopped(err.message, finished, deps);
+        throw err;
+      }
     }
   }
 

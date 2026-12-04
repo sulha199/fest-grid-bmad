@@ -102,6 +102,17 @@ describe("childCommand", () => {
     assert.ok(has(c, "--resume-label", "1.1/bmad-dev-story", "--prompt", "do it"));
     assert.ok(!c.includes("--checks"));
   });
+  it("gives the end-of-slice children their own label and a prompt, so two reviews do not share a session", () => {
+    const rev = childCommand({ ...base, story: "S1", step: "slice-review", skill: "bmad-code-review", label: "S1/review2", prompt: "/bmad-code-review x" }, a);
+    assert.ok(rev[1].endsWith("dispatch-ritual.ts"));
+    assert.ok(has(rev, "--label", "S1/review2", "--story", "S1", "--prompt", "/bmad-code-review x"));
+    const resumed = childCommand({ ...base, story: "S1", step: "slice-fix", skill: "bmad-quick-dev", label: "S1/fix", resume: true, prompt: "continue" }, a);
+    assert.ok(has(resumed, "--label", "S1/fix", "--resume-label", "S1/fix", "--prompt", "continue"));
+  });
+  it("parseArgs reads --no-slice-review", () => {
+    assert.equal(parseArgs(["--batch", "x", "--slice", "C5", "--cwd", "/r", "--no-slice-review"]).noSliceReview, true);
+    assert.equal(parseArgs(["--batch", "x", "--slice", "C5", "--cwd", "/r"]).noSliceReview, false);
+  });
   it("uses dispatch-ritual for create and review", () => {
     assert.ok(childCommand({ ...base, step: "create", skill: "bmad-create-story" }, a)[1].endsWith("dispatch-ritual.ts"));
   });

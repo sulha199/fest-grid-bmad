@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import type { DecideRequest, Decision } from "./decider.js";
 import { gateGranted, parseDecisions } from "./decisions-context.js";
 import { ledgerPath } from "./slice-ledger.js";
+import { reviewPath } from "./slice-review.js";
 import {
   outsideTouched,
   runPipeline,
@@ -64,10 +65,25 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
     committedHead: () => head,
     editInPlace: () => void content++,
     files: new Map<string, string>(),
+    /** What the slice review of round 1 and 2 writes as its Result line; clean when not set. */
+    sliceResults: [] as string[],
     changedFiles: [{ path: "apps/x/a.ts", status: "M" }] as { path: string; status: string }[],
   };
   const effect = (s: ChildSpec) => {
     if (w.skipEffects(s)) return;
+    if (s.step === "slice-review") {
+      const round = s.label.endsWith("review2") ? 2 : 1;
+      const file = reviewPath(s.story, round);
+      const result = w.sliceResults[round - 1] ?? "clean";
+      w.files.set(file, `# review\n\nResult: ${result}\n`);
+      dirty.add(file);
+      return;
+    }
+    if (s.step === "slice-fix") {
+      dirty.add("apps/x/fixed.ts");
+      content++;
+      return;
+    }
     const next = { create: "ready-for-dev", dev: "review", review: "done" }[s.step];
     status[s.story] = next;
     dirty.add(`story-${s.story}.md`).add("sprint-status.yaml");
@@ -734,7 +750,7 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
     w.onChild = async () => {};
     const out = await run(deps, { resume: true });
     assert.equal(out.ok, true);
-    assert.deepEqual(w.specs.map((s) => `${s.step}${s.resume ? "+r" : ""}`), ["create", "dev", "review"]);
+    assert.deepEqual(w.specs.filter((s) => !s.step.startsWith("slice")).map((s) => `${s.step}${s.resume ? "+r" : ""}`), ["create", "dev", "review"]);
     assert.ok(w.commits.some((c) => /create/.test(c.message)));
   });
 
@@ -755,7 +771,7 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
     const out = await run(deps, { resume: true, acceptHeld: ["9.9"] });
     assert.equal(out.ok, true);
     assert.deepEqual(w.saved?.heldAccepted, ["9.9"]);
-    assert.ok(w.specs.every((s) => s.story === "1.1"));
+    assert.ok(w.specs.every((s) => s.story === "1.1" || s.step.startsWith("slice")));
     // a later resume need not repeat the flag
     const again = await run(deps, { resume: true });
     assert.deepEqual(again.ok, true);
@@ -768,7 +784,7 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
     w.onChild = async () => {};
     await run(deps, { resume: true, acceptHeld: ["9.9"] });
     assert.ok(w.checks.includes("test"));
-    assert.deepEqual(w.specs.map((s) => s.step), ["dev", "review"]);
+    assert.deepEqual(w.specs.filter((s) => !s.step.startsWith("slice")).map((s) => s.step), ["dev", "review"]);
   });
   it("records HEAD at the start of each story and before its dev step", async () => {
     const { w, deps } = world();
@@ -790,7 +806,7 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
     assert.match(ledger, /## Story 1\.1: Title 1\.1/);
     assert.match(ledger, /Added: packages\/database\/migrations\/0042_x\.sql/);
     assert.match(ledger, /Shared surfaces touched: database migrations/);
-    const c = w.commits.at(-1)!;
+    const c = w.commits.find((x) => /ledger/.test(x.message))!;
     assert.deepEqual(c.paths, [ledgerPath("S1")]);
     assert.match(c.message, /ledger/);
     assert.ok(w.logs.some((l) => l.startsWith("LEDGER Story 1.1")));
@@ -815,5 +831,124 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
     const { w, deps } = world();
     await runPipeline(OPTS, deps);
     assert.equal(w.files.size, 0);
+  });
+  describe("end-of-slice review", () => {
+    const sliceSpecs = (w: ReturnType<typeof world>["w"]) => w.specs.filter((x) => x.step.startsWith("slice"));
+    const labels = (w: ReturnType<typeof world>["w"]) => sliceSpecs(w).map((x) => `${x.step}:${x.label}${x.resume ? "+r" : ""}`);
+
+    it("a clean review is one fresh child over the whole branch, committed with its review file", async () => {
+      const { w, deps } = world();
+      const out = await run(deps);
+      assert.equal(out.ok, true);
+      assert.deepEqual(labels(w), ["slice-review:S1/review1"]);
+      const spec = sliceSpecs(w)[0];
+      assert.equal(spec.story, "S1");
+      assert.equal(spec.skill, "bmad-code-review");
+      assert.match(spec.prompt!, /git diff origin\/master\.\.\.HEAD/);
+      assert.match(spec.prompt!, /Story 1\.1: Title 1\.1/);
+      assert.deepEqual(w.commits.at(-1)!.paths, [reviewPath("S1", 1)]);
+      assert.deepEqual(w.saved!.sliceReview!.done, ["review1"]);
+      assert.ok(w.logs.includes("SLICE REVIEW S1: review 1 -> clean"));
+      // lint and build ran before the review
+      assert.ok(w.checks.indexOf("build") >= 0);
+    });
+
+    it("patches get one fix round and a second fresh review", async () => {
+      const { w, deps } = world();
+      w.sliceResults = ["patches", "clean"];
+      const out = await run(deps);
+      assert.equal(out.ok, true);
+      assert.deepEqual(labels(w), ["slice-review:S1/review1", "slice-fix:S1/fix", "slice-review:S1/review2"]);
+      assert.equal(sliceSpecs(w)[1].skill, "bmad-quick-dev");
+      assert.match(sliceSpecs(w)[1].prompt!, /S1-review-1\.md/);
+      assert.match(sliceSpecs(w)[2].prompt!, /WHOLE diff/);
+      assert.ok(w.checks.includes("test"), "tests run after the fix round");
+      assert.ok(w.commits.some((c) => /slice S1, fix/.test(c.message) && c.paths.includes("apps/x/fixed.ts")));
+    });
+
+    it("open items after the fix round stop the run: there is no third round", async () => {
+      const { w, deps } = world();
+      w.sliceResults = ["patches", "patches"];
+      const out = await run(deps);
+      assert.equal(out.ok, false);
+      assert.match(out.reason!, /still has open items after its fix round \(patches\).*S1-review-2\.md.*no third round/);
+      assert.equal(sliceSpecs(w).length, 3);
+    });
+
+    it("a decision-needed result goes to the owner before any fix", async () => {
+      const { w, deps } = world();
+      w.sliceResults = ["decisions-needed"];
+      const out = await run(deps);
+      assert.match(out.reason!, /decisions only the owner can take: .*S1-review-1\.md/);
+      assert.deepEqual(labels(w), ["slice-review:S1/review1"]);
+    });
+
+    it("a review without a Result line stops", async () => {
+      const { w, deps } = world();
+      w.sliceResults = ["unsure"];
+      assert.match((await run(deps)).reason!, /wrote no Result line in .*S1-review-1\.md/);
+    });
+
+    it("a review that changes code stops, and commits nothing", async () => {
+      const { w, deps } = world();
+      w.onChild = async (sp) => void (sp.step === "slice-review" && w.dirty.add("apps/web/src/sneaky.ts"));
+      const out = await run(deps);
+      assert.match(out.reason!, /changed apps\/web\/src\/sneaky\.ts; a review child writes only its review file/);
+      assert.equal(w.commits.filter((c) => /slice S1/.test(c.message)).length, 0);
+    });
+
+    it("a fix round that changes nothing, or breaks the tests, stops", async () => {
+      const a = world();
+      a.w.sliceResults = ["patches"];
+      a.w.skipEffects = (sp) => sp.step === "slice-fix";
+      assert.match((await run(a.deps)).reason!, /S1\/fix changed nothing/);
+
+      const b = world();
+      b.w.sliceResults = ["patches"];
+      b.w.checkResult = (k) => (k === "test" ? { pass: false, summary: "2 failed" } : { pass: true, summary: "" });
+      assert.match((await run(b.deps)).reason!, /tests fail after the slice fix round of S1: 2 failed/);
+    });
+
+    it("a fix round that touches another story's row is a HOLD", async () => {
+      const { w, deps } = world();
+      w.sliceResults = ["patches"];
+      w.onChild = async (sp) => void (sp.step === "slice-fix" && (w.status["9.9"] = "backlog"));
+      const out = await run(deps);
+      assert.match(out.reason!, /^HOLD: slice S1, fix: Story 9\.9/);
+      assert.ok(!w.commits.some((c) => /slice S1, fix/.test(c.message)));
+    });
+
+    it("after the owner records the decisions and edits the Result line, a resume goes on without repeating review 1", async () => {
+      const { w, deps } = world();
+      w.sliceResults = ["decisions-needed"];
+      await run(deps);
+      w.files.set(reviewPath("S1", 1), "Result: patches\n"); // the owner's edit
+      w.sliceResults = ["patches", "clean"];
+      const out = await run(deps, { resume: true });
+      assert.equal(out.ok, true);
+      assert.deepEqual(labels(w), ["slice-review:S1/review1", "slice-fix:S1/fix", "slice-review:S1/review2"]);
+    });
+
+    it("a review child that died is resumed with its session and a continue prompt, not the derived one", async () => {
+      const { w, deps } = world({ "1.1": "done" });
+      await deps.saveState({ batch: "b", stories: ["1.1"], done: {}, relayed: [], startedAt: "x", slice: { id: "S1", hash: SLICE.hash }, sliceReview: { done: [], running: "review1", dirtyBefore: [] } });
+      await run(deps, { resume: true });
+      const sp = sliceSpecs(w)[0];
+      assert.equal(sp.resume, true);
+      assert.match(sp.prompt!, /interrupted.*Continue the same task/);
+    });
+
+    it("--no-slice-review skips it, and a run that stopped earlier never gets there", async () => {
+      const a = world();
+      const out = await run(a.deps, { noSliceReview: true });
+      assert.equal(out.ok, true);
+      assert.equal(sliceSpecs(a.w).length, 0);
+      assert.ok(a.w.logs.some((l) => /skipped \(--no-slice-review\)/.test(l)));
+
+      const b = world();
+      b.w.childResult = () => ({ exitCode: 1 });
+      await run(b.deps);
+      assert.equal(sliceSpecs(b.w).length, 0);
+    });
   });
 });

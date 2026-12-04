@@ -87,7 +87,7 @@ export function parseArgs(argv: string[]) {
   const cwd = get("--cwd");
   if (!batch || (!stories.length && !slice) || !cwd) {
     throw new Error(
-      "Required: --batch <name> (--stories a,b | --slice <id>, which takes the whole slice) --cwd <repo-root> [--accept-held a,b, after a HOLD] [--mailbox <dir>] [--config <preset>, default " + DEFAULT_CONFIG + "] [--decisions <file>] " +
+      "Required: --batch <name> (--stories a,b | --slice <id>, which takes the whole slice) --cwd <repo-root> [--accept-held a,b, after a HOLD] [--no-slice-review] [--mailbox <dir>] [--config <preset>, default " + DEFAULT_CONFIG + "] [--decisions <file>] " +
         '[--implementation-artifacts <dir>] [--test-command "<cmd>"] [--check-timeout-ms N] [--resume] [--push] [--merge] [--no-setup]',
     );
   }
@@ -108,6 +108,7 @@ export function parseArgs(argv: string[]) {
     testCommand: get("--test-command") ?? (baselineFile(get("--baseline"), root) ? "pnpm test -- --continue" : "pnpm test"),
     checkTimeoutMs: Number(get("--check-timeout-ms") ?? 60 * 60 * 1000),
     resume: argv.includes("--resume"),
+    noSliceReview: argv.includes("--no-slice-review"),
     push: argv.includes("--push"),
     merge: argv.includes("--merge"),
     setup: argv.includes("--no-setup") ? undefined : "scripts/cloud-db-setup.sh",
@@ -152,6 +153,8 @@ export function childCommand(spec: ChildSpec, a: Pick<Args, "mailbox" | "cwd" | 
     ...(a.config ? ["--config", a.config] : []),
     ...(spec.decisions ? ["--decisions", spec.decisions] : []),
     ...(viaAct ? ["--checks", "test", "--test-command", a.testCommand, "--check-timeout-ms", String(a.checkTimeoutMs), ...(a.baseline ? ["--baseline", a.baseline] : [])] : []),
+    // The end-of-slice children are not the default "<story>/<skill>": two reviews share one skill.
+    ...(spec.step === "slice-review" || spec.step === "slice-fix" ? ["--label", spec.label] : []),
     ...(spec.resume ? ["--resume-label", spec.label] : []),
     ...(spec.prompt ? ["--prompt", spec.prompt] : []),
   ];
@@ -508,7 +511,7 @@ async function main() {
   console.log(`[run-pipeline] batch=${a.batch} branch=${branch} stories=${stories.join(",")}${slice ? ` slice=${slice.id} hash=${slice.hash.slice(0, 12)}` : ""} resume=${a.resume} push=${a.push}`);
   const deps = makeDeps(a);
   for (const w of permissionModeWarnings((s) => getSkillConfig(s))) console.log(w);
-  const outcome = await runPipeline({ batch: a.batch, stories, resume: a.resume, push: a.push || a.merge, slice, acceptHeld: a.acceptHeld }, deps);
+  const outcome = await runPipeline({ batch: a.batch, stories, resume: a.resume, push: a.push || a.merge, slice, acceptHeld: a.acceptHeld, noSliceReview: a.noSliceReview }, deps);
   process.exitCode = outcome.ok ? 0 : 1;
   if (!outcome.ok || !a.merge) return;
 

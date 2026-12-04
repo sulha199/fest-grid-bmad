@@ -32,6 +32,6 @@ Only when the owner pastes a local session URL, and only for the story the owner
 
 ## Between stories and at the end
 
-- After each `DONE`: append the ledger entry to `_bmad-output/implementation-artifacts/slice-ledgers/<slice-id>.md` (section 6; the script does not do this yet), commit, push. Read `get_session` for `context_usage`; if it is high, say so and let the owner start a successor or `/clear` (section 3).
-- End of slice, before any pull request: one fresh child reviews the whole diff against `master` with the ledger (section 6). Open the pull request only if the owner asks.
+- The script writes the ledger entry of each story (`LEDGER` line) and, after lint and build, runs the end-of-slice review: `SLICE REVIEW <id>: review 1 -> clean|patches|decisions-needed`, one fix round, one more review (section 6, `--no-slice-review` skips it). Relay `STOP:` lines about it as they are. For `decisions-needed`, put the questions to the owner, record the answers in `decisions/<batch>.md`, change the `Result:` line of the review file to `patches` or `clean`, and resume.
+- After each `DONE` read `get_session` for `context_usage`; if it is high, say so and let the owner start a successor or `/clear` (section 3). Open the pull request only if the owner asks.
 - Report: per story the outcome, escalations, holds, `usage-summary.ts` output.
