@@ -2419,7 +2419,7 @@ This document defines the core architectural invariants for the FestDaily applic
     migration (not built in this architecture pass — planning/architecture work does not modify
     source or test code; see routing).
 
-*   **Planned amendment, CC-261124-vjh (approved 2026-11-27), Epic 12, Story 12.5; NOT YET BUILT:** The event action bar (below `lg`) and the `@modal` sticky footer sit on the `z-overlay-sticky` tier; the multi-option sheet uses the existing overlay-modal tier.
+*   **Planned amendment, CC-261124-vjh (approved 2026-11-27), Epic 12, Story 12.5; NOT YET BUILT:** The event action bar (below `lg`) and the `@modal` sticky footer sit on the `z-overlay-sticky` tier; the multi-option sheet uses the existing overlay-modal tier. **Owner decisions of 2026-12-04 (Gate 2 of Story 12.5; Story 12.5 was split into 12.5 and 12.5a):** the bar's state table is a pure rule in `packages/domain`, first match wins, and departs from the handoff's table in four places: (1) row 5, an ended event keeps a slim bar or card with the favorite and share icons and no primary action; (2) row 1, Register stays after the registration has closed, because the web cannot know the window until a story exposes a stage on the schedule type; (3) row 3, Join online, is deferred until a classified online link exists; (4) the button text comes from a local map per event type with the fallback "Register", not from the extraction as handoff decision D8 reads. Story 12.5 holds no registration option (rows 2 and 4 only); rows 1 and the kebab list of the other options are Story 12.5a. A fixed bar still reserves its own height so it never covers the last content row (`EXPERIENCE.md` A-6).
 
 ---
 

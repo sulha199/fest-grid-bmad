@@ -6803,7 +6803,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Capability:** A visitor sees how to register for an event in a bottom bar on phones and a side card on desktop, with several options in a sheet, the event's price tiers and "from" price beside the buttons, and WhatsApp and phone actions that reveal the number only on action. Every organizer or scraped destination, including the event links of Story 0.37, goes through a first-party `/go/` endpoint. QR-decoded links come last, behind a memory gate.
 **Spec:** PRD §3.19 (FR131 to FR134), §3.16 and §5 Security, §4.22 and §4.23; spine AD-55, AD-56, AD-57 and the planned amendments to AD-7, AD-8, AD-29, AD-30 Rule 9, AD-33, AD-40; UX `DESIGN.md` "Planned components" and `EXPERIENCE.md` "Planned: Event Registration and Call to Action"; prototypes `prototypes/registration-cta/`.
 **FRs covered:** FR131, FR132, FR133, FR134, FR137 (display side).
-**Order:** (5) 12.1 -> 12.1a -> 12.1b (a local data step, before 12.5 ships) -> 12.3 -> 12.4 -> 12.5 -> 12.6 -> 12.7, with 12.4a after 12.4 and not blocking 12.5; (6) 12.8 -> 12.9 -> 12.10; (8) 12.z; (9) 12.2 last. Epic 12 needs Epic 11 only for prices (12.7 waits for 11.8) and the replay gate (12.2 waits for 11.2).
+**Order:** (5) 12.1 -> 12.1a -> 12.1b (a local data step, before 12.5a ships) -> 12.3 -> 12.4 -> 12.5 -> 12.5a -> 12.6 -> 12.7, with 12.4a after 12.4 and not blocking 12.5 or 12.5a (Story 12.5 was split into 12.5 and 12.5a on 2026-12-04, see Story 12.5a); (6) 12.8 -> 12.9 -> 12.10; (8) 12.z; (9) 12.2 last. Epic 12 needs Epic 11 only for prices (12.7 waits for 11.8) and the replay gate (12.2 waits for 11.2).
 **Readiness swept 2026-12-01** (`bmad-epic-readiness-check`, Gate 1 + Gate 3, `epic-readiness/epic-12-readiness.md`; owner answers to Q1 to Q6 applied the same day): two new Epic 0 stories, 0.56 (CI check of web queries against the deployed schema, run before 12.1) and 0.57 (trusted client IP and per-IP limiter, needed by 12.10); two lettered Epic 12 stories, 12.1a (the web half of 12.1, so 12.1 is API only) and 12.4a (moderator page for the blocklist and kill switch). Every story that changes both the schema and the web queries (12.1, 12.3, 12.4, 12.7, 12.10) carries a **Deploy order** line: the web goes live 2.5 to 3 minutes before the API, so an API addition merges and deploys before the web reads it, and the web stops reading a field before the API removes it. 12.7 is blocked on Story 11.2 through 11.8. The other AC corrections for `bmad-create-story` are in the report.
 
 ### Story 12.1: Store registration links in their own table
@@ -6846,13 +6846,13 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **As a** visitor,
 **I want** the events that are already live to show their registration options too,
-**So that** the action bar is not empty for every event posted before Story 12.1 was deployed.
+**So that** the Register button of the action bar (Story 12.5a) is not missing for every event posted before Story 12.1 was deployed.
 
 **Acceptance Criteria:**
 
 *   **Given** the active events (Story 0.55's `buildActiveEventCondition` / `selectActiveEventIds`), **then** a data script reads each event's stored `links`, unwraps the double-encoded jsonb string the way `match-event-to-existing.ts` does (`#>> '{}'`, BUG-063), runs Story 12.1's `selectRegistrationOptions` rule from `packages/domain` (no second copy) and inserts the options that do not exist yet. The caption is no longer stored, so the stored link cannot show where it came from: every backfilled option has source `IMAGE` and `low_confidence = true`.
 *   **And** the script is dry run by default and prints counts and ids only (no URL, no caption, no phone); `--apply` needs the writer credential and the reviewed plan fingerprint, writes a rollback file and is insert-only into `registration_options` (it never touches `events.links` or any other table). The Story 0.55 harness is update-only in v1: this story extends it with an insert mode (rollback deletes the inserted ids) or states why it does not, as a decision at its own creation.
-*   **And** it is a local step: it runs from the owner's machine after Story 12.1's `deploy-infrastructure` job is green and before Story 12.5 ships. It is never run in a cloud session, and the dry-run output is recorded in the story.
+*   **And** it is a local step: it runs from the owner's machine after Story 12.1's `deploy-infrastructure` job is green and before Story 12.5a ships (the first story that reads the options; Story 12.5, the bar itself, works without any option and does not wait for this one: owner decision, 2026-12-04, at the Gate 2 of Story 12.5). It is never run in a cloud session, and the dry-run output is recorded in the story.
 
 **Depends on:** Story 12.1 merged and deployed; Story 0.55.
 
@@ -6926,12 +6926,35 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** the event detail, **then** below `lg` a bottom action bar, at `lg` and up a sticky side card, and in the `@modal` route a sticky modal footer (D11), on the `z-overlay-sticky` tier (AD-33); one primary call to action, up to three icons and a kebab, chosen by the handoff's state table (first match wins); the call-to-action label per event type with fallback "Register" (D8); Share in the bar and the header's heart, calendar and share moved to it (D10).
-*   **And** every action links through `/go/` (12.4) and shows its destination host (trust line); an option read from an image shows the low-confidence mark with a link to the original post.
-*   **And** tokens only, lucide icons, EN + ID copy; the flow follows `EXPERIENCE.md` "Planned: Event Registration and Call to Action"; prototypes are translated, not copied.
-*   **And** this story adds **every file it owns that mentions `registrationOptions` or the descriptor type** to `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts` (its `.graphql` document and the action bar, side card and modal footer components), each with a reason and the story, in its own pull request; metadata, share and analytics files and the cached event read stay banned even when listed (owner decision, 2026-12-02). List the files when the story is created.
+*   **Given** the event detail, **then** below `lg` a bottom action bar, at `lg` and up a sticky side card, and in the `@modal` route a sticky modal footer at every width (D11), on the `z-overlay-sticky` tier (AD-33); one primary call to action at most, up to three icons (favorite, add to calendar, share), chosen by the handoff's state table (first match wins, a pure rule in `packages/domain`); Share is new and sits in the bar, and the header's heart and "Add to calendar" menu item move to it (D10); the bar never covers the last content row (its height is reserved, `EXPERIENCE.md` A-6).
+*   **And** (owner decisions, 2026-12-04, at the Gate 2 of this story) **this story holds no registration option**: the rows that need none apply, namely row 2 (Directions, live or starting within 24 hours, with a place) and row 4 (Add to calendar, every other event that has not ended). Row 1 (Register) is Story 12.5a; row 3 (Join online) is deferred until a classified online link exists. **Deviation from row 5 of the handoff's table:** an ended event keeps a slim bar or card with the favorite and share icons and no primary action (it would otherwise lose them with the header move).
+*   **And** the bar's `ph-no-capture` marking (readiness G1-10), tokens only, lucide icons, EN + ID copy, an accessible name for every icon, and cases in the axe, keyboard and screen-reader suites and the e2e accessibility and responsive scenarios; the flow follows `EXPERIENCE.md` "Planned: Event Registration and Call to Action" and its rules A-1 to A-8; prototypes are translated, not copied.
+*   **And** no `.graphql` document, no registration read, no `ALLOWED_READERS` entry and no `/go/` link are added here (all Story 12.5a); web only, no API change, no migration.
 
 **Depends on:** Stories 12.3, 12.4; UX.
+
+**Note (2026-12-04):** split by the owner at the Gate 2 of this story. The earlier text of this story put the registration read, the Register call to action, the `/go/` links with the trust line, the low-confidence mark, the dead-field cleanup and the `ALLOWED_READERS` entries here; they are now Story 12.5a, and the condition "Story 12.1b is done before it ships" moves with them.
+
+### Story 12.5a: Read the registration options and show the Register call to action in the bar
+
+**As a** visitor,
+**I want** the bar to offer the way to register that the organizer posted,
+**So that** I can sign up for an event in one tap and see where the link leads.
+
+**Acceptance Criteria:**
+
+*   **Given** the event detail of Story 12.5, **then** the bar, side card and modal footer read `Query.registrationOptions(eventId)` with a client query after hydration, never in the cached event read and never part of `Query.events` (Story 12.3); while the query is pending the primary slot is a fixed-size skeleton (`role="status"`, `aria-busy`, a localized label); an error is treated as no options and the bar still works; tests cover pending, error and empty.
+*   **And** row 1 of the handoff's table (Register) applies when at least one link option exists and the event has not ended. **Owner deviations (2026-12-04):** Register stays when the registration has closed, because the web cannot know the window yet (the schedule type exposes no stage); the button text comes from a local map per event type with the fallback "Register" (EN and ID), **not** from the extraction as decision D8 reads, and an option's own label is never the button text.
+*   **And** the read's order is not meaningful, so the primary option is chosen by a pure rule in `packages/domain` (an option that is not low-confidence first, then one with a safe label, then the host, then the id as a stable tie-break); with two or more options the others are plain `/go/{id}` link rows, each with its host, in the bar's kebab until Story 12.6 adds the sheet; the kebab is not rendered with fewer than two items.
+*   **And** every registration action is a plain anchor to `/go/{id}` (never an organizer or scraped URL) with the destination host visible next to it (trust line), opening in a new tab; an option read from an image shows the low-confidence mark (text or icon with a name, never colour alone) with a link to the original post.
+*   **And** this story stops selecting the dead `Schedule.ticketUrl` and `registrationUrl` in `apps/web/src/features/events/queries.graphql` (they have no column and no resolver), and adds **every file it owns that mentions `registrationOptions` or the descriptor type** (its `.graphql` document, the query hook and the components that show the options) to `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts`, each with a reason and the story, in its own pull request; metadata, share and analytics files and the cached event read stay banned even when listed (owner decision, 2026-12-02). List the files when the story is created.
+*   **And** EN + ID copy, tokens only, lucide icons, cases in the axe, keyboard and screen-reader suites; `pnpm --filter web run check:graphql-skew` passes with no added exception.
+
+**Depends on:** Stories 12.3, 12.4, 12.5; Story 12.1b (the backfill) must be done before this story ships, because until it runs an existing event has no option and the Register button is missing.
+
+**Deploy order:** web only. The field it reads is already served by the API from Story 12.3, and the `/go/` route from Story 12.4.
+
+**Note:** Added 2026-12-04 from the owner's answers at the Gate 2 of Story 12.5 (letter: a single-story split off 12.5). No backlog row is created for it (the owner's local session holds the backlog ID scheme).
 
 ### Story 12.6: Open a sheet when an event has several registration options
 
@@ -6943,7 +6966,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** an event with two or more options, **then** the primary action opens a sheet listing each option with its label and destination host, each a `/go/` link; a multi-event post attaches a phone only when the post yields one event or the option names its event (D4).
 
-**Depends on:** Story 12.5.
+**Depends on:** Story 12.5a (it reads the options and owns the bar's primary action that this sheet opens; changed from Story 12.5 on 2026-12-04).
 
 ### Story 12.7: Show the event's price tiers and the "from" price beside the registration buttons
 

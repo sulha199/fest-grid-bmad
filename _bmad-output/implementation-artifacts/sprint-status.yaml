@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-04T11:28:43Z
+last_updated: 2026-12-04T15:58:08Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2608,7 +2608,9 @@ development_status:
   12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it: done
   # Added 2026-12-01 (owner answer Q3): moderator page for the blocklist and kill switch. Does not block 12.5.
   12-4a-add-a-moderator-page-for-the-destination-blocklist-and-kill-switch: backlog
-  12-5-show-the-event-action-bar-on-phones-and-the-side-card-on-desktop: backlog
+  12-5-show-the-event-action-bar-on-phones-and-the-side-card-on-desktop: ready-for-dev
+  # Added 2026-12-04 (owner, Gate 2 of 12.5): the registration read and the Register button. Waits for 12.1b.
+  12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar: backlog
   12-6-open-a-sheet-when-an-event-has-several-registration-options: backlog
   12-7-show-the-events-price-tiers-and-the-from-price-beside-the-registration-buttons: backlog
   12-8-detect-registration-phones-deterministically-and-scrub-free-text: backlog
