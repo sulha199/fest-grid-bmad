@@ -86,7 +86,9 @@ story file is caught only by the slice review (section 6).
   `get_session` (`context_usage`, `usage.cost_usd`). Above a threshold it stops and says so. The threshold is set after two measured
   stories, not guessed.
 - **Successor.** Started by the owner, or by the root only when the threshold is crossed. Sessions show `lineage.limit: 8`, so a
-  successor is never chained at every story.
+  successor is never chained at every story. A `/clear` typed by the owner in the same session replaces a successor (the start is
+  idempotent, and the title and the cross-session approval stay). Not verified: that `/clear` is available in a cloud session.
+  More in section 9.
 - **Waiting.** The root ends its turn while the pipeline works. `wait-for-signal.ts` and the `reply-to` message are the wake-ups; it never polls.
 
 ## 4. Local consult channel
@@ -122,8 +124,8 @@ scope: read-only, <named tables or logs>
 answer: <path of a report file>, or at most five lines in the reply
 ```
 
-- Report: a file, aggregates only (counts, ranges, ids already public). No raw rows, captions, names, URLs or phone numbers. Slices
-  marked cloud forbid real data in any file (`epic-11-12-execution-slices.md`, "Running a cloud slice").
+- Report: a file, aggregates only (counts, ranges, ids already public), in the format of section 9. No raw rows, captions, names,
+  URLs or phone numbers. Slices marked cloud forbid real data in any file (`epic-11-12-execution-slices.md`, "Running a cloud slice").
 - Delivery: a short answer goes in the reply. A file needs a `git push` by the local session, which follows that session's own
   permission rules; the handshake popup does not cover it (section 5).
 - Batch the questions: each wake-up re-reads the whole root context.
@@ -196,7 +198,45 @@ handshake of the spike records the first two; the third is tested by compacting 
 - Token cost of the end-of-slice review, and the context threshold for replacing the root.
 - Whether a script can start child sessions (`create_session` is an MCP tool for a model, not a function a script can call).
 
-## 9. Evidence, 2026-12-04
+## 9. Session hygiene and retention of diagnosis data (owner, 2026-12-04)
+
+Cost follows the size of the context, because every request reads it again (`pipeline-design.md`: orchestrator about twice its
+children at an average context of 160k to 210k). Only the sessions that live long need clearing.
+
+| Session | `/clear` | Why |
+|---|---|---|
+| Children, decider, slice reviewer | never needed | one run; the context ends with it |
+| Root | at a story boundary once the context is large; the owner types it, the root stops and says so | the start is idempotent and all state is in files |
+| Local consult session | between unrelated questions | consult output grows the context fast |
+
+- A model cannot type `/clear`. The root stops at the boundary and says "type /clear, then say resume".
+- `/clear` ends the "Always approve" of section 5, so the popup returns. That is intended: no approval is stored in a file.
+- A deliberate `/clear` is preferred to auto-compact, which summarizes with loss and can drop the approval state without notice.
+- The local consult session is a dedicated one, started empty, never the owner's daily working session.
+- The size that triggers a clear is set after two measured stories (`get_session`, `context_usage`), not guessed.
+
+### Where diagnosis data lives
+
+Rule: the session keeps little; files keep the conclusion and the way to repeat it; raw data is not kept.
+
+| What | Where | Retention |
+|---|---|---|
+| Conclusion a story depends on | `decisions/<batch>.md`, source = the report path | the batch; the owner promotes what must outlive it |
+| Aggregate report | `consult-reports/<batch>/<story>-<n>.md` in this folder, committed, plus `consult-reports/<batch>/index.md` with one line per report | stays as the record of the batch; later batches do not read it |
+| Query or script, parameters, run time, row counts | inside the report | same |
+| Raw rows | never in the repository; at most one file in a folder outside it, named by the owner in the handshake | deleted when the slice is merged, at most 14 days (owner, 2026-12-04) |
+| Session transcript | not a store | the retention on the provider side is not known |
+
+Report format: question; query or script run (path or text); run time; result as aggregates; interpretation; limits; next step.
+A report must be usable without the session that wrote it.
+
+- **Aggregate in the query** (`COUNT`, `GROUP BY`, ranges). Row-level output goes to the local file and is never printed in the
+  session. That keeps the context small and keeps personal data out of the transcript, which `/clear` does not erase.
+- **After a clear:** read `index.md`, then only the reports that apply. For more detail, run the recorded query again (read-only, its
+  parameters are in the report). The result can differ because production changed, so a new result is compared with the old run time
+  before it is used. Raw rows already seen are not restored; production is the source and is queried again.
+
+## 10. Evidence, 2026-12-04
 
 - Cloud to local: first `send_message` refused (`elevated_session_untrusted_device`); after the owner's card, delivered.
 - Local to cloud: the local session could not reply to a request that named `send_message` and a session id; its list showed the
