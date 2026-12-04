@@ -110,7 +110,7 @@ Technical suggestions from the local session, applied here as plan, not as owner
 - [x] C1 `EventLinkDescriptor.url` nullable and always `null`; tests that old documents still validate; the owner decides when breaking stale tabs is accepted before the later API-only removal.
 - [x] C2 (added 2026-12-04) The tests that pin it: the updated `event-links.descriptor.test.ts` and the new type-aware ratchet `event-link-descriptor-url.ratchet.test.ts` (C-AC2 to C-AC6).
 - [x] C3 (added 2026-12-04) Regenerate the two generated files and record: PRD FR132, the AD-57 part C bullet, one rule sentence, `deferred-work.md` (BUG-261204-fxc and the optional later removal, no backlog row), the part B residual-risk note closed, this story's status, gate state, File List and Change Log before the pull request is opened.
-- **The Part C section below refines C1 (C-AC1 to C-AC7); where it is more specific it wins.** Its Pre-Coding Approval Gate is **pending**.
+- **The Part C section below refines C1 (C-AC1 to C-AC7); where it is more specific it wins.** Its Pre-Coding Approval Gate was **approved by the owner on 2026-12-04** (relayed; see the Part C gate section); part C is built and reviewed.
 
 ## Dev Notes
 
@@ -687,7 +687,7 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. B
 - [x] Records: `SETUP_WALKTHROUGH.md`, the diagram clause, PRD and spine markers, the two area-rule sentences, the Story 12.4a note, the sprint status line (`in-progress`, never `done`)
 - [x] Dev Agent Record with V1 to V8 output, the File List and the Change Log updated **before** the pull request is opened; the pull request opened (no `--merge`, no auto-merge) with the owner-run steps; `origin/master` merged before every push
 - [x] Part B (2026-12-04): the web route, the link list, the dialog, the unavailable page, `robots.ts`, the middleware matcher, the `normalizeBlockedHost` allow-list
-- [ ] Part C (a later batch): `url` nullable
+- [x] Part C (2026-12-04): `url` nullable and always null
 
 ## Out of Scope
 
@@ -708,11 +708,11 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. B
 
 ## Completion Status
 
-**Part C (2026-12-04): the plan and the gate section are written (section "Part C: Plan, Decisions and Pre-Coding Approval Gate"); the Pre-Coding Approval Gate of part C is PENDING and not approved; no part C code exists; the dev agent does not start part C until the gate says approved by the owner, with its provenance.** The paragraphs below are the states of parts B and A.
+**Part C (2026-12-04): built (API only), code-reviewed and `done`. The Pre-Coding Approval Gate of part C was APPROVED by the owner on 2026-12-04 (relayed), and the review passed after the two out-of-plan test edits were reverted. Story 12.4 is `done`; the later removal of `EventLinkDescriptor.url` from the schema is a separate API-only change.** Earlier text, kept for the record: the plan and gate section of part C were written with the gate PENDING. The paragraphs below are the states of parts B and A.
 
 **Part B (2026-12-04): built and set to `review`. The Pre-Coding Approval Gate of part B was APPROVED by the owner on 2026-12-04 with three conditions (relayed from the owner's local session), and all three are met (see Dev Agent Record, Part B).** Earlier text, kept for the record: **Part B (2026-12-03): the plan and the gate section are written (section "Part B: Plan, Decisions and Pre-Coding Approval Gate"); the Pre-Coding Approval Gate of part B is PENDING and not approved; no part B code exists; the dev agent does not start part B until the gate says approved by the owner, with its provenance.** The paragraph below is the state of part A.
 
-Status: review (the owner chose the pipeline's code review for part A on 2026-12-03; the status returns to `in-progress` afterwards, since parts B and C are open). Part A implemented 2026-12-03; parts B and C not started. Pre-Coding Approval Gate approved for part A (2026-12-03, relayed). Context analysis completed on 2026-12-02: the epic, the readiness report, the batch decisions and the relayed owner answers, Stories 12.1 and 12.3 and their decisions files, AD-57, AD-55, AD-7, AD-8, the PRD FR132 text, the area rules, and the code this story builds on (`select-registration-options.ts`, `registration-option-descriptor.ts`, `sanitize-event-links.ts`, `Query.registrationOptions`, `submitCorrection`, `auth-surface.ratchet.test.ts`, the CDK stack and its test, the migration 0107, `delete-order.ts`, the web proxy route and middleware, the link-rendering code) were read. Seven design decisions were relayed from the owner's local session. Gate 2 (UI) was run and found no gap; Gates 1 and 3 are the epic-wide sweep. **The Pre-Coding Approval Gate was approved for part A on 2026-12-03 (relayed from the owner's local session, as the decisions file provides); the dev agent may start part A.**
+Status: done (parts A, B and C are built and reviewed; part C closed the story on 2026-12-04, the later schema removal of `EventLinkDescriptor.url` being a separate API-only change). Part A implemented 2026-12-03; parts B and C not started. Pre-Coding Approval Gate approved for part A (2026-12-03, relayed). Context analysis completed on 2026-12-02: the epic, the readiness report, the batch decisions and the relayed owner answers, Stories 12.1 and 12.3 and their decisions files, AD-57, AD-55, AD-7, AD-8, the PRD FR132 text, the area rules, and the code this story builds on (`select-registration-options.ts`, `registration-option-descriptor.ts`, `sanitize-event-links.ts`, `Query.registrationOptions`, `submitCorrection`, `auth-surface.ratchet.test.ts`, the CDK stack and its test, the migration 0107, `delete-order.ts`, the web proxy route and middleware, the link-rendering code) were read. Seven design decisions were relayed from the owner's local session. Gate 2 (UI) was run and found no gap; Gates 1 and 3 are the epic-wide sweep. **The Pre-Coding Approval Gate was approved for part A on 2026-12-03 (relayed from the owner's local session, as the decisions file provides); the dev agent may start part A.**
 
 ## Dev Agent Record
 
@@ -871,3 +871,11 @@ Code review of part B (2026-12-04, `bmad-code-review`, diff `5c1f695..HEAD`, app
 - [x] [Review][Patch] Records overstate or omit: the Dev Agent Record says axe, keyboard and screen-reader cases exist for the unavailable page (only an axe case does, which is what the plan lists for it), and it does not say that the browser axe run `apps/web/e2e/a11y.spec.ts` was not run or extended (the plan requires that note) [story file, Dev Agent Record: Part B]
 
 Patches applied 2026-12-04 (all six, with tests). Deviation from the finding text: the rendered-page proof of B-AC1 is not a marker `url` fed through the page, because both routes dehydrate the cached answer unchanged; it is `get-event-by-slug-cached.test.ts` (the document the fetcher sends selects `links { id label host }` and no `url`) plus a payload case in each `page.test.tsx` (descriptor present, no `url` key, no absolute URL). Verified: the three touched web test files, `EventDetailView.test.tsx` (118) and the dialog tests (23) pass.
+
+
+Code review of part C (2026-12-04, `bmad-code-review`, branch diff `origin/master...HEAD`, mode full). Layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor, all three completed and each reported reading the three area rule files (`backend-database.md`, `security.md`, `testing.md`). 1 `decision-needed`, 1 `patch`, 0 `defer`, 28 dismissed (documented limits of the ratchet scan, test style, by-design or pre-existing).
+
+- [x] [Review][Decision] RESOLVED, revert both (owner, chosen in a popup of the owner's local session on 2026-12-04, option "Batalkan keduanya", relayed): `scraper.test.ts` (daily-batch due cutoff 1999-12-31T23:00Z) and `resolvers.test.ts` (`durableImageUrl` assertion loosened) were edited without being in the plan and are unrelated to `EventLinkDescriptor.url`. Both are restored to `origin/master`; no backlog row (FIND-106 and FIND-261109-cfb already track the cutoff).
+- [x] [Review][Patch] Stale part C records in the story file (the gate line near the top, the Completion Status paragraph and the unchecked Definition-of-Done box said gate pending / no code) [story file]
+
+Dismissed with reason: the ratchet reads `.graphql` documents only (a stated, plan-accepted limit); response caching does not apply (the field resolver runs at read time over cached parent rows); `url` stays without `@deprecated` as AC 13 and the plan say; `process.cwd()` use matches the other backend ratchets; the new `decisions/p-12-4-partc.md` is the orchestrator's tracked decisions file.

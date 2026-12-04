@@ -1040,9 +1040,7 @@ test('events resolver integration via Yoga', async (t) => {
     assert.ok(Array.isArray(result.data.eventBySlug.schedules));
     assert.strictEqual(result.data.eventBySlug.originalPostUrl, firstEvent.originalPostUrl);
     assert.strictEqual(result.data.eventBySlug.videoUrl, null, 'videoUrl should resolve and be null for existing seed data');
-    // The dev DB is shared, so the first event may or may not have a stored durable image: the field must resolve either way.
-    const durable = result.data.eventBySlug.durableImageUrl;
-    assert.ok(durable === null || typeof durable === 'string', 'durableImageUrl should resolve to null or a URL string');
+    assert.strictEqual(result.data.eventBySlug.durableImageUrl, null, 'durableImageUrl should resolve and be null for existing seed data');
   });
 
   await t.test('eventBySlug - return null for non-existent slug', async () => {

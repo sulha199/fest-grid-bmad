@@ -743,15 +743,14 @@ test('scraper lambda daily-batch branch: scheduled cycle vs manual invoke (2026-
 
   await t.test('the batch row records why a cycle found no targets, and only then', async () => {
     await db.delete(scraperBatchRuns).where(gte(scraperBatchRuns.startedAt, testStart));
-    // 2000-01-01 (the due cutoff is the fire time minus the 1h SCHEDULED_SCRAPE_DUE_MARGIN_MS, so 1999-12-31T23:00Z):
-    // only never-scraped profiles are due, so the run has no targets unless the DB holds
+    // 2000-01-01: only never-scraped profiles are due, so the run has no targets unless the DB holds
     // one (the dev DB is shared, so the invariant is asserted either way).
     await dispatchedUsernames({ ...scheduledEvent, time: '2000-01-01T00:00:00Z' });
 
     const [batch] = await db.select().from(scraperBatchRuns).where(gte(scraperBatchRuns.startedAt, testStart));
     assert.ok(batch);
     if (batch.targetsFound === 0) {
-      assert.match(batch.noTargetsReason ?? '', /subscribed profile\(s\) eligible: \d+ skipped as scraped since 1999-12-31T23:00:00.000Z/);
+      assert.match(batch.noTargetsReason ?? '', /subscribed profile\(s\) eligible: \d+ skipped as scraped since 2000-01-01T00:00:00.000Z/);
       assert.match(batch.noTargetsReason ?? '', /Cutoff mode: scheduled/);
     } else {
       assert.strictEqual(batch.noTargetsReason, null);
