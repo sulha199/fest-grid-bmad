@@ -65,6 +65,7 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
     committedHead: () => head,
     editInPlace: () => void content++,
     files: new Map<string, string>(),
+    changedCalls: [] as [string, string][],
     /** What the slice review of round 1 and 2 writes as its Result line; clean when not set. */
     sliceResults: [] as string[],
     changedFiles: [{ path: "apps/x/a.ts", status: "M" }] as { path: string; status: string }[],
@@ -145,7 +146,13 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
           dirty.add(p);
         }
       },
-      changedBetween: async () => w.changedFiles,
+      remove: async (p) => {
+        if (w.files.delete(p)) dirty.add(p); // a committed file that is gone shows as a change
+      },
+      changedBetween: async (from, to) => {
+        w.changedCalls.push([from, to]);
+        return w.changedFiles;
+      },
     },
     loadState: async () => saved,
     saveState: async (s) => void (saved = structuredClone(s)),
@@ -886,7 +893,10 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
     it("a review without a Result line stops", async () => {
       const { w, deps } = world();
       w.sliceResults = ["unsure"];
-      assert.match((await run(deps)).reason!, /wrote no Result line in .*S1-review-1\.md/);
+      const out = await run(deps);
+      assert.match(out.reason!, /wrote no Result line as the last line of .*S1-review-1\.md; resume to let the same child finish it/);
+      assert.deepEqual(w.saved!.sliceReview!.done, [], "the phase is not marked done, so a resume runs the child again");
+      assert.ok(!w.commits.some((c) => /slice S1, review1/.test(c.message)));
     });
 
     it("a review that changes code stops, and commits nothing", async () => {
@@ -923,6 +933,7 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
       w.sliceResults = ["decisions-needed"];
       await run(deps);
       w.files.set(reviewPath("S1", 1), "Result: patches\n"); // the owner's edit
+      w.dirty.add(reviewPath("S1", 1));
       w.sliceResults = ["patches", "clean"];
       const out = await run(deps, { resume: true });
       assert.equal(out.ok, true);
@@ -949,6 +960,157 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
       b.w.childResult = () => ({ exitCode: 1 });
       await run(b.deps);
       assert.equal(sliceSpecs(b.w).length, 0);
+    });
+  });
+  describe("after the independent review of 2026-12-04", () => {
+    const sliceSpecs = (w: ReturnType<typeof world>["w"]) => w.specs.filter((x) => x.step.startsWith("slice"));
+
+    it("a stale review file with Result: clean does not pass a review that wrote nothing", async () => {
+      const { w, deps } = world();
+      w.files.set(reviewPath("S1", 1), "old\nResult: clean\n"); // committed by an earlier batch of the same slice
+      w.skipEffects = (sp) => sp.step === "slice-review";
+      const out = await run(deps);
+      assert.equal(out.ok, false);
+      assert.match(out.reason!, /wrote no .*S1-review-1\.md/);
+    });
+
+    it("a review child that commits by itself stops", async () => {
+      const { w, deps } = world();
+      w.onChild = async (sp) => {
+        if (sp.step === "slice-review") {
+          w.dirty.add("apps/x/y.ts");
+          await deps.commit(["apps/x/y.ts"], "sneaky");
+        }
+      };
+      assert.match((await run(deps)).reason!, /made a commit; a review child leaves its work uncommitted/);
+    });
+
+    it("a start without --resume over saved slice state is refused, and keeps the state", async () => {
+      const { w, deps } = world();
+      await run(deps);
+      const before = structuredClone(w.saved);
+      const out = await run(deps);
+      assert.match(out.reason!, /already has saved state \(slice S1\); use --resume, or a new batch name/);
+      assert.deepEqual(w.saved, before);
+    });
+
+    it("a held step whose status was reverted with the row runs its child again", async () => {
+      const { w, deps } = world();
+      w.onChild = async (s) => void (s.step === "create" && (w.status["9.9"] = "backlog"));
+      await run(deps);
+      delete w.status["9.9"];
+      w.status["1.1"] = "backlog"; // git checkout of the whole file took this story's row back too
+      w.onChild = async () => {};
+      const out = await run(deps, { resume: true });
+      assert.equal(out.ok, true);
+      assert.equal(w.specs.filter((s) => s.step === "create").length, 2);
+      assert.equal(w.specs.filter((s) => s.step === "create")[1].resume, true);
+      assert.ok(w.logs.some((l) => /held create no longer has status ready-for-dev; running the child again/.test(l)));
+    });
+
+    it("once a hold is released, a failing test is the child's to fix: the next resume runs the dev child again", async () => {
+      const { w, deps } = world({ "1.1": "in-progress" });
+      w.onChild = async () => void (w.status["9.9"] = "backlog");
+      await run(deps);
+      w.onChild = async () => {};
+      w.checkResult = (k) => (k === "test" ? { pass: false, summary: "1 failed" } : { pass: true, summary: "" });
+      w.childResult = () => ({ exitCode: 0, testsPassed: false });
+      assert.match((await run(deps, { resume: true, acceptHeld: ["9.9"] })).reason!, /tests fail after dev/);
+      assert.equal(w.saved!.current!.held, undefined);
+      const n = w.specs.length;
+      w.checkResult = () => ({ pass: true, summary: "" });
+      await run(deps, { resume: true });
+      assert.equal(w.specs.slice(n)[0].step, "dev");
+    });
+
+    it("master merged into the branch between steps is not a hold", async () => {
+      const { w, deps } = world({ "1.1": "backlog", "1.2": "backlog", "2.1": "backlog" });
+      w.gateAnswers = [{ kind: "approve", by: "owner" }, { kind: "approve", by: "owner" }];
+      const read = deps.readStory;
+      let merged = false;
+      deps.readStory = async (id) => {
+        if (id === "1.2" && !merged) {
+          merged = true;
+          w.status["2.1"] = "done"; // a merge brought another slice's progress
+        }
+        return read(id);
+      };
+      const out = await runPipeline({ ...OPTS, stories: ["1.1", "1.2"], slice: { ...SLICE, stories: ["1.1", "1.2"] } }, deps);
+      assert.equal(out.ok, true, out.reason);
+    });
+
+    it("a story file already dirty before the step is not a hold; one that became dirty in it is", async () => {
+      const { w, deps } = world();
+      w.dirty.add(`${ART}/9-9-other.md`);
+      assert.equal((await run(deps)).ok, true);
+      const b = world();
+      b.w.onChild = async (s) => void (s.step === "create" && b.w.dirty.add(`${ART}/9-9-other.md`));
+      assert.match((await run(b.deps)).reason!, /Story 9\.9 \(story file/);
+    });
+
+    it("a slice-phase HOLD does not run the child again after --accept-held", async () => {
+      const { w, deps } = world();
+      w.sliceResults = ["patches"];
+      w.onChild = async (sp) => void (sp.step === "slice-fix" && (w.status["9.9"] = "backlog"));
+      await run(deps);
+      const fixes = () => w.specs.filter((s) => s.step === "slice-fix").length;
+      assert.equal(fixes(), 1);
+      w.onChild = async () => {};
+      w.sliceResults = ["patches", "clean"];
+      const out = await run(deps, { resume: true, acceptHeld: ["9.9"] });
+      assert.equal(out.ok, true);
+      assert.equal(fixes(), 1, "the fix child had finished");
+      assert.ok(w.commits.some((c) => /slice S1, fix/.test(c.message)));
+    });
+
+    it("the owner's edit of a review file is committed with the next phase", async () => {
+      const { w, deps } = world();
+      w.sliceResults = ["decisions-needed"];
+      await run(deps);
+      w.files.set(reviewPath("S1", 1), "Result: patches\n");
+      w.dirty.add(reviewPath("S1", 1));
+      w.sliceResults = ["patches", "clean"];
+      await run(deps, { resume: true });
+      assert.ok(w.commits.some((c) => /slice S1, fix/.test(c.message) && c.paths.includes(reviewPath("S1", 1))));
+    });
+
+    it("a resumed slice phase keeps the dirty list of its first start", async () => {
+      const { w, deps } = world({ "1.1": "done" });
+      w.files.set(reviewPath("S1", 1), "Result: patches\n");
+      await deps.saveState({ batch: "b", stories: ["1.1"], done: {}, relayed: [], startedAt: "x", slice: { id: "S1", hash: SLICE.hash }, sliceReview: { done: ["review1"], running: "fix", dirtyBefore: ["unrelated.txt"] } });
+      w.dirty.add("apps/x/dead-run.ts"); // the dead run's partial edit of the fix child
+      w.sliceResults = ["patches", "clean"];
+      await run(deps, { resume: true });
+      const fix = w.commits.find((c) => /slice S1, fix/.test(c.message))!;
+      assert.ok(fix.paths.includes("apps/x/dead-run.ts") && !fix.paths.includes("unrelated.txt"));
+    });
+
+    it("the slice review also runs when this session only did the last steps of the stories", async () => {
+      const { w, deps } = world({ "1.1": "review" });
+      const out = await run(deps);
+      assert.equal(out.ok, true);
+      assert.equal(sliceSpecs(w).length, 1);
+    });
+
+    it("never stages the files of NEVER_STAGE in a slice phase", async () => {
+      const { w, deps } = world();
+      w.onChild = async (sp) => void (sp.step === "slice-review" && w.dirty.add("x/.batch-snapshot-epic10-create-story.json"));
+      const out = await run(deps);
+      assert.equal(out.ok, true, "a file the pipeline never stages is not a change of the reviewer");
+      assert.ok(w.commits.every((c) => !c.paths.some((p) => /batch-snapshot/.test(p))));
+    });
+
+    it("the ledger range runs from the story's start to HEAD, and a resume keeps the recorded start", async () => {
+      const a = world();
+      await run(a.deps);
+      const h = a.w.saved!.heads!["1.1"];
+      assert.deepEqual(a.w.changedCalls[0][0], h.start);
+      assert.match(a.w.files.get(ledgerPath("S1"))!, new RegExp(`\\\`${h.start.slice(0, 9)}\\.\\.`));
+      const b = world({ "1.1": "in-progress" });
+      await b.deps.saveState({ batch: "b", stories: ["1.1"], done: {}, relayed: [], startedAt: "x", slice: { id: "S1", hash: SLICE.hash }, heads: { "1.1": { start: "recorded-start", beforeDev: "recorded-dev" } } });
+      await run(b.deps, { resume: true });
+      assert.deepEqual(b.w.saved!.heads!["1.1"], { start: "recorded-start", beforeDev: "recorded-dev" });
+      assert.equal(b.w.changedCalls[0][0], "recorded-start");
     });
   });
 });

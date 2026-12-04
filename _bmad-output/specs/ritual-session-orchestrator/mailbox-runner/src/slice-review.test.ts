@@ -9,6 +9,13 @@ describe("parseSliceResult", () => {
     assert.equal(parseSliceResult("x\nResult: patches\nmore\nresult:   CLEAN  \n"), "clean");
     assert.equal(parseSliceResult("Result: decisions-needed"), "decisions-needed");
   });
+  it("ignores backticks and bold around the line, and wants it to be the last line", () => {
+    assert.equal(parseSliceResult("findings\n`Result: clean`\n"), "clean");
+    assert.equal(parseSliceResult("findings\n**Result:** patches"), "patches");
+    assert.equal(parseSliceResult("**Result: clean**"), "clean");
+    assert.equal(parseSliceResult("Result: patches\n\nExample of the line: Result: clean is what you write when ok.\n"), undefined);
+    assert.equal(parseSliceResult("Result: clean\n\nSee also the notes below.\n"), undefined);
+  });
   it("is undefined when absent or unknown", () => {
     assert.equal(parseSliceResult(undefined), undefined);
     assert.equal(parseSliceResult("no line"), undefined);

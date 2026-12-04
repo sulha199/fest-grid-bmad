@@ -18,7 +18,7 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -32,7 +32,7 @@ import { ensureMailboxDirs, markResolved, pollForAnswer, writePendingRequest, ty
 import { mergeStep, realGh, repoFromRemote } from "./merge.js";
 import { answeredWhileDown, findReusableAnswer, retireGateQuestions, retireStale, takeUnconsumedGateAnswer } from "./stale-requests.js";
 import { recordKilledRun } from "./killed-run-usage.js";
-import { runPipeline, SKILL, Stop, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type StoryInfo } from "./pipeline-core.js";
+import { runPipeline, SKILL, Stop, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type SliceGuard, type StoryInfo } from "./pipeline-core.js";
 
 const exec = promisify(execFile);
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -65,7 +65,23 @@ export function permissionModeWarnings(configOf: (skill: string) => { runtime?: 
   });
 }
 
+const VALUE_FLAGS = ["--batch", "--stories", "--cwd", "--mailbox", "--config", "--decisions", "--implementation-artifacts", "--baseline", "--test-command", "--check-timeout-ms", "--poll-ms", "--slice", "--accept-held", "--runs-in"];
+const BOOL_FLAGS = ["--resume", "--push", "--merge", "--no-setup", "--no-slice-review"];
+
+/**
+ * An argument this command does not know is refused. A flag that is ignored can switch a guard off:
+ * `--slice=C5` or `--slices C5` would run the pipeline with no slice (found by the review of 2026-12-04).
+ */
+function refuseUnknownFlags(argv: string[]): void {
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (VALUE_FLAGS.includes(a)) i++; // its value, whatever it looks like
+    else if (!BOOL_FLAGS.includes(a)) throw new Error(`unknown argument "${a}". Flags: ${[...VALUE_FLAGS, ...BOOL_FLAGS].join(" ")}`);
+  }
+}
+
 export function parseArgs(argv: string[]) {
+  refuseUnknownFlags(argv);
   const get = (f: string) => {
     const i = argv.indexOf(f);
     return i >= 0 ? argv[i + 1] : undefined;
@@ -78,6 +94,8 @@ export function parseArgs(argv: string[]) {
     return v.trim();
   };
   const slice = guardValue("--slice");
+  const runsIn = guardValue("--runs-in") ?? "cloud";
+  if (runsIn !== "cloud" && runsIn !== "local") throw new Error(`--runs-in must be cloud or local, got "${runsIn}"`);
   const acceptHeld = guardValue("--accept-held")?.split(",").map((s) => s.trim()).filter(Boolean);
   if (argv.includes("--accept-held") && !acceptHeld?.length) throw new Error("--accept-held needs at least one story id");
   if (acceptHeld && !slice) throw new Error("--accept-held only applies to a run with --slice");
@@ -96,6 +114,7 @@ export function parseArgs(argv: string[]) {
     batch,
     stories,
     slice,
+    runsIn: runsIn as "cloud" | "local",
     acceptHeld,
     cwd: root,
     mailbox: path.resolve(get("--mailbox") ?? path.join(SRC_DIR, "..", "..", "mailbox")),
@@ -472,6 +491,7 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
           await writeFile(file, after, "utf-8");
         }
       },
+      remove: (p) => rm(path.join(a.cwd, p), { force: true }),
       changedBetween: async (from, to) => {
         const parts = (await git(a.cwd, "diff", "--name-status", "-z", "--no-renames", from, to)).split("\0").filter(Boolean);
         const out: { path: string; status: string }[] = [];
@@ -481,7 +501,7 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
     },
     sprintRows: async () => {
       const { devStatus } = await loadSprintStatus(a.artifacts);
-      return Object.fromEntries(Object.entries(devStatus).filter(([k]) => /^\d+-i?\d+[a-z]?\d?-/.test(k)).map(([k, v]) => [dashKeyToDotted(k), v]));
+      return Object.fromEntries(Object.entries(devStatus).filter(([k]) => /^\d+-i?\d+[a-z]*\d*-/.test(k)).map(([k, v]) => [dashKeyToDotted(k), v]));
     },
     loadState: async () => readFile(stateFile, "utf-8").then((t) => JSON.parse(t) as PipelineState, () => undefined),
     saveState: async (s) => {
@@ -498,11 +518,11 @@ async function main() {
   await ensureMailboxDirs(a.mailbox);
   // The slice guard (root-consultant-spec.md, section 2): resolved before any child starts; the engine holds the rest.
   let stories = a.stories;
-  let slice: { id: string; hash: string; stories: string[] } | undefined;
+  let slice: SliceGuard | undefined;
   if (a.slice) {
-    const res = await resolveFromRepo({ slice: a.slice, runsIn: "cloud", stories: a.stories.length ? a.stories : undefined, cwd: a.cwd });
+    const res = await resolveFromRepo({ slice: a.slice, runsIn: a.runsIn, stories: a.stories.length ? a.stories : undefined, cwd: a.cwd });
     if (!res.ok) throw new Error(`REFUSED: ${res.refusals.join("; ")}`);
-    slice = { id: res.slice.id, hash: res.hash, stories: res.stories };
+    slice = { id: res.slice.id, hash: res.hash, stories: res.stories, artifactsDir: path.relative(a.cwd, a.artifacts).split(path.sep).join("/") };
     if (!stories.length) stories = res.stories;
     if (!stories.length) throw new Error(`REFUSED: slice ${res.slice.id} has no story steps for the pipeline`);
     const skills = res.slice.steps.flatMap((st) => ("skill" in st ? [`${st.skill} (epic ${st.epic})`] : []));

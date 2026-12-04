@@ -21,6 +21,7 @@ Design and open items: `_bmad-output/specs/ritual-session-orchestrator/root-cons
 ## Run
 
 Follow `ritual-pipeline` steps 2 to 7 with `--slice <id>` in place of `--stories` (the script takes the whole slice, refuses any other story, stores the manifest hash, and resumes only with the same hash). Extra rules:
+- After any restart or usage limit start the script again with `--resume`; a start without it over saved state is refused. An unknown argument is refused too: read the error, do not retry with a guessed flag.
 - `HOLD: ...` from the script: a step touched a story outside the slice. Report it with the story ids. Never pass `--accept-held` unless the owner says so for those ids.
 - `STOP: REFUSED: ... changed since this batch started`: the scope changed mid-run. Escalate to the owner, do not resume.
 - A story outside the slice that a child or the decider proposes is escalated, never added.

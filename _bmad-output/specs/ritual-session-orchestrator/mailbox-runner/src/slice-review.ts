@@ -10,18 +10,25 @@ export type SliceResult = "clean" | "patches" | "decisions-needed";
 
 export const reviewPath = (slice: string, round: 1 | 2) => `${LEDGER_DIR}/${slice}-review-${round}.md`;
 
-/** The last `Result:` line of a review file; undefined when there is none, which the engine treats as a stop. */
+/**
+ * The result of a review file: its LAST non-empty line must be `Result: clean|patches|decisions-needed`. Markdown
+ * emphasis and backticks around it are ignored (`**Result:** clean`); a Result line anywhere else, such as in an
+ * example further up, does not count. Undefined otherwise, which the engine treats as a stop.
+ */
 export function parseSliceResult(text: string | undefined): SliceResult | undefined {
   if (!text) return undefined;
-  const all = [...text.matchAll(/^Result:\s*(clean|patches|decisions-needed)\s*$/gim)];
-  return all.length ? (all[all.length - 1][1].toLowerCase() as SliceResult) : undefined;
+  const last = text.split(/\r?\n/).map((l) => l.replace(/[*`]/g, "").trim()).filter(Boolean).pop();
+  const m = last ? /^Result:\s*(clean|patches|decisions-needed)$/i.exec(last) : null;
+  return m ? (m[1].toLowerCase() as SliceResult) : undefined;
 }
+
+export const isReviewFile = (p: string) => new RegExp(`^${LEDGER_DIR}/[^/]+-review-[12]\\.md$`).test(p);
 
 /** A review child writes its review file and, by the existing path, deferred findings; never code. */
 export function reviewMayTouch(p: string): boolean {
   return (
     /(^|\/)implementation-artifacts\/(deferred-work\.md|backlog[^/]*\.(yaml|md)|backlog\/[^/]+\.md)$/.test(p) ||
-    new RegExp(`^${LEDGER_DIR}/[^/]+-review-[12]\\.md$`).test(p)
+    isReviewFile(p)
   );
 }
 

@@ -37,6 +37,8 @@ const list = (xs: string[]) => (xs.length > MAX_LISTED ? `${xs.slice(0, MAX_LIST
 
 export interface EntryInput {
   story: string;
+  /** The batch that finished it: the parts of one story (12.4 A, B, C) run as separate batches of one slice. */
+  batch: string;
   title?: string;
   date: string;
   /** HEAD when the story's first step started, and HEAD when its review finished; absent after a restart without state. */
@@ -46,7 +48,7 @@ export interface EntryInput {
 }
 
 export function ledgerEntry(i: EntryInput): string {
-  const lines = [`## Story ${i.story}: ${i.title ?? "(no title)"}`, "", `- Done: ${i.date}.`];
+  const lines = [`## Story ${i.story}: ${i.title ?? "(no title)"}`, "", `- Batch: ${i.batch}. Done: ${i.date}.`];
   if (!i.from || !i.files) {
     lines.push(`- Range: not recorded (the story started in a session without pipeline state); ended at ${i.to.slice(0, 9)}.`);
     return lines.join("\n") + "\n";
@@ -62,9 +64,10 @@ export function ledgerEntry(i: EntryInput): string {
   return lines.join("\n") + "\n";
 }
 
-/** Adds `entry` for `story` once: a story that already has an entry (a resumed run) leaves the file as it is. */
-export function addLedgerEntry(text: string, slice: string, story: string, entry: string): string {
-  const has = new RegExp(`^## Story ${story.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:`, "m");
+/** Adds `entry` for `story` once per batch: a resumed run leaves the file as it is, a later part batch of the same story adds its own. */
+export function addLedgerEntry(text: string, slice: string, story: string, batch: string, entry: string): string {
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const has = new RegExp(`^## Story ${esc(story)}:[^\\n]*\\n\\n- Batch: ${esc(batch)}\\.`, "m");
   if (has.test(text)) return text;
   const head = text.trim() ? text.replace(/\n*$/, "\n\n") : `# Ledger of slice ${slice}\n\nOne entry per finished story, written by the pipeline from its git range. The slice review reads it.\n\n`;
   return head + entry;

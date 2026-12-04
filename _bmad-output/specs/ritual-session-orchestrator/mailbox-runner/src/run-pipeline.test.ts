@@ -47,6 +47,16 @@ describe("parsers", () => {
     assert.deepEqual([a.stories, a.resume, a.push, a.merge], [["1.1", "1.2"], true, true, false]);
     assert.equal(parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--merge"]).merge, true);
   });
+  it("an argument the command does not know is refused: a mistyped guard flag must not run the pipeline unguarded", () => {
+    const base = ["--batch", "x", "--stories", "11.4", "--cwd", "/r"];
+    for (const bad of [["--slice=C5"], ["--slices", "C5"], ["--Slice", "C5"], ["--accept_held", "9.9"], ["--no-slice-reveiw"], ["stray"]]) {
+      assert.throws(() => parseArgs([...base, ...bad]), /unknown argument/, bad.join(" "));
+    }
+    // a value that looks like a flag belongs to its flag
+    assert.equal(parseArgs([...base, "--test-command", "pnpm test -- --continue"]).testCommand, "pnpm test -- --continue");
+    assert.equal(parseArgs([...base, "--slice", "C5", "--runs-in", "local"]).runsIn, "local");
+    assert.throws(() => parseArgs([...base, "--slice", "C5", "--runs-in", "moon"]), /--runs-in must be/);
+  });
   it("--slice takes the place of --stories, and a guard flag without a value is refused, not ignored", () => {
     const a = parseArgs(["--batch", "x", "--slice", "C5", "--cwd", "/r", "--accept-held", "9.9, 9.8"]);
     assert.deepEqual([a.slice, a.stories, a.acceptHeld], ["C5", [], ["9.9", "9.8"]]);
