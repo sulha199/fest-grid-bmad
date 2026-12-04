@@ -187,7 +187,7 @@ handshake of the spike records the first two; the third is tested by compacting 
 2. The manifest block in `epic-11-12-execution-slices.md`.
 3. `local-session-consult-prompt.md` and the request templates; test the popup by hand with the local session.
 4. Skill `ritual-root` (under 60 lines): slice id, title, start, wait, relay, report. `ritual-pipeline` stays for the pipeline run itself.
-5. Ledger append and the end-of-slice review step in `run-pipeline.ts`.
+5. Ledger append and the end-of-slice review step in `run-pipeline.ts`; then the `followup` and `side-fix` steps of section 11, tested against a fake dispatch.
 6. Spike on one story: tokens against `pipeline-design.md` baseline (Story 11.3), restarts, relayed questions, consult round trip.
 
 ## 8. Not verified
@@ -197,6 +197,7 @@ handshake of the spike records the first two; the third is tested by compacting 
 - How a slice with parts (12.4 A, B, C) is expressed to the guard: `parts` in the manifest is proposed, the batch decisions still say it in prose.
 - Token cost of the end-of-slice review, and the context threshold for replacing the root.
 - Whether a script can start child sessions (`create_session` is an MCP tool for a model, not a function a script can call).
+- Section 11: whether the second review should read only the follow-up diff or the whole story diff; whether the review's own "Apply every patch" option stays allowed next to `followup`; how a side-fix's allowed paths are derived (the `touches` tags of `backlog.yaml` name areas, not files, and their mapping to paths is not checked).
 
 ## 9. Session hygiene and retention of diagnosis data (owner, 2026-12-04)
 
@@ -243,3 +244,58 @@ A report must be usable without the session that wrote it.
   cloud session by title with its own `[ref]`; a reply by title arrived (`pong`, `from="bridge:session_..."`, `from-mode="prompting"`).
 - The names in the cloud session's `ListAgents` changed between two resumes; the refs differed per viewer.
 - `list_computer_folders` was empty: no folder sharing was set up.
+
+## 11. Review follow-ups and side fixes (owner, 2026-12-04)
+
+Owner decisions: (1) one automatic follow-up round after a review that leaves patches, and any decision still open goes up the
+consultant chain; (2) a side fix is its own commit inside the slice's pull request.
+
+What exists today (read in the code, 2026-12-04): after `dev`, a failing check gets one `bmad-quick-dev` fix (`run-act-with-checks.ts`);
+a review that leaves `[Review][Patch]` items sets the story `in-progress` and the pipeline stops (`pipeline-core.ts`, "left action items
+open"); `bmad-dev-story` already works through a "Review Follow-ups (AI)" list of `[AI-Review]` tasks first; out-of-story findings go
+to `deferred-work.md` and a `backlog.yaml` row (`backlog-check.py` must pass).
+
+### 11.1 Follow-up round (replaces "stop" for patch items only, one round)
+
+| Step | Runs | Passes when |
+|---|---|---|
+| review | `bmad-code-review` | status `done`, or only `patch` items remain (status `in-progress`) |
+| followup | `bmad-dev-story`, review-continuation mode, on the story's own `[AI-Review]` items | status `review`, no unchecked `[AI-Review]` task, tests pass |
+| review (second) | `bmad-code-review` | status `done` |
+
+- At most one followup per story. The counter lives in the pipeline state and survives `--resume`; a story that has used it stops
+  with `STOP: review of <story> still has open items after its follow-up round`.
+- The follow-up changes no acceptance criterion, scope or architecture. If fixing an item would, the step stops and the owner is asked.
+- `defer` findings are not touched: they stay in `deferred-work.md` and the backlog. `dismissed` stays dismissed.
+- `decision-needed` findings are resolved before any patch is applied (the review skill's own order), through the chain below.
+
+### 11.2 Decisions that remain: the consultant chain
+
+| Question | First | Then |
+|---|---|---|
+| Technical or review question with a citable file and heading | decider (one-shot, records `delegate` with the source) | - |
+| No citable source | root, which relays to the owner | owner |
+| Acceptance criterion, scope, architecture, production data, a side fix | owner, always, relayed by the root | - |
+
+The decider never approves a side fix and never answers a question that changes scope. Every answer is written to the story's section
+of `decisions/<batch>.md`. The owner's local session is used only when the owner pastes its link (section 4).
+
+### 11.3 Out-of-scope bugs found during the ritual
+
+Default: not fixed in the slice. The reviewer or dev child records it as a backlog row through the path that exists, and the slice goes on.
+
+Only a bug that **blocks the story** (an acceptance criterion or a check cannot pass without it) may become a side fix:
+
+1. The pipeline stops that step with `HOLD: <story> is blocked by <description>`.
+2. The owner decides: defer to the backlog, make it a prerequisite story, or approve a side fix. An approval is written to
+   `decisions/<batch>.md` as `Side-fix <backlog id> approved by owner <date>, blocks <story>, files <paths>` and into the pipeline state
+   (`sideFixes`). Without that line the slice guard of section 2 refuses the work.
+3. One one-shot child runs `bmad-quick-dev` with the backlog row and the named paths. Its spec approval checkpoint goes to the owner,
+   never to the decider.
+4. Its work is **one separate commit** in the slice's branch: `pipeline(<batch>): side-fix <backlog id> (blocks <story>)`. Only the paths that
+   became dirty during the step are staged (the rule that already applies to every step). A diff outside the named paths is a `HOLD`.
+5. The backlog row is updated by that child as the backlog spec requires, and `backlog-check.py` must pass before the commit.
+6. The slice review (section 6) reads side-fix commits like any other, and the pull request description lists each one with its id,
+   because the owner approves every merge and a merge deploys production.
+
+One side fix at a time. Side fixes are listed in the ledger with the story they unblocked.
