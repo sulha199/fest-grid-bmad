@@ -41,6 +41,12 @@ here without asking, and asks about everything else.
 
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-04.
 
+### Relayed answer 2026-12-04 (owner)
+
+- Question: Story 12.4 part C changes two backend test files that the plan, File List and Dev Agent Record do not name: scraper.test.ts (the expected due-cutoff in the daily-batch test moves from 2000-01-01T00:00Z to 1999-12-31T23:00Z) and resolvers.test.ts (the durableImageUrl assertion is loosened from 'is null' to 'is null or a string'). Neither relates to EventLinkDescriptor.url, and the second weakens an existing assertion. What should the review do with them?
+- Answer: Revert both edits -- chosen by the owner in a popup of the owner's local session on 2026-12-04 (option "Batalkan keduanya"), relayed. Remove both changes (apps/backend/src/lambdas/scraper.test.ts and apps/backend/src/schema/resolvers.test.ts) from part C so the diff holds only the url change and its records; commit the revert on claude/p-12-4-partc; the story stays in-progress until the revert is committed, then done as decided at the gate. No new backlog row for the scraper daily-batch cutoff (FIND-106 and FIND-261109-cfb on master already track it) and none for the durableImageUrl assertion; do not create rows. Do not add the two files to the File List.
+- Request: e7d627da-9004-4b43-9f24-1c1a76997b8c
+
 ## Carried follow-ups (from the part B review and its aftermath)
 
 - **Backlog ID: BUG-261204-fxc** ("Correction form can stay disabled about 16 s, or while offline, as the stored links load"; type bug, area web:events, effort s). The row and its note exist only in the owner's local checkout until the owner asks for them to be committed, so they are not visible on this branch yet. **Do not create the row or its note, and do not open a second row.** Reference BUG-261204-fxc in this file and in the `deferred-work.md` line that part C's batch adds.
