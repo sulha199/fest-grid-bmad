@@ -19,6 +19,9 @@ export function CorrectionForm({
   onSubmit,
   onCancel,
   isSubmitting = false,
+  isFormDisabled = false,
+  linksDisabled = false,
+  linksDisabledHint,
   headerActions,
   labels,
   guardianPermissionConfirmed: guardianPermissionConfirmedProp,
@@ -157,7 +160,7 @@ export function CorrectionForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || isFormDisabled) return;
 
     // Split performers on comma, trim, filter out empty strings
     const performersArray = schedulePerformers
@@ -218,10 +221,15 @@ export function CorrectionForm({
     // links list is sent in full; an explicit clear (seeded with links, now empty) must still
     // send `links: []` so the backend's three-state rule (AC5) can distinguish "the user
     // cleared every link" from "this submission never touched links at all".
-    if (links.length > 0) {
-      payload.links = links;
-    } else if ((initialValues.links?.length ?? 0) > 0) {
-      payload.links = [];
+    // Story 12.4 part B: while the links field is locked (the gated read of the stored links is pending or failed) the form does not know what
+    // is stored, so a submit never carries `links` at all, whatever the local state holds (an AI extraction may have filled it): sending a list
+    // would replace every stored link, and `[]` would clear them.
+    if (!linksDisabled) {
+      if (links.length > 0) {
+        payload.links = links;
+      } else if ((initialValues.links?.length ?? 0) > 0) {
+        payload.links = [];
+      }
     }
 
     onSubmit(payload, guardianPermissionConfirmed);
@@ -248,6 +256,8 @@ export function CorrectionForm({
       )}
 
       <fieldset disabled={isSubmitting} className="flex flex-col gap-6">
+        {/* Story 12.4 part B: everything but the actions is disabled while the stored links are being read; Cancel stays usable. */}
+        <fieldset disabled={isFormDisabled} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0">
         {/* Event Info Section */}
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
@@ -374,8 +384,18 @@ export function CorrectionForm({
           </div>
 
           {/* Links section (Story 4.10, AC9) */}
-          <fieldset className="flex flex-col gap-3">
+          <fieldset
+            className="flex flex-col gap-3"
+            disabled={linksDisabled}
+            aria-disabled={linksDisabled || undefined}
+            aria-describedby={linksDisabled && linksDisabledHint ? "links-disabled-hint" : undefined}
+          >
             <legend className="text-sm font-medium">{labels.linksLabel}</legend>
+            {linksDisabled && linksDisabledHint && (
+              <p id="links-disabled-hint" role="status" className="text-xs text-muted-foreground">
+                {linksDisabledHint}
+              </p>
+            )}
 
             {links.map((link, index) => (
               <div
@@ -612,6 +632,8 @@ export function CorrectionForm({
           />
         </div>
 
+        </fieldset>
+
         {/* Form Actions Section */}
         <div className="flex items-center justify-end gap-3 mt-4">
           <button
@@ -623,6 +645,7 @@ export function CorrectionForm({
           </button>
           <button
             type="submit"
+            disabled={isFormDisabled}
             className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-50"
           >
             {labels.submitButtonLabel}

@@ -1,0 +1,8 @@
+# Read by the `/go/[id]` route handler (Story 12.4 part B, AD-57 Rule 1). The id is an opaque public id and goes only as a variable;
+# the field is public, so the handler sends no authorization header.
+query ResolveOutboundLink($id: ID!) {
+  resolveOutboundLink(id: $id) {
+    outcome
+    url
+  }
+}

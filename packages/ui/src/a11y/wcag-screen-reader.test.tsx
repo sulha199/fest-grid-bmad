@@ -18,6 +18,7 @@ import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdow
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
 import { SearchBar } from '../features/events/SearchBar';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
+import { CorrectionForm } from '../features/events/CorrectionForm';
 
 afterEach(cleanup);
 
@@ -151,6 +152,24 @@ describe('screen reader: event detail', () => {
     expect(log.some((p) => p.startsWith('button, More actions') && p.includes('has popup menu'))).toBe(true);
   });
 
+  it('event links (Story 12.4 part B) are spoken as links named label, host and "opens in a new tab", with no URL', async () => {
+    const props = {
+      ...detailProps,
+      links: [
+        { id: 'el_a', label: 'Tickets', host: 'tickets.example.test' },
+        { id: 'el_b', label: null, host: 'rsvp.example.test' },
+        { id: 'el_c', label: null, host: null },
+      ],
+    } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 160);
+    const links = log.filter((p) => p.startsWith('link'));
+    expect(links.some((p) => p.includes('Tickets') && p.includes('tickets.example.test') && p.includes('opens in a new tab'))).toBe(true);
+    expect(links.some((p) => p.includes('rsvp.example.test') && p.includes('opens in a new tab'))).toBe(true);
+    expect(links.some((p) => p.includes('Event link') && p.includes('opens in a new tab'))).toBe(true);
+    expect(log.join(' | ')).not.toMatch(/https?:/);
+  });
+
   it('an online-only location is spoken as "Location: Online" and not as a link', async () => {
     const props = { ...detailProps, schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', location: 'Online' }] } as unknown as DetailProps;
     const { container } = render(<EventDetailView {...props} />);
@@ -216,5 +235,31 @@ describe('screen reader: event detail', () => {
       expect(log.some((p) => p.includes('Low confidence') || /\bto\b/.test(p))).toBe(false);
       expect(container.querySelectorAll('[data-testid="option-sep"]').length).toBe(0);
     });
+  });
+});
+
+describe('screen reader: correction form, locked links (Story 12.4 part B)', () => {
+const correctionLabels = {
+    eventNameLabel: 'Event Name', typesLabel: 'Types', categoriesLabel: 'Categories', locationLabel: 'Location', organizerNameLabel: 'Organizer Name',
+    contactInfoLabel: 'Contact Info', descriptionLabel: 'Description', scheduleStartDateLabel: 'Start Date', scheduleEndDateLabel: 'End Date',
+    scheduleStartTimeLabel: 'Start Time', scheduleEndTimeLabel: 'End Time', scheduleTitleLabel: 'Schedule Title', schedulePerformersLabel: 'Performers',
+    scheduleLocationLabel: 'Schedule Location', scheduleTicketPriceLabel: 'Ticket Price', submitButtonLabel: 'Submit', cancelButtonLabel: 'Cancel',
+    unmatchedErrorFallbackLabel: 'Unmatched Errors Found', guardianPermissionCheckboxLabel: 'I confirm I have parent/guardian permission if this includes a minor',
+    linksLabel: 'Links', addLinkButtonLabel: 'Add link', maxLinksReachedLabel: 'Maximum of 10 links reached', linkUrlLabel: (n: number) => `Link ${n} URL`,
+    linkLabelLabel: (n: number) => `Link ${n} label (optional)`, removeLinkLabel: (n: number) => `Remove link ${n}`,
+  };
+  const correctionInitialValues = {
+    eventName: 'Initial Event', types: [], categories: [], location: 'Event Location',
+    schedules: [{ id: 'sched-1', isMainSchedule: true, eventStartDate: '2026-08-11' }],
+  };
+
+  it('speaks the Links group as disabled and described by its status hint while the stored links are read', async () => {
+    const { container } = render(
+      <CorrectionForm initialValues={correctionInitialValues as never} typeOptions={[]} categoryOptions={[]} onSubmit={vi.fn()} onCancel={vi.fn()} labels={correctionLabels as never} isFormDisabled linksDisabled linksDisabledHint="Loading current links…" />,
+    );
+    const log = await spoken(container, 120);
+    expect(has(log, 'group, Links, Loading current links…, disabled')).toBe(true);
+    // The hint is its own polite status, spoken once as text.
+    expect(log.filter((p) => p === 'Loading current links…').length).toBeGreaterThanOrEqual(1);
   });
 });

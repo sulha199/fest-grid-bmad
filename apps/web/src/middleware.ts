@@ -25,6 +25,7 @@ export default function middleware(request: NextRequest) {
   return response;
 }
 
+// `go/` (with its slash) is the first-party outbound link route (Story 12.4 part B): outside the locale segment, never locale-redirected.
 export const config = {
-  matcher: ['/((?!api|auth|_next|_vercel|.*\\..*).*)']
+  matcher: ['/((?!api|auth|go/|_next|_vercel|.*\\..*).*)']
 };

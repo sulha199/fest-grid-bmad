@@ -10,6 +10,8 @@ export const a11yFiles = [
   "src/app/[[]locale]/home-content.tsx",
   "src/app/[[]locale]/favorites/favorites-content.tsx",
   "src/app/[[]locale]/feed/feed-content.tsx",
+  // Story 12.4 part B: the first-party "link no longer available" page served by `/go/[id]`.
+  "src/app/[[]locale]/link-unavailable/**/*.{ts,tsx}",
 ];
 export const a11yIgnores = ["**/*.test.{ts,tsx}"];
 

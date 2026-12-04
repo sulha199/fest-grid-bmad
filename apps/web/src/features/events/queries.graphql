@@ -67,8 +67,9 @@ query getEventBySlug($slug: String!) {
     contactInfo
     hasPrivateContact
     links {
-      url
+      id
       label
+      host
     }
     isFavorited
     favoriteCount

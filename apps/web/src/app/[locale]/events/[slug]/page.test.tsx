@@ -71,3 +71,26 @@ test('a genuine not-found/network error (null result) never redirects -- falls t
 
   expect(redirectMock).not.toHaveBeenCalled();
 });
+
+// Story 12.4 part B (B-AC1): the route hands the cached answer to the client as dehydrated state, which is serialized into the page. A link is
+// the opaque descriptor { id, label, host }; the destination URL is not in the payload (the document that never selects it is pinned in
+// get-event-by-slug-cached.test.ts and queries.graphql.test.ts).
+test('the serialized page state carries the link descriptor and no destination url', async () => {
+  const { default: Page } = await import('./page');
+
+  getEventBySlugCachedMock.mockResolvedValue({
+    eventBySlug: {
+      slug: 'canonical-slug',
+      eventName: 'Canonical Event',
+      links: [{ id: 'el_marker_id', label: 'Tickets', host: 'tickets.example.test' }],
+    },
+  });
+
+  const element = (await Page({ params: Promise.resolve({ slug: 'canonical-slug', locale: 'en' }) })) as { props: { state: unknown } };
+  const serialized = JSON.stringify(element.props.state);
+
+  expect(serialized).toContain('el_marker_id');
+  expect(serialized).toContain('tickets.example.test');
+  expect(serialized).not.toMatch(/"url"/);
+  expect(serialized).not.toMatch(/https?:\/\//);
+});

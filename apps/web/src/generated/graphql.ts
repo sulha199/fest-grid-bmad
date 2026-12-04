@@ -2257,6 +2257,7 @@ export enum WidgetTheme {
 
 
 
+
 /**
  * Whether the events of a source post may be a partial list (AD-50): COMPLETE, IN_PROGRESS (a stepped extraction is still adding
  * events), or PARTIAL (it ended without reading every slide and will not be finished).
@@ -2406,6 +2407,13 @@ export type ExtractionJobQueryVariables = Exact<{
 
 export type ExtractionJobQuery = { extractionJob: { status: ExtractionJobState, errorCode: ExtractionErrorCode | null, errorMessage: string | null, data: { eventName: string, types: Array<EventType>, categories: Array<EventCategory>, location: string, organizerName: string | null, contactInfo: string | null, description: string | null, schedules: Array<{ isMainSchedule: boolean, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, title: string | null, performers: Array<string> | null, location: string | null, ticketPrice: string | null }>, links: Array<{ url: string, label: string | null }> | null } | null } };
 
+export type GetEventLinksForCorrectionQueryVariables = Exact<{
+  eventId: string | number;
+}>;
+
+
+export type GetEventLinksForCorrectionQuery = { eventLinksForCorrection: Array<{ url: string, label: string | null }> };
+
 export type ToggleFavoriteMutationVariables = Exact<{
   eventId: string | number;
 }>;
@@ -2484,7 +2492,7 @@ export type GetEventBySlugQueryVariables = Exact<{
 }>;
 
 
-export type GetEventBySlugQuery = { eventBySlug: { id: string, eventName: string, slug: string, description: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, videoUrl: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, publishedAt: string | null, hashtags: Array<string> | null, organizerName: string | null, contactInfo: string | null, hasPrivateContact: boolean, isFavorited: boolean, favoriteCount: number, isHiddenForCurrentUser: boolean, links: Array<{ url: string, label: string | null }> | null, sourceSocialMediaAccountProfile: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null, accountType: string | null, defaultLocation: { placeName: string | null, formattedAddress: string | null, city: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }>, sourcePosts: Array<{ postId: string, isPrimary: boolean, groupingReason: PostGroupingReason | null, extractedEventCount: number | null, title: string | null, postedAt: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, platformPostId: string | null, postType: string | null, account: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }> }>, schedules: Array<{ id: string, isMainSchedule: boolean, title: string | null, eventStartDate: string, isAddedToCalendar: boolean, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, performers: Array<string> | null, location: string | null, locationKeywords: Array<string> | null, ticketPrice: string | null, ticketUrl: string | null, registrationUrl: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { placeName: string | null, placeId: string | null, formattedAddress: string | null, timezone: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null }> } | null };
+export type GetEventBySlugQuery = { eventBySlug: { id: string, eventName: string, slug: string, description: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, videoUrl: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, publishedAt: string | null, hashtags: Array<string> | null, organizerName: string | null, contactInfo: string | null, hasPrivateContact: boolean, isFavorited: boolean, favoriteCount: number, isHiddenForCurrentUser: boolean, links: Array<{ id: string, label: string | null, host: string | null }> | null, sourceSocialMediaAccountProfile: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null, accountType: string | null, defaultLocation: { placeName: string | null, formattedAddress: string | null, city: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }>, sourcePosts: Array<{ postId: string, isPrimary: boolean, groupingReason: PostGroupingReason | null, extractedEventCount: number | null, title: string | null, postedAt: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, platformPostId: string | null, postType: string | null, account: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }> }>, schedules: Array<{ id: string, isMainSchedule: boolean, title: string | null, eventStartDate: string, isAddedToCalendar: boolean, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, performers: Array<string> | null, location: string | null, locationKeywords: Array<string> | null, ticketPrice: string | null, ticketUrl: string | null, registrationUrl: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { placeName: string | null, placeId: string | null, formattedAddress: string | null, timezone: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null }> } | null };
 
 export type GetRelatedEventIdsQueryVariables = Exact<{
   eventId: string | number;
@@ -2573,6 +2581,13 @@ export type SubmitReportMutationVariables = Exact<{
 
 
 export type SubmitReportMutation = { submitReport: { id: string, reason: ReportReason, status: ReportStatus, createdAt: string } };
+
+export type ResolveOutboundLinkQueryVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type ResolveOutboundLinkQuery = { resolveOutboundLink: { outcome: OutboundLinkOutcome, url: string | null } };
 
 export type JobsFinishedSinceLastOpenedQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -3719,6 +3734,33 @@ export const useExtractionJobQuery = <
   }
     )};
 
+export const GetEventLinksForCorrectionDocument = new TypedDocumentString(`
+    query getEventLinksForCorrection($eventId: ID!) {
+  eventLinksForCorrection(eventId: $eventId) {
+    url
+    label
+  }
+}
+    `);
+
+export const useGetEventLinksForCorrectionQuery = <
+      TData = GetEventLinksForCorrectionQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: GetEventLinksForCorrectionQueryVariables,
+      options?: Omit<UseQueryOptions<GetEventLinksForCorrectionQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetEventLinksForCorrectionQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetEventLinksForCorrectionQuery, TError, TData>(
+      {
+    queryKey: ['getEventLinksForCorrection', variables],
+    queryFn: fetcher<GetEventLinksForCorrectionQuery, GetEventLinksForCorrectionQueryVariables>(client, GetEventLinksForCorrectionDocument, variables, headers),
+    ...options
+  }
+    )};
+
 export const ToggleFavoriteDocument = new TypedDocumentString(`
     mutation toggleFavorite($eventId: ID!) {
   toggleFavorite(eventId: $eventId) {
@@ -4108,8 +4150,9 @@ export const GetEventBySlugDocument = new TypedDocumentString(`
     contactInfo
     hasPrivateContact
     links {
-      url
+      id
       label
+      host
     }
     isFavorited
     favoriteCount
@@ -4709,6 +4752,33 @@ export const useSubmitReportMutation = <
       {
     mutationKey: ['submitReport'],
     mutationFn: (variables?: SubmitReportMutationVariables) => fetcher<SubmitReportMutation, SubmitReportMutationVariables>(client, SubmitReportDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const ResolveOutboundLinkDocument = new TypedDocumentString(`
+    query ResolveOutboundLink($id: ID!) {
+  resolveOutboundLink(id: $id) {
+    outcome
+    url
+  }
+}
+    `);
+
+export const useResolveOutboundLinkQuery = <
+      TData = ResolveOutboundLinkQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ResolveOutboundLinkQueryVariables,
+      options?: Omit<UseQueryOptions<ResolveOutboundLinkQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ResolveOutboundLinkQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ResolveOutboundLinkQuery, TError, TData>(
+      {
+    queryKey: ['ResolveOutboundLink', variables],
+    queryFn: fetcher<ResolveOutboundLinkQuery, ResolveOutboundLinkQueryVariables>(client, ResolveOutboundLinkDocument, variables, headers),
     ...options
   }
     )};

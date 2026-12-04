@@ -58,7 +58,9 @@
     "jobsTitle": "Jobs | FestDaily",
     "jobsDescription": "Follow the work running in the background on FestDaily.",
     "jobDetailTitle": "Job details | FestDaily",
-    "jobDetailDescription": "See the progress and result of one job."
+    "jobDetailDescription": "See the progress and result of one job.",
+    "goUnavailableTitle": "Link unavailable | FestDaily",
+    "goUnavailableDescription": "This link is no longer available."
   },
   "ModeratorToolsPage": {
     "actorRunsTabLabel": "Actor Runs",
@@ -347,7 +349,9 @@
     "relatedEventsPartialNote": "This list may be incomplete: not every page of the original post could be read.",
     "relatedEventsInProgressNote": "More events from this post are still being added.",
     "relatedEventsSeeAllLabel": "See all {count} events",
-    "relatedEventsSectionAriaLabel": "Related events"
+    "relatedEventsSectionAriaLabel": "Related events",
+    "linkOpensNewTabLabel": "opens in a new tab",
+    "linkFallbackLabel": "Event link"
   },
   "EventReportForm": {
     "dialogTitle": "Report Event",
@@ -401,7 +405,9 @@
     "removeLinkLabel": "Remove link {number}",
     "addLinkButtonLabel": "Add link",
     "maxLinksReachedLabel": "Maximum of 10 links reached",
-    "invalidLinkUrlError": "Link URL must be a valid web address"
+    "invalidLinkUrlError": "Link URL must be a valid web address",
+    "linksLoadingHint": "Loading current links…",
+    "linksUnavailableHint": "Current links couldn't be loaded. Your other changes will still be saved; links stay unchanged."
   },
   "FilterHub": {
     "typeLabel": "Type",
@@ -1394,5 +1400,10 @@
     "closeButton": "Close",
     "restoreFailedToast": "Could not restore the account. You have reached your limit of {cap}.",
     "announce": "Limit reached. {body}"
+  },
+  "GoUnavailable": {
+    "title": "This link is no longer available",
+    "body": "It may have expired, been removed or been blocked.",
+    "backToEvents": "Back to events"
   }
 }

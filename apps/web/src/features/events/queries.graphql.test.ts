@@ -84,3 +84,31 @@ describe('Event list/grid queries never select a source account profile image (S
   // page), not a list/grid surface, and legitimately selects profileImageUrl for the
   // account-attribution avatar there. If it ever stops doing so, this guard is unaffected.
 });
+
+// Story 12.4 part B (B-AC1): the event page reads event links as opaque descriptors only. The document selects
+// exactly `id`, `label` and `host` under `links` and never `url`, so the destination cannot reach the page.
+describe('getEventBySlug selects event links as descriptors, never the destination (Story 12.4 B-AC1)', () => {
+  const operation = findOperation(parse(queriesSource), 'getEventBySlug');
+
+  function findField(selectionSet: SelectionSetNode, name: string) {
+    return selectionSet.selections.find(
+      (selection) => selection.kind === Kind.FIELD && selection.name.value === name
+    );
+  }
+
+  it('selects links with exactly id, label and host', () => {
+    expect(operation).toBeDefined();
+    const eventBySlug = findField(operation!.selectionSet, 'eventBySlug');
+    expect(eventBySlug?.kind === Kind.FIELD && eventBySlug.selectionSet).toBeTruthy();
+    const links = findField((eventBySlug as { selectionSet: SelectionSetNode }).selectionSet, 'links');
+    expect(links?.kind === Kind.FIELD && links.selectionSet).toBeTruthy();
+    const names = (links as { selectionSet: SelectionSetNode }).selectionSet.selections.map(
+      (selection) => (selection.kind === Kind.FIELD ? selection.name.value : selection.kind)
+    );
+    expect(names).toEqual(['id', 'label', 'host']);
+  });
+
+  it('selects no field named url anywhere under eventBySlug', () => {
+    expect(collectSelectedFieldNames(operation!.selectionSet)).not.toContain('url');
+  });
+});

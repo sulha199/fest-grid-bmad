@@ -498,6 +498,41 @@ describe("EventDetailWrapper", () => {
     expect(screen.getByText("EventDetailsPage.favoriteSuccessAnnouncement")).toBeInTheDocument()
   })
 
+  // Story 12.4 part B (B-AC1, AC 12): the page (`events/[slug]/page.tsx`) and the intercepted `@modal` route both render this wrapper from
+  // the same cached read. The server answers a marker `url` here on purpose: the mapper is a whitelist, so the rendered HTML carries the
+  // opaque `/go/{id}` link and the host, never the destination.
+  it.each([
+    ["the page route", false],
+    ["the @modal route", true],
+  ])("renders event links as /go/{id} anchors and never the destination URL, on %s (Story 12.4 B-AC1)", async (_name, isModal) => {
+    currentMockEvent = {
+      ...currentMockEvent,
+      links: [{ id: "el_marker_id", label: "Tickets", host: "tickets.example.test", url: "https://marker.example.test/secret-path" }],
+    } as any
+
+    const { container, unmount } = render(
+      <NuqsTestingAdapter>
+        <QueryClientProvider client={queryClient}>
+          <EventDetailWrapper slug="test-event" isModal={isModal} />
+        </QueryClientProvider>
+      </NuqsTestingAdapter>
+    )
+
+    try {
+      const link = await screen.findByRole("link", { name: /Tickets/ })
+      expect(link).toHaveAttribute("href", "/go/el_marker_id")
+      expect(link).toHaveAttribute("target", "_blank")
+      expect(link).toHaveAttribute("rel", "noopener noreferrer")
+      expect(link).toHaveTextContent("tickets.example.test")
+      expect(container.innerHTML).not.toContain("marker.example.test")
+      expect(container.innerHTML).not.toContain("secret-path")
+      expect(document.body.innerHTML).not.toContain("marker.example.test")
+    } finally {
+      // Unmount so the embed's fallback timer does not fire after this test's DOM is gone.
+      unmount()
+    }
+  })
+
   it("renders the InstagramEmbed path when the slug-based query resolves AVAILABLE (Story 3.7i)", async () => {
     currentMockEmbedBySlugResult = {
       status: "AVAILABLE",

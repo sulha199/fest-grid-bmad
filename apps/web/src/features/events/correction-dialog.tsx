@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { BlockingLoader, CorrectionForm, type CorrectionFormLabels, type ValidationErrorItem } from "@festgrid/ui";
@@ -12,6 +12,7 @@ import { usePostHog } from "@festgrid/analytics";
 import { validateProposedEventCorrection } from "@/lib/validation/proposed-event-correction.schema";
 import Link from "next/link";
 import { AiAssistedCorrectionTrigger } from "./ai-assisted-correction-trigger";
+import { useEventLinksForCorrection } from "./use-event-links-for-correction";
 
 interface CorrectionDialogProps {
   isOpen: boolean;
@@ -43,7 +44,6 @@ interface CorrectionDialogProps {
       location?: string | null;
       ticketPrice?: string | null;
     }>;
-    links?: { url: string; label?: string | null }[] | null;
   };
 }
 
@@ -96,24 +96,60 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
           },
         ]
       : [],
-    links: event.links?.map((l) => ({ url: l.url, label: l.label ?? undefined })) ?? [],
+    // Story 12.4 part B: the public event no longer carries the stored URLs; the links are seeded from the gated read (see `linksPhase`).
+    links: [] as { url: string; label?: string }[],
   };
 
   const [formKey, setFormKey] = useState(0);
   const [formValues, setFormValues] = useState(eventInitialValues);
   const [hasExtracted, setHasExtracted] = useState(false);
 
+  // Story 12.4 part B (AC 12, owner answers Q6 and Q10, gate conditions): the form is seeded with the stored links from the gated read
+  // `eventLinksForCorrection` (raw label), never from the public event. The phase LATCHES at the first answer of a dialog opening:
+  //  - pending: the whole form is disabled (only closing stays possible); nothing can be typed before the remount, so no edit is lost;
+  //  - ready:   the first successful read seeded the links and the form remounted once (formKey + 1); from then on a refetch (success or
+  //             failure) or an event refetch never remounts the form, overwrites typed edits, locks the links field or drops `links`;
+  //  - failed:  the links field stays locked and a submit never carries `links` (links stay unchanged); the other fields are enabled.
+  const [linksPhase, setLinksPhase] = useState<"pending" | "ready" | "failed">("pending");
+  const linksRead = useEventLinksForCorrection(event.id, isOpen);
+
+  // The latest event for the open effect below, without making an event refetch re-run it (that reset wiped typed edits and the seed).
+  const eventInitialValuesRef = useRef(eventInitialValues);
+  eventInitialValuesRef.current = eventInitialValues;
+
   useEffect(() => {
     if (isOpen) {
-      setFormValues(eventInitialValues);
+      setFormValues(eventInitialValuesRef.current);
       setHasExtracted(false);
+      setLinksPhase("pending");
       setFormKey((k) => k + 1);
+    } else {
+      // Raw URLs are not kept after the dialog closes, and the next opening must not start from the last opening's answer.
+      queryClient.removeQueries({ queryKey: ["getEventLinksForCorrection"] });
     }
-  }, [isOpen, event]);
+    // `event.id` (not `event`): a different event re-seeds, a refetch of the same event never resets typed edits or the seed.
+  }, [isOpen, event.id, queryClient]);
+
+  useEffect(() => {
+    // Only a settled read counts: right after a remount the cache can still hold the previous mount's answer while a fresh read is in flight.
+    if (!isOpen || linksPhase !== "pending" || linksRead.isFetching) return;
+    if (linksRead.isSuccess) {
+      const seed = linksRead.data.map((l) => ({ url: l.url, label: l.label ?? undefined }));
+      setFormValues((prev) => ({ ...prev, links: seed }));
+      setFormKey((k) => k + 1);
+      setLinksPhase("ready");
+    } else if (linksRead.isError) {
+      setLinksPhase("failed");
+    }
+  }, [isOpen, linksPhase, linksRead.isFetching, linksRead.isSuccess, linksRead.isError, linksRead.data]);
 
   const handleExtracted = (data: any) => {
     setFormValues((prev) => ({
       ...data,
+      // An extraction may carry links; they replace the stored ones only when the stored links were read (otherwise the form does not know
+      // what it would replace, and `links` is never sent anyway).
+      // An extraction without links keeps the seeded stored links (otherwise the form shows none and a link added later replaces all of them).
+      links: linksPhase === "ready" ? (data.links ?? prev.links) : undefined,
       schedules: [
         {
           ...data.schedules[0],
@@ -175,7 +211,16 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
     removeLinkLabel: (n: number) => t("removeLinkLabel", { number: n }) || `Remove link ${n}`,
   };
 
+  const linksDisabledHint =
+    linksPhase === "pending"
+      ? t("linksLoadingHint") || "Loading current links…"
+      : linksPhase === "failed"
+        ? t("linksUnavailableHint") || "Current links couldn't be loaded. Your other changes will still be saved; links stay unchanged."
+        : undefined;
+
   const handleSubmit = async (data: any, guardianPermissionConfirmed: boolean) => {
+    // The form is disabled while the stored links are being read; a submit that still arrives (an Enter key) is ignored.
+    if (linksPhase === "pending") return;
     setValidationErrors([]);
 
     // Client-side Zod check
@@ -207,7 +252,8 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
           location: s.location || undefined,
           ticketPrice: s.ticketPrice || undefined,
         })),
-        links: data.links,
+        // Only a form seeded with the stored links may send `links` (Story 4.10 three-state rule); after a failed read they stay unchanged.
+        links: linksPhase === "ready" ? data.links : undefined,
       };
 
       const response = await submitCorrection({
@@ -255,13 +301,16 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
                 contactInfo: proposedData.contactInfo || null,
                 description: proposedData.description || null,
                 schedules: updatedSchedules,
-                ...(proposedData.links !== undefined && {
-                  links: proposedData.links.length > 0 ? proposedData.links : null,
-                }),
               },
             };
           }
         );
+
+        // Story 12.4 part B: the public event carries opaque link descriptors (id, safe label, host), never the submitted URLs, so a changed
+        // list is refetched instead of being written into the cache.
+        if (proposedData.links !== undefined) {
+          queryClient.invalidateQueries({ queryKey: ["getEventBySlug"] });
+        }
 
         posthog.capture("event_correction_submitted", {
           eventId: event.id,
@@ -311,13 +360,16 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
                 contactInfo: proposedData.contactInfo || null,
                 description: proposedData.description || null,
                 schedules: updatedSchedules,
-                ...(proposedData.links !== undefined && {
-                  links: proposedData.links.length > 0 ? proposedData.links : null,
-                }),
               },
             };
           }
         );
+
+        // Story 12.4 part B: the public event carries opaque link descriptors (id, safe label, host), never the submitted URLs, so a changed
+        // list is refetched instead of being written into the cache.
+        if (proposedData.links !== undefined) {
+          queryClient.invalidateQueries({ queryKey: ["getEventBySlug"] });
+        }
 
         posthog.capture("event_correction_submitted", {
           eventId: event.id,
@@ -367,9 +419,13 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
             onSubmit={handleSubmit}
             onCancel={onClose}
             isSubmitting={isPending}
+            isFormDisabled={linksPhase === "pending"}
+            linksDisabled={linksPhase !== "ready"}
+            linksDisabledHint={linksDisabledHint}
             labels={labels}
             headerActions={
-              event.sourceSocialMediaAccountProfile?.accountType !== 'CURATOR_GUIDE' ? (
+              // Not offered while the stored links are being read: an extraction would remount the form and the seed would then replace it.
+              linksPhase !== "pending" && event.sourceSocialMediaAccountProfile?.accountType !== 'CURATOR_GUIDE' ? (
                 <AiAssistedCorrectionTrigger
                   labels={aiAssistedLabels}
                   onExtracted={handleExtracted}

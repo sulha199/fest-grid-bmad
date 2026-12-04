@@ -13,6 +13,9 @@ import { ReextractPreviewResult } from '../features/moderation/reextract-preview
 import { PostGroupingReason, ReextractionDedupTier, RegistrationOptionType } from '@/generated/graphql';
 import type { ReextractionPreview } from '../features/moderation/use-post-reextraction-preview';
 import { describeViolations, wcagViolations } from './axe-helper';
+import LinkUnavailablePage from '../app/[locale]/link-unavailable/page';
+import enMessages from '../../locales/en.json';
+import idMessages from '../../locales/id.json';
 
 class MockResizeObserver {
   observe() {}
@@ -30,10 +33,25 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// Story 12.4 part B: the unavailable page reads its text through next-intl's server API; serve the real messages.
+vi.mock('next-intl/server', () => ({
+  getTranslations: async ({ locale, namespace }: { locale: 'en' | 'id'; namespace: 'GoUnavailable' | 'Metadata' }) => {
+    const messages = ({ en: enMessages, id: idMessages } as const)[locale][namespace] as Record<string, string>;
+    return (key: string) => messages[key];
+  },
+  setRequestLocale: vi.fn(),
+}));
 vi.mock('next-intl', () => ({ useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}` }));
 
 describe('WCAG automated ratchet (apps/web popups)', () => {
   afterEach(cleanup);
+
+  it.each(['en', 'id'] as const)('first-party "link no longer available" page of /go/ (Story 12.4 part B), %s', async (locale) => {
+    const { container } = render(await LinkUnavailablePage({ params: Promise.resolve({ locale }) }));
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const violations = await wcagViolations(container);
+    expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+  });
 
   it('report dialog: open, and with a reason chosen', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
