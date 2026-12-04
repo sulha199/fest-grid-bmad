@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-11-30"
+last_updated: "2026-12-04"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -3522,3 +3522,19 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:database],
      note: "Deferred from: code review of story-12.4 part A (2026-12-03). 2 findings; matcher hardening with Story 12.10, audit with 12.4a."}
+
+  BUG-261204-h1g:
+    {type: bug, status: backlog, created: 2026-12-04,
+     impact: user-visible, effort: s,
+     title: "Widget frame-ancestors never active: the middleware sits in a file Next does not load",
+     ref: [backlog/BUG-261204-h1g-widget-frame-ancestors-never-active.md],
+     touches: [web:widgets, web:system],
+     note: "Story 6.7a. Any site can frame a widget. Do not move the old file as is: it would block every embed."}
+
+  BUG-261204-fxc:
+    {type: bug, status: backlog, created: 2026-12-04,
+     impact: user-visible, effort: s,
+     title: "Correction form can stay disabled about 16 s, or while offline, as the stored links load",
+     ref: [backlog/BUG-261204-fxc-correction-form-stays-disabled-while-links-load.md],
+     touches: [web:events],
+     note: "Story 12.4 part B (PR 308). Fix: retry 0 or one 8 s deadline. Web only, own pull request."}
