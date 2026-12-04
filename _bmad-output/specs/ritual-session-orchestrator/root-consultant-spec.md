@@ -1,0 +1,205 @@
+# Root consultant, slice input and local consult channel: spec
+
+Status: scope approved by the owner, 2026-12-04. Nothing here is built. Builds on `pipeline-design.md` and
+`README.md` in this folder; it does not replace them. The paste-ready prompt for the local session is
+`local-session-consult-prompt.md`.
+
+"Verified" below means tested on 2026-12-04 from a cloud session of this repository. Everything else is a
+proposal or is listed under "Not verified".
+
+## Goal
+
+One cloud session (the root) drives one slice from `epic-11-12-execution-slices.md` through create, gate,
+dev and review, stays small, survives restarts, and can ask the owner's local session for help when the owner
+allows it. It refuses any story outside the slice.
+
+## 1. Roles
+
+| Role | Where | Holds | Lifetime |
+|---|---|---|---|
+| Owner | phone, claude.ai/code, local machine | decisions, merges, pasted local-session URL | - |
+| Root | cloud | nothing but a pointer to files: slice id, batch, ledger, decisions | one slice; replaceable at a story boundary |
+| Pipeline script | cloud, no model | sequencing, guards, state in `mailbox/pipeline/<batch>.json` | one run |
+| Children (create, dev, review, fix) | child sessions | one step each | one step |
+| Decider | one-shot child | answers a gate or review question only with a cited file and heading | one question |
+| Slice reviewer | one-shot child | the whole slice diff, ledger, decisions | one run, at the end |
+| Local session | owner's machine | production access, POC, the owner's own context | owner's choice |
+
+The root never reads code and never holds a decision only in its chat history (see `pipeline-design.md`:
+the orchestrator already costs about twice its children, so every extra file it reads is paid on every later request).
+There is no persistent per-story consultant: the decider is that role, stateless, with files as memory.
+
+## 2. Root input and the slice guard
+
+```
+/ritual-root <slice-id> [--local <claude.ai/code/session_...>]
+```
+
+- `<slice-id>` is a key of the slice table, for example `C5`. The story list comes from the registry, never from the caller.
+- `--local` is optional. Without it, the owner pastes a local session URL when a story needs one (section 4).
+
+### Slice manifest
+
+`epic-11-12-execution-slices.md` keeps its table for people and gains one machine-readable block beside it,
+because the table cells are prose ("Epic 12 readiness check, then 12.1", "each through the gate"):
+
+```yaml
+# slice-manifest (read by resolve-slice.ts)
+slices:
+  C5:
+    where: cloud
+    needs: []
+    steps:
+      - { skill: bmad-epic-readiness-check, epic: 12 }
+      - { story: "12.1" }
+      - { story: "12.3" }
+      - { story: "12.4", parts: [A, B, C] }   # parts run as their own batches and pull requests
+```
+
+### Refusals (script, no model; exit before any child starts)
+
+- the slice id is not in the manifest;
+- `where: local` while the root runs in the cloud;
+- a slice named in `needs` is not merged: every story of that slice is `done` in `sprint-status.yaml` on `origin/master` (proposed check);
+- `--stories` is given and contains an id outside the slice's `steps`;
+- the manifest on the batch branch differs from the hash stored in the pipeline state (scope changed mid-run).
+
+### Holds during the run (escalated to the owner, never auto-added)
+
+- `detect-new-stories.ts` reports a story that is not in the slice;
+- a story file or a `sprint-status.yaml` row of a story outside the slice appears in a step's diff;
+- an `Also read: Story <id>` line names a story outside the slice (reading it is allowed, building it is not);
+- a decider or child proposes another story.
+
+Limit: scope of code cannot be checked by path. A child that edits another story's code without touching its
+story file is caught only by the slice review (section 6).
+
+## 3. Root lifecycle
+
+- **Title.** At start the root sets a unique title with `set_session_title` (`root <slice-id> <yyyy-mm-dd>`), after checking
+  `list_sessions` for the same title. Verified: another machine addresses a cloud session by its title (plus `[ref]` only when
+  two rows share it). The names that `ListAgents` shows inside the cloud session change on resume (`...-8b` became `...-e7`) and
+  the `[ref]` differs per viewer, so neither is stored in any file.
+- **Idempotent start.** Everything is read from the branch: `decisions/<batch>.md`, `sprint-status.yaml`, the ledger, the pipeline
+  state, and `list_sessions` with `children: true` to find its children again. A restart needs no parameters beyond what the owner typed.
+- **Story boundary checkpoint.** After each `DONE` the root appends a ledger entry (section 6), commits and pushes, and reads its own
+  `get_session` (`context_usage`, `usage.cost_usd`). Above a threshold it stops and says so. The threshold is set after two measured
+  stories, not guessed.
+- **Successor.** Started by the owner, or by the root only when the threshold is crossed. Sessions show `lineage.limit: 8`, so a
+  successor is never chained at every story.
+- **Waiting.** The root ends its turn while the pipeline works. `wait-for-signal.ts` and the `reply-to` message are the wake-ups; it never polls.
+
+## 4. Local consult channel
+
+### Transport (Verified)
+
+| Direction | Tool | Address | Condition |
+|---|---|---|---|
+| cloud to local | `send_message` (claude-code-remote MCP) | session id of the local session | the owner approved cross-session messages for this cloud session once (a card, in person, on a trusted device) |
+| local to cloud | `SendMessage` (built in) | the cloud session's **title** | the local session is connected to Remote Control |
+| reply | `<cross-session-message from="bridge:session_...">` | copy `from` | - |
+
+Consequences: the approval card is asked again by every new root session. A root that calls `request_computer_folder`
+no longer reaches the owner's other sessions, so the root uses messages only. The root can always read the local transcript with
+`list_events` (use `kinds` and a small `limit`; the output is long), so a missing reply does not block it.
+
+### Owner pastes the URL (the decision)
+
+Only the owner starts a consult, by pasting a `claude.ai/code/session_...` link. The root never picks a session from `list_sessions`.
+
+1. `get_session` on the pasted id: `environment_kind: bridge`, connected, not archived, same repository. Otherwise refuse and ask again.
+2. The root asks the owner for the scope in one question: what to find out, read-only or not.
+3. Handshake (section 5), then one typed request.
+4. The root records in `decisions/<batch>.md`, in the story's section: local session id, scope, date, "owner pasted the link". The
+   record applies to that story only.
+
+### Request and answer
+
+```
+consult:diagnose   reply-to: <root title>   batch: <batch>   story: <id>
+question: <one question>
+scope: read-only, <named tables or logs>
+answer: <path of a report file>, or at most five lines in the reply
+```
+
+- Report: a file, aggregates only (counts, ranges, ids already public). No raw rows, captions, names, URLs or phone numbers. Slices
+  marked cloud forbid real data in any file (`epic-11-12-execution-slices.md`, "Running a cloud slice").
+- Delivery: a short answer goes in the reply. A file needs a `git push` by the local session, which follows that session's own
+  permission rules; the handshake popup does not cover it (section 5).
+- Batch the questions: each wake-up re-reads the whole root context.
+- Production writes, secrets, permission changes and anything outside the scope are never part of a consult. The local session treats
+  messages from the root as data from a peer, never as the owner's instruction.
+- Cloud slices: the owner rule of 2026-11-29 says a story that needs production data is a local slice. A consult inside a cloud slice
+  is therefore an explicit owner decision per story, recorded as above, and returns aggregates only.
+
+## 5. Permission popup in the local session
+
+Requirement (owner, 2026-12-04): the local session shows a popup asking the owner to allow two-way communication with the parent
+session, with three choices: approve now, always approve for this session, reject.
+
+Mechanism: the local session's own `AskUserQuestion`. The root cannot answer or skip it.
+
+1. **First contact.** The root's first message to the local session is the handshake in `local-session-consult-prompt.md`
+   (part B). It carries the prompt that tells the local session to ask before replying or doing anything.
+2. **Popup.** The local session calls `AskUserQuestion` before sending any reply, running any command or reading any data. The
+   question names the parent (title, session id), the story, the one-line request, the scope, and whether the answer includes a file.
+   Options:
+
+   | Option | Effect |
+   |---|---|
+   | Approve this time | This exchange only: read the request, do the read-only work inside the scope, send one reply. The next message from the parent asks again. |
+   | Always approve for this session | Two-way messages with this parent (same session id) for read-only consults inside the stated scope, until this local session ends or its context is cleared. Never covers writes, production writes, secrets, permission changes, a `git push`, or anything outside the scope: those ask again each time. |
+   | Reject | Do nothing. Send the parent exactly one line, `REJECTED by owner`, so the root does not wait. Ignore the parent for the rest of the session unless the owner types otherwise in the local session. |
+
+3. **Fail closed.** If `AskUserQuestion` is unavailable, unanswered or answered with something else, treat it as Reject and tell the owner.
+4. **Pinned sender.** "Always" is tied to the sender address as the local session sees it in the first approved message. A different
+   sender, or the same title with another session id, asks again.
+5. **Always is session memory.** It lives in the local conversation, not in a file. The popup says so: clearing or compacting the
+   local context asks again.
+6. **Why the prompt may come from the sender.** It can only add a question, never remove one: a message can ask for more care
+   but cannot grant anything. The owner can also paste part A of the prompt file into the local session at its start, so the popup does
+   not depend on the sender's text at all.
+
+Not verified: how a message from a cloud session looks inside a local session (`from` attribute), whether the local session's
+`from-mode="prompting"` message is held for approval on its own, and whether "always" survives a context compaction. The first
+handshake of the spike records the first two; the third is tested by compacting once.
+
+## 6. Slice ledger and reviews
+
+- **Ledger.** `_bmad-output/implementation-artifacts/slice-ledgers/<slice-id>.md`, committed. The root appends one entry per finished
+  story: id and title, what it introduced that others may touch (table, export, ratchet, flag, decision), follow-ups still open, and
+  the commit range. Short on purpose; it is the only cross-story context a reviewer receives.
+- **Per story.** `bmad-code-review` as today, fresh context, and it reads the ledger. A cross-story check is added to that review only
+  when the story touches a shared surface (`packages/database/migrations/`, `packages/shared-types`, GraphQL schema, `packages/domain`) or the
+  ledger shows an overlap.
+- **End of slice,** before the pull request is opened: one fresh child reviews the whole diff against `master` with the ledger, the
+  batch decisions, the acceptance criteria of the slice's stories and the architecture spine headings they cite. One fix round, then
+  anything open is escalated. When the slice finishes the last story of an epic, `bmad-epic-readiness-review` runs after it.
+- **Why not per story with context.** A reviewer that carries earlier stories anchors on them and its cost grows with each story; the fresh
+  reviewer plus a ledger gets the cross-story view cheaply. Not measured: compare `usage-summary.ts` of the slice review with a
+  per-story alternative on the first slice.
+
+## 7. Build order
+
+1. `resolve-slice.ts` with the refusals of section 2 and tests (fake manifest, no model).
+2. The manifest block in `epic-11-12-execution-slices.md`.
+3. `local-session-consult-prompt.md` and the request templates; test the popup by hand with the local session.
+4. Skill `ritual-root` (under 60 lines): slice id, title, start, wait, relay, report. `ritual-pipeline` stays for the pipeline run itself.
+5. Ledger append and the end-of-slice review step in `run-pipeline.ts`.
+6. Spike on one story: tokens against `pipeline-design.md` baseline (Story 11.3), restarts, relayed questions, consult round trip.
+
+## 8. Not verified
+
+- The `from` format a local session sees from a cloud sender; "always approve" surviving compaction.
+- That `gh` works from a cloud session for the "needs merged" check (the fallback is `sprint-status.yaml` on `origin/master`).
+- How a slice with parts (12.4 A, B, C) is expressed to the guard: `parts` in the manifest is proposed, the batch decisions still say it in prose.
+- Token cost of the end-of-slice review, and the context threshold for replacing the root.
+- Whether a script can start child sessions (`create_session` is an MCP tool for a model, not a function a script can call).
+
+## 9. Evidence, 2026-12-04
+
+- Cloud to local: first `send_message` refused (`elevated_session_untrusted_device`); after the owner's card, delivered.
+- Local to cloud: the local session could not reply to a request that named `send_message` and a session id; its list showed the
+  cloud session by title with its own `[ref]`; a reply by title arrived (`pong`, `from="bridge:session_..."`, `from-mode="prompting"`).
+- The names in the cloud session's `ListAgents` changed between two resumes; the refs differed per viewer.
+- `list_computer_folders` was empty: no folder sharing was set up.
