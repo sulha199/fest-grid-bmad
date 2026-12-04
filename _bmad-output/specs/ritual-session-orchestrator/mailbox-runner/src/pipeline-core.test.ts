@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { DecideRequest, Decision } from "./decider.js";
 import { gateGranted, parseDecisions } from "./decisions-context.js";
+import { ledgerPath } from "./slice-ledger.js";
 import {
   outsideTouched,
   runPipeline,
@@ -62,6 +63,8 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
     checkResult: (_k: string) => ({ pass: true, summary: "" }),
     committedHead: () => head,
     editInPlace: () => void content++,
+    files: new Map<string, string>(),
+    changedFiles: [{ path: "apps/x/a.ts", status: "M" }] as { path: string; status: string }[],
   };
   const effect = (s: ChildSpec) => {
     if (w.skipEffects(s)) return;
@@ -79,7 +82,7 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
     }),
     snapshot: async () => ({ head: String(head), dirty: [...dirty], diff: String(content) }),
     commit: async (paths, message) => {
-      if (!paths.length) return false;
+      if (!paths.some((p) => dirty.has(p))) return false; // like git: nothing staged, nothing committed
       w.commits.push({ paths, message });
       paths.forEach((p) => dirty.delete(p));
       head++;
@@ -116,6 +119,18 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
             makeExtract: async (story, label) => `ctx/${story}-${label}.md`,
           },
     sprintRows: async () => ({ ...status }),
+    sliceFiles: {
+      readText: async (p) => w.files.get(p),
+      update: async (p, fn) => {
+        const before = w.files.get(p) ?? "";
+        const after = fn(before);
+        if (after !== before) {
+          w.files.set(p, after);
+          dirty.add(p);
+        }
+      },
+      changedBetween: async () => w.changedFiles,
+    },
     loadState: async () => saved,
     saveState: async (s) => void (saved = structuredClone(s)),
   };
@@ -476,7 +491,7 @@ describe("the decider", () => {
     const { w, deps } = world({ "1.1": "ready-for-dev" });
     w.decider = () => SRC_OK;
     const orig = deps.commit;
-    w.deciderSideEffect = () => void orig(["x"], "sneaky commit");
+    w.deciderSideEffect = () => void (w.dirty.add("x"), orig(["x"], "sneaky commit"));
     assert.match((await runPipeline(OPTS, deps)).reason!, /changed the working tree/);
   });
 
@@ -754,5 +769,51 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
     await run(deps, { resume: true, acceptHeld: ["9.9"] });
     assert.ok(w.checks.includes("test"));
     assert.deepEqual(w.specs.map((s) => s.step), ["dev", "review"]);
+  });
+  it("records HEAD at the start of each story and before its dev step", async () => {
+    const { w, deps } = world();
+    await run(deps);
+    const h = w.saved!.heads!["1.1"];
+    assert.equal(typeof h.start, "string");
+    assert.ok(Number(h.beforeDev) > Number(h.start), "create and gate commits come between the start and the dev step");
+  });
+
+  it("appends one ledger entry per finished story and commits it alone", async () => {
+    const { w, deps } = world();
+    w.changedFiles = [
+      { path: "packages/database/migrations/0042_x.sql", status: "A" },
+      { path: "apps/web/src/a.ts", status: "M" },
+    ];
+    await run(deps);
+    const ledger = w.files.get(ledgerPath("S1"))!;
+    assert.match(ledger, /^# Ledger of slice S1/);
+    assert.match(ledger, /## Story 1\.1: Title 1\.1/);
+    assert.match(ledger, /Added: packages\/database\/migrations\/0042_x\.sql/);
+    assert.match(ledger, /Shared surfaces touched: database migrations/);
+    const c = w.commits.at(-1)!;
+    assert.deepEqual(c.paths, [ledgerPath("S1")]);
+    assert.match(c.message, /ledger/);
+    assert.ok(w.logs.some((l) => l.startsWith("LEDGER Story 1.1")));
+  });
+
+  it("a run that died before the ledger commit adds the entry on resume, once", async () => {
+    const { w, deps } = world({ "1.1": "done" });
+    await deps.saveState({ batch: "b", stories: ["1.1"], done: {}, relayed: [], startedAt: "x", slice: { id: "S1", hash: SLICE.hash }, heads: { "1.1": { start: "0" } } });
+    await run(deps, { resume: true });
+    await run(deps, { resume: true });
+    assert.equal((w.files.get(ledgerPath("S1"))!.match(/## Story 1\.1:/g) ?? []).length, 1);
+    assert.equal(w.commits.filter((c) => /ledger/.test(c.message)).length, 1);
+  });
+
+  it("a story that was already done and has no recorded start gets no entry", async () => {
+    const { w, deps } = world({ "1.1": "done" });
+    await run(deps);
+    assert.equal(w.files.has(ledgerPath("S1")), false);
+  });
+
+  it("without a slice there is no ledger", async () => {
+    const { w, deps } = world();
+    await runPipeline(OPTS, deps);
+    assert.equal(w.files.size, 0);
   });
 });

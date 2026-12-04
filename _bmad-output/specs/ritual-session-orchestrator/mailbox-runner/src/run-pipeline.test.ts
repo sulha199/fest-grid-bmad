@@ -129,6 +129,23 @@ describe("real git and sprint-status deps", () => {
     }
   });
 
+  it("sliceFiles: changedBetween reads name-status, update creates the file and skips a no-op", async () => {
+    const r = await repo();
+    try {
+      const from = git(r.root, "rev-parse", "HEAD").trim();
+      await writeFile(path.join(r.root, "new file.ts"), "x", "utf-8");
+      await writeFile(path.join(r.root, "keep.txt"), "changed", "utf-8");
+      git(r.root, "add", "."), git(r.root, "commit", "-q", "-m", "two");
+      const got = await r.deps.sliceFiles!.changedBetween(from, "HEAD");
+      assert.deepEqual(got.sort((x, y) => x.path.localeCompare(y.path)), [{ status: "M", path: "keep.txt" }, { status: "A", path: "new file.ts" }]);
+      await r.deps.sliceFiles!.update("a/b/c.md", (t) => t + "hi");
+      assert.equal(await r.deps.sliceFiles!.readText("a/b/c.md"), "hi");
+      assert.equal(await r.deps.sliceFiles!.readText("a/b/none.md"), undefined);
+    } finally {
+      await r.done();
+    }
+  });
+
   it("commits only the named paths and leaves other dirty files alone", async () => {
     const r = await repo();
     try {

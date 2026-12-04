@@ -19,6 +19,7 @@ import {
 } from "./decisions-context.js";
 import type { DecideRequest, Decision } from "./decider.js";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
+import { addLedgerEntry, ledgerEntry, ledgerPath, type FileChange } from "./slice-ledger.js";
 
 export type Step = "create" | "gate" | "dev" | "review";
 export type ChildStep = Exclude<Step, "gate">;
@@ -98,6 +99,8 @@ export interface PipelineState {
   sliceRows?: Record<string, string>;
   /** Stories outside the slice whose row or file the owner let a step commit (--accept-held); they are still never built. */
   heldAccepted?: string[];
+  /** Per story of a slice run: HEAD when its first step started, and before its dev step (the second review's range starts there). */
+  heads?: Record<string, { start: string; beforeDev?: string }>;
   startedAt: string;
 }
 
@@ -121,8 +124,18 @@ export interface Deps {
   decisions?: { /** repo-relative path, staged with the gate step */ file?: string; read(): Promise<string>; update(fn: (md: string) => string): Promise<void>; makeExtract(story: string, label: string): Promise<string> };
   /** Dotted story id -> status of every story row of sprint-status.yaml in the working tree. Needed with `slice`; without it the guard cannot see a new row, so the run stops. */
   sprintRows?(): Promise<Record<string, string>>;
+  /** Files of a slice run: the ledger and the reviews. Needed with `slice`. */
+  sliceFiles?: SliceFiles;
   loadState(): Promise<PipelineState | undefined>;
   saveState(state: PipelineState): Promise<void>;
+}
+
+export interface SliceFiles {
+  readText(path: string): Promise<string | undefined>;
+  /** Read-modify-write of a repo-relative file, created when missing. */
+  update(path: string, fn: (text: string) => string): Promise<void>;
+  /** `git diff --name-status from to`. */
+  changedBetween(from: string, to: string): Promise<FileChange[]>;
 }
 
 export interface SliceGuard {
@@ -231,7 +244,7 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
   if (guard) {
     const outside = opts.stories.filter((id) => !guard.stories.includes(id));
     if (outside.length) return stopped(`REFUSED: ${outside.map((id) => `Story ${id}`).join(", ")} ${outside.length === 1 ? "is" : "are"} not in slice ${guard.id}`, [], deps);
-    if (!deps.sprintRows) return stopped(`REFUSED: slice ${guard.id} needs Deps.sprintRows to see new stories; none is wired`, [], deps);
+    if (!deps.sprintRows || !deps.sliceFiles) return stopped(`REFUSED: slice ${guard.id} needs Deps.sprintRows (new stories) and Deps.sliceFiles (ledger); not wired`, [], deps);
     if (state.slice && (state.slice.id !== guard.id || state.slice.hash !== guard.hash)) {
       return stopped(
         state.slice.id !== guard.id
@@ -440,6 +453,19 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     }
   };
 
+  /** One ledger entry per finished story of a slice run, built from its git range and committed on its own. */
+  const appendLedger = async (story: string, info: StoryInfo) => {
+    const file = ledgerPath(guard!.id);
+    const h = state.heads?.[story];
+    const to = (await deps.snapshot()).head;
+    const files = h ? await deps.sliceFiles!.changedBetween(h.start, to) : undefined;
+    const entry = ledgerEntry({ story, title: info.title, date: deps.today(), from: h?.start, to, files });
+    await deps.sliceFiles!.update(file, (t) => addLedgerEntry(t, guard!.id, story, entry));
+    const made = await deps.commit([file], `pipeline(${opts.batch}): ${titled(story, info)}, ledger`);
+    if (made && opts.push) await deps.push();
+    deps.log(`LEDGER ${titled(story, info)}: entry ${made ? "added" : "already there"} in ${file}`);
+  };
+
   const savedCurrent = opts.resume ? state.current : undefined;
 
   for (const story of opts.stories) {
@@ -448,12 +474,19 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     let step = startStep(info.status, (!!md && gateGranted(md, story)) || state.gateApproved!.includes(story));
     if (step === "skip") {
       deps.log(`${titled(story, info)}: already done, skipped`);
+      // A run that died between the review commit and the ledger commit left no entry; the append is idempotent.
+      if (guard && state.heads?.[story]) await appendLedger(story, info);
       skippedDone = true;
       finished.push(story);
       continue;
     }
     if (savedCurrent && savedCurrent.story === story && savedCurrent.step !== "gate") step = savedCurrent.step;
     deps.log(`${titled(story, info)}: starts at ${step}`);
+    if (guard) {
+      state.heads ??= {};
+      state.heads[story] ??= { start: (await deps.snapshot()).head };
+      await save();
+    }
 
     try {
       if (step === "create") {
@@ -473,6 +506,10 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
           setupDone = true;
           deps.log(`STEP setup: ${await deps.beforeDev()}`);
         }
+        if (guard) {
+          state.heads![story].beforeDev ??= (await deps.snapshot()).head;
+          await save();
+        }
         const b = await runChildStep(story, "dev", info, savedCurrent?.story === story && savedCurrent.step === "dev");
         await finishStep(story, "dev", info, b);
         step = "review";
@@ -481,6 +518,7 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
         const b = await runChildStep(story, "review", info, savedCurrent?.story === story && savedCurrent.step === "review");
         await finishStep(story, "review", info, b);
       }
+      if (guard) await appendLedger(story, info);
       finished.push(story);
     } catch (err) {
       if (err instanceof Stop) return stopped(err.message, finished, deps);

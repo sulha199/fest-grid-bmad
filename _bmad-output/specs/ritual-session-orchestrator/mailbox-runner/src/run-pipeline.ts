@@ -458,6 +458,24 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
           makeExtract: (story, label) => writeExtract({ source: a.decisions!, mailbox: a.mailbox, label, storyId: story, sourceName: path.relative(a.cwd, a.decisions!).split(path.sep).join("/") }),
         }
       : undefined,
+    sliceFiles: {
+      readText: (p) => readFile(path.join(a.cwd, p), "utf-8").then((t) => t, () => undefined),
+      update: async (p, fn) => {
+        const file = path.join(a.cwd, p);
+        const before = await readFile(file, "utf-8").then((t) => t, () => "");
+        const after = fn(before);
+        if (after !== before) {
+          await mkdir(path.dirname(file), { recursive: true });
+          await writeFile(file, after, "utf-8");
+        }
+      },
+      changedBetween: async (from, to) => {
+        const parts = (await git(a.cwd, "diff", "--name-status", "-z", "--no-renames", from, to)).split("\0").filter(Boolean);
+        const out: { path: string; status: string }[] = [];
+        for (let i = 0; i + 1 < parts.length; i += 2) out.push({ status: parts[i], path: parts[i + 1] });
+        return out;
+      },
+    },
     sprintRows: async () => {
       const { devStatus } = await loadSprintStatus(a.artifacts);
       return Object.fromEntries(Object.entries(devStatus).filter(([k]) => /^\d+-i?\d+[a-z]?\d?-/.test(k)).map(([k, v]) => [dashKeyToDotted(k), v]));
