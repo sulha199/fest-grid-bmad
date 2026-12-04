@@ -3535,6 +3535,23 @@ items:
     {type: bug, status: backlog, created: 2026-12-04,
      impact: user-visible, effort: s,
      title: "Correction form can stay disabled about 16 s, or while offline, as the stored links load",
-     ref: [backlog/BUG-261204-fxc-correction-form-stays-disabled-while-links-load.md],
+     ref: [backlog/BUG-261204-fxc-correction-form-stays-disabled-while-links-load.md,
+           implementation-artifacts/deferred-work.md],
      touches: [web:events],
-     note: "Story 12.4 part B (PR 308). Fix: retry 0 or one 8 s deadline. Web only, own pull request."}
+     note: "Story 12.4 part B (PR 308). Fix: retry 0 or one 8 s deadline. Web only, own pull request. Deferral: development of story-12.4 part C (2026-12-04)."}
+
+  FIND-261204-xky:
+    {type: finding, status: backlog, created: 2026-12-04,
+     impact: user-visible, effort: s,
+     title: "Lambda account concurrency limit is 10, shared by every function, and API requests are throttled",
+     ref: [backlog/FIND-261204-xky-lambda-account-concurrency-limit-is-ten.md],
+     touches: [app:infrastructure],
+     note: "Owner action first: request an AWS quota increase, then measure throttles again."}
+
+  FIND-261204-8m4:
+    {type: finding, status: backlog, created: 2026-12-04,
+     impact: latent, effort: xs,
+     title: "The /go/ unavailable page may fall back to the minimal document on a protected Vercel preview",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: planning and development of story-12.4 part B (2026-12-04). Check on the owner's preview test before Story 12.10. Its other bullet is BUG-261204-h1g."}
