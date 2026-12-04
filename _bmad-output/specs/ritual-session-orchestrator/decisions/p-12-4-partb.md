@@ -68,3 +68,10 @@ here without asking, and asks about everything else.
 - Answer: Apply every patch (Recommended)
 - Source: _bmad-output/specs/ritual-session-orchestrator/decisions/p-12-4-partb.md#Gate of part B, 2026-12-04 (owner, chosen in a popup of the owner's local session; relayed)
 - Request: d5844165-2b14-4836-8a88-382c4d16f7b7
+
+### Review of part B ratified, 2026-12-04 (owner, chosen in a popup of the owner's local session; relayed)
+
+- Provenance: chosen by the owner in a popup of the owner's local session (option "Ratifikasi (Recommended)"), relayed to the orchestrating session; not typed here. The decider had answered both review questions first ("Keep as built" for the self-fetch origin, "Apply every patch"); the owner ratified both. Not a merge approval: the owner merges pull request 308.
+- What the owner was told: on a self-hosted server a forged `Host` header makes the server fetch the unavailable page from that host and return it to the forger (no cookies, not cached); production on Vercel routes by `Host`, which has **not been tested**; the six patches are applied. After merge and deploy the owner's local session tests production with a harmless forged header, to confirm that Vercel ignores it.
+- Follow-up: the untested Vercel point stays visible in the residual-risk note of the story and in the pull request body until that check is done.
+
