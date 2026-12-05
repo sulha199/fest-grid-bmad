@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-04T15:58:08Z
+last_updated: 2026-12-05T00:52:55Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2609,7 +2609,7 @@ development_status:
   # Added 2026-12-01 (owner answer Q3): moderator page for the blocklist and kill switch. Does not block 12.5.
   12-4a-add-a-moderator-page-for-the-destination-blocklist-and-kill-switch: backlog
   # Added 2026-12-04 (owner, Pre-Coding Gate of 12.5): the app-shell bottom-bar slot that 12.5 needs. 12.5 waits for it.
-  12-5b-add-a-bottom-bar-slot-to-the-app-shell-that-replaces-the-tab-bar-on-a-page: backlog
+  12-5b-add-a-bottom-bar-slot-to-the-app-shell-that-replaces-the-tab-bar-on-a-page: ready-for-dev
   12-5-show-the-event-action-bar-on-phones-and-the-side-card-on-desktop: ready-for-dev
   # Added 2026-12-04 (owner, Gate 2 of 12.5): the registration read and the Register button. Waits for 12.1b.
   12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar: backlog

@@ -6937,6 +6937,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Note:** Added 2026-12-04 from the owner's answer at the Pre-Coding Gate of Story 12.5 (the owner chose to follow handoff decision D11 literally: below `lg` the bar replaces the tab bar). A single-story split off 12.5, hence the letter. It has its own plan, Gate 2 and Pre-Coding Gate; the owner's answer is not its approval. Story 12.5 is delayed until this story is done; **the owner decided on 2026-12-05 that it is built in the same batch as Story 12.5 (one batch, one pull request), before it.** No backlog row is created for it (the owner's local session holds the backlog ID scheme).
 
+**Note (2026-12-05, story created):** the story file is `12-5b-add-a-bottom-bar-slot-to-the-app-shell-that-replaces-the-tab-bar-on-a-page.md`. The acceptance criteria above are unchanged; the story makes them testable and adds two readings for the owner to confirm at its Pre-Coding Gate (still held): the single-nav criterion means "one `<nav aria-label="Main">` in the DOM, at most one in the accessibility tree", and the navigation criterion is recommended as an `AppShell`-owned main menu opened from a menu button in the page's header row (`EXPERIENCE.md` says the five destinations are "always reachable from the app shell"; the prototypes draw none while the bar is up). Gate 2 recommended splitting the slot from the main menu; the create step did **not** split it (the owner's rule), the choice is put to the gate.
+
 ### Story 12.5: Show the event action bar on phones and the side card on desktop
 
 **As a** visitor,
