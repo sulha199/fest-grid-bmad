@@ -24,7 +24,7 @@ import { users, socialMediaAccountProfiles, subscriptions, posts, scraperActorRu
 import { eq, inArray, gte } from 'drizzle-orm';
 import { sendSqsMessage, setSendSqsMessage } from '../lib/aws/send-sqs-message.js';
 import '../lib/scraper/register-adapters.js';
-import { registerScraperAdapter } from '@festgrid/domain';
+import { registerScraperAdapter, SCHEDULED_SCRAPE_DUE_MARGIN_MS } from '@festgrid/domain';
 
 // The handler records per-provider health (`scraper_provider_health`, one row per provider) as a side
 // effect of a run. Snapshot the existing row ids before a test and delete only rows that run created,
@@ -750,7 +750,13 @@ test('scraper lambda daily-batch branch: scheduled cycle vs manual invoke (2026-
     const [batch] = await db.select().from(scraperBatchRuns).where(gte(scraperBatchRuns.startedAt, testStart));
     assert.ok(batch);
     if (batch.targetsFound === 0) {
-      assert.match(batch.noTargetsReason ?? '', /subscribed profile\(s\) eligible: \d+ skipped as scraped since 2000-01-01T00:00:00.000Z/);
+      // The scheduled cutoff is the fire time minus the margin (resolveScrapeDueCutoff), not the fire time.
+      const cutoffIso = new Date(Date.parse('2000-01-01T00:00:00Z') - SCHEDULED_SCRAPE_DUE_MARGIN_MS).toISOString();
+      assert.ok(
+        (batch.noTargetsReason ?? '').includes(`skipped as scraped since ${cutoffIso}`),
+        `noTargetsReason should name the cutoff ${cutoffIso}: ${batch.noTargetsReason}`,
+      );
+      assert.match(batch.noTargetsReason ?? '', /subscribed profile\(s\) eligible: \d+/);
       assert.match(batch.noTargetsReason ?? '', /Cutoff mode: scheduled/);
     } else {
       assert.strictEqual(batch.noTargetsReason, null);
