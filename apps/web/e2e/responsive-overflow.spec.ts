@@ -91,7 +91,7 @@ function describeRoutes(title: string, routes: string[], options: { signedIn: bo
 }
 
 test.describe('signed out', () => {
-  describeRoutes('signed out', ['/en', '/en/login', EVENT_ROUTE, '/en/test-swipe']);
+  describeRoutes('signed out', ['/en', '/en/login', EVENT_ROUTE, '/en/test-swipe', ...(process.env.E2E_FAKE_AUTH === '1' ? ['/en/test-bottom-bar'] : [])]);
 });
 
 test.describe('signed in', () => {

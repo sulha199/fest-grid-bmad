@@ -19,6 +19,8 @@ import { LocationLink } from '../core/LocationLink';
 import { PwaInstallBanner } from '../core/PwaInstallBanner';
 import { AmbientLocationBanner } from '../core/AmbientLocationBanner';
 import { UserMenu } from '../core/app-shell/UserMenu';
+import { AppShell } from '../core/app-shell/AppShell';
+import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { ScopedLocaleProvider } from '../hooks/useScopedLocale';
 import { describeViolations, wcagViolations } from './axe-helper';
@@ -104,6 +106,25 @@ const menuProps = {
 
 describe('WCAG automated ratchet, shared components', () => {
   afterEach(cleanup);
+
+  describe('app shell bottom-bar slot (Story 12.5b)', () => {
+    const link = ({ href, children, className }: { href: string; className?: string; children: React.ReactNode }) => <a href={href} className={className}>{children}</a>;
+    const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
+    it('claimed, then released: axe is clean in both states and the claim leaves one Main landmark', async () => {
+      const Page = ({ on }: { on: boolean }) => (
+        <AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={link} labels={navLabels}>
+          <h1>Page</h1>
+          {on && <BottomBarSlot><div role="region" aria-label="Fixture actions"><button type="button">Act</button></div></BottomBarSlot>}
+        </AppShell>
+      );
+      const { container, rerender } = render(<Page on />);
+      expect(container.querySelectorAll('nav[aria-label="Main"]')).toHaveLength(1);
+      await expectNoViolations(container);
+      rerender(<Page on={false} />);
+      expect(container.querySelectorAll('nav[aria-label="Main"]')).toHaveLength(1);
+      await expectNoViolations(container);
+    });
+  });
 
   describe('weekly calendar (event list, calendar view)', () => {
     it('success: desktop grid and mobile day tabs', async () => {

@@ -10,6 +10,7 @@ import { render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { AppShell } from '../core/app-shell/AppShell';
+import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { EventCard } from '../features/events/EventCard';
 import { SearchBar } from '../features/events/SearchBar';
 import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
@@ -86,6 +87,38 @@ describe('keyboard: navbar', () => {
     await user.keyboard('{Escape}');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveFocus();
+  });
+});
+
+describe('keyboard: bottom-bar slot (Story 12.5b)', () => {
+  const Page = ({ on }: { on: boolean }) => (
+    <AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}>
+      <button type="button">Content control</button>
+      {on && <BottomBarSlot><div role="region" aria-label="Fixture actions"><button type="button">Bar one</button><button type="button">Bar two</button></div></BottomBarSlot>}
+    </AppShell>
+  );
+
+  it('while claimed Tab goes through the page content and then the bar, and reaches no tab-bar entry after the rail', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Page on />);
+    expect(container.querySelector('nav > div.fixed.bottom-0')).toBeNull();
+    const order = await tabOrder(user, 14);
+    // The rail (hidden by CSS only below md) comes first in the DOM; the content and the bar follow, the bar after the content.
+    const [content, one, two] = ['Content control', 'Bar one', 'Bar two'].map((n) => order.indexOf(n));
+    expect(content).toBeGreaterThan(-1);
+    expect(one).toBe(content + 1);
+    expect(two).toBe(one + 1);
+    expect(order.filter((n) => n === 'Shulha')).toHaveLength(1);
+  });
+
+  it('after release the tab bar is back in the tab order', async () => {
+    const user = userEvent.setup();
+    const { container, rerender } = render(<Page on />);
+    rerender(<Page on={false} />);
+    expect(container.querySelector('nav > div.fixed.bottom-0')).not.toBeNull();
+    const order = await tabOrder(user, 14);
+    expect(order).not.toContain('Bar one');
+    expect(order).toContain('Content control');
   });
 });
 

@@ -11,6 +11,7 @@ import React from 'react';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { AppShell } from '../core/app-shell/AppShell';
+import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { EventCard } from '../features/events/EventCard';
 import { EventCardCompact } from '../features/events/EventCardCompact';
 import { EventListView } from '../features/events/EventListView';
@@ -99,6 +100,23 @@ describe('WCAG automated ratchet', () => {
       render(<AppShell isAuthenticated displayName="Shulha" avatarUrl="https://example.com/a.png" currentPath="/" renderLink={TestLink} labels={navLabels} moderatorPendingItemCount={3}><h1>Page</h1></AppShell>);
       fireEvent.click(screen.getAllByRole('button', { name: /Shulha/ })[0]);
       await expectNoViolations(document.body);
+    });
+  });
+
+  describe('navbar with the bottom-bar slot claimed (Story 12.5b)', () => {
+    const filler = (
+      <BottomBarSlot>
+        <div role="region" aria-label="Fixture actions"><button type="button">First action</button><button type="button">Second action</button></div>
+      </BottomBarSlot>
+    );
+    it('signed out, claimed with a fixture filler', async () => {
+      const { container } = render(<AppShell isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}><h1>Page</h1>{filler}</AppShell>);
+      expect(screen.getByRole('region', { name: 'Fixture actions' })).toBeInTheDocument();
+      await expectNoViolations(container);
+    });
+    it('signed in with pending moderator items, claimed (the rail is present from md)', async () => {
+      const { container } = render(<AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels} moderatorPendingItemCount={3}><h1>Page</h1>{filler}</AppShell>);
+      await expectNoViolations(container);
     });
   });
 
