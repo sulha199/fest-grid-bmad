@@ -11,6 +11,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { virtual } from '@guidepup/virtual-screen-reader';
 import { AppShell } from '../core/app-shell/AppShell';
+import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { EventCard } from '../features/events/EventCard';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventDetailSkeleton } from '../features/events/EventDetailSkeleton';
@@ -72,6 +73,34 @@ describe('screen reader: navbar', () => {
     const { container } = render(<AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
     const log = await spoken(container);
     expect(log.some((p) => p.startsWith('button, Shulha') && p.includes('not expanded'))).toBe(true);
+  });
+});
+
+describe('screen reader: bottom-bar slot (Story 12.5b)', () => {
+  const Page = ({ on }: { on: boolean }) => (
+    <AppShell isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}>
+      <h1>Page</h1>
+      {on && <BottomBarSlot><div role="region" aria-label="Fixture actions"><button type="button">Act now</button></div></BottomBarSlot>}
+    </AppShell>
+  );
+
+  it('claimed: the filler region is named, one Main landmark, no unnamed graphic', async () => {
+    const { container } = render(<Page on />);
+    const log = await spoken(container);
+    expect(has(log, 'region, Fixture actions')).toBe(true);
+    expect(has(log, 'button, Act now')).toBe(true);
+    // jsdom has no CSS, so max-md:hidden does not remove the nav here: the DOM holds exactly one and says it is hidden below md.
+    expect(container.querySelectorAll('nav[aria-label="Main"]')).toHaveLength(1);
+    expect(container.querySelector('nav[aria-label="Main"]')?.className).toContain('max-md:hidden');
+    expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
+  });
+
+  it('released: exactly one Main landmark and every destination is spoken', async () => {
+    const { container } = render(<Page on={false} />);
+    const log = await spoken(container);
+    expect(container.querySelectorAll('nav[aria-label="Main"]')).toHaveLength(1);
+    expect(has(log, 'navigation, Main')).toBe(true);
+    for (const name of ['Discover', 'Feed', 'Favorites', 'Calendar', 'Login']) expect(has(log, `link, ${name}`)).toBe(true);
   });
 });
 

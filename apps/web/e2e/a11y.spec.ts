@@ -67,6 +67,15 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await audit(page, `list ${vpName} ${theme}`);
       });
 
+      // Story 12.5b: the app shell with a page claiming the bottom-bar slot (fixture route, served only with E2E_FAKE_AUTH=1).
+      test('bottom-bar slot claimed (fixture page)', async ({ page }) => {
+        test.skip(process.env.E2E_FAKE_AUTH !== '1', 'The fixture route is served only with E2E_FAKE_AUTH=1.');
+        await useTheme(page, theme);
+        await page.goto('/en/test-bottom-bar');
+        await expect(page.getByTestId('fixture-bar')).toBeAttached({ timeout: 15000 });
+        await audit(page, `bottom-bar slot ${vpName} ${theme}`);
+      });
+
       test('event detail (modal)', async ({ page }) => {
         await useTheme(page, theme);
         await page.goto('/en');

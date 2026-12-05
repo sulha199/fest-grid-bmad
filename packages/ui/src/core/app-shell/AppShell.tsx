@@ -11,6 +11,9 @@ export type NavKey = 'discover' | 'feed' | 'favorites' | 'calendar' | 'login';
 
 import { UserMenu } from './UserMenu';
 import { CountBadge } from '../count-badge';
+import { BottomBarSlotContext, type BottomBarSlotContextValue } from './bottom-bar-slot';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
 
 export interface AppShellProps {
   children: ReactNode;
@@ -66,6 +69,65 @@ export function AppShell({
 
   const mobileTriggerRef = React.useRef<HTMLButtonElement>(null);
   const desktopTriggerRef = React.useRef<HTMLButtonElement>(null);
+
+  // Story 12.5b -- the bottom-bar slot. Claimants are a stack of ids, the last one wins; only effects call claim/release.
+  const [slotNode, setSlotNode] = React.useState<HTMLElement | null>(null);
+  const [claimants, setClaimants] = React.useState<string[]>([]);
+  const claimantsRef = React.useRef<string[]>([]);
+  const claimed = claimants.length > 0;
+
+  const claim = React.useCallback((id: string) => {
+    const current = claimantsRef.current;
+    if (current.includes(id)) return;
+    // NODE_ENV is inlined by the bundler (not a build input), so turbo's undeclared-env rule does not apply.
+    // eslint-disable-next-line turbo/no-undeclared-env-vars
+    if (process.env.NODE_ENV !== 'production' && current.length > 0) {
+      console.error(
+        `BottomBarSlot: "${id}" claimed the slot while "${current[current.length - 1]}" still holds it; only the last claimant is rendered.`,
+      );
+    }
+    claimantsRef.current = [...current, id];
+    setClaimants(claimantsRef.current);
+  }, []);
+
+  const release = React.useCallback((id: string) => {
+    if (!claimantsRef.current.includes(id)) return;
+    claimantsRef.current = claimantsRef.current.filter((c) => c !== id);
+    setClaimants(claimantsRef.current);
+  }, []);
+
+  const slotContext = React.useMemo<BottomBarSlotContextValue>(
+    () => ({ slotNode, claimants, claim, release }),
+    [slotNode, claimants, claim, release],
+  );
+
+  // The mobile profile menu's trigger is in the tab bar, which is not rendered while the slot is claimed: close it.
+  useIsomorphicLayoutEffect(() => {
+    if (claimed && isOpen && activeTrigger === 'mobile') setIsOpen(false);
+  }, [claimed, isOpen, activeTrigger]);
+
+  // WCAG 2.4.11: keep a focused control clear of the slot by reserving its measured height as scroll padding.
+  React.useEffect(() => {
+    if (!claimed || !slotNode) return;
+    const root = document.documentElement;
+    const previous = root.style.scrollPaddingBottom;
+    const apply = (height: number) => {
+      root.style.scrollPaddingBottom = `${Math.round(height)}px`;
+    };
+    apply(slotNode.getBoundingClientRect().height);
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        apply(entry ? entry.target.getBoundingClientRect().height : slotNode.getBoundingClientRect().height);
+      });
+      observer.observe(slotNode);
+    }
+    return () => {
+      observer?.disconnect();
+      root.style.scrollPaddingBottom = previous;
+    };
+  }, [claimed, slotNode]);
 
   const toggleMenu = (triggerType: 'mobile' | 'desktop') => {
     setIsOpen((prev) => !prev);
@@ -135,13 +197,15 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
+    <BottomBarSlotContext.Provider value={slotContext}>
+    <div className={claimed ? 'min-h-screen min-h-dvh flex flex-col bg-background text-foreground' : 'min-h-screen flex flex-col bg-background text-foreground'}>
       {/* 
         Single, persistent navigation landmark landmark. 
         Contains both mobile bottom bar and desktop sidenav rail. 
       */}
-      <nav aria-label="Main">
-        {/* Mobile Bottom Tab Bar (< 768px) */}
+      <nav aria-label="Main" className={claimed ? 'max-md:hidden' : undefined}>
+        {/* Mobile Bottom Tab Bar (< 768px). Not rendered at all while a page claims the bottom-bar slot (Story 12.5b). */}
+        {!claimed && (
         <div className="fixed inset-x-0 bottom-0 z-chrome flex items-center justify-around border-t bg-background md:hidden py-1 h-14 [&_a]:flex-col [&_button]:flex-col [&_a]:gap-0.5 [&_button]:gap-0.5 [&_a_span.hidden]:inline [&_button_span.hidden]:inline [&_a_span.hidden]:text-[10px] [&_button_span.hidden]:text-[10px] [&_a]:h-full [&_button]:h-full [&_a]:w-full [&_button]:w-full [&_a]:justify-center [&_button]:justify-center">
           {navEntries.map((entry) => {
             const IconComponent = entry.icon;
@@ -159,6 +223,7 @@ export function AppShell({
           })}
           {renderProfileItem('mobile')}
         </div>
+        )}
 
         <UserMenu
           isOpen={isOpen && activeTrigger === 'mobile'}
@@ -224,10 +289,14 @@ export function AppShell({
       </nav>
 
       {/* Main Content Area with logical RTL-ready layout spacing */}
-      <main className="flex-1 flex flex-col md:ps-16 xl:ps-56 pb-14 md:pb-0">
+      <main className={claimed ? 'flex-1 flex flex-col md:ps-16 xl:ps-56 md:pb-0' : 'flex-1 flex flex-col md:ps-16 xl:ps-56 pb-14 md:pb-0'}>
         {ambientBanner}
         {children}
       </main>
+
+      {/* Bottom-bar slot (Story 12.5b): in flow after <main>, so its height is reserved and never covers the last row. */}
+      <div ref={setSlotNode} data-bottom-bar-slot className="sticky bottom-0 z-overlay-sticky md:ms-16 xl:ms-56" />
     </div>
+    </BottomBarSlotContext.Provider>
   );
 }
