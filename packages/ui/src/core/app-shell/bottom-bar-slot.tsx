@@ -26,7 +26,7 @@ export interface BottomBarSlotContextValue {
 export const BottomBarSlotContext = React.createContext<BottomBarSlotContextValue | null>(null);
 
 // A layout effect in the browser (claim lands before paint), a plain effect on the server (no hydration warning).
-const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
+export const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
 
 export function BottomBarSlot({ children }: { children: React.ReactNode }): React.ReactPortal | null {
   const ctx = React.useContext(BottomBarSlotContext);

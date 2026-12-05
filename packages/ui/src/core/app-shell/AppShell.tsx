@@ -11,9 +11,7 @@ export type NavKey = 'discover' | 'feed' | 'favorites' | 'calendar' | 'login';
 
 import { UserMenu } from './UserMenu';
 import { CountBadge } from '../count-badge';
-import { BottomBarSlotContext, type BottomBarSlotContextValue } from './bottom-bar-slot';
-
-const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
+import { BottomBarSlotContext, useIsomorphicLayoutEffect, type BottomBarSlotContextValue } from './bottom-bar-slot';
 
 export interface AppShellProps {
   children: ReactNode;
@@ -206,7 +204,7 @@ export function AppShell({
       <nav aria-label="Main" className={claimed ? 'max-md:hidden' : undefined}>
         {/* Mobile Bottom Tab Bar (< 768px). Not rendered at all while a page claims the bottom-bar slot (Story 12.5b). */}
         {!claimed && (
-        <div className="fixed inset-x-0 bottom-0 z-chrome flex items-center justify-around border-t bg-background md:hidden py-1 h-14 [&_a]:flex-col [&_button]:flex-col [&_a]:gap-0.5 [&_button]:gap-0.5 [&_a_span.hidden]:inline [&_button_span.hidden]:inline [&_a_span.hidden]:text-[10px] [&_button_span.hidden]:text-[10px] [&_a]:h-full [&_button]:h-full [&_a]:w-full [&_button]:w-full [&_a]:justify-center [&_button]:justify-center">
+        <div data-tab-bar className="fixed inset-x-0 bottom-0 z-chrome flex items-center justify-around border-t bg-background md:hidden py-1 h-14 [&_a]:flex-col [&_button]:flex-col [&_a]:gap-0.5 [&_button]:gap-0.5 [&_a_span.hidden]:inline [&_button_span.hidden]:inline [&_a_span.hidden]:text-[10px] [&_button_span.hidden]:text-[10px] [&_a]:h-full [&_button]:h-full [&_a]:w-full [&_button]:w-full [&_a]:justify-center [&_button]:justify-center">
           {navEntries.map((entry) => {
             const IconComponent = entry.icon;
             return (

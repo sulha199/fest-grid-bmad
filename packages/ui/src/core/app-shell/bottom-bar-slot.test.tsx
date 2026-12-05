@@ -133,12 +133,20 @@ describe('BottomBarSlot (Story 12.5b AC 1-4)', () => {
     }
     const { container, rerender } = render(<Page which="a" />);
     const seen: boolean[] = [];
-    const observer = new MutationObserver(() => seen.push(!!tabBar(container)));
+    const observer = new MutationObserver(() => {});
     observer.observe(container, { childList: true, subtree: true });
     rerender(<Page which="b" />);
+    // Records are delivered in a microtask, so take them before disconnecting; an empty list would make the check vacuous.
+    const records = observer.takeRecords();
     observer.disconnect();
+    expect(records.length).toBeGreaterThan(0);
+    for (const r of records) {
+      for (const n of [...Array.from(r.addedNodes), ...Array.from(r.removedNodes)]) {
+        seen.push(n instanceof HTMLElement && (n.matches('[data-tab-bar]') || !!n.querySelector('[data-tab-bar]')));
+      }
+    }
     expect(screen.getByText('b')).toBeInTheDocument();
-    expect(seen.every((v) => v === false)).toBe(true);
+    expect(seen.some((v) => v)).toBe(false);
     expect(tabBar(container)).toBeNull();
   });
 
@@ -201,7 +209,8 @@ describe('AppShell while the slot is claimed (Story 12.5b AC 3, 4, 6, 7, 9)', ()
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     rerender(<Page on />);
-    // The mobile trigger is gone and the mobile sheet is closed; the rail's trigger is closed too.
+    // The mobile trigger is gone and the mobile sheet is closed (no dialog, no menu); the rail's trigger is closed too.
+    expect(container.querySelectorAll('[role="menu"],[role="dialog"]')).toHaveLength(0);
     for (const b of screen.queryAllByRole('button', { name: 'Tester', hidden: true })) {
       expect(b).toHaveAttribute('aria-expanded', 'false');
     }
@@ -246,8 +255,9 @@ describe('AppShell while the slot is claimed (Story 12.5b AC 3, 4, 6, 7, 9)', ()
     expect(document.documentElement.style.scrollPaddingBottom).toBe('7px');
   });
 
-  it('does not throw without ResizeObserver', () => {
+  it('does not throw without ResizeObserver and still measures the slot once', () => {
     vi.stubGlobal('ResizeObserver', undefined);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 56.4 } as DOMRect);
     expect(() =>
       render(
         <Shell>
@@ -255,6 +265,38 @@ describe('AppShell while the slot is claimed (Story 12.5b AC 3, 4, 6, 7, 9)', ()
         </Shell>,
       ),
     ).not.toThrow();
-    expect(document.documentElement.style.scrollPaddingBottom).toBe('0px');
+    expect(document.documentElement.style.scrollPaddingBottom).toBe('56px');
+  });
+
+  it('restores scroll-padding-bottom when the whole shell unmounts while claimed', () => {
+    document.documentElement.style.scrollPaddingBottom = '3px';
+    const { unmount } = render(
+      <Shell>
+        <BottomBarSlot><span>bar</span></BottomBarSlot>
+      </Shell>,
+    );
+    unmount();
+    expect(document.documentElement.style.scrollPaddingBottom).toBe('3px');
+  });
+
+  it('claims and releases cleanly under StrictMode with no console.error', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    function Page({ on }: { on: boolean }) {
+      return <Shell>{on && <BottomBarSlot><span>bar</span></BottomBarSlot>}</Shell>;
+    }
+    const { container, rerender } = render(
+      <React.StrictMode>
+        <Page on />
+      </React.StrictMode>,
+    );
+    expect(screen.getByText('bar')).toBeInTheDocument();
+    expect(tabBar(container)).toBeNull();
+    rerender(
+      <React.StrictMode>
+        <Page on={false} />
+      </React.StrictMode>,
+    );
+    expect(tabBar(container)).not.toBeNull();
+    expect(err).not.toHaveBeenCalled();
   });
 });

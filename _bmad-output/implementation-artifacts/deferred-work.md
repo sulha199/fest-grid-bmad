@@ -1105,3 +1105,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: planning of story-12.5 (2026-12-05)
 
 - **"Follow organizer" on the event page** (handoff section 4, state 5, and decision D9's primary action for an ended event; the prototypes draw it on the ended card and bar): the owner chose to defer it, so Story 12.5 does not build it. An ended event shows "Telah berakhir" / "Acara ini telah berakhir." with favorite and share only. The follow control already exists on the organizer card of the detail view (subscribe toggle). Decide where a follow action belongs on an ended event when a later UI story or the next `bmad-ux` run reopens the page; no story and no backlog row (the owner's local session holds the backlog ID scheme).
+
+
+## Deferred from: code review of story 12-5b (2026-12-05)
+
+- **Suspense or loading fallback releases the slot (for Story 12.5):** a consumer whose Suspense boundary re-suspends, or a `loading.tsx` fallback that does not render `<BottomBarSlot>`, releases the claim in its layout-effect cleanup and the tab bar flashes back. Story 12.5 must render its skeleton inside `BottomBarSlot` and test the loading-to-loaded swap. Not a defect of the slot itself. No backlog row created: the batch decisions forbid it (the owner's local session holds the backlog ID scheme).
+- **Focus after the mobile profile menu is force-closed (low):** when the slot is claimed while the mobile profile sheet is open, `UserMenu` returns focus to the absent tab-bar trigger and focus falls to `<body>`. Only reachable by navigating from the open sheet to a claiming page.

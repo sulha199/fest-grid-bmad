@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test';
 test.skip(process.env.E2E_FAKE_AUTH !== '1', 'The fixture route is served only with E2E_FAKE_AUTH=1.');
 
 const ROUTE = '/en/test-bottom-bar';
-const tabBar = 'nav > div.fixed.bottom-0';
+const tabBar = '[data-tab-bar]';
 
 test.describe('phone (below md)', () => {
   test.use({ viewport: { width: 390, height: 700 } });
@@ -19,12 +19,25 @@ test.describe('phone (below md)', () => {
     await expect(page.locator(tabBar)).toHaveCount(0);
     const box = (await bar.boundingBox())!;
     expect(Math.abs(box.y + box.height - 700)).toBeLessThanOrEqual(1);
-    // Nothing named like a main-nav destination is reachable by keyboard: the rail is hidden below md.
+    // Nothing inside the shell's nav is reachable by keyboard: the tab bar is not rendered and the rail is hidden below md.
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press('Tab');
-      const href = await page.evaluate(() => (document.activeElement as HTMLAnchorElement | null)?.getAttribute('href') ?? '');
-      expect(['/feed', '/favorites', '/calendar', '/login']).not.toContain(href.replace(/^\/en/, ''));
+      const inNav = await page.evaluate(() => !!document.activeElement?.closest('nav[aria-label="Main"]'));
+      expect(inNav).toBe(false);
     }
+  });
+
+  test('no Main landmark is in the accessibility tree while claimed, and the scroll padding equals the bar height (AC 6, 7)', async ({ page }) => {
+    await page.goto(ROUTE);
+    const bar = page.getByTestId('fixture-bar');
+    await expect(bar).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+    const barHeight = (await bar.boundingBox())!.height;
+    const padding = await page.evaluate(() => parseFloat(document.documentElement.style.scrollPaddingBottom));
+    expect(Math.abs(padding - barHeight)).toBeLessThanOrEqual(1);
+    await page.getByTestId('release-slot').click();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(1);
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.scrollPaddingBottom)).toBe('');
   });
 
   test('the last content row is reachable by scrolling and a focused control is not under the bar', async ({ page }) => {
