@@ -24,6 +24,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C5 Registration data and links | cloud | Epic 12 readiness check, then 12.1, 12.3, 12.4 | nothing (independent of Epic 11) |
 | C6 Action bar and phones | cloud | 12.5, 12.6, 12.8, 12.9, 12.10, 12.11z | C5 |
 | C7 Prices | cloud | 12.7 | C6, L3 |
+| C8 Trusted client IP and per-IP limit | cloud | 0.57 | nothing (Story 12.10 uses it) |
 | L5 QR decoding | local | 12.2 | all other Epic 12 stories, L2, memory gate |
 
 Notes:
@@ -123,6 +124,12 @@ slices:
     needs: [C6, L3]
     steps:
       - { story: "12.7" }
+  C8:
+    where: cloud
+    needs: []
+    note: added 2026-12-05 by the owner as the first run of the root pipeline (spike); 0.57 is a prerequisite of 12.10, the proxy secret is a made-up dev value in the spike
+    steps:
+      - { story: "0.57" }
   L5:
     where: local
     needs: [C5, C6, C7, L2]
