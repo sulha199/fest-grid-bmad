@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { useMyWidgetsQuery, useCreateWidgetMutation, useUpdateWidgetMutation, useDeleteWidgetMutation, WidgetDisplayMode, WidgetTheme } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
 import { toast } from "sonner"
@@ -11,10 +11,14 @@ import { BlockingLoader, PageContainer, PageHeader } from "@festgrid/ui"
 import { useTranslations } from "next-intl"
 import { Plus } from "lucide-react"
 import { EmbedDomainsDialog } from "@/components/widgets/EmbedDomainsDialog"
+import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { useRouter } from "@/i18n/navigation"
 
 export default function WidgetsPage() {
   const t = useTranslations("WidgetsSettingsPage")
   const queryClient = useQueryClient()
+  const router = useRouter()
+  const { session, isLoading: authLoading } = useAuthSession()
   const [isOpen, setIsOpen] = useState(false)
   const [editingWidget, setEditingWidget] = useState<any>(null)
 
@@ -25,7 +29,18 @@ export default function WidgetsPage() {
   const [displayMode, setDisplayMode] = useState<WidgetDisplayMode>(WidgetDisplayMode.Card)
   const [filtersText, setFiltersText] = useState("{}")
 
-  const { data, isLoading, refetch } = useMyWidgetsQuery(graphqlClient)
+  // Redirect if unauthenticated
+  useEffect(() => {
+    if (!authLoading && !session) {
+      router.push("/login")
+    }
+  }, [authLoading, session, router])
+
+  // Gated on the session: a request sent before the Authorization header is set answers
+  // UNAUTHENTICATED, which makes graphqlClient sign the user out.
+  const { data, isLoading, refetch } = useMyWidgetsQuery(graphqlClient, undefined, {
+    enabled: !!session && !authLoading,
+  })
 
   const { mutateAsync: createWidget, isPending: isCreating } = useCreateWidgetMutation(graphqlClient)
   const { mutateAsync: updateWidget, isPending: isUpdating } = useUpdateWidgetMutation(graphqlClient)
@@ -110,7 +125,7 @@ export default function WidgetsPage() {
 
       <PageHeader title={t("title")} description={t("description")} action={{ label: t("createButtonLabel"), icon: <Plus className="h-4 w-4" />, onClick: handleOpenCreate }} />
 
-      {isLoading ? (
+      {authLoading || isLoading ? (
         <div className="space-y-4">
           {[1, 2].map(n => (
             <div key={n} className="h-32 bg-card border rounded-lg animate-pulse" />
