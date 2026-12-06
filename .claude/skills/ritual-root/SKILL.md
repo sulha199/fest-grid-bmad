@@ -13,7 +13,7 @@ Design and open items: `_bmad-output/specs/ritual-session-orchestrator/root-cons
 
 ## Start (idempotent: everything is read from the branch, so a restart needs nothing more than the line above)
 
-1. Run, from `mailbox-runner/`: `npx tsx src/resolve-slice.ts --slice <id> --json`. Any `REFUSED:` line (unknown slice, `where: local`, a needed slice not merged, a story outside the slice) is the answer to the owner: report it and stop. Do not work around it.
+1. Run, from `mailbox-runner/`: `npx tsx src/resolve-slice.ts --slice <id> --cwd <repo root> --json`. Any `REFUSED:` line (unknown slice, `where: local`, a needed slice not merged, a story outside the slice) is the answer to the owner: report it and stop. Do not work around it.
 2. `list_sessions`: if a session already has the title `root <id> <yyyy-mm-dd>` and is not this one, tell the owner and stop. Otherwise `set_session_title` to it. A local session or a peer answers to that title (section 3).
 3. Work on `claude/<batch>` (batch `s-<id>`, from `master`; never on `master`). Read `decisions/<batch>.md` and `sprint-status.yaml`; `resolve-slice` already named the stories.
 4. Skill steps of the slice (for example `bmad-epic-readiness-check`) are not run by the pipeline: run them first, as their own child, and record the result in the decisions file.
