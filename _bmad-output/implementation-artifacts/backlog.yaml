@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-04"
+last_updated: "2026-12-05"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -3538,3 +3538,11 @@ items:
      ref: [backlog/BUG-261204-fxc-correction-form-stays-disabled-while-links-load.md],
      touches: [web:events],
      note: "Story 12.4 part B (PR 308). Fix: retry 0 or one 8 s deadline. Web only, own pull request."}
+
+  BUG-261205-kch:
+    {type: bug, status: done, created: 2026-12-05,
+     impact: user-visible, effort: xs,
+     title: "Widgets settings page queries before the session is ready and can sign the user out everywhere",
+     ref: ["apps/web/src/app/[locale]/settings/widgets/page.tsx"],
+     touches: [web:widgets, web:auth],
+     note: "Fixed with this row (query gated on the session). Same defect, unfixed, found by reading: the 3 onboarding wizard steps; home page opened with a location AI filter in the URL while auth loads."}
