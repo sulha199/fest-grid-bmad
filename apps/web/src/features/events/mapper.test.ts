@@ -22,8 +22,6 @@ const LABELS: EventDetailViewLabels = {
   ticketPriceLabel: 'Ticket',
   noSchedulesLabel: 'No schedules',
   defaultScheduleTitle: 'Schedule',
-  favoriteButtonLabel: 'Favorite',
-  removeFavoriteButtonLabel: 'Remove',
   addToCalendarButtonLabel: 'Add',
   viewOriginalPostLabel: 'View original',
   viewSourceLabel: 'View source',
@@ -675,6 +673,24 @@ describe('EventDetailViewLabels locale parity ratchet', () => {
   it('every extracted key (minus the allow-list) exists in id.json\'s EventDetailsPage namespace', () => {
     const missing = findMissingKeys(extractedKeys, idLocale.EventDetailsPage);
     expect(missing, `Missing from id.json's "EventDetailsPage" namespace: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  // Story 12.5: the action panel's own label interface follows the same rule.
+  it('every EventActionPanelLabels key exists in both locales and is read by useEventActionPanelLabels', () => {
+    const panelSource = readFileSync(join(__dirname, '../../../../../packages/ui/src/features/events/EventActionPanel.types.ts'), 'utf-8');
+    const panelKeys = extractInterfacePropertyNames(panelSource, 'EventActionPanelLabels');
+    expect(panelKeys.length).toBeGreaterThan(5);
+    expect(findMissingKeys(panelKeys, enLocale.EventDetailsPage)).toEqual([]);
+    expect(findMissingKeys(panelKeys, idLocale.EventDetailsPage)).toEqual([]);
+    const mapperSource = readFileSync(join(__dirname, 'mapper.ts'), 'utf-8');
+    for (const key of panelKeys) expect(mapperSource).toContain(`${key}: t('${key}')`);
+  });
+
+  it('the old changing-name favorite keys are gone from the event detail namespace', () => {
+    expect(enLocale.EventDetailsPage).not.toHaveProperty('favoriteButtonLabel');
+    expect(enLocale.EventDetailsPage).not.toHaveProperty('removeFavoriteButtonLabel');
+    expect(idLocale.EventDetailsPage).not.toHaveProperty('favoriteButtonLabel');
+    expect(idLocale.EventDetailsPage).not.toHaveProperty('removeFavoriteButtonLabel');
   });
 
   // Non-vacuous proof (AC4): a test that only ever exercises today's already-correct real data

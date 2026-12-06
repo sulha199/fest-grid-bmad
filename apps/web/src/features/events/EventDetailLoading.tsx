@@ -1,6 +1,6 @@
 "use client"
 
-import { EventDetailSkeleton } from "@festgrid/ui"
+import { BottomBarSlot, EventActionPanelSkeleton, EventDetailSkeleton } from "@festgrid/ui"
 import { useTranslations } from "next-intl"
 
 /**
@@ -10,7 +10,17 @@ import { useTranslations } from "next-intl"
  * skeleton, not the generic `RouteLoader` logo -- see project-context.md, "Route-Level Suspense
  * Fallback" (event-detail exception).
  */
-export function EventDetailLoading() {
+export function EventDetailLoading({ claimBottomBar = false }: { claimBottomBar?: boolean } = {}) {
   const t = useTranslations("EventDetailsPage")
-  return <EventDetailSkeleton label={t("loadingText")} />
+  if (!claimBottomBar) return <EventDetailSkeleton label={t("loadingText")} />
+  // Story 12.5: the page route's fallback claims the app shell's bottom-bar slot with the bar's skeleton, so the tab bar does not
+  // flash back while the event loads or re-suspends (Next and Previous). The intercepted modal's fallbacks never pass this prop.
+  return (
+    <>
+      <EventDetailSkeleton label={t("loadingText")} />
+      <BottomBarSlot>
+        <EventActionPanelSkeleton variant="bar" label={t("actionBarLoadingLabel")} />
+      </BottomBarSlot>
+    </>
+  )
 }

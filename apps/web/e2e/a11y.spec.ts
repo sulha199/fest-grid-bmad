@@ -97,6 +97,17 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
         await audit(page, `detail page ${vpName} ${theme}`);
       });
+
+      // Story 12.5: an ended event (notice, favorite and share row, the ended side card) and an upcoming one (bar or side card).
+      for (const [label, slug] of [['ended', 'past-jazz-night-2025-fixed'], ['upcoming', 'upcoming-family-workshop-2027-fixed']] as const) {
+        test(`event detail (full page, ${label} event)`, async ({ page }) => {
+          await useTheme(page, theme);
+          await page.goto(`/en/events/${slug}`);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await expect(page.getByRole('region', { name: 'Event actions' })).toBeVisible({ timeout: 15000 });
+          await audit(page, `detail page ${label} ${vpName} ${theme}`);
+        });
+      }
     });
   }
 }

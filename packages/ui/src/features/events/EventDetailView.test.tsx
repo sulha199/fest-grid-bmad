@@ -27,8 +27,6 @@ describe('EventDetailView', () => {
       ticketPriceLabel: 'Ticket Price',
       noSchedulesLabel: 'No schedules available.',
       defaultScheduleTitle: 'Schedule',
-      favoriteButtonLabel: 'Add to Favorites',
-      removeFavoriteButtonLabel: 'Remove from Favorites',
       addToCalendarButtonLabel: 'Add to Calendar',
       viewOriginalPostLabel: 'View original post',
       viewSourceLabel: 'View source',
@@ -622,85 +620,55 @@ describe('EventDetailView', () => {
     expect(screen.queryByRole('heading', { name: 'Test Event' })).not.toBeInTheDocument();
   });
 
-  it('does not render favorite or calendar controls when handlers are absent', () => {
-    render(<EventDetailView {...minimalProps} />);
+  it('does not render a favorite heart or a calendar control in the header (Story 12.5: they live in the action panel)', () => {
+    render(<EventDetailView {...minimalProps} onAddToCalendar={vi.fn()} />);
     expect(screen.queryByRole('button', { name: /Favorite/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Calendar/i })).not.toBeInTheDocument();
-  });
-
-  // Story 1.6f Task 5 (AC4, AC5): favorite control moves beside the title; title shrinks to text-2xl
-  it('renders the favorite control inline beside the title, and no standalone calendar button, when handlers are provided', () => {
-    const onFavoriteToggle = vi.fn();
-    const onAddToCalendar = vi.fn();
-    render(<EventDetailView {...minimalProps} onFavoriteToggle={onFavoriteToggle} onAddToCalendar={onAddToCalendar} isFavorited={true} isAddedToCalendar={false} />);
-
-    const favBtn = screen.getByRole('button', { name: /^Remove from Favorites/ });
     const heading = screen.getByRole('heading', { name: 'Test Event' });
-
-    expect(favBtn).toBeInTheDocument();
-    // The state is carried by the name ("Remove from Favorites"), not by aria-pressed as well: both together read twice.
-    expect(favBtn).not.toHaveAttribute('aria-pressed');
-    expect(heading.parentElement).toContainElement(favBtn);
-    expect(heading).toHaveClass('text-2xl');
-    expect(heading).not.toHaveClass('text-3xl');
-
-    fireEvent.click(favBtn);
-    expect(onFavoriteToggle).toHaveBeenCalledTimes(1);
-
-    // AC6 (Story 1.6f): no standalone top-level Add to Calendar button beside the title.
-    // Story 1.6e adds a *per-schedule* button with the same accessible name further down
-    // the page (inside the schedule list), so this check is scoped to the header row.
-    expect(within(heading.parentElement!).queryByRole('button', { name: 'Add to Calendar' })).not.toBeInTheDocument();
+    expect(within(heading.parentElement!).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('shows the favorite count beside the icon when favoriteCount is provided', () => {
-    const onFavoriteToggle = vi.fn();
-    render(<EventDetailView {...minimalProps} onFavoriteToggle={onFavoriteToggle} isFavorited={false} favoriteCount={12} />);
-
-    const favBtn = screen.getByRole('button', { name: /^Add to Favorites/ });
-    expect(favBtn).toHaveTextContent('12');
+  it('renders underTitle right under the heading and the ended notice above the title block', () => {
+    render(<EventDetailView {...minimalProps} endedNotice="This event has ended." underTitle={<div data-testid="under">row</div>} />);
+    const heading = screen.getByRole('heading', { name: 'Test Event' });
+    expect(heading.parentElement).toContainElement(screen.getByTestId('under'));
+    const notice = screen.getByText('This event has ended.');
+    expect(notice.closest('p')).toHaveClass('bg-muted', 'text-muted-foreground', 'ph-no-capture');
+    expect(notice.closest('p')).not.toHaveAttribute('role');
+    expect(notice.closest('p')!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('shows a zero favorite count rather than hiding it', () => {
-    const onFavoriteToggle = vi.fn();
-    render(<EventDetailView {...minimalProps} onFavoriteToggle={onFavoriteToggle} isFavorited={false} favoriteCount={0} />);
-
-    const favBtn = screen.getByRole('button', { name: /^Add to Favorites/ });
-    expect(favBtn).toHaveTextContent('0');
+  it('stackMediaAboveDetails drops the 3/5 + 2/5 grid', () => {
+    const { container, rerender } = render(<EventDetailView {...minimalProps} />);
+    expect(container.querySelector('.lg\\:grid-cols-5')).not.toBeNull();
+    rerender(<EventDetailView {...minimalProps} stackMediaAboveDetails />);
+    expect(container.querySelector('.lg\\:grid-cols-5')).toBeNull();
   });
 
-  it('does not render a count when favoriteCount is not provided', () => {
-    const onFavoriteToggle = vi.fn();
-    render(<EventDetailView {...minimalProps} onFavoriteToggle={onFavoriteToggle} isFavorited={false} />);
-
-    const favBtn = screen.getByRole('button', { name: /^Add to Favorites/ });
-    expect(favBtn).toHaveTextContent('');
+  it('renders no calendar dialog when no controlled dialog prop is given', () => {
+    render(<EventDetailView {...fullProps} onAddToCalendar={vi.fn()} />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  // Story 1.6f Task 6 (AC6): the standalone top-level Add to Calendar button is gone;
-  // opening the (retained) AddToCalendarDialog now goes through the overflow "more
-  // actions" menu's "Add to Calendar" entry.
-  const openAddToCalendarFromMenu = () => {
+  it('the "More actions" menu no longer has an Add to Calendar item', () => {
+    render(<EventDetailView {...fullProps} onAddToCalendar={vi.fn()} onCorrectData={vi.fn()} onReport={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to Calendar' }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Correct Data', 'Report']);
+  });
+
+  // Story 12.5: the dialog is controlled from the action panel, which lives outside the view.
+  const openAddToCalendarFromMenu = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Open calendar dialog' }));
   };
 
-  it('renders an "Add to Calendar" entry in the overflow menu which opens the retained AddToCalendarDialog', () => {
-    const onAddToCalendar = vi.fn();
-    render(<EventDetailView {...fullProps} onAddToCalendar={onAddToCalendar} />);
-
-    // No standalone top-level Add to Calendar button beside the title (Story 1.6f AC6).
-    // Story 1.6e's per-schedule buttons share this accessible name but live in the
-    // schedule list, not the header, so this check is scoped to the header row.
-    const heading = screen.getByRole('heading', { name: 'Test Event' });
-    expect(within(heading.parentElement!).queryByRole('button', { name: 'Add to Calendar' })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    const calendarItem = screen.getByRole('menuitem', { name: 'Add to Calendar' });
-    expect(calendarItem).toBeInTheDocument();
-
-    fireEvent.click(calendarItem);
+  it('opens the controlled dialog and returns focus to the control that opened it', async () => {
+    render(<DialogHarness {...fullProps} onAddToCalendar={vi.fn()} />);
+    const opener = screen.getByRole('button', { name: 'Open calendar dialog' });
+    opener.focus();
+    openAddToCalendarFromMenu();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 
   it('opens add to calendar dialog via the overflow menu and handles confirm', async () => {
@@ -722,7 +690,7 @@ describe('EventDetailView', () => {
         },
       ],
     };
-    render(<EventDetailView {...testProps} onAddToCalendar={onAddToCalendar} isAddedToCalendar={true} />);
+    render(<DialogHarness {...testProps} onAddToCalendar={onAddToCalendar} isAddedToCalendar={true} />);
 
     // Open dialog via the overflow menu
     openAddToCalendarFromMenu();
@@ -755,7 +723,7 @@ describe('EventDetailView', () => {
 
   it('handles dialog cancel and outside click / escape with no callback', () => {
     const onAddToCalendar = vi.fn();
-    render(<EventDetailView {...fullProps} onAddToCalendar={onAddToCalendar} />);
+    render(<DialogHarness {...fullProps} onAddToCalendar={onAddToCalendar} />);
 
     // Test Cancel button
     openAddToCalendarFromMenu();
@@ -777,7 +745,7 @@ describe('EventDetailView', () => {
     const onAddToCalendar = vi.fn(
       () => new Promise<void>((resolve) => { resolveConfirm = resolve; })
     );
-    render(<EventDetailView {...fullProps} onAddToCalendar={onAddToCalendar} />);
+    render(<DialogHarness {...fullProps} onAddToCalendar={onAddToCalendar} />);
 
     openAddToCalendarFromMenu();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -1728,3 +1696,17 @@ describe('EventDetailView', () => {
     });
   });
 });
+
+/** Stands in for the action panel: a control outside the view that owns the dialog's open state. */
+function DialogHarness(props: React.ComponentProps<typeof EventDetailView>) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button ref={ref} type="button" onClick={() => setOpen(true)}>
+        Open calendar dialog
+      </button>
+      <EventDetailView {...props} addToCalendarDialog={{ open, onOpenChange: setOpen, triggerRef: ref }} />
+    </>
+  );
+}

@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { getEventActionTimeState, type EventActionTimeStateSchedule } from './event-action-time-state';
+
+const NOW = new Date('2026-06-10T12:00:00Z');
+const HOUR = 3600 * 1000;
+
+// Builds a schedule starting `offsetMs` from NOW, expressed as wall-clock in `tz`.
+function wall(offsetMs: number, tz: string) {
+  const d = new Date(NOW.getTime() + offsetMs);
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)!.value;
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}:${get('second')}` };
+}
+
+function sched(offsetMs: number, tz: string | null, extra: Partial<EventActionTimeStateSchedule> = {}, viewerZone = 'UTC'): EventActionTimeStateSchedule {
+  const w = wall(offsetMs, tz ?? viewerZone);
+  return { title: 'Main Show', eventStartDate: w.date, eventStartTime: w.time, timezone: tz, timezoneStatus: tz ? 'RESOLVED' : null, ...extra };
+}
+
+const ZONES = ['Asia/Jakarta', 'America/New_York', 'Pacific/Kiritimati', 'Pacific/Pago_Pago'];
+
+describe('getEventActionTimeState', () => {
+  it('no schedule is UPCOMING', () => {
+    expect(getEventActionTimeState([], NOW, 'UTC')).toBe('UPCOMING');
+  });
+
+  for (const tz of ZONES) {
+    it(`schedule zone ${tz}: boundaries`, () => {
+      expect(getEventActionTimeState([sched(24 * HOUR, tz)], NOW, 'Asia/Tokyo')).toBe('STARTS_SOON');
+      expect(getEventActionTimeState([sched(24 * HOUR + 1000, tz)], NOW, 'Asia/Tokyo')).toBe('UPCOMING');
+      expect(getEventActionTimeState([sched(0, tz, { eventEndDate: wall(2 * HOUR, tz).date, eventEndTime: wall(2 * HOUR, tz).time })], NOW, 'Asia/Tokyo')).toBe('LIVE');
+      expect(getEventActionTimeState([sched(-3 * HOUR, tz, { eventEndDate: wall(-HOUR, tz).date, eventEndTime: wall(-HOUR, tz).time })], NOW, 'Asia/Tokyo')).toBe('ENDED');
+    });
+
+    it(`viewer zone ${tz} for an unresolved schedule`, () => {
+      const s = sched(24 * HOUR, null, { timezone: 'Asia/Jakarta', timezoneStatus: 'NEEDS_CLARIFICATION' }, tz);
+      expect(getEventActionTimeState([s], NOW, tz)).toBe('STARTS_SOON');
+      expect(getEventActionTimeState([{ ...s, ...wallShift(s, tz, 1000) }], NOW, tz)).toBe('UPCOMING');
+    });
+  }
+
+  it('start equal to now is LIVE', () => {
+    expect(getEventActionTimeState([sched(0, 'UTC')], NOW, 'UTC')).toBe('LIVE');
+  });
+
+  it('end equal to now (with an end time) is ENDED', () => {
+    const w = wall(0, 'UTC');
+    expect(getEventActionTimeState([sched(-HOUR, 'UTC', { eventEndDate: w.date, eventEndTime: w.time })], NOW, 'UTC')).toBe('ENDED');
+  });
+
+  it('a date-only schedule today is LIVE (00:00 in its zone, not ended before the day is over)', () => {
+    expect(getEventActionTimeState([{ title: 'Main Show', eventStartDate: '2026-06-10', timezone: 'UTC', timezoneStatus: 'RESOLVED' }], NOW, 'UTC')).toBe('LIVE');
+  });
+
+  it('one ended and one upcoming schedule is not ENDED', () => {
+    expect(getEventActionTimeState([sched(-3 * 24 * HOUR, 'UTC'), sched(2 * HOUR, 'UTC')], NOW, 'UTC')).toBe('STARTS_SOON');
+  });
+
+  it('a running registration row beside a main row in 3 days is UPCOMING, not LIVE', () => {
+    const reg = sched(-HOUR, 'UTC', { title: 'Registration', eventEndDate: wall(5 * 24 * HOUR, 'UTC').date });
+    expect(getEventActionTimeState([reg, sched(3 * 24 * HOUR, 'UTC')], NOW, 'UTC')).toBe('UPCOMING');
+  });
+
+  it('an Indonesian registration row running is not LIVE', () => {
+    const reg = sched(-HOUR, 'UTC', { title: 'Pendaftaran', eventEndDate: wall(5 * 24 * HOUR, 'UTC').date });
+    expect(getEventActionTimeState([reg, sched(3 * 24 * HOUR, 'UTC')], NOW, 'UTC')).toBe('UPCOMING');
+  });
+
+  it('a registration row starting in 2 hours is not STARTS_SOON', () => {
+    const reg = sched(2 * HOUR, 'UTC', { title: 'Registration' });
+    expect(getEventActionTimeState([reg, sched(3 * 24 * HOUR, 'UTC')], NOW, 'UTC')).toBe('UPCOMING');
+  });
+
+  it('a running event row is LIVE whatever the other rows are', () => {
+    const reg = sched(2 * HOUR, 'UTC', { title: 'Registration' });
+    const live = sched(-HOUR, 'UTC', { eventEndDate: wall(2 * 24 * HOUR, 'UTC').date });
+    expect(getEventActionTimeState([reg, live], NOW, 'UTC')).toBe('LIVE');
+  });
+
+  it('a lone ticket-sale row with one date is the event day and can be LIVE', () => {
+    expect(getEventActionTimeState([{ title: 'Ticket Sales', eventStartDate: '2026-06-10', timezone: 'UTC', timezoneStatus: 'RESOLVED' }], NOW, 'UTC')).toBe('LIVE');
+  });
+
+  it('a null title counts as an event row', () => {
+    expect(getEventActionTimeState([sched(2 * HOUR, 'UTC', { title: null })], NOW, 'UTC')).toBe('STARTS_SOON');
+  });
+
+  it('all rows registration with a process word: UPCOMING', () => {
+    const rows = [sched(2 * HOUR, 'UTC', { title: 'Registration Opens', eventEndDate: wall(3 * 24 * HOUR, 'UTC').date }), sched(-HOUR, 'UTC', { title: 'Registration Phase 2', eventEndDate: wall(4 * 24 * HOUR, 'UTC').date })];
+    expect(getEventActionTimeState(rows, NOW, 'UTC')).toBe('UPCOMING');
+  });
+
+  it('every schedule ended is ENDED even if the ended rows are registration rows', () => {
+    const rows = [sched(-5 * 24 * HOUR, 'UTC', { title: 'Registration' }), sched(-3 * 24 * HOUR, 'UTC')];
+    expect(getEventActionTimeState(rows, NOW, 'UTC')).toBe('ENDED');
+  });
+});
+
+function wallShift(s: EventActionTimeStateSchedule, tz: string, ms: number) {
+  const base = new Date(`${s.eventStartDate}T${s.eventStartTime}Z`);
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(base.getTime() + ms));
+  const get = (t: string) => parts.find((p) => p.type === t)!.value;
+  void tz;
+  return { eventStartDate: `${get('year')}-${get('month')}-${get('day')}`, eventStartTime: `${get('hour')}:${get('minute')}:${get('second')}` };
+}

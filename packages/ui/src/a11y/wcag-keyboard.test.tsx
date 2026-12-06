@@ -18,6 +18,8 @@ import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilte
 import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
+import { EventActionPanel } from '../features/events/EventActionPanel';
+import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
 
@@ -52,7 +54,7 @@ async function tabOrder(user: ReturnType<typeof userEvent.setup>, presses: numbe
 const detailLabels = {
   loadingText: 'Loading event details...', errorText: 'Failed to load event.', locationLabel: 'Location', performersLabel: 'Performers',
   ticketPriceLabel: 'Ticket Price', noSchedulesLabel: 'No schedules available.', defaultScheduleTitle: 'Schedule',
-  favoriteButtonLabel: 'Add to Favorites', removeFavoriteButtonLabel: 'Remove from Favorites', addToCalendarButtonLabel: 'Add to Calendar',
+  addToCalendarButtonLabel: 'Add to Calendar',
   viewOriginalPostLabel: 'View original post', viewSourceLabel: 'View source', addToCalendarDialogTitle: 'Select Schedules',
   addToCalendarConfirmLabel: 'Confirm', addToCalendarCancelLabel: 'Cancel',
   privateContactMessageLabel: 'Contact info is not shown to protect the poster privacy.', moreActionsButtonLabel: 'More actions',
@@ -66,7 +68,7 @@ const detailProps = {
     { id: 's1', eventStartDate: '2026-08-10T10:00:00Z', title: 'Morning Session' },
     { id: 's2', eventStartDate: '2026-08-11T14:00:00Z', title: 'Afternoon Session' },
   ],
-  onAddToCalendar: vi.fn(), isAddedToCalendar: false, onCorrectData: vi.fn(),
+  onAddToCalendar: vi.fn(), isAddedToCalendar: false, onCorrectData: vi.fn(), onReport: vi.fn(),
 } as unknown as DetailProps;
 
 describe('keyboard: navbar', () => {
@@ -343,13 +345,12 @@ describe('keyboard: event detail', () => {
     }
   });
 
-  it('add-to-calendar dialog: opens from the menu with the keyboard, traps Tab, Escape closes and returns focus to the trigger', async () => {
+  it('add-to-calendar dialog: opens from the panel with the keyboard, traps Tab, Escape closes and returns focus to the control that opened it', async () => {
     const user = userEvent.setup();
-    render(<EventDetailView {...detailProps} />);
-    const trigger = screen.getByRole('button', { name: 'More actions' });
+    render(<EventWithCalendarControl {...detailProps} />);
+    const trigger = within(screen.getByRole('region', { name: 'Event actions' })).getByRole('button', { name: 'Add to Calendar' });
     trigger.focus();
     await user.keyboard('{Enter}');
-    await user.click(await screen.findByRole('menuitem', { name: 'Add to Calendar' }));
     const dialog = await screen.findByRole('dialog');
     await vi.waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
     for (let i = 0; i < 10; i++) {
@@ -362,7 +363,7 @@ describe('keyboard: event detail', () => {
     }
     await user.keyboard('{Escape}');
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(within(document.body).getByRole('button', { name: 'More actions' })).toHaveFocus();
+    expect(trigger).toHaveFocus();
   });
 
   it('registration options list: adds no tab stop and does not trap focus', async () => {
@@ -427,5 +428,27 @@ const correctionLabels = {
     }
     expect(stops.some((el) => el.id === 'eventName')).toBe(true);
     expect(stops.some((el) => el.textContent === 'Add link')).toBe(false);
+  });
+});
+
+describe('keyboard: event action panel (Story 12.5)', () => {
+  const base = { directionsHref: 'https://www.google.com/maps/search/?api=1&query=Hall', onShare: vi.fn(), onAddToCalendar: vi.fn(), labels: panelLabels };
+  it('Tab order is the primary, then favorite, calendar, share; Enter and Space activate', async () => {
+    const user = userEvent.setup();
+    const onToggle = vi.fn();
+    const onShare = vi.fn();
+    render(<EventActionPanel {...base} onShare={onShare} variant="bar" actions={actionsFor.live} favorite={{ isFavorited: false, onToggle }} />);
+    await user.tab();
+    expect(screen.getByRole('link', { name: /Directions/ })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Favorite' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Calendar' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Share' })).toHaveFocus();
+    await user.keyboard(' ');
+    expect(onShare).toHaveBeenCalledTimes(1);
   });
 });
