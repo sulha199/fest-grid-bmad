@@ -29,6 +29,11 @@ describe("parsers", () => {
   it("parsePorcelainZ skips the old path of a rename", () => {
     assert.deepEqual(parsePorcelainZ(" M a.ts\0?? b c.ts\0R  new.ts\0old.ts\0"), ["a.ts", "b c.ts", "new.ts"]);
   });
+  it("findUsageLimit reads the real 5-hour limit error (seen 2026-12-06: the run stopped with 'exited 1' and no reset time)", () => {
+    const log = "[run-ritual] session_id=x\n[run-ritual] fatal error: Error: Claude Code returned an error result: You've hit your 5-hour limit · resets 5:30am (UTC)\n    at Yf.readMessages (file:///x.mjs:1:2)\n";
+    assert.match(findUsageLimit(log)!, /5-hour limit · resets 5:30am \(UTC\)/);
+    assert.equal(findUsageLimit("[run-ritual] fatal error: Error: ENOENT no such file\n    at x\n"), undefined);
+  });
   it("findUsageLimit returns the line that says when it resets", () => {
     const log = "x\n[run-ritual] final result:\nYou've hit your usage limit. It resets at 3:00pm UTC.\n";
     assert.match(findUsageLimit(log)!, /resets at 3:00pm/);

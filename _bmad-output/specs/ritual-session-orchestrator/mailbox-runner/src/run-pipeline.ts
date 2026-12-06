@@ -143,7 +143,7 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
 /** A line that says when a usage limit lifts, from a child's closing text. */
 export function findUsageLimit(log: string): string | undefined {
   const tail = log.split("[run-ritual] final result:").pop() ?? log;
-  return tail.split(/\r?\n/).find((l) => /(usage|rate) limit|limit (reached|hit)|resets? (at|in|on)/i.test(l))?.trim().slice(0, 200);
+  return tail.split(/\r?\n/).find((l) => /(usage|rate) limit|limit (reached|hit)|hit your .*limit|\d+-hour limit|weekly limit|resets? (at|in|on|\d)/i.test(l))?.trim().slice(0, 200);
 }
 
 /** Paths from `git status --porcelain -z`; a rename or copy lists its old path as a second entry, skipped here. */
