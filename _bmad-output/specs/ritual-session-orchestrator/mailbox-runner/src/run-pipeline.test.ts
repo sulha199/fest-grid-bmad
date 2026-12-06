@@ -124,6 +124,15 @@ describe("childCommand", () => {
     const resumed = childCommand({ ...base, story: "S1", step: "slice-fix", skill: "bmad-quick-dev", label: "S1/fix", resume: true, prompt: "continue" }, a);
     assert.ok(has(resumed, "--label", "S1/fix", "--resume-label", "S1/fix", "--prompt", "continue"));
   });
+  it("gives the follow-up round its own label, so it does not resume the dev session or the first review", () => {
+    const f = childCommand({ ...base, step: "followup", label: "1.1/followup", prompt: "/bmad-dev-story 1.1 ..." }, a);
+    assert.ok(f[1].endsWith("dispatch-ritual.ts"), "never through the act script");
+    assert.ok(has(f, "--label", "1.1/followup", "--prompt"));
+    const r2 = childCommand({ ...base, step: "review2", skill: "bmad-code-review", label: "1.1/bmad-code-review-2", prompt: "/bmad-code-review 1.1 ..." }, a);
+    assert.ok(has(r2, "--label", "1.1/bmad-code-review-2"));
+    const resumed = childCommand({ ...base, step: "followup", label: "1.1/followup", resume: true }, a);
+    assert.ok(has(resumed, "--label", "1.1/followup", "--resume-label", "1.1/followup"));
+  });
   it("parseArgs reads --no-slice-review", () => {
     assert.equal(parseArgs(["--batch", "x", "--slice", "C5", "--cwd", "/r", "--no-slice-review"]).noSliceReview, true);
     assert.equal(parseArgs(["--batch", "x", "--slice", "C5", "--cwd", "/r"]).noSliceReview, false);
@@ -137,8 +146,22 @@ describe("real git and sprint-status deps", () => {
   it("reads status, story file and title", async () => {
     const r = await repo();
     try {
-      assert.deepEqual(await r.deps.readStory("1.1"), { status: "ready-for-dev", storyFile: "1-1-first-thing.md", title: "First thing" });
+      assert.deepEqual(await r.deps.readStory("1.1"), { status: "ready-for-dev", storyFile: "1-1-first-thing.md", title: "First thing", openPatches: 0, openDecisions: 0 });
       assert.equal((await r.deps.readStory("9.9")).status, undefined);
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("readStory counts the unchecked review items of the story file", async () => {
+    const r = await repo();
+    try {
+      const f = path.join(r.root, "_bmad-output", "implementation-artifacts", "1-1-first-thing.md");
+      const before = await readFile(f, "utf-8");
+      await writeFile(f, `${before}\n### Review Findings\n\n- [ ] [Review][Decision] pick one\n- [ ] [Review][Patch] fix a\n- [x] [Review][Patch] fixed b\n- [x] [Review][Defer] later\n`, "utf-8");
+      const i = await r.deps.readStory("1.1");
+      assert.equal(i.openPatches, 1);
+      assert.equal(i.openDecisions, 1);
     } finally {
       await r.done();
     }

@@ -58,7 +58,8 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
     deciderCalls: [] as DecideRequest[],
     decider: undefined as undefined | ((r: DecideRequest) => Decision),
     deciderSideEffect: (_r: DecideRequest) => {},
-    childResult: (_s: ChildSpec): ChildResult => ({ exitCode: 0, testsPassed: true }),
+    // only a dev child goes through the act script, which runs the tests itself
+    childResult: (s: ChildSpec): ChildResult => ({ exitCode: 0, testsPassed: s.step === "dev" }),
     onChild: (_s: ChildSpec, _h: ChildHooks): Promise<void> => Promise.resolve(),
     skipEffects: (_s: ChildSpec) => false,
     checkResult: (_k: string) => ({ pass: true, summary: "" }),
@@ -69,6 +70,13 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
     /** What the slice review of round 1 and 2 writes as its Result line; clean when not set. */
     sliceResults: [] as string[],
     changedFiles: [{ path: "apps/x/a.ts", status: "M" }] as { path: string; status: string }[],
+    /** Per review run (first, then second): how many patch items it leaves open; 0 or unset = the story is done. */
+    reviewLeaves: [] as number[],
+    /** Open `[Review][Decision]` items a review leaves, per story. */
+    decisionsLeft: {} as Record<string, number>,
+    /** Open items after the follow-up child. */
+    followupLeaves: 0,
+    patches: {} as Record<string, number>,
   };
   const effect = (s: ChildSpec) => {
     if (w.skipEffects(s)) return;
@@ -85,7 +93,13 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
       content++;
       return;
     }
-    const next = { create: "ready-for-dev", dev: "review", review: "done" }[s.step];
+    let next = { create: "ready-for-dev", dev: "review", review: "done", followup: "review", review2: "done" }[s.step];
+    if (s.step === "review" || s.step === "review2") {
+      const left = w.reviewLeaves.shift() ?? 0;
+      w.patches[s.story] = left;
+      if (left > 0 || (w.decisionsLeft[s.story] ?? 0) > 0) next = "in-progress";
+    }
+    if (s.step === "followup") w.patches[s.story] = w.followupLeaves;
     status[s.story] = next;
     dirty.add(`story-${s.story}.md`).add("sprint-status.yaml");
   };
@@ -96,6 +110,8 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
       status: status[id],
       storyFile: status[id] && status[id] !== "backlog" ? `story-${id}.md` : undefined,
       title: `Title ${id}`,
+      openPatches: w.patches[id] ?? 0,
+      openDecisions: w.decisionsLeft[id] ?? 0,
     }),
     snapshot: async () => ({ head: String(head), dirty: [...dirty], diff: String(content) }),
     commit: async (paths, message) => {
@@ -1112,5 +1128,184 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
       assert.deepEqual(b.w.saved!.heads!["1.1"], { start: "recorded-start", beforeDev: "recorded-dev" });
       assert.equal(b.w.changedCalls[0][0], "recorded-start");
     });
+  });
+});
+
+describe("the follow-up round (root-consultant-spec.md, 11.1)", () => {
+  const steps = (w: ReturnType<typeof world>["w"]) => w.specs.map((s) => s.step);
+
+  it("a review that leaves patches is followed by one dev-story follow-up and a second, fresh review", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [2, 0];
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.deepEqual(steps(w), ["create", "dev", "review", "followup", "review2"]);
+    const [, , , fu, r2] = w.specs;
+    assert.equal(fu.skill, "bmad-dev-story");
+    assert.equal(fu.label, "1.1/followup");
+    assert.equal(fu.resume, false);
+    assert.match(fu.prompt!, /^\/bmad-dev-story 1\.1\n/);
+    assert.match(fu.prompt!, /2 unchecked/);
+    assert.equal(r2.skill, "bmad-code-review");
+    assert.equal(r2.label, "1.1/bmad-code-review-2");
+    assert.match(r2.prompt!, /^\/bmad-code-review 1\.1\n/);
+    assert.match(r2.prompt!, /WHOLE story diff/);
+    // the whole story diff starts at the commit before dev, recorded without any slice
+    const beforeDev = w.saved!.heads!["1.1"].beforeDev;
+    assert.ok(beforeDev !== undefined);
+    assert.ok(r2.prompt!.includes(`git diff ${beforeDev}..HEAD`));
+    const msgs = w.commits.map((c) => c.message);
+    assert.ok(msgs.some((m) => /review \(2 patch item\(s\) left for the follow-up round\)/.test(m)), msgs.join("\n"));
+    assert.ok(msgs.some((m) => /, followup$/.test(m)));
+    assert.ok(msgs.some((m) => /, review2$/.test(m)));
+    assert.deepEqual(w.saved!.done["1.1"], ["create", "gate", "dev", "review", "followup", "review2"]);
+    assert.ok(w.checks.includes("test"), "the engine repeats the tests after the follow-up (it did not go through the act script)");
+    assert.equal(w.status["1.1"], "done");
+  });
+
+  it("a clean review has no follow-up", async () => {
+    const { w, deps } = world();
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, true);
+    assert.deepEqual(steps(w), ["create", "dev", "review"]);
+  });
+
+  it("the review's questions and the second review's go to the decider alike", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [1, 0];
+    w.decider = () => ({ kind: "escalate", reason: "x" });
+    w.onChild = async (s, h) => {
+      if (s.step === "review2") {
+        const d = await h.decide!({ requestId: "q2", childLabel: s.label, toolName: "AskUserQuestion", questions: [], rawInput: {}, createdAt: "t" } as never);
+        assert.equal(d.kind, "escalate");
+      }
+    };
+    await runPipeline(OPTS, deps);
+    const reviewQs = w.deciderCalls.filter((c) => c.kind === "review-question");
+    assert.equal(reviewQs.length, 1);
+  });
+
+  it("an open decision stops the review as before: no patch is fixed while one is open", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [2];
+    w.decisionsLeft["1.1"] = 1;
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /left action items open.*1 decision\(s\) are still open/);
+    assert.deepEqual(steps(w), ["create", "dev", "review"]);
+  });
+
+  it("in-progress with no patch item (an unresolved issue) stops as before", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [];
+    w.skipEffects = () => false;
+    w.onChild = async (s) => {
+      if (s.step === "review") w.decisionsLeft["1.1"] = 0;
+    };
+    // the review sets in-progress only through leaves/decisions; script it directly
+    const orig = deps.runChild;
+    deps.runChild = async (spec, hooks) => {
+      const r = await orig(spec, hooks);
+      if (spec.step === "review") w.status["1.1"] = "in-progress";
+      return r;
+    };
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /left action items open \(status in-progress, expected done\)/);
+    assert.ok(!steps(w).includes("followup"));
+  });
+
+  it("the follow-up leaving an item unchecked stops: there is no second follow-up", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [2];
+    w.followupLeaves = 1;
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /follow-up round of Story 1\.1.*left 1 review item\(s\) unchecked/);
+    assert.deepEqual(steps(w), ["create", "dev", "review", "followup"]);
+  });
+
+  it("a second review that leaves items stops with the follow-up rule, and no third round runs", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [2, 1];
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /still has open items after its follow-up round/);
+    assert.deepEqual(steps(w), ["create", "dev", "review", "followup", "review2"]);
+  });
+
+  it("failing tests after the follow-up stop the story before its commit", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [1];
+    w.checkResult = (k) => (k === "test" ? { pass: false, summary: "2 failed" } : { pass: true, summary: "" });
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /tests fail after followup of Story 1\.1.*2 failed/);
+    assert.ok(!w.commits.some((c) => /, followup$/.test(c.message)));
+  });
+
+  it("a restart after the first review's commit goes to the follow-up, not back to dev", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    w.patches["1.1"] = 3;
+    await deps.saveState({ batch: "b", stories: ["1.1"], done: { "1.1": ["create", "gate", "dev", "review"] }, relayed: [], delegated: [], deciderCalls: {}, gateApproved: ["1.1"], heads: { "1.1": { start: "s", beforeDev: "d0" } }, startedAt: "t" });
+    const out = await runPipeline({ ...OPTS, resume: true }, deps);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.deepEqual(steps(w), ["followup", "review2"]);
+    assert.equal(w.specs[0].resume, false);
+    assert.ok(w.specs[1].prompt!.includes("git diff d0..HEAD"));
+  });
+
+  it("a restart after the follow-up's commit goes to the second review", async () => {
+    const { w, deps } = world({ "1.1": "review" });
+    await deps.saveState({ batch: "b", stories: ["1.1"], done: { "1.1": ["create", "gate", "dev", "review", "followup"] }, relayed: [], delegated: [], deciderCalls: {}, gateApproved: ["1.1"], startedAt: "t" });
+    const out = await runPipeline({ ...OPTS, resume: true }, deps);
+    assert.equal(out.ok, true);
+    assert.deepEqual(steps(w), ["review2"]);
+  });
+
+  it("a restart in the middle of the follow-up resumes that child, with no new prompt", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    w.patches["1.1"] = 2;
+    await deps.saveState({
+      batch: "b", stories: ["1.1"], done: { "1.1": ["create", "gate", "dev", "review"] }, relayed: [], delegated: [], deciderCalls: {}, gateApproved: ["1.1"],
+      current: { story: "1.1", step: "followup", label: "1.1/followup", dirtyBefore: ["unrelated.txt"] }, startedAt: "t",
+    });
+    const out = await runPipeline({ ...OPTS, resume: true }, deps);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.equal(w.specs[0].step, "followup");
+    assert.equal(w.specs[0].resume, true);
+    assert.equal(w.specs[0].prompt, undefined);
+  });
+
+  it("an in-progress story whose follow-up is already spent is not sent back to dev", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    await deps.saveState({ batch: "b", stories: ["1.1"], done: { "1.1": ["create", "gate", "dev", "review", "followup"] }, relayed: [], delegated: [], deciderCalls: {}, gateApproved: ["1.1"], startedAt: "t" });
+    const out = await runPipeline({ ...OPTS, resume: true }, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /still has open items after its follow-up round/);
+    assert.equal(w.specs.length, 0);
+  });
+
+  it("with a slice the follow-up and second review are guarded and listed in one ledger entry", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [1, 0];
+    const guard = { id: "S", hash: "h".repeat(64), stories: ["1.1"] };
+    const out = await runPipeline({ ...OPTS, slice: guard, noSliceReview: true }, deps);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.deepEqual(steps(w), ["create", "dev", "review", "followup", "review2"]);
+    assert.equal((w.files.get(ledgerPath("S")) ?? "").split("Story 1.1").length - 1 >= 1, true);
+  });
+
+  it("a story row of another story changed by the follow-up is held, like any step", async () => {
+    const { w, deps } = world({ "1.1": "backlog", "2.2": "backlog" });
+    w.reviewLeaves = [1, 0];
+    const guard = { id: "S", hash: "h".repeat(64), stories: ["1.1"] };
+    w.onChild = async (s) => {
+      if (s.step === "followup") w.status["2.2"] = "ready-for-dev";
+    };
+    const out = await runPipeline({ ...OPTS, slice: guard, noSliceReview: true }, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /^HOLD: Story 1\.1.*followup.*Story 2\.2/);
+    assert.ok(!w.commits.some((c) => /, followup$/.test(c.message)));
   });
 });

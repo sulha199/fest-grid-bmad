@@ -32,6 +32,7 @@ import { ensureMailboxDirs, markResolved, pollForAnswer, writePendingRequest, ty
 import { mergeStep, realGh, repoFromRemote } from "./merge.js";
 import { answeredWhileDown, findReusableAnswer, retireGateQuestions, retireStale, takeUnconsumedGateAnswer } from "./stale-requests.js";
 import { recordKilledRun } from "./killed-run-usage.js";
+import { countOpenReviewItems } from "./story-followup.js";
 import { runPipeline, SKILL, Stop, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type SliceGuard, type StoryInfo } from "./pipeline-core.js";
 
 const exec = promisify(execFile);
@@ -57,7 +58,7 @@ export const DEFAULT_CONFIG = "all-claude-medium";
  * "default" and every Bash command of that child is relayed to the owner, so the batch stalls (seen 2026-12-02).
  */
 export function permissionModeWarnings(configOf: (skill: string) => { runtime?: string; model?: string } | undefined): string[] {
-  return Object.values(SKILL).flatMap((skill) => {
+  return [...new Set(Object.values(SKILL))].flatMap((skill) => {
     const c = configOf(skill);
     return c?.runtime === "claude" && /haiku/i.test(c.model ?? "")
       ? [`WARNING: ${skill} runs on ${c.model}, which does not support the "auto" permission mode: every command of its child would be relayed to the owner. Use a sonnet or opus preset (all-claude-medium)`]
@@ -172,8 +173,8 @@ export function childCommand(spec: ChildSpec, a: Pick<Args, "mailbox" | "cwd" | 
     ...(a.config ? ["--config", a.config] : []),
     ...(spec.decisions ? ["--decisions", spec.decisions] : []),
     ...(viaAct ? ["--checks", "test", "--test-command", a.testCommand, "--check-timeout-ms", String(a.checkTimeoutMs), ...(a.baseline ? ["--baseline", a.baseline] : [])] : []),
-    // The end-of-slice children are not the default "<story>/<skill>": two reviews share one skill.
-    ...(spec.step === "slice-review" || spec.step === "slice-fix" ? ["--label", spec.label] : []),
+    // The end-of-slice children and the follow-up round are not the default "<story>/<skill>": two reviews share one skill, and so do dev and its follow-up.
+    ...(spec.step === "slice-review" || spec.step === "slice-fix" || spec.step === "followup" || spec.step === "review2" ? ["--label", spec.label] : []),
     ...(spec.resume ? ["--resume-label", spec.label] : []),
     ...(spec.prompt ? ["--prompt", spec.prompt] : []),
   ];
@@ -203,7 +204,8 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
       const head = (await readFile(path.join(a.artifacts, file), "utf-8")).split(/\r?\n/).find((l) => l.startsWith("# "));
       title = head?.replace(/^#\s*Story\s+[\w.]+[:.\s-]*/i, "").trim() || undefined;
     }
-    return { status: entry?.status, storyFile: file, title };
+    const open = file ? countOpenReviewItems(await readFile(path.join(a.artifacts, file), "utf-8")) : undefined;
+    return { status: entry?.status, storyFile: file, title, openPatches: open?.patches, openDecisions: open?.decisions };
   };
 
   /** Starts a detached child under `label`; it keeps running whatever happens to this process. */

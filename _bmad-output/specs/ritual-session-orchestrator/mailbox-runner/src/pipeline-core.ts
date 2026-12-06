@@ -20,17 +20,21 @@ import {
 import type { DecideRequest, Decision } from "./decider.js";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
 import { addLedgerEntry, ledgerEntry, ledgerPath, type FileChange } from "./slice-ledger.js";
+import { followupPrompt, secondReviewPrompt } from "./story-followup.js";
 import { isReviewFile, parseSliceResult, reviewMayTouch, reviewPath, sliceFixPrompt, sliceReviewPrompt, type PromptStory } from "./slice-review.js";
 
-export type Step = "create" | "gate" | "dev" | "review";
+/** `followup` and `review2` are the follow-up round after a review that left patches (root-consultant-spec.md, 11.1). */
+export type Step = "create" | "gate" | "dev" | "review" | "followup" | "review2";
 export type ChildStep = Exclude<Step, "gate">;
 
 export const SKILL: Record<ChildStep, string> = {
   create: "bmad-create-story",
   dev: "bmad-dev-story",
   review: "bmad-code-review",
+  followup: "bmad-dev-story",
+  review2: "bmad-code-review",
 };
-const EXPECTED_STATUS: Record<ChildStep, string> = { create: "ready-for-dev", dev: "review", review: "done" };
+const EXPECTED_STATUS: Record<ChildStep, string> = { create: "ready-for-dev", dev: "review", review: "done", followup: "review", review2: "done" };
 
 export class Stop extends Error {}
 
@@ -38,6 +42,9 @@ export interface StoryInfo {
   status?: string; // sprint-status.yaml value; undefined = not listed
   storyFile?: string;
   title?: string;
+  /** Unchecked `[Review][Patch]` / `[AI-Review]` items in the story file, and unchecked `[Review][Decision]` items. */
+  openPatches?: number;
+  openDecisions?: number;
 }
 
 export interface Snapshot {
@@ -290,7 +297,11 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     state.sliceRows = await deps.sprintRows!();
     await save();
   }
-  const label = (story: string, step: ChildStep) => `${story}/${SKILL[step]}`;
+  // dev and followup share a skill, review and review2 too: their sessions must not share a label.
+  const label = (story: string, step: ChildStep) => (step === "followup" ? `${story}/followup` : step === "review2" ? `${story}/${SKILL[step]}-2` : `${story}/${SKILL[step]}`);
+  /** After the first review: patches are left and no decision is open. The one-round rule is the step order: review runs once, then followup, then review2 (a restart is mapped by `state.done`). */
+  const followupDue = (i: StoryInfo) =>
+    i.status === "in-progress" && (i.openPatches ?? 0) > 0 && !(i.openDecisions ?? 0);
   const titled = (id: string, info: StoryInfo) => `Story ${id}${info.title ? ` (${info.title})` : ""}`;
 
   /** Writes the relayed answers back to the decisions file; idempotent per request. */
@@ -331,7 +342,8 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     const first = await deps.snapshot();
     const kept = resume && state.current?.story === story && state.current.step === step ? state.current.dirtyBefore : undefined;
     let resumingHold = resume && state.current?.story === story && state.current.step === step && state.current.held === true;
-    if (resumingHold && (await deps.readStory(story)).status !== EXPECTED_STATUS[step]) {
+    const statusOk = (i: StoryInfo) => i.status === EXPECTED_STATUS[step] || (step === "review" && followupDue(i));
+    if (resumingHold && !statusOk(await deps.readStory(story))) {
       // The owner reverted more than the other story's row (the status of this one went with it): the child has to finish again.
       deps.log(`${titled(story, info)}: held ${step} no longer has status ${EXPECTED_STATUS[step]}; running the child again`);
       resumingHold = false;
@@ -349,7 +361,7 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     });
     const hooks: ChildHooks = {
       decide:
-        step === "review"
+        step === "review" || step === "review2"
           ? async (req) => {
               const d = await decide({ kind: "review-question", story, title: info.title, req });
               if (d.kind === "answer") {
@@ -386,12 +398,17 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     }
 
     const now = await deps.readStory(story);
-    if (now.status !== EXPECTED_STATUS[step]) {
+    if (!statusOk(now)) {
       throw new Stop(
-        step === "review"
-          ? `review of ${titled(story, info)} left action items open (status ${now.status ?? "missing"}, expected done)`
-          : `after ${step} of ${titled(story, info)} the status is ${now.status ?? "missing"}, expected ${EXPECTED_STATUS[step]}`,
+        step === "review2"
+          ? `review of ${titled(story, info)} still has open items after its follow-up round (status ${now.status ?? "missing"}, expected done)`
+          : step === "review"
+            ? `review of ${titled(story, info)} left action items open (status ${now.status ?? "missing"}, expected done${(now.openDecisions ?? 0) > 0 ? `; ${now.openDecisions} decision(s) are still open, the follow-up round starts only when none is` : ""})`
+            : `after ${step} of ${titled(story, info)} the status is ${now.status ?? "missing"}, expected ${EXPECTED_STATUS[step]}`,
       );
+    }
+    if (step === "followup" && (now.openPatches ?? 0) > 0) {
+      throw new Stop(`the follow-up round of ${titled(story, info)} left ${now.openPatches} review item(s) unchecked; there is no second follow-up, the owner decides`);
     }
     if (step === "create" && !now.storyFile) throw new Stop(`create of ${titled(story, info)} left no story file`);
 
@@ -413,9 +430,9 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
       }
     }
 
-    if (step === "dev" && !(result.testsPassed && !result.fixAttempted)) {
+    if ((step === "dev" || step === "followup") && !(result.testsPassed && !result.fixAttempted)) {
       const t = await deps.runCheck("test");
-      if (!t.pass) throw new Stop(`tests fail after dev of ${titled(story, info)}${result.fixAttempted ? " and its one bmad-quick-dev fix" : ""}: ${t.summary}`);
+      if (!t.pass) throw new Stop(`tests fail after ${step} of ${titled(story, info)}${result.fixAttempted ? " and its one bmad-quick-dev fix" : ""}: ${t.summary}`);
     }
     return before;
   };
@@ -518,13 +535,18 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
       finished.push(story);
       continue;
     }
+    // A restart between the first review's commit and the follow-up, or between the follow-up and the second review.
+    const doneSteps = state.done[story] ?? [];
+    if (step === "dev" && info.status === "in-progress" && doneSteps.includes("review")) {
+      if (doneSteps.includes("followup")) return stopped(`review of ${titled(story, info)} still has open items after its follow-up round (status in-progress)`, finished, deps);
+      step = "followup";
+    } else if (step === "review" && doneSteps.includes("followup")) step = "review2";
     if (savedCurrent && savedCurrent.story === story && savedCurrent.step !== "gate") step = savedCurrent.step;
     deps.log(`${titled(story, info)}: starts at ${step}`);
-    if (guard) {
-      state.heads ??= {};
-      state.heads[story] ??= { start: (await deps.snapshot()).head };
-      await save();
-    }
+    // Recorded for every run: the ledger needs `start`, and the second review needs `beforeDev` (the story's whole diff).
+    state.heads ??= {};
+    state.heads[story] ??= { start: (await deps.snapshot()).head };
+    await save();
 
     try {
       if (step === "create") {
@@ -544,17 +566,31 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
           setupDone = true;
           deps.log(`STEP setup: ${await deps.beforeDev()}`);
         }
-        if (guard) {
-          state.heads![story].beforeDev ??= (await deps.snapshot()).head;
-          await save();
-        }
+        state.heads![story].beforeDev ??= (await deps.snapshot()).head;
+        await save();
         const b = await runChildStep(story, "dev", info, savedCurrent?.story === story && savedCurrent.step === "dev");
         await finishStep(story, "dev", info, b);
         step = "review";
       }
       if (step === "review") {
         const b = await runChildStep(story, "review", info, savedCurrent?.story === story && savedCurrent.step === "review");
-        await finishStep(story, "review", info, b);
+        const post = await deps.readStory(story);
+        const due = followupDue(post);
+        await finishStep(story, "review", info, b, due ? `${post.openPatches} patch item(s) left for the follow-up round` : undefined);
+        step = due ? "followup" : "skip"; // "skip": nothing left to run for this story
+      }
+      if (step === "followup") {
+        info = await deps.readStory(story);
+        const resumed = savedCurrent?.story === story && savedCurrent.step === "followup";
+        const b = await runChildStep(story, "followup", info, resumed, resumed ? undefined : followupPrompt({ id: story, title: info.title, storyFile: info.storyFile }, info.openPatches ?? 0));
+        await finishStep(story, "followup", info, b);
+        step = "review2";
+      }
+      if (step === "review2") {
+        info = await deps.readStory(story);
+        const resumed = savedCurrent?.story === story && savedCurrent.step === "review2";
+        const b = await runChildStep(story, "review2", info, resumed, resumed ? undefined : secondReviewPrompt({ id: story, title: info.title, storyFile: info.storyFile }, state.heads?.[story]?.beforeDev));
+        await finishStep(story, "review2", info, b);
       }
       if (guard) await appendLedger(story, info);
       finished.push(story);
