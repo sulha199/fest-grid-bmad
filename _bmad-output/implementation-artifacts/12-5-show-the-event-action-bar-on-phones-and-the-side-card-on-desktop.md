@@ -128,7 +128,7 @@ Read in full before writing this section (UPDATE files):
 - **`packages/ui/src/core/LocationLink.tsx`:** builds the Google Maps URL inline (`https://www.google.com/maps/search/?api=1&query=...`); the shared builder replaces that line.
 - **`apps/web/locales/en.json`, `id.json`:** flat `EventDetailsPage` namespace; `locales.test.ts` enforces EN and ID parity.
 - **`apps/web/src/app/[locale]/@modal/layout.tsx`:** `DialogContent` is the scroll box of the modal; it is **not** edited (the footer is its last child).
-- **Not touched:** `get-event-by-slug-cached.ts`, both route `page.tsx` files, `queries.graphql`, `apps/web/src/app/go`, `apps/web/src/features/go`, `apps/infrastructure`, `apps/backend` (except nothing: the ratchet allow-list is unchanged), `AppShell`.
+- **Not touched:** `get-event-by-slug-cached.ts`, the `@modal` route's `page.tsx` (the page route's `events/[slug]/page.tsx` and `page.test.tsx` are changed, Task 4.1b), `queries.graphql`, `apps/web/src/app/go`, `apps/web/src/features/go`, `apps/infrastructure`, `apps/backend` (except nothing: the ratchet allow-list is unchanged), `AppShell`.
 
 ### The domain rules (`packages/domain/src/events/resolve-event-actions.ts`)
 
