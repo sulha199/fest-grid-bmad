@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-05"
+last_updated: "2026-12-06"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -3535,9 +3535,26 @@ items:
     {type: bug, status: backlog, created: 2026-12-04,
      impact: user-visible, effort: s,
      title: "Correction form can stay disabled about 16 s, or while offline, as the stored links load",
-     ref: [backlog/BUG-261204-fxc-correction-form-stays-disabled-while-links-load.md],
+     ref: [backlog/BUG-261204-fxc-correction-form-stays-disabled-while-links-load.md,
+           implementation-artifacts/deferred-work.md],
      touches: [web:events],
-     note: "Story 12.4 part B (PR 308). Fix: retry 0 or one 8 s deadline. Web only, own pull request."}
+     note: "Story 12.4 part B (PR 308). Fix: retry 0 or one 8 s deadline. Web only, own pull request. Deferral: development of story-12.4 part C (2026-12-04)."}
+
+  FIND-261204-xky:
+    {type: finding, status: backlog, created: 2026-12-04,
+     impact: user-visible, effort: s,
+     title: "Lambda account concurrency limit is 10, shared by every function, and API requests are throttled",
+     ref: [backlog/FIND-261204-xky-lambda-account-concurrency-limit-is-ten.md],
+     touches: [app:infrastructure],
+     note: "Owner action first: request an AWS quota increase, then measure throttles again."}
+
+  FIND-261204-8m4:
+    {type: finding, status: backlog, created: 2026-12-04,
+     impact: latent, effort: xs,
+     title: "The /go/ unavailable page may fall back to the minimal document on a protected Vercel preview",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Deferred from: planning and development of story-12.4 part B (2026-12-04). Check on the owner's preview test before Story 12.10. Its other bullet is BUG-261204-h1g."}
 
   BUG-261205-kch:
     {type: bug, status: done, created: 2026-12-05,
@@ -3545,4 +3562,12 @@ items:
      title: "Widgets settings page queries before the session is ready and can sign the user out everywhere",
      ref: ["apps/web/src/app/[locale]/settings/widgets/page.tsx"],
      touches: [web:widgets, web:auth],
-     note: "Fixed with this row (query gated on the session). Same defect, unfixed, found by reading: the 3 onboarding wizard steps; home page opened with a location AI filter in the URL while auth loads."}
+     note: "Fixed with this row (query gated on the session). The same defect elsewhere is BUG-261206-2yp."}
+
+  BUG-261206-2yp:
+    {type: bug, status: backlog, created: 2026-12-06,
+     impact: user-visible, effort: s,
+     title: "Login-only queries can run before the session is ready: onboarding steps, home AI filter, votes",
+     ref: [backlog/BUG-261206-2yp-login-only-queries-run-before-the-session-is-ready.md],
+     touches: [web:onboarding, web:wizard, web:events, web:votes, web:auth],
+     note: "Same mechanism as BUG-261205-kch. Found by reading the code, not reproduced."}
