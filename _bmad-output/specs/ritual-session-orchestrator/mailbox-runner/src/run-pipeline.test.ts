@@ -259,10 +259,33 @@ describe("watching a child through its log and the mailbox", () => {
   it("reports a usage limit and the failed exit code", async () => {
     const r = await repo();
     try {
+      // a child that is launched again (see the next test) and fails with the limit again
+      const deps = makeDeps(parseArgs(["--batch", "t", "--stories", "1.1", "--cwd", r.root, "--mailbox", r.mailbox, "--poll-ms", "20"]), {
+        launch: async () => void (await writeFile(path.join(r.mailbox, "logs", "1.1_bmad-create-story.log"), "[run-ritual] final result:\nusage limit reached, resets at 9am\n\n[exit code 1]\n", "utf-8")),
+      });
       await seed(r, "[run-ritual] final result:\nusage limit reached, resets at 9am\n\n[exit code 1]\n");
-      const res = await r.deps.runChild(spec, { onPending: () => undefined, onAnswered: async () => undefined });
+      const res = await deps.runChild(spec, { onPending: () => undefined, onAnswered: async () => undefined });
       assert.equal(res.exitCode, 1);
       assert.match(res.usageLimit!, /resets at 9am/);
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("a resume after a failed child launches it again instead of re-reading the failure (usage limit, 2026-12-06)", async () => {
+    const r = await repo();
+    try {
+      await seed(r, "[run-ritual] fatal error: You've hit your 5-hour limit · resets 5:30am (UTC)\n\n[exit code 1]\n");
+      let launched = 0;
+      const deps = makeDeps(parseArgs(["--batch", "t", "--stories", "1.1", "--cwd", r.root, "--mailbox", r.mailbox, "--poll-ms", "20"]), {
+        launch: async () => {
+          launched++;
+          await writeFile(path.join(r.mailbox, "logs", "1.1_bmad-create-story.log"), "[run-ritual] final result:\ndone\n\n[exit code 0]\n", "utf-8");
+        },
+      });
+      const res = await deps.runChild(spec, { onPending: () => undefined, onAnswered: async () => undefined });
+      assert.equal(launched, 1);
+      assert.equal(res.exitCode, 0);
     } finally {
       await r.done();
     }

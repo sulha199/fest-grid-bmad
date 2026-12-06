@@ -264,9 +264,17 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
       const pid = Number.parseInt(await readFile(lp.pid, "utf-8").catch(() => ""), 10);
       return Number.isFinite(pid) && isOurProcess(pid, lp.pid);
     };
-    const finishedLog = async () => {
+    /** The log of a child that printed its exit line, with that code. */
+    const exitedLog = async () => {
       const text = await readFile(lp.log, "utf-8").catch(() => "");
-      return EXIT_MARKER.test(text.trimEnd().split(/\r?\n/).pop() ?? "") ? text : undefined;
+      const m = EXIT_MARKER.exec(text.trimEnd().split(/\r?\n/).pop() ?? "");
+      return m ? { text, code: Number(m[1]) } : undefined;
+    };
+    /** Only a child that ended well is taken as it is: after a failure, a resume is a request to try again (seen 2026-12-06:
+     *  a resume after a usage limit re-read the failed log and stopped again, however long the owner waited). */
+    const finishedLog = async () => {
+      const e = await exitedLog();
+      return e && e.code === 0 ? e.text : undefined;
     };
 
     // --resume after a worker restart: attach to a live child, or take a finished one's result.
@@ -274,7 +282,7 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
     if (!(attach && (await alive())) && !(attach && (await finishedLog()))) {
       // A restart kills the pipeline and its child together, so nobody saw the child die: a resume over a log with no exit line
       // is the first and only chance to take the dead run's tokens from its transcript (it printed no `result`).
-      if (spec.resume && existsSync(lp.log) && !(await finishedLog()) && (await recordKilledRun(a.mailbox, spec.label))) {
+      if (spec.resume && existsSync(lp.log) && !(await exitedLog()) && (await recordKilledRun(a.mailbox, spec.label))) {
         out(`${spec.label}: the killed run's tokens were recorded from its transcript`);
       }
       // A new process starts: whatever the earlier one left in pending/ is stale, and would be shown again as a QUESTION.
@@ -338,9 +346,9 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
           await hooks.onAnswered(JSON.parse(await readFile(p, "utf-8")), JSON.parse(await readFile(an, "utf-8")));
         }
       }
-      const done = await finishedLog();
-      if (done) {
-        const code = Number(/\[exit code (-?\d+)\]\s*$/.exec(done)![1]);
+      const exited = await exitedLog(); // any exit line ends the wait; only the attach above skips a failed one
+      if (exited) {
+        const { text: done, code } = exited;
         // answers resolved in the last poll interval
         for (const id of seen) {
           const p = path.join(dirs.resolved, `${id}.pending.json`);
