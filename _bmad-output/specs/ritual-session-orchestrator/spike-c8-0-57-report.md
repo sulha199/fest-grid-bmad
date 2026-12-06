@@ -56,3 +56,25 @@ Lint and build in the pipeline on a real diff; the end-of-slice review and its l
 ## Open owner questions (from earlier)
 
 Refuse a slice whose stories are all already `done`? Should `note` be part of the slice hash? Should 12.1a and 12.4a be added to the registry?
+
+## Addendum 2026-12-06: the follow-up round on the same story
+
+After the report above, `followup` and `review2` were built (spec section 7, step 5) and the spike branch was resumed.
+
+| Step | Result |
+|---|---|
+| followup (`bmad-dev-story`, label `0.57/followup`) | all 8 round-1 patches fixed and ticked; the child committed its own work (`96b1ab6`), so the pipeline had nothing left to commit; tests passed; cost 0.87 USD |
+| review2 (`bmad-code-review`, label `0.57/bmad-code-review-2`) | confirmed the 8 fixes, then left **6 new patch items**; cost 0.15 USD (plus one decider call, 0.18) |
+| result | `STOP: review of Story 0.57 ... still has open items after its follow-up round`: the one-round rule worked as designed; no third round ran |
+
+Totals now: 5 child sessions, 15.58M tokens, **6.98 USD** (the first report: 5.30 USD); deciders: 3 calls, 0.53 USD.
+
+Findings of the run:
+
+1. **The round works mechanically.** The restart paths were exercised twice (a worker restart and a relaunch with the first review already committed); the state mapping sent the story to `followup`, not back to dev.
+2. **A resume over a review whose work was committed by hand reads "changed nothing".** Here the cause was a manual commit of the review's output on the spike branch; the state was fixed by hand (`review` added to `done`). Not a pipeline defect, but a resume after someone else committed the child's work needs that step.
+3. **The follow-up child commits its own work** (as the dev child does). The pipeline commit then says "nothing to commit"; harmless.
+4. **A second review keeps finding things.** Its 6 items include one the owner decided (an unset web secret: log in the web route), one that is a consequence of a round-1 patch (the owner's own choice to drop `x-forwarded-for` left the story text stale), and four that are new (header trimming, header validation, a Vercel-only guard, test gaps). With one round, a story with a wide review ends here for the owner more often than not; whether to allow a second follow-up for round-2 patches that touch no acceptance criterion is the owner's call.
+5. **Cost of the round:** about 1.2 USD for the follow-up, the second review and its decider, on top of 5.30 USD for the first pass: 24% more for this story.
+
+Still open: lint and build, the end-of-slice review and its ledger entry (not reached), the consult round trip.
