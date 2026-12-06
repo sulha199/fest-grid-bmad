@@ -19,7 +19,7 @@ export interface ShareEnvironment {
   writeText?: (text: string) => Promise<void>;
 }
 
-/** Native share sheet when the browser has one, else copy the link. A dismissed native sheet is `cancelled`, not an error. */
+/** Native share sheet when the browser has one, else copy the link (also when the native share is refused for a reason other than the visitor dismissing it). A dismissed native sheet is `cancelled`, not an error. */
 export async function shareEvent(payload: EventSharePayload, env: ShareEnvironment): Promise<ShareOutcome> {
   if (env.share) {
     try {
@@ -27,7 +27,8 @@ export async function shareEvent(payload: EventSharePayload, env: ShareEnvironme
       return 'native';
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return 'cancelled';
-      return 'error';
+      // Any other refusal (NotAllowedError, InvalidStateError from a second tap while a sheet is open, a payload the browser will not
+      // share) falls through to copying the link when the browser can.
     }
   }
   if (!env.writeText) return 'error';

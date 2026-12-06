@@ -25,13 +25,11 @@ export const EventPreviewCard: React.FC<EventPreviewCardProps> = ({ imageUrl, im
 
   return (
     <div aria-hidden="true" className={cn("animate-pulse flex flex-col gap-6", className)}>
-      {/* Mirrors EventDetailView's "Header controls" row (favorite/add-to-calendar/more-actions
-          icon buttons, right-aligned above the image) — EventDetailView's own loading skeleton
+      {/* Mirrors EventDetailView's "Header controls" row (the More actions button alone since Story 12.5: favorite, calendar and
+          share moved to the action panel, right-aligned above the image) — EventDetailView's own loading skeleton
           omits this row entirely, but the populated view always reserves the space, so a peek
           card without it still shifts size once it becomes the real current slide. */}
       <div className="flex justify-end gap-3 mb-2">
-        <div className="h-10 w-10 rounded-full bg-gray-200 dark:bg-gray-800" />
-        <div className="h-10 w-10 rounded-full bg-gray-200 dark:bg-gray-800" />
         <div className="h-10 w-10 rounded-full bg-gray-200 dark:bg-gray-800" />
       </div>
       {/* Intentionally keeps a fixed aspect-video shape as a reasonable skeleton estimate

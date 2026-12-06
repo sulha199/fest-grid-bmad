@@ -53,7 +53,11 @@ describe('EventActionPanel', () => {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
       expect(link).toHaveAttribute('href', expect.stringContaining('google.com/maps/search'));
-      expect(within(region).getByText('Opens Google Maps')).toBeInTheDocument();
+      const trust = within(region).getByText('Opens Google Maps');
+      expect(trust).toBeInTheDocument();
+      // Visible to everyone in every variant (AC 5, AC 13): never sr-only, never faded.
+      expect(trust.className).not.toContain('sr-only');
+      expect(trust.className).not.toMatch(/opacity-|\bhidden\b/);
     });
   }
 
@@ -157,7 +161,7 @@ describe('EventActionPanel', () => {
     const { container, unmount } = render(<EventActionPanelSkeleton variant="bar" label="Loading event actions" />);
     const sk = screen.getByRole('status', { name: 'Loading event actions' });
     expect(sk).toHaveAttribute('aria-busy', 'true');
-    expect(sk.className).toContain('h-[calc(3.5rem+env(safe-area-inset-bottom))]');
+    expect(sk.className).toContain('h-[calc(4.5rem+env(safe-area-inset-bottom))]');
     expect(sk.className).toContain('lg:hidden');
     unmount();
     expect(container).toBeEmptyDOMElement();
@@ -166,6 +170,28 @@ describe('EventActionPanel', () => {
       expect(screen.getByRole('status')).toBeInTheDocument();
       r.unmount();
     }
+  });
+
+  it('skeletons carry the same height class as the real bar and footer (no layout shift on the swap)', () => {
+    for (const variant of ['bar', 'footer'] as const) {
+      const real = setup({ variant });
+      const realClass = screen.getByRole('region', { name: 'Event actions' }).className;
+      real.unmount();
+      const sk = render(<EventActionPanelSkeleton variant={variant} label="x" />);
+      const skClass = screen.getByRole('status').className;
+      const height = (c: string) => c.split(/\s+/).find((t) => t.startsWith('h-['));
+      expect(height(skClass)).toBeDefined();
+      expect(height(skClass)).toBe(height(realClass));
+      sk.unmount();
+    }
+  });
+
+  it('the aside is a sticky card and its skeleton is the same 352 px column', () => {
+    setup({ variant: 'aside' });
+    expect(screen.getByRole('region', { name: 'Event actions' }).className).toContain('sticky');
+    cleanup();
+    render(<EventActionPanelSkeleton variant="aside" label="x" />);
+    expect(screen.getByRole('status').className).toContain('lg:w-[352px]');
   });
 
   it('source: uses the z-overlay-sticky token and no raw tier, no fixed/bottom/ms offsets', () => {

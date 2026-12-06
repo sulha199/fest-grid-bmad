@@ -29,6 +29,8 @@ function selectEventStageRows<T extends EventActionTimeStateSchedule>(schedules:
 /**
  * ENDED | LIVE | STARTS_SOON | UPCOMING for the action panel. Each schedule is read in its own RESOLVED zone, else the viewer zone;
  * a date with no time is 00:00 in that zone. `now` is passed in (no clock here). ENDED means every schedule, of any stage, ended.
+ * Known, accepted consequence (owner, 2026-12-06 review): an ended `event` row with a registration-stage row still running is not
+ * ENDED and reads UPCOMING; it goes with the temporary stage rule above, until the stored stage (Story 11.4) is readable.
  */
 export function getEventActionTimeState(
   schedules: readonly EventActionTimeStateSchedule[],

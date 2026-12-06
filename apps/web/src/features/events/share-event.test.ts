@@ -24,9 +24,27 @@ describe('shareEvent', () => {
     const share = vi.fn().mockRejectedValue(Object.assign(new Error('x'), { name: 'AbortError' }));
     expect(await shareEvent(payload, { share })).toBe('cancelled');
   });
-  it('another native failure is an error', async () => {
+  it('another native failure is an error when the link cannot be copied either', async () => {
     expect(await shareEvent(payload, { share: vi.fn().mockRejectedValue(new Error('boom')) })).toBe('error');
     expect(await shareEvent(payload, { share: vi.fn().mockRejectedValue('weird') })).toBe('error');
+  });
+  it('a refused native share (NotAllowedError, InvalidStateError) falls back to copying the link', async () => {
+    for (const name of ['NotAllowedError', 'InvalidStateError']) {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      const share = vi.fn().mockRejectedValue(Object.assign(new Error('x'), { name }));
+      expect(await shareEvent(payload, { share, writeText })).toBe('copy');
+      expect(writeText).toHaveBeenCalledWith(payload.url);
+    }
+  });
+  it('a dismissed native sheet does not copy', async () => {
+    const writeText = vi.fn();
+    const share = vi.fn().mockRejectedValue(Object.assign(new Error('x'), { name: 'AbortError' }));
+    expect(await shareEvent(payload, { share, writeText })).toBe('cancelled');
+    expect(writeText).not.toHaveBeenCalled();
+  });
+  it('a refused native share and a failing clipboard is an error', async () => {
+    const share = vi.fn().mockRejectedValue(Object.assign(new Error('x'), { name: 'NotAllowedError' }));
+    expect(await shareEvent(payload, { share, writeText: vi.fn().mockRejectedValue(new Error('denied')) })).toBe('error');
   });
   it('copies the link when there is no native sheet', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);

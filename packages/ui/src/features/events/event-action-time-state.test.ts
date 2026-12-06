@@ -35,7 +35,7 @@ describe('getEventActionTimeState', () => {
     it(`viewer zone ${tz} for an unresolved schedule`, () => {
       const s = sched(24 * HOUR, null, { timezone: 'Asia/Jakarta', timezoneStatus: 'NEEDS_CLARIFICATION' }, tz);
       expect(getEventActionTimeState([s], NOW, tz)).toBe('STARTS_SOON');
-      expect(getEventActionTimeState([{ ...s, ...wallShift(s, tz, 1000) }], NOW, tz)).toBe('UPCOMING');
+      expect(getEventActionTimeState([{ ...s, ...wallShift(s, 1000) }], NOW, tz)).toBe('UPCOMING');
     });
   }
 
@@ -94,12 +94,17 @@ describe('getEventActionTimeState', () => {
     const rows = [sched(-5 * 24 * HOUR, 'UTC', { title: 'Registration' }), sched(-3 * 24 * HOUR, 'UTC')];
     expect(getEventActionTimeState(rows, NOW, 'UTC')).toBe('ENDED');
   });
+
+  it('an ended event row beside a registration row that still runs is UPCOMING, not ENDED (accepted, temporary: owner 2026-12-06; ends with Story 11.4)', () => {
+    const ended = sched(-3 * 24 * HOUR, 'UTC', { eventEndDate: wall(-2 * 24 * HOUR, 'UTC').date, eventEndTime: wall(-2 * 24 * HOUR, 'UTC').time });
+    const registration = sched(-5 * 24 * HOUR, 'UTC', { title: 'Registration', eventEndDate: wall(2 * 24 * HOUR, 'UTC').date, eventEndTime: wall(2 * 24 * HOUR, 'UTC').time });
+    expect(getEventActionTimeState([ended, registration], NOW, 'UTC')).toBe('UPCOMING');
+  });
 });
 
-function wallShift(s: EventActionTimeStateSchedule, tz: string, ms: number) {
+function wallShift(s: EventActionTimeStateSchedule, ms: number) {
   const base = new Date(`${s.eventStartDate}T${s.eventStartTime}Z`);
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(base.getTime() + ms));
   const get = (t: string) => parts.find((p) => p.type === t)!.value;
-  void tz;
   return { eventStartDate: `${get('year')}-${get('month')}-${get('day')}`, eventStartTime: `${get('hour')}:${get('minute')}:${get('second')}` };
 }

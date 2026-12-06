@@ -1220,7 +1220,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           />
         )}
       </div>
-      {asideNode && <div className="my-6">{asideNode}</div>}
+      {asideNode && <div className="my-6 lg:self-stretch">{asideNode}</div>}
       </div>
     </PageContainer>
   )

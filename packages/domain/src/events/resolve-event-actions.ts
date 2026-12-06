@@ -61,7 +61,7 @@ export function pickDirectionsPlace({ location, locationKeywords, schedules }: D
   }
   for (const schedule of schedules) {
     const keywords = schedule.locationKeywords ?? locationKeywords;
-    if (isRealPlace(schedule.location, schedule.locationKeywords)) {
+    if (isRealPlace(schedule.location, keywords)) {
       return { name: schedule.location, keywords: keywords ?? null };
     }
   }

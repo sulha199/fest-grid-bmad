@@ -876,7 +876,8 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           onConfirm={onAddToCalendar}
           locale={locale}
           formatScheduleDate={formatScheduleDate}
-          triggerEl={addToCalendarDialog.triggerRef?.current ?? menuTriggerRef.current}
+          triggerEl={addToCalendarDialog.triggerRef?.current ?? null}
+          fallbackEl={menuTriggerRef.current}
         />
       )}
     </article>
@@ -1003,6 +1004,8 @@ interface AddToCalendarDialogProps {
   locale?: string;
   formatScheduleDate: (schedule: ScheduleDetail) => string;
   triggerEl: HTMLElement | null;
+  /** Where focus lands when the opening control is gone (unmounted when the event ended, or swapped for another variant). */
+  fallbackEl?: HTMLElement | null;
 }
 
 const AddToCalendarDialog: React.FC<AddToCalendarDialogProps> = ({
@@ -1013,6 +1016,7 @@ const AddToCalendarDialog: React.FC<AddToCalendarDialogProps> = ({
   onConfirm,
   formatScheduleDate,
   triggerEl,
+  fallbackEl,
 }) => {
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -1086,11 +1090,12 @@ const AddToCalendarDialog: React.FC<AddToCalendarDialogProps> = ({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('pointerdown', handleOutsideClick);
-      if (triggerEl) {
-        setTimeout(() => triggerEl.focus(), 0);
+      const target = triggerEl?.isConnected ? triggerEl : fallbackEl?.isConnected ? fallbackEl : null;
+      if (target) {
+        setTimeout(() => target.focus(), 0);
       }
     };
-  }, [isOpen, onClose, triggerEl, isSubmitting]);
+  }, [isOpen, onClose, triggerEl, fallbackEl, isSubmitting]);
 
   if (!isOpen) return null;
 

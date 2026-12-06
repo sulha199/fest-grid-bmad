@@ -93,6 +93,18 @@ describe('BottomBarSlot (Story 12.5b AC 1-4)', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('the slot shows only its newest child: a stale portal left by a re-suspended Suspense boundary is hidden (owner, 2026-12-06)', () => {
+    const { container } = render(
+      <Shell>
+        <BottomBarSlot>
+          <span>bar</span>
+        </BottomBarSlot>
+      </Shell>,
+    );
+    // React does not hide portal content when a boundary re-suspends, so the old child can sit beside the fallback's: CSS keeps only the last.
+    expect(slotEl(container).className).toContain('[&>:not(:last-child)]:hidden');
+  });
+
   it('with two claimants only the last renders, the first returns when it unmounts, and one error names both', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     function Two({ second }: { second: boolean }) {

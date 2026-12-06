@@ -451,4 +451,40 @@ describe('keyboard: event action panel (Story 12.5)', () => {
     await user.keyboard(' ');
     expect(onShare).toHaveBeenCalledTimes(1);
   });
+
+  for (const variant of ['aside', 'footer'] as const) {
+    it(`${variant}: Tab order is the primary, then the three labelled or icon controls, and Enter and Space activate them`, async () => {
+      const user = userEvent.setup();
+      const onToggle = vi.fn();
+      const onShare = vi.fn();
+      const onAddToCalendar = vi.fn();
+      render(<EventActionPanel {...base} onShare={onShare} onAddToCalendar={onAddToCalendar} variant={variant} actions={actionsFor.live} favorite={{ isFavorited: false, onToggle }} />);
+      await user.tab();
+      expect(screen.getByRole('link', { name: /Directions/ })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Favorite' })).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(onToggle).toHaveBeenCalledTimes(1);
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Calendar' })).toHaveFocus();
+      await user.keyboard(' ');
+      expect(onAddToCalendar).toHaveBeenCalledTimes(1);
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Share' })).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(onShare).toHaveBeenCalledTimes(1);
+      // Nothing after the panel takes focus away: Tab leaves the region.
+      await user.tab();
+      expect(screen.getByRole('region', { name: 'Event actions' }).contains(document.activeElement)).toBe(false);
+    });
+  }
+
+  it('the ended row: favorite then share only, with the same fixed names', async () => {
+    const user = userEvent.setup();
+    render(<EventActionPanel {...base} variant="row" actions={actionsFor.ended} favorite={{ isFavorited: false, onToggle: vi.fn() }} />);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Favorite' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Share' })).toHaveFocus();
+  });
 });

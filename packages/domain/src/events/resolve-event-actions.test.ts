@@ -36,7 +36,7 @@ test('no schedule and no place: no primary, still sticky', () => {
   assert.deepEqual(resolveEventActions({ timeState: 'UPCOMING', hasPlace: false, canAddToCalendar: false }), { primary: null, icons: ['FAVORITE', 'SHARE'], stickyBar: true });
 });
 
-test('live with a place but nothing else to add: directions only when place exists', () => {
+test('live without a place and nothing to add: no primary, still sticky', () => {
   assert.equal(resolveEventActions({ timeState: 'LIVE', hasPlace: false, canAddToCalendar: false }).primary, null);
 });
 
@@ -66,4 +66,9 @@ test('pickDirectionsPlace: online-only, unfilled and empty give null', () => {
   assert.equal(pickDirectionsPlace({ location: 'Zoom', schedules: [{ location: '  ' }, { location: null }, {}] }), null);
   assert.equal(pickDirectionsPlace({ location: 'Channel X', locationKeywords: ['YouTube'], schedules: [] }), null);
   assert.equal(pickDirectionsPlace({ location: null, schedules: [] }), null);
+});
+
+test('pickDirectionsPlace: a schedule place with no keywords of its own is judged by the event keywords, the same ones that build the query', () => {
+  assert.equal(pickDirectionsPlace({ location: null, locationKeywords: ['YouTube'], schedules: [{ location: 'Park B' }] }), null);
+  assert.deepEqual(pickDirectionsPlace({ location: null, locationKeywords: ['YouTube'], schedules: [{ location: 'Park B', locationKeywords: ['Park B'] }] }), { name: 'Park B', keywords: ['Park B'] });
 });

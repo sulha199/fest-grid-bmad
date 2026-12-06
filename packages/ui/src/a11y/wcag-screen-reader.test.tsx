@@ -250,7 +250,7 @@ describe('screen reader: event detail', () => {
       expect(has(log, 'button, Share')).toBe(true);
       expect(log.join(' | ')).not.toContain('graphics-document');
       // The count is a description, so it is spoken once, not inside the name.
-      expect(fav[0].match(/3/g)?.length ?? 0).toBeLessThanOrEqual(1);
+      expect(fav[0].match(/3/g)).toHaveLength(1);
     });
     it('the labelled aside speaks the same names', async () => {
       const { container } = render(<EventActionPanel {...base} variant="aside" actions={actionsFor.live} favorite={{ isFavorited: false, onToggle: vi.fn() }} />);

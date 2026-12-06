@@ -1,8 +1,10 @@
 import React from "react"
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react"
+import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react"
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest"
 import { EventDetailWrapper } from "./EventDetailWrapper"
+import userEvent from "@testing-library/user-event"
 import { AppShell } from "@festgrid/ui"
+import { EventDetailLoading } from "./EventDetailLoading"
 
 class MockResizeObserver {
   observe() {}
@@ -2427,7 +2429,7 @@ describe("EventDetailWrapper", () => {
       )
     }
     const regions = () => screen.getAllByRole("region", { name: "EventDetailsPage.actionRegionLabel" })
-    const tabBar = (c: HTMLElement) => c.querySelector("nav > div.fixed.bottom-0")
+    const tabBar = (c: HTMLElement) => c.querySelector("[data-tab-bar]")
     const slotOf = (c: HTMLElement) => c.querySelector("[data-bottom-bar-slot]") as HTMLElement
 
     it("live event with a place: the side card has Directions (first-party map link), Favorite, Calendar and Share, outside the carousel", async () => {
@@ -2530,7 +2532,7 @@ describe("EventDetailWrapper", () => {
     })
 
     describe("Back (AC 17)", () => {
-      it("page route: Back is rendered without list context and, with list context, comes before Previous and Next", async () => {
+      it("page route: Back is rendered without list context and goes to Discover", async () => {
         upcoming()
         renderIn()
         const back = await screen.findByRole("button", { name: /EventDetailsPage\.backToList/ })
@@ -2539,15 +2541,37 @@ describe("EventDetailWrapper", () => {
         expect(back.className).toContain("min-h-11")
       })
 
-      it("with list context Back comes before Previous and Next", async () => {
+      it("with list context Back is still rendered, goes to Discover, and comes before Previous and Next", async () => {
         upcoming()
         mockSearchParams = new URLSearchParams("fromList=favorites&favoriteIds=evt_1,evt_2")
         renderIn()
         const back2 = await screen.findByRole("button", { name: /EventDetailsPage\.backToList/ })
+        mockRouterPush.mockClear()
+        fireEvent.click(back2)
+        expect(mockRouterPush).toHaveBeenCalledWith("/")
         const prev = await screen.findByRole("button", { name: "EventDetailsPage.previous" })
         const next = await screen.findByRole("button", { name: "EventDetailsPage.next" })
         expect(back2.compareDocumentPosition(prev) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(prev.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      })
+
+      it("keyboard: Tab goes Back, Previous, Next in that order, and the three accessible names differ", async () => {
+        upcoming()
+        mockSearchParams = new URLSearchParams("fromList=favorites&favoriteIds=evt_1,evt_2")
+        renderIn()
+        const back = await screen.findByRole("button", { name: /EventDetailsPage\.backToList/ })
+        const prev = await screen.findByRole("button", { name: "EventDetailsPage.previous" })
+        const next = await screen.findByRole("button", { name: "EventDetailsPage.next" })
+        expect(new Set([back, prev, next].map((el) => el.getAttribute("aria-label") ?? el.textContent)).size).toBe(3)
+        const user = userEvent.setup()
+        // A disabled control (no previous item at the start of the list) is skipped by Tab; the order of the rest is Back, Previous, Next.
+        const order = [back, prev, next].filter((el) => !(el as HTMLButtonElement).disabled)
+        expect(order[0]).toBe(back)
+        order[0].focus()
+        for (const el of order.slice(1)) {
+          await user.tab()
+          expect(el).toHaveFocus()
+        }
       })
 
       it("modal route: no Back, Close stays, and with list context Previous and Next stay", async () => {
@@ -2635,33 +2659,117 @@ describe("EventDetailWrapper", () => {
     describe("the bottom-bar slot (Story 12.5b)", () => {
       it("a loading event shows the bar skeleton in the slot, then the bar replaces it; the tab bar is never rendered in between", async () => {
         live()
+        // Observe the whole document BEFORE the first render, so the first commits are seen too.
+        const tabBarSeen: boolean[] = []
+        let skeletonSeen = false
+        const record = () => {
+          tabBarSeen.push(tabBar(document.body) !== null)
+          const slot = slotOf(document.body)
+          if (slot && within(slot).queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })) skeletonSeen = true
+        }
+        const mo = new MutationObserver(record)
+        mo.observe(document.body, { childList: true, subtree: true })
         const { container } = renderIn({ shell: true })
-        // The first commit with the shell: either the skeleton or the bar already owns the slot, never the tab bar.
-        await waitFor(() => expect(slotOf(container).children.length).toBeGreaterThan(0))
-        const seen: boolean[] = []
-        const record = () => seen.push(tabBar(container) !== null)
-        const mo = new MutationObserver(() => { record(); })
-        mo.observe(container, { childList: true, subtree: true })
+        // First commit: the event is still pending, so the skeleton already owns the slot and the tab bar is not rendered.
+        const first = within(slotOf(container)).getByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })
+        expect(first).toHaveAttribute("aria-busy", "true")
+        expect(tabBar(container)).toBeNull()
+        record()
         await screen.findByRole("heading", { name: "Test Event" })
         await waitFor(() => {
-          const bar = within(slotOf(container)).queryByRole("region", { name: "EventDetailsPage.actionRegionLabel" })
-          expect(bar).not.toBeNull()
+          expect(within(slotOf(container)).queryByRole("region", { name: "EventDetailsPage.actionRegionLabel" })).not.toBeNull()
         })
         record()
-        mo.takeRecords()
         mo.disconnect()
-        expect(seen.every((x) => x === false)).toBe(true)
-        expect(tabBar(container)).toBeNull()
+        expect(skeletonSeen).toBe(true)
+        expect(tabBarSeen.length).toBeGreaterThan(1)
+        expect(tabBarSeen.every((x) => x === false)).toBe(true)
+        expect(within(slotOf(container)).queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })).toBeNull()
         const bar = within(slotOf(container)).getByRole("region", { name: "EventDetailsPage.actionRegionLabel" })
         expect(bar.className).toContain("lg:hidden")
         expect(bar.className).not.toMatch(/\bfixed\b|\bms-|bottom-\d/)
         expect(within(bar).getByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })).toBeInTheDocument()
       })
 
-      it("an error, the not-found view and the hidden view claim nothing", async () => {
+      it("re-suspending (Next and Previous) swaps the bar for the fallback's skeleton and back, and the tab bar never returns", async () => {
+        live()
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+        const gate: { promise: Promise<void> | null; open: () => void } = { promise: null, open: () => {} }
+        let poke: () => void = () => {}
+        const Gate = () => {
+          const [, set] = React.useState(0)
+          poke = () => set((n) => n + 1)
+          if (gate.promise) throw gate.promise
+          return null
+        }
+        const { container } = render(
+          <AppShell isAuthenticated={false} currentPath="/" renderLink={ShellLink} labels={labelsMap}>
+            <NuqsTestingAdapter>
+              <QueryClientProvider client={queryClient}>
+                <React.Suspense fallback={<EventDetailLoading claimBottomBar />}>
+                  <Gate />
+                  <EventDetailWrapper slug="test-event" isModal={false} />
+                </React.Suspense>
+              </QueryClientProvider>
+            </NuqsTestingAdapter>
+          </AppShell>,
+        )
+        const barRegion = () => within(slotOf(container)).queryByRole("region", { name: "EventDetailsPage.actionRegionLabel" })
+        await waitFor(() => expect(barRegion()).not.toBeNull())
+        const tabBarSeen: boolean[] = []
+        const mo = new MutationObserver(() => tabBarSeen.push(tabBar(document.body) !== null))
+        mo.observe(document.body, { childList: true, subtree: true })
+
+        gate.promise = new Promise<void>((resolve) => {
+          gate.open = () => {
+            gate.promise = null
+            resolve()
+          }
+        })
+        act(() => poke())
+        // Re-suspended: the fallback owns the slot with the skeleton; the stale bar is gone from the slot.
+        await waitFor(() => expect(within(slotOf(container)).queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })).not.toBeNull())
+        // React does not hide portal content, so the stale bar is still in the slot's DOM; the slot's one CSS rule shows only the newest
+        // child (the fallback's skeleton). jsdom applies no CSS, so check the rule and the order.
+        expect(slotOf(container).className).toContain("[&>:not(:last-child)]:hidden")
+        expect(slotOf(container).lastElementChild).toHaveAttribute("role", "status")
+        expect(tabBar(container)).toBeNull()
+
+        await act(async () => {
+          gate.open()
+          await Promise.resolve()
+        })
+        await waitFor(() => expect(barRegion()).not.toBeNull())
+        expect(within(slotOf(container)).queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })).toBeNull()
+        expect(slotOf(container).children).toHaveLength(1)
+        mo.disconnect()
+        expect(tabBar(container)).toBeNull()
+        expect(tabBarSeen.every((x) => x === false)).toBe(true)
+        expect(errorSpy.mock.calls.some((c) => /claim/i.test(String(c[0])))).toBe(false)
+        errorSpy.mockRestore()
+      })
+
+      it("the not-found view claims nothing", async () => {
         server.use(api.query("getEventBySlug", () => HttpResponse.json({ data: { eventBySlug: null } })))
         const { container } = renderIn({ shell: true })
         await screen.findByText("EventDetailsPage.notFoundTitle")
+        expect(slotOf(container).children).toHaveLength(0)
+        expect(tabBar(container)).not.toBeNull()
+      })
+
+      it("a failed load claims nothing and keeps the tab bar", async () => {
+        server.use(api.query("getEventBySlug", () => HttpResponse.json({ errors: [{ message: "boom" }] })))
+        const { container } = renderIn({ shell: true })
+        await waitFor(() => expect(screen.queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })).toBeNull())
+        await waitFor(() => expect(slotOf(container).children).toHaveLength(0))
+        expect(tabBar(container)).not.toBeNull()
+        expect(screen.queryByRole("region", { name: "EventDetailsPage.actionRegionLabel" })).toBeNull()
+      })
+
+      it("the hidden-after-report view claims nothing", async () => {
+        currentMockEvent.isHiddenForCurrentUser = true as any
+        const { container } = renderIn({ shell: true })
+        await screen.findByRole("heading", { name: "EventDetailsPage.hiddenAfterReportTitle" })
         expect(slotOf(container).children).toHaveLength(0)
         expect(tabBar(container)).not.toBeNull()
       })
@@ -2686,18 +2794,22 @@ describe("EventDetailWrapper", () => {
       })
     })
 
-    it("the 60 s refresh moves a STARTS_SOON event to LIVE across the start, and the tick clears on unmount", async () => {
+    it("the 60 s refresh moves an upcoming event past the start to a started one, and the tick clears on unmount", async () => {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] })
-      vi.setSystemTime(new Date("2026-08-01T11:58:30Z"))
-      setSchedules({ eventStartDate: "2026-08-01", eventStartTime: "12:00:00" })
+      vi.setSystemTime(new Date("2026-08-01T11:59:30Z"))
+      // One schedule in UTC, starting two days from now.
+      setSchedules({ eventStartDate: "2026-08-03", eventStartTime: "12:00:00" })
       const { unmount } = renderIn()
       const findAside = () => regions().find((el) => el.className.includes("lg:w-[352px]"))
       await waitFor(() => expect(findAside()).toBeTruthy(), { timeout: 3000 })
-      expect(within(findAside()!).getByRole("link", { name: /directionsButtonLabel/ })).toBeInTheDocument()
+      // STARTS_SOON is more than 24 h away here (two days), so the primary is Add to Calendar, and Calendar is not a separate control.
+      expect(within(findAside()!).getByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeInTheDocument()
+      expect(within(findAside()!).queryByRole("link", { name: /directionsButtonLabel/ })).toBeNull()
+      // Cross into the 24 h window: the primary becomes Directions with no reload and no other trigger than the tick.
+      vi.setSystemTime(new Date("2026-08-02T12:00:30Z"))
       await vi.advanceTimersByTimeAsync(60_000)
-      await vi.advanceTimersByTimeAsync(60_000)
-      // Still the same state (LIVE keeps Directions) and no crash across the tick; an ended flip is covered by the next test.
-      expect(within(findAside()!).getByRole("link", { name: /directionsButtonLabel/ })).toBeInTheDocument()
+      await waitFor(() => expect(within(findAside()!).getByRole("link", { name: /directionsButtonLabel/ })).toBeInTheDocument())
+      expect(within(findAside()!).queryByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeNull()
       const before = vi.getTimerCount()
       unmount()
       expect(vi.getTimerCount()).toBeLessThan(before)

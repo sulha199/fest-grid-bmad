@@ -292,8 +292,10 @@ export function AppShell({
         {children}
       </main>
 
-      {/* Bottom-bar slot (Story 12.5b): in flow after <main>, so its height is reserved and never covers the last row. */}
-      <div ref={setSlotNode} data-bottom-bar-slot className="sticky bottom-0 z-overlay-sticky md:ms-16 xl:ms-56" />
+      {/* Bottom-bar slot (Story 12.5b): in flow after <main>, so its height is reserved and never covers the last row.
+          Only the newest filler is shown (`[&>:not(:last-child)]:hidden`): React does not hide portal content when a Suspense
+          boundary re-suspends, so the old bar would otherwise stack beside the fallback's skeleton (owner, 2026-12-06, Story 12.5 review). */}
+      <div ref={setSlotNode} data-bottom-bar-slot className="sticky bottom-0 z-overlay-sticky md:ms-16 xl:ms-56 [&>:not(:last-child)]:hidden" />
     </div>
     </BottomBarSlotContext.Provider>
   );

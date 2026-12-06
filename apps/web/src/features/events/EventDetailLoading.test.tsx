@@ -38,6 +38,13 @@ describe("EventDetailLoading", () => {
       expect(tabBar(container)).toBeNull()
     })
 
+    it("also reserves the 352 px side card column at lg, as a placeholder hidden from assistive tech (one loading announcement)", () => {
+      const { container } = render(shell(<EventDetailLoading claimBottomBar />))
+      const aside = container.querySelector('[aria-hidden="true"] [role="status"].lg\\:w-\\[352px\\]')
+      expect(aside).not.toBeNull()
+      expect(screen.getAllByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })).toHaveLength(1)
+    })
+
     it("does not claim by default (the modal's fallbacks), so the tab bar stays", () => {
       const { container } = render(shell(<EventDetailLoading />))
       expect(screen.queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })).toBeNull()
