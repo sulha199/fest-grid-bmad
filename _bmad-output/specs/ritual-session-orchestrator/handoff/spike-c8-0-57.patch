@@ -1,0 +1,2217 @@
+diff --git a/SETUP_WALKTHROUGH.md b/SETUP_WALKTHROUGH.md
+index 1b4b15b..25caec1 100644
+--- a/SETUP_WALKTHROUGH.md
++++ b/SETUP_WALKTHROUGH.md
+@@ -165,6 +165,13 @@ aws secretsmanager put-secret-value --secret-id festgrid-brightdata-webhook-secr
+ 
+ > **Note (Story 12.4, AD-57 Rule 3, owner decision of 2026-12-02):** the eighth secret, `festgrid-link-id-hmac-<stage>`, is the key of the event-link ids behind `/go/`. It is **not** populated by hand and **not** created first: `FestgridBackendStack` creates it with a generated value (32 characters) and the API Lambda alone reads it as `LINK_ID_HMAC_SECRET`. Do **not** create a secret of that name yourself; the deploy would fail with "already exists". Never rename its construct id or `secretName` (a replacement regenerates the value). Rotating the value changes every event-link id and takes effect at the next deploy; an `el_` kill-switch entry (a LINK block) then stops matching, and so does one after a correction edits the link's stored URL or the event is merged (the id binds the event id and the stored URL), so only a HOST block keeps covering such a link; moderators re-add the entry under the new id. If the secret is missing or shorter than 32 characters the API fails closed: event-link ids are unavailable and `/go/` answers "not available" for them, while option ids keep working.
+ 
++> **Note (Story 0.57, AD-7, owner decisions of 2026-12-06):** two more secrets are generated the same way as the link-id one (not populated by hand, never created first, never renamed; a replacement regenerates the value; read by the API Lambda only, never the scraper, AI, ingestor or notifier Lambdas): `festgrid-graphql-proxy-<stage>` (the proxy secret, 48 characters, the API reads it as `GRAPHQL_PROXY_SECRET`) and `festgrid-client-ip-hmac-<stage>` (the key of the hash of a stored per-IP budget key, 48 characters, read as `CLIENT_IP_HMAC_SECRET`; never the same value as the proxy secret). A missing or shorter than 32 characters `CLIENT_IP_HMAC_SECRET` makes the per-IP limiter **fail closed** (every call denied, one `client_ip_hmac_secret_missing` log line per process). Rotating the IP-hash secret resets every IP budget once and never reveals an IP. **Rotating the proxy secret needs the same value in Vercel at the same time**; until then every browser visitor falls back to the proxy's IP bucket and the system alert mail fires, which is the designed signal.
++>
++> **Owner's local steps for the proxy secret (after the story is really built and deployed; the agent never runs these, each is its own request to the owner's local session naming the file or resource, the variable, the command, how to undo it and the reply needed):**
++> 1. Do this once per stage (`prod`, `dev`): CDK makes one secret per stage, so the two values differ. Read the value of `festgrid-graphql-proxy-<stage>` (`aws secretsmanager get-secret-value --secret-id festgrid-graphql-proxy-<stage>`), or set one with `put-secret-value`. Undo: put back the previous value (keep a copy until step 2 is verified).
++> 2. Set `GRAPHQL_PROXY_SECRET` in Vercel **per environment, each with its own stage's value**: Production gets the value of `festgrid-graphql-proxy-prod`; Preview gets the value of `festgrid-graphql-proxy-dev` and must call the dev API (never give Preview the prod value, and never point Preview at the prod API with the dev value: a wrong secret raises `secret_wrong` on every request and fires the alert). Server-only, never `NEXT_PUBLIC_`. Undo: remove the variable (the API then alerts, which is the check that it works).
++> 3. Optional, local development: put the same **made-up** value (never the production one) as `GRAPHQL_PROXY_SECRET` in the environment of `apps/web` and `apps/backend` to exercise the trusted path locally; without it the API sees no visitor IP in local development (`source: none`).
++
+ ### 7. Legacy Stack Cleanup
+ 
+ Story 0.25 reconciles the old, standalone `FestgridEmailStack` into `FestgridBackendStack`. If you have previously deployed the legacy `FestgridEmailStack` in any of your environments, you must destroy it first to avoid IAM Role resource collisions:
+diff --git a/_bmad-output/implementation-artifacts/0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit.md b/_bmad-output/implementation-artifacts/0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit.md
+new file mode 100644
+index 0000000..969e7c2
+--- /dev/null
++++ b/_bmad-output/implementation-artifacts/0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit.md
+@@ -0,0 +1,421 @@
++---
++baseline_commit: b1519f7b8c69ef05f37e20a52b1abc5a7100d7a7
++---
++
++# Story 0.57: Pass a trusted client IP to the API and add a per-IP fixed-window rate limit
++
++## Story Details
++
++- Epic: 0
++- Story ID: 0.57
++- Status: in-progress
++- Story key: `0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit`
++- Origin: `bmad-epic-readiness-check` for Epic 12, Gate 3 finding G3-2 (`_bmad-output/planning-artifacts/epic-readiness/epic-12-readiness.md`); owner answer Q2 (2026-12-01).
++- Needed by: Story 12.10 (the phone reveal, and the per-IP budget on `/go/` for WhatsApp and phone options). Any later public operation reuses it.
++- Run context: this story is part of the spike of the root pipeline (slice C8, story 0.57 only, local unpushed branch `claude/spike-c8-0-57`). Nothing is pushed, no pull request, no merge (owner, 2026-12-05). Decisions: `_bmad-output/specs/ritual-session-orchestrator/decisions/spike-c8-0-57.md`.
++
++## Story
++
++As a developer,
++I want the API to know the visitor's IP only when it can trust it, and one keyed fixed-window limiter for public operations,
++so that public operations such as the phone reveal (Story 12.10) can be limited per visitor, as the planned AD-7 amendment requires.
++
++## Acceptance Criteria
++
++The six ACs are the text of `epics.md` "Story 0.57", unchanged. The owner's answer of 2026-12-06 (key of the IP hash, see Dev Notes "Decisions") adds no AC; it fixes how AC 2 is met.
++
++1. **Given** a browser call through the web proxy (`apps/web/src/app/api/graphql/route.ts`), **then** the proxy forwards the visitor's IP together with a proxy secret header; the backend context (`apps/backend/src/lib/auth/context.ts`) trusts the forwarded IP only when the secret matches, and otherwise uses the API Gateway source IP. A forged forwarding header sent straight to the API Gateway URL is ignored (test). The secret lives in `.env` / AWS and Vercel settings, with no fallback in code; creating it is a local step.
++2. **And** one limiter, generalised from `takeAlertEmailBudget` (`alert-email-budget-store.ts`, same compare-and-swap fixed window, same pure rule `evaluatePromptFilterRateLimit`), takes a key and limits; an IP key is stored hashed, never as the raw IP.
++3. **And** a prune step for IP keys runs in the job-engine sweep's `retention` step (today's prune matches only `moderator-notify:` keys); the infra docs are updated for the new step.
++4. **And** `Mutation.reportSystemError` keeps its global budget unchanged; whether it also gets a per-IP limit is left to a later story.
++5. **And** a missing or wrong proxy secret puts all browser visitors in the proxy's IP bucket, so it is logged (no secret value) and alerted through the existing system alert path, rate-limited like other alerts (owner answer Q2, 2026-12-01); `bmad-create-story` names the path.
++6. **And** tests: concurrent calls from one IP never exceed the maximum; two IPs have separate budgets; a missing or wrong proxy secret falls back to the source IP and raises the log and the alert.
++
++**The alert path AC 5 asks this story to name (decided here, mechanical):** the log is one `console.error` JSON line (CloudWatch) and the alert is `reportErrorSilently(source, message, context)` (`apps/backend/src/lib/notifications/send-event-notifications.ts`: the `SYSTEM_ERROR_ALERT` template mailed to `SYSTEM_ERROR_ALERT_EMAIL`; this is the system alert path, not the moderator path `notifyAllModerators`), gated by `takeAlertEmailBudget('proxy-trust-problem', { maxSends: 1, windowMinutes: 60 })` so it is "rate-limited like other alerts" (own key, so it never spends `reportSystemError`'s budget, per the rule in `security.md`). Neither the log nor the mail contains a secret value or an IP.
++
++## Tasks / Subtasks
++
++- [x] Task 1: Env, secrets and infrastructure (AC: 1, 2, 5)
++  - [x] 1.1 `apps/backend/src/env.ts`: add `graphqlProxySecret?: string` (`GRAPHQL_PROXY_SECRET`) and `clientIpHmacSecret?: string` (`CLIENT_IP_HMAC_SECRET`) to `BackendEnv` and `loadBackendEnv()`, in the style of `linkIdHmacSecret` (the same `eslint-disable turbo/no-undeclared-env-vars` comment line). No default value in code.
++  - [x] 1.2 `apps/infrastructure/lib/festgrid-backend-stack.ts`: two new Secrets Manager secrets next to `linkIdHmacSecret` (see "Infrastructure" in Dev Notes), wired to the API Lambda only (`grantRead(apiLambda)` and the two variables in its `environment`), never to the scraper, AI, ingestor or notifier Lambdas.
++  - [x] 1.3 `apps/infrastructure/lib/festgrid-backend-stack.test.ts`: extend the link-id test pattern (line ~1330) to both new secrets: the API Lambda holds the variable from the secret and can read it; no other Lambda holds the variable or can read the secret. Run `invariant-sweep.test.ts` and the queue-grant walker unchanged.
++- [x] Task 2: Resolve the client IP in the backend context (AC: 1, 5, 6)
++  - [x] 2.1 New `apps/backend/src/lib/client-ip/resolve-client-ip.ts`: pure function over the request headers, the API Gateway source IP and the configured proxy secret; returns the `ClientIp` (below) and a `trustProblem` reason or `null`. Constant-time secret compare (`timingSafeEqual` over equal-length buffers), IP validation and normalisation (see "Technical requirements").
++  - [x] 2.2 New `apps/backend/src/lib/client-ip/report-proxy-trust-problem.ts`: the log line, the per-process once-per-reason log guard, the once-a-minute in-process throttle on the budget claim, the budget claim and the `reportErrorSilently` call. Never throws, never logs a secret or an IP.
++  - [x] 2.3 `apps/backend/src/lib/auth/context.ts`: `GraphQLContext` gains `clientIp: ClientIp`; `createContext({ request, event })` reads the source IP from `event.requestContext.identity.sourceIp` (the API Lambda already passes `{ event, context }` as server context, `apps/backend/src/lambdas/api.ts`), resolves the IP before the JWT work, and calls the reporter (awaited, never throwing) when a trust problem is found. The `user` logic is unchanged. Update every `GraphQLContext` literal the compiler flags (`apps/backend/src/explain-events-queries.ts:204` and the tests).
++  - [x] 2.4 Tests for 2.1 to 2.3 (see Testing Requirements), including the AC 1 forged-header test and the AC 6 missing-or-wrong-secret test through `createContext`.
++- [x] Task 3: The one limiter and the IP budget (AC: 2, 4, 6)
++  - [x] 3.1 New `apps/backend/src/lib/rate-limit/fixed-window-budget.ts`: `takeFixedWindowSlot(key, { maxRequests, windowMinutes })`, the compare-and-swap loop moved out of `takeAlertEmailBudget` unchanged in behaviour (same table `alert_email_rate_limits`, same `evaluatePromptFilterRateLimit`, same `ROUNDS_BEYOND_MAX_SENDS` headroom, same fail-closed exhaustion).
++  - [x] 3.2 `alert-email-budget-store.ts`: `takeAlertEmailBudget(key, limits?)` keeps its signature, its env defaults and its results and now delegates to 3.1. `releaseAlertEmailBudget`, `pruneModeratorNotifyThrottle` and `REPORT_SYSTEM_ERROR_ALERT_KEY` stay where they are. `Mutation.reportSystemError` is not touched (AC 4).
++  - [x] 3.3 New `apps/backend/src/lib/rate-limit/ip-budget.ts`: `takeIpBudget({ operation, clientIp, limits })` builds the key `ip-limit:<operation>:<hash>` (hash: see "Technical requirements"), validates `operation` and `limits`, fails closed on a missing or short `CLIENT_IP_HMAC_SECRET`, and calls 3.1.
++  - [x] 3.4 Tests: the existing `alert-email-budget-store.test.ts` and `alert-email-budget-store` callers stay green unchanged; new tests for 3.1 and 3.3 (concurrency, two IPs, hashing, validation, fail-closed).
++- [x] Task 4: Prune IP keys in the sweep (AC: 3)
++  - [x] 4.1 New `apps/backend/src/lib/rate-limit/prune-ip-budget.ts`: `pruneIpRateLimitRows()` deletes `alert_email_rate_limits` rows whose key starts with `ip-limit:` and whose `window_start_at` is older than 2 days; best effort, logs the error message only, swallows.
++  - [x] 4.2 `apps/backend/src/lib/job-engine/run-job-engine-sweep.ts`: the default `retention` step runs `sweepStaleManualExtractionRetention()` and `pruneIpRateLimitRows()`; one failing never skips the other, and the step still reports a failure of the first through the existing `[job-engine-sweep] manual-extraction retention failed:` catch. The `JobEngineSweepSteps` shape and the step order do not change.
++  - [x] 4.3 Tests: prune removes only an old `ip-limit:` row (never a recent one, never another key family, including `moderator-notify:` and `reportSystemError`); prune swallows a database error; the sweep's retention runs both parts (extend `run-job-engine-sweep.test.ts` or add a case beside it).
++- [x] Task 5: The web proxy forwards the visitor IP and the secret (AC: 1)
++  - [x] 5.1 New `apps/web/src/lib/trusted-proxy-headers.ts`: one function that builds the headers a server-side caller sends to the API (`x-festgrid-client-ip`, `x-festgrid-proxy-secret`) from the incoming request and `process.env.GRAPHQL_PROXY_SECRET`. Reusable by the `/go/` route in Story 12.10; this story does not change `/go/`.
++  - [x] 5.2 `apps/web/src/app/api/graphql/route.ts`: build the outgoing headers from scratch (only `Content-Type`, `authorization` when present, and the helper's two headers); never copy any inbound `x-festgrid-*` header.
++  - [x] 5.3 Declare `GRAPHQL_PROXY_SECRET` in `turbo.json` `globalEnv` (the lint rule `turbo/no-undeclared-env-vars`); it is server-only, never `NEXT_PUBLIC_`.
++  - [x] 5.4 New `apps/web/src/app/api/graphql/route.test.ts` and a test for 5.1 (Vitest, mocked `fetch`).
++- [x] Task 6: Documentation (AC: 3, 5)
++  - [x] 6.1 `docs/infrastructure/2-backend.md`: a short section "Visitor IP and per-IP limit" (the trust rule, the two headers, the `ip-limit:` key family, the limits are the caller's, the prune in the sweep's `retention` step, the misconfiguration alert).
++  - [x] 6.2 `docs/infrastructure/3-database.md` (the line naming `alert_email_rate_limits`): list the three key families (`reportSystemError`, `moderator-notify:`, `ip-limit:`) and which prune covers which.
++  - [x] 6.3 `docs/infrastructure/architecture-diagram.md` notes (and `high-level-overview.md` only if it draws the Vercel-to-API edge in words that now need the trust rule): one bullet for the two new secrets and the proxy-trust header. No new service, queue or Lambda, so the diagram itself does not change (CLAUDE.md section 4).
++  - [x] 6.4 `SETUP_WALKTHROUGH.md`: the two new secrets and the owner's local steps (see "Owner's local steps").
++  - [x] 6.5 `_bmad-output/project-rules/security.md`: replace the clause "forwards only `authorization` today (no proxy secret, no visitor IP) until Story 0.57" in the "Outbound links and the link-id secret" rule, and add one rule "Client IP and per-IP budgets" (see Dev Notes).
++  - [x] 6.6 `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` AD-7: one bullet "Built (Story 0.57, date)" after the existing "Built (Story 12.4 part A)" bullet, recording what exists. The "Planned amendment" bullet stays as it is (it describes 12.4 and 12.10, not built).
++- [x] Task 7: Verification (all ACs): run the Verification Plan below; record results in the Dev Agent Record.
++
++### Review Findings
++
++Code review 2026-12-06 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; range `b1519f7..HEAD`). Owner decisions of the review: drop the `x-forwarded-for` fallback; one proxy secret per stage in the walkthrough.
++
++- [x] [Review][Patch] Web helper must send the IP header and the secret header together or neither, and must not fall back to `x-forwarded-for` (owner decision 2026-12-06: only `x-vercel-forwarded-for` then `x-real-ip`). Today it can send an IP with no secret (rollout before Vercel has the variable: the API raises `secret_missing` and mails) or a secret with no IP (`forwarded_ip_invalid`). Update `trusted-proxy-headers.test.ts` and `route.test.ts` to match; the spec's "secret header absent when unset" case still holds. [apps/web/src/lib/trusted-proxy-headers.ts:13-26] — fixed: both headers or neither, no `x-forwarded-for`; helper, route and tests updated.
++- [x] [Review][Patch] `SETUP_WALKTHROUGH.md` says one `GRAPHQL_PROXY_SECRET` value for "Production and Preview", but CDK makes one secret per stage (owner decision 2026-12-06: one secret per stage). Production gets the prod stack's value; Preview gets the dev stack's value and must call the dev API. [SETUP_WALKTHROUGH.md] — fixed: the walkthrough now sets one value per stage (Production = prod, Preview = dev and the dev API).
++- [x] [Review][Patch] Task 4.3 is ticked but there is no test that the prune swallows a database error (unhappy-path test, `testing.md` Definition of Done b). Add it, then drop the "Gaps (1)" note. [apps/backend/src/lib/rate-limit/ip-budget.test.ts] — fixed: `ip-budget.test.ts` has a case that makes `db.delete` throw and asserts the prune swallows it; "Gaps (1)" dropped.
++- [x] [Review][Patch] `report-proxy-trust-problem.test.ts` is weaker than its Testing Requirements: no assertion that the secret value is absent from output, the unset-`SYSTEM_ERROR_ALERT_EMAIL` case asserts nothing, and the "own key" case only compares two strings (never that a spent `proxy-trust-problem` budget leaves `reportSystemError`'s untouched, or the reverse). [apps/backend/src/lib/client-ip/report-proxy-trust-problem.test.ts] — fixed: secret value absent from output, unset-email case asserts the log line, both directions of the own-key check (the `reportSystemError` row is restored in `finally`).
++- [x] [Review][Patch] Test hygiene in `ip-budget.test.ts`: `createdKeys.push();` at line 49 is a no-op, and several cases delete their rows inline after the assertions, so a failed assertion leaks rows into the row-count ratchet; clean up in `finally` or the suite's `track()` helper. [apps/backend/src/lib/rate-limit/ip-budget.test.ts:49] — fixed: no-op line removed, per-case rows deleted in `afterEach`.
++- [x] [Review][Patch] `docs/infrastructure/2-backend.md` shows about 25 unchanged lines deleted and re-added (line endings normalised from mixed CRLF/LF). Restore the original endings so the diff shows only the new "Visitor IP and per-IP limit" content. [docs/infrastructure/2-backend.md] — fixed: baseline bytes restored, diff is 6 added lines only.
++- [x] [Review][Patch] Stale comment in the infrastructure test still says "exactly 8 Secrets ... seven populated by hand"; the count is now 10. [apps/infrastructure/lib/festgrid-backend-stack.test.ts] — fixed: comment says 10 Secrets.
++- [x] [Review][Patch] This story file is stale: the Deliverables, Testing Requirements and Definition of Done boxes are all `[ ]`, and "Completion Status" still says the gate is pending and implementation not started (the gate was approved by the owner 2026-12-06). Update them to what is true, and record that the runtime check of the Verification Plan was not run. [this file] — fixed: boxes, Completion Status and notes updated; the runtime check is recorded as not run.
++- [x] [Review][Defer] Per-IP rows are created one per distinct address or /64 and only pruned after 2 days by one unbounded `DELETE ... LIKE 'ip-limit:%'` in the 5-minute sweep; a caller with many addresses can grow the table and slow that delete — deferred, no consumer exists until Story 12.10; revisit with its real limits (batch the delete, or add a coarse per-operation counter).
++
++Dismissed as noise or by design (19): the trust alert is awaited on the request path (spec 2.3, once a minute per container); the hourly alert slot is used even if the mail fails, and a forged-header flood can use it (spec Decision 3); the CAS retry loop cost at large `maxRequests` (spec note); a missing hash secret is silent beyond one log line, and an unhashable address fails closed without a log (spec Decision 1); the shared `unknown` bucket and the shared gateway bucket after a trust failure (spec); `loadBackendEnv()` per request (existing practice, `resolvers.ts`); `event` reaching `createContext` (Yoga merges the server context, `lambdas/api.ts:22`); plaintext secret in the Lambda environment (precedent: link-id secret); server-side callers that skip the proxy (spec Out of Scope); two "until Story 0.57" sentences left in Story 12.4's file (owner rule: no other story's file changes); `high-level-overview.md` not touched (no service added); infrastructure tests failing under turbo on the baseline (environment, in the Debug Log); concurrency test exactness (each round lets one caller win); duplicated test literal and `NO_CLIENT_IP` placement (nits).
++
++### Review Findings (round 2)
++
++Second and last code review 2026-12-06 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; whole range `b1519f7..HEAD`, first-round ticks re-checked in the code: all eight of round 1 are really fixed, except that patch 1 introduced finding 1 below). Owner decision of this round: an unset web-side secret is logged by the web route, the API stays silent. Findings are left as action items (no patch applied by the reviewer). No new deferral: the unbounded prune `DELETE` was raised again and is already covered by the round-1 defer (backlog FIND-261206-5pp).
++
++- [x] [Review][Decision] AC 5 and the round-1 patch "both trust headers or neither": with `GRAPHQL_PROXY_SECRET` unset in Vercel the web sends nothing, the API sees an ordinary direct call, and nothing is logged or alerted while all browser visitors share the Vercel egress bucket. Owner answer 2026-12-06: **web logs, API stays silent** (the web helper keeps both-or-neither, so a web-first rollout raises no false alert). Becomes patch 1 below.
++- [ ] [Review][Patch] Unset secret is silent (AC 5). `apps/web/src/app/api/graphql/route.ts` writes one `console.error` line (a fixed reason such as `graphql_proxy_secret_unset`, never a secret value or an IP, at most once per process) when `GRAPHQL_PROXY_SECRET` is unset or empty on the server. Reword every text that says the API alerts on an unset secret: `SETUP_WALKTHROUGH.md` step 2 "Undo: remove the variable (the API then alerts ...)", the spine AD-7 "Built (Story 0.57)" bullet, `docs/infrastructure/2-backend.md` "Misconfiguration alert", and the "Client IP and per-IP budgets" rule of `security.md`: a wrong secret is logged and alerted by the API; an unset one is logged by the web route only. Add the route test (log line once, no secret, no IP). [apps/web/src/app/api/graphql/route.ts, apps/web/src/lib/trusted-proxy-headers.ts:21]
++- [ ] [Review][Patch] A secret pasted into Vercel with a trailing newline or space turns every GraphQL request into a 500: `fetch` rejects the invalid header value and the route's catch returns 500 (a bare space is sent trimmed and fails as `secret_wrong`). Trim the secret and, if it is not a valid header token (`/^[\x21-\x7e]+$/`), treat it as unset (log per patch 1), so a bad value can never break the proxy. Add the test. [apps/web/src/lib/trusted-proxy-headers.ts:21-24]
++- [ ] [Review][Patch] The helper takes the first non-empty `x-vercel-forwarded-for` without checking it; an unparseable value hides a valid `x-real-ip` and makes the API raise a false `forwarded_ip_invalid` alert. Validate each candidate with `node:net` `isIP` and fall through to the next header; add a test (invalid first header, valid second). [apps/web/src/lib/trusted-proxy-headers.ts:11-13]
++- [ ] [Review][Patch] Off Vercel (local, self-host, another proxy in front) `x-real-ip` and `x-vercel-forwarded-for` are client-controlled, so the proxy would attach the real secret to a visitor-chosen IP, which is the reason the owner dropped `x-forwarded-for` on 2026-12-06. Read those two headers only when `process.env.VERCEL` is set (Preview and Production on Vercel set it); otherwise send nothing. Test both cases. If the owner wants a different guard, say so in the next story; the reviewer found nothing in the decisions file that covers it. [apps/web/src/lib/trusted-proxy-headers.ts:9-14]
++- [ ] [Review][Patch] Story file is still stale after round 1: Dev Notes "Web helper" (line ~144) and the "Latest-technology note" (line ~168) still say the helper falls back to the first `x-forwarded-for` entry and returns `{}` per header (it sends both headers or neither and never reads `x-forwarded-for`); the six Pre-Coding Approval Gate boxes are `[ ]` while Completion Status says the owner approved on 2026-12-06 (the decisions file names that approval; tick them with that reference). Update after patches 1 to 4 so the text matches the code. [this file]
++- [ ] [Review][Patch] Test gaps against the Testing Requirements (`testing.md` Definition of Done b): (a) "a database error propagates" is tested only by a throwing clock, never a failing `db.select`/`db.insert` (it would pass if `takeFixedWindowSlot` swallowed database errors); (b) nothing asserts that the default `retention` step of `runJobEngineSweep` calls `retainManualExtractionAndPruneIpBudgets` (reverting that line passes every test, AC 3); (c) the prune test uses a private `...-system` key instead of the real `reportSystemError` key; (d) nothing tests `createContext` through the real reporter (wrong secret to log line and mail call, AC 6) or that the Lambda `event` reaches `createContext` through `lambdas/api.ts` (if that call shape changed every request would get `source: 'none'` and the shared `unknown` bucket, unnoticed). [apps/backend/src/lib/rate-limit/ip-budget.test.ts, apps/backend/src/lib/job-engine/run-job-engine-sweep.test.ts, apps/backend/src/lib/auth/context.test.ts]
++
++Dismissed as noise or by design (16): `/go/` server-side caller not yet on `buildTrustedProxyHeaders` (spec Out of Scope, Story 12.10); a forged header can spend the hourly alert slot (spec Decision 3); in-process throttle is per Lambda instance (spec note); `takeIpBudget` uses the shared `unknown` bucket for a null address without reading the secret (spec "Technical requirements"); proxy-secret rotation window and the Preview-to-dev pairing are by design and written in the walkthrough; unbounded `ip-limit:` rows and the one `DELETE ... LIKE` (already deferred in round 1, FIND-261206-5pp; raised by two layers); retry loop bound at large `maxRequests` (spec note); `loadBackendEnv()` per request in `createContext` (existing practice in `resolvers.ts`, `BACKEND_PORT` is set on every Lambda in CDK); the trust alert awaited on the request path (spec 2.3, round 1); NAT64 and `::a.b.c.d` buckets and zone-id or `0.0.0.0` forwarded values (not reachable from Vercel); `retention` error channel when both parts throw (the sweep logs the first, the prune never throws); two secrets only asserted different in prose (CDK generates both independently); `as any` context literals and a module const in `explain-events-queries.ts` (nits); the concurrency test's exactness (each round lets one caller win, so exactly the maximum is allowed); doc placement of the architecture-diagram bullet (nit).
++
++## Dev Notes
++
++### Architecture & UX Gate Findings
++
++- **Gate 1 (architecture and infrastructure) and Gate 3 (foundational dependencies): no gap found; sourced from the swept readiness report.** `epic-12-readiness.md` has `swept: true` and finding **G3-2** is the origin of this story (a tooling gap, hence Epic 0). Its G1-3 section settles the neighbouring question: a web route handler can add the secret and the IP, a `next.config` rewrite cannot, and middleware plus rewrite on Vercel is not verified. That is Story 12.4's and 12.10's problem; this story builds the route-handler path only.
++- **Escape-hatch guard (does this story contain anything the sweep did not anticipate?):** two things were reasoned through and found covered. (a) A second secret (the IP-hash key): the sweep's G3-2 says "one hashed-key fixed-window limiter" without naming a key; the owner chose a CDK-generated secret on 2026-12-06 (below), so no new prerequisite story. (b) The shared helper in `apps/web/src/lib`: it is one small function the proxy needs anyway, not a foundation another epic is blocked on, so it stays here.
++- **Gate 2 (UI complexity and reusability): not applicable, no gap.** The story touches no component, hook, page, locale string or style: `route.ts` is a route handler and the rest is backend, infrastructure and docs. No `DESIGN.md` or `EXPERIENCE.md` content is relevant, so no persona subagent was run for this gate. The three accessibility and i18n lines of the Definition of Done do not apply.
++- **No new prerequisite story was added** to `sprint-status.yaml` or `epics.md`.
++
++### Decisions (owner answers and decisions made while creating this story)
++
++1. **Key of the IP hash (owner, 2026-12-06, answered at story creation):** a new Secrets Manager secret generated by CDK, like `festgrid-link-id-hmac` (owner precedent 2026-12-02, Story 12.4): no owner step, read by the API Lambda only, never the same value as the proxy secret. A missing or short value (under 32 characters) makes the limiter **fail closed** (`allowed: false`, one `client_ip_hmac_secret_missing` log line per process, never the value). `SETUP_WALKTHROUGH.md` gets the note (owner, 2026-12-06).
++2. **Proxy secret: a CDK-created Secrets Manager secret, header-safe, that the owner copies to Vercel (decided here, to confirm at the Pre-Coding Approval Gate).** AC 1 says the secret "lives in `.env` / AWS and Vercel settings ... creating it is a local step". It is declared like the link-id secret (generated, 48 characters, `excludePunctuation: true` so it is a safe header value) so the API Lambda can read it as `GRAPHQL_PROXY_SECRET` without a hand-made secret. The owner's local step (not the agent's) is to read the value once and set the same value as `GRAPHQL_PROXY_SECRET` in Vercel (Production and Preview) and, for local development, in the two `.env` files, or to overwrite the AWS value with `put-secret-value` and set the same one in Vercel. In this spike nobody creates, reads or requests a real value (decisions file, owner 2026-12-05); tests use a made-up 40-character value.
++3. **Which request raises the trust alert (decided here).** A request with neither forwarding header is an ordinary direct call (no log, no alert). A request that carries `x-festgrid-client-ip` or `x-festgrid-proxy-secret` claims to come from the proxy; if the claim fails (reasons below) the IP falls back to the API Gateway source IP and the problem is logged and alerted. A stranger who forges the header on the public URL can therefore trigger the alert; the one-mail-per-hour budget is what bounds it, and the mail text says "forged or misconfigured". This is accepted: the story cannot tell the two apart.
++4. **IPv6 is keyed by its /64 prefix (decided here, dev-owned behaviour, to confirm at the gate).** One visitor normally holds a whole /64; keying the full address would let them rotate addresses and never meet the limit. The raw value kept in `ClientIp.address` is the normalised full address; only the hash input uses the /64 prefix.
++5. **No consumer in this story.** Nothing in production code calls `takeIpBudget` until Story 12.10; the limits (`maxRequests`, `windowMinutes`) are the caller's, so this story adds no `*_MAX` / `*_WINDOW_MINUTES` environment variables.
++6. **The table keeps its name `alert_email_rate_limits`.** It is a keyed fixed-window store with three key families now. Renaming it is a migration for no behavioural gain, so there is **no migration** (see Data Type Compatibility). The name is documented as historical in `3-database.md`.
++
++### Current state of the files, what changes, and what must be preserved
++
++- **`apps/web/src/app/api/graphql/route.ts` (UPDATE).** Today: `POST` reads the JSON body, calls `fetch(BACKEND_GRAPHQL_URL || 'http://localhost:4001/graphql')` with `Content-Type` and, when present, `authorization`, and returns the JSON with the upstream status; any error logs `GraphQL Proxy Error:` and returns 500 `{ error: 'Internal Server Error' }`. It forwards no IP and no secret. Changes: add the two headers through the shared helper. Preserve: the body pass-through, the `authorization` pass-through, the status pass-through, the 500 shape, the fact that outgoing headers are built from scratch (never spread from the incoming request).
++- **`apps/backend/src/lib/auth/context.ts` (UPDATE).** Today: `createContext({ request })` reads `authorization`, verifies the Supabase JWT (`__deps.verifySupabaseJwt`), provisions the user (`__deps.getOrCreateUser`) and returns `{ user }`; `requireAuth` and `requireModerator` are the AD-7 enforcement surface. Changes: `GraphQLContext` gains `clientIp`; `createContext` also takes the Lambda `event`. Preserve: `__deps` injection, the no-token and bad-token results (`user: null`), `requireAuth` / `requireModerator` unchanged, no new root field (so `auth-surface.ratchet.test.ts` is unaffected: it reads resolvers and `.graphql`, and no field is added). Never read `context.user` anywhere new; never accept a user or IP argument from the client.
++- **`apps/backend/src/lib/alerts/alert-email-budget-store.ts` (UPDATE).** Today: `takeAlertEmailBudget(key, limits?)` holds the compare-and-swap loop; `releaseAlertEmailBudget` gives back one slot; `pruneModeratorNotifyThrottle` deletes `moderator-notify:%` rows older than 30 days (called from `notifyAllModerators` through `deps.pruneThrottle`, not from the sweep). Changes: the loop moves to `takeFixedWindowSlot`; `takeAlertEmailBudget` delegates and keeps resolving `limits ?? env.systemErrorAlert*`. Preserve: the millisecond-precision comparison on `window_start_at` (`date_trunc('milliseconds', ...)`), `ROUNDS_BEYOND_MAX_SENDS = 2`, "fails closed on exhaustion", the propagation of a database error, and every existing test in `alert-email-budget-store.test.ts` and `notify-all-moderators` tests untouched.
++- **`apps/backend/src/lib/job-engine/run-job-engine-sweep.ts` (UPDATE).** Today: `retention: () => sweepStaleManualExtractionRetention()`; the sweep wraps `retention` in its own try/catch (`[job-engine-sweep] manual-extraction retention failed:`) and runs it after `collectLateResults` and before `announceEnded`. Changes: the default retention also runs the IP prune. Preserve: step order, the `JobEngineSweepSteps` interface, each step's isolation, "the sweep itself never throws".
++- **`apps/backend/src/schema/resolvers.ts` `reportSystemError` (NOT changed, AC 4).** It keeps `takeAlertEmailBudget(REPORT_SYSTEM_ERROR_ALERT_KEY)` (default 10 per 10 minutes), the "caller still gets `true`" behaviour and the fail-closed-on-database-error behaviour. A regression test must prove the budget is the same after the refactor (the existing store tests plus one that calls `takeAlertEmailBudget` with no limits and checks the env defaults).
++- **`apps/backend/src/lambdas/api.ts` (read only).** It builds a `Request` from the proxy event and calls `yogaServer.handleRequest(request, { event, context })`; Yoga merges that server context into the `createContext` argument, so `event` arrives as `createContext({ request, event, context })`. The REST API (`apigateway.RestApi`, v1) puts the TCP peer in `event.requestContext.identity.sourceIp`. Header names reach `new Request` in the case API Gateway delivered them; `Headers` is case-insensitive, so the helper reads them lowercase.
++- **`apps/backend/src/server.ts` (read only).** `context: createContext`; the `GraphQLContext` type flows from here to the resolvers. Local development has no Lambda `event`, so `clientIp.address` is `null` there (below).
++
++### Technical requirements
++
++**`ClientIp` (in `apps/backend/src/lib/client-ip/resolve-client-ip.ts`, exported):**
++
++```ts
++export type ClientIpSource = 'proxy' | 'gateway' | 'none';
++export type ClientIp = { address: string | null; source: ClientIpSource };
++export type ProxyTrustProblem =
++  | 'server_secret_unconfigured'   // the API has no (or a short) proxy secret but the request claims to come from the proxy
++  | 'secret_missing'               // x-festgrid-client-ip present, x-festgrid-proxy-secret absent or empty
++  | 'secret_wrong'                 // the secret differs
++  | 'forwarded_ip_invalid';        // the secret matched but the IP header is absent or not an IP address
++```
++
++- Header names: `x-festgrid-client-ip` and `x-festgrid-proxy-secret` (constants exported once from the backend module and mirrored once in `apps/web/src/lib/trusted-proxy-headers.ts`; a test in each package pins the literal so a rename in one place fails).
++- **Decision table** (`resolveClientIp({ headers, sourceIp, proxySecret })`):
++  1. Neither header present: `{ address: normalize(sourceIp) , source: sourceIp ? 'gateway' : 'none' }`, no problem.
++  2. A header present and `proxySecret` missing or shorter than 32 characters: gateway fallback, problem `server_secret_unconfigured`.
++  3. A header present, secret header absent or empty: gateway fallback, problem `secret_missing`.
++  4. Secret present and not equal (constant-time over equal-length buffers; a length difference is `secret_wrong` without calling `timingSafeEqual`): gateway fallback, problem `secret_wrong`.
++  5. Secret equal and the IP header is a valid IP (`node:net` `isIP`): `{ address: normalize(header), source: 'proxy' }`, no problem.
++  6. Secret equal and the IP header absent or invalid: gateway fallback, problem `forwarded_ip_invalid`.
++- **`normalize`:** trim; reject anything over 45 characters; an IPv4-mapped IPv6 (`::ffff:a.b.c.d`) becomes the IPv4 form; IPv6 lower-cased and expanded to a canonical form. Anything that is not an IP gives `null` (so `address: null`, `source: 'none'`).
++- **`address: null` is a real state** (local development has no Lambda event; a malformed gateway value). A consumer must handle it. `takeIpBudget` puts every `null` address in one shared bucket `ip-limit:<operation>:unknown` (not hashed, it carries no IP), which is the strict choice: an unknown visitor shares one budget. API Gateway always supplies `sourceIp` in the deployed stack, so the shared bucket is a development and error case only.
++- **Raw IP handling:** `ClientIp.address` lives only in the request's memory. It is never logged, never put in an error message, an alert, a GraphQL error, a response header or the database. The only stored form is the keyed hash. A test spies on `console.error` / `console.log` and asserts no IP and no secret appears in any output of the reporter or the limiter.
++- **`report-proxy-trust-problem.ts`:** `reportProxyTrustProblem(problem)`: (1) `console.error(JSON.stringify({ event: 'proxy_trust_problem', reason: problem }))` once per process per reason (module-level set, with a `resetProxyTrustReportForTests()` hook as `resetLinkIdSecretLogForTests` does); (2) an in-process throttle so a warm Lambda tries the budget at most once per minute (each failed visitor call must not cost a database round trip); (3) `takeAlertEmailBudget('proxy-trust-problem', { maxSends: 1, windowMinutes: 60 })`; (4) if it returns true, `await reportErrorSilently('proxy-trust', message, context)` with a fixed message naming the reason and the sentence "all browser visitors share the proxy's IP bucket until this is fixed (or the header was forged)". Wrapped in try/catch: a database or mail error is logged (message only) and swallowed; it must never make a request fail. Needs `SYSTEM_ERROR_ALERT_EMAIL` (already set on the API Lambda); unset logs the existing "not configured" line and nothing else.
++- **Hash (`client-ip-hash.ts`):** `HMAC-SHA256(CLIENT_IP_HMAC_SECRET, "ip1\n" + hashInput)` where `hashInput` is the IPv4 address, or the IPv6 /64 prefix (the first four groups, canonical), first 16 bytes, base64url without padding (22 characters), the shape of `deriveEventLinkHash` (`apps/backend/src/lib/outbound-links/event-link-hash.ts`). Read the secret through a function that mirrors `getLinkIdSecret()` (missing or under 32 characters gives `null` and one `client_ip_hmac_secret_missing` log line per process). The key is `ip-limit:<operation>:<hash>`; `operation` must match `/^[a-z0-9-]{1,40}$/` (programmer error otherwise: throw). `crypto` is Node-only, so this lives in `apps/backend`, **not** `packages/domain` (project-context "Code Organization").
++- **Limits validation in `takeIpBudget`:** `maxRequests` an integer from 1 to 10 000 and `windowMinutes` an integer from 1 to 1 440 (24 h); outside that throws. The 24 h cap is what makes the 2-day prune horizon safe: a window can never be older than the prune cut while still in force.
++- **Result and errors of `takeIpBudget`:** `Promise<{ allowed: boolean }>`. `allowed: false` covers over-budget and a missing hash secret (fail closed). A database error propagates; the caller (Story 12.10) decides, and the precedent (`reportSystemError`) is to fail closed.
++- **Concurrency:** the limiter is `takeFixedWindowSlot`'s compare-and-swap; of N parallel calls that read the same count only one write lands per round; the number allowed in a window never exceeds `maxRequests`. `maxAttempts = maxRequests + ROUNDS_BEYOND_MAX_SENDS`, so a large `maxRequests` (up to 10 000) means up to that many sequential rounds under contention; callers should pick modest limits (the reveal is expected to use single digits per hour).
++- **Web helper (`trusted-proxy-headers.ts`):** reads the visitor IP from `x-vercel-forwarded-for` first, then `x-real-ip`, then the first entry of `x-forwarded-for`; on Vercel the platform overwrites these (Vercel docs, "Request headers") and does not pass an external client's value through, so reading the platform header is the safe source; a value the browser sent as `x-festgrid-*` is never read or copied. Returns `{}` for each header it has no value for (no secret configured: no secret header; no IP found: no IP header) and never throws. It does **not** decide trust: the API does.
++- **Local development:** with neither secret nor Lambda event the API sees `source: 'none'`; `.env` instructions in `SETUP_WALKTHROUGH.md` say to set the same `GRAPHQL_PROXY_SECRET` in `apps/web` and `apps/backend` environments only if one wants to exercise the trusted path locally (made-up value, never the production one).
++
++### Architecture compliance
++
++- **AD-7 (authenticated context):** the context is the only trusted source of caller facts; the IP joins the verified `user` there. Resolvers never read the headers themselves and never accept an IP argument. No root field is added, so the `PUBLIC_ROOT_FIELDS` ratchet is untouched. Whether 12.10's reveal is public is that story's product decision.
++- **AD-1 / AD-2 (query DSL, single event query endpoint):** not touched; no event collection is read.
++- **AD-3 (schema changes ship as drizzle-kit SQL migrations):** not triggered; no schema change (see Data Type Compatibility).
++- **AD-5 / AD-6 (analytics, i18n):** no user interaction tracking, no locale keys, no UI.
++- **Three-queue architecture and the AI Gateway adapter pattern (Gate 1 fact):** untouched; no extraction or subscription logic.
++- **Security rules (`security.md`):** "A public mutation that sends mail passes through a budget" and "own key per channel": the alert uses its own key. Credentials in `.env` and AWS only, no fallback default in code. `reportSystemError` and `reportErrorSilently` keep their separate behaviour.
++- **Backend rules (`backend-database.md`):** database access only through Drizzle; no raw SQL beyond the existing `date_trunc` comparison and the prune's `make_interval` form copied from `pruneModeratorNotifyThrottle`.
++- **Package boundaries (strict):** state management libraries stay in `apps/web` (none used here); `zod` only in `apps/web`, `ajv` only in `apps/backend` (neither needed: header values are validated with `node:net`); `firebase-admin` stays in the backend (the existing `reportErrorSilently` path); no new dependency in any package.
++
++### Reusable function / mechanism placement
++
++- The pure fixed-window rule already lives in `packages/domain` (`evaluatePromptFilterRateLimit`, `@festgrid/domain/ai-event-filters`): reuse it, change nothing there. **No change to `packages/domain`**, so its 100% coverage gate and badge are unaffected.
++- The new mechanism (CAS store, IP hashing, IP resolution) needs `node:crypto`, `node:net` and Drizzle (DB-coupled), so by the rule in `project-context.md` it lives in `apps/backend`, in two new folders `lib/client-ip/` and `lib/rate-limit/`. It is backend and Node-only by design; nothing in `apps/web` or `packages/ui` may import it (the web helper is its own small file with no shared import).
++- No reusable UI component or hook (nothing in `packages/ui`).
++
++### Libraries and frameworks
++
++- No new dependency. `node:crypto` (`createHmac`, `timingSafeEqual`) and `node:net` (`isIP`) from the Node runtime; `drizzle-orm` (`and`, `eq`, `like`, `sql`), `@festgrid/database` (`alertEmailRateLimits`), `@festgrid/domain/ai-event-filters` already in use by the store. Web: `next/server` as today.
++- Test frameworks: backend `node:test` with `tsx --test` against the real local Postgres (as the existing store tests); web Vitest with a mocked `fetch` (no `msw` needed for a single outbound call; use it if the existing route tests of the package do).
++- Latest-technology note (checked 2026-12-06): on Vercel the visitor IP is available in `x-forwarded-for`, `x-real-ip` and `x-vercel-forwarded-for`, set by the platform, which overwrites a client-supplied `x-forwarded-for` unless a proxy of the team's own sits in front of Vercel. `req.ip` no longer exists on Next 15 requests, so headers are the only source. Re-check if the project ever puts a CDN or WAF in front of Vercel: the header priority in the helper would then need that proxy's own header (an owner decision, not this story's).
++
++### File structure requirements
++
++New: `apps/backend/src/lib/client-ip/{resolve-client-ip,client-ip-hash,report-proxy-trust-problem}.ts` (+ `.test.ts` each), `apps/backend/src/lib/rate-limit/{fixed-window-budget,ip-budget,prune-ip-budget}.ts` (+ tests), `apps/web/src/lib/trusted-proxy-headers.ts` (+ test), `apps/web/src/app/api/graphql/route.test.ts`.
++Updated: `apps/backend/src/{env.ts,lib/auth/context.ts,lib/auth/context.test.ts,lib/alerts/alert-email-budget-store.ts,lib/job-engine/run-job-engine-sweep.ts,lib/job-engine/run-job-engine-sweep.test.ts,explain-events-queries.ts}` and any test that builds a `GraphQLContext` literal, `apps/infrastructure/lib/{festgrid-backend-stack.ts,festgrid-backend-stack.test.ts}`, `apps/web/src/app/api/graphql/route.ts`, `turbo.json`, docs and rule files listed in Task 6.
++Imports use the repo's `.js` suffix in `apps/backend` relative imports and the `@/` alias in `apps/web`.
++
++### Infrastructure (IaC, `apps/infrastructure/lib/festgrid-backend-stack.ts`)
++
++- Two new secrets, declared right after `linkIdHmacSecret`, with the same warning comment about never renaming the construct id or `secretName` (a replacement regenerates the value):
++  - `GraphqlProxySecret-${stageName}`, `secretName: festgrid-graphql-proxy-${stageName}`, `generateSecretString: { passwordLength: 48, excludePunctuation: true }`, `removalPolicy`. API Lambda env `GRAPHQL_PROXY_SECRET`.
++  - `ClientIpHmacSecret-${stageName}`, `secretName: festgrid-client-ip-hmac-${stageName}`, same generation options. API Lambda env `CLIENT_IP_HMAC_SECRET`.
++- `grantRead(apiLambda)` for both, next to `linkIdHmacSecret.grantRead(apiLambda)`; no other Lambda reads them (the sweep's prune needs only `DATABASE_URL`, which the Scraper Lambda has).
++- Rotating the proxy secret needs the same value in Vercel at the same time; until then every browser visitor falls back to the proxy bucket and the alert fires: that is the designed signal. Rotating the IP-hash secret resets every IP budget (a harmless one-time reset); it never reveals an IP.
++- Because the secrets are dynamic references stamped into the Lambda environment, `SECRETS_SYNCED_AT` already forces a redeploy on change; no extra wiring.
++- Deployment order: the API (this backend change) can deploy before or after the web change. Web first: the proxy sends headers the old API ignores (harmless). API first: no headers yet, so nothing claims to be the proxy and nothing alerts. The alert starts only when a header arrives with a wrong secret. Story 0.56's check cares about GraphQL documents only; this story changes none.
++
++### Owner's local steps (never done by the agent; each is its own request to the owner's local session)
++
++Per the decisions file (owner, 2026-12-05) a step that creates something on the owner's machine or outside the repository is asked of the owner's local session by a separate request naming the exact file or resource, the variable, the content or command, how to undo it and the reply needed; the owner answers a popup there for each write. This story has these, all **after** the story is really built and merged, none in this spike:
++1. Read the value of `festgrid-graphql-proxy-<stage>` once (AWS CLI `get-secret-value`) or set one with `put-secret-value`; undo: put back the previous value (keep a copy until the step is verified).
++2. Set `GRAPHQL_PROXY_SECRET` to that same value in Vercel for Production and Preview; undo: remove the variable (the API then alerts, which is the check that it works).
++3. Optionally put the same made-up value in the local `.env` files of `apps/web` and `apps/backend` for local testing.
++The agent that builds the story writes the exact request text into `SETUP_WALKTHROUGH.md` and the Dev Agent Record; it never runs these steps and never touches AWS or Vercel.
++
++### Data Type Compatibility & Migration Requirements
++
++- Compatibility finding: no mismatch found.
++- Impacted fields/contracts: `alert_email_rate_limits` (`key` text primary key, `send_count` integer, `window_start_at` timestamptz): the `ip-limit:<operation>:<22-character hash>` key is plain text and fits; `send_count` (integer) holds at most 10 000. GraphQL schema: no change (no field, argument or type). TypeScript: `GraphQLContext` gains `clientIp: ClientIp`; `BackendEnv` gains two optional strings.
++- Required DB migration changes: **No changes required.** A new key family in an existing keyed table needs no DDL; the prune reads `key` and `window_start_at`, both already there. (A migration would also need the `drizzle-kit generate` journal rules of `project-context.md`; none is created.)
++- Required TypeScript type changes: `GraphQLContext.clientIp` (required), the `ClientIp`, `ClientIpSource` and `ProxyTrustProblem` types, the `IpBudgetLimits` input. Every `GraphQLContext` literal (`explain-events-queries.ts:204`, tests) is updated; `tsc` finds them all. `apps/backend/src/generated/resolvers-types.ts` is generated from the schema and is not touched.
++- Backward compatibility and rollout: the proxy's two new headers are ignored by an API that predates this story; an API that has this story and receives no headers behaves as before (gateway IP, no alert). `takeAlertEmailBudget` behaviour and rows are unchanged, so the `reportSystemError` and moderator-notification budgets are not reset.
++- Verification checks: the existing store tests unchanged and green; the `tsc` of `apps/backend` and `apps/web`; a test that a `GraphQLContext` built by `createContext` carries `clientIp` in every branch (no token, bad token, good token).
++
++### State management and loaders
++
++- **State management: none in the UI** (no React state is added). The only "state" is server-side: the per-IP counter rows (a backend store), not Server State (React Query), URL State (nuqs) or Client Global State (zustand).
++- **Asynchronous loaders: none.** There is no UI. The one asynchronous step is the awaited alert inside `createContext` on a trust problem, at most once per hour per Lambda budget and once a minute per warm container; it adds no loader because it never runs on a healthy request.
++
++### Analytics and i18n
++
++- **PostHog / AD-5:** no user interaction is tracked; no event names or payloads.
++- **next-intl / AD-6:** no user-facing text; no locale keys. The alert mail text is an operator message in English like the other `SYSTEM_ERROR_ALERT` mails.
++
++### Cloud setup
++
++The story requires cloud setup (two Secrets Manager secrets and one Vercel environment variable), so **it includes updating the steps in `SETUP_WALKTHROUGH.md`** (Task 6.4): the two secrets next to the existing "eighth secret" note (not populated by hand, never created first, never renamed, rotation effects), and the Vercel variable `GRAPHQL_PROXY_SECRET` with the owner's local steps above.
++
++### Previous story intelligence
++
++- **Story 0.56** (`0-56-check-in-ci-...`, the previous Epic 0 story, `done`): it makes CI compare web documents with the API schema. This story adds no GraphQL document, field, argument or type, so that check is not engaged. Its habit worth copying: record the owner's decisions inside the story with their date, and keep the CI job names in `ci.yml` untouched (`ci-wiring.test.ts` checks them).
++- **Story 0.i1a (`notifyAllModerators`)** is the nearest precedent for a new key family in `alert_email_rate_limits`: own key prefix, a best-effort prune that only matches its own prefix, a test cleanup that deletes the rows it created, the claim released on failure. The row-count ratchet (`run-tests-with-row-count-ratchet.ts`, Story 0.51) fails CI if any table has more rows after the run: every new test that writes `ip-limit:` or `proxy-trust-problem` rows deletes them (`track()` helper style of `alert-email-budget-store.test.ts`).
++- **Story 12.4 part A** is the precedent for a CDK-generated secret read by the API Lambda only and for the fail-closed read function; its test in `festgrid-backend-stack.test.ts` is the one to extend.
++
++### Git intelligence
++
++Recent commits on this branch are the spike's own (`spike: decisions file ...`, `registry: slice C8 ...`, `pipeline: ...`); none touches application code. The last application commits on the alert store are `feat(backend): notifyAllModerators helper with throttle and single-recipient mode ...` (Story 0.i1a); follow its commit style (`feat(backend): ...`, with the story named). The working tree shows an unrelated modification to `_bmad-output/specs/ritual-session-orchestrator/decisions/spike-c8-0-57.md`; do not stage it and do not edit it.
++
++### Project Structure Notes
++
++- Two new backend folders follow the existing `lib/<topic>/` layout (`lib/alerts`, `lib/auth`, `lib/outbound-links`). The web helper sits in `apps/web/src/lib/` with the other cross-feature helpers (`graphql-client.ts`, `metadata.ts`).
++- Variance: the store's table name still says "alert email" while it now serves IP budgets too; documented, not renamed (Decision 6).
++
++### References
++
++- [Source: `_bmad-output/planning-artifacts/epics.md` "Story 0.57" and the Epic 0 header]
++- [Source: `_bmad-output/planning-artifacts/epic-readiness/epic-12-readiness.md` G3-2, G1-3, G1-4, "Owner answers" Q2]
++- [Source: `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` AD-7 (rules 1 to 5, "Built (Story 12.4 part A)", "Planned amendment")]
++- [Source: `_bmad-output/project-context.md` Security, Code Organization; `_bmad-output/project-rules/security.md` ("A public mutation that sends mail passes through a budget", "Outbound links and the link-id secret"); `backend-database.md`; `testing.md` (row-count ratchet, time in tests)]
++- [Source: `apps/backend/src/lib/alerts/alert-email-budget-store.ts`; `apps/backend/src/lib/auth/context.ts`; `apps/backend/src/lib/job-engine/run-job-engine-sweep.ts`; `apps/backend/src/lib/outbound-links/event-link-hash.ts`; `apps/backend/src/lambdas/api.ts`; `apps/web/src/app/api/graphql/route.ts`; `apps/infrastructure/lib/festgrid-backend-stack.ts`]
++- [Source: `packages/domain/src/ai-event-filters/prompt-filter-rate-limit.ts`]
++- [Source: Vercel docs, Request headers (`x-forwarded-for`, `x-real-ip`, `x-vercel-forwarded-for`), https://vercel.com/docs/headers/request-headers]
++- [Source: `_bmad-output/specs/ritual-session-orchestrator/decisions/spike-c8-0-57.md` (owner decisions of 2026-12-05); owner answer of 2026-12-06 on the IP-hash key]
++
++## Global Rules References
++
++- [x] `_bmad-output/project-context.md` (core) and the area files `_bmad-output/project-rules/backend-database.md`, `security.md`, `testing.md` (backend, infrastructure and tests are in scope) and `frontend-ui.md` (read because `apps/web` code is touched; no UI rule applies)
++- [x] `_bmad-output/planning-artifacts/story-content-structure.md`
++- [x] Architecture spine `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-7)
++- [x] Infrastructure docs `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`, `architecture-diagram.md`
++- [x] Story split gate `_bmad-output/planning-artifacts/story-split-gate.md` (Gate 1 and 3 from the swept readiness report; Gate 2 not applicable)
++- [x] PRD: not read for this story; it is tooling with no feature or FR behind it (CLAUDE.md allows this for tooling-only changes).
++
++## Implementation Plan (Rule-Compliant)
++
++- **File Change Plan**
++  - Backend, new: `lib/client-ip/{resolve-client-ip,client-ip-hash,report-proxy-trust-problem}.ts`, `lib/rate-limit/{fixed-window-budget,ip-budget,prune-ip-budget}.ts`, and a test file beside each.
++  - Backend, updated: `env.ts`, `lib/auth/context.ts` (+ test), `lib/alerts/alert-email-budget-store.ts`, `lib/job-engine/run-job-engine-sweep.ts` (+ test), `explain-events-queries.ts`, other `GraphQLContext` literals found by `tsc`.
++  - Infrastructure: `festgrid-backend-stack.ts` (two secrets, API Lambda env and read grant), `festgrid-backend-stack.test.ts`.
++  - Web: `lib/trusted-proxy-headers.ts` (+ test), `app/api/graphql/route.ts`, `app/api/graphql/route.test.ts`, root `turbo.json`.
++  - Docs and rules: `SETUP_WALKTHROUGH.md`, `docs/infrastructure/{2-backend,3-database,architecture-diagram}.md`, `_bmad-output/project-rules/security.md`, spine AD-7 "Built" bullet. `high-level-overview.md` only if it needs the trust rule in words.
++  - Not changed: `packages/domain`, `packages/database` (no migration), any `.graphql` file, `resolvers.ts`, `/go/` code, `apps/web` UI.
++- **Rule Mapping**
++  - AD-7 single trusted context: the IP is resolved once in `createContext`, never by a resolver.
++  - `security.md` "own key per channel" and "budget before mail": `proxy-trust-problem` key, one mail per hour.
++  - `security.md` credentials rule: both secrets from AWS or `.env`, none with a code default; missing or short means untrusted (proxy) or closed (limiter).
++  - `project-context.md` Code Organization: Node/DB-coupled mechanism in `apps/backend`, the pure rule stays in `packages/domain`, no new import into the domain package.
++  - `testing.md`: backend integration tests on the real database with cleanup (row-count ratchet), a fixed `now` where a clock value is asserted (time-in-tests rule), unhappy-path tests for every new logic path.
++  - CLAUDE.md section 4: no service, queue, Lambda, scraper, database, host or major library is added, so the architecture diagram's drawing is unchanged; its notes get one bullet.
++  - Owner decisions (2026-12-05): no production database, AWS, Vercel or real secret; made-up test values only; local-machine steps are separate requests; the Pre-Coding Approval Gate is the owner's.
++- **Verification Plan**
++  - `pnpm --filter backend test` through the row-count ratchet script (no table grows), and the new files alone with `npx tsx scripts/run-tests-with-row-count-ratchet.ts <file>` on a seeded local database with `GEOAPIFY_API_KEY=test-geoapify-key`.
++  - `pnpm --filter backend lint` (including `lint:invariants`) and a `tsc` of `apps/backend`, `apps/web` and `apps/infrastructure`.
++  - `pnpm --filter web test` for the route and helper tests; `pnpm --filter web lint`.
++  - `pnpm --filter infrastructure test` (the two-secret test, `invariant-sweep.test.ts` still green: every Lambda keeps its `Timeout`).
++  - `pnpm --filter @festgrid/domain test` stays green with no change (confirms nothing leaked into the domain package).
++  - Runtime check (local only, made-up values): start the backend and the web with a made-up `GRAPHQL_PROXY_SECRET`, post a query through `/api/graphql`, and check from a debug test that the context saw `source: 'proxy'`; repeat with the secret removed on the web side and see one `proxy_trust_problem` log line. No AWS, Vercel or production call.
++
++## Pre-Coding Approval Gate
++
++The gate is **not delegated**: the owner confirms it (decisions file, owner 2026-12-05). No implementation starts until the last item is ticked by the owner.
++
++- [ ] Scope confirmation (the six ACs of `epics.md`; no consumer of the limiter; no change to `reportSystemError`, `/go/` or any UI)
++- [ ] Architecture and boundary confirmation (everything in `apps/backend`, `apps/web` and `apps/infrastructure`; nothing in `packages/domain`; the IPv6 /64 rule and the "forged header can trigger the hourly alert" behaviour of Decisions 3 and 4)
++- [ ] Testing plan confirmation (Testing Requirements below)
++- [ ] Explicit human approval state (Default: pending approval)
++- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: no prerequisite story exists (readiness report G3-2 is this story; Gate 2 not applicable); the owner confirms there is nothing to wait for
++- [ ] The owner confirms Decision 2 (a CDK-generated proxy secret copied by the owner to Vercel, instead of a secret created by hand) as the reading of "creating it is a local step" in AC 1
++
++## Testing Requirements
++
++All backend tests use `node:test` + `tsx --test`, the real local database, made-up values and cleanup of every row they create. No real captions, names, URLs, IPs or phone numbers: use documentation addresses (`192.0.2.x`, `198.51.100.x`, `2001:db8::/32`) and a made-up 40-character secret.
++
++- [x] Integration tests (backend)
++  - `resolve-client-ip.test.ts`: every row of the decision table (no header; header with unset or short server secret; secret absent; secret wrong with equal and unequal length; secret right with a valid IPv4, a valid IPv6, an IPv4-mapped IPv6, an invalid string, an empty value, an over-long value); the forged-header-only request falls back to the gateway IP (**AC 1 test**).
++  - `context.test.ts`: `createContext` carries `clientIp` in the no-token, bad-token and good-token branches; a request with the right secret gets `source: 'proxy'`; with a missing or wrong secret it gets the gateway IP and calls the reporter once (**AC 6 test**); a request with no forwarding header never calls the reporter; the existing deep-equality assertions are updated to the new shape.
++  - `report-proxy-trust-problem.test.ts`: one log line per reason per process; no secret and no IP in any output; the budget is claimed at most once per window (one mail, a second call in the window sends nothing); the once-a-minute in-process throttle; a database error and a mail error are swallowed; an unset `SYSTEM_ERROR_ALERT_EMAIL` logs the existing line and sends nothing; the key is its own (a spent `proxy-trust-problem` budget never spends `reportSystemError`'s, and the reverse).
++  - `fixed-window-budget` and `ip-budget` tests: **concurrent calls from one IP never exceed the maximum** (fire N parallel calls with `maxRequests = M < N`, exactly M allowed; **AC 6**); **two IPs have separate budgets**; the window rolls over after `windowMinutes` (fixed `now` through a clock parameter or the same technique as the existing store tests, never the real clock for an exact boundary); the stored key contains no raw IP (read the row, assert the address string and its /64 prefix are absent); two addresses of one IPv6 /64 share a budget and two /64s do not; an IPv4-mapped IPv6 and the IPv4 form share one; a `null` address uses the shared `unknown` bucket; a missing and a 31-character `CLIENT_IP_HMAC_SECRET` fail closed with one log line; invalid `operation` and out-of-range limits throw; a database error propagates.
++  - Regression: `alert-email-budget-store.test.ts` and the `notify-all-moderators` tests pass unchanged; `takeAlertEmailBudget(REPORT_SYSTEM_ERROR_ALERT_KEY)` still allows exactly the env default (10 per window) and is untouched by IP budgets (**AC 4**).
++  - Prune: removes only an old `ip-limit:` row; keeps a recent one; never touches `moderator-notify:` or `reportSystemError` rows; swallows a database error; `runJobEngineSweep` retention runs both parts and a failure of one does not skip the other (**AC 3**).
++  - Infrastructure: both secrets are read by the API Lambda only (**AC 1, 2**).
++- [x] Web tests (Vitest): `route.test.ts` (the IP and secret headers are sent; both trust headers are absent when `GRAPHQL_PROXY_SECRET` is unset; `authorization` still forwarded; body and status pass through; an inbound `x-festgrid-client-ip` / `x-festgrid-proxy-secret` sent by the browser is **not** forwarded; the 500 shape on a thrown error) and the helper's header-priority cases (`x-vercel-forwarded-for` over `x-real-ip`, never `x-forwarded-for` (owner decision 2026-12-06), first entry of a list, nothing found: both trust headers or neither).
++- [x] E2E tests: **none required.** This is a backend and proxy mechanism with no UI; Playwright covers critical user flows only (`testing.md`) and no flow changes. Record this decision in the Dev Agent Record.
++
++## Deliverables Checklist
++
++- [x] `GraphQLContext.clientIp` with the trust rule of AC 1, and the forged-header test
++- [x] One generalised fixed-window limiter, `takeAlertEmailBudget` unchanged in behaviour, `takeIpBudget` with hashed keys
++- [x] `ip-limit:` prune in the sweep's `retention` step
++- [x] Proxy forwards the visitor IP and the secret; the browser can never inject either
++- [x] Log and rate-limited alert on a missing or wrong proxy secret, naming the path
++- [x] Two CDK-generated secrets wired to the API Lambda only, with infra tests
++- [x] `SETUP_WALKTHROUGH.md`, `docs/infrastructure/` and `security.md` / AD-7 updated; the stale "until Story 0.57" sentence removed
++- [x] The owner's local steps written as exact requests (not run)
++
++## Out of Scope
++
++- Story 12.10's reveal and the per-IP budget on `/go/`: this story builds the mechanism and calls it from nowhere in production code. The `/go/` route (`apps/web/src/features/go/resolve-outbound-link.ts`) and server-side GraphQL calls from server components (`graphql-client.ts` with `isServer`, which reach the API directly and so carry no visitor IP) are not changed; the web helper is built so 12.10 can reuse it. A server-side call without a visitor IP lands in the Vercel egress IP bucket; no public operation limited per IP is called that way today.
++- A per-IP limit on `Mutation.reportSystemError` (AC 4: a later story).
++- Whether a `next.config` rewrite or middleware can carry the secret and the IP on Vercel (readiness G1-3; Story 12.4's and 12.10's decision, needs a Vercel preview test, which is a local step).
++- Renaming `alert_email_rate_limits`, any migration, any new column.
++- A CDN, WAF or custom proxy in front of Vercel (the helper's header order would need revisiting).
++- Creating, reading or rotating any real secret, and any AWS or Vercel action (owner's local requests, after the real build).
++- Pushing, opening a pull request or merging (this run is a local spike; a merge to master deploys production and is always the owner's).
++
++## Definition of Done
++
++- [x] AC satisfaction (AC 1 to 6, each with its named test)
++- [x] Required tests passing (Testing Requirements; row-count ratchet clean)
++- [x] Lint and type checks passing for touched packages (`apps/backend` incl. `lint:invariants`, `apps/web`, `apps/infrastructure`)
++- [x] Docs and rule files updated as in Task 6; no stale "until Story 0.57" text left (`grep -rn "until Story 0.57" _bmad-output docs apps` finds none outside this story and `epics.md`; two sentences remain in Story 12.4's own file, left on purpose: another story's file does not change)
++- [x] No raw IP or secret value in any log, alert, test fixture, document or commit (made-up values only)
++- [x] Only named files staged (at commit); the decisions file and every other story's row and file unchanged
++
++## Completion Status
++
++- [x] Story file created, status `ready-for-dev`; sprint status set to `ready-for-dev`.
++- [x] Pre-Coding Approval Gate: approved by the owner on 2026-12-06 (decisions file, section "Gate approval 2026-12-06").
++- [x] Implementation done and the one code-review follow-up round applied (2026-12-06); status `review`. The Verification Plan's runtime check (live backend and web with a made-up secret) was **not run**; the route and `createContext` tests cover the same behaviour.
++- Backlog board: this story matched no backlog row (no row names Story 0.57 or Gate 3 finding G3-2, and the story derives from a readiness report, not a Sprint Change Proposal in a row's `ref`), so no row was promoted and no child row was carved out.
++- Ultimate context engine analysis completed - comprehensive developer guide created.
++
++## Dev Agent Record
++
++### Agent Model Used
++
++Claude Sonnet 5.5 (`claude-sonnet-5-5`), story creation only.
++
++### Debug Log References
++
++- `apps/infrastructure` tests: `FestgridBackendStack provisions correct resources` and `the job engine wiring (Story 10.1a)` fail identically on the untouched baseline (checked with `git stash`): the first compares Lambda properties, the second needs prod environment variables (`SUPABASE_URL`, ...) that this environment lacks. Not caused by this story.
++- Under `run-check --kind test` (turbo) 30 infrastructure tests fail on the untouched baseline and 32 with this change (the same 30 plus the two new secret tests, which fail for the same environment reason). Run directly (`pnpm test` in `apps/infrastructure`), only the two failures above remain and both new secret tests and `invariant-sweep.test.ts` pass.
++- The first `run-check --kind build` failed once on `web#build` with no diagnostic; the same build passed directly and on the immediate re-run (transient).
++
++### Completion Notes List
++
++- Implemented Tasks 1 to 6 as written. Backend: `lib/client-ip/{resolve-client-ip,client-ip-hash,report-proxy-trust-problem}.ts`, `lib/rate-limit/{fixed-window-budget,ip-budget,prune-ip-budget}.ts`, `GraphQLContext.clientIp` in `createContext` (resolved before the JWT work; the reporter is injectable through `__deps`), the sweep's `retention` step now runs `retainManualExtractionAndPruneIpBudgets` (the first part's failure is rethrown after the prune ran). `takeAlertEmailBudget` keeps its signature and delegates to `takeFixedWindowSlot`; `reportSystemError` is untouched (AC 4).
++- Infrastructure: two CDK-generated secrets (`festgrid-graphql-proxy-<stage>`, `festgrid-client-ip-hmac-<stage>`, 48 characters) read by the API Lambda only; the secret count assertion went from 8 to 10. Web: `trusted-proxy-headers.ts` and the proxy route build their outgoing headers from scratch; `GRAPHQL_PROXY_SECRET` is in `turbo.json` `globalEnv`.
++- Documentation: `SETUP_WALKTHROUGH.md` (both secrets, the fail-closed note of the owner's 2026-12-06 answer, the owner's local steps as exact requests, none run), `2-backend.md`, `3-database.md`, `architecture-diagram.md` note, `security.md` (stale clause replaced, new rule added), spine AD-7 "Built (Story 0.57)" bullet.
++- Tests added: `resolve-client-ip` (every decision-table row, AC 1 forged header), `client-ip-hash`, `report-proxy-trust-problem` (one log per reason, no IP or secret in output, one mail per hour, in-process throttle, errors swallowed, own key), `ip-budget` (AC 6 concurrency, two IPs, no raw IP in the key, /64 and mapped IPv4 sharing, unknown bucket, fixed-clock rollover, fail closed with one log line, validation, AC 4 env defaults and untouched `reportSystemError` row, prune only old `ip-limit:` rows), `context.test.ts` (AC 1 and AC 6 through `createContext`, every branch carries `clientIp`), sweep retention (both parts, failure of one does not skip the other), infrastructure (both secrets API-only), web `route.test.ts` and `trusted-proxy-headers.test.ts`. E2E: none required (no UI, no flow changes); decision recorded here.
++- Gaps, stated plainly: (1) closed in the review follow-up (the prune's database error is now tested); (2) the Verification Plan's runtime check (start backend and web with a made-up secret and post through `/api/graphql`) was not run live; the same behaviour is covered by the route test (headers sent) and the `createContext` tests (source `proxy` and the wrong-secret fallback with the report); (3) `grep -rn "until Story 0.57"` still finds two sentences in Story 12.4's own story file; that file is another story's record and the decisions file says no other story's file changes, so they were left.
++- Verification Plan commands run through `run-check` (cwd `mailbox-runner`): test (backend, web, domain and all other packages green; infrastructure failures as in the Debug Log), lint (all 8 tasks, including `lint:invariants`) passed, build (all 8 tasks) passed; backend tests run through the row-count ratchet and passed. `tsc` of `apps/backend` is clean; `apps/web` `tsc` shows only errors in files this story does not touch (none in `route.ts`, `trusted-proxy-headers.ts` or their tests). No AWS, Vercel, production database, real secret or real IP was used.
++- Review follow-up round (2026-12-06), 8 patch items resolved: ✅ web helper sends the IP and the secret together or neither and no longer reads `x-forwarded-for` (owner decision); ✅ walkthrough: one proxy secret per stage; ✅ prune swallow test added (`db.delete` made to throw); ✅ `report-proxy-trust-problem` tests: no secret value in output, unset-email case asserts the log line, own key proven in both directions (the `reportSystemError` row snapshot and restored in `finally`); ✅ `ip-budget.test.ts` rows cleaned in `afterEach`; ✅ `2-backend.md` line endings restored (6 added lines only); ✅ infrastructure test comment says 10 secrets; ✅ story boxes and Completion Status updated. Re-ran test, lint (8/8) and build (8/8) through `run-check`: backend, web, domain and all other packages green; only `infrastructure#test` fails, the same 2 baseline failures as in the Debug Log (run directly: 48 of 50 pass, both secret tests and `invariant-sweep` pass). The Verification Plan's live runtime check was not run. The `[Review][Defer]` item was not touched.
++
++### File List
++
++- apps/backend/src/env.ts
++- apps/backend/src/explain-events-queries.ts
++- apps/backend/src/lib/auth/context.ts
++- apps/backend/src/lib/auth/context.test.ts
++- apps/backend/src/lib/alerts/alert-email-budget-store.ts
++- apps/backend/src/lib/client-ip/resolve-client-ip.ts
++- apps/backend/src/lib/client-ip/resolve-client-ip.test.ts
++- apps/backend/src/lib/client-ip/client-ip-hash.ts
++- apps/backend/src/lib/client-ip/client-ip-hash.test.ts
++- apps/backend/src/lib/client-ip/report-proxy-trust-problem.ts
++- apps/backend/src/lib/client-ip/report-proxy-trust-problem.test.ts
++- apps/backend/src/lib/rate-limit/fixed-window-budget.ts
++- apps/backend/src/lib/rate-limit/ip-budget.ts
++- apps/backend/src/lib/rate-limit/ip-budget.test.ts
++- apps/backend/src/lib/rate-limit/prune-ip-budget.ts
++- apps/backend/src/lib/job-engine/run-job-engine-sweep.ts
++- apps/backend/src/lib/job-engine/run-job-engine-sweep.test.ts
++- apps/backend/src/schema/events-per-day-limit.test.ts
++- apps/backend/src/schema/registration-options.read.test.ts
++- apps/backend/src/schema/schedule-display-columns.test.ts
++- apps/backend/src/schema/outbound-links.resolve.test.ts
++- apps/backend/src/schema/event-links.descriptor.test.ts
++- apps/backend/src/schema/events-default-order-tiebreak.test.ts
++- apps/infrastructure/lib/festgrid-backend-stack.ts
++- apps/infrastructure/lib/festgrid-backend-stack.test.ts
++- apps/web/src/lib/trusted-proxy-headers.ts
++- apps/web/src/lib/trusted-proxy-headers.test.ts
++- apps/web/src/app/api/graphql/route.ts
++- apps/web/src/app/api/graphql/route.test.ts
++- turbo.json
++- SETUP_WALKTHROUGH.md
++- docs/infrastructure/2-backend.md
++- docs/infrastructure/3-database.md
++- docs/infrastructure/architecture-diagram.md
++- _bmad-output/project-rules/security.md
++- _bmad-output/planning-artifacts/festgrid-architecture-spine.md
++- _bmad-output/implementation-artifacts/0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit.md
++- _bmad-output/implementation-artifacts/sprint-status.yaml
++
++### Change Log
++
++- 2026-12-06: Story 0.57 implemented: trusted client IP in the GraphQL context, one keyed fixed-window limiter with hashed per-IP budgets, the `ip-limit:` prune in the sweep's retention step, the proxy forwarding the IP and secret, two CDK-generated secrets, tests and documentation. Status set to review.
++- 2026-12-06: Addressed code review findings - 8 items resolved (Date: 2026-12-06): web helper sends both trust headers or neither and no longer reads `x-forwarded-for`; walkthrough sets one proxy secret per stage; prune database-error test; stronger `report-proxy-trust-problem` tests; `ip-budget.test.ts` cleanup in `afterEach`; `2-backend.md` original line endings restored; infrastructure test comment says 10 secrets; this story file brought up to date.
+diff --git a/_bmad-output/implementation-artifacts/backlog.yaml b/_bmad-output/implementation-artifacts/backlog.yaml
+index ca04c05..b7d8df1 100644
+--- a/_bmad-output/implementation-artifacts/backlog.yaml
++++ b/_bmad-output/implementation-artifacts/backlog.yaml
+@@ -3538,3 +3538,11 @@ items:
+      ref: [backlog/BUG-261204-fxc-correction-form-stays-disabled-while-links-load.md],
+      touches: [web:events],
+      note: "Story 12.4 part B (PR 308). Fix: retry 0 or one 8 s deadline. Web only, own pull request."}
++
++  FIND-261206-5pp:
++    {type: finding, status: backlog, created: 2026-12-06,
++     impact: latent, effort: s,
++     title: "Per-IP rate-limit rows grow with distinct addresses and are pruned by one unbounded DELETE",
++     ref: [implementation-artifacts/deferred-work.md],
++     touches: [app:backend],
++     note: "Deferred from: code review of story-0-57 (2026-12-06). 1 finding. Revisit with Story 12.10's real limits."}
+diff --git a/_bmad-output/implementation-artifacts/deferred-work.md b/_bmad-output/implementation-artifacts/deferred-work.md
+index 7346813..d36948c 100644
+--- a/_bmad-output/implementation-artifacts/deferred-work.md
++++ b/_bmad-output/implementation-artifacts/deferred-work.md
+@@ -1101,3 +1101,7 @@ Not implemented here per this investigation's explicit scope (investigation only
+ 
+ - **BUG-261204-fxc** (the correction form can stay disabled about 16 s, not 8 s, or while the browser is offline, as the stored links load: `use-event-links-for-correction.ts` has an 8 s timeout per attempt plus `retry: 1`) is open and is **not** part of part C (API only). Default: its own small web-only pull request. The row and its note exist on `master` (pull request 309); none was created or edited here.
+ - Optional, later, API-only: remove `EventLinkDescriptor.url` from the schema (it is `null` for every descriptor since part C). No story and no backlog row; there is no measurable trigger (no stale-tab count exists). Stale tabs until then: a browser tab opened before the part B web deploy of 2026-12-04 and not reloaded shows event links as anchors with no destination. **While the empty link rows stay in the correction form, nothing is sent and nothing is cleared (client validation rejects the null URL). But a signed-in user in such a tab who deletes the empty link rows and submits clears the event's stored links:** the pre-B `correction-dialog.tsx` seeds `initialValues.links` from `event.links` and `CorrectionForm.handleSubmit` sends `links: []` when the rows are gone but the initial values had links (read from the code of `5c1f695f`, not run in a browser; owner's local session, gate of part C, 2026-12-04). The window is narrow (a tab opened before the web deploy, event data refetched after the part C API deploy) and a reload heals it; whether Vercel Skew Protection is on was not verified. Accepted by AC 13 and owner answer Q6.
++
++## Deferred from: code review of story-0-57 (2026-12-06)
++
++- Per-IP budget rows (`ip-limit:<operation>:<hash>`, one per distinct address or IPv6 /64) are only pruned after 2 days by one unbounded `DELETE ... LIKE 'ip-limit:%'` in the job-engine sweep's retention step (`apps/backend/src/lib/rate-limit/prune-ip-budget.ts`). A caller with many addresses could grow `alert_email_rate_limits` and slow that delete. No consumer exists until Story 12.10; revisit with its real limits (batch the delete with a limit, or a coarse per-operation counter ahead of the per-IP insert).
+diff --git a/_bmad-output/implementation-artifacts/sprint-status.yaml b/_bmad-output/implementation-artifacts/sprint-status.yaml
+index 112b8d9..2827ee8 100644
+--- a/_bmad-output/implementation-artifacts/sprint-status.yaml
++++ b/_bmad-output/implementation-artifacts/sprint-status.yaml
+@@ -41,7 +41,7 @@
+ # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
+ 
+ generated: 2026-07-29T02:58:30Z
+-last_updated: 2026-12-04T11:28:43Z
++last_updated: 2026-12-06T14:55:38Z
+ project: festgrid
+ project_key: NOKEY
+ tracking_system: file-system
+@@ -376,7 +376,7 @@ development_status:
+   # Epic 12 stories do not wait for it (the report gives the split per story).
+   0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api: done
+   # Added 2026-12-01 by bmad-epic-readiness-check for Epic 12 (Gate 3, G3-2): prerequisite of 12.10.
+-  0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit: backlog
++  0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit: in-progress
+   epic-0-retrospective: optional
+   # added 2026-09-08 via bmad-form-epics (epic-formation-gate.md) formation pass:
+   # six improvement epics clustered from open backlog.yaml rows sharing a mechanism.
+diff --git a/_bmad-output/planning-artifacts/festgrid-architecture-spine.md b/_bmad-output/planning-artifacts/festgrid-architecture-spine.md
+index 5c3c6ba..43637b8 100644
+--- a/_bmad-output/planning-artifacts/festgrid-architecture-spine.md
++++ b/_bmad-output/planning-artifacts/festgrid-architecture-spine.md
+@@ -130,6 +130,7 @@ This document defines the core architectural invariants for the FestDaily applic
+ *   **Enforced by (added 2026-11-04):** `apps/backend/src/schema/auth-surface.ratchet.test.ts`, a source-scan ratchet over the TypeScript AST of `src/schema/resolvers.ts` and the merged `.graphql` files. Rule 3: every `Query`/`Mutation` field must call `requireAuth`/`requireModerator` on a top-level statement before its first `await`, with no `if`, loop, `switch`, label, `return` or `throw` ahead of it (`if (x) return data; requireAuth(c)` fails), or be listed in the test's `PUBLIC_ROOT_FIELDS` (never guarded) or `OPTIONAL_AUTH_ROOT_FIELDS` (guarded only inside a branch), each entry carrying a reason and a source and failing the moment it goes stale. A `try` block counts only when its `catch` ends in `throw` or an empty `return` (`return`, `return null`, `return undefined`) and returns no data earlier: `try { requireAuth(c) } catch {}` swallows the failure and `catch { return await db.select() }` serves the failed caller, so neither is a guard. The check reads statement shapes, not a full control-flow graph (a guard hidden inside a helper, or a call that throws before the guard, is not modelled), and the detector is pinned by a table of accepted and rejected snippets in the same file. Hand-rolled reads of `context.user` are held to a shrink-only list. Rule 1: no root argument or input field may name the acting user (`userId`, `ownerId`, ...). Related (added 2026-11-07): nothing reachable from the return type of a `PUBLIC_ROOT_FIELDS` query may carry a user identifier field (`ownerUserId`, `createdByUserId`, ...), because a caller with no session must not learn who owns something; `Query.widgetById` returns `PublicWidget` (no owner, no `deletedAt`) for that reason. Not covered: full path analysis, that a resolver checks ownership of the *resource*, and object-type field resolvers (`Event.*`, `Report.*`). Those stay with the resolvers' own integration tests.
+ 
+ *   **Built (Story 12.4 part A, 2026-12-03):** `Query.resolveOutboundLink` is listed in `PUBLIC_ROOT_FIELDS` (opaque id only, no user identifier, number destinations refused until Story 12.10); `eventLinksForCorrection` guards with `requireAuth`; `outboundLinkBlocks`, `addOutboundLinkBlock` and `deleteOutboundLinkBlock` guard with `requireModerator`.
++*   **Built (Story 0.57, 2026-12-06):** `GraphQLContext.clientIp` is resolved once in `createContext` (`apps/backend/src/lib/client-ip/resolve-client-ip.ts`): the web proxy forwards the visitor IP with a proxy secret (`x-festgrid-client-ip`, `x-festgrid-proxy-secret`) and the API trusts it only when the secret matches, else the API Gateway source IP; a missing or wrong secret is logged and alerted once an hour (`proxy-trust-problem`). One keyed fixed-window limiter, `takeFixedWindowSlot`, backs `takeAlertEmailBudget` and `takeIpBudget` (keys `ip-limit:<operation>:<HMAC of the IP>`, fail closed without `CLIENT_IP_HMAC_SECRET`); the sweep's `retention` step prunes `ip-limit:` rows. Nothing calls `takeIpBudget` yet (Story 12.10 is the first consumer).
+ *   **Planned amendment, CC-261124-vjh (approved 2026-11-27), Epic 12, Stories 12.4 and 12.10; NOT YET BUILT (the phone-reveal POST and any click-log POST):** The phone-reveal operation (a POST: GraphQL mutation or JSON route) and any click-log POST of the `/go/` endpoint are declared **public** fields with a per-IP rate limit on the `takeAlertEmailBudget` fixed-window precedent (AD-55, AD-57).
+ 
+ ---
+diff --git a/_bmad-output/project-rules/security.md b/_bmad-output/project-rules/security.md
+index 88835a5..f454c74 100644
+--- a/_bmad-output/project-rules/security.md
++++ b/_bmad-output/project-rules/security.md
+@@ -12,4 +12,5 @@ _Read before editing `apps/backend`, `apps/infrastructure` or `packages/database
+ - **A public mutation that sends mail passes through a budget (added 2026-11-07):** `Mutation.reportSystemError` has no session, so anyone can call it, and each call used to email the alert address. It now takes a slot from `takeAlertEmailBudget(REPORT_SYSTEM_ERROR_ALERT_KEY)` (`apps/backend/src/lib/alerts/alert-email-budget-store.ts`, table `alert_email_rate_limits`; `SYSTEM_ERROR_ALERT_MAX_EMAILS` / `SYSTEM_ERROR_ALERT_WINDOW_MINUTES`, default 10 per 10 minutes). Over the budget the report is logged (`console.error`, CloudWatch), never emailed, and the caller still gets `true`; a database error in the limiter also sends nothing. A new unauthenticated field that sends mail or messages uses its own `key`, so one channel's flood cannot spend another's budget. Internal alerts (`reportErrorSilently`) do not use this budget, so a flood of public reports cannot silence them. Do not rely on the usage plan in `festgrid-backend-stack.ts` (`addUsagePlan`, 50 req/s) as a request limit: API Gateway applies a usage plan's throttle per API key and no method sets `apiKeyRequired`, so it most likely limits nothing (inferred from the CDK code and API Gateway's documented behaviour, not measured on the deployed stage).
+ - **Moderator notifications go through `notifyAllModerators` only (added 2026-11-14, Story 0.i1a, build the notifyAllModerators helper with escaped, throttled templates; Architecture Spine AD-54, every moderator notification goes through one templated, throttled, escaping helper):** call `notifyAllModerators(templateKey, vars, options?)` (`apps/backend/src/lib/notifications/notify-all-moderators.ts`); never look up moderators or build `moderatorReviewUrl` yourself, and never pass the URL (the helper builds it). `options.recipientUserId` tells one moderator only (a non-moderator is refused, never mailed, `refused_not_moderator`); `options.entityKey` names what the call is about for the throttle (an event id). `renderEmailTemplate` escapes every value in the `html` part, strips line breaks from the `subject` and leaves `text` alone, for every template. The throttle is one claim per template and entity per `MODERATOR_NOTIFY_COOLDOWN_MINUTES` (default 60) in `alert_email_rate_limits`, keys `moderator-notify:...` with the entity hashed; a database error sends nothing, and the claim is released when every send fails. The helper never throws and returns a typed result; the send is awaited. A new moderator template adds its key, review path and entity rule in `packages/domain/src/email/moderator-notification.ts`. A test that reaches the real throttle deletes its `moderator-notify:` rows (`lib/test-support/moderator-notify-throttle-cleanup.ts`). The audit-trail alert and the location-change alerts move over in Stories 0.i1c (route the scraper audit-trail alert through the shared helper) and 0.i1b (move the location-change alerts onto the helper).
+ - **Job notices come from `announceEndedJobs` only (added 2026-11-14, Story 10.13, notify when a job finishes; Architecture Spine AD-53 Rule 18):** the push, the Jobs menu badge count and a moderator owner's mail for an ended job are raised by one function, `announceEndedJobs` (`apps/backend/src/lib/job-engine/announce-ended-jobs.ts`), the last step of the five-minute `runJobEngineSweep`, which reads the job rows (`finished_at` set, owner set, `owner_notified_at` null). Never send a job notice from `afterJobEnded` or from any place that ends a job: a job ends in at least nine places, several of them never call `afterJobEnded`, and it is best-effort in Lambdas that hold no Firebase variables. `job-announcer-single-sender.ratchet.test.ts` fails if another file under `job-engine/` imports a sender, and lists every file that writes `finishedAt` with the reason the row-state read covers it (a new ending path is added there on purpose). A moderator owner's mail goes through `notifyAllModerators('JOB_FINISHED_MODERATOR_NOTICE', ..., { recipientUserId })`, single-recipient mode (AD-54). The text is built only by `buildJobFinishedPush` and `buildJobFinishedSummary` (domain: job type and handle or post count, never a vendor, caption, URL or error text). The web side tells the server what the user saw through `markJobsOpened` (the Jobs page, clears the badge on every device) and `acknowledgeJobEnded` (a visible tab saw the end; never from a hidden tab); the badge count is the server's, never `localStorage`. The service worker follows `data.path` on click for a same-origin path only.
+-- **Outbound links and the link-id secret (added 2026-12-03, Story 12.4 part A, AD-57):** `Query.resolveOutboundLink(id)` is a public field: it takes only an opaque id (never a URL), never says why an id is unavailable, carries no user identifier, and answers UNAVAILABLE for any destination that carries a phone number (option or event link, by `carriesPhoneNumber`) until Story 12.10 builds its per-IP budget, because a public GraphQL field can be called directly on the API and bypasses any limit in the web route. A stored URL is never trusted: any signed-in user can write `events.links` through `submitCorrection`, so every destination passes the scheme allow-list, the host blocklist and the kill switch at resolution. The key of event-link ids is `LINK_ID_HMAC_SECRET` (a CDK-generated secret, read by the API Lambda only, never created by hand, never logged or returned; shorter than 32 characters or missing means no event-link id). `apps/web/src/app/api/graphql/route.ts` forwards only `authorization` today (no proxy secret, no visitor IP) until Story 0.57.
++- **Outbound links and the link-id secret (added 2026-12-03, Story 12.4 part A, AD-57):** `Query.resolveOutboundLink(id)` is a public field: it takes only an opaque id (never a URL), never says why an id is unavailable, carries no user identifier, and answers UNAVAILABLE for any destination that carries a phone number (option or event link, by `carriesPhoneNumber`) until Story 12.10 builds its per-IP budget, because a public GraphQL field can be called directly on the API and bypasses any limit in the web route. A stored URL is never trusted: any signed-in user can write `events.links` through `submitCorrection`, so every destination passes the scheme allow-list, the host blocklist and the kill switch at resolution. The key of event-link ids is `LINK_ID_HMAC_SECRET` (a CDK-generated secret, read by the API Lambda only, never created by hand, never logged or returned; shorter than 32 characters or missing means no event-link id). `apps/web/src/app/api/graphql/route.ts` forwards `authorization`, the visitor IP and the proxy secret (Story 0.57, below), built from scratch, never copying an inbound `x-festgrid-*` header.
++- **Client IP and per-IP budgets (added 2026-12-06, Story 0.57, AD-7):** the visitor IP is `context.clientIp` (`{ address, source }`), resolved once in `createContext` by `resolveClientIp`: the web proxy sends `x-festgrid-client-ip` and `x-festgrid-proxy-secret` (`GRAPHQL_PROXY_SECRET`, a CDK-generated secret read by the API Lambda only, no code default), and the IP is trusted only when the secret matches in constant time; otherwise it is the API Gateway source IP and the problem is logged and alerted (`reportProxyTrustProblem`, key `proxy-trust-problem`, one mail an hour). A resolver never reads those headers and never accepts an IP argument; `address` can be `null` and a consumer must handle it. A server-side call that builds headers for the API uses `buildTrustedProxyHeaders` (`apps/web/src/lib/trusted-proxy-headers.ts`). A per-IP limit on a public operation uses `takeIpBudget({ operation, clientIp, limits })` (`apps/backend/src/lib/rate-limit/ip-budget.ts`; limits are the caller's, 1 to 10 000 requests per 1 to 1 440 minutes): the stored key is `ip-limit:<operation>:<HMAC of the IP>` (`CLIENT_IP_HMAC_SECRET`, CDK-generated, a missing or short value fails closed), never a raw IP; IPv6 counts by its /64. Never log, store or return a raw IP or either secret; an `ip-limit:` test row is deleted by its test; the sweep prunes the rest after 2 days.
+diff --git a/_bmad-output/specs/ritual-session-orchestrator/decisions/spike-c8-0-57.md b/_bmad-output/specs/ritual-session-orchestrator/decisions/spike-c8-0-57.md
+new file mode 100644
+index 0000000..9efb2f5
+--- /dev/null
++++ b/_bmad-output/specs/ritual-session-orchestrator/decisions/spike-c8-0-57.md
+@@ -0,0 +1,59 @@
++# Decisions for spike-c8-0-57
++
++Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
++here without asking, and asks about everything else.
++
++## For every story in this batch
++
++- This batch is a spike of the root pipeline (`ritual-root`, slice C8, story 0.57 only) on the local, unpushed branch `claude/spike-c8-0-57`. Nothing is pushed, no pull request is opened, nothing is merged (owner, 2026-12-05, asked for the spike and chose Story 0.57 in the orchestrating session).
++- The Pre-Coding Approval Gate is NOT delegated: the owner confirms it (owner, 2026-12-05).
++- Never merge; the owner approves every merge (a merge to master deploys production). (owner, 2026-11-30)
++- No production database, no AWS, no Vercel, no writer credential, no Gemini calls on real posts. No real captions, names, URLs, IPs or phone numbers in any file; test values are made up. Stage named files only. (owner, 2026-12-02)
++- No agent creates, reads, requests or writes a real secret value. In this spike the proxy secret of AC 1 is a made-up dev value used in tests only; the real secret is created by the owner when the story is really built, not here (owner, 2026-12-05).
++- A step that needs something created on the owner's local machine (a file or a resource outside this repository) is never done by the agent: it is asked of the owner's local session by a separate request that names the exact file or resource, the variable, the content or command, how to undo it and the reply needed, and the owner answers a popup there for each write (owner, 2026-12-05).
++- Anything that changes an acceptance criterion, scope or architecture goes to the owner. (owner, 2026-12-02)
++
++## Shared references
++
++- `_bmad-output/planning-artifacts/epics.md`, heading "Story 0.57" and the Epic 0 header
++- `_bmad-output/planning-artifacts/epic-readiness/epic-12-readiness.md`, finding G3-2 and "Owner answers" Q2
++- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, heading AD-7 and its planned amendment
++
++## Story 0.57 (Pass a trusted client IP to the API and add a per-IP fixed-window rate limit)
++
++- Story 0.57 is read as written in `epics.md`; the slice guard allows only this story (slice C8, `--stories 0.57`). No other story's row or file changes (owner, 2026-12-05).
++
++### Relayed answer 2026-12-06 (owner)
++
++- Question: AC 2 says an IP key is stored hashed, never raw. A plain SHA-256 of an IPv4 address can be reversed by trying all 4 billion addresses, so the hash needs a secret key (HMAC). Which key should Story 0.57 use?
++- Answer: New CDK-generated secret. A new Secrets Manager secret created by CDK like festgrid-link-id-hmac (owner precedent 2026-12-02, Story 12.4): no owner step, read by the API Lambda only, never the same value as the proxy secret; a missing or short value makes the limiter fail closed, and the story says so. Add the SETUP_WALKTHROUGH note (owner, 2026-12-06).
++- Request: 1156b91f-ed8d-4d43-8ce3-4a27e83057cc
++
++### Gate approval 2026-12-06
++
++- Pre-Coding Approval Gate: approved by owner on 2026-12-06.
++
++### Relayed answer 2026-12-06 (owner)
++
++- Question: Story 0.57 review: the web proxy helper (apps/web/src/lib/trusted-proxy-headers.ts) falls back to the first x-forwarded-for entry when x-vercel-forwarded-for and x-real-ip are missing. That entry is client-controlled off Vercel, and the API trusts it once the secret matches, so a per-IP limit could be dodged by rotating a fake IP. The story spec prescribes this three-header order. What should it do?
++- Answer: Drop x-forwarded-for (Recommended)
++- Request: ac261398-784b-4bf7-ba0a-04b423e6a3d7#1
++
++### Relayed answer 2026-12-06 (owner)
++
++- Question: Story 0.57 review: SETUP_WALKTHROUGH.md tells the owner to set one GRAPHQL_PROXY_SECRET value in Vercel for 'Production and Preview', but CDK creates a separate festgrid-graphql-proxy-<stage> secret per stage. A Preview build pointed at another stage's API would get secret_wrong on every request and fire the alert. How should the walkthrough read?
++- Answer: One secret per stage (Recommended)
++- Request: ac261398-784b-4bf7-ba0a-04b423e6a3d7#2
++
++### Relayed answer 2026-12-06 (delegate: decider)
++
++- Question: Code review of Story 0.57 is done: 0 open decisions (both resolved to patches), 8 patch findings, 1 deferred (backlog FIND-261206-5pp), 19 dismissed. Findings are written to the story file under 'Review Findings'. How should the 8 patches be handled?
++- Answer: Leave as action items
++- Source: _bmad-output/specs/ritual-session-orchestrator/root-consultant-spec.md#11.1 Follow-up round (replaces "stop" for patch items only, one round)
++- Request: 0b708e8c-0e62-4608-9a0e-0fbdb4f75952
++
++### Relayed answer 2026-12-06 (owner)
++
++- Question: Story 0.57 review, round 2: AC 5 says a missing or wrong proxy secret is logged and alerted. Since the round-1 patch 'send both trust headers or neither', the web proxy sends nothing when GRAPHQL_PROXY_SECRET is unset in Vercel (for example a forgotten Preview variable). The API then sees an ordinary direct call: no log, no mail, and all browser visitors share the Vercel egress IP bucket unnoticed. Only a wrong value (after a rotation) alerts. SETUP_WALKTHROUGH step 2 ('remove the variable, the API then alerts'), the AD-7 bullet, 2-backend.md and security.md all claim the alert. How should an unset web-side secret be handled?
++- Answer: Web logs, API stays silent (Recommended)
++- Request: 2388f6b3-2918-45b1-9b26-8cb41f94abf1
+diff --git a/apps/backend/src/env.ts b/apps/backend/src/env.ts
+index e33f3da..7aa3b86 100644
+--- a/apps/backend/src/env.ts
++++ b/apps/backend/src/env.ts
+@@ -9,6 +9,10 @@ export interface BackendEnv {
+   geoapifyApiKey?: string;
+   // Story 12.4 / AD-57 Rule 3: the key of the event-link id hash. No default and no fallback; the code fails closed when it is missing or shorter than 32 characters.
+   linkIdHmacSecret?: string;
++  // Story 0.57 / AD-7: the secret the web proxy sends with the visitor IP, and the key of the IP hash. No default and no fallback in code;
++  // a missing or short (under 32 characters) value means "untrusted" (proxy secret) or "fail closed" (IP hash key).
++  graphqlProxySecret?: string;
++  clientIpHmacSecret?: string;
+   firebaseProjectId?: string;
+   firebaseClientEmail?: string;
+   firebasePrivateKey?: string;
+@@ -313,6 +317,10 @@ export function loadBackendEnv(): BackendEnv {
+     // eslint-disable-next-line turbo/no-undeclared-env-vars
+     linkIdHmacSecret: process.env.LINK_ID_HMAC_SECRET,
+     // eslint-disable-next-line turbo/no-undeclared-env-vars
++    graphqlProxySecret: process.env.GRAPHQL_PROXY_SECRET,
++    // eslint-disable-next-line turbo/no-undeclared-env-vars
++    clientIpHmacSecret: process.env.CLIENT_IP_HMAC_SECRET,
++    // eslint-disable-next-line turbo/no-undeclared-env-vars
+     firebaseProjectId: process.env.FIREBASE_PROJECT_ID,
+     // eslint-disable-next-line turbo/no-undeclared-env-vars
+     firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+diff --git a/apps/backend/src/explain-events-queries.ts b/apps/backend/src/explain-events-queries.ts
+index 104824e..b1fc0ed 100644
+--- a/apps/backend/src/explain-events-queries.ts
++++ b/apps/backend/src/explain-events-queries.ts
+@@ -37,6 +37,7 @@ import { compileFilterNodeToQueryCondition, type FilterNode } from '@festgrid/do
+ import { EventType, EventCategory } from '@festgrid/shared-types';
+ import { loadBackendEnv } from './env.js';
+ import type { GraphQLContext } from './lib/auth/context.js';
++const NO_CLIENT_IP = { address: null, source: 'none' } as const; // an operator script has no request, so no visitor IP
+ 
+ interface CapturedStatement {
+   sql: string;
+@@ -201,7 +202,7 @@ async function main(): Promise<void> {
+   const schema = buildSchema();
+ 
+   const [moderator] = await db.select({ id: users.id }).from(users).where(eq(users.role, 'moderator')).limit(1);
+-  const context: GraphQLContext = moderator ? { user: { userId: moderator.id, role: 'moderator' } } : { user: null };
++  const context: GraphQLContext = moderator ? { user: { userId: moderator.id, role: 'moderator' }, clientIp: NO_CLIENT_IP } : { user: null, clientIp: NO_CLIENT_IP };
+ 
+   let subscribedAccountId: string | null = null;
+   if (moderator) {
+diff --git a/apps/backend/src/lib/alerts/alert-email-budget-store.ts b/apps/backend/src/lib/alerts/alert-email-budget-store.ts
+index cc7bbdf..8fbb607 100644
+--- a/apps/backend/src/lib/alerts/alert-email-budget-store.ts
++++ b/apps/backend/src/lib/alerts/alert-email-budget-store.ts
+@@ -1,26 +1,13 @@
+ import { and, eq, like, sql } from 'drizzle-orm';
+ import { alertEmailRateLimits } from '@festgrid/database';
+-import { evaluatePromptFilterRateLimit } from '@festgrid/domain/ai-event-filters';
+ import { db } from '../../db/client.js';
+ import { loadBackendEnv } from '../../env.js';
++import { takeFixedWindowSlot } from '../rate-limit/fixed-window-budget.js';
+ 
+ // A fixed-window budget of alert emails per named channel. `Mutation.reportSystemError` is public, so it has
+ // no user to key a limit on, and every call used to email the alert address: anyone could fill that inbox.
+-// The decision is the same pure fixed-window rule the AI-filter limiter uses
+-// (`evaluatePromptFilterRateLimit`, packages/domain: it only counts requests in a window, it is not about
+-// prompts); this store makes read-evaluate-write safe under concurrency exactly as
+-// `checkAndRecordPromptFilterRateLimit` does, with an optimistic compare-and-swap:
+-//   - no row yet: INSERT ... ON CONFLICT DO NOTHING (the loser of a first-insert race re-reads);
+-//   - row exists: UPDATE ... WHERE it still holds the count and window that were read, so of N parallel
+-//     calls that read the same count only one write lands per round, and the number allowed in a window
+-//     can never exceed the maximum.
+-// A lost round only means another call advanced the row; the loop re-reads and the decision says allowed or
+-// denied. Every lost round is someone else's recorded send, so no call loses more than `max` rounds, plus
+-// one for a window rollover and one for a lost first insert (the headroom below). Exhausting it, which is
+-// never expected, fails closed.
+-//
++// The compare-and-swap loop lives in `takeFixedWindowSlot` (Story 0.57: one limiter for alerts and per-IP budgets);
+ // `key` names the channel (e.g. 'reportSystemError'), so one channel's flood cannot spend another's budget.
+-const ROUNDS_BEYOND_MAX_SENDS = 2;
+ 
+ export const REPORT_SYSTEM_ERROR_ALERT_KEY = 'reportSystemError';
+ 
+@@ -40,44 +27,7 @@ export async function takeAlertEmailBudget(key: string, limits?: AlertEmailBudge
+   // (Story 0.i1a) passes its own: one send per cooldown window.
+   const maxSends = limits?.maxSends ?? env.systemErrorAlertMaxEmails;
+   const windowMinutes = limits?.windowMinutes ?? env.systemErrorAlertWindowMinutes;
+-  const maxAttempts = maxSends + ROUNDS_BEYOND_MAX_SENDS;
+-
+-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+-    const now = new Date();
+-    const [row] = await db.select().from(alertEmailRateLimits).where(eq(alertEmailRateLimits.key, key));
+-    const state = row ? { requestCount: row.sendCount, windowStartAt: row.windowStartAt.toISOString() } : null;
+-
+-    const decision = evaluatePromptFilterRateLimit(state, maxSends, windowMinutes, now);
+-    if (!decision.allowed) return false;
+-
+-    const nextWindowStartAt = new Date(decision.nextState.windowStartAt);
+-    if (!row) {
+-      const inserted = await db
+-        .insert(alertEmailRateLimits)
+-        .values({ key, sendCount: decision.nextState.requestCount, windowStartAt: nextWindowStartAt })
+-        .onConflictDoNothing()
+-        .returning({ key: alertEmailRateLimits.key });
+-      if (inserted.length > 0) return true;
+-      continue;
+-    }
+-
+-    const updated = await db
+-      .update(alertEmailRateLimits)
+-      .set({ sendCount: decision.nextState.requestCount, windowStartAt: nextWindowStartAt, updatedAt: now })
+-      .where(
+-        and(
+-          eq(alertEmailRateLimits.key, key),
+-          eq(alertEmailRateLimits.sendCount, row.sendCount),
+-          // `row.windowStartAt` went through a JS Date (millisecond precision); a value written by the
+-          // column's `defaultNow()` carries microseconds, so compare at millisecond precision.
+-          sql`date_trunc('milliseconds', ${alertEmailRateLimits.windowStartAt}) = ${row.windowStartAt.toISOString()}::timestamptz`
+-        )
+-      )
+-      .returning({ key: alertEmailRateLimits.key });
+-    if (updated.length > 0) return true;
+-  }
+-
+-  return false;
++  return takeFixedWindowSlot(key, { maxRequests: maxSends, windowMinutes });
+ }
+ 
+ /**
+diff --git a/apps/backend/src/lib/auth/context.test.ts b/apps/backend/src/lib/auth/context.test.ts
+index 26c7699..d6c4dd7 100644
+--- a/apps/backend/src/lib/auth/context.test.ts
++++ b/apps/backend/src/lib/auth/context.test.ts
+@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
+ import { GraphQLError } from 'graphql';
+ import { createContext, requireAuth, requireModerator, __deps } from './context.js';
+ 
++const NO_IP = { address: null, source: 'none' } as const;
++const PROXY_SECRET = 'test-proxy-secret-0123456789-abcdefghijklmnop'; // made up, 45 characters
++const GATEWAY_EVENT = { requestContext: { identity: { sourceIp: '198.51.100.7' } } };
++
+ test('Auth Context Layer', async (t) => {
+   let verifyMock: any = null;
+   let getOrCreateMock: any = null;
+@@ -24,7 +28,7 @@ test('Auth Context Layer', async (t) => {
+     await t2.test('returns user: null if no Authorization header', async () => {
+       const req = new Request('http://localhost');
+       const ctx = await createContext({ request: req });
+-      assert.deepEqual(ctx, { user: null });
++      assert.deepEqual(ctx, { user: null, clientIp: NO_IP });
+       // Not calling mock count directly, just relying on return values for now
+     });
+ 
+@@ -37,7 +41,7 @@ test('Auth Context Layer', async (t) => {
+       });
+       const ctx = await createContext({ request: req });
+       
+-      assert.deepEqual(ctx, { user: null });
++      assert.deepEqual(ctx, { user: null, clientIp: NO_IP });
+       assert.equal(called, true);
+     });
+ 
+@@ -56,23 +60,80 @@ test('Auth Context Layer', async (t) => {
+       });
+       const ctx = await createContext({ request: req });
+       
+-      assert.deepEqual(ctx, { user: { userId: 'test-user', role: 'user' } });
++      assert.deepEqual(ctx, { user: { userId: 'test-user', role: 'user' }, clientIp: NO_IP });
+       assert.equal(verifyCalled, true);
+       assert.deepEqual(getOrCreateCalledWith, payload);
+     });
+   });
+ 
++  await t.test('createContext client IP (Story 0.57)', async (t2) => {
++    const originalReporter = __deps.reportProxyTrustProblem;
++    const originalSecret = process.env.GRAPHQL_PROXY_SECRET;
++    let reported: string[] = [];
++    __deps.reportProxyTrustProblem = async (problem) => { reported.push(problem); };
++    t2.beforeEach(() => { reported = []; process.env.GRAPHQL_PROXY_SECRET = PROXY_SECRET; });
++    t2.after(() => {
++      __deps.reportProxyTrustProblem = originalReporter;
++      if (originalSecret === undefined) delete process.env.GRAPHQL_PROXY_SECRET; else process.env.GRAPHQL_PROXY_SECRET = originalSecret;
++    });
++
++    await t2.test('no forwarding header: the gateway IP, no report', async () => {
++      const ctx = await createContext({ request: new Request('http://localhost'), event: GATEWAY_EVENT });
++      assert.deepEqual(ctx.clientIp, { address: '198.51.100.7', source: 'gateway' });
++      assert.deepEqual(reported, []);
++    });
++
++    await t2.test('right secret: the forwarded IP (source proxy), no report', async () => {
++      const request = new Request('http://localhost', { headers: { 'x-festgrid-client-ip': '192.0.2.10', 'x-festgrid-proxy-secret': PROXY_SECRET } });
++      const ctx = await createContext({ request, event: GATEWAY_EVENT });
++      assert.deepEqual(ctx.clientIp, { address: '192.0.2.10', source: 'proxy' });
++      assert.deepEqual(reported, []);
++    });
++
++    await t2.test('AC 1: a forged IP header without the secret is ignored and reported', async () => {
++      const request = new Request('http://localhost', { headers: { 'x-festgrid-client-ip': '192.0.2.99' } });
++      const ctx = await createContext({ request, event: GATEWAY_EVENT });
++      assert.deepEqual(ctx.clientIp, { address: '198.51.100.7', source: 'gateway' });
++      assert.deepEqual(reported, ['secret_missing']);
++    });
++
++    await t2.test('AC 6: a wrong secret falls back to the gateway IP and raises the report once', async () => {
++      const request = new Request('http://localhost', { headers: { 'x-festgrid-client-ip': '192.0.2.99', 'x-festgrid-proxy-secret': 'x'.repeat(PROXY_SECRET.length) } });
++      const ctx = await createContext({ request, event: GATEWAY_EVENT });
++      assert.deepEqual(ctx.clientIp, { address: '198.51.100.7', source: 'gateway' });
++      assert.deepEqual(reported, ['secret_wrong']);
++    });
++
++    await t2.test('an API with no proxy secret treats a forwarding header as untrusted', async () => {
++      delete process.env.GRAPHQL_PROXY_SECRET;
++      const request = new Request('http://localhost', { headers: { 'x-festgrid-client-ip': '192.0.2.99', 'x-festgrid-proxy-secret': PROXY_SECRET } });
++      const ctx = await createContext({ request, event: GATEWAY_EVENT });
++      assert.equal(ctx.clientIp.source, 'gateway');
++      assert.deepEqual(reported, ['server_secret_unconfigured']);
++    });
++
++    await t2.test('every branch carries clientIp (bad token, good token)', async () => {
++      verifyMock = async () => null;
++      const bad = await createContext({ request: new Request('http://localhost', { headers: { authorization: 'Bearer bad' } }), event: GATEWAY_EVENT });
++      assert.deepEqual(bad.clientIp, { address: '198.51.100.7', source: 'gateway' });
++      verifyMock = async () => ({ sub: 'u' });
++      getOrCreateMock = async () => ({ id: 'u', role: 'user' });
++      const good = await createContext({ request: new Request('http://localhost', { headers: { authorization: 'Bearer good' } }), event: GATEWAY_EVENT });
++      assert.deepEqual(good.clientIp, { address: '198.51.100.7', source: 'gateway' });
++    });
++  });
++
+   await t.test('requireAuth', async (t2) => {
+     await t2.test('throws UNAUTHENTICATED if user is null', () => {
+       assert.throws(
+-        () => requireAuth({ user: null }),
++        () => requireAuth({ user: null, clientIp: NO_IP }),
+         (err: any) => err instanceof GraphQLError && err.extensions.code === 'UNAUTHENTICATED'
+       );
+     });
+ 
+     await t2.test('returns user if authenticated', () => {
+       const user = { userId: '1', role: 'user' as const };
+-      const result = requireAuth({ user });
++      const result = requireAuth({ user, clientIp: NO_IP });
+       assert.deepEqual(result, user);
+     });
+   });
+@@ -80,7 +141,7 @@ test('Auth Context Layer', async (t) => {
+   await t.test('requireModerator', async (t2) => {
+     await t2.test('throws UNAUTHENTICATED if user is null', () => {
+       assert.throws(
+-        () => requireModerator({ user: null }),
++        () => requireModerator({ user: null, clientIp: NO_IP }),
+         (err: any) => err instanceof GraphQLError && err.extensions.code === 'UNAUTHENTICATED'
+       );
+     });
+@@ -88,14 +149,14 @@ test('Auth Context Layer', async (t) => {
+     await t2.test('throws FORBIDDEN if user is not a moderator', () => {
+       const user = { userId: '1', role: 'user' as const };
+       assert.throws(
+-        () => requireModerator({ user }),
++        () => requireModerator({ user, clientIp: NO_IP }),
+         (err: any) => err instanceof GraphQLError && err.extensions.code === 'FORBIDDEN'
+       );
+     });
+ 
+     await t2.test('returns user if authenticated as moderator', () => {
+       const user = { userId: '1', role: 'moderator' as const };
+-      const result = requireModerator({ user });
++      const result = requireModerator({ user, clientIp: NO_IP });
+       assert.deepEqual(result, user);
+     });
+   });
+diff --git a/apps/backend/src/lib/auth/context.ts b/apps/backend/src/lib/auth/context.ts
+index ff19474..7f3fa29 100644
+--- a/apps/backend/src/lib/auth/context.ts
++++ b/apps/backend/src/lib/auth/context.ts
+@@ -1,11 +1,15 @@
+ import { GraphQLError } from 'graphql';
+ import { verifySupabaseJwt } from './verify-jwt.js';
+ import { getOrCreateUser } from './user-provisioning.js';
++import { loadBackendEnv } from '../../env.js';
++import { resolveClientIp, type ClientIp } from '../client-ip/resolve-client-ip.js';
++import { reportProxyTrustProblem } from '../client-ip/report-proxy-trust-problem.js';
+ 
+ // Exposed for testing to allow dependency injection
+ export const __deps = {
+   verifySupabaseJwt,
+   getOrCreateUser,
++  reportProxyTrustProblem,
+ };
+ 
+ export type AuthenticatedUser = {
+@@ -15,28 +19,40 @@ export type AuthenticatedUser = {
+ 
+ export type GraphQLContext = {
+   user: AuthenticatedUser | null;
++  /** The visitor IP, resolved once here (AD-7): trusted from the web proxy only with the right secret, else the API Gateway source IP. Resolvers never read the headers. */
++  clientIp: ClientIp;
+ };
+ 
+-export async function createContext({ request }: { request: Request }): Promise<GraphQLContext> {
++type LambdaEventLike = { requestContext?: { identity?: { sourceIp?: string } } };
++
++export async function createContext({ request, event }: { request: Request; event?: LambdaEventLike }): Promise<GraphQLContext> {
++  const { clientIp, trustProblem } = resolveClientIp({
++    headers: request.headers,
++    sourceIp: event?.requestContext?.identity?.sourceIp,
++    proxySecret: loadBackendEnv().graphqlProxySecret,
++  });
++  if (trustProblem) await __deps.reportProxyTrustProblem(trustProblem);
++
+   const header = request.headers.get('authorization');
+   const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
+ 
+   if (!token) {
+-    return { user: null };
++    return { user: null, clientIp };
+   }
+ 
+   const payload = await __deps.verifySupabaseJwt(token);
+   if (!payload) {
+-    return { user: null };
++    return { user: null, clientIp };
+   }
+ 
+   const user = await __deps.getOrCreateUser(payload);
+-  
++
+   return {
+     user: {
+       userId: user.id,
+       role: user.role,
+     },
++    clientIp,
+   };
+ }
+ 
+diff --git a/apps/backend/src/lib/client-ip/client-ip-hash.test.ts b/apps/backend/src/lib/client-ip/client-ip-hash.test.ts
+new file mode 100644
+index 0000000..239c10c
+--- /dev/null
++++ b/apps/backend/src/lib/client-ip/client-ip-hash.test.ts
+@@ -0,0 +1,47 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { deriveClientIpHash, getClientIpHmacSecret, ipHashInput, resetClientIpSecretLogForTests } from './client-ip-hash.js';
++
++const SECRET = 'made-up-ip-hmac-secret-0123456789-abcdefghij';
++
++test('ipHashInput: IPv4 as is, IPv6 by its /64 prefix, mapped IPv6 as IPv4, non-IP null', () => {
++  assert.equal(ipHashInput('192.0.2.1'), '192.0.2.1');
++  assert.equal(ipHashInput('::ffff:192.0.2.1'), '192.0.2.1');
++  assert.equal(ipHashInput('2001:db8:1:2:aaaa:bbbb:cccc:dddd'), '2001:0db8:0001:0002');
++  assert.equal(ipHashInput('nope'), null);
++});
++
++test('deriveClientIpHash: 22 base64url characters, keyed, /64 shared, no raw IP inside', () => {
++  const a = deriveClientIpHash(SECRET, '192.0.2.1');
++  assert.match(a ?? '', /^[A-Za-z0-9_-]{22}$/);
++  assert.notEqual(a, deriveClientIpHash(SECRET, '192.0.2.2'));
++  assert.notEqual(a, deriveClientIpHash(SECRET + 'x', '192.0.2.1'));
++  assert.equal(a, deriveClientIpHash(SECRET, '::ffff:192.0.2.1'));
++  assert.equal(deriveClientIpHash(SECRET, '2001:db8:1:2::1'), deriveClientIpHash(SECRET, '2001:db8:1:2:ffff::9'));
++  assert.notEqual(deriveClientIpHash(SECRET, '2001:db8:1:2::1'), deriveClientIpHash(SECRET, '2001:db8:1:3::1'));
++  assert.equal(deriveClientIpHash(SECRET, 'nope'), null);
++  assert.ok(!(a ?? '').includes('192'));
++});
++
++test('getClientIpHmacSecret fails closed on a missing or 31-character value and logs once without the value', () => {
++  const original = process.env.CLIENT_IP_HMAC_SECRET;
++  const lines: string[] = [];
++  const originalError = console.error;
++  console.error = (...args: unknown[]) => { lines.push(args.join(' ')); };
++  try {
++    resetClientIpSecretLogForTests();
++    delete process.env.CLIENT_IP_HMAC_SECRET;
++    assert.equal(getClientIpHmacSecret(), null);
++    process.env.CLIENT_IP_HMAC_SECRET = 'y'.repeat(31);
++    assert.equal(getClientIpHmacSecret(), null);
++    assert.equal(lines.length, 1);
++    assert.ok(lines[0].includes('client_ip_hmac_secret_missing'));
++    assert.ok(!lines[0].includes('yyyy'));
++    process.env.CLIENT_IP_HMAC_SECRET = SECRET;
++    assert.equal(getClientIpHmacSecret(), SECRET);
++  } finally {
++    console.error = originalError;
++    if (original === undefined) delete process.env.CLIENT_IP_HMAC_SECRET; else process.env.CLIENT_IP_HMAC_SECRET = original;
++    resetClientIpSecretLogForTests();
++  }
++});
+diff --git a/apps/backend/src/lib/client-ip/client-ip-hash.ts b/apps/backend/src/lib/client-ip/client-ip-hash.ts
+new file mode 100644
+index 0000000..efc7064
+--- /dev/null
++++ b/apps/backend/src/lib/client-ip/client-ip-hash.ts
+@@ -0,0 +1,45 @@
++import { createHmac } from 'node:crypto';
++import { loadBackendEnv } from '../../env.js';
++import { expandedIpv6Groups, normalizeIp } from './resolve-client-ip.js';
++
++/**
++ * The keyed hash behind a stored per-IP budget key (Story 0.57). A plain hash of an IPv4 address can be reversed by trying every address,
++ * so the hash is an HMAC with `CLIENT_IP_HMAC_SECRET` (CDK-generated, read by the API Lambda only). `crypto` is Node-only: not in `packages/domain`.
++ */
++
++export const MIN_CLIENT_IP_SECRET_LENGTH = 32;
++const HASH_BYTES = 16;
++const MESSAGE_VERSION = 'ip1';
++
++let secretMissingLogged = false;
++
++/** Test hook: lets a test see the once-per-process log again. */
++export function resetClientIpSecretLogForTests(): void {
++  secretMissingLogged = false;
++}
++
++/** The secret, or `null` when it is missing or shorter than 32 characters (fail closed). Logs `client_ip_hmac_secret_missing` once per process, never the value. */
++export function getClientIpHmacSecret(): string | null {
++  const secret = loadBackendEnv().clientIpHmacSecret;
++  if (secret !== undefined && secret.length >= MIN_CLIENT_IP_SECRET_LENGTH) return secret;
++  if (!secretMissingLogged) {
++    secretMissingLogged = true;
++    console.error(JSON.stringify({ event: 'client_ip_hmac_secret_missing' }));
++  }
++  return null;
++}
++
++/** What is hashed: the IPv4 address, or the first four groups (the /64 prefix) of an IPv6 address, so one visitor rotating addresses keeps one budget. `null` for a non-IP. */
++export function ipHashInput(address: string): string | null {
++  const normalized = normalizeIp(address);
++  if (!normalized) return null;
++  const groups = expandedIpv6Groups(normalized);
++  return groups ? groups.slice(0, 4).join(':') : normalized;
++}
++
++/** HMAC-SHA256 over `ip1\n<hash input>`, first 16 bytes, base64url without padding (22 characters). `null` for a non-IP. */
++export function deriveClientIpHash(secret: string, address: string): string | null {
++  const input = ipHashInput(address);
++  if (input === null) return null;
++  return createHmac('sha256', secret).update(`${MESSAGE_VERSION}\n${input}`).digest().subarray(0, HASH_BYTES).toString('base64url');
++}
+diff --git a/apps/backend/src/lib/client-ip/report-proxy-trust-problem.test.ts b/apps/backend/src/lib/client-ip/report-proxy-trust-problem.test.ts
+new file mode 100644
+index 0000000..87174c2
+--- /dev/null
++++ b/apps/backend/src/lib/client-ip/report-proxy-trust-problem.test.ts
+@@ -0,0 +1,104 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { eq, inArray } from 'drizzle-orm';
++import { alertEmailRateLimits } from '@festgrid/database';
++import { db } from '../../db/client.js';
++import { takeAlertEmailBudget, REPORT_SYSTEM_ERROR_ALERT_KEY } from '../alerts/alert-email-budget-store.js';
++import { PROXY_TRUST_ALERT_KEY, PROXY_TRUST_ALERT_LIMITS, reportProxyTrustProblem, resetProxyTrustReportForTests } from './report-proxy-trust-problem.js';
++
++// Real Postgres for the budget row; the mail call is injected. The proxy-trust row is the only row written and is deleted at the end
++// (row-count ratchet, Story 0.51). The `reportSystemError` row is never written.
++test('reportProxyTrustProblem (real Postgres for the budget)', async (t) => {
++  const originalError = console.error;
++  const lines: string[] = [];
++  const cleanKeys = async () => {
++    await db.delete(alertEmailRateLimits).where(inArray(alertEmailRateLimits.key, [PROXY_TRUST_ALERT_KEY]));
++  };
++  t.beforeEach(async () => {
++    await cleanKeys();
++    resetProxyTrustReportForTests();
++    lines.length = 0;
++    console.error = (...args: unknown[]) => { lines.push(args.join(' ')); };
++  });
++  t.afterEach(() => { console.error = originalError; });
++  t.after(async () => { console.error = originalError; await cleanKeys(); });
++
++  await t.test('logs one line per reason per process, with no secret and no IP, and sends one mail per hour', async () => {
++    const sent: string[] = [];
++    const madeUpSecret = 'made-up-proxy-secret-0123456789-abcdefghij';
++    const originalSecret = process.env.GRAPHQL_PROXY_SECRET;
++    process.env.GRAPHQL_PROXY_SECRET = madeUpSecret;
++    t.after(() => {
++      if (originalSecret === undefined) delete process.env.GRAPHQL_PROXY_SECRET; else process.env.GRAPHQL_PROXY_SECRET = originalSecret;
++    });
++    let at = 1_000_000;
++    const report = (async (source: string, message: string, context: string) => { sent.push(`${source}|${message}|${context}`); }) as never;
++    await reportProxyTrustProblem('secret_wrong', { now: () => at, report });
++    at += 61_000;
++    await reportProxyTrustProblem('secret_wrong', { now: () => at, report });
++    at += 61_000;
++    await reportProxyTrustProblem('secret_missing', { now: () => at, report });
++    assert.equal(lines.filter((l) => l.includes('proxy_trust_problem')).length, 2);
++    assert.equal(sent.length, 1, 'the one-mail-per-hour budget');
++    for (const output of [...lines, ...sent]) assert.ok(!/\d+\.\d+\.\d+\.\d+/.test(output), 'no IP in any output');
++    assert.ok(sent[0].includes('secret_wrong'));
++    for (const output of [...lines, ...sent]) assert.ok(!output.includes(madeUpSecret), 'no secret value in any output');
++  });
++
++  await t.test('the in-process throttle: a second call within a minute does not touch the budget', async () => {
++    let tries = 0;
++    const takeBudget = (async () => { tries += 1; return false; }) as never;
++    await reportProxyTrustProblem('secret_wrong', { now: () => 5_000, takeBudget });
++    await reportProxyTrustProblem('secret_wrong', { now: () => 5_000 + 59_000, takeBudget });
++    assert.equal(tries, 1);
++    await reportProxyTrustProblem('secret_wrong', { now: () => 5_000 + 61_000, takeBudget });
++    assert.equal(tries, 2);
++  });
++
++  await t.test('a database error and a mail error are swallowed', async () => {
++    await reportProxyTrustProblem('secret_wrong', { takeBudget: (async () => { throw new Error('db blip'); }) as never });
++    resetProxyTrustReportForTests();
++    await reportProxyTrustProblem('secret_wrong', { report: (async () => { throw new Error('mail blip'); }) as never });
++    assert.ok(lines.some((l) => l.includes('db blip')));
++    assert.ok(lines.some((l) => l.includes('mail blip')));
++  });
++
++  await t.test('unset SYSTEM_ERROR_ALERT_EMAIL: the default path logs that nothing was alerted, mails nothing and does not throw', async () => {
++    const original = process.env.SYSTEM_ERROR_ALERT_EMAIL;
++    delete process.env.SYSTEM_ERROR_ALERT_EMAIL;
++    try {
++      await assert.doesNotReject(reportProxyTrustProblem('secret_wrong'));
++    } finally {
++      if (original !== undefined) process.env.SYSTEM_ERROR_ALERT_EMAIL = original;
++    }
++    assert.ok(lines.some((l) => l.includes('SYSTEM_ERROR_ALERT_EMAIL not configured; error not alerted')), 'the reporter logs instead of mailing');
++    assert.ok(lines.every((l) => !/\d+\.\d+\.\d+\.\d+/.test(l)), 'no IP in the output');
++  });
++
++  const systemErrorRow = () => db.select().from(alertEmailRateLimits).where(eq(alertEmailRateLimits.key, REPORT_SYSTEM_ERROR_ALERT_KEY));
++
++  await t.test("its budget key is its own: a spent proxy-trust budget never changes reportSystemError's row", async () => {
++    assert.notEqual(PROXY_TRUST_ALERT_KEY, REPORT_SYSTEM_ERROR_ALERT_KEY);
++    const before = await systemErrorRow();
++    assert.equal(await takeAlertEmailBudget(PROXY_TRUST_ALERT_KEY, PROXY_TRUST_ALERT_LIMITS), true);
++    assert.equal(await takeAlertEmailBudget(PROXY_TRUST_ALERT_KEY, PROXY_TRUST_ALERT_LIMITS), false);
++    assert.deepEqual(await systemErrorRow(), before);
++  });
++
++  await t.test("and a spent reportSystemError budget never blocks the proxy-trust alert", async () => {
++    const before = await systemErrorRow();
++    const sent: string[] = [];
++    const report = (async (source: string) => { sent.push(source); }) as never;
++    try {
++      const spent = { key: REPORT_SYSTEM_ERROR_ALERT_KEY, sendCount: 1_000_000, windowStartAt: new Date(), updatedAt: new Date() };
++      await db.insert(alertEmailRateLimits).values(spent).onConflictDoUpdate({ target: alertEmailRateLimits.key, set: spent });
++      assert.equal(await takeAlertEmailBudget(REPORT_SYSTEM_ERROR_ALERT_KEY), false, 'reportSystemError is spent');
++      await reportProxyTrustProblem('secret_wrong', { report });
++      assert.deepEqual(sent, ['proxy-trust']);
++    } finally {
++      // Put the reportSystemError row back exactly as found (or remove the one this test created).
++      if (before.length === 0) await db.delete(alertEmailRateLimits).where(eq(alertEmailRateLimits.key, REPORT_SYSTEM_ERROR_ALERT_KEY));
++      else await db.update(alertEmailRateLimits).set(before[0]).where(eq(alertEmailRateLimits.key, REPORT_SYSTEM_ERROR_ALERT_KEY));
++    }
++  });
++});
+diff --git a/apps/backend/src/lib/client-ip/report-proxy-trust-problem.ts b/apps/backend/src/lib/client-ip/report-proxy-trust-problem.ts
+new file mode 100644
+index 0000000..88a16c3
+--- /dev/null
++++ b/apps/backend/src/lib/client-ip/report-proxy-trust-problem.ts
+@@ -0,0 +1,53 @@
++import { takeAlertEmailBudget } from '../alerts/alert-email-budget-store.js';
++import { reportErrorSilently } from '../notifications/send-event-notifications.js';
++import type { ProxyTrustProblem } from './resolve-client-ip.js';
++
++/**
++ * The log and the alert for a request that claims to come from the web proxy but fails the check (Story 0.57, AC 5). The log is one
++ * `console.error` JSON line (CloudWatch); the alert is `reportErrorSilently` (the system alert path, not the moderator path), gated by its
++ * own budget key so it never spends `reportSystemError`'s. Neither contains a secret or an IP. Never throws.
++ */
++export const PROXY_TRUST_ALERT_KEY = 'proxy-trust-problem';
++export const PROXY_TRUST_ALERT_LIMITS = { maxSends: 1, windowMinutes: 60 } as const;
++const BUDGET_TRY_INTERVAL_MS = 60_000;
++
++const loggedReasons = new Set<ProxyTrustProblem>();
++let lastBudgetTryAt: number | null = null;
++
++/** Test hook: forgets the once-per-process log and the in-process throttle. */
++export function resetProxyTrustReportForTests(): void {
++  loggedReasons.clear();
++  lastBudgetTryAt = null;
++}
++
++export interface ProxyTrustReportDeps {
++  now?: () => number;
++  takeBudget?: typeof takeAlertEmailBudget;
++  report?: typeof reportErrorSilently;
++}
++
++export async function reportProxyTrustProblem(problem: ProxyTrustProblem, deps: ProxyTrustReportDeps = {}): Promise<void> {
++  const now = deps.now ?? Date.now;
++  const takeBudget = deps.takeBudget ?? takeAlertEmailBudget;
++  const report = deps.report ?? reportErrorSilently;
++  try {
++    if (!loggedReasons.has(problem)) {
++      loggedReasons.add(problem);
++      console.error(JSON.stringify({ event: 'proxy_trust_problem', reason: problem }));
++    }
++
++    // A warm Lambda tries the budget at most once a minute: each failed visitor call must not cost a database round trip.
++    const at = now();
++    if (lastBudgetTryAt !== null && at - lastBudgetTryAt < BUDGET_TRY_INTERVAL_MS) return;
++    lastBudgetTryAt = at;
++
++    if (!(await takeBudget(PROXY_TRUST_ALERT_KEY, PROXY_TRUST_ALERT_LIMITS))) return;
++    await report(
++      'proxy-trust',
++      `A request claimed to come from the web proxy but failed the check (${problem}). The visitor IP falls back to the API Gateway source IP, so all browser visitors share the proxy's IP bucket until this is fixed (or the header was forged).`,
++      `reason=${problem}`
++    );
++  } catch (error) {
++    console.error('[proxy-trust] failed to report a proxy trust problem:', error instanceof Error ? error.message : 'unknown error');
++  }
++}
+diff --git a/apps/backend/src/lib/client-ip/resolve-client-ip.test.ts b/apps/backend/src/lib/client-ip/resolve-client-ip.test.ts
+new file mode 100644
+index 0000000..b54d46e
+--- /dev/null
++++ b/apps/backend/src/lib/client-ip/resolve-client-ip.test.ts
+@@ -0,0 +1,73 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { CLIENT_IP_HEADER, PROXY_SECRET_HEADER, normalizeIp, resolveClientIp } from './resolve-client-ip.js';
++
++const SECRET = 'made-up-proxy-secret-0123456789-abcdefghij'; // made up, 42 characters
++const GATEWAY = '198.51.100.7';
++const headers = (h: Record<string, string>) => new Headers(h);
++const gatewayIp = { address: GATEWAY, source: 'gateway' };
++
++test('the header names are pinned (the web helper mirrors them)', () => {
++  assert.equal(CLIENT_IP_HEADER, 'x-festgrid-client-ip');
++  assert.equal(PROXY_SECRET_HEADER, 'x-festgrid-proxy-secret');
++});
++
++test('resolveClientIp decision table', async (t) => {
++  await t.test('1. no header: the gateway IP, no problem', () => {
++    assert.deepEqual(resolveClientIp({ headers: headers({}), sourceIp: GATEWAY, proxySecret: SECRET }), { clientIp: gatewayIp, trustProblem: null });
++  });
++  await t.test('1. no header and no source IP: none', () => {
++    assert.deepEqual(resolveClientIp({ headers: headers({}), sourceIp: undefined, proxySecret: undefined }).clientIp, { address: null, source: 'none' });
++    assert.deepEqual(resolveClientIp({ headers: headers({}), sourceIp: 'not-an-ip', proxySecret: undefined }).clientIp, { address: null, source: 'none' });
++  });
++  await t.test('2. a header and an unset or short server secret: server_secret_unconfigured', () => {
++    const h = headers({ [CLIENT_IP_HEADER]: '192.0.2.1', [PROXY_SECRET_HEADER]: SECRET });
++    for (const proxySecret of [undefined, '', 'short', 'x'.repeat(31)]) {
++      assert.deepEqual(resolveClientIp({ headers: h, sourceIp: GATEWAY, proxySecret }), { clientIp: gatewayIp, trustProblem: 'server_secret_unconfigured' });
++    }
++  });
++  await t.test('3. secret header absent or empty: secret_missing (AC 1: a forged header alone is ignored)', () => {
++    assert.deepEqual(resolveClientIp({ headers: headers({ [CLIENT_IP_HEADER]: '192.0.2.1' }), sourceIp: GATEWAY, proxySecret: SECRET }), { clientIp: gatewayIp, trustProblem: 'secret_missing' });
++    assert.deepEqual(resolveClientIp({ headers: headers({ [CLIENT_IP_HEADER]: '192.0.2.1', [PROXY_SECRET_HEADER]: '' }), sourceIp: GATEWAY, proxySecret: SECRET }).trustProblem, 'secret_missing');
++  });
++  await t.test('4. wrong secret, equal and unequal length: secret_wrong', () => {
++    for (const wrong of ['y'.repeat(SECRET.length), 'short', SECRET + 'x']) {
++      const r = resolveClientIp({ headers: headers({ [CLIENT_IP_HEADER]: '192.0.2.1', [PROXY_SECRET_HEADER]: wrong }), sourceIp: GATEWAY, proxySecret: SECRET });
++      assert.deepEqual(r, { clientIp: gatewayIp, trustProblem: 'secret_wrong' });
++    }
++  });
++  await t.test('5. right secret and a valid IP: the forwarded IP', () => {
++    const cases: Array<[string, string]> = [
++      ['192.0.2.1', '192.0.2.1'],
++      ['2001:DB8::1', '2001:0db8:0000:0000:0000:0000:0000:0001'],
++      ['::ffff:192.0.2.5', '192.0.2.5'],
++      ['  192.0.2.9  ', '192.0.2.9'],
++    ];
++    for (const [given, expected] of cases) {
++      const r = resolveClientIp({ headers: headers({ [CLIENT_IP_HEADER]: given, [PROXY_SECRET_HEADER]: SECRET }), sourceIp: GATEWAY, proxySecret: SECRET });
++      assert.deepEqual(r, { clientIp: { address: expected, source: 'proxy' }, trustProblem: null });
++    }
++  });
++  await t.test('6. right secret and an absent, empty, invalid or over-long IP: forwarded_ip_invalid, gateway fallback', () => {
++    const values: Array<Record<string, string>> = [
++      { [PROXY_SECRET_HEADER]: SECRET },
++      { [CLIENT_IP_HEADER]: '', [PROXY_SECRET_HEADER]: SECRET },
++      { [CLIENT_IP_HEADER]: 'not an ip', [PROXY_SECRET_HEADER]: SECRET },
++      { [CLIENT_IP_HEADER]: '1'.repeat(60), [PROXY_SECRET_HEADER]: SECRET },
++    ];
++    for (const h of values) {
++      assert.deepEqual(resolveClientIp({ headers: headers(h), sourceIp: GATEWAY, proxySecret: SECRET }), { clientIp: gatewayIp, trustProblem: 'forwarded_ip_invalid' });
++    }
++  });
++});
++
++test('normalizeIp', () => {
++  assert.equal(normalizeIp(null), null);
++  assert.equal(normalizeIp(undefined), null);
++  assert.equal(normalizeIp('fe80::1%eth0'), null);
++  assert.equal(normalizeIp('2001:db8::'), '2001:0db8:0000:0000:0000:0000:0000:0000');
++  assert.equal(normalizeIp('::1'), '0000:0000:0000:0000:0000:0000:0000:0001');
++  assert.equal(normalizeIp('::ffff:c000:0205'), '192.0.2.5');
++  assert.equal(normalizeIp('2001:db8:0:0:0:0:192.0.2.1'), '2001:0db8:0000:0000:0000:0000:c000:0201');
++  assert.equal(normalizeIp('256.1.1.1'), null);
++});
+diff --git a/apps/backend/src/lib/client-ip/resolve-client-ip.ts b/apps/backend/src/lib/client-ip/resolve-client-ip.ts
+new file mode 100644
+index 0000000..858209c
+--- /dev/null
++++ b/apps/backend/src/lib/client-ip/resolve-client-ip.ts
+@@ -0,0 +1,104 @@
++import { isIP } from 'node:net';
++import { timingSafeEqual } from 'node:crypto';
++
++/**
++ * The visitor IP of a request, resolved once in `createContext` (Story 0.57, AD-7). The web proxy forwards the IP it saw plus a shared
++ * secret; the API trusts the forwarded IP only when the secret matches, otherwise it uses the API Gateway source IP. Pure: no I/O.
++ */
++
++export const CLIENT_IP_HEADER = 'x-festgrid-client-ip';
++export const PROXY_SECRET_HEADER = 'x-festgrid-proxy-secret';
++/** The shortest proxy secret accepted; the CDK-generated value has 48 characters. */
++export const MIN_PROXY_SECRET_LENGTH = 32;
++const MAX_IP_TEXT_LENGTH = 45;
++
++export type ClientIpSource = 'proxy' | 'gateway' | 'none';
++export type ClientIp = { address: string | null; source: ClientIpSource };
++export type ProxyTrustProblem =
++  | 'server_secret_unconfigured' // the API has no (or a short) proxy secret but the request claims to come from the proxy
++  | 'secret_missing' // x-festgrid-client-ip present, x-festgrid-proxy-secret absent or empty
++  | 'secret_wrong' // the secret differs
++  | 'forwarded_ip_invalid'; // the secret matched but the IP header is absent or not an IP address
++
++export type ResolvedClientIp = { clientIp: ClientIp; trustProblem: ProxyTrustProblem | null };
++
++function expandIpv6(address: string): string[] | null {
++  let text = address;
++  const lastColon = text.lastIndexOf(':');
++  const tail = text.slice(lastColon + 1);
++  if (tail.includes('.')) {
++    const parts = tail.split('.').map(Number);
++    if (parts.length !== 4 || parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) return null;
++    const high = ((parts[0] << 8) | parts[1]).toString(16);
++    const low = ((parts[2] << 8) | parts[3]).toString(16);
++    text = `${text.slice(0, lastColon + 1)}${high}:${low}`;
++  }
++  const halves = text.split('::');
++  if (halves.length > 2) return null;
++  const head = halves[0] === '' ? [] : halves[0].split(':');
++  const rest = halves.length === 2 ? (halves[1] === '' ? [] : halves[1].split(':')) : [];
++  let groups: string[];
++  if (halves.length === 2) {
++    const missing = 8 - head.length - rest.length;
++    if (missing < 1) return null;
++    groups = [...head, ...Array<string>(missing).fill('0'), ...rest];
++  } else {
++    groups = head;
++  }
++  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-fA-F]{1,4}$/.test(g))) return null;
++  return groups.map((g) => g.toLowerCase().padStart(4, '0'));
++}
++
++/** An IPv6 address as eight 4-digit lower-case groups, or `null` when it is not one. */
++export function expandedIpv6Groups(address: string): string[] | null {
++  return isIP(address) === 6 ? expandIpv6(address) : null;
++}
++
++/**
++ * Canonical text of an IP address, or `null` when the value is not an IP: trimmed, at most 45 characters, no zone id, an IPv4-mapped IPv6
++ * becomes its IPv4 form, other IPv6 is lower-cased and fully expanded.
++ */
++export function normalizeIp(value: string | null | undefined): string | null {
++  if (typeof value !== 'string') return null;
++  const text = value.trim();
++  if (text.length === 0 || text.length > MAX_IP_TEXT_LENGTH || text.includes('%')) return null;
++  const family = isIP(text);
++  if (family === 4) return text;
++  if (family !== 6) return null;
++  const groups = expandIpv6(text);
++  if (!groups) return null;
++  if (groups.slice(0, 5).every((g) => g === '0000') && groups[5] === 'ffff') {
++    const high = parseInt(groups[6], 16);
++    const low = parseInt(groups[7], 16);
++    return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
++  }
++  return groups.join(':');
++}
++
++function secretsEqual(given: string, expected: string): boolean {
++  const a = Buffer.from(given);
++  const b = Buffer.from(expected);
++  return a.length === b.length && timingSafeEqual(a, b);
++}
++
++export function resolveClientIp(input: {
++  headers: Headers;
++  sourceIp: string | null | undefined;
++  proxySecret: string | undefined;
++}): ResolvedClientIp {
++  const gatewayAddress = normalizeIp(input.sourceIp);
++  const gateway: ClientIp = { address: gatewayAddress, source: gatewayAddress ? 'gateway' : 'none' };
++  const forwardedIp = input.headers.get(CLIENT_IP_HEADER);
++  const givenSecret = input.headers.get(PROXY_SECRET_HEADER);
++
++  if (forwardedIp === null && givenSecret === null) return { clientIp: gateway, trustProblem: null };
++  const fallback = (trustProblem: ProxyTrustProblem): ResolvedClientIp => ({ clientIp: gateway, trustProblem });
++
++  if (input.proxySecret === undefined || input.proxySecret.length < MIN_PROXY_SECRET_LENGTH) return fallback('server_secret_unconfigured');
++  if (givenSecret === null || givenSecret === '') return fallback('secret_missing');
++  if (!secretsEqual(givenSecret, input.proxySecret)) return fallback('secret_wrong');
++
++  const address = normalizeIp(forwardedIp);
++  if (!address) return fallback('forwarded_ip_invalid');
++  return { clientIp: { address, source: 'proxy' }, trustProblem: null };
++}
+diff --git a/apps/backend/src/lib/job-engine/run-job-engine-sweep.test.ts b/apps/backend/src/lib/job-engine/run-job-engine-sweep.test.ts
+index cf4aef1..91cc2ce 100644
+--- a/apps/backend/src/lib/job-engine/run-job-engine-sweep.test.ts
++++ b/apps/backend/src/lib/job-engine/run-job-engine-sweep.test.ts
+@@ -1,6 +1,6 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { runJobEngineSweep, type JobEngineSweepSteps } from './run-job-engine-sweep.js';
++import { retainManualExtractionAndPruneIpBudgets, runJobEngineSweep, type JobEngineSweepSteps } from './run-job-engine-sweep.js';
+ 
+ // Story 10.1a Task 4 + Story 10.3 Task 6 -- the 5-minute sweep runs every step in order, each in its own try/catch.
+ 
+@@ -41,3 +41,19 @@ test('any one step failing does not skip the others and the sweep does not throw
+     assert.deepEqual(calls, ORDER, `${failing} failing`);
+   }
+ });
++
++// Story 0.57 (AC 3): the retention step also prunes IP budget rows; one failing never skips the other.
++test('the retention step runs the manual-extraction retention and the IP prune', async () => {
++  const calls: string[] = [];
++  await retainManualExtractionAndPruneIpBudgets({ retain: async () => { calls.push('retain'); }, pruneIp: async () => { calls.push('pruneIp'); } });
++  assert.deepEqual(calls, ['retain', 'pruneIp']);
++});
++
++test('a failing retention still prunes, and its failure still reaches the sweep', async () => {
++  const calls: string[] = [];
++  await assert.rejects(
++    retainManualExtractionAndPruneIpBudgets({ retain: async () => { calls.push('retain'); throw new Error('blip'); }, pruneIp: async () => { calls.push('pruneIp'); } }),
++    /blip/
++  );
++  assert.deepEqual(calls, ['retain', 'pruneIp']);
++});
+diff --git a/apps/backend/src/lib/job-engine/run-job-engine-sweep.ts b/apps/backend/src/lib/job-engine/run-job-engine-sweep.ts
+index e549750..d8bbe8a 100644
+--- a/apps/backend/src/lib/job-engine/run-job-engine-sweep.ts
++++ b/apps/backend/src/lib/job-engine/run-job-engine-sweep.ts
+@@ -1,4 +1,5 @@
+ import { sweepStaleManualExtractionRetention } from '../extraction/sweep-stale-manual-extraction-jobs.js';
++import { pruneIpRateLimitRows } from '../rate-limit/prune-ip-budget.js';
+ import { announceEndedJobs } from './announce-ended-jobs.js';
+ import { collectLateVendorResults } from './late-results.js';
+ import { sweepExpiredEngineJobs } from './sweep-expired-jobs.js';
+@@ -31,6 +32,20 @@ export interface JobEngineSweepSteps {
+   announceEnded: () => Promise<number>;
+ }
+ 
++/** Story 0.57 (AC 3): the retention step also prunes old `ip-limit:` rows. One failing never skips the other; a failure of the first is rethrown so the sweep's catch reports it. */
++export async function retainManualExtractionAndPruneIpBudgets(
++  parts: { retain: () => Promise<void>; pruneIp: () => Promise<void> } = {
++    retain: () => sweepStaleManualExtractionRetention(),
++    pruneIp: () => pruneIpRateLimitRows(),
++  }
++): Promise<void> {
++  try {
++    await parts.retain();
++  } finally {
++    await parts.pruneIp(); // best effort, never throws
++  }
++}
++
+ const defaultSteps: JobEngineSweepSteps = {
+   expireJobs: () => sweepExpiredEngineJobs(),
+   expireQueuedJobs: () => expireQueuedJobsWaitedTooLong(),
+@@ -39,7 +54,7 @@ const defaultSteps: JobEngineSweepSteps = {
+   promoteQueuedJobs: () => promoteOwnersWithQueuedJobs(),
+   reinvokeStranded: () => reinvokeStrandedAdmittedJobs(),
+   collectLateResults: () => collectLateVendorResults(),
+-  retention: () => sweepStaleManualExtractionRetention(),
++  retention: () => retainManualExtractionAndPruneIpBudgets(),
+   announceEnded: () => announceEndedJobs(),
+ };
+ 
+diff --git a/apps/backend/src/lib/rate-limit/fixed-window-budget.ts b/apps/backend/src/lib/rate-limit/fixed-window-budget.ts
+new file mode 100644
+index 0000000..9a0811f
+--- /dev/null
++++ b/apps/backend/src/lib/rate-limit/fixed-window-budget.ts
+@@ -0,0 +1,65 @@
++import { and, eq, sql } from 'drizzle-orm';
++import { alertEmailRateLimits } from '@festgrid/database';
++import { evaluatePromptFilterRateLimit } from '@festgrid/domain/ai-event-filters';
++import { db } from '../../db/client.js';
++
++// The one keyed fixed-window limiter (Story 0.57), moved out of `takeAlertEmailBudget` unchanged in behaviour. The decision is the same
++// pure fixed-window rule the AI-filter limiter uses (`evaluatePromptFilterRateLimit`, packages/domain); this store makes
++// read-evaluate-write safe under concurrency with an optimistic compare-and-swap:
++//   - no row yet: INSERT ... ON CONFLICT DO NOTHING (the loser of a first-insert race re-reads);
++//   - row exists: UPDATE ... WHERE it still holds the count and window that were read, so of N parallel calls that read the same count
++//     only one write lands per round, and the number allowed in a window can never exceed the maximum.
++// A lost round only means another call advanced the row; the loop re-reads and the decision says allowed or denied. Every lost round is
++// someone else's recorded slot, so no call loses more than `maxRequests` rounds, plus one for a window rollover and one for a lost first
++// insert (the headroom below). Exhausting it, which is never expected, fails closed.
++//
++// `key` names the budget (a channel such as 'reportSystemError', or `ip-limit:<operation>:<hash>`), so one budget's flood cannot spend another's.
++export const ROUNDS_BEYOND_MAX_SENDS = 2;
++
++export interface FixedWindowLimits {
++  maxRequests: number;
++  windowMinutes: number;
++}
++
++/** Returns true iff this call may proceed (and has already been counted). A database error propagates; the caller decides. */
++export async function takeFixedWindowSlot(key: string, limits: FixedWindowLimits, clock: () => Date = () => new Date()): Promise<boolean> {
++  const { maxRequests, windowMinutes } = limits;
++  const maxAttempts = maxRequests + ROUNDS_BEYOND_MAX_SENDS;
++
++  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
++    const now = clock();
++    const [row] = await db.select().from(alertEmailRateLimits).where(eq(alertEmailRateLimits.key, key));
++    const state = row ? { requestCount: row.sendCount, windowStartAt: row.windowStartAt.toISOString() } : null;
++
++    const decision = evaluatePromptFilterRateLimit(state, maxRequests, windowMinutes, now);
++    if (!decision.allowed) return false;
++
++    const nextWindowStartAt = new Date(decision.nextState.windowStartAt);
++    if (!row) {
++      const inserted = await db
++        .insert(alertEmailRateLimits)
++        .values({ key, sendCount: decision.nextState.requestCount, windowStartAt: nextWindowStartAt })
++        .onConflictDoNothing()
++        .returning({ key: alertEmailRateLimits.key });
++      if (inserted.length > 0) return true;
++      continue;
++    }
++
++    const updated = await db
++      .update(alertEmailRateLimits)
++      .set({ sendCount: decision.nextState.requestCount, windowStartAt: nextWindowStartAt, updatedAt: now })
++      .where(
++        and(
++          eq(alertEmailRateLimits.key, key),
++          eq(alertEmailRateLimits.sendCount, row.sendCount),
++          // `row.windowStartAt` went through a JS Date (millisecond precision); a value written by the
++          // column's `defaultNow()` carries microseconds, so compare at millisecond precision.
++          sql`date_trunc('milliseconds', ${alertEmailRateLimits.windowStartAt}) = ${row.windowStartAt.toISOString()}::timestamptz`
++        )
++      )
++      .returning({ key: alertEmailRateLimits.key });
++    if (updated.length > 0) return true;
++  }
++
++  return false;
++}
+diff --git a/apps/backend/src/lib/rate-limit/ip-budget.test.ts b/apps/backend/src/lib/rate-limit/ip-budget.test.ts
+new file mode 100644
+index 0000000..20aecd4
+--- /dev/null
++++ b/apps/backend/src/lib/rate-limit/ip-budget.test.ts
+@@ -0,0 +1,170 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { eq, like, inArray } from 'drizzle-orm';
++import { alertEmailRateLimits } from '@festgrid/database';
++import { db } from '../../db/client.js';
++import { takeAlertEmailBudget, REPORT_SYSTEM_ERROR_ALERT_KEY, MODERATOR_NOTIFY_KEY_PREFIX } from '../alerts/alert-email-budget-store.js';
++import { resetClientIpSecretLogForTests } from '../client-ip/client-ip-hash.js';
++import { takeFixedWindowSlot } from './fixed-window-budget.js';
++import { IP_LIMIT_KEY_PREFIX, takeIpBudget } from './ip-budget.js';
++import { pruneIpRateLimitRows } from './prune-ip-budget.js';
++
++// Story 0.57: the limiter and the IP budget against real Postgres, made-up documentation addresses and a made-up secret. Every row this run
++// writes carries an operation unique to the run and is deleted at the end (row-count ratchet, Story 0.51).
++const SECRET = 'made-up-ip-hmac-secret-0123456789-abcdefghij';
++const ip = (address: string | null) => ({ address, source: address ? ('proxy' as const) : ('none' as const) });
++
++test('takeIpBudget and takeFixedWindowSlot (real Postgres)', async (t) => {
++  const run = `t${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
++  const operation = `op-${run}`;
++  const originalSecret = process.env.CLIENT_IP_HMAC_SECRET;
++  const originalError = console.error;
++  const logged: string[] = [];
++  const createdKeys: string[] = [];
++  const limits = { maxRequests: 3, windowMinutes: 60 };
++
++  t.beforeEach(() => {
++    process.env.CLIENT_IP_HMAC_SECRET = SECRET;
++    resetClientIpSecretLogForTests();
++    logged.length = 0;
++    console.error = (...args: unknown[]) => { logged.push(args.join(' ')); };
++  });
++  const extraOps: string[] = [];
++  t.afterEach(async () => {
++    console.error = originalError;
++    // Rows of a case are removed here, so a failed assertion cannot leak them into the row-count ratchet.
++    for (const op of extraOps.splice(0)) await db.delete(alertEmailRateLimits).where(like(alertEmailRateLimits.key, `${IP_LIMIT_KEY_PREFIX}${op}%`));
++  });
++  t.after(async () => {
++    console.error = originalError;
++    if (originalSecret === undefined) delete process.env.CLIENT_IP_HMAC_SECRET; else process.env.CLIENT_IP_HMAC_SECRET = originalSecret;
++    await db.delete(alertEmailRateLimits).where(like(alertEmailRateLimits.key, `${IP_LIMIT_KEY_PREFIX}${operation}%`));
++    if (createdKeys.length > 0) await db.delete(alertEmailRateLimits).where(inArray(alertEmailRateLimits.key, createdKeys));
++  });
++
++  const rowsOf = () => db.select().from(alertEmailRateLimits).where(like(alertEmailRateLimits.key, `${IP_LIMIT_KEY_PREFIX}${operation}%`));
++
++  await t.test('AC 6: concurrent calls from one IP never exceed the maximum', async () => {
++    const results = await Promise.all(Array.from({ length: 8 }, () => takeIpBudget({ operation, clientIp: ip('192.0.2.1'), limits })));
++    assert.equal(results.filter((r) => r.allowed).length, 3);
++  });
++
++  await t.test('AC 6: two IPs have separate budgets', async () => {
++    const other = `${operation}-b`;
++    extraOps.push(other);
++    for (let i = 0; i < 3; i += 1) assert.equal((await takeIpBudget({ operation: other, clientIp: ip('192.0.2.2'), limits })).allowed, true);
++    assert.equal((await takeIpBudget({ operation: other, clientIp: ip('192.0.2.2'), limits })).allowed, false);
++    assert.equal((await takeIpBudget({ operation: other, clientIp: ip('192.0.2.3'), limits })).allowed, true);
++  });
++
++  await t.test('the stored key holds no raw IP', async () => {
++    const op = `${operation}-c`;
++    extraOps.push(op);
++    await takeIpBudget({ operation: op, clientIp: ip('2001:db8:1:2::77'), limits });
++    const rows = await db.select().from(alertEmailRateLimits).where(like(alertEmailRateLimits.key, `${IP_LIMIT_KEY_PREFIX}${op}%`));
++    assert.equal(rows.length, 1);
++    assert.match(rows[0].key, new RegExp(`^ip-limit:${op}:[A-Za-z0-9_-]{22}$`));
++    assert.ok(!rows[0].key.includes('2001') && !rows[0].key.includes('db8'));
++  });
++
++  await t.test('one IPv6 /64 and the IPv4-mapped form share budgets; other /64s do not', async () => {
++    const op = `${operation}-d`;
++    extraOps.push(op);
++    const one = { maxRequests: 1, windowMinutes: 60 };
++    assert.equal((await takeIpBudget({ operation: op, clientIp: ip('2001:db8:1:2::1'), limits: one })).allowed, true);
++    assert.equal((await takeIpBudget({ operation: op, clientIp: ip('2001:db8:1:2:ffff::9'), limits: one })).allowed, false);
++    assert.equal((await takeIpBudget({ operation: op, clientIp: ip('2001:db8:1:3::1'), limits: one })).allowed, true);
++    assert.equal((await takeIpBudget({ operation: op, clientIp: ip('192.0.2.50'), limits: one })).allowed, true);
++    assert.equal((await takeIpBudget({ operation: op, clientIp: ip('::ffff:192.0.2.50'), limits: one })).allowed, false);
++  });
++
++  await t.test('a null address uses the shared unknown bucket', async () => {
++    const op = `${operation}-e`;
++    extraOps.push(op);
++    const one = { maxRequests: 1, windowMinutes: 60 };
++    assert.equal((await takeIpBudget({ operation: op, clientIp: ip(null), limits: one })).allowed, true);
++    assert.equal((await takeIpBudget({ operation: op, clientIp: ip(null), limits: one })).allowed, false);
++    const rows = await db.select().from(alertEmailRateLimits).where(like(alertEmailRateLimits.key, `${IP_LIMIT_KEY_PREFIX}${op}%`));
++    assert.equal(rows[0].key, `ip-limit:${op}:unknown`);
++  });
++
++  await t.test('the window rolls over after windowMinutes (fixed clock)', async () => {
++    const key = `${IP_LIMIT_KEY_PREFIX}${operation}-f:fixed`;
++    createdKeys.push(key);
++    const start = new Date('2030-01-01T00:00:00.000Z');
++    const one = { maxRequests: 1, windowMinutes: 10 };
++    assert.equal(await takeFixedWindowSlot(key, one, () => start), true);
++    assert.equal(await takeFixedWindowSlot(key, one, () => new Date(start.getTime() + 9 * 60_000)), false);
++    assert.equal(await takeFixedWindowSlot(key, one, () => new Date(start.getTime() + 11 * 60_000)), true);
++  });
++
++  await t.test('a missing and a 31-character CLIENT_IP_HMAC_SECRET fail closed with one log line', async () => {
++    delete process.env.CLIENT_IP_HMAC_SECRET;
++    assert.deepEqual(await takeIpBudget({ operation, clientIp: ip('192.0.2.9'), limits }), { allowed: false });
++    process.env.CLIENT_IP_HMAC_SECRET = 'z'.repeat(31);
++    assert.deepEqual(await takeIpBudget({ operation, clientIp: ip('192.0.2.9'), limits }), { allowed: false });
++    assert.equal(logged.filter((l) => l.includes('client_ip_hmac_secret_missing')).length, 1);
++    assert.ok(logged.every((l) => !l.includes('zzzz') && !l.includes('192.0.2.9')));
++  });
++
++  await t.test('invalid operation and out-of-range limits throw', async () => {
++    const bad = [
++      { operation: 'Bad_Op', limits },
++      { operation: '', limits },
++      { operation: 'a'.repeat(41), limits },
++      { operation, limits: { maxRequests: 0, windowMinutes: 5 } },
++      { operation, limits: { maxRequests: 10_001, windowMinutes: 5 } },
++      { operation, limits: { maxRequests: 1.5, windowMinutes: 5 } },
++      { operation, limits: { maxRequests: 1, windowMinutes: 0 } },
++      { operation, limits: { maxRequests: 1, windowMinutes: 1_441 } },
++    ];
++    for (const input of bad) await assert.rejects(takeIpBudget({ ...input, clientIp: ip('192.0.2.1') }));
++  });
++
++  await t.test('AC 4: takeAlertEmailBudget with no limits still allows exactly the env default and is untouched by IP budgets', async () => {
++    const original = await db.select().from(alertEmailRateLimits).where(eq(alertEmailRateLimits.key, REPORT_SYSTEM_ERROR_ALERT_KEY));
++    const key = `${MODERATOR_NOTIFY_KEY_PREFIX}t57-${run}`;
++    createdKeys.push(key);
++    // No limits argument reads the env defaults (10 per 10 minutes unless overridden); proven on a private key.
++    const results: boolean[] = [];
++    for (let i = 0; i < 12; i += 1) results.push(await takeAlertEmailBudget(key));
++    const max = Number(process.env.SYSTEM_ERROR_ALERT_MAX_EMAILS ?? 10);
++    assert.equal(results.filter(Boolean).length, max);
++    const after = await db.select().from(alertEmailRateLimits).where(eq(alertEmailRateLimits.key, REPORT_SYSTEM_ERROR_ALERT_KEY));
++    assert.deepEqual(after, original, 'the reportSystemError row is not touched');
++  });
++
++  await t.test('an error thrown while taking a slot propagates', async () => {
++    await assert.rejects(takeFixedWindowSlot('k', { maxRequests: 1, windowMinutes: 1 }, () => { throw new Error('clock blip'); }), /clock blip/);
++  });
++
++  await t.test('AC 3: prune swallows a database error, logs the message only and does not throw', async () => {
++    const originalDelete = db.delete;
++    (db as { delete: unknown }).delete = () => { throw new Error('db blip with 192.0.2.77'); };
++    try {
++      await assert.doesNotReject(pruneIpRateLimitRows());
++    } finally {
++      (db as { delete: unknown }).delete = originalDelete;
++    }
++    assert.ok(logged.some((l) => l.includes('Failed to prune old ip-limit rows')));
++  });
++
++  await t.test('AC 3: prune removes only an old ip-limit row', async () => {
++    const old = `${IP_LIMIT_KEY_PREFIX}${operation}-g:old`;
++    const recent = `${IP_LIMIT_KEY_PREFIX}${operation}-g:recent`;
++    const notify = `${MODERATOR_NOTIFY_KEY_PREFIX}t57-${run}-prune`;
++    const system = `t57-${run}-system`;
++    createdKeys.push(old, recent, notify, system);
++    const threeDaysAgo = new Date(Date.now() - 3 * 24 * 3600_000);
++    await db.insert(alertEmailRateLimits).values([
++      { key: old, sendCount: 1, windowStartAt: threeDaysAgo },
++      { key: recent, sendCount: 1, windowStartAt: new Date() },
++      { key: notify, sendCount: 1, windowStartAt: threeDaysAgo },
++      { key: system, sendCount: 1, windowStartAt: threeDaysAgo },
++    ]);
++    await pruneIpRateLimitRows();
++    const left = (await db.select().from(alertEmailRateLimits).where(inArray(alertEmailRateLimits.key, [old, recent, notify, system]))).map((r) => r.key).sort();
++    assert.deepEqual(left, [notify, recent, system].sort());
++    assert.equal((await rowsOf()).filter((r) => r.key === old).length, 0);
++  });
++});
+diff --git a/apps/backend/src/lib/rate-limit/ip-budget.ts b/apps/backend/src/lib/rate-limit/ip-budget.ts
+new file mode 100644
+index 0000000..8475ed1
+--- /dev/null
++++ b/apps/backend/src/lib/rate-limit/ip-budget.ts
+@@ -0,0 +1,55 @@
++import type { ClientIp } from '../client-ip/resolve-client-ip.js';
++import { deriveClientIpHash, getClientIpHmacSecret } from '../client-ip/client-ip-hash.js';
++import { takeFixedWindowSlot } from './fixed-window-budget.js';
++
++/**
++ * A per-IP fixed-window budget for public operations (Story 0.57, AD-7). The caller owns the limits; this story adds no consumer (Story 12.10
++ * is the first). The stored key is `ip-limit:<operation>:<hash>`: the IP is never stored raw. `ClientIp.address === null` (local development,
++ * a malformed gateway value) shares one `unknown` bucket, the strict choice.
++ */
++export const IP_LIMIT_KEY_PREFIX = 'ip-limit:';
++export const IP_LIMIT_UNKNOWN_BUCKET = 'unknown';
++const OPERATION_PATTERN = /^[a-z0-9-]{1,40}$/;
++
++export interface IpBudgetLimits {
++  maxRequests: number;
++  windowMinutes: number;
++}
++
++export function buildIpLimitKey(operation: string, hash: string): string {
++  return `${IP_LIMIT_KEY_PREFIX}${operation}:${hash}`;
++}
++
++function assertIntegerInRange(name: string, value: number, min: number, max: number): void {
++  if (!Number.isInteger(value) || value < min || value > max) {
++    throw new Error(`takeIpBudget: ${name} must be an integer from ${min} to ${max}`);
++  }
++}
++
++/**
++ * `allowed: false` covers over-budget and a missing or short `CLIENT_IP_HMAC_SECRET` (fail closed). A database error propagates; the caller
++ * decides (the precedent, `reportSystemError`, fails closed). Invalid `operation` or limits are programmer errors and throw.
++ */
++export async function takeIpBudget(input: {
++  operation: string;
++  clientIp: ClientIp;
++  limits: IpBudgetLimits;
++  clock?: () => Date;
++}): Promise<{ allowed: boolean }> {
++  const { operation, clientIp, limits } = input;
++  if (!OPERATION_PATTERN.test(operation)) throw new Error('takeIpBudget: operation must match /^[a-z0-9-]{1,40}$/');
++  // The 24 h cap is what makes the 2-day prune horizon safe.
++  assertIntegerInRange('maxRequests', limits.maxRequests, 1, 10_000);
++  assertIntegerInRange('windowMinutes', limits.windowMinutes, 1, 1_440);
++
++  let bucket = IP_LIMIT_UNKNOWN_BUCKET;
++  if (clientIp.address !== null) {
++    const secret = getClientIpHmacSecret();
++    if (secret === null) return { allowed: false };
++    const hash = deriveClientIpHash(secret, clientIp.address);
++    if (hash === null) return { allowed: false };
++    bucket = hash;
++  }
++  const allowed = await takeFixedWindowSlot(buildIpLimitKey(operation, bucket), limits, input.clock);
++  return { allowed };
++}
+diff --git a/apps/backend/src/lib/rate-limit/prune-ip-budget.ts b/apps/backend/src/lib/rate-limit/prune-ip-budget.ts
+new file mode 100644
+index 0000000..cacf767
+--- /dev/null
++++ b/apps/backend/src/lib/rate-limit/prune-ip-budget.ts
+@@ -0,0 +1,26 @@
++import { and, like, sql } from 'drizzle-orm';
++import { alertEmailRateLimits } from '@festgrid/database';
++import { db } from '../../db/client.js';
++import { IP_LIMIT_KEY_PREFIX } from './ip-budget.js';
++
++const IP_LIMIT_PRUNE_AFTER_DAYS = 2;
++
++/**
++ * Best-effort cleanup (Story 0.57, AC 3), run by the job-engine sweep's `retention` step: deletes `ip-limit:` rows whose window opened more
++ * than 2 days ago (a window is at most 24 h, so none of them can still be in force). It only ever matches `ip-limit:` keys. Errors are
++ * logged (message only) and swallowed.
++ */
++export async function pruneIpRateLimitRows(): Promise<void> {
++  try {
++    await db
++      .delete(alertEmailRateLimits)
++      .where(
++        and(
++          like(alertEmailRateLimits.key, `${IP_LIMIT_KEY_PREFIX}%`),
++          sql`${alertEmailRateLimits.windowStartAt} < now() - make_interval(days => ${IP_LIMIT_PRUNE_AFTER_DAYS})`
++        )
++      );
++  } catch (error) {
++    console.error('[IP Budget] Failed to prune old ip-limit rows:', error instanceof Error ? error.message : 'unknown error');
++  }
++}
+diff --git a/apps/backend/src/schema/event-links.descriptor.test.ts b/apps/backend/src/schema/event-links.descriptor.test.ts
+index ccd24c8..8db7e2c 100644
+--- a/apps/backend/src/schema/event-links.descriptor.test.ts
++++ b/apps/backend/src/schema/event-links.descriptor.test.ts
+@@ -22,7 +22,7 @@ const typeDefs = fs
+   .map((f) => fs.readFileSync(path.join(schemaDir, f), 'utf8'))
+   .join('\n');
+ const schema = createSchema({ typeDefs: `${typeDefs}\n type Query { health: Boolean }`, resolvers: resolvers as any });
+-const yoga = createYoga({ schema, context: () => ({ user: null }) as any });
++const yoga = createYoga({ schema, context: () => ({ user: null, clientIp: { address: null, source: 'none' } }) as any });
+ 
+ async function gql(query: string, variables: Record<string, unknown> = {}): Promise<any> {
+   const response = await yoga.fetch('http://localhost/graphql', {
+diff --git a/apps/backend/src/schema/events-default-order-tiebreak.test.ts b/apps/backend/src/schema/events-default-order-tiebreak.test.ts
+index 44dce8c..625d3e3 100644
+--- a/apps/backend/src/schema/events-default-order-tiebreak.test.ts
++++ b/apps/backend/src/schema/events-default-order-tiebreak.test.ts
+@@ -34,7 +34,7 @@ const schema = createSchema({
+ 
+ const yoga = createYoga({
+   schema,
+-  context: () => ({ user: null }) as any,
++  context: () => ({ user: null, clientIp: { address: null, source: 'none' } }) as any,
+ });
+ 
+ interface Item {
+diff --git a/apps/backend/src/schema/events-per-day-limit.test.ts b/apps/backend/src/schema/events-per-day-limit.test.ts
+index 6bc0dd9..83096b4 100644
+--- a/apps/backend/src/schema/events-per-day-limit.test.ts
++++ b/apps/backend/src/schema/events-per-day-limit.test.ts
+@@ -30,7 +30,7 @@ const schema = createSchema({
+ 
+ const yoga = createYoga({
+   schema,
+-  context: () => ({ user: null }) as any,
++  context: () => ({ user: null, clientIp: { address: null, source: 'none' } }) as any,
+ });
+ 
+ interface Item {
+diff --git a/apps/backend/src/schema/outbound-links.resolve.test.ts b/apps/backend/src/schema/outbound-links.resolve.test.ts
+index e96107f..7c47d92 100644
+--- a/apps/backend/src/schema/outbound-links.resolve.test.ts
++++ b/apps/backend/src/schema/outbound-links.resolve.test.ts
+@@ -27,7 +27,7 @@ const typeDefs = fs
+   .map((f) => fs.readFileSync(path.join(schemaDir, f), 'utf8'))
+   .join('\n');
+ const schema = createSchema({ typeDefs: `${typeDefs}\n type Query { health: Boolean }`, resolvers: resolvers as any });
+-const yoga = createYoga({ schema, context: () => ({ user: null }) as any });
++const yoga = createYoga({ schema, context: () => ({ user: null, clientIp: { address: null, source: 'none' } }) as any });
+ 
+ async function counts() {
+   const rows = async (table: any) => (await db.select({ n: sql<number>`count(*)::int` }).from(table))[0].n;
+diff --git a/apps/backend/src/schema/registration-options.read.test.ts b/apps/backend/src/schema/registration-options.read.test.ts
+index 9d335a8..0e6ce7a 100644
+--- a/apps/backend/src/schema/registration-options.read.test.ts
++++ b/apps/backend/src/schema/registration-options.read.test.ts
+@@ -20,7 +20,7 @@ const typeDefs = fs
+   .map((f) => fs.readFileSync(path.join(schemaDir, f), 'utf8'))
+   .join('\n');
+ const schema = createSchema({ typeDefs: `${typeDefs}\n type Query { health: Boolean }`, resolvers: resolvers as any });
+-const yoga = createYoga({ schema, context: () => ({ user: null }) as any });
++const yoga = createYoga({ schema, context: () => ({ user: null, clientIp: { address: null, source: 'none' } }) as any });
+ 
+ const QUERY = `query($eventId: ID!) { registrationOptions(eventId: $eventId) { id type label destinationHost maskedPhone lowConfidence } }`;
+ const SUFFIX = `${Date.now()}-ro-read`;
+diff --git a/apps/backend/src/schema/schedule-display-columns.test.ts b/apps/backend/src/schema/schedule-display-columns.test.ts
+index 671a16a..47bc8aa 100644
+--- a/apps/backend/src/schema/schedule-display-columns.test.ts
++++ b/apps/backend/src/schema/schedule-display-columns.test.ts
+@@ -33,7 +33,7 @@ const schema = createSchema({
+   resolvers: resolvers as any,
+ });
+ 
+-const yoga = createYoga({ schema, context: () => ({ user: null }) as any });
++const yoga = createYoga({ schema, context: () => ({ user: null, clientIp: { address: null, source: 'none' } }) as any });
+ 
+ async function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+   const response = await yoga.fetch('http://yoga/graphql', {
+diff --git a/apps/infrastructure/lib/festgrid-backend-stack.test.ts b/apps/infrastructure/lib/festgrid-backend-stack.test.ts
+index 6a0c9ed..2bdd8d6 100644
+--- a/apps/infrastructure/lib/festgrid-backend-stack.test.ts
++++ b/apps/infrastructure/lib/festgrid-backend-stack.test.ts
+@@ -58,8 +58,8 @@ test('FestgridBackendStack provisions correct resources', () => {
+   // 6. Assert Key Policy exists
+   template.hasResource('AWS::KMS::Key', {});
+ 
+-  // 7. Assert exactly 8 Secrets exist in Secrets Manager (the seven populated by hand, plus the CDK-generated link-id key of Story 12.4)
+-  template.resourceCountIs('AWS::SecretsManager::Secret', 8);
++  // 7. Assert exactly 10 Secrets exist in Secrets Manager (the seven populated by hand, plus the three CDK-generated ones: the link-id key of Story 12.4 and the proxy secret and client-IP hash key of Story 0.57)
++  template.resourceCountIs('AWS::SecretsManager::Secret', 10);
+ 
+   // 8. Assert exactly 1 SES Email Identity exists
+   template.resourceCountIs('AWS::SES::EmailIdentity', 1);
+@@ -1321,7 +1321,7 @@ test('FestgridBackendStack: the link-id HMAC secret is generated by CDK and wire
+   const resources = synthResources('TestStackLinkIdSecret');
+ 
+   const secrets = Object.entries(resources).filter(([, r]) => r.Type === 'AWS::SecretsManager::Secret');
+-  assert.strictEqual(secrets.length, 8);
++  assert.strictEqual(secrets.length, 10);
+   const [secretLogicalId, secret] = secrets.find(([logicalId]) => logicalId.startsWith('LinkIdHmacSecret')) ?? [];
+   assert.ok(secretLogicalId && secret, 'expected a LinkIdHmacSecret');
+   assert.strictEqual(secret.Properties?.Name, 'festgrid-link-id-hmac-dev');
+@@ -1346,6 +1346,39 @@ test('FestgridBackendStack: the link-id HMAC secret is generated by CDK and wire
+   }
+ });
+ 
++// Story 0.57 (AD-7): the proxy secret and the IP-hash key are CDK-generated secrets, read by the API Lambda only.
++for (const [prefix, secretName, envVar] of [
++  ['GraphqlProxySecret', 'festgrid-graphql-proxy-dev', 'GRAPHQL_PROXY_SECRET'],
++  ['ClientIpHmacSecret', 'festgrid-client-ip-hmac-dev', 'CLIENT_IP_HMAC_SECRET'],
++] as const) {
++  test(`FestgridBackendStack: ${prefix} is generated by CDK and wired to the API Lambda only (Story 0.57)`, () => {
++    const resources = synthResources(`TestStack${prefix}`);
++    const secrets = Object.entries(resources).filter(([, r]) => r.Type === 'AWS::SecretsManager::Secret');
++    const [secretLogicalId, secret] = secrets.find(([logicalId]) => logicalId.startsWith(prefix)) ?? [];
++    assert.ok(secretLogicalId && secret, `expected a ${prefix}`);
++    assert.strictEqual(secret.Properties?.Name, secretName);
++    assert.ok(secret.Properties?.GenerateSecretString, 'the value is generated by Secrets Manager');
++    assert.ok(!('SecretString' in (secret.Properties ?? {})), 'no literal value in the template');
++
++    for (const [logicalId, r] of Object.entries(resources)) {
++      if (r.Type !== 'AWS::Lambda::Function') continue;
++      const env = (r.Properties?.Environment as { Variables?: Record<string, unknown> } | undefined)?.Variables ?? {};
++      const readsIt = policyStatementsFor(resources, [logicalId, r][1]).some((stmt) => {
++        const actions = Array.isArray(stmt.Action) ? stmt.Action : [stmt.Action];
++        return actions.includes('secretsmanager:GetSecretValue') && JSON.stringify(stmt.Resource).includes(secretLogicalId);
++      });
++      if (logicalId.startsWith('ApiLambda')) {
++        const reference = JSON.stringify(env[envVar] ?? '');
++        assert.ok(reference.includes('secretsmanager') && reference.includes(prefix), `the API Lambda reads ${envVar} from the secret`);
++        assert.ok(readsIt, 'the API Lambda role can read the secret');
++      } else {
++        assert.ok(!(envVar in env), `${logicalId} must not hold ${envVar}`);
++        assert.ok(!readsIt, `${logicalId} must not be able to read ${prefix}`);
++      }
++    }
++  });
++}
++
+ // 2026-12-04: the API Lambda sat at the 128 MB default (cold REPORT lines: Max Memory Used 128 MB,
+ // daily median cold total about 4.5-13 s) while valid /go/ links answered 503.
+ for (const stageName of ['dev', 'prod'] as const) {
+diff --git a/apps/infrastructure/lib/festgrid-backend-stack.ts b/apps/infrastructure/lib/festgrid-backend-stack.ts
+index a2d7bd4..5ab2406 100644
+--- a/apps/infrastructure/lib/festgrid-backend-stack.ts
++++ b/apps/infrastructure/lib/festgrid-backend-stack.ts
+@@ -176,6 +176,21 @@ export class FestgridBackendStack extends cdk.Stack {
+       removalPolicy,
+     });
+ 
++    // Story 0.57 / AD-7 -- two more CDK-generated secrets, read by the API Lambda only. Same warning as above: never rename the construct id
++    // or `secretName` (a replacement regenerates the value). `GraphqlProxySecret` is what the web proxy sends with the visitor IP (the owner
++    // copies the same value to Vercel as GRAPHQL_PROXY_SECRET; `excludePunctuation` keeps it a safe header value). `ClientIpHmacSecret` keys
++    // the hash of a stored IP budget key; rotating it only resets every IP budget once.
++    const graphqlProxySecret = new secretsmanager.Secret(this, `GraphqlProxySecret-${stageName}`, {
++      secretName: `festgrid-graphql-proxy-${stageName}`,
++      generateSecretString: { passwordLength: 48, excludePunctuation: true },
++      removalPolicy,
++    });
++    const clientIpHmacSecret = new secretsmanager.Secret(this, `ClientIpHmacSecret-${stageName}`, {
++      secretName: `festgrid-client-ip-hmac-${stageName}`,
++      generateSecretString: { passwordLength: 48, excludePunctuation: true },
++      removalPolicy,
++    });
++
+     // 2.7 S3 + CloudFront for durable post-media hosting (Story 0.33, Architecture Spine AD-12)
+     // Private bucket (Origin Access Control only, no public S3 access) fronted by a CloudFront
+     // distribution. No explicit bucketName: unlike this file's queueName/secretName conventions
+@@ -403,6 +418,8 @@ export class FestgridBackendStack extends cdk.Stack {
+         DATABASE_URL: dbUrlSecret.secretValue.unsafeUnwrap(),
+         GEOAPIFY_API_KEY: geoapifyApiKeySecret.secretValue.unsafeUnwrap(),
+         LINK_ID_HMAC_SECRET: linkIdHmacSecret.secretValue.unsafeUnwrap(),
++        GRAPHQL_PROXY_SECRET: graphqlProxySecret.secretValue.unsafeUnwrap(),
++        CLIENT_IP_HMAC_SECRET: clientIpHmacSecret.secretValue.unsafeUnwrap(),
+         SYSTEM_GEMINI_API_KEY: systemGeminiApiKeySecret.secretValue.unsafeUnwrap(),
+         ...firebaseEnv,
+         SES_FROM_EMAIL_ADDRESS: process.env.SES_FROM_EMAIL_ADDRESS || '',
+@@ -920,6 +937,8 @@ export class FestgridBackendStack extends cdk.Stack {
+     brightdataWebhookSecretSecret.grantRead(apiLambda);
+ 
+     linkIdHmacSecret.grantRead(apiLambda);
++    graphqlProxySecret.grantRead(apiLambda);
++    clientIpHmacSecret.grantRead(apiLambda);
+ 
+     // 6. API Gateway Configuration
+     const api = new apigateway.RestApi(this, `ApiGateway-${stageName}`, {
+diff --git a/apps/web/src/app/api/graphql/route.test.ts b/apps/web/src/app/api/graphql/route.test.ts
+new file mode 100644
+index 0000000..007ad0b
+--- /dev/null
++++ b/apps/web/src/app/api/graphql/route.test.ts
+@@ -0,0 +1,72 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { NextRequest } from 'next/server';
++import { POST } from './route';
++
++const SECRET = 'made-up-proxy-secret-0123456789-abcdefghij';
++
++function post(headers: Record<string, string> = {}, body: unknown = { query: '{ __typename }' }) {
++  return new NextRequest('http://localhost/api/graphql', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
++}
++
++describe('POST /api/graphql proxy', () => {
++  const originalSecret = process.env.GRAPHQL_PROXY_SECRET;
++  const fetchMock = vi.fn();
++
++  beforeEach(() => {
++    process.env.GRAPHQL_PROXY_SECRET = SECRET;
++    fetchMock.mockReset();
++    fetchMock.mockResolvedValue(new Response(JSON.stringify({ data: { ok: true } }), { status: 200 }));
++    vi.stubGlobal('fetch', fetchMock);
++  });
++  afterEach(() => {
++    vi.unstubAllGlobals();
++    if (originalSecret === undefined) delete process.env.GRAPHQL_PROXY_SECRET;
++    else process.env.GRAPHQL_PROXY_SECRET = originalSecret;
++  });
++
++  const sentHeaders = () => fetchMock.mock.calls[0][1].headers as Record<string, string>;
++
++  it('sends the visitor IP and the secret, forwards authorization, and passes body and status through', async () => {
++    const res = await POST(post({ 'x-real-ip': '192.0.2.5', authorization: 'Bearer made-up-token' }, { query: '{ a }' }));
++    expect(sentHeaders()).toEqual({
++      'Content-Type': 'application/json',
++      authorization: 'Bearer made-up-token',
++      'x-festgrid-client-ip': '192.0.2.5',
++      'x-festgrid-proxy-secret': SECRET,
++    });
++    expect(fetchMock.mock.calls[0][1].body).toBe(JSON.stringify({ query: '{ a }' }));
++    expect(res.status).toBe(200);
++    expect(await res.json()).toEqual({ data: { ok: true } });
++  });
++
++  it('sends neither trust header when GRAPHQL_PROXY_SECRET is unset', async () => {
++    delete process.env.GRAPHQL_PROXY_SECRET;
++    await POST(post({ 'x-real-ip': '192.0.2.5' }));
++    expect(sentHeaders()['x-festgrid-proxy-secret']).toBeUndefined();
++    expect(sentHeaders()['x-festgrid-client-ip']).toBeUndefined();
++  });
++
++  it('sends neither trust header when only x-forwarded-for is present', async () => {
++    await POST(post({ 'x-forwarded-for': '192.0.2.7' }));
++    expect(sentHeaders()['x-festgrid-proxy-secret']).toBeUndefined();
++    expect(sentHeaders()['x-festgrid-client-ip']).toBeUndefined();
++  });
++
++  it('never forwards an x-festgrid-* header the browser sent', async () => {
++    delete process.env.GRAPHQL_PROXY_SECRET;
++    await POST(post({ 'x-festgrid-client-ip': '192.0.2.99', 'x-festgrid-proxy-secret': 'forged' }));
++    const headers = sentHeaders();
++    expect(headers['x-festgrid-client-ip']).toBeUndefined();
++    expect(headers['x-festgrid-proxy-secret']).toBeUndefined();
++  });
++
++  it('passes an upstream status through and returns the 500 shape on a thrown error', async () => {
++    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ errors: [] }), { status: 400 }));
++    expect((await POST(post())).status).toBe(400);
++    fetchMock.mockRejectedValueOnce(new Error('network blip'));
++    vi.spyOn(console, 'error').mockImplementation(() => {});
++    const res = await POST(post());
++    expect(res.status).toBe(500);
++    expect(await res.json()).toEqual({ error: 'Internal Server Error' });
++  });
++});
+diff --git a/apps/web/src/app/api/graphql/route.ts b/apps/web/src/app/api/graphql/route.ts
+index 60712d9..d095326 100644
+--- a/apps/web/src/app/api/graphql/route.ts
++++ b/apps/web/src/app/api/graphql/route.ts
+@@ -1,4 +1,5 @@
+ import { NextRequest, NextResponse } from 'next/server';
++import { buildTrustedProxyHeaders } from '@/lib/trusted-proxy-headers';
+ 
+ export async function POST(req: NextRequest) {
+   const backendUrl = process.env.BACKEND_GRAPHQL_URL || 'http://localhost:4001/graphql';
+@@ -11,7 +12,9 @@ export async function POST(req: NextRequest) {
+       headers: {
+         'Content-Type': 'application/json',
+         // Forward authorization headers if any
+-        ...(req.headers.get('authorization') ? { 'authorization': req.headers.get('authorization')! } : {})
++        ...(req.headers.get('authorization') ? { 'authorization': req.headers.get('authorization')! } : {}),
++        // The visitor IP and the proxy secret (Story 0.57). Built from scratch: no inbound x-festgrid-* header is ever copied.
++        ...buildTrustedProxyHeaders(req.headers),
+       },
+       body: JSON.stringify(body),
+     });
+diff --git a/apps/web/src/lib/trusted-proxy-headers.test.ts b/apps/web/src/lib/trusted-proxy-headers.test.ts
+new file mode 100644
+index 0000000..5081507
+--- /dev/null
++++ b/apps/web/src/lib/trusted-proxy-headers.test.ts
+@@ -0,0 +1,48 @@
++import { afterEach, beforeEach, describe, expect, it } from 'vitest';
++import { buildTrustedProxyHeaders, CLIENT_IP_HEADER, PROXY_SECRET_HEADER } from './trusted-proxy-headers';
++
++// Made-up values only (documentation addresses, a made-up secret).
++const SECRET = 'made-up-proxy-secret-0123456789-abcdefghij';
++
++describe('buildTrustedProxyHeaders', () => {
++  const original = process.env.GRAPHQL_PROXY_SECRET;
++  beforeEach(() => {
++    process.env.GRAPHQL_PROXY_SECRET = SECRET;
++  });
++  afterEach(() => {
++    if (original === undefined) delete process.env.GRAPHQL_PROXY_SECRET;
++    else process.env.GRAPHQL_PROXY_SECRET = original;
++  });
++
++  it('pins the header names the API reads', () => {
++    expect(CLIENT_IP_HEADER).toBe('x-festgrid-client-ip');
++    expect(PROXY_SECRET_HEADER).toBe('x-festgrid-proxy-secret');
++  });
++
++  it('prefers x-vercel-forwarded-for, then x-real-ip, and never reads x-forwarded-for', () => {
++    const all = new Headers({ 'x-vercel-forwarded-for': '192.0.2.1', 'x-real-ip': '192.0.2.2', 'x-forwarded-for': '192.0.2.3, 192.0.2.4' });
++    expect(buildTrustedProxyHeaders(all)[CLIENT_IP_HEADER]).toBe('192.0.2.1');
++    all.delete('x-vercel-forwarded-for');
++    expect(buildTrustedProxyHeaders(all)[CLIENT_IP_HEADER]).toBe('192.0.2.2');
++    all.delete('x-real-ip');
++    expect(buildTrustedProxyHeaders(all)).toEqual({});
++  });
++
++  it('sends the IP and the secret together', () => {
++    expect(buildTrustedProxyHeaders(new Headers({ 'x-real-ip': '192.0.2.2' }))).toEqual({ [CLIENT_IP_HEADER]: '192.0.2.2', [PROXY_SECRET_HEADER]: SECRET });
++  });
++
++  it('sends neither header when no IP is found (no secret on its own)', () => {
++    expect(buildTrustedProxyHeaders(new Headers())).toEqual({});
++  });
++
++  it('sends neither header when no secret is configured (no IP on its own)', () => {
++    delete process.env.GRAPHQL_PROXY_SECRET;
++    expect(buildTrustedProxyHeaders(new Headers({ 'x-real-ip': '192.0.2.2' }))).toEqual({});
++  });
++
++  it('never reads a browser-sent x-festgrid-* header', () => {
++    const headers = buildTrustedProxyHeaders(new Headers({ [CLIENT_IP_HEADER]: '192.0.2.99', [PROXY_SECRET_HEADER]: 'forged' }));
++    expect(headers).toEqual({});
++  });
++});
+diff --git a/apps/web/src/lib/trusted-proxy-headers.ts b/apps/web/src/lib/trusted-proxy-headers.ts
+new file mode 100644
+index 0000000..bae9917
+--- /dev/null
++++ b/apps/web/src/lib/trusted-proxy-headers.ts
+@@ -0,0 +1,30 @@
++/**
++ * The headers a server-side caller sends to the API so it can trust the visitor IP (Story 0.57, AD-7). The API decides trust: it accepts the
++ * forwarded IP only when the secret matches. Server-only: `GRAPHQL_PROXY_SECRET` is never `NEXT_PUBLIC_`.
++ * The names mirror `apps/backend/src/lib/client-ip/resolve-client-ip.ts`; a test in each package pins the literal.
++ */
++export const CLIENT_IP_HEADER = 'x-festgrid-client-ip';
++export const PROXY_SECRET_HEADER = 'x-festgrid-proxy-secret';
++
++// On Vercel the platform sets these and overwrites a client-supplied value, so they are the safe source; a value the browser sent as
++// `x-festgrid-*` is never read. `x-forwarded-for` is deliberately not read: off Vercel its first entry is client-controlled (owner, 2026-12-06).
++function visitorIpFrom(headers: Headers): string | null {
++  const first = (value: string | null) => value?.split(',')[0]?.trim() || null;
++  return first(headers.get('x-vercel-forwarded-for')) ?? first(headers.get('x-real-ip'));
++}
++
++/** Both headers or neither: no secret configured or no IP found gives `{}` (an IP alone or a secret alone would only raise a false trust alert). Never throws. */
++export function buildTrustedProxyHeaders(incoming: Headers): Record<string, string> {
++  const result: Record<string, string> = {};
++  try {
++    const ip = visitorIpFrom(incoming);
++    const secret = process.env.GRAPHQL_PROXY_SECRET;
++    if (ip && secret) {
++      result[CLIENT_IP_HEADER] = ip;
++      result[PROXY_SECRET_HEADER] = secret;
++    }
++  } catch {
++    return {};
++  }
++  return result;
++}
+diff --git a/docs/infrastructure/2-backend.md b/docs/infrastructure/2-backend.md
+index 8525ac8..f1598cb 100644
+--- a/docs/infrastructure/2-backend.md
++++ b/docs/infrastructure/2-backend.md
+@@ -27,3 +27,9 @@ The backend is built entirely with TypeScript on a serverless architecture using
+     *   **Service:** **AWS Lambda asynchronous invoke** (`InvocationType: 'Event'`) from the API Lambda to the AI Lambda, tracked in the `manual_extraction_jobs` table (polled via `Query.extractionJob`).
+     *   **Description:** After its synchronous pre-checks, `extractEventDataFromUrl` inserts a job row and async-invokes the AI Lambda with `{ jobType: 'manual-extraction', jobId }`. The AI Lambda (the only Lambda bundling the image-processing runtime for the pre-AI face blur, Story 3.20) claims the row atomically, builds the Gemini request with the blur, and writes the result. IaC: `aiProcessorLambda.grantInvoke(apiLambda)`, `AI_PROCESSOR_FUNCTION_NAME` on the API Lambda, and `configureAsyncInvoke({ retryAttempts: 0 })` on the AI Lambda.
+     *   **Reasoning:** In prod the AI Lambda has no SQS trigger (only a 5-minute EventBridge poll-and-drain), so routing a user-attended request through `AIProcessingQueue` would mean up to ~5 minutes of waiting (more behind a bulk-scrape backlog). The job writes no `posts`/`events` rows and is not pipeline work, so this is **not** a precedent for pipeline work, which must still go through the queues. A non-terminal job older than 5 minutes is reported `FAILED` lazily when polled; no sweep cron is needed.
++
++*   **Visitor IP and per-IP limit (Story 0.57, AD-7):**
++    *   **Trust rule:** the web proxy (`apps/web/src/app/api/graphql/route.ts`) forwards the visitor IP in `x-festgrid-client-ip` and a shared secret in `x-festgrid-proxy-secret` (`GRAPHQL_PROXY_SECRET`, a CDK-generated Secrets Manager secret the owner copies to Vercel). `createContext` (`apps/backend/src/lib/auth/context.ts`) trusts the forwarded IP only when the secret matches in constant time; otherwise `GraphQLContext.clientIp` is the API Gateway source IP (`event.requestContext.identity.sourceIp`). A forged header sent straight to the API Gateway URL is ignored. IPv6 is keyed by its /64 prefix.
++    *   **Limiter:** `takeFixedWindowSlot` (`lib/rate-limit/fixed-window-budget.ts`) is the one keyed compare-and-swap fixed window; `takeAlertEmailBudget` delegates to it and `takeIpBudget` builds `ip-limit:<operation>:<hash>` keys (HMAC with `CLIENT_IP_HMAC_SECRET`, never the raw IP) in the table `alert_email_rate_limits`. The limits are the caller's. No production code calls it until Story 12.10.
++    *   **Prune:** the job-engine sweep's `retention` step also deletes `ip-limit:` rows whose window opened more than 2 days ago (`pruneIpRateLimitRows`).
++    *   **Misconfiguration alert:** a request that carries a forwarding header but a missing or wrong secret (or an API with no secret) falls back to the source IP, logs one `proxy_trust_problem` JSON line per reason per process and, at most once an hour (budget key `proxy-trust-problem`), mails `SYSTEM_ERROR_ALERT_EMAIL` through `reportErrorSilently`. Neither contains a secret or an IP. A forged header can trigger the same alert; the hourly budget bounds it.
+diff --git a/docs/infrastructure/3-database.md b/docs/infrastructure/3-database.md
+index dc797ae..bb7dfc8 100644
+--- a/docs/infrastructure/3-database.md
++++ b/docs/infrastructure/3-database.md
+@@ -17,7 +17,7 @@ See [incident: connection pool exhaustion, 2026-08-27](./incidents/2026-08-27-co
+ Every table in the `public` schema has row level security (RLS) enabled (migration `0084_enable_row_level_security.sql`). Supabase publishes `public` through an automatic REST API that the public anon key can call, so RLS is the lock that keeps that API from returning rows. The web app does not use that API for data (all data goes through the GraphQL backend), and the backend connects as the table owner, which bypasses RLS, so the app is unaffected.
+ 
+ - A signed-in user can read their own `users` row, `user_settings`, `user_locations`, `subscriptions` and `calendar_additions`, and read and write their own `favorites` (`users.id` is the Supabase auth uid, so `auth.uid()` compares directly).
+-- `api_keys`, `fcm_tokens`, `prompt_filter_rate_limits`, `alert_email_rate_limits` and all scraper, moderation and catalog tables have no policy, so they are server-only.
++- `api_keys`, `fcm_tokens`, `prompt_filter_rate_limits`, `alert_email_rate_limits` (a keyed fixed-window store; the name is historical, and it holds three key families: `reportSystemError` and `proxy-trust-problem` (alert budgets, never pruned), `moderator-notify:` (pruned after 30 days by `pruneModeratorNotifyThrottle`, called from `notifyAllModerators`) and `ip-limit:` (per-IP budgets, pruned after 2 days by the job-engine sweep's `retention` step, Story 0.57)) and all scraper, moderation and catalog tables have no policy, so they are server-only.
+ - `apps/backend/src/db/row-level-security.test.ts` fails CI if any table in `public` has RLS disabled. A migration that creates a table must also enable RLS on it.
+ 
+ The manual Supabase and AWS steps for rolling this out are in [supabase-rls-and-kms-rollout.md](./supabase-rls-and-kms-rollout.md).
+diff --git a/docs/infrastructure/architecture-diagram.md b/docs/infrastructure/architecture-diagram.md
+index 321f606..b9d1684 100644
+--- a/docs/infrastructure/architecture-diagram.md
++++ b/docs/infrastructure/architecture-diagram.md
+@@ -155,6 +155,7 @@ graph TD
+ | IaC | AWS CDK (TypeScript) | apps/infrastructure |
+ 
+ ## Known gaps between the sources
++- Visitor IP trust (Architecture Spine AD-7, Story 0.57, 2026-12-06). The web proxy's request to the API Gateway now carries two headers, `x-festgrid-client-ip` and `x-festgrid-proxy-secret`; the API trusts the IP only when the secret matches, else it uses the API Gateway source IP. Two new CDK-generated Secrets Manager secrets (`festgrid-graphql-proxy-<stage>`, `festgrid-client-ip-hmac-<stage>`) are read by the API Lambda only. The per-IP budget rows live in the existing `alert_email_rate_limits` table and are pruned by the job-engine sweep. No new service, queue or Lambda, so the diagram itself does not change.
+ - Late vendor results (Architecture Spine AD-53 Rule 16, Story 10.5, 2026-11-11). A Bright Data snapshot still running when a job's post fetch gave up is linked to the job (one new table, `job_vendor_snapshots`); the existing 5-minute job sweep collects it when it is ready and finishes the job "completed after deadline", and gives up after `BRIGHTDATA_SNAPSHOT_MAX_WAIT_MINUTES` (default 480). The hourly daily-batch sweep also waits for a snapshot still running, under the same bound, instead of falling back to Apify at once. No new Lambda, queue, rule or secret. Since Story 10.6 the moderator re-extract registers the first late-result handler.
+ - Post scraper chain (Architecture Spine AD-53 Rule 15, Story 10.2, 2026-11-11). Fetching one post tries Bright Data, then Apify (setting `POST_SCRAPER_PROVIDER_ORDER`, default `brightdata,apify`, on the Scraper Lambda), skips a provider whose monthly cap is known to be used up (one new nullable column, `scraper_provider_usage.capacity_exhausted_until`, held for the rest of the cycle or three days, whichever is sooner; it also stops the daily batch repeating refused Apify starts) or that is degraded, and writes one `job_attempts` row per provider considered. Since Story 10.6 the moderator re-extract job is its first caller, with its own order (Apify, then Bright Data); no new Lambda, queue, rule or secret.
+ - Moderator re-extract on the job engine (Architecture Spine AD-53 Rule 17, AD-40 Rule 9, Story 10.6, 2026-11-12). Every re-extract (a stored post with or without its caption, or a pasted URL) is the engine job `reextract-post`, the first two-phase job and the first to own its result. Phase 1 runs in the Scraper Lambda: if the caption is missing, the stored image links expired, the cover is 640 px or slides are unknown, it fetches the post through the post chain (Apify, then Bright Data; one new setting, `REEXTRACT_REFRESH_BUDGET_MS`, default 120000), saves the fresh cover, slides and expiry to the stored post, holds a fetched caption on the job, then hands the job to the AI processor over the existing Scraper to AI-processor invoke (job id only). Phase 2 runs in the AI-processor Lambda: the same Gemini extraction as before, with the preview on `jobs.result_data`, and it blanks the held caption when it ends (the 5-minute job sweep blanks any that remain). The job type declares its own 270 s per-run cap, under both Lambdas' 300 s timeout. The moderator's preview and Apply operations read the job unchanged. No new Lambda, queue, table, rule, secret or migration; the API Lambda gains no handler.
+diff --git a/turbo.json b/turbo.json
+index 049ab54..445dc26 100644
+--- a/turbo.json
++++ b/turbo.json
+@@ -7,6 +7,7 @@
+     "NEXT_PUBLIC_POSTHOG_DEFAULTS",
+     "ALLOW_DESTRUCTIVE_SEED",
+     "BACKEND_GRAPHQL_URL",
++    "GRAPHQL_PROXY_SECRET",
+     "NEXT_PUBLIC_SUPABASE_URL",
+     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+     "NEXT_PUBLIC_GEOAPIFY_MAPS_API_KEY",
