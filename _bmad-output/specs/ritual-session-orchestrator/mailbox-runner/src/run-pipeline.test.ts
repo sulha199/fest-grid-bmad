@@ -133,6 +133,19 @@ describe("childCommand", () => {
     const resumed = childCommand({ ...base, step: "followup", label: "1.1/followup", resume: true }, a);
     assert.ok(has(resumed, "--label", "1.1/followup", "--resume-label", "1.1/followup"));
   });
+  it("gives the extra round its own labels", () => {
+    const f = childCommand({ ...base, step: "followup2", label: "1.1/followup-2", prompt: "x" }, a);
+    assert.ok(f[1].endsWith("dispatch-ritual.ts") && has(f, "--label", "1.1/followup-2"));
+    const r = childCommand({ ...base, step: "review3", skill: "bmad-code-review", label: "1.1/bmad-code-review-3", prompt: "y" }, a);
+    assert.ok(has(r, "--label", "1.1/bmad-code-review-3"));
+  });
+  it("parseArgs reads --extra-followup, a list of story ids, and refuses an empty or flag-like value", () => {
+    assert.deepEqual(parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--extra-followup", "1.1, 2.2"]).extraFollowup, ["1.1", "2.2"]);
+    assert.equal(parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r"]).extraFollowup, undefined);
+    assert.throws(() => parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--extra-followup"]), /needs a value/);
+    assert.throws(() => parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--extra-followup", "--resume"]), /needs a value/);
+    assert.throws(() => parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--extra-followup=1.1"]), /unknown/i);
+  });
   it("parseArgs reads --no-slice-review", () => {
     assert.equal(parseArgs(["--batch", "x", "--slice", "C5", "--cwd", "/r", "--no-slice-review"]).noSliceReview, true);
     assert.equal(parseArgs(["--batch", "x", "--slice", "C5", "--cwd", "/r"]).noSliceReview, false);

@@ -66,7 +66,7 @@ export function permissionModeWarnings(configOf: (skill: string) => { runtime?: 
   });
 }
 
-const VALUE_FLAGS = ["--batch", "--stories", "--cwd", "--mailbox", "--config", "--decisions", "--implementation-artifacts", "--baseline", "--test-command", "--check-timeout-ms", "--poll-ms", "--slice", "--accept-held", "--runs-in"];
+const VALUE_FLAGS = ["--batch", "--stories", "--cwd", "--mailbox", "--config", "--decisions", "--implementation-artifacts", "--baseline", "--test-command", "--check-timeout-ms", "--poll-ms", "--slice", "--accept-held", "--extra-followup", "--runs-in"];
 const BOOL_FLAGS = ["--resume", "--push", "--merge", "--no-setup", "--no-slice-review"];
 
 /**
@@ -100,13 +100,15 @@ export function parseArgs(argv: string[]) {
   const acceptHeld = guardValue("--accept-held")?.split(",").map((s) => s.trim()).filter(Boolean);
   if (argv.includes("--accept-held") && !acceptHeld?.length) throw new Error("--accept-held needs at least one story id");
   if (acceptHeld && !slice) throw new Error("--accept-held only applies to a run with --slice");
+  const extraFollowup = guardValue("--extra-followup")?.split(",").map((s) => s.trim()).filter(Boolean);
+  if (argv.includes("--extra-followup") && !extraFollowup?.length) throw new Error("--extra-followup needs at least one story id");
   const batch = get("--batch");
   const stories = get("--stories")?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
   if (argv.includes("--stories") && !stories.length) throw new Error("--stories needs at least one story id");
   const cwd = get("--cwd");
   if (!batch || (!stories.length && !slice) || !cwd) {
     throw new Error(
-      "Required: --batch <name> (--stories a,b | --slice <id>, which takes the whole slice) --cwd <repo-root> [--accept-held a,b, after a HOLD] [--no-slice-review] [--mailbox <dir>] [--config <preset>, default " + DEFAULT_CONFIG + "] [--decisions <file>] " +
+      "Required: --batch <name> (--stories a,b | --slice <id>, which takes the whole slice) --cwd <repo-root> [--accept-held a,b, after a HOLD] [--extra-followup a,b, one more follow-up round the owner approved after the second review] [--no-slice-review] [--mailbox <dir>] [--config <preset>, default " + DEFAULT_CONFIG + "] [--decisions <file>] " +
         '[--implementation-artifacts <dir>] [--test-command "<cmd>"] [--check-timeout-ms N] [--resume] [--push] [--merge] [--no-setup]',
     );
   }
@@ -117,6 +119,7 @@ export function parseArgs(argv: string[]) {
     slice,
     runsIn: runsIn as "cloud" | "local",
     acceptHeld,
+    extraFollowup,
     cwd: root,
     mailbox: path.resolve(get("--mailbox") ?? path.join(SRC_DIR, "..", "..", "mailbox")),
     config: get("--config") ?? DEFAULT_CONFIG,
@@ -174,7 +177,7 @@ export function childCommand(spec: ChildSpec, a: Pick<Args, "mailbox" | "cwd" | 
     ...(spec.decisions ? ["--decisions", spec.decisions] : []),
     ...(viaAct ? ["--checks", "test", "--test-command", a.testCommand, "--check-timeout-ms", String(a.checkTimeoutMs), ...(a.baseline ? ["--baseline", a.baseline] : [])] : []),
     // The end-of-slice children and the follow-up round are not the default "<story>/<skill>": two reviews share one skill, and so do dev and its follow-up.
-    ...(spec.step === "slice-review" || spec.step === "slice-fix" || spec.step === "followup" || spec.step === "review2" ? ["--label", spec.label] : []),
+    ...(spec.step === "slice-review" || spec.step === "slice-fix" || spec.step === "followup" || spec.step === "review2" || spec.step === "followup2" || spec.step === "review3" ? ["--label", spec.label] : []),
     ...(spec.resume ? ["--resume-label", spec.label] : []),
     ...(spec.prompt ? ["--prompt", spec.prompt] : []),
   ];
@@ -541,7 +544,7 @@ async function main() {
   console.log(`[run-pipeline] batch=${a.batch} branch=${branch} stories=${stories.join(",")}${slice ? ` slice=${slice.id} hash=${slice.hash.slice(0, 12)}` : ""} resume=${a.resume} push=${a.push}`);
   const deps = makeDeps(a);
   for (const w of permissionModeWarnings((s) => getSkillConfig(s))) console.log(w);
-  const outcome = await runPipeline({ batch: a.batch, stories, resume: a.resume, push: a.push || a.merge, slice, acceptHeld: a.acceptHeld, noSliceReview: a.noSliceReview }, deps);
+  const outcome = await runPipeline({ batch: a.batch, stories, resume: a.resume, push: a.push || a.merge, slice, acceptHeld: a.acceptHeld, extraFollowup: a.extraFollowup, noSliceReview: a.noSliceReview }, deps);
   process.exitCode = outcome.ok ? 0 : 1;
   if (!outcome.ok || !a.merge) return;
 

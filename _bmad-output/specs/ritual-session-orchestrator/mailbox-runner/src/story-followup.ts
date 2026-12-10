@@ -41,30 +41,35 @@ const where = (s: FollowupStory) => (s.storyFile ? ` (_bmad-output/implementatio
 /**
  * First message of the follow-up child. `bmad-dev-story` looks for a "Review Follow-ups (AI)" subsection, which
  * `bmad-code-review` does not write, so the message names the items it has to treat as that list.
+ * `round` 2 is the one extra round the owner approved after the second review.
  */
-export function followupPrompt(s: FollowupStory, patches: number): string {
+export function followupPrompt(s: FollowupStory, patches: number, round: 1 | 2 = 1): string {
+  const which = round === 1 ? `the one follow-up round after the code review of Story ${s.id}` : `the one extra follow-up round the owner approved after the second code review of Story ${s.id}`;
+  const section = round === 1 ? `"### Review Findings"` : `"### Review Findings (round 2)"`;
   return [
     `/bmad-dev-story ${s.id}`,
     "",
-    `This is the one follow-up round after the code review of Story ${s.id}${s.title ? ` (${s.title})` : ""}${where(s)}. There is no second round.`,
-    `Review continuation: the ${patches} unchecked \`- [ ] [Review][Patch]\` lines under "### Review Findings" of the story file are your Review Follow-ups (AI). Do them before anything else, in order, and tick each \`[x]\` when fixed (a short note after it is welcome). You may tick them although they are outside the Tasks list.`,
+    `This is ${which}${s.title ? ` (${s.title})` : ""}${where(s)}. There is no further round.`,
+    `Review continuation: the ${patches} unchecked \`- [ ] [Review][Patch]\` lines under ${section} of the story file are your Review Follow-ups (AI). Do them before anything else, in order, and tick each \`[x]\` when fixed (a short note after it is welcome). You may tick them although they are outside the Tasks list.`,
     "Fix only those items. Do not touch `[Review][Defer]` or dismissed items. Change no acceptance criterion, scope or architecture: if an item cannot be fixed without that, stop and ask, do not decide it.",
     "Follow the skill to its end: tests, lint and build pass, the File List and Dev Agent Record are updated, and the story status becomes `review`.",
   ].join("\n");
 }
 
 /**
- * First message of the second review. It is a fresh session, and it reads the whole story diff, not only the
- * follow-up: the range starts at the commit before the story's `dev` step when the pipeline knows it.
+ * First message of a later review (round 2 after the follow-up, round 3 after the owner-approved extra round). It is a
+ * fresh session, and it reads the whole story diff, not only the follow-up: the range starts at the commit before the
+ * story's `dev` step when the pipeline knows it.
  */
-export function secondReviewPrompt(s: FollowupStory, beforeDev: string | undefined): string {
+export function secondReviewPrompt(s: FollowupStory, beforeDev: string | undefined, round: 2 | 3 = 2): string {
   const range = beforeDev ? `\`git diff ${beforeDev}..HEAD\`` : "every commit of this story on the branch (`git log` and the story's File List)";
+  const last = round === 2 ? "It is the last one: there is no third round." : "It is the third and last review: the owner approved one extra follow-up round and there is no further one.";
   return [
     `/bmad-code-review ${s.id}`,
     "",
-    `This is the second review of Story ${s.id}${s.title ? ` (${s.title})` : ""}${where(s)}, after the follow-up round of the first review. It is the last one: there is no third round.`,
-    `Review the WHOLE story diff, not only the follow-up: ${range}. Do not trust the first review's ticked items; check that each is really fixed.`,
-    `Write this round under a new subsection "### Review Findings (round 2)" of the story file; leave the first round's lines as they are.`,
+    `This is review round ${round} of Story ${s.id}${s.title ? ` (${s.title})` : ""}${where(s)}, after a follow-up round. ${last}`,
+    `Review the WHOLE story diff, not only the follow-up: ${range}. Do not trust earlier rounds' ticked items; check that each is really fixed.`,
+    `Write this round under a new subsection "### Review Findings (round ${round})" of the story file; leave the earlier rounds' lines as they are.`,
     "You are the reviewer, not an author: change no code and apply no patch. If asked 'apply every patch or leave as action items', answer 'Leave as action items'.",
     "A decision that changes an acceptance criterion, scope or architecture is a question for the owner: ask it, do not settle it.",
   ].join("\n");

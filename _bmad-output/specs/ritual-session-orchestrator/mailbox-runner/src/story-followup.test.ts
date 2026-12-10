@@ -36,7 +36,7 @@ describe("prompts", () => {
     assert.match(p, /\[Review\]\[Patch\]/);
     assert.match(p, /Review Follow-ups \(AI\)/);
     assert.match(p, /0-57-x\.md/);
-    assert.match(p, /no second round/);
+    assert.match(p, /no further round/);
     assert.match(p, /acceptance criterion, scope or architecture/);
   });
   it("the second review is fresh, reads the whole story diff from the commit before dev, and applies no patch", () => {
@@ -47,6 +47,16 @@ describe("prompts", () => {
     assert.match(p, /Leave as action items/);
     assert.match(p, /round 2/);
     assert.match(p, /no third round/);
+  });
+  it("the extra round and the third review say which round they are", () => {
+    const f = followupPrompt(s, 6, 2);
+    assert.match(f, /extra follow-up round the owner approved after the second code review/);
+    assert.match(f, /Review Findings \(round 2\)/);
+    const r = secondReviewPrompt(s, "abc123", 3);
+    assert.match(r, /review round 3/);
+    assert.match(r, /Review Findings \(round 3\)/);
+    assert.match(r, /third and last review/);
+    assert.match(r, /git diff abc123\.\.HEAD/);
   });
   it("falls back to the story's commits when the commit before dev is unknown", () => {
     assert.ok(!/git diff/.test(secondReviewPrompt(s, undefined)));

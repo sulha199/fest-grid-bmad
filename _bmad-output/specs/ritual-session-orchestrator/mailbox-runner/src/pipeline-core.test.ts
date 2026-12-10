@@ -93,13 +93,13 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
       content++;
       return;
     }
-    let next = { create: "ready-for-dev", dev: "review", review: "done", followup: "review", review2: "done" }[s.step];
-    if (s.step === "review" || s.step === "review2") {
+    let next = { create: "ready-for-dev", dev: "review", review: "done", followup: "review", review2: "done", followup2: "review", review3: "done" }[s.step];
+    if (s.step === "review" || s.step === "review2" || s.step === "review3") {
       const left = w.reviewLeaves.shift() ?? 0;
       w.patches[s.story] = left;
       if (left > 0 || (w.decisionsLeft[s.story] ?? 0) > 0) next = "in-progress";
     }
-    if (s.step === "followup") w.patches[s.story] = w.followupLeaves;
+    if (s.step === "followup" || s.step === "followup2") w.patches[s.story] = w.followupLeaves;
     status[s.story] = next;
     dirty.add(`story-${s.story}.md`).add("sprint-status.yaml");
   };
@@ -1231,6 +1231,7 @@ describe("the follow-up round (root-consultant-spec.md, 11.1)", () => {
     const out = await runPipeline(OPTS, deps);
     assert.equal(out.ok, false);
     assert.match(out.reason!, /still has open items after its follow-up round/);
+    assert.match(out.reason!, /resume with --extra-followup 1\.1/, "the stop says how the owner lets one more round run");
     assert.deepEqual(steps(w), ["create", "dev", "review", "followup", "review2"]);
   });
 
@@ -1307,5 +1308,142 @@ describe("the follow-up round (root-consultant-spec.md, 11.1)", () => {
     assert.equal(out.ok, false);
     assert.match(out.reason!, /^HOLD: Story 1\.1.*followup.*Story 2\.2/);
     assert.ok(!w.commits.some((c) => /, followup$/.test(c.message)));
+  });
+});
+
+describe("the extra follow-up round the owner approves (--extra-followup)", () => {
+  const steps = (w: ReturnType<typeof world>["w"]) => w.specs.map((s) => s.step);
+  const base = { batch: "b", stories: ["1.1"], done: {} as Record<string, string[]>, relayed: [] as string[], delegated: [] as string[], deciderCalls: {}, gateApproved: ["1.1"], startedAt: "t" };
+  const EXTRA = { ...OPTS, extraFollowup: ["1.1"] };
+
+  it("runs one more follow-up and a third review when the second review leaves patches", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [2, 1, 0];
+    const out = await runPipeline(EXTRA, deps);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.deepEqual(steps(w), ["create", "dev", "review", "followup", "review2", "followup2", "review3"]);
+    const [, , , , , f2, r3] = w.specs;
+    assert.equal(f2.label, "1.1/followup-2");
+    assert.equal(f2.skill, "bmad-dev-story");
+    assert.match(f2.prompt!, /extra follow-up round the owner approved/);
+    assert.match(f2.prompt!, /Review Findings \(round 2\)/);
+    assert.equal(r3.label, "1.1/bmad-code-review-3");
+    assert.match(r3.prompt!, /review round 3/);
+    assert.match(r3.prompt!, /Review Findings \(round 3\)/);
+    assert.ok(r3.prompt!.includes(`git diff ${w.saved!.heads!["1.1"].beforeDev}..HEAD`));
+    const msgs = w.commits.map((c) => c.message);
+    assert.ok(msgs.some((m) => /review2 \(1 patch item\(s\) left; the owner approved one extra follow-up round/.test(m)), msgs.join("\n"));
+    assert.ok(w.checks.filter((k) => k === "test").length >= 2, "the engine repeats the tests after each follow-up");
+    assert.equal(w.status["1.1"], "done");
+    assert.match(w.md!, /Run one extra follow-up round\?/, "the approval is written to the decisions file");
+    assert.match(w.md!, /Request: extra-followup-1\.1/);
+    assert.deepEqual(w.saved!.done["1.1"].slice(-4), ["followup", "review2", "followup2", "review3"]);
+  });
+
+  it("with the flag but a clean second review nothing extra runs and nothing is written", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [2, 0];
+    const out = await runPipeline(EXTRA, deps);
+    assert.equal(out.ok, true);
+    assert.deepEqual(steps(w), ["create", "dev", "review", "followup", "review2"]);
+    assert.ok(!/extra-followup/.test(w.md!));
+  });
+
+  it("the flag names a story: another story's flag does not allow it", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [2, 1];
+    const out = await runPipeline({ ...OPTS, extraFollowup: ["9.9"] }, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /resume with --extra-followup 1\.1/);
+    assert.ok(!steps(w).includes("followup2"));
+  });
+
+  it("an open decision in the second review is not fixed by an extra round", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [2, 1];
+    const orig = deps.runChild;
+    deps.runChild = async (spec, hooks) => {
+      const r = await orig(spec, hooks);
+      if (spec.step === "review2") w.decisionsLeft["1.1"] = 1;
+      return r;
+    };
+    const out = await runPipeline(EXTRA, deps);
+    assert.equal(out.ok, false);
+    assert.ok(!steps(w).includes("followup2"));
+  });
+
+  it("there is no round after the extra one: a third review that leaves items stops", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [2, 1, 1];
+    const out = await runPipeline(EXTRA, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /still has open items after its extra follow-up round.*no further round/);
+    assert.deepEqual(steps(w), ["create", "dev", "review", "followup", "review2", "followup2", "review3"]);
+  });
+
+  it("an extra follow-up that leaves an item unchecked stops before the third review", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [2, 1];
+    let n = 0;
+    const orig = deps.runChild;
+    deps.runChild = async (spec, hooks) => {
+      const r = await orig(spec, hooks);
+      if (spec.step === "followup" || spec.step === "followup2") w.patches["1.1"] = ++n === 2 ? 1 : 0;
+      return r;
+    };
+    const out = await runPipeline(EXTRA, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /follow-up round of Story 1\.1.*left 1 review item/);
+    assert.ok(!steps(w).includes("review3"));
+  });
+
+  it("a restart while the second review's stop is pending: the flag resumes that review and goes on", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    w.patches["1.1"] = 6;
+    w.reviewLeaves = [6, 0]; // the resumed review ends as it did (6 items left), the third review is clean
+    await deps.saveState({ ...base, done: { "1.1": ["create", "gate", "dev", "review", "followup"] }, current: { story: "1.1", step: "review2", label: "1.1/bmad-code-review-2", dirtyBefore: ["unrelated.txt"] } });
+    const out = await runPipeline({ ...EXTRA, resume: true }, deps);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.deepEqual(steps(w), ["review2", "followup2", "review3"]);
+    assert.equal(w.specs[0].resume, true);
+    assert.equal(w.specs[0].prompt, undefined);
+  });
+
+  it("the same restart without the flag stops with the hint and runs nothing", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    w.patches["1.1"] = 6;
+    await deps.saveState({ ...base, done: { "1.1": ["create", "gate", "dev", "review", "followup"] }, current: { story: "1.1", step: "review2", label: "1.1/bmad-code-review-2" } });
+    const out = await runPipeline({ ...OPTS, resume: true }, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /resume with --extra-followup 1\.1/);
+    assert.equal(w.specs.length, 0);
+  });
+
+  it("a restart after the second review's commit goes to the extra follow-up with the flag", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    w.patches["1.1"] = 3;
+    await deps.saveState({ ...base, done: { "1.1": ["create", "gate", "dev", "review", "followup", "review2"] }, heads: { "1.1": { start: "s", beforeDev: "d0" } } });
+    const out = await runPipeline({ ...EXTRA, resume: true }, deps);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.deepEqual(steps(w), ["followup2", "review3"]);
+    assert.equal(w.specs[0].resume, false);
+    assert.ok(w.specs[1].prompt!.includes("git diff d0..HEAD"));
+  });
+
+  it("a restart after the extra follow-up's commit goes to the third review", async () => {
+    const { w, deps } = world({ "1.1": "review" });
+    await deps.saveState({ ...base, done: { "1.1": ["create", "gate", "dev", "review", "followup", "review2", "followup2"] } });
+    const out = await runPipeline({ ...EXTRA, resume: true }, deps);
+    assert.equal(out.ok, true);
+    assert.deepEqual(steps(w), ["review3"]);
+  });
+
+  it("an in-progress story whose extra round is spent stops, flag or not", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    await deps.saveState({ ...base, done: { "1.1": ["create", "gate", "dev", "review", "followup", "review2", "followup2"] } });
+    const out = await runPipeline({ ...EXTRA, resume: true }, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /extra follow-up round.*no further round/);
+    assert.equal(w.specs.length, 0);
   });
 });

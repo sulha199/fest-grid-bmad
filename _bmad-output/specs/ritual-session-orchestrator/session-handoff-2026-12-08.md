@@ -20,7 +20,9 @@ Work branch: `claude/bold-knuth-y9wy55` (pushed). Push only there. `master` was 
 | Skill `ritual-pipeline` (the pipeline run itself) | `.claude/skills/ritual-pipeline/SKILL.md` | in use |
 | Usage-limit detection, resume after a failed child | `run-pipeline.ts` | fixed after the live run |
 
-**Not built:** the `side-fix` step (spec 11.3-11.4); `--extra-followup` (see section 5); a way for the pipeline to relaunch a dead follow-up child with a continue prompt.
+**Built 2026-12-10:** `--extra-followup <story ids>` (one owner-approved extra round after the second review; spec section 7 step 5; not yet run on a real story).
+
+**Not built:** the `side-fix` step (spec 11.3-11.4); a way for the pipeline to relaunch a dead follow-up child with a continue prompt.
 
 Independent review of the guard/ledger code (2026-12-04) found 10 issues, all fixed with tests checked by mutation; the known limits are in spec section 7 step 5.
 
@@ -73,7 +75,7 @@ Story 0.57 decisions worth remembering (all in the story file): the IP-hash key 
 
 ## 5. What to do next (my recommendation, pending the owner's go)
 
-1. **Build `--extra-followup <story>`** (like `--accept-held`): the pipeline still stops after one round; if the owner approves the open items, one extra follow-up round runs and is recorded in the decisions file and the state. Small: a counter in the state, tests, one line in spec 11.1. Reason: round 2 found 6 new items after round 1's 8, so a second automatic round would not converge, but the owner should be able to say "fix these" at the stop.
+1. **(Done 2026-12-10, see section 2.)** `--extra-followup <story>` (like `--accept-held`): the pipeline still stops after one round; if the owner approves the open items, one extra follow-up round runs and is recorded in the decisions file and the state. Small: a counter in the state, tests, one line in spec 11.1. Reason: round 2 found 6 new items after round 1's 8, so a second automatic round would not converge, but the owner should be able to say "fix these" at the stop.
 2. **Use it on Story 0.57** (after the owner approves the 6 items; about 1-1.5 USD) so the pipeline reaches what the spike never tested: lint and build, the ledger entry, the end-of-slice review (review1, fix, review2), and the final report. Restore the spike branch first (section 3).
 3. **Test a consult round trip** with the owner's local session on a step that needs something created locally (the owner asked for a non-read-only request). Story 0.57 has none before merge; pick another story or a synthetic request.
 4. **Write the final spike report** (add the end-of-slice numbers to `spike-c8-0-57-report.md`).
