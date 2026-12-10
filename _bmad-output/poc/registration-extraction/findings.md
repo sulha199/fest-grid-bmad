@@ -451,3 +451,256 @@ Question (owner): the tier call reads the caption only; is that safe, and what s
 - **Does the main extraction miss poster prices (the case where A would not be enough)?** Population: 117 posts whose events have no stored price, with a valid image and no price or free word in the caption. 40 of them sampled (68 images), images call, 1 run: one priced option, a jewellery price tag in a video frame, not a ticket price. No missed ticket price in 40 posts (95% upper bound about 7%). B would have added one false price here. **Checked by eye the same day** (all 68 images of the 40 posts): no ticket, registration or entry price. Two posts show a cut-off price label on a single product (a bag, a piece of jewellery); the owner ruled they do not count. The sample is weak in one way: most of these posts are recaps, venue videos, religious talks and shop promotions, and only a few sell tickets or registration at all. A video is judged on its cover, as the extraction sees it.
 - Limits: 20 posts, of which only 2 poster-only posts have tiers; price strings from stored rows, not from a fresh extraction; slides after the fifth are seen by neither the extraction nor B; long-carousel price lists can be misread as tiers by an images call (11.18).
 - **Verdict: A. B is not needed on this evidence** (same tier decisions, 3.4 times the prompt tokens, 2.5 times the time). It requires the main extraction to keep returning `ticketPrice` for each event.
+
+## 12. Release candidate (RC) gate, 2026-12-07 to 12-08
+
+Model `gemini-3.5-flash-lite` on every request (owner decision R5). Aggregates only; the posts, captions and raw answers are in `private/`. Plan: `_bmad-output/planning-artifacts/epic-11-12-reslicing-plan-2026-12-06.md` section 3 (R1 to R7, W1 to W6); prompt: `rc-prompt-spec.md`; second call: `second-call-spec.md`. **The verdict (R7) is the owner's and was not yet decided when this section was written.**
+
+### 12.1 Event-count part (part A, 12 posts, A against RC, 8 runs planned, 250 requests)
+- Rule R4 (owner, 2026-12-07): RC loses events on a post no more than one call more often than A, pooled not worse than A, zero output-cap hits, `stage` on every RC row, no parse errors.
+- **Result: FAIL by the rule.** Post 1 (three events, caption): events fewer than the reference in 6 of 8 RC calls against 4 of 8 for A (6 exceeds 4 + 1; the reference is a tie, resolved to the stored count). Pooled: A 9, RC 10. One RC call (a single-image flyer post) ran to the output cap (8,176 tokens) and did not parse. `stage` filled on 544 of 544 RC rows, all six values valid. The Samsat-style flyer: RC returned 1 event in 7 of 7 calls, A in 6 of 7 (and once 6 events); the schedule count on that post is large and varies (A 13 to 28, RC 17 to 30). One post is better in RC (3 events in 6 of 7 RC calls, A 1 event in every call).
+- Production (A) is itself unstable on fragile posts (two multi-event posts changed between 1 and 3 events across repeats; fragile-post test, 2026-12-07: A 8 of 19, RC 10 of 19, p = 0.75). Not yet on the backlog.
+- Transient failures: 73 of 250 requests (71 times 503 "high demand", about 29%).
+- Arms `RC-stage` and `RC-facts` were not run (they exist in `arms-rc-split.ts`); they are for assigning a failure to a half after the owner decides (R7).
+
+### 12.2 Measured cost (gate part A, paired per post and run, 87 pairs)
+- RC prompt +852 tokens against A (A average 9,007); the POC measured +773 for G-end. RC output +175 tokens (A average 878); the POC measured +76 on mostly single-event posts, the gate set is multi-event heavy. Schema accepted by the model on every request (no 400).
+
+### 12.3 Composer on a fresh caption set (W3, 60 captions, text-only RC call, 1 run)
+- Labels written blind before any output was read (`labels-set4.json`); the owner answered eight open labels on 2026-12-07 and **confirmed the five label-policy readings on 2026-12-08** (performer account names count and beat "free entry" at performances; recaps of past performances get no highlight; participant benefits at civic events count; "included" fees count as benefits; vague draw prizes count as prizes).
+- 60 of 60 calls ok after retries (80 requests, 20 transient), 0 parse failures, 0 output-cap hits, 4 zero-event runs. Average 6,226 prompt and 347 output tokens (no images).
+- First-look presence: **precision 1.00, recall 0.743** (tp 22, fp 0, fn 9; 25 true negatives). Earlier release on its own fresh set (the 40-character rule): 0.86 and 0.85. Strict (a wrong kind counts as both false positive and miss): 0.846 and 0.629. Kind agrees on 22 of 26 true positives.
+- Seven of the nine misses are guest labels (re-read from the per-run list 2026-12-10; the earlier text said six; the other two are one discount and one prize; four more runs compose a highlight of another kind than the label): `performers` was filled in 8 of 15 guest-label runs (10 of 56 events overall), so the speaker item (17) of RC picks up about half of the guest cues. The composer never read `evidence` outside the promo cue and the stripped re-run changed 0 runs (RC has no such field).
+- Caveats: the label of one caption (an account name that is a band) cannot be reproduced because the 60 captions carry no account name; set size is small (precision 22 of 22 has a wide interval).
+- Criterion A4 (precision not worse than the previous release): met on this set; recall fell from 0.85 to 0.74 and is not gated.
+
+### 12.4 Second call (Story 11.8), small measurement
+See `second-call-spec.md`: arm S (one-event merged call) 44 of 44 ok, arm X (multi-event) 11 of 11 posts without a missing event, core name precision 1.00 and recall 0.915 (separate call 0.876), naming stability 28 of 30.
+
+### 12.5 Ticket prices visible on images but not returned (W4, 40 fresh posts)
+- Population: posts with no stored ticket price, no price or free word in the caption, valid images (135 live posts at the time, 40 drawn by a fixed hash order, none from the 2026-11-26 sample; 8 first drawn posts were replaced because their image links had expired). RC with images, 1 run, 40 of 40 ok after retries (60 requests, 20 transient), 0 output-cap hits, average 7,908 prompt and 326 output tokens, 4 posts with no event.
+- RC returned a `ticketPrice` on **0 of 40** posts. All 64 images were checked by eye: **one post shows a real ticket price that was not returned** (three ticket tiers on the last slide of a six-slide group, which RC had been sent), so the count is **1 of 40 (2.5%)**. Not counted: a price on a venue billboard, a shirt price tag on a shop shelf (the owner ruled single-product labels out on 2026-11-26), and a partly hidden banner that could not be read. One post shows "free for the public" on the poster; RC set `isFree` there.
+- Together with the 2026-11-26 sample (0 of 40 missed) the count is 1 of 80. The A4 reporting threshold of two or more to trigger option B (the images variant) is **not reached**.
+
+### 12.6 Self-reported completeness signals against lost events (offline, 2026-12-09, no model call)
+- Question (owner, 2026-12-08): does the extraction already carry an indicator that a result is fragile, and does it serve that purpose? Method: `completeness-signals-analyze.mjs` over the raw answers of the gate (model `gemini-3.5-flash-lite`). Population: the 163 OK calls (A 82, RC 81) on the 11 gate posts; a call that lost events = fewer events than the post's reference count (the gate rule R4), 19 calls on 3 posts (post 1: 10, post 2: 7, post 6: 2). Adding the one extra post of the run file (14 calls) changes nothing material.
+- **None of the AD-29 hints flags a call that lost events.** `minEventCount` above the events kept: 0 of 19 lost-event calls (0 of 144 others); `minScheduleCount` above an event's schedules: 0 of 19; `expectedScheduleNames` longer than the schedules: 0 of 19; `skippedItems` not empty: 0 of 19; `moreItemsLikely`: 0 of 19. Any of them together: 0 of 19. AUC 0.50 for all three counts (no information; 0.5 = chance).
+- **They are rarely filled in, and when filled they agree with the answer.** `minEventCount` was returned on 3 of 19 lost-event calls and 14 of 144 others. `minScheduleCount` on every event of the call: 8 of 19 and 89 of 144. `expectedScheduleNames`: 3 of 19 and 34 of 144. The model reports a count equal to what it extracted, so when it merges events it does not know it lost any.
+- `claimedItemCount` above the events kept flagged 2 of 19 lost-event calls and 0 of 144 others (1 of 158 with the extra post), but it is filled only when the post states a total, so it cannot be relied on. `confidenceScore` (re-checked): below 0.90 on 0 of 19 (1 of 144 others), below 0.95 on 0 of 19 (18 of 144 others); AUC 0.53.
+- `groupingReason` on lost-event calls: `single-event` 11, `program-lineup` 6, `separate-events` 2; on the others `separate-events` 90, `single-event` 29, `program-lineup` 25. A merged answer tends to say `single-event`, but that value is also correct on posts with one event, so it is no indicator alone.
+- Caveat: only 3 posts have lost-event calls, so the figures are a small sample; the point is that no signal is above chance on any of them. Consequence for FIND-261208-ja1 (flaky event count on fragile posts): the self-reported hints cannot be the check; options that need a second look (a count from two runs, a separate count call) are still open and unpriced.
+
+### 12.7 Two kinds of lost events, and what a second look would buy (offline, 2026-12-09, no model call)
+Scripts: `rerun-policy-simulate.mjs` (all combinations of the 8 runs per post and arm, exact, no random seed; `--ref stored` for the second view) and a per-call count of schedules kept. Model `gemini-3.5-flash-lite`; 163 OK calls on the 11 gate posts; every figure is averaged with equal weight per post over the posts whose reference is 2 events or more.
+- **Owner question: is the merge in purely multi-event posts, or in schedules promoted to events? Both, in different posts, and they are different failures.** Calls with fewer events than the stored count, split by whether the items survive as schedules of the remaining event (**regrouped**: total schedules in the answer >= stored event count) or are gone (**dropped**):
+  - Regrouped (one event with several schedules, `groupingReason` mostly `program-lineup`): three posts (a three-city tour, a two-act line-up and a three-slot programme). A: 16 calls, RC: 11 calls. The items are all present; only the unit differs (events or schedules of one event).
+  - Dropped (the event is not in the answer at all): three posts (three promo packages in one caption, a six-item list, an eight-item list that is read as five every time). A: 14 calls, RC: 14 calls.
+  - The same post can show both (the two-act line-up: 3 of 8 A calls regrouped, 1 RC call dropped one act).
+- **The gate's reference hides the consistent cases.** The reference is A's most frequent count, so a post on which A loses events every time (the three-city tour: A gives 1 event in 7 of 7 calls, the stored count is 3) has reference 1 and counts as "no loss". RC returned the 3 events in 6 of 8 calls on that post, which the R4 rule does not credit. Against the stored production count the pooled lost-event share is 0.46 for A and 0.38 for RC (against A's mode: 0.17 and 0.18). The stored count is production's own earlier answer, not a verified truth.
+- **A second run (take the larger count) helps only random losses.** Reference = A's mode: share of final counts below the reference, one call 0.166 (A) and 0.179 (RC); the larger of 2 calls 0.053 and 0.107; the largest of 3 calls 0.013 and 0.061; the middle of 3 (majority) 0.133 and 0.199 (no better, and worse on the post where the collapsed answer is the majority); "2 calls, a third only if they differ" 0.133 and 0.199. Against the stored count the larger of 2 gives 0.374 and 0.306, of 3 gives 0.343 and 0.270: the consistent losses stay.
+- **A cheap trigger exists for part of it.** Re-running only when the first answer has fewer than 2 events or says `single-event`, and keeping the larger count, gives the same result as 2 calls on the two posts where one-event answers appear (0.166 -> 0.087 for A, 0.179 -> 0.107 for RC) at 1.13 (A) and 1.18 (RC) calls per post on this set, but does nothing for a post that loses one event of six (the answer still says `separate-events`). This gate set is mostly multi-event posts; the share of production posts that would be re-run (most posts have one event) is not known and would have to be read from production first.
+- **Not shown by this data:** a dedicated counting call (one cheap call that only counts the events, then a re-extraction when the count is higher). It needs live calls: 11 posts x 8 runs about 88 requests plus retries, images sent, tiny output. Not run. No larger count was a made-up event on a multi-event post (0 above the reference); on the three-city tour a larger count equals the stored count.
+- Reading: a code rule for the regrouped kind (one event whose schedules have different venues or dates and the caption names a series) is a different remedy from the re-run for the dropped kind; neither is built or priced.
+
+### 12.8 R7 dissection (RC8-stage, RC-facts) and the dedicated counting call (live, 2026-12-09)
+Model `gemini-3.5-flash-lite` on every line. Quota counter 255 of 440 for the Pacific day 2026-12-09 at the end (dissection 52 requests, counting call v1 93, v2 110, smoke runs included). Harness `ab-rc.ts` (arms `RC8-stage` and `RC-facts`; the eight-value stage arm was added on the owner's decision for eight stage values) and `count-call.ts`; offline scorer `count-call-analyze.mjs`.
+- **Dissection (3 posts x 2 arms x 8 runs; 50 requests, 47 OK, 0 cap hits, 0 schema errors).** Events per call, post 1 (stored 3, loses events in A 4 of 8 and RC 6 of 8 calls): `RC8-stage` 3 events in 3 of 8 calls, `RC-facts` 2 of 8. Post 2 (stored 2; A 5 of 8, RC 4 of 8 right): `RC8-stage` 3 of 8, `RC-facts` 6 of 8. Post 9 (stored 3; A, RC 0 of 7 right): `RC8-stage` 0 of 8, `RC-facts` **7 of 7** (one more call ended with finish reason RECITATION and no output). **Neither half alone explains the post 1 loss**: each reproduces it about as often as A does (8 runs per cell cannot separate 4 of 8 from 6 of 8). On post 9 only the facts half reaches the stored count and the combination (RC) does not; cause unknown (interaction of the two additions, or sensitivity of that post).
+- **Eight stage values:** all stage values valid on every row of `RC8-stage` (46 `event`, 8 `supporting` on post 9, none `qualification`); the model used `supporting` once per run on post 9, the answer with one event and three schedules. Cost per call: `RC8-stage` 9,866 prompt and 503 output tokens on average, `RC-facts` 10,177 and 532.
+- **New failure kind:** one `RC-facts` call stopped with finish reason RECITATION (empty output, 28 s). Not seen in the 250 gate requests; the harness recorded it as a parse error. Production code must treat a call without text as failed and retry.
+- **Counting call (11 gate posts x 8 runs, 88 OK of 108 requests, 0 cap hits, 0 parse errors).** The prompt is the live production grouping text plus a counting task; the first version (91 requests) answered "not an event" 8 of 8 times on a post of three promo packages that the full extraction treats as an event (PROMOTION), so its results are discarded (v1: 88 OK of 91 requests); v2 names promotions as events. v2: the count equals the stored count in 72 of 88 calls (below it 11, above it 5) and the same count was returned in all 8 runs on 9 of 11 posts. Average cost 5,215 prompt and 74 output tokens against 9,232 and 785 for the A extraction on the same posts. Where it differs from the stored count: the eight-item post (5 in 8 of 8, the extraction also says 5; 6 images were sent of the stored 8 events) and one post where it says 4 in 5 of 8 calls (stored 3, extraction 1).
+- **As a detector** (each extraction call paired with each counting call; a call is flagged when the count is higher than the events kept): against the stored count 286 of 440 lost-event pairs are flagged and 0 of 864 others; against A's most frequent count every lost-event pair is flagged (152 of 152) and 134 of 1152 others (all of them posts on which A itself is consistently below the stored count, so these are hits against the stored count).
+- **As a trigger** (count first; when higher than the first extraction, re-extract with the same prompt, at most 2 more calls, keep the largest count; exact, 8 runs per cell, posts with reference 2 or more): share of final counts below A's most frequent count, one call 0.166 (A) and 0.179 (RC); count then up to 2 re-extractions 0.013 and 0.061 at 2.22 and 2.29 calls per post (a counting call costs about 55% of the input and 10% of the output tokens of an extraction). One re-extraction only: 0.053 and 0.107. Against the stored count: 0.462 -> 0.343 (A), 0.377 -> 0.270 (RC). That equals always taking the largest of 3 full extractions at lower cost. It does **not** fix a post on which the extraction is consistently short (the three-city tour with A; the eight-item post): the trigger fires but the same prompt gives the same answer, so those need a different remedy (the count as a hint in the re-extraction, or a code rule), unmeasured.
+- Caveats: 3 posts carry all the lost-event calls; the counting prompt was changed once after seeing a result on one post; posts with a reference of one event show no extra events from the trigger in this set; the share of production posts that would trigger is unknown. No production code, epics.md, sprint-status.yaml or gate rule was changed.
+
+### 12.9 "Read, then structure" in two calls: call 1 reads the post, call 2 structures the text (live, 2026-12-09, first look)
+Owner idea: call 1 only reads (caption + images), call 2 gets text only. Scripts: `read-structure.ts` (`--stage read`, `--stage structure --variant V1|V2`), scorer `read-structure-analyze.mjs`. Model `gemini-3.5-flash-lite`; quota counter 438 of 440 at the end of the Pacific day 2026-12-09. **Small and incomplete:** 11 gate posts, 4 runs planned per cell; call 1 42 of 44 OK, V1 38 OK, V2 37 OK, because about a third of the requests were refused with 503 "high demand" and the per-stage request cap (58) was reached; call 2 of run r uses call 1 of the same run r, so V1 and V2 saw the same transcription. Deviation from the idea as worded: call 1 returns slide texts plus an event list (name and slide numbers) instead of a raw text copy per event (no double copying; the caption is passed by code, never copied by the model).
+- **Call 1 (read):** 0 cap hits, 0 parse errors; slide text averages 306 characters (longest 742), no "(more text omitted)", the number of slides always equals the images sent; 5,535 prompt and 678 output tokens on average (A extraction: 9,232 and 785).
+- **Call 2 (text only, RC8 prompt and schema):** V1 (call 1's event list is given) 6,795 prompt and 1,017 output tokens; V2 (grouping left to call 2) 6,693 and 937; 0 cap hits, 0 parse errors, 0 zero-event answers, stage on every row with a valid value (75 of 75). Most of the call 2 input is the RC8 system prompt (about 6K tokens): a text-only prompt could be shorter, not measured. V1 total about 12.3K prompt and 1.7K output tokens against about 10K and 0.96K for RC alone.
+- **Information loss from passing text: small.** Dates that at least half of the A calls of a post agree on are present in 97.9% of V1 answers and 100% of V2 answers (RC: 99.4%); no date appeared that no A or RC call had produced. The gate set holds no large table-style schedule poster, so the table risk is untested.
+- **Where the grouping is decided matters.** Events per post (stored count in brackets), calls x events: post 1 (3): A 1x4 3x4, RC 1x6 3x2, call 1 list 3x4, V1 3x4, V2 1x4. Post 9 (3): A 1x7, RC 1x7, call 1 3x4, V1 3x3, V2 1x3. Post 2 (2): A 1x3 2x5, V1 1x1 2x3, V2 2x4. Post 6 (6): A 5x2 6x5, RC 6x8, call 1 5x4, V1 5x4, V2 6x3. Post 8 (3, three-city tour): A 1x7, RC 1x1 3x6, V1 1x2 3x1, V2 1x2 3x1. Post 3 (5, stable in A 8 of 8): V2 collapsed it to 1 event in 2 of 4 calls. Post 7 (8 stored): 5 everywhere.
+- **Pooled** (posts with reference of 2 or more, equal weight per post), share below A's most frequent count / below the stored count: A 0.166 / 0.462; RC 0.179 / 0.377; call 1 event list 0.179 / 0.333; V1 0.179 / 0.324; V2 0.214 / 0.463. V1 gets the two posts that production consistently reads as one event right most of the time, loses one event on the six-item post where RC was right 8 of 8, and does not fix the tour post; V2 behaves like production (same grouping rules, same collapses) and newly collapses a post that was stable.
+- **Reading, not a verdict:** the idea works mechanically (no cap hits, no zero-event answers, dates kept, fewer input tokens in call 1), and the grouping is best made while the images are visible (V1), not from text (V2). With 37 to 42 calls and three posts that carry the difference, V1 is not shown better than RC; the cost is higher than RC unless call 2's prompt is shortened. Not done: 8 runs per cell, a shorter call 2 prompt, a table-style poster, an eight-image post, the call 1 list as input to a re-extraction.
+
+### 12.10 Visual check of the true event count on the 11 gate posts (2026-12-09, by the assistant, not owner-confirmed; no model call)
+
+The gate reference is the most frequent A count (tie: stored count), and the stored count is production's own earlier answer. Neither is truth. The assistant looked at the images the model was sent and judged the count by the production grouping rules. Counts only, no names or captions (public repo). Judgement is the assistant's, not the owner's.
+
+| Post | Stored | Judged | Confidence | Note |
+|---|---|---|---|---|
+| #1 | 3 | 1 | doubtful | one promotion with three price packages; stored 3 reads packages as events |
+| #2 | 2 | 2 | doubtful | one dated event plus a later festival mentioned only in trailing text |
+| #3, #4, #5, #10, #11 | 3, 3, 5, 1, 1 | not re-judged | - | no change proposed |
+| #6 | 6 | 6 | firm | list slide shows six items, one poster each; a call that returns 5 misses one; the 7th image is not sent (6-image cap) |
+| #7 | 8 | 5 | fairly firm | five games, each with its own date, prizepool, fee and slots (rules a and b); the cover is an umbrella, not a sixth event; stored 8 over-counts; 6 of 7 images sent |
+| #8 | 3 | 3 | fairly firm | three venues in three cities (rule a); production's earlier answer of 1 contradicts it |
+| #9 | 3 | 1 | doubtful | one-day occasion with three programme items (rule c); ambiguous between the rule and what the product wants to show |
+
+Consequence for R7: the judged count differs from the stored count on three posts (#1, #7, #9), and on #8 the stored count matches the judged one while production's earlier answer of 1 does not, so "lost events" is partly an artefact of the reference. A re-gate should use these verified counts, and the doubtful ones (#1, #2, #9) need the owner's call before they become the reference.
+
+Owner decisions on the doubtful ones (2026-12-09): #1 is 1 event (the schedule is the same), #2 is 2 events (different dates). #9 is 1 event in theory; whether the three programme items also deserve their own event cards is a product question, still open. Verified reference so far: #1=1, #2=2, #6=6, #7=5, #8=3, #9=1 (policy-sensitive).
+
+Owner decision (2026-12-09): the gate reference for #9 is **1 event** only (not "1 or 3"). Verified reference: #1=1, #2=2, #6=6, #7=5, #8=3, #9=1. The question "when does a schedule item deserve a highlight (all rows main, or another rule?)" is open and needs a deeper look before a backlog row is written; AD-58 rule 2 (main flag) and AD-59 (highlight from typed facts, never schedule names) are the current design.
+
+### 12.11 When does a schedule item deserve a highlight? Offline measure on stored production schedules and gate answers (2026-12-09, no model call)
+
+Data: `private/prod-schedule-titles.jsonl` (4183 events, 5683 schedule rows, read-only query from earlier in the POC; not refreshed) and the RC/A raw gate answers. Aggregates only. Stage per row from the title rule (`stage-classifier.mjs`); a row with no title counts as `event`.
+
+Current design (AD-58 rule 2, AD-59): the main flag only picks which row gives the card date; the highlight is composed from typed facts (prizes, promos, inclusions, free entry, speakers) and never from schedule names. So "all rows are main" cannot be the trigger: in production no event has two main rows (the model sets exactly one), while RC marks every event-stage row of a multi-row event as main (5 of 5 multi-row events in the gate answers), so main separates nothing.
+
+| Step (production events) | Events |
+|---|---|
+| All events | 4183 |
+| With 2+ schedule rows | 509 (12%) |
+| 2+ event-stage rows with different titles | 289 |
+| ...and the dates within 7 days (rule c) | 232 |
+| ...and the same day | 94 |
+| ...and 2+ titles still different after stripping day/session/week/number/weekday labels | 167 |
+| ...and 3+ such titles | 77 |
+| ...only numbered or day-labelled titles ("Day 1", "Session 2", weekdays, "week 1") | 65 |
+
+Reading a sample of the 232 by hand: three patterns. (1) Programme items with their own names (performances, shows, talks, activities of a festival or tour package): the real highlight candidates. (2) Repetitions labelled by number, day or week: not highlights. (3) Opening hours or stage leftovers ("main event", "final") that the title rule does not catch. Pattern 1 is about 4% of all events (167 of 4183 upper bound, 77 for three or more items); pattern 2 is 65 of the 232.
+
+Not measured: event type of these events (the stored file has no types), whether the items have their own price or registration, and whether performers sit inside the titles. Open product decision: show the item names as a highlight list (a new fact kind, not a schedule flag) or leave them in the schedule list.
+
+Second visual pass on the five posts not judged earlier (2026-12-09, by the assistant; counts only). Correction to the table above: stored count of #3 is 5 (not 3); stored #4 = 3, #5 = 5.
+
+| Post | Stored | Judged | Confidence | Note |
+|---|---|---|---|---|
+| #3 | 5 | 5 | doubtful | one brand opening five outlets in five areas, "7 days to the grand opening"; no dates on the slides; rule a2 (parallel venues) gives 5, product reading could be 1 grand opening |
+| #4 | 3 | 3 | firm | three competitions under one anniversary umbrella, each with its own fee, registration code, contact and timeline (same pattern as #7) |
+| #5 | 5 | 5 | fairly firm | a venue calendar roundup (rule e): five dated events on slides 2-6; 7 images exist, 6 sent; the caption mentions "music performances" that no sent slide shows, so a sixth event on the unseen slide cannot be ruled out; every circled date on the calendar is already used by the five |
+| #10 | 1 | 1 | firm | one free concert on one date with named performers |
+| #11 | 1 | 1 | firm | one seminar-concert with a keynote speaker and two guest stars, one date, one hall |
+
+### 12.12 Parallel venues: one event with several locations, or several events? Production counts (2026-12-10, read-only query, aggregates only)
+
+Owner view (2026-12-10): same brand opening at five parallel places on the same date (#3) fits five events better; the list card could show the location count and names. #3 reference = 5 (provisional, owner's leaning); #5 reference = 5 (decided).
+
+Production, events not deleted and not merged (5988 events):
+
+| Measure | Count |
+|---|---|
+| Events with 2+ schedule rows | 695 |
+| ...with 2+ different location texts across their rows (one event, several venues) | 64 (about 1%) |
+| ...of those, 3+ different location texts | 29 |
+| ...of those, dates within 7 days | 40 |
+| ...of those, all rows on one date | 12 |
+| Events with 2+ geocoded rows | 618; coordinates spread over about 2 km or more: 53 |
+| Posts already split into sibling events (shared first name word, overlapping dates) | 105; 48 of them with 3+ siblings |
+
+So both forms already exist: about 64 events keep several venues inside one event, and 105 posts already became several events. The nearby and location filters read only the main schedule (`resolvers.ts`, `mainSchedulesOnly` join), so the 64 are findable by one venue each at best (BUG-261018-nyt in PR 87 says the same). The ingestion matcher already refuses to match against a sibling of the same post (`match-event-to-existing.ts` around line 184). Not measured: how many of the 105 are parallel branches versus a series on different dates, and whether the 64 are tours or parallel branches.
+
+Owner decision (2026-12-10): #3 is final at 5 events (parallel branches of one brand on one date become one event per branch, grouped as a series; the list card shows the location count and names). Verified gate reference is now complete: #1=1, #2=2, #3=5, #4=3, #5=5, #6=6, #7=5, #8=3, #9=1, #10=1, #11=1. Caveat on #5: image 7 of 7 was never sent.
+
+### 12.13 RC8 re-gate against the verified counts (live, 2026-12-10, model gemini-3.5-flash-lite, new API key)
+
+Run: 11 gate posts x 8 runs of arm RC8 (the eight stage values), 90 requests (87 OK, 2 HTTP 503, 1 MAX_TOKENS cap hit), `private/rc8-gate-runs.jsonl`. A and RC are the earlier gate runs (2026-12-08), scored against the verified counts of 12.10 to 12.12 (`rc8-gate-analyze.mjs`). Rule R4 v2 (rc-gate-plan.md section 6). **Result: FAIL** (rules 1, 2, 3, 4 and 5 each missed, see below).
+
+| | A (earlier) | RC (earlier) | RC8 (today) |
+|---|---|---|---|
+| OK calls | 82 | 81 | 87 |
+| Fewer events than verified | 12 (0.146) | 5 (0.062) | 14 (0.161) |
+| More than verified | 4 | 2 | 4 |
+| Exactly verified | 0.805 | 0.914 | 0.793 |
+
+- Rule 1 (per post): fails on post #2 (RC8 7 of 8 fewer, A 3 of 8, RC 4 of 8). Post #8 is not a failure by the rule (RC8 6 of 8 fewer, A 7 of 7), but RC had 1 of 8 and RC8 6 of 8.
+- Rule 2 (pooled): RC8 14 against A 12.
+- Rule 3: one cap hit (MAX_TOKENS, 8175 output tokens, unterminated JSON) on post #7 run 1: a runaway, not retried, so that cell has 7 OK calls. Rule 5: that one parse error.
+- Rule 4: one OK call with 0 events (`isEvent` false, 29 output tokens) on post #3 run 1 has no schedule rows, so it is counted as "stage missing"; it is really a new kind of failure: a zero-event answer on a promotion post. No stage value outside the eight was returned; all eight values appeared (event 265, registration 24, submission 22, supporting 18, announcement 17, preparation 16, qualification 8, other 6).
+- Tokens per OK RC8 call: 10046 prompt, 932 output.
+- Posts #1, #9, #10, #11 are fine; #3, #4, #5, #6, #7 are as good as before apart from the two single failures. The damage is on #2 (second event in trailing text only) and #8 (three cities; A says 1, RC mostly 3, RC8 mostly 1).
+- Not separated: whether RC8's lower recall on #2 and #8 comes from the eight stage values or from a different day (A and RC were run on 2026-12-08). Fisher exact on post #8 (RC 1 of 7 fewer against RC8 6 of 8) is about p = 0.04; on post #2 about p = 0.3. An interleaved RC against RC8 run today would separate them.
+
+Counting-call trigger as an extra arm (offline, exact enumeration against the 88 v2 counting runs; `rc8-count-trigger.mjs`), fewer-than-verified share, post-weighted:
+
+| Arm | No trigger | One re-extraction | Up to two | Calls per post |
+|---|---|---|---|---|
+| A | 0.151 | 0.111 | 0.098 | 1, 2.25, 2.44 |
+| RC | 0.058 | 0.025 | 0.012 | 1, 2.18, 2.32 |
+| RC8 | 0.159 | 0.122 | 0.099 | 1, 2.26, 2.46 |
+
+The counting call itself equals the verified count in 75 of 88 runs (0.852) and is never below it; its 13 misses are above, all on the two policy posts (#1 promotion packages 0 of 8, #9 programme items 3 of 8). On the other nine posts it is 8 of 8, including #8 where the extraction calls mostly miss two events. The trigger helps but cannot fix posts where the extraction is consistently short.
+
+### 12.14 Interleaved RC (six stage values) against RC8 (eight), same day (2026-12-10)
+
+Run: 5 posts (#1, #2, #3, #7, #8) x 8 runs x 2 arms = 80 requests, all OK (no 503, no cap hit, no parse error), arms alternated per post and run, same key, same model `gemini-3.5-flash-lite`, `private/rc-interleave-runs.jsonl`, scored by `interleave-analyze.mjs` against the verified counts of 12.10. Counter 174 of 440 afterwards. It separates the stage-value effect from the day-to-day drift of 12.13.
+
+| Post | Verified | RC fewer / exact / more | RC8 fewer / exact / more |
+|---|---|---|---|
+| #2 | 2 | 2 / 6 / 0 | 4 / 4 / 0 |
+| #8 | 3 | 1 / 7 / 0 | **7** / 1 / 0 |
+| #1 | 1 | 0 / 5 / 3 | 0 / 4 / 4 |
+| #3 | 5 | 0 / 8 / 0 | 0 / 8 / 0 |
+| #7 | 5 | 0 / 8 / 0 | 0 / 8 / 0 |
+| Pooled (40 calls each) | | 3 fewer (0.075), 34 exact (0.850), 3 more | 11 fewer (0.275), 25 exact (0.625), 4 more |
+
+- **The eight stage values lose events, the day does not.** Same day, same key, alternated calls: RC8 has 11 "fewer" against RC's 3 (one-sided Fisher p = 0.018 pooled; #8 alone 7 of 8 against 1 of 8, p about 0.005). On #8 (three cities) RC8 collapses to one event in 7 of 8 runs; on #2 it merges the two dates in 4 of 8.
+- **RC (six values) is stable across days:** pooled fewer 0.075 here against 0.062 on 2026-12-08. The 12.13 failure is therefore RC8's, not a drift.
+- **Posts #1 (more: promotion packages read as events, 3 of 8 RC, 4 of 8 RC8), #3 and #7 do not separate the arms.**
+- Tokens per OK call: RC 950 output, RC8 1,020. No zero-event answer, no missing stage, in either arm on these posts.
+- Not run: RC on the other six gate posts today, so RC has no full R4 v2 certificate yet (on the 12-08 data RC passes the pooled rule: 5 against A's 12; per post only #2 is near A+1).
+
+Check added the same day (owner question: did lost events come from rows relabelled `qualification` or `supporting`?): **no.** Of the 24 RC8 calls with fewer events than verified (13 in the gate run, 11 in the interleave run) none used `qualification` or `supporting`; every row was stage `event`, and the loss is a grouping choice (`single-event` or `program-lineup` instead of `separate-events`; #8 and #2). RC8 used the two extra values on only 11 of 86 gate calls, on post #4 (qualification 8, supporting 6 rows) and #9 (supporting 12 rows), and none of those calls lost events. The earlier suspicion that the wording of the two new values steers the model toward "one occasion" is therefore not shown by the stage labels; it remains an untested guess about the prompt text (the RC8 stage description says a supporting item is "a side programme of the same occasion"). In the six-value RC schema there is no field that records a qualification or supporting subtype on an `event` row.
+
+### 12.15 Path A offline: merge a qualification or supporting sibling event into its origin event in code (2026-12-10)
+
+Question (owner): with six stage values, can code merge qualification and supporting events into their origin event, outside the model? Offline only (no Gemini request, read-only prod), `path-a-measure.mjs`; real titles stay in `private/path-a-prod-firings-V2.txt` and `private/prod-sibling-events.jsonl`. The rule: an event whose NAME the v1 title rule calls qualification or supporting is merged into the one other event of the same post whose name is not such a name, if its dates lie inside the parent's span (V1, V3) or within 3 days of it (V2, V4), the venue is not different (V1 to V4), and optionally the names share a content word (V3, V4). No ambiguous parent is merged.
+
+- **The title rule cannot find the two kinds.** On the 260 hand-labelled title rows (v1 rule): qualification precision 0.38 (6 of 16 predicted), recall 0.86; supporting precision 0.13 (3 of 23), recall 0.50. 29 of the 39 rows the rule calls qualification or supporting are hand-labelled `event`. Words such as workshop, talkshow, semi final and babak are normal event titles.
+- **Prod: 239 posts hold 2 or more live events (1,161 events).** The rule names only 30 of these events as qualification or supporting. Merges made: V1 12 (12 posts), V2 14 (13 posts), V3 8, V4 8.
+- **Reading the 14 V2 merges (assistant's judgement, not the owner's):** 3 are right (a talkshow of a run event, a workshop of a market; one of the three is a duplicate row of another), 9 are wrong (peer events of one umbrella merged into each other: a fun walk and a closing concert of one anniversary, two different workshops, a face-painting event and a holiday workshop, an audition and an unrelated final; six of the nine are one cluster of duplicate prod events), 2 are doubtful (a talkshow after a challenge's end date, a workshop at an expo). Precision about 3 of 14 (0.21), at best 5 of 14. The shared-name-word variants do not help: events of one umbrella share words but are peers, not children.
+- **Gate posts (345 raw answers of A, RC and RC8, 281 usable on the 11 gate posts):** the rule fires 0 times in all four variants. It would neither repair nor damage the counts of #2, #3, #7, #8.
+- **Reading:** a title-only merge in code is wrong in about four of five cases and finds about three true cases in 239 multi-event posts. A wrong merge hides an event, which PRD 3.20 treats as worse than a missed group. Not recommended as a merge. The sibling events stay separate and can be linked by Related Events (exists on master, grouped by post) or by an Event Group (planned, PR 87).
+
+### 12.16 Can the core event name detect event groups? (2026-12-10)
+
+Question (owner): use `coreEventName` (planned, AD-60 second call) to detect event groups (PRD 3.20 of PR 87: series, programme). Live, text only: 146 live prod events (set P: 57 events of 20 posts holding 2 to 7 events; set X: 89 events of 60 pairs of one account, different posts, non-overlapping dates, name word overlap 0.25 to 1.0 plus 10 unrelated pairs), chosen by hash order, not by reading. Prompt = the final second-call text (`merge-call-v2.ts --arm C --set`), model `gemini-3.5-flash-lite`, 146 requests plus 48 repeats and 4 retries (counter 204 of 440). Gold labels (P same family, G programme sibling, N unrelated; 37 doubtful pairs kept apart) were written before any output, from names, dates and places only, by the assistant, not the owner (`private/core-name-group-gold.mjs`, `private/group-gold-sheet.txt`). Scorer `core-name-group-analyze.mjs`. 131 pairs, 94 confident (50 P, 9 G, 35 N).
+
+| Link test | Source | Same family linked | Programme linked | Unrelated linked |
+|---|---|---|---|---|
+| name equal | raw name | 11/50 | 0/9 | 0/35 |
+| name equal | core name | 18/50 | 4/9 | 0/35 |
+| one name's words inside the other's (2+ words) | raw name | 23/50 | 0/9 | 0/35 |
+| one name's words inside the other's | **core name** | **42/50** | 6/9 | 0/35 |
+
+- **Core name roughly doubles recall over the raw name** (inside test 0.46 to 0.84), and nothing unrelated is linked by either. Programme siblings do get linked (their core name is the umbrella: "Umbrella - Activity" posts give the same core name), so equality alone cannot be the series test.
+- **A code rule separates them.** Kind of a linked pair: activity-of-event when either activityType is race pack, registration, announcement, technical meeting, awarding or side activity; programme-or-duplicate when dates and place are the same; otherwise series. Result: pairs called `series`: 35 of 35 gold P (inside test) and 13 of 13 (exact core name); no G and no N called series; the 5 G pairs linked by the inside test fell into activity-of-event (4) or programme-or-duplicate (1). In-post: all 4 programme posts with equal core name (same date, same place) are programme-or-duplicate; the one in-post series pair is series.
+- **Misses (8 of 50 with the inside test):** the model keeps the city in the name for one roadshow while another roadshow drops it; an edition written as a Roman numeral against a digit; episode titles stay in the name of a talk series; a different word order. Code cleanup (strip the place, episode and edition words) and the dedup scoring's name similarity are the fix, not the model.
+- **Stability:** 46 of 48 repeats give the same core name, 47 of 48 the same activity type. Activity types over 146 events: NONE 119, SIDE_ACTIVITY 11, OTHER 9, RACE_PACK_COLLECTION 4, REGISTRATION 2, ANNOUNCEMENT 1.
+- **Limits:** small set (the pairs come from a few clusters: a mountain run, a running series, a coffee week); gold by one reader; 37 doubtful pairs (2 of them linked by core name). Not measured: pairs where a post's events are branches of a shop (set P has one roadshow post), programmes whose title does not use the "Umbrella - Activity" form, cross-account series.
+- **Verdict:** `coreEventName` plus `activityType` plus date and place is enough to detect series and tell them from programmes in code on this set, with a "part of" link for the loose match and a collapse only on an exact core name. A wrong link here would show "part of ..." and never hides an event, unlike the title merge of 12.15.
+
+### 12.17 Formal RC gate (six stage values), rule R4 v2: PASS (2026-12-10)
+
+Run: RC on all 11 gate posts x 8 OK calls = 88 OK calls today: 40 from the interleave run of 12.14 (posts #1, #2, #3, #7, #8) and 48 from the formal run on the other six posts (`private/rc-formal-gate-runs.jsonl`, 90 requests of which 42 were HTTP 503 and retried; the model was overloaded for about half of the requests). Model `gemini-3.5-flash-lite`, same key. A comes from the earlier gate file (2026-12-08, 82 OK calls, cross-day, model drift not controlled). Reference = verified counts (12.10). Scorer `rc-formal-gate-analyze.mjs`. Counter 294 of 440 after the run.
+
+| Measure | A (12-08) | RC today | RC (12-08) |
+|---|---|---|---|
+| OK calls | 82 | 88 | 81 |
+| Fewer than verified | 12 (0.146) | **3 (0.034)** | 5 (0.062) |
+| More than verified | 4 | 3 (all on #1) | 2 |
+| Exact | 0.805 | 0.932 | 0.914 |
+
+- **Per post (rule 1):** RC fewer-than-verified is at most A's on every post: #2 2 against 3, #6 0 against 2, #8 1 against 7, all other posts 0 against 0. No post fails. Eight of eleven posts are 8 of 8 exact in RC today (#3, #4, #5, #6, #7, #9, #10, #11); the others: #1 5 of 8 (3 more), #2 6 of 8, #8 7 of 8.
+- **Pooled (rule 2):** RC 3 against A 12 (rates 0.034 against 0.146).
+- **Rule 3, 4, 5:** zero output-cap hits, `stage` present on every row with a value among the six, no parse errors in 88 OK calls. No zero-event answer (the RC8 failure of 12.13 did not occur).
+- **Stage values seen:** event 281, submission 32, registration 24, announcement 21, preparation 16, other 5.
+- **Not gated, reported:** #1 returns 3 events in 3 of 8 calls instead of 1 (promotion packages read as events). Same post, more than verified: A 4 of 8, RC 12-08 2 of 8, RC today 3 of 8, RC8 4 of 8, so it is a known fragile post in every arm, not an RC regression. Tokens per OK call: 10,071 prompt, 935 output.
+- **Caveats:** A is from another day; 8 runs per post; images beyond the sixth are never sent (#5, #6, #7: image 7); 42 of 130 requests were 503 and are not counted as "fewer".
+- **Verdict:** RC (six stage values, production request plus stage, typed facts, speaker item, no `evidence`, main flag derived in code) passes the gate. R7 is decided by the owner; the recommendation stays six values, no migration, no AD-58 amendment.
+
+### 12.18 Counting-call trigger re-run on RC today, and the image cap (2026-12-10)
+
+**Counting-call trigger (offline, `rc8-count-trigger.mjs` with the RC calls of 12.17 as the extraction draws, the 88 v2 counting runs, verified counts):**
+
+| RC | Under verified | Over verified | Exact | Calls per post (gate set) |
+|---|---|---|---|---|
+| no trigger | 0.034 | 0.034 | 0.932 | 1 |
+| up to 1 re-extraction | 0.007 | 0.055 | 0.938 | 2.15 |
+| up to 2 re-extractions | 0.002 | 0.069 | 0.930 | 2.25 |
+
+A free trigger (re-extract when the first answer has fewer than 2 events, keep the larger count): under 0.007 and over 0.055 at 1.36 calls per post (K=1), 0.002 and 0.069 at 1.68 (K=2). The trigger gains 3 points of "under" and costs 2 to 3 points of "over" (the counting call and the free trigger both push post #1, promotion packages, upward); the exact share stays flat. **Exposure in production:** of 6,701 prod posts that hold events (last 240 days) 6,463 (96.4%) have one event, 238 have two or more. Any trigger that fires on single-event answers or adds a counting call to every post roughly doubles the extraction calls for all posts to help the 3.6% of multi-event posts. Not adopted as a default; it stays an optional pipeline add-on that changes no output schema.
+
+**Image cap (a configuration, not prompt text):** production sends the cover plus `MAX_CAROUSEL_IMAGES` slides (default 5, so 6 images); the moderator re-extract path allows 10 (`REEXTRACT_MAX_CAROUSEL_IMAGES`). Prod, posts with events, last 240 days: 374 of 6,701 (5.6%) list 7 or more images; of the 238 multi-event posts 39 (16%) do. Live probe: RC with all 7 images on gate post #7 (slide 7 downloaded; the links of #5 and #6 had expired): 8 of 8 calls return the verified 5 events, same as with 6 images (8 of 8); prompt tokens 13,784 per call. One post only; no evidence that slide 7 matters there. `ab-rc.ts` got a `--max-images` option for this probe.
+
+**Prompt fingerprints** (sha256 of system text and response schema, first 16 hex; `rc-fingerprint.ts`, stable across builds): A main call `1086e3bc5013ae4a+8f6671062ec1b35d`; **RC main call `85f1129049f7bb5d+7df66da1030dea3f`** (system 26,189 chars, schema 3,305 chars, maxOutputTokens 8192); second call arm S `964dd6426f473569+67b952d6da36fd1a`; arm X `17cc05919e6cf153+ff0ba84580594f77`.
