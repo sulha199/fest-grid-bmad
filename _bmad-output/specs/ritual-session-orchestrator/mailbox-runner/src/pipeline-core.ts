@@ -98,7 +98,7 @@ export interface PipelineState {
   batch: string;
   stories: string[];
   /** `dirtyBefore`: the dirty paths when the step first started; a resume still measures from there, not from the dead run's edits. */
-  current?: { story: string; step: Step; label: string; dirtyBefore?: string[]; /** The child finished but a HOLD stopped the step before its commit; a resume does not run the child again. */ held?: boolean };
+  current?: { story: string; step: Step; label: string; dirtyBefore?: string[]; /** HEAD when the step first started: a child that commits its own work (dev, follow-up) moves it, and a resume after a failed check must still see that move as the step's change. */ headBefore?: string; /** The child finished but a HOLD stopped the step before its commit; a resume does not run the child again. */ held?: boolean };
   done: Record<string, Step[]>;
   relayed: string[]; // request ids written back to the decisions file
   gateDelegations?: number;
@@ -355,7 +355,8 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
       deps.log(`${titled(story, info)}: held ${step} no longer has status ${EXPECTED_STATUS[step]}; running the child again`);
       resumingHold = false;
     }
-    state.current = { story, step, label: lab, dirtyBefore: kept ?? first.dirty, ...(resumingHold ? { held: true } : {}) };
+    const keptHead = kept ? state.current?.headBefore : undefined;
+    state.current = { story, step, label: lab, dirtyBefore: kept ?? first.dirty, headBefore: keptHead ?? first.head, ...(resumingHold ? { held: true } : {}) };
     await save();
     const spec = async (r: boolean, p?: string): Promise<ChildSpec> => ({
       story,
@@ -389,7 +390,7 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
       return res;
     };
 
-    const before: Snapshot = kept ? { ...first, dirty: kept } : first;
+    const before: Snapshot = kept ? { ...first, dirty: kept, head: keptHead ?? first.head } : first;
     // After a HOLD the child had finished; its work is in the tree, so it is not run again (the dev tests are repeated below).
     let result: ChildResult = { exitCode: 0, testsPassed: false };
     let after = await deps.snapshot();

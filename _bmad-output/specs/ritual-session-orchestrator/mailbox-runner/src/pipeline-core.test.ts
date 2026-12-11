@@ -77,6 +77,11 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
     /** Open items after the follow-up child. */
     followupLeaves: 0,
     patches: {} as Record<string, number>,
+    /** Steps whose child commits its own work (dev-story and the follow-up do): HEAD moves and the story files are no longer dirty. */
+    selfCommit: new Set<string>(),
+    /** A resume without a prompt attaches to a child that already finished, like the real runChild: nothing runs again. */
+    attachWhenFinished: false,
+    finishedLabels: new Set<string>(),
   };
   const effect = (s: ChildSpec) => {
     if (w.skipEffects(s)) return;
@@ -124,9 +129,18 @@ function world(init: Record<string, string> = { "1.1": "backlog" }, opts: { deci
     push: async () => void w.pushes++,
     runChild: async (spec, hooks) => {
       w.specs.push(spec);
+      if (w.attachWhenFinished && spec.resume && !spec.prompt && w.finishedLabels.has(spec.label)) return { exitCode: 0 };
       await w.onChild(spec, hooks);
       const r = w.childResult(spec);
-      if (r.exitCode === 0) effect(spec);
+      if (r.exitCode === 0) {
+        const before = new Set(dirty);
+        effect(spec);
+        if (w.selfCommit.has(spec.step)) {
+          for (const p of [...dirty]) if (!before.has(p)) dirty.delete(p);
+          head++;
+        }
+        w.finishedLabels.add(spec.label);
+      }
       return r;
     },
     askGate: async (_s, _i, note) => {
@@ -1445,5 +1459,35 @@ describe("the extra follow-up round the owner approves (--extra-followup)", () =
     assert.equal(out.ok, false);
     assert.match(out.reason!, /extra follow-up round.*no further round/);
     assert.equal(w.specs.length, 0);
+  });
+});
+
+describe("a resume after a failed check keeps the step's start (a child that committed its own work)", () => {
+  it("the follow-up commits itself, the tests fail, and the resume is not read as 'changed nothing'", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [2, 0];
+    w.selfCommit.add("followup");
+    w.attachWhenFinished = true;
+    let fail = true;
+    w.checkResult = (k) => (k === "test" && fail ? { pass: false, summary: "flaky" } : { pass: true, summary: "" });
+    w.childResult = (s) => ({ exitCode: 0, testsPassed: s.step === "dev" });
+    const first = await runPipeline(OPTS, deps);
+    assert.equal(first.ok, false);
+    assert.match(first.reason!, /tests fail after followup/);
+    assert.ok(w.saved!.current!.headBefore !== undefined, "the step's starting HEAD is saved");
+    fail = false;
+    const again = await runPipeline({ ...OPTS, resume: true }, deps);
+    assert.equal(again.ok, true, JSON.stringify(again));
+    assert.ok(!w.logs.some((l) => /followup changed nothing/.test(l)), "no 'changed nothing' round");
+    assert.equal(w.specs.filter((s) => s.step === "followup" && !s.resume).length, 1, "the follow-up child is not started again; the resume only attaches to the finished one");
+  });
+
+  it("a child that really changed nothing is still caught after a resume", async () => {
+    const { w, deps } = world();
+    w.reviewLeaves = [2];
+    w.skipEffects = (s) => s.step === "followup";
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /changed nothing, even after a resume/);
   });
 });
