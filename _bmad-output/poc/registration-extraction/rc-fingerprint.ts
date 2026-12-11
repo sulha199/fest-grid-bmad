@@ -13,7 +13,7 @@ for (const arm of ['A', 'RC'] as const) {
   const f = (r: any) => `${h(String(r.systemInstruction))}+${h(JSON.stringify(r.responseSchema))}`;
   console.log(`${arm} main call: system ${String(r1.systemInstruction).length} chars, schema ${JSON.stringify(r1.responseSchema).length} chars, fingerprint ${f(r1)}; stable across two builds: ${f(r1) === f(r2)}; maxOutputTokens ${r1.maxOutputTokens}`);
 }
-for (const n of ['M2-S', 'M2-X', 'M3-S', 'M3-X', 'M3-T']) {
+for (const n of ['M2-S', 'M2-X', 'M3-S', 'M3-X', 'M3-T', 'M4-S', 'M4-X']) {
   const s = `private/prompts/${n}.system.txt`, c = `private/prompts/${n}.schema.json`;
   if (existsSync(s) && existsSync(c)) console.log(`${n} second call: fingerprint ${h(readFileSync(s, 'utf8'))}+${h(readFileSync(c, 'utf8'))}`);
 }

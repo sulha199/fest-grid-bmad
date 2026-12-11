@@ -90,3 +90,10 @@ Pengukuran offline yang bisa menutup butir 2, 3 dan 4 tanpa mengubah prompt: kal
 - **Pendaftaran vendor dan sponsor tidak memberi tanggal kartu publik** (celah di FR136 butir 5 ditutup oleh aturan ini).
 - Penggabungan tier dikerjakan **di kode setelah panggilan kedua**, bukan di prompt utama yang dibekukan. Uji struktural offline (findings 12.20): 6 dari 6 post tier tertangkap, 0 salah gabung, pada 239 post multi-acara. Belum tertangkap: unit atau paket promo tanpa token tertutup (P06). Daftar token ditulis setelah melihat data, jadi perlu uji buta pada set baru.
 - `participationMode` (mood atau tujuan hadirin: compete, move, enjoy, learn, spend, ...) masih ide yang digali, bukan keputusan; vendor atau sponsor bukan nilainya (itu `audience` tier).
+
+### Keputusan pemilik 2026-12-11 (lanjutan): participationMode menentukan gabung atau pisah
+
+- **Promo beberapa unit** di tempat dan tanggal sama (kasus P06): **digabung** menjadi satu acara, unit menjadi tier. Ini mengganti saran lama "tetap terpisah, digrupkan".
+- **Lomba yang kompetitif tetap terpisah** (jenis yang dilombakan, kelas turnamen, kelas gender dan usia di turnamen). **Lari, gowes dan acara bergerak ("move")** menjadi tier, termasuk kelas gender dan usia di dalam satu lari. Jadi pembedanya adalah `participationMode`: `compete` = terpisah; `move` dan `spend` = tier. Ini mengubah Q9 sebelumnya (kelas gender dan usia di dalam lari bukan lagi acara terpisah).
+- **"Activity of an event"** (ambil kit, technical meeting, aktivitas samping) menjadi **jenis grup ketiga** (`ACTIVITY`) dengan halaman grup sendiri; PRD 3.20 dan 4.24 perlu diubah (ini membalik keputusan sub-agent bahwa aktivitas hanya tautan).
+- **Akibat:** `participationMode` harus ada di panggilan kedua (bidang baru, enum final, nilai awal: compete, move, enjoy, learn, spend, other), jadi panggilan kedua berubah lagi (v4) dan perlu gerbang. Aturan penggabungan tier tidak lagi hanya token tertutup. Belum diukur: apakah model memberi nama inti yang sama pada unit promo (kasus P06) dan seberapa stabil `participationMode`.
