@@ -732,6 +732,12 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
       throw new Stop(`the slice review of ${id} raised decisions only the owner can take: ${reviewPath(id, 1)}. Record them in the decisions file, change its Result line to patches or clean, and resume`);
     }
     await phase("fix", "slice-fix", "bmad-quick-dev", sliceFixPrompt(id, stories));
+    // A slice of one story has no cross-story view: review 2 would read the same diff the story's own reviews read, and the spike on Story 0.57
+    // (slice C8) showed those rounds never converge (6, then 7 items). The fix round and its tests are the end of it; the open count is logged.
+    if (opts.stories.length === 1) {
+      deps.log(`SLICE REVIEW ${id}: single-story slice, no second review; the fix round and its tests close it (the fixes were not re-reviewed)`);
+      return;
+    }
     await phase("review2", "slice-review", "bmad-code-review", sliceReviewPrompt(id, 2, stories));
     const r2 = await resultOf(2);
     deps.log(`SLICE REVIEW ${id}: review 2 -> ${r2 ?? "no Result line"}`);

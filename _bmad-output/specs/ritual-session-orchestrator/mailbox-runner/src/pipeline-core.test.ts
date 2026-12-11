@@ -890,10 +890,10 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
       assert.ok(w.checks.indexOf("build") >= 0);
     });
 
-    it("patches get one fix round and a second fresh review", async () => {
-      const { w, deps } = world();
+    it("patches get one fix round and a second fresh review (a slice of several stories)", async () => {
+      const { w, deps } = world({ "1.1": "done", "1.2": "done" });
       w.sliceResults = ["patches", "clean"];
-      const out = await run(deps);
+      const out = await run(deps, { stories: ["1.1", "1.2"] });
       assert.equal(out.ok, true);
       assert.deepEqual(labels(w), ["slice-review:S1/review1", "slice-fix:S1/fix", "slice-review:S1/review2"]);
       assert.equal(sliceSpecs(w)[1].skill, "bmad-quick-dev");
@@ -903,10 +903,41 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
       assert.ok(w.commits.some((c) => /slice S1, fix/.test(c.message) && c.paths.includes("apps/x/fixed.ts")));
     });
 
-    it("open items after the fix round stop the run: there is no third round", async () => {
+    it("a slice of one story gets review 1 and the fix round, and no second review", async () => {
       const { w, deps } = world();
       w.sliceResults = ["patches", "patches"];
       const out = await run(deps);
+      assert.equal(out.ok, true);
+      assert.deepEqual(labels(w), ["slice-review:S1/review1", "slice-fix:S1/fix"]);
+      assert.ok(w.checks.includes("test"), "tests still run after the fix round");
+      assert.ok(w.logs.some((l) => /SLICE REVIEW S1: single-story slice, no second review/.test(l)));
+      assert.deepEqual(w.saved!.sliceReview!.done, ["review1", "fix"]);
+    });
+
+    it("a slice of one story still stops for a decision, and a clean review 1 ends it", async () => {
+      const a = world();
+      a.w.sliceResults = ["decisions-needed"];
+      const out = await run(a.deps);
+      assert.equal(out.ok, false);
+      assert.deepEqual(labels(a.w), ["slice-review:S1/review1"]);
+      const b = world();
+      assert.equal((await run(b.deps)).ok, true);
+      assert.deepEqual(labels(b.w), ["slice-review:S1/review1"]);
+    });
+
+    it("a slice of one story that was resumed after its fix round also ends without review 2", async () => {
+      const { w, deps } = world({ "1.1": "done" });
+      w.files.set(reviewPath("S1", 1), "Result: patches\n");
+      await deps.saveState({ batch: "b", stories: ["1.1"], done: {}, relayed: [], startedAt: "x", slice: { id: "S1", hash: SLICE.hash }, sliceReview: { done: ["review1", "fix"] } });
+      const out = await run(deps, { resume: true });
+      assert.equal(out.ok, true);
+      assert.deepEqual(labels(w), []);
+    });
+
+    it("open items after the fix round stop the run: there is no third round", async () => {
+      const { w, deps } = world({ "1.1": "done", "1.2": "done" });
+      w.sliceResults = ["patches", "patches"];
+      const out = await run(deps, { stories: ["1.1", "1.2"] });
       assert.equal(out.ok, false);
       assert.match(out.reason!, /still has open items after its fix round \(patches\).*S1-review-2\.md.*no third round/);
       assert.equal(sliceSpecs(w).length, 3);
@@ -959,13 +990,13 @@ describe("slice guard (root-consultant-spec.md, section 2)", () => {
     });
 
     it("after the owner records the decisions and edits the Result line, a resume goes on without repeating review 1", async () => {
-      const { w, deps } = world();
+      const { w, deps } = world({ "1.1": "done", "1.2": "done" });
       w.sliceResults = ["decisions-needed"];
-      await run(deps);
+      await run(deps, { stories: ["1.1", "1.2"] });
       w.files.set(reviewPath("S1", 1), "Result: patches\n"); // the owner's edit
       w.dirty.add(reviewPath("S1", 1));
       w.sliceResults = ["patches", "clean"];
-      const out = await run(deps, { resume: true });
+      const out = await run(deps, { resume: true, stories: ["1.1", "1.2"] });
       assert.equal(out.ok, true);
       assert.deepEqual(labels(w), ["slice-review:S1/review1", "slice-fix:S1/fix", "slice-review:S1/review2"]);
     });
