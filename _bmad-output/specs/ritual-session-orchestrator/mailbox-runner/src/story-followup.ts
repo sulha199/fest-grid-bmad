@@ -52,6 +52,7 @@ export function followupPrompt(s: FollowupStory, patches: number, round: 1 | 2 =
     `This is ${which}${s.title ? ` (${s.title})` : ""}${where(s)}. There is no further round.`,
     `Review continuation: the ${patches} unchecked \`- [ ] [Review][Patch]\` lines under ${section} of the story file are your Review Follow-ups (AI). Do them before anything else, in order, and tick each \`[x]\` when fixed (a short note after it is welcome). You may tick them although they are outside the Tasks list.`,
     "Fix only those items. Do not touch `[Review][Defer]` or dismissed items. Change no acceptance criterion, scope or architecture: if an item cannot be fixed without that, stop and ask, do not decide it.",
+    "Update the story text and the docs your fix touches in the same pass: Dev Notes, Completion Status, Dev Agent Record, File List, and every doc or walkthrough that describes the behaviour you changed. A fix round must not leave text that contradicts the code or an owner decision; the next review would list that again.",
     "Follow the skill to its end: tests, lint and build pass, the File List and Dev Agent Record are updated, and the story status becomes `review`.",
   ].join("\n");
 }
@@ -72,5 +73,6 @@ export function secondReviewPrompt(s: FollowupStory, beforeDev: string | undefin
     `Write this round under a new subsection "### Review Findings (round ${round})" of the story file; leave the earlier rounds' lines as they are.`,
     "You are the reviewer, not an author: change no code and apply no patch. If asked 'apply every patch or leave as action items', answer 'Leave as action items'.",
     "A decision that changes an acceptance criterion, scope or architecture is a question for the owner: ask it, do not settle it.",
+    "Text that contradicts the code or an owner decision (story, Dev Notes, walkthrough, docs) is ONE finding that lists every place, not one finding per place. Do not raise the same wording problem again in a later round: check that it is fixed everywhere the earlier finding named.",
   ].join("\n");
 }

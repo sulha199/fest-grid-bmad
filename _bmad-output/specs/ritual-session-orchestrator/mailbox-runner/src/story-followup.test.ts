@@ -38,6 +38,7 @@ describe("prompts", () => {
     assert.match(p, /0-57-x\.md/);
     assert.match(p, /no further round/);
     assert.match(p, /acceptance criterion, scope or architecture/);
+    assert.match(p, /same pass/, "the fix updates the story text and docs it touches in the same round");
   });
   it("the second review is fresh, reads the whole story diff from the commit before dev, and applies no patch", () => {
     const p = secondReviewPrompt(s, "abc123");
@@ -47,6 +48,7 @@ describe("prompts", () => {
     assert.match(p, /Leave as action items/);
     assert.match(p, /round 2/);
     assert.match(p, /no third round/);
+    assert.match(p, /ONE finding that lists every place/, "text drift is reported once, with every place");
   });
   it("the extra round and the third review say which round they are", () => {
     const f = followupPrompt(s, 6, 2);
