@@ -124,3 +124,9 @@ Findings:
 4. **The one real owner decision of the slice review** (gateway source IP) was found only by the slice review, not by the three story reviews: that is the review's value here.
 
 Open for the owner: the 7 patch items of `C8-review-2.md` (apply by hand with a `bmad-quick-dev` child, or accept as follow-ups), and whether to merge the spike branch at all (it is local only, never pushed, never merged).
+
+### Addendum 3, closing note (2026-12-12)
+
+The owner triaged the 7 open items of `C8-review-2.md` (all valid in the code, none dismissed) and asked for the fix through a child. A `bmad-quick-dev` child (label `C8/quick-dev-review2-fix`, dispatched with the ritual tooling, 0.98 USD, 40 turns, no question asked) fixed all seven. Checks: web suite 1270 of 1270, lint and build green; six related backend files 59 of 59; backend `lint:invariants` and `tsc` clean; the full backend suite and the infrastructure suite not run. I verified the diff (15 files), re-ran two web test files (18 of 18), and confirmed `2-backend.md` now differs from master by 6 added lines only. **No further review ran after this fix**; the spike stops here. Spike branch commit: `claude/spike-c8-0-57` (local only, never pushed).
+
+Final totals: 12 child sessions, about 43M tokens, about **17.75 USD** children (create 2.72, dev 1.81, review 1.43, follow-up 0.87, review 2 0.15, follow-up 2 1.27, review 3 2.33, quick-dev round 3 0.51, slice review 1 2.54, slice fix 0.67, slice review 2 2.48, quick-dev slice fix 0.98), deciders 0.53 USD. Per-story and slice reviews found 8, 6, 4 and then 6, 7 patch items: reviews never converge on their own, so the cap (one automatic round, one owner-approved extra round, one slice fix round) is what ends the work.
