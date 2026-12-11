@@ -46,3 +46,7 @@ Owner decision 2026-12-10 (P06): the same promo at the same place and dates is o
 ## 6. What can still change the prompt
 
 Model or vendor change (a gate run, about 100 to 150 requests); a production finding that cannot be fixed in code (gate run); a decision to tune the speaker wording (new fresh set plus gate); a later decision to split programme lineups into events (main-call grouping change plus gate). Everything else is code or second call.
+
+## 7. Update 2026-12-11: second call v3 (candidate, replay evidence in findings 12.21)
+
+The decisions of 2026-12-11 (EventTier, vendor and sponsor registration, PRD amended) change the **second call**, not the main call. Candidate prompts: arm S `76f66184e61f616e+7e78cd2e153b82ec`, arm X `df3f478a7717790c+499cd17302e245fa` (v2 fingerprints in section 2 stay the recorded gate until a gate run replaces them). Changes: tier `kind` VARIANT, TIME_WINDOW, OTHER; tier `audience` adds VENDOR and SPONSOR; unpriced variants (two or more) are options; per-event `registrationAudience` (PUBLIC, VENDOR, SPONSOR, MIXED). Result: registrationAudience 39 of 40, vendor recall 10 of 10, 0 of 29 public posts flagged; naming and locations inside repeat noise (A/A control); not yet covered: a blind fresh set, vendor or sponsor tier with a stated price, prices from images. Code rules still to write: repeated option label (a price range split in two), MIXED handling, the tier merge (findings 12.20).
