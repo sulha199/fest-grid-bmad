@@ -78,3 +78,28 @@ Findings of the run:
 5. **Cost of the round:** about 1.2 USD for the follow-up, the second review and its decider, on top of 5.30 USD for the first pass: 24% more for this story.
 
 Still open: lint and build, the end-of-slice review and its ledger entry (not reached), the consult round trip.
+
+## Addendum 2, 2026-12-11: the extra round (`--extra-followup`) and the third review
+
+The owner approved one extra round for Story 0.57 (flag `--extra-followup 0.57`). It ran `followup-2` and `bmad-code-review-3`.
+
+| Round | Review | Open patch items | Child cost (USD) |
+|---|---|---|---|
+| 1 | `bmad-code-review` | 8 | 1.43 (+0.87 follow-up) |
+| 2 | `bmad-code-review-2` | 6 | 0.15 (+1.27 follow-up-2) |
+| 3 | `bmad-code-review-3` | 4 | 2.33 |
+
+Result: `STOP: review ... still has open items after its extra follow-up round; there is no further round, the owner decides`. The story stays `review`, not `done`; the four open items are in its "Review Findings (round 3)".
+
+Totals: 7 child sessions, 25.50M tokens, **10.57 USD**; deciders 3 calls, 0.53 USD. For comparison, Story 11.3 as run (create, gate, dev, review): 13.3M tokens, 4.15 USD.
+
+Findings:
+
+1. **The review rounds do not converge on their own.** 8, 6, then 4 items; every round re-checked the earlier fixes and found them fixed, and still found new items. Of the four in round 3, one is a real defect (a new handler test leaves a row in `alert_email_rate_limits`, which fails the backend row-count ratchet), one is a validation mismatch (an IPv6 zone id), and two are text drift: the story and the walkthrough still contradict code and the owner's own answers after each fix round. Text drift is created by the fix rounds themselves. A follow-up child should be told to update the story text and the docs it touches in the same pass, and a reviewer to raise text that contradicts the code only once per story.
+2. **The third review is the most expensive child after create** (2.33 USD, 4.2M cache-read tokens): it reads the whole story diff each time.
+3. **Engine defect found and fixed:** a child that commits its own work (dev, follow-up) moves HEAD; if the test check then failed, the resume compared the new HEAD with itself and read "changed nothing". The step's starting HEAD is now saved in the state (`current.headBefore`), with a test and a mutation check.
+4. **The test baseline needed two hand-added entries.** Two backend scraper tests fail when the shared database holds no never-scraped profile (they ignore the 1 h margin of `resolveScrapeDueCutoff`); the same code is on master. They are listed with a note in `test-baseline.json` and the bug is backlog row `FIND-261211-f4o`.
+5. **Operational slips of this session (mine, no harm done):** the pipeline was launched while a merge into the spike branch was still conflicted (git refused the commit, the pipeline stopped itself); the branch was switched once while the pipeline ran (tree was clean, switched back). The rule: never merge into or check out another branch on the tree of a running pipeline; use a scratch `git worktree` for work-branch commits.
+6. **Still not reached on a real story:** lint and build in the pipeline, the ledger entry, the end-of-slice review (they run after the story is `done`), and the consult round trip with the owner's local session.
+
+Recommendation for the next run: keep one automatic round plus the owner-approved extra round; add the "same pass" instruction above; and exercise lint/build and the slice review either by finishing Story 0.57 by hand (four small items, `bmad-quick-dev`) or on a smaller story.

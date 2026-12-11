@@ -57,6 +57,10 @@ It contains the story file, `decisions/spike-c8-0-57.md` (the owner's standing c
 - If you want the old state: it said `done: ["create","gate","dev","review","followup"]`, `current` = `review2`, `gateApproved: ["0.57"]`, `deciderCalls: {"0.57": 3}`, slice C8 hash `0e0b4352...`. With a new batch the story status in `sprint-status.yaml` is `in-progress`, so the pipeline would start at dev: do not do that; mark the earlier steps done in a hand-written state, or run the 6 fixes with `bmad-dev-story` by hand and let the pipeline start at review.
 - Usage figures: `npx tsx src/usage-summary.ts --mailbox ../mailbox` only counts what is in that mailbox. The numbers above are in the report.
 
+### Update 2026-12-11
+
+The extra round ran (`--extra-followup 0.57`): follow-up-2, then a third review that left 4 patch items; the pipeline stopped for good ("no further round, the owner decides"). Story 0.57 is still `review`. Totals: 7 children, 25.5M tokens, 10.57 USD. Details and findings: `spike-c8-0-57-report.md`, addendum 2. Lint/build, the ledger and the end-of-slice review were not reached. The pipeline state (`mailbox/`) is as lost as before; the spike branch `claude/spike-c8-0-57` (local) holds the story code up to the third review, and `handoff/spike-c8-0-57.patch` is the older copy from 2026-12-08 (before the extra round; re-export it with `git diff <merge-base> claude/spike-c8-0-57` if the owner wants the latest). The engine fix `current.headBefore` and two baselined scraper tests (`FIND-261211-f4o`) are on the work branch. Never merge into, or check out another branch on, the tree of a running pipeline: use a scratch `git worktree`.
+
 ## 4. Decisions and standing constraints (owner)
 
 Decisions that still hold:
