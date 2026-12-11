@@ -3571,3 +3571,11 @@ items:
      ref: [backlog/BUG-261206-2yp-login-only-queries-run-before-the-session-is-ready.md],
      touches: [web:onboarding, web:wizard, web:events, web:votes, web:auth],
      note: "Same mechanism as BUG-261205-kch. Found by reading the code, not reproduced."}
+
+  FIND-261211-f4o:
+    {type: finding, status: backlog, created: 2026-12-11,
+     impact: latent, effort: xs,
+     title: "Two scraper tests fail when the database holds no never-scraped profile: they ignore the 1 h scheduled margin",
+     ref: [backlog/FIND-261211-f4o-scraper-cutoff-test-fails-when-every-profile-has-been-scraped.md],
+     touches: [app:backend],
+     note: "Found by the Story 0.57 spike. Expected cutoff 2000-01-01T00:00Z, code gives 1999-12-31T23:00Z. Baselined in the pipeline's test-baseline.json."}
