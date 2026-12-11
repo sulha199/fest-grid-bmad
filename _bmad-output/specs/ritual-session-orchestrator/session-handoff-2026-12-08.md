@@ -124,3 +124,7 @@ Run the second one as a **background** Bash command (`run_in_background: true`, 
 ## 9. Commits of this work on the branch (newest first)
 
 `539767d` spike addendum; `d749f9d` follow-up round; `50958be` first spike report and `--cwd` fix in the skill; `be08e15` resume after a failed child launches it again; `cd40401` usage-limit text; `3a645f8` registry slice C8. Earlier: the guard, ledger, slice review, hold handling and the independent-review fixes (`af3cac3` ... `23f4a4e`). Master was merged in on 2026-12-08.
+
+## Update 2026-12-11 (late): spike finished
+
+Story 0.57 is `done` (closed by the root after a `bmad-quick-dev` child fixed the four round-3 items; no fourth review). Lint, build, ledger and the end-of-slice review ran. Review 1 raised one owner decision (gateway source IP, option (c) chosen), the fix round and review 2 ran, and review 2 left 7 patch items: the pipeline stopped ("no third round, the owner decides"). Details and costs (16.77 USD children, 39.03M tokens) are in `spike-c8-0-57-report.md`, addendum 3. The spike branch `claude/spike-c8-0-57` is local only in the first container and was never pushed; the work in it is not on this branch.

@@ -103,3 +103,24 @@ Findings:
 6. **Still not reached on a real story:** lint and build in the pipeline, the ledger entry, the end-of-slice review (they run after the story is `done`), and the consult round trip with the owner's local session.
 
 Recommendation for the next run: keep one automatic round plus the owner-approved extra round; add the "same pass" instruction above; and exercise lint/build and the slice review either by finishing Story 0.57 by hand (four small items, `bmad-quick-dev`) or on a smaller story.
+
+## Addendum 3, 2026-12-11: round 3 closed through the ritual child, lint and build, ledger, end-of-slice review
+
+What ran, in order, all through the pipeline tooling:
+
+1. **Round-3 items fixed by a `bmad-quick-dev` child** dispatched with `launch-detached` + `dispatch-ritual.ts` (label `0.57/quick-dev-round3`, 0.51 USD, no question asked). It fixed all four items (test row leak, `%` zone id, local-development wording, stale story text) and ran the web suite (1269 of 1269), lint, `tsc`, and the related backend files. I checked the diff (5 files) and re-ran the helper's test file (10 of 10); the full backend suite was not run (over the 20 minute check limit).
+2. **Close-out by the root, not by a review:** Story 0.57 set to `done` by hand (sprint status and story file) and the pipeline state marked `review3` done. **No fourth review ran.** The end-of-slice review is the independent check.
+3. **Pipeline resumed:** story skipped as done, ledger entry written (`slice-ledgers/C8.md`), **lint passed, build passed**.
+4. **End-of-slice review 1** (`C8/review1`, 2.54 USD): 6 patches, 1 decision, 7 items deferred (FIND-261211-23c). The decision (the API's gateway `sourceIp` may be a CloudFront edge address on an edge-optimized REST API) stopped the pipeline as designed (`Result: decisions-needed`). The owner chose option (c): accept it and reword the docs; recorded in the decisions file and in the review as patch 7.
+5. **Fix** (`C8/fix`, 0.67 USD) and **review 2** (`C8/review2`, 2.48 USD): review 2 left **7 patch items**, no decision, 5 items deferred (FIND-261211-5vh). Result: `STOP: ... still has open items after its fix round; there is no third round; the owner decides` (`slice-ledgers/C8-review-2.md`).
+
+Totals at this point: 11 child sessions, 39.03M tokens, **16.77 USD** children; deciders 0.53 USD; overhead (orchestrator + deciders) over children 2.88 (target below 1).
+
+Findings:
+
+1. **The tail of the ritual works end to end:** quick-dev dispatch, close-out, ledger, lint, build, slice review with a real owner decision, fix round, second review, stop at the round limit. Each stop was the designed one.
+2. **The slice review does not converge either:** 6 patches, then 7 (two are leftovers of review 1's fix: a test not pinning AC 3, a test still reading the real `reportSystemError` row; the rest are new: CRLF line endings, a docs caveat missing in one file, a missing duty in Story 12.10, a web/API secret-length mismatch, story text). It is the same pattern as the per-story rounds (8, 6, 4), now at slice level: every fresh reviewer finds new items.
+3. **A slice with one story pays twice for the same diff:** review 1 and review 2 read the same `git diff` as the story's three reviews. For a one-story slice the end-of-slice review mostly repeats the story rounds; its value is in the cross-story view, which a one-story slice does not have. Open question for the owner: skip the slice review for single-story slices (`--no-slice-review`), or keep it as a final independent check.
+4. **The one real owner decision of the slice review** (gateway source IP) was found only by the slice review, not by the three story reviews: that is the review's value here.
+
+Open for the owner: the 7 patch items of `C8-review-2.md` (apply by hand with a `bmad-quick-dev` child, or accept as follow-ups), and whether to merge the spike branch at all (it is local only, never pushed, never merged).
