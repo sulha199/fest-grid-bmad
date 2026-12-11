@@ -47,7 +47,7 @@ PRD 3.20 (FR132 sampai FR135), AD-36 (Event Groups) dan AD-38 (Event Identity). 
 5. Program: core name payung sama, tanggal dan tempat sama, tanpa aktivitas.
 6. Cabang paralel dalam satu post: core name sama, tempat berbeda: seri.
 
-Hasil pada 131 pasangan produksi: 35 dari 35 pasangan yang disebut seri benar, tidak ada program atau tak terkait disebut seri, 42 dari 50 pasangan keluarga sama tertaut, 46 dari 48 ulangan core name sama.
+Hasil pada 131 pasangan produksi: 35 dari 35 pasangan yang disebut seri benar, tidak ada program atau tak terkait disebut seri, 42 dari 56 pasangan keluarga sama tertaut (setelah triage dan jawaban pemilik), 46 dari 48 ulangan core name sama.
 
 ## 5. Apakah mekanisme grouping sudah final?
 
@@ -58,12 +58,14 @@ Hasil pada 131 pasangan produksi: 35 dari 35 pasangan yang disebut seri benar, t
 | Logika deteksi di kode (bagian 4) | **Desain utama sudah mantap, belum final untuk dibangun.** Alasan di bawah. |
 
 Yang masih terbuka pada logika deteksi:
-1. **Label gold hanya dibaca satu orang (Claude)** dan belum Anda periksa (`private/group-gold-sheet.txt`). 37 dari 131 pasangan meragukan dan tidak masuk skor.
-2. **Fungsi normalisasi belum dibangun dan belum diukur.** Delapan dari 50 pasangan keluarga sama terlewat karena kota, nomor episode, edisi, angka Romawi dan urutan kata.
+1. **Label gold dibaca satu orang (Claude).** Triage 2026-12-10 menyelesaikan 32 dari 37 pasangan meragukan dengan bukti caption; pemilik menjawab sisanya: P05 dan P13 = program, X42 dikeluarkan (dua reel tren, bukan acara bertanggal). Dua pasangan (X03, X42) tetap di luar skor.
+2. **Fungsi normalisasi belum dibangun dan belum diukur.** Empat belas dari 56 pasangan keluarga sama terlewat karena kota, nomor episode, edisi, angka Romawi dan urutan kata.
 3. **Ambang dan jendela adalah asumsi:** kemiripan 0,85 lintas akun, jendela seri 120 hari (satu akun) dan 30 hari (lintas akun). Belum dibandingkan dengan jarak tanggal antar penyelenggaraan di produksi.
 4. **Cakupan sampel sempit:** pasangan banyak dari tiga atau empat klaster; cabang toko dalam satu post, program tanpa judul berpola "Payung – Kegiatan", dan seri lintas akun hampir tidak tersampel.
 5. **Keputusan produk belum ada:** bentuk kartu seri dan nama lokasi, halaman grup, label "bagian dari", perilaku notifikasi, serta aturan UX untuk program.
 6. **Prasyarat:** sapuan duplikat selesai (80 persen), BUG-073 (push), `core_event_name` terisi untuk acara lama (backfill Epic 11).
+
+7. **Keputusan pemilik P06 (2026-12-10): promo yang sama di tempat dan tanggal yang sama menjadi satu kartu.** Contoh: promo tahun baru yang sama untuk empat unit satu resor. Konsekuensi untuk kode: uji "satu nama di dalam nama lain" tidak menangkapnya (nama unit di depan nama promo bersama), jadi perlu uji bagian promo bersama (dua kata atau lebih). **Benturan yang harus diputuskan sebelum dibangun:** saudara program dengan payung, tempat dan tanggal yang sama ("Payung – Kegiatan", P04, P10, P15, P16) tidak boleh ikut menjadi satu kartu. Pembedanya yang diusulkan: bagian bersama adalah nama promo atau penawaran (tanpa daya tarik sendiri) lawan nama payung atau tempat (setiap butir punya daya tarik sendiri). Kode tidak bisa membedakan ini hanya dari kata; perlu diukur pada set yang sama sebelum aturan dikunci. **Ukuran pola (findings 12.19, 2026-12-11, offline, nama saja):** pola "satu penawaran dipecah per kategori atau unit" sekitar 20 post (0,3 persen dari post berisi acara), dan pola promo seperti P06 hanya 4 post (0,06 persen). Yang dominan adalah kategori lomba lari dan turnamen (jarak, kelas), bukan promo produk; prompt memecahnya dengan sengaja (aturan a dan d). Keputusan menggabungkan atau tidak masih milik pemilik.
 
 Pengukuran offline yang bisa menutup butir 2, 3 dan 4 tanpa mengubah prompt: kalibrasi jarak tanggal seri pada produksi (tanpa Gemini), fungsi normalisasi diuji pada set yang sama, dan set core name lebih besar (kira-kira 300 permintaan teks ringan setelah reset kuota berikutnya, jam 15:00 WIB).
 
@@ -80,3 +82,11 @@ Pengukuran offline yang bisa menutup butir 2, 3 dan 4 tanpa mengubah prompt: kal
 ## 7. Yang tidak berubah dari sesi ini
 
 `epics.md`, `sprint-status.yaml`, `epic-11-12-execution-slices.md`, kode aplikasi dan cabang PR 87 dan PR 315 tidak diubah. `bmad-correct-course` belum dijalankan.
+
+## 8. Tier, kategori lomba dan audiens (keputusan pemilik 2026-12-11)
+
+- **Tier** = kegiatan yang sama dengan jarak, paket, ukuran atau jendela waktu berbeda (3K dan 5K): **satu acara**, daftar tier jadi sorotan kartu. **Jenis yang dilombakan** (band, pantomim, menari) tetap **acara terpisah**. **Kelas turnamen bulu tangkis tetap terpisah.**
+- `PriceTier` (PRD 4.23, FR137) diganti nama menjadi `EventTier`; `kind` `VARIANT` (bukan `CATEGORY`, karena `EventCategory` sudah ada), `TIME_WINDOW`, `OTHER`; `price` opsional; ditulis kalau ada dua tier atau lebih (bukan hanya dua nominal berbeda); `audience` ditambah `VENDOR` dan `SPONSOR`. Perubahan PRD, FR137 dan Story 11.3, 11.8, 12.7 dikerjakan lewat bmad-correct-course (belum dijalankan).
+- **Pendaftaran vendor dan sponsor tidak memberi tanggal kartu publik** (celah di FR136 butir 5 ditutup oleh aturan ini).
+- Penggabungan tier dikerjakan **di kode setelah panggilan kedua**, bukan di prompt utama yang dibekukan. Uji struktural offline (findings 12.20): 6 dari 6 post tier tertangkap, 0 salah gabung, pada 239 post multi-acara. Belum tertangkap: unit atau paket promo tanpa token tertutup (P06). Daftar token ditulis setelah melihat data, jadi perlu uji buta pada set baru.
+- `participationMode` (mood atau tujuan hadirin: compete, move, enjoy, learn, spend, ...) masih ide yang digali, bukan keputusan; vendor atau sponsor bukan nilainya (itu `audience` tier).

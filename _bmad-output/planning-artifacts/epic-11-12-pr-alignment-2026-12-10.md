@@ -50,7 +50,7 @@ Tampilan dan dampak:
 
 PRD 3.20 PR 87 membangun seri dari "nama promo yang sama" dan program dari judul berpola "Payung – Kegiatan", tanpa panggilan model. Rencana Epic 11 sudah menambah `coreEventName` dan `activityType` per acara dari panggilan kedua teks saja (AD-60; `events.core_event_name`, `events.activity_type`; tidak pernah ditampilkan). Keduanya menjadi masukan deteksi grup di kode; tidak ada panggilan model baru dan tidak ada field baru di panggilan utama.
 
-Aturan yang terukur (146 acara produksi, 131 pasangan, label gold ditulis sebelum keluaran; hasil: tautan 42 dari 50 pasangan keluarga sama, 0 dari 35 pasangan tak terkait, 35 dari 35 pasangan yang disebut seri benar):
+Aturan yang terukur (146 acara produksi, 131 pasangan, label gold ditulis sebelum keluaran; hasil: tautan 42 dari 56 pasangan keluarga sama, 0 dari 37 pasangan tak terkait (setelah triage label 2026-12-10), 35 dari 35 pasangan yang disebut seri benar):
 1. **Normalisasi di kode** sebelum membandingkan: huruf kecil, tanpa aksen dan tanda baca, tanpa tahun, tanpa nama tempat acara itu, nomor episode dan edisi (angka Romawi sama dengan digit). Model kadang mempertahankan kota, episode atau edisi di core name; itu delapan dari lima puluh luputan.
 2. **Tautan "bagian dari":** satu core name berada di dalam yang lain (minimal dua kata), akun sama atau lintas akun (lintas akun tetap syarat PRD 3.20: tempat berbeda, tanggal beririsan atau dalam jendela, negara sama). Hanya menampilkan "bagian dari ...", tidak pernah menyembunyikan acara.
 3. **Jenis tautan:** `activityType` bukan NONE pada salah satunya = *aktivitas dari acara utama* (dedup atau pencocok race pack, bukan seri). Tanggal dan tempat sama = *program atau duplikat* (core name payung yang sama). Selain itu = *seri*.
