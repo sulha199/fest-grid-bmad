@@ -176,6 +176,21 @@ export class FestgridBackendStack extends cdk.Stack {
       removalPolicy,
     });
 
+    // Story 0.57 / AD-7 -- two more CDK-generated secrets, read by the API Lambda only. Same warning as above: never rename the construct id
+    // or `secretName` (a replacement regenerates the value). `GraphqlProxySecret` is what the web proxy sends with the visitor IP (the owner
+    // copies the same value to Vercel as GRAPHQL_PROXY_SECRET; `excludePunctuation` keeps it a safe header value). `ClientIpHmacSecret` keys
+    // the hash of a stored IP budget key; rotating it only resets every IP budget once.
+    const graphqlProxySecret = new secretsmanager.Secret(this, `GraphqlProxySecret-${stageName}`, {
+      secretName: `festgrid-graphql-proxy-${stageName}`,
+      generateSecretString: { passwordLength: 48, excludePunctuation: true },
+      removalPolicy,
+    });
+    const clientIpHmacSecret = new secretsmanager.Secret(this, `ClientIpHmacSecret-${stageName}`, {
+      secretName: `festgrid-client-ip-hmac-${stageName}`,
+      generateSecretString: { passwordLength: 48, excludePunctuation: true },
+      removalPolicy,
+    });
+
     // 2.7 S3 + CloudFront for durable post-media hosting (Story 0.33, Architecture Spine AD-12)
     // Private bucket (Origin Access Control only, no public S3 access) fronted by a CloudFront
     // distribution. No explicit bucketName: unlike this file's queueName/secretName conventions
@@ -403,6 +418,8 @@ export class FestgridBackendStack extends cdk.Stack {
         DATABASE_URL: dbUrlSecret.secretValue.unsafeUnwrap(),
         GEOAPIFY_API_KEY: geoapifyApiKeySecret.secretValue.unsafeUnwrap(),
         LINK_ID_HMAC_SECRET: linkIdHmacSecret.secretValue.unsafeUnwrap(),
+        GRAPHQL_PROXY_SECRET: graphqlProxySecret.secretValue.unsafeUnwrap(),
+        CLIENT_IP_HMAC_SECRET: clientIpHmacSecret.secretValue.unsafeUnwrap(),
         SYSTEM_GEMINI_API_KEY: systemGeminiApiKeySecret.secretValue.unsafeUnwrap(),
         ...firebaseEnv,
         SES_FROM_EMAIL_ADDRESS: process.env.SES_FROM_EMAIL_ADDRESS || '',
@@ -920,6 +937,8 @@ export class FestgridBackendStack extends cdk.Stack {
     brightdataWebhookSecretSecret.grantRead(apiLambda);
 
     linkIdHmacSecret.grantRead(apiLambda);
+    graphqlProxySecret.grantRead(apiLambda);
+    clientIpHmacSecret.grantRead(apiLambda);
 
     // 6. API Gateway Configuration
     const api = new apigateway.RestApi(this, `ApiGateway-${stageName}`, {
