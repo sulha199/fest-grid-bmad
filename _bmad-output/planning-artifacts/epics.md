@@ -345,17 +345,21 @@ This document provides the complete epic and story breakdown for festgrid, decom
 - FR129: Epic 10 - Background vendor jobs (Story 10.12a, manual post selection as a job; PRD 3.10 and 3.18, added 2026-11-02)
 - FR130: Epic 10 - Background vendor jobs (Story 10.1a carries the field; Stories 10.3, 10.4 and 10.13 apply the user-jobs-only rules; PRD 3.18, added 2026-11-11)
 - FR131: Epic 12 - Registration, CTA bar and prices (Stories 12.1, 12.3, 12.5, 12.6; PRD 3.19, added 2026-11-27, planned)
-- FR132: Epic 12 - Registration, CTA bar and prices (Story 12.4, ratchet 12.11z; PRD 3.19 and 5 Security, added 2026-11-27, planned)
-- FR133: Epic 12 - Registration, CTA bar and prices (Stories 12.8, 12.9, 12.10; PRD 3.16 and 3.19, added 2026-11-27, planned)
+- FR132: Epic 12 - Registration, CTA bar and prices (Story 12.4, ratchet in 12.10 (was 12.11z); PRD 3.19 and 5 Security, added 2026-11-27, planned)
+- FR133: Epic 12 - Registration, CTA bar and prices (Stories 12.8 (with 12.9), 12.10; PRD 3.16 and 3.19, added 2026-11-27, planned)
 - FR134: Epic 12 - Registration, CTA bar and prices (Story 12.2, last; PRD 3.19, added 2026-11-27, planned)
-- FR135: Epic 11 - Extraction and honest dates (Stories 11.6, 11.7, 11.14, ratchet 11.18z; PRD 3.1, added 2026-11-27, planned)
-- FR136: Epic 11 - Extraction and honest dates (Stories 11.3, 11.4, 11.5, 11.10, 11.12, 11.13, 11.14; PRD 3.1 and 4.4, added 2026-11-27, planned)
-- FR137: Epic 11 (Story 11.8) and Epic 12 (Story 12.7) (PRD 3.8, 3.19 and 4.23, added 2026-11-27, planned)
+- FR135: Epic 11 - Extraction and honest dates (Stories 11.4, 11.13, 11.14, 11.25; resliced 2026-12-12; PRD 3.1, added 2026-11-27, planned)
+- FR136: Epic 11 - Extraction and honest dates (Stories 11.3, 11.4, 11.5, 11.10, 11.11, 11.13, 11.14, 11.25; resliced 2026-12-12; PRD 3.1 and 4.4, added 2026-11-27, planned)
+- FR137: Epic 11 (Stories 11.4, 11.23, 11.24) and Epic 12 (Story 12.6) (PRD 3.7, 3.8, 3.19 and 4.23, added 2026-11-27, resliced 2026-12-12, planned)
 - FR138: Epic 11 - Extraction and honest dates (Stories 11.9, 11.16; PRD 3.16 and 4.3, added 2026-11-27, planned)
-- FR139: Epic 11 - Extraction and honest dates (Stories 11.19, 11.20, 11.21; PRD 3.7 and 4.3, added 2026-11-27, planned)
+- FR139: Epic 11 - Extraction and honest dates (Stories 11.19, 11.16 (with 11.20, 11.21); PRD 3.7 and 4.3, added 2026-11-27, planned)
 - FR140: Epic 11 - Extraction and honest dates (Story 11.22; PRD 3.12 and 4.18, added 2026-11-27, planned)
-- FR141: Epic 11 - Extraction and honest dates (Stories 11.1, 11.2; PRD 5, added 2026-11-27, planned)
-- FR142: Epic 11 - Extraction and honest dates (Stories 11.7, 11.11, 11.12, 11.15, 11.16, 11.21; PRD 5, added 2026-11-27, planned)
+- FR141: Epic 11 - Extraction and honest dates (Stories 11.1, 11.4 (fingerprint ratchet), 11.2; PRD 5, added 2026-11-27, planned)
+- FR142: Epic 11 - Extraction and honest dates (Stories 11.11, 11.13, 11.15, 11.16; PRD 5, added 2026-11-27, resliced 2026-12-12, planned)
+- FR143: Epic 13 - Event Groups (Story 13.1; PRD 3.20, added 2026-12-11, planned)
+- FR144: Epic 13 - Event Groups (Stories 13.2, 13.4; PRD 3.20, added 2026-12-11, planned)
+- FR145: Epic 13 - Event Groups (Story 13.5; PRD 3.20, added 2026-12-11, planned)
+- FR146: Epic 13 - Event Groups (Stories 13.1, 13.3; PRD 3.20, added 2026-12-11, planned)
 
 ## Epic List
 
@@ -6479,8 +6483,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Capability:** The extraction returns a stage per schedule row and the facts behind one card highlight; code (not the model) derives the main and display flags, the card date and the highlight; a second best-effort call returns location keywords, price tiers and a core event name for matching; online-only and wrong account-default pins stop; the time filter gains "next 7 days" on the viewer's day; active events are backfilled. Every prompt or schema change passes a replay gate.
 **Spec:** PRD §3.1 (FR135, FR136), §3.7 (FR139), §3.8 (FR137), §3.12 (FR140), §3.16 (FR138), §5 AI Extraction Quality (FR141) and Data Backfills (FR142); spine AD-58, AD-59, AD-60, AD-61 and the planned amendments to AD-14, AD-17, AD-20, AD-30, AD-46, AD-49, AD-51, AD-52; UX `EVENT-CARD-DESIGN.md` and `EXPERIENCE.md` "Planned" sections.
 **FRs covered:** FR135, FR136, FR137 (extraction side), FR138, FR139, FR140, FR141, FR142.
-**Order:** (1) 11.9, 11.19, 11.20, then 11.16 and 11.21 (owner go-ahead); 11.22 any time; (2) 11.1 -> 11.2, 11.5 in parallel; (3) 11.3 -> 11.4 -> 11.13 -> 11.6 -> 11.7 -> 11.8 -> 11.10; (4) 11.11 -> 11.12 -> 11.14; (7) 11.15; (8) 11.z. Story 11.17 is reserved and not part of the epic (decision 4: backlog `IDEA-261124-8jo`); the ratchet keeps the key `11-18z`.
+**Order (resliced 2026-12-12):** (1) 11.4 (local) in parallel with 11.13 (cloud); (2) 11.25 (after 12.5 and 11.13) and 11.23 (after 11.4); (3) 11.11, then 11.15 and 11.14; (4) 11.10 after 11.4; 11.16 any time with the owner's go-ahead; (5) 11.2 before the next prompt or schema change or before 12.2; (6) 11.24 when the shadow sample is complete. Story 11.17 stays reserved. *Superseded order (2026-11-27):* (1) 11.9, 11.19, 11.20, then 11.16 and 11.21 (owner go-ahead); 11.22 any time; (2) 11.1 -> 11.2, 11.5 in parallel; (3) 11.3 -> 11.4 -> 11.13 -> 11.6 -> 11.7 -> 11.8 -> 11.10; (4) 11.11 -> 11.12 -> 11.14; (7) 11.15; (8) 11.z. Story 11.17 is reserved and not part of the epic (decision 4: backlog `IDEA-261124-8jo`); the ratchet keeps the key `11-18z`.
 **Readiness swept 2026-11-27** (`bmad-epic-readiness-check`, Gate 1 + Gate 3, `epic-readiness/epic-11-readiness.md`): one new prerequisite, Story 0.55 (active-event selector and data-script harness, `backlog`), needed before 11.7, 11.11, 11.12, 11.15, 11.16 and 11.21; no Epic 11 story split and no story order changed. AC corrections for `bmad-create-story` and three owner questions are in the report; applied here only the POC paths (11.5, 11.16) and the missing dependency of 11.11 on 11.8.
+**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, approved by the owner 2026-12-12): the POC froze the main prompt (RC) and the post-extraction call (v4 arms S and X, per-event tier call v3); stories now move those gated artifacts into production with a fingerprint ratchet instead of redesigning them. Merged: 11.6 and 11.8 into 11.4; 11.7 and 11.18z into 11.13; 11.12 into 11.11; 11.20 and 11.21 into 11.16. New: 11.23 (tier merge in shadow mode), 11.24 (shadow run and switch decision), 11.25 (event detail page body, owner answer Q1). 11.2 leaves the critical path (the first release is gated by the POC gates, findings 12.17 and 12.24). Every story carries a **Process tier** (Full, Light, Small; a Light or Small story escalates to Full when it writes to the database, changes the GraphQL schema or touches auth). Merged stories carry every AC of the stories they absorb plus the readiness corrections.
 
 ### Story 11.1: Add a prompt seam to the extraction request builder
 
@@ -6510,6 +6515,10 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Story 11.1.
 
+**Resliced 2026-12-12:** off the critical path. The first release of the frozen prompts is gated by the POC gates (findings 12.17 and 12.24) and guarded by the fingerprint ratchet of Story 11.4; this tool is built before the next prompt or schema change or before Story 12.2, whichever comes first, and records the new fingerprints the ratchet then checks.
+
+**Process tier:** Full. **Where:** local.
+
 ### Story 11.3: Add stage, display flag, display dates, fact, highlight, core-name and tier columns
 
 **As a** developer,
@@ -6525,20 +6534,33 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** AD-58, AD-59, AD-60.
 
-### Story 11.4: Require a stage per schedule row and keep the main flag derived in code
+### Story 11.4: Port the frozen extraction prompts to production with the fingerprint ratchet
+
+**Resliced 2026-12-12:** absorbs Stories 11.6 and 11.8 (proposal `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part A). **Process tier:** Full. **Where:** local (live smoke on real posts).
 
 **As a** developer,
-**I want** the extraction to return a stage for every schedule row and the main flag never to come from the model,
-**So that** registration windows and other phases can no longer win the card date.
+**I want** the gated main prompt and the gated post-extraction prompts in production exactly as gated, with a ratchet that fails on any drift,
+**So that** new posts get stages, facts, tiers, core names, activity types, registration audience and participation mode without a redesign and without an ungated prompt change.
 
-**Acceptance Criteria:**
+**Acceptance Criteria (new):**
+
+*   **Main call:** `PRODUCTION_EXTRACTION_VARIANT` becomes RC (`_bmad-output/poc/registration-extraction/arms-rc.ts`; the full text is on the owner's machine under `private/prompts/RC.*`): six stage values, typed facts, the speaker item for `performers`, no `evidence` field, `maxOutputTokens` 8192, new instructions at the end; fingerprint `85f1129049f7bb5d+7df66da1030dea3f`. The request-lock fixtures change in this story with the gate reference (findings 12.17).
+*   **Post-extraction call:** arms S and X of v4 and the per-event tier call v3 replace the location-keywords call (AD-60 amendment): one-event post 2 requests, multi-event post 3; the stepped path is unchanged and gets no tier call. Fingerprints S `3bd6da4070ff18cb+159dd9255bc2d937`, X `fcab594fe65d8479+198d082ed20a5fa7`, tier v3 `b1c3e3ce67c8617f+bfacd2f54dd6ec37` (findings 12.24); the v2 fingerprints are superseded.
+*   **Fingerprint ratchet (owner condition a):** a test fails when the system text, the response schema, the model ID (where production reads it: the `GEMINI_MODEL` default and the value the infrastructure sets) or `maxOutputTokens` of any of the four calls differs from the fingerprint recorded by the last passed gate (AD-61).
+*   **Writes:** `stage` with `stage_source = model` and the stage guard; facts into the Story 11.3 columns; `core_event_name`, `activity_type`; `EventTier` tiers. **One migration:** rename `events.price_tiers` to `events.event_tiers` (empty, unread; owner decision 2026-12-12) and add nullable `events.registration_audience` (`PUBLIC | VENDOR | SPONSOR | MIXED`) and `events.participation_mode` (`compete | move | enjoy | learn | spend | other`) with CHECK constraints. For a merged event (Story 11.23) `participation_mode` holds the majority mode of its source events, a tie resolved to `move` (assumption, owner not yet decided).
+*   **Code rules (no prompt change):** a tier price text over 20 characters is rejected; a location item not in the input is ignored; options with a repeated label collapse to one; tiers are written when an event has two or more tiers (PRD 4.23); `fromPrice` = lowest positive PUBLIC amount; `lowConfidence` when the amount is not in the caption text; `MIXED` never decides a card date.
+*   The model's `isMainSchedule` is still read until Story 11.13 ships (11.13 removes it), so 11.4 and 11.13 are independent.
+*   **Live smoke** (not a gate): a handful of real posts through the production path on the owner's key; requests counted with `quota-budget.mjs`.
+*   `coreEventName`, `activityType`, `registrationAudience` and `participationMode` are never exposed (ratchet in 11.13).
+
+**Carried from the old Story 11.4 (Require a stage per schedule row and keep the main flag derived in code):**
 
 *   **Given** an extraction, **then** it writes `stage` and `stage_source = model`; a code guard fills a missing stage; the main flag is never taken from the model; manual correction and merge write their own source.
 *   **And** (owner decision 2026-11-30, from Story 11.3) the merge copy of a schedule (`merge-events.ts`), `mergeSchedules` (`set-event-primary-post.ts`) and the correction path carry `stage` and `stage_source` over, never overwriting a moderator-set stage, with a merge test. Story 11.3 adds the columns with defaults and writes no stage; 11.13 only recomputes `is_display` and `is_main_schedule` afterwards.
-*   **And** the prompt change passes the replay gate (Story 11.2); grouping rule (4) of AD-30 Rule 5 is unchanged.
+*   **And** ~~the prompt change passes the replay gate (Story 11.2)~~ (resliced 2026-12-12: the first release is gated by the POC gates and guarded by the fingerprint ratchet); grouping rule (4) of AD-30 Rule 5 is unchanged.
 *   **And** master note (PR #268, merged 2026-11-26): `buildEventInsertValues` and `mapExtractionPayloadToProposedCorrection` pass extracted times through `normalizeExtractedTime` (unparseable times stored as null and logged by `warnDroppedScheduleTimes`); adding `stage` there keeps that normalization and its tests.
 
-**Depends on:** Stories 11.2, 11.3.
+**Depends on:** Story 11.3 (done). Carries the ACs of Stories 11.6 and 11.8 below, where they still hold (11.8's "two distinct amounts" rule is replaced by "two or more tiers"; its gate AC is replaced by the POC gate and the ratchet).
 
 ### Story 11.5: Port title rule v2 with its three fixes to the domain package
 
@@ -6554,7 +6576,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** AD-58.
 
-### Story 11.6: Extract prizes, promos, inclusions, free flag and speaker performers
+### Story 11.6 (merged into Story 11.4): Extract prizes, promos, inclusions, free flag and speaker performers
+
+**Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 11.4. The acceptance criteria below are carried by Story 11.4; this block stays so older references resolve. No sprint-status key of its own.
 
 **As a** developer,
 **I want** the extraction to return the facts the highlight is composed from,
@@ -6568,7 +6592,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Stories 11.2, 11.3.
 
-### Story 11.7: Port the highlight composer and store the card highlight on every write path
+### Story 11.7 (merged into Story 11.13): Port the highlight composer and store the card highlight on every write path
+
+**Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 11.13. The acceptance criteria below are carried by Story 11.13; this block stays so older references resolve. No sprint-status key of its own.
 
 **As a** visitor,
 **I want** one highlight per event composed by fixed rules,
@@ -6584,7 +6610,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Stories 11.3, 11.6; Story 0.55 (the recompute step's active selector).
 
-### Story 11.8: Merge location keywords, tiers and core event name into one post-extraction call
+### Story 11.8 (merged into Story 11.4): Merge location keywords, tiers and core event name into one post-extraction call
+
+**Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 11.4. The acceptance criteria below are carried by Story 11.4; this block stays so older references resolve. No sprint-status key of its own.
 
 **As a** developer,
 **I want** the location-keywords call to also return price tiers and a core event name,
@@ -6628,7 +6656,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Stories 11.4, 11.5, 11.8.
 
-### Story 11.11: Backfill active events from stored data (layer 1)
+**Resliced 2026-12-12:** depends on Story 11.4 (core name and activity type are written there; 11.5 is done). A race-pack event merged into its main event joins no Event Group (Epic 13). **Process tier:** Full. **Where:** cloud.
+
+### Story 11.11: Backfill active events from stored data, with the healing sweep
+
+**Resliced 2026-12-12:** absorbs Story 11.12 (proposal `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part A). **Process tier:** Full. **Where:** local (the sweep step code is cloud-able). Additional ACs: no tier merge on existing events (FR142); tiers written as `EventTier` `VARIANT` into `events.event_tiers`; `registration_audience` and `participation_mode` are not backfilled; the run reports `core_event_name` coverage of active events (an Epic 13 prerequisite). **Depends on (replaces the line below):** Stories 11.4 and 11.13 shipped; the race-pack step after 11.10.
 
 **As a** visitor,
 **I want** existing active events to get honest dates, tiers and highlights,
@@ -6644,7 +6676,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Stories 11.5, 11.7, 11.8 (tier schema), 11.9 and 11.13 shipped and Story 0.55 (active selector, script harness); the race-pack step after 11.10.
 
-### Story 11.12: Recompute display flags of active events in the scheduled sweep and report drift
+### Story 11.12 (merged into Story 11.11): Recompute display flags of active events in the scheduled sweep and report drift
+
+**Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 11.11. The acceptance criteria below are carried by Story 11.11; this block stays so older references resolve. No sprint-status key of its own.
 
 **As a** developer,
 **I want** a sweep step that repairs display flags a write path forgot,
@@ -6658,7 +6692,18 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Story 11.13; Story 0.55.
 
-### Story 11.13: Compute display flags on every write path and point the field map at the display columns
+### Story 11.13: Derive display flags and the highlight on every write path, expose them, and ratchet them
+
+**Resliced 2026-12-12:** absorbs Stories 11.7 and 11.18z and FR136 item 7 (proposal `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part A). **Process tier:** Full. **Where:** cloud. **Deploy order:** two pull requests (API, then web after `deploy-infrastructure` is green).
+
+**New acceptance criteria (in addition to those below and those of 11.7 and 11.18z):**
+
+*   `computeDisplayFlags` is the only source of `is_main_schedule`; the model's value is ignored from this story on.
+*   **Registration-date rule (FR136 item 7, AD-58):** a pure domain function labels a registration row whose title names a tenant, vendor or sponsor registration (tenant, booth, vendor, sponsor, UMKM; whole words); such a row is never flagged and never makes a dummy date; with `registrationAudience` `VENDOR` or `SPONSOR` no registration row is flagged; `MIXED` never acts. A vendor-only event has no flagged row, so it drops out of every display-column reader through `buildDefaultEventVisibilityConditions`; moderators still see it; no separate expiry (normal active rule). Computed, not stored.
+*   **Composer additions (FR135, AD-59 Rule 1a):** the `VARIANT` tier list first, then programme item names (decision A), then the type ladder; `TIME_WINDOW`-only, `VENDOR` and `SPONSOR` tiers never in a highlight.
+*   **GraphQL (Epic 11 readiness G1-1):** `Schedule.stage`, `isDisplay`, `displayStartDate`, `displayEndDate`, `displayIsDummy`; `Event.highlight` and a read-time detail list field, through the AD-17 field map.
+*   The ratchet (old 11.18z) also fails when a UI or GraphQL list field exposes `activityType`, `registrationAudience` or `participationMode`.
+*   Infra docs updated for the highlight recompute step (CLAUDE.md Section 4).
 
 **As a** visitor,
 **I want** the card date to come only from rows that count,
@@ -6673,9 +6718,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** (owner decision 2026-11-30, from Story 11.3's review) the display-column write ratchet of Story 11.3 has an allowlist of read-only files, empty until this story: add the reader files here. `resolvers.ts` both reads and writes `schedules`, so allowlisting it leaves its writes covered only by the ratchet's limited check (it sees `insert(schedules)` / `update(schedules)` with the column named inside `.values()` / `.set()`) and by Postgres.
 *   **And** (owner decision 2026-12-01) the date-range filters keep an index after the move: `schedule_date_range_idx` (migration 0008) is built on `event_start_date` / `event_end_date` and no longer matches once `overlaps` reads the display columns, so a new migration adds a partial GiST index on `daterange(display_start_date, COALESCE(display_end_date, display_start_date), '[]') WHERE is_display` (hand-written SQL; the expression matches the `overlaps` SQL and the query states `is_display`). The default visibility filter ("Anytime": every upcoming event plus today's) uses the same index too: its exact lower bound is computed per row (`schedule_past_cutoff_date`) and cannot be searched, so `overlaps` with a `pastCutoff` also states a coarse constant bound, the UTC date of the captured instant minus 1 day minus `hidePastEventsAfterDays` (no IANA zone is more than a day behind UTC). The per-row check stays and alone decides the result; the SQL function is unchanged. Tests: a schedule in a zone far west of UTC, at an instant where its local date is one day behind the UTC date, stays listed, also with `hidePastEventsAfterDays` above 0. `EXPLAIN` on the list query, on a volume-seeded local database, shows all three filters (TODAY, Anytime, and `NEXT_7_DAYS` if 11.22 has landed) using the new index; where the planner prefers another plan at that volume, the story records the plan and its timing instead of forcing it. (Measured 2026-12-01, read-only on production, date part only, old index and columns: the coarse bound returned the same 1,235 schedules, replaced the sequential scan with the date-range index and took about 8 ms instead of 22 ms.) Whether the old index is dropped is decided in this story, after checking that no query still needs it.
 
-**Depends on:** Stories 11.3, 11.4.
+**Depends on:** Story 11.3 (done). Soft: reads tiers, `activityType` and `registrationAudience` when present (Story 11.4); runs in parallel with 11.4.
 
-### Story 11.14: Redesign the grid card and show the highlight list and dummy-date labels
+### Story 11.14: Redesign the grid card (card part only)
+
+**Resliced 2026-12-12:** the detail-page AC moves to Story 11.25 (owner answer Q1); the rest is unchanged. **Process tier:** Light (escalates to Full if it changes the GraphQL schema). **Where:** cloud. **Depends on (replaces the line below):** Story 11.13; UX; the precondition.
 
 **As a** visitor,
 **I want** a card with one status/date badge, a highlight and a labelled date when the date is not an event day,
@@ -6709,7 +6756,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Story 11.11; Story 0.55.
 
-### Story 11.16: Clear the wrong pins of active online-only schedules
+**Resliced 2026-12-12:** stays a separate story (owner decision). Additional ACs: tiers written as `EventTier` into `events.event_tiers`; `registration_audience` and `participation_mode` not backfilled; the run reports `core_event_name` coverage after it (Epic 13 prerequisite). **Process tier:** Full. **Where:** local.
+
+### Story 11.16: Pin repair: investigate wrong-city matches, clear online-only pins, re-geocode never-attempted pins
+
+**Resliced 2026-12-12:** absorbs Stories 11.20 and 11.21, in that order inside the story: the 11.20 investigation first (a city check only for a verified cause), then the clearing of online-only pins below, then the 11.21 re-geocode. Each apply needs the owner's go-ahead and the writer role. **Process tier:** Full. **Where:** local.
 
 **As a** visitor,
 **I want** the wrong map pins of online events removed,
@@ -6722,7 +6773,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Story 11.9 shipped (decision 1); Story 0.55.
 
-### Story 11.18z: Ratchet: highlight, main flag and display flag come only from their domain functions
+### Story 11.18z (merged into Story 11.13): Ratchet: highlight, main flag and display flag come only from their domain functions
+
+**Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 11.13. The acceptance criteria below are carried by Story 11.13; this block stays so older references resolve. No sprint-status key of its own.
 
 **As a** developer,
 **I want** a source scan that fails when the highlight or the flags are written outside their functions,
@@ -6752,7 +6805,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** none (first, next to 11.9).
 
-### Story 11.20: Investigate wrong-city geocoding matches and add a city check if the cause supports it
+### Story 11.20 (merged into Story 11.16): Investigate wrong-city geocoding matches and add a city check if the cause supports it
+
+**Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 11.16. The acceptance criteria below are carried by Story 11.16; this block stays so older references resolve. No sprint-status key of its own.
 
 **As a** developer,
 **I want** to find why a geocoding result landed in another city before adding any check,
@@ -6766,7 +6821,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** none.
 
-### Story 11.21: Re-geocode active schedules never attempted by the current path
+### Story 11.21 (merged into Story 11.16): Re-geocode active schedules never attempted by the current path
+
+**Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 11.16. The acceptance criteria below are carried by Story 11.16; this block stays so older references resolve. No sprint-status key of its own.
 
 **As a** visitor,
 **I want** old pins of current events re-checked by today's geocoding,
@@ -6798,12 +6855,54 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** none.
 
+### Story 11.23: Tier merge in shadow mode
+
+**Added 2026-12-12** (proposal `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part A; PRD Section 3.7 Tier Merge; AD-62). **Process tier:** Full. **Where:** cloud.
+
+**As a** visitor,
+**I want** a post's variants (3K, 5K, booth sizes) shown as one event with tiers,
+**So that** one run is not listed three times; and the owner wants the merge decided in shadow first, because a wrong merge hides an event.
+
+**Acceptance Criteria:**
+
+*   **Given** the events of one new post after the post-extraction call, **then** one domain function applies PRD Section 3.7 round 4 exactly: same umbrella, closed-class token in every variant part (with age and gender classes), same main dates, same place, half rule on `participationMode` (tie merges; a passing `compete` event joins), contest-word rule (AD-62 list, whole word), `VENDOR`/`SPONSOR` audience counted as `spend`, `MIXED` never.
+*   **And** the result is one event that keeps every schedule row, with tiers built in code (label = variant part, price = own option or `ticketPrice`, kind `VARIANT`, audience from `registrationAudience`); no extra model request; existing events are never merged.
+*   **And** the switch ships **off**: with it off, every decision (merge or not, and the failing condition) is logged per post and no data changes.
+*   **And** 100% unit tests with fictional fixtures, including every PRD example.
+
+**Depends on:** Story 11.4.
+
+### Story 11.24: Shadow run: label a sample before reading the log, decide the tier-merge switch
+
+**Added 2026-12-12.** **Process tier:** Small (owner checkpoint). **Where:** local.
+
+**Acceptance Criteria:**
+
+*   **Given** the shadow log of Story 11.23, **then** a sample of at least **10** would-merge decisions is labelled **before** the log is read; the switch may go on only when the sample shows zero wrong merges and the owner gives the go-ahead; the result is recorded in the story file. Post URLs stay in chat and in `private/` folders.
+
+**Depends on:** Story 11.23 and the sample (about one tier-like post every 12 days in production, so months).
+
+### Story 11.25: Show the event detail page body: description, highlight list, dummy-date sentence and stage labels
+
+**Added 2026-12-12** (owner answers Q1 and Q4; the detail part of the old 11.14). **Process tier:** Light (escalates to Full if it changes the GraphQL schema; it should not, 11.13 exposes the fields). **Where:** cloud.
+
+**As a** visitor,
+**I want** the event page to tell me what the event is, what stands out and which date is real,
+**So that** I can decide without opening the source post.
+
+**Acceptance Criteria:**
+
+*   **Given** the event detail, **then** the page body shows the description (`events.description`; only in the body, owner Q4: the side card keeps register, heart, calendar and share), the ordered highlight list, the full dummy-date sentence and per-schedule stage labels; each section appears only when it has data.
+*   **And** EN and ID copy (locale parity ratchet); `EXPERIENCE.md` Accessibility Floor A-1 to A-10; tokens only.
+
+**Depends on:** Stories 12.5 and 11.13.
+
 ### Epic 12: Registration, CTA bar and prices
 
 **Capability:** A visitor sees how to register for an event in a bottom bar on phones and a side card on desktop, with several options in a sheet, the event's price tiers and "from" price beside the buttons, and WhatsApp and phone actions that reveal the number only on action. Every organizer or scraped destination, including the event links of Story 0.37, goes through a first-party `/go/` endpoint. QR-decoded links come last, behind a memory gate.
 **Spec:** PRD §3.19 (FR131 to FR134), §3.16 and §5 Security, §4.22 and §4.23; spine AD-55, AD-56, AD-57 and the planned amendments to AD-7, AD-8, AD-29, AD-30 Rule 9, AD-33, AD-40; UX `DESIGN.md` "Planned components" and `EXPERIENCE.md` "Planned: Event Registration and Call to Action"; prototypes `prototypes/registration-cta/`.
 **FRs covered:** FR131, FR132, FR133, FR134, FR137 (display side).
-**Order:** (5) 12.1 -> 12.1a -> 12.1b (a local data step, before 12.5 ships) -> 12.3 -> 12.4 -> 12.5 -> 12.6 -> 12.7, with 12.4a after 12.4 and not blocking 12.5; (6) 12.8 -> 12.9 -> 12.10; (8) 12.z; (9) 12.2 last. Epic 12 needs Epic 11 only for prices (12.7 waits for 11.8) and the replay gate (12.2 waits for 11.2).
+**Order (resliced 2026-12-12):** finish 12.5 (draft PR #313); 12.1b (priority raised: 22 of 1,046 active events have options); 12.4a; 12.6 (after 12.5 and 11.4); 12.8; 12.10 (after 12.4, 12.5, 12.8, 0.57); 12.2 last (after 11.2 and the memory gate). Merged: 12.7 into 12.6, 12.9 into 12.8, 12.11z into 12.10 (proposal `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part B). Every story is Process tier Full. *Superseded order:* (5) 12.1 -> 12.1a -> 12.1b (a local data step, before 12.5 ships) -> 12.3 -> 12.4 -> 12.5 -> 12.6 -> 12.7, with 12.4a after 12.4 and not blocking 12.5; (6) 12.8 -> 12.9 -> 12.10; (8) 12.z; (9) 12.2 last. Epic 12 needs Epic 11 only for prices (12.7 waits for 11.8) and the replay gate (12.2 waits for 11.2).
 **Readiness swept 2026-12-01** (`bmad-epic-readiness-check`, Gate 1 + Gate 3, `epic-readiness/epic-12-readiness.md`; owner answers to Q1 to Q6 applied the same day): two new Epic 0 stories, 0.56 (CI check of web queries against the deployed schema, run before 12.1) and 0.57 (trusted client IP and per-IP limiter, needed by 12.10); two lettered Epic 12 stories, 12.1a (the web half of 12.1, so 12.1 is API only) and 12.4a (moderator page for the blocklist and kill switch). Every story that changes both the schema and the web queries (12.1, 12.3, 12.4, 12.7, 12.10) carries a **Deploy order** line: the web goes live 2.5 to 3 minutes before the API, so an API addition merges and deploys before the web reads it, and the web stops reading a field before the API removes it. 12.7 is blocked on Story 11.2 through 11.8. The other AC corrections for `bmad-create-story` are in the report.
 
 ### Story 12.1: Store registration links in their own table
@@ -6859,6 +6958,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Deploy order:** none (a data script; no API, web or schema change).
 
 **Note:** Added 2026-12-02 from the owner's answer to the Story 12.1 creation question ("Does 12.1 backfill registration options for existing events?": no, a separate story). Gate: this is a single-story split off 12.1, hence the letter.
+
+**Resliced 2026-12-12:** priority raised (22 of 1,046 active events have options). **Process tier:** Full. **Where:** local.
 
 ### Story 12.3: Read registration options through a separate uncached query that returns safe descriptors only
 
@@ -6918,6 +7019,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Note:** Added 2026-12-01 from the owner's answer Q3 to the Epic 12 readiness report. Facts from the Story 12.4 creation (2026-12-02) for this page: the table is `outbound_link_blocks` (`kind` HOST or LINK, `host`, `target_id`, `reason`, `created_by_user_id`, `created_at`, `deleted_at`); the operations are `Query.outboundLinkBlocks(includeDeleted)`, `Mutation.addOutboundLinkBlock` and `Mutation.deleteOutboundLinkBlock(id, action)`; the list is not paged (at most 500, newest first); an event-link entry is keyed by event id plus URL hash, so it does **not** follow a merge (a host entry does).
 
+**Resliced 2026-12-12:** **Process tier:** Full (auth).
+
 ### Story 12.5: Show the event action bar on phones and the side card on desktop
 
 **As a** visitor,
@@ -6933,7 +7036,11 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Stories 12.3, 12.4; UX.
 
-### Story 12.6: Open a sheet when an event has several registration options
+**Resliced 2026-12-12:** in flight (draft PR #313 with 12.5b); finish UI fixes 2, 4, 5 and 6, then the owner decides done. **Process tier:** Full.
+
+### Story 12.6: Open a sheet for several registration options and show the tiers and the "from" price beside the buttons
+
+**Resliced 2026-12-12:** absorbs Story 12.7. Tiers are read as `EventTier`; `VENDOR` and `SPONSOR` tiers show only on the detail page, never beside the public buttons and never in `fromPrice`; a tier without a price shows its label only. **Process tier:** Full (GraphQL; the Deploy order of 12.7 applies). **Where:** cloud. **Depends on (replaces the line below):** Stories 12.5 and 11.4.
 
 **As a** visitor,
 **I want** to choose between several ways to register,
@@ -6945,7 +7052,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Story 12.5.
 
-### Story 12.7: Show the event's price tiers and the "from" price beside the registration buttons
+### Story 12.7 (merged into Story 12.6): Show the event's price tiers and the "from" price beside the registration buttons
+
+**Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 12.6. The acceptance criteria below are carried by Story 12.6; this block stays so older references resolve. No sprint-status key of its own.
 
 **As a** visitor,
 **I want** the prices next to the registration buttons,
@@ -6961,7 +7070,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Deploy order:** two pull requests. (A, API) `Event` gains the tier fields and `fromPrice`. (B, web) the event queries read them and the UI shows them, merged only after A's `deploy-infrastructure` job is green.
 
-### Story 12.8: Detect registration phones deterministically and scrub free text
+### Story 12.8: Detect registration phones deterministically, scrub free text and delete them after the event
+
+**Resliced 2026-12-12:** absorbs Story 12.9 (retention sweep, same data and privacy rule). **Process tier:** Full. **Where:** cloud.
 
 **As a** developer,
 **I want** registration phones found by code and every other number removed from stored text,
@@ -6975,7 +7086,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** AD-56, Story 12.1.
 
-### Story 12.9: Delete registration phones after the event ends (retention sweep)
+### Story 12.9 (merged into Story 12.8): Delete registration phones after the event ends (retention sweep)
+
+**Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 12.8. The acceptance criteria below are carried by Story 12.8; this block stays so older references resolve. No sprint-status key of its own.
 
 **As a** person whose number was on a poster,
 **I want** the number deleted soon after the event,
@@ -6989,7 +7102,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Story 12.8.
 
-### Story 12.10: Add WhatsApp and phone actions with a message preview, revealed on action
+### Story 12.10: Add WhatsApp and phone actions with a message preview, revealed on action, and the `/go/` ratchet
+
+**Resliced 2026-12-12:** absorbs Story 12.11z (the ratchet ships with the story that adds the last `/go/` link). **Process tier:** Full. **Where:** cloud.
 
 **As a** visitor,
 **I want** to message or call the organizer from the event,
@@ -7005,7 +7120,9 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Deploy order:** two pull requests. (A, API, plus the web proxy's IP forwarding from 0.57 if not yet live) the public reveal mutation and the per-IP budget on `/go/` for WhatsApp and phone options. (B, web) the reveal document and the actions, merged only after A's `deploy-infrastructure` job is green.
 
-### Story 12.11z: Ratchet: the event detail renders organizer or scraped destinations only as `/go/` links
+### Story 12.11z (merged into Story 12.10): Ratchet: the event detail renders organizer or scraped destinations only as `/go/` links
+
+**Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 12.10. The acceptance criteria below are carried by Story 12.10; this block stays so older references resolve. No sprint-status key of its own.
 
 **As a** developer,
 **I want** a source scan that fails when the event detail puts an organizer URL in the page,
@@ -7032,3 +7149,62 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** the infra docs are updated in the same change (`zxing-wasm` in the AI-processor bundle; CLAUDE.md section 4). Slice 1 does not wait for it.
 
 **Depends on:** AD-57, Stories 12.1 and 11.2, the memory gate; ships last in Epic 12.
+
+**Resliced 2026-12-12:** needs Story 11.2 first (the gate tool, off the critical path of Epic 11). **Process tier:** Full. **Where:** local.
+
+## Epic 13 (Event Groups) — feature epic from an approved sprint change proposal
+
+**Source:** `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md` (Part C, approved by the owner 2026-12-12); PRD Section 3.20 (FR143 to FR146) and 4.24; `planning-artifacts/event-groups-plan-2026-12-10.md` (dispositions of PR 87's AD-36 and AD-38); POC findings 12.16. **Planned, not yet built.** Before the first story: `bmad-architecture` writes AD-63 into the spine, and `bmad-epic-readiness-check` runs on this epic. Applied by direct edit, never by `bmad-create-epics-and-stories`.
+
+### Epic 13: Event Groups
+
+**Capability:** Different events that belong together are linked automatically, with no extra model call: a series (one activity at several places or dates), a programme (different activities under one umbrella) and an activity group (the side activities of one main event). Discovery shows a series once; logistics activities hide behind their main event behind a switch; notifications are sent per group.
+**FRs covered:** FR143, FR144, FR145, FR146.
+**Prerequisites:** Stories 11.11 and 11.15 (core event names filled for active events); the duplicate sweep at about 80% of reachable pairs (PRD 3.20); the ranked list (13.4); BUG-073 (13.5); UX for labels and layout.
+**Order:** 13.1 -> 13.2 and 13.3 -> 13.4 -> 13.5. Every story is Process tier Full.
+
+### Story 13.1: Add event groups with detectors behind switches and moderator review actions
+
+**As a** visitor, **I want** related events linked as a series, a programme or an activity group, **so that** I see what belongs together.
+
+**Acceptance Criteria:**
+
+*   **Given** a Small local pre-step (read-only, no Gemini), **then** the normalisation function is measured on the 12.16 set, the gaps between editions are measured for the 120/30-day series windows, and the ACTIVITY window (distance between logistics events and their main events) is measured in production; the results set the constants in AD-63 before this story is created.
+*   **And** tables `event_groups` (kind `SERIES | PROGRAMME | ACTIVITY`, `anchor_event_id`, window dates, confidence, source, status) and `events.group_id`; the ACTIVITY anchor is not a member; one writer, locks, same-country rule, stub rule, per-detector switches, a daily cap and a nightly cross-account list.
+*   **And** detectors: normalised core name, containment link (two or more words), kind by activity type then same date and place, the "Umbrella – Activity" title pattern; groups never merge, same-post siblings and series members are not merged as duplicates.
+*   **And** moderator review actions: detach, rename, change kind, dissolve (dissolving restores every member).
+
+**Depends on:** AD-63; Stories 11.11 and 11.15; the duplicate sweep. Backlog: IDEA-261019-hnl, IDEA-261019-1pm (rows move from PR 87 with this epic).
+
+### Story 13.2: Hide logistics activities behind their main event in Discovery, behind a switch and a blind check
+
+**Acceptance Criteria:**
+
+*   **Given** `buildDefaultEventVisibilityConditions` (the single choke point), **then** one condition hides only activity types `RACE_PACK_COLLECTION`, `TECHNICAL_MEETING`, `AWARDING`, `REGISTRATION` and `ANNOUNCEMENT` (never `SIDE_ACTIVITY` or `OTHER`) when an active same-account anchor exists and the activity's dates fall within the measured window; with no active anchor the event shows (fail open); computed at read time; Discovery list and search only; moderators see and can override.
+*   **And** the switch ships off and turns on only after a blind check shows zero wrongly hidden events.
+
+**Depends on:** Story 13.1.
+
+### Story 13.3: Split existing multi-place events and backfill groups
+
+**Acceptance Criteria:**
+
+*   **Given** upcoming events whose schedules already carry several places, **then** each is split into one event per place, favorites are copied to each result, no location is inherited from a group (FR139 stays), and the existing events are grouped by the 13.1 detectors; `--dry-run`, `--apply`, rollback copy, owner go-ahead, active events only.
+
+**Depends on:** Story 13.1. Backlog: IDEA-261019-wc7.
+
+### Story 13.4: Show a series once in Discovery, the "(N locations)" card, the group page and the "part of" label
+
+**Acceptance Criteria:**
+
+*   **Given** the default Discovery list, **then** a series collapses only on an exact normalised core name with link kind series, showing the count and the locations; programmes and activity groups never collapse; every grouped event shows "part of <group>" and a group page lists the active members (PRD 3.20). GraphQL changes follow the deploy order (API first).
+
+**Depends on:** Story 13.1; the ranked list; UX.
+
+### Story 13.5: Send one notification per group and source post
+
+**Acceptance Criteria:**
+
+*   **Given** a grouped event, **then** notifications follow PRD 3.20 FR145 (one per group and source post after a short due time; a series at most once per user within 7 days; programmes and activity groups once per post; stubs never).
+
+**Depends on:** Story 13.1; BUG-073.

@@ -1,10 +1,13 @@
 ---
+backlog_id: CC-261212-ntt
 date: 2026-12-12
 trigger_story: none (owner request; inputs = epic-11-12-reslicing-plan-2026-12-06.md, POC final-prompt-package.md, epic-11-12-pr-alignment-2026-12-10.md, event-groups-plan-2026-12-10.md)
 parent: CC-261124-vjh
 scope: Moderate (backlog reorganization of two in-flight epics plus one new epic; no MVP goal changes)
 mode: Batch draft, approved by the owner part by part (Parts A to H)
-status: draft (awaiting owner approval part by part)
+status: approved
+approved: 2026-12-12
+approved_by: owner (approval dialog in this session; column name confirmed in a follow-up question; supervising session 6810b4 relayed the same answers)
 model: claude-opus-5-5 (planning only; no application code, no migrations)
 ---
 
@@ -18,11 +21,11 @@ The extraction work of Epic 11 is no longer design work: the main prompt (RC, si
 
 | | Open stories before | Open stories after |
 |---|---|---|
-| Epic 11 | 15 (11.2, 11.4, 11.6, 11.7, 11.8, 11.10 to 11.16, 11.18z, 11.20, 11.21) | **10** |
+| Epic 11 | 15 (11.2, 11.4, 11.6, 11.7, 11.8, 11.10 to 11.16, 11.18z, 11.20, 11.21) | **11** |
 | Epic 12 | 11 (12.1b, 12.2, 12.4a, 12.5 to 12.10, 12.11z; 12.5 in flight) | **7** |
 | Epic 13 Event Groups (new) | — | **5** |
 
-**Approve part by part:** A (Epic 11 stories) · B (Epic 12 stories) · C (Epic 13) · D (order and slices) · E (architecture) · F (PRD) · G (renumbering PR 87 and PR 315) · H (tracking files). Nothing in `epics.md`, `sprint-status.yaml`, `epic-11-12-execution-slices.md`, the PRD or the spine changes before its part is approved (plan step S4).
+**Approved 2026-12-12** (Part A with 11.15 kept separate; column renamed to `event_tiers`; see Section 7). Parts: A (Epic 11 stories) · B (Epic 12 stories) · C (Epic 13) · D (order and slices) · E (architecture) · F (PRD) · G (renumbering PR 87 and PR 315) · H (tracking files). Applied after approval (plan step S4).
 
 ## 1. Issue summary
 
@@ -38,7 +41,7 @@ The extraction work of Epic 11 is no longer design work: the main prompt (RC, si
 | 2.1 Current epic still completable | [x] | Yes, with fewer stories. |
 | 2.2 Epic-level changes | [!] | Epic 11 and 12 resliced (Parts A, B); new Epic 13 (Part C). |
 | 2.3 Future epics | [!] | PR 87 and PR 315 renumbered (Part G). |
-| 2.4 Obsolete or new epics | [!] | 11.6, 11.7, 11.8, 11.12, 11.15, 11.18z, 11.20, 11.21, 12.7, 12.9, 12.11z absorbed into other stories; three new stories (11.23, 11.24, 11.25). |
+| 2.4 Obsolete or new epics | [!] | 11.6, 11.7, 11.8, 11.12, 11.18z, 11.20, 11.21, 12.7, 12.9, 12.11z absorbed into other stories (11.15 stays its own story); three new stories (11.23, 11.24, 11.25). |
 | 2.5 Order | [!] | S1 resolved: the main-call port and the derivations story are independent and run in parallel (Part D). |
 | 3.1 PRD conflicts | [!] | FR141 wording (owner condition b), FR136 header stale, Section 4.4 stale, story markers "set by correct-course", three open parameters (Part F). |
 | 3.2 Architecture conflicts | [!] | AD-58 to AD-61 amended; AD-62 (tier merge) and AD-63 (Event Groups) new (Part E). |
@@ -46,7 +49,7 @@ The extraction work of Epic 11 is no longer design work: the main prompt (RC, si
 | 3.4 Other artifacts | [!] | `project-context.md` block, `epic-11-12-execution-slices.md`, `sprint-status.yaml`, backlog row (Part H). |
 | 4. Path forward | [x] | Direct adjustment (Section 3). |
 | 5. Proposal components | [x] | This document. |
-| 6. Final review and handoff | [ ] | Owner approval per part. |
+| 6. Final review and handoff | [x] | Approved 2026-12-12 (Section 7). |
 
 **Readiness carry-over (S2 check against `epic-readiness/epic-11-readiness.md` and `epic-12-readiness.md`):** every merged story keeps the AC corrections of the stories it absorbs. G1-1 (no story owned the GraphQL fields) is now owned: schedule display fields and `Event.highlight` plus the detail list by 11.13; tiers and `fromPrice` by 12.6; `coreEventName` never exposed. Story 0.55 (active selector) is done, Story 0.57 (trusted client IP) stays a prerequisite of 12.10. No new Gate 1 or Gate 3 gap was found; Epic 13 needs its own `bmad-epic-readiness-check` before its first story.
 
@@ -72,12 +75,12 @@ A Light or Small story is escalated to Full automatically when it writes to the 
 
 ### 3.3 Effort, risk, timeline
 
-- 17 open stories instead of 26, plus Epic 13's 5 that were not planned before. On the critical path to visible honest dates and highlights: 11.4 and 11.13 (parallel), then 11.11. Roughly 5 to 6 weeks at 3 to 4 stories per week once 12.5 is done, with the tier-merge switch decided after its shadow run (months; it blocks nothing).
+- 18 open stories instead of 26, plus Epic 13's 5 that were not planned before. On the critical path to visible honest dates and highlights: 11.4 and 11.13 (parallel), then 11.11. Roughly 5 to 6 weeks at 3 to 4 stories per week once 12.5 is done, with the tier-merge switch decided after its shadow run (months; it blocks nothing).
 - **Risk:** merged stories are larger. Mitigation: the story-split gate still runs at `bmad-create-story`; Full stories keep the three-layer review; data-writing code keeps the layered review (memory note on single-pass reviews missing defects). The largest stories are 11.4 and 11.13; each is split into two pull requests where the deploy order needs it, not into two stories.
 
 ## 4. Detailed change proposals
 
-### Part A: Epic 11 story set (10 open stories)
+### Part A: Epic 11 story set (11 open stories)
 
 Done and unchanged: 11.1, 11.3, 11.5, 11.9, 11.19, 11.22. Story 11.17 stays reserved.
 
@@ -87,19 +90,20 @@ Done and unchanged: 11.1, 11.3, 11.5, 11.9, 11.19, 11.22. Story 11.17 stays rese
 | 11.13 | Derive display flags and the highlight on every write path, expose them, and ratchet them | 11.13, 11.7, 11.18z, FR136 item 7 card-date rule | Full (two PRs: API, then web) | cloud | none (soft: reads tiers, `activityType`, `registrationAudience` when present) |
 | 11.23 | Tier merge in shadow mode (switch off, decisions logged) | new (PRD 3.7 Tier Merge) | Full | cloud | 11.4 |
 | 11.24 | Shadow run: label a sample before reading the log, decide the tier-merge switch | new | Small (owner checkpoint) | local | 11.23 plus the sample |
-| 11.11 | Backfill active events: stored data, healing sweep, caption re-read | 11.11, 11.12, 11.15 | Full | local (sweep step code is cloud-able) | 11.4, 11.13 |
+| 11.11 | Backfill active events from stored data, with the healing sweep | 11.11, 11.12 | Full | local (sweep step code is cloud-able) | 11.4, 11.13 |
+| 11.15 | Backfill active events by re-reading captions in a local session (layer 2) | unchanged (owner, 2026-12-12: stays separate) | Full | local | 11.11 |
 | 11.25 | Event detail page body: description, highlight list, dummy-date sentence, stage labels | new (Q1; detail part of 11.14) | Light | cloud | 12.5, 11.13 |
 | 11.14 | Redesign the grid card (card part only) | 11.14 card part | Light | cloud | 11.13; prototype precondition |
 | 11.10 | Match new race-pack posts into the main event | unchanged | Full | cloud | 11.4 |
 | 11.16 | Pin repair: investigate wrong-city matches, clear online-only pins, re-geocode never-attempted pins | 11.16, 11.20, 11.21 | Full | local | none |
 | 11.2 | Replay gate tool | unchanged content, off the critical path | Full | local | before the next prompt change or 12.2 |
 
-(11.2 is listed last because it is off the critical path. 11.24 is a Small owner checkpoint, so Epic 11 holds 9 stories of real build work.)
+(11.2 is listed last because it is off the critical path. 11.24 is a Small owner checkpoint, so Epic 11 holds 10 stories of real build work.)
 
 **Why each merge holds (same code or same table):**
 - 11.4 + 11.6 + 11.8: one ingestion write path (`apps/backend/src/lib/ai-processor`), one variant module (`production-extraction-variant.ts`), one request-lock test, one ratchet, one live smoke on real posts, the same `events` and `schedules` columns.
 - 11.13 + 11.7 + 11.18z: both domain functions (`computeDisplayFlags`, `composeHighlight`) are called from the same write paths (ingestion, correction, merge, set primary post, re-extract apply, backfill, admin scripts); touching each path once is cheaper than twice; the ratchet ships with the functions it guards.
-- 11.11 + 11.12 + 11.15: the same active-event selector and data-script harness (Story 0.55), the same columns, the same owner go-ahead.
+- 11.11 + 11.12: the same active-event selector and data-script harness (Story 0.55), the same columns, the same owner go-ahead. 11.15 (local Claude re-read with blur on the developer machine) stays separate by owner decision.
 - 11.16 + 11.20 + 11.21: the same geocoding path and pin columns; 11.21 already waited on 11.20.
 
 #### Story 11.4 (rewritten)
@@ -114,7 +118,7 @@ Acceptance criteria (carry every AC of old 11.4, 11.6 and 11.8 that still holds,
 - **Main call.** `PRODUCTION_EXTRACTION_VARIANT` becomes RC (`_bmad-output/poc/registration-extraction/arms-rc.ts`, `private/prompts/RC.*` on the owner's machine): six stage values, typed facts (`prizes`, `promos`, `inclusions`, `isFree`), the speaker item for `performers`, no `evidence` field, explicit `maxOutputTokens` 8192, new instructions at the end. Its fingerprint equals `85f1129049f7bb5d+7df66da1030dea3f`. The request-lock fixtures change in this story with the gate references (findings 12.17).
 - **Post-extraction call.** Arms S and X of v4 and the per-event tier call v3 replace the location-keywords call (AD-60 amended): one-event post 2 requests, multi-event post 3; stepped path unchanged and without a tier call. Fingerprints S `3bd6da4070ff18cb+159dd9255bc2d937`, X `fcab594fe65d8479+198d082ed20a5fa7`, tier v3 `b1c3e3ce67c8617f+bfacd2f54dd6ec37` (findings 12.24). The superseded v2 fingerprints listed in `final-prompt-package.md` Section 2 are not used.
 - **Fingerprint ratchet** as in Section 3.1 (a): four calls, each over system text, schema, model ID and `maxOutputTokens`.
-- **Writes.** `stage` with `stage_source = model` and the existing stage guard for a missing value; facts into the Story 11.3 columns; `core_event_name`, `activity_type`; tiers (`EventTier`, Section 4.23 of the PRD) into `events.price_tiers`; new nullable columns `events.registration_audience` (`PUBLIC | VENDOR | SPONSOR | MIXED`) and `events.participation_mode` (`compete | move | enjoy | learn | spend | other`) with CHECK constraints (one migration). Merge, `mergeSchedules` and the correction path carry `stage` and `stage_source`, never overwriting a moderator-set stage (old 11.4 AC). `normalizeExtractedTime` stays on every time (PR #268).
+- **Writes.** `stage` with `stage_source = model` and the existing stage guard for a missing value; facts into the Story 11.3 columns; `core_event_name`, `activity_type`; tiers (`EventTier`, Section 4.23 of the PRD) into `events.event_tiers` (the Story 11.3 column `price_tiers` renamed in this migration; it is empty and nothing reads it; owner decision 2026-12-12); new nullable columns `events.registration_audience` (`PUBLIC | VENDOR | SPONSOR | MIXED`) and `events.participation_mode` (`compete | move | enjoy | learn | spend | other`) with CHECK constraints (one migration, with the rename). For a merged event (Story 11.23, when its switch is on) `participation_mode` holds the majority mode of its source events, a tie resolved to `move`; the per-event modes stay in the shadow and decision log (assumption, Section 6). Merge, `mergeSchedules` and the correction path carry `stage` and `stage_source`, never overwriting a moderator-set stage (old 11.4 AC). `normalizeExtractedTime` stays on every time (PR #268).
 - **Code rules from the POC** (no prompt change): a tier whose price text is longer than 20 characters is rejected (a range written as one string); a location item that is not in the input is ignored; two options with the same label (a range split in two) collapse to one; `MIXED` never decides a card date; `VENDOR` and `SPONSOR` tiers never set `fromPrice`; tiers are written when an event has two or more tiers (PRD 4.23, replacing "two distinct amounts"); `lowConfidence` when the amount is not in the caption text.
 - **Main flag.** The model's `isMainSchedule` is still read until 11.13 ships; 11.13 removes it as a source. (Moved from old 11.4 so 11.4 and 11.13 are independent.)
 - **Live smoke**, not a gate: a handful of real posts through the production code path on the owner's key (stage present, facts stored, second call parts validated separately, no cap hit); requests counted with `quota-budget.mjs`.
@@ -142,9 +146,13 @@ ACs: implement PRD Section 3.7 "Tier Merge after Extraction" as written (round 4
 
 Small, local, owner checkpoint. ACs: a labelled sample of would-merge decisions is written **before** the shadow log is read; minimum sample size per the open parameter (assumption in Section 6: 10 would-merge decisions, 0 wrong); the result is recorded in the story file; the switch goes on only with the owner's go-ahead. Post URLs stay in chat and in `private/`.
 
-#### Story 11.11 (rewritten): Backfill active events: stored data, healing sweep, caption re-read
+#### Story 11.11 (rewritten): Backfill active events from stored data, with the healing sweep
 
-ACs of old 11.11 (layer 1: title rule stages per event, flags, tiers from stored price strings as `EventTier` `VARIANT`, stored highlight, `core_event_name` and `activity_type` by the code rule), old 11.12 (the drift-repair step in the 5-minute sweep, read-only count, infra docs) and old 11.15 (layer 2 local re-read with blur on the developer machine, no thumbnails, re-scrape shortlist, curator captions not stored again). Plus: no tier merge on existing events (PRD FR142); `registration_audience` and `participation_mode` are not backfilled (they only drive new-extraction rules); `core_event_name` coverage of active events is reported, because Epic 13 needs it. Same `--dry-run`, `--apply`, rollback copy, owner go-ahead and writer credential; active events only.
+ACs of old 11.11 (layer 1: title rule stages per event, flags, tiers from stored price strings as `EventTier` `VARIANT`, stored highlight, `core_event_name` and `activity_type` by the code rule) and old 11.12 (the drift-repair step in the 5-minute sweep, read-only count, infra docs). Plus: no tier merge on existing events (PRD FR142); `registration_audience` and `participation_mode` are not backfilled (they only drive new-extraction rules); `core_event_name` coverage of active events is reported, because Epic 13 needs it.
+
+#### Story 11.15 (amended)
+
+ACs unchanged (layer 2 local re-read with blur on the developer machine, no thumbnails, re-scrape shortlist, curator captions not stored again), plus: tiers written as `EventTier` into `events.event_tiers`; `registration_audience` and `participation_mode` not backfilled; reports `core_event_name` coverage after the run (Epic 13 prerequisite). Depends on 11.11. Same `--dry-run`, `--apply`, rollback copy, owner go-ahead and writer credential; active events only.
 
 #### Story 11.25 (new): Event detail page body
 
@@ -185,7 +193,7 @@ Source: PRD 3.20 and 4.24 (on master), `event-groups-plan-2026-12-10.md` (dispos
 
 | # | Story | Tier | Where | Needs |
 |---|---|---|---|---|
-| 13.1 | Group schema, integrity and detectors behind switches, with moderator review actions | Full | cloud, plus a Small local pre-step | 11.11 (core names filled), duplicate sweep about 80% (PRD 3.20) |
+| 13.1 | Group schema, integrity and detectors behind switches, with moderator review actions | Full | cloud, plus a Small local pre-step | 11.11 and 11.15 (core names filled), duplicate sweep about 80% (PRD 3.20) |
 | 13.2 | Hide logistics activities behind their main event in Discovery (switch off) and its blind check | Full | cloud + local check | 13.1 |
 | 13.3 | Split existing multi-place events and backfill groups | Full | local | 13.1 |
 | 13.4 | Discovery: series collapse, "(N lokasi)" card, group page, "part of" label | Full (GraphQL) | cloud | 13.1, ranked list, UX |
@@ -205,10 +213,10 @@ Order:
 2. 12.1b (local).
 3. 11.4 (local) in parallel with 11.13 (cloud).
 4. 11.25 detail body (after 12.5 and 11.13); 11.23 tier merge in shadow (after 11.4).
-5. 11.11 backfill (after 11.4 and 11.13), then 11.14 card.
+5. 11.11 backfill (after 11.4 and 11.13), then 11.15 and 11.14 card.
 6. Epic 12 rest: 12.4a, 12.6, 12.8, 12.10; 11.10; 11.16 pin repair any time with the owner's go-ahead.
 7. 11.2, then 12.2 last (after a small cold-start spike).
-8. Epic 13 after 11.11 and the duplicate sweep.
+8. Epic 13 after 11.11 and 11.15 and the duplicate sweep.
 9. 11.24 when the shadow sample is complete (months; blocks nothing).
 
 Proposed `epic-11-12-execution-slices.md` table:
@@ -221,7 +229,7 @@ Proposed `epic-11-12-execution-slices.md` table:
 | C3 Derivations | cloud | 11.13 | — |
 | C3b Detail body | cloud | 11.25 | C6a, C3 |
 | C4a Tier merge shadow | cloud | 11.23 | L3 |
-| L4 Backfill | local | 11.11 | L3, C3 |
+| L4 Backfill | local | 11.11, then 11.15 | L3, C3 |
 | C4 Card and race pack | cloud | 11.14, 11.10 | C3 (11.14), L3 (11.10) |
 | L1 Pin repair | local | 11.16 | — |
 | C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a; 12.6 needs L3 |
@@ -233,7 +241,7 @@ Proposed `epic-11-12-execution-slices.md` table:
 
 - **AD-58 (amend).** Header: built parts named (11.3 columns, 11.5 title rule), rest planned for 11.4, 11.11, 11.13. Rule 2 gains the registration-date rule: a code title rule labels tenant, vendor or sponsor registration rows (word list here); such rows are never flagged; with `registrationAudience` `VENDOR` or `SPONSOR` no registration row is flagged; `MIXED` never acts; computed, not stored. A vendor-only event has no flagged row and therefore no place in any display-column reader. Story references: 11.13 instead of 11.12/11.13/11.z; 11.11 for the healing step.
 - **AD-59 (amend).** Ladder: `VARIANT` tier list first, then programme item names (decision A, trigger as PRD FR135), then the type ladder; `TIME_WINDOW`-only, `VENDOR` and `SPONSOR` tiers never in a highlight. Story references: 11.13 (composer and recompute), 11.14 and 11.25 (display).
-- **AD-60 (amend), the second call.** Shape: arm S (one-event post: location keywords, `EventTier` options, `coreEventName`, `activityType`, `registrationAudience`, `participationMode`), arm X (multi-event: per event location, core name, activity type, registration audience, participation mode) and the per-event tier call v3; fingerprints frozen (Section 3.1). Tiers: kinds `VARIANT | TIME_WINDOW | OTHER`, audiences add `VENDOR | SPONSOR`, price optional, written when two or more tiers exist. Storage: `events.price_tiers` holds `EventTier[]` (assumption in Section 6). Code rules of Story 11.4 listed. `registrationAudience` and `participationMode` stored, never displayed. Story reference: 11.4.
+- **AD-60 (amend), the second call.** Shape: arm S (one-event post: location keywords, `EventTier` options, `coreEventName`, `activityType`, `registrationAudience`, `participationMode`), arm X (multi-event: per event location, core name, activity type, registration audience, participation mode) and the per-event tier call v3; fingerprints frozen (Section 3.1). Tiers: kinds `VARIANT | TIME_WINDOW | OTHER`, audiences add `VENDOR | SPONSOR`, price optional, written when two or more tiers exist. Storage: `events.event_tiers` holds `EventTier[]` (renamed from `price_tiers` in Story 11.4's migration, owner decision 2026-12-12). Code rules of Story 11.4 listed. `registrationAudience` and `participationMode` stored, never displayed. Story reference: 11.4.
 - **AD-61 (amend).** First release gated by the POC gates (12.17, 12.24); the fingerprint ratchet (four calls, four parts each, model ID read where production reads it); a code rule that leaves prompt text and schema identical needs no gate; the gate tool (11.2) is built before the next prompt change or 12.2.
 - **AD-62 (new): the tier merge runs in code after the post-extraction call, behind a switch decided by a shadow run.** Binds: one domain function, the ingestion path after AD-60, the switch, the decision log. Rules: exactly PRD 3.7 round 4 (umbrella, closed-class tokens with age and gender classes, same main dates, same place, half rule, contest words lomba, kompetisi, competition, contest, tournament, turnamen, championship, kejuaraan, cup, league as whole words, not "race"; `VENDOR`/`SPONSOR` = `spend`; result shape); new extractions only; switch off until Story 11.24 records zero wrong merges in a sample labelled before the log is read. Prevents: a merge in the prompt, a merged contest, a wrong merge shipping on design-set evidence. Enforced by: unit tests on the PRD examples, the shadow log, 11.24.
 - **AD-63 (new): Event Groups.** Carries the dispositions of `event-groups-plan-2026-12-10.md` Section 3 (PR 87's AD-36 rules 1, 2, 4, 5, 7, 8, 10, 12 to 17 carried, rule 3 changed to the core-name anchor, rule 6 dropped, rule 9 not carried; AD-38 rules 1 to 6 carried), the core-name detection of 12.16, the ACTIVITY kind (anchor = main event, not a member), and the logistics hiding: one condition in `buildDefaultEventVisibilityConditions`, five hideable activity types only, same-account active anchor plus the measured window, fail open, read-time, switch off until its own blind check. Written by `bmad-architecture` before Story 13.1 is created; numbers AD-62 and AD-63 are the next free ones on master (AD-36 to AD-39, AD-42, AD-43 stay with PR 87, Part G).
@@ -247,9 +255,9 @@ Proposed `epic-11-12-execution-slices.md` table:
 - **Section 3.7 Tier Merge** marker → "[PLANNED: Epic 11, Story 11.23 (shadow mode) and Story 11.24 (switch); not yet built]". Open parameters: shadow-run sample and vendor-only expiry set (Section 6); the activity window stays open, measured in Story 13.1's pre-step.
 - **Section 3.8 Request Budget** markers "Story 11.8" → "Story 11.4".
 - **Section 4.1** markers: Story 11.6 → 11.4; 11.7 → 11.13; 11.8 → 11.4; `registrationAudience` and `participationMode` "story set by correct-course" → "Story 11.4 (columns `events.registration_audience`, `events.participation_mode`)"; `groupId` → "Epic 13, Story 13.1".
-- **Section 4.23** marker: "writing PLANNED: Story 11.8, shown by Epic 12, Story 12.7" → "writing PLANNED: Story 11.4 (and 11.23 for merged events), shown by Story 12.6".
+- **Section 4.23** marker: "writing PLANNED: Story 11.8, shown by Epic 12, Story 12.7" → "writing PLANNED: Story 11.4 (and 11.23 for merged events), shown by Story 12.6"; the storage column is `events.event_tiers` (renamed from `price_tiers` by Story 11.4's migration) in 4.23, 4.1 and the AD-60 text.
 - **Section 3.20, 4.24 and the top block:** "Event Groups epic, number not yet assigned" → "Epic 13".
-- **FR142 header** stories → "Stories 11.11 (incl. sweep and caption re-read) and 11.16 (pins)".
+- **FR142 header** stories → "Stories 11.11 (stored data and sweep), 11.15 (caption re-read) and 11.16 (pins)".
 
 ### Part G: Renumbering PR 87 and PR 315 (owner permission 2026-12-12, "lanjutan 23"; proposal first)
 
@@ -282,13 +290,19 @@ The edits on the PR branches are done in separate sessions on those branches aft
 - **`bmad-epic-readiness-check`:** Epic 13 before its first story.
 - **`bmad-create-story` / pipeline:** stories in the order of Part D; each merged story carries the ACs and readiness corrections of the stories it absorbs.
 - **Separate sessions on PR branches:** Part G.
-- **Success criteria:** 26 open stories across Epics 11 and 12 reduced to 17; every frozen fingerprint guarded by the ratchet from Story 11.4 on; no prompt or schema change reaches production without a gate; tier merge and logistics hiding stay off until their checks pass.
+- **Success criteria:** 26 open stories across Epics 11 and 12 reduced to 18; every frozen fingerprint guarded by the ratchet from Story 11.4 on; no prompt or schema change reaches production without a gate; tier merge and logistics hiding stay off until their checks pass.
 
 ## 6. Assumptions and open items
 
-Owner did not answer three questions on 2026-12-12; the proposal assumes:
-1. **Column name:** keep `events.price_tiers`; it holds `EventTier[]` (no rename, in line with "optimise what exists"). Alternative: rename to `event_tiers` inside 11.4's migration (cheap: the column is empty).
+Decided and assumed values (items 2 and 3 were left to these defaults by the owner on 2026-12-12; item 4 is an assumption):
+1. **Column name (decided 2026-12-12):** `events.price_tiers` is renamed to `events.event_tiers` inside Story 11.4's migration (the column is empty and unread). `participation_mode` is stored as a column (owner, relayed by session 6810b4).
+4. **`participation_mode` of a merged event (assumption, owner not yet decided):** the majority mode of its source events, a tie resolved to `move`; the per-event modes stay in the shadow and decision log.
 2. **Shadow-run minimum sample:** 10 would-merge decisions labelled before the log is read, zero wrong (about 3 to 4 months at about one tier-like post every 12 days). Alternatives: 6 decisions and at least 8 weeks; or 8 weeks time-boxed with at least 3.
 3. **Hidden vendor-only expiry:** the normal active rule (inactive once its last schedule is past in its own time zone, BUG-096 cutoff); no new parameter. Alternative: end of the last vendor registration plus 30 days.
 
 Still open, decided later where noted: the ACTIVITY window (Story 13.1 pre-step); series windows and the 0.85 cross-account similarity (13.1 pre-step); the P06 promo-unit case (accepted gap, possible future main-prompt change through the gate); whether PR 87's group backlog rows land on master before PR 87 merges (proposed: with Epic 13, Part G).
+
+## 7. Approval log
+
+- 2026-12-12: owner answered on Story 11.2 (off the critical path, conditions (a) fingerprint ratchet over system text, schema, model ID and `maxOutputTokens` for the four calls, and (b) FR141 wording) and set the principle "fewest stories, move gated artifacts, no redesign".
+- 2026-12-12: owner approved Part A with option 2 (11.15 stays a separate story: Epic 11 = 11 open stories) and Parts B+C, D+E and F to H as drafted. Column name: `price_tiers` renamed to `event_tiers` in Story 11.4's migration (follow-up question). `participation_mode` stored as a column (relayed by supervising session 6810b4 from the owner's chat). Shadow-run sample (10 would-merge decisions, 0 wrong) and vendor-only expiry (normal active rule) kept as drafted.

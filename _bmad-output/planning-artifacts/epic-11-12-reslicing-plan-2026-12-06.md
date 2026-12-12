@@ -92,10 +92,10 @@ Tahap saat ini: baris ekstraksi, backend, data, dan backfill. Baris UI dan front
 
 Perkiraan: 26 story menjadi sekitar 19 sampai 20 (termasuk satu story baru). Angka ini perkiraan sesi lokal, belum diverifikasi urutan ketergantungannya.
 
-- [ ] **S1. Cek urutan.** Urutan lama 11.4 → 11.13 → 11.6 berarti pembaca harus pindah ke kolom tampilan sebelum fakta masuk. Bila 11.4 dan 11.6 digabung, tentukan apakah "Turunan di semua jalur tulis" harus mendahului "Ekstraksi v2", atau kedua-duanya aman dikirim bersama di belakang bendera.
-- [ ] **S2. Cek ketergantungan** setiap baris tabel terhadap `epic-readiness/epic-11-readiness.md` dan `epic-12-readiness.md`.
-- [ ] **S3. Jalankan `bmad-correct-course`** (model Opus, perencanaan saja) dengan dokumen ini sebagai masukan. Bukan `bmad-create-epics-and-stories` (akan membuat ulang epic dari nol).
-- [ ] **S4. Perbarui** `epics.md`, `sprint-status.yaml`, dan `epic-11-12-execution-slices.md` hanya setelah pemilik menyetujui hasil correct-course.
+- [x] **S1. Selesai 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md` Part D: 11.4 dan 11.13 aman dalam urutan mana pun, paralel). **Cek urutan.** Urutan lama 11.4 → 11.13 → 11.6 berarti pembaca harus pindah ke kolom tampilan sebelum fakta masuk. Bila 11.4 dan 11.6 digabung, tentukan apakah "Turunan di semua jalur tulis" harus mendahului "Ekstraksi v2", atau kedua-duanya aman dikirim bersama di belakang bendera.
+- [x] **S2. Selesai 2026-12-12** (proposal bagian 2). **Cek ketergantungan** setiap baris tabel terhadap `epic-readiness/epic-11-readiness.md` dan `epic-12-readiness.md`.
+- [x] **S3. Selesai 2026-12-12** (CC-261212-ntt). **Jalankan `bmad-correct-course`** (model Opus, perencanaan saja) dengan dokumen ini sebagai masukan. Bukan `bmad-create-epics-and-stories` (akan membuat ulang epic dari nol).
+- [x] **S4. Selesai 2026-12-12** (disetujui pemilik per bagian; berkas diperbarui). **Perbarui** `epics.md`, `sprint-status.yaml`, dan `epic-11-12-execution-slices.md` hanya setelah pemilik menyetujui hasil correct-course.
 
 ## 5. Langkah 3: tingkat proses per story
 
@@ -106,7 +106,7 @@ Perkiraan: 26 story menjadi sekitar 19 sampai 20 (termasuk satu story baru). Ang
 | Kecil | perbaikan dan catatan backlog | `bmad-quick-dev` langsung |
 
 - [x] **P1. Disetujui pemilik, 2026-12-12**, dengan satu tambahan: story Ringan atau Kecil otomatis naik ke Penuh bila menulis ke database, mengubah skema GraphQL, atau menyentuh auth (alasan: review satu putaran pernah melewatkan cacat serius pada kode penulis data; web terdeploy sebelum API). Tabel tingkat tanpa menurunkan pengaman jalur tulis.
-- [ ] **P2.** Tetapkan tingkat tiap story baru di langkah 4 saat correct-course.
+- [x] **P2. Selesai 2026-12-12** (tingkat tercatat di setiap story `epics.md`). Tetapkan tingkat tiap story baru di langkah 4 saat correct-course.
 - [ ] **P3.** Sesi supervisi lokal dijaga pendek: satu sesi per keputusan besar, bukan satu sesi panjang per batch (audit token 2026-11-30).
 
 ## 6. Langkah 4: urutan dan prioritas (usulan)
@@ -139,6 +139,7 @@ Masukan untuk `bmad-correct-course` (Opus). Bacaan wajib sesi itu: dokumen ini, 
 
 ## 10. Log perubahan
 
+- 2026-12-12 (lanjutan 24): `bmad-correct-course` selesai, CC-261212-ntt (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`), disetujui pemilik per bagian: Epic 11 15 menjadi 11 story terbuka (11.15 tetap terpisah), Epic 12 11 menjadi 7, Epic 13 Event Groups 5 story; 11.2 keluar jalur kritis dengan ratchet sidik jari; `price_tiers` diganti `event_tiers` di migrasi 11.4; PRD, spine (AD-58 sampai AD-62), `epics.md`, `sprint-status.yaml` dan execution slices diperbarui.
 - 2026-12-09 (lanjutan 4): usulan pemilik "baca dulu, susun kemudian" diukur dua varian (`findings.md` 12.9, 4 putaran, sebagian karena galat 503): mekanismenya jalan (tanggal terjaga 98 sampai 100%, tanpa batas keluaran), pengelompokan sebaiknya diputuskan saat gambar terlihat (V1), bukan dari teks (V2); belum terbukti lebih baik dari RC dan lebih mahal bila prompt panggilan 2 tidak diperpendek. R7 tetap belum diputuskan.
 - 2026-12-09 (lanjutan 3): pembedahan dan panggilan penghitung selesai (`findings.md` 12.8). Pembedahan: kehilangan acara pada post 1 muncul di kedua separuh sama seperti di A (bukan salah RC); pada post 9 hanya separuh fakta mencapai jumlah tersimpan. Panggilan penghitung (v2): stabil, murah, sama dengan jumlah tersimpan di 72 dari 88; sebagai pemicu menurunkan kehilangan acara dari 0,17 ke 0,01 (A). R7 diajukan ulang ke pemilik (lulus atau tidak); belum diputuskan.
 - 2026-12-09 (lanjutan 2): pemilik menyetujui pembedahan pada post 1, 2 dan 9 (RC8-stage dan RC-facts, 8 putaran, maks 62 permintaan) lalu panggilan penghitung acara (`count-call.ts`, 11 post x 8 putaran, maks 115 permintaan). Satu rantai latar belakang menunggu pergantian hari Pasifik (reset kuota 15.00 WIB), menjalankan uji asap kecil lebih dulu di setiap tahap, dan berhenti pada masalah pertama; lognya `scratchpad/chain.log`. Penilai offline: `count-call-analyze.mjs`.

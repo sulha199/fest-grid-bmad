@@ -11,25 +11,29 @@ Backlog `CC-261124-vjh`. Written 2026-11-29. Stories and dependencies: `epics.md
 
 Each slice is one batch and one pull request. A slice starts only when the slices it names are merged into `master`. Every merge to `master` deploys production, so the owner approves each merge.
 
+**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part D). Done before the reslice: C1 (11.9, 11.19, 0.55), C2 (11.1, 11.3, 11.5, 11.22), C5 (12.1, 12.1a, 12.3, 12.4). The old slices L1 to L5 and C3 to C7 are replaced by the table below.
+
 | Slice | Where | Stories, in order | Needs |
 |---|---|---|---|
-| C1 Stop new wrong pins | cloud | 11.9, 11.19, 0.55 | nothing |
-| C2 Foundations | cloud | 11.1, 11.3, 11.5, 11.22 | nothing (11.3 ships a production migration) |
-| L1 Pin repair | local | 11.20, 11.16, 11.21 | C1 |
-| L2 Replay gate | local | 11.2 | C2 |
-| L3 Extraction changes | local | 11.4, 11.6, 11.8 (each through the gate) | L2 |
-| C3 Display dates and highlight | cloud | 11.13, 11.7, 11.12, 11.18z | C1, L3 |
-| C4 Race pack and card | cloud | 11.10, 11.14 | C3 |
-| L4 Backfill | local | 11.11, 11.15 | C4, L1 |
-| C5 Registration data and links | cloud | Epic 12 readiness check, then 12.1, 12.3, 12.4 | nothing (independent of Epic 11) |
-| C6 Action bar and phones | cloud | 12.5, 12.6, 12.8, 12.9, 12.10, 12.11z | C5 |
-| C7 Prices | cloud | 12.7 | C6, L3 |
-| L5 QR decoding | local | 12.2 | all other Epic 12 stories, L2, memory gate |
+| C6a Action bar | cloud | 12.5 (finish, draft PR #313) | nothing |
+| L6 Registration backfill | local | 12.1b | nothing |
+| L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with C3) |
+| C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with L3) |
+| C3b Detail body | cloud | 11.25 | C6a, C3 |
+| C4a Tier merge shadow | cloud | 11.23 | L3 |
+| L4 Backfill | local | 11.11, then 11.15 | L3, C3 |
+| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (11.14), L3 (11.10) |
+| L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply |
+| C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a; 12.6 needs L3; 12.10 needs 0.57 |
+| L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate |
+| L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions |
+| E13 Event Groups | cloud and local | 13.1 to 13.5 (`epics.md` Epic 13) | L4, duplicate sweep, AD-63, readiness check |
 
 Notes:
 - C1, C2 and C5 do not depend on each other. Run them one at a time anyway: they share `sprint-status.yaml` and `epics.md`.
+- **Process tiers** (owner P1): every story carries Full, Light or Small in `epics.md`; Light or Small escalates to Full on a database write, a GraphQL schema change or auth.
 - **11.14 precondition:** the grid card prototype is updated to the current colour tokens and approved by the owner before `bmad-create-story 11.14`.
-- Stories that add a sweep step or a library (11.7, 11.12, 12.9, 12.2) update `docs/infrastructure/` in the same change.
+- Stories that add a sweep step or a library (11.13, 11.11, 12.8, 12.2) update `docs/infrastructure/` in the same change.
 - 12.4 derives link ids with a keyed hash. Its secret is a CDK-created placeholder like the existing seven (owner decision, 2026-12-02): no local step and nobody creates it by hand first.
 - 11.5 and 11.7 port POC rules. The hand-labelled sets are not in the repository, so cloud tests use made-up fixtures. A re-check on the real labels is a local step in L2.
 
