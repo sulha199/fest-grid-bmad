@@ -52,3 +52,8 @@ here without asking, and asks about everything else.
 ### Gate approval 2026-12-12
 
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-12.
+
+### Delegation of answers, 2026-12-12
+
+- The owner delegated the answers to relayed questions of this batch to the supervising session `session_017bH8XCcFVxpNHMtJXvEv9q` (named "Gerbang RC8 dan PR 87", short id 6810b4). Send a question to it with SendMessage; it answers from recorded sources and takes anything without a source to the owner. It never approves a Pre-Coding Approval Gate and never approves a merge: those stay with the owner. (owner, 2026-12-12)
+- Pipeline progress: create and gate (approved by the owner) are done; the local run stopped at the dev step with `spawn pnpm ENOENT` (Windows). Story 11.13 resumes in a cloud session. Open item: "open call detection" (see the answer to rule 3 and 5 above).
