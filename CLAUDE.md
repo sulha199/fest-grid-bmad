@@ -24,3 +24,9 @@ When the user enters a `bmad-*` command (e.g., `bmad-agent-architect`, `bmad-arc
 
 ## 4. Architecture Diagram Upkeep
 - `docs/infrastructure/architecture-diagram.md` holds the architecture diagram and tech-stack table. Update it, and `docs/infrastructure/high-level-overview.md`, in the same change whenever a service, queue, Lambda, scraper, database, hosting provider or major library is added, removed or replaced.
+
+## 5. Discussing Posts and Events With the Owner
+- **Always show the post URL.** The owner cannot recognise a post from an internal label. Whenever a post (or the event extracted from it) is the subject of an answer, a report, a table, a question or an `AskUserQuestion` option, show **an index plus the post's URL** (and the event name or a few words of what the post is). Never name a post only by a sample id, a gold label (`P06`, `V12`), a hash or a uuid prefix. If you only have the id, look the URL up first (read-only prod query).
+- **Put it where the owner reads it.** An `AskUserQuestion` dialog may hide the chat text above it, so each question that is about specific posts carries its own table or URL list inside the question text, not a reference to an earlier message.
+- **Chat only, never in repo files.** The repo is public: post URLs, captions and real account or event names stay in chat and in the gitignored `private/` folders, never in committed documents (see the project's privacy rules).
+- **Same rule for recaps.** A summary or a final report that mentions posts repeats the index and URL, even if an earlier message already showed them.

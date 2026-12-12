@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-06"
+last_updated: "2026-12-09"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -3579,3 +3579,19 @@ items:
      ref: [backlog/FIND-261211-f4o-scraper-cutoff-test-fails-when-every-profile-has-been-scraped.md],
      touches: [app:backend],
      note: "Found by the Story 0.57 spike. Expected cutoff 2000-01-01T00:00Z, code gives 1999-12-31T23:00Z. Baselined in the pipeline's test-baseline.json."}
+
+  FIND-261208-ja1:
+    {type: finding, status: backlog, created: 2026-12-08,
+     impact: user-visible, effort: m,
+     title: "Extraction event count flips between runs on fragile posts and confidenceScore does not flag it",
+     ref: [backlog/FIND-261208-ja1-extraction-event-count-flips-between-runs-on-fragile-posts.md],
+     touches: [cross:ai-extraction, app:backend],
+     note: "Measured in the Epic 11 POC replays (findings.md section 12); no fix chosen. Epic 11 release gate must compare against production's own spread."}
+
+  IDEA-261209-pgh:
+    {type: idea, status: backlog, created: 2026-12-09, parent: CC-261124-vjh,
+     impact: user-visible, effort: m,
+     title: "Show the named programme items of a one-event post as a highlight list",
+     ref: [backlog/IDEA-261209-pgh-show-named-programme-items-as-a-highlight-list.md],
+     touches: [cross:ai-extraction, pkg:domain, web:events],
+     note: "Owner accepted the direction 2026-12-09; thresholds and the Epic 11 or 12 slot still open. Measured in findings.md 12.11."}
