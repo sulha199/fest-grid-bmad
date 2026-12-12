@@ -7,6 +7,7 @@ import { isOrganizerAuthoredPost } from '../posts/is-organizer-authored-post.js'
 import { activeOnly } from '@festgrid/graphql-select';
 import { findScheduleByStartDate } from './schedule-date-match.js';
 import { unionRegistrationOptions } from './registration-options.js';
+import { refreshEventDerivedFields } from './refresh-event-derived-fields.js';
 import type { RegistrationOptionDraft } from '@festgrid/domain/events';
 
 /**
@@ -566,6 +567,9 @@ export async function enrichAndPromoteEvent(
 
   // Schedule merge (AC4), using the pre-enrichment snapshot fetched above.
   await mergeSchedules(executor, candidateEvent.id, currentSchedules, newSchedules, protectedFields.byScheduleId, additive);
+
+  // Story 11.13 (AD-58 Rule 2): the schedules and facts changed, so the flags, the main row and the highlight are derived again.
+  await refreshEventDerivedFields(executor, candidateEvent.id);
 
   const [updatedEvent] = await executor.select().from(events).where(eq(events.id, candidateEvent.id)).limit(1);
 

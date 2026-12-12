@@ -6,6 +6,7 @@ import type { IngestionMatchEvaluation } from './evaluate-ingestion-match.js';
 import { buildDedupDecisionLog, type DedupDecisionLog } from './build-dedup-decision-log.js';
 import { logIngestScheduleCounts } from '../events/schedule-count-log.js';
 import { insertRegistrationOptions } from '../events/registration-options.js';
+import { refreshEventDerivedFields } from '../events/refresh-event-derived-fields.js';
 
 type EventRow = typeof events.$inferSelect;
 
@@ -139,6 +140,9 @@ export async function writeIngestionDecision(
       inserted: 0,
     });
   }
+
+  // Story 11.13 (AD-58 Rule 2): flags, the main row and the highlight come from the stored rows, now that the schedule ids exist.
+  await refreshEventDerivedFields(tx, insertedRow.id);
 
   if (match && match.tier === 'mid') {
     // Story 3.6v (AC1, AC8) — queue a suggested-match record for moderator review (Story

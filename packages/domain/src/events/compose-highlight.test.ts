@@ -1,0 +1,357 @@
+import { test } from 'node:test';
+import assert from 'node:assert';
+import {
+  HIGHLIGHT_RULES_VERSION,
+  TYPE_PRECEDENCE,
+  TYPE_RULES,
+  composeHighlight,
+  parseAmount,
+  ruleTypeOf,
+} from './compose-highlight.js';
+import type { HighlightFacts } from './highlight-facts.js';
+
+// All names, titles and values here are made up.
+const facts = (o: Partial<HighlightFacts> = {}): HighlightFacts => ({
+  types: [],
+  prizes: [],
+  promos: [],
+  inclusions: [],
+  isFree: null,
+  performers: [],
+  ticketPrices: [],
+  tiers: [],
+  programmeItems: [],
+  ...o,
+});
+const card = (o: Partial<HighlightFacts>) => composeHighlight(facts(o), 'card');
+const detail = (o: Partial<HighlightFacts>) => composeHighlight(facts(o), 'detail');
+
+test('the rules version starts at 1', () => {
+  assert.strictEqual(HIGHLIGHT_RULES_VERSION, 1);
+});
+
+test('parseAmount reads common Indonesian forms', () => {
+  assert.strictEqual(parseAmount('Rp 50.000.000'), 50000000);
+  assert.strictEqual(parseAmount('50 juta'), 50000000);
+  assert.strictEqual(parseAmount('10jt'), 10000000);
+  assert.strictEqual(parseAmount('100rb'), 100000);
+  assert.strictEqual(parseAmount('5 ribu'), 5000);
+  assert.strictEqual(parseAmount('5k'), 5000);
+  assert.strictEqual(parseAmount('Rp1,5 juta'), 1500000);
+  assert.strictEqual(parseAmount('2 miliar'), 2e9);
+  assert.strictEqual(parseAmount('3m'), 3e9);
+  assert.strictEqual(parseAmount('1,500'), 1500);
+  assert.strictEqual(parseAmount('hadiah'), null);
+});
+
+test('every precedence entry has a rule row; precedence picks the rule type', () => {
+  for (const t of TYPE_PRECEDENCE) assert.ok(t in TYPE_RULES, t);
+  for (const t of Object.keys(TYPE_RULES)) assert.ok((TYPE_PRECEDENCE as readonly string[]).includes(t), t);
+  assert.strictEqual(ruleTypeOf(['PERFORMANCE', 'PROMOTION']), 'PROMOTION');
+  assert.strictEqual(ruleTypeOf(['FESTIVAL', 'COMPETITION']), 'COMPETITION');
+  assert.strictEqual(ruleTypeOf(['GATHERING', 'FESTIVAL']), 'FESTIVAL');
+  assert.strictEqual(ruleTypeOf([]), 'OTHER');
+  assert.strictEqual(ruleTypeOf(['UNKNOWN']), 'OTHER');
+});
+
+// ---- per type
+test('COMPETITION: total prize pool first; a doorprize alone does not headline it', () => {
+  const e = facts({ types: ['COMPETITION'], prizes: [{ kind: 'MONEY', value: 'Rp 10.000.000', isTotal: true }, { kind: 'ITEM', value: 'Trofi' }], promos: [{ kind: 'PERCENT_OFF', value: '10%' }] });
+  assert.deepStrictEqual(composeHighlight(e, 'detail'), ['Total hadiah: Rp 10.000.000', 'Diskon: 10%']);
+  assert.strictEqual(card({ types: ['COMPETITION'], prizes: [{ kind: 'DOORPRIZE', value: 'Sepeda' }], inclusions: ['Jersey', 'Medali', 'Voucher kuliner'] }), 'Peserta dapat: Voucher kuliner');
+});
+
+test('COMPETITION: free registration wording beats inclusions; what every participant gets is no highlight', () => {
+  assert.deepStrictEqual(detail({ types: ['COMPETITION'], isFree: true, inclusions: ['Jersey'] }), ['Pendaftaran gratis']);
+  assert.strictEqual(card({ types: ['COMPETITION'], inclusions: ['Jersey', 'Medali', 'Snack'] }), null);
+  assert.strictEqual(card({ types: ['COMPETITION'], inclusions: ['medali', 'refreshment'] }), null);
+  assert.strictEqual(card({ types: ['COMPETITION'], inclusions: ['minuman'] }), null);
+  assert.strictEqual(card({ types: ['WORKSHOP'], inclusions: ['Snack', 'Sertifikat'] }), 'Sudah termasuk (2): Snack, Sertifikat');
+});
+
+test('PERFORMANCE: every performer in the list with the count; a promo comes before free and prizes', () => {
+  const e = facts({ types: ['PERFORMANCE'], performers: ['Band A', 'Band B', 'Band C', 'Band D'], prizes: [{ kind: 'MONEY', value: 'Rp 5.000.000' }] });
+  assert.deepStrictEqual(composeHighlight(e, 'detail'), ['Penampil (4): Band A, Band B, Band C, Band D', 'Hadiah: Rp 5.000.000']);
+  assert.strictEqual(card({ types: ['PERFORMANCE'], performers: ['Band A'] }), 'Penampil: Band A');
+  assert.strictEqual(card({ types: ['PERFORMANCE'], promos: [{ kind: 'PERCENT_OFF', value: '20%' }], isFree: true }), 'Diskon: 20%');
+});
+
+test('FESTIVAL: lineup wording; free entry beats a promo', () => {
+  assert.strictEqual(card({ types: ['FESTIVAL'], performers: ['A', 'B', 'C', 'D'] }), 'Lineup (4): A, B, C, D');
+  assert.strictEqual(card({ types: ['FESTIVAL'], isFree: true, promos: [{ kind: 'PERCENT_OFF', value: '20%' }] }), 'Gratis masuk');
+});
+
+test('SEMINAR: speakers first; without speakers the take-home (certificate) leads', () => {
+  assert.strictEqual(card({ types: ['SEMINAR'], performers: ['Dr. Rina'] }), 'Pembicara: Dr. Rina');
+  assert.strictEqual(card({ types: ['SEMINAR'], prizes: [{ kind: 'CERTIFICATE', value: 'e-sertifikat' }] }), 'Dapat: e-sertifikat');
+  assert.strictEqual(card({ types: ['SEMINAR'], prizes: [{ kind: 'CERTIFICATE', value: 'Nasional' }] }), 'Dapat: sertifikat Nasional');
+  assert.strictEqual(card({ types: ['SEMINAR'], inclusions: ['Seminar kit', 'Snack'] }), 'Dapat (2): Seminar kit, Snack');
+});
+
+test('WORKSHOP: what you take home leads; instructor second', () => {
+  assert.deepStrictEqual(detail({ types: ['WORKSHOP'], inclusions: ['Bahan', 'Sertifikat'], performers: ['Mia'] }), ['Sudah termasuk (2): Bahan, Sertifikat', 'Instruktur: Mia']);
+  assert.strictEqual(card({ types: ['WORKSHOP'], performers: ['Mia'] }), 'Instruktur: Mia');
+});
+
+test('PROMOTION: discount first; a written label is not doubled; buy-get and free item keep their value', () => {
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'PERCENT_OFF', value: '50%' }] }), 'Diskon: 50%');
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'PERCENT_OFF', value: 'Diskon 50%' }] }), 'Diskon 50%');
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'BUY_GET', value: 'Beli 1 Gratis 1' }] }), 'Promo: Beli 1 Gratis 1');
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'AMOUNT_OFF', value: 'Rp 25.000' , conditions: 'Potongan pembelian pertama' }, { kind: 'PERCENT_OFF', value: '20%' }] }), 'Diskon: 20%');
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'FREE_ITEM', value: 'Tumbler' }] }), 'Gratis: Tumbler');
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'CASHBACK', value: '20%' }, { kind: 'BUNDLE', value: 'Paket 2 hari' }] }), 'Cashback: 20%');
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'FREE_ITEM', value: 'Tumbler' }, { kind: 'AMOUNT_OFF', value: 'Rp 25.000', conditions: 'Potongan' }] }), 'Potongan: Rp 25.000');
+});
+
+test('PROMOTION: a promo with the same label lists every value with the count', () => {
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'PERCENT_OFF', value: '50%' }, { kind: 'PERCENT_OFF', value: '20%' }] }), 'Diskon (2): 50%, 20%');
+});
+
+test('PROMOTION: a performer is the last resort, after promo, price, prize, take-home items and free entry', () => {
+  assert.strictEqual(card({ types: ['PROMOTION'], performers: ['DJ X'] }), 'Bintang tamu: DJ X');
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'PERCENT_OFF', value: '20%' }], performers: ['DJ X'] }), 'Diskon: 20%');
+});
+
+test('MARKET: free entry first, then promo, then a doorprize', () => {
+  assert.strictEqual(card({ types: ['MARKET'], isFree: true, prizes: [{ kind: 'DOORPRIZE', value: 'Sepeda' }] }), 'Gratis masuk');
+  assert.strictEqual(card({ types: ['MARKET'], prizes: [{ kind: 'DOORPRIZE', value: 'Sepeda' }], performers: ['Band X'] }), 'Doorprize: Sepeda');
+});
+
+test('EXHIBITION, CIVIC and GATHERING: free first, then the people', () => {
+  assert.strictEqual(card({ types: ['EXHIBITION'], isFree: true, performers: ['Sari'] }), 'Gratis masuk');
+  assert.strictEqual(card({ types: ['EXHIBITION'], performers: ['Sari'] }), 'Seniman: Sari');
+  assert.strictEqual(card({ types: ['CIVIC'], performers: ['Walikota'] }), 'Narasumber: Walikota');
+  assert.strictEqual(card({ types: ['GATHERING'], isFree: true }), 'Gratis masuk');
+});
+
+test('OTHER and no type use the default ladder', () => {
+  assert.strictEqual(card({ prizes: [{ kind: 'MONEY', value: 'Rp 1.000.000' }] }), 'Hadiah: Rp 1.000.000');
+  assert.strictEqual(card({}), null);
+  assert.deepStrictEqual(detail({}), []);
+});
+
+test('prize labels per kind, and a scholarship, a doorprize and an item are named', () => {
+  assert.strictEqual(card({ prizes: [{ kind: 'SCHOLARSHIP', value: 'S1' }] }), 'Beasiswa: S1');
+  assert.strictEqual(card({ prizes: [{ kind: 'DOORPRIZE', value: 'Sepeda' }] }), 'Doorprize: Sepeda');
+  assert.strictEqual(card({ prizes: [{ kind: 'ITEM', value: 'Sepeda' }] }), 'Hadiah: Sepeda');
+  assert.strictEqual(card({ prizes: [{ kind: 'MONEY', value: 'Rp 1 juta', isTotal: true }] }), 'Total hadiah: Rp 1 juta');
+});
+
+test('prize ranking: total first, then rank, then amount; kinds without a label stay out of the list', () => {
+  const prizes = [
+    { kind: 'ITEM', value: 'Trofi' },
+    { kind: 'ITEM', value: 'Rp 5 juta' },
+    { kind: 'ITEM', value: 'Rp 2 juta' },
+  ] as const;
+  assert.strictEqual(card({ prizes: [...prizes] }), 'Hadiah (3): Rp 5 juta, Rp 2 juta, Trofi');
+  assert.strictEqual(card({ prizes: [...prizes].reverse() }), 'Hadiah (3): Rp 5 juta, Rp 2 juta, Trofi');
+  assert.strictEqual(card({ prizes: [{ kind: 'DOORPRIZE', value: 'Sepeda' }, { kind: 'MONEY', value: 'Rp 5 juta' }] }), 'Hadiah: Rp 5 juta');
+  assert.strictEqual(card({ prizes: [{ kind: 'ITEM', value: 'Trofi' }, { kind: 'MONEY', value: 'Rp 1 juta' }, { kind: 'MONEY', value: 'Rp 9 juta' }] }), 'Hadiah (3): Rp 9 juta, Rp 1 juta, Trofi');
+});
+
+test('prize ranking tolerates values without an amount in any order', () => {
+  const names = ['Trofi', 'Piala', 'Sepeda'];
+  for (const order of [names, [...names].reverse(), [names[1], names[2], names[0]]]) {
+    const result = card({ prizes: order.map((value) => ({ kind: 'ITEM' as const, value })) });
+    assert.ok(result?.startsWith('Hadiah (3): '));
+  }
+  assert.strictEqual(card({ prizes: [{ kind: 'ITEM', value: 'Rp 5 juta' }, { kind: 'ITEM', value: 'Trofi' }] }), 'Hadiah (2): Rp 5 juta, Trofi');
+  assert.strictEqual(card({ prizes: [{ kind: 'ITEM', value: 'Trofi' }, { kind: 'ITEM', value: 'Rp 5 juta' }] }), 'Hadiah (2): Rp 5 juta, Trofi');
+});
+
+// ---- shared guards
+test('a vague prize is never a highlight', () => {
+  assert.strictEqual(card({ prizes: [{ kind: 'OTHER', value: 'hadiah menarik' }, { kind: 'DOORPRIZE', value: 'Jutaan rupiah' }, { kind: 'MONEY', value: '--' }] }), null);
+});
+
+test('free is dropped when a ticket price is stated, and never composed from a missing flag', () => {
+  assert.strictEqual(card({ isFree: true, ticketPrices: ['Rp 25.000'] }), null);
+  assert.strictEqual(card({ isFree: true, ticketPrices: ['Gratis'] }), 'Gratis');
+  assert.strictEqual(card({ isFree: true, ticketPrices: ['  '] }), 'Gratis');
+  assert.strictEqual(card({ isFree: null }), null);
+  assert.strictEqual(card({ isFree: false }), null);
+});
+
+test('no item is skipped or cut for length', () => {
+  const long = 'x'.repeat(60);
+  assert.strictEqual(card({ inclusions: [long] }), `Termasuk: ${long}`);
+  assert.strictEqual(card({ inclusions: ['Jersey eksklusif', 'Medali finisher', 'Goodie bag premium'] }), 'Termasuk (3): Jersey eksklusif, Medali finisher, Goodie bag premium');
+  const name = 'Nama Penampil Yang Sangat Panjang Sekali Dua Tiga';
+  assert.strictEqual(card({ types: ['PERFORMANCE'], performers: [name] }), `Penampil: ${name}`);
+  assert.ok(card({ types: ['SEMINAR'], performers: ['A', 'B', 'C'] })?.includes('(3)'));
+});
+
+test('promo guard: a bare price is not a promo (batch fee, category fee, group fee)', () => {
+  assert.strictEqual(card({ types: ['COMPETITION'], promos: [{ kind: 'AMOUNT_OFF', value: 'Rp55.000,00', conditions: 'Umum (Batch 2)' }] }), null);
+  assert.strictEqual(card({ types: ['COMPETITION'], promos: [{ kind: 'OTHER', value: 'Rp160.000' }] }), null);
+  assert.strictEqual(card({ types: ['PERFORMANCE'], promos: [{ kind: 'OTHER', value: 'IDR 35K / GROUP' }] }), null);
+  assert.strictEqual(card({ types: ['COMPETITION'], promos: [{ kind: 'AMOUNT_OFF', value: 'Rp175.000', conditions: 'Regular Sale' }] }), null);
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'PERCENT_OFF', value: 'diskon buku' }] }), null);
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'PERCENT_OFF', value: '--' }] }), null);
+});
+
+test('a real offer keeps its cue: percent, potongan, buy-get, free item', () => {
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'AMOUNT_OFF', value: 'Rp 25.000', conditions: 'Potongan Rp 25.000 untuk pembelian pertama' }] }), 'Potongan: Rp 25.000');
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'BUNDLE', value: 'Paket 2 hari' }] }), null);
+});
+
+test('free entry delivered as a promo becomes the free fact, with the type wording', () => {
+  assert.strictEqual(card({ types: ['MARKET'], promos: [{ kind: 'OTHER', value: 'FREE ENTRY for Audience!' }] }), 'Gratis masuk');
+  assert.strictEqual(card({ types: ['EXHIBITION'], promos: [{ kind: 'OTHER', value: 'Masuk gratis' }] }), 'Gratis masuk');
+  assert.strictEqual(card({ types: ['PERFORMANCE'], isFree: false, promos: [{ kind: 'OTHER', value: 'Free entry' }] }), null);
+  assert.strictEqual(card({ types: ['MARKET'], promos: [{ kind: 'OTHER', value: 'FREE ENTRY' }], ticketPrices: ['IDR 35K'] }), null);
+});
+
+test('early-bird and limited-quota wording counts as an offer cue', () => {
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'OTHER', value: 'EARLY BIRD IDR 99,999', conditions: 'EARLY BIRD IDR 99,999 nett/pax' }] }), 'Promo: EARLY BIRD IDR 99,999');
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'AMOUNT_OFF', value: 'HTM 98K', conditions: 'HTM spesial 98K untuk 10 pendaftar pertama' }] }), 'Potongan: HTM 98K');
+});
+
+test('a price-style promo with an early-bird cue in the ticket price is worded as early bird', () => {
+  const e = { types: ['PROMOTION'], ticketPrices: ['IDR 99,999 nett/pax (Early Bird)'], promos: [{ kind: 'AMOUNT_OFF' as const, value: 'IDR 99,999 nett/pax', conditions: 'Now to December 15th Only IDR 99,999 nett/pax' }] };
+  assert.strictEqual(card(e), 'Early bird: IDR 99,999 nett/pax');
+  const early = { types: ['PROMOTION'], promos: [{ kind: 'AMOUNT_OFF' as const, value: 'Rp 99.000', conditions: 'early bird only' }] };
+  assert.strictEqual(card(early), 'Early bird: Rp 99.000');
+});
+
+test('a PROMOTION-typed post with a stated window and a price-style promo shows it as a promo', () => {
+  const e = { types: ['PROMOTION'], promos: [{ kind: 'AMOUNT_OFF' as const, value: 'IDR 99,999 nett/pax', conditions: 'Now to December 15th Only IDR 99,999 nett/pax' }] };
+  assert.strictEqual(card(e), 'Promo: IDR 99,999 nett/pax');
+});
+
+test('a promotion window with an ordinary promo and a ticket cue that does not match the value', () => {
+  assert.strictEqual(card({ types: ['PROMOTION'], ticketPrices: ['Rp 88.888 (Early Bird)'], promos: [{ kind: 'OTHER', value: 'Rp 12.345', conditions: '' }] }), null);
+  assert.strictEqual(card({ types: ['PROMOTION'], ticketPrices: ['Rp 88.888'], promos: [{ kind: 'OTHER', value: 'Rp 88.888' }] }), null);
+});
+
+test('a price hook of a PROMOTION event becomes the highlight; a bare price is not a hook; the hook is only for PROMOTION', () => {
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'OTHER', value: 'Mulai dari 22K' }] }), 'Mulai dari 22K');
+  assert.strictEqual(card({ types: ['PROMOTION'], ticketPrices: ['Cuma Rp11.000'] }), 'Hanya Rp11.000');
+  assert.strictEqual(card({ types: ['PROMOTION'], ticketPrices: ['Rp10.000 ALL DAY'] }), 'Mulai dari Rp10.000');
+  assert.strictEqual(card({ types: ['PROMOTION'], ticketPrices: ['Rp 50.000'] }), null);
+  assert.strictEqual(card({ types: ['SEMINAR'], ticketPrices: ['Mulai dari Rp 50.000'] }), null);
+  assert.strictEqual(card({ types: ['PROMOTION'], ticketPrices: ['Mulai dari Gratis'] }), null);
+});
+
+test('a real discount still wins over a price hook', () => {
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'PERCENT_OFF', value: '50%' }], ticketPrices: ['Mulai dari 22K'] }), 'Diskon: 50%');
+});
+
+test('degrees after the first comma are always removed, also when the name fits', () => {
+  assert.strictEqual(card({ types: ['SEMINAR'], performers: ['Ust. Budi Santoso, M.Ag., Ph.D.'] }), 'Pembicara: Ust. Budi Santoso');
+  assert.strictEqual(card({ types: ['SEMINAR'], performers: ['Dr. H. Faisal Pratama, S.Ag., M.Ag.', 'Sunaryo', 'Hasan Wijaya'] }), 'Pembicara (3): Dr. H. Faisal Pratama, Sunaryo, Hasan Wijaya');
+  assert.strictEqual(card({ types: ['SEMINAR'], performers: ['Siti Rahmah, S.Psi'] }), 'Pembicara: Siti Rahmah');
+  assert.strictEqual(card({ types: ['SEMINAR'], performers: ['Ab, Cd'] }), 'Pembicara: Ab, Cd');
+  assert.strictEqual(card({ types: ['SEMINAR'], performers: ['Budi Santoso, Jakarta Selatan'] }), 'Pembicara: Budi Santoso, Jakarta Selatan');
+});
+
+// ---- list format
+test('list format: one value no count, equal values one value, no composed text has + and a digit', () => {
+  assert.strictEqual(card({ types: ['PERFORMANCE'], performers: ['Band A', 'Band A'] }), 'Penampil: Band A');
+  assert.strictEqual(card({ inclusions: ['Kaos'] }), 'Termasuk: Kaos');
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'PERCENT_OFF', value: '50%' }] }), 'Diskon: 50%');
+  const many = detail({ types: ['PERFORMANCE'], performers: ['A', 'B', 'C', 'D', 'E', 'F'], inclusions: ['x', 'y', 'z', 'w'] });
+  for (const item of many) assert.ok(!/\+\d/.test(item), item);
+  assert.strictEqual(many[0], 'Penampil (6): A, B, C, D, E, F');
+});
+
+test('list format: a label word at the start of a value is dropped only from the values that start with it', () => {
+  assert.strictEqual(card({ prizes: [{ kind: 'MONEY', value: 'Hadiah Rp5 juta' }] }), 'Hadiah Rp5 juta');
+  assert.strictEqual(card({ prizes: [{ kind: 'MONEY', value: 'Hadiah Rp5 juta' }, { kind: 'MONEY', value: 'Hadiah Rp3 juta' }] }), 'Hadiah (2): Rp5 juta, Rp3 juta');
+  assert.strictEqual(card({ prizes: [{ kind: 'MONEY', value: 'Hadiah Rp5 juta' }, { kind: 'MONEY', value: 'Rp3 juta' }] }), 'Hadiah (2): Rp5 juta, Rp3 juta');
+  assert.strictEqual(card({ prizes: [{ kind: 'MONEY', value: 'Hadiah' }, { kind: 'MONEY', value: 'Rp3 juta' }] }), 'Hadiah (2): Rp3 juta, Hadiah');
+  assert.strictEqual(card({ prizes: [{ kind: 'MONEY', value: 'Hadiah Rp5 juta' }, { kind: 'MONEY', value: 'Rp5 juta' }] }), 'Hadiah: Rp5 juta');
+  assert.strictEqual(card({ types: ['SEMINAR'], performers: ['Pembicara: Rina', 'Sari'] }), 'Pembicara (2): Rina, Sari');
+});
+
+test('a price hook and free entry never carry a count', () => {
+  assert.strictEqual(card({ types: ['PROMOTION'], promos: [{ kind: 'OTHER', value: 'Mulai dari 22K' }, { kind: 'OTHER', value: 'Mulai dari 30K' }] }), 'Mulai dari 22K');
+  assert.strictEqual(card({ types: ['FESTIVAL'], isFree: true }), 'Gratis masuk');
+});
+
+// ---- ladder head
+test('ladder head: two or more variant tiers form the tier list first', () => {
+  const tiers = [
+    { label: '3K', kind: 'VARIANT' as const, audience: 'PUBLIC' },
+    { label: '5K', kind: 'VARIANT' as const, audience: 'PUBLIC' },
+    { label: '10K', kind: 'VARIANT' as const, audience: 'PUBLIC' },
+  ];
+  const e = facts({ types: ['COMPETITION'], tiers, prizes: [{ kind: 'MONEY', value: 'Rp 1 juta' }] });
+  assert.deepStrictEqual(composeHighlight(e, 'detail'), ['Pilihan (3): 3K, 5K, 10K', 'Hadiah: Rp 1 juta']);
+  assert.strictEqual(composeHighlight(e, 'card'), 'Pilihan (3): 3K, 5K, 10K');
+});
+
+test('ladder head: one variant tier, time-window tiers, other tiers, vendor and sponsor tiers never form an item', () => {
+  const v = (label: string, audience = 'PUBLIC') => ({ label, kind: 'VARIANT' as const, audience });
+  assert.strictEqual(card({ tiers: [v('3K')] }), null);
+  assert.strictEqual(card({ tiers: [v('3K'), v('5K', 'VENDOR')] }), null);
+  assert.strictEqual(card({ tiers: [v('3K'), v('5K', 'SPONSOR')] }), null);
+  assert.strictEqual(card({ tiers: [{ label: 'Early', kind: 'TIME_WINDOW', audience: 'PUBLIC' }, { label: 'Late', kind: 'TIME_WINDOW', audience: 'PUBLIC' }] }), null);
+  assert.strictEqual(card({ tiers: [{ label: 'A', kind: 'OTHER', audience: 'PUBLIC' }, { label: 'B', kind: 'OTHER', audience: 'PUBLIC' }] }), null);
+  assert.strictEqual(card({ tiers: [v('3K'), v('3K')] }), 'Pilihan: 3K');
+});
+
+const item = (title: string, startDate: string, hasSpeakers = false) => ({ title, startDate, hasSpeakers });
+
+test('ladder head: three named items within 7 days form the programme item, in date order', () => {
+  const programmeItems = [item('Opening Concert', '2027-03-03'), item('Talk Show', '2027-03-01'), item('Closing Night', '2027-03-08')];
+  assert.deepStrictEqual(detail({ programmeItems }), ['Program (3): Talk Show, Opening Concert, Closing Night']);
+});
+
+test('ladder head: three items 9 days apart form nothing; two without speakers form nothing; two with speakers do', () => {
+  assert.strictEqual(card({ programmeItems: [item('A', '2027-03-01'), item('B', '2027-03-05'), item('C', '2027-03-10')] }), null);
+  assert.strictEqual(card({ programmeItems: [item('A', '2027-03-01'), item('B', '2027-03-02')] }), null);
+  assert.strictEqual(card({ programmeItems: [item('A', '2027-03-01', true), item('B', '2027-03-02')] }), null);
+  assert.strictEqual(card({ programmeItems: [item('Panel A', '2027-03-01', true), item('Panel B', '2027-03-02', true)] }), 'Program (2): Panel A, Panel B');
+  assert.strictEqual(card({ programmeItems: [item('Panel A', '2027-03-01', true), item('Panel B', '2027-03-20', true)] }), null);
+  assert.strictEqual(card({ programmeItems: [item('Panel A', '2027-03-01', true)] }), null);
+  assert.strictEqual(card({ programmeItems: [] }), null);
+});
+
+test('ladder head: day and session labels are removed, an item left empty is not named, same date keeps input order', () => {
+  const programmeItems = [item('Day 1 - Opening', '2027-03-01'), item('Hari ke-2: Seminar', '2027-03-01'), item('Sesi 3', '2027-03-01'), item('Closing Session 4', '2027-03-02')];
+  assert.strictEqual(card({ programmeItems }), 'Program (3): Opening, Seminar, Closing');
+});
+
+test('ladder head: tier list comes before the programme item when both apply', () => {
+  const tiers = [{ label: '3K', kind: 'VARIANT' as const, audience: 'PUBLIC' }, { label: '5K', kind: 'VARIANT' as const, audience: 'PUBLIC' }];
+  const programmeItems = [item('Panel A', '2027-03-01', true), item('Panel B', '2027-03-02', true)];
+  assert.deepStrictEqual(detail({ tiers, programmeItems, types: ['SEMINAR'], performers: ['Rina'] }), ['Pilihan (2): 3K, 5K', 'Program (2): Panel A, Panel B', 'Pembicara: Rina']);
+});
+
+// ---- card equals the first detail item
+test('property: for every fact set, card equals the first detail item or null', () => {
+  const typeSets = [[], ['COMPETITION'], ['PROMOTION'], ['SEMINAR'], ['WORKSHOP'], ['MARKET'], ['PERFORMANCE', 'FESTIVAL'], ['CIVIC']];
+  const performerSets = [[], ['Band A'], ['A', 'B', 'C']];
+  const prizeSets = [[], [{ kind: 'MONEY' as const, value: 'Rp 5 juta', isTotal: true }], [{ kind: 'CERTIFICATE' as const, value: 'e-sertifikat' }]];
+  const promoSets = [[], [{ kind: 'PERCENT_OFF' as const, value: '20%' }], [{ kind: 'OTHER' as const, value: 'Mulai dari 22K' }]];
+  const inclusionSets = [[], ['Kaos'], ['Bahan', 'Sertifikat']];
+  const freeFlags = [null, true, false];
+  const priceSets = [[], ['Gratis'], ['Rp 50.000']];
+  const tierSets = [[], [{ label: '3K', kind: 'VARIANT' as const, audience: 'PUBLIC' }, { label: '5K', kind: 'VARIANT' as const, audience: 'PUBLIC' }]];
+  const programmeSets = [[], [item('A', '2027-03-01', true), item('B', '2027-03-02', true)]];
+  let count = 0;
+  for (const types of typeSets)
+    for (const performers of performerSets)
+      for (const prizes of prizeSets)
+        for (const promos of promoSets)
+          for (const inclusions of inclusionSets)
+            for (const isFree of freeFlags)
+              for (const ticketPrices of priceSets)
+                for (const tiers of tierSets)
+                  for (const programmeItems of programmeSets) {
+                    const f = facts({ types, performers, prizes, promos, inclusions, isFree, ticketPrices, tiers, programmeItems });
+                    assert.strictEqual(composeHighlight(f, 'card'), composeHighlight(f, 'detail')[0] ?? null);
+                    count += 1;
+                  }
+  assert.ok(count > 1000);
+});
+
+test('a NULL-facts event composes without error', () => {
+  assert.strictEqual(card({ isFree: null, prizes: [], promos: [], inclusions: [] }), null);
+});
+
+test('the overload with a union mode returns the card text or the list', () => {
+  const mode = 'card' as 'card' | 'detail';
+  assert.strictEqual(composeHighlight(facts({ isFree: true, types: ['MARKET'] }), mode), 'Gratis masuk');
+});

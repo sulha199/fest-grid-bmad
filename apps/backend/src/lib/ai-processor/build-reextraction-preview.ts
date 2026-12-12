@@ -1,4 +1,6 @@
 import { and, eq } from 'drizzle-orm';
+import { composeHighlight, computeDisplayFlags } from '@festgrid/domain';
+import { buildDisplayFlagInput, buildHighlightFacts } from '../events/event-derived-fields-input.js';
 import { eventPosts, events, posts, socialMediaAccountProfiles } from '@festgrid/database';
 import { assignExtractionOrdinals } from '@festgrid/domain';
 import type { GeminiEventPayload } from '@festgrid/domain/events';
@@ -34,6 +36,41 @@ export interface BuildReextractionPreviewInput {
   /** Story 10.6a -- what became of each image, and the slide cap the request used. Both are kept on the preview (no URL). */
   imageOutcomes?: ReextractImageOutcomes;
   imageCap?: number;
+}
+
+/**
+ * Story 11.13 (AD-58, AD-59): what `refreshEventDerivedFields` would store for these rows, computed by the same pure functions, with the
+ * position in the list standing in for the id. Writes nothing. Every previewed row has stage `event` (the stage writer is Story 11.4),
+ * which is also what the stored rows hold until then.
+ */
+export function previewDerivedFields(
+  types: string[] | null | undefined,
+  scheduleValues: Array<{ title?: string | null; eventStartDate?: string | null; eventEndDate?: string | null; eventStartTime?: string | null; performers?: string[] | null; ticketPrice?: string | null }>,
+) {
+  const event = { types: types ?? null, activityType: null, prizes: null, promos: null, inclusions: null, isFree: null };
+  const rows = scheduleValues.map((s, index) => ({
+    id: String(index).padStart(4, '0'),
+    stage: 'event' as const,
+    title: s.title ?? null,
+    eventStartDate: s.eventStartDate ?? '',
+    eventEndDate: s.eventEndDate ?? null,
+    eventStartTime: s.eventStartTime ?? null,
+    performers: s.performers ?? null,
+    ticketPrice: s.ticketPrice ?? null,
+  }));
+  const flags = computeDisplayFlags(buildDisplayFlagInput(event, rows));
+  const facts = buildHighlightFacts(event, rows);
+  return {
+    highlight: composeHighlight(facts, 'card'),
+    highlightItems: composeHighlight(facts, 'detail'),
+    schedules: scheduleValues.map((s, index) => ({
+      title: s.title ?? null,
+      startDate: s.eventStartDate ?? null,
+      endDate: s.eventEndDate ?? null,
+      isMain: flags[index].isMainSchedule,
+      isDisplay: flags[index].isDisplay,
+    })),
+  };
 }
 
 /** The post as ingestion sees it (with the in-memory platform-identity healing, minus the write). Shared with Apply. */
@@ -119,12 +156,7 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
       links: (evaluation.event.links ?? []).map((link) => ({ url: link.url, label: link.label ?? null })),
       // Story 12.1 (AD-40, write-free): what the extraction would store, as host only, never a URL or a number.
       registrationOptions: (eventMessage.registrationOptions ?? []).map(toRegistrationOptionPreview),
-      schedules: evaluation.scheduleValues.map((s) => ({
-        title: s.title ?? null,
-        startDate: s.eventStartDate ?? null,
-        endDate: s.eventEndDate ?? null,
-        isMain: s.isMainSchedule,
-      })),
+      ...previewDerivedFields(evaluation.event.types, evaluation.scheduleValues),
       dedup: match
         ? { tier: match.tier, score: match.score, candidateSlug: match.candidate.slug, candidateName: match.candidate.eventName }
         : { tier: 'none', score: null, candidateSlug: null, candidateName: null },

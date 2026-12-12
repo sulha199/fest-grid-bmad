@@ -2,7 +2,7 @@ import test from 'node:test';
 import * as assert from 'node:assert';
 import { buildDrizzleWhere } from './drizzle-where.js';
 import { QueryCondition } from '@festgrid/domain/query';
-import { pgTable, text, uuid, date, time, doublePrecision, PgDialect } from 'drizzle-orm/pg-core';
+import { pgTable, text, uuid, date, time, doublePrecision, boolean, PgDialect } from 'drizzle-orm/pg-core';
 
 const testTable = pgTable('test_table', {
   id: uuid('id'),
@@ -20,6 +20,7 @@ const scheduleTestTable = pgTable('schedule_test_table', {
   applicableDaysOfWeek: text('applicable_days_of_week').array(),
   timezone: text('timezone'),
   timezoneStatus: text('timezone_status'),
+  isDisplay: boolean('is_display'),
 });
 
 const fieldMap = {
@@ -68,6 +69,26 @@ const fieldMap = {
     startCol: scheduleTestTable.eventStartDate,
     endCol: scheduleTestTable.eventEndDate,
     endTimeCol: scheduleTestTable.eventEndTime,
+  },
+  // Story 11.13: the display-column descriptors, with `conditionCol` (the is_display flag).
+  scheduleDateRangeDisplay: {
+    table: scheduleTestTable,
+    eventIdCol: scheduleTestTable.eventId,
+    correlateCol: testTable.id,
+    startCol: scheduleTestTable.eventStartDate,
+    endCol: scheduleTestTable.eventEndDate,
+    conditionCol: scheduleTestTable.isDisplay,
+    timezoneCol: scheduleTestTable.timezone,
+    timezoneStatusCol: scheduleTestTable.timezoneStatus,
+  },
+  scheduleEndedBoundaryDisplay: {
+    table: scheduleTestTable,
+    eventIdCol: scheduleTestTable.eventId,
+    correlateCol: testTable.id,
+    startCol: scheduleTestTable.eventStartDate,
+    endCol: scheduleTestTable.eventEndDate,
+    endTimeCol: scheduleTestTable.eventEndTime,
+    conditionCol: scheduleTestTable.isDisplay,
   },
   scheduleCoordinates: {
     latColumn: scheduleTestTable.latitude,
@@ -333,7 +354,10 @@ test('buildDrizzleWhere', async (t) => {
     assert.ok(query.params.includes(3));
     // the fixed UTC `from` is not bound at all: the per-row bound replaces it
     assert.ok(!query.params.includes('2026-08-15'));
-    assert.doesNotMatch(query.sql, /::date/);
+    // Story 11.13 (AC 15): the one `::date` left is the COARSE constant bound (UTC date of the instant, minus N + 1 days), stated next to the exact check
+    assert.strictEqual((query.sql.match(/::date/g) ?? []).length, 1);
+    assert.match(query.sql, /AT TIME ZONE 'UTC'\)::date - \$\d+::integer\), NULL, '\[\]'\)/);
+    assert.ok(query.params.includes(4));
   });
 
   await t.test('BUG-096: with the weekday guard present, the same per-row cutoff is used in every place the bound appears', () => {
@@ -411,6 +435,46 @@ test('buildDrizzleWhere', async (t) => {
     assert.match(query.sql, /::timestamp/);
     assert.ok(query.params.includes('2026-06-15'));
     assert.ok(query.params.includes('2026-06-15T18:00:00'));
+  });
+
+  await t.test('Story 11.13: overlaps with conditionCol adds AND is_display inside the EXISTS; without it the SQL has no such condition', () => {
+    const value = { from: '2026-08-15', to: '2026-08-20' };
+    const flagged = buildDrizzleWhere({ field: 'scheduleDateRangeDisplay', operator: 'overlaps', value }, fieldMap);
+    const plain = buildDrizzleWhere({ field: 'scheduleDateRangeLegacy', operator: 'overlaps', value }, fieldMap);
+    const dialect = new PgDialect();
+    assert.match(dialect.sqlToQuery(flagged!).sql, /AND "schedule_test_table"\."is_display"\s+AND daterange/);
+    assert.doesNotMatch(dialect.sqlToQuery(plain!).sql, /is_display/);
+  });
+
+  await t.test('Story 11.13: the coarse bound is stated only with a pastCutoff and a zoned descriptor, and the per-row check stays', () => {
+    const dialect = new PgDialect();
+    const noCutoff = dialect.sqlToQuery(buildDrizzleWhere({ field: 'scheduleDateRangeDisplay', operator: 'overlaps', value: { from: '2026-08-15', to: null } }, fieldMap)!);
+    assert.doesNotMatch(noCutoff.sql, /AT TIME ZONE 'UTC'/);
+    const unzoned = dialect.sqlToQuery(
+      buildDrizzleWhere(
+        { field: 'scheduleDateRangeLegacy', operator: 'overlaps', value: { from: '2026-08-15', to: null, pastCutoff: { instant: '2026-08-15T17:30:00.000Z', hidePastEventsAfterDays: 0 } } },
+        fieldMap
+      )!
+    );
+    assert.doesNotMatch(unzoned.sql, /AT TIME ZONE 'UTC'/);
+    const zoned = dialect.sqlToQuery(
+      buildDrizzleWhere(
+        { field: 'scheduleDateRangeDisplay', operator: 'overlaps', value: { from: '2026-08-15', to: '2026-08-30', pastCutoff: { instant: '2026-08-15T17:30:00.000Z', hidePastEventsAfterDays: 0 } } },
+        fieldMap
+      )!
+    );
+    assert.match(zoned.sql, /AT TIME ZONE 'UTC'/);
+    assert.match(zoned.sql, /schedule_past_cutoff_date\(/);
+    assert.ok(zoned.params.includes(1), 'N + 1 with N = 0');
+  });
+
+  await t.test('Story 11.13: notEnded with conditionCol restricts to the flagged rows; without it nothing changes', () => {
+    const value = { now: '2026-06-15T18:00:00', today: '2026-06-15' };
+    const dialect = new PgDialect();
+    const flagged = dialect.sqlToQuery(buildDrizzleWhere({ field: 'scheduleEndedBoundaryDisplay', operator: 'notEnded', value }, fieldMap)!);
+    const plain = dialect.sqlToQuery(buildDrizzleWhere({ field: 'scheduleEndedBoundary', operator: 'notEnded', value }, fieldMap)!);
+    assert.match(flagged.sql, /AND "schedule_test_table"\."is_display"\s+AND NOT/);
+    assert.doesNotMatch(plain.sql, /is_display/);
   });
 
   await t.test('notEnded takes a viewer wall-clock `now` (no offset) through unchanged (Story 11.22)', () => {

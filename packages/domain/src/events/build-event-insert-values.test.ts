@@ -62,7 +62,7 @@ test('buildEventInsertValues - maps fields correctly', () => {
 
   assert.strictEqual(result.schedules.length, 1);
   assert.deepStrictEqual(result.schedules[0], {
-    isMainSchedule: true,
+    isMainSchedule: false,
     eventStartDate: '2026-08-15',
     eventEndDate: '2026-08-16',
     eventStartTime: '12:00:00',
@@ -180,9 +180,8 @@ test('buildEventInsertValues - handles absent coordinates and timezone fields', 
   assert.strictEqual(result.schedules[0].timezoneStatus, null);
 });
 
-// Story 0.36 AC5 — isMainSchedule normalization, so `schedules` never has more than one
-// isMainSchedule: true entry before it reaches the DB insert (which now enforces exactly
-// that via the idx_schedules_one_main_per_event partial unique index).
+// Story 11.13 (replaces Story 0.36 AC5): the model's `isMainSchedule` is never stored. Every inserted row is `false`; the backend's
+// `refreshEventDerivedFields` sets the one main row after the insert, so `idx_schedules_one_main_per_event` always holds.
 function messageWithSchedules(schedules: ExtractedEventMessage['schedules']): ExtractedEventMessage {
   return {
     postId: 'post-main-schedule',
@@ -195,63 +194,21 @@ function messageWithSchedules(schedules: ExtractedEventMessage['schedules']): Ex
   };
 }
 
-test('buildEventInsertValues - isMainSchedule normalization: exactly one true stays unchanged', () => {
-  const result = buildEventInsertValues(messageWithSchedules([
-    { isMainSchedule: false, eventStartDate: '2026-09-01' },
-    { isMainSchedule: true, eventStartDate: '2026-09-02' },
-    { isMainSchedule: false, eventStartDate: '2026-09-03' },
-  ]), null);
-
-  assert.deepStrictEqual(result.schedules.map((s) => s.isMainSchedule), [false, true, false]);
-});
-
-test('buildEventInsertValues - isMainSchedule normalization: multiple true keeps only the first', () => {
+test('buildEventInsertValues - every inserted schedule is isMainSchedule false, whatever the model said', () => {
   const result = buildEventInsertValues(messageWithSchedules([
     { isMainSchedule: true, eventStartDate: '2026-09-01' },
     { isMainSchedule: true, eventStartDate: '2026-09-02' },
-    { isMainSchedule: true, eventStartDate: '2026-09-03' },
+    { isMainSchedule: false, eventStartDate: '2026-09-03' },
   ]), null);
-
-  assert.deepStrictEqual(result.schedules.map((s) => s.isMainSchedule), [true, false, false]);
+  assert.deepStrictEqual(result.schedules.map((s) => s.isMainSchedule), [false, false, false]);
 });
 
-test('buildEventInsertValues - isMainSchedule normalization: zero true promotes the chronologically-earliest by date', () => {
+test('buildEventInsertValues - with no main flag from the model, no row is promoted either', () => {
   const result = buildEventInsertValues(messageWithSchedules([
     { isMainSchedule: false, eventStartDate: '2026-09-03' },
     { isMainSchedule: false, eventStartDate: '2026-09-01' },
-    { isMainSchedule: false, eventStartDate: '2026-09-02' },
   ]), null);
-
-  assert.deepStrictEqual(result.schedules.map((s) => s.isMainSchedule), [false, true, false]);
-});
-
-test('buildEventInsertValues - isMainSchedule normalization: zero true with a same-date tiebreak by start time', () => {
-  const result = buildEventInsertValues(messageWithSchedules([
-    { isMainSchedule: false, eventStartDate: '2026-09-01', eventStartTime: '20:00:00' },
-    { isMainSchedule: false, eventStartDate: '2026-09-01', eventStartTime: '10:00:00' },
-    { isMainSchedule: false, eventStartDate: '2026-09-01', eventStartTime: '15:00:00' },
-  ]), null);
-
-  assert.deepStrictEqual(result.schedules.map((s) => s.isMainSchedule), [false, true, false]);
-});
-
-test('buildEventInsertValues - isMainSchedule normalization: zero true, all dates/times equal, first array entry wins (stable)', () => {
-  const result = buildEventInsertValues(messageWithSchedules([
-    { isMainSchedule: false, eventStartDate: '2026-09-01', eventStartTime: '10:00:00' },
-    { isMainSchedule: false, eventStartDate: '2026-09-01', eventStartTime: '10:00:00' },
-    { isMainSchedule: false, eventStartDate: '2026-09-01', eventStartTime: '10:00:00' },
-  ]), null);
-
-  assert.deepStrictEqual(result.schedules.map((s) => s.isMainSchedule), [true, false, false]);
-});
-
-test('buildEventInsertValues - isMainSchedule normalization: zero true, missing start times sort last (nulls last)', () => {
-  const result = buildEventInsertValues(messageWithSchedules([
-    { isMainSchedule: false, eventStartDate: '2026-09-01' },
-    { isMainSchedule: false, eventStartDate: '2026-09-01', eventStartTime: '09:00:00' },
-  ]), null);
-
-  assert.deepStrictEqual(result.schedules.map((s) => s.isMainSchedule), [false, true]);
+  assert.deepStrictEqual(result.schedules.map((s) => s.isMainSchedule), [false, false]);
 });
 
 // Story 3.7g — platform-prefixed event slug construction (AD-16 Rules 1/3/4). The base slug is
@@ -550,7 +507,7 @@ test('buildEventInsertValues - an unparseable time becomes null and the rest of 
   assert.strictEqual(schedules[0].eventStartDate, '2026-11-20');
 });
 
-test('buildEventInsertValues - main-schedule promotion orders by the normalized start time', () => {
+test('buildEventInsertValues - times are normalized and no main row is promoted', () => {
   const { schedules } = buildEventInsertValues(
     dotTimeMessage([
       { isMainSchedule: false, eventStartTime: '20.00' },
@@ -558,7 +515,8 @@ test('buildEventInsertValues - main-schedule promotion orders by the normalized 
     ]),
     null
   );
-  assert.deepStrictEqual(schedules.map((s) => s.isMainSchedule), [false, true]);
+  assert.deepStrictEqual(schedules.map((s) => s.eventStartTime), ['20:00:00', '09:30:00']);
+  assert.deepStrictEqual(schedules.map((s) => s.isMainSchedule), [false, false]);
 });
 
 test('buildEventInsertValues - an account_default resolution from the transform reaches the schedule insert values (Story 11.19)', () => {

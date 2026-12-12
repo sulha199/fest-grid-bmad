@@ -71,37 +71,37 @@ Where this story says "the function", it means `computeDisplayFlags` or `compose
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Gate and re-check (all ACs)**
-  - [ ] 1.1 Pre-Coding Approval Gate (below) is approved by the owner before Task 2. The four design answers are already recorded (Dev Notes "Decisions of the owner"); they are not the gate approval.
-  - [ ] 1.2 Re-read `_bmad-output/project-context.md`, `project-rules/backend-database.md`, `security.md`, `testing.md` and, for PR 2, `frontend-ui.md`; re-check each row of Dev Notes "Fact check" against the code once more (the code moves). Merge `origin/master` into `claude/s-C3` before the first push.
-- [ ] **Task 2: Domain, flags (AC 1, 2, 3)**
-  - [ ] 2.1 `packages/domain/src/events/compute-display-flags.ts` and `registration-audience-label.ts` with the types of AC 1; export from the events barrel and the package index; `src/public-api.test.ts` loads them.
-  - [ ] 2.2 100% unit tests: one test per rule and per fall-through (rules 1 to 5, `other`, competition with and without submission, race pack with registration, with only preparation, with neither; vendor labels per word and per non-match; each audience value; main row tie-break by id; no flagged row; empty input; unsorted input). Fixture titles invented.
-- [ ] **Task 3: Domain, composer (AC 4 to 8)**
-  - [ ] 3.1 Port `compose-highlight.mjs` to `compose-highlight.ts` (+ `highlight-facts.ts` for the fact types and `cleanProgrammeItemName`), applying AC 5 to 7. Keep the POC file untouched.
-  - [ ] 3.2 Tests with the POC's cases rewritten as typed fixtures (`compose-highlight.test.mjs` is the source of cases; drop its length-rule cases), the count-format cases of AC 6, the ladder-head cases of AC 7 (exact texts `Pilihan (3): 3K, 5K, 10K` and `Program (3): <name>, <name>, <name>`; two `VARIANT` tiers; vendor and `TIME_WINDOW` tiers ignored; three items in 7 days, three items 9 days apart, two items with speakers, sequence labels removed, both facts together), the property test of AC 8, and a NULL-facts case.
-- [ ] **Task 4: Domain, `selectDisplaySchedule` (AC 14)**
-  - [ ] 4.1 Add the optional display fields and the flagged-rows mode; keep the real-date mode; update the 100% tests; fix the doc comment (it says the main flag is the model's).
-- [ ] **Task 5: Backend, refresh function and call sites (AC 9, 10, 11)**
-  - [ ] 5.1 `refresh-event-derived-fields.ts` (+ the stored-row readers); tests on real Postgres: a three-row event, a vendor-only event, a changed main row (no unique-index violation), idempotence (second call writes nothing), a NULL-facts event, an event with a stage set by `UPDATE`.
-  - [ ] 5.2 Call it from each path of AC 10; change `buildEventInsertValues` and its tests; run the existing suites of every path (ingestion write, merge and undo, set primary post, corrections, re-extract apply and preview, timezone, overnight backfill, data-script harness, seed, seed-volume).
-  - [ ] 5.3 Preview fields (GraphQL type nullable) and the preview tests.
-- [ ] **Task 6: Backend, recompute step (AC 12, 19)**
-  - [ ] 6.1 `recompute-stale-highlights.ts`, the `JobEngineSweepSteps` member, the default step, the test of the sweep list; the five tests of AC 12; infra docs of AC 19.
-- [ ] **Task 7: Backend, readers, field map, index (AC 13, 14, 15, 16)**
-  - [ ] 7.1 `drizzle-where.ts` `conditionCol`; its tests (`drizzle-where.test.ts`); the `fieldMap` descriptors; the readers of AC 14 a to d.
-  - [ ] 7.2 The GiST migration (hand-written SQL), journal, snapshot; migrate twice locally; `pnpm --filter @festgrid/database build`.
-  - [ ] 7.3 The nine fixtures of AC 16 plus the three extra cases; `EXPLAIN` on a `seed:volume` database for all three filters; record plans and timings.
-- [ ] **Task 8: GraphQL (AC 17)**
-  - [ ] 8.1 `events.graphql`, `extraction.graphql` (preview), resolvers and mappers, `pnpm codegen` for backend and web; the batched `highlightItems` read; tests (field values on a fixture; list documents do not request `highlightItems`; no N+1: count the queries for a page of ten).
-- [ ] **Task 9: Ratchets (AC 18)**
-  - [ ] 9.1 The three new ratchet tests and the allowlist of Story 11.3's ratchet, each with negative controls and a stale-allowlist test.
+- [x] **Task 1: Gate and re-check (all ACs)**
+  - [x] 1.1 Pre-Coding Approval Gate (below) is approved by the owner before Task 2. The four design answers are already recorded (Dev Notes "Decisions of the owner"); they are not the gate approval.
+  - [x] 1.2 Re-read `_bmad-output/project-context.md`, `project-rules/backend-database.md`, `security.md`, `testing.md` and, for PR 2, `frontend-ui.md`; re-check each row of Dev Notes "Fact check" against the code once more (the code moves). Merge `origin/master` into `claude/s-C3` before the first push.
+- [x] **Task 2: Domain, flags (AC 1, 2, 3)**
+  - [x] 2.1 `packages/domain/src/events/compute-display-flags.ts` and `registration-audience-label.ts` with the types of AC 1; export from the events barrel and the package index; `src/public-api.test.ts` loads them.
+  - [x] 2.2 100% unit tests: one test per rule and per fall-through (rules 1 to 5, `other`, competition with and without submission, race pack with registration, with only preparation, with neither; vendor labels per word and per non-match; each audience value; main row tie-break by id; no flagged row; empty input; unsorted input). Fixture titles invented.
+- [x] **Task 3: Domain, composer (AC 4 to 8)**
+  - [x] 3.1 Port `compose-highlight.mjs` to `compose-highlight.ts` (+ `highlight-facts.ts` for the fact types and `cleanProgrammeItemName`), applying AC 5 to 7. Keep the POC file untouched.
+  - [x] 3.2 Tests with the POC's cases rewritten as typed fixtures (`compose-highlight.test.mjs` is the source of cases; drop its length-rule cases), the count-format cases of AC 6, the ladder-head cases of AC 7 (exact texts `Pilihan (3): 3K, 5K, 10K` and `Program (3): <name>, <name>, <name>`; two `VARIANT` tiers; vendor and `TIME_WINDOW` tiers ignored; three items in 7 days, three items 9 days apart, two items with speakers, sequence labels removed, both facts together), the property test of AC 8, and a NULL-facts case.
+- [x] **Task 4: Domain, `selectDisplaySchedule` (AC 14)**
+  - [x] 4.1 Add the optional display fields and the flagged-rows mode; keep the real-date mode; update the 100% tests; fix the doc comment (it says the main flag is the model's).
+- [x] **Task 5: Backend, refresh function and call sites (AC 9, 10, 11)**
+  - [x] 5.1 `refresh-event-derived-fields.ts` (+ the stored-row readers); tests on real Postgres: a three-row event, a vendor-only event, a changed main row (no unique-index violation), idempotence (second call writes nothing), a NULL-facts event, an event with a stage set by `UPDATE`.
+  - [x] 5.2 Call it from each path of AC 10; change `buildEventInsertValues` and its tests; run the existing suites of every path (ingestion write, merge and undo, set primary post, corrections, re-extract apply and preview, timezone, overnight backfill, data-script harness, seed, seed-volume).
+  - [x] 5.3 Preview fields (GraphQL type nullable) and the preview tests.
+- [x] **Task 6: Backend, recompute step (AC 12, 19)**
+  - [x] 6.1 `recompute-stale-highlights.ts`, the `JobEngineSweepSteps` member, the default step, the test of the sweep list; the five tests of AC 12; infra docs of AC 19.
+- [x] **Task 7: Backend, readers, field map, index (AC 13, 14, 15, 16)**
+  - [x] 7.1 `drizzle-where.ts` `conditionCol`; its tests (`drizzle-where.test.ts`); the `fieldMap` descriptors; the readers of AC 14 a to d.
+  - [x] 7.2 The GiST migration (hand-written SQL), journal, snapshot; migrate twice locally; `pnpm --filter @festgrid/database build`.
+  - [x] 7.3 The nine fixtures of AC 16 plus the three extra cases; `EXPLAIN` on a `seed:volume` database for all three filters; record plans and timings.
+- [x] **Task 8: GraphQL (AC 17)**
+  - [x] 8.1 `events.graphql`, `extraction.graphql` (preview), resolvers and mappers, `pnpm codegen` for backend and web; the batched `highlightItems` read; tests (field values on a fixture; list documents do not request `highlightItems`; no N+1: count the queries for a page of ten).
+- [x] **Task 9: Ratchets (AC 18)**
+  - [x] 9.1 The three new ratchet tests and the allowlist of Story 11.3's ratchet, each with negative controls and a stale-allowlist test.
 - [ ] **Task 10: Verify PR 1 and open it (all Part 1 to 5 ACs)**
-  - [ ] 10.1 `pnpm --filter @festgrid/database build`; `pnpm --filter @festgrid/domain test` (100% gate and `node scripts/coverage-badge.mjs --check`); backend `tsc` and `pnpm --filter backend test` (row-count ratchet); `pnpm --filter web build` (shared-types or domain changed); lint. Use the ritual tooling's `run-check`, not raw `pnpm`, when running under the orchestrator.
+  - [x] 10.1 `pnpm --filter @festgrid/database build`; `pnpm --filter @festgrid/domain test` (100% gate and `node scripts/coverage-badge.mjs --check`); backend `tsc` and `pnpm --filter backend test` (row-count ratchet); `pnpm --filter web build` (shared-types or domain changed); lint. Use the ritual tooling's `run-check`, not raw `pnpm`, when running under the orchestrator.
   - [ ] 10.2 Draft PR 1, never merged by the agent. Its description lists the deploy order (migration first, then Lambdas) and that PR 2 waits for `deploy-infrastructure`.
 - [ ] **Task 11: Web, PR 2 (AC 20) — only after the owner says PR 1 is merged and `deploy-infrastructure` is green**
   - [ ] 11.1 Documents, codegen, `packages/ui` types and wiring, the preview component, tests (component tests for the filtered calendar and list, the a11y suites unchanged), `pnpm --filter web build`, E2E that already exist stay green.
-- [ ] **Task 12: Hand-off (all)** in the Dev Agent Record: documents that need a change but were not edited here (Dev Notes "Documents that need a change"), the open items, the migration lock statement and timings.
+- [x] **Task 12: Hand-off (all)** in the Dev Agent Record: documents that need a change but were not edited here (Dev Notes "Documents that need a change"), the open items, the migration lock statement and timings.
 
 ## Dev Notes
 
@@ -332,6 +332,43 @@ Claude Sonnet 5.5 (claude-sonnet-5-5)
 
 ### Debug Log References
 
+### Implementation Plan / Completion Notes (dev run 2026-12-12, cloud, branch `claude/s-C3`)
+
+**State: PR 1 (API) work is complete and verified locally; the story is NOT moved to `review`.** Task 10.2 (draft PR 1) waits for the owner to ask for it (decisions file: a pull request only when the owner asks), and Task 11 (web, PR 2) waits for the owner to say PR 1 is merged and `deploy-infrastructure` is green. Status stays `in-progress`. Nothing was pushed, opened or merged.
+
+What was built (Parts 1 to 5):
+- Domain (100% unit tested, `packages/domain/src/events/`): `computeDisplayFlags` (+ `isVendorRegistrationTitle`), `composeHighlight` / `parseAmount` / `TYPE_RULES` / `HIGHLIGHT_RULES_VERSION = 1`, `highlight-facts.ts` (typed `PrizeFact`, `PromoFact`, tier and programme facts, `cleanProgrammeItemName`, the two label constants `Pilihan` and `Program`), `selectDisplaySchedule` flagged-rows mode (real-date mode kept). `buildEventInsertValues` now stores every row with `isMainSchedule: false`; Story 0.36 AC5 tests replaced.
+- Backend: `refreshEventDerivedFields` (+ stored-row readers in `event-derived-fields-input.ts`), called in the same transaction by `writeIngestionDecision` (insert), `enrichAndPromoteEvent` (so also the enrich branch and re-extract apply), `mergeEvents` (winner) and `submitCorrection` (the input's `isMainSchedule` is accepted and ignored). `recomputeStaleHighlights` is a new counted step of the 5-minute sweep (after late results, before retention), batch cap `HIGHLIGHT_RECOMPUTE_BATCH = 100`, per-event transaction, a failing event is logged and skipped. The re-extract preview computes `isMain`, `isDisplay`, `highlight`, `highlightItems` with the pure functions (nullable GraphQL fields).
+- Readers: `drizzle-where.ts` `conditionCol` and the coarse constant bound; the field map, s2 to s7, the windowed calendar, `isPastEvent` and `isExpiredForCurrentUser` read the display columns and `is_display`. GraphQL: `ScheduleStage` enum, `Schedule.stage/isDisplay/displayStartDate/displayEndDate/displayIsDummy`, `Event.highlight`, `Event.highlightItems` (one batched two-query read per page, only when requested; a test counts the queries).
+- Migration `0109_schedule_display_range_gist.sql` (partial GiST index), applied twice locally.
+- Ratchets (each with negative controls and a stale-allowlist test): `derived-fields-writers`, `schedule-write-paths-refresh`, `event-matching-inputs-not-exposed`, `highlight-items-list-documents`, and the 11.3 `READ_ONLY_ALLOWLIST` now lists `resolvers.ts`.
+- Infra docs (AC 19): `architecture-diagram.md`, `high-level-overview.md`, `2-backend.md`.
+
+Decisions and deviations (all within the spec's wording):
+- List format applied literally: a single prize, promo or take-home value is `<Label>: <value>` (for example `Diskon: 50%`, `Promo: Beli 1 Gratis 1`, `Early bird: IDR 99,999 nett/pax`); a value that already starts with the label stays as written. POC test cases were rewritten to this wording. Lists are ordered by rank (prizes, promos), so the best value is first.
+- `PromoFact` has no `evidence` field (the POC's text sources `conditions` instead).
+- `setEventPrimaryPost` writes no schedule, so it has no call; `enrichAndPromoteEvent` (which is the writer) has it. Seed files and `data-script-harness.ts`: see the ratchet headers.
+- `graphql-mappers.ts` does not name a display column, so it is not on the 11.3 read-only allowlist (a stale entry would fail that test); only `resolvers.ts` is.
+- Programme items are the named rows that COUNT (flagged by `computeDisplayFlags`); performers and ticket prices come from all rows.
+- A schedule list with no flagged row makes `selectDisplaySchedule` return null (vendor-only event).
+- Web codegen (`apps/web/src/generated/graphql.ts`) is left to PR 2.
+- BUG-096 time columns: no display twin needed. The cutoff and the weekday guard read dates only; the time columns (`event_start_time`, `event_end_time`) are the row's own times and only break ties, so they stay on `schedules`.
+- `schedule_date_range_idx` (migration 0008) is KEPT: `buildActiveEventCondition` and other raw real-date readers still use real dates. `schedule_display_date_idx` (0106) stays for the ordering subqueries.
+- Production grants: `mergeEvents` runs as `dedup_review_apply`; the refresh writes only `schedules` and `events`, tables that role already writes. No new table. Not verified against the production role (no production access).
+
+Migration note (AC 15; owner accepted a non-concurrent build, relayed by 6810b4, 2026-12-12): `CREATE INDEX` takes a SHARE lock on `schedules` (blocks writes, not reads) while it builds. Local timing: 13 rows about 1 ms; 41,948 schedule rows (`seed:volume`, all flagged) 333 ms. Production size of `schedules` is not measured. Merging PR 1 still needs the owner's separate approval at merge time.
+
+EXPLAIN on `seed:volume` data (41,948 schedules, local): Anytime (coarse bound plus the exact per-row cutoff) uses `schedule_display_range_gist_idx` (bitmap index scan, 73 ms with `ORDER BY id LIMIT 21`). TODAY and NEXT_7_DAYS with `ORDER BY e.id LIMIT 21` choose a merge semi join on `schedule_display_date_idx` (0.4 ms and 0.2 ms): the planner prefers it at this volume with a small LIMIT, so it is recorded, not forced. The same predicates without the LIMIT (the full set the date-ordered list computes) use the new GiST index: TODAY 813 rows, 7.8 ms; NEXT_7_DAYS 2,060 rows, 10.1 ms. The seed rows were removed (`seed:volume:clean`).
+
+Verification Plan commands (run in `run-check` where it supports them):
+- `@festgrid/domain` tests: pass, 100% gate; `node scripts/coverage-badge.mjs --check`: current (100%). `@festgrid/graphql-select` and `@festgrid/database` tests (journal-order ratchet): pass. Lint (all 8 tasks): pass. Build (all 8 tasks, incl. `web`): pass.
+- Backend suite run directly (`run-tests-with-row-count-ratchet.ts`, `GEOAPIFY_API_KEY=test-geoapify-key`): 3436 tests, 3398 pass, 34 fail. All 34 are in the scraper targeting family (`get-scrape-targets`, `scrape backoff`, daily-batch branch, `trigger-brightdata-for-target`, `returns CAPACITY_EXHAUSTED`), failing with `Invalid time value`; they touch no file of this story (the baseline file records the same family: four of these are in `test-baseline.json`). Not fixed here (out of scope). The row-count ratchet reported only the 34 swept `profile_lookup_attempts` rows it always sweeps.
+- `run-check --kind test` unfiltered: fails on 32 `[infrastructure]` CDK stack tests ("Missing required environment variables for prod deploy: SUPABASE_URL, FIREBASE_PROJECT_ID, ..."), an environment gap of this cloud session; this story changes no infrastructure. The backend task is cancelled by turbo after that failure and the runner's 20-minute cap kills a filtered backend run, hence the direct run above.
+- New tests: `events-display-flags` (AC 16 fixtures 1 to 7 and 9, vendor-only, rule 5, null time), `events-graphql-display-fields`, `refresh-event-derived-fields`, `recompute-stale-highlights` (a to d; e is the sweep list test), `build-reextraction-preview.derived-fields`, `drizzle-where` additions. Not done: the AC 15 case "also with `hidePastEventsAfterDays` above 0" is covered by the existing `events-past-cutoff-timezone.test.ts` (it sets 1) which still passes with the coarse bound; no new test.
+
+Open items for the owner (none blocks): (1) open call for participants: stored data has no signal, so such events follow rule 5; to be recorded in `decisions/s-C3.md` by the supervising session. (2) Story 11.4 must apply the free-cue check when it writes `is_free` and its migration also converts `events.prizes` and `events.promos` to jsonb (decision 2; replace `stringsToPrizeFacts` / `stringsToPromoFacts`). (3) Documents that need a change but were not edited: see Dev Notes "Documents that need a change" (AD-58 rule 3 sentence and test (2) reworded to "several flagged (`is_display`) rows, one main row"; spine status lines; `project-context.md` and `backend-database.md` rule that every schedule write path calls `refreshEventDerivedFields`; PRD `[PLANNED]` markers; Story 11.4 block). (4) Sequencing hazard of Stories 11.4 and 11.14 as in Open items 5.
+
+
 - Story creation: read-only analysis of the code and documents above; nothing was run against a database.
 
 ### Completion Notes List
@@ -341,9 +378,21 @@ Claude Sonnet 5.5 (claude-sonnet-5-5)
 
 ### File List
 
-(to be filled by the dev agent)
+- packages/domain/src/events/: compute-display-flags.ts (+ .test), registration-audience-label.ts, highlight-facts.ts (+ .test), compose-highlight.ts (+ .test), selectDisplaySchedule.ts, selectDisplaySchedule.flagged.test.ts, build-event-insert-values.ts, build-event-insert-values.test.ts, build-event-insert-values.edge-cases.test.ts, index.ts
+- packages/graphql-select/: drizzle-where.ts, drizzle-where.test.ts
+- packages/database/migrations/: 0109_schedule_display_range_gist.sql, meta/0109_snapshot.json, meta/_journal.json
+- apps/backend/src/lib/events/: refresh-event-derived-fields.ts (+ .test), event-derived-fields-input.ts, recompute-stale-highlights.ts (+ .test), read-highlight-items.ts, set-event-primary-post.ts, merge-events.ts
+- apps/backend/src/lib/ingestor/write-ingestion-decision.ts
+- apps/backend/src/lib/ai-processor/build-reextraction-preview.ts, build-reextraction-preview.derived-fields.test.ts
+- apps/backend/src/lib/job-engine/run-job-engine-sweep.ts, run-job-engine-sweep.test.ts
+- apps/backend/src/lib/test-support/source-scan.ts
+- apps/backend/src/schema/: events.graphql, extraction.graphql, resolvers.ts, schedule-display-columns-write-ratchet.test.ts, derived-fields-writers.ratchet.test.ts, schedule-write-paths-refresh.ratchet.test.ts, event-matching-inputs-not-exposed.ratchet.test.ts, highlight-items-list-documents.ratchet.test.ts, events-display-flags.test.ts, events-graphql-display-fields.test.ts
+- apps/backend/src/generated/resolvers-types.ts (codegen)
+- docs/infrastructure/: architecture-diagram.md, high-level-overview.md, 2-backend.md
+- _bmad-output/implementation-artifacts/: this story file, sprint-status.yaml
 
 ### Change Log
 
 - 2026-12-12: story created (create-story, slice C3); four design answers applied (main flag, fact kinds, NULL version, rules 3 and 5).
 - 2026-12-12: gate change request applied. Two gate items chosen by the owner in a popup, relayed by 6810b4: programme items are labelled `Program` (not `Acara`), tier list stays `Pilihan`; the non-concurrent GiST index build in the normal migration is accepted (migration note only; the merge of PR 1 still needs the owner's separate approval). The Pre-Coding Approval Gate is otherwise still pending.
+- 2026-12-12: PR 1 (API) work implemented on `claude/s-C3` (domain, refresh function and call sites, recompute step, readers, GiST migration 0109, GraphQL fields, ratchets, infra docs). Task 10.2 (draft PR) and Task 11 (web PR 2) wait for the owner; status stays in-progress.

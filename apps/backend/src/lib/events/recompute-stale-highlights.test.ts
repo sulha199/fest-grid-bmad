@@ -1,0 +1,111 @@
+import test from 'node:test';
+import * as assert from 'node:assert';
+import { eq, inArray } from 'drizzle-orm';
+import { db } from '../../db/client.js';
+import { events, schedules } from '@festgrid/database';
+import { HIGHLIGHT_RULES_VERSION } from '@festgrid/domain';
+import { recomputeStaleHighlights, HIGHLIGHT_RECOMPUTE_BATCH } from './recompute-stale-highlights.js';
+
+// Made-up fixtures. 2090 is active at any real "now"; 2001 is long past.
+const eventIds: string[] = [];
+const POC_TEXT = 'Penampil: Band A, Band B +1';
+
+async function makeEvent(startDate: string, over: Partial<typeof events.$inferInsert>) {
+  const [event] = await db
+    .insert(events)
+    .values({ eventName: `Recompute Fixture ${Math.random().toString(36).slice(2)}`, location: 'Nowhere', hasPrivateContact: false, types: ['PERFORMANCE'], ...over })
+    .returning();
+  eventIds.push(event.id);
+  await db.insert(schedules).values({ eventId: event.id, eventStartDate: startDate, isMainSchedule: true, performers: ['Band A', 'Band B', 'Band C'] });
+  return event;
+}
+
+async function read(ids: string[]) {
+  const rows = await db.select().from(events).where(inArray(events.id, ids));
+  return new Map(rows.map((r) => [r.id, r]));
+}
+
+test.after(async () => {
+  if (eventIds.length > 0) await db.delete(events).where(inArray(events.id, eventIds));
+});
+
+test('the batch cap is a named constant of 100', () => {
+  assert.strictEqual(HIGHLIGHT_RECOMPUTE_BATCH, 100);
+});
+
+test('recomputeStaleHighlights: an active event with an older version is rewritten into the count format and counted', async () => {
+  const stale = await makeEvent('2090-01-10', { highlight: POC_TEXT, highlightRulesVersion: HIGHLIGHT_RULES_VERSION - 1 });
+  const count = await recomputeStaleHighlights();
+  assert.ok(count >= 1);
+  const row = (await read([stale.id])).get(stale.id)!;
+  assert.strictEqual(row.highlight, 'Penampil (3): Band A, Band B, Band C');
+  assert.strictEqual(row.highlightRulesVersion, HIGHLIGHT_RULES_VERSION);
+});
+
+test('recomputeStaleHighlights: a past event with an older version keeps its stored text', async () => {
+  const past = await makeEvent('2001-01-10', { highlight: POC_TEXT, highlightRulesVersion: HIGHLIGHT_RULES_VERSION - 1 });
+  await recomputeStaleHighlights();
+  const row = (await read([past.id])).get(past.id)!;
+  assert.strictEqual(row.highlight, POC_TEXT);
+  assert.strictEqual(row.highlightRulesVersion, HIGHLIGHT_RULES_VERSION - 1);
+});
+
+test('recomputeStaleHighlights: an active event with a NULL version is left unchanged (the first fill is Story 11.11)', async () => {
+  const fresh = await makeEvent('2090-02-10', { highlight: null, highlightRulesVersion: null });
+  await recomputeStaleHighlights();
+  const row = (await read([fresh.id])).get(fresh.id)!;
+  assert.strictEqual(row.highlight, null);
+  assert.strictEqual(row.highlightRulesVersion, null);
+});
+
+test('recomputeStaleHighlights: an active event at the current version is not touched', async () => {
+  const current = await makeEvent('2090-03-10', { highlight: 'kept as stored', highlightRulesVersion: HIGHLIGHT_RULES_VERSION });
+  await recomputeStaleHighlights();
+  assert.strictEqual((await read([current.id])).get(current.id)!.highlight, 'kept as stored');
+});
+
+test('recomputeStaleHighlights: the batch cap limits one run and the next run continues', async () => {
+  const fixtures = [];
+  for (const day of ['04', '05', '06']) fixtures.push(await makeEvent(`2090-04-${day}`, { highlight: POC_TEXT, highlightRulesVersion: 0 }));
+  const ids = fixtures.map((f) => f.id);
+  const doneCount = async () => [...(await read(ids)).values()].filter((r) => r.highlightRulesVersion === HIGHLIGHT_RULES_VERSION).length;
+  // The run's cap is shared with any other stale active row of the database, so assert on the fixtures only and loop to completion.
+  const first = await recomputeStaleHighlights({ batch: 2 });
+  assert.ok(first <= 2);
+  const afterFirst = await doneCount();
+  assert.ok(afterFirst <= 2);
+  for (let i = 0; i < 5 && (await doneCount()) < 3; i += 1) await recomputeStaleHighlights({ batch: 2 });
+  assert.strictEqual(await doneCount(), 3);
+});
+
+test('recomputeStaleHighlights: a failing event is logged and the others still run', async () => {
+  const good = await makeEvent('2090-05-01', { highlight: POC_TEXT, highlightRulesVersion: 0 });
+  const original = db.transaction.bind(db);
+  let calls = 0;
+  const mutable = db as unknown as { transaction: typeof db.transaction };
+  mutable.transaction = ((fn: Parameters<typeof db.transaction>[0], cfg?: Parameters<typeof db.transaction>[1]) => {
+    calls += 1;
+    if (calls === 1) return Promise.reject(new Error('blip'));
+    return original(fn, cfg);
+  }) as typeof db.transaction;
+  const errors: unknown[][] = [];
+  const realError = console.error;
+  console.error = (...args: unknown[]) => { errors.push(args); };
+  try {
+    await recomputeStaleHighlights();
+  } finally {
+    mutable.transaction = original as typeof db.transaction;
+    console.error = realError;
+  }
+  assert.ok(errors.length >= 1);
+  // The first event failed (whichever it was); the run did not throw. A second run completes the fixture.
+  await recomputeStaleHighlights();
+  assert.strictEqual((await read([good.id])).get(good.id)!.highlightRulesVersion, HIGHLIGHT_RULES_VERSION);
+});
+
+test('recomputeStaleHighlights: a soft-deleted event is not touched', async () => {
+  const gone = await makeEvent('2090-06-01', { highlight: POC_TEXT, highlightRulesVersion: 0 });
+  await db.update(events).set({ deletedAt: new Date() }).where(eq(events.id, gone.id));
+  await recomputeStaleHighlights();
+  assert.strictEqual((await read([gone.id])).get(gone.id)!.highlightRulesVersion, 0);
+});
