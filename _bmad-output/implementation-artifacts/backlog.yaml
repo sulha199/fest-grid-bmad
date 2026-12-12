@@ -3540,6 +3540,14 @@ items:
      touches: [web:events],
      note: "Story 12.4 part B (PR 308). Fix: retry 0 or one 8 s deadline. Web only, own pull request. Deferral: development of story-12.4 part C (2026-12-04)."}
 
+  FIND-261206-5pp:
+    {type: finding, status: backlog, created: 2026-12-06,
+     impact: latent, effort: s,
+     title: "Per-IP rate-limit rows grow with distinct addresses and are pruned by one unbounded DELETE",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-0-57 (2026-12-06). 1 finding. Revisit with Story 12.10's real limits."}
+
   FIND-261204-xky:
     {type: finding, status: backlog, created: 2026-12-04,
      impact: user-visible, effort: s,
@@ -3587,3 +3595,27 @@ items:
      ref: [backlog/IDEA-261209-pgh-show-named-programme-items-as-a-highlight-list.md],
      touches: [cross:ai-extraction, pkg:domain, web:events],
      note: "Owner accepted the direction 2026-12-09; thresholds and the Epic 11 or 12 slot still open. Measured in findings.md 12.11."}
+
+  FIND-261211-f4o:
+    {type: finding, status: backlog, created: 2026-12-11,
+     impact: latent, effort: xs,
+     title: "Two scraper tests fail when the database holds no never-scraped profile: they ignore the 1 h scheduled margin",
+     ref: [backlog/FIND-261211-f4o-scraper-cutoff-test-fails-when-every-profile-has-been-scraped.md],
+     touches: [app:backend],
+     note: "Found by the Story 0.57 spike. Expected cutoff 2000-01-01T00:00Z, code gives 1999-12-31T23:00Z. Baselined in the pipeline's test-baseline.json."}
+
+  FIND-261211-23c:
+    {type: finding, status: backlog, created: 2026-12-11,
+     impact: latent, effort: s,
+     title: "Per-IP limiter follow-ups for Story 12.10: server-side callers without trust headers, second CAS loop, alert not keyed by reason, /48 prefixes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, web:events],
+     note: "Deferred from: slice review of C8 (story 0.57), 2026-12-11. 7 findings."}
+
+  FIND-261211-5vh:
+    {type: finding, status: backlog, created: 2026-12-11,
+     impact: latent, effort: s,
+     title: "Per-IP limiter hardening for Story 12.10: silent CAS exhaustion, mixed window lengths, silent prune failure",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review 2 of C8 (story 0.57), 2026-12-11. 5 findings."}

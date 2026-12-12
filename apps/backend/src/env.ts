@@ -9,6 +9,10 @@ export interface BackendEnv {
   geoapifyApiKey?: string;
   // Story 12.4 / AD-57 Rule 3: the key of the event-link id hash. No default and no fallback; the code fails closed when it is missing or shorter than 32 characters.
   linkIdHmacSecret?: string;
+  // Story 0.57 / AD-7: the secret the web proxy sends with the visitor IP, and the key of the IP hash. No default and no fallback in code;
+  // a missing or short (under 32 characters) value means "untrusted" (proxy secret) or "fail closed" (IP hash key).
+  graphqlProxySecret?: string;
+  clientIpHmacSecret?: string;
   firebaseProjectId?: string;
   firebaseClientEmail?: string;
   firebasePrivateKey?: string;
@@ -312,6 +316,10 @@ export function loadBackendEnv(): BackendEnv {
     geoapifyApiKey: process.env.GEOAPIFY_API_KEY,
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     linkIdHmacSecret: process.env.LINK_ID_HMAC_SECRET,
+    // eslint-disable-next-line turbo/no-undeclared-env-vars
+    graphqlProxySecret: process.env.GRAPHQL_PROXY_SECRET,
+    // eslint-disable-next-line turbo/no-undeclared-env-vars
+    clientIpHmacSecret: process.env.CLIENT_IP_HMAC_SECRET,
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     firebaseProjectId: process.env.FIREBASE_PROJECT_ID,
     // eslint-disable-next-line turbo/no-undeclared-env-vars

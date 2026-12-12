@@ -1,4 +1,5 @@
 import { sweepStaleManualExtractionRetention } from '../extraction/sweep-stale-manual-extraction-jobs.js';
+import { pruneIpRateLimitRows } from '../rate-limit/prune-ip-budget.js';
 import { announceEndedJobs } from './announce-ended-jobs.js';
 import { collectLateVendorResults } from './late-results.js';
 import { sweepExpiredEngineJobs } from './sweep-expired-jobs.js';
@@ -31,7 +32,21 @@ export interface JobEngineSweepSteps {
   announceEnded: () => Promise<number>;
 }
 
-const defaultSteps: JobEngineSweepSteps = {
+/** Story 0.57 (AC 3): the retention step also prunes old `ip-limit:` rows. One failing never skips the other; a failure of the first is rethrown so the sweep's catch reports it. */
+export async function retainManualExtractionAndPruneIpBudgets(
+  parts: { retain?: () => Promise<void>; pruneIp?: () => Promise<void> } = {}
+): Promise<void> {
+  const retain = parts.retain ?? (() => sweepStaleManualExtractionRetention());
+  const pruneIp = parts.pruneIp ?? (() => pruneIpRateLimitRows());
+  try {
+    await retain();
+  } finally {
+    await pruneIp(); // best effort, never throws
+  }
+}
+
+/** Exported so a test can prove the default `retention` step is the combined retention-and-IP-prune function (AC 3). */
+export const defaultSteps: JobEngineSweepSteps = {
   expireJobs: () => sweepExpiredEngineJobs(),
   expireQueuedJobs: () => expireQueuedJobsWaitedTooLong(),
   settleFollowers: () => settleOrphanedAndFinishedFollowers(),
@@ -39,7 +54,7 @@ const defaultSteps: JobEngineSweepSteps = {
   promoteQueuedJobs: () => promoteOwnersWithQueuedJobs(),
   reinvokeStranded: () => reinvokeStrandedAdmittedJobs(),
   collectLateResults: () => collectLateVendorResults(),
-  retention: () => sweepStaleManualExtractionRetention(),
+  retention: retainManualExtractionAndPruneIpBudgets,
   announceEnded: () => announceEndedJobs(),
 };
 

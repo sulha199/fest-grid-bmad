@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-04T11:28:43Z
+last_updated: 2026-12-11T01:38:29Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -376,7 +376,7 @@ development_status:
   # Epic 12 stories do not wait for it (the report gives the split per story).
   0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api: done
   # Added 2026-12-01 by bmad-epic-readiness-check for Epic 12 (Gate 3, G3-2): prerequisite of 12.10.
-  0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit: backlog
+  0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit: done
   epic-0-retrospective: optional
   # added 2026-09-08 via bmad-form-epics (epic-formation-gate.md) formation pass:
   # six improvement epics clustered from open backlog.yaml rows sharing a mechanism.
