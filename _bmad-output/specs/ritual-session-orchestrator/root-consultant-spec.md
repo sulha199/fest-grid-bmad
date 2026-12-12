@@ -32,7 +32,7 @@ There is no persistent per-story consultant: the decider is that role, stateless
 ## 2. Root input and the slice guard
 
 ```
-/ritual-root <slice-id> [--local <claude.ai/code/session_...>]
+/ritual-run-slice <slice-id> [--local <claude.ai/code/session_...>]
 ```
 
 - `<slice-id>` is a key of the slice table, for example `C5`. The story list comes from the registry, never from the caller.
@@ -189,7 +189,7 @@ handshake of the spike records the first two; the third is tested by compacting 
 2. The manifest block in `epic-11-12-execution-slices.md`. **Built 2026-12-04.**
 2a. The guard inside the pipeline. **Built 2026-12-04:** `run-pipeline.ts --slice <id>` (the story list comes from the slice when `--stories` is left out; refused before any child starts), slice id and manifest hash in `PipelineState` (a resume with another hash, another slice or no `--slice` is refused), and a `HOLD` that stops the step before its commit when a step adds or changes the `sprint-status.yaml` row of a story outside the slice, or puts another story's file in its changes. The child is not run again on resume; `--accept-held <ids>` (remembered in the state) lets the step commit that row. The story is still never built. Not built: an `Also read` line naming another story, and a decider or child that proposes another story (both only caught by the slice review of section 6). Code that changes another story's source without touching its row or file is not seen either (section 2, Limit).
 3. `local-session-consult-prompt.md` and the request templates. **Popup hand-tested 2026-12-04** (Always path only; section 10).
-4. Skill `ritual-root` (`.claude/skills/ritual-root/SKILL.md`, 37 lines): slice id, title, start, wait, relay, report. **Written 2026-12-04, not yet run on a real slice;** the ledger append in it is manual until step 5. `ritual-pipeline` stays for the pipeline run itself.
+4. Skill `ritual-run-slice` (renamed from `ritual-root` on 2026-12-12, so a mistyped `/ritual-root` starts nothing; `.claude/skills/ritual-run-slice/SKILL.md`, 37 lines): slice id, title, start, wait, relay, report. **Written 2026-12-04, not yet run on a real slice;** the ledger append in it is manual until step 5. `ritual-pipeline` stays for the pipeline run itself.
 5. Ledger append and the end-of-slice review step in `run-pipeline.ts`. **Built 2026-12-04** (`slice-ledger.ts`, `slice-review.ts`, `pipeline-core.ts`, tested against the fake Deps; no model has run them yet):
    - After a story's review commit the pipeline appends its entry to `slice-ledgers/<slice>.md` and commits it alone. The entry is mechanical (git range, added and changed files, shared surfaces touched); it holds no judgement. `heads[story].start` and `.beforeDev` are recorded in the state (the second review of 11.1 needs `beforeDev`).
    - After lint and build: `review1` (fresh `bmad-code-review` over `git diff origin/master...HEAD` with the ledger, the stories and the decisions extract; writes `slice-ledgers/<slice>-review-1.md` ending in `Result: clean | patches | decisions-needed`; it may touch only that file and the backlog files, anything else stops the run). `clean` ends it. `decisions-needed` stops for the owner, who records the decisions and edits the Result line before a resume. `patches` runs one `fix` child (`bmad-quick-dev`, tests after it), then a fresh `review2` over the whole diff; anything but `clean` stops (no third round). Each phase is committed and survives `--resume`; `--no-slice-review` skips it.

@@ -1,6 +1,6 @@
 ---
-name: ritual-root
-description: 'Root consultant for ONE slice of epic-11-12-execution-slices.md: runs its stories through the ritual pipeline, answers relayed questions from recorded decisions, escalates the rest to the owner, refuses anything outside the slice. Use when the user says "/ritual-root C5", "run slice C5" or "resume the root for slice X".'
+name: ritual-run-slice
+description: 'Root consultant for ONE slice of epic-11-12-execution-slices.md: runs its stories through the ritual pipeline, answers relayed questions from recorded decisions, escalates the rest to the owner, refuses anything outside the slice. Use when the user says "/ritual-run-slice C5", "run slice C5" or "resume the root for slice X".'
 ---
 
 # Ritual root (one slice)
@@ -9,7 +9,7 @@ Design and open items: `_bmad-output/specs/ritual-session-orchestrator/root-cons
 
 ## Input
 
-`/ritual-root <slice-id> [--local <claude.ai/code/session_...>]`. The slice id is the only scope. Never take a story list from the caller.
+`/ritual-run-slice <slice-id> [--local <claude.ai/code/session_...>]`. The slice id is the only scope. Never take a story list from the caller.
 
 ## Start (idempotent: everything is read from the branch, so a restart needs nothing more than the line above)
 

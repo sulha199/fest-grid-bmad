@@ -16,7 +16,7 @@ Work branch: `claude/bold-knuth-y9wy55` (pushed). Push only there. `master` was 
 | Slice guard in the pipeline (`--slice`, `--accept-held`, HOLD, hash check, unknown flags refused) | `pipeline-core.ts`, `run-pipeline.ts` | built, tested, ran on a real story |
 | Ledger (`slice-ledgers/<slice>.md`) and end-of-slice review (review1, fix, review2, `Result:` line) | `slice-ledger.ts`, `slice-review.ts`, `pipeline-core.ts` | built, tested against fake deps, **never run on a real slice** |
 | Follow-up round of spec 11.1 (`followup` then `review2` after a review that leaves `[Review][Patch]` items) | `story-followup.ts`, `pipeline-core.ts` | built 2026-12-06, ran once on a real story (Story 0.57) |
-| Skill `ritual-root` | `.claude/skills/ritual-root/SKILL.md` | written, never run end to end by a root session |
+| Skill `ritual-run-slice` | `.claude/skills/ritual-run-slice/SKILL.md` | written, never run end to end by a root session |
 | Skill `ritual-pipeline` (the pipeline run itself) | `.claude/skills/ritual-pipeline/SKILL.md` | in use |
 | Usage-limit detection, resume after a failed child | `run-pipeline.ts` | fixed after the live run |
 
@@ -111,14 +111,14 @@ Run the second one as a **background** Bash command (`run_in_background: true`, 
 - The account-wide 5-hour usage limit stops the child; the stop line names the reset time; resume afterwards. A child resumed after more than 55 minutes idle rewrites its whole context (a `NOTE ... cold` line); this is the main hidden cost of waiting for the owner.
 - **The Stop hook** says "uncommitted changes" for the whole run: the dirty files are the pipeline's own work on the spike branch (and `apps/web/tsconfig.tsbuildinfo`, a build artefact). Do not commit or push them by hand while the pipeline runs.
 - Cross-session channel: cloud to local with `send_message` using the local session's id (one owner approval card the first time); local to cloud with the cloud session addressed by its **title**. Only when the owner pastes the local session's URL.
-- `ritual-root` step 1 now passes `--cwd <repo root>` to `resolve-slice`.
+- `ritual-run-slice` step 1 now passes `--cwd <repo root>` to `resolve-slice`.
 - Do not call `EnterWorktree` (CLAUDE.md); tell the owner about a stale chat when the history holds an unrelated workflow.
 
 ## 8. Files to read, in order
 
 1. `CLAUDE.md`, then `_bmad-output/project-context.md` (and the area files it lists for the paths in scope).
 2. This file, then `root-consultant-spec.md` (sections 2, 6, 7, 11 matter most) and `pipeline-design.md` (token baseline, Story 11.3: 13.3M tokens, 4.15 USD).
-3. `spike-c8-0-57-report.md`, `epic-11-12-execution-slices.md` (registry and manifest), `.claude/skills/ritual-root/SKILL.md` and `ritual-pipeline/SKILL.md`.
+3. `spike-c8-0-57-report.md`, `epic-11-12-execution-slices.md` (registry and manifest), `.claude/skills/ritual-run-slice/SKILL.md` and `ritual-pipeline/SKILL.md`.
 4. Code: `mailbox-runner/src/pipeline-core.ts` (the engine), `run-pipeline.ts` (real deps, flags), `story-followup.ts`, `slice-review.ts`, `slice-ledger.ts`, `resolve-slice.ts`.
 
 ## 9. Commits of this work on the branch (newest first)
@@ -128,3 +128,17 @@ Run the second one as a **background** Bash command (`run_in_background: true`, 
 ## Update 2026-12-11 (late): spike finished
 
 Story 0.57 is `done` (closed by the root after a `bmad-quick-dev` child fixed the four round-3 items; no fourth review). Lint, build, ledger and the end-of-slice review ran. Review 1 raised one owner decision (gateway source IP, option (c) chosen), the fix round and review 2 ran, and review 2 left 7 patch items: the pipeline stopped ("no third round, the owner decides"). Details and costs (16.77 USD children, 39.03M tokens) are in `spike-c8-0-57-report.md`, addendum 3. The spike branch `claude/spike-c8-0-57` is local only in the first container and was never pushed; the work in it is not on this branch.
+
+## Rename 2026-12-12
+
+The skill `ritual-root` is now `ritual-run-slice` (`/ritual-run-slice <slice-id>`). Older text in `spike-c8-0-57-report.md` and `handoff/spike-c8-0-57.patch` still says `ritual-root`: it is a record of what ran then. The session title convention `root <id> <yyyy-mm-dd>` is unchanged.
+
+## Checklist to test `ritual-run-slice` in another session (2026-12-12)
+
+1. **Code:** the session needs the work branch (or `master` once the runner PR is merged): `.claude/skills/ritual-run-slice/`, `mailbox-runner/`, the slice manifest block in `_bmad-output/planning-artifacts/epic-11-12-execution-slices.md`, and `root-consultant-spec.md`.
+2. **Dependencies:** `mailbox-runner/` is not in the pnpm workspace; run `npm ci` there once (the repo root install does not cover it). Check with `npm test` (358 tests) and `npx tsc --noEmit`.
+3. **Test baseline:** `mailbox-runner/test-baseline.json` lists failures on a clean `master` at one commit (now stale) and is edited by hand. Rebuild it from the failing tests of the full suite on a clean checkout of current `master`, or the pipeline counts old failures as new and stops.
+4. **A slice that can run:** `resolve-slice --slice <id> --cwd <repo root> --json` must not say `REFUSED`. On 2026-12-12 C1, C2 and C8's story are done or local-only; C3, C4, C7 wait for local slices; C6 resolves but its Story 12.10 needs Story 0.57 merged first (PR for 0.57: the story branch `claude/story-0-57-trusted-client-ip`).
+5. **Owner inputs:** a `decisions/<batch>.md` with the standing constraints (copy the header of `decisions/spike-c8-0-57.md`), the Pre-Coding Approval Gate answer per story, and, for the consult test only, the local session URL.
+6. **Environment:** the `claude` CLI logged in, enough usage (about 4 to 6 USD per story), a clean tree on a branch made for the batch, no other pipeline running on that tree, and no `--push`/`--merge` unless the owner says so.
+7. **Start:** `/ritual-run-slice <slice-id>`; after a container restart start the same command again and the script runs with `--resume`. The `mailbox/` folder is git-ignored: state does not move between sessions.
