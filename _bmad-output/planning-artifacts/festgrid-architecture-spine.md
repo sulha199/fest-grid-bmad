@@ -4041,7 +4041,7 @@ This document defines the core architectural invariants for the FestDaily applic
 ### AD-59: The Highlight Is Composed in Code by One Function; the Card Highlight Is Stored, the Detail List Is Read-Time [PLANNED: Epic 11, Story 11.13 (composer, recompute, ratchet), Stories 11.14 and 11.25 (display); NOT YET BUILT]
 
 *   **Status:** Planned by CC-261124-vjh. Today there is no highlight column and no composer in production (the composer exists only in the POC).
-*   **Binds:** `composeHighlight(facts, mode)` in `packages/domain`; `events.highlight` (`text`, no length limit) and `events.highlight_rules_version`; every write path; the event detail; the re-extract preview.
+*   **Binds:** `composeHighlight(facts, mode)` in `packages/domain`; `events.highlight` (`text`, no length limit) and `events.highlight_rules_version`; every write path; the event detail; the re-extract preview. **Facts storage (decided 2026-12-12, owner):** the composer's input is typed facts (`PrizeFact` and `PromoFact` with a `kind`, from the frozen RC schema); `events.prizes` and `events.promos` are `jsonb` after Story 11.4's migration (they were planned as `text[]` by Story 11.3 and are empty and unread), `events.inclusions` stays `text[]`.
 *   **Prevents:** the model writing a highlight; card and detail disagreeing; a length cut or "+N" in the data; a past event's text rewritten by a rules change.
 *   **Rule:**
     1.  `detail` mode returns the ordered list from every rung of the type ladder that has content, at read time, no limit. `card` mode is its first item, whole (no length limit, no skip, no cut, no buy-get cut; academic degrees after the first comma of a name removed), stored with the rules version.
