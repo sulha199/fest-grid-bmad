@@ -3594,7 +3594,7 @@ items:
      title: "Reslice Epics 11 and 12 around the frozen extraction prompts and open Epic 13 (Event Groups)",
      ref: [planning-artifacts/epic-11-12-reslicing-plan-2026-12-06.md, planning-artifacts/sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md],
      touches: [cross:ai-extraction, cross:prd, cross:architecture, cross:process, web:events, pkg:domain, pkg:database, app:backend],
-     note: "Approved 2026-12-12; PRD, spine (AD-58..AD-62), epics.md, sprint-status and the execution slices applied. 26 open Epic 11/12 stories become 18; Epic 13 has 5. IDEA-261209-pgh (programme item names) is carried by Story 11.13."}
+     note: "Approved 2026-12-12; PRD, spine (AD-58..AD-62), epics.md, sprint-status and the execution slices applied. 27 open Epic 11/12 stories (with 12.5a from PR #313) become 19; Epic 13 has 5. IDEA-261209-pgh (programme item names) is carried by Story 11.13."}
 
   IDEA-261212-n9p:
     {type: idea, status: backlog, created: 2026-12-12, parent: CC-261212-ntt,

@@ -15,7 +15,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 
 | Slice | Where | Stories, in order | Needs |
 |---|---|---|---|
-| C6a Action bar | cloud | 12.5 (finish, draft PR #313) | nothing |
+| C6a Action bar | cloud | 12.5 (finish, draft PR #313), then 12.5a (12.5b done in PR #313) | 12.5a needs L6 (12.1b) |
 | L6 Registration backfill | local | 12.1b | nothing |
 | L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with C3) |
 | C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with L3) |
@@ -24,7 +24,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 |
 | C4 Card and race pack | cloud | 11.14, 11.10 | C3 (11.14), L3 (11.10) |
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply |
-| C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a; 12.6 needs L3; 12.10 needs 0.57 |
+| C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a; 12.6 needs 12.5a and L3; 0.57 is done (PR #318), so 12.10 is not blocked by it |
 | L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate |
 | L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions |
 | E13 Event Groups | cloud and local | 13.1 to 13.5 (`epics.md` Epic 13) | L4, duplicate sweep, AD-63, readiness check |

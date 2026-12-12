@@ -22,7 +22,7 @@ The extraction work of Epic 11 is no longer design work: the main prompt (RC, si
 | | Open stories before | Open stories after |
 |---|---|---|
 | Epic 11 | 15 (11.2, 11.4, 11.6, 11.7, 11.8, 11.10 to 11.16, 11.18z, 11.20, 11.21) | **11** |
-| Epic 12 | 11 (12.1b, 12.2, 12.4a, 12.5 to 12.10, 12.11z; 12.5 in flight) | **7** |
+| Epic 12 | 12 (12.1b, 12.2, 12.4a, 12.5, 12.5a, 12.6 to 12.10, 12.11z; 12.5 in flight; 12.5a from PR #313's split of 12.5) | **8** (plus 12.5b, done in PR #313) |
 | Epic 13 Event Groups (new) | — | **5** |
 
 **Approved 2026-12-12** (Part A with 11.15 kept separate; column renamed to `event_tiers`; see Section 7). Parts: A (Epic 11 stories) · B (Epic 12 stories) · C (Epic 13) · D (order and slices) · E (architecture) · F (PRD) · G (renumbering PR 87 and PR 315) · H (tracking files). Applied after approval (plan step S4).
@@ -30,7 +30,7 @@ The extraction work of Epic 11 is no longer design work: the main prompt (RC, si
 ## 1. Issue summary
 
 - **Trigger.** The registration-extraction POC finished (plan `epic-11-12-reslicing-plan-2026-12-06.md`, log entries up to "lanjutan 23"): RC passed the formal gate (findings 12.17: fewer-than-verified 3 of 88 against production 12 of 82; zero cap hits; stage valid on every row); the post-extraction call v4 passed its blind gate with one failed guard closed by a code rule (findings 12.24); the owner froze both (final-prompt-package Sections 2, 6 to 9).
-- **Problem.** Epics 11 and 12 hold 26 unfinished stories; the weekly budget covers about 3 to 4 stories, and most of the cost per story is process (create-story, gates, three-layer review, supervision), not code. Several open stories describe work that the POC already did (prompt design, measurement) or that is now one code rule.
+- **Problem.** Epics 11 and 12 hold 27 unfinished stories (26 on master plus 12.5a from PR #313's split of 12.5); the weekly budget covers about 3 to 4 stories, and most of the cost per story is process (create-story, gates, three-layer review, supervision), not code. Several open stories describe work that the POC already did (prompt design, measurement) or that is now one code rule.
 - **Owner decisions this proposal carries** (plan Sections 3 to 8): R1 to R7, P1 (three process tiers with automatic escalation to Full for data writes, GraphQL schema changes and auth), Q1 (detail page body is a separate Epic 11 story after 12.5), Q2 (one prompt release, already happened), Q3 (tiers), Q4 (description only in the page body), decision A (programme lineup = one event plus a highlight list), the 2026-12-11 tier decisions, the round-4 PRD rules, and the 2026-12-12 answer on Story 11.2 (Section 3.1 below).
 
 ## 2. Impact analysis (checklist result)
@@ -51,7 +51,7 @@ The extraction work of Epic 11 is no longer design work: the main prompt (RC, si
 | 5. Proposal components | [x] | This document. |
 | 6. Final review and handoff | [x] | Approved 2026-12-12 (Section 7). |
 
-**Readiness carry-over (S2 check against `epic-readiness/epic-11-readiness.md` and `epic-12-readiness.md`):** every merged story keeps the AC corrections of the stories it absorbs. G1-1 (no story owned the GraphQL fields) is now owned: schedule display fields and `Event.highlight` plus the detail list by 11.13; tiers and `fromPrice` by 12.6; `coreEventName` never exposed. Story 0.55 (active selector) is done, Story 0.57 (trusted client IP) stays a prerequisite of 12.10. No new Gate 1 or Gate 3 gap was found; Epic 13 needs its own `bmad-epic-readiness-check` before its first story.
+**Readiness carry-over (S2 check against `epic-readiness/epic-11-readiness.md` and `epic-12-readiness.md`):** every merged story keeps the AC corrections of the stories it absorbs. G1-1 (no story owned the GraphQL fields) is now owned: schedule display fields and `Event.highlight` plus the detail list by 11.13; tiers and `fromPrice` by 12.6; `coreEventName` never exposed. Story 0.55 (active selector) is done; Story 0.57 (trusted client IP) is done too (PR #318), so 12.10 is no longer blocked by it. No new Gate 1 or Gate 3 gap was found; Epic 13 needs its own `bmad-epic-readiness-check` before its first story.
 
 ## 3. Recommended approach
 
@@ -75,7 +75,7 @@ A Light or Small story is escalated to Full automatically when it writes to the 
 
 ### 3.3 Effort, risk, timeline
 
-- 18 open stories instead of 26, plus Epic 13's 5 that were not planned before. On the critical path to visible honest dates and highlights: 11.4 and 11.13 (parallel), then 11.11. Roughly 5 to 6 weeks at 3 to 4 stories per week once 12.5 is done, with the tier-merge switch decided after its shadow run (months; it blocks nothing).
+- 19 open stories instead of 27 (counted as open stories: done ones such as 12.5b are listed but not counted), plus Epic 13's 5 that were not planned before. On the critical path to visible honest dates and highlights: 11.4 and 11.13 (parallel), then 11.11. Roughly 5 to 6 weeks at 3 to 4 stories per week once 12.5 is done, with the tier-merge switch decided after its shadow run (months; it blocks nothing).
 - **Risk:** merged stories are larger. Mitigation: the story-split gate still runs at `bmad-create-story`; Full stories keep the three-layer review; data-writing code keeps the layered review (memory note on single-pass reviews missing defects). The largest stories are 11.4 and 11.13; each is split into two pull requests where the deploy order needs it, not into two stories.
 
 ## 4. Detailed change proposals
@@ -171,13 +171,15 @@ ACs of old 11.20 first (reproduce the wrong-city case offline; add a city check 
 11.10 unchanged except: it now depends on 11.4 only (core name and activity type written there). Note for Epic 13: a race-pack event that 11.10 merges into its main event joins no group.
 11.2 unchanged in content; it is built before the next prompt change or Story 12.2 and records the new fingerprints the ratchet then checks.
 
-### Part B: Epic 12 story set (7 open stories)
+### Part B: Epic 12 story set (8 open stories, plus 12.5b done)
 
-Done: 12.1, 12.1a, 12.3, 12.4. In flight: 12.5 (draft PR #313, with 12.5b on that branch).
+Done: 12.1, 12.1a, 12.3, 12.4, and 12.5b (in PR #313). In flight: 12.5 (draft PR #313). PR #313 split the old 12.5 into 12.5b, 12.5 and 12.5a; their story blocks and sprint-status keys belong to PR #313 and are tracked there, not in this proposal's tracking edits.
 
 | # | Story | Absorbs | Tier | Where |
 |---|---|---|---|---|
+| 12.5b | Bottom-bar slot in the app shell | done (PR #313) | Full | cloud |
 | 12.5 | Action bar and side card | unchanged; finish UI fixes 2, 4, 5, 6, then the owner decides done | Full (in flight) | cloud |
+| 12.5a | Read the registration options and show the Register call to action in the bar | unchanged (PR #313); after 12.5 and 12.1b | Full | cloud |
 | 12.1b | Backfill registration options for active events | unchanged; priority raised (22 of 1,046 active events have options) | Full | local |
 | 12.4a | Moderator page for the blocklist and kill switch | unchanged | Full (auth) | cloud |
 | 12.6 | Sheet for several options, tiers and "from" price beside the buttons | 12.6, 12.7 | Full (GraphQL; two PRs) | cloud |
@@ -185,7 +187,7 @@ Done: 12.1, 12.1a, 12.3, 12.4. In flight: 12.5 (draft PR #313, with 12.5b on tha
 | 12.10 | WhatsApp and phone actions, with the `/go/` ratchet | 12.10, 12.11z | Full (public mutation; two PRs) | cloud |
 | 12.2 | QR decoding (last, behind the memory gate) | unchanged; needs 11.2 | Full | local |
 
-12.6 amendments (from 12.7): tiers read as `EventTier`; `VENDOR` and `SPONSOR` tiers show only on the detail page (PRD 3.19), never beside the public buttons and never in `fromPrice`; tiers without a price show their label only. Depends on 12.5 and 11.4. The UI-slimming stage of the plan (Section 4) may still merge further; these rows are the floor of this proposal.
+12.6 amendments (from 12.7): tiers read as `EventTier`; `VENDOR` and `SPONSOR` tiers show only on the detail page (PRD 3.19), never beside the public buttons and never in `fromPrice`; tiers without a price show their label only. Depends on 12.5a and 11.4. The UI-slimming stage of the plan (Section 4) may still merge further; these rows are the floor of this proposal.
 
 ### Part C: Epic 13 Event Groups (new, 5 stories)
 
@@ -210,7 +212,7 @@ Source: PRD 3.20 and 4.24 (on master), `event-groups-plan-2026-12-10.md` (dispos
 
 Order:
 1. Finish 12.5 (PR #313 stays draft until the owner decides).
-2. 12.1b (local).
+2. 12.1b (local), then 12.5a.
 3. 11.4 (local) in parallel with 11.13 (cloud).
 4. 11.25 detail body (after 12.5 and 11.13); 11.23 tier merge in shadow (after 11.4).
 5. 11.11 backfill (after 11.4 and 11.13), then 11.15 and 11.14 card.
@@ -223,7 +225,7 @@ Proposed `epic-11-12-execution-slices.md` table:
 
 | Slice | Where | Stories | Needs |
 |---|---|---|---|
-| C6a Action bar | cloud | 12.5 (finish) | — |
+| C6a Action bar | cloud | 12.5 (finish), then 12.5a | 12.5a needs L6 (12.1b) |
 | L6 Registration backfill | local | 12.1b | — |
 | L3 Extraction v2 | local | 11.4 | — |
 | C3 Derivations | cloud | 11.13 | — |
@@ -232,7 +234,7 @@ Proposed `epic-11-12-execution-slices.md` table:
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 |
 | C4 Card and race pack | cloud | 11.14, 11.10 | C3 (11.14), L3 (11.10) |
 | L1 Pin repair | local | 11.16 | — |
-| C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a; 12.6 needs L3 |
+| C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a; 12.6 needs 12.5a and L3; 0.57 is done (PR #318) |
 | L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate |
 | L7 Shadow decision | local | 11.24 | C4a plus the sample |
 | E13 | cloud/local | 13.1 to 13.5 | L4, duplicate sweep, readiness check |
@@ -290,7 +292,7 @@ The edits on the PR branches are done in separate sessions on those branches aft
 - **`bmad-epic-readiness-check`:** Epic 13 before its first story.
 - **`bmad-create-story` / pipeline:** stories in the order of Part D; each merged story carries the ACs and readiness corrections of the stories it absorbs.
 - **Separate sessions on PR branches:** Part G.
-- **Success criteria:** 26 open stories across Epics 11 and 12 reduced to 18; every frozen fingerprint guarded by the ratchet from Story 11.4 on; no prompt or schema change reaches production without a gate; tier merge and logistics hiding stay off until their checks pass.
+- **Success criteria:** 27 open stories across Epics 11 and 12 reduced to 19; every frozen fingerprint guarded by the ratchet from Story 11.4 on; no prompt or schema change reaches production without a gate; tier merge and logistics hiding stay off until their checks pass.
 
 ## 6. Assumptions and open items
 
@@ -306,3 +308,4 @@ Still open, decided later where noted: the ACTIVITY window (Story 13.1 pre-step)
 
 - 2026-12-12: owner answered on Story 11.2 (off the critical path, conditions (a) fingerprint ratchet over system text, schema, model ID and `maxOutputTokens` for the four calls, and (b) FR141 wording) and set the principle "fewest stories, move gated artifacts, no redesign".
 - 2026-12-12: owner approved Part A with option 2 (11.15 stays a separate story: Epic 11 = 11 open stories) and Parts B+C, D+E and F to H as drafted. Column name: `price_tiers` renamed to `event_tiers` in Story 11.4's migration (follow-up question). `participation_mode` stored as a column (relayed by supervising session 6810b4 from the owner's chat). Shadow-run sample (10 would-merge decisions, 0 wrong) and vendor-only expiry (normal active rule) kept as drafted.
+- 2026-12-12 (later, owner request relayed by 6810b4): Story 11.4's carried AC aligned with the main-flag rule; Stories 12.5a and 12.5b from PR #313 added to Part B (Epic 12: 8 open plus 12.5b done; total 19 open of 27); Story 0.57 done (PR #318).
