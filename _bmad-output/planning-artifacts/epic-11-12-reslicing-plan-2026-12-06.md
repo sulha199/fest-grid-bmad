@@ -105,7 +105,7 @@ Perkiraan: 26 story menjadi sekitar 19 sampai 20 (termasuk satu story baru). Ang
 | Ringan | tampilan murni dengan data yang sudah ada (mis. badan halaman detail) | `bmad-quick-dev` dengan spesifikasi, satu putaran review |
 | Kecil | perbaikan dan catatan backlog | `bmad-quick-dev` langsung |
 
-- [ ] **P1.** Pemilik menyetujui tabel tingkat ini (tanpa menurunkan pengaman jalur tulis).
+- [x] **P1. Disetujui pemilik, 2026-12-12**, dengan satu tambahan: story Ringan atau Kecil otomatis naik ke Penuh bila menulis ke database, mengubah skema GraphQL, atau menyentuh auth (alasan: review satu putaran pernah melewatkan cacat serius pada kode penulis data; web terdeploy sebelum API). Tabel tingkat tanpa menurunkan pengaman jalur tulis.
 - [ ] **P2.** Tetapkan tingkat tiap story baru di langkah 4 saat correct-course.
 - [ ] **P3.** Sesi supervisi lokal dijaga pendek: satu sesi per keputusan besar, bukan satu sesi panjang per batch (audit token 2026-11-30).
 
@@ -128,10 +128,10 @@ Perkiraan: 26 story menjadi sekitar 19 sampai 20 (termasuk satu story baru). Ang
 
 ## 8. Pertanyaan terbuka untuk pemilik
 
-- [ ] Q1. Apakah "badan halaman detail" (deskripsi dan seterusnya) menjadi bagian Epic 12 setelah 12.5, atau story terpisah di epic tampilan?
-- [ ] Q2. Gabungan 11.4 + 11.6: setuju satu rilis prompt (R1)?
-- [ ] Q3. Setuju memakai tingkat proses Penuh, Ringan, Kecil (P1)?
-- [ ] Q4. Apakah deskripsi acara perlu tampil di kartu samping atau hanya di badan halaman?
+- [x] Q1. **DIJAWAB pemilik, 2026-12-12:** story terpisah di Epic 11 (menggantikan bagian detail dari 11.14), dikerjakan setelah 12.5 selesai. Alasan: isinya data Epic 11 (sorotan, tahap jadwal, tanggal semu); deskripsi sudah punya data.
+- [x] Q2. **DIJAWAB pemilik, 2026-12-12:** ya; sudah terjadi (R1 disetujui 2026-12-06, RC lulus gerbang sebagai satu rilis 2026-12-10).
+- [x] Q3. **DIJAWAB pemilik, 2026-12-12:** ya, dengan naik otomatis ke Penuh untuk tulis data, skema GraphQL, dan auth (lihat P1).
+- [x] Q4. **DIJAWAB pemilik, 2026-12-12:** hanya di badan halaman. Kartu samping (layar `lg` ke atas; di bawahnya bar bawah) tetap berisi tombol pendaftaran, hati, kalender, bagikan; ringkasan dua baris dengan tautan "selengkapnya" boleh ditambahkan nanti, bukan sekarang.
 
 ## 9. Cara memakai dokumen ini
 
@@ -164,6 +164,7 @@ Masukan untuk `bmad-correct-course` (Opus). Bacaan wajib sesi itu: dokumen ini, 
 - 2026-12-11 (lanjutan 19): keputusan pemilik: promo beberapa unit di tempat dan tanggal sama digabung (tier); lomba kompetitif tetap terpisah; lari dan acara "move" jadi tier (termasuk kelas gender dan usia); "activity of an event" jadi jenis grup ketiga. participationMode menjadi penentu dan harus masuk panggilan kedua (v4) lewat gerbang. Aturan CLAUDE.md bagian 5 (tampilkan indeks dan URL post) ditambahkan. Detail di event-groups-plan.
 - 2026-12-11 (lanjutan 20): uji v4 (participationMode di panggilan kedua): 157 dari 168 acara tepat, 0 dari 108 acara kompetitif salah dibaca sebagai move atau spend (semua kesalahan menuju "terpisah"), stabilitas 104 dari 111. Unit satu keluarga tier hanya 2 dari 10 post yang berbagi nama inti, jadi penggabungan tetap butuh uji struktural plus syarat mode mayoritas move atau spend. Sidik jari kandidat S 3bd6da4070ff18cb+159dd9255bc2d937, X fcab594fe65d8479+198d082ed20a5fa7. Kuota harian terpakai 418 dari 440; uji buta menunggu hari Pasifik berikutnya. PRD harus diubah lagi (ACTIVITY jenis grup, aturan mode, aturan tanggal pendaftaran). Detail di findings 12.23.
 - 2026-12-12 (lanjutan 21): gerbang buta v4 dijalankan (78 post nyata baru + 14 post fiktif, kunci API baru, 184 permintaan): tidak ada acara non-logistik terbaca sebagai tipe yang bisa disembunyikan (0 dari 64), logistik dikenali 14 dari 14; satu post kompetisi terbaca spend (jaga 1 gagal); penggabungan fiktif 0 salah gabung hanya dengan syarat tempat sama. Prompt v4 dapat dibekukan; sisa risiko ditangani di kode (veto kata lomba, syarat tempat, token umur dan gender, VENDOR atau SPONSOR dianggap spend) dan uji buta nyata untuk penggabungan = shadow run. Rincian: findings 12.24.
+- 2026-12-12 (lanjutan 22): pemilik menjawab Q1 sampai Q4 dan P1 (semua "ya", saran Claude): badan halaman detail = story terpisah di Epic 11 setelah 12.5; satu rilis prompt sudah terjadi; tiga tingkat proses disetujui dengan naik otomatis ke Penuh untuk tulis data, skema GraphQL dan auth; deskripsi hanya di badan halaman. PRD putaran 4 (aturan tier merge, v4 beku, shadow run) di-commit; yang tersisa terbuka ada di PRD 3.7 "Open parameters" dan di izin pemilik untuk correct-course.
 - 2026-12-10 (lanjutan 2): pemilik memutuskan R7 = gerbang ulang RC8 utuh, R4 v2 (referensi = hitungan terverifikasi), pemeriksa hitungan sebagai arm tambahan (disimulasikan offline dari 88 putaran penghitung yang sudah ada, tanpa permintaan baru) dan konsekuensi RC8 diteruskan ke langkah perencanaan. Jalur bertahap (7+ gambar) tidak dijawab: tetap 6 gambar, tidak terukur. Rencana: `rc-gate-plan.md` bagian 6; penilai: `rc8-gate-analyze.mjs`. Uji asap lolos (1 permintaan, 5 acara, tahap lengkap); gerbang penuh dimulai di latar belakang (88 permintaan, batas keras 120, kunci Gemini baru).
 - 2026-12-10 (lanjutan): pemilik memutuskan #3 = 5 acara (seri cabang paralel, final) dan menyetujui dokumen penyelarasan PR 87 dan PR 315: `epic-11-12-pr-alignment-2026-12-10.md` (bentrok nomor Epic, PRD 3.19 dan FR; rencana Event Groups diekstrak; jalur Event Groups ditambahkan di bagian 7). Tidak ada berkas PR diubah.
 - 2026-12-08 (lanjutan 2): W3, W4, W6 selesai (angka di `findings.md` bagian 12; `STATUS.md` dikoreksi). Tersisa: R7 (keputusan lulus atau tidak, pemilik) dan W5 (hanya bila lulus). Kuota hari itu terpakai 388 dari 440.
