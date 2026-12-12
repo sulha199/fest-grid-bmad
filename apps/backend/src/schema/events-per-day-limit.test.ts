@@ -30,7 +30,7 @@ const schema = createSchema({
 
 const yoga = createYoga({
   schema,
-  context: () => ({ user: null }) as any,
+  context: () => ({ user: null, clientIp: { address: null, source: 'none' } }) as any,
 });
 
 interface Item {

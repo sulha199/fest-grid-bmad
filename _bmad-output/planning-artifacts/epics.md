@@ -1402,7 +1402,7 @@ The project is set up with a solid foundation and CI/CD pipeline.
 5. **And** a missing or wrong proxy secret puts all browser visitors in the proxy's IP bucket, so it is logged (no secret value) and alerted through the existing system alert path, rate-limited like other alerts (owner answer Q2, 2026-12-01); `bmad-create-story` names the path.
 6. **And** tests: concurrent calls from one IP never exceed the maximum; two IPs have separate budgets; a missing or wrong proxy secret falls back to the source IP and raises the log and the alert.
 
-**Note:** Added 2026-12-01 by `bmad-epic-readiness-check` for Epic 12 (Gate 3, tooling gap; report `epic-readiness/epic-12-readiness.md`, finding G3-2). Today no per-IP limit can work: the browser's GraphQL calls reach the API from the web proxy's addresses, the proxy forwards only `authorization`, and nothing in `apps/backend` reads a client IP. Consumers: Story 12.10 (the reveal, and the per-IP budget on `/go/` for WhatsApp and phone options, finding G1-4) and any later public operation. It changes the shared proxy, the auth context and the rate-limit store, so it is tooling, not one story's task; owner answer Q2 (2026-12-01): it stays in Epic 0.
+**Note:** Added 2026-12-01 by `bmad-epic-readiness-check` for Epic 12 (Gate 3, tooling gap; report `epic-readiness/epic-12-readiness.md`, finding G3-2). Today no per-IP limit can work: the browser's GraphQL calls reach the API from the web proxy's addresses, the proxy forwards only `authorization`, and nothing in `apps/backend` reads a client IP. Consumers: Story 12.10 (the reveal, and the per-IP budget on `/go/` for WhatsApp and phone options, finding G1-4) and any later public operation. It changes the shared proxy, the auth context and the rate-limit store, so it is tooling, not one story's task; owner answer Q2 (2026-12-01): it stays in Epic 0. Owner decision 2026-12-11 (slice review): the API Gateway `sourceIp` fallback is accepted as a safety net, not a verified visitor IP; Story 12.10 verifies it on dev and adopts the trust headers in `/go/` and the server-side `graphql-client`.
 
 ### Epic 1: Core App and Event Discovery
 
@@ -7002,6 +7002,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** (owner decision, 2026-12-02, at the creation of Story 12.4) this story **lifts the check** that Story 12.4's `Query.resolveOutboundLink` makes (every destination that carries a phone number answers UNAVAILABLE), together with the per-IP budget, and in no other order: the field is public, so a direct call to the API bypasses any limit in the web route.
 
 **Depends on:** Stories 12.4, 12.5, 12.8, 0.57.
+
+**Also must do (owner decision 2026-12-11, Story 0.57 review; FIND-261211-23c):** verify on the dev stage what `event.requestContext.identity.sourceIp` is on the edge-optimized REST API (it may be a CloudFront edge address, not the visitor) and decide how the gateway fallback of `createContext` is built; and adopt `buildTrustedProxyHeaders` (`apps/web/src/lib/trusted-proxy-headers.ts`) in `/go/` and the server-side `graphql-client`, which send no trust headers today. This records a prerequisite; it adds no scope.
 
 **Deploy order:** two pull requests. (A, API, plus the web proxy's IP forwarding from 0.57 if not yet live) the public reveal mutation and the per-IP budget on `/go/` for WhatsApp and phone options. (B, web) the reveal document and the actions, merged only after A's `deploy-infrastructure` job is green.
 
