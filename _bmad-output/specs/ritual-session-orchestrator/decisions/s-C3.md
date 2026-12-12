@@ -53,7 +53,12 @@ here without asking, and asks about everything else.
 
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-12.
 
-### Delegation of answers, 2026-12-12
+### Context for the cloud run, 2026-12-12
 
-- The owner delegated the answers to relayed questions of this batch to the supervising session `session_017bH8XCcFVxpNHMtJXvEv9q` (named "Gerbang RC8 dan PR 87", short id 6810b4). Send a question to it with SendMessage; it answers from recorded sources and takes anything without a source to the owner. It never approves a Pre-Coding Approval Gate and never approves a merge: those stay with the owner. (owner, 2026-12-12)
-- Pipeline progress: create and gate (approved by the owner) are done; the local run stopped at the dev step with `spawn pnpm ENOENT` (Windows). Story 11.13 resumes in a cloud session. Open item: "open call detection" (see the answer to rule 3 and 5 above).
+Combined from the owner's prompt for this cloud session and the run rules of `ritual-run-slice` (owner, 2026-12-12).
+
+- State: Story 11.13 create and the Pre-Coding Approval Gate are done (gate approved by the owner on 2026-12-12, see above). The local run stopped at the dev step with `spawn pnpm ENOENT` (Windows), so the slice continues in this cloud session on `claude/s-C3` (with `origin/master` merged in).
+- Run rules: the pipeline is started with `--slice C3 --resume` and without `--merge`. Never merge by hand; opening a pull request only when the owner asks. A start without `--resume` over saved state is refused; after a restart or usage limit start again with `--resume`.
+- Delivery: the slice ships as two pull requests, API first, then web after deploy-infrastructure is green (slice manifest, C3 note). Merging either one needs the owner's separate approval at merge time.
+- Delegation of answers: the owner delegated the answers to relayed questions of this batch to the supervising session `session_017bH8XCcFVxpNHMtJXvEv9q` (named "Gerbang RC8 dan PR 87", short id 6810b4). Send a question to it with SendMessage; it answers from recorded sources and takes anything without a source to the owner. It never approves a Pre-Coding Approval Gate and never approves a merge: those stay with the owner. A question without a recorded source goes to the owner through the supervising session; every answer is written here before it is acted on. (owner, 2026-12-12)
+- Open item: "open call detection" (see the answer to rules 3 and 5 above): stored data has no signal that identifies an open call for participants, so such events follow rule 5 until the owner decides a detection source. Record it in the Dev Agent Record and the story's open items; do not invent a signal.
