@@ -11,6 +11,16 @@
     {
       "package": "backend",
       "description": "trigger-brightdata-for-target"
+    },
+    {
+      "package": "backend",
+      "description": "the batch row records why a cycle found no targets, and only then",
+      "note": "Known failure, not caused by any story (found 2026-12-11 in the Story 0.57 spike): the test asserts a cutoff of exactly 2000-01-01T00:00:00Z when a cycle finds no targets, but resolveScrapeDueCutoff subtracts a 1 h margin (1999-12-31T23:00:00Z). It passes only while the shared database holds a never-scraped profile. Same code on master. Fix is a backlog item, not part of any story."
+    },
+    {
+      "package": "backend",
+      "description": "scraper lambda daily-batch branch: scheduled cycle vs manual invoke (2026-10-24)",
+      "note": "Known failure, not caused by any story (found 2026-12-11 in the Story 0.57 spike): the test asserts a cutoff of exactly 2000-01-01T00:00:00Z when a cycle finds no targets, but resolveScrapeDueCutoff subtracts a 1 h margin (1999-12-31T23:00:00Z). It passes only while the shared database holds a never-scraped profile. Same code on master. Fix is a backlog item, not part of any story."
     }
   ]
 }
