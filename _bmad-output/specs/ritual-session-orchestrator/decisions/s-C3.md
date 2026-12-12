@@ -18,3 +18,27 @@ here without asking, and asks about everything else.
 
 - Ships as two pull requests: API first, then web after deploy-infrastructure is green. (slice manifest, C3 note)
 - Updates `docs/infrastructure/` in the same change (execution-slices Notes).
+
+### Relayed answer 2026-12-12 (owner)
+
+- Question: Story 11.13, what does `is_main_schedule` mean once `computeDisplayFlags` is its only writer? Today a unique partial index (`idx_schedules_one_main_per_event`, Story 0.36) allows only ONE main row per event, `buildEventInsertValues` forces exactly one, and the UI uses the flag for bold text and the `selectDisplaySchedule` fallback. AD-58 Rule 3 and test (2) say 'several main schedules stay flagged'. `is_display` is the separate flag the display columns read.
+- Answer: One derived main row (Recommended). Refinement: the one main row is the counting row with the EARLIEST real start date, ties by schedule id (not nearest to now). All counting rows keep is_display = true. List order and overlap read is_display, never is_main_schedule. Reword AD-58 rule 3 sentence and test (2) to "several flagged (is_display) rows, one main row"; list the rewording in the story docs changes. (owner, delegated to the supervising session, 2026-12-12)
+- Request: 17cd9821-a5b9-471b-8505-c753ecc67bc3#1
+
+### Relayed answer 2026-12-12 (owner)
+
+- Question: Story 11.13, the highlight composer needs a prize kind (MONEY, ITEM, SCHOLARSHIP, DOORPRIZE, CERTIFICATE) and a promo kind (PERCENT_OFF, BUY_GET, ...) to rank candidates, as the POC does. But the Story 11.3 columns `events.prizes`, `promos`, `inclusions` are plain `text[]` (your decision 2026-11-30), so the kind is not stored. How does the composer get the kind?
+- Answer: Neither option as written: 11.13 does NOT change the columns. events.prizes and events.promos stay text[] in this slice; Story 11.4 migration (local, later) converts them to jsonb with the event_tiers rename. events.inclusions stays text[]. Composer works on typed facts defined in packages/domain: PrizeFact {kind: MONEY|ITEM|SCHOLARSHIP|DOORPRIZE|CERTIFICATE|OTHER, value: string, isTotal?: boolean}; PromoFact {kind: PERCENT_OFF|AMOUNT_OFF|BUY_GET|FREE_ITEM|BUNDLE|CASHBACK|OTHER, value: string, conditions?: string}. 100% unit tested with fixtures building typed facts directly. The reader of a stored row accepts NULL and empty array as none and does not depend on the jsonb shape; until 11.4 ships, the highlight is built from performers and ticket price. Add a test that a NULL prizes and promos row composes without error. No jsonb read in SQL in this slice (later raw SQL must unwrap with #>> '{}' first). Dev Agent Record notes that 11.4 migration also converts prizes and promos to jsonb; do not edit 11.4 block or the spine, the owner sends that docs change. (owner chose jsonb in 11.4, 2026-12-12)
+- Request: 17cd9821-a5b9-471b-8505-c753ecc67bc3#2
+
+### Relayed answer 2026-12-12 (owner)
+
+- Question: Story 11.13, the highlight recompute step in the 5-minute sweep rewrites active events whose `highlight_rules_version` is older than the code's. Today every row has a NULL version and no highlight. Does NULL count as 'older'?
+- Answer: No, NULL is not older (Recommended). The sweep touches only rows that already have a version; first fill stays in Story 11.11. Add a test: an active event with NULL highlight_rules_version is left unchanged by the sweep. (Story 11.11 ACs, Story 11.7 recompute AC; delegated)
+- Request: 17cd9821-a5b9-471b-8505-c753ecc67bc3#3
+
+### Relayed answer 2026-12-12 (owner)
+
+- Question: Story 11.13, C6 rules 3 and 5 overlap for an event with NO event-day row and NO competition submission row, but with a registration row plus another non-counting row (for example registration plus announcement, not a competition). Rule 3 says the registration end is the dummy date; rule 5 (your 2026-11-26 option A) says every non-counting row is flagged and the event leaves the list after its last phase. Which wins?
+- Answer: Rule 3 only for competitions (Recommended), with the PRD wording: rule 3 applies to a competition or an open call for participants (PRD FR136 item 3, not a call for tenants/vendors/sponsors, item 7); every other event follows rule 5 (FR136 item 5, test 6). If stored data has no signal identifying an open call for participants, do not invent one: treat it as rule 5 and record open call detection as an open item in decisions/s-C3.md. (delegated)
+- Request: 17cd9821-a5b9-471b-8505-c753ecc67bc3#4
