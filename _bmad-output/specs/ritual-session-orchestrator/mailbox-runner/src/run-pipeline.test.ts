@@ -29,6 +29,11 @@ describe("parsers", () => {
   it("parsePorcelainZ skips the old path of a rename", () => {
     assert.deepEqual(parsePorcelainZ(" M a.ts\0?? b c.ts\0R  new.ts\0old.ts\0"), ["a.ts", "b c.ts", "new.ts"]);
   });
+  it("findUsageLimit reads the real 5-hour limit error (seen 2026-12-06: the run stopped with 'exited 1' and no reset time)", () => {
+    const log = "[run-ritual] session_id=x\n[run-ritual] fatal error: Error: Claude Code returned an error result: You've hit your 5-hour limit · resets 5:30am (UTC)\n    at Yf.readMessages (file:///x.mjs:1:2)\n";
+    assert.match(findUsageLimit(log)!, /5-hour limit · resets 5:30am \(UTC\)/);
+    assert.equal(findUsageLimit("[run-ritual] fatal error: Error: ENOENT no such file\n    at x\n"), undefined);
+  });
   it("findUsageLimit returns the line that says when it resets", () => {
     const log = "x\n[run-ritual] final result:\nYou've hit your usage limit. It resets at 3:00pm UTC.\n";
     assert.match(findUsageLimit(log)!, /resets at 3:00pm/);
@@ -46,6 +51,30 @@ describe("parsers", () => {
     const a = parseArgs(["--batch", "x", "--stories", "1.1, 1.2", "--cwd", "/r", "--resume", "--push"]);
     assert.deepEqual([a.stories, a.resume, a.push, a.merge], [["1.1", "1.2"], true, true, false]);
     assert.equal(parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--merge"]).merge, true);
+  });
+  it("an argument the command does not know is refused: a mistyped guard flag must not run the pipeline unguarded", () => {
+    const base = ["--batch", "x", "--stories", "11.4", "--cwd", "/r"];
+    for (const bad of [["--slice=C5"], ["--slices", "C5"], ["--Slice", "C5"], ["--accept_held", "9.9"], ["--no-slice-reveiw"], ["stray"]]) {
+      assert.throws(() => parseArgs([...base, ...bad]), /unknown argument/, bad.join(" "));
+    }
+    // a value that looks like a flag belongs to its flag
+    assert.equal(parseArgs([...base, "--test-command", "pnpm test -- --continue"]).testCommand, "pnpm test -- --continue");
+    assert.equal(parseArgs([...base, "--slice", "C5", "--runs-in", "local"]).runsIn, "local");
+    assert.throws(() => parseArgs([...base, "--slice", "C5", "--runs-in", "moon"]), /--runs-in must be/);
+  });
+  it("--slice takes the place of --stories, and a guard flag without a value is refused, not ignored", () => {
+    const a = parseArgs(["--batch", "x", "--slice", "C5", "--cwd", "/r", "--accept-held", "9.9, 9.8"]);
+    assert.deepEqual([a.slice, a.stories, a.acceptHeld], ["C5", [], ["9.9", "9.8"]]);
+    for (const bad of [
+      ["--slice"],
+      ["--slice", "--resume"],
+      ["--slice", " "],
+      ["--slice", "C5", "--accept-held"],
+      ["--slice", "C5", "--accept-held", "--resume"],
+      ["--accept-held", "9.9", "--stories", "1.1"], // no slice: nothing to accept into
+      ["--slice", "C5", "--stories"],
+      ["--slice", "C5", "--stories", ""],
+    ]) assert.throws(() => parseArgs(["--batch", "x", "--cwd", "/r", ...bad]), /needs|only applies|Required/, bad.join(" "));
   });
 });
 
@@ -88,6 +117,39 @@ describe("childCommand", () => {
     assert.ok(has(c, "--resume-label", "1.1/bmad-dev-story", "--prompt", "do it"));
     assert.ok(!c.includes("--checks"));
   });
+  it("gives the end-of-slice children their own label and a prompt, so two reviews do not share a session", () => {
+    const rev = childCommand({ ...base, story: "S1", step: "slice-review", skill: "bmad-code-review", label: "S1/review2", prompt: "/bmad-code-review x" }, a);
+    assert.ok(rev[1].endsWith("dispatch-ritual.ts"));
+    assert.ok(has(rev, "--label", "S1/review2", "--story", "S1", "--prompt", "/bmad-code-review x"));
+    const resumed = childCommand({ ...base, story: "S1", step: "slice-fix", skill: "bmad-quick-dev", label: "S1/fix", resume: true, prompt: "continue" }, a);
+    assert.ok(has(resumed, "--label", "S1/fix", "--resume-label", "S1/fix", "--prompt", "continue"));
+  });
+  it("gives the follow-up round its own label, so it does not resume the dev session or the first review", () => {
+    const f = childCommand({ ...base, step: "followup", label: "1.1/followup", prompt: "/bmad-dev-story 1.1 ..." }, a);
+    assert.ok(f[1].endsWith("dispatch-ritual.ts"), "never through the act script");
+    assert.ok(has(f, "--label", "1.1/followup", "--prompt"));
+    const r2 = childCommand({ ...base, step: "review2", skill: "bmad-code-review", label: "1.1/bmad-code-review-2", prompt: "/bmad-code-review 1.1 ..." }, a);
+    assert.ok(has(r2, "--label", "1.1/bmad-code-review-2"));
+    const resumed = childCommand({ ...base, step: "followup", label: "1.1/followup", resume: true }, a);
+    assert.ok(has(resumed, "--label", "1.1/followup", "--resume-label", "1.1/followup"));
+  });
+  it("gives the extra round its own labels", () => {
+    const f = childCommand({ ...base, step: "followup2", label: "1.1/followup-2", prompt: "x" }, a);
+    assert.ok(f[1].endsWith("dispatch-ritual.ts") && has(f, "--label", "1.1/followup-2"));
+    const r = childCommand({ ...base, step: "review3", skill: "bmad-code-review", label: "1.1/bmad-code-review-3", prompt: "y" }, a);
+    assert.ok(has(r, "--label", "1.1/bmad-code-review-3"));
+  });
+  it("parseArgs reads --extra-followup, a list of story ids, and refuses an empty or flag-like value", () => {
+    assert.deepEqual(parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--extra-followup", "1.1, 2.2"]).extraFollowup, ["1.1", "2.2"]);
+    assert.equal(parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r"]).extraFollowup, undefined);
+    assert.throws(() => parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--extra-followup"]), /needs a value/);
+    assert.throws(() => parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--extra-followup", "--resume"]), /needs a value/);
+    assert.throws(() => parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--extra-followup=1.1"]), /unknown/i);
+  });
+  it("parseArgs reads --no-slice-review", () => {
+    assert.equal(parseArgs(["--batch", "x", "--slice", "C5", "--cwd", "/r", "--no-slice-review"]).noSliceReview, true);
+    assert.equal(parseArgs(["--batch", "x", "--slice", "C5", "--cwd", "/r"]).noSliceReview, false);
+  });
   it("uses dispatch-ritual for create and review", () => {
     assert.ok(childCommand({ ...base, step: "create", skill: "bmad-create-story" }, a)[1].endsWith("dispatch-ritual.ts"));
   });
@@ -97,8 +159,50 @@ describe("real git and sprint-status deps", () => {
   it("reads status, story file and title", async () => {
     const r = await repo();
     try {
-      assert.deepEqual(await r.deps.readStory("1.1"), { status: "ready-for-dev", storyFile: "1-1-first-thing.md", title: "First thing" });
+      assert.deepEqual(await r.deps.readStory("1.1"), { status: "ready-for-dev", storyFile: "1-1-first-thing.md", title: "First thing", openPatches: 0, openDecisions: 0 });
       assert.equal((await r.deps.readStory("9.9")).status, undefined);
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("readStory counts the unchecked review items of the story file", async () => {
+    const r = await repo();
+    try {
+      const f = path.join(r.root, "_bmad-output", "implementation-artifacts", "1-1-first-thing.md");
+      const before = await readFile(f, "utf-8");
+      await writeFile(f, `${before}\n### Review Findings\n\n- [ ] [Review][Decision] pick one\n- [ ] [Review][Patch] fix a\n- [x] [Review][Patch] fixed b\n- [x] [Review][Defer] later\n`, "utf-8");
+      const i = await r.deps.readStory("1.1");
+      assert.equal(i.openPatches, 1);
+      assert.equal(i.openDecisions, 1);
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("sprintRows lists story rows by dotted id and leaves epic rows out", async () => {
+    const r = await repo();
+    try {
+      const f = path.join(r.root, "_bmad-output", "implementation-artifacts", "sprint-status.yaml");
+      await writeFile(f, "development_status:\n  epic-1: in-progress\n  1-1-first-thing: review\n  3-6h-other: backlog\n  0-i7a-x: done\n  epic-1-retrospective: optional\n", "utf-8");
+      assert.deepEqual(await r.deps.sprintRows!(), { "1.1": "review", "3.6h": "backlog", "0.i7a": "done" });
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("sliceFiles: changedBetween reads name-status, update creates the file and skips a no-op", async () => {
+    const r = await repo();
+    try {
+      const from = git(r.root, "rev-parse", "HEAD").trim();
+      await writeFile(path.join(r.root, "new file.ts"), "x", "utf-8");
+      await writeFile(path.join(r.root, "keep.txt"), "changed", "utf-8");
+      git(r.root, "add", "."), git(r.root, "commit", "-q", "-m", "two");
+      const got = await r.deps.sliceFiles!.changedBetween(from, "HEAD");
+      assert.deepEqual(got.sort((x, y) => x.path.localeCompare(y.path)), [{ status: "M", path: "keep.txt" }, { status: "A", path: "new file.ts" }]);
+      await r.deps.sliceFiles!.update("a/b/c.md", (t) => t + "hi");
+      assert.equal(await r.deps.sliceFiles!.readText("a/b/c.md"), "hi");
+      assert.equal(await r.deps.sliceFiles!.readText("a/b/none.md"), undefined);
     } finally {
       await r.done();
     }
@@ -191,10 +295,33 @@ describe("watching a child through its log and the mailbox", () => {
   it("reports a usage limit and the failed exit code", async () => {
     const r = await repo();
     try {
+      // a child that is launched again (see the next test) and fails with the limit again
+      const deps = makeDeps(parseArgs(["--batch", "t", "--stories", "1.1", "--cwd", r.root, "--mailbox", r.mailbox, "--poll-ms", "20"]), {
+        launch: async () => void (await writeFile(path.join(r.mailbox, "logs", "1.1_bmad-create-story.log"), "[run-ritual] final result:\nusage limit reached, resets at 9am\n\n[exit code 1]\n", "utf-8")),
+      });
       await seed(r, "[run-ritual] final result:\nusage limit reached, resets at 9am\n\n[exit code 1]\n");
-      const res = await r.deps.runChild(spec, { onPending: () => undefined, onAnswered: async () => undefined });
+      const res = await deps.runChild(spec, { onPending: () => undefined, onAnswered: async () => undefined });
       assert.equal(res.exitCode, 1);
       assert.match(res.usageLimit!, /resets at 9am/);
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("a resume after a failed child launches it again instead of re-reading the failure (usage limit, 2026-12-06)", async () => {
+    const r = await repo();
+    try {
+      await seed(r, "[run-ritual] fatal error: You've hit your 5-hour limit · resets 5:30am (UTC)\n\n[exit code 1]\n");
+      let launched = 0;
+      const deps = makeDeps(parseArgs(["--batch", "t", "--stories", "1.1", "--cwd", r.root, "--mailbox", r.mailbox, "--poll-ms", "20"]), {
+        launch: async () => {
+          launched++;
+          await writeFile(path.join(r.mailbox, "logs", "1.1_bmad-create-story.log"), "[run-ritual] final result:\ndone\n\n[exit code 0]\n", "utf-8");
+        },
+      });
+      const res = await deps.runChild(spec, { onPending: () => undefined, onAnswered: async () => undefined });
+      assert.equal(launched, 1);
+      assert.equal(res.exitCode, 0);
     } finally {
       await r.done();
     }

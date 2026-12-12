@@ -7,6 +7,10 @@
  *     tsx src/run-pipeline.ts --batch <batch> --stories 11.4,11.7 --cwd <root> --config <preset> \
  *       --decisions decisions/<batch>.md [--resume] [--push] [--test-command "<cmd>"]
  *
+ * With --slice <id> (root-consultant-spec.md, section 2) the stories come from the slice manifest of
+ * epic-11-12-execution-slices.md, and a step that touches a story outside the slice stops with HOLD:
+ * (--accept-held <ids> on the resume lets it commit those rows).
+ *
  * Its own log carries only: QUESTION lines, one STEP line per finished step, STOP: <reason>, DONE.
  * Child output stays in the child logs under <mailbox>/logs/.
  */
@@ -14,20 +18,22 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { deciderPrompt, parseDecisionLine, resolveDecision, type DecideRequest, type Decision } from "./decider.js";
 import { getSkillConfig, setConfigOverride } from "./skill-config.js";
-import { loadSprintStatus, findStatusEntry, findStoryFile } from "./bmad-artifacts.js";
+import { loadSprintStatus, findStatusEntry, findStoryFile, dashKeyToDotted } from "./bmad-artifacts.js";
+import { resolveFromRepo } from "./resolve-slice.js";
 import { logPaths, EXIT_MARKER, isOurProcess, safeLabel } from "./detached.js";
 import { updateFile, writeExtract } from "./decisions-context.js";
 import { ensureMailboxDirs, markResolved, pollForAnswer, writePendingRequest, type MailboxAnswer, type PendingRequest } from "./mailbox.js";
 import { mergeStep, realGh, repoFromRemote } from "./merge.js";
 import { answeredWhileDown, findReusableAnswer, retireGateQuestions, retireStale, takeUnconsumedGateAnswer } from "./stale-requests.js";
 import { recordKilledRun } from "./killed-run-usage.js";
-import { runPipeline, SKILL, Stop, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type StoryInfo } from "./pipeline-core.js";
+import { countOpenReviewItems } from "./story-followup.js";
+import { runPipeline, SKILL, Stop, type ChildHooks, type ChildResult, type ChildSpec, type Deps, type GateAnswer, type PipelineState, type SliceGuard, type StoryInfo } from "./pipeline-core.js";
 
 const exec = promisify(execFile);
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -52,7 +58,7 @@ export const DEFAULT_CONFIG = "all-claude-medium";
  * "default" and every Bash command of that child is relayed to the owner, so the batch stalls (seen 2026-12-02).
  */
 export function permissionModeWarnings(configOf: (skill: string) => { runtime?: string; model?: string } | undefined): string[] {
-  return Object.values(SKILL).flatMap((skill) => {
+  return [...new Set(Object.values(SKILL))].flatMap((skill) => {
     const c = configOf(skill);
     return c?.runtime === "claude" && /haiku/i.test(c.model ?? "")
       ? [`WARNING: ${skill} runs on ${c.model}, which does not support the "auto" permission mode: every command of its child would be relayed to the owner. Use a sonnet or opus preset (all-claude-medium)`]
@@ -60,17 +66,49 @@ export function permissionModeWarnings(configOf: (skill: string) => { runtime?: 
   });
 }
 
+const VALUE_FLAGS = ["--batch", "--stories", "--cwd", "--mailbox", "--config", "--decisions", "--implementation-artifacts", "--baseline", "--test-command", "--check-timeout-ms", "--poll-ms", "--slice", "--accept-held", "--extra-followup", "--runs-in"];
+const BOOL_FLAGS = ["--resume", "--push", "--merge", "--no-setup", "--no-slice-review"];
+
+/**
+ * An argument this command does not know is refused. A flag that is ignored can switch a guard off:
+ * `--slice=C5` or `--slices C5` would run the pipeline with no slice (found by the review of 2026-12-04).
+ */
+function refuseUnknownFlags(argv: string[]): void {
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (VALUE_FLAGS.includes(a)) i++; // its value, whatever it looks like
+    else if (!BOOL_FLAGS.includes(a)) throw new Error(`unknown argument "${a}". Flags: ${[...VALUE_FLAGS, ...BOOL_FLAGS].join(" ")}`);
+  }
+}
+
 export function parseArgs(argv: string[]) {
+  refuseUnknownFlags(argv);
   const get = (f: string) => {
     const i = argv.indexOf(f);
     return i >= 0 ? argv[i + 1] : undefined;
   };
+  /** A flag that guards the run must carry a value: ignoring `--slice` with no value would switch the guard off. */
+  const guardValue = (f: string): string | undefined => {
+    if (!argv.includes(f)) return undefined;
+    const v = get(f);
+    if (!v || v.startsWith("--") || !v.trim()) throw new Error(`${f} needs a value`);
+    return v.trim();
+  };
+  const slice = guardValue("--slice");
+  const runsIn = guardValue("--runs-in") ?? "cloud";
+  if (runsIn !== "cloud" && runsIn !== "local") throw new Error(`--runs-in must be cloud or local, got "${runsIn}"`);
+  const acceptHeld = guardValue("--accept-held")?.split(",").map((s) => s.trim()).filter(Boolean);
+  if (argv.includes("--accept-held") && !acceptHeld?.length) throw new Error("--accept-held needs at least one story id");
+  if (acceptHeld && !slice) throw new Error("--accept-held only applies to a run with --slice");
+  const extraFollowup = guardValue("--extra-followup")?.split(",").map((s) => s.trim()).filter(Boolean);
+  if (argv.includes("--extra-followup") && !extraFollowup?.length) throw new Error("--extra-followup needs at least one story id");
   const batch = get("--batch");
-  const stories = get("--stories")?.split(",").map((s) => s.trim()).filter(Boolean);
+  const stories = get("--stories")?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+  if (argv.includes("--stories") && !stories.length) throw new Error("--stories needs at least one story id");
   const cwd = get("--cwd");
-  if (!batch || !stories?.length || !cwd) {
+  if (!batch || (!stories.length && !slice) || !cwd) {
     throw new Error(
-      "Required: --batch <name> --stories a,b --cwd <repo-root> [--mailbox <dir>] [--config <preset>, default " + DEFAULT_CONFIG + "] [--decisions <file>] " +
+      "Required: --batch <name> (--stories a,b | --slice <id>, which takes the whole slice) --cwd <repo-root> [--accept-held a,b, after a HOLD] [--extra-followup a,b, one more follow-up round the owner approved after the second review] [--no-slice-review] [--mailbox <dir>] [--config <preset>, default " + DEFAULT_CONFIG + "] [--decisions <file>] " +
         '[--implementation-artifacts <dir>] [--test-command "<cmd>"] [--check-timeout-ms N] [--resume] [--push] [--merge] [--no-setup]',
     );
   }
@@ -78,6 +116,10 @@ export function parseArgs(argv: string[]) {
   return {
     batch,
     stories,
+    slice,
+    runsIn: runsIn as "cloud" | "local",
+    acceptHeld,
+    extraFollowup,
     cwd: root,
     mailbox: path.resolve(get("--mailbox") ?? path.join(SRC_DIR, "..", "..", "mailbox")),
     config: get("--config") ?? DEFAULT_CONFIG,
@@ -89,6 +131,7 @@ export function parseArgs(argv: string[]) {
     testCommand: get("--test-command") ?? (baselineFile(get("--baseline"), root) ? "pnpm test -- --continue" : "pnpm test"),
     checkTimeoutMs: Number(get("--check-timeout-ms") ?? 60 * 60 * 1000),
     resume: argv.includes("--resume"),
+    noSliceReview: argv.includes("--no-slice-review"),
     push: argv.includes("--push"),
     merge: argv.includes("--merge"),
     setup: argv.includes("--no-setup") ? undefined : "scripts/cloud-db-setup.sh",
@@ -104,7 +147,7 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
 /** A line that says when a usage limit lifts, from a child's closing text. */
 export function findUsageLimit(log: string): string | undefined {
   const tail = log.split("[run-ritual] final result:").pop() ?? log;
-  return tail.split(/\r?\n/).find((l) => /(usage|rate) limit|limit (reached|hit)|resets? (at|in|on)/i.test(l))?.trim().slice(0, 200);
+  return tail.split(/\r?\n/).find((l) => /(usage|rate) limit|limit (reached|hit)|hit your .*limit|\d+-hour limit|weekly limit|resets? (at|in|on|\d)/i.test(l))?.trim().slice(0, 200);
 }
 
 /** Paths from `git status --porcelain -z`; a rename or copy lists its old path as a second entry, skipped here. */
@@ -133,6 +176,8 @@ export function childCommand(spec: ChildSpec, a: Pick<Args, "mailbox" | "cwd" | 
     ...(a.config ? ["--config", a.config] : []),
     ...(spec.decisions ? ["--decisions", spec.decisions] : []),
     ...(viaAct ? ["--checks", "test", "--test-command", a.testCommand, "--check-timeout-ms", String(a.checkTimeoutMs), ...(a.baseline ? ["--baseline", a.baseline] : [])] : []),
+    // The end-of-slice children and the follow-up round are not the default "<story>/<skill>": two reviews share one skill, and so do dev and its follow-up.
+    ...(spec.step === "slice-review" || spec.step === "slice-fix" || spec.step === "followup" || spec.step === "review2" || spec.step === "followup2" || spec.step === "review3" ? ["--label", spec.label] : []),
     ...(spec.resume ? ["--resume-label", spec.label] : []),
     ...(spec.prompt ? ["--prompt", spec.prompt] : []),
   ];
@@ -162,7 +207,8 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
       const head = (await readFile(path.join(a.artifacts, file), "utf-8")).split(/\r?\n/).find((l) => l.startsWith("# "));
       title = head?.replace(/^#\s*Story\s+[\w.]+[:.\s-]*/i, "").trim() || undefined;
     }
-    return { status: entry?.status, storyFile: file, title };
+    const open = file ? countOpenReviewItems(await readFile(path.join(a.artifacts, file), "utf-8")) : undefined;
+    return { status: entry?.status, storyFile: file, title, openPatches: open?.patches, openDecisions: open?.decisions };
   };
 
   /** Starts a detached child under `label`; it keeps running whatever happens to this process. */
@@ -223,9 +269,17 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
       const pid = Number.parseInt(await readFile(lp.pid, "utf-8").catch(() => ""), 10);
       return Number.isFinite(pid) && isOurProcess(pid, lp.pid);
     };
-    const finishedLog = async () => {
+    /** The log of a child that printed its exit line, with that code. */
+    const exitedLog = async () => {
       const text = await readFile(lp.log, "utf-8").catch(() => "");
-      return EXIT_MARKER.test(text.trimEnd().split(/\r?\n/).pop() ?? "") ? text : undefined;
+      const m = EXIT_MARKER.exec(text.trimEnd().split(/\r?\n/).pop() ?? "");
+      return m ? { text, code: Number(m[1]) } : undefined;
+    };
+    /** Only a child that ended well is taken as it is: after a failure, a resume is a request to try again (seen 2026-12-06:
+     *  a resume after a usage limit re-read the failed log and stopped again, however long the owner waited). */
+    const finishedLog = async () => {
+      const e = await exitedLog();
+      return e && e.code === 0 ? e.text : undefined;
     };
 
     // --resume after a worker restart: attach to a live child, or take a finished one's result.
@@ -233,7 +287,7 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
     if (!(attach && (await alive())) && !(attach && (await finishedLog()))) {
       // A restart kills the pipeline and its child together, so nobody saw the child die: a resume over a log with no exit line
       // is the first and only chance to take the dead run's tokens from its transcript (it printed no `result`).
-      if (spec.resume && existsSync(lp.log) && !(await finishedLog()) && (await recordKilledRun(a.mailbox, spec.label))) {
+      if (spec.resume && existsSync(lp.log) && !(await exitedLog()) && (await recordKilledRun(a.mailbox, spec.label))) {
         out(`${spec.label}: the killed run's tokens were recorded from its transcript`);
       }
       // A new process starts: whatever the earlier one left in pending/ is stale, and would be shown again as a QUESTION.
@@ -297,9 +351,9 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
           await hooks.onAnswered(JSON.parse(await readFile(p, "utf-8")), JSON.parse(await readFile(an, "utf-8")));
         }
       }
-      const done = await finishedLog();
-      if (done) {
-        const code = Number(/\[exit code (-?\d+)\]\s*$/.exec(done)![1]);
+      const exited = await exitedLog(); // any exit line ends the wait; only the attach above skips a failed one
+      if (exited) {
+        const { text: done, code } = exited;
         // answers resolved in the last poll interval
         for (const id of seen) {
           const p = path.join(dirs.resolved, `${id}.pending.json`);
@@ -439,6 +493,29 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
           makeExtract: (story, label) => writeExtract({ source: a.decisions!, mailbox: a.mailbox, label, storyId: story, sourceName: path.relative(a.cwd, a.decisions!).split(path.sep).join("/") }),
         }
       : undefined,
+    sliceFiles: {
+      readText: (p) => readFile(path.join(a.cwd, p), "utf-8").then((t) => t, () => undefined),
+      update: async (p, fn) => {
+        const file = path.join(a.cwd, p);
+        const before = await readFile(file, "utf-8").then((t) => t, () => "");
+        const after = fn(before);
+        if (after !== before) {
+          await mkdir(path.dirname(file), { recursive: true });
+          await writeFile(file, after, "utf-8");
+        }
+      },
+      remove: (p) => rm(path.join(a.cwd, p), { force: true }),
+      changedBetween: async (from, to) => {
+        const parts = (await git(a.cwd, "diff", "--name-status", "-z", "--no-renames", from, to)).split("\0").filter(Boolean);
+        const out: { path: string; status: string }[] = [];
+        for (let i = 0; i + 1 < parts.length; i += 2) out.push({ status: parts[i], path: parts[i + 1] });
+        return out;
+      },
+    },
+    sprintRows: async () => {
+      const { devStatus } = await loadSprintStatus(a.artifacts);
+      return Object.fromEntries(Object.entries(devStatus).filter(([k]) => /^\d+-i?\d+[a-z]*\d*-/.test(k)).map(([k, v]) => [dashKeyToDotted(k), v]));
+    },
     loadState: async () => readFile(stateFile, "utf-8").then((t) => JSON.parse(t) as PipelineState, () => undefined),
     saveState: async (s) => {
       await mkdir(path.dirname(stateFile), { recursive: true });
@@ -452,10 +529,22 @@ async function main() {
   const branch = (await git(a.cwd, "rev-parse", "--abbrev-ref", "HEAD")).trim();
   if (/^(master|main)$/.test(branch)) throw new Error(`refusing to run on ${branch}: the pipeline commits after every step; use a claude/<batch> branch`);
   await ensureMailboxDirs(a.mailbox);
-  console.log(`[run-pipeline] batch=${a.batch} branch=${branch} stories=${a.stories.join(",")} resume=${a.resume} push=${a.push}`);
+  // The slice guard (root-consultant-spec.md, section 2): resolved before any child starts; the engine holds the rest.
+  let stories = a.stories;
+  let slice: SliceGuard | undefined;
+  if (a.slice) {
+    const res = await resolveFromRepo({ slice: a.slice, runsIn: a.runsIn, stories: a.stories.length ? a.stories : undefined, cwd: a.cwd });
+    if (!res.ok) throw new Error(`REFUSED: ${res.refusals.join("; ")}`);
+    slice = { id: res.slice.id, hash: res.hash, stories: res.stories, artifactsDir: path.relative(a.cwd, a.artifacts).split(path.sep).join("/") };
+    if (!stories.length) stories = res.stories;
+    if (!stories.length) throw new Error(`REFUSED: slice ${res.slice.id} has no story steps for the pipeline`);
+    const skills = res.slice.steps.flatMap((st) => ("skill" in st ? [`${st.skill} (epic ${st.epic})`] : []));
+    if (skills.length) console.log(`NOTE: slice ${res.slice.id} also has steps this pipeline does not run: ${skills.join(", ")}`);
+  }
+  console.log(`[run-pipeline] batch=${a.batch} branch=${branch} stories=${stories.join(",")}${slice ? ` slice=${slice.id} hash=${slice.hash.slice(0, 12)}` : ""} resume=${a.resume} push=${a.push}`);
   const deps = makeDeps(a);
   for (const w of permissionModeWarnings((s) => getSkillConfig(s))) console.log(w);
-  const outcome = await runPipeline({ batch: a.batch, stories: a.stories, resume: a.resume, push: a.push || a.merge }, deps);
+  const outcome = await runPipeline({ batch: a.batch, stories, resume: a.resume, push: a.push || a.merge, slice, acceptHeld: a.acceptHeld, extraFollowup: a.extraFollowup, noSliceReview: a.noSliceReview }, deps);
   process.exitCode = outcome.ok ? 0 : 1;
   if (!outcome.ok || !a.merge) return;
 
@@ -463,7 +552,7 @@ async function main() {
   const repo = repoFromRemote(await git(a.cwd, "remote", "get-url", "origin"));
   if (!repo) throw new Error("--merge: origin is not a github.com remote");
   await git(a.cwd, "push", "-u", "origin", branch);
-  const titles = await Promise.all(a.stories.map(async (id) => ({ id, title: (await deps.readStory(id)).title })));
+  const titles = await Promise.all(stories.map(async (id) => ({ id, title: (await deps.readStory(id)).title })));
   const result = await mergeStep(
     {
       repo, branch, base: "master", batch: a.batch, stories: titles, finished: outcome.finished,
