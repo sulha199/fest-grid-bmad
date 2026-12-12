@@ -6555,7 +6555,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Carried from the old Story 11.4 (Require a stage per schedule row and keep the main flag derived in code):**
 
-*   **Given** an extraction, **then** it writes `stage` and `stage_source = model`; a code guard fills a missing stage; the main flag is never taken from the model; manual correction and merge write their own source.
+*   **Given** an extraction, **then** it writes `stage` and `stage_source = model`; a code guard fills a missing stage; the main flag stays as today until Story 11.13 makes `computeDisplayFlags` its only source (resliced 2026-12-12); manual correction and merge write their own source.
 *   **And** (owner decision 2026-11-30, from Story 11.3) the merge copy of a schedule (`merge-events.ts`), `mergeSchedules` (`set-event-primary-post.ts`) and the correction path carry `stage` and `stage_source` over, never overwriting a moderator-set stage, with a merge test. Story 11.3 adds the columns with defaults and writes no stage; 11.13 only recomputes `is_display` and `is_main_schedule` afterwards.
 *   **And** ~~the prompt change passes the replay gate (Story 11.2)~~ (resliced 2026-12-12: the first release is gated by the POC gates and guarded by the fingerprint ratchet); grouping rule (4) of AD-30 Rule 5 is unchanged.
 *   **And** master note (PR #268, merged 2026-11-26): `buildEventInsertValues` and `mapExtractionPayloadToProposedCorrection` pass extracted times through `normalizeExtractedTime` (unparseable times stored as null and logged by `warnDroppedScheduleTimes`); adding `stage` there keeps that normalization and its tests.
