@@ -239,6 +239,8 @@ Proposed `epic-11-12-execution-slices.md` table:
 | L7 Shadow decision | local | 11.24 | C4a plus the sample |
 | E13 | cloud/local | 13.1 to 13.5 | L4, duplicate sweep, readiness check |
 
+**Slice manifest (added after approval, 2026-12-12, after PR #319 merged):** `epic-11-12-execution-slices.md` now also holds a machine-read manifest (`# slice-manifest`, read by `mailbox-runner/src/resolve-slice.ts`). It is rewritten to the table above. The done slices C1, C2, C5 and C8 stay in the table and the manifest, marked done, because the tooling tests resolve them. Story 12.5a is added to C6a by PR #313, which owns its sprint-status key; the manifest test requires a key for every listed story. **Tooling-only change:** this PR also edits `_bmad-output/specs/ritual-session-orchestrator/mailbox-runner/src/resolve-slice.test.ts`: the slice-id and needs regexes accept ids such as C6a, C3b, C4a and E13, and the prose-cell exception moves from L5 to E13. It changes no `apps/` or `packages/` code.
+
 ### Part E: Architecture decisions (spine edits after approval)
 
 - **AD-58 (amend).** Header: built parts named (11.3 columns, 11.5 title rule), rest planned for 11.4, 11.11, 11.13. Rule 2 gains the registration-date rule: a code title rule labels tenant, vendor or sponsor registration rows (word list here); such rows are never flagged; with `registrationAudience` `VENDOR` or `SPONSOR` no registration row is flagged; `MIXED` never acts; computed, not stored. A vendor-only event has no flagged row and therefore no place in any display-column reader. Story references: 11.13 instead of 11.12/11.13/11.z; 11.11 for the healing step.

@@ -174,7 +174,7 @@ answers, or escalates to the owner through the parent. The parent stays small an
 - It may answer only when it can cite the source that settles the point (file and heading). No citation
   means escalate. Answer and citation are written to the decisions file as `delegate`.
 - It never edits files.
-- One apply round per review. Items still open afterwards stop the pipeline.
+- One apply round per review. Items still open afterwards stop the pipeline. (For patch items this is superseded by `root-consultant-spec.md`, section 11: the review leaves patches as action items and a `followup` step fixes them, one round.)
 - Estimate (not measured): 1M to 2M tokens per call, at most two or three calls per story.
 
 Why not let the parent read code: every file it reads is re-read on all its later requests, which

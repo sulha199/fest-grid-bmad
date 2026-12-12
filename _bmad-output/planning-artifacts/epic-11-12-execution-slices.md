@@ -11,31 +11,164 @@ Backlog `CC-261124-vjh`. Written 2026-11-29. Stories and dependencies: `epics.md
 
 Each slice is one batch and one pull request. A slice starts only when the slices it names are merged into `master`. Every merge to `master` deploys production, so the owner approves each merge.
 
-**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part D). Done before the reslice: C1 (11.9, 11.19, 0.55), C2 (11.1, 11.3, 11.5, 11.22), C5 (12.1, 12.1a, 12.3, 12.4). The old slices L1 to L5 and C3 to C7 are replaced by the table below.
+**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part D). Done before the reslice: C1 (11.9, 11.19, 0.55), C2 (11.1, 11.3, 11.5, 11.22), C5 (12.1, 12.1a, 12.3, 12.4), and C8 (0.57, PR #318). They stay in the table and the manifest, marked done, as history and as the slices the tooling tests resolve. The old slices L1 to L5 and C3 to C7 are replaced by the rows below them. Story 12.5a (Register call to action, split from 12.5 by PR #313) belongs to C6a after 12.1b; its sprint-status key arrives with PR #313, which also adds it to the C6a row and the manifest (the manifest test needs a sprint-status key for every story it lists).
 
 | Slice | Where | Stories, in order | Needs |
 |---|---|---|---|
-| C6a Action bar | cloud | 12.5 (finish, draft PR #313), then 12.5a (12.5b done in PR #313) | 12.5a needs L6 (12.1b) |
+| C1 Stop new wrong pins (done) | cloud | 11.9, 11.19, 0.55 | nothing |
+| C2 Foundations (done) | cloud | 11.1, 11.3, 11.5, 11.22 | nothing (11.3 ships a production migration) |
+| C5 Registration data and links (done) | cloud | Epic 12 readiness check, then 12.1, 12.3, 12.4 | nothing (independent of Epic 11) |
+| C8 Trusted client IP and per-IP limit (done, PR #318) | cloud | 0.57 | nothing (Story 12.10 uses it) |
+| C6a Action bar | cloud | 12.5 (finish, draft PR #313; PR #313 adds its follow-up Register story to this slice when it merges) | nothing |
 | L6 Registration backfill | local | 12.1b | nothing |
-| L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with C3) |
-| C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with L3) |
+| L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with the derivations slice) |
+| C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with the extraction slice) |
 | C3b Detail body | cloud | 11.25 | C6a, C3 |
 | C4a Tier merge shadow | cloud | 11.23 | L3 |
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 |
-| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (11.14), L3 (11.10) |
+| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) |
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply |
-| C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a; 12.6 needs 12.5a and L3; 0.57 is done (PR #318), so 12.10 is not blocked by it |
+| C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a and L3; the sheet also waits for the Register story of PR #313 |
 | L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate |
 | L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions |
-| E13 Event Groups | cloud and local | 13.1 to 13.5 (`epics.md` Epic 13) | L4, duplicate sweep, AD-63, readiness check |
+| E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check |
 
 Notes:
-- C1, C2 and C5 do not depend on each other. Run them one at a time anyway: they share `sprint-status.yaml` and `epics.md`.
+- Slices that need nothing (C6a, L6, L3, C3, L1, L2) can start at once; run cloud slices one at a time anyway: they share `sprint-status.yaml` and `epics.md`.
 - **Process tiers** (owner P1): every story carries Full, Light or Small in `epics.md`; Light or Small escalates to Full on a database write, a GraphQL schema change or auth.
 - **11.14 precondition:** the grid card prototype is updated to the current colour tokens and approved by the owner before `bmad-create-story 11.14`.
 - Stories that add a sweep step or a library (11.13, 11.11, 12.8, 12.2) update `docs/infrastructure/` in the same change.
 - 12.4 derives link ids with a keyed hash. Its secret is a CDK-created placeholder like the existing seven (owner decision, 2026-12-02): no local step and nobody creates it by hand first.
 - 11.5 and 11.7 port POC rules. The hand-labelled sets are not in the repository, so cloud tests use made-up fixtures. A re-check on the real labels is a local step in L2.
+
+## Slice manifest (read by a program)
+
+The table above is for people. This block is what `mailbox-runner/src/resolve-slice.ts` reads before a root session starts a slice: it
+refuses a slice that does not exist, one that runs in the other place, a story outside the slice, and a slice whose `needs` are not
+`done` on `origin/master`. Quote every story id (`"11.10"`, not `11.10`: yaml reads the second as 11.1). A test fails when this block and
+the table disagree, so change both in the same edit.
+
+```yaml
+# slice-manifest
+slices:
+  C1:
+    where: cloud
+    needs: []
+    note: done
+    steps:
+      - { story: "11.9" }
+      - { story: "11.19" }
+      - { story: "0.55" }
+  C2:
+    where: cloud
+    needs: []
+    note: done
+    steps:
+      - { story: "11.1" }
+      - { story: "11.3" }
+      - { story: "11.5" }
+      - { story: "11.22" }
+  C5:
+    where: cloud
+    needs: []
+    note: done; Story 12.4 ran as three batches and pull requests (parts A, B and C)
+    steps:
+      - { skill: bmad-epic-readiness-check, epic: 12 }
+      - { story: "12.1" }
+      - { story: "12.3" }
+      - { story: "12.4", parts: [A, B, C] }
+  C8:
+    where: cloud
+    needs: []
+    note: done (PR #318); added 2026-12-05 by the owner as the first run of the root pipeline; 0.57 is a prerequisite of 12.10
+    steps:
+      - { story: "0.57" }
+  C6a:
+    where: cloud
+    needs: []
+    note: PR #313 (draft) holds 12.5 and the done 12.5b; when it merges it adds 12.5a here after 12.5, with needs [L6]
+    steps:
+      - { story: "12.5" }
+  L6:
+    where: local
+    needs: []
+    steps:
+      - { story: "12.1b" }
+  L3:
+    where: local
+    needs: []
+    note: ports the frozen prompts gated by the POC (findings 12.17 and 12.24) with the fingerprint ratchet; runs in parallel with C3
+    steps:
+      - { story: "11.4" }
+  C3:
+    where: cloud
+    needs: []
+    note: two pull requests (API, then web after deploy-infrastructure is green)
+    steps:
+      - { story: "11.13" }
+  C3b:
+    where: cloud
+    needs: [C6a, C3]
+    steps:
+      - { story: "11.25" }
+  C4a:
+    where: cloud
+    needs: [L3]
+    note: the tier-merge switch ships off
+    steps:
+      - { story: "11.23" }
+  L4:
+    where: local
+    needs: [L3, C3]
+    steps:
+      - { story: "11.11" }
+      - { story: "11.15" }
+  C4:
+    where: cloud
+    needs: [C3, L3]
+    note: the grid card prototype is updated and approved by the owner before bmad-create-story 11.14
+    steps:
+      - { story: "11.14" }
+      - { story: "11.10" }
+  L1:
+    where: local
+    needs: []
+    note: each apply needs the owner's go-ahead and the writer role
+    steps:
+      - { story: "11.16" }
+  C6:
+    where: cloud
+    needs: [C6a, L3]
+    note: 12.6 also waits for 12.5a (PR #313); 0.57 is done
+    steps:
+      - { story: "12.4a" }
+      - { story: "12.6" }
+      - { story: "12.8" }
+      - { story: "12.10" }
+  L2:
+    where: local
+    needs: []
+    note: built before any new prompt or schema change; the memory gate of 12.2 is checked by the owner
+    steps:
+      - { story: "11.2" }
+      - { story: "12.2" }
+  L7:
+    where: local
+    needs: [C4a]
+    note: the sample of 10 would-merge decisions, labelled before the log is read, is checked by the owner
+    steps:
+      - { story: "11.24" }
+  E13:
+    where: cloud
+    needs: [L4]
+    note: the table cell is prose; needs lists the slices that cover it, and the duplicate sweep, AD-63 and the Epic 13 readiness check are checked by the owner; 13.3 and the 13.1 pre-step run locally
+    steps:
+      - { story: "13.1" }
+      - { story: "13.2" }
+      - { story: "13.3" }
+      - { story: "13.4" }
+      - { story: "13.5" }
+```
 
 ## Running a cloud slice
 
