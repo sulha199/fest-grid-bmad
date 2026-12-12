@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runJobEngineSweep, type JobEngineSweepSteps } from './run-job-engine-sweep.js';
+import { defaultSteps, retainManualExtractionAndPruneIpBudgets, runJobEngineSweep, type JobEngineSweepSteps } from './run-job-engine-sweep.js';
 
 // Story 10.1a Task 4 + Story 10.3 Task 6 -- the 5-minute sweep runs every step in order, each in its own try/catch.
 
@@ -40,4 +40,25 @@ test('any one step failing does not skip the others and the sweep does not throw
     await runJobEngineSweep(steps(calls, [failing]));
     assert.deepEqual(calls, ORDER, `${failing} failing`);
   }
+});
+
+// Story 0.57 (AC 3): the retention step also prunes IP budget rows; one failing never skips the other.
+test('the retention step runs the manual-extraction retention and the IP prune', async () => {
+  const calls: string[] = [];
+  await retainManualExtractionAndPruneIpBudgets({ retain: async () => { calls.push('retain'); }, pruneIp: async () => { calls.push('pruneIp'); } });
+  assert.deepEqual(calls, ['retain', 'pruneIp']);
+});
+
+test('a failing retention still prunes, and its failure still reaches the sweep', async () => {
+  const calls: string[] = [];
+  await assert.rejects(
+    retainManualExtractionAndPruneIpBudgets({ retain: async () => { calls.push('retain'); throw new Error('blip'); }, pruneIp: async () => { calls.push('pruneIp'); } }),
+    /blip/
+  );
+  assert.deepEqual(calls, ['retain', 'pruneIp']);
+});
+
+test('the default retention step of the sweep is the combined retention and IP prune function', () => {
+  // Pins the wiring (AC 3): replacing it with the manual-extraction retention alone fails here. The prune itself runs against Postgres in `ip-budget.test.ts`.
+  assert.equal(defaultSteps.retention, retainManualExtractionAndPruneIpBudgets);
 });

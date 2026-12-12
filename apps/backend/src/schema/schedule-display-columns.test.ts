@@ -33,7 +33,7 @@ const schema = createSchema({
   resolvers: resolvers as any,
 });
 
-const yoga = createYoga({ schema, context: () => ({ user: null }) as any });
+const yoga = createYoga({ schema, context: () => ({ user: null, clientIp: { address: null, source: 'none' } }) as any });
 
 async function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const response = await yoga.fetch('http://yoga/graphql', {

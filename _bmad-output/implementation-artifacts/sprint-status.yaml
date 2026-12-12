@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-06T08:36:11Z
+last_updated: 2026-12-11T01:38:29Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -376,7 +376,7 @@ development_status:
   # Epic 12 stories do not wait for it (the report gives the split per story).
   0-56-check-in-ci-that-the-web-graphql-documents-work-against-the-deployed-api: done
   # Added 2026-12-01 by bmad-epic-readiness-check for Epic 12 (Gate 3, G3-2): prerequisite of 12.10.
-  0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit: backlog
+  0-57-pass-a-trusted-client-ip-to-the-api-and-add-a-per-ip-rate-limit: done
   epic-0-retrospective: optional
   # added 2026-09-08 via bmad-form-epics (epic-formation-gate.md) formation pass:
   # six improvement epics clustered from open backlog.yaml rows sharing a mechanism.
@@ -2576,26 +2576,34 @@ development_status:
   # 11.17 is reserved (backlog IDEA-261124-8jo). See epics.md "Epics 11 and 12".
   epic-11: in-progress
   11-1-add-a-prompt-seam-to-the-extraction-request-builder: done
+  # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.2 is off the critical path; built before the next prompt change or 12.2.
   11-2-build-the-replay-release-gate-with-a-fresh-caption-set-per-release: backlog
   11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns: done
-  11-4-require-a-stage-per-schedule-row-and-keep-the-main-flag-derived-in-code: backlog
+  # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.4 absorbs 11.6 and 11.8.
+  11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet: backlog
   11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package: done
-  11-6-extract-prizes-promos-inclusions-free-flag-and-speaker-performers: backlog
-  11-7-port-the-highlight-composer-and-store-the-card-highlight-on-every-write-path: backlog
-  11-8-merge-location-keywords-tiers-and-core-event-name-into-one-post-extraction-call: backlog
+  # 11.6 merged into 11.4 (2026-12-12).
+  # 11.7 merged into 11.13 (2026-12-12).
+  # 11.8 merged into 11.4 (2026-12-12).
   11-9-skip-geocoding-for-online-only-locations: done
   11-10-match-new-race-pack-posts-into-the-main-event-through-the-dedup-scoring: backlog
-  11-11-backfill-active-events-from-stored-data-layer-1: backlog
-  11-12-recompute-display-flags-of-active-events-in-the-scheduled-sweep-and-report-drift: backlog
-  11-13-compute-display-flags-on-every-write-path-and-point-the-field-map-at-the-display-columns: backlog
-  11-14-redesign-the-grid-card-and-show-the-highlight-list-and-dummy-date-labels: backlog
+  11-11-backfill-active-events-from-stored-data-with-the-healing-sweep: backlog
+  # 11.12 merged into 11.11 (2026-12-12).
+  # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.13 absorbs 11.7 and 11.18z.
+  11-13-derive-display-flags-and-the-highlight-on-every-write-path-expose-them-and-ratchet-them: backlog
+  11-14-redesign-the-grid-card-card-part-only: backlog
   11-15-backfill-active-events-by-re-reading-captions-in-a-local-session-layer-2: backlog
-  11-16-clear-the-wrong-pins-of-active-online-only-schedules: backlog
-  11-18z-ratchet-highlight-main-flag-and-display-flag-come-only-from-their-domain-functions: backlog
+  # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.16 absorbs 11.20 and 11.21.
+  11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins: backlog
+  # 11.18z merged into 11.13 (2026-12-12).
   11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it: done
-  11-20-investigate-wrong-city-geocoding-matches-and-add-a-city-check-if-the-cause-supports-it: backlog
-  11-21-re-geocode-active-schedules-never-attempted-by-the-current-path: backlog
+  # 11.20 merged into 11.16 (2026-12-12).
+  # 11.21 merged into 11.16 (2026-12-12).
   11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date: done
+  # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): new stories.
+  11-23-tier-merge-in-shadow-mode: backlog
+  11-24-shadow-run-label-a-sample-before-reading-the-log-decide-the-tier-merge-switch: backlog
+  11-25-show-the-event-detail-page-body-description-highlight-list-dummy-date-sentence-and-stage-labels: backlog
   epic-11-retrospective: optional
   epic-12: in-progress
   12-1-store-registration-links-in-their-own-table: done
@@ -2610,16 +2618,22 @@ development_status:
   12-4a-add-a-moderator-page-for-the-destination-blocklist-and-kill-switch: backlog
   # Added 2026-12-04 (owner, Pre-Coding Gate of 12.5): the app-shell bottom-bar slot that 12.5 needs. 12.5 waits for it.
   12-5b-add-a-bottom-bar-slot-to-the-app-shell-that-replaces-the-tab-bar-on-a-page: done
-  12-5-show-the-event-action-bar-on-phones-and-the-side-card-on-desktop: ready-for-dev
+  12-5-show-the-event-action-bar-on-phones-and-the-side-card-on-desktop: in-progress
   # Added 2026-12-04 (owner, Gate 2 of 12.5): the registration read and the Register button. Waits for 12.1b.
   12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar: backlog
-  12-6-open-a-sheet-when-an-event-has-several-registration-options: backlog
-  12-7-show-the-events-price-tiers-and-the-from-price-beside-the-registration-buttons: backlog
-  12-8-detect-registration-phones-deterministically-and-scrub-free-text: backlog
-  12-9-delete-registration-phones-after-the-event-ends-retention-sweep: backlog
-  12-10-add-whatsapp-and-phone-actions-with-a-message-preview-revealed-on-action: backlog
-  12-11z-ratchet-the-event-detail-renders-organizer-or-scraped-destinations-only-as-go-links: backlog
+  # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 12.6 absorbs 12.7, 12.8 absorbs 12.9, 12.10 absorbs 12.11z.
+  12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons: backlog
+  12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event: backlog
+  12-10-add-whatsapp-and-phone-actions-with-a-message-preview-revealed-on-action-and-the-go-ratchet: backlog
   epic-12-retrospective: optional
+  # Added 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md, Part C): Event Groups.
+  epic-13: backlog
+  13-1-add-event-groups-with-detectors-behind-switches-and-moderator-review-actions: backlog
+  13-2-hide-logistics-activities-behind-their-main-event-in-discovery-behind-a-switch-and-a-blind-check: backlog
+  13-3-split-existing-multi-place-events-and-backfill-groups: backlog
+  13-4-show-a-series-once-in-discovery-the-n-locations-card-the-group-page-and-the-part-of-label: backlog
+  13-5-send-one-notification-per-group-and-source-post: backlog
+  epic-13-retrospective: optional
 
 action_items:
   - id: correct-course-2026-09-02-1

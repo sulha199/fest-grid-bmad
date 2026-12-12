@@ -20,7 +20,8 @@ export interface Baseline {
   command?: string;
   /** Tasks that failed in the recorded run, and the failures they listed. */
   failedTasks: number;
-  failures: Array<{ package: string; description: string }>;
+  /** `note`: why a failure that was not recorded from a clean run was added by hand (who found it, and why no story caused it). */
+  failures: Array<{ package: string; description: string; note?: string }>;
 }
 
 const key = (f: { package: string; description: string }) => `${f.package}\u0000${f.description}`;
