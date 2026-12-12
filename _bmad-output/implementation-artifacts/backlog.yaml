@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-09"
+last_updated: "2026-12-12"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -3619,3 +3619,35 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: slice review 2 of C8 (story 0.57), 2026-12-11. 5 findings."}
+
+  CC-261212-ntt:
+    {type: proposal, status: triaged, created: 2026-12-12, parent: CC-261124-vjh,
+     impact: user-visible, effort: l,
+     title: "Reslice Epics 11 and 12 around the frozen extraction prompts and open Epic 13 (Event Groups)",
+     ref: [planning-artifacts/epic-11-12-reslicing-plan-2026-12-06.md, planning-artifacts/sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md],
+     touches: [cross:ai-extraction, cross:prd, cross:architecture, cross:process, web:events, pkg:domain, pkg:database, app:backend],
+     note: "Approved 2026-12-12; PRD, spine (AD-58..AD-62), epics.md, sprint-status and the execution slices applied. 27 open Epic 11/12 stories (with 12.5a from PR #313) become 19; Epic 13 has 5. IDEA-261209-pgh (programme item names) is carried by Story 11.13."}
+
+  IDEA-261212-n9p:
+    {type: idea, status: backlog, created: 2026-12-12, parent: CC-261212-ntt,
+     impact: internal, effort: s,
+     title: "Renumber PR 315 (AI dedup) to Epic 14 and PR 87 to PRD 3.22+, FR147+; drop PR 87's Event Groups parts",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md, planning-artifacts/epic-11-12-pr-alignment-2026-12-10.md],
+     touches: [cross:prd, cross:architecture, cross:process],
+     note: "Part G, approved 2026-12-12; done in separate sessions on the PR branches. PR 315's old-format backlog ids are re-minted; PR 87's IDEA-261019-hnl, -1pm, -wc7 move to master with Epic 13, IDEA-261019-owq becomes skipped (decision A)."}
+
+  IDEA-261212-imp:
+    {type: idea, status: backlog, created: 2026-12-12, parent: CC-261212-ntt,
+     impact: cosmetic, effort: m,
+     title: "One event with unit tiers for promo posts that split one offer per unit (main-prompt change)",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md],
+     touches: [cross:ai-extraction, app:backend],
+     note: "Accepted gap (PRD 3.7, owner 2026-12-12): the tier merge does not cover promo units without a closed-class token; about 4 posts in 6,700. Out of scope for Epics 11 to 13; a main-prompt change needs the replay gate (FR141) and Story 11.2."}
+
+  IDEA-261212-9e7:
+    {type: idea, status: backlog, created: 2026-12-12, parent: CC-261212-ntt,
+     impact: cosmetic, effort: s,
+     title: "Two-line description summary with a 'more' link in the event side card",
+     ref: [planning-artifacts/epic-11-12-reslicing-plan-2026-12-06.md],
+     touches: [web:events],
+     note: "Owner answer Q4 (2026-12-12): the description stays in the page body (Story 11.25); a short summary in the side card may come later, not now."}

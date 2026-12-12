@@ -249,7 +249,7 @@ describe("the real registry", () => {
     const m = parseManifest(text);
     const rows = text
       .split(/\r?\n/)
-      .map((l) => /^\|\s*([CL]\d)\s[^|]*\|\s*(cloud|local)\s*\|([^|]*)\|([^|]*)\|\s*$/.exec(l))
+      .map((l) => /^\|\s*([CLE]\d+[a-z]?)\s[^|]*\|\s*(cloud|local)\s*\|([^|]*)\|([^|]*)\|\s*$/.exec(l))
       .filter((x): x is RegExpExecArray => x !== null);
     assert.ok(rows.length >= 12, `expected the 12 rows of the table, found ${rows.length}`);
 
@@ -258,9 +258,9 @@ describe("the real registry", () => {
       assert.ok(slice, `slice ${id} is in the table but not in the manifest`);
       assert.equal(slice.where, where, `slice ${id}: where`);
       assert.deepEqual(storyIds(slice), storiesCell.match(/\b\d+\.[0-9a-z]+\b/g) ?? [], `slice ${id}: stories and their order`);
-      const tableNeeds = needsCell.match(/\b[CL]\d\b/g) ?? [];
-      if (id === "L5") {
-        // The one slice whose table cell is prose ("all other Epic 12 stories, L2, memory gate"): the manifest lists the slices that cover them.
+      const tableNeeds = needsCell.match(/\b[CLE]\d+[a-z]?\b/g) ?? [];
+      if (id === "E13") {
+        // The one slice whose table cell is prose ("L4, duplicate sweep, AD-63, readiness check"): the manifest lists the slices that cover them.
         for (const need of tableNeeds) assert.ok(slice.needs.includes(need), `slice ${id}: the table needs ${need}`);
       } else {
         assert.deepEqual([...slice.needs].sort(), [...tableNeeds].sort(), `slice ${id}: needs`);
