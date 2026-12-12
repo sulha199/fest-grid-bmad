@@ -42,3 +42,13 @@ here without asking, and asks about everything else.
 - Question: Story 11.13, C6 rules 3 and 5 overlap for an event with NO event-day row and NO competition submission row, but with a registration row plus another non-counting row (for example registration plus announcement, not a competition). Rule 3 says the registration end is the dummy date; rule 5 (your 2026-11-26 option A) says every non-counting row is flagged and the event leaves the list after its last phase. Which wins?
 - Answer: Rule 3 only for competitions (Recommended), with the PRD wording: rule 3 applies to a competition or an open call for participants (PRD FR136 item 3, not a call for tenants/vendors/sponsors, item 7); every other event follows rule 5 (FR136 item 5, test 6). If stored data has no signal identifying an open call for participants, do not invent one: treat it as rule 5 and record open call detection as an open item in decisions/s-C3.md. (delegated)
 - Request: 17cd9821-a5b9-471b-8505-c753ecc67bc3#4
+
+### Relayed answer 2026-12-12 (the owner)
+
+- Question: Pre-Coding Approval Gate: change requested
+- Answer: Change request (two gate items answered by the owner personally in a popup in the supervising session 6810b4, relayed by that session): (1) Labels: tier list = `Pilihan` (confirmed); programme items = `Program`, NOT `Acara` (the card itself is already an acara). The two constants are `Pilihan` and `Program`; the item reads `Program (<n>): <name>, ...`. Update AC 7, the Dev Notes wording item, the tests and the Open items list to the new word. (2) Index accepted: the partial GiST index on schedules is built non-concurrently inside the normal migration and runs on production when PR 1 merges (basis: migration 0106 built schedule_display_date_idx and a trigram GIN index the same way; no migration has used CREATE INDEX CONCURRENTLY; production size of schedules not measured). Keep the local timing in the Dev Agent Record. This accepts the migration note only; merging PR 1 still needs the owners separate approval at merge time. Record both answers in the story file as: chosen by the owner in a popup, relayed by 6810b4. Then present the gate again.
+- Request: gate-11.13-5
+
+### Gate approval 2026-12-12
+
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-12.
