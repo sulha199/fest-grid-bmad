@@ -66,7 +66,7 @@ export default async function EventPage({ params }: PageProps) {
 
   return (
     <HydrationBoundary state={dehydratedState}>
-      <Suspense fallback={<EventDetailLoading />}>
+      <Suspense fallback={<EventDetailLoading claimBottomBar />}>
         <EventDetailWrapper slug={slug} isModal={false} />
       </Suspense>
     </HydrationBoundary>

@@ -1,7 +1,23 @@
 import { GetEventBySlugQuery, GetMySubscriptionsQuery } from '@/generated/graphql';
-import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventDetailViewCoauthor, EventDetailViewSourcePost } from '@festgrid/ui';
+import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventActionPanelLabels, EventDetailViewCoauthor, EventDetailViewSourcePost } from '@festgrid/ui';
 import { useTranslations } from 'next-intl';
 import { buildAccountHref } from '@festgrid/domain/scraper';
+
+export function useEventActionPanelLabels(): EventActionPanelLabels {
+  const t = useTranslations('EventDetailsPage');
+  return {
+    actionRegionLabel: t('actionRegionLabel'),
+    actionBarLoadingLabel: t('actionBarLoadingLabel'),
+    actionFavoriteLabel: t('actionFavoriteLabel'),
+    actionCalendarLabel: t('actionCalendarLabel'),
+    actionShareLabel: t('actionShareLabel'),
+    addToCalendarButtonLabel: t('addToCalendarButtonLabel'),
+    directionsButtonLabel: t('directionsButtonLabel'),
+    directionsTrustLine: t('directionsTrustLine'),
+    linkOpensNewTabLabel: t('linkOpensNewTabLabel'),
+    eventEndedLabel: t('eventEndedLabel'),
+  };
+}
 
 export function useEventDetailViewLabels(): EventDetailViewLabels {
   const t = useTranslations('EventDetailsPage');
@@ -13,8 +29,6 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     ticketPriceLabel: t('ticketPriceLabel'),
     noSchedulesLabel: t('noSchedulesLabel'),
     defaultScheduleTitle: t('defaultScheduleTitle'),
-    favoriteButtonLabel: t('favoriteButtonLabel'),
-    removeFavoriteButtonLabel: t('removeFavoriteButtonLabel'),
     addToCalendarButtonLabel: t('addToCalendarButtonLabel'),
     viewOriginalPostLabel: t('viewOriginalPostLabel'),
     viewSourceLabel: t('viewSourceLabel'),
@@ -188,8 +202,6 @@ export function mapGraphQLEventToDetailViewProps(
     // A whitelist (Story 12.4 part B): only the opaque id, the safe label and the host reach the page, never a destination URL.
     links: event.links?.map((link) => ({ id: link.id, label: link.label ?? null, host: link.host ?? null })) ?? null,
     hasPrivateContact: event.hasPrivateContact,
-    isFavorited: event.isFavorited,
-    favoriteCount: event.favoriteCount,
     isAddedToCalendar: mappedSchedules.some((s) => s.isAddedToCalendar),
     accountName: event.sourceSocialMediaAccountProfile?.displayName ?? null,
     accountUsername: event.sourceSocialMediaAccountProfile?.username ?? null,

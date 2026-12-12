@@ -6945,13 +6945,13 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **As a** visitor,
 **I want** the events that are already live to show their registration options too,
-**So that** the action bar is not empty for every event posted before Story 12.1 was deployed.
+**So that** the Register button of the action bar (Story 12.5a) is not missing for every event posted before Story 12.1 was deployed.
 
 **Acceptance Criteria:**
 
 *   **Given** the active events (Story 0.55's `buildActiveEventCondition` / `selectActiveEventIds`), **then** a data script reads each event's stored `links`, unwraps the double-encoded jsonb string the way `match-event-to-existing.ts` does (`#>> '{}'`, BUG-063), runs Story 12.1's `selectRegistrationOptions` rule from `packages/domain` (no second copy) and inserts the options that do not exist yet. The caption is no longer stored, so the stored link cannot show where it came from: every backfilled option has source `IMAGE` and `low_confidence = true`.
 *   **And** the script is dry run by default and prints counts and ids only (no URL, no caption, no phone); `--apply` needs the writer credential and the reviewed plan fingerprint, writes a rollback file and is insert-only into `registration_options` (it never touches `events.links` or any other table). The Story 0.55 harness is update-only in v1: this story extends it with an insert mode (rollback deletes the inserted ids) or states why it does not, as a decision at its own creation.
-*   **And** it is a local step: it runs from the owner's machine after Story 12.1's `deploy-infrastructure` job is green and before Story 12.5 ships. It is never run in a cloud session, and the dry-run output is recorded in the story.
+*   **And** it is a local step: it runs from the owner's machine after Story 12.1's `deploy-infrastructure` job is green and before Story 12.5a ships (the first story that reads the options; Story 12.5, the bar itself, works without any option and does not wait for this one: owner decision, 2026-12-04, at the Gate 2 of Story 12.5). It is never run in a cloud session, and the dry-run output is recorded in the story.
 
 **Depends on:** Story 12.1 merged and deployed; Story 0.55.
 
@@ -7021,6 +7021,27 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Resliced 2026-12-12:** **Process tier:** Full (auth).
 
+### Story 12.5b: Add a bottom-bar slot to the app shell that replaces the tab bar on a page
+
+**As a** visitor on a phone,
+**I want** the event page to show its action bar where the app's tab bar is,
+**So that** the call to action is in reach without two stacked bars and without links hidden behind a bar.
+
+**Acceptance Criteria:**
+
+*   **Given** a page that fills the slot, **then** below `md` the app's tab bar is not rendered or not exposed at all (never only covered): none of its links or buttons is in the tab order or the accessibility tree while the slot is filled, so no focusable control is obscured by the bar (WCAG 2.4.11 Focus Not Obscured); axe, keyboard and screen-reader cases prove it.
+*   **And** from `md` to `lg` the left rail is unchanged and the slot sits at the bottom edge, aligned with the content (offset by the rail, `ms-16 xl:ms-56`); at `lg` and up the slot is not used by the event page. The slot is on the `z-overlay-sticky` tier (AD-33).
+*   **And** `AppShell` reserves the slot's height in place of the tab bar's, so the last content row is never covered (`EXPERIENCE.md` A-6); a page that does not fill the slot keeps the tab bar and its padding exactly as today on every route and breakpoint (a regression case per breakpoint).
+*   **And** (owner answer P2, 2026-12-05, replacing the earlier criterion "the main navigation stays reachable on a phone while the slot is filled") **no new navigation control is added: while the bar is shown, a phone visitor leaves through the page header's Back control or the modal's Close.** This departs from `EXPERIENCE.md` "Global Navigation" (the five destinations always reachable from the app shell); the departure is recorded in the story's Dev Agent Record for the next `bmad-ux` run, and Story 12.5 makes the event page header's Back control always present.
+*   **And** how a page fills the slot is one typed, SSR-safe mechanism in `packages/ui` and `apps/web` (a portal or a context; the plan decides and applies the project's state rule for ephemeral cross-component UI), released when the page unmounts or the route changes; two pages never fill it at once; the intercepted `@modal` route does not use it (its own sticky footer).
+*   **And** EN + ID names for anything new, tokens only, cases in the axe, keyboard and screen-reader suites and the browser accessibility and responsive scenarios; `AppShell` keeps exactly one `<nav aria-label="Main">` in the DOM and at most one in the accessibility tree (while the slot is filled below `md` the nav is hidden, since the tab bar is not rendered).
+
+**Depends on:** UX; AD-33. Story 12.5 depends on this story.
+
+**Note:** Added 2026-12-04 from the owner's answer at the Pre-Coding Gate of Story 12.5 (the owner chose to follow handoff decision D11 literally: below `lg` the bar replaces the tab bar). A single-story split off 12.5, hence the letter. It has its own plan, Gate 2 and Pre-Coding Gate; the owner's answer is not its approval. Story 12.5 is delayed until this story is done; **the owner decided on 2026-12-05 that it is built in the same batch as Story 12.5 (one batch, one pull request), before it.** No backlog row is created for it (the owner's local session holds the backlog ID scheme).
+
+**Note (2026-12-05, story created, then adjusted by the owner's answers G5b, P1 and P2):** the story file is `12-5b-add-a-bottom-bar-slot-to-the-app-shell-that-replaces-the-tab-bar-on-a-page.md`. **P1:** one story, the slot only (Gate 2 had recommended splitting off a main menu; with P2 nothing is left to split). **P2:** the navigation criterion above is replaced by "back and close only"; no main menu, sheet or new `Nav` key is built. **G5b:** the Pre-Coding Gate of this story is approved as adjusted (technical points as recommended), by the owner personally in popups of the owner's local session (relayed); not the Story 12.5 gate and not a merge approval. The single-nav criterion is read as exactly one `<nav aria-label="Main">` in the DOM and at most one in the accessibility tree.
+
 ### Story 12.5: Show the event action bar on phones and the side card on desktop
 
 **As a** visitor,
@@ -7029,12 +7050,46 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** the event detail, **then** below `lg` a bottom action bar, at `lg` and up a sticky side card, and in the `@modal` route a sticky modal footer (D11), on the `z-overlay-sticky` tier (AD-33); one primary call to action, up to three icons and a kebab, chosen by the handoff's state table (first match wins); the call-to-action label per event type with fallback "Register" (D8); Share in the bar and the header's heart, calendar and share moved to it (D10).
-*   **And** every action links through `/go/` (12.4) and shows its destination host (trust line); an option read from an image shows the low-confidence mark with a link to the original post.
-*   **And** tokens only, lucide icons, EN + ID copy; the flow follows `EXPERIENCE.md` "Planned: Event Registration and Call to Action"; prototypes are translated, not copied.
-*   **And** this story adds **every file it owns that mentions `registrationOptions` or the descriptor type** to `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts` (its `.graphql` document and the action bar, side card and modal footer components), each with a reason and the story, in its own pull request; metadata, share and analytics files and the cached event read stay banned even when listed (owner decision, 2026-12-02). List the files when the story is created.
+*   **Given** the event detail, **then** below `lg` a bottom action bar that replaces the app's tab bar through the app-shell slot of Story 12.5b, at `lg` and up a sticky side card 352 px wide with three short labelled buttons in a row under the primary action ("Favorit", "Kalender", "Bagikan"; EN "Favorite", "Calendar", "Share"; the text is visible and is the accessible name; the favorite has a fixed name with `aria-pressed`; `detail-desktop-tablet-modal.html`), the icon buttons of the bar, the footer and the ended-event row using the same names, and in the `@modal` route a sticky modal footer at every width (D11), the bar and the footer only for an event that has not ended; on the `z-overlay-sticky` tier (AD-33); one primary call to action at most, up to three icons (favorite, add to calendar, share), chosen by the handoff's state table (first match wins, a pure rule in `packages/domain`); Share is new and sits in the bar, and the header's heart and "Add to calendar" menu item move to it (D10); the bar never covers the last content row (its height is reserved, `EXPERIENCE.md` A-6).
+*   **And** (owner decisions, 2026-12-04, at the Gate 2 of this story) **this story holds no registration option**: the rows that need none apply, namely row 2 (Directions, live or starting within 24 hours, with a place) and row 4 (Add to calendar, every other event that has not ended). "Live" and "starting within 24 hours" count only schedule rows that the title rule (`classifyEventStages`, Story 11.5) classifies as stage `event`; this is **temporary until the web can read the stored stage (Story 11.4)**, because every stored row is still `stage = event` and registration or ticket rows would otherwise make an event look live (owner, 2026-12-04, from a read-only production count). Row 1 (Register) is Story 12.5a; row 3 (Join online) is deferred until a classified online link exists. **Deviation from row 5 of the handoff's table (owner, 2026-12-05, replacing the 2026-12-04 slim-bar answer):** for an ended event there is **no action bar** below `lg` (the slot is not filled and the tab bar stays), the page shows the notice "Acara ini telah berakhir." (EN and ID) and a small favorite and share row under the title (as `detail-mobile-page.html` M3 and `bar-states.html` C5, plus the row, which the prototypes do not have); at `lg` and up the side card shows "Telah berakhir" with labelled Favorite and Share and no primary action (D9); in the `@modal` route an ended event has no sticky footer at any width and shows the notice and the row (a local-session inference awaiting the owner's confirmation at the gate). "Follow organizer" (D9's primary) is deferred. The page body redesign, moving the poster into the source-post row and copying prototype colours or markup (A-8) are out of scope.
+*   **And** (owner choice "Back selalu ada", 2026-12-05) the page route's header **always** has a Back control, also with list context, going to Discover as "Back to Events" does today and sitting beside Previous and Next (`detail-mobile-page.html` M1); the `@modal` route keeps its Close. Reason: with the bar replacing the tab bar and no new navigation control (Story 12.5b, answer P2), a phone visitor who came from a list would otherwise have no on-screen way out; while the bar is shown a visitor leaves through the page header's Back or the modal's Close.
+*   **And** (owner UI fixes, 2026-12-06, answer RD; a change request, not a gate approval) the favorite count sits inside the favorite button (on the card after the label, elsewhere a small badge on the icon) and is read as a description, not as part of the name; the phone bar's content is 64 px as in the prototype (it shipped at 72 px), with its skeleton following; the "Opens Google Maps" trust line has at least 10 px of bottom spacing plus `env(safe-area-inset-bottom)` without raising the 44 px target; Back is a round 40 px icon button in a sticky top row (its `aria-label` still names the destination), Previous and Next beside it only with list context. The Calendar button's absence from the card when the primary is Add to Calendar and the icons-only phone bar match the prototype (D7, D8, bar M1) and do not change.
+*   **And** the bar and its loading skeleton are rendered in the slot of Story 12.5b (`BottomBarSlot`), and the page route's Suspense fallback claims it too, so the tab bar does not come back while the event loads or re-suspends; the slot is not claimed for an ended event, the hidden view, the not-found view or an error.
+*   **And** the bar's `ph-no-capture` marking (readiness G1-10), tokens only, lucide icons, EN + ID copy, an accessible name for every icon, and cases in the axe, keyboard and screen-reader suites and the e2e accessibility and responsive scenarios; the flow follows `EXPERIENCE.md` "Planned: Event Registration and Call to Action" and its rules A-1 to A-8; prototypes are translated, not copied.
+*   **And** no `.graphql` document, no registration read, no `ALLOWED_READERS` entry and no `/go/` link are added here (all Story 12.5a); web only, no API change, no migration.
 
-**Depends on:** Stories 12.3, 12.4; UX.
+**Depends on:** Stories 12.3, 12.4, 12.5b (the app-shell slot; done and merged 2026-12-06); UX.
+
+**Note (2026-12-06, answer RD):** the six UI fixes above were chosen by the owner personally in a popup of the owner's local session after it compared 46 screenshots with the prototypes; the story stays `in-progress` and is not marked `done`; the earlier gate approval does not cover them (a new gate is asked). Open at that gate: the plan for the Back header (a sticky row) and the conflict between the 64 px bar and the trust line.
+
+**Note (2026-12-06, gate G12.5):** the owner approved the Pre-Coding Gate of this story with one change ("prototipe penuh": three short labelled buttons on the card and the same names on every surface, the favorite as a fixed-name toggle with `aria-pressed`; chosen by the owner personally in popups of the owner's local session and relayed; not a merge approval). The 352 px card with the poster stacked above the details on the page route only, and no `viewport-fit=cover`, were accepted as recommended.
+
+**Note (2026-12-06):** the Back control and the re-check against the built slot were added after Story 12.5b was done (relayed by the owner's local session; the Back control is the owner's own choice; a change request, not a gate approval). Both gate questions were answered by G12.5 (2026-12-06): the 352 px card with the poster stacked above the details on the page route only was accepted as recommended, and the inference that an ended event in the `@modal` route has no footer and shows the notice plus the favorite and share row was accepted as recommended.
+
+**Note (2026-12-05):** the ended-event behaviour, the 352 px labelled side card and the deferral of "Follow organizer" were chosen by the owner after a comparison with the prototypes (relayed by the owner's local session; a change request, not a gate approval). The 352 px card against the main column near 1024 px is a question at the gate, not a silent change. Story 12.5b is built in the same batch before this story.
+
+**Note (2026-12-04):** split by the owner at the Gate 2 of this story. The earlier text of this story put the registration read, the Register call to action, the `/go/` links with the trust line, the low-confidence mark, the dead-field cleanup and the `ALLOWED_READERS` entries here; they are now Story 12.5a, and the condition "Story 12.1b is done before it ships" moves with them.
+
+### Story 12.5a: Read the registration options and show the Register call to action in the bar
+
+**As a** visitor,
+**I want** the bar to offer the way to register that the organizer posted,
+**So that** I can sign up for an event in one tap and see where the link leads.
+
+**Acceptance Criteria:**
+
+*   **Given** the event detail of Story 12.5, **then** the bar, side card and modal footer read `Query.registrationOptions(eventId)` with a client query after hydration, never in the cached event read and never part of `Query.events` (Story 12.3); while the query is pending the primary slot is a fixed-size skeleton (`role="status"`, `aria-busy`, a localized label); an error is treated as no options and the bar still works; tests cover pending, error and empty.
+*   **And** row 1 of the handoff's table (Register) applies when at least one link option exists and the event has not ended. **Owner deviations (2026-12-04):** Register stays when the registration has closed, because the web cannot know the window yet (the schedule type exposes no stage); the button text comes from a local map per event type with the fallback "Register" (EN and ID), **not** from the extraction as decision D8 reads, and an option's own label is never the button text.
+*   **And** the read's order is not meaningful, so the primary option is chosen by a pure rule in `packages/domain` (an option that is not low-confidence first, then one with a safe label, then the host, then the id as a stable tie-break); with two or more options the others are plain `/go/{id}` link rows, each with its host, in the bar's kebab until Story 12.6 adds the sheet; the kebab is not rendered with fewer than two items.
+*   **And** every registration action is a plain anchor to `/go/{id}` (never an organizer or scraped URL) with the destination host visible next to it (trust line), opening in a new tab; an option read from an image shows the low-confidence mark (text or icon with a name, never colour alone) with a link to the original post.
+*   **And** this story stops selecting the dead `Schedule.ticketUrl` and `registrationUrl` in `apps/web/src/features/events/queries.graphql` (they have no column and no resolver), and adds **every file it owns that mentions `registrationOptions` or the descriptor type** (its `.graphql` document, the query hook and the components that show the options) to `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts`, each with a reason and the story, in its own pull request; metadata, share and analytics files and the cached event read stay banned even when listed (owner decision, 2026-12-02). List the files when the story is created.
+*   **And** EN + ID copy, tokens only, lucide icons, cases in the axe, keyboard and screen-reader suites; `pnpm --filter web run check:graphql-skew` passes with no added exception.
+
+**Depends on:** Stories 12.3, 12.4, 12.5; Story 12.1b (the backfill) must be done before this story ships, because until it runs an existing event has no option and the Register button is missing.
+
+**Deploy order:** web only. The field it reads is already served by the API from Story 12.3, and the `/go/` route from Story 12.4.
+
+**Note:** Added 2026-12-04 from the owner's answers at the Gate 2 of Story 12.5 (letter: a single-story split off 12.5). No backlog row is created for it (the owner's local session holds the backlog ID scheme).
 
 **Resliced 2026-12-12:** in flight (draft PR #313 with 12.5b); finish UI fixes 2, 4, 5 and 6, then the owner decides done. **Process tier:** Full.
 
@@ -7050,7 +7105,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** an event with two or more options, **then** the primary action opens a sheet listing each option with its label and destination host, each a `/go/` link; a multi-event post attaches a phone only when the post yields one event or the option names its event (D4).
 
-**Depends on:** Story 12.5.
+**Depends on:** Story 12.5a (it reads the options and owns the bar's primary action that this sheet opens; changed from Story 12.5 on 2026-12-04).
 
 ### Story 12.7 (merged into Story 12.6): Show the event's price tiers and the "from" price beside the registration buttons
 

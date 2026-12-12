@@ -8,13 +8,16 @@
  * the DOM", not "WCAG compliant".
  */
 import React from 'react';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { AppShell } from '../core/app-shell/AppShell';
+import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { EventCard } from '../features/events/EventCard';
 import { EventCardCompact } from '../features/events/EventCardCompact';
 import { EventListView } from '../features/events/EventListView';
 import { EventDetailView } from '../features/events/EventDetailView';
+import { EventActionPanel, EventActionPanelSkeleton } from '../features/events/EventActionPanel';
+import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { LocationNotSpecifiedLabelProvider } from '../features/events/LocationNotSpecifiedLabel';
 import { SearchBar } from '../features/events/SearchBar';
 import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
@@ -50,7 +53,7 @@ const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', 
 const detailLabels = {
   loadingText: 'Loading event details...', errorText: 'Failed to load event.', locationLabel: 'Location', performersLabel: 'Performers',
   ticketPriceLabel: 'Ticket Price', noSchedulesLabel: 'No schedules available.', defaultScheduleTitle: 'Schedule',
-  favoriteButtonLabel: 'Add to Favorites', removeFavoriteButtonLabel: 'Remove from Favorites', addToCalendarButtonLabel: 'Add to Calendar',
+  addToCalendarButtonLabel: 'Add to Calendar',
   viewOriginalPostLabel: 'View original post', viewSourceLabel: 'View source', addToCalendarDialogTitle: 'Select Schedules',
   addToCalendarConfirmLabel: 'Confirm', addToCalendarCancelLabel: 'Cancel',
   privateContactMessageLabel: 'Contact info is not shown to protect the poster privacy.', moreActionsButtonLabel: 'More actions',
@@ -99,6 +102,23 @@ describe('WCAG automated ratchet', () => {
       render(<AppShell isAuthenticated displayName="Shulha" avatarUrl="https://example.com/a.png" currentPath="/" renderLink={TestLink} labels={navLabels} moderatorPendingItemCount={3}><h1>Page</h1></AppShell>);
       fireEvent.click(screen.getAllByRole('button', { name: /Shulha/ })[0]);
       await expectNoViolations(document.body);
+    });
+  });
+
+  describe('navbar with the bottom-bar slot claimed (Story 12.5b)', () => {
+    const filler = (
+      <BottomBarSlot>
+        <div role="region" aria-label="Fixture actions"><button type="button">First action</button><button type="button">Second action</button></div>
+      </BottomBarSlot>
+    );
+    it('signed out, claimed with a fixture filler', async () => {
+      const { container } = render(<AppShell isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}><h1>Page</h1>{filler}</AppShell>);
+      expect(screen.getByRole('region', { name: 'Fixture actions' })).toBeInTheDocument();
+      await expectNoViolations(container);
+    });
+    it('signed in with pending moderator items, claimed (the rail is present from md)', async () => {
+      const { container } = render(<AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels} moderatorPendingItemCount={3}><h1>Page</h1>{filler}</AppShell>);
+      await expectNoViolations(container);
     });
   });
 
@@ -200,7 +220,7 @@ describe('WCAG automated ratchet', () => {
       for (const props of [
         { eventName: 'Test Event', location: 'Test Location', schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z' }], labels: detailLabels },
         detailFull,
-        { ...detailFull, isFavorited: true, favoriteCount: 3, onFavoriteToggle: vi.fn(), onAddToCalendar: vi.fn(), isSubscribedToAccount: true },
+        { ...detailFull, onAddToCalendar: vi.fn(), isSubscribedToAccount: true, endedNotice: 'This event has ended.' },
       ]) {
         const { container, unmount } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
         await expectNoViolations(container);
@@ -251,13 +271,39 @@ describe('WCAG automated ratchet', () => {
         unmount();
       }
     });
-    it('more-actions menu open, then the add-to-calendar dialog', async () => {
-      render(<EventDetailView {...({ ...detailFull, onAddToCalendar: vi.fn(), isAddedToCalendar: false, onCorrectData: vi.fn() } as unknown as DetailProps)} />);
+    it('more-actions menu open, then the add-to-calendar dialog opened from the panel', async () => {
+      render(<EventWithCalendarControl {...({ ...detailFull, onAddToCalendar: vi.fn(), isAddedToCalendar: false, onCorrectData: vi.fn() } as unknown as DetailProps)} />);
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
       await expectNoViolations(document.body);
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Add to Calendar' }));
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      fireEvent.click(within(screen.getByRole('region', { name: 'Event actions' })).getByRole('button', { name: 'Add to Calendar' }));
       expect(screen.getByRole('dialog')).toBeInTheDocument();
       await expectNoViolations(document.body);
+    });
+  });
+
+  describe('event action panel (Story 12.5)', () => {
+    const base = { directionsHref: 'https://www.google.com/maps/search/?api=1&query=Hall', favorite: { isFavorited: false, count: 3, onToggle: vi.fn() }, onAddToCalendar: vi.fn(), onShare: vi.fn(), labels: panelLabels };
+    it('every variant, live and upcoming', async () => {
+      for (const actions of [actionsFor.live, actionsFor.upcoming]) {
+        for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
+          const { container, unmount } = render(<EventActionPanel {...base} variant={variant} actions={actions} />);
+          await expectNoViolations(container);
+          unmount();
+        }
+      }
+    });
+    it('ended aside and row, a pressed favorite, and the skeletons', async () => {
+      for (const variant of ['aside', 'row'] as const) {
+        const { container, unmount } = render(<EventActionPanel {...base} favorite={{ ...base.favorite, isFavorited: true }} variant={variant} actions={actionsFor.ended} />);
+        await expectNoViolations(container);
+        unmount();
+      }
+      for (const variant of ['bar', 'aside', 'footer'] as const) {
+        const { container, unmount } = render(<EventActionPanelSkeleton variant={variant} label="Loading event actions" />);
+        await expectNoViolations(container);
+        unmount();
+      }
     });
   });
 });

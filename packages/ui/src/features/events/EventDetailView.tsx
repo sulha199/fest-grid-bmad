@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarDays, CalendarPlus, ExternalLink, Heart, User, DollarSign, MoreVertical, AlertCircle, Instagram, Phone, Link as LinkIcon } from 'lucide-react';
+import { CalendarDays, CalendarPlus, ExternalLink, Info, User, DollarSign, MoreVertical, AlertCircle, Instagram, Phone, Link as LinkIcon } from 'lucide-react';
 import { detectPlatformFromUrl } from '@festgrid/domain';
 import { isOnlineOnlyPlace, isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
 import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
@@ -100,18 +100,16 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   error = null,
   locale = 'en-US',
   labels,
-  isFavorited,
-  favoriteCount,
-  onFavoriteToggle,
-  isAuthenticated = true,
   onAddToCalendar,
+  addToCalendarDialog,
+  endedNotice,
+  endedNoticeClassName,
+  underTitle,
+  stackMediaAboveDetails = false,
   onResolveScheduleTimezone,
   onCorrectData,
   onReport,
 }) => {
-  const [isDialogOpen, setIsDialogOpen] = React.useState(false);
-  const triggerRef = React.useRef<HTMLButtonElement>(null);
-
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
   const menuContainerRef = React.useRef<HTMLDivElement>(null);
   const menuTriggerRef = React.useRef<HTMLButtonElement>(null);
@@ -121,14 +119,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   // Story 11.19: the stored placeholder ("Location not specified") is not a place: no address line, no map link, like a blank one.
   const hasEventLocation = !isUnfilledValue(location, [LOCATION_NOT_SPECIFIED]);
 
-
-  const handleTriggerClick = React.useCallback(() => {
-    if (!isAuthenticated && onAddToCalendar) {
-      onAddToCalendar([]);
-      return;
-    }
-    setIsDialogOpen(true);
-  }, [isAuthenticated, onAddToCalendar]);
 
   const menuActions = React.useMemo(() => {
     const list: { label: string; onClick: () => void }[] = [];
@@ -144,14 +134,8 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         onClick: onReport,
       });
     }
-    if (onAddToCalendar) {
-      list.push({
-        label: labels.addToCalendarButtonLabel,
-        onClick: handleTriggerClick,
-      });
-    }
     return list;
-  }, [onCorrectData, onReport, onAddToCalendar, handleTriggerClick, labels.correctDataMenuItemLabel, labels.reportMenuItemLabel, labels.addToCalendarButtonLabel]);
+  }, [onCorrectData, onReport, labels.correctDataMenuItemLabel, labels.reportMenuItemLabel]);
 
   React.useEffect(() => {
     if (!isMenuOpen) return;
@@ -290,9 +274,9 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
 
   return (
     <article className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-8">
+      <div className={stackMediaAboveDetails ? 'grid grid-cols-1 gap-6' : 'grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-8'}>
         {/* Left Column: Media */}
-        <div className="order-2 lg:order-1 lg:col-span-3 min-w-0 flex flex-col gap-6">
+        <div className={`order-2 lg:order-1 min-w-0 flex flex-col gap-6 ${stackMediaAboveDetails ? '' : 'lg:col-span-3'}`}>
           {instagramEmbedStatus ? (
             <InstagramEmbed
               status={instagramEmbedStatus}
@@ -324,7 +308,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         </div>
 
         {/* Right Column: Details & Content */}
-        <div className="order-1 lg:order-2 lg:col-span-2 min-w-0 flex flex-col gap-6">
+        <div className={`order-1 lg:order-2 min-w-0 flex flex-col gap-6 ${stackMediaAboveDetails ? '' : 'lg:col-span-2'}`}>
           {/* Header controls */}
           <div className="flex justify-between items-center gap-3 mb-2">
             <div className="flex-1 min-w-0">
@@ -394,27 +378,16 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
             )}
           </div>
 
-          <header className="flex flex-col gap-3">
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="text-2xl font-bold break-words text-gray-900 dark:text-gray-100">{eventName}</h1>
-          {onFavoriteToggle && (
-            <button
-              onClick={onFavoriteToggle}
-              className={`rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex items-center shrink-0 ${
-                favoriteCount !== undefined ? 'px-2.5 py-2 gap-1.5' : 'p-2'
-              }`}
-              // The name changes with the state, so no aria-pressed (a screen reader would say both).
-              aria-label={`${isFavorited ? labels.removeFavoriteButtonLabel : labels.favoriteButtonLabel}${favoriteCount !== undefined ? ` ${favoriteCount}` : ''}`}
-            >
-              <Heart className={`w-6 h-6 ${isFavorited ? 'fill-red-500 text-red-500' : 'text-gray-500'}`} />
-              {favoriteCount !== undefined && (
-                <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 select-none">
-                  {favoriteCount}
-                </span>
-              )}
-            </button>
+          {endedNotice && (
+            <p className={`ph-no-capture flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground ${endedNoticeClassName ?? ''}`}>
+              <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{endedNotice}</span>
+            </p>
           )}
-        </div>
+
+          <header className="flex flex-col gap-3">
+        <h1 className="text-2xl font-bold break-words text-gray-900 dark:text-gray-100">{eventName}</h1>
+        {underTitle}
 
         {hasTags && (
           <ul className="flex flex-wrap gap-2" aria-label={labels.categoriesAndTypesAriaLabel}>
@@ -894,16 +867,17 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         </div>
       </div>
 
-      {onAddToCalendar && (
+      {onAddToCalendar && addToCalendarDialog && (
         <AddToCalendarDialog
-          isOpen={isDialogOpen}
-          onClose={() => setIsDialogOpen(false)}
+          isOpen={addToCalendarDialog.open}
+          onClose={() => addToCalendarDialog.onOpenChange(false)}
           schedules={schedules}
           labels={labels}
           onConfirm={onAddToCalendar}
           locale={locale}
           formatScheduleDate={formatScheduleDate}
-          triggerEl={triggerRef.current || menuTriggerRef.current}
+          triggerEl={addToCalendarDialog.triggerRef?.current ?? null}
+          fallbackEl={menuTriggerRef.current}
         />
       )}
     </article>
@@ -1029,7 +1003,9 @@ interface AddToCalendarDialogProps {
   onConfirm: (selectedIds: string[]) => void | Promise<void>;
   locale?: string;
   formatScheduleDate: (schedule: ScheduleDetail) => string;
-  triggerEl: HTMLButtonElement | null;
+  triggerEl: HTMLElement | null;
+  /** Where focus lands when the opening control is gone (unmounted when the event ended, or swapped for another variant). */
+  fallbackEl?: HTMLElement | null;
 }
 
 const AddToCalendarDialog: React.FC<AddToCalendarDialogProps> = ({
@@ -1040,6 +1016,7 @@ const AddToCalendarDialog: React.FC<AddToCalendarDialogProps> = ({
   onConfirm,
   formatScheduleDate,
   triggerEl,
+  fallbackEl,
 }) => {
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -1113,11 +1090,12 @@ const AddToCalendarDialog: React.FC<AddToCalendarDialogProps> = ({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('pointerdown', handleOutsideClick);
-      if (triggerEl) {
-        setTimeout(() => triggerEl.focus(), 0);
+      const target = triggerEl?.isConnected ? triggerEl : fallbackEl?.isConnected ? fallbackEl : null;
+      if (target) {
+        setTimeout(() => target.focus(), 0);
       }
     };
-  }, [isOpen, onClose, triggerEl, isSubmitting]);
+  }, [isOpen, onClose, triggerEl, fallbackEl, isSubmitting]);
 
   if (!isOpen) return null;
 

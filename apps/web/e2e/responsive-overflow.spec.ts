@@ -91,7 +91,35 @@ function describeRoutes(title: string, routes: string[], options: { signedIn: bo
 }
 
 test.describe('signed out', () => {
-  describeRoutes('signed out', ['/en', '/en/login', EVENT_ROUTE, '/en/test-swipe']);
+  describeRoutes('signed out', ['/en', '/en/login', EVENT_ROUTE, '/en/events/past-jazz-night-2025-fixed', '/en/events/upcoming-family-workshop-2027-fixed', '/en/test-swipe', ...(process.env.E2E_FAKE_AUTH === '1' ? ['/en/test-bottom-bar'] : [])]);
+});
+
+// Story 12.5 (AC 10): the action bar never covers content. Scrolled to the end, the last element of the page must end above the slot (below
+// lg the bar is in the slot, in flow after <main>), and the slot must hold the bar (not the tab bar) while the event is not ended.
+test.describe('event action bar clearance', () => {
+  for (const width of [320, 390, 768, 1023]) {
+    test(`the last content row is reachable above the bar at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await page.goto('/en/events/upcoming-family-workshop-2027-fixed');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const bar = page.getByRole('region', { name: 'Event actions' });
+      await expect(bar).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await settleLayout(page);
+      const gap = await page.evaluate(() => {
+        const slot = document.querySelector('[data-bottom-bar-slot]') as HTMLElement | null;
+        const main = document.querySelector('main') as HTMLElement | null;
+        if (!slot || !main) return null;
+        const last = main.querySelector('article')?.lastElementChild ?? main.lastElementChild;
+        if (!last) return null;
+        return slot.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
+      });
+      expect(gap, 'the slot and the last content element must both exist').not.toBeNull();
+      expect(gap as number, 'the bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
+      // Below md the tab bar is not in the tab order while the bar is shown.
+      if (width < 768) await expect(page.locator('nav[aria-label="Main"] a:visible')).toHaveCount(0);
+    });
+  }
 });
 
 test.describe('signed in', () => {

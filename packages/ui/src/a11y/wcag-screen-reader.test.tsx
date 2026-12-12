@@ -7,12 +7,15 @@
  * project-context.md "Accessibility" is still required before any conformance statement.
  */
 import React from 'react';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { virtual } from '@guidepup/virtual-screen-reader';
 import { AppShell } from '../core/app-shell/AppShell';
+import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { EventCard } from '../features/events/EventCard';
 import { EventDetailView } from '../features/events/EventDetailView';
+import { EventActionPanel } from '../features/events/EventActionPanel';
+import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { EventDetailSkeleton } from '../features/events/EventDetailSkeleton';
 import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
@@ -43,7 +46,7 @@ const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', 
 const detailLabels = {
   loadingText: 'Loading event details...', errorText: 'Failed to load event.', locationLabel: 'Location', performersLabel: 'Performers',
   ticketPriceLabel: 'Ticket Price', noSchedulesLabel: 'No schedules available.', defaultScheduleTitle: 'Schedule',
-  favoriteButtonLabel: 'Add to Favorites', removeFavoriteButtonLabel: 'Remove from Favorites', addToCalendarButtonLabel: 'Add to Calendar',
+  addToCalendarButtonLabel: 'Add to Calendar',
   viewOriginalPostLabel: 'View original post', viewSourceLabel: 'View source', addToCalendarDialogTitle: 'Select Schedules',
   addToCalendarConfirmLabel: 'Confirm', addToCalendarCancelLabel: 'Cancel',
   privateContactMessageLabel: 'Contact info is not shown to protect the poster privacy.', moreActionsButtonLabel: 'More actions',
@@ -54,7 +57,7 @@ type DetailProps = React.ComponentProps<typeof EventDetailView>;
 const detailProps = {
   eventName: 'Test Event', location: 'Test Location', description: 'A great event description.', labels: detailLabels,
   schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', title: 'Morning Session' }],
-  onAddToCalendar: vi.fn(), isAddedToCalendar: false, onCorrectData: vi.fn(), onFavoriteToggle: vi.fn(), isFavorited: false,
+  onAddToCalendar: vi.fn(), isAddedToCalendar: false, onCorrectData: vi.fn(), 
 } as unknown as DetailProps;
 
 describe('screen reader: navbar', () => {
@@ -72,6 +75,34 @@ describe('screen reader: navbar', () => {
     const { container } = render(<AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels}><h1>Page</h1></AppShell>);
     const log = await spoken(container);
     expect(log.some((p) => p.startsWith('button, Shulha') && p.includes('not expanded'))).toBe(true);
+  });
+});
+
+describe('screen reader: bottom-bar slot (Story 12.5b)', () => {
+  const Page = ({ on }: { on: boolean }) => (
+    <AppShell isAuthenticated={false} currentPath="/" renderLink={TestLink} labels={navLabels}>
+      <h1>Page</h1>
+      {on && <BottomBarSlot><div role="region" aria-label="Fixture actions"><button type="button">Act now</button></div></BottomBarSlot>}
+    </AppShell>
+  );
+
+  it('claimed: the filler region is named, one Main landmark, no unnamed graphic', async () => {
+    const { container } = render(<Page on />);
+    const log = await spoken(container);
+    expect(has(log, 'region, Fixture actions')).toBe(true);
+    expect(has(log, 'button, Act now')).toBe(true);
+    // jsdom has no CSS, so max-md:hidden does not remove the nav here: the DOM holds exactly one and says it is hidden below md.
+    expect(container.querySelectorAll('nav[aria-label="Main"]')).toHaveLength(1);
+    expect(container.querySelector('nav[aria-label="Main"]')?.className).toContain('max-md:hidden');
+    expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
+  });
+
+  it('released: exactly one Main landmark and every destination is spoken', async () => {
+    const { container } = render(<Page on={false} />);
+    const log = await spoken(container);
+    expect(container.querySelectorAll('nav[aria-label="Main"]')).toHaveLength(1);
+    expect(has(log, 'navigation, Main')).toBe(true);
+    for (const name of ['Discover', 'Feed', 'Favorites', 'Calendar', 'Login']) expect(has(log, `link, ${name}`)).toBe(true);
   });
 });
 
@@ -143,12 +174,11 @@ describe('screen reader: event list', () => {
 });
 
 describe('screen reader: event detail', () => {
-  it('speaks the title as the level-1 heading, a favorite button with its state, and the More actions menu button', async () => {
+  it('speaks the title as the level-1 heading and the More actions menu button (the heart moved to the action panel, Story 12.5)', async () => {
     const { container } = render(<EventDetailView {...detailProps} />);
     const log = await spoken(container, 120);
     expect(has(log, 'heading, Test Event, level 1')).toBe(true);
-    // The name carries the state; aria-pressed as well would make a screen reader say it twice.
-    expect(log.some((p) => p.startsWith('button, Add to Favorites') && !p.includes('pressed'))).toBe(true);
+    expect(log.some((p) => p.includes('Favorite'))).toBe(false);
     expect(log.some((p) => p.startsWith('button, More actions') && p.includes('has popup menu'))).toBe(true);
   });
 
@@ -193,15 +223,41 @@ describe('screen reader: event detail', () => {
     expect(log.some((p) => p.includes('status') && p.includes('Loading event details...'))).toBe(true);
   });
 
-  it('the open menu is announced as a menu of named items, and the dialog has a name', async () => {
-    render(<EventDetailView {...detailProps} />);
+  it('the open menu is announced as a menu of named items, and the dialog (opened from the panel) has a name', async () => {
+    render(<EventWithCalendarControl {...detailProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     let log = await spoken(document.body, 150);
     expect(log.some((p) => p.startsWith('menu'))).toBe(true);
-    expect(has(log, 'menuitem, Add to Calendar')).toBe(true);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to Calendar' }));
+    expect(has(log, 'menuitem, Correct Data')).toBe(true);
+    expect(has(log, 'menuitem, Add to Calendar')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Event actions' })).getByRole('button', { name: 'Add to Calendar' }));
     log = await spoken(document.body, 200);
     expect(log.some((p) => p.startsWith('dialog') && p.includes('Select Schedules'))).toBe(true);
+  });
+
+  describe('event action panel (Story 12.5)', () => {
+    const base = { directionsHref: 'https://www.google.com/maps/search/?api=1&query=Hall', onAddToCalendar: vi.fn(), onShare: vi.fn(), labels: panelLabels };
+    it('speaks the region, a fixed-name favorite with its state and the count once, calendar and share', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.live} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);
+      const log = await spoken(container, 80);
+      expect(log.some((p) => p.includes('region') && p.includes('Event actions'))).toBe(true);
+      expect(log.some((p) => p.startsWith('link, Directions'))).toBe(true);
+      const fav = [...new Set(log.filter((p) => p.startsWith('button, Favorite')))];
+      expect(fav).toHaveLength(1);
+      expect(fav[0]).toContain('pressed');
+      expect(has(log, 'button, Calendar')).toBe(true);
+      expect(has(log, 'button, Share')).toBe(true);
+      expect(log.join(' | ')).not.toContain('graphics-document');
+      // The count is a description, so it is spoken once, not inside the name.
+      expect(fav[0].match(/3/g)).toHaveLength(1);
+    });
+    it('the labelled aside speaks the same names', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="aside" actions={actionsFor.live} favorite={{ isFavorited: false, onToggle: vi.fn() }} />);
+      const log = await spoken(container, 80);
+      expect(log.some((p) => p.startsWith('button, Favorite') && p.includes('not pressed'))).toBe(true);
+      expect(has(log, 'button, Share')).toBe(true);
+    });
   });
 
   describe('registration options list (moderator re-extract preview)', () => {

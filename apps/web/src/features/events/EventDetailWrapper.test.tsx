@@ -1,7 +1,10 @@
 import React from "react"
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react"
+import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react"
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest"
 import { EventDetailWrapper } from "./EventDetailWrapper"
+import userEvent from "@testing-library/user-event"
+import { AppShell } from "@festgrid/ui"
+import { EventDetailLoading } from "./EventDetailLoading"
 
 class MockResizeObserver {
   observe() {}
@@ -389,6 +392,8 @@ describe("EventDetailWrapper", () => {
     currentMockRelatedEventIdsDelayMs = 0
     mockGetRelatedEventIdsHandler.mockClear()
     intersectionObserverInstances.length = 0
+    // Story 12.5: the fixture dates are in August 2026; a fixed clock before them keeps the event upcoming (not ended) unless a test says otherwise.
+    vi.setSystemTime(new Date("2026-08-01T00:00:00Z"))
     currentMockEvent = {
       id: "evt_1",
       eventName: "Test Event",
@@ -454,6 +459,7 @@ describe("EventDetailWrapper", () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     server.resetHandlers()
     queryClient.clear()
     vi.clearAllMocks()
@@ -476,15 +482,15 @@ describe("EventDetailWrapper", () => {
     // Wait for data to load
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
     
-    const favBtn = await screen.findByRole("button", { name: /^EventDetailsPage\.favoriteButtonLabel/ })
-    expect(favBtn).toHaveAccessibleName(/^EventDetailsPage\.favoriteButtonLabel/)
+    const favBtn = await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
+    expect(favBtn).toHaveAttribute("aria-pressed", "false")
 
     // Click to favorite
     fireEvent.click(favBtn)
 
     // Optimistic UI updates aria-pressed immediately to true
     await waitFor(() => {
-      expect(favBtn).toHaveAccessibleName(/^EventDetailsPage\.removeFavoriteButtonLabel/)
+      expect(favBtn).toHaveAttribute("aria-pressed", "true")
     })
 
     // Wait for analytics to be called on success
@@ -622,7 +628,7 @@ describe("EventDetailWrapper", () => {
 
     renderComponent()
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
-    const favBtn = await screen.findByRole("button", { name: /^EventDetailsPage\.favoriteButtonLabel/ })
+    const favBtn = await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
 
     fireEvent.click(favBtn)
 
@@ -657,13 +663,13 @@ describe("EventDetailWrapper", () => {
     renderComponent()
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
 
-    const favBtn = await screen.findByRole("button", { name: /^EventDetailsPage\.favoriteButtonLabel/ })
+    const favBtn = await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
     expect(await screen.findByText("3")).toBeInTheDocument()
 
     fireEvent.click(favBtn)
 
     await waitFor(() => {
-      expect(favBtn).toHaveAccessibleName(/^EventDetailsPage\.removeFavoriteButtonLabel/)
+      expect(favBtn).toHaveAttribute("aria-pressed", "true")
     })
 
     await waitFor(() => {
@@ -679,14 +685,14 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
     
-    const favBtn = await screen.findByRole("button", { name: /^EventDetailsPage\.favoriteButtonLabel/ })
+    const favBtn = await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
     fireEvent.click(favBtn)
 
     // Verify router pushed to login
     expect(mockRouterPush).toHaveBeenCalledWith("/login")
     
     // UI remains unfavorited (no optimistic update)
-    expect(favBtn).toHaveAccessibleName(/^EventDetailsPage\.favoriteButtonLabel/)
+    expect(favBtn).toHaveAttribute("aria-pressed", "false")
     expect(mockPosthogCapture).not.toHaveBeenCalledWith("event_favorited", expect.anything())
   })
 
@@ -697,7 +703,7 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
     
-    const favBtn = await screen.findByRole("button", { name: /^EventDetailsPage\.favoriteButtonLabel/ })
+    const favBtn = await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
     
     // Click to favorite
     fireEvent.click(favBtn)
@@ -715,7 +721,7 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
 
-    const favBtn = await screen.findByRole("button", { name: /^EventDetailsPage\.favoriteButtonLabel/ })
+    const favBtn = await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
     fireEvent.click(favBtn)
 
     // Optimistic flip is rolled back and the error path is surfaced, exactly like a
@@ -724,7 +730,7 @@ describe("EventDetailWrapper", () => {
     await waitFor(() => {
       expect(screen.getByText("EventDetailsPage.favoriteErrorAnnouncement")).toBeInTheDocument()
     })
-    expect(favBtn).toHaveAccessibleName(/^EventDetailsPage\.favoriteButtonLabel/)
+    expect(favBtn).toHaveAttribute("aria-pressed", "false")
   })
 
   it('uses favorites list context for next navigation when opened from favorites', async () => {
@@ -2386,6 +2392,450 @@ describe("EventDetailWrapper", () => {
       // observe before any data exists, per EventDetailView's own design), but with zero
       // groups there is nothing to render inside it -- no empty-state placeholder (AC6).
       expect(screen.queryByText("EventDetailsPage.relatedEventsGroupLabel")).not.toBeInTheDocument()
+    })
+  })
+
+  // ---------------------------------------------------------------------------------------------------------------------------
+  // Story 12.5 -- the action panel (bar, side card, modal footer, ended-event row), Share, Back, the bottom-bar slot.
+  // The clock is fixed at 2026-08-01T00:00Z in beforeEach; the fixture's schedules are in UTC (RESOLVED).
+  // ---------------------------------------------------------------------------------------------------------------------------
+  describe("Story 12.5 action panel", () => {
+    const sched = (over: Record<string, unknown>) => ({
+      id: "sched_x", isMainSchedule: true, eventStartDate: "2026-08-10", eventEndDate: null, eventStartTime: null, eventEndTime: null,
+      timezone: "UTC", timezoneStatus: "RESOLVED", performers: [], location: "Stage 1", locationDetails: null, ticketPrice: null,
+      ticketUrl: null, registrationUrl: null, isAddedToCalendar: false, ...over,
+    })
+    const setSchedules = (...rows: Record<string, unknown>[]) => {
+      currentMockEvent.schedules = rows.map((r) => sched(r)) as any
+    }
+    const live = () => setSchedules({ eventStartDate: "2026-07-31", eventEndDate: "2026-08-03" })
+    const ended = () => setSchedules({ eventStartDate: "2026-07-01", eventEndDate: "2026-07-02" })
+    const upcoming = () => setSchedules({ eventStartDate: "2026-09-01" })
+
+    const labelsMap = { discover: "Discover", feed: "Feed", favorites: "Favorites", calendar: "Calendar", login: "Login" }
+    const ShellLink = ({ href, children, className }: any) => <a href={href} className={className}>{children}</a>
+    const renderIn = (opts: { modal?: boolean; shell?: boolean } = {}) => {
+      const node = (
+        <NuqsTestingAdapter>
+          <QueryClientProvider client={queryClient}>
+            <EventDetailWrapper slug="test-event" isModal={!!opts.modal} />
+          </QueryClientProvider>
+        </NuqsTestingAdapter>
+      )
+      return render(
+        opts.shell ? (
+          <AppShell isAuthenticated={false} currentPath="/" renderLink={ShellLink} labels={labelsMap}>{node}</AppShell>
+        ) : node,
+      )
+    }
+    const regions = () => screen.getAllByRole("region", { name: "EventDetailsPage.actionRegionLabel" })
+    const tabBar = (c: HTMLElement) => c.querySelector("[data-tab-bar]")
+    const slotOf = (c: HTMLElement) => c.querySelector("[data-bottom-bar-slot]") as HTMLElement
+
+    it("live event with a place: the side card has Directions (first-party map link), Favorite, Calendar and Share, outside the carousel", async () => {
+      live()
+      renderIn()
+      const heading = await screen.findByRole("heading", { name: "Test Event" })
+      const aside = await waitFor(() => {
+        const r = regions().find((el) => el.className.includes("lg:w-[352px]"))
+        expect(r).toBeTruthy()
+        return r!
+      })
+      const link = within(aside).getByRole("link", { name: /EventDetailsPage\.directionsButtonLabel/ })
+      expect(link).toHaveAttribute("href", expect.stringContaining("https://www.google.com/maps/search/?api=1&query="))
+      expect(link.getAttribute("href")).not.toContain("/go/")
+      expect(link).toHaveAttribute("rel", "noopener noreferrer")
+      for (const name of ["actionFavoriteLabel", "actionCalendarLabel", "actionShareLabel"]) {
+        expect(within(aside).getByRole("button", { name: `EventDetailsPage.${name}` })).toBeInTheDocument()
+      }
+      expect(heading.closest("[aria-roledescription=carousel]")).not.toBeNull()
+      expect(aside.closest("[aria-roledescription=carousel]")).toBeNull()
+      expect(aside.className).toContain("ph-no-capture")
+    })
+
+    it("an upcoming event's primary is Add to Calendar, with no Calendar icon button next to it", async () => {
+      upcoming()
+      renderIn()
+      await screen.findByRole("heading", { name: "Test Event" })
+      const aside = await waitFor(() => regions().find((el) => el.className.includes("lg:w-[352px]"))!)
+      expect(within(aside).getByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeInTheDocument()
+      expect(within(aside).queryByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })).toBeNull()
+    })
+
+    it("directions open is captured with the event id only", async () => {
+      live()
+      renderIn()
+      const link = await screen.findByRole("link", { name: /directionsButtonLabel/ })
+      link.addEventListener("click", (e) => e.preventDefault())
+      fireEvent.click(link)
+      expect(mockPosthogCapture).toHaveBeenCalledWith("event_directions_opened", { eventId: "evt_1" })
+    })
+
+    it("the calendar control opens the dialog for a signed-in visitor", async () => {
+      live()
+      renderIn()
+      const calendar = await screen.findByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })
+      fireEvent.click(calendar)
+      expect(await screen.findByRole("dialog")).toBeInTheDocument()
+    })
+
+    it("the calendar control redirects a signed-out visitor to /login", async () => {
+      live()
+      mockSession = null
+      renderIn()
+      fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.actionCalendarLabel" }))
+      expect(mockRouterPush).toHaveBeenCalledWith("/login")
+      expect(screen.queryByRole("dialog")).toBeNull()
+    })
+
+    describe("ended event", () => {
+      it("page route: notice and a favorite and share row, the ended card at lg, no directions or calendar", async () => {
+        ended()
+        renderIn()
+        expect(await screen.findByText("EventDetailsPage.eventEndedNotice")).toBeInTheDocument()
+        const notice = screen.getByText("EventDetailsPage.eventEndedNotice").closest("p")!
+        expect(notice.className).toContain("lg:hidden")
+        const rows = await waitFor(() => {
+          const rs = regions()
+          expect(rs).toHaveLength(2)
+          return rs
+        })
+        const aside = rows.find((r) => r.className.includes("lg:w-[352px]"))!
+        const row = rows.find((r) => !r.className.includes("lg:w-[352px]"))!
+        expect(row.parentElement!.className).toContain("lg:hidden")
+        expect(within(aside).getByText("EventDetailsPage.eventEndedLabel")).toBeInTheDocument()
+        expect(screen.queryByRole("link", { name: /directions/i })).toBeNull()
+        expect(screen.queryByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })).toBeNull()
+      })
+
+      it("page route: fills no slot, so the tab bar stays", async () => {
+        ended()
+        const { container } = renderIn({ shell: true })
+        await screen.findByText("EventDetailsPage.eventEndedNotice")
+        expect(slotOf(container).children).toHaveLength(0)
+        expect(tabBar(container)).not.toBeNull()
+      })
+
+      it("modal route: no footer at any width, the notice and the row always visible", async () => {
+        ended()
+        renderIn({ modal: true })
+        const notice = (await screen.findByText("EventDetailsPage.eventEndedNotice")).closest("p")!
+        expect(notice.className).not.toContain("lg:hidden")
+        const rs = await waitFor(() => {
+          const r = regions()
+          expect(r).toHaveLength(1)
+          return r
+        })
+        expect(rs[0].className).not.toContain("sticky")
+        expect(screen.getAllByRole("button", { name: /actionFavoriteLabel|actionShareLabel/ })).toHaveLength(2)
+      })
+    })
+
+    describe("Back (AC 17)", () => {
+      it("page route: Back is rendered without list context and goes to Discover", async () => {
+        upcoming()
+        renderIn()
+        const back = await screen.findByRole("button", { name: /EventDetailsPage\.backToList/ })
+        fireEvent.click(back)
+        expect(mockRouterPush).toHaveBeenCalledWith("/")
+        expect(back.className).toContain("min-h-11")
+      })
+
+      it("with list context Back is still rendered, goes to Discover, and comes before Previous and Next", async () => {
+        upcoming()
+        mockSearchParams = new URLSearchParams("fromList=favorites&favoriteIds=evt_1,evt_2")
+        renderIn()
+        const back2 = await screen.findByRole("button", { name: /EventDetailsPage\.backToList/ })
+        mockRouterPush.mockClear()
+        fireEvent.click(back2)
+        expect(mockRouterPush).toHaveBeenCalledWith("/")
+        const prev = await screen.findByRole("button", { name: "EventDetailsPage.previous" })
+        const next = await screen.findByRole("button", { name: "EventDetailsPage.next" })
+        expect(back2.compareDocumentPosition(prev) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(prev.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      })
+
+      it("keyboard: Tab goes Back, Previous, Next in that order, and the three accessible names differ", async () => {
+        upcoming()
+        mockSearchParams = new URLSearchParams("fromList=favorites&favoriteIds=evt_1,evt_2")
+        renderIn()
+        const back = await screen.findByRole("button", { name: /EventDetailsPage\.backToList/ })
+        const prev = await screen.findByRole("button", { name: "EventDetailsPage.previous" })
+        const next = await screen.findByRole("button", { name: "EventDetailsPage.next" })
+        expect(new Set([back, prev, next].map((el) => el.getAttribute("aria-label") ?? el.textContent)).size).toBe(3)
+        const user = userEvent.setup()
+        // A disabled control (no previous item at the start of the list) is skipped by Tab; the order of the rest is Back, Previous, Next.
+        const order = [back, prev, next].filter((el) => !(el as HTMLButtonElement).disabled)
+        expect(order[0]).toBe(back)
+        order[0].focus()
+        for (const el of order.slice(1)) {
+          await user.tab()
+          expect(el).toHaveFocus()
+        }
+      })
+
+      it("modal route: no Back, Close stays, and with list context Previous and Next stay", async () => {
+        upcoming()
+        mockSearchParams = new URLSearchParams("fromList=favorites&favoriteIds=evt_1,evt_2")
+        renderIn({ modal: true })
+        await screen.findByRole("heading", { name: "Test Event" })
+        expect(screen.queryByRole("button", { name: /backToList/ })).toBeNull()
+        expect(screen.getByRole("button", { name: "EventDetailsPage.closeModal" })).toBeInTheDocument()
+        expect(await screen.findByRole("button", { name: "EventDetailsPage.previous" })).toBeInTheDocument()
+      })
+    })
+
+    describe("modal footer", () => {
+      it("renders the sticky footer for a live event, last in the dialog content, and not the side card", async () => {
+        live()
+        const { container } = renderIn({ modal: true })
+        const footer = await waitFor(() => {
+          const f = regions().find((el) => el.className.includes("sticky bottom-0"))
+          expect(f).toBeTruthy()
+          return f!
+        })
+        expect(footer.className).toContain("z-overlay-sticky")
+        expect(footer.className).toContain("bg-background")
+        expect(regions().some((el) => el.className.includes("lg:w-[352px]"))).toBe(false)
+        expect(container.lastElementChild).toBe(footer)
+      })
+    })
+
+    describe("Share", () => {
+      const origShare = (navigator as any).share
+      const origClipboard = (navigator as any).clipboard
+      afterEach(() => {
+        Object.defineProperty(navigator, "share", { value: origShare, configurable: true, writable: true })
+        Object.defineProperty(navigator, "clipboard", { value: origClipboard, configurable: true, writable: true })
+      })
+      const stub = (share: unknown, writeText?: unknown) => {
+        Object.defineProperty(navigator, "share", { value: share, configurable: true, writable: true })
+        Object.defineProperty(navigator, "clipboard", { value: writeText ? { writeText } : undefined, configurable: true, writable: true })
+      }
+      const clickShare = async () => fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.actionShareLabel" }))
+
+      it("uses the native sheet with the title and the own page url only, and captures method native", async () => {
+        const share = vi.fn().mockResolvedValue(undefined)
+        stub(share)
+        live()
+        renderIn()
+        await clickShare()
+        await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
+        expect(share).toHaveBeenCalledWith({ title: "Test Event", url: `${window.location.origin}/en/events/test-event` })
+        await waitFor(() => expect(mockPosthogCapture).toHaveBeenCalledWith("event_shared", { eventId: "evt_1", method: "native" }))
+      })
+
+      it("a dismissed native sheet announces nothing and captures nothing", async () => {
+        stub(vi.fn().mockRejectedValue(Object.assign(new Error("x"), { name: "AbortError" })))
+        live()
+        renderIn()
+        await clickShare()
+        await new Promise((r) => setTimeout(r, 50))
+        expect(mockPosthogCapture).not.toHaveBeenCalledWith("event_shared", expect.anything())
+        expect(screen.queryByText(/shareErrorAnnouncement|shareCopiedAnnouncement/)).toBeNull()
+      })
+
+      it("without a native sheet it copies the link and announces it, method copy", async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined)
+        stub(undefined, writeText)
+        live()
+        renderIn()
+        await clickShare()
+        expect(await screen.findByText("EventDetailsPage.shareCopiedAnnouncement")).toBeInTheDocument()
+        expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/en/events/test-event`)
+        expect(mockPosthogCapture).toHaveBeenCalledWith("event_shared", { eventId: "evt_1", method: "copy" })
+      })
+
+      it("a missing clipboard announces the error, never a silent success", async () => {
+        stub(undefined, undefined)
+        live()
+        renderIn()
+        await clickShare()
+        expect(await screen.findByText("EventDetailsPage.shareErrorAnnouncement")).toBeInTheDocument()
+        expect(mockPosthogCapture).not.toHaveBeenCalledWith("event_shared", expect.anything())
+      })
+    })
+
+    describe("the bottom-bar slot (Story 12.5b)", () => {
+      it("a loading event shows the bar skeleton in the slot, then the bar replaces it; the tab bar is never rendered in between", async () => {
+        live()
+        // Observe the whole document BEFORE the first render, so the first commits are seen too.
+        const tabBarSeen: boolean[] = []
+        let skeletonSeen = false
+        const record = () => {
+          tabBarSeen.push(tabBar(document.body) !== null)
+          const slot = slotOf(document.body)
+          if (slot && within(slot).queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })) skeletonSeen = true
+        }
+        const mo = new MutationObserver(record)
+        mo.observe(document.body, { childList: true, subtree: true })
+        const { container } = renderIn({ shell: true })
+        // First commit: the event is still pending, so the skeleton already owns the slot and the tab bar is not rendered.
+        const first = within(slotOf(container)).getByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })
+        expect(first).toHaveAttribute("aria-busy", "true")
+        expect(tabBar(container)).toBeNull()
+        record()
+        await screen.findByRole("heading", { name: "Test Event" })
+        await waitFor(() => {
+          expect(within(slotOf(container)).queryByRole("region", { name: "EventDetailsPage.actionRegionLabel" })).not.toBeNull()
+        })
+        record()
+        mo.disconnect()
+        expect(skeletonSeen).toBe(true)
+        expect(tabBarSeen.length).toBeGreaterThan(1)
+        expect(tabBarSeen.every((x) => x === false)).toBe(true)
+        expect(within(slotOf(container)).queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })).toBeNull()
+        const bar = within(slotOf(container)).getByRole("region", { name: "EventDetailsPage.actionRegionLabel" })
+        expect(bar.className).toContain("lg:hidden")
+        expect(bar.className).not.toMatch(/\bfixed\b|\bms-|bottom-\d/)
+        expect(within(bar).getByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })).toBeInTheDocument()
+      })
+
+      it("re-suspending (Next and Previous) swaps the bar for the fallback's skeleton and back, and the tab bar never returns", async () => {
+        live()
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+        const gate: { promise: Promise<void> | null; open: () => void } = { promise: null, open: () => {} }
+        let poke: () => void = () => {}
+        const Gate = () => {
+          const [, set] = React.useState(0)
+          poke = () => set((n) => n + 1)
+          if (gate.promise) throw gate.promise
+          return null
+        }
+        const { container } = render(
+          <AppShell isAuthenticated={false} currentPath="/" renderLink={ShellLink} labels={labelsMap}>
+            <NuqsTestingAdapter>
+              <QueryClientProvider client={queryClient}>
+                <React.Suspense fallback={<EventDetailLoading claimBottomBar />}>
+                  <Gate />
+                  <EventDetailWrapper slug="test-event" isModal={false} />
+                </React.Suspense>
+              </QueryClientProvider>
+            </NuqsTestingAdapter>
+          </AppShell>,
+        )
+        const barRegion = () => within(slotOf(container)).queryByRole("region", { name: "EventDetailsPage.actionRegionLabel" })
+        await waitFor(() => expect(barRegion()).not.toBeNull())
+        const tabBarSeen: boolean[] = []
+        const mo = new MutationObserver(() => tabBarSeen.push(tabBar(document.body) !== null))
+        mo.observe(document.body, { childList: true, subtree: true })
+
+        gate.promise = new Promise<void>((resolve) => {
+          gate.open = () => {
+            gate.promise = null
+            resolve()
+          }
+        })
+        act(() => poke())
+        // Re-suspended: the fallback owns the slot with the skeleton; the stale bar is gone from the slot.
+        await waitFor(() => expect(within(slotOf(container)).queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })).not.toBeNull())
+        // React does not hide portal content, so the stale bar is still in the slot's DOM; the slot's one CSS rule shows only the newest
+        // child (the fallback's skeleton). jsdom applies no CSS, so check the rule and the order.
+        expect(slotOf(container).className).toContain("[&>:not(:last-child)]:hidden")
+        expect(slotOf(container).lastElementChild).toHaveAttribute("role", "status")
+        expect(tabBar(container)).toBeNull()
+
+        await act(async () => {
+          gate.open()
+          await Promise.resolve()
+        })
+        await waitFor(() => expect(barRegion()).not.toBeNull())
+        expect(within(slotOf(container)).queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })).toBeNull()
+        expect(slotOf(container).children).toHaveLength(1)
+        mo.disconnect()
+        expect(tabBar(container)).toBeNull()
+        expect(tabBarSeen.every((x) => x === false)).toBe(true)
+        expect(errorSpy.mock.calls.some((c) => /claim/i.test(String(c[0])))).toBe(false)
+        errorSpy.mockRestore()
+      })
+
+      it("the not-found view claims nothing", async () => {
+        server.use(api.query("getEventBySlug", () => HttpResponse.json({ data: { eventBySlug: null } })))
+        const { container } = renderIn({ shell: true })
+        await screen.findByText("EventDetailsPage.notFoundTitle")
+        expect(slotOf(container).children).toHaveLength(0)
+        expect(tabBar(container)).not.toBeNull()
+      })
+
+      it("a failed load claims nothing and keeps the tab bar", async () => {
+        server.use(api.query("getEventBySlug", () => HttpResponse.json({ errors: [{ message: "boom" }] })))
+        const { container } = renderIn({ shell: true })
+        await waitFor(() => expect(screen.queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })).toBeNull())
+        await waitFor(() => expect(slotOf(container).children).toHaveLength(0))
+        expect(tabBar(container)).not.toBeNull()
+        expect(screen.queryByRole("region", { name: "EventDetailsPage.actionRegionLabel" })).toBeNull()
+      })
+
+      it("the hidden-after-report view claims nothing", async () => {
+        currentMockEvent.isHiddenForCurrentUser = true as any
+        const { container } = renderIn({ shell: true })
+        await screen.findByRole("heading", { name: "EventDetailsPage.hiddenAfterReportTitle" })
+        expect(slotOf(container).children).toHaveLength(0)
+        expect(tabBar(container)).not.toBeNull()
+      })
+
+      it("the modal route never claims the slot", async () => {
+        live()
+        const { container } = renderIn({ shell: true, modal: true })
+        await screen.findByRole("heading", { name: "Test Event" })
+        expect(slotOf(container).children).toHaveLength(0)
+        expect(tabBar(container)).not.toBeNull()
+      })
+
+      it("unmounting releases the slot: the tab bar is back", async () => {
+        live()
+        const { container, rerender } = renderIn({ shell: true })
+        await waitFor(() => expect(within(slotOf(container)).queryByRole("region")).not.toBeNull())
+        rerender(
+          <AppShell isAuthenticated={false} currentPath="/" renderLink={ShellLink} labels={labelsMap}><div /></AppShell>,
+        )
+        expect(slotOf(container).children).toHaveLength(0)
+        expect(tabBar(container)).not.toBeNull()
+      })
+    })
+
+    it("the 60 s refresh moves an upcoming event past the start to a started one, and the tick clears on unmount", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] })
+      vi.setSystemTime(new Date("2026-08-01T11:59:30Z"))
+      // One schedule in UTC, starting two days from now.
+      setSchedules({ eventStartDate: "2026-08-03", eventStartTime: "12:00:00" })
+      const { unmount } = renderIn()
+      const findAside = () => regions().find((el) => el.className.includes("lg:w-[352px]"))
+      await waitFor(() => expect(findAside()).toBeTruthy(), { timeout: 3000 })
+      // STARTS_SOON is more than 24 h away here (two days), so the primary is Add to Calendar, and Calendar is not a separate control.
+      expect(within(findAside()!).getByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeInTheDocument()
+      expect(within(findAside()!).queryByRole("link", { name: /directionsButtonLabel/ })).toBeNull()
+      // Cross into the 24 h window: the primary becomes Directions with no reload and no other trigger than the tick.
+      vi.setSystemTime(new Date("2026-08-02T12:00:30Z"))
+      await vi.advanceTimersByTimeAsync(60_000)
+      await waitFor(() => expect(within(findAside()!).getByRole("link", { name: /directionsButtonLabel/ })).toBeInTheDocument())
+      expect(within(findAside()!).queryByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeNull()
+      const before = vi.getTimerCount()
+      unmount()
+      expect(vi.getTimerCount()).toBeLessThan(before)
+    })
+
+    it("a live event that ends while the page is open releases the bar and shows the ended state", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] })
+      vi.setSystemTime(new Date("2026-08-01T10:00:00Z"))
+      setSchedules({ eventStartDate: "2026-08-01", eventStartTime: "09:00:00", eventEndDate: "2026-08-01", eventEndTime: "11:00:00" })
+      const { container } = renderIn({ shell: true })
+      await waitFor(() => expect(within(slotOf(container)).queryByRole("region", { name: "EventDetailsPage.actionRegionLabel" })).not.toBeNull(), { timeout: 3000 })
+      expect(tabBar(container)).toBeNull()
+      await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000)
+      await waitFor(() => expect(screen.getByText("EventDetailsPage.eventEndedNotice")).toBeInTheDocument())
+      expect(slotOf(container).children).toHaveLength(0)
+      expect(tabBar(container)).not.toBeNull()
+    })
+
+    it("no captured analytics payload carries a url, host or place name", async () => {
+      live()
+      renderIn()
+      fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))
+      await waitFor(() => expect(mockPosthogCapture).toHaveBeenCalled())
+      for (const [, payload] of mockPosthogCapture.mock.calls) {
+        expect(JSON.stringify(payload)).not.toMatch(/https?:|Stage 1|Test Location/)
+      }
     })
   })
 })

@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import type { Ref, RefObject, ReactNode } from 'react';
 import type { DayOfWeek as DomainDayOfWeek } from '@festgrid/domain/events';
 
 /**
@@ -49,8 +49,6 @@ export interface EventDetailViewLabels {
   ticketPriceLabel: string;
   noSchedulesLabel: string;
   defaultScheduleTitle: string;
-  favoriteButtonLabel: string;
-  removeFavoriteButtonLabel: string;
   addToCalendarButtonLabel: string;
   viewOriginalPostLabel: string;
   viewSourceLabel: string;
@@ -288,13 +286,26 @@ export interface EventDetailViewProps {
   labels: EventDetailViewLabels;
 
   // Handlers (AC11)
-  isFavorited?: boolean;
-  favoriteCount?: number;
-  onFavoriteToggle?: () => void;
-
-  isAuthenticated?: boolean;
   isAddedToCalendar?: boolean;
   onAddToCalendar?: (selectedScheduleIds: string[]) => void | Promise<void>;
+  /**
+   * The add-to-calendar dialog is controlled from outside (Story 12.5): the action panel lives outside the carousel and opens it.
+   * Without this prop no dialog is rendered (nothing inside the view opens it any more).
+   */
+  addToCalendarDialog?: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    /** The control that opened the dialog; focus returns to it. */
+    triggerRef?: RefObject<HTMLElement | null>;
+  };
+  /** Ended event: the notice above the title block (plain text on `bg-muted`, not a live region). */
+  endedNotice?: string | null;
+  /** Extra classes for the notice (the page route hides it at `lg`, where the side card shows the ended state). */
+  endedNoticeClassName?: string;
+  /** Static content under the `<h1>` (the favorite and share row of an ended event). */
+  underTitle?: ReactNode;
+  /** Stack the poster above the details (the page route, when the side card takes the right column). Default: the 3/5 + 2/5 grid. */
+  stackMediaAboveDetails?: boolean;
   onResolveScheduleTimezone?: (scheduleId: string, timezone: string) => void;
   onCorrectData?: () => void;
   onReport?: () => void;

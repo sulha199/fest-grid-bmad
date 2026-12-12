@@ -47,3 +47,4 @@ export * from './dedup-review-evidence.js';
 export * from './dedup-review-apply.js';
 export * from './dedup-decision-clues.js';
 export * from './pair-post-events.js';
+export * from './resolve-event-actions.js';
