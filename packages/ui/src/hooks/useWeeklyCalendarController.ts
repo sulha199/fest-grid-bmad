@@ -55,7 +55,9 @@ export function mapCalendarSchedules<TEvent = CalendarSourceEvent, TSchedule = W
   const events = rawEvents ?? [];
   return events.flatMap((rawEvent) => {
     const event = rawEvent as CalendarSourceEvent;
-    return (event.schedules || []).map((schedule) => {
+    // Story 11.13 (AD-58 Rule 3): a row the server did not flag (`isDisplay === false`) never reaches the calendar.
+    // A payload without the field (older cache) keeps every row.
+    return (event.schedules || []).filter((schedule) => schedule.isDisplay !== false).map((schedule) => {
       const targetCoords = schedule.locationDetails?.coordinates;
       const distanceKm =
         viewerCoord && targetCoords
@@ -67,8 +69,10 @@ export function mapCalendarSchedules<TEvent = CalendarSourceEvent, TSchedule = W
         eventSlug: event.slug,
         eventName: event.eventName,
         isMainSchedule: schedule.isMainSchedule,
-        eventStartDate: schedule.eventStartDate,
-        eventEndDate: schedule.eventEndDate,
+        // Bucket by the display dates when the server sent them (a dummy date for a registration-only
+        // competition); otherwise the real dates, exactly as before.
+        eventStartDate: schedule.displayStartDate ?? schedule.eventStartDate,
+        eventEndDate: schedule.displayEndDate ?? schedule.eventEndDate,
         eventStartTime: schedule.eventStartTime,
         eventEndTime: schedule.eventEndTime,
         isFavorited: !!event.isFavorited,
@@ -86,6 +90,9 @@ export function mapCalendarSchedules<TEvent = CalendarSourceEvent, TSchedule = W
         // `resolveScheduleTimezone`, so date/time -- and a date with no time -- render in the venue's zone.
         timezone: schedule.timezone,
         timezoneStatus: schedule.timezoneStatus,
+        stage: schedule.stage,
+        isDisplay: schedule.isDisplay,
+        displayIsDummy: schedule.displayIsDummy,
         // BUG-042 (AC-IMG-1): single shared mapping point for every calendar surface
         // (CalendarView, FeedCalendarView, AccountCalendarView, my-calendar-content) —
         // the imageUrl -> imageFallbackUrl retry chain's second URL.

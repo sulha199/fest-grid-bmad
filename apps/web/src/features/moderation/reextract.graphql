@@ -69,7 +69,10 @@ query PostReextractionPreview($id: ID!) {
           startDate
           endDate
           isMain
+          isDisplay
         }
+        highlight
+        highlightItems
         dedup {
           tier
           score

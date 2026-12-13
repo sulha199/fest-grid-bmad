@@ -95,6 +95,11 @@ export function mapGraphQLEventToDetailViewProps(
       locationKeywords: s.locationKeywords ?? null,
       locationDetails: s.locationDetails ?? null,
       isAddedToCalendar: !!s.isAddedToCalendar,
+      stage: s.stage,
+      isDisplay: s.isDisplay,
+      displayStartDate: s.displayStartDate,
+      displayEndDate: s.displayEndDate,
+      displayIsDummy: s.displayIsDummy,
     };
   });
 
@@ -167,6 +172,8 @@ export function mapGraphQLEventToDetailViewProps(
   return {
     eventName: event.eventName,
     description: event.description,
+    highlight: event.highlight ?? null,
+    highlightItems: event.highlightItems ?? null,
     schedules: mappedSchedules,
     location: event.location || '',
     locationKeywords: event.locationKeywords ?? null,

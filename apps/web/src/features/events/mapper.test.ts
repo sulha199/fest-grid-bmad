@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import ts from 'typescript';
 import { mapGraphQLEventToDetailViewProps } from './mapper';
-import { GetEventBySlugQuery, PostGroupingReason } from '@/generated/graphql';
+import { GetEventBySlugQuery, PostGroupingReason, ScheduleStage } from '@/generated/graphql';
 import { EventDetailViewLabels } from '@festgrid/ui';
 
 /**
@@ -55,6 +55,8 @@ function buildEvent(
     eventName: 'Test Event',
     slug: 'test-event',
     description: 'A test event',
+    highlight: null,
+    highlightItems: [],
     location: 'Somevenue, City',
     types: null,
     categories: null,
@@ -93,6 +95,11 @@ function buildEvent(
         ticketUrl: null,
         registrationUrl: null,
         locationDetails: null,
+        stage: ScheduleStage.Event,
+        isDisplay: true,
+        displayStartDate: '2026-09-20',
+        displayEndDate: '2026-09-20',
+        displayIsDummy: false,
         ...scheduleOverrides,
       },
     ],
@@ -732,5 +739,22 @@ describe('mapGraphQLEventToDetailViewProps accountHref (AD-35)', () => {
     const event = { ...buildEvent({}), sourceSocialMediaAccountProfile: profile({ username: '' }) };
     const props = mapGraphQLEventToDetailViewProps(event, LABELS, 'en', (k) => k, (k) => k);
     expect(props.accountHref).toBeNull();
+  });
+});
+
+// Story 11.13 (AC 20): the new fields reach the detail props; the view does not render them yet.
+describe('mapGraphQLEventToDetailViewProps display fields and highlight (Story 11.13)', () => {
+  it('passes the display fields of each schedule on', () => {
+    const schedule = toSchedule(buildEvent({ isDisplay: false, displayStartDate: null, displayEndDate: null, displayIsDummy: true }));
+    expect(schedule).toMatchObject({ isDisplay: false, displayStartDate: null, displayEndDate: null, displayIsDummy: true, stage: 'event' });
+  });
+
+  it('passes highlight and highlightItems on, and null when the server sent none', () => {
+    const event = { ...buildEvent({}), highlight: 'Pilihan (3): 3K, 5K, 10K', highlightItems: ['Pilihan (3): 3K, 5K, 10K'] };
+    const props = mapGraphQLEventToDetailViewProps(event, LABELS, 'en', (k) => k, (k) => k);
+    expect(props.highlight).toBe('Pilihan (3): 3K, 5K, 10K');
+    expect(props.highlightItems).toEqual(['Pilihan (3): 3K, 5K, 10K']);
+    const empty = mapGraphQLEventToDetailViewProps({ ...buildEvent({}), highlight: null }, LABELS, 'en', (k) => k, (k) => k);
+    expect(empty.highlight).toBeNull();
   });
 });

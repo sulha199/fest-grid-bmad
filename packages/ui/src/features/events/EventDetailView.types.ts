@@ -35,6 +35,15 @@ export interface ScheduleDetail {
     matchType?: string | null;
   } | null;
   isAddedToCalendar?: boolean;
+  /**
+   * Story 11.13 (AD-58): the derived display fields of `Schedule`. Optional: an older cached payload lacks them
+   * (then every row counts and the real dates are used). `isDisplay === false` rows never reach a list or the calendar.
+   */
+  stage?: string | null;
+  isDisplay?: boolean | null;
+  displayStartDate?: string | null;
+  displayEndDate?: string | null;
+  displayIsDummy?: boolean | null;
 }
 
 /**
@@ -204,6 +213,9 @@ export interface EventDetailViewProps {
   // Base data
   eventName: string;
   description?: string | null;
+  /** Story 11.13 (AD-59): the card text and the detail list of highlights. Passed on, not rendered yet (detail body: Story 11.25). */
+  highlight?: string | null;
+  highlightItems?: string[] | null;
   schedules: ScheduleDetail[];
   location: string;
   /** Event-level place-name keywords; used when a schedule has none. */

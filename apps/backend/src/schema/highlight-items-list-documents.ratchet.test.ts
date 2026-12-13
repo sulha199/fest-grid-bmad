@@ -7,10 +7,13 @@ import { REPO_ROOT, collectFiles, type ScannedFile } from '../lib/test-support/s
 /**
  * Story 11.13 (AC 17): `Event.highlightItems` costs one batched read for the page, so the shared LIST documents of `apps/web` must not request
  * it (as for `sourcePosts`). Every operation or fragment in an `apps/web` `.graphql` file that selects `highlightItems` must be named in
- * ALLOWED_DOCUMENTS with a reason. Story 11.13's web pull request adds the event-detail document and the moderator re-extract preview here.
+ * ALLOWED_DOCUMENTS with a reason. The event-detail document and the moderator re-extract preview (added by Story 11.13's web pull request) are listed there.
  * Documents inside `.ts`/`.tsx` template strings are not parsed: the web app keeps its documents in `.graphql` files (codegen input).
  */
-const ALLOWED_DOCUMENTS: Record<string, string> = {};
+const ALLOWED_DOCUMENTS: Record<string, string> = {
+  getEventBySlug: 'the single-event detail read: one highlightItems batch for one event, not per list page',
+  PostReextractionPreview: 'the moderator preview of one post: one highlightItems batch for that post event',
+};
 
 export function documentsRequestingHighlightItems(files: readonly ScannedFile[]): string[] {
   const found: string[] = [];

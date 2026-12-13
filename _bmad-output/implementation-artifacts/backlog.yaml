@@ -3675,3 +3675,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:domain],
      note: "Section 'Deferred from: slice review 1 of C3 (story 11.13), 2026-12-13'."}
+
+  FIND-261213-tww:
+    {type: finding, status: backlog, created: 2026-12-13,
+     impact: internal, effort: s,
+     title: "Story 11.13 PR 2 review deferrals: dummy date with real time, half-populated range, My Calendar and detail filtering",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Section 'Deferred from: code review of story-11-13 PR 2 web (2026-12-13)'."}

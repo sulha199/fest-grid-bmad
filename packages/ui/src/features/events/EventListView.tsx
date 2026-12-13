@@ -77,9 +77,9 @@ export function EventListView<TEvent extends EventListViewItem>({
 
             const derivedProps = {
               eventName: event.eventName,
-              startDate: displaySchedule?.eventStartDate || '',
+              startDate: displaySchedule?.displayStartDate ?? displaySchedule?.eventStartDate ?? '',
               startTime: displaySchedule?.eventStartTime ?? null,
-              endDate: displaySchedule?.eventEndDate ?? undefined,
+              endDate: displaySchedule?.displayEndDate ?? displaySchedule?.eventEndDate ?? undefined,
               endTime: displaySchedule?.eventEndTime ?? null,
               // The displayed schedule's own timezone (RESOLVED only): its date/time -- and a
               // date with no time, 00:00 -- are in the venue's zone, not the viewer's.
