@@ -21,7 +21,9 @@ PR 2 of the same story had the rule "`done` after review" and ran to its end wit
 
 The root session ran the rest by hand with the pipeline's own functions: `ledgerEntry`/`addLedgerEntry` (`slice-ledger.ts`), `run-check.ts --kind lint` and `--kind build`, then `dispatch-ritual.ts` with the prompts of `sliceReviewPrompt` and `sliceFixPrompt` (`slice-review.ts`). That is root-session tokens and an owner decision per slice, and a step done by hand can be skipped or done differently from the script.
 
-## Fix (not decided)
+## Fix (done 2026-12-13: the first option)
+
+The decisions file declares the status with a line `Status after dev: in-progress` or `Status after review: in-progress`; see `pipeline-design.md`, "Status rule for a multi-part story". The options as first written:
 
 A review is complete when no `[Review][Patch]` or `[Review][Decision]` item is open. `StoryInfo` already carries `openPatches` and `openDecisions` (`pipeline-core.ts:47-49`), and the follow-up round already reads them. Options for whoever picks this up:
 

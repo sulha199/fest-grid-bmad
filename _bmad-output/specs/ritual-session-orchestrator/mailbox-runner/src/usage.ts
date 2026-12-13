@@ -11,6 +11,7 @@
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { ModelUsage } from "@anthropic-ai/claude-agent-sdk";
+import type { LineTotals } from "./commit-lines.js";
 
 export interface UsageSource {
   session_id?: string;
@@ -78,8 +79,35 @@ export async function appendUsageRecordRaw(mailboxDir: string, record: UsageReco
   await appendFile(path.join(mailboxDir, "usage.jsonl"), `${JSON.stringify(record)}\n`, "utf-8");
 }
 
-/** One line per session (its latest record) and the total cost across sessions. */
-export function summarizeUsage(records: UsageRecord[]): { lines: string[]; totalCostUsd: number } {
+/** The latest record of each session: totals are cumulative, so earlier records of a session are never added. */
+function latestPerSession(records: UsageRecord[]): UsageRecord[] {
+  const latest = new Map<string, UsageRecord>();
+  for (const r of records) latest.set(r.sessionId ?? r.label, r);
+  return [...latest.values()];
+}
+
+/**
+ * US$ per token across the sessions that report a cost. A run that was killed or errored before its `result`
+ * message has tokens (from its transcript) and cost 0: that is "not recorded", not "free", so its cost is
+ * estimated at this rate (seen 2026-12-13, slice C3: a dev run killed by a worker restart, about US$1.09, was missing).
+ */
+export function blendedRate(records: UsageRecord[]): number | undefined {
+  let cost = 0;
+  let tokens = 0;
+  for (const r of latestPerSession(records)) {
+    if (r.costUsd > 0) {
+      cost += r.costUsd;
+      tokens += totalTokens(r.modelUsage);
+    }
+  }
+  return tokens > 0 ? cost / tokens : undefined;
+}
+
+/** A session with tokens and no recorded cost. */
+const unpriced = (r: UsageRecord): boolean => r.costUsd === 0 && totalTokens(r.modelUsage) > 0;
+
+/** One line per session (its latest record) and the total cost across sessions; `rate` (US$ per token) estimates the sessions with tokens and no cost. */
+export function summarizeUsage(records: UsageRecord[], rate?: number): { lines: string[]; totalCostUsd: number; estimatedUsd: number; unpriced: number } {
   const sessions = new Map<string, { labels: string[]; latest: UsageRecord }>();
   for (const record of records) {
     const key = record.sessionId ?? record.label;
@@ -90,11 +118,20 @@ export function summarizeUsage(records: UsageRecord[]): { lines: string[]; total
     });
   }
   let totalCostUsd = 0;
+  let estimatedUsd = 0;
+  let unpricedCount = 0;
   const lines = [...sessions.values()].map(({ labels, latest }) => {
     totalCostUsd += latest.costUsd;
-    return `- ${labels.join(" + ")}: cost_usd=${latest.costUsd.toFixed(2)} | ${formatModels(latest.modelUsage)}`;
+    let note = "";
+    if (unpriced(latest)) {
+      unpricedCount++;
+      const est = rate === undefined ? undefined : totalTokens(latest.modelUsage) * rate;
+      if (est !== undefined) estimatedUsd += est;
+      note = est === undefined ? " (cost not recorded: killed or errored run; no rate to estimate it)" : ` (cost not recorded: killed or errored run; estimated ~${est.toFixed(2)} at the batch's own rate)`;
+    }
+    return `- ${labels.join(" + ")}: cost_usd=${latest.costUsd.toFixed(2)}${note} | ${formatModels(latest.modelUsage)}`;
   });
-  return { lines, totalCostUsd };
+  return { lines, totalCostUsd, estimatedUsd, unpriced: unpricedCount };
 }
 
 export async function readUsageRecords(mailboxDir: string): Promise<UsageRecord[]> {
@@ -115,28 +152,44 @@ export function totalTokens(modelUsage: Record<string, ModelUsage>): number {
 export interface Group {
   lines: string[];
   sessions: number;
+  /** Recorded cost. */
   costUsd: number;
+  /** Cost estimated for sessions with tokens and no recorded cost. */
+  estimatedUsd: number;
+  unpriced: number;
   tokens: number;
 }
 
-function group(records: UsageRecord[]): Group {
-  const { lines, totalCostUsd } = summarizeUsage(records);
+function group(records: UsageRecord[], rate?: number): Group {
+  const { lines, totalCostUsd, estimatedUsd, unpriced: unpricedCount } = summarizeUsage(records, rate);
   // summarizeUsage keeps the latest record of each session: the same rule gives the token total.
-  const latest = new Map<string, UsageRecord>();
-  for (const r of records) latest.set(r.sessionId ?? r.label, r);
-  const tokens = [...latest.values()].reduce((n, r) => n + totalTokens(r.modelUsage), 0);
-  return { lines, sessions: latest.size, costUsd: totalCostUsd, tokens };
+  const latest = latestPerSession(records);
+  const tokens = latest.reduce((n, r) => n + totalTokens(r.modelUsage), 0);
+  return { lines, sessions: latest.length, costUsd: totalCostUsd, estimatedUsd, unpriced: unpricedCount, tokens };
 }
 
 const M = (n: number) => `${(n / 1e6).toFixed(2)}M`;
 
+const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
+const usd = (x: number) => x.toFixed(2);
+
+/** x per y, or "?" when y is 0: a ratio with no denominator is not zero. */
+function per(x: number, y: number, digits = 0): string {
+  return y > 0 ? (x / y).toFixed(digits) : "?";
+}
+
 /**
  * The closing report. Children are the create, dev, review and fix sessions; the deciders are counted
  * with the orchestrator as overhead (pipeline-design.md, "Token baseline"). Target: overhead / children < 1.
+ *
+ * Costs: a run with tokens and no recorded cost (killed by a restart, or errored) is estimated at the
+ * batch's own US$ per token, and so is the orchestrator, whose transcript holds tokens only. Both are
+ * marked as estimates. `lines` (commit-lines.ts) adds lines per million tokens and per US$.
  */
-export function usageReport(records: UsageRecord[], orchestrator: { line: string; tokens?: number }): string[] {
-  const children = group(records.filter((r) => !isDeciderLabel(r.label)));
-  const deciders = group(records.filter((r) => isDeciderLabel(r.label)));
+export function usageReport(records: UsageRecord[], orchestrator: { line: string; tokens?: number }, lines?: LineTotals): string[] {
+  const rate = blendedRate(records);
+  const children = group(records.filter((r) => !isDeciderLabel(r.label)), rate);
+  const deciders = group(records.filter((r) => isDeciderLabel(r.label)), rate);
   const overhead = deciders.tokens + (orchestrator.tokens ?? 0);
   const ratio =
     orchestrator.tokens === undefined
@@ -144,12 +197,36 @@ export function usageReport(records: UsageRecord[], orchestrator: { line: string
       : children.tokens
         ? `overhead / children = ${(overhead / children.tokens).toFixed(2)} (target below 1)`
         : "no children recorded";
-  return [
+  const est = (g: Group) => (g.unpriced ? ` (+ ~${usd(g.estimatedUsd)} estimated for ${g.unpriced} run(s) with tokens and no recorded cost)` : "");
+  const out = [
     ...(children.sessions ? children.lines : ["- children: no usage records"]),
-    `- children total (create, dev, review, fix): sessions=${children.sessions} tokens=${M(children.tokens)} cost_usd=${children.costUsd.toFixed(2)}`,
+    `- children total (create, dev, review, fix): sessions=${children.sessions} tokens=${M(children.tokens)} cost_usd=${usd(children.costUsd)}${est(children)}`,
     ...(deciders.sessions ? deciders.lines : []),
-    `- deciders subtotal (overhead): calls=${deciders.sessions} tokens=${M(deciders.tokens)} cost_usd=${deciders.costUsd.toFixed(2)}`,
+    `- deciders subtotal (overhead): calls=${deciders.sessions} tokens=${M(deciders.tokens)} cost_usd=${usd(deciders.costUsd)}${est(deciders)}`,
     orchestrator.line,
     `- overhead (orchestrator + deciders): tokens=${orchestrator.tokens === undefined ? "?" : M(overhead)}; ${ratio}`,
   ];
+
+  // Money: recorded plus estimated, the denominator of the lines-per-US$ metric.
+  const childrenUsd = children.costUsd + children.estimatedUsd;
+  const decidersUsd = deciders.costUsd + deciders.estimatedUsd;
+  const orchestratorUsd = rate !== undefined && orchestrator.tokens !== undefined ? orchestrator.tokens * rate : undefined;
+  const allInUsd = childrenUsd + decidersUsd + (orchestratorUsd ?? 0);
+  const allInTokens = children.tokens + overhead;
+  out.push(
+    `- cost, recorded + estimated (US$): children ${usd(childrenUsd)}, deciders ${usd(decidersUsd)}, orchestrator ${orchestratorUsd === undefined ? "?" : `~${usd(orchestratorUsd)} (estimate: its tokens at the batch's own rate of US$${rate === undefined ? "?" : (rate * 1e6).toFixed(3)} per M tokens; the transcript holds no cost)`}; all-in ${orchestratorUsd === undefined && orchestrator.tokens === undefined ? `${usd(allInUsd)} without the orchestrator` : usd(allInUsd)}` +
+      (childrenUsd > 0 && orchestratorUsd !== undefined ? `; overhead / children by cost = ${((decidersUsd + orchestratorUsd) / childrenUsd).toFixed(2)}` : ""),
+  );
+
+  if (!lines) {
+    out.push("- lines changed: not measured (give --batch or --since)");
+  } else {
+    const allIn = orchestrator.tokens === undefined ? "all-in (orchestrator not measured, left out)" : "all-in";
+    out.push(
+      `- lines changed (added + deleted, ${lines.commits} commit(s)): source=${n0(lines.source)} (code ${n0(lines.code)}, tests ${n0(lines.tests)}); not counted: docs ${n0(lines.docs)}, generated ${n0(lines.generated)}`,
+      `- lines per M tokens: children ${per(lines.source, children.tokens / 1e6)}; ${allIn} ${per(lines.source, allInTokens / 1e6)}`,
+      `- lines per US$: children ${per(lines.source, childrenUsd, 1)}; ${allIn} ${per(lines.source, allInUsd, 1)}` + ` | US$ per 1,000 lines: children ${per(childrenUsd * 1000, lines.source, 2)}; ${allIn} ${per(allInUsd * 1000, lines.source, 2)}`,
+    );
+  }
+  return out;
 }
