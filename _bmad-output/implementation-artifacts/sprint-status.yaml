@@ -2573,7 +2573,7 @@ development_status:
   10-14z-ratchet-no-lambda-reaches-a-vendor-call-without-registering-the-adapters: backlog
   epic-10-retrospective: optional
   # Epics 11 and 12 added 2026-11-27 from the approved sprint change proposal CC-261124-vjh (planning only, no story file yet).
-  # 11.17 is reserved (backlog IDEA-261124-8jo). See epics.md "Epics 11 and 12".
+  # 11.17 stays unused (cover story skipped 2026-12-13, backlog IDEA-261124-8jo). See epics.md "Epics 11 and 12".
   epic-11: in-progress
   11-1-add-a-prompt-seam-to-the-extraction-request-builder: done
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.2 is off the critical path; built before the next prompt change or 12.2.
