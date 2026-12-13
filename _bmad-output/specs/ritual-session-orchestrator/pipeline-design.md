@@ -119,6 +119,22 @@ pipeline costs tokens once and is not included.
 ## Story <id>               <- optional first line: "Also read: Story <id>"
 ```
 
+### Status rule for a multi-part story
+
+A story that ships in several pull requests may carry an owner rule that keeps it `in-progress` until the last part. The
+script expects `review` after dev and `done` after review, so it would stop (FIND-261213-k3v). The owner (or the root, from the
+owner's answer) writes one line in the story's section of the decisions file, or in the batch section for every story:
+
+```
+- Status after review: in-progress
+- Status after dev: in-progress
+```
+
+Only `in-progress` is read; any other value is ignored and the check stays strict. After a review the status is accepted only
+when no `[Review][Patch]` or `[Review][Decision]` item is open (open patches still start the follow-up round, an open decision still
+stops). A resume does not repeat the stop, and a story whose last finished step is a review under the rule counts as finished: the
+ledger entry, lint, build and the end-of-slice review follow. Without the line the stop message names the line to add.
+
 ### Per child: a disposable extract
 
 The script builds `mailbox/context/<label>.md` (gitignored) from: the batch section, the shared
@@ -218,6 +234,20 @@ the `DONE:` commit messages on `master`.
 | 11.3 "Add stage, display flag, display dates, fact, highlight, core-name and tier columns" (`403aa01c`) | 13.3M, $4.15 | 25.0M, 118 requests, average context 211k | 1.9 |
 | 11.5 "Port title rule v2 with its three fixes to the domain package", with its review follow-up (`1ab7dc43`) | 7.6M, $2.85 | 15.8M, 97 requests, average context 162k | 2.1 |
 | 11.1 "Add a prompt seam to the extraction request builder" (`34702a77`) | 22.7M, $6.82 | not measured | - |
+
+### Cost and output: lines per token and per US$
+
+`usage-summary.ts --mailbox ../mailbox --batch <name> --cwd <repo root>` also reads the batch's commits (`git log --first-parent --no-merges`
+from the HEAD saved when its first story started, or `--since <sha>`; `--per-commit` lists them) and prints lines changed
+(added + deleted) with their ratios to the tokens and the cost: **lines per M tokens**, **lines per US$** and US$ per 1,000 lines,
+for the children alone and all-in (children, deciders, orchestrator). Paths are sorted into four kinds (`commit-lines.ts`):
+the headline counts **code + tests**; docs (`_bmad-output/`, `docs/`, markdown) and generated files (Drizzle snapshots, lockfiles,
+build output) are shown and not counted, because on Story 11.13 5,781 of 9,576 lines were an automatic snapshot.
+
+Costs that the SDK did not report are estimated and marked as estimates: a run with tokens and cost 0 (killed by a restart, or
+errored) is priced at the batch's own US$ per token, and so is the orchestrator, whose transcript holds tokens only.
+`overhead / children by cost` is printed next to the token ratio. Lines are not quality: read the ratio together with the review
+rounds a story needed, and compare like with like (code with code).
 
 The 11.1 commit prints a total of $10.43: it counts resumed sessions twice; $6.82 is right.
 

@@ -3677,11 +3677,12 @@ items:
      note: "Section 'Deferred from: slice review 1 of C3 (story 11.13), 2026-12-13'."}
 
   FIND-261213-k3v:
-    {type: finding, status: backlog, created: 2026-12-13,
+    {type: finding, status: done, created: 2026-12-13,
      impact: internal, effort: s,
      title: "Pipeline stops after dev and after review when a status rule keeps a multi-part story in-progress",
      ref: [specs/ritual-session-orchestrator/decisions/s-C3.md, backlog/FIND-261213-k3v-pipeline-stops-when-a-status-rule-keeps-a-multi-part-story-in-progress.md],
-     touches: [cross:process]}
+     touches: [cross:process],
+     note: "FIXED 2026-12-13: a 'Status after review: in-progress' line in the decisions file lets the pipeline accept that status. Detail: pipeline-design.md, 'Status rule for a multi-part story'."}
 
   FIND-261213-tww:
     {type: finding, status: backlog, created: 2026-12-13,

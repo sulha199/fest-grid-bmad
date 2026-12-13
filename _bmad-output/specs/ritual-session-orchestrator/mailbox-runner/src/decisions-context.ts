@@ -126,6 +126,31 @@ export function gateDelegable(md: string, storyId: string): boolean {
   return !sections.some((s) => s.lines.some((l) => /Pre-Coding Approval Gate[^\n]*\bNOT\s+delegated/i.test(l)));
 }
 
+// ---- declared status ------------------------------------------------------
+
+const STATUS_LINE = /^\W*Status after (dev|review)\W*[:=]\W*([a-z-]+)/i;
+
+/**
+ * The status the owner's rule leaves a multi-part story in after its dev or its review, from a line
+ * "Status after review: in-progress" of the story's sections (else of the batch sections, which then hold
+ * for every story); the last such line wins. Only `in-progress` counts: it is the one status that differs
+ * from what the pipeline expects (FIND-261213-k3v). Anything else is ignored, so the default stays strict.
+ */
+export function declaredStatus(md: string, storyId: string, when: "dev" | "review"): "in-progress" | undefined {
+  const parsed = parseDecisions(md);
+  const last = (sections: Section[]): string | undefined => {
+    let found: string | undefined;
+    for (const s of sections) for (const l of s.lines) {
+      const m = STATUS_LINE.exec(l.trim());
+      if (m && m[1].toLowerCase() === when) found = m[2].toLowerCase();
+    }
+    return found;
+  };
+  const own = parsed.sections.filter((s) => storyIdOfHeading(s.heading) === storyId);
+  const batch = parsed.sections.filter((s) => storyIdOfHeading(s.heading) === undefined);
+  return (last(own) ?? last(batch)) === "in-progress" ? "in-progress" : undefined;
+}
+
 // ---- write-back -------------------------------------------------------------
 
 export interface RelayedAnswer {

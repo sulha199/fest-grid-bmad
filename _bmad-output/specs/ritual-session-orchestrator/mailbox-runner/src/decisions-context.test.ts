@@ -7,6 +7,7 @@ import {
   alsoRead,
   appendRelayedAnswer,
   buildExtract,
+  declaredStatus,
   gateDelegable,
   gateGranted,
   listRelayedAnswers,
@@ -224,5 +225,28 @@ describe("the extract names its tracked source", () => {
   it("only when asked", () => {
     assert.ok(buildExtract(SRC, "11.4", "a/decisions/x.md").includes("a/decisions/x.md"));
     assert.ok(!buildExtract(SRC, "11.4").includes("Tracked source"));
+  });
+});
+
+describe("declaredStatus (FIND-261213-k3v)", () => {
+  const md = (body: string) => `# D\n\n## For every story in this batch\n\n- Never merge.\n\n## Story 11.4 (Title)\n\n${body}\n\n## Story 11.7\n\n- Status after review: in-progress\n`;
+  it("reads the line of the story's own section, in plain or bold form", () => {
+    assert.equal(declaredStatus(md("- Status after review: in-progress"), "11.4", "review"), "in-progress");
+    assert.equal(declaredStatus(md("- **Status after review:** `in-progress`"), "11.4", "review"), "in-progress");
+    assert.equal(declaredStatus(md("- Status after dev: in-progress"), "11.4", "dev"), "in-progress");
+  });
+  it("keeps dev and review apart, and a story's line apart from another's", () => {
+    assert.equal(declaredStatus(md("- Status after dev: in-progress"), "11.4", "review"), undefined);
+    assert.equal(declaredStatus(md("- Never merge."), "11.4", "review"), undefined);
+    assert.equal(declaredStatus(md("- Never merge."), "11.7", "review"), "in-progress");
+  });
+  it("the last line wins, and only in-progress counts", () => {
+    assert.equal(declaredStatus(md("- Status after review: in-progress\n- Status after review: done"), "11.4", "review"), undefined);
+    assert.equal(declaredStatus(md("- Status after review: done"), "11.4", "review"), undefined);
+  });
+  it("a batch-level line holds for every story", () => {
+    const batch = md("- Never merge.").replace("- Never merge.\n", "- Never merge.\n- Status after review: in-progress\n");
+    assert.equal(declaredStatus(batch, "11.4", "review"), "in-progress");
+    assert.equal(declaredStatus(batch, "11.9", "review"), "in-progress");
   });
 });
