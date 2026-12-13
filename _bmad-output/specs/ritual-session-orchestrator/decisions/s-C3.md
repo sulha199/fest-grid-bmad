@@ -91,6 +91,12 @@ Combined from the owner's prompt for this cloud session and the run rules of `ri
 
 - Pre-Coding Approval Gate: approved by delegate: decider on 2026-12-12. Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C3.md#Gate approval 2026-12-12
 
+### Relayed answer 2026-12-13 (owner), the 4 review patches of PR 2 (web)
+
+- Question: Story 11.13 PR 2 (web) code review is complete (0 decision-needed, 4 patches, 5 deferred in FIND-261213-tww, 10 dismissed). The 4 patches: (1) test fixtures use uppercase stage values with `as never` where the enum is lowercase; (2) `EventListView` uses `||` for the display start date but `??` for the end (the calendar uses `??` for both); (3) add a list test that an all-`event`, all-flagged payload with display dates equal to the real dates renders as before (AD-58 Rule 4); (4) the ratchet header comment still says the web PR 'adds' the two documents. How should they be handled?
+- Answer: Apply every patch (owner, typed in the root session, 2026-12-13; the decider found no recorded source for PR 2, the answer of the PR 1 review does not cover it). Fix all 4 now, no per-finding confirmation; the deferred items are not touched; the pipeline runs its one follow-up round (dev, then a second review). No change to an AC, to scope or to architecture.
+- Request: 8a47f11b-213d-4997-912b-5431a6449194
+
 ### Part 2 (web, PR 2): handoff to a fresh root context, 2026-12-13
 
 Written by the root session before a `/clear` (owner, typed in the root session, 2026-12-13: save the context, clear, then start PR 2). A restarted root reads this section with the rest of the file.
