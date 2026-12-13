@@ -313,6 +313,8 @@ export type Event = {
   favoriteCount: Scalars['Int']['output'];
   hasPrivateContact: Scalars['Boolean']['output'];
   hashtags?: Maybe<Array<Scalars['String']['output']>>;
+  highlight?: Maybe<Scalars['String']['output']>;
+  highlightItems: Array<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   imageUrl?: Maybe<Scalars['String']['output']>;
   instagramEmbed?: Maybe<InstagramEmbed>;
@@ -1703,6 +1705,8 @@ export type ReextractionPreviewEvent = {
   dedup: ReextractionPreviewDedup;
   eventName: Scalars['String']['output'];
   extractionOrdinal: Scalars['Int']['output'];
+  highlight?: Maybe<Scalars['String']['output']>;
+  highlightItems?: Maybe<Array<Scalars['String']['output']>>;
   isStub: Scalars['Boolean']['output'];
   links: Array<ReextractionPreviewLink>;
   registrationOptions: Array<ReextractionPreviewRegistrationOption>;
@@ -1728,6 +1732,7 @@ export type ReextractionPreviewRegistrationOption = {
 export type ReextractionPreviewSchedule = {
   __typename?: 'ReextractionPreviewSchedule';
   endDate?: Maybe<Scalars['String']['output']>;
+  isDisplay?: Maybe<Scalars['Boolean']['output']>;
   isMain: Scalars['Boolean']['output'];
   startDate?: Maybe<Scalars['String']['output']>;
   title?: Maybe<Scalars['String']['output']>;
@@ -1852,6 +1857,9 @@ export type Schedule = {
   __typename?: 'Schedule';
   applicableDaysOfWeek?: Maybe<Array<DayOfWeek>>;
   createdAt: Scalars['String']['output'];
+  displayEndDate?: Maybe<Scalars['String']['output']>;
+  displayIsDummy: Scalars['Boolean']['output'];
+  displayStartDate?: Maybe<Scalars['String']['output']>;
   eventEndDate?: Maybe<Scalars['String']['output']>;
   eventEndTime?: Maybe<Scalars['String']['output']>;
   eventId: Scalars['ID']['output'];
@@ -1859,6 +1867,7 @@ export type Schedule = {
   eventStartTime?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   isAddedToCalendar: Scalars['Boolean']['output'];
+  isDisplay: Scalars['Boolean']['output'];
   isMainSchedule: Scalars['Boolean']['output'];
   location?: Maybe<Scalars['String']['output']>;
   locationDetails?: Maybe<LocationDetails>;
@@ -1866,6 +1875,7 @@ export type Schedule = {
   locationKeywords?: Maybe<Array<Scalars['String']['output']>>;
   performers?: Maybe<Array<Scalars['String']['output']>>;
   registrationUrl?: Maybe<Scalars['String']['output']>;
+  stage: ScheduleStage;
   ticketPrice?: Maybe<Scalars['String']['output']>;
   ticketUrl?: Maybe<Scalars['String']['output']>;
   timezone?: Maybe<Scalars['String']['output']>;
@@ -1873,6 +1883,14 @@ export type Schedule = {
   title?: Maybe<Scalars['String']['output']>;
   updatedAt: Scalars['String']['output'];
 };
+
+export type ScheduleStage =
+  | 'announcement'
+  | 'event'
+  | 'other'
+  | 'preparation'
+  | 'registration'
+  | 'submission';
 
 export type ScheduleTimezoneStatus =
   | 'NEEDS_CLARIFICATION'
@@ -2377,6 +2395,7 @@ export type ResolversTypes = ResolversObject<{
   RetryJobOutcome: RetryJobOutcome;
   RetryJobResult: ResolverTypeWrapper<RetryJobResult>;
   Schedule: ResolverTypeWrapper<ScheduleParent>;
+  ScheduleStage: ScheduleStage;
   ScheduleTimezoneStatus: ScheduleTimezoneStatus;
   ScraperActorRun: ResolverTypeWrapper<ScraperActorRun>;
   SetAccountDefaultLocationInput: SetAccountDefaultLocationInput;
@@ -2716,6 +2735,8 @@ export type EventResolvers<ContextType = GraphQLContext, ParentType extends Reso
   favoriteCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   hasPrivateContact?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   hashtags?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
+  highlight?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  highlightItems?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   imageUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   instagramEmbed?: Resolver<Maybe<ResolversTypes['InstagramEmbed']>, ParentType, ContextType>;
@@ -3252,6 +3273,8 @@ export type ReextractionPreviewEventResolvers<ContextType = GraphQLContext, Pare
   dedup?: Resolver<ResolversTypes['ReextractionPreviewDedup'], ParentType, ContextType>;
   eventName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   extractionOrdinal?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  highlight?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  highlightItems?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
   isStub?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   links?: Resolver<Array<ResolversTypes['ReextractionPreviewLink']>, ParentType, ContextType>;
   registrationOptions?: Resolver<Array<ResolversTypes['ReextractionPreviewRegistrationOption']>, ParentType, ContextType>;
@@ -3277,6 +3300,7 @@ export type ReextractionPreviewRegistrationOptionResolvers<ContextType = GraphQL
 
 export type ReextractionPreviewScheduleResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['ReextractionPreviewSchedule'] = ResolversParentTypes['ReextractionPreviewSchedule']> = ResolversObject<{
   endDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  isDisplay?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType>;
   isMain?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   startDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   title?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -3364,6 +3388,9 @@ export type RetryJobResultResolvers<ContextType = GraphQLContext, ParentType ext
 export type ScheduleResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Schedule'] = ResolversParentTypes['Schedule']> = ResolversObject<{
   applicableDaysOfWeek?: Resolver<Maybe<Array<ResolversTypes['DayOfWeek']>>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  displayEndDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  displayIsDummy?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  displayStartDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   eventEndDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   eventEndTime?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   eventId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -3371,12 +3398,14 @@ export type ScheduleResolvers<ContextType = GraphQLContext, ParentType extends R
   eventStartTime?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   isAddedToCalendar?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  isDisplay?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isMainSchedule?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   location?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   locationDetails?: Resolver<Maybe<ResolversTypes['LocationDetails']>, ParentType, ContextType>;
   locationKeywords?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
   performers?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
   registrationUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  stage?: Resolver<ResolversTypes['ScheduleStage'], ParentType, ContextType>;
   ticketPrice?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   ticketUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   timezone?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;

@@ -4,7 +4,7 @@ import { defaultSteps, retainManualExtractionAndPruneIpBudgets, runJobEngineSwee
 
 // Story 10.1a Task 4 + Story 10.3 Task 6 -- the 5-minute sweep runs every step in order, each in its own try/catch.
 
-const ORDER = ['expire', 'expireQueued', 'settleFollowers', 'readmit', 'promote', 'reinvoke', 'lateResults', 'retention', 'announce'];
+const ORDER = ['expire', 'expireQueued', 'settleFollowers', 'readmit', 'promote', 'reinvoke', 'lateResults', 'recomputeHighlights', 'retention', 'announce'];
 
 function steps(calls: string[], fail: string[] = [], counts: number = 0): JobEngineSweepSteps {
   const counted = (name: string) => async () => {
@@ -20,6 +20,7 @@ function steps(calls: string[], fail: string[] = [], counts: number = 0): JobEng
     promoteQueuedJobs: counted('promote'),
     reinvokeStranded: counted('reinvoke'),
     collectLateResults: counted('lateResults'),
+    recomputeHighlights: counted('recomputeHighlights'),
     retention: async () => {
       calls.push('retention');
       if (fail.includes('retention')) throw new Error('retention blip');
@@ -56,6 +57,16 @@ test('a failing retention still prunes, and its failure still reaches the sweep'
     /blip/
   );
   assert.deepEqual(calls, ['retain', 'pruneIp']);
+});
+
+test('the default steps include the highlight recompute, and the real sweep runs it after the late results and before retention and the announcer', async () => {
+  assert.equal(typeof defaultSteps.recomputeHighlights, 'function');
+  // The order is read from what `runJobEngineSweep` actually calls, not from the test's own list.
+  const calls: string[] = [];
+  await runJobEngineSweep(steps(calls));
+  assert.equal(calls.indexOf('recomputeHighlights'), calls.indexOf('lateResults') + 1);
+  assert.ok(calls.indexOf('recomputeHighlights') < calls.indexOf('retention'));
+  assert.ok(calls.indexOf('retention') < calls.indexOf('announce'));
 });
 
 test('the default retention step of the sweep is the combined retention and IP prune function', () => {

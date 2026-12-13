@@ -22,6 +22,7 @@ The backend is built entirely with TypeScript on a serverless architecture using
     *   **Service:** **Amazon EventBridge**
     *   **Description:** EventBridge will be used to trigger the scraping Lambda function on a recurring schedule.
     *   **Reasoning:** EventBridge is a reliable and flexible service for scheduling events and has a free tier that will cover the project's needs.
+    *   **Highlight recompute in the 5-minute job sweep (Story 11.13, AD-59 Rule 4):** the existing `job-engine-sweep` (Scraper Lambda) also rewrites the stored card highlight of active events whose `highlight_rules_version` is older than the code's (a NULL version is not older). Database only, no LLM call. Per run: at most 100 events refreshed, a failing event is logged and stepped over (it never uses up the 100 and at most 20 failures end the run), and a 60-second time budget checked before each event, so the step stops by itself. It runs after the late-result step and before retention and the job notices; because of the budget a slow or failing run leaves them their time in the same tick, and the next tick continues. No new rule or Lambda.
 
 *   **Direct Lambda Invoke (scoped exception to the three-queue rule) — manual "AI-Assisted Correction" extraction (Story 4.2b):**
     *   **Service:** **AWS Lambda asynchronous invoke** (`InvocationType: 'Event'`) from the API Lambda to the AI Lambda, tracked in the `manual_extraction_jobs` table (polled via `Query.extractionJob`).

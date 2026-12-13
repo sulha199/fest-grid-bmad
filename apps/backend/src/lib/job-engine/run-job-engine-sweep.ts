@@ -1,3 +1,4 @@
+import { recomputeStaleHighlights } from '../events/recompute-stale-highlights.js';
 import { sweepStaleManualExtractionRetention } from '../extraction/sweep-stale-manual-extraction-jobs.js';
 import { pruneIpRateLimitRows } from '../rate-limit/prune-ip-budget.js';
 import { announceEndedJobs } from './announce-ended-jobs.js';
@@ -27,6 +28,8 @@ export interface JobEngineSweepSteps {
   promoteQueuedJobs: () => Promise<number>;
   reinvokeStranded: () => Promise<number>;
   collectLateResults: () => Promise<number>;
+  /** Story 11.13 (AD-59 Rule 4): rewrites the highlight of active events stored with an older rules version (database only, capped per run). */
+  recomputeHighlights: () => Promise<number>;
   retention: () => Promise<void>;
   /** Story 10.13: tells each job owner about the jobs that ended (the one announcer); last, so everything that ended this tick is in its final state. */
   announceEnded: () => Promise<number>;
@@ -54,6 +57,7 @@ export const defaultSteps: JobEngineSweepSteps = {
   promoteQueuedJobs: () => promoteOwnersWithQueuedJobs(),
   reinvokeStranded: () => reinvokeStrandedAdmittedJobs(),
   collectLateResults: () => collectLateVendorResults(),
+  recomputeHighlights: () => recomputeStaleHighlights(),
   retention: retainManualExtractionAndPruneIpBudgets,
   announceEnded: () => announceEndedJobs(),
 };
@@ -68,6 +72,7 @@ export async function runJobEngineSweep(steps: JobEngineSweepSteps = defaultStep
     ['promoting queued jobs', steps.promoteQueuedJobs, 'promoted {n} queued job(s)'],
     ['re-invoking stranded jobs', steps.reinvokeStranded, 're-invoked {n} admitted job(s) nobody was running'],
     ['collecting late vendor results', steps.collectLateResults, 'collected {n} late vendor result(s)'],
+    ['recomputing stale highlights', steps.recomputeHighlights, 'recomputed {n} stale highlight(s)'],
   ];
   for (const [label, step, message] of counted) {
     try {

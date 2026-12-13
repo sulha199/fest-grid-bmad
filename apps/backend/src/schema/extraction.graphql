@@ -134,6 +134,8 @@ type ReextractionPreviewSchedule {
   startDate: String
   endDate: String
   isMain: Boolean!
+  # Story 11.13 (AD-58): nullable, an older stored result lacks it. True when the row counts toward the card date.
+  isDisplay: Boolean
 }
 
 type ReextractionPreviewEvent {
@@ -147,6 +149,9 @@ type ReextractionPreviewEvent {
   # Story 12.1 (AD-55, AD-40) -- the registration options the extraction would store. Write-free; host only, never a URL or a number.
   registrationOptions: [ReextractionPreviewRegistrationOption!]!
   schedules: [ReextractionPreviewSchedule!]!
+  # Story 11.13 (AD-59): the card text and the detail list the stored event would get. Nullable: an older stored result lacks them.
+  highlight: String
+  highlightItems: [String!]
   dedup: ReextractionPreviewDedup!
 }
 
