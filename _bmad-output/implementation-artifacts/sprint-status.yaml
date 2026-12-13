@@ -2590,7 +2590,7 @@ development_status:
   11-11-backfill-active-events-from-stored-data-with-the-healing-sweep: backlog
   # 11.12 merged into 11.11 (2026-12-12).
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.13 absorbs 11.7 and 11.18z.
-  11-13-derive-display-flags-and-the-highlight-on-every-write-path-expose-them-and-ratchet-them: in-progress
+  11-13-derive-display-flags-and-the-highlight-on-every-write-path-expose-them-and-ratchet-them: review
   11-14-redesign-the-grid-card-card-part-only: backlog
   11-15-backfill-active-events-by-re-reading-captions-in-a-local-session-layer-2: backlog
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.16 absorbs 11.20 and 11.21.

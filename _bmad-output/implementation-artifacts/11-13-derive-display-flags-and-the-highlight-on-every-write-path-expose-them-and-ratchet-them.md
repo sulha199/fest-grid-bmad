@@ -8,7 +8,7 @@ baseline_commit: c6479b79c50fe4294ed4f100fec24ec621682a1a
 
 - Epic: 11
 - Story ID: 11.13
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full (Light or Small would escalate to Full on a database write, a GraphQL schema change or auth; this story has all three kinds of risk except auth). Where: cloud. Slice C3, branch `claude/s-C3`.
 - Ships as **two pull requests** (decisions file for slice C3; slice manifest note): **PR 1 (API)**, then **PR 2 (web)** only after `deploy-infrastructure` is green on `master` for PR 1. Never merge: the owner approves every merge, and a merge to `master` runs the migration of this story on production (`ci.yml` `db-migrate`).
 - Absorbs Story 11.7 (composer and recompute), Story 11.18z (ratchet) and FR136 item 7 (registration-date rule) (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part A).
@@ -396,3 +396,4 @@ Open items for the owner (none blocks): (1) open call for participants: stored d
 - 2026-12-12: story created (create-story, slice C3); four design answers applied (main flag, fact kinds, NULL version, rules 3 and 5).
 - 2026-12-12: gate change request applied. Two gate items chosen by the owner in a popup, relayed by 6810b4: programme items are labelled `Program` (not `Acara`), tier list stays `Pilihan`; the non-concurrent GiST index build in the normal migration is accepted (migration note only; the merge of PR 1 still needs the owner's separate approval). The Pre-Coding Approval Gate is otherwise still pending.
 - 2026-12-12: PR 1 (API) work implemented on `claude/s-C3` (domain, refresh function and call sites, recompute step, readers, GiST migration 0109, GraphQL fields, ratchets, infra docs). Task 10.2 (draft PR) and Task 11 (web PR 2) wait for the owner; status stays in-progress.
+- 2026-12-13: status set to `review` for PR 1 (API) by the root session, applying the owner's status rule for Story 11.13 (decisions/s-C3.md, "Relayed answer 2026-12-13"): `--resume` took the finished dev child's result, so no dev child could set it. Task 10.2 and Task 11 (PR 2, web) stay unchecked; after the code review the status goes back to `in-progress`; never `done` before PR 2. The Completion Note "Status stays `in-progress`" above predates this rule.
