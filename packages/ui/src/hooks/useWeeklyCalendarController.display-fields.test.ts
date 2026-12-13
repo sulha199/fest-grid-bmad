@@ -25,7 +25,7 @@ describe('mapCalendarSchedules — display fields (Story 11.13)', () => {
           eventEndDate: '2026-03-05',
           isDisplay: true,
           displayIsDummy: true,
-          stage: 'REGISTRATION',
+          stage: 'registration',
           displayStartDate: '2026-02-01',
           displayEndDate: '2026-02-01',
         },
@@ -35,7 +35,7 @@ describe('mapCalendarSchedules — display fields (Story 11.13)', () => {
     expect(s.eventEndDate).toBe('2026-02-01');
     expect(s.displayIsDummy).toBe(true);
     expect(s.isDisplay).toBe(true);
-    expect(s.stage).toBe('REGISTRATION');
+    expect(s.stage).toBe('registration');
   });
 
   it('keeps the real dates and every row when the fields are absent (older cache)', () => {

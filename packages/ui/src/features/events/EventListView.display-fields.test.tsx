@@ -88,4 +88,19 @@ describe('EventListView — display fields (Story 11.13 AC 20)', () => {
     render(<EventListView status="success" events={[event]} {...baseProps} />);
     expect(cardProps.calls[0].startDate).toBe('');
   });
+
+  it('renders a payload whose every row is an event, flagged and displayed on its real dates exactly like the older payload (AD-58 Rule 4)', () => {
+    const real = { isMainSchedule: true, eventStartDate: future, eventStartTime: '19:00:00', eventEndDate: '2999-01-02', eventEndTime: '22:00:00' };
+    const flagged: EventListViewItem = {
+      id: '5',
+      slug: 'five',
+      eventName: 'Five',
+      schedules: [{ ...real, stage: 'event', isDisplay: true, displayIsDummy: false, displayStartDate: future, displayEndDate: '2999-01-02' }],
+    };
+    const older: EventListViewItem = { id: '5', slug: 'five', eventName: 'Five', schedules: [real] };
+    render(<EventListView status="success" events={[flagged]} {...baseProps} />);
+    render(<EventListView status="success" events={[older]} {...baseProps} />);
+    const [withFields, withoutFields] = cardProps.calls;
+    expect(withFields).toEqual(withoutFields);
+  });
 });

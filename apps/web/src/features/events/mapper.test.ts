@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import ts from 'typescript';
 import { mapGraphQLEventToDetailViewProps } from './mapper';
-import { GetEventBySlugQuery, PostGroupingReason } from '@/generated/graphql';
+import { GetEventBySlugQuery, PostGroupingReason, ScheduleStage } from '@/generated/graphql';
 import { EventDetailViewLabels } from '@festgrid/ui';
 
 /**
@@ -95,7 +95,7 @@ function buildEvent(
         ticketUrl: null,
         registrationUrl: null,
         locationDetails: null,
-        stage: 'EVENT' as never,
+        stage: ScheduleStage.Event,
         isDisplay: true,
         displayStartDate: '2026-09-20',
         displayEndDate: '2026-09-20',
@@ -746,7 +746,7 @@ describe('mapGraphQLEventToDetailViewProps accountHref (AD-35)', () => {
 describe('mapGraphQLEventToDetailViewProps display fields and highlight (Story 11.13)', () => {
   it('passes the display fields of each schedule on', () => {
     const schedule = toSchedule(buildEvent({ isDisplay: false, displayStartDate: null, displayEndDate: null, displayIsDummy: true }));
-    expect(schedule).toMatchObject({ isDisplay: false, displayStartDate: null, displayEndDate: null, displayIsDummy: true, stage: 'EVENT' });
+    expect(schedule).toMatchObject({ isDisplay: false, displayStartDate: null, displayEndDate: null, displayIsDummy: true, stage: 'event' });
   });
 
   it('passes highlight and highlightItems on, and null when the server sent none', () => {

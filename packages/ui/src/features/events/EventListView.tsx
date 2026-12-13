@@ -77,7 +77,7 @@ export function EventListView<TEvent extends EventListViewItem>({
 
             const derivedProps = {
               eventName: event.eventName,
-              startDate: displaySchedule?.displayStartDate || displaySchedule?.eventStartDate || '',
+              startDate: displaySchedule?.displayStartDate ?? displaySchedule?.eventStartDate ?? '',
               startTime: displaySchedule?.eventStartTime ?? null,
               endDate: displaySchedule?.displayEndDate ?? displaySchedule?.eventEndDate ?? undefined,
               endTime: displaySchedule?.eventEndTime ?? null,
