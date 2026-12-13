@@ -1,0 +1,324 @@
+# Story 11.4: Port the frozen extraction prompts to production with the fingerprint ratchet
+
+## Story Details
+
+- **Epic:** 11 (Extraction and honest dates)
+- **Story ID:** 11.4 (sprint-status key `11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet`). Absorbs Stories 11.6 and 11.8 (no keys of their own).
+- **Status:** ready-for-dev
+- **Process tier:** Full. **Where:** local (slice L3; live smoke on real posts). **Depends on:** Story 11.3 (done), Story 11.5 (done), Story 11.13 (done, merged). Independent of Story 11.14 and 11.25 (see gate item 3).
+- **Source documents:** `epics.md` Story 11.4 (with the merged blocks 11.6 and 11.8); `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md` "Story 11.4 (rewritten)"; spine AD-58, AD-60 (and its amendment), AD-61, AD-32, AD-30 Rule 5; `_bmad-output/poc/registration-extraction/final-prompt-package.md` sections 2, 7, 8, 9, 10; decisions file `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-4.md`.
+
+## Story
+
+**As a** developer,
+**I want** the gated main prompt and the gated post-extraction prompts in production exactly as gated, with a ratchet that fails on any drift,
+**So that** new posts get stages, facts, tiers, core names, activity types, registration audience and participation mode without a redesign and without an ungated prompt change.
+
+## Acceptance Criteria
+
+**The prompts (never edited, only ported)**
+
+1. **Main call.** `PRODUCTION_EXTRACTION_VARIANT` becomes RC: six stage values (`event, registration, submission, announcement, preparation, other`; `stage` required per schedule), typed facts `prizes[]`, `promos[]` (items `{kind, value, ...}`, no `evidence` field), `inclusions[]`, `isFree`, the speaker item for `performers`, new instructions at the end, request-level `maxOutputTokens` 8192. Built for publish date `2026-12-10` and 10 events, its system text and compact `JSON.stringify(responseSchema)` hash to `85f1129049f7bb5d+7df66da1030dea3f` (gate: findings 12.17). The model's `isMainSchedule` stays in the schema and in `required` (the schema is frozen); it is ignored (AC 13). `build-gemini-request.request-lock.test.ts` fixtures change in this story, and only in this story, with the gate reference.
+2. **Post-extraction call.** The location-keywords call (`generate-location-keywords.ts`) is replaced by arm S (a post with one event: locations, `options`, `coreEventName`, `activityType`, `registrationAudience`, `participationMode`), arm X (two or more events: locations plus per-event naming, audience and mode) and the per-event tier call v3 (multi-event posts only, `options` per event). Fingerprints (sha256, first 16 hex, system file + schema written with `JSON.stringify(schema, null, 1)`, placeholder event names `<event name 1>` and `<event name 2>` in the X and tier enums): S `3bd6da4070ff18cb+159dd9255bc2d937`, X `fcab594fe65d8479+198d082ed20a5fa7`, tier v3 `b1c3e3ce67c8617f+bfacd2f54dd6ec37` (gate: findings 12.24; the v2 fingerprints are superseded). Requests per post: one event 2 (main, S); two or more events 3 (main, X, tier). The call goes through the injected `callGemini` (`callVendor`, AD-32); no direct vendor call.
+3. **Stepped path (7 or more images, flag still off).** Each step's new events use arm S (one new event) or arm X (two or more) and **no tier request**; the `options` part of an S answer is discarded there, so the stepped path writes no tiers (decision 6). `generate-location-keywords.ts` and its test are deleted: no ungated prompt stays in production (owner answer, this session).
+4. **Fingerprint ratchet (owner condition a, AD-61).** A test fails when the system text, the response schema, the model ID (where production reads it) or `maxOutputTokens` of any of the four calls differs from the recorded fingerprint. Recorded in one constants file with the gate reference. Negative controls: a one-character change to each of the four system texts, each of the four schemas, the model default and each `maxOutputTokens` fails the test.
+
+**Storage and writes**
+
+5. **One migration (0110, renumber if another lands first, never edit in place).** `events.prizes` and `events.promos` `text[]` to `jsonb`; `events.price_tiers` renamed `events.event_tiers`; new nullable `events.registration_audience` (CHECK `PUBLIC | VENDOR | SPONSOR | MIXED`) and `events.participation_mode` (CHECK `compete | move | enjoy | learn | spend | other`). `events.inclusions` stays `text[]`. Drizzle-kit generated file, checked in; journal `when` strictly increasing; `migrations-journal-order.ratchet.test.ts` green.
+6. **Stage.** Every schedule the extraction writes carries `stage` and `stage_source`: a valid model stage is written with `stage_source = 'model'`; a missing or invalid value is filled by the stage guard (AC 7). Existing `normalizeExtractedTime` stays on every time (PR 268, `warnDroppedScheduleTimes`).
+7. **Stage guard (pure, `packages/domain`).** For one event's rows, a row whose model stage is missing or not one of the six gets the title-rule stage (`classifyEventStages`, Story 11.5) with `stage_source = 'rule_v2'`; a row with a valid model stage is never changed by the guard. (Owner answer, this session.)
+8. **Stage carry-over and protection.** The merge copy (`merge-events.ts`), `mergeSchedules` (`set-event-primary-post.ts`) and the correction path carry `stage` and `stage_source` and never overwrite `stage_source = 'moderator'`. `mergeSchedules` lets a new model stage replace a stored stage whose source is `default`, `model` or `rule_v2` (owner answer, this session); additive mode (stub repeat) replaces only a `default` source. With a merge test. See gate item 8 for the correction path.
+9. **Facts.** `prizes` and `promos` are written as typed `jsonb` items exactly as the RC schema returns them, through Drizzle like `links`; `inclusions` as `text[]`; `is_free` from `isFree` (free-cue check: gate item 1). Read back with a reader that accepts both an array and the double-encoded string (BUG-063).
+10. **Naming, audience and mode.** `core_event_name`, `activity_type`, `registration_audience`, `participation_mode` are written from the post-extraction call; an unknown value is stored as null, never guessed. They are enrichable like other event fields on a high-confidence match (new non-null value replaces unless a correction named the field; additive only fills).
+11. **Tiers (`EventTier`, PRD 4.23).** Written into `events.event_tiers` only when an event has two or more tiers. Code rules, no prompt change: a tier whose price text is over 20 characters is rejected; options with a repeated label collapse to one; `fromPrice` = lowest positive `PUBLIC` amount (`VENDOR`, `SPONSOR`, unpriced and non-positive never set it; derived by a pure function, not stored); `lowConfidence` when the amount does not appear in the caption text; a multi-event option named `GENERAL` counts for every event; `MIXED` audience never decides a card date (already enforced by `computeDisplayFlags`, test that the 11.4 wiring does not break it).
+12. **Locations.** A location item the answer names that was not in the input is ignored. Keywords and country code are written as today (event and every schedule location are sent: owner answer, this session); the country-consensus fill and the keywords normalisation stay.
+13. **`isMainSchedule`.** Nothing reads the model's value as a source of `is_main_schedule` or `is_display`; `computeDisplayFlags` stays the only source. A test proves a payload with every `isMainSchedule: true` produces the same stored flags as one with `false`.
+14. **Never exposed.** `coreEventName`, `activityType`, `registrationAudience`, `participationMode` appear in no `.graphql` type, `packages/ui` or `apps/web` source (`event-matching-inputs-not-exposed.ratchet.test.ts` stays green; the moderator preview carries them as raw JSON only).
+15. **Best effort.** Each part of the second call (locations, naming, audience and mode, tiers) is validated separately; a failed, timed-out or unusable part leaves the others and the extraction (AD-52); the function never throws; one greppable log line per call with counts only (no caption, name or URL).
+16. **Moderator re-extract preview.** The preview job runs the same second call and carries its results in the raw events to Apply (as `locationCountryCode` already travels), so Apply (28 s, no model call) writes the same facts, names and tiers as ingestion.
+17. **Live smoke (not a gate).** A handful of real posts through the production path on the owner's key, after the owner's go-ahead naming the exact request count: stage present, facts stored, second-call parts validated separately, no output-cap hit, requests counted with `quota-budget.mjs`. Only counts are reported.
+18. **Docs.** `docs/infrastructure/2-backend.md` (request count per post, the second call) and `docs/infrastructure/extraction-accuracy-eval.md` (prompt owner, fingerprint ratchet) updated in the same change (CLAUDE.md section 4 does not apply: no service, queue, Lambda or provider changes).
+
+## Tasks / Subtasks
+
+- [ ] **Task 1: Preflight (AC 1, 2, 4)**
+  - [ ] 1.1 Branch from current `master` (merge `origin/master` before every push). Work in the main checkout, never a worktree.
+  - [ ] 1.2 Read the arg parsers before running any POC script: `dump-rc.ts`, `rc-fingerprint.ts` take no arguments and make no Gemini call (offline). Never run `tier-call-event-v3.ts` or `merge-call-v4.ts` without reading the parser first (`--dry-run` handling differs; a trailing `--dry-run` once ran 20 real calls).
+  - [ ] 1.3 Re-verify offline the four fingerprints from the gitignored dumps `private/prompts/RC.*`, `M4-S.*`, `M4-X.*`, `M3-T.*` (done at story creation: S, X and tier match; RC matches once the dump's publish date `2026-11-20` is replaced by `2026-12-10`). Never regenerate the dumps by editing a prompt.
+  - [ ] 1.4 Read-only production counts (no writer credential): rows with a non-null `prizes` or `promos` (expected 0). Record counts only.
+- [ ] **Task 2: Shared types and domain (AC 7, 9, 10, 11, 12) in `packages/domain` and `packages/shared-types`**
+  - [ ] 2.1 Closed lists `REGISTRATION_AUDIENCES`, `PARTICIPATION_MODES`, `ACTIVITY_TYPES` (8 values), `PRIZE_KINDS`, `PROMO_KINDS` once (shared-types for the two columns' CHECK lists; extensionless relative imports; verify `pnpm --filter web build`).
+  - [ ] 2.2 `guardScheduleStages(rows)` (AC 7), 100% tests with made-up titles.
+  - [ ] 2.3 `EventTier` type, `decideEventTiers` (AC 11: 20-character price text, repeated label, two-or-more rule, `lowConfidence`, `GENERAL`), `computeFromPrice`, amount parser (`Rp 200.000`, `IDR 35K`, `Gratis`, ranges rejected by the 20-character rule). **Do not port `tier-options.mjs` as is**: it still has kind `CATEGORY` and no `VENDOR`/`SPONSOR` audience; the rules come from PRD 4.23 and this story.
+  - [ ] 2.4 Result validators for the second call (each part separately), `GeminiEventPayload` / `GeminiSchedulePayload` / `ExtractedEventMessage` / `EventInsertValues` / `ScheduleInsertValues` gain the new optional fields (absent keys keep old queue messages valid).
+  - [ ] 2.5 Barrel exports and `public-api.test.ts`; coverage stays 100% (`pnpm --filter @festgrid/domain test`).
+- [ ] **Task 3: Migration and schema (AC 5)**
+  - [ ] 3.1 `packages/database/schema.ts`: `prizes`, `promos` jsonb; `eventTiers` replaces `priceTiers`; two new columns with CHECKs. Generate with `pnpm run generate` (a rename needs the interactive prompt; if drizzle-kit cannot express it, `--custom` with hand SQL and a snapshot that matches `schema.ts`: confirm a following `generate` reports no changes). No `--` before the flags.
+  - [ ] 3.2 SQL: `ALTER COLUMN prizes TYPE jsonb USING` a conversion that keeps any stored string as `{"kind":"OTHER","value":<text>}` (same for `promos`); `RENAME COLUMN price_tiers TO event_tiers`; add the two columns and named CHECK constraints. Header comment: table rewrite lock on `events`, the generated-columns note of 11.13 does not apply (no schedule column changes).
+  - [ ] 3.3 Apply to the local database twice (second is a no-op), record the timing in the Dev Agent Record. Update `refresh-event-derived-fields`, `event-derived-fields-input.ts`, `schedule-display-columns.test.ts` and every reader of `priceTiers` / `prizes` / `promos` (grep shows `event-derived-fields-input.ts`, `schedule-display-columns.test.ts`, `schema.ts`; re-grep).
+- [ ] **Task 4: Main prompt (AC 1)**
+  - [ ] 4.1 Replace the text and schema in `production-extraction-variant.ts` with the RC text. Source of truth for words: the tracked POC scripts `arms-rc.ts` (on `arms-placement.ts` arm `G-end`) and the local dump `RC.system.txt`. Keep the production interpolations (publish date, max events, glossary, enums). Match JSON key **order** of `RC.schema.json` (the compact serialization is order sensitive: the ratchet, not the eye, is the judge). `maxOutputTokens: 8192` on the variant.
+  - [ ] 4.2 Update `extracted-event.schema.ts` (AJV, `additionalProperties: false` is load-bearing: a new field not declared there is silently dropped): `stage` (string, optional; the guard validates the value), `prizes`, `promos`, `inclusions`, `isFree`.
+  - [ ] 4.3 Regenerate the request-lock fixtures (`__fixtures__/extraction-request-lock/*`) with the gate reference; the `GEMINI_MAX_OUTPUT_TOKENS=4096` case now yields 8192 (variant wins). Keep `extraction-variant-checks`, `extraction-prompt-single-place.ratchet.test.ts` and the eval workflow `paths` consistent (new prompt file added to both, AC 4).
+- [ ] **Task 5: Post-extraction call (AC 2, 3, 12, 15)**
+  - [ ] 5.1 New module(s) in `apps/backend/src/lib/ai-processor/`: frozen S, X and tier texts and schemas (committed source: `merge-call-v4.ts` and `tier-call-event-v3.ts`; copy, never reword), request builders (user content shapes as in `merge-call-v4.ts`), `maxOutputTokens` formulas (S `min(8192, 2048 + 200 * items) + 1500`, X `min(8192, 2048 + 200 * items) + 600`, tier 1500), country hint rendered `ID` by default (`DEFAULT_COUNTRY_CODE` default is `ID`; another value is not gated, gate item 11).
+  - [ ] 5.2 Orchestrator `runPostExtractionCall(events, context)`: arm choice by event count, tier call only for two or more events and never on the stepped path, per-part validation and application, best-effort, one log line, timeout (gate item 12). Inputs: caption, event names, per-event `ticketPrice` strings (distinct schedule values), location items (event and schedule locations, as production sends today).
+  - [ ] 5.3 Replace the three callers (`process-ai-job.ts`, `process-extraction-step.ts`, `generate-reextraction-preview.ts`); delete `generate-location-keywords.ts` and its test; keep `fillCountryFromConsensus` behaviour (move with its tests).
+  - [ ] 5.4 Check the multi-subscriber quota path (`process-ai-job.multi-subscriber-quota.test.ts`) and the AI-processor Lambda timeout cover 3 sequential requests.
+- [ ] **Task 6: Writes (AC 6, 8, 9, 10, 11, 13)**
+  - [ ] 6.1 `transform-gemini-response-to-event-info.ts`, `build-event-insert-values.ts`: stage, `stage_source`, facts, names, audience, mode, tiers through the message and into the insert values (queue messages without the keys stay valid).
+  - [ ] 6.2 `write-ingestion-decision.ts` / `insertEventWithPrimaryPost`: new columns written on insert (spread already carries them); `ENRICHABLE_EVENT_FIELDS` gains the new event fields (tiers: gate item 7); `mergeSchedules` stage rule (AC 8) incl. the insert branch; `merge-events.ts` schedule copy carries `stage`, `stage_source` (explicit column list); correction path (gate item 8).
+  - [ ] 6.3 Audit and test AC 13: `isMainSchedule` in `transform-gemini-response-to-event-info.ts`, `map-extraction-payload-to-proposed-correction.ts`, `build-reextraction-preview.ts`, `validate-correction-consistency.ts` (the preview form still carries it; it is ignored on submit): leave with a test, or stop passing it.
+  - [ ] 6.4 Moderator preview/Apply (AC 16): raw-event fields, `apply-post-reextraction.ts` pairing keeps stage rules.
+- [ ] **Task 7: Reader wiring (gate item 2, AC 9)**
+  - [ ] 7.1 Forced by the migration: replace `stringsToPrizeFacts` / `stringsToPromoFacts` by a typed read of the jsonb items.
+  - [ ] 7.2 Only after the owner's answer to gate item 2: wire `registration_audience` and `event_tiers` into `buildDisplayFlagInput` and `buildHighlightFacts`.
+- [ ] **Task 8: Free-cue check (gate item 1)** apply the POC `FREE_CUE` rule (`compose-highlight.mjs`) when writing `events.is_free`, if the owner confirms.
+- [ ] **Task 9: Tests (all ACs)** see Testing Requirements; row-count ratchet clean.
+- [ ] **Task 10: Live smoke (AC 17)** only after the owner's written go-ahead with the exact request count.
+- [ ] **Task 11: Docs and hand-off (AC 18)** infra docs; Dev Agent Record lists documents that need a change but are not edited here (spine AD-58/59/60/61 status lines, PRD markers 3.1, 4.1, 4.23, FR137/FR141, `project-context.md` "Planned changes" block, `backend-database.md` rule for the fingerprint ratchet); migration lock statement and timings; open items.
+
+## Dev Notes
+
+### Architecture and technical constraints
+
+- **AD-61 / FR141:** a prompt or schema change needs the gate; this story ports gated prompts byte for byte. If production cannot match a fingerprint, **STOP and ask the owner**; never edit a prompt or schema to make a hash fit. A code rule that leaves text and schema identical needs no gate.
+- **AD-60 (and its 2026-12-12 amendment):** S, X and tier v3 replace the keywords call; tiers are `EventTier`; storage `events.event_tiers`; `coreEventName` and `activityType` are matching inputs only. **AD-58:** stages are written here, flags by `computeDisplayFlags` (done, 11.13). **AD-32:** every Gemini call goes through the injected `callGemini` / `callVendor`. **AD-52:** best effort and failure recording. **AD-30 Rule 5:** grouping rule (4) unchanged.
+- **Rule: a new field never goes into the main call** (package section 2). The slide map is NOT merged into the tier call (package section 10); no cover-per-event, no OCR phone or slide index; Story 11.17 stays unused; the caption detector (AD-56, Story 12.8) is the only phone source.
+- **Package boundaries.** Pure logic (`guardScheduleStages`, `decideEventTiers`, `computeFromPrice`, validators, closed lists) in `packages/domain` (sub-folder `events/`, entity-specific) with 100% tests, no DB, ORM, Node-only module or React. DB writes, prompt texts, request builders and the orchestrator in `apps/backend`. The two closed lists the database CHECKs use live in `packages/shared-types`. ajv only in `apps/backend`; no zod; no state management; no `packages/ui` change.
+- **Data scripts and harness:** not used (no backfill here; Story 11.11 backfills).
+- **Three-queue architecture:** unchanged. The new fields ride on the existing `DataIngestionQueue` message (optional keys; a message enqueued before deploy stays valid).
+- **No loader category.** No async UI. **State category.** None (no web change). **Analytics.** None (AD-5 not triggered). **i18n.** None (no user-facing string; no locale key). **External service.** No new service, so no `SETUP_WALKTHROUGH.md` step (the Gemini key and model already exist).
+- **jsonb trap.** `events.links` is stored as a jsonb string holding the array (drizzle/postgres.js double encoding). `prizes`, `promos` and `event_tiers` written "through Drizzle like `links`" have the same shape: read them only through Drizzle and a tolerant reader (array or string); any raw SQL over them unwraps with `#>> '{}'` first (Story 11.11 needs this). The migration's `USING` conversion produces a real jsonb array: the reader accepts both.
+- **Test conventions.** Backend tests: rebuild `packages/domain` and `packages/database` dist before running; run through `run-check.ts` of the ritual tooling when run by the orchestrator, never raw `pnpm`; the row-count ratchet fails the run if a test leaves rows. Fixed clocks where a clock is read. Fictional fixtures only (placeholder names such as "Event A", "Band A"; no real captions, names, URLs or phone numbers in any committed file).
+- **Never merge by hand; a merge to master deploys production.** The diff holds a migration, so the owner merges. No production write, no writer credential, no AWS.
+
+### Frozen artefacts (recorded 2026-12-13, verified offline at story creation)
+
+| Call | Text source in git | Serialization hashed | Fingerprint | `maxOutputTokens` |
+|---|---|---|---|---|
+| Main RC | `arms-rc.ts` on `arms-placement.ts` (`G-end`), built on the production prompt | system text; compact `JSON.stringify` of the built request's `responseSchema`; publish date `2026-12-10`, 10 events | `85f1129049f7bb5d+7df66da1030dea3f` | 8192 |
+| Second call, arm S | `merge-call-v4.ts` | system file; schema `JSON.stringify(schema, null, 1)` | `3bd6da4070ff18cb+159dd9255bc2d937` | formula, see Task 5.1 |
+| Second call, arm X | `merge-call-v4.ts` | same, placeholders `<event name 1>`, `<event name 2>` | `fcab594fe65d8479+198d082ed20a5fa7` | formula |
+| Tier call v3 | `tier-call-event-v3.ts` | same, placeholders and `GENERAL` in the enum | `b1c3e3ce67c8617f+bfacd2f54dd6ec37` | 1500 |
+
+Model `gemini-3.5-flash-lite`. The model ID is read in `apps/backend/src/env.ts` (`GEMINI_MODEL` default) and passed by `apps/infrastructure/lib/festgrid-backend-stack.ts` (`GEMINI_MODEL: process.env.GEMINI_MODEL`, no literal). The ratchet scans those two files (and any workflow that assigns it); the value the deploy environment supplies is outside the repository (gate item 9). A per-call `model` override exists in `gemini-client.ts` (`request.model ?? env.geminiModel`): the four calls must not set one.
+
+Facts found at story creation that the dev must respect:
+
+- The dump `RC.system.txt` was built with publish date `2026-11-20`; the recorded fingerprint used `2026-12-10` (`rc-fingerprint.ts`). Both verified: swapping the date gives `85f1129049f7bb5d`. The ratchet test therefore builds the request with `publishedAt: '2026-12-10T00:00:00Z'` and the default 10-event cap.
+- The glossary (`renderEventCategoryGlossary()`, `packages/shared-types/src/event-category-definitions.ts`) and the enums (`EventType`, `EventCategory`, `DayOfWeek`, `POST_GROUPING_REASONS`, `POST_PLAN_SLIDE_ROLES`) are inside the hashed text and schema. Changing any of them later fails the ratchet by design (a gate run is then needed).
+- The frozen location prompt hard-codes the home country `"ID"`; production's builder interpolates `DEFAULT_COUNTRY_CODE` (default `ID`). Only the `ID` rendering matches the fingerprint.
+- Production's keywords call used `Math.min(8192, 2048 + 200 * sent)` and a 10 s timeout; the gated second calls had no timeout in the POC (gate item 12).
+
+### Current state of the files this story changes (read at story creation, against `c29689fe`)
+
+| File | Today | This story changes | Must be preserved |
+|---|---|---|---|
+| `apps/backend/src/lib/ai-processor/production-extraction-variant.ts` | production prompt and schema, no `maxOutputTokens`, no stage or facts | RC text and schema, `maxOutputTokens: 8192` | env-lazy builder shape, `validationSchema` identity (asserted by test), glossary before publish date (AD-44 Rule 4) |
+| `apps/backend/src/lib/ai-processor/build-gemini-request.ts` | builds request from the variant; image blur and fetch logic | nothing expected beyond what the variant implies | byte-exact request for same inputs (lock fixtures change on purpose) |
+| `apps/backend/src/lib/ai-processor/generate-location-keywords.ts` | one batched text-only call; event and schedule locations; 10 s timeout; consensus country fill; never throws | **deleted**, replaced by the post-extraction module | best-effort contract, `normalizeLocationKeywords`, `normalizeCountryCode`, 80-string cap, log style |
+| `apps/backend/src/lib/ai-processor/process-ai-job.ts` | calls `generateLocationKeywords(events, {callGemini: callGeminiSeam, subscriberUserIds, sourceText, postId})` after truncation | calls the new function (single/multi arm choice) | cap truncation, per-event loop, audit log, quota path |
+| `apps/backend/src/lib/ai-processor/process-extraction-step.ts` | calls it per step for `fresh` events | S or X per step, no tier request, options discarded | lease, ordinal reservation, event dedupe by key |
+| `apps/backend/src/lib/ai-processor/generate-reextraction-preview.ts` | keywords for preview events, always regenerated | the new call; raw events carry the results to Apply | write-free preview, caption never kept |
+| `apps/backend/src/validation/extracted-event.schema.ts` | AJV, `additionalProperties: false`, no stage or facts | declare new fields | strict mode, no `maxItems` on `events` |
+| `packages/domain/src/events/types.ts`, `transform-gemini-response-to-event-info.ts`, `build-event-insert-values.ts` | `isMainSchedule` passed to the message then ignored on insert; `normalizeExtractedTime` | new fields through message and insert values | `normalizeExtractedTime`, `isMainSchedule: false` on insert, privacy guards (children's data, private contact) |
+| `apps/backend/src/lib/events/set-event-primary-post.ts` | `mergeSchedules` patches an explicit field list, inserts new rows with `isMainSchedule: false`; `ENRICHABLE_EVENT_FIELDS` has 8 fields | stage rule, new event fields | additive mode, protected fields, calendar-addition guard on delete, refresh at the end |
+| `apps/backend/src/lib/events/merge-events.ts` | copies a loser schedule with an explicit column list (no stage) | adds `stage`, `stage_source` | explicit list, never writes `display_*`, undo writes no schedule |
+| `apps/backend/src/schema/resolvers.ts` (`submitCorrection`) | updates and inserts schedule rows from the input; ignores `isMainSchedule`; calls refresh | see gate item 8 | auth guards, `locationKeywords` clearing, refresh in the transaction |
+| `apps/backend/src/lib/events/refresh-event-derived-fields.ts`, `event-derived-fields-input.ts` | stored-row reader turns `text[]` into `OTHER` facts; audience `undefined`; tiers `[]` | typed read of jsonb; audience and tiers per gate item 2 | row lock, one-writer rule, idempotence |
+| `packages/database/schema.ts` | `prizes`, `promos` `text[]`; `priceTiers` jsonb | see AC 5 | generated `display_*` columns declared as plain columns |
+| `.github/workflows/extraction-accuracy-eval.yml`, `extraction-prompt-single-place.ratchet.test.ts` | cover the main prompt file | cover the new prompt file(s) | the ratchet's meaning |
+
+### Data Type Compatibility & Migration Requirements
+
+| Field | Source | Database | TypeScript | GraphQL |
+|---|---|---|---|---|
+| `schedules.stage`, `stage_source` | RC schema (six values); guard | exist (0106, CHECKs) | `ScheduleStage`, `ScheduleStageSource` | `Schedule.stage` exposed by 11.13; `stage_source` never |
+| `events.prizes`, `promos` | RC items `{kind, value, isTotal?}` / `{kind, value, conditions?}` | `text[]` to **jsonb** (0110) | `PrizeFact[]`, `PromoFact[]` (domain, `highlight-facts.ts`) | not exposed |
+| `events.inclusions`, `is_free` | RC | `text[]`, `boolean` (exist) | `string[]`, `boolean` | not exposed |
+| `events.core_event_name`, `activity_type` | second call | exist, `text` | `string \| null`; `activity_type` closed list of 8 in domain, no CHECK | **never** |
+| `events.registration_audience` | second call | **new** `text` + CHECK (4) | closed list in shared-types | **never** |
+| `events.participation_mode` | second call | **new** `text` + CHECK (6) | closed list in shared-types | **never** |
+| `events.event_tiers` | second call (`options`) + code | `price_tiers` jsonb **renamed** | `EventTier[]` (PRD 4.23: `price` is a number, `lowConfidence` boolean) | not exposed (Story 12.6 exposes) |
+
+- **Mismatches found.** (a) `prizes`/`promos` are `text[]` but the frozen RC returns typed objects: the migration. (b) `price_tiers` name differs from the spine: the rename. (c) The RC schema's `isMainSchedule` stays required while production ignores it: no change possible (frozen). (d) `EventTier.price` is a number with no currency; the model returns text such as `Rp 200.000`: the parser keeps only IDR amounts and leaves a non-IDR amount without a price (assumption, listed for the owner with gate item 5 in the Dev Agent Record if the POC data shows another currency). (e) The moderator preview JSON carries the new keys; the GraphQL type for it is a JSON scalar (verify: no `.graphql` field named after a matching input).
+- **Backward compatibility and rollout.** The migrator runs before the Lambdas deploy; old code never reads `event_tiers`, `registration_audience`, `participation_mode`, and its `prizes`/`promos` reads are the new reader after this story (nothing wrote them before). Old queue messages lack the new keys: absent keys mean "none". Web is unaffected (no field exposed). Table rewrite: `ALTER COLUMN ... TYPE` rewrites `events` under an ACCESS EXCLUSIVE lock; record the local timing and the production row count (read only) in the Dev Agent Record; the owner decides when to merge.
+- **Verification.** Migration applied twice locally; `migrations-journal-order.ratchet.test.ts`; `USING` conversion test on a row holding a stored string; reader test for array and string forms; CHECK rejection tests; ratchets of AC 4 and 14.
+
+### Architecture & UX Gate Findings
+
+Gate 1 and Gate 3 are taken from `epic-readiness/epic-11-readiness.md` (`swept: true`, 2026-11-27) and not re-run by subagents; Gate 2 and the lightweight guard were reasoned in this session without a subagent (this session had no instruction to spawn one).
+
+- **Gate 1 (architecture and infrastructure): no gap.** No IaC change: the call runs in the existing AI-processor Lambda through the injected `callGemini` (readiness: "the merged call reuses the injected `callGemini`, which already goes through `callVendor`"). No new queue, Lambda, endpoint or vendor. Carried corrections: AC-5 (the request-level `maxOutputTokens` already exists in `build-gemini-request.ts`: "re-size", not "add"); the `GEMINI_MODEL` stack passthrough is the one infrastructure touchpoint and is only scanned by the ratchet. One consequence to verify, not a gap: three sequential requests per multi-event post inside the Lambda's timeout (Task 5.4).
+- **Gate 2 (UI complexity and reusability): no gap.** No component, hook, route or visible string; the moderator preview carries raw JSON only. `DESIGN.md`, `EVENT-CARD-DESIGN.md` and `EXPERIENCE.md` were not loaded because no visual surface changes. The card-date and label hazard is a sequencing matter (gate item 3), not a UI split.
+- **Gate 3 (foundational dependencies): no gap.** Dependencies exist and are done: the columns (11.3), the title rule (11.5), the seam (11.1), `computeDisplayFlags` and `refreshEventDerivedFields` (11.13), the data-script harness (0.55, unused here). The replay gate tool (11.2) is not needed: the first release is gated by the POC gates (AD-61 amendment), and the ratchet records its fingerprints.
+- **Lightweight guard.** Nothing in this scope was missed by the sweep: no new external service, no new table (columns only), no new infrastructure dependency. Recorded instead as open items: gate items 3, 7, 8 and the stepped-path consequence of the owner's answer.
+
+### Owner answers recorded at story creation (2026-12-14)
+
+1. **Location input:** keep production's (event location and every schedule location). The frozen location prompt text is unchanged; the item list can be a little longer than in the gated run.
+2. **Stage guard:** a missing or invalid model stage is filled by the title rule with `stage_source = 'rule_v2'`.
+3. **Re-extract:** a new model stage may replace `default`, `model` and `rule_v2` stages, never `moderator`.
+4. **Stepped path:** arms S and X per step, no tier request; `generate-location-keywords.ts` is deleted.
+
+### Open items for the owner (not decided; also in the gate below)
+
+Items 1 to 6 are the decisions file's "not decided" list, verbatim in meaning; 7 to 12 were found while creating this story.
+
+1. **Free-cue check on `events.is_free`.** The POC composer ignored `isFree: true` unless the caption has a free cue (`FREE_CUE`: gratis, free, tanpa biaya, tidak dipungut, bebas biaya, cuma-cuma, no fee, `Rp 0`; finding F11.8). The composer in production cannot see the caption at recompute time. *Recommendation:* apply the check when writing `is_free` (store `null` when the model says free but the caption has no cue). Without it a wrong "Gratis" can reach a highlight.
+2. **Reader wiring.** Typed jsonb read of `prizes`/`promos` is forced by the migration. Wiring `registration_audience` and `event_tiers` into `refreshEventDerivedFields` is the open part: a `VENDOR` or `SPONSOR` audience makes an event drop out of every list reader (AD-58 Rule 2), and tiers feed the highlight ladder head. *Recommendation:* wire both in this story (the 11.13 note says "one line each"), after the shadow of a few smoke posts shows the audience values look right.
+3. **Merge timing against the card-date and label hazard (11.13 Open item 5).** Once stages are written, a flagged registration row shows its end date as the card date and no label exists until Story 11.14 (card) and 11.25 (detail). *Options:* merge 11.4 after 11.14 and 11.25; or merge now and accept a few unlabelled card dates on new posts; or write stages behind a switch that stays off until those stories ship. *Recommendation:* merge now only if the owner accepts unlabelled dates for new posts; otherwise order L3 after C4/C3b.
+4. **`participation_mode` of a merged event** (majority of the sources, tie to `move`): the merge is Story 11.23, not built here; this story stores the event's own mode. Confirm the tie rule stays an assumption for 11.23.
+5. **`events.is_free` replacing the `ticketPrice ILIKE` free filter in `resolvers.ts`** (around the free-filter condition): changes list results. *Recommendation:* not in this story (a separate small story after `is_free` has data); keep the filter as is.
+6. **One or two pull requests.** *Recommendation:* two, merged in order: (A) closed lists, domain functions, migration and schema, reader (no prompt change, no behaviour change on new posts); (B) prompts, post-extraction call, writes, ratchet, fixtures. The owner merges both and times B.
+7. **Tiers when a high-confidence match enriches an existing event** (new non-null value replaces, additive fills only; AD-60 old rule 3 said "enrich and merge union the array"). *Recommendation:* union by case-insensitive label, the stored price wins on a collision, unless a correction named `eventTiers`; replace-whole would let a second post's weaker reading erase tiers.
+8. **Correction path.** The corrections input has no `stage` field and the UPDATE does not touch stage columns, so existing rows keep stage and source. A **new** schedule row inserted by a correction: *Recommendation:* title rule, `stage_source = 'rule_v2'`. Nothing writes `stage_source = 'moderator'` in this story (no input, no UI); the protection is in place for the first writer.
+9. **Deployed `GEMINI_MODEL`.** The repository default and the stack passthrough can be scanned; the value in the GitHub deploy environment cannot. The owner confirms it is unset or `gemini-3.5-flash-lite` (otherwise the ratchet passes while production runs another model).
+10. **Stepped path writes no tiers** (consequence of owner answer 4: an S answer's `options` are discarded). A stepped step with a single new event reads a caption that announces several events, which arm S was not gated for. Accepted by the answer; record any smoke observation.
+11. **Country hint.** Only the `ID` rendering is gated. A different or empty `DEFAULT_COUNTRY_CODE` renders another (ungated) location sentence. The ratchet pins `ID`; the production value is assumed `ID`.
+12. **Second-call timeout.** Production's keywords call had 10 s; the gated calls had none. *Recommendation:* a per-call timeout of 20 s, tier call 20 s, measured on the smoke posts and recorded; a timeout counts as a failed part.
+
+### Previous story intelligence
+
+- **11.1 (done):** the seam and the request lock; the single-place ratchet and the eval-workflow `paths` check; the lock fixtures change only in the story that changes the prompt.
+- **11.3 (done):** the columns and the display-write ratchet; `stage` and `stage_source` columns have defaults; owner decision: merge copy, `mergeSchedules` and the correction path carry stage and never overwrite a moderator stage.
+- **11.5 (done):** `classifyStage` and `classifyEventStages` exist and nothing called them before this story; a ticket-sale row with one date becomes `event` only in the per-event function.
+- **11.13 (done, two PRs):** `computeDisplayFlags` is the only flag source; `refreshEventDerivedFields` runs inside every schedule write path's transaction (ingestion insert, enrich, merge copy, correction); its stored-row reader awaits this story for typed facts, tiers and audience; code review findings to repeat on this story: a single-pass review missed serious defects in data-writing code (use the three layers and reproduce); a source-scan ratchet must carry negative controls and a stale-allowlist test; whole-table count assertions rot (assert on fixture rows only); the production role `dedup_review_apply` has only `INSERT` on `schedules` (owner-run grant for the refresh, documented in `3-database.md`; not touched here).
+- **Recurring in this epic:** a prompt change collapsed events in 17 to 50% of runs once (this is why nothing is edited, only ported); the POC `--dry-run` hazard in section 1.2.
+
+### Git intelligence
+
+Branch `claude/p-11-4`, at `c29689fe` (decisions file for this batch) on top of PR 326 (docs). Recent relevant work: PR #268 (`normalizeExtractedTime`), PR #264 (face-blur memory logs), the Story 11.13 PRs (display flags, highlight, `refreshEventDerivedFields`, migration 0109). Latest migration is 0109 (`0109_schedule_display_range_gist.sql`); this story's is 0110, renumbered if another lands first.
+
+### References
+
+- `_bmad-output/planning-artifacts/epics.md` Story 11.4 (with 11.6 and 11.8 blocks); `epic-11-12-execution-slices.md` row L3; `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md` "Story 11.4 (rewritten)"
+- Spine AD-58, AD-59, AD-60 (amendment), AD-61, AD-62 (merge uses the stored audience and mode), AD-32, AD-30 Rule 5; PRD 3.7, 3.8, FR135 to FR142, 4.23
+- `_bmad-output/poc/registration-extraction/final-prompt-package.md` sections 2, 7, 8, 9, 10; findings 12.17, 12.23, 12.24; POC scripts `arms-rc.ts`, `arms-rc-split.ts`, `merge-call-v4.ts`, `tier-call-event-v3.ts`, `rc-fingerprint.ts`, `compose-highlight.mjs` (`FREE_CUE`)
+- `epic-readiness/epic-11-readiness.md` notes under Stories 11.6 and 11.8; `implementation-artifacts/11-13-...md` Open items 2, 5, 7 and "Documents that need a change"
+
+## Global Rules References
+
+- `_bmad-output/project-context.md` (core, "Planned changes in flight" block: extraction prompt and schema only through a variant; request lock; Epics 11 and 12 rules) and the area files read for this story: `project-rules/backend-database.md`, `security.md`, `testing.md` (this story touches `apps/backend`, `packages/database`, `packages/domain`, `packages/shared-types`, tests).
+- `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary).
+- Architecture spine: AD-58, AD-60, AD-61, AD-32, AD-30 Rule 5, AD-44 Rule 4 (glossary before the publish date), AD-52 (best effort); AD-3 (migration through drizzle-kit).
+- Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`, `extraction-accuracy-eval.md`.
+
+## Implementation Plan (Rule-Compliant)
+
+**File Change Plan**
+
+| Area | Files (new or changed) |
+|---|---|
+| Shared types | `packages/shared-types/src/index.ts` (closed lists) |
+| Domain (pure, 100% tests) | `packages/domain/src/events/`: stage guard, `event-tiers.ts` (type, `decideEventTiers`, `computeFromPrice`, amount parser), second-call result validators, `types.ts`, `transform-gemini-response-to-event-info.ts`, `build-event-insert-values.ts`, barrel and `public-api.test.ts` |
+| Database | `packages/database/schema.ts`, `migrations/0110_*.sql`, `meta/_journal.json`, `meta/0110_snapshot.json` |
+| Prompts | `apps/backend/src/lib/ai-processor/production-extraction-variant.ts` (RC); new `post-extraction-prompts.ts` (S, X, tier texts and schemas) |
+| Call | new `post-extraction-call.ts` (+ tests); delete `generate-location-keywords.ts` and test; edit `process-ai-job.ts`, `process-extraction-step.ts`, `generate-reextraction-preview.ts` |
+| Validation | `apps/backend/src/validation/extracted-event.schema.ts` |
+| Writes | `apps/backend/src/lib/events/set-event-primary-post.ts`, `merge-events.ts`, `refresh-event-derived-fields.ts`, `event-derived-fields-input.ts`, `apps/backend/src/schema/resolvers.ts` (`submitCorrection` new-row stage), `lib/extraction/apply-post-reextraction.ts`, `build-reextraction-preview.ts` |
+| Ratchets and fixtures | new `extraction-fingerprint.ratchet.test.ts` + `extraction-fingerprints.ts`; `__fixtures__/extraction-request-lock/*`; `build-gemini-request.request-lock.cases.ts`; `extraction-prompt-single-place.ratchet.test.ts`; `.github/workflows/extraction-accuracy-eval.yml` `paths` |
+| Docs | `docs/infrastructure/2-backend.md`, `extraction-accuracy-eval.md` |
+
+**Rule Mapping**
+
+| Decision | Rule |
+|---|---|
+| Prompts only ported, ratchet pins them | AD-61, FR141, decisions file (never edit; STOP and ask) |
+| Second call through injected `callGemini` | AD-32, AD-60, backend-database "Adapter pattern" |
+| Pure rules in `packages/domain` | project-context Code Organization (no DB, no React) |
+| Migration generated, journal order | AD-3, project-context "journal `when` strictly increasing" |
+| jsonb written through Drizzle, tolerant reader | backend-database jsonb rule, BUG-063 |
+| Matching inputs never exposed | AD-60 Rule 5, `event-matching-inputs-not-exposed` ratchet |
+| Best effort, never throws | AD-52, AD-60 amendment 4 |
+| Tests leave no rows; fixed clocks | testing.md rows and time rules |
+| Owner merges; production read-only | decisions file, standing rules |
+
+**Verification Plan**
+
+- `pnpm --filter @festgrid/domain test` (100% coverage), backend tests via the ritual tooling (`run-check.ts`), `pnpm --filter web build` (shared-types change), lint and type checks for touched packages, `migrations-journal-order.ratchet.test.ts`, the fingerprint ratchet (and its negative controls), the request-lock test with new fixtures, `extraction-prompt-single-place.ratchet.test.ts`, `event-matching-inputs-not-exposed.ratchet.test.ts`, the write ratchets (`schedule-display-columns-write-ratchet`, `events-postid-write-ratchet`), the row-count ratchet.
+- Runtime: migration twice locally with timing; a fictional multi-event fixture through `processAiJob` with a stub `callGemini` counts exactly 3 requests (2 for one event), parts fail independently, stepped step makes no tier request; live smoke after the owner's go-ahead (AC 17).
+
+## Pre-Coding Approval Gate
+
+State: **pending approval** (default). Nothing below is decided until the owner ticks it.
+
+- [ ] Scope confirmation: the 18 ACs, the four owner answers above, and the exclusions in Out of Scope.
+- [ ] Architecture and boundary confirmation: no UI, no GraphQL exposure, domain/backend split, one migration, no new service.
+- [ ] Testing plan confirmation: Testing Requirements, including the fingerprint negative controls and the smoke request count asked at the time.
+- [ ] Gate item 1: free-cue check on `events.is_free` (recommended: apply).
+- [ ] Gate item 2: wire `registration_audience` and `event_tiers` into the stored-row reader (recommended: yes, same story).
+- [ ] Gate item 3: merge timing against the card-date and label hazard until Stories 11.14 and 11.25.
+- [ ] Gate item 4: `participation_mode` of a merged event (majority, tie `move`) stays an assumption for Story 11.23.
+- [ ] Gate item 5: `events.is_free` does not replace the `ticketPrice ILIKE` free filter here (recommended: not in this story).
+- [ ] Gate item 6: one or two pull requests (recommended: two, A then B).
+- [ ] Gate item 7: tiers on enrich (recommended: union by label, stored price wins).
+- [ ] Gate item 8: correction path new rows get `rule_v2`; no writer of `moderator` yet.
+- [ ] Gate item 9: owner confirms the deployed `GEMINI_MODEL` value.
+- [ ] Gate item 10: stepped path writes no tiers; a one-event step uses arm S.
+- [ ] Gate item 11: country hint pinned to `ID`.
+- [ ] Gate item 12: second-call timeout (recommended: 20 s per call).
+- [ ] **Explicit human approval: PENDING** (owner, date: ______)
+
+## Testing Requirements
+
+- **Domain (100%):** stage guard (valid model stage kept and sourced `model`; missing and invalid values filled by the title rule with `rule_v2`; a ticket-sale row with one date; all six values); tiers (price text over 20 characters rejected, exactly 20 kept; repeated label collapses; one tier writes nothing, two write; `fromPrice` ignores `VENDOR`, `SPONSOR`, unpriced and zero; `lowConfidence` true/false against caption forms such as `200.000`, `200rb`, `200k`; `GENERAL` counts for every event; `MIXED`); validators (unknown audience, mode, activity type become null); amount parser cases.
+- **Backend integration (real Postgres, far-future dates and a prefix, cleaned in `after`):** insert path writes stage, facts, names, audience, mode and tiers; enrich path replaces/fills per rules and keeps a correction-protected field; `mergeSchedules` stage rule for `default`, `model`, `rule_v2`, `moderator` and additive; `merge-events.ts` copy carries stage and source, never writes `display_*`; correction-inserted row gets `rule_v2`; payload with `isMainSchedule` all true equals all false (AC 13); `normalizeExtractedTime` still applied (a dot-time fixture, PR 268).
+- **Second call (stub `callGemini`):** request count 2 and 3; X and tier use event names as enum; S answer with `options` on a stepped step discarded; unknown location id ignored; each part failing alone leaves the others; timeout; unparseable JSON; never throws; a log line without caption or names.
+- **Ratchets:** fingerprint (AC 4, with negative controls), request lock (new fixtures), single-place, matching-inputs, eval workflow `paths`, migration journal order, CHECK rejection for both new columns.
+- **Unhappy path (testing.md DoD b):** a Gemini 400, a daily-quota error and a malformed answer leave the main extraction result intact.
+- No test uses the real clock for an exact value; fictional fixtures only; the row-count ratchet stays clean.
+
+## Deliverables Checklist
+
+- [ ] RC variant, frozen S, X and tier prompts, ratchet, fixtures
+- [ ] Migration 0110 and schema, applied locally twice, timing recorded
+- [ ] Domain functions with 100% coverage
+- [ ] Post-extraction call and the three callers; old keywords file deleted
+- [ ] Writes on insert, enrich, merge, correction and preview/Apply
+- [ ] Docs updated; hand-off list in the Dev Agent Record
+- [ ] Live smoke (only with the owner's go-ahead naming the count), counts only
+
+## Out of Scope
+
+- Any edit of a prompt or schema; a v5; a new field in the main call (STOP and ask the owner).
+- The tier merge (11.23, 11.24), `participation_mode` of a merged event, Event Groups (Epic 13).
+- Display: card (11.14), detail body and stage labels (11.25), tier display (12.6), registration (Epic 12), phone scrub (12.8, AD-56).
+- Backfill of stored events (11.11, 11.15); `registration_audience` and `participation_mode` are never backfilled.
+- The slide map, cover per event, OCR phones (decided 2026-12-13); Story 11.17.
+- Replacing the `ticketPrice ILIKE` free filter (gate item 5); the replay gate tool (11.2).
+- Editing the PRD, the spine, project-wide rule documents or other stories' `epics.md` blocks in this story file's session (they are listed for the dev hand-off).
+- A fact-value scrub beyond the prompt's own instruction (phones: Story 12.8).
+
+## Definition of Done
+
+- All 18 acceptance criteria satisfied (AC 17 only with the owner's go-ahead; otherwise recorded as not run).
+- Required tests pass: domain coverage 100%, backend tests, all ratchets, the row-count ratchet.
+- Lint and type checks pass for `packages/domain`, `packages/shared-types`, `packages/database` and `apps/backend`; `pnpm --filter web build` passes.
+- The fingerprint ratchet pins the four calls and fails its negative controls.
+- No real caption, name, URL or phone number in any committed file; named files staged, never a directory.
+- The owner merges; production untouched by the dev session.
+
+## Completion Status
+
+Status: ready-for-dev. Ultimate context engine analysis completed: comprehensive developer guide created. The Pre-Coding Approval Gate is **pending**; items 1 to 12 need the owner's answer before the dependent tasks start (Tasks 7.2 and 8 wait for gate items 2 and 1; PR split waits for item 6).
+
+## Dev Agent Record
+
+### Agent Model Used
+
+(to be filled by the dev run)
+
+### Debug Log References
+
+### Implementation Plan / Completion Notes
+
+### Completion Notes List
+
+### File List
+
+### Change Log
+
+- 2026-12-14: story created (bmad-create-story, `claude-sonnet-5-5`), decisions from `decisions/p-11-4.md` applied; four owner answers recorded; gate pending.
