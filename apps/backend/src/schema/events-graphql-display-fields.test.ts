@@ -109,6 +109,35 @@ test('GraphQL display and highlight fields (Story 11.13)', async (t) => {
     }
   });
 
+  await t.test('the real resolvers (events, event, eventBySlug) issue the batched highlight read only when highlightItems is selected', async () => {
+    const e = await createEvent('query-count', ['Band Q']);
+    async function countSelects(run: () => Promise<unknown>): Promise<number> {
+      const original = db.select.bind(db);
+      let selects = 0;
+      (db as unknown as { select: unknown }).select = ((...args: unknown[]) => {
+        selects += 1;
+        return (original as (...a: unknown[]) => unknown)(...args);
+      }) as typeof db.select;
+      try {
+        await run();
+      } finally {
+        (db as unknown as { select: unknown }).select = original;
+      }
+      return selects;
+    }
+    const cases: Array<{ name: string; query: (field: string) => string; variables: Record<string, unknown> }> = [
+      { name: 'events', query: (f) => `query { events(limit: 5) { items { id highlight ${f} } } }`, variables: {} },
+      { name: 'event', query: (f) => `query($id: ID!) { event(id: $id) { id highlight ${f} } }`, variables: { id: e.id } },
+      { name: 'eventBySlug', query: (f) => `query($slug: String!) { eventBySlug(slug: $slug) { id highlight ${f} } }`, variables: { slug: e.slug } },
+    ];
+    for (const c of cases) {
+      const without = await countSelects(() => gql(c.query(''), c.variables));
+      const withItems = await countSelects(() => gql(c.query('highlightItems'), c.variables));
+      // The batched read is exactly two SELECTs (the events' facts, the schedules): nothing without the field, never one per row.
+      assert.strictEqual(withItems - without, 2, `${c.name}: highlightItems adds exactly the two batched reads`);
+    }
+  });
+
   await t.test('an event without schedules has an empty detail list, never null', async () => {
     const [event] = await db.insert(events).values({ eventName: `${PREFIX}empty`, location: 'Test City', hasPrivateContact: false }).returning();
     createdIds.push(event.id);

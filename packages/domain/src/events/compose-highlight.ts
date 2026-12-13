@@ -206,17 +206,24 @@ function tierItem(f: HighlightFacts): string | null {
   return variants.length >= 2 ? formatList(HIGHLIGHT_TIER_LABEL, variants.map((t) => t.label)) : null;
 }
 
-/** The programme items: three or more named items within about 7 days, or two or more such items with speakers. */
+/**
+ * The programme items: three or more named items within about 7 days of each other, or two or more such items with speakers. "Such items" are
+ * the items of one 7-day window (latest start minus earliest at most 7 days); items outside the window are not named. When several windows
+ * qualify, the one with the most items wins, the earliest on a tie.
+ */
 function programmeItem(f: HighlightFacts): string | null {
   const named = f.programmeItems
     .map((item, index) => ({ name: cleanProgrammeItemName(item.title), startDate: item.startDate, hasSpeakers: item.hasSpeakers, index }))
     .filter((item) => item.name !== '')
     .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.index - b.index);
-  if (named.length < 2) return null;
-  const withinWindow = daysBetween(named[0].startDate, named[named.length - 1].startDate) <= PROGRAMME_WINDOW_DAYS;
-  const speakerCount = named.filter((item) => item.hasSpeakers).length;
-  if (!withinWindow || (named.length < 3 && speakerCount < 2)) return null;
-  return formatList(HIGHLIGHT_PROGRAMME_LABEL, named.map((item) => item.name));
+  let best: typeof named = [];
+  for (let first = 0; first < named.length; first += 1) {
+    const window = named.filter((item, position) => position >= first && daysBetween(named[first].startDate, item.startDate) <= PROGRAMME_WINDOW_DAYS);
+    const speakerCount = window.filter((item) => item.hasSpeakers).length;
+    const qualifies = window.length >= 3 || (window.length >= 2 && speakerCount >= 2);
+    if (qualifies && window.length > best.length) best = window;
+  }
+  return best.length === 0 ? null : formatList(HIGHLIGHT_PROGRAMME_LABEL, best.map((item) => item.name));
 }
 
 /**

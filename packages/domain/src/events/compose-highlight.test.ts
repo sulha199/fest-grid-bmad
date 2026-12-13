@@ -308,6 +308,29 @@ test('ladder head: three items 9 days apart form nothing; two without speakers f
   assert.strictEqual(card({ programmeItems: [] }), null);
 });
 
+test('ladder head: the 7-day window decides which items are "such items"; an item far outside it is not named (AC 7(b))', () => {
+  // Three items in one week plus one 20 days later: the three form the item, the far one is left out.
+  assert.strictEqual(
+    card({ programmeItems: [item('A', '2027-03-01'), item('B', '2027-03-03'), item('C', '2027-03-06'), item('D', '2027-03-21')] }),
+    'Program (3): A, B, C'
+  );
+  // Two speaker items within a week plus a far third (no speakers): the two form the item.
+  assert.strictEqual(
+    card({ programmeItems: [item('Panel A', '2027-03-01', true), item('Panel B', '2027-03-04', true), item('Closing', '2027-03-25')] }),
+    'Program (2): Panel A, Panel B'
+  );
+  // A far first item does not hide the later cluster, and the larger window wins over a smaller qualifying one.
+  assert.strictEqual(
+    card({ programmeItems: [item('Early', '2027-02-01'), item('P', '2027-03-01', true), item('Q', '2027-03-02', true), item('R', '2027-03-20'), item('S', '2027-03-21'), item('T', '2027-03-22')] }),
+    'Program (3): R, S, T'
+  );
+  // Two windows of the same size: the earliest wins.
+  assert.strictEqual(
+    card({ programmeItems: [item('A', '2027-03-01'), item('B', '2027-03-02'), item('C', '2027-03-03'), item('D', '2027-04-01'), item('E', '2027-04-02'), item('F', '2027-04-03')] }),
+    'Program (3): A, B, C'
+  );
+});
+
 test('ladder head: day and session labels are removed, an item left empty is not named, same date keeps input order', () => {
   const programmeItems = [item('Day 1 - Opening', '2027-03-01'), item('Hari ke-2: Seminar', '2027-03-01'), item('Sesi 3', '2027-03-01'), item('Closing Session 4', '2027-03-02')];
   assert.strictEqual(card({ programmeItems }), 'Program (3): Opening, Seminar, Closing');

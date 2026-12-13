@@ -6,7 +6,7 @@ import { createSchema, createYoga } from 'graphql-yoga';
 import { eq, inArray, like, sql } from 'drizzle-orm';
 import { resolvers } from './resolvers.js';
 import { db } from '../db/client.js';
-import { events, schedules } from '@festgrid/database';
+import { events, schedules, users, posts, socialMediaAccountProfiles, eventMatchCandidates } from '@festgrid/database';
 import type { ScheduleStage } from '@festgrid/shared-types';
 import { refreshEventDerivedFields } from '../lib/events/refresh-event-derived-fields.js';
 
@@ -24,7 +24,8 @@ const typeDefs = fs
 const schema = createSchema({ typeDefs: `${typeDefs}\n type Query { health: Boolean }`, resolvers: resolvers as any });
 
 let mockNow: Date = new Date('2092-03-10T12:00:00.000Z');
-const yoga = createYoga({ schema, context: () => ({ user: null, now: mockNow, clientIp: { address: null, source: 'none' } }) as any });
+let mockUser: { userId: string; role: 'moderator' | 'user' } | null = null;
+const yoga = createYoga({ schema, context: () => ({ user: mockUser, now: mockNow, clientIp: { address: null, source: 'none' } }) as any });
 
 async function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const response = await yoga.fetch('http://yoga/graphql', {
@@ -187,6 +188,30 @@ test('Query.events reads the display columns (Story 11.13)', async (t) => {
     assert.deepStrictEqual(await listed([v.id], overlapsOn('2092-11-05')), []);
     const bySlug = await gql<{ eventBySlug: { id: string } | null }>(`query($slug: String!) { eventBySlug(slug: $slug) { id } }`, { slug: v.slug });
     assert.strictEqual(bySlug.eventBySlug?.id, v.id);
+
+    // Still visible to moderators: `Query.suggestedEventMatches` (moderator only) loads both events of a pending pair by id and applies
+    // none of the default visibility conditions, so the vendor-only event (no flagged row) is returned with its unflagged rows.
+    const suffix = `${Date.now()}-dfvendor`;
+    const [profile] = await db.insert(socialMediaAccountProfiles).values({ accountId: `acc-${suffix}`, platform: 'instagram', displayName: 'Flags Account', username: `flags_${suffix}` }).returning();
+    const [post] = await db.insert(posts).values({ accountId: profile.id, platform: 'instagram', postUrl: `https://instagram.com/p/${suffix}`, publishedAt: new Date('2026-01-01T00:00:00Z') }).returning();
+    const [moderator] = await db.insert(users).values({ email: `df-mod-${suffix}@test.com`, name: 'Moderator', role: 'moderator' }).returning();
+    const other = await createEvent('vendor only pair', [{ start: '2092-11-03', stage: 'event', title: 'Acara' }]);
+    const [pair] = await db.insert(eventMatchCandidates).values({ eventId: v.id, candidateEventId: other.id, score: 0.5, postId: post.id }).returning();
+    try {
+      mockUser = { userId: moderator.id, role: 'moderator' };
+      const data = await gql<{ suggestedEventMatches: { edges: { node: { id: string; event: { id: string; schedules: { isDisplay: boolean }[] } } }[] } }>(
+        `query { suggestedEventMatches(first: 1000) { edges { node { id event { id schedules { isDisplay } } } } } }`
+      );
+      const node = data.suggestedEventMatches.edges.map((e) => e.node).find((n) => n.id === pair.id);
+      assert.strictEqual(node?.event.id, v.id, 'the moderator reads the vendor-only event');
+      assert.deepStrictEqual(node?.event.schedules.map((r) => r.isDisplay), [false, false]);
+    } finally {
+      mockUser = null;
+      await db.delete(eventMatchCandidates).where(eq(eventMatchCandidates.id, pair.id));
+      await db.delete(posts).where(eq(posts.id, post.id));
+      await db.delete(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, profile.id));
+      await db.delete(users).where(eq(users.id, moderator.id));
+    }
   });
 
   await t.test('a non-competition event with registration plus announcement and no event row flags both (rule 5)', async () => {

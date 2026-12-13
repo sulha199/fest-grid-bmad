@@ -14,7 +14,7 @@ import { REPO_ROOT, collectFiles, isScriptSourceFile, type ScannedFile } from '.
  */
 const NO_REFRESH_ALLOWLIST: Record<string, string> = {
   'apps/backend/src/lib/events/backfill-overnight-end-dates.ts':
-    'changes an end date only; the main row reads start dates and the flags do not read end dates of an event-stage row',
+    'changes an end date only. Checked 2026-12-13: `computeDisplayFlags` takes `endDate` on `DisplayFlagRow` but no rule reads it (the rules read stage, title, start date and id), so `is_display` and `is_main_schedule` cannot change; `display_start_date` (the registration dummy date is the end date) and `display_end_date` are GENERATED columns that Postgres recomputes in the same UPDATE, and the highlight facts do not read end dates. A one-off script, so it stays off the refresh',
   'packages/database/seed.ts': 'fixtures with explicit flags: every seeded row names its own is_main_schedule and keeps is_display true',
   'packages/database/seed-volume.ts': 'synthetic volume rows with explicit flags (one main row per event, is_display true); removed by seed:volume:clean',
   'apps/backend/src/lib/extraction/reextract-test-support.ts': 'test support: deletes fixture schedules during cleanup, after which no event is read',

@@ -1,9 +1,11 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
+import { buildActiveEventCondition } from '@festgrid/graphql-select';
 import { db } from '../../db/client.js';
 import { events, schedules } from '@festgrid/database';
 import { HIGHLIGHT_RULES_VERSION } from '@festgrid/domain';
+import { refreshEventDerivedFields } from './refresh-event-derived-fields.js';
 import { recomputeStaleHighlights, HIGHLIGHT_RECOMPUTE_BATCH, HIGHLIGHT_RECOMPUTE_BUDGET_MS, HIGHLIGHT_RECOMPUTE_MAX_FAILURES } from './recompute-stale-highlights.js';
 
 // Made-up fixtures. 2090 is active at any real "now"; 2001 is long past.
@@ -71,9 +73,12 @@ test('recomputeStaleHighlights: the batch cap limits one run and the next run co
   const doneCount = async () => [...(await read(ids)).values()].filter((r) => r.highlightRulesVersion === HIGHLIGHT_RULES_VERSION).length;
   // The run's cap is shared with any other stale active row of the database, so assert on the fixtures only and loop to completion.
   const first = await recomputeStaleHighlights({ batch: 2 });
-  assert.ok(first <= 2);
+  // Three fixtures are stale, so the cap of 2 is reached: exactly two events are refreshed (a run that refreshed nothing would give 0).
+  assert.strictEqual(first, 2);
   const afterFirst = await doneCount();
-  assert.ok(afterFirst <= 2);
+  assert.ok(afterFirst <= 2, 'at most two of the three fixtures were refreshed by the capped run');
+  const second = await recomputeStaleHighlights({ batch: 1 });
+  assert.strictEqual(second, 1, 'the next run continues with the next stale event, again exactly its cap');
   for (let i = 0; i < 5 && (await doneCount()) < 3; i += 1) await recomputeStaleHighlights({ batch: 2 });
   assert.strictEqual(await doneCount(), 3);
 });
@@ -162,4 +167,53 @@ test('recomputeStaleHighlights: the time budget stops the run before the next ev
   assert.strictEqual(await recomputeStaleHighlights({ budgetMs: 1000, clock }), 0);
   assert.strictEqual((await read([fixture.id])).get(fixture.id)!.highlightRulesVersion, 0, 'nothing was refreshed after the deadline');
   assert.ok(HIGHLIGHT_RECOMPUTE_BUDGET_MS > 0 && HIGHLIGHT_RECOMPUTE_MAX_FAILURES > 0);
+});
+
+// AC 14, last sentence: `buildActiveEventCondition` reads REAL schedule dates, so it still counts an event whose only flagged row is a
+// dummy date, or whose rows are all blocked (vendor-only), as active. Both are therefore stale-recomputed like any other active event.
+async function makeEventWithRows(over: Partial<typeof events.$inferInsert>, rows: Array<Partial<typeof schedules.$inferInsert> & { eventStartDate: string }>) {
+  const [event] = await db
+    .insert(events)
+    .values({ eventName: `Recompute Fixture ${Math.random().toString(36).slice(2)}`, location: 'Nowhere', hasPrivateContact: false, ...over })
+    .returning();
+  eventIds.push(event.id);
+  await db.insert(schedules).values(rows.map((row) => ({ eventId: event.id, isMainSchedule: false, ...row })));
+  await refreshEventDerivedFields(db, event.id);
+  return event;
+}
+
+async function isActive(id: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: events.id })
+    .from(events)
+    .where(and(eq(events.id, id), buildActiveEventCondition(new Date().toISOString(), events)));
+  return rows.length === 1;
+}
+
+test('buildActiveEventCondition: an event whose only flagged row is a dummy date is still active, and its stale highlight is recomputed', async () => {
+  const competition = await makeEventWithRows(
+    { types: ['COMPETITION'], highlight: POC_TEXT, highlightRulesVersion: 0 },
+    [{ eventStartDate: '2090-08-01', eventEndDate: '2090-08-10', stage: 'registration', title: 'Pendaftaran' }]
+  );
+  const [row] = await db.select().from(schedules).where(eq(schedules.eventId, competition.id));
+  assert.strictEqual(row.isDisplay, true);
+  assert.strictEqual(row.displayIsDummy, true, 'the only flagged row is the dummy registration-end date');
+  assert.strictEqual(await isActive(competition.id), true);
+  await recomputeStaleHighlights();
+  assert.strictEqual((await read([competition.id])).get(competition.id)!.highlightRulesVersion, HIGHLIGHT_RULES_VERSION);
+});
+
+test('buildActiveEventCondition: an event whose rows are all blocked (no flagged row) is still active, and its stale highlight is recomputed', async () => {
+  const vendorOnly = await makeEventWithRows(
+    { types: ['PERFORMANCE'], highlight: POC_TEXT, highlightRulesVersion: 0 },
+    [
+      { eventStartDate: '2090-09-01', eventEndDate: '2090-09-10', stage: 'registration', title: 'Pendaftaran tenant' },
+      { eventStartDate: '2090-09-02', eventEndDate: '2090-09-11', stage: 'registration', title: 'Daftar booth UMKM' },
+    ]
+  );
+  const rows = await db.select().from(schedules).where(eq(schedules.eventId, vendorOnly.id));
+  assert.deepStrictEqual(rows.map((r) => r.isDisplay), [false, false]);
+  assert.strictEqual(await isActive(vendorOnly.id), true);
+  await recomputeStaleHighlights();
+  assert.strictEqual((await read([vendorOnly.id])).get(vendorOnly.id)!.highlightRulesVersion, HIGHLIGHT_RULES_VERSION);
 });
