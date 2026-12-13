@@ -1,0 +1,106 @@
+/// <reference types="@testing-library/jest-dom" />
+import React from 'react';
+import { render } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { EventListView } from './EventListView';
+import type { EventListViewItem } from './EventListView.types';
+
+// Story 11.13 (AC 20): the list reads the derived display fields. EventCard is replaced by a probe so the
+// test sees which date the list hands to the card; the real selectDisplaySchedule runs.
+const cardProps = vi.hoisted(() => ({ calls: [] as Array<Record<string, unknown>> }));
+vi.mock('./EventCard', () => ({
+  EventCard: (props: Record<string, unknown>) => {
+    cardProps.calls.push(props);
+    return <div data-testid="card">{String(props.eventName)}</div>;
+  },
+}));
+
+const baseProps = {
+  emptyState: <div>Empty</div>,
+  getCardProps: () => ({}),
+  sentinelRef: vi.fn(),
+  isFetchingNextPage: false,
+  loadingMoreLabel: 'Loading more...',
+} as const;
+
+const future = '2999-01-01';
+
+describe('EventListView — display fields (Story 11.13 AC 20)', () => {
+  beforeEach(() => {
+    cardProps.calls.length = 0;
+  });
+
+  it('drops rows with isDisplay === false and shows the flagged row', () => {
+    const event: EventListViewItem = {
+      id: '1',
+      slug: 'one',
+      eventName: 'One',
+      schedules: [
+        { isMainSchedule: false, isDisplay: false, eventStartDate: '2998-01-01', displayStartDate: null, displayEndDate: null },
+        { isMainSchedule: true, isDisplay: true, eventStartDate: future, displayStartDate: future, displayEndDate: future },
+      ],
+    };
+    render(<EventListView status="success" events={[event]} {...baseProps} />);
+    expect(cardProps.calls[0].startDate).toBe(future);
+  });
+
+  it('shows the display date (a dummy date) instead of the real date when present', () => {
+    const event: EventListViewItem = {
+      id: '2',
+      slug: 'two',
+      eventName: 'Two',
+      schedules: [
+        {
+          isMainSchedule: true,
+          isDisplay: true,
+          displayIsDummy: true,
+          eventStartDate: '2999-03-01',
+          eventEndDate: '2999-03-05',
+          displayStartDate: '2999-02-01',
+          displayEndDate: '2999-02-01',
+        },
+      ],
+    };
+    render(<EventListView status="success" events={[event]} {...baseProps} />);
+    expect(cardProps.calls[0].startDate).toBe('2999-02-01');
+    expect(cardProps.calls[0].endDate).toBe('2999-02-01');
+  });
+
+  it('keeps the real dates for a payload without the new fields (older cache)', () => {
+    const event: EventListViewItem = {
+      id: '3',
+      slug: 'three',
+      eventName: 'Three',
+      schedules: [{ isMainSchedule: true, eventStartDate: future, eventEndDate: '2999-01-02' }],
+    };
+    render(<EventListView status="success" events={[event]} {...baseProps} />);
+    expect(cardProps.calls[0].startDate).toBe(future);
+    expect(cardProps.calls[0].endDate).toBe('2999-01-02');
+  });
+
+  it('renders an event with no flagged row without a date and without throwing', () => {
+    const event: EventListViewItem = {
+      id: '4',
+      slug: 'four',
+      eventName: 'Four',
+      schedules: [{ isMainSchedule: false, isDisplay: false, eventStartDate: future }],
+    };
+    render(<EventListView status="success" events={[event]} {...baseProps} />);
+    expect(cardProps.calls[0].startDate).toBe('');
+  });
+
+  it('renders a payload whose every row is an event, flagged and displayed on its real dates exactly like the older payload (AD-58 Rule 4)', () => {
+    const real = { isMainSchedule: true, eventStartDate: future, eventStartTime: '19:00:00', eventEndDate: '2999-01-02', eventEndTime: '22:00:00' };
+    const flagged: EventListViewItem = {
+      id: '5',
+      slug: 'five',
+      eventName: 'Five',
+      schedules: [{ ...real, stage: 'event', isDisplay: true, displayIsDummy: false, displayStartDate: future, displayEndDate: '2999-01-02' }],
+    };
+    const older: EventListViewItem = { id: '5', slug: 'five', eventName: 'Five', schedules: [real] };
+    render(<EventListView status="success" events={[flagged]} {...baseProps} />);
+    render(<EventListView status="success" events={[older]} {...baseProps} />);
+    const [withFields, withoutFields] = cardProps.calls;
+    expect(withFields).toEqual(withoutFields);
+  });
+});

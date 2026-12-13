@@ -804,7 +804,8 @@ test('dedup review apply (AI dedup review, piece B2b-1)', async (t) => {
     await runDedupReviewApply(withLockLog(db), baseInput([await acceptOf(passing.suggestion.id)], { live: true }));
     const accepted = [...locked];
     assert.deepStrictEqual(accepting, [], 'a floor-refused accept is skipped before any lock');
-    assert.ok(accepted.includes('event_match_candidates') && accepted.filter((n) => n === 'events').length === 1, `an accept locks the suggestion and the events: ${accepted.join(',')}`);
+    // One `events` lock is the merge's (both events in one select); the second is the winner's lock taken by `refreshEventDerivedFields` at the end of the merge (Story 11.13 code review).
+    assert.ok(accepted.includes('event_match_candidates') && accepted.filter((n) => n === 'events').length === 2, `an accept locks the suggestion and the events (the merge, then the refresh of the winner): ${accepted.join(',')}`);
     assert.deepStrictEqual(overriding, accepted, 'an override locks exactly what an accept locks');
     assert.deepStrictEqual([...new Set(rejecting)], ['event_match_candidates'], 'a reject locks the suggestion row only (twice: the decision, then the shared resolve function)');
   });

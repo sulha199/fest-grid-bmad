@@ -43,10 +43,11 @@ The application name is "FestDaily" (previously "FestGrid"). All instances of "F
 The owner approved `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` on 2026-11-27 (Epic 11 Extraction and honest dates, Epic 12 Registration, CTA bar and prices; 32 stories in `epics.md`, all `backlog`). None of it is built yet; the PRD, UX and spine mark every new rule **PLANNED**.
 - **Read the proposal before changing any of:** the extraction prompt or response schema (every change goes through the replay gate of Story 11.2, AD-61); schedule columns; the list query (`Query.events`), sorting and the temporal filter; the highlight and the event card; registration, the CTA bar, prices and outbound links (`/go/`); location geocoding and default-location inheritance.
 - **Ask the owner** before doing anything that contradicts the plan.
-- **Taken:** AD-55 to AD-61 and epic numbers 11 and 12 (11.17 is reserved). Pick the next free numbers for anything else.
+- **Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, approved): the main prompt (RC) and the post-extraction call (v4 arms S and X, per-event tier call v3) are **frozen**; Story 11.4 ports them as they are, with a fingerprint ratchet over system text, response schema, model ID and `maxOutputTokens` (fingerprints in AD-60 and AD-61). Never edit those prompts or schemas without the gate (FR141). `events.price_tiers` becomes `events.event_tiers` in Story 11.4's migration. Every story in `epics.md` carries a process tier (Full, Light, Small).
+- **Taken:** AD-55 to AD-62 (AD-63 reserved for Event Groups) and epic numbers 11, 12 and 13 (11.17 is reserved; Epic 14 is proposed for PR 315). Pick the next free numbers for anything else.
 - **Extraction prompt and schema (built by Story 11.1):** they live in `apps/backend/src/lib/ai-processor/production-extraction-variant.ts`. Change them only through a variant and the Story 11.2 gate, never inline in `build-gemini-request.ts`. `build-gemini-request.request-lock.test.ts` locks the whole production request byte for byte (its fixtures change only in the story that changes the prompt on purpose).
 - **Data scripts:** Epic 11 backfills and sweeps use the active-event selector (`buildActiveEventCondition`, `selectActiveEventIds`) and the data-script harness of Story 0.55 (dry run by default, `DATA_SCRIPT_WRITER_DATABASE_URL` for `--apply`, rollback file, update-only).
-- Remove this block when both epics are done.
+- Remove this block when Epics 11 and 12 are done (Epic 13 has its own rules in AD-63).
 
 ## Reference Documents
 

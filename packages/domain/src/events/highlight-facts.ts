@@ -1,0 +1,71 @@
+/**
+ * Story 11.13 (AD-59, FR135): the typed facts the highlight composer reads. `events.prizes` and `events.promos` are plain `text[]` until
+ * Story 11.4's migration converts them to jsonb, so the composer works on these typed shapes and the backend's stored-row reader builds
+ * them (a stored string becomes an `OTHER` fact). Pure and dependency-free.
+ */
+
+export type PrizeKind = 'MONEY' | 'ITEM' | 'SCHOLARSHIP' | 'DOORPRIZE' | 'CERTIFICATE' | 'OTHER';
+export type PromoKind = 'PERCENT_OFF' | 'AMOUNT_OFF' | 'BUY_GET' | 'FREE_ITEM' | 'BUNDLE' | 'CASHBACK' | 'OTHER';
+export type HighlightTierKind = 'VARIANT' | 'TIME_WINDOW' | 'OTHER';
+
+export interface PrizeFact {
+  kind: PrizeKind;
+  value: string;
+  isTotal?: boolean;
+}
+
+export interface PromoFact {
+  kind: PromoKind;
+  value: string;
+  conditions?: string;
+}
+
+export interface HighlightTierFact {
+  label: string;
+  kind: HighlightTierKind;
+  /** The tier's audience; `VENDOR` and `SPONSOR` tiers never form a highlight item. */
+  audience: string;
+}
+
+export interface ProgrammeItemFact {
+  title: string;
+  /** Date-only string (`YYYY-MM-DD`). */
+  startDate: string;
+  hasSpeakers: boolean;
+}
+
+export interface HighlightFacts {
+  types: readonly string[];
+  prizes: readonly PrizeFact[];
+  promos: readonly PromoFact[];
+  inclusions: readonly string[];
+  isFree: boolean | null;
+  /** Performers of all schedules, de-duplicated, order of first appearance. */
+  performers: readonly string[];
+  ticketPrices: readonly string[];
+  tiers: readonly HighlightTierFact[];
+  programmeItems: readonly ProgrammeItemFact[];
+}
+
+/** The two list labels of the ladder head, fixed by the owner (2026-12-12, relayed by session 6810b4). */
+export const HIGHLIGHT_TIER_LABEL = 'Pilihan';
+export const HIGHLIGHT_PROGRAMME_LABEL = 'Program';
+
+const SEQUENCE_LABEL = '(?:day\\s*\\d+|hari\\s+ke\\s*-?\\s*\\d+|hari\\s*\\d+|sesi\\s*\\d+|session\\s*\\d+|#\\s*\\d+)';
+const SEPARATORS = '[\\s:\\-\\u2013\\u2014|,.\\u00b7]*';
+const LEADING_LABEL_RE = new RegExp(`^\\s*${SEQUENCE_LABEL}${SEPARATORS}`, 'i');
+const TRAILING_LABEL_RE = new RegExp(`${SEPARATORS}\\(?(?<![A-Za-z0-9])${SEQUENCE_LABEL}\\)?\\s*$`, 'i');
+
+/**
+ * The name of a programme item without its day or session sequence label: a leading or trailing `Day 3`, `Hari ke-2`, `Sesi 4`,
+ * `Session 1` or `#2` and its separator, removed repeatedly, then trimmed. An item left empty has no name (returns `''`).
+ */
+export function cleanProgrammeItemName(title: string): string {
+  let name = title.replace(/\s+/g, ' ').trim();
+  let previous: string;
+  do {
+    previous = name;
+    name = name.replace(LEADING_LABEL_RE, '').replace(TRAILING_LABEL_RE, '').trim();
+  } while (name !== previous);
+  return name;
+}

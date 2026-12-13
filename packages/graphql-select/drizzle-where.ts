@@ -119,12 +119,13 @@ export function buildDrizzleWhere(
       return or(isNull(column), notInArray(column, value));
     case "overlaps": {
       const { from, to, pastCutoff } = value as { from: string; to: string | null; pastCutoff?: unknown };
-      const { table, eventIdCol, correlateCol, startCol, endCol, applicableDaysOfWeekCol, timezoneCol, timezoneStatusCol } = column as {
+      const { table, eventIdCol, correlateCol, startCol, endCol, conditionCol, applicableDaysOfWeekCol, timezoneCol, timezoneStatusCol } = column as {
         table: PgTable;
         eventIdCol: PgColumn;
         correlateCol: PgColumn;
         startCol: PgColumn;
         endCol: PgColumn;
+        conditionCol?: PgColumn;
         applicableDaysOfWeekCol?: PgColumn;
         timezoneCol?: PgColumn;
         timezoneStatusCol?: PgColumn;
@@ -167,9 +168,21 @@ export function buildDrizzleWhere(
           )
         `
         : sql``;
+      // Story 11.13 (AD-58 Rule 3): `conditionCol` (the `is_display` flag) restricts the rows that count, and the generated display columns
+      // are NULL for an unflagged row, so without it `daterange(NULL, ...)` would have an unbounded start.
+      const conditionSql = conditionCol ? sql`AND ${conditionCol}` : sql``;
+      // Story 11.13 (AC 15): a COARSE constant bound next to the exact per-row check, so the default visibility filter can use the partial
+      // GiST index. Every row's own-zone cutoff date lies at least one day before the UTC date of the instant minus N days (zones span
+      // UTC-12 to UTC+14), so this range never excludes a row the exact check keeps; the per-row check alone decides the result.
+      const coarseSql = cutoff && timezoneCol && timezoneStatusCol
+        ? sql`AND daterange(${startCol}, COALESCE(${endCol}, ${startCol}), '[]')
+              && daterange(((${cutoff.instant}::timestamptz AT TIME ZONE 'UTC')::date - ${cutoff.hidePastEventsAfterDays + 1}::integer), ${toSql}, '[]')`
+        : sql``;
       return sql`EXISTS (
         SELECT 1 FROM ${table}
         WHERE ${eventIdCol} = ${correlateCol}
+          ${conditionSql}
+          ${coarseSql}
           AND daterange(${startCol}, COALESCE(${endCol}, ${startCol}), '[]')
               && daterange(${fromSql}, ${toSql}, '[]')
           ${weekdayGuard}
@@ -185,14 +198,17 @@ export function buildDrizzleWhere(
       // own zone differs from the viewer's is compared on the viewer's clock (see the `ended-cases`
       // fixture header), so the card badge can disagree for a few hours.
       const { now, today } = value as { now: string; today: string };
-      const { table, eventIdCol, correlateCol, startCol, endCol, endTimeCol } = column as {
+      const { table, eventIdCol, correlateCol, startCol, endCol, endTimeCol, conditionCol } = column as {
         table: PgTable;
         eventIdCol: PgColumn;
         correlateCol: PgColumn;
         startCol: PgColumn;
         endCol: PgColumn;
         endTimeCol: PgColumn;
+        conditionCol?: PgColumn;
       };
+      // Story 11.13: only the rows that count (`is_display`) decide whether the event has ended.
+      const conditionSql = conditionCol ? sql`AND ${conditionCol}` : sql``;
       // Strip any trailing 'Z'/offset before interpolating into a `::timestamp`
       // (timezone-naive) cast (a no-op for the viewer wall-clock string).
       // Casting a tz-qualified string to a naive `timestamp` type makes Postgres
@@ -202,6 +218,7 @@ export function buildDrizzleWhere(
       return sql`EXISTS (
         SELECT 1 FROM ${table}
         WHERE ${eventIdCol} = ${correlateCol}
+          ${conditionSql}
           AND NOT (
             COALESCE(${endCol}, ${startCol}) < ${today}::date
             OR (

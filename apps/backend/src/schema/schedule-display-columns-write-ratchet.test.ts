@@ -23,12 +23,19 @@ import { join, relative, resolve, sep } from 'path';
 
 /**
  * Files that only READ a display column, as paths relative to the repository root, with a reason each.
- * EMPTY TODAY: Story 11.3 only creates the columns and moves no reader.
- * Story 11.13 (readers move to the display columns: `Query.events`, `selectDisplaySchedule`, the ORDER BY subqueries,
- * `isPastEvent`) adds its reader files here, on purpose and in review. A ratchet that failed on any mention would block
- * those legitimate reads. A file on this list that inserts or updates `schedules` with a display column still fails.
+ * Story 11.13 (readers move to the display columns) fills this list on purpose and in review. A ratchet that failed on any mention
+ * would block those legitimate reads. A file on this list that inserts or updates `schedules` with a display column still fails.
+ *
+ * `resolvers.ts` both READS and WRITES `schedules` (the `submitCorrection` transaction inserts and updates rows), so its writes are covered
+ * only by this ratchet's limited check (see the LIMIT above) and by Postgres, which refuses any value written to a generated column.
  */
-const READ_ONLY_ALLOWLIST: readonly string[] = [];
+const READ_ONLY_ALLOWLIST: readonly string[] = [
+  // Query.events: the AD-17 field map (`scheduleDateRange`, `scheduleEndedBoundary` read the display columns), the three ORDER BY
+  // subqueries s2..s4, the pinned-date keys s5..s7, the weekly-calendar windowed mode (`dayRank`), `isPastEvent`, `isExpiredForCurrentUser`
+  // and `Schedule.displayIsDummy`. The other readers (graphql-mappers.ts, the batched `Event.highlightItems` read) select by field name
+  // and need no mention of a display column.
+  'apps/backend/src/schema/resolvers.ts',
+];
 
 const REPO_ROOT = resolve(process.cwd(), '..', '..');
 const SCAN_ROOTS = [

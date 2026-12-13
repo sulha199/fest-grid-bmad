@@ -20,7 +20,7 @@ const typeDefs = fs
   .map((f) => fs.readFileSync(path.join(schemaDir, f), 'utf8'))
   .join('\n');
 const schema = createSchema({ typeDefs: `${typeDefs}\n type Query { health: Boolean }`, resolvers: resolvers as any });
-const yoga = createYoga({ schema, context: () => ({ user: null }) as any });
+const yoga = createYoga({ schema, context: () => ({ user: null, clientIp: { address: null, source: 'none' } }) as any });
 
 const QUERY = `query($eventId: ID!) { registrationOptions(eventId: $eventId) { id type label destinationHost maskedPhone lowConfidence } }`;
 const SUFFIX = `${Date.now()}-ro-read`;

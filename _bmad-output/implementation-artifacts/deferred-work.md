@@ -1101,3 +1101,54 @@ Not implemented here per this investigation's explicit scope (investigation only
 
 - **BUG-261204-fxc** (the correction form can stay disabled about 16 s, not 8 s, or while the browser is offline, as the stored links load: `use-event-links-for-correction.ts` has an 8 s timeout per attempt plus `retry: 1`) is open and is **not** part of part C (API only). Default: its own small web-only pull request. The row and its note exist on `master` (pull request 309); none was created or edited here.
 - Optional, later, API-only: remove `EventLinkDescriptor.url` from the schema (it is `null` for every descriptor since part C). No story and no backlog row; there is no measurable trigger (no stale-tab count exists). Stale tabs until then: a browser tab opened before the part B web deploy of 2026-12-04 and not reloaded shows event links as anchors with no destination. **While the empty link rows stay in the correction form, nothing is sent and nothing is cleared (client validation rejects the null URL). But a signed-in user in such a tab who deletes the empty link rows and submits clears the event's stored links:** the pre-B `correction-dialog.tsx` seeds `initialValues.links` from `event.links` and `CorrectionForm.handleSubmit` sends `links: []` when the rows are gone but the initial values had links (read from the code of `5c1f695f`, not run in a browser; owner's local session, gate of part C, 2026-12-04). The window is narrow (a tab opened before the web deploy, event data refetched after the part C API deploy) and a reload heals it; whether Vercel Skew Protection is on was not verified. Accepted by AC 13 and owner answer Q6.
+
+## Deferred from: code review of story-0-57 (2026-12-06)
+
+- Per-IP budget rows (`ip-limit:<operation>:<hash>`, one per distinct address or IPv6 /64) are only pruned after 2 days by one unbounded `DELETE ... LIKE 'ip-limit:%'` in the job-engine sweep's retention step (`apps/backend/src/lib/rate-limit/prune-ip-budget.ts`). A caller with many addresses could grow `alert_email_rate_limits` and slow that delete. No consumer exists until Story 12.10; revisit with its real limits (batch the delete with a limit, or a coarse per-operation counter ahead of the per-IP insert).
+
+## Deferred from: slice review of C8 (story 0.57), 2026-12-11
+
+- Server-side web callers reach the API with no trust headers: `apps/web/src/features/go/resolve-outbound-link.ts:57` (the `/go/[id]` handler), `apps/web/src/lib/graphql-client.ts` when `isServer`, and likely `apps/web/src/app/api/calendar/ics/route.ts`. Only `/api/graphql/route.ts` uses `buildTrustedProxyHeaders`, and nothing (no ratchet, no test) forces adoption, so Story 12.10's per-IP budget on `resolveOutboundLink` would see one Vercel egress IP for every `/go` visitor. Adopt in Story 12.10; the helper takes a `Headers`, a Server Component has only `headers()` from `next/headers`.
+- Mechanism built twice: `apps/backend/src/lib/ai-event-filters/prompt-filter-rate-limit-store.ts` keeps its own copy of the compare-and-swap loop (`prompt_filter_rate_limits`) next to the new `takeFixedWindowSlot`. The two can drift. Also the web helper's `visitorIpFrom` and the API's `normalizeIp` validate an IP by two rules (a test pins the header names only).
+- The trust alert and its in-process throttle are not keyed by reason: a forged `secret_missing` spends the hourly `proxy-trust-problem` mail and delays a real `secret_wrong` after a secret rotation by up to an hour (the log line still appears once per reason).
+- IPv6 keyed by /64: a caller holding a /48 or larger mints unlimited buckets (Story 0.57 Decision 4, owner-gated). Add a coarser prefix or a per-operation ceiling together with the 12.10 limits; same row-growth concern as the round-1 deferral (FIND-261206-5pp).
+- `takeFixedWindowSlot` retries up to `maxRequests + 2` sequential select+update rounds under contention (up to 10 000 for an IP budget on the one connection); consider a single-statement atomic upsert. `ROUNDS_BEYOND_MAX_SENDS` keeps its "sends" name and has no other consumer.
+- Backend test fixtures still build `GraphQLContext` without `clientIp` (`event-merges.test.ts`, `jobs-read-api.test.ts`, `event-links-for-correction.test.ts`, `events-viewer-timezone.test.ts`, `actor-runs-resolvers.test.ts`, `moderator-list-pagination.test.ts`, `events-account-filter-invalid-id.test.ts`, `registration-options.graphql.test.ts`); they are untyped, so the first resolver that reads `context.clientIp.address` (12.10) will throw in them.
+- `route.ts` `graphql_proxy_secret_unset` logs at error level in every environment where the secret is legitimately unset (local, Preview before the owner sets it) and stays silent when the secret is set but `VERCEL` is not.
+- Verify the gateway source IP on the deployed dev stage (owner decision 2026-12-11, option (c): no infrastructure or code change in Story 0.57). On the default edge-optimized REST API `event.requestContext.identity.sourceIp` may be a CloudFront edge address, not the visitor, so the `source: 'gateway'` fallback of `createContext` can share a bucket between direct callers. Story 12.10 verifies it on dev and decides how the fallback is built (board row FIND-261211-23c).
+
+## Deferred from: slice review 2 of C8 (story 0.57), 2026-12-11
+
+- `apps/backend/src/lib/rate-limit/fixed-window-budget.ts:27-29`: when the compare-and-swap rounds run out, the function returns `false` with no log, so exhaustion looks like "over budget" and cannot be seen; `takeFixedWindowSlot` has no bounds check, so `SYSTEM_ERROR_ALERT_MAX_EMAILS=NaN` or a negative value skips the loop and silently denies every alert (same as before the move). Log the exhaustion once and validate the limits at the entry, together with the atomic-upsert deferral of review 1.
+- `fixed-window-budget.ts:34-36` and `ip-budget.ts`: a row stores only the count and the window start, the window length is the caller's; two callers sharing an `operation` with different limits, or a changed `windowMinutes`, evaluate old rows against the new length. Add a rule to Story 12.10: one operation, one limit constant.
+- `apps/backend/src/lib/rate-limit/prune-ip-budget.ts:12-25`: the prune swallows every error to a message-only log and runs only in the five-minute sweep, so a failing prune is silent and rows grow; add a counter or alert when it fails twice in a row. Not verified that the sweep runs on dev.
+- `apps/web/src/lib/trusted-proxy-headers.ts:17-20`: only the first comma entry of `x-vercel-forwarded-for` is validated; a bad first entry skips to `x-real-ip`. Harmless on Vercel; note for 12.10.
+- Duplicate or case-variant `x-festgrid-*` headers from a direct caller reach the API joined as `"a, b"` and fail safe to the gateway IP with a trust alert; no test pins it.
+
+## Deferred from: code review of story-11-13 (2026-12-13)
+
+- Fact columns (`types`, `prizes`, `promos`, `inclusions`, `is_free`) written without a schedule write (`submitCorrection` event fields, moderator edits, data scripts) leave `events.highlight` stale until a rules-version bump; no ratchet covers them (`resolvers.ts:1972,2045,2080`).
+- The write-path ratchets (`schedule-write-paths-refresh`, `derived-fields-writers`, `schedule-display-columns-write`) match by file and allowlist whole files; `onConflictDoUpdate`, `schema.events` and raw SQL are not seen.
+- `highlightItems` is recomputed live while stored `highlight` can be stale; events returned by other paths get `[]`.
+- `backfill-overnight-end-dates` is allowlisted from the refresh although competition rule 3 reads end dates.
+- A stored `OTHER`-kind prize can never headline (to Story 11.4).
+- `buildEventInsertValues` no longer forces a main row; `scripts/poc-ingestion-preview.ts` and future callers must call the refresh.
+- No length cap on highlight text; no highlight test for `submitCorrection` childrensData suppression; Story 11.13 tests depend on shared-database state (`limit: 1000`).
+- `drizzle-where.ts` coarse bound can build an inverted daterange for a past `to` (the existing `fromSql` has the same exposure).
+
+## Deferred from: slice review 1 of C3 (story 11.13), 2026-12-13
+
+- `apps/backend/src/lib/events/recompute-stale-highlights.ts:41-74`: pages restart at the lowest `events.id` on every run, so 20 or more permanently failing stale events exhaust `maxFailures` each tick and later stale events are never reached after a rules-version bump. Keep a cursor across runs or order by the last attempt.
+- `apps/backend/src/lib/events/refresh-event-derived-fields.ts:36`: `executor` accepts a plain `db`, where the `FOR UPDATE` lock ends with the statement and the main-row swap is no longer serialized (`idx_schedules_one_main_per_event` can trip). Type it as a transaction or assert one.
+- Two comparators order the same rows: `compareRows` (`compute-display-flags.ts`, `<` on id) and `sortStoredSchedules` / `selectDisplaySchedule` (`localeCompare`, event start time first); they agree only for UUIDs. Share one.
+- `packages/domain/src/events/selectDisplaySchedule.ts` (`flaggedMode = some(isDisplay !== undefined)`): a payload with `isDisplay: null` enters flagged mode and falls back to real dates, unlike the SQL.
+- `build-reextraction-preview.ts` `previewDerivedFields`: rows without a start date are kept in `schedules` but dropped from the flags, so they preview as `isDisplay: false`, a state a stored row cannot have.
+- The three infra-wide docs and the written rules still say the old thing until the owner sends the docs change (AD-58 rule 3 and test (2) rewording, AD-58/AD-59 status, `project-context.md` planned-changes line, `backend-database.md` refresh rule, PRD markers, open-call item). Merge order: the `GRANT UPDATE ON schedules` for `dedup_review_apply` (owner) must run before PR 1 merges.
+
+## Deferred from: code review of story-11-13 PR 2 web (2026-12-13)
+
+- `EventListView.tsx:80-83`, `useWeeklyCalendarController.ts:74-76`: a dummy display date (`displayIsDummy`) is combined with the real start and end times and nothing marks it; the list card does not receive `displayIsDummy`. Invisible until Stories 11.4 and 11.14 ship (to 11.14).
+- A half-populated display range (start set, end null) pairs a display start with the real end date in the list and the calendar; the domain `selectDisplaySchedule` has the same fallback; no test covers a start-only or end-only range.
+- `useWeeklyCalendarController.ts:60`: My Calendar drops a user-added schedule with `isDisplay === false`, as AC 20 says; the owner to confirm once non-event rows exist.
+- The event-detail view, ICS and `EventDetailWrapper` do not filter `isDisplay === false` rows (Story 11.25).
+- `highlight-items-list-documents.ratchet.test.ts` parses `.graphql` files only; a template-string document would bypass it (pre-existing).

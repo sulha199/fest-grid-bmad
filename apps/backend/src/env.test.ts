@@ -227,3 +227,20 @@ test('loadBackendEnv reads LINK_ID_HMAC_SECRET with no default and no fallback',
     'test-only-fictitious-secret-0123456789'
   );
 });
+
+// Story 0.57 (AD-7): the proxy secret and the IP-hash key have no default and no fallback; the library decides what is too short.
+test('loadBackendEnv reads GRAPHQL_PROXY_SECRET with no default and no fallback', () => {
+  assert.strictEqual(withRateLimitEnv('GRAPHQL_PROXY_SECRET', undefined, () => loadBackendEnv().graphqlProxySecret), undefined);
+  assert.strictEqual(
+    withRateLimitEnv('GRAPHQL_PROXY_SECRET', 'test-only-fictitious-proxy-secret-0123456789', () => loadBackendEnv().graphqlProxySecret),
+    'test-only-fictitious-proxy-secret-0123456789'
+  );
+});
+
+test('loadBackendEnv reads CLIENT_IP_HMAC_SECRET with no default and no fallback', () => {
+  assert.strictEqual(withRateLimitEnv('CLIENT_IP_HMAC_SECRET', undefined, () => loadBackendEnv().clientIpHmacSecret), undefined);
+  assert.strictEqual(
+    withRateLimitEnv('CLIENT_IP_HMAC_SECRET', 'test-only-fictitious-ip-hmac-secret-0123456789', () => loadBackendEnv().clientIpHmacSecret),
+    'test-only-fictitious-ip-hmac-secret-0123456789'
+  );
+});

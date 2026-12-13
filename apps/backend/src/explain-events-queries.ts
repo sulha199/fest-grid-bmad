@@ -37,6 +37,7 @@ import { compileFilterNodeToQueryCondition, type FilterNode } from '@festgrid/do
 import { EventType, EventCategory } from '@festgrid/shared-types';
 import { loadBackendEnv } from './env.js';
 import type { GraphQLContext } from './lib/auth/context.js';
+const NO_CLIENT_IP = { address: null, source: 'none' } as const; // an operator script has no request, so no visitor IP
 
 interface CapturedStatement {
   sql: string;
@@ -201,7 +202,7 @@ async function main(): Promise<void> {
   const schema = buildSchema();
 
   const [moderator] = await db.select({ id: users.id }).from(users).where(eq(users.role, 'moderator')).limit(1);
-  const context: GraphQLContext = moderator ? { user: { userId: moderator.id, role: 'moderator' } } : { user: null };
+  const context: GraphQLContext = moderator ? { user: { userId: moderator.id, role: 'moderator' }, clientIp: NO_CLIENT_IP } : { user: null, clientIp: NO_CLIENT_IP };
 
   let subscribedAccountId: string | null = null;
   if (moderator) {

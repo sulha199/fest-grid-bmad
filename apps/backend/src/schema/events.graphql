@@ -107,6 +107,16 @@ type EventLinkDescriptor {
   url: String
 }
 
+# Story 11.13 (AD-58 Rule 1): spelled exactly as the TypeScript type `ScheduleStage` and the database CHECK.
+enum ScheduleStage {
+  event
+  registration
+  submission
+  announcement
+  preparation
+  other
+}
+
 type Schedule {
   id: ID!
   eventId: ID!
@@ -130,6 +140,13 @@ type Schedule {
   createdAt: String!
   isAddedToCalendar: Boolean!
   applicableDaysOfWeek: [DayOfWeek!]
+  # Story 11.13 (AD-58 Rule 3): the row's stage, whether it counts toward the card date, and the generated display dates
+  # (null for a row that does not count). `displayIsDummy` is true when the date shown is not the event day.
+  stage: ScheduleStage!
+  isDisplay: Boolean!
+  displayStartDate: String
+  displayEndDate: String
+  displayIsDummy: Boolean!
 }
 
 type Event {
@@ -169,6 +186,11 @@ type Event {
   sourcePosts: [EventSourcePost!]!
   deletedAt: String
   isExpiredForCurrentUser: Boolean!
+  # Story 11.13 (AD-59): the stored card highlight (a physical column; null when none was composed).
+  highlight: String
+  # Story 11.13 (AD-59 Rule 1): the detail list, composed at read time. Resolved from ONE batched read for the page and only when
+  # requested; the shared list documents must not request it (a test scans them).
+  highlightItems: [String!]!
 }
 
 enum PostGroupingReason {

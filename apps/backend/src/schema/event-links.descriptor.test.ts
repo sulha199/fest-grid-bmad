@@ -22,7 +22,7 @@ const typeDefs = fs
   .map((f) => fs.readFileSync(path.join(schemaDir, f), 'utf8'))
   .join('\n');
 const schema = createSchema({ typeDefs: `${typeDefs}\n type Query { health: Boolean }`, resolvers: resolvers as any });
-const yoga = createYoga({ schema, context: () => ({ user: null }) as any });
+const yoga = createYoga({ schema, context: () => ({ user: null, clientIp: { address: null, source: 'none' } }) as any });
 
 async function gql(query: string, variables: Record<string, unknown> = {}): Promise<any> {
   const response = await yoga.fetch('http://localhost/graphql', {

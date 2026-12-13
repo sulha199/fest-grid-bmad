@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-09"
+last_updated: "2026-12-12"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -3149,7 +3149,7 @@ items:
      impact: user-visible, effort: l,
      title: "Registration options, CTA bar, composed highlight, honest dates and the extraction update",
      ref: [planning-artifacts/registration-extraction-correct-course-input-2026-11-24.md, planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
-     stories: [11-9-skip-geocoding-for-online-only-locations, 11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it, 0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps, 11-1-add-a-prompt-seam-to-the-extraction-request-builder, 11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package, 11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns, 12-1-store-registration-links-in-their-own-table, 12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only, 12-1a-show-registration-options-in-the-moderator-re-extract-preview, 12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it],
+     stories: [11-9-skip-geocoding-for-online-only-locations, 11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it, 0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps, 11-1-add-a-prompt-seam-to-the-extraction-request-builder, 11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package, 11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns, 12-1-store-registration-links-in-their-own-table, 12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only, 12-1a-show-registration-options-in-the-moderator-re-extract-preview, 12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it, 11-13-derive-display-flags-and-the-highlight-on-every-write-path-expose-them-and-ratchet-them],
      touches: [cross:ai-extraction, cross:prd, cross:architecture, web:events, pkg:domain, pkg:database, pkg:ui, app:backend],
      note: "Approved 2026-11-27; PRD, UX, spine (AD-55..AD-61), epics.md and sprint-status keys applied; Epics 11 and 12 (32 stories) in sprint-status. Story files are created one by one, `stories:` lists those created so far (11.9 first, 2026-11-28; then 11.19); the rest are tracked in sprint-status."}
 
@@ -3540,6 +3540,14 @@ items:
      touches: [web:events],
      note: "Story 12.4 part B (PR 308). Fix: retry 0 or one 8 s deadline. Web only, own pull request. Deferral: development of story-12.4 part C (2026-12-04)."}
 
+  FIND-261206-5pp:
+    {type: finding, status: backlog, created: 2026-12-06,
+     impact: latent, effort: s,
+     title: "Per-IP rate-limit rows grow with distinct addresses and are pruned by one unbounded DELETE",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-0-57 (2026-12-06). 1 finding. Revisit with Story 12.10's real limits."}
+
   FIND-261204-xky:
     {type: finding, status: backlog, created: 2026-12-04,
      impact: user-visible, effort: s,
@@ -3595,3 +3603,91 @@ items:
      ref: [backlog/IDEA-261209-pgh-show-named-programme-items-as-a-highlight-list.md],
      touches: [cross:ai-extraction, pkg:domain, web:events],
      note: "Owner accepted the direction 2026-12-09; thresholds and the Epic 11 or 12 slot still open. Measured in findings.md 12.11."}
+
+  FIND-261211-f4o:
+    {type: finding, status: backlog, created: 2026-12-11,
+     impact: latent, effort: xs,
+     title: "Two scraper tests fail when the database holds no never-scraped profile: they ignore the 1 h scheduled margin",
+     ref: [backlog/FIND-261211-f4o-scraper-cutoff-test-fails-when-every-profile-has-been-scraped.md],
+     touches: [app:backend],
+     note: "Found by the Story 0.57 spike. Expected cutoff 2000-01-01T00:00Z, code gives 1999-12-31T23:00Z. Baselined in the pipeline's test-baseline.json."}
+
+  FIND-261211-23c:
+    {type: finding, status: backlog, created: 2026-12-11,
+     impact: latent, effort: s,
+     title: "Per-IP limiter follow-ups for Story 12.10: server-side callers without trust headers, second CAS loop, alert not keyed by reason, /48 prefixes",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, web:events],
+     note: "Deferred from: slice review of C8 (story 0.57), 2026-12-11. 7 findings."}
+
+  FIND-261211-5vh:
+    {type: finding, status: backlog, created: 2026-12-11,
+     impact: latent, effort: s,
+     title: "Per-IP limiter hardening for Story 12.10: silent CAS exhaustion, mixed window lengths, silent prune failure",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: slice review 2 of C8 (story 0.57), 2026-12-11. 5 findings."}
+
+  CC-261212-ntt:
+    {type: proposal, status: triaged, created: 2026-12-12, parent: CC-261124-vjh,
+     impact: user-visible, effort: l,
+     title: "Reslice Epics 11 and 12 around the frozen extraction prompts and open Epic 13 (Event Groups)",
+     ref: [planning-artifacts/epic-11-12-reslicing-plan-2026-12-06.md, planning-artifacts/sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md],
+     touches: [cross:ai-extraction, cross:prd, cross:architecture, cross:process, web:events, pkg:domain, pkg:database, app:backend],
+     note: "Approved 2026-12-12; PRD, spine (AD-58..AD-62), epics.md, sprint-status and the execution slices applied. 27 open Epic 11/12 stories (with 12.5a from PR #313) become 19; Epic 13 has 5. IDEA-261209-pgh (programme item names) is carried by Story 11.13."}
+
+  IDEA-261212-n9p:
+    {type: idea, status: backlog, created: 2026-12-12, parent: CC-261212-ntt,
+     impact: internal, effort: s,
+     title: "Renumber PR 315 (AI dedup) to Epic 14 and PR 87 to PRD 3.22+, FR147+; drop PR 87's Event Groups parts",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md, planning-artifacts/epic-11-12-pr-alignment-2026-12-10.md],
+     touches: [cross:prd, cross:architecture, cross:process],
+     note: "Part G, approved 2026-12-12; done in separate sessions on the PR branches. PR 315's old-format backlog ids are re-minted; PR 87's IDEA-261019-hnl, -1pm, -wc7 move to master with Epic 13, IDEA-261019-owq becomes skipped (decision A)."}
+
+  IDEA-261212-imp:
+    {type: idea, status: backlog, created: 2026-12-12, parent: CC-261212-ntt,
+     impact: cosmetic, effort: m,
+     title: "One event with unit tiers for promo posts that split one offer per unit (main-prompt change)",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md],
+     touches: [cross:ai-extraction, app:backend],
+     note: "Accepted gap (PRD 3.7, owner 2026-12-12): the tier merge does not cover promo units without a closed-class token; about 4 posts in 6,700. Out of scope for Epics 11 to 13; a main-prompt change needs the replay gate (FR141) and Story 11.2."}
+
+  IDEA-261212-9e7:
+    {type: idea, status: backlog, created: 2026-12-12, parent: CC-261212-ntt,
+     impact: cosmetic, effort: s,
+     title: "Two-line description summary with a 'more' link in the event side card",
+     ref: [planning-artifacts/epic-11-12-reslicing-plan-2026-12-06.md],
+     touches: [web:events],
+     note: "Owner answer Q4 (2026-12-12): the description stays in the page body (Story 11.25); a short summary in the side card may come later, not now."}
+
+  FIND-261212-qg5:
+    {type: finding, status: backlog, created: 2026-12-12,
+     impact: internal, effort: s,
+     title: "Web unit tests fail at random on the CI runner: a different test each run, and a rerun of the failed job passes",
+     ref: [backlog/FIND-261212-qg5-web-vitest-tests-fail-at-random-on-the-ci-runner.md],
+     touches: [web:events, web:onboarding, cross:process],
+     note: "Seen on PR 317 (no code change): run 1 correction-dialog, run 2 onboarding-subscribe-step and favorites-content (5 s timeout); master passed 3 times. Cause not verified."}
+
+  FIND-261213-cai:
+    {type: finding, status: backlog, created: 2026-12-13,
+     impact: internal, effort: m,
+     title: "Story 11.13 review deferrals: stale highlight on fact writes, file-level write ratchets, small gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, cross:process],
+     note: "Section 'Deferred from: code review of story-11-13 (2026-12-13)'."}
+
+  FIND-261213-ekm:
+    {type: finding, status: backlog, created: 2026-12-13,
+     impact: internal, effort: m,
+     title: "Slice C3 review 1 deferrals: highlight sweep starvation, refresh executor guard, duplicate comparator, small gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Section 'Deferred from: slice review 1 of C3 (story 11.13), 2026-12-13'."}
+
+  FIND-261213-tww:
+    {type: finding, status: backlog, created: 2026-12-13,
+     impact: internal, effort: s,
+     title: "Story 11.13 PR 2 review deferrals: dummy date with real time, half-populated range, My Calendar and detail filtering",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Section 'Deferred from: code review of story-11-13 PR 2 web (2026-12-13)'."}

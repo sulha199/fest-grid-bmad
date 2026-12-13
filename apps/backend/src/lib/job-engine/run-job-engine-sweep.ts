@@ -1,4 +1,6 @@
+import { recomputeStaleHighlights } from '../events/recompute-stale-highlights.js';
 import { sweepStaleManualExtractionRetention } from '../extraction/sweep-stale-manual-extraction-jobs.js';
+import { pruneIpRateLimitRows } from '../rate-limit/prune-ip-budget.js';
 import { announceEndedJobs } from './announce-ended-jobs.js';
 import { collectLateVendorResults } from './late-results.js';
 import { sweepExpiredEngineJobs } from './sweep-expired-jobs.js';
@@ -26,12 +28,28 @@ export interface JobEngineSweepSteps {
   promoteQueuedJobs: () => Promise<number>;
   reinvokeStranded: () => Promise<number>;
   collectLateResults: () => Promise<number>;
+  /** Story 11.13 (AD-59 Rule 4): rewrites the highlight of active events stored with an older rules version (database only, capped per run). */
+  recomputeHighlights: () => Promise<number>;
   retention: () => Promise<void>;
   /** Story 10.13: tells each job owner about the jobs that ended (the one announcer); last, so everything that ended this tick is in its final state. */
   announceEnded: () => Promise<number>;
 }
 
-const defaultSteps: JobEngineSweepSteps = {
+/** Story 0.57 (AC 3): the retention step also prunes old `ip-limit:` rows. One failing never skips the other; a failure of the first is rethrown so the sweep's catch reports it. */
+export async function retainManualExtractionAndPruneIpBudgets(
+  parts: { retain?: () => Promise<void>; pruneIp?: () => Promise<void> } = {}
+): Promise<void> {
+  const retain = parts.retain ?? (() => sweepStaleManualExtractionRetention());
+  const pruneIp = parts.pruneIp ?? (() => pruneIpRateLimitRows());
+  try {
+    await retain();
+  } finally {
+    await pruneIp(); // best effort, never throws
+  }
+}
+
+/** Exported so a test can prove the default `retention` step is the combined retention-and-IP-prune function (AC 3). */
+export const defaultSteps: JobEngineSweepSteps = {
   expireJobs: () => sweepExpiredEngineJobs(),
   expireQueuedJobs: () => expireQueuedJobsWaitedTooLong(),
   settleFollowers: () => settleOrphanedAndFinishedFollowers(),
@@ -39,7 +57,8 @@ const defaultSteps: JobEngineSweepSteps = {
   promoteQueuedJobs: () => promoteOwnersWithQueuedJobs(),
   reinvokeStranded: () => reinvokeStrandedAdmittedJobs(),
   collectLateResults: () => collectLateVendorResults(),
-  retention: () => sweepStaleManualExtractionRetention(),
+  recomputeHighlights: () => recomputeStaleHighlights(),
+  retention: retainManualExtractionAndPruneIpBudgets,
   announceEnded: () => announceEndedJobs(),
 };
 
@@ -53,6 +72,7 @@ export async function runJobEngineSweep(steps: JobEngineSweepSteps = defaultStep
     ['promoting queued jobs', steps.promoteQueuedJobs, 'promoted {n} queued job(s)'],
     ['re-invoking stranded jobs', steps.reinvokeStranded, 're-invoked {n} admitted job(s) nobody was running'],
     ['collecting late vendor results', steps.collectLateResults, 'collected {n} late vendor result(s)'],
+    ['recomputing stale highlights', steps.recomputeHighlights, 'recomputed {n} stale highlight(s)'],
   ];
   for (const [label, step, message] of counted) {
     try {

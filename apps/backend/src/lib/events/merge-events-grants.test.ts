@@ -56,6 +56,22 @@ test('every table mergeEvents writes is named in the documented dedup_review_app
   assert.deepStrictEqual([...tablesWritten(undoBody).delete], ['eventSlugAliases']);
 });
 
+test('every table refreshEventDerivedFields writes (it runs at the end of mergeEvents) is granted, or named in the owner-run grant paragraph (Story 11.13)', () => {
+  const source = readFileSync(join(backendRoot, 'src', 'lib', 'events', 'refresh-event-derived-fields.ts'), 'utf8');
+  const doc = readFileSync(join(repoRoot, 'docs', 'infrastructure', '3-database.md'), 'utf8');
+  assert.ok(readFileSync(join(backendRoot, 'src', 'lib', 'events', 'merge-events.ts'), 'utf8').includes('refreshEventDerivedFields('), 'mergeEvents calls the refresh');
+  const paragraph = doc.match(/\*\s+\*\*Owner-run grant for Story 11\.13[^\n]*/)?.[0] ?? '';
+  const ownerRun = new Set(Array.from(paragraph.matchAll(/GRANT UPDATE ON ([a-z_]+) TO dedup_review_apply/g)).map((m) => m[1]));
+  const documentedUpdate = documentedTables(doc, 'UPDATE');
+  const written = tablesWritten(source);
+  assert.deepStrictEqual([...written.insert, ...written.delete], [], 'the refresh never inserts or deletes: the role has neither');
+  assert.ok(written.update.has('schedules') && written.update.has('events'), 'the scan sees the refresh writes');
+  for (const table of written.update) {
+    const name = toTableName(table);
+    assert.ok(documentedUpdate.has(name) || ownerRun.has(name), `the refresh updates ${table}, which neither the UPDATE list nor the owner-run grant names`);
+  }
+});
+
 test('the scan itself catches an undocumented table', () => {
   const written = tablesWritten('await executor.update(brandNewTable).set({});');
   assert.deepStrictEqual([...written.update], ['brandNewTable']);

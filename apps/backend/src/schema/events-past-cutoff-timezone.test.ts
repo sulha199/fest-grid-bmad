@@ -8,6 +8,7 @@ import * as path from 'path';
 import { db } from '../db/client.js';
 import { events, schedules, users, userSettings, favorites } from '@festgrid/database';
 import { eq, inArray, like } from 'drizzle-orm';
+import { refreshEventDerivedFields } from '../lib/events/refresh-event-derived-fields.js';
 
 /**
  * BUG-096. The Discovery list cut "past" events at the UTC date, while the card judges "Ended" in
@@ -185,6 +186,43 @@ test('Query.events judges "past" in each schedule\'s own timezone (BUG-096)', as
     assert.ok(ids.has(endedOn10), 'ended on the 10th is inside the 1-day window');
     assert.ok(!ids.has(grace), 'ended on the 9th is outside it');
   });
+});
+
+test('far-west zones with hidePastEventsAfterDays above 0: the coarse GiST bound never drops an event the zone-local cutoff keeps (Story 11.13, AC 15)', async (t) => {
+  const createdEventIds: string[] = [];
+  const userId = crypto.randomUUID();
+  await db.delete(events).where(like(events.eventName, `${PREFIX}far west%`));
+  await db.insert(users).values({ id: userId, email: `past-cutoff-farwest-${userId}@example.com`, role: 'user' });
+  await db.insert(userSettings).values({ userId, hidePastEventsAfterDays: 2 }).onConflictDoUpdate({ target: userSettings.userId, set: { hidePastEventsAfterDays: 2 } });
+  t.after(async () => {
+    mockNow = null;
+    mockUser = null;
+    await db.delete(events).where(inArray(events.id, createdEventIds));
+    await db.delete(userSettings).where(eq(userSettings.userId, userId));
+    await db.delete(users).where(eq(users.id, userId));
+  });
+
+  async function createFlagged(name: string, timezone: string, end: string) {
+    const [event] = await db.insert(events).values({ eventName: `${PREFIX}far west ${name}`, location: 'Test City' }).returning();
+    createdEventIds.push(event.id);
+    await db.insert(schedules).values({ eventId: event.id, eventStartDate: end, eventEndDate: end, timezone, timezoneStatus: 'RESOLVED', isMainSchedule: false });
+    await refreshEventDerivedFields(db, event.id);
+    return event.id;
+  }
+
+  // T3 2033-03-11T11:00Z: UTC Mar 11 | Honolulu (UTC-10) Mar 11 01:00 | Etc/GMT+12 (UTC-12) Mar 10 23:00. With N=2 the zone-local cutoff day is
+  // Mar 9 for Honolulu and Mar 8 for UTC-12; the coarse bound is UTC date minus (N+1) = Mar 8, one day of slack below the lowest cutoff.
+  const honoluluKept = await createFlagged('honolulu kept', 'Pacific/Honolulu', '2033-03-09');
+  const honoluluDropped = await createFlagged('honolulu dropped', 'Pacific/Honolulu', '2033-03-08');
+  const utc12Kept = await createFlagged('utc-12 kept', 'Etc/GMT+12', '2033-03-08');
+  const utc12Dropped = await createFlagged('utc-12 dropped', 'Etc/GMT+12', '2033-03-07');
+  mockUser = { userId, role: 'user' };
+  mockNow = new Date('2033-03-11T11:00:00.000Z');
+  const ids = await listedIds();
+  assert.strictEqual(ids.has(honoluluKept), true, 'UTC-10, ended on the cutoff day: inside the 2-day window');
+  assert.strictEqual(ids.has(honoluluDropped), false, 'UTC-10, ended one day before the cutoff day: outside it');
+  assert.strictEqual(ids.has(utc12Kept), true, 'UTC-12, ended on the cutoff day (the lowest bound the coarse range allows): inside the window');
+  assert.strictEqual(ids.has(utc12Dropped), false, 'UTC-12, ended one day before the cutoff day: outside it');
 });
 
 test('Event.isExpiredForCurrentUser judges the same day, in the schedule\'s own timezone (BUG-096)', async (t) => {

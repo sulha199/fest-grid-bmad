@@ -112,3 +112,41 @@ describe('getEventBySlug selects event links as descriptors, never the destinati
     expect(collectSelectedFieldNames(operation!.selectionSet)).not.toContain('url');
   });
 });
+
+// Story 11.13 (AC 20): every list and detail document requests the derived display fields of a schedule;
+// only the detail document requests the highlight, and `highlightItems` never appears in a list document (AC 17).
+describe('Event documents request the display fields (Story 11.13 AC 20)', () => {
+  const documentNode = parse(queriesSource);
+  const SCHEDULE_FIELDS = ['stage', 'isDisplay', 'displayStartDate', 'displayEndDate', 'displayIsDummy'];
+
+  function scheduleFieldNames(operationName: string): string[] {
+    const operation = findOperation(documentNode, operationName)!;
+    const out: string[] = [];
+    const visit = (set: SelectionSetNode, inSchedules: boolean) => {
+      for (const sel of set.selections) {
+        if (sel.kind !== Kind.FIELD) continue;
+        if (inSchedules) out.push(sel.name.value);
+        if (sel.selectionSet) visit(sel.selectionSet, inSchedules || sel.name.value === 'schedules');
+      }
+    };
+    visit(operation.selectionSet, false);
+    return out;
+  }
+
+  it.each([...LIST_VIEW_QUERY_NAMES, 'getEventBySlug'])('%s selects the five display fields on schedules', (name) => {
+    const names = scheduleFieldNames(name);
+    for (const field of SCHEDULE_FIELDS) expect(names).toContain(field);
+  });
+
+  it.each(LIST_VIEW_QUERY_NAMES)('%s does not request highlight or highlightItems', (name) => {
+    const names = collectSelectedFieldNames(findOperation(documentNode, name)!.selectionSet);
+    expect(names).not.toContain('highlight');
+    expect(names).not.toContain('highlightItems');
+  });
+
+  it('getEventBySlug requests highlight and highlightItems', () => {
+    const names = collectSelectedFieldNames(findOperation(documentNode, 'getEventBySlug')!.selectionSet);
+    expect(names).toContain('highlight');
+    expect(names).toContain('highlightItems');
+  });
+});
