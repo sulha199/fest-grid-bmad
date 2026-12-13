@@ -3667,3 +3667,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, cross:process],
      note: "Section 'Deferred from: code review of story-11-13 (2026-12-13)'."}
+
+  FIND-261213-ekm:
+    {type: finding, status: backlog, created: 2026-12-13,
+     impact: internal, effort: m,
+     title: "Slice C3 review 1 deferrals: highlight sweep starvation, refresh executor guard, duplicate comparator, small gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Section 'Deferred from: slice review 1 of C3 (story 11.13), 2026-12-13'."}

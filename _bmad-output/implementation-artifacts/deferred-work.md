@@ -1135,3 +1135,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `buildEventInsertValues` no longer forces a main row; `scripts/poc-ingestion-preview.ts` and future callers must call the refresh.
 - No length cap on highlight text; no highlight test for `submitCorrection` childrensData suppression; Story 11.13 tests depend on shared-database state (`limit: 1000`).
 - `drizzle-where.ts` coarse bound can build an inverted daterange for a past `to` (the existing `fromSql` has the same exposure).
+
+## Deferred from: slice review 1 of C3 (story 11.13), 2026-12-13
+
+- `apps/backend/src/lib/events/recompute-stale-highlights.ts:41-74`: pages restart at the lowest `events.id` on every run, so 20 or more permanently failing stale events exhaust `maxFailures` each tick and later stale events are never reached after a rules-version bump. Keep a cursor across runs or order by the last attempt.
+- `apps/backend/src/lib/events/refresh-event-derived-fields.ts:36`: `executor` accepts a plain `db`, where the `FOR UPDATE` lock ends with the statement and the main-row swap is no longer serialized (`idx_schedules_one_main_per_event` can trip). Type it as a transaction or assert one.
+- Two comparators order the same rows: `compareRows` (`compute-display-flags.ts`, `<` on id) and `sortStoredSchedules` / `selectDisplaySchedule` (`localeCompare`, event start time first); they agree only for UUIDs. Share one.
+- `packages/domain/src/events/selectDisplaySchedule.ts` (`flaggedMode = some(isDisplay !== undefined)`): a payload with `isDisplay: null` enters flagged mode and falls back to real dates, unlike the SQL.
+- `build-reextraction-preview.ts` `previewDerivedFields`: rows without a start date are kept in `schedules` but dropped from the flags, so they preview as `isDisplay: false`, a state a stored row cannot have.
+- The three infra-wide docs and the written rules still say the old thing until the owner sends the docs change (AD-58 rule 3 and test (2) rewording, AD-58/AD-59 status, `project-context.md` planned-changes line, `backend-database.md` refresh rule, PRD markers, open-call item). Merge order: the `GRANT UPDATE ON schedules` for `dedup_review_apply` (owner) must run before PR 1 merges.
