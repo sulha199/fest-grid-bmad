@@ -53,6 +53,12 @@ here without asking, and asks about everything else.
 
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-12.
 
+### Relayed answer 2026-12-13 (owner)
+
+- Question: Story 11.13, dev of PR 1 (API) is built and verified, but the child left the story `in-progress` because Task 10.2 (draft PR 1) and Task 11 (web, PR 2) wait for the owner; the pipeline stopped with "after dev ... the status is in-progress, expected review". Does the status rule of Story 12.4 part B apply to Story 11.13?
+- Answer: Yes. Status rule for Story 11.13 (owner, 2026-12-13): the dev child sets the story file and `sprint-status.yaml` to `review` for PR 1 (API); Task 10.2 and Task 11 (PR 2, web) stay unchecked; no pull request is opened until the owner says so; after the code review both go back to `in-progress` because PR 2 remains; never set `done` before PR 2 is finished and merged. No change to an AC, to scope or to architecture. Precedent: `decisions/p-12-4-partb.md`, "Status rule for Story 12.4" (owner, 2026-12-03). No recorded source says the 12.4 rule covers 11.13, so the supervising session took it to the owner, who chose it in a popup in that session. Both merges (PR 1 and PR 2) stay with the owner. (owner, relayed by 6810b4, 2026-12-13)
+- Request: relay-2026-12-13-status-rule
+
 ### Context for the cloud run, 2026-12-12
 
 Combined from the owner's prompt for this cloud session and the run rules of `ritual-run-slice` (owner, 2026-12-12).
