@@ -34,7 +34,11 @@ export async function refreshEventDerivedFields(executor: DbExecutor, eventId: s
     })
     .from(events)
     .where(eq(events.id, eventId))
-    .limit(1);
+    .limit(1)
+    // Code review 2026-12-13: the event row is locked for the rest of the caller's transaction, so two refreshes of one event (ingestion,
+    // enrich, merge, correction, the sweep) run one after the other and the second reads what the first wrote. Without a lock both could
+    // swap the main row from different snapshots and trip `idx_schedules_one_main_per_event`, or store a stale highlight.
+    .for('update');
   if (!event) return { found: false, schedulesChanged: 0, highlightChanged: false };
 
   const rows = await executor

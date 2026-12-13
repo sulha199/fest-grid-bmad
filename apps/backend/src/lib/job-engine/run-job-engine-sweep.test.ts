@@ -59,10 +59,14 @@ test('a failing retention still prunes, and its failure still reaches the sweep'
   assert.deepEqual(calls, ['retain', 'pruneIp']);
 });
 
-test('the default steps include the highlight recompute, after the late results and before retention', () => {
+test('the default steps include the highlight recompute, and the real sweep runs it after the late results and before retention and the announcer', async () => {
   assert.equal(typeof defaultSteps.recomputeHighlights, 'function');
-  assert.ok(ORDER.indexOf('recomputeHighlights') === ORDER.indexOf('lateResults') + 1);
-  assert.ok(ORDER.indexOf('recomputeHighlights') < ORDER.indexOf('retention'));
+  // The order is read from what `runJobEngineSweep` actually calls, not from the test's own list.
+  const calls: string[] = [];
+  await runJobEngineSweep(steps(calls));
+  assert.equal(calls.indexOf('recomputeHighlights'), calls.indexOf('lateResults') + 1);
+  assert.ok(calls.indexOf('recomputeHighlights') < calls.indexOf('retention'));
+  assert.ok(calls.indexOf('retention') < calls.indexOf('announce'));
 });
 
 test('the default retention step of the sweep is the combined retention and IP prune function', () => {

@@ -3,7 +3,7 @@ import * as assert from 'node:assert';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createSchema, createYoga } from 'graphql-yoga';
-import { eq, inArray, like } from 'drizzle-orm';
+import { eq, inArray, like, sql } from 'drizzle-orm';
 import { resolvers } from './resolvers.js';
 import { db } from '../db/client.js';
 import { events, schedules } from '@festgrid/database';
@@ -204,5 +204,42 @@ test('Query.events reads the display columns (Story 11.13)', async (t) => {
     assert.strictEqual(rows.filter((r) => r.isMainSchedule).length, 1);
     mockNow = new Date('2093-01-01T12:00:00.000Z');
     assert.deepStrictEqual(await listed([e.id]), [e.id]);
+  });
+  await t.test('(10) a single exact date orders by the flagged row only: an unflagged earlier row of the same day never moves the event (s5, s6, s7)', async () => {
+    mockNow = new Date('2092-07-01T12:00:00.000Z');
+    // `a` has an unflagged registration row at 08:00 and its event row at 12:00; `b` has one event row at 09:00. Reading the flagged rows only: b, a.
+    const a = await createEvent('exact a', [
+      { start: '2092-07-10', startTime: '08:00:00', stage: 'registration', title: 'Pendaftaran' },
+      { start: '2092-07-10', startTime: '12:00:00', stage: 'event', title: 'Acara A' },
+    ]);
+    const b = await createEvent('exact b', [{ start: '2092-07-10', startTime: '09:00:00', stage: 'event', title: 'Acara B' }]);
+    assert.deepStrictEqual((await rowsOf(a.id)).map((r) => [r.stage, r.isDisplay]).sort(), [['event', true], ['registration', false]]);
+    assert.deepStrictEqual(await listed([a.id, b.id], overlapsOn('2092-07-10')), [b.id, a.id]);
+  });
+
+  await t.test('(11) the weekly-calendar perDayLimit budget counts flagged rows only: an unflagged row never takes a day\'s place', async () => {
+    mockNow = new Date('2092-08-01T12:00:00.000Z');
+    // Budget 2 on 2092-08-10. The unflagged row of `p` is the earliest of the day (07:00); counted, it would rank first and push `r` out.
+    const p = await createEvent('day p', [
+      { start: '2092-08-10', startTime: '07:00:00', stage: 'registration', title: 'Pendaftaran' },
+      { start: '2092-08-10', startTime: '10:00:00', stage: 'event', title: 'Acara P' },
+    ]);
+    const q = await createEvent('day q', [{ start: '2092-08-10', startTime: '11:00:00', stage: 'event', title: 'Acara Q' }]);
+    const r = await createEvent('day r', [{ start: '2092-08-10', startTime: '12:00:00', stage: 'event', title: 'Acara R' }]);
+    const data = await gql<{ events: { items: { id: string }[] } }>(
+      `query Events($query: EventQueryConditionInput) { events(query: $query, limit: 1000, perDayLimit: 2) { items { id } } }`,
+      { query: overlapsOn('2092-08-10') }
+    );
+    const ids = data.events.items.map((item) => item.id).filter((id) => [p.id, q.id, r.id].includes(id));
+    assert.deepStrictEqual([...ids].sort(), [p.id, q.id].sort(), 'the two earliest flagged rows of the day fill the budget; the third is cut');
+  });
+
+  await t.test('(12) the role of the display indexes: the date predicate reads is_display rows through the partial indexes (schedule_display_date_idx, the GiST range index)', async () => {
+    const indexes = await db.execute<{ indexname: string; indexdef: string }>(
+      sql`SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'schedules' AND indexname IN ('schedule_display_date_idx', 'schedule_display_range_gist_idx')`
+    );
+    const byName = new Map((indexes as unknown as { indexname: string; indexdef: string }[]).map((r) => [r.indexname, r.indexdef]));
+    assert.ok(byName.get('schedule_display_date_idx')?.includes('WHERE is_display'), 'schedule_display_date_idx is partial on is_display');
+    assert.ok(byName.get('schedule_display_range_gist_idx')?.includes('gist') && byName.get('schedule_display_range_gist_idx')?.includes('WHERE is_display'), 'the GiST index is partial on is_display');
   });
 });

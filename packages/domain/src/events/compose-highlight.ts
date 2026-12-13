@@ -44,7 +44,10 @@ export function parseAmount(text: string): number | null {
   const m = /(\d+(?:[.,]\d+)*)\s*(juta|jt|ribu|rb|k|miliar|m)?\b/.exec(t);
   if (!m) return null;
   const unit = m[2];
-  const n = unit ? m[1].replace(/\./g, '').replace(',', '.') : m[1].replace(/\./g, '').replace(/,/g, '');
+  // With a unit, a single separator followed by one or two digits is a decimal point ("1.5 juta", "1,5 juta", "2.5 jt"); otherwise the
+  // dots are thousands separators ("50.000 rb" is not a case that occurs, "1.500 ribu" is 1,500 thousand).
+  const decimal = unit && /^\d+[.,]\d{1,2}$/.test(m[1]);
+  const n = decimal ? m[1].replace(',', '.') : unit ? m[1].replace(/\./g, '').replace(',', '.') : m[1].replace(/\./g, '').replace(/,/g, '');
   let v = parseFloat(n);
   if (unit === 'juta' || unit === 'jt') v *= 1e6;
   else if (unit === 'ribu' || unit === 'rb' || unit === 'k') v *= 1e3;
@@ -92,7 +95,9 @@ const AMOUNT_TOKEN = /((?:rp|idr)\s*\.?\s*\d[\d.,]*(?:\s*(?:k|rb|ribu|jt|juta)\b
 // What a participant gets in every race or contest is not what makes this one stand out. Applied to COMPETITION only.
 const COMMON_PERK = /\b(jersey|kaos|t-?shirt|tshirt|medali|medal|bib|nomor dada|race ?kit|racepack|snack|refreshment|makanan ringan|makan ringan|konsumsi|minuman|minum|air mineral|sertifikat|e-?sertifikat|certificate|e-?certificate|goodie ?bag|totebag|tote bag)\b/i;
 const CERTIFICATE_WORD = /sertifikat|certificate/i;
-const FREE_PRICE = /^\s*(gratis|free|0|rp\.?\s*0)\b/i;
+const FREE_PRICE_START = /^\s*(gratis|free|0|rp\.?\s*0)(?![\d.,]*\d)\b/i;
+/** A price that says free and names no other amount: "0.5 USD" and "Rp 0 - 50.000" are priced. */
+const isFreePrice = (price: string): boolean => FREE_PRICE_START.test(price) && !/[1-9]/.test(price);
 
 const promoText = (p: PromoFact): string => `${p.value} ${p.conditions ?? ''}`;
 const isFreeEntryPromo = (p: PromoFact): boolean => FREE_ENTRY.test(clean(p.value));
@@ -147,7 +152,8 @@ const PROMO_RANK: Record<PromoFact['kind'], number> = { PERCENT_OFF: 5, BUY_GET:
 const PROMO_KIND_LABEL: Record<PromoFact['kind'], string> = { PERCENT_OFF: 'Diskon', AMOUNT_OFF: 'Potongan', FREE_ITEM: 'Gratis', CASHBACK: 'Cashback', BUNDLE: 'Paket', BUY_GET: 'Promo', OTHER: 'Promo' };
 const promoLabelOf = (p: PromoFact, f: HighlightFacts): string =>
   priceStyle(p, f) ? (EARLY.test(promoText(p)) || ticketCue(p, f) ? 'Early bird' : 'Promo') : PROMO_KIND_LABEL[p.kind];
-const promoAmount = (p: PromoFact): number => parseFloat(p.value.replace(/\D/g, '')) || 0;
+/** The first amount named in the promo value ("50% off 100K" is 50, never 50100). */
+const promoAmount = (p: PromoFact): number => parseFloat((/\d+(?:[.,]\d+)*/.exec(p.value)?.[0] ?? '').replace(/[.,]/g, '')) || 0;
 
 type Rung = (f: HighlightFacts, rule: TypeRule) => string | null;
 
@@ -173,7 +179,7 @@ const RUNGS: Record<RungName, Rung> = {
   free: (f, rule) => {
     const isFree = f.isFree ?? (f.promos.some(isFreeEntryPromo) ? true : null);
     if (isFree !== true) return null;
-    const priced = f.ticketPrices.some((price) => clean(price) !== '' && !FREE_PRICE.test(price)); // a stated price elsewhere contradicts "free"
+    const priced = f.ticketPrices.some((price) => clean(price) !== '' && !isFreePrice(price)); // a stated price elsewhere contradicts "free"
     return priced ? null : rule.free;
   },
   priceHook: (f) => {

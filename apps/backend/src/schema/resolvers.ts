@@ -130,6 +130,23 @@ function assertValidFlatFilter(filter: unknown): void {
 }
 
 /**
+ * Story 11.13 (owner decision 2026-12-13, finding D1): the rows that decide "past" for an event. A row counts when it is flagged
+ * (`is_display`); an event with NO flagged row (vendor-only registration, every row blocked) falls back to ALL its rows, as before the
+ * story, so it is not called ended while its dates are still ahead. The alias `f` keeps the inner lookup apart from the outer `schedules`.
+ */
+function flaggedOrNoFlaggedRowSql(eventId: unknown) {
+  return sql`(${schedules.isDisplay} OR NOT EXISTS (SELECT 1 FROM schedules f WHERE f.event_id = ${eventId} AND f.is_display))`;
+}
+
+/**
+ * The date range of one row for the past test. A flagged row uses its display columns (unchanged); an unflagged row has none (they are
+ * NULL), so it uses its stored dates: only reached for an event with no flagged row (`flaggedOrNoFlaggedRowSql`).
+ */
+function pastRowRangeSql() {
+  return sql`daterange(COALESCE(${schedules.displayStartDate}, ${schedules.eventStartDate}), COALESCE(${schedules.displayEndDate}, ${schedules.displayStartDate}, ${schedules.eventEndDate}, ${schedules.eventStartDate}), '[]')`;
+}
+
+/**
  * Story 2.7 — seam for the `Query.events` silent-auth probe. The resolver probes
  * auth via `requireAuth` in a try/catch that swallows only `UNAUTHENTICATED`
  * and re-throws anything else. `requireAuth` today can only ever throw the
@@ -3891,7 +3908,7 @@ export const resolvers: Resolvers = {
               eq(reports.eventId, events.id)
             ))
         ) : sql`false`,
-        isPastEvent: sql`NOT EXISTS (SELECT 1 FROM ${schedules} WHERE ${schedules.eventId} = ${events.id} AND ${schedules.isDisplay} AND daterange(${schedules.displayStartDate}, COALESCE(${schedules.displayEndDate}, ${schedules.displayStartDate}), '[]') && daterange(${buildPastCutoffDateSql(pastCutoff, schedules.timezone, schedules.timezoneStatus)}, NULL, '[]'))`,
+        isPastEvent: sql`NOT EXISTS (SELECT 1 FROM ${schedules} WHERE ${schedules.eventId} = ${events.id} AND ${flaggedOrNoFlaggedRowSql(events.id)} AND ${pastRowRangeSql()} && daterange(${buildPastCutoffDateSql(pastCutoff, schedules.timezone, schedules.timezoneStatus)}, NULL, '[]'))`,
         isHiddenByModeration: sql`(${events.deletedAt} IS NOT NULL)`
       };
 
@@ -5439,8 +5456,8 @@ export const resolvers: Resolvers = {
           .from(schedules)
           .where(and(
             eq(schedules.eventId, parent.id),
-            eq(schedules.isDisplay, true),
-            sql`daterange(${schedules.displayStartDate}, COALESCE(${schedules.displayEndDate}, ${schedules.displayStartDate}), '[]') && daterange(${buildPastCutoffDateSql(pastCutoff, schedules.timezone, schedules.timezoneStatus)}, NULL, '[]')`
+            flaggedOrNoFlaggedRowSql(parent.id),
+            sql`${pastRowRangeSql()} && daterange(${buildPastCutoffDateSql(pastCutoff, schedules.timezone, schedules.timezoneStatus)}, NULL, '[]')`
           ));
         return rows.length === 0;
       } catch {

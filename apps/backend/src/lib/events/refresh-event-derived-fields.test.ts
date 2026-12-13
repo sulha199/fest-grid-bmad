@@ -165,3 +165,32 @@ test('sortStoredSchedules orders by date, then time with nulls last, then id', (
   const sorted = sortStoredSchedules([r('c', '2090-01-02', null), r('b', '2090-01-01', null), r('a2', '2090-01-01', '10:00:00'), r('a1', '2090-01-01', '10:00:00')]);
   assert.deepStrictEqual(sorted.map((x) => x.id), ['a1', 'a2', 'b', 'c']);
 });
+
+test('refreshEventDerivedFields: two concurrent refreshes of one event serialize on the event row and both succeed (code review 2026-12-13)', async () => {
+  const event = await makeEvent({ types: ['SEMINAR'] });
+  await addSchedule(event.id, { eventStartDate: '2090-05-10', title: 'Hari A', stage: 'event' });
+  await addSchedule(event.id, { eventStartDate: '2090-05-20', title: 'Hari B', stage: 'event' });
+  const results = await Promise.all([
+    db.transaction((tx) => refreshEventDerivedFields(tx, event.id)),
+    db.transaction((tx) => refreshEventDerivedFields(tx, event.id)),
+    db.transaction((tx) => refreshEventDerivedFields(tx, event.id)),
+  ]);
+  assert.ok(results.every((r) => r.found));
+  const rows = await readSchedules(event.id);
+  assert.strictEqual(rows.filter((r) => r.isMainSchedule).length, 1, 'exactly one main row');
+  assert.strictEqual(rows.find((r) => r.isMainSchedule)?.eventStartDate, '2090-05-10');
+  assert.ok(rows.every((r) => r.isDisplay));
+});
+
+test('buildDisplayFlagInput: rows reach the flag function in the same order as the facts (date, time, id)', () => {
+  const base = { stage: 'event' as const, title: null, eventEndDate: null, performers: null, ticketPrice: null };
+  const input = buildDisplayFlagInput(
+    { types: [], activityType: null, prizes: null, promos: null, inclusions: null, isFree: null },
+    [
+      { ...base, id: 'b', eventStartDate: '2090-01-02', eventStartTime: null },
+      { ...base, id: 'a', eventStartDate: '2090-01-02', eventStartTime: '10:00:00' },
+      { ...base, id: 'c', eventStartDate: '2090-01-01', eventStartTime: null },
+    ]
+  );
+  assert.deepStrictEqual(input.rows.map((r) => r.id), ['c', 'a', 'b']);
+});

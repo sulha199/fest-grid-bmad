@@ -355,3 +355,32 @@ test('the overload with a union mode returns the card text or the list', () => {
   const mode = 'card' as 'card' | 'detail';
   assert.strictEqual(composeHighlight(facts({ isFree: true, types: ['MARKET'] }), mode), 'Gratis masuk');
 });
+
+test('parseAmount: a dot or comma with one or two digits before a unit is a decimal point (code review 2026-12-13)', () => {
+  assert.strictEqual(parseAmount('1.5 juta'), 1500000);
+  assert.strictEqual(parseAmount('2.5 jt'), 2500000);
+  assert.strictEqual(parseAmount('10.50 juta'), 10500000);
+  assert.strictEqual(parseAmount('1.500 ribu'), 1500000, 'three digits after the dot are a thousands separator');
+});
+
+test('a price that says free but names another amount is a price, not free (code review 2026-12-13)', () => {
+  // `isFree` alone says free; a stated price beside it contradicts it and the free wording is not used.
+  const withPrice = (price: string) => card({ types: ['FESTIVAL'], isFree: true, ticketPrices: [price] });
+  assert.strictEqual(withPrice('Gratis'), 'Gratis masuk');
+  assert.strictEqual(withPrice('Rp 0'), 'Gratis masuk');
+  assert.notStrictEqual(withPrice('0.5 USD'), 'Gratis masuk');
+  assert.notStrictEqual(withPrice('Rp 0 - 50.000'), 'Gratis masuk');
+});
+
+test('a promo is ranked by the first amount it names, not by every digit joined (code review 2026-12-13)', () => {
+  const result = card({
+    types: ['PROMOTION'],
+    promos: [
+      { kind: 'PERCENT_OFF', value: '50% off min. belanja 100K' },
+      { kind: 'PERCENT_OFF', value: '60%' },
+    ],
+  });
+  assert.strictEqual(result, 'Diskon (2): 60%, 50% off min. belanja 100K', 'the 60% promo ranks first (60 > 50, never 50100)');
+  // Two promos with no number rank 0 and 0: composing must not throw (the amount of a promo without a number is 0).
+  assert.doesNotThrow(() => card({ types: ['PROMOTION'], promos: [{ kind: 'PERCENT_OFF', value: 'diskon' }, { kind: 'PERCENT_OFF', value: 'potongan' }] }));
+});

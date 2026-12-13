@@ -4,7 +4,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { events, schedules } from '@festgrid/database';
 import { HIGHLIGHT_RULES_VERSION } from '@festgrid/domain';
-import { recomputeStaleHighlights, HIGHLIGHT_RECOMPUTE_BATCH } from './recompute-stale-highlights.js';
+import { recomputeStaleHighlights, HIGHLIGHT_RECOMPUTE_BATCH, HIGHLIGHT_RECOMPUTE_BUDGET_MS, HIGHLIGHT_RECOMPUTE_MAX_FAILURES } from './recompute-stale-highlights.js';
 
 // Made-up fixtures. 2090 is active at any real "now"; 2001 is long past.
 const eventIds: string[] = [];
@@ -108,4 +108,58 @@ test('recomputeStaleHighlights: a soft-deleted event is not touched', async () =
   await db.update(events).set({ deletedAt: new Date() }).where(eq(events.id, gone.id));
   await recomputeStaleHighlights();
   assert.strictEqual((await read([gone.id])).get(gone.id)!.highlightRulesVersion, 0);
+});
+
+test('recomputeStaleHighlights: a failing event does not use up the batch: the next stale event is still refreshed (no starvation)', async () => {
+  const fixtures = [];
+  for (const day of ['01', '02']) fixtures.push(await makeEvent(`2090-07-${day}`, { highlight: POC_TEXT, highlightRulesVersion: 0 }));
+  const original = db.transaction.bind(db);
+  let calls = 0;
+  const mutable = db as unknown as { transaction: typeof db.transaction };
+  mutable.transaction = ((fn: Parameters<typeof db.transaction>[0], cfg?: Parameters<typeof db.transaction>[1]) => {
+    calls += 1;
+    if (calls === 1) return Promise.reject(new Error('poison'));
+    return original(fn, cfg);
+  }) as typeof db.transaction;
+  const realError = console.error;
+  console.error = () => {};
+  let count: number;
+  try {
+    count = await recomputeStaleHighlights({ batch: 1, pageSize: 1 });
+  } finally {
+    mutable.transaction = original as typeof db.transaction;
+    console.error = realError;
+  }
+  assert.strictEqual(count, 1, 'the failure did not count toward the batch of 1: one event was still refreshed');
+  assert.strictEqual(calls, 2, 'one failed attempt, then one success');
+});
+
+test('recomputeStaleHighlights: the failure cap stops a run that only fails', async () => {
+  await makeEvent('2090-07-10', { highlight: POC_TEXT, highlightRulesVersion: 0 });
+  const original = db.transaction.bind(db);
+  let calls = 0;
+  const mutable = db as unknown as { transaction: typeof db.transaction };
+  mutable.transaction = (() => {
+    calls += 1;
+    return Promise.reject(new Error('all fail'));
+  }) as typeof db.transaction;
+  const realError = console.error;
+  console.error = () => {};
+  try {
+    assert.strictEqual(await recomputeStaleHighlights({ maxFailures: 1, pageSize: 1 }), 0);
+  } finally {
+    mutable.transaction = original as typeof db.transaction;
+    console.error = realError;
+  }
+  assert.strictEqual(calls, 1);
+});
+
+test('recomputeStaleHighlights: the time budget stops the run before the next event', async () => {
+  const fixture = await makeEvent('2090-07-20', { highlight: POC_TEXT, highlightRulesVersion: 0 });
+  let reads = 0;
+  // The first read sets the deadline; every later read is past it.
+  const clock = () => (reads++ === 0 ? 0 : 1_000_000);
+  assert.strictEqual(await recomputeStaleHighlights({ budgetMs: 1000, clock }), 0);
+  assert.strictEqual((await read([fixture.id])).get(fixture.id)!.highlightRulesVersion, 0, 'nothing was refreshed after the deadline');
+  assert.ok(HIGHLIGHT_RECOMPUTE_BUDGET_MS > 0 && HIGHLIGHT_RECOMPUTE_MAX_FAILURES > 0);
 });

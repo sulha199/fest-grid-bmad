@@ -3659,3 +3659,11 @@ items:
      ref: [backlog/FIND-261212-qg5-web-vitest-tests-fail-at-random-on-the-ci-runner.md],
      touches: [web:events, web:onboarding, cross:process],
      note: "Seen on PR 317 (no code change): run 1 correction-dialog, run 2 onboarding-subscribe-step and favorites-content (5 s timeout); master passed 3 times. Cause not verified."}
+
+  FIND-261213-cai:
+    {type: finding, status: backlog, created: 2026-12-13,
+     impact: internal, effort: m,
+     title: "Story 11.13 review deferrals: stale highlight on fact writes, file-level write ratchets, small gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, cross:process],
+     note: "Section 'Deferred from: code review of story-11-13 (2026-12-13)'."}

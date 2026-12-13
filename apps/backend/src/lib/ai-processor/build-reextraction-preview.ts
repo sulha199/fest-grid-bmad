@@ -41,35 +41,47 @@ export interface BuildReextractionPreviewInput {
 /**
  * Story 11.13 (AD-58, AD-59): what `refreshEventDerivedFields` would store for these rows, computed by the same pure functions, with the
  * position in the list standing in for the id. Writes nothing. Every previewed row has stage `event` (the stage writer is Story 11.4),
- * which is also what the stored rows hold until then.
+ * which is also what the stored rows hold until then. The event facts `activityType`, `prizes`, `promos`, `inclusions` and `isFree` are
+ * null here because the extraction writes none of those columns yet (the stored row holds NULL too, so the two agree today); the story
+ * that starts writing them passes them in here in the same change. A row with no start date is not a date row: it takes no part in the
+ * flags or the facts and previews as not main and not flagged (an empty date would sort first and become the main row).
  */
 export function previewDerivedFields(
   types: string[] | null | undefined,
   scheduleValues: Array<{ title?: string | null; eventStartDate?: string | null; eventEndDate?: string | null; eventStartTime?: string | null; performers?: string[] | null; ticketPrice?: string | null }>,
 ) {
   const event = { types: types ?? null, activityType: null, prizes: null, promos: null, inclusions: null, isFree: null };
-  const rows = scheduleValues.map((s, index) => ({
-    id: String(index).padStart(4, '0'),
-    stage: 'event' as const,
-    title: s.title ?? null,
-    eventStartDate: s.eventStartDate ?? '',
-    eventEndDate: s.eventEndDate ?? null,
-    eventStartTime: s.eventStartTime ?? null,
-    performers: s.performers ?? null,
-    ticketPrice: s.ticketPrice ?? null,
-  }));
-  const flags = computeDisplayFlags(buildDisplayFlagInput(event, rows));
+  const rows = scheduleValues.flatMap((s, index) =>
+    s.eventStartDate
+      ? [
+          {
+            id: String(index).padStart(4, '0'),
+            stage: 'event' as const,
+            title: s.title ?? null,
+            eventStartDate: s.eventStartDate,
+            eventEndDate: s.eventEndDate ?? null,
+            eventStartTime: s.eventStartTime ?? null,
+            performers: s.performers ?? null,
+            ticketPrice: s.ticketPrice ?? null,
+          },
+        ]
+      : [],
+  );
+  const flagsById = new Map(computeDisplayFlags(buildDisplayFlagInput(event, rows)).map((f) => [f.id, f]));
   const facts = buildHighlightFacts(event, rows);
   return {
     highlight: composeHighlight(facts, 'card'),
     highlightItems: composeHighlight(facts, 'detail'),
-    schedules: scheduleValues.map((s, index) => ({
-      title: s.title ?? null,
-      startDate: s.eventStartDate ?? null,
-      endDate: s.eventEndDate ?? null,
-      isMain: flags[index].isMainSchedule,
-      isDisplay: flags[index].isDisplay,
-    })),
+    schedules: scheduleValues.map((s, index) => {
+      const flag = flagsById.get(String(index).padStart(4, '0'));
+      return {
+        title: s.title ?? null,
+        startDate: s.eventStartDate ?? null,
+        endDate: s.eventEndDate ?? null,
+        isMain: flag?.isMainSchedule ?? false,
+        isDisplay: flag?.isDisplay ?? false,
+      };
+    }),
   };
 }
 
