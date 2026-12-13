@@ -3154,20 +3154,20 @@ items:
      note: "Approved 2026-11-27; PRD, UX, spine (AD-55..AD-61), epics.md and sprint-status keys applied; Epics 11 and 12 (32 stories) in sprint-status. Story files are created one by one, `stories:` lists those created so far (11.9 first, 2026-11-28; then 11.19); the rest are tracked in sprint-status."}
 
   IDEA-261124-8jo:
-    {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
+    {type: idea, status: skipped, created: 2026-11-24, parent: CC-261124-vjh,
      impact: cosmetic, effort: s,
      title: "Give each event its own cover slide on multi-event carousels",
-     ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
+     ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md, _bmad-output/poc/registration-extraction/findings.md],
      touches: [cross:ai-extraction, app:backend, web:events],
-     note: "C8 of the proposal; about 1 post in 100. Open decision 4 decided 2026-11-26: deferred, Story 11.17 not built in Epic 11. OCR alternative measured and not good enough (findings 11.20)."}
+     note: "cost: owner decision 2026-12-13, no story. About 1 post in 100; both cheaper routes failed (OCR for the index, findings 11.24; merge into the tier call, 11.23), so only the separate slide-map call (11.13) is left. Story 11.17 stays unused. Reopen if a cheaper mechanism lands elsewhere."}
 
   IDEA-261124-f6n:
-    {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
+    {type: idea, status: skipped, created: 2026-11-24, parent: CC-261124-vjh,
      impact: internal, effort: s,
      title: "Merge the slide map into the per-event tier call to keep multi-event carousels at 3 requests",
-     ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
+     ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md, _bmad-output/poc/registration-extraction/findings.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "Open decision 7 decided 2026-11-26: the slide map stays a separate call; run a merge POC only when the cover per event (IDEA-261124-8jo) is built."}
+     note: "value: dropped on POC evidence (findings 11.23, 2026-12-13): the merged call read promo price lists as options, and two sentences against that lost real options or split a fee into 11 variants. The slide map stays a separate call; tier call v3 stays frozen."}
 
   IDEA-261124-wk6:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3244,7 +3244,14 @@ items:
      title: "Deterministic OCR instead of the slide-map model call for the cover per event",
      ref: [_bmad-output/poc/registration-extraction/findings.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "value: dropped on POC evidence (findings 11.20): OCR found 1 of 5 dedicated slides, the model 5; stylised type and abbreviations not read."}
+     note: "value: dropped on POC evidence (findings 11.20): OCR found 1 of 5 dedicated slides, the model 5; stylised type and abbreviations not read. Retested 2026-12-13 with fuzzy matching (findings 11.24): 7 of 27 dedicated slides (26%) and 6 false matches, so the skip stands."}
+
+  IDEA-261213-bbn:
+    {type: idea, status: skipped, created: 2026-12-13,
+     title: "Read registration phone numbers from the slide images with OCR",
+     ref: [_bmad-output/poc/registration-extraction/findings.md],
+     touches: [cross:ai-extraction, app:backend],
+     note: "cost: owner decision 2026-12-13, no story (findings 11.24). OCR adds a phone on 1.1% of live posts with a cue; recall 35% (62% best, full-res, 3 passes, under the 70% line); 14 s per image, +19% memory. Caption detector stays the only source (AD-56). Reopen if a cheaper reader gets 70%."}
 
   IDEA-261124-jz4:
     {type: idea, status: skipped, created: 2026-11-24, parent: CC-261124-vjh,
