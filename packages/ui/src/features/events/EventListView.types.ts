@@ -19,6 +19,15 @@ export interface EventListViewScheduleShape {
   /** The schedule's own IANA timezone + confirmation status; used only when `RESOLVED` (`resolveScheduleTimezone`). */
   timezone?: string | null;
   timezoneStatus?: string | null;
+  /**
+   * Story 11.13 (AD-58): the derived display fields of `Schedule`. Optional: an older cached payload lacks them
+   * (then every row counts and the real dates are used). `isDisplay === false` rows never reach a list or the calendar.
+   */
+  stage?: string | null;
+  isDisplay?: boolean | null;
+  displayStartDate?: string | null;
+  displayEndDate?: string | null;
+  displayIsDummy?: boolean | null;
 }
 
 export interface EventListViewItem {

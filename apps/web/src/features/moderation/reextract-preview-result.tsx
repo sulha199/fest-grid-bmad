@@ -140,9 +140,24 @@ export function ReextractPreviewResult({ preview, apply, banner }: ReextractPrev
                     {s.title ? `${s.title}: ` : ''}
                     {s.startDate ?? t('noDate')}
                     {s.endDate ? ` → ${s.endDate}` : ''}
+                    {typeof s.isDisplay === 'boolean' ? ` (isDisplay: ${s.isDisplay ? 'true' : 'false'})` : ''}
                   </li>
                 ))}
               </ul>
+
+              {/* Story 11.13 (AC 20): the derived card text and detail list, shown raw (moderator tool, no new label). */}
+              {event.highlight && (
+                <p className="text-sm" data-testid="reextract-preview-highlight">
+                  {event.highlight}
+                </p>
+              )}
+              {event.highlightItems && event.highlightItems.length > 0 && (
+                <ul className="text-sm text-muted-foreground" data-testid="reextract-preview-highlight-items">
+                  {event.highlightItems.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+              )}
 
               <ReextractOptionList
                 options={event.registrationOptions.map((o) => ({

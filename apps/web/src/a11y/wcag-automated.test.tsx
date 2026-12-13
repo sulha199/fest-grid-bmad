@@ -90,7 +90,7 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
             { type: RegistrationOptionType.File, label: null, destinationHost: null, maskedPhone: null, lowConfidence: false },
             { type: RegistrationOptionType.Whatsapp, label: null, destinationHost: null, maskedPhone: '+62 8** **** 12', lowConfidence: true },
           ],
-          schedules: [{ title: 'Race day', startDate: '2026-11-08', endDate: null, isMain: true }],
+          schedules: [{ title: 'Race day', startDate: '2026-11-08', endDate: null, isMain: true, isDisplay: true }],
           dedup: { tier: ReextractionDedupTier.None, score: null, candidateSlug: null, candidateName: null },
         },
       ],
