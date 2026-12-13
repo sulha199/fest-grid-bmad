@@ -10,7 +10,10 @@ import { REPO_ROOT, collectFiles, type ScannedFile } from '../lib/test-support/s
  * ALLOWED_DOCUMENTS with a reason. Story 11.13's web pull request adds the event-detail document and the moderator re-extract preview here.
  * Documents inside `.ts`/`.tsx` template strings are not parsed: the web app keeps its documents in `.graphql` files (codegen input).
  */
-const ALLOWED_DOCUMENTS: Record<string, string> = {};
+const ALLOWED_DOCUMENTS: Record<string, string> = {
+  getEventBySlug: 'the single-event detail read: one highlightItems batch for one event, not per list page',
+  PostReextractionPreview: 'the moderator preview of one post: one highlightItems batch for that post event',
+};
 
 export function documentsRequestingHighlightItems(files: readonly ScannedFile[]): string[] {
   const found: string[] = [];
