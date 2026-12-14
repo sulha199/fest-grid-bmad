@@ -13,6 +13,7 @@ import {
   captionHasFreeCue,
   readPrizeFacts,
   readPromoFacts,
+  boundExtractedFacts,
 } from './extraction-facts.js';
 import { readStoredEventTiers } from './event-tiers.js';
 
@@ -144,9 +145,11 @@ export function transformGeminiResponseToEventInfo(
   const registrationOptions = context.registrationOptions ?? selectRegistrationOptions(links, context.sourcePostText);
 
   // Story 11.4: typed facts and the post-extraction call's results; absent-not-empty, so an old-shape message stays identical.
-  const prizes = readPrizeFacts(payload.prizes);
-  const promos = readPromoFacts(payload.promos);
-  const inclusions = (payload.inclusions ?? []).map((item) => (typeof item === 'string' ? item.trim() : '')).filter((item) => item !== '');
+  const { prizes, promos, inclusions } = boundExtractedFacts({
+    prizes: readPrizeFacts(payload.prizes),
+    promos: readPromoFacts(payload.promos),
+    inclusions: (payload.inclusions ?? []).map((item) => (typeof item === 'string' ? item.trim() : '')).filter((item) => item !== ''),
+  });
   // `isFree` (gate item 1): with the caption in hand, `true` is kept only on a free cue; without it (the re-extract Apply) the value the
   // preview already checked is carried. `false` and absent are never stored.
   const isFree = payload.isFree === true && (context.sourcePostText === undefined || captionHasFreeCue(context.sourcePostText));

@@ -4,6 +4,15 @@ import type { LocationDetails } from '@festgrid/shared-types';
 import { transformGeminiResponseToEventInfo } from './transform-gemini-response-to-event-info.js';
 import { buildEventInsertValues } from './build-event-insert-values.js';
 import type { GeminiEventPayload } from './types.js';
+import {
+  EXTRACTED_FACT_LIST_MAX_ENTRIES,
+  EXTRACTED_INCLUSION_MAX_LENGTH,
+  EXTRACTED_PRIZE_VALUE_MAX_LENGTH,
+  EXTRACTED_PROMO_VALUE_MAX_LENGTH,
+  EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH,
+  readPrizeFacts,
+  readPromoFacts,
+} from './extraction-facts.js';
 
 // Story 11.4: stage, facts and post-extraction results through the message and into the insert values. Fictional data only.
 
@@ -132,5 +141,39 @@ describe('facts and post-extraction results through the message (AC 9, 10, 11)',
     for (const key of ['prizes', 'promos', 'inclusions', 'isFree', 'coreEventName', 'activityType', 'registrationAudience', 'participationMode', 'eventTiers']) {
       assert.ok(!(key in values.event), key);
     }
+  });
+});
+
+describe('write-path bounds on prizes, promos and inclusions (review patch 3)', () => {
+  const run = (overrides: Partial<GeminiEventPayload>) => transformGeminiResponseToEventInfo(payload(overrides), context);
+
+  it('9 inclusions, one of 200 characters, become the first 6, each cut at 40', () => {
+    const inclusions = ['Kaos', 'Medali', 'x'.repeat(200), 'Snack', 'Air', 'Sertifikat', 'Tas', 'Topi', 'Voucher'];
+    const message = run({ inclusions });
+    assert.strictEqual(message.inclusions?.length, EXTRACTED_FACT_LIST_MAX_ENTRIES);
+    assert.deepStrictEqual(message.inclusions, ['Kaos', 'Medali', 'x'.repeat(EXTRACTED_INCLUSION_MAX_LENGTH), 'Snack', 'Air', 'Sertifikat']);
+  });
+
+  it('a promo with 150 characters of conditions keeps 80, and a 200-character value keeps 80', () => {
+    const message = run({ promos: [{ kind: 'PERCENT_OFF', value: 'v'.repeat(200), conditions: 'c'.repeat(150) }] });
+    assert.strictEqual(message.promos?.[0].conditions?.length, EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH);
+    assert.strictEqual(message.promos?.[0].value.length, EXTRACTED_PROMO_VALUE_MAX_LENGTH);
+  });
+
+  it('8 prizes become the first 6, a long value cut at 80', () => {
+    const prizes = Array.from({ length: 8 }, (_, i) => ({ kind: 'MONEY' as const, value: i === 0 ? 'p'.repeat(150) : `Hadiah ${i}` }));
+    const message = run({ prizes });
+    assert.strictEqual(message.prizes?.length, EXTRACTED_FACT_LIST_MAX_ENTRIES);
+    assert.strictEqual(message.prizes?.[0].value.length, EXTRACTED_PRIZE_VALUE_MAX_LENGTH);
+    assert.strictEqual(message.prizes?.[5].value, 'Hadiah 5');
+  });
+
+  it('a stored row with a longer value is read back unchanged (readers do not cap)', () => {
+    const long = 'z'.repeat(300);
+    assert.strictEqual(readPrizeFacts([{ kind: 'MONEY', value: long }])[0].value, long);
+    const promo = readPromoFacts([{ kind: 'OTHER', value: long, conditions: long }])[0];
+    assert.strictEqual(promo.value, long);
+    assert.strictEqual(promo.conditions, long);
+    assert.strictEqual(readPrizeFacts(Array.from({ length: 8 }, () => ({ kind: 'MONEY', value: 'a' }))).length, 8);
   });
 });

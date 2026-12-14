@@ -172,6 +172,31 @@ export function readPromoFacts(stored: unknown): PromoFact[] {
   return facts;
 }
 
+/** Write-path bounds (Story 11.4 review patch 3, owner 2026-12-14; rc-prompt-spec "bounded shapes"). Never applied when reading stored rows. */
+export const EXTRACTED_FACT_LIST_MAX_ENTRIES = 6;
+export const EXTRACTED_INCLUSION_MAX_LENGTH = 40;
+export const EXTRACTED_PRIZE_VALUE_MAX_LENGTH = 80;
+export const EXTRACTED_PROMO_VALUE_MAX_LENGTH = 80;
+export const EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH = 80;
+
+/** Write path only: keeps the FIRST entries and cuts each text with `slice`, like the tier conditions. */
+export function boundExtractedFacts(facts: {
+  prizes: readonly PrizeFact[];
+  promos: readonly PromoFact[];
+  inclusions: readonly string[];
+}): { prizes: PrizeFact[]; promos: PromoFact[]; inclusions: string[] } {
+  const max = EXTRACTED_FACT_LIST_MAX_ENTRIES;
+  return {
+    prizes: facts.prizes.slice(0, max).map((p) => ({ ...p, value: p.value.slice(0, EXTRACTED_PRIZE_VALUE_MAX_LENGTH) })),
+    promos: facts.promos.slice(0, max).map((p) => {
+      const out: PromoFact = { ...p, value: p.value.slice(0, EXTRACTED_PROMO_VALUE_MAX_LENGTH) };
+      if (p.conditions !== undefined) out.conditions = p.conditions.slice(0, EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH);
+      return out;
+    }),
+    inclusions: facts.inclusions.slice(0, max).map((s) => s.slice(0, EXTRACTED_INCLUSION_MAX_LENGTH)),
+  };
+}
+
 /**
  * How many schedule rows carry a valid model stage other than `event` (Story 11.4, AC 19): what a switch-on would change. Counted while the
  * stage switch is off, for one log line; invalid or missing values do not count (the title rule is not run while the switch is off).
