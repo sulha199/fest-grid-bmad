@@ -1152,3 +1152,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `useWeeklyCalendarController.ts:60`: My Calendar drops a user-added schedule with `isDisplay === false`, as AC 20 says; the owner to confirm once non-event rows exist.
 - The event-detail view, ICS and `EventDetailWrapper` do not filter `isDisplay === false` rows (Story 11.25).
 - `highlight-items-list-documents.ratchet.test.ts` parses `.graphql` files only; a template-string document would bypass it (pre-existing).
+
+## Deferred from: code review of story-11-4 (2026-12-14)
+
+- Model-written text (prizes, promos, inclusions, tier labels and conditions, `coreEventName`) is stored with no code check for a phone number or email; only the frozen prompt forbids them. A code guard could reuse `carriesPhoneNumber`. Owner deferred it on 2026-12-14. (`packages/domain/src/events/extraction-facts.ts`, `event-tiers.ts`)
+- `withTimeout` in `post-extraction-call.ts` only races a timer, so a timed-out Gemini request still runs and spends quota, and the tier call can start while arm X is still in flight; the keywords call it replaces behaved the same.
+- Two events of one post with the same name get the same tier options, and `buildPostCallSchemaTier` does not dedupe its enum (`buildPostCallSchemaX` does); rare, and the tier schema is frozen, so a change goes through the gate.

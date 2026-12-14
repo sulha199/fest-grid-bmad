@@ -49,7 +49,11 @@ export function fingerprintOf(system: string, schema: string): string {
   return `${hash(system)}+${hash(schema)}`;
 }
 
-const REPO_ROOT = resolve(process.cwd(), '..', '..');
+/** From this file (apps/backend/src/lib/ai-processor), not from the working directory, so the check runs from any cwd. */
+const REPO_ROOT = resolve(__dirname, '..', '..', '..', '..', '..');
+
+/** The two settings the built main request reads from the environment; pinned to their defaults so a local or CI value cannot move the fingerprint. */
+const PINNED_ENV = { MAX_EXTRACTED_EVENTS_PER_POST: '10', GEMINI_MAX_OUTPUT_TOKENS: '8192' } as const;
 
 export function readModelDefault(envSource: string): string | null {
   return /geminiModel:\s*process\.env\.GEMINI_MODEL\s*\|\|\s*'([^']+)'/.exec(envSource)?.[1] ?? null;
@@ -68,11 +72,20 @@ export async function observeExtractionCalls(): Promise<ObservedExtractionCalls>
   const message = { postId: 'fp', accountId: 'poc', content: 'x', postUrl: '', publishedAt: '2026-12-10T00:00:00Z', ownerDisplayName: 'x' } as never;
   const log = { info: console.info, warn: console.warn, error: console.error, log: console.log };
   console.info = console.warn = console.error = console.log = () => undefined;
+  const savedEnv: Record<string, string | undefined> = {};
+  for (const [key, value] of Object.entries(PINNED_ENV)) {
+    savedEnv[key] = process.env[key];
+    process.env[key] = value;
+  }
   let built;
   try {
     built = await buildGeminiExtractionRequest(message);
   } finally {
     Object.assign(console, log);
+    for (const [key, value] of Object.entries(savedEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   }
   const names = [...PLACEHOLDER_EVENT_NAMES];
   const envSource = readFileSync(resolve(REPO_ROOT, 'apps/backend/src/env.ts'), 'utf8');

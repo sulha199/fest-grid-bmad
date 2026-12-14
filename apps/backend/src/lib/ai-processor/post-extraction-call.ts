@@ -114,10 +114,12 @@ function applyTo(entry: Entry, keywords: string[] | undefined, countryCode: stri
  * A string the model gave no country for takes the country most of the call's other strings share: a post is almost always
  * about one country. Needs at least two coded strings and a code held by more than half of them.
  */
-function fillCountryFromConsensus(entries: Map<string, Entry>): void {
+function fillCountryFromConsensus(sent: ReadonlyArray<[string, Entry]>): void {
+  // Only the strings that were sent: one past the cap got no keywords and must not get a country alone.
+  const entries = sent.map(([, entry]) => entry);
   const counts = new Map<string, number>();
   let coded = 0;
-  for (const entry of entries.values()) {
+  for (const entry of entries) {
     const code = entry.holders.find((holder) => holder.locationCountryCode !== undefined)?.locationCountryCode;
     if (code) {
       coded++;
@@ -127,7 +129,7 @@ function fillCountryFromConsensus(entries: Map<string, Entry>): void {
   if (coded < 2) return;
   const [topCode, topCount] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
   if (topCount * 2 <= coded) return;
-  for (const entry of entries.values()) applyTo(entry, undefined, topCode);
+  for (const entry of entries) applyTo(entry, undefined, topCode);
 }
 
 function hashtagsOf(sourceText: string | undefined): string[] {
@@ -139,13 +141,25 @@ function hashtagsOf(sourceText: string | undefined): string[] {
 async function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`post-extraction request timed out after ${timeoutMs} ms`)), timeoutMs);
+    timer = setTimeout(() => {
+      const error = new Error(`post-extraction request timed out after ${timeoutMs} ms`);
+      error.name = 'TimeoutError';
+      reject(error);
+    }, timeoutMs);
   });
   try {
     return await Promise.race([work, timeout]);
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+/**
+ * What a failure log line may say (AC 15, counts only): the error class name, never its message. A `JSON.parse` message quotes a
+ * snippet of the model's text and a gateway error body can echo the request, and both can hold caption or event-name fragments.
+ */
+function failureReason(error: unknown): string {
+  return error instanceof Error ? error.name.slice(0, 40) : typeof error;
 }
 
 const NL = '\n';
@@ -268,14 +282,14 @@ export async function runPostExtractionCall(events: GeminiEventPayload[], contex
             });
       answer = asRecord(raw);
     } catch (error) {
-      console.warn(`[postExtractionCall] ${label} arm=${arm} outcome=failed reason=${String(error).slice(0, 160)}`);
+      console.warn(`[postExtractionCall] ${label} arm=${arm} outcome=failed reason=${failureReason(error)}`);
     }
 
     if (answer) {
       // Part 1: locations.
       if (hasLocations) {
         const answered = applyLocations(answer.locations, sent);
-        fillCountryFromConsensus(entries);
+        fillCountryFromConsensus(sent);
         result.locations = answered === null || answered === 0 ? 'failed' : answered < entries.size ? 'partial' : 'ok';
       }
       // Part 2: naming, audience and mode (and, for arm S, the options).
@@ -320,7 +334,7 @@ export async function runPostExtractionCall(events: GeminiEventPayload[], contex
           result.tiers = written === 0 ? 'none' : 'ok';
         }
       } catch (error) {
-        console.warn(`[postExtractionCall] ${label} arm=X tier outcome=failed reason=${String(error).slice(0, 160)}`);
+        console.warn(`[postExtractionCall] ${label} arm=X tier outcome=failed reason=${failureReason(error)}`);
       }
     }
 
@@ -331,7 +345,7 @@ export async function runPostExtractionCall(events: GeminiEventPayload[], contex
     return result;
   } catch (error) {
     // Defensive: a bug here must never fail an extraction.
-    console.warn(`[postExtractionCall] ${label} outcome=failed reason=${String(error).slice(0, 160)}`);
+    console.warn(`[postExtractionCall] ${label} outcome=failed reason=${failureReason(error)}`);
     return result;
   }
 }

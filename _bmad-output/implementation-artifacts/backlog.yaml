@@ -3698,3 +3698,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events, pkg:ui],
      note: "Section 'Deferred from: code review of story-11-13 PR 2 web (2026-12-13)'."}
+
+  FIND-261214-x8v:
+    {type: finding, status: backlog, created: 2026-12-14,
+     impact: internal, effort: s,
+     title: "Story 11.4 review deferrals: no contact-data check on model text, uncancelled timeouts, duplicate event names in the tier call",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Section 'Deferred from: code review of story-11-4 (2026-12-14)'."}

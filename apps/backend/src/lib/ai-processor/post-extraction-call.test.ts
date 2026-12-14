@@ -281,7 +281,22 @@ test('a request that outlives its timeout is given up on', async () => {
     assert.ok(Date.now() - started < 2000);
     assert.deepEqual([result.locations, result.naming, result.tiers], ['failed', 'failed', 'failed']);
     assert.equal(POST_EXTRACTION_CALL_TIMEOUT_MS, 20_000);
-    assert.ok(q.lines.some((l) => l.includes('timed out')));
+    assert.ok(q.lines.some((l) => l.includes('reason=TimeoutError')));
+  } finally {
+    q.restore();
+  }
+});
+
+test('a failure log line names the error class only, never the error text (AC 15)', async () => {
+  const q = quiet();
+  try {
+    const secret = 'CAPTION-FRAGMENT-DO-NOT-LOG';
+    const bad: PostExtractionGeminiCall = async () => ({ text: `{"x": ${secret}` }) as never;
+    await runPostExtractionCall([event('Event A')], context(bad));
+    const failed = q.lines.filter((l) => l.includes('outcome=failed'));
+    assert.ok(failed.length > 0);
+    assert.ok(failed.every((l) => !l.includes(secret)));
+    assert.ok(failed.some((l) => l.includes('reason=SyntaxError')));
   } finally {
     q.restore();
   }

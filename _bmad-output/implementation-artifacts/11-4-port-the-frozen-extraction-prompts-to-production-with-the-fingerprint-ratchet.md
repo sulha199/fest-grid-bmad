@@ -8,7 +8,7 @@ baseline_commit: dbbe6db31e0a64294a7921dc35a8d71521114a61
 
 - **Epic:** 11 (Extraction and honest dates)
 - **Story ID:** 11.4 (sprint-status key `11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet`). Absorbs Stories 11.6 and 11.8 (no keys of their own).
-- **Status:** review
+- **Status:** in-progress (code review 2026-12-14: patches 3 and 4 held for the owner)
 - **Process tier:** Full. **Where:** local (slice L3; live smoke on real posts). **Depends on:** Story 11.3 (done), Story 11.5 (done), Story 11.13 (done, merged). Independent of Story 11.14 and 11.25: stage writes ship off behind a switch (AC 19) until the owner turns them on.
 - **Revised 2026-12-14:** the Pre-Coding gate answers are recorded (Dev Notes "Gate decisions"); the one change to scope is the stage switch (AC 19, gate item 3). The gate is presented again and stays pending.
 - **Source documents:** `epics.md` Story 11.4 (with the merged blocks 11.6 and 11.8); `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md` "Story 11.4 (rewritten)"; spine AD-58, AD-60 (and its amendment), AD-61, AD-32, AD-30 Rule 5; `_bmad-output/poc/registration-extraction/final-prompt-package.md` sections 2, 7, 8, 9, 10; decisions file `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-4.md`.
@@ -94,6 +94,24 @@ Pull request plan (owner, 2026-12-14, gate item 6): **PR A** = Tasks 1, 2, 3 and
 - [x] **Task 9: Tests (all ACs)** see Testing Requirements; row-count ratchet clean.
 - [ ] **Task 10: Live smoke (AC 17)** only after the owner's written go-ahead with the exact request count.
 - [x] **Task 11: Docs and hand-off (AC 18)** infra docs; Dev Agent Record lists documents that need a change but are not edited here (spine AD-58/59/60/61 status lines, PRD markers 3.1, 4.1, 4.23, FR137/FR141, `project-context.md` "Planned changes" block, `backend-database.md` rule for the fingerprint ratchet); migration lock statement and timings; open items.
+
+### Review Findings
+
+Code review 2026-12-14 (`dbbe6db3..HEAD`, three layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor; each read the four rule files).
+
+- [x] [Review][Decision] RESOLVED (owner 2026-12-14: accept the window; the owner merges PR A at low traffic and times it; no code change) Migration 0110 breaks the old Lambdas between the migration and the deploy (high) — `price_tiers` is renamed and `prizes`/`promos` change type, but `ci.yml` runs `db-migrate` before `deploy-infrastructure`, and the old bundle runs `db.select().from(events)` in 14 places (`merge-events.ts`, `resolvers.ts`, `set-event-primary-post.ts` and others), which lists every column. Until the new bundle is live those reads fail with "column price_tiers does not exist". Options: (a) accept the window of a few minutes and have the owner merge PR A when traffic is low; (b) expand then contract (add `event_tiers`, keep `price_tiers` one release, drop it in a later migration; the `text[]` to jsonb retype has no such path, so it would need new columns too). Nothing in the story records either choice. [packages/database/migrations/0110_extraction_facts_tiers_audience_mode.sql]
+- [x] [Review][Defer] DEFERRED (owner 2026-12-14: defer to backlog) Model-written text is stored with no code check for contact data (medium) — the prompts say never write a phone number, email or link into prizes, promos, inclusions, tier labels or conditions, and `coreEventName`; the code only trims and caps. `carriesPhoneNumber` exists. Options: drop an item that carries a number or email, or leave it to the prompt (the prompt is frozen, so code is the only lever). [packages/domain/src/events/extraction-facts.ts, event-tiers.ts, transform-gemini-response-to-event-info.ts]
+- [x] [Review][Decision] RESOLVED (owner 2026-12-14: the owner confirms on master before merging; no action here) Definition of Done: the Dev Agent Record lists 28 backend and 5 infrastructure test failures "in files this story does not touch"; one is `ci-wiring` ("ci.yml has no job ci"), and this diff edits `ci.yml`. Confirm they are red on `master` too, or fix. Not re-run by the review.
+- [x] [Review][Patch] FIXED 2026-12-14 (`failureReason` logs the error class name; timeout error is named `TimeoutError`; new test) Failure logs carry error text (AC 15, counts only) — `String(error).slice(0, 160)` can hold a snippet of the model's unparseable JSON or an echoed request body. Log the error class name or a reason code. [apps/backend/src/lib/ai-processor/post-extraction-call.ts:271,323,334]
+- [x] [Review][Patch] FIXED 2026-12-14 (both env values pinned and restored; root from `__dirname`; fingerprints unchanged; verified passing with `MAX_EXTRACTED_EVENTS_PER_POST=3` set) The fingerprint ratchet depends on the environment — the rebuilt main request embeds `MAX_EXTRACTED_EVENTS_PER_POST` (default 10, read from `process.env`), so a developer or CI value other than 10 gives a false fingerprint failure; `REPO_ROOT` uses `process.cwd()` and only works from `apps/backend`. Pin the env value inside the check (as `build-gemini-request.request-lock.cases.ts` does) and derive the root from `import.meta.url`. [apps/backend/src/lib/ai-processor/extraction-fingerprint-check.ts:52]
+- [ ] [Review][Patch] OPEN, HELD FOR THE OWNER (changes a rule the owner set; the owner decides after seeing code and examples) Cap the model's list lengths and value lengths in code — prizes, promos and inclusions are bounded by the prompt only (6 entries, 40/80 characters). [packages/domain/src/events/extraction-facts.ts, transform-gemini-response-to-event-info.ts]
+- [ ] [Review][Patch] OPEN, HELD FOR THE OWNER (tier amount parsing, `fromPrice` and `lowConfidence` are owner rules; the owner decides after seeing code and examples) Tier amount sanity (unverified by the review, confirm first) — a price text such as "Rp 50.00" or "Rp 1.5" can parse to 50 or 1.5 and become `fromPrice`; `captionStatesAmount` accepts any bare number in the caption ("5K", "100 peserta"), so `lowConfidence` can be wrongly false; `parseTierAmount` reads only the leading amount of a range. [packages/domain/src/events/event-tiers.ts]
+- [x] [Review][Patch] FIXED 2026-12-14 (consensus counts and fills only the sent strings) `fillCountryFromConsensus` fills a country for locations beyond the 80-string cap that were never sent; iterate the sent entries only. [apps/backend/src/lib/ai-processor/post-extraction-call.ts]
+- [x] [Review][Patch] FIXED 2026-12-14 (gate and deliverables boxes, Completion Status; the absent AC 11 `MIXED` wiring test is recorded here as belonging to the open Task 7.2) The story file is stale — Completion Status still says the gate is pending (the owner approved on 2026-12-14); the Pre-Coding gate and Deliverables Checklist boxes are unchecked although the tasks are done; and AC 11's test that the wiring keeps `MIXED` from deciding a card date is absent (it belongs to the open Task 7.2: record that). [this file: Pre-Coding Approval Gate, Deliverables Checklist, Completion Status]
+- [x] [Review][Defer] A timed-out Gemini request is not cancelled (`withTimeout` only races a timer), so it still spends quota and the tier call can start while arm X is in flight — deferred, same pattern as the keywords call it replaces. [apps/backend/src/lib/ai-processor/post-extraction-call.ts]
+- [x] [Review][Defer] Two events of one post with the same name get the same tier options, and a duplicate name repeats in the tier call's enum (the frozen schema builder does not dedupe, arm X's does) — deferred, rare and the tier schema is frozen. [apps/backend/src/lib/ai-processor/post-extraction-prompts.ts, packages/domain/src/events/event-tiers.ts]
+
+Dismissed as noise or decided (13): Task 7.2 comment "not read yet" (the task is open on purpose, owner gate); stage replacement by a later post (owner decision 2026-12-13: default, model and rule_v2 may be replaced); repeated tier label collapse (owner rule); empty array as unfilled (handled by `isUnfilledValue`); image-only "Gratis" poster gets no `isFree` (owner gate item 1: null without a caption cue); deploy-supplied `GEMINI_MODEL` not seen by the ratchet (recorded, gate item 9); enrichment overwrite by weaker posts (by design, AD-30); `merge-events.ts` fact copy; arm S/X chosen by event count; `loadBackendEnv` per event; unescaped caption in the frozen prompt template (as gated); fixture newline and unrelated file noise; test-row cleanup (no evidence).
 
 ## Dev Notes
 
@@ -267,14 +285,14 @@ Branch `claude/p-11-4`, at `c29689fe` (decisions file for this batch) on top of 
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (default). Revised 2026-12-14 to record the owner's gate answers; the gate is presented again for the explicit approval below. Items marked decided need no further answer.
+State: **approved by the owner on 2026-12-14** (decisions file `p-11-4.md`, "Gate approval 2026-12-14"). Revised 2026-12-14 to record the owner's gate answers. Items marked decided need no further answer.
 
-- [ ] Scope confirmation: the 19 ACs, the owner answers of 2026-12-14 and the four of story creation, and the exclusions in Out of Scope.
-- [ ] Architecture and boundary confirmation: no UI, no GraphQL exposure, domain/backend split, one migration, no new service; one small infrastructure touch (the switch's environment variable on the AI-processor and API Lambdas, same pattern as `CURSOR_EXTRACTION_ENABLED`).
-- [ ] Testing plan confirmation: Testing Requirements, including the fingerprint negative controls, the switch off/on tests and the smoke request count asked at the time.
+- [x] Scope confirmation: the 19 ACs, the owner answers of 2026-12-14 and the four of story creation, and the exclusions in Out of Scope.
+- [x] Architecture and boundary confirmation: no UI, no GraphQL exposure, domain/backend split, one migration, no new service; one small infrastructure touch (the switch's environment variable on the AI-processor and API Lambdas, same pattern as `CURSOR_EXTRACTION_ENABLED`).
+- [x] Testing plan confirmation: Testing Requirements, including the fingerprint negative controls, the switch off/on tests and the smoke request count asked at the time.
 - [x] Gate item 1: free-cue check applied to `events.is_free`, null when no cue (owner, 2026-12-14).
 - [x] Gate item 2: wire `registration_audience` and `event_tiers` into `refreshEventDerivedFields` in this story, after the smoke posts show the audience values look right (owner, 2026-12-14).
-- [ ] **Gate item 3 (the one change to the story): stages are written behind a switch that stays off.** Decided by the supervising session under the owner's delegation, from "follow the recommendation"; **the owner may still correct it** (alternatives: write stages at once and accept unlabelled card dates until Stories 11.14 and 11.25; or order this story after them). The switch is `STAGE_WRITES_ENABLED`, default off; off: no non-event stage is written and the model's stage values are discarded (counted in one log line), on: as the ACs say.
+- [x] **Gate item 3 (the one change to the story): stages are written behind a switch that stays off.** Decided by the supervising session under the owner's delegation, from "follow the recommendation"; **the owner may still correct it** (alternatives: write stages at once and accept unlabelled card dates until Stories 11.14 and 11.25; or order this story after them). The switch is `STAGE_WRITES_ENABLED`, default off; off: no non-event stage is written and the model's stage values are discarded (counted in one log line), on: as the ACs say.
 - [x] Gate item 4: `participation_mode` of a merged event stays an assumption for Story 11.23 (owner, 2026-12-14).
 - [x] Gate item 5: `events.is_free` does not replace the `ticketPrice ILIKE` free filter (owner, 2026-12-14).
 - [x] Gate item 6: two pull requests, A then B; the owner merges both and times B (owner, 2026-12-14).
@@ -284,7 +302,7 @@ State: **pending approval** (default). Revised 2026-12-14 to record the owner's 
 - [x] Gate item 10: stepped path writes no tiers (owner, 2026-12-14).
 - [x] Gate item 11: country hint pinned to `ID` (owner, 2026-12-14).
 - [x] Gate item 12: second-call and tier-call timeout 20 s each (owner, 2026-12-14).
-- [ ] **Explicit human approval: PENDING** (owner, date: ______). Still the owner's: the live smoke go-ahead (exact request count first) and any merge.
+- [x] **Explicit human approval: APPROVED** (owner, 2026-12-14). Still the owner's: the live smoke go-ahead (exact request count first) and any merge.
 
 ## Testing Requirements
 
@@ -298,12 +316,12 @@ State: **pending approval** (default). Revised 2026-12-14 to record the owner's 
 
 ## Deliverables Checklist
 
-- [ ] RC variant, frozen S, X and tier prompts, ratchet, fixtures
-- [ ] Migration 0110 and schema, applied locally twice, timing recorded
-- [ ] Domain functions with 100% coverage
-- [ ] Post-extraction call and the three callers; old keywords file deleted
-- [ ] Writes on insert, enrich, merge, correction and preview/Apply
-- [ ] Docs updated; hand-off list in the Dev Agent Record
+- [x] RC variant, frozen S, X and tier prompts, ratchet, fixtures
+- [x] Migration 0110 and schema, applied locally twice, timing recorded
+- [x] Domain functions with 100% coverage
+- [x] Post-extraction call and the three callers; old keywords file deleted
+- [x] Writes on insert, enrich, merge, correction and preview/Apply
+- [x] Docs updated; hand-off list in the Dev Agent Record
 - [ ] Live smoke (only with the owner's go-ahead naming the count), counts only
 
 ## Out of Scope
@@ -329,7 +347,7 @@ State: **pending approval** (default). Revised 2026-12-14 to record the owner's 
 
 ## Completion Status
 
-Status: review (implemented 2026-12-14; the smoke and Task 7.2 are open for the owner). Earlier: ready-for-dev. Ultimate context engine analysis completed: comprehensive developer guide created. Revised 2026-12-14: gate items 1, 2, 4 to 8 and 10 to 12 are decided by the owner, item 9 is verified by the supervising session, and item 3 (the stage switch) is decided by the supervising session under the owner's delegation. The Pre-Coding Approval Gate is **presented again and pending**: it needs the owner's explicit approval (and a correction of item 3 if they want one) before coding starts. Task 7.2 waits for the smoke review; the smoke and any merge are the owner's.
+Status: review (implemented 2026-12-14; the smoke and Task 7.2 are open for the owner). Earlier: ready-for-dev. Ultimate context engine analysis completed: comprehensive developer guide created. Revised 2026-12-14: gate items 1, 2, 4 to 8 and 10 to 12 are decided by the owner, item 9 is verified by the supervising session, and item 3 (the stage switch) is decided by the supervising session under the owner's delegation. The Pre-Coding Approval Gate was **approved by the owner on 2026-12-14**. Code review 2026-12-14: see Review Findings; patches 3 and 4 are held for the owner, so the story stays in-progress. Task 7.2 waits for the smoke review; the smoke and any merge are the owner's.
 
 ## Dev Agent Record
 
