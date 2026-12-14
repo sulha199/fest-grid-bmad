@@ -1,0 +1,136 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert';
+import type { LocationDetails } from '@festgrid/shared-types';
+import { transformGeminiResponseToEventInfo } from './transform-gemini-response-to-event-info.js';
+import { buildEventInsertValues } from './build-event-insert-values.js';
+import type { GeminiEventPayload } from './types.js';
+
+// Story 11.4: stage, facts and post-extraction results through the message and into the insert values. Fictional data only.
+
+const context = { postId: 'post-1', sourceSocialMediaAccountId: 'account-1', resolvedScheduleLocations: new Map<number, LocationDetails>() };
+
+function payload(overrides: Partial<GeminiEventPayload> = {}, mainIsTrue = true): GeminiEventPayload {
+  return {
+    eventName: 'Event A',
+    types: ['COMPETITION'],
+    categories: ['OTHER'],
+    location: 'Venue A',
+    confidenceScore: 0.9,
+    schedules: [
+      { isMainSchedule: mainIsTrue, eventStartDate: '2026-12-01', title: 'Pendaftaran Batch 1', stage: 'registration' },
+      { isMainSchedule: mainIsTrue, eventStartDate: '2026-12-20', title: 'Race Day', stage: 'nonsense' },
+      { isMainSchedule: mainIsTrue, eventStartDate: '2026-12-25', title: 'Pengumuman Pemenang' },
+    ],
+    ...overrides,
+  };
+}
+
+describe('stage through the message (AC 6, 7, 19)', () => {
+  it('writes the valid model stage and fills a missing or invalid one by the title rule while the switch is on', () => {
+    const message = transformGeminiResponseToEventInfo(payload(), { ...context, stageWritesEnabled: true });
+    assert.deepStrictEqual(
+      message.schedules.map((s) => [s.stage, s.stageSource]),
+      [
+        ['registration', 'model'],
+        ['event', 'rule_v2'],
+        ['announcement', 'rule_v2'],
+      ]
+    );
+  });
+
+  it('a schedule without a title or an end date still gets a stage (title rule, no dates read)', () => {
+    const message = transformGeminiResponseToEventInfo(
+      payload({ schedules: [{ isMainSchedule: false, eventStartDate: '2026-12-01' }, { isMainSchedule: false, eventStartDate: '2026-12-02', eventEndDate: '2026-12-03', title: 'Main Show' }] }),
+      { ...context, stageWritesEnabled: true }
+    );
+    assert.deepStrictEqual(message.schedules.map((s) => [s.stage, s.stageSource]), [['event', 'rule_v2'], ['event', 'rule_v2']]);
+  });
+
+  it('carries no stage at all while the switch is off, unset or false', () => {
+    for (const extra of [{}, { stageWritesEnabled: false }]) {
+      const message = transformGeminiResponseToEventInfo(payload(), { ...context, ...extra });
+      for (const schedule of message.schedules) {
+        assert.ok(!('stage' in schedule) && !('stageSource' in schedule));
+      }
+    }
+  });
+
+  it('carries the stage into the schedule insert values only when present; the model main-schedule value is ignored (AC 13)', () => {
+    const on = buildEventInsertValues(transformGeminiResponseToEventInfo(payload(), { ...context, stageWritesEnabled: true }), null);
+    assert.deepStrictEqual(on.schedules.map((s) => [s.stage, s.stageSource]), [['registration', 'model'], ['event', 'rule_v2'], ['announcement', 'rule_v2']]);
+    const off = buildEventInsertValues(transformGeminiResponseToEventInfo(payload(), context), null);
+    assert.ok(off.schedules.every((s) => !('stage' in s) && !('stageSource' in s)));
+    // Every isMainSchedule true and every false store the same flags (false: the refresh function decides).
+    const allFalse = buildEventInsertValues(transformGeminiResponseToEventInfo(payload({}, false), context), null);
+    assert.deepStrictEqual(off.schedules.map((s) => s.isMainSchedule), allFalse.schedules.map((s) => s.isMainSchedule));
+    assert.ok(off.schedules.every((s) => s.isMainSchedule === false));
+  });
+});
+
+describe('facts and post-extraction results through the message (AC 9, 10, 11)', () => {
+  const rich = payload({
+    prizes: [{ kind: 'MONEY', value: 'Rp 1 juta', isTotal: true }],
+    promos: [{ kind: 'PERCENT_OFF', value: '20%', conditions: 'member' }],
+    inclusions: [' Jersey ', '', 'Medali'],
+    isFree: true,
+    coreEventName: 'Core A',
+    activityType: 'NONE',
+    registrationAudience: 'MIXED',
+    participationMode: 'move',
+    eventTiers: [
+      { label: '5K', kind: 'VARIANT', audience: 'PUBLIC', price: 50000, lowConfidence: false },
+      { label: '10K', kind: 'VARIANT', audience: 'PUBLIC', price: 80000, lowConfidence: true },
+    ],
+  });
+
+  it('carries every fact, the names and the tiers', () => {
+    const message = transformGeminiResponseToEventInfo(rich, { ...context, sourcePostText: 'Pendaftaran GRATIS' });
+    assert.deepStrictEqual(message.prizes, [{ kind: 'MONEY', value: 'Rp 1 juta', isTotal: true }]);
+    assert.deepStrictEqual(message.promos, [{ kind: 'PERCENT_OFF', value: '20%', conditions: 'member' }]);
+    assert.deepStrictEqual(message.inclusions, ['Jersey', 'Medali']);
+    assert.strictEqual(message.isFree, true);
+    assert.strictEqual(message.coreEventName, 'Core A');
+    assert.strictEqual(message.activityType, 'NONE');
+    assert.strictEqual(message.registrationAudience, 'MIXED');
+    assert.strictEqual(message.participationMode, 'move');
+    assert.strictEqual(message.eventTiers?.length, 2);
+    const values = buildEventInsertValues(message, null).event;
+    assert.deepStrictEqual(
+      [values.prizes, values.promos, values.inclusions, values.isFree, values.coreEventName, values.activityType, values.registrationAudience, values.participationMode, values.eventTiers?.length],
+      [message.prizes, message.promos, message.inclusions, true, 'Core A', 'NONE', 'MIXED', 'move', 2]
+    );
+  });
+
+  it('is_free: true needs a free cue in the caption; without a caption (Apply) the preview-checked value is carried; false and absent are never stored', () => {
+    assert.strictEqual(transformGeminiResponseToEventInfo(rich, { ...context, sourcePostText: 'HTM Rp 50.000' }).isFree, undefined);
+    assert.strictEqual(transformGeminiResponseToEventInfo(rich, context).isFree, true);
+    assert.strictEqual(transformGeminiResponseToEventInfo(payload({ isFree: false }), { ...context, sourcePostText: 'gratis' }).isFree, undefined);
+    assert.strictEqual(transformGeminiResponseToEventInfo(payload(), { ...context, sourcePostText: 'gratis' }).isFree, undefined);
+  });
+
+  it('a non-string inclusion is dropped', () => {
+    const message = transformGeminiResponseToEventInfo(payload({ inclusions: [7 as never, 'Jersey'] }), context);
+    assert.deepStrictEqual(message.inclusions, ['Jersey']);
+  });
+
+  it('unknown values become absent, one tier is not written, and an old-shape payload gives an old-shape message and insert', () => {
+    const message = transformGeminiResponseToEventInfo(
+      payload({
+        prizes: [{ kind: 'ITEM', value: '' }],
+        coreEventName: '  ',
+        registrationAudience: 'NOPE' as never,
+        participationMode: 'NOPE' as never,
+        activityType: 'NOPE' as never,
+        eventTiers: [{ label: 'Only', kind: 'VARIANT', audience: 'PUBLIC', lowConfidence: false }],
+      }),
+      context
+    );
+    for (const key of ['prizes', 'promos', 'inclusions', 'isFree', 'coreEventName', 'activityType', 'registrationAudience', 'participationMode', 'eventTiers']) {
+      assert.ok(!(key in message), key);
+    }
+    const values = buildEventInsertValues(message, null);
+    for (const key of ['prizes', 'promos', 'inclusions', 'isFree', 'coreEventName', 'activityType', 'registrationAudience', 'participationMode', 'eventTiers']) {
+      assert.ok(!(key in values.event), key);
+    }
+  });
+});

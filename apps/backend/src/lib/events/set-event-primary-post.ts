@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { events, eventPosts, eventSlugAliases, schedules, posts, corrections, calendarAdditions } from '@festgrid/database';
 import { db } from '../../db/client.js';
-import { isUnfilledValue, LOCATION_NOT_SPECIFIED, normalizeLocationText } from '@festgrid/domain/events';
+import { isUnfilledValue, LOCATION_NOT_SPECIFIED, normalizeLocationText, readStoredEventTiers, unionEventTiers } from '@festgrid/domain/events';
 import type { EventInsertValues, ScheduleInsertValues, ProposedEventCorrection } from '@festgrid/domain/events';
 import { isOrganizerAuthoredPost } from '../posts/is-organizer-authored-post.js';
 import { activeOnly } from '@festgrid/graphql-select';
@@ -185,6 +185,16 @@ const ENRICHABLE_EVENT_FIELDS = [
   'contactInfo',
   'description',
   'links',
+  // Story 11.4 (AC 10): the facts and post-extraction results enrich like the fields above (a new non-null value replaces unless a
+  // correction named the field; additive only fills). `eventTiers` is NOT here: it is unioned by label (see `mergeEventTiers`).
+  'prizes',
+  'promos',
+  'inclusions',
+  'isFree',
+  'coreEventName',
+  'activityType',
+  'registrationAudience',
+  'participationMode',
 ] as const satisfies readonly (keyof EventInsertValues)[];
 
 /**
@@ -218,6 +228,26 @@ function resolveKeywordsPatch(args: {
 const UNFILLED_PLACEHOLDERS: Partial<Record<(typeof ENRICHABLE_EVENT_FIELDS)[number], readonly string[]>> = {
   location: [LOCATION_NOT_SPECIFIED],
 };
+
+/** Stage sources a new model stage may replace (owner answer 2026-12-14). A `moderator` stage is never replaced. */
+const REPLACEABLE_STAGE_SOURCES: readonly string[] = ['default', 'model', 'rule_v2'];
+
+/**
+ * Story 11.4 (AC 8, 19): the stage patch for a matched stored schedule row, or `null` for none. The new schedule carries a stage only while
+ * the stage switch is on; with it off (no stage on the new row) nothing is patched here. `moderator` is never replaced; an additive link (a
+ * stub repeat) replaces only a `default` source; otherwise `default`, `model` and `rule_v2` give way to the new stage.
+ */
+function resolveStagePatch(
+  stored: { stage: string; stageSource: string },
+  incoming: { stage?: string; stageSource?: string },
+  additive: boolean
+): { stage: string; stageSource: string } | null {
+  if (incoming.stage === undefined || incoming.stageSource === undefined) return null;
+  if (stored.stageSource === 'moderator') return null;
+  if (additive ? stored.stageSource !== 'default' : !REPLACEABLE_STAGE_SOURCES.includes(stored.stageSource)) return null;
+  if (stored.stage === incoming.stage && stored.stageSource === incoming.stageSource) return null;
+  return { stage: incoming.stage, stageSource: incoming.stageSource };
+}
 
 export interface EnrichOptions {
   /**
@@ -387,6 +417,9 @@ async function mergeSchedules(
     // How the coordinates were found follows the coordinates: replaced together, left alone when `locationDetails` is protected or
     // kept (a lookup that found nothing, or was skipped, leaves the stored details and their resolution as they are).
     if ('locationDetails' in patch) patch.locationResolution = newSchedule.locationResolution ?? null;
+    // Story 11.4 (AC 8): the stage and its source move together, under the moderator-protection rule.
+    const stagePatch = resolveStagePatch(match, newSchedule, additive);
+    if (stagePatch) Object.assign(patch, stagePatch);
     // Same rule as the event-level keywords: they follow the schedule's location text, whichever way it went.
     const scheduleKeywords = resolveKeywordsPatch({
       currentText: match.location,
@@ -532,6 +565,13 @@ export async function enrichAndPromoteEvent(
     additive: !!additive,
   });
   if (eventKeywords !== undefined) eventPatch.locationKeywords = eventKeywords;
+  // Story 11.4 (AC 10, gate item 7): tiers are unioned by case-insensitive label, the stored price wins, a correction that named
+  // `eventTiers` is respected; additive adds only labels that are missing (the union rule is the same). One new tier never removes any.
+  if (!protectedFields.event.has('eventTiers') && newEvent.eventTiers && newEvent.eventTiers.length > 0) {
+    const stored = readStoredEventTiers(candidateEvent.eventTiers);
+    const merged = unionEventTiers(stored, newEvent.eventTiers);
+    if (merged && JSON.stringify(merged) !== JSON.stringify(stored)) eventPatch.eventTiers = merged;
+  }
   if (Object.keys(eventPatch).length > 0) {
     await executor.update(events).set(eventPatch).where(eq(events.id, candidateEvent.id));
   }

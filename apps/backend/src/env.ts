@@ -63,6 +63,8 @@ export interface BackendEnv {
   // AD-51 Rule 2: the kill switch for stepped (cursor) extraction. Off (the default: it ships dark) means every post
   // takes the one-request path; a chain in flight stops at its next step and the post is flagged partial.
   cursorExtractionEnabled: boolean;
+  /** Story 11.4 (AD-58, AC 19): stage writes switch. `true` only for the exact string "true"; unset or anything else is off. */
+  stageWritesEnabled: boolean;
   // Story 3.6s (AC7) — an explicit response-size cap on the Gemini extraction call.
   geminiMaxOutputTokens: number;
   // Story 0.i2c — callVendor's (apps/backend/src/lib/vendor-gateway/guarded-call.ts)
@@ -425,6 +427,7 @@ export function loadBackendEnv(): BackendEnv {
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     keywordGeocodingEnabled: process.env.KEYWORD_GEOCODING_ENABLED !== 'false',
     cursorExtractionEnabled: process.env.CURSOR_EXTRACTION_ENABLED === 'true',
+    stageWritesEnabled: process.env.STAGE_WRITES_ENABLED === 'true',
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     geminiMaxOutputTokens: parseInt(process.env.GEMINI_MAX_OUTPUT_TOKENS || '8192', 10),
     // eslint-disable-next-line turbo/no-undeclared-env-vars

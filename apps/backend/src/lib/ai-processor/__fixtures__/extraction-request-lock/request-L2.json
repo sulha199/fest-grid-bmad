@@ -3,5 +3,5 @@
   "systemInstruction": "@instruction-L2.txt",
   "responseSchema": "@response-schema.json",
   "responseMimeType": "application/json",
-  "maxOutputTokens": 4096
+  "maxOutputTokens": 8192
 }

@@ -1,11 +1,17 @@
 /*
  * Story 11.1 (AD-61) -- THE production extraction prompt and response schema. This is the only file that holds them: a change
- * to either goes through a variant and the replay gate (Story 11.2), never inline in build-gemini-request.ts. The text below
- * moved here unchanged from build-gemini-request.ts; build-gemini-request.request-lock.test.ts proves it byte for byte.
+ * to either goes through a variant and the replay gate (Story 11.2), never inline in build-gemini-request.ts.
+ * build-gemini-request.request-lock.test.ts locks the whole request byte for byte.
+ *
+ * Story 11.4 (AD-61, FR141): the text and schema are now the frozen release candidate RC of the main call (formal gate R7,
+ * 2026-12-10, findings 12.17): six stage values, typed facts (`prizes`, `promos`, `inclusions`, `isFree`), the speaker-name item
+ * and a request-level `maxOutputTokens` of 8192. They are the production prompt plus ONE block of new instructions at the end
+ * (WHAT MAKES THIS EVENT WORTH ATTENDING, SCHEDULE STAGE, SPEAKER NAMES). NEVER edit them: `extraction-fingerprint.ratchet.test.ts`
+ * pins their fingerprint (`85f1129049f7bb5d+7df66da1030dea3f`) and fails on any change; a new field never goes into the main call.
  */
-import { EventType, EventCategory } from '@festgrid/shared-types';
+import { EventType, EventCategory, SCHEDULE_STAGES } from '@festgrid/shared-types';
 import { POST_GROUPING_REASONS, POST_PLAN_SLIDE_ROLES } from '@festgrid/domain/posts';
-import { DayOfWeek } from '@festgrid/domain/events';
+import { DayOfWeek, PRIZE_KINDS, PROMO_KINDS } from '@festgrid/domain/events';
 import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
 import type { ExtractionPromptContext, ExtractionVariant } from './extraction-variant.js';
 
@@ -46,9 +52,12 @@ const geminiEventResponseSchema = {
           applicableDaysOfWeek: {
             type: 'ARRAY',
             items: { type: 'STRING', enum: Object.values(DayOfWeek) }
-          }
+          },
+          // Story 11.4 (AD-58): what the row is for a person who wants to attend. The model's `isMainSchedule` above stays in the
+          // schema (frozen) and is ignored: `computeDisplayFlags` is the only source of the flags (Story 11.13).
+          stage: { type: 'STRING', enum: [...SCHEDULE_STAGES] }
         },
-        required: ['isMainSchedule', 'eventStartDate']
+        required: ['isMainSchedule', 'eventStartDate', 'stage']
       }
     },
     location: { type: 'STRING' },
@@ -79,7 +88,34 @@ const geminiEventResponseSchema = {
     // Story 3.6s (AD-30 Rule 5) — the @handle of the organizer explicitly tagged/named for this
     // specific item (IDEA-068: never defaulted to the posting account), captured at extraction
     // time since a CURATOR_GUIDE post's caption is nulled after extraction (3.4o).
-    organizerHandle: { type: 'STRING' }
+    organizerHandle: { type: 'STRING' },
+    // Story 11.4 (AD-59, FR135): the typed facts of the frozen main call; no `evidence` copy field (owner decision 9).
+    prizes: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          kind: { type: 'STRING', enum: [...PRIZE_KINDS] },
+          value: { type: 'STRING' },
+          isTotal: { type: 'BOOLEAN' }
+        },
+        required: ['kind', 'value']
+      }
+    },
+    promos: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          kind: { type: 'STRING', enum: [...PROMO_KINDS] },
+          value: { type: 'STRING' },
+          conditions: { type: 'STRING' }
+        },
+        required: ['kind', 'value']
+      }
+    },
+    inclusions: { type: 'ARRAY', items: { type: 'STRING' } },
+    isFree: { type: 'BOOLEAN' }
   },
   required: ['eventName', 'types', 'categories', 'schedules', 'confidenceScore']
 };
@@ -162,6 +198,24 @@ export function buildGeminiExtractionResponseSchema() {
 // buildGeminiExtractionRequest() always builds its own fresh copy through the variant.
 export const geminiExtractionResponseSchema = buildGeminiExtractionResponseSchema();
 
+
+// Story 11.4: the new instructions of the release candidate, frozen (see the header). Plain text, no interpolation.
+const RC_FACTS_STAGE_AND_SPEAKERS_BLOCK = [
+  "WHAT MAKES THIS EVENT WORTH ATTENDING (additional per-event fields; apply them to each event in the events array, and leave a field absent when the source states nothing for it):",
+  "12. prizes: one entry per prize or prize pool for THIS event that the source states with an amount or a named item. kind is MONEY (cash, prize pool), ITEM (a named physical or experience prize), SCHOLARSHIP, DOORPRIZE, CERTIFICATE or OTHER. value is the amount or item exactly as written in the source (\"Rp 50.000.000\", \"1 unit motor\"); \"Jutaan rupiah\" is NOT enough, leave it out unless an amount or a named item is given. isTotal is true when the source calls it the total or the pool. Vague claims (\"hadiah menarik\", \"banyak hadiah\", \"door prize melimpah\") are never entries.",
+  "13. promos: one entry per discount or promotion for THIS event (a price cut, buy-one-get-one, a free item with purchase, a bundle price, cashback). kind is PERCENT_OFF, AMOUNT_OFF, BUY_GET, FREE_ITEM, BUNDLE, CASHBACK or OTHER. value is the offer exactly as written (\"50%\", \"Rp 25.000\", \"Beli 1 Gratis 1\"). conditions is a short copy of any stated condition (minimum purchase, payment method, \"khusus pelajar\"), at most 80 characters, absent when none. A normal ticket or entry price is NOT a promo. Never compute a percentage that is not written in the source.",
+  "14. inclusions: what a participant or buyer receives for the price or registration, as short phrases copied from the source (for example \"Jersey\", \"Medali\", \"Goodie bag\", \"Tiket 28 wahana\"); at most 6 entries, each at most 40 characters; leave absent when the source lists none.",
+  "15. isFree: true only when the source states that attending or taking part costs nothing (\"Gratis\", \"Free entry\", \"Free registration\" for the event itself); omit it otherwise. A free sub-item of a paid event does not make the event free. Never write a phone number, email address, link or personal name into prizes, promos, inclusions.",
+  "",
+  "SCHEDULE STAGE (applies to every schedule entry in section 4):",
+  "16. stage (required): what this schedule IS for a person who wants to attend or take part. Use exactly one of: event (the event day(s) themselves, the default when unsure; this includes a qualifying round, audition, selection or heat on its own date and a side programme of the same occasion that people can attend: pre-event, workshop, talk show, closing night), registration (a registration, sign-up, early-bird or ticket-sale period, not the on-site check-in on the event day), submission (a deadline or period to send in work), announcement (when results, winners or selected participants are announced), preparation (technical meeting, race-pack or kit collection, tenant load-in, rehearsal), other. The stage follows the meaning of the row, not only its title. Registration, submission, announcement and preparation rows are never the event itself: isMainSchedule must be true only for a schedule whose stage is event. Keep every row you would have reported before and only add its stage; do not change how events or groupingReason are decided because of stage.",
+  "",
+  "SPEAKER NAMES (applies to the performers array of every schedule entry):",
+  "17. performers: besides artists and performers, also list in a schedule's performers array the speakers, presenters, hosts and guest stars the source names for that schedule, for example after \"Bersama\", \"Pembicara\", \"Pemateri\", \"Narasumber\", \"Speaker\", \"Guest\" or \"Host\". One entry per person, copied as written in the source; never invent a name. The rule about contact details and photos of a performer stays as it is.",
+  "",
+  "",
+].join('\n');
+
 // The production system instruction. The template's own interpolations (allowed types, grouping reasons, slide roles, days of
 // the week) derive from the same enums here; the publish date, the roundup cap and the rendered category glossary come from
 // the context (the builder renders the glossary once, AD-44 Rule 4: it appears in the text before the publish date).
@@ -218,7 +272,7 @@ The social media post was published on ${publishDate}. Use this publish date as 
 - When a schedule's date text (in the caption or image) does not state an explicit year, infer the year using this publish date as the anchor, assuming the event is happening at or after the publish date. Prefer the current or next real-world occurrence over defaulting to any other year, and never infer a year that would place the event further in the past than the publish date itself unless the source text explicitly states a past year.
 - If the schedule's source text explicitly states a year, you must respect and use that stated year and do not override it.
 
-Strictly adhere to the provided JSON schema. Do not hallucinate or fabricate information. If a field is absent, leave it null or undefined.`;
+${RC_FACTS_STAGE_AND_SPEAKERS_BLOCK}Strictly adhere to the provided JSON schema. Do not hallucinate or fabricate information. If a field is absent, leave it null or undefined.`;
 }
 
 export const PRODUCTION_EXTRACTION_VARIANT: ExtractionVariant = {
@@ -226,6 +280,8 @@ export const PRODUCTION_EXTRACTION_VARIANT: ExtractionVariant = {
   buildSystemInstruction: buildProductionSystemInstruction,
   buildResponseSchema: buildGeminiExtractionResponseSchema,
   // The very object the three production callers validate with (asserted by test): production validation does not change.
-  validationSchema: extractedEventSchema
-  // No maxOutputTokens: the env value (GEMINI_MAX_OUTPUT_TOKENS) applies.
+  validationSchema: extractedEventSchema,
+  // Story 11.4: the request-level cap of the frozen main call (decision 9). It wins over GEMINI_MAX_OUTPUT_TOKENS, which is why the
+  // request-lock case with 4096 now yields 8192; the fingerprint ratchet pins this number.
+  maxOutputTokens: 8192
 };

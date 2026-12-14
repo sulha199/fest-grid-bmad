@@ -4,7 +4,8 @@ import { loadBackendEnv } from '../../env.js';
 import type { callGemini as defaultCallGemini } from '../ai-gateway/adapter.js';
 import { buildReextractionPreview } from './build-reextraction-preview.js';
 import { extractEventsWithGemini } from './extract-events-with-gemini.js';
-import { generateLocationKeywords } from './generate-location-keywords.js';
+import { decideIsFree } from '@festgrid/domain';
+import { runPostExtractionCall } from './post-extraction-call.js';
 
 // AD-40 / Story 10.6 -- the moderator re-extract PREVIEW, from a message to a `ReextractionPreviewResult`: the Gemini extraction, the
 // location keywords Apply will need (generated HERE so Apply, in the API Lambda's 28 s, never calls a model), and the dry-run of the
@@ -38,14 +39,20 @@ export async function generateReextractionPreview(input: GenerateReextractionPre
 
   // "Not an event" is a valid, informative preview (zero events), not a failure.
   const previewEvents = payload.isEvent === false || !Array.isArray(payload.events) ? [] : payload.events;
-  // Search keywords for the geocoder and the map link: the preview's raw events carry them to Apply. Best-effort, never throws. Always
-  // regenerated, never taken from the post's stored rows: a moderator who re-extracts because the keywords were wrong must get fresh ones.
-  await generateLocationKeywords(previewEvents, {
+  // The post-extraction call (Story 11.4): search keywords for the geocoder and the map link, the names, audience, mode and tiers. The preview's
+  // raw events carry them to Apply, which has no time for a model call and no caption. Best-effort, never throws. Always regenerated, never
+  // taken from the post's stored rows: a moderator who re-extracts because the keywords were wrong must get fresh ones.
+  await runPostExtractionCall(previewEvents, {
     callGemini: input.callGemini,
     subscriberUserIds: usedSubscriberUserIds,
     sourceText: message.content,
     postId: message.postId,
   });
+  // `is_free` is checked against the caption HERE, while it exists; Apply carries the checked value (gate item 1): a model `true` without a
+  // free cue becomes absent.
+  for (const event of previewEvents) {
+    if (decideIsFree(event.isFree, message.content) === null) delete event.isFree;
+  }
   return buildReextractionPreview({
     executor: db,
     payload: { events: previewEvents, groupingReason: payload.groupingReason, postTitle: payload.postTitle },

@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import {
   ACTIVITY_TYPES,
   captionHasFreeCue,
+  countNonEventModelStages,
   decideIsFree,
   guardScheduleStages,
   normalizeActivityType,
@@ -106,4 +107,9 @@ test('readPrizeFacts and readPromoFacts read arrays, jsonb strings and legacy st
     ],
   );
   assert.deepStrictEqual(readPromoFacts(undefined), []);
+});
+
+test('countNonEventModelStages counts valid non-event model stages only', () => {
+  assert.strictEqual(countNonEventModelStages([{ stage: 'registration' }, { stage: 'event' }, { stage: 'other' }, { stage: 'bogus' }, {}, { stage: 3 }]), 2);
+  assert.strictEqual(countNonEventModelStages([]), 0);
 });

@@ -280,6 +280,10 @@ variant's structure and refuses one whose model-facing schema declares a propert
 schema size against production's (`variant <id>: schema ... size not proven by a live call`): reported, never refused, because
 nothing offline can ask Gemini what it accepts. Score a variant's answers with `parseLikePipeline(text, variant.validationSchema)`.
 
+## The fingerprint ratchet (Story 11.4, AD-61, FR141)
+
+Production now sends four frozen calls: the main extraction (prompt and schema RC, `production-extraction-variant.ts`), the post-extraction call arms S and X and the per-event tier call (`post-extraction-prompts.ts`). Their system text, response schema, model ID and `maxOutputTokens` are pinned by `apps/backend/src/lib/ai-processor/extraction-fingerprint.ratchet.test.ts` against the fingerprints recorded once, with the gate reference, in `extraction-fingerprints.ts` (sha256, first 16 hex, system+schema; the main call hashes the compact `JSON.stringify` of the built request's schema for publish date 2026-12-10 and 10 events; the other calls hash the system text and `JSON.stringify(schema, null, 1)` with the placeholder event names `<event name 1>` and `<event name 2>`). The model ID is read where production reads it (`env.ts`, the `GEMINI_MODEL` default `gemini-3.5-flash-lite`); a value the deploy environment supplies is outside the repository and cannot be seen by the ratchet. **The prompt owner is the gate:** a failing ratchet means the replay gate must run and the new fingerprint be recorded in the same change; never edit a prompt or a schema to make a hash fit. The test carries negative controls (a one-character change to each text and schema, the model default and each output cap must fail it). The POC scripts that produced the texts are `merge-call-v4.ts` and `tier-call-event-v3.ts` under `_bmad-output/poc/registration-extraction/`; their gitignored dumps hold the exact files the fingerprints hash.
+
 ## Code map
 
 The logic is in `packages/domain/src/extraction-eval/` (pure: matcher, scorers, aggregation, baseline comparison, report) and

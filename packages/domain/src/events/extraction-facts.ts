@@ -171,3 +171,11 @@ export function readPromoFacts(stored: unknown): PromoFact[] {
   }
   return facts;
 }
+
+/**
+ * How many schedule rows carry a valid model stage other than `event` (Story 11.4, AC 19): what a switch-on would change. Counted while the
+ * stage switch is off, for one log line; invalid or missing values do not count (the title rule is not run while the switch is off).
+ */
+export function countNonEventModelStages(rows: ReadonlyArray<{ stage?: unknown }>): number {
+  return rows.filter((row) => isStage(row.stage) && row.stage !== 'event').length;
+}

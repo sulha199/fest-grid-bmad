@@ -112,11 +112,23 @@
                       "SUN"
                     ]
                   }
+                },
+                "stage": {
+                  "type": "STRING",
+                  "enum": [
+                    "event",
+                    "registration",
+                    "submission",
+                    "announcement",
+                    "preparation",
+                    "other"
+                  ]
                 }
               },
               "required": [
                 "isMainSchedule",
-                "eventStartDate"
+                "eventStartDate",
+                "stage"
               ]
             }
           },
@@ -166,6 +178,74 @@
           },
           "organizerHandle": {
             "type": "STRING"
+          },
+          "prizes": {
+            "type": "ARRAY",
+            "items": {
+              "type": "OBJECT",
+              "properties": {
+                "kind": {
+                  "type": "STRING",
+                  "enum": [
+                    "MONEY",
+                    "ITEM",
+                    "SCHOLARSHIP",
+                    "DOORPRIZE",
+                    "CERTIFICATE",
+                    "OTHER"
+                  ]
+                },
+                "value": {
+                  "type": "STRING"
+                },
+                "isTotal": {
+                  "type": "BOOLEAN"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            }
+          },
+          "promos": {
+            "type": "ARRAY",
+            "items": {
+              "type": "OBJECT",
+              "properties": {
+                "kind": {
+                  "type": "STRING",
+                  "enum": [
+                    "PERCENT_OFF",
+                    "AMOUNT_OFF",
+                    "BUY_GET",
+                    "FREE_ITEM",
+                    "BUNDLE",
+                    "CASHBACK",
+                    "OTHER"
+                  ]
+                },
+                "value": {
+                  "type": "STRING"
+                },
+                "conditions": {
+                  "type": "STRING"
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ]
+            }
+          },
+          "inclusions": {
+            "type": "ARRAY",
+            "items": {
+              "type": "STRING"
+            }
+          },
+          "isFree": {
+            "type": "BOOLEAN"
           }
         },
         "required": [
