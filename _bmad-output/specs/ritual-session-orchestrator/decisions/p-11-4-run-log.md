@@ -41,6 +41,19 @@ Last updated: 2026-12-14, while Story 11.4 dev is running.
 16. **Review questions (owner answered in dialogs):** finding 1 accept the deploy window of migration 0110; finding 2 phone and email check on model text deferred to backlog; finding 3 the owner confirms red tests on master. Then the 6-patch question was delegated by the owner to the supervising session.
 17. **Pipeline STOPs so far: 7** (`pnpm` setup; test judgements with 17, 7, 2 and 1 new failures; `ENAMETOOLONG`; the lease flake). Runner starts: 9. Owner dialogs shown: 8 (earlier 4, then: how to continue after the test STOP; flaky web test; flaky lease test; review findings 1 to 3; the 6 patches, delegated). Mailbox popups relayed: 6 (4 earlier, review findings, 6 patches).
 
+18. **End state of the pipeline (2026-12-14, evening).** Dev done after the test gate passed against the Windows baseline; review ran once and left 6 patches; the owner's delegate chose "apply 1, 2, 5, 6; hold 3 and 4"; the follow-up round fixed 1, 2, 5, 6 and left 3 (length caps on prizes, promos, inclusions) and 4 (tier amount sanity) open by design. Pipeline STOP 8: "the follow-up round left 2 review items unchecked; there is no second follow-up, the owner decides". Story status is in-progress (decision recorded in `p-11-4.md`). Pipeline STOPs in total: 8; runner starts: 10; mailbox popups relayed: 6; owner dialogs shown: 8; cross-session messages sent 7 ok and 2 failed, received 4.
+19. **Questions answered by the supervising session, not the owner:** create-story Q1 (location input), Q2 (stage guard), Q3 (re-extract); gate item 3 (stage switch); the 6-patch question (hold 3 and 4). The owner chose directly: create-story Q4 (stepped path), the gate approval, review findings 1 to 3, how to continue after each test STOP.
+20. **Usage (`usage-summary.ts`, 2026-12-14 evening):** children 6 sessions, 146.62M tokens, US$ 28.46 (create 5.68, dev 13.41, quick-dev test fix 0.85, review 4.54, follow-up 0.26; a Story 11.13 create line is also in the batch totals); deciders 5 calls, US$ 1.42; orchestrator about US$ 9.06 (estimate, 232 requests, average context 192,688 tokens); all-in about US$ 38.95; overhead / children 0.37 by cost. Lines changed: source 9,585 (code 7,858, tests 1,727) in 9 commits; 246 lines per US$ all-in. The orchestrator cost is high because the long session carried the test-environment work (obstacles 3 to 15), not because of the story.
+
+## What is left for the owner
+
+- Decide review patches 3 and 4 (code and examples were sent to the supervising session).
+- The live smoke: a go-ahead naming the exact request count (2 requests for a one-event post, 3 for a multi-event post, on the owner's Gemini key; nothing was run). Task 7.2 (audience and tiers into the reader) waits for the smoke review.
+- Gate item 9: confirm the deployed `GEMINI_MODEL`; the supervising session checked GitHub (no variable or secret), the code default is `gemini-3.5-flash-lite`.
+- Merge PR A (migration 0110) at low traffic, then PR B; the stage switch `STAGE_WRITES_ENABLED` ships off. The owner may still correct gate item 3.
+- Documents that need a change but were not edited here are listed in the story's Dev Agent Record.
+- Cleanup on this machine: `C:\wt\review\.env`, the temporary Postgres cluster on port 55433 (databases festgrid, festgrid_master, festgrid_b2, festgrid_b3) and the winget `jq`.
+
 ## Still to record at the end
 
 Dev, check and review rounds, further popups and confirmations, resumes and stop-hook interruptions, the `usage-summary.ts` output, the live-smoke request count and go-ahead.

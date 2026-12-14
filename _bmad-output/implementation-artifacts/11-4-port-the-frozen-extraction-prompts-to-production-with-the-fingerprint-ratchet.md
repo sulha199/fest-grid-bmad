@@ -347,7 +347,7 @@ State: **approved by the owner on 2026-12-14** (decisions file `p-11-4.md`, "Gat
 
 ## Completion Status
 
-Status: review (implemented 2026-12-14; the smoke and Task 7.2 are open for the owner). Earlier: ready-for-dev. Ultimate context engine analysis completed: comprehensive developer guide created. Revised 2026-12-14: gate items 1, 2, 4 to 8 and 10 to 12 are decided by the owner, item 9 is verified by the supervising session, and item 3 (the stage switch) is decided by the supervising session under the owner's delegation. The Pre-Coding Approval Gate was **approved by the owner on 2026-12-14**. Code review 2026-12-14: see Review Findings; patches 3 and 4 are held for the owner, so the story stays in-progress. Task 7.2 waits for the smoke review; the smoke and any merge are the owner's.
+Status: in-progress (implemented 2026-12-14; review patches 3 and 4, the smoke and Task 7.2 are open for the owner). Earlier: ready-for-dev. Ultimate context engine analysis completed: comprehensive developer guide created. Revised 2026-12-14: gate items 1, 2, 4 to 8 and 10 to 12 are decided by the owner, item 9 is verified by the supervising session, and item 3 (the stage switch) is decided by the supervising session under the owner's delegation. The Pre-Coding Approval Gate was **approved by the owner on 2026-12-14**. Code review 2026-12-14: see Review Findings; patches 3 and 4 are held for the owner, so the story stays in-progress. Task 7.2 waits for the smoke review; the smoke and any merge are the owner's.
 
 ## Dev Agent Record
 
