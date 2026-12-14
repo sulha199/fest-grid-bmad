@@ -87,6 +87,20 @@ export type ScheduleStage = 'event' | 'registration' | 'submission' | 'announcem
  */
 export type ScheduleStageSource = 'default' | 'model' | 'rule_v2' | 'moderator';
 
+/** The six stage values of the frozen main prompt (RC) and of the `schedules.stage` CHECK (AD-58). */
+export const SCHEDULE_STAGES = ['event', 'registration', 'submission', 'announcement', 'preparation', 'other'] as const;
+
+/**
+ * Who a registration is open to (AD-60, Story 11.4): the closed list of the `events.registration_audience` CHECK. Matching input only,
+ * never exposed through GraphQL.
+ */
+export const REGISTRATION_AUDIENCES = ['PUBLIC', 'VENDOR', 'SPONSOR', 'MIXED'] as const;
+export type RegistrationAudienceValue = (typeof REGISTRATION_AUDIENCES)[number];
+
+/** How a person takes part (AD-60, Story 11.4): the closed list of the `events.participation_mode` CHECK. Never exposed through GraphQL. */
+export const PARTICIPATION_MODES = ['compete', 'move', 'enjoy', 'learn', 'spend', 'other'] as const;
+export type ParticipationModeValue = (typeof PARTICIPATION_MODES)[number];
+
 /**
  * How a person can register for an event (AD-55 Rule 1, table `registration_options`). Closed list, declared once: the Postgres enum
  * `registration_option_type` and the GraphQL enum `RegistrationOptionType` are built from / aligned with it (a test pins all of them).

@@ -4,8 +4,11 @@
  * them (a stored string becomes an `OTHER` fact). Pure and dependency-free.
  */
 
-export type PrizeKind = 'MONEY' | 'ITEM' | 'SCHOLARSHIP' | 'DOORPRIZE' | 'CERTIFICATE' | 'OTHER';
-export type PromoKind = 'PERCENT_OFF' | 'AMOUNT_OFF' | 'BUY_GET' | 'FREE_ITEM' | 'BUNDLE' | 'CASHBACK' | 'OTHER';
+/** The closed lists of the frozen main prompt's `prizes[].kind` and `promos[].kind` (Story 11.4), declared once. */
+export const PRIZE_KINDS = ['MONEY', 'ITEM', 'SCHOLARSHIP', 'DOORPRIZE', 'CERTIFICATE', 'OTHER'] as const;
+export const PROMO_KINDS = ['PERCENT_OFF', 'AMOUNT_OFF', 'BUY_GET', 'FREE_ITEM', 'BUNDLE', 'CASHBACK', 'OTHER'] as const;
+export type PrizeKind = (typeof PRIZE_KINDS)[number];
+export type PromoKind = (typeof PROMO_KINDS)[number];
 export type HighlightTierKind = 'VARIANT' | 'TIME_WINDOW' | 'OTHER';
 
 export interface PrizeFact {

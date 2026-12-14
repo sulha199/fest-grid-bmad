@@ -5,7 +5,8 @@ import { db } from '../../db/client.js';
 import { events, schedules } from '@festgrid/database';
 import { HIGHLIGHT_RULES_VERSION } from '@festgrid/domain';
 import { refreshEventDerivedFields } from './refresh-event-derived-fields.js';
-import { buildDisplayFlagInput, buildHighlightFacts, sortStoredSchedules, stringsToPrizeFacts, stringsToPromoFacts } from './event-derived-fields-input.js';
+import { readPrizeFacts, readPromoFacts } from '@festgrid/domain';
+import { buildDisplayFlagInput, buildHighlightFacts, sortStoredSchedules } from './event-derived-fields-input.js';
 
 // Made-up names and dates only. Far-future dates keep the fixtures out of any real list.
 const eventIds: string[] = [];
@@ -116,8 +117,8 @@ test('refreshEventDerivedFields: an event without schedules and an unknown id ar
   assert.deepStrictEqual(await refreshEventDerivedFields(db, '00000000-0000-4000-8000-000000000000'), { found: false, schedulesChanged: 0, highlightChanged: false });
 });
 
-test('refreshEventDerivedFields: a stored prize string composes as an OTHER fact', async () => {
-  const event = await makeEvent({ prizes: ['Rp 5 juta'], types: ['COMPETITION'] });
+test('refreshEventDerivedFields: a stored OTHER prize composes as an OTHER fact', async () => {
+  const event = await makeEvent({ prizes: [{ kind: 'OTHER', value: 'Rp 5 juta' }], types: ['COMPETITION'] });
   await addSchedule(event.id, { eventStartDate: '2090-09-01', stage: 'event' });
   await refreshEventDerivedFields(db, event.id);
   const [stored] = await db.select().from(events).where(eq(events.id, event.id));
@@ -125,12 +126,12 @@ test('refreshEventDerivedFields: a stored prize string composes as an OTHER fact
   assert.strictEqual(stored.highlight, null);
 });
 
-test('stored-row readers: NULL and empty arrays are none; programme items are the named counting rows; no jsonb is read', () => {
-  assert.deepStrictEqual(stringsToPrizeFacts(null), []);
-  assert.deepStrictEqual(stringsToPrizeFacts([]), []);
-  assert.deepStrictEqual(stringsToPrizeFacts(['A']), [{ kind: 'OTHER', value: 'A' }]);
-  assert.deepStrictEqual(stringsToPromoFacts(null), []);
-  assert.deepStrictEqual(stringsToPromoFacts(['10%']), [{ kind: 'OTHER', value: '10%' }]);
+test('stored-row readers: NULL and empty arrays are none; programme items are the named counting rows; audience and tiers are not read yet', () => {
+  assert.deepStrictEqual(readPrizeFacts(null), []);
+  assert.deepStrictEqual(readPrizeFacts([]), []);
+  assert.deepStrictEqual(readPrizeFacts(['A']), [{ kind: 'OTHER', value: 'A' }]);
+  assert.deepStrictEqual(readPromoFacts(null), []);
+  assert.deepStrictEqual(readPromoFacts(['10%']), [{ kind: 'OTHER', value: '10%' }]);
 
   const event = { types: null, activityType: null, prizes: null, promos: null, inclusions: null, isFree: null };
   const row = (id: string, over: Partial<Parameters<typeof buildDisplayFlagInput>[1][number]> = {}) => ({
