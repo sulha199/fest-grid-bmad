@@ -121,7 +121,7 @@ location 67 %, ticket 83 %, performers 75 %, endDate n/a; 10 scored runs, 1 trun
 | `SYSTEM_GEMINI_API_KEY` | env | Fallback key when the line above is unset | Optional |
 | `EXTRACTION_EVAL_MIN_INTERVAL_MS` | env | Pause between live calls, default 5000 (the system key returns 429 when called quickly) | Optional |
 | `GEMINI_MODEL` | env | Model for the live run; default `gemini-3.5-flash-lite` (see below) | Optional |
-| `GEMINI_MAX_OUTPUT_TOKENS` | env | Read by the production request builder, default 8192; set it like production when comparing | Optional |
+| `GEMINI_MAX_OUTPUT_TOKENS` | env | Read by the production request builder as the fallback cap, default 8192. The main call's production variant carries its own `maxOutputTokens` of 8192 (Story 11.4) and that value wins, so this variable no longer changes the main call; it still caps any request whose variant names none | Optional |
 | `BLUR_FACES_BEFORE_AI` | env | The production switch for blurring faces before the model sees an image; the eval follows it (on unless `false`) | Optional |
 | `EXTRACTION_EVAL_S3_URI` | workflow secret | `s3://bucket/prefix` of the private labelled set | Live path in CI only |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | workflow secrets | Read access to that store | Live path in CI only |
