@@ -33,6 +33,10 @@ function dirtyPayload(): GeminiEventPayload {
     prizes: [{ kind: 'ITEM', value: `Sepeda${HIGH} gunung` }, { kind: 'MONEY', value: `${LOW}Rp 1 juta`, isTotal: true }, { kind: 'ITEM', value: HIGH }],
     promos: [{ kind: 'OTHER', value: `Diskon${LOW}`, conditions: `Kode${HIGH} A` }],
     inclusions: [`Medali${HIGH}`, 'Jersey 🏅', `${LOW}`],
+    links: [
+      { url: 'https://example.com/tiket', label: `Tiket${HIGH} Early` },
+      { url: `https://example.com/x${LOW}y`, label: 'Bad url' },
+    ],
     coreEventName: `Fun${HIGH} Run`,
     locationKeywords: [`Sleman${HIGH}`, `${LOW}Gamping`],
     eventTiers: decideEventTiers(
@@ -78,6 +82,7 @@ test('extracted model text survives the real columns: Drizzle write, read back, 
         prizes: event.prizes,
         promos: event.promos,
         eventTiers: event.eventTiers,
+        links: event.links,
         inclusions: event.inclusions,
         coreEventName: event.coreEventName,
         locationKeywords: event.locationKeywords,
@@ -87,6 +92,8 @@ test('extracted model text survives the real columns: Drizzle write, read back, 
     // What the model's text became (the lone halves are gone, whole emoji stay, the 5,000-character label is cut at 80).
     assert.deepStrictEqual(event.prizes, [{ kind: 'ITEM', value: 'Sepeda gunung' }, { kind: 'MONEY', value: 'Rp 1 juta', isTotal: true }]);
     assert.deepStrictEqual(event.promos, [{ kind: 'OTHER', value: 'Diskon', conditions: 'Kode A' }]);
+    // The main call's links: the label is cleaned, a link whose URL holds a lone surrogate is dropped.
+    assert.deepStrictEqual(event.links, [{ url: 'https://example.com/tiket', label: 'Tiket Early' }]);
     assert.deepStrictEqual(event.inclusions, ['Medali', 'Jersey 🏅']);
     assert.strictEqual(event.coreEventName, 'Fun Run');
     assert.deepStrictEqual(event.locationKeywords, ['Sleman', 'Gamping']);
@@ -100,18 +107,20 @@ test('extracted model text survives the real columns: Drizzle write, read back, 
     assert.deepStrictEqual(row.prizes, event.prizes);
     assert.deepStrictEqual(row.promos, event.promos);
     assert.deepStrictEqual(row.eventTiers, event.eventTiers);
+    assert.deepStrictEqual(row.links, event.links);
     assert.deepStrictEqual(row.inclusions, event.inclusions);
     assert.strictEqual(row.coreEventName, 'Fun Run');
     assert.deepStrictEqual(row.locationKeywords, ['Sleman', 'Gamping']);
 
     // The raw cast that refuses a poisoned value now works, and the unwrapped text carries no `\ud8xx` escape.
     const raw = await db.execute(sql`
-      SELECT (prizes #>> '{}')::jsonb AS prizes, (promos #>> '{}')::jsonb AS promos, (event_tiers #>> '{}')::jsonb AS tiers,
+      SELECT (prizes #>> '{}')::jsonb AS prizes, (promos #>> '{}')::jsonb AS promos, (event_tiers #>> '{}')::jsonb AS tiers, (links #>> '{}')::jsonb AS links,
              prizes #>> '{}' AS prizes_text, event_tiers #>> '{}' AS tiers_text
       FROM events WHERE id = ${id}`);
     assert.deepStrictEqual(raw[0].prizes, event.prizes);
     assert.deepStrictEqual(raw[0].promos, event.promos);
     assert.deepStrictEqual(raw[0].tiers, event.eventTiers);
+    assert.deepStrictEqual(raw[0].links, event.links);
     assert.ok(!/\\ud[89a-f][0-9a-f]{2}/i.test(`${raw[0].prizes_text}${raw[0].tiers_text}`));
     // `text` and `text[]` keep no U+FFFD (what the database writes in place of a lone surrogate).
     assert.ok(!`${row.coreEventName}${row.inclusions}${row.locationKeywords}`.includes('�'));
