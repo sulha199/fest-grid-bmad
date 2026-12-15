@@ -1194,6 +1194,10 @@ describe("the follow-up round (root-consultant-spec.md, 11.1)", () => {
     assert.equal(fu.resume, false);
     assert.match(fu.prompt!, /^\/bmad-dev-story 1\.1\n/);
     assert.match(fu.prompt!, /2 unchecked/);
+    assert.match(fu.prompt!, /same cause/, "the follow-up fixes the class of each finding");
+    const dev = w.specs.find((x) => x.step === "dev")!;
+    assert.match(dev.prompt!, /^\/bmad-dev-story 1\.1\n/, "a fresh dev child gets the dev prompt with the reconcile line");
+    assert.match(dev.prompt!, /reconcile the story file/);
     assert.equal(r2.skill, "bmad-code-review");
     assert.equal(r2.label, "1.1/bmad-code-review-2");
     assert.match(r2.prompt!, /^\/bmad-code-review 1\.1\n/);
@@ -1375,6 +1379,8 @@ describe("the extra follow-up round the owner approves (--extra-followup)", () =
     assert.equal(f2.skill, "bmad-dev-story");
     assert.match(f2.prompt!, /extra follow-up round the owner approved/);
     assert.match(f2.prompt!, /Review Findings \(round 2\)/);
+    assert.match(f2.prompt!, /same cause/);
+    assert.match(f2.prompt!, /reconcile the story file/);
     assert.equal(r3.label, "1.1/bmad-code-review-3");
     assert.match(r3.prompt!, /review round 3/);
     assert.match(r3.prompt!, /Review Findings \(round 3\)/);

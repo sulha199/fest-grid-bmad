@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { countOpenReviewItems, followupPrompt, secondReviewPrompt } from "./story-followup.js";
+import { countOpenReviewItems, devPrompt, followupPrompt, secondReviewPrompt } from "./story-followup.js";
 
 describe("countOpenReviewItems", () => {
   it("counts unchecked patch and decision items and ignores checked, deferred and dismissed ones", () => {
@@ -39,6 +39,33 @@ describe("prompts", () => {
     assert.match(p, /no further round/);
     assert.match(p, /acceptance criterion, scope or architecture/);
     assert.match(p, /same pass/, "the fix updates the story text and docs it touches in the same round");
+  });
+  it("the follow-up fixes the class of each finding, adds a failing test per fix and reconciles the story file (rounds 1 and 2)", () => {
+    for (const round of [1, 2] as const) {
+      const p = followupPrompt(s, 3, round);
+      assert.match(p, /for EACH patch, before editing, search the whole story diff and the files it touches for the same pattern or cause, and fix every instance/, `round ${round}: class search`);
+      assert.match(p, /List the other places you fixed in the Dev Agent Record/, `round ${round}: other places recorded`);
+      assert.match(p, /test that FAILS without the fix/, `round ${round}: failing test`);
+      assert.match(p, /saying why none is possible/, `round ${round}: no-test escape`);
+      assert.match(p, /Before you finish, reconcile the story file with the code and with recorded owner decisions: Status line, Acceptance Criteria text/, `round ${round}: reconcile`);
+      assert.ok(p.includes("Tasks checkboxes, File List, Change Log, Dev Agent Record, Dev Notes, Completion Status"), `round ${round}: the reconcile list`);
+      assert.ok(p.includes("code comment your change made stale"), `round ${round}: stale comments`);
+      assert.match(p, /never change an AC's meaning/, `round ${round}: AC meaning is kept`);
+      // The existing guarantees stay.
+      assert.match(p, /tick each `\[x\]` when fixed/);
+      assert.match(p, /Do not touch `\[Review\]\[Defer\]` or dismissed items/);
+      assert.match(p, /the story status becomes `review`/);
+      assert.match(p, /There is no further round/);
+    }
+  });
+  it("the dev prompt keeps the skill's default first line and adds the reconcile line", () => {
+    const p = devPrompt(s);
+    assert.ok(p.startsWith("/bmad-dev-story 0.57\n"));
+    assert.match(p, /Before you set the status to `review`, reconcile the story file with the code and with recorded owner decisions/);
+    assert.ok(p.includes("Status line, Acceptance Criteria text"));
+    assert.ok(p.includes("Tasks checkboxes, File List, Change Log, Dev Agent Record, Dev Notes, Completion Status"));
+    assert.match(p, /never change an AC's meaning/);
+    assert.ok(!/Review Follow-ups/.test(p), "it is not a follow-up prompt");
   });
   it("the second review is fresh, reads the whole story diff from the commit before dev, and applies no patch", () => {
     const p = secondReviewPrompt(s, "abc123");
