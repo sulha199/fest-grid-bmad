@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup, configure, getConfig } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
 import { CorrectionDialog } from "./correction-dialog";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -121,12 +121,21 @@ describe("CorrectionDialog", () => {
   let queryClient: QueryClient;
   const handleClose = vi.fn();
 
+  // FIND-261212-qg5: on a loaded 2-core CI runner one `findByRole`/`getByRole` poll in the open dialog costs hundreds of
+  // milliseconds (about 15 ms unloaded; jsdom computes the accessible name and visibility of every element), so the default
+  // 1000 ms wait ran out before the trigger button was found, always in the first test that looks it up ("Unable to find
+  // role=button"). The dialog was rendered and the read had answered; only the waiting budget was too short. 4000 ms stays
+  // under the 5000 ms test timeout, so a real failure still reports the missing element instead of a bare test timeout.
+  const defaultAsyncUtilTimeout = getConfig().asyncUtilTimeout;
+
   beforeAll(() => {
+    configure({ asyncUtilTimeout: 4000 });
     server.listen({ onUnhandledRequest: "bypass" });
   });
 
   afterAll(() => {
     server.close();
+    configure({ asyncUtilTimeout: defaultAsyncUtilTimeout });
   });
 
   beforeEach(() => {
