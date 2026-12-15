@@ -25,6 +25,11 @@ const PROMPT_OPENING = /You are an expert event information extraction system/;
 const SCHEMA_DEFINITIONS = [/const geminiEventResponseSchema\b/, /function buildGeminiExtractionResponseSchema\b/];
 const HOLDS_PROMPT_OR_SCHEMA = [PROMPT_OPENING, ...SCHEMA_DEFINITIONS];
 
+// Story 11.4 (AD-60, AD-61): the three frozen post-extraction prompts (second call arms S and X, tier call) follow the same rule: they live in
+// post-extraction-prompts.ts and nowhere else, and that file is covered by the eval workflow paths.
+const POST_EXTRACTION_MODULE = join(BACKEND_ROOT, 'src', 'lib', 'ai-processor', 'post-extraction-prompts.ts');
+const POST_EXTRACTION_PROMPT_OPENINGS = [/You read ONE social media post/, /function buildPostCallSchema(?:S|X|Tier)\b/];
+
 function collectTsFiles(dir: string): string[] {
   const out: string[] = [];
   if (!existsSync(dir)) return out;
@@ -110,6 +115,24 @@ test('extraction prompt and schema live only in the production variant module (S
   await t.test('the builder reads the schema from the variant: its own `responseSchema: parts.responseSchema` line is not a definition', () => {
     assert.deepStrictEqual(filesHolding([{ path: '/x/builder.ts', source: 'responseSchema: parts.responseSchema,' }]), []);
     assert.ok(!HOLDS_PROMPT_OR_SCHEMA.some((re) => re.test('export { buildGeminiExtractionResponseSchema } from "./production-extraction-variant.js";')));
+  });
+});
+
+test('the frozen post-extraction prompts live only in post-extraction-prompts.ts and are covered by the eval workflow paths (Story 11.4)', async (t) => {
+  const holding = (files: Array<{ path: string; source: string }>) =>
+    files.filter((f) => POST_EXTRACTION_PROMPT_OPENINGS.some((re) => re.test(f.source))).map((f) => f.path);
+
+  await t.test('only post-extraction-prompts.ts holds them (and the scan finds it)', () => {
+    assert.deepStrictEqual(holding(scanned).map(repoRelative), [repoRelative(POST_EXTRACTION_MODULE)]);
+  });
+
+  await t.test('negative control: a synthetic offender is found', () => {
+    assert.deepStrictEqual(holding([{ path: '/x/a.ts', source: 'const s = `You read ONE social media post that announces ONE event`;' }]), ['/x/a.ts']);
+    assert.deepStrictEqual(holding([{ path: '/x/b.ts', source: 'export function buildPostCallSchemaTier() {}' }]), ['/x/b.ts']);
+  });
+
+  await t.test('the workflow paths cover it', () => {
+    assert.ok(isCoveredByPaths(repoRelative(POST_EXTRACTION_MODULE), workflowPaths(readFileSync(WORKFLOW, 'utf8'))));
   });
 });
 

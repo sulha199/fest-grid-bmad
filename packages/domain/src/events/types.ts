@@ -1,6 +1,13 @@
 import { EventType, EventCategory, LocationDetails, LocationResolution, EventLink } from '@festgrid/shared-types';
 import { type PostGroupingReason } from '../posts/types.js';
 import type { RegistrationOptionDraft } from './select-registration-options.js';
+import type { PrizeFact, PromoFact } from './highlight-facts.js';
+import type { EventTier } from './event-tiers.js';
+import type { ActivityType } from './extraction-facts.js';
+import type { ParticipationModeValue, RegistrationAudienceValue, ScheduleStage } from '@festgrid/shared-types';
+
+/** Story 11.4: where a written stage came from by an extraction (a person's stage is never written by the extraction). */
+export type ExtractionStageSource = 'model' | 'rule_v2';
 
 // Closed set for events.detail_level (Architecture Spine AD-30 Rule 1, Story 3.6r). A 'stub'
 // event is created from a roundup item with no readable date/location (3.6s); every event
@@ -10,6 +17,8 @@ export type EventDetailLevel = (typeof EVENT_DETAIL_LEVELS)[number];
 
 export interface GeminiSchedulePayload {
   isMainSchedule: boolean;
+  /** Story 11.4: the model's stage as returned (the frozen schema lists six values; the stage guard validates). Absent on older payloads. */
+  stage?: string;
   eventStartDate: string;
   eventEndDate?: string;
   eventStartTime?: string;
@@ -55,6 +64,19 @@ export interface GeminiEventPayload {
   // extraction time because a CURATOR_GUIDE post's caption is nulled after extraction
   // (Story 3.4o). Not read by anything in this story; carried for Story 3.6v's matching pass.
   organizerHandle?: string;
+  // Story 11.4: the typed facts of the frozen main prompt (RC) and the post-extraction call's results. All optional: a payload without
+  // them (an older queue message, a preview made before the deploy) stays valid.
+  prizes?: PrizeFact[];
+  promos?: PromoFact[];
+  inclusions?: string[];
+  isFree?: boolean;
+  /** Matching inputs only; never exposed through GraphQL (AD-60). Carried in the re-extract preview's raw events to Apply. */
+  coreEventName?: string | null;
+  activityType?: ActivityType | null;
+  registrationAudience?: RegistrationAudienceValue | null;
+  participationMode?: ParticipationModeValue | null;
+  /** Tiers decided by `decideEventTiers` (two or more); carried to Apply by the preview. */
+  eventTiers?: EventTier[];
 }
 
 export interface GeminiExtractionPayload {
@@ -128,6 +150,9 @@ export interface ScheduleTimezoneResolution {
 
 export interface ExtractedScheduleMessage {
   isMainSchedule: boolean;
+  /** Story 11.4: written only while the stage switch is on (AC 19); absent means "keep the default". */
+  stage?: ScheduleStage;
+  stageSource?: ExtractionStageSource;
   eventStartDate: string;
   eventEndDate?: string;
   eventStartTime?: string;
@@ -179,6 +204,17 @@ export interface ExtractedEventMessage {
   // before this story's deploy has no such field at all. processIngestionJob/
   // insertEventWithPrimaryPost already treat its absence as ordinal 0 (AC2).
   extractionOrdinal?: number;
+  // Story 11.4: facts and post-extraction results; absent keys mean "none" so a queue message enqueued before the deploy stays valid.
+  prizes?: PrizeFact[];
+  promos?: PromoFact[];
+  inclusions?: string[];
+  /** `true` only with a free cue in the caption (gate item 1); never `false`. */
+  isFree?: true;
+  coreEventName?: string;
+  activityType?: ActivityType;
+  registrationAudience?: RegistrationAudienceValue;
+  participationMode?: ParticipationModeValue;
+  eventTiers?: EventTier[];
 }
 
 // Story 3.7g — a plain, DB/ORM-decoupled shape describing the fields of a `posts` row that
@@ -221,11 +257,24 @@ export interface EventInsertValues {
   // the stub/full decision; omitted otherwise so the DB's own DEFAULT 'full' fires, mirroring
   // the existing `slug?:` omit-the-key pattern.
   detailLevel?: EventDetailLevel;
+  // Story 11.4: the columns the extraction now fills. `null` = the post did not say.
+  prizes?: PrizeFact[] | null;
+  promos?: PromoFact[] | null;
+  inclusions?: string[] | null;
+  isFree?: boolean | null;
+  coreEventName?: string | null;
+  activityType?: string | null;
+  registrationAudience?: RegistrationAudienceValue | null;
+  participationMode?: ParticipationModeValue | null;
+  eventTiers?: EventTier[] | null;
 }
 
 export interface ScheduleInsertValues {
   eventId?: string; // set after event insert
   isMainSchedule: boolean;
+  /** Story 11.4: present only when the extraction decided a stage (switch on); omitted so the column defaults (`event`, `default`) fire. */
+  stage?: ScheduleStage;
+  stageSource?: ExtractionStageSource;
   eventStartDate: string;
   eventEndDate?: string | null;
   eventStartTime?: string | null;

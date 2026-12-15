@@ -3,23 +3,24 @@ import {
   type DisplayFlagInput,
   type DisplayFlagRow,
   type HighlightFacts,
-  type PrizeFact,
-  type PromoFact,
+  readPrizeFacts,
+  readPromoFacts,
 } from '@festgrid/domain';
 import type { ScheduleStage } from '@festgrid/shared-types';
 
 /**
  * Story 11.13 (AD-58 Rule 2, AD-59): the stored-row readers of `refreshEventDerivedFields`. They turn the STORED event and schedule rows
- * into the pure functions' inputs, never the in-flight message, so every write path and the recompute step agree. No jsonb is read here
- * (Story 11.4 converts `prizes` and `promos` to jsonb and replaces `stringsToPrizeFacts` / `stringsToPromoFacts`; until then a stored
- * string is an `OTHER` fact, so it is never promoted to a kind nobody stated). `price_tiers` is never read (Story 11.4 wires tiers in).
+ * into the pure functions' inputs, never the in-flight message, so every write path and the recompute step agree. `prizes` and `promos` are
+ * typed jsonb since Story 11.4's migration 0110: `readPrizeFacts` / `readPromoFacts` accept an array or the double-encoded string (BUG-063),
+ * and a bare string stays an `OTHER` fact. `event_tiers` and `registration_audience` are not read yet (Story 11.4 Task 7.2 wires them in).
  */
 
 export interface StoredEventFacts {
   types: readonly string[] | null;
   activityType: string | null;
-  prizes: readonly string[] | null;
-  promos: readonly string[] | null;
+  /** jsonb written through Drizzle: an array, or a string holding the array. */
+  prizes: unknown;
+  promos: unknown;
   inclusions: readonly string[] | null;
   isFree: boolean | null;
 }
@@ -33,15 +34,6 @@ export interface StoredScheduleFacts {
   eventStartTime: string | null;
   performers: readonly string[] | null;
   ticketPrice: string | null;
-}
-
-/** NULL and an empty array are the same: none. */
-export function stringsToPrizeFacts(values: readonly string[] | null): PrizeFact[] {
-  return (values ?? []).map((value) => ({ kind: 'OTHER', value }));
-}
-
-export function stringsToPromoFacts(values: readonly string[] | null): PromoFact[] {
-  return (values ?? []).map((value) => ({ kind: 'OTHER', value }));
 }
 
 /** The rows in the one order every reader uses: start date, start time (nulls last), id. */
@@ -68,7 +60,7 @@ export function buildDisplayFlagInput(event: StoredEventFacts, scheduleRows: rea
 
 /**
  * The composer's facts from stored rows. Programme items are the named rows that count (flagged by `computeDisplayFlags`); performers
- * and ticket prices come from all rows. Tiers are empty until Story 11.4 wires them in.
+ * and ticket prices come from all rows. Tiers are empty until Story 11.4 Task 7.2 wires them in.
  */
 export function buildHighlightFacts(event: StoredEventFacts, scheduleRows: readonly StoredScheduleFacts[]): HighlightFacts {
   const sorted = sortStoredSchedules(scheduleRows);
@@ -76,8 +68,8 @@ export function buildHighlightFacts(event: StoredEventFacts, scheduleRows: reado
   const counting = new Set(flags.filter((f) => f.isDisplay).map((f) => f.id));
   return {
     types: event.types ?? [],
-    prizes: stringsToPrizeFacts(event.prizes),
-    promos: stringsToPromoFacts(event.promos),
+    prizes: readPrizeFacts(event.prizes),
+    promos: readPromoFacts(event.promos),
     inclusions: event.inclusions ?? [],
     isFree: event.isFree,
     performers: [...new Set(sorted.flatMap((s) => s.performers ?? []).map((name) => name.trim()).filter(Boolean))],

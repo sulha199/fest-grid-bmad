@@ -95,7 +95,7 @@ test('mergeEvents / undoEventMerge integration tests', async (t) => {
   const [scheduleB1] = await db.insert(schedules).values({ eventId: loser.id, eventStartDate: '2026-06-01' }).returning(); // matches scheduleA1's date
   const [scheduleB2] = await db
     .insert(schedules)
-    .values({ eventId: loser.id, eventStartDate: '2026-07-01', isMainSchedule: false, location: 'Loser Hall', locationKeywords: ['Loser Hall', 'Sleman'], locationResolution: 'kw2' })
+    .values({ eventId: loser.id, eventStartDate: '2026-07-01', isMainSchedule: false, location: 'Loser Hall', locationKeywords: ['Loser Hall', 'Sleman'], locationResolution: 'kw2', stage: 'registration', stageSource: 'moderator' })
     .returning(); // no match on winner
   await db.insert(eventPosts).values({ eventId: loser.id, postId: postB.id, extractionOrdinal: 0 });
   await db.insert(eventPosts).values({ eventId: loser.id, postId: postShared.id, extractionOrdinal: 1 }); // already linked to winner too
@@ -162,6 +162,8 @@ test('mergeEvents / undoEventMerge integration tests', async (t) => {
     assert.deepStrictEqual(copiedSchedule.locationKeywords, ['Loser Hall', 'Sleman']);
     // ... and how its coordinates were found.
     assert.strictEqual(copiedSchedule.locationResolution, 'kw2');
+    // ... and its stage with where it came from (Story 11.4, AC 8): a moderator-set stage stays a moderator stage on the winner.
+    assert.deepStrictEqual([copiedSchedule.stage, copiedSchedule.stageSource], ['registration', 'moderator']);
 
     // Reports
     assert.deepStrictEqual(result.merge.repointedReportIds, [report1.id]);

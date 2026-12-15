@@ -147,6 +147,10 @@ export async function mergeEvents(
       .values({
         eventId: winnerId,
         isMainSchedule: false,
+        // Story 11.4 (AC 8): the copy keeps the stage and where it came from (a moderator-set stage stays a moderator stage). Copying a
+        // stored stage is not a new stage decision, so the stage switch does not govern it.
+        stage: loserSchedule.stage,
+        stageSource: loserSchedule.stageSource,
         eventStartDate: loserSchedule.eventStartDate,
         eventEndDate: loserSchedule.eventEndDate,
         eventStartTime: loserSchedule.eventStartTime,

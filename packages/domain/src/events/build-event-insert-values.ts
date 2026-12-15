@@ -37,6 +37,17 @@ export function buildEventInsertValues(
     links: message.links ?? null,
   };
 
+  // Story 11.4: the facts and post-extraction results, only when the message carries them (an absent key leaves the column NULL).
+  if (message.prizes) event.prizes = message.prizes;
+  if (message.promos) event.promos = message.promos;
+  if (message.inclusions) event.inclusions = message.inclusions;
+  if (message.isFree !== undefined) event.isFree = message.isFree;
+  if (message.coreEventName !== undefined) event.coreEventName = message.coreEventName;
+  if (message.activityType !== undefined) event.activityType = message.activityType;
+  if (message.registrationAudience !== undefined) event.registrationAudience = message.registrationAudience;
+  if (message.participationMode !== undefined) event.participationMode = message.participationMode;
+  if (message.eventTiers) event.eventTiers = message.eventTiers;
+
   // Story 3.6t — unconditional, unlike `slug`: insertEventWithPrimaryPost always recomputes and
   // overwrites extractionOrdinal at its own DB-write boundary before the real insert, so passing
   // `undefined` through here (a pre-deploy message, AC2) is harmless and needs no special-casing.
@@ -60,6 +71,8 @@ export function buildEventInsertValues(
     const eventStartTime = normalizeExtractedTime(s.eventStartTime);
     const eventEndTime = normalizeExtractedTime(s.eventEndTime);
     return {
+      // Story 11.4 (AC 6, 19): present only when the message carries a stage (the switch is on); absent keeps the column defaults.
+      ...(s.stage !== undefined ? { stage: s.stage, stageSource: s.stageSource } : {}),
       // Story 11.13 (AD-58 Rule 2): the model's `isMainSchedule` is ignored. `refreshEventDerivedFields` (backend) sets the one main row
       // and `is_display` after the insert, when the schedule ids exist.
       isMainSchedule: false,

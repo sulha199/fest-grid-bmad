@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { db } from '../db/client.js';
 import { users, events, schedules, corrections } from '@festgrid/database';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 // read the generated schema for the yoga server
 const schemaDir = path.resolve(process.cwd(), 'src/schema');
@@ -324,6 +324,105 @@ test('submitCorrection resolver integration', async (t) => {
 
     const [scheduleRow] = await db.select().from(schedules).where(eq(schedules.id, testScheduleId));
     assert.strictEqual(scheduleRow.eventStartDate, '2026-08-15');
+  });
+
+  // Story 11.4 (AC 8, 19; owner 2026-12-14, gate item 8): a NEW schedule row gets the title rule's stage with source `rule_v2` while the
+  // stage switch is on; with it off the column defaults (`event`, `default`) apply. An existing row keeps its stage and source.
+  for (const switchOn of [false, true]) {
+    await t.test(`submitCorrection - a new schedule row ${switchOn ? 'gets the title-rule stage (rule_v2) with the stage switch on' : 'keeps the column defaults with the stage switch off'}`, async () => {
+      if (!testUser || !testEventId || !testScheduleId) return;
+      mockUser = { userId: testUser.id, role: testUser.role };
+      const original = process.env.STAGE_WRITES_ENABLED;
+      if (switchOn) process.env.STAGE_WRITES_ENABLED = 'true';
+      else delete process.env.STAGE_WRITES_ENABLED;
+      await db.update(schedules).set({ stage: 'event', stageSource: 'moderator' }).where(eq(schedules.id, testScheduleId));
+      const title = `Pendaftaran Early Bird ${switchOn ? 'on' : 'off'}`;
+      try {
+        const response = await yoga.fetch('http://yoga/graphql', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query: `mutation SubmitCorrection($eventId: ID!, $proposedData: ProposedEventCorrectionInput!, $source: CorrectionSource!) {
+              submitCorrection(eventId: $eventId, proposedData: $proposedData, source: $source) { id status validationErrors { field message } }
+            }`,
+            variables: {
+              eventId: testEventId,
+              proposedData: {
+                eventName: 'Stage Correction Event',
+                types: ['FESTIVAL'],
+                categories: ['MUSIC'],
+                location: 'Chicago, IL',
+                schedules: [
+                  { id: testScheduleId, isMainSchedule: true, eventStartDate: '2026-08-15', eventEndDate: '2026-08-15', eventStartTime: '12:00:00', eventEndTime: '14:00:00', location: 'United Center, Chicago, IL' },
+                  { isMainSchedule: false, eventStartDate: '2026-07-01', title, location: 'United Center, Chicago, IL' }
+                ]
+              },
+              source: 'manual'
+            }
+          })
+        });
+        const result = await response.json();
+        assert.ok(!result.errors, JSON.stringify(result.errors));
+        assert.strictEqual(result.data.submitCorrection.status, 'applied', JSON.stringify(result.data.submitCorrection.validationErrors));
+        const [created] = await db.select().from(schedules).where(and(eq(schedules.eventId, testEventId), eq(schedules.title, title)));
+        assert.ok(created);
+        assert.deepStrictEqual([created.stage, created.stageSource], switchOn ? ['registration', 'rule_v2'] : ['event', 'default']);
+        const [existing] = await db.select().from(schedules).where(eq(schedules.id, testScheduleId));
+        assert.deepStrictEqual([existing.stage, existing.stageSource], ['event', 'moderator'], 'an existing row keeps its stage and source');
+        await db.delete(schedules).where(eq(schedules.id, created.id));
+      } finally {
+        await db.update(schedules).set({ stage: 'event', stageSource: 'default' }).where(eq(schedules.id, testScheduleId));
+        await db.delete(schedules).where(and(eq(schedules.eventId, testEventId), eq(schedules.title, title)));
+        if (original === undefined) delete process.env.STAGE_WRITES_ENABLED;
+        else process.env.STAGE_WRITES_ENABLED = original;
+      }
+    });
+  }
+
+  // Story 11.4 (AC 13, Task 6.3): the form still carries `isMainSchedule` (exactly one true passes the consistency check), and the submit
+  // ignores it: moving the `true` to the other row stores the same flags, because the refresh decides.
+  await t.test('submitCorrection - the input isMainSchedule is ignored: moving the true flag between rows stores the same flags (AC 13)', async () => {
+    if (!testUser || !testEventId || !testScheduleId) return;
+    mockUser = { userId: testUser.id, role: testUser.role };
+    const title = 'Main Flag Probe Row';
+    const submit = async (existingIsMain: boolean) => {
+      const response = await yoga.fetch('http://yoga/graphql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: `mutation SubmitCorrection($eventId: ID!, $proposedData: ProposedEventCorrectionInput!, $source: CorrectionSource!) {
+            submitCorrection(eventId: $eventId, proposedData: $proposedData, source: $source) { id status validationErrors { field message } }
+          }`,
+          variables: {
+            eventId: testEventId,
+            proposedData: {
+              eventName: 'Main Flag Correction Event',
+              types: ['FESTIVAL'],
+              categories: ['MUSIC'],
+              location: 'Chicago, IL',
+              schedules: [
+                { id: testScheduleId, isMainSchedule: existingIsMain, eventStartDate: '2026-08-15', location: 'United Center, Chicago, IL' },
+                { isMainSchedule: !existingIsMain, eventStartDate: '2026-07-01', title, location: 'United Center, Chicago, IL' },
+              ],
+            },
+            source: 'manual',
+          },
+        }),
+      });
+      const result = await response.json();
+      assert.ok(!result.errors, JSON.stringify(result.errors));
+      assert.strictEqual(result.data.submitCorrection.status, 'applied', JSON.stringify(result.data.submitCorrection.validationErrors));
+      const rows = await db.select().from(schedules).where(and(eq(schedules.eventId, testEventId), sql`${schedules.eventStartDate} IN ('2026-08-15', '2026-07-01')`));
+      return rows.sort((a, b) => a.eventStartDate.localeCompare(b.eventStartDate)).map((r) => [r.eventStartDate, r.isMainSchedule, r.isDisplay]);
+    };
+    try {
+      const first = await submit(true);
+      await db.delete(schedules).where(and(eq(schedules.eventId, testEventId), eq(schedules.title, title)));
+      const second = await submit(false);
+      assert.deepStrictEqual(second, first);
+    } finally {
+      await db.delete(schedules).where(and(eq(schedules.eventId, testEventId), eq(schedules.title, title)));
+    }
   });
 
   await t.test("submitCorrection - children's-data keyword match: awaiting_verification, performers suppressed, other fields applied normally (Story 3.6k, AC2)", async () => {

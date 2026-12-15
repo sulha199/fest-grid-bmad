@@ -46,7 +46,7 @@ import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 
 // FCM registration tokens are about 160 characters; this cap only stops junk or huge strings becoming primary keys.
 const MAX_FCM_TOKEN_LENGTH = 4096;
-import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, DedupDecisionClueError, toRegistrationOptionDescriptor, readStoredEventLinks, toEventLinkPublicId, toSafeRegistrationLabel, getDestinationHost } from '@festgrid/domain/events';
+import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, classifyStage, DedupDecisionClueError, toRegistrationOptionDescriptor, readStoredEventLinks, toEventLinkPublicId, toSafeRegistrationLabel, getDestinationHost } from '@festgrid/domain/events';
 import { resolveOutboundLink } from '../lib/outbound-links/resolve-outbound-link.js';
 import { addOutboundLinkBlock, listOutboundLinkBlocks, setOutboundLinkBlockDeleted, type OutboundLinkBlockRow } from '../lib/outbound-links/outbound-link-blocks.js';
 import { deriveEventLinkHash, getLinkIdSecret } from '../lib/outbound-links/event-link-hash.js';
@@ -1782,6 +1782,11 @@ export const resolvers: Resolvers = {
                 ...fields,
                 isMainSchedule: false,
                 eventId,
+                // Story 11.4 (AC 8, 19; owner 2026-12-14, gate item 8): a NEW row gets the title rule's stage with source `rule_v2`, only
+                // while the stage switch is on; with it off the column defaults (`event`, `default`) apply. Existing rows keep their stage.
+                ...(loadBackendEnv().stageWritesEnabled
+                  ? { stage: classifyStage({ title: fields.title, startDate: fields.eventStartDate, endDate: fields.eventEndDate }), stageSource: 'rule_v2' as const }
+                  : {}),
               });
           }
         }

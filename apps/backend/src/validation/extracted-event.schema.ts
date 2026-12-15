@@ -2,11 +2,53 @@ import { JSONSchemaType } from 'ajv';
 import { EventType, EventCategory } from '@festgrid/shared-types';
 import { GeminiExtractionPayload, GeminiEventPayload, GeminiSchedulePayload, DayOfWeek } from '@festgrid/domain';
 import { POST_GROUPING_REASONS, POST_PLAN_SLIDE_ROLES } from '@festgrid/domain/posts';
+import {
+  ACTIVITY_TYPES,
+  EVENT_TIER_AUDIENCES,
+  EVENT_TIER_KINDS,
+  type EventTier,
+  type PrizeFact,
+  type PromoFact,
+} from '@festgrid/domain';
+import { PARTICIPATION_MODES, REGISTRATION_AUDIENCES } from '@festgrid/shared-types';
+
+// Story 11.4: the typed facts of the frozen main prompt (RC). The enums are NOT enforced here (the model-facing schema already holds them
+// and a stray value must not reject a whole payload): `readPrizeFacts` / `readPromoFacts` turn an unknown kind into `OTHER`.
+const prizeItemSchema: JSONSchemaType<PrizeFact> = {
+  type: 'object',
+  properties: { kind: { type: 'string' }, value: { type: 'string' }, isTotal: { type: 'boolean', nullable: true } },
+  required: ['kind', 'value'],
+  additionalProperties: false
+};
+const promoItemSchema: JSONSchemaType<PromoFact> = {
+  type: 'object',
+  properties: { kind: { type: 'string' }, value: { type: 'string' }, conditions: { type: 'string', nullable: true } },
+  required: ['kind', 'value'],
+  additionalProperties: false
+};
+// The tiers the post-extraction call decided; present in a preview's raw events so Apply writes what ingestion would.
+const eventTierSchema: JSONSchemaType<EventTier> = {
+  type: 'object',
+  properties: {
+    label: { type: 'string' },
+    kind: { type: 'string', enum: [...EVENT_TIER_KINDS] },
+    audience: { type: 'string', enum: [...EVENT_TIER_AUDIENCES] },
+    conditions: { type: 'string', nullable: true },
+    price: { type: 'number', nullable: true },
+    startDate: { type: 'string', nullable: true },
+    endDate: { type: 'string', nullable: true },
+    lowConfidence: { type: 'boolean' }
+  },
+  required: ['label', 'kind', 'audience', 'lowConfidence'],
+  additionalProperties: false
+};
 
 export const geminiScheduleSchema: JSONSchemaType<GeminiSchedulePayload> = {
   type: 'object',
   properties: {
     isMainSchedule: { type: 'boolean' },
+    // Story 11.4: the model's stage; any string is accepted here and the stage guard validates it (a stray value must not drop the payload).
+    stage: { type: 'string', nullable: true },
     eventStartDate: { type: 'string' },
     eventEndDate: { type: 'string', nullable: true },
     eventStartTime: { type: 'string', nullable: true },
@@ -83,7 +125,19 @@ export const geminiEventSchema: JSONSchemaType<GeminiEventPayload> = {
     minScheduleCount: { type: 'number', nullable: true },
     expectedScheduleNames: { type: 'array', items: { type: 'string' }, nullable: true },
     // Story 3.6s (AD-30 Rule 5) — the @handle tagged for this specific item.
-    organizerHandle: { type: 'string', nullable: true }
+    organizerHandle: { type: 'string', nullable: true },
+    // Story 11.4: typed facts of the frozen main prompt.
+    prizes: { type: 'array', items: prizeItemSchema, nullable: true },
+    promos: { type: 'array', items: promoItemSchema, nullable: true },
+    inclusions: { type: 'array', items: { type: 'string' }, nullable: true },
+    isFree: { type: 'boolean', nullable: true },
+    // Story 11.4: the post-extraction call's results, set by code after the main call (never by the main model); carried by the
+    // re-extract preview to Apply. Matching inputs only, never exposed through GraphQL (AD-60).
+    coreEventName: { type: 'string', nullable: true },
+    activityType: { type: 'string', enum: [...ACTIVITY_TYPES], nullable: true },
+    registrationAudience: { type: 'string', enum: [...REGISTRATION_AUDIENCES], nullable: true },
+    participationMode: { type: 'string', enum: [...PARTICIPATION_MODES], nullable: true },
+    eventTiers: { type: 'array', items: eventTierSchema, nullable: true }
   },
   required: ['eventName', 'types', 'categories', 'schedules', 'confidenceScore'],
   additionalProperties: false

@@ -1,3 +1,4 @@
+import type { ScheduleStage } from '@festgrid/shared-types';
 import { and, eq } from 'drizzle-orm';
 import { composeHighlight, computeDisplayFlags } from '@festgrid/domain';
 import { buildDisplayFlagInput, buildHighlightFacts } from '../events/event-derived-fields-input.js';
@@ -8,6 +9,7 @@ import { transformGeminiResponseToEventInfo } from '@festgrid/domain/events';
 import { matchesChildrensDataKeywordFilter, toRegistrationOptionPreview } from '@festgrid/domain/events';
 import { parsePlatformPostIdentity } from '@festgrid/domain/scraper';
 import { buildReextractImageReport, type ProcessingJobMessage, type ReextractImageOutcomes, type ReextractionPreviewResult } from '@festgrid/domain/posts';
+import { loadBackendEnv } from '../../env.js';
 import type { DbExecutor } from '../events/set-event-primary-post.js';
 import { evaluateIngestionMatch, type IngestionSourcePost } from '../ingestor/evaluate-ingestion-match.js';
 
@@ -36,27 +38,36 @@ export interface BuildReextractionPreviewInput {
   /** Story 10.6a -- what became of each image, and the slide cap the request used. Both are kept on the preview (no URL). */
   imageOutcomes?: ReextractImageOutcomes;
   imageCap?: number;
+  /** Story 11.4 (AC 16, 19): the stage switch, read as `buildExtractedEventMessage` reads it. Omitted = `env.stageWritesEnabled`. Tests pass it. */
+  stageWritesEnabled?: boolean;
 }
 
 /**
  * Story 11.13 (AD-58, AD-59): what `refreshEventDerivedFields` would store for these rows, computed by the same pure functions, with the
- * position in the list standing in for the id. Writes nothing. Every previewed row has stage `event` (the stage writer is Story 11.4),
- * which is also what the stored rows hold until then. The event facts `activityType`, `prizes`, `promos`, `inclusions` and `isFree` are
- * null here because the extraction writes none of those columns yet (the stored row holds NULL too, so the two agree today); the story
- * that starts writing them passes them in here in the same change. A row with no start date is not a date row: it takes no part in the
+ * position in the list standing in for the id. Writes nothing. A previewed row has the stage the extraction would write (Story 11.4: only
+ * while the stage switch is on; otherwise `event`, which is what the stored rows hold) and the event facts are the ones the extraction
+ * would write, so the preview and the stored result agree. A row with no start date is not a date row: it takes no part in the
  * flags or the facts and previews as not main and not flagged (an empty date would sort first and become the main row).
  */
 export function previewDerivedFields(
   types: string[] | null | undefined,
-  scheduleValues: Array<{ title?: string | null; eventStartDate?: string | null; eventEndDate?: string | null; eventStartTime?: string | null; performers?: string[] | null; ticketPrice?: string | null }>,
+  scheduleValues: Array<{ title?: string | null; eventStartDate?: string | null; eventEndDate?: string | null; eventStartTime?: string | null; performers?: string[] | null; ticketPrice?: string | null; stage?: ScheduleStage }>,
+  eventFacts: { activityType?: string | null; prizes?: unknown; promos?: unknown; inclusions?: string[] | null; isFree?: boolean | null } = {},
 ) {
-  const event = { types: types ?? null, activityType: null, prizes: null, promos: null, inclusions: null, isFree: null };
+  const event = {
+    types: types ?? null,
+    activityType: eventFacts.activityType ?? null,
+    prizes: eventFacts.prizes ?? null,
+    promos: eventFacts.promos ?? null,
+    inclusions: eventFacts.inclusions ?? null,
+    isFree: eventFacts.isFree ?? null,
+  };
   const rows = scheduleValues.flatMap((s, index) =>
     s.eventStartDate
       ? [
           {
             id: String(index).padStart(4, '0'),
-            stage: 'event' as const,
+            stage: s.stage ?? ('event' as const),
             title: s.title ?? null,
             eventStartDate: s.eventStartDate,
             eventEndDate: s.eventEndDate ?? null,
@@ -115,6 +126,9 @@ export async function loadSourcePost(executor: DbExecutor, postId: string): Prom
 export async function buildReextractionPreview(input: BuildReextractionPreviewInput): Promise<ReextractionPreviewResult> {
   const { executor, payload, message, rescraped } = input;
   const keptEvents = payload.events.slice(0, input.maxEvents);
+  // The same switch Apply reads (`buildExtractedEventMessage`): with it on, the preview shows the stages Apply would write, so the flags
+  // and the highlight the moderator approves are the ones that get stored (AC 16).
+  const stageWritesEnabled = input.stageWritesEnabled ?? loadBackendEnv().stageWritesEnabled;
 
   const sourcePost = input.postStored ? await loadSourcePost(executor, message.postId) : null;
   // A post that was deleted between the start and the run is reported as not stored.
@@ -136,6 +150,7 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
       sourceSocialMediaAccountId,
       resolvedScheduleLocations: new Map(),
       sourcePostText: message.content,
+      stageWritesEnabled,
     })
   );
   const ordered = assignExtractionOrdinals(eventMessages);
@@ -168,7 +183,7 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
       links: (evaluation.event.links ?? []).map((link) => ({ url: link.url, label: link.label ?? null })),
       // Story 12.1 (AD-40, write-free): what the extraction would store, as host only, never a URL or a number.
       registrationOptions: (eventMessage.registrationOptions ?? []).map(toRegistrationOptionPreview),
-      ...previewDerivedFields(evaluation.event.types, evaluation.scheduleValues),
+      ...previewDerivedFields(evaluation.event.types, evaluation.scheduleValues, evaluation.event),
       dedup: match
         ? { tier: match.tier, score: match.score, candidateSlug: match.candidate.slug, candidateName: match.candidate.eventName }
         : { tier: 'none', score: null, candidateSlug: null, candidateName: null },

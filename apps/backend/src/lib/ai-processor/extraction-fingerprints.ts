@@ -1,0 +1,38 @@
+/**
+ * Story 11.4 (AD-61, FR141, owner condition a) -- the fingerprints of the four frozen extraction calls, recorded ONCE here.
+ * A fingerprint is the first 16 hex characters of the sha256 of the system text and of the response schema. Gate: the main call RC passed
+ * the formal gate R7 (2026-12-10, findings 12.17); the post-extraction call v4 (arms S and X) and the per-event tier call v3 passed the blind
+ * gate and were frozen by the owner on 2026-12-12 (findings 12.24, final-prompt-package section 9). Checked offline on 2026-12-13.
+ *
+ * Serializations differ per call and `extraction-fingerprint.ratchet.test.ts` reproduces each: the main call hashes the system text and the
+ * COMPACT `JSON.stringify(responseSchema)` of the built request (publish date 2026-12-10, 10 events); the second and tier calls hash the
+ * system text and `JSON.stringify(schema, null, 1)` with the placeholder event names `<event name 1>` and `<event name 2>` in the enum.
+ *
+ * To change a prompt, a schema, the model or an output cap: run the replay gate and record the new fingerprint here in the same change.
+ * Never edit a text or a schema to make a hash fit (AD-61): stop and ask the owner.
+ */
+export const EXTRACTION_FINGERPRINT_GATE_REFERENCE =
+  'main RC: findings 12.17 (formal gate R7, 2026-12-10); second call v4 arms S and X, tier call v3: findings 12.24 (blind gate, frozen 2026-12-12)';
+
+/** The model the four calls run on, read where production reads it (`env.ts`, `GEMINI_MODEL` default). */
+export const EXTRACTION_FROZEN_MODEL = 'gemini-3.5-flash-lite';
+
+export const PLACEHOLDER_EVENT_NAMES = ['<event name 1>', '<event name 2>'] as const;
+
+export interface CallFingerprint {
+  system: string;
+  schema: string;
+}
+
+export const EXTRACTION_FINGERPRINTS = {
+  main: { system: '85f1129049f7bb5d', schema: '7df66da1030dea3f' },
+  secondS: { system: '3bd6da4070ff18cb', schema: '159dd9255bc2d937' },
+  secondX: { system: 'fcab594fe65d8479', schema: '198d082ed20a5fa7' },
+  tier: { system: 'b1c3e3ce67c8617f', schema: 'bfacd2f54dd6ec37' },
+} as const satisfies Record<string, CallFingerprint>;
+
+/** The main call's request-level cap. S, X and tier caps are `POST_CALL_OUTPUT_CAP` (post-extraction-prompts.ts), pinned by the ratchet. */
+export const EXTRACTION_MAIN_MAX_OUTPUT_TOKENS = 8192;
+
+/** The recorded request-level caps of the post-extraction calls (the ratchet compares `POST_CALL_OUTPUT_CAP` with this copy). */
+export const EXTRACTION_RECORDED_OUTPUT_CAPS = { cap: 8192, base: 2048, perItem: 200, extraS: 1500, extraX: 600, tier: 1500 } as const;
