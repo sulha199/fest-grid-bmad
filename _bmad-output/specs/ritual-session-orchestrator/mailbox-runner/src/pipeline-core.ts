@@ -21,7 +21,7 @@ import {
 import type { DecideRequest, Decision } from "./decider.js";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
 import { addLedgerEntry, ledgerEntry, ledgerPath, type FileChange } from "./slice-ledger.js";
-import { followupPrompt, secondReviewPrompt } from "./story-followup.js";
+import { devPrompt, followupPrompt, secondReviewPrompt } from "./story-followup.js";
 import { isReviewFile, parseSliceResult, reviewMayTouch, reviewPath, sliceFixPrompt, sliceReviewPrompt, type PromptStory } from "./slice-review.js";
 
 /** `followup` and `review2` are the follow-up round after a review that left patches (root-consultant-spec.md, 11.1); `followup2` and `review3` are the one extra round the owner approves with `--extra-followup`. */
@@ -627,7 +627,8 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
         }
         state.heads![story].beforeDev ??= (await deps.snapshot()).head;
         await save();
-        const b = await runChildStep(story, "dev", info, savedCurrent?.story === story && savedCurrent.step === "dev");
+        const devResumed = savedCurrent?.story === story && savedCurrent.step === "dev";
+        const b = await runChildStep(story, "dev", info, devResumed, devResumed ? undefined : devPrompt({ id: story, title: info.title, storyFile: info.storyFile }));
         await finishStep(story, "dev", info, b);
         step = "review";
       }
