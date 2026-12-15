@@ -156,6 +156,20 @@ test('boundExtractedFacts: an entry that is empty after the strip does not use o
   assert.deepStrictEqual(out.inclusions, ['a', 'b', 'c', 'd', 'e', 'f']);
 });
 
+test('boundExtractedFacts keeps the first 6 promos that are not empty, and a promo without conditions gets none', () => {
+  const out = boundExtractedFacts({
+    prizes: [],
+    promos: [
+      { kind: 'OTHER', value: HIGH },
+      ...Array.from({ length: 8 }, (_, i) => ({ kind: 'OTHER' as const, value: `Promo ${i}`, ...(i === 1 ? { conditions: 'syarat' } : {}) })),
+    ],
+    inclusions: [],
+  });
+  assert.deepStrictEqual(out.promos.map((p) => p.value), ['Promo 0', 'Promo 1', 'Promo 2', 'Promo 3', 'Promo 4', 'Promo 5']);
+  assert.deepStrictEqual(out.promos.map((p) => p.conditions), [undefined, 'syarat', undefined, undefined, undefined, undefined]);
+  assert.ok(!('conditions' in out.promos[0]));
+});
+
 test('boundExtractedFacts keeps a valid emoji pair whole, and cuts at the bounds without half an emoji', () => {
   const out = boundExtractedFacts({
     prizes: [{ kind: 'ITEM', value: 'Piala 🏆 juara' }, { kind: 'ITEM', value: `${'p'.repeat(79)}😀 tail` }],

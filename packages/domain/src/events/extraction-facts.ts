@@ -186,10 +186,10 @@ function storedText(value: string): string {
 }
 
 /**
- * Write path only: strips lone surrogates (the model's own, anywhere in a text), drops what is then empty, keeps the FIRST entries and cuts
- * each text with `cutText` (a `slice` that never leaves half an emoji), like the tier conditions. An entry that is empty after the strip is
- * dropped BEFORE the first 6 are taken, so it does not use a slot; the check runs again after the cut. A promo's `conditions` that are
- * empty after the strip are left out (no `conditions` key), like an absent value.
+ * Write path only: strips lone surrogates (the model's own, anywhere in a text), cuts each text with `cutText` (a `slice` that never leaves
+ * half an emoji), like the tier conditions, and keeps the FIRST 6 entries that are not empty after that. An entry that is empty after the
+ * strip is skipped and does not use a slot. A promo's `conditions` that are empty after the strip are left out (no `conditions` key), like
+ * an absent value.
  */
 export function boundExtractedFacts(facts: {
   prizes: readonly PrizeFact[];
@@ -200,19 +200,17 @@ export function boundExtractedFacts(facts: {
   const prizes: PrizeFact[] = [];
   for (const prize of facts.prizes) {
     if (prizes.length === max) break;
-    if (storedText(prize.value) === '') continue;
     const value = cutText(storedText(prize.value), EXTRACTED_PRIZE_VALUE_MAX_LENGTH);
     if (value !== '') prizes.push({ ...prize, value });
   }
   const promos: PromoFact[] = [];
   for (const promo of facts.promos) {
     if (promos.length === max) break;
-    if (storedText(promo.value) === '') continue;
     const value = cutText(storedText(promo.value), EXTRACTED_PROMO_VALUE_MAX_LENGTH);
     if (value === '') continue;
     const { conditions: rawConditions, ...rest } = promo;
     const out: PromoFact = { ...rest, value };
-    const conditions = rawConditions === undefined ? '' : cutText(storedText(rawConditions), EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH);
+    const conditions = cutText(storedText(rawConditions ?? ''), EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH);
     if (conditions !== '') out.conditions = conditions;
     promos.push(out);
   }
