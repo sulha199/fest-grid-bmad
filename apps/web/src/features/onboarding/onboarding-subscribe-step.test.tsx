@@ -194,6 +194,9 @@ describe('OnboardingSubscribeStep', () => {
       expect(mockSetStepCompleted).not.toHaveBeenCalledWith(true);
       expect(mockCapture).not.toHaveBeenCalledWith('wizard_subscribe_step_completed', expect.anything());
       expect(mockToastError).not.toHaveBeenCalled();
+      // FIND-261212-qg5: "shown" is captured by a passive effect of the notice's upgrade button, which can run after the
+      // notice is already in the DOM, so wait for the capture before asserting that it fired exactly once.
+      await waitFor(() => expect(mockCapturePostHogEvent).toHaveBeenCalled());
       expect(mockCapturePostHogEvent.mock.calls).toEqual([['subscription_cap_upgrade_cta_shown', { currentSubscriptionCount: 3, reservedCount: 2, cap: 5, surface: 'onboarding_wizard' }]]);
     });
 

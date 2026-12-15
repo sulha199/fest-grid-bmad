@@ -3660,12 +3660,12 @@ items:
      note: "Owner answer Q4 (2026-12-12): the description stays in the page body (Story 11.25); a short summary in the side card may come later, not now."}
 
   FIND-261212-qg5:
-    {type: finding, status: backlog, created: 2026-12-12,
+    {type: finding, status: done, created: 2026-12-12,
      impact: internal, effort: s,
      title: "Web unit tests fail at random on the CI runner: a different test each run, and a rerun of the failed job passes",
      ref: [backlog/FIND-261212-qg5-web-vitest-tests-fail-at-random-on-the-ci-runner.md],
      touches: [web:events, web:onboarding, cross:process],
-     note: "Seen on PR 317 (no code change): run 1 correction-dialog, run 2 onboarding-subscribe-step and favorites-content (5 s timeout); master passed 3 times. Cause not verified."}
+     note: "Loaded 2-core runner starved fixed test budgets (1 s findBy, 5 s test); reproduced locally under CPU contention. File budgets raised, one effect awaited. Watch next master runs."}
 
   FIND-261213-cai:
     {type: finding, status: backlog, created: 2026-12-13,
