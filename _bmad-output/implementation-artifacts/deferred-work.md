@@ -1158,3 +1158,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Model-written text (prizes, promos, inclusions, tier labels and conditions, `coreEventName`) is stored with no code check for a phone number or email; only the frozen prompt forbids them. A code guard could reuse `carriesPhoneNumber`. Owner deferred it on 2026-12-14. (`packages/domain/src/events/extraction-facts.ts`, `event-tiers.ts`)
 - `withTimeout` in `post-extraction-call.ts` only races a timer, so a timed-out Gemini request still runs and spends quota, and the tier call can start while arm X is still in flight; the keywords call it replaces behaved the same.
 - Two events of one post with the same name get the same tier options, and `buildPostCallSchemaTier` does not dedupe its enum (`buildPostCallSchemaX` does); rare, and the tier schema is frozen, so a change goes through the gate.
+
+## Deferred from: code review of story-11-4 round 2 (2026-12-14)
+
+- `mergeSchedules` pairs an incoming row with a stored row by start date only (`findScheduleByStartDate`); when two stored rows share a date (event day and an announcement) the incoming stage can land on the wrong one, and `mergeEvents` does not copy a loser's `moderator` stage onto a winner row of the same date. Nothing writes `moderator` yet, so it bites with its first writer. (`set-event-primary-post.ts`, `merge-events.ts`)
+- Tier union: the stored tier always wins a label collision, so a tier stored as `lowConfidence` (price only on the poster) never becomes confident when a later caption states the same label and amount. (`event-tiers.ts` `unionEventTiers`)
+- Two events with the same name each take every tier option carrying that name, and an option whose event name is not in the list counts as `GENERAL` for every event; same root as the round 1 duplicate-name deferral. (`event-tiers.ts` `decideEventTiers`)

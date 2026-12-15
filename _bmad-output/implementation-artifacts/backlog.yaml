@@ -3706,3 +3706,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:domain],
      note: "Section 'Deferred from: code review of story-11-4 (2026-12-14)'."}
+
+  FIND-261214-crn:
+    {type: finding, status: backlog, created: 2026-12-14,
+     impact: internal, effort: s,
+     title: "Story 11.4 review round 2 deferrals: stage rules when two stored rows share a start date, tier lowConfidence never upgrades, same-name events fan out tiers",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Section 'Deferred from: code review of story-11-4 round 2 (2026-12-14)'."}
