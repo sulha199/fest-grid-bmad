@@ -1,7 +1,7 @@
 import { PARTICIPATION_MODES, REGISTRATION_AUDIENCES, SCHEDULE_STAGES } from '@festgrid/shared-types';
 import type { ParticipationModeValue, RegistrationAudienceValue, ScheduleStage, ScheduleStageSource } from '@festgrid/shared-types';
 import { classifyEventStages } from './classify-stage.js';
-import { cutText } from './cut-text.js';
+import { cutText, stripLoneSurrogates } from './cut-text.js';
 import { PRIZE_KINDS, PROMO_KINDS, type PrizeFact, type PromoFact } from './highlight-facts.js';
 
 /**
@@ -43,7 +43,7 @@ export function normalizeActivityType(value: unknown): ActivityType | null {
 /** A trimmed, whitespace-collapsed name of at most 120 characters; blank or not a string is `null`. */
 export function normalizeCoreEventName(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const name = value.replace(/\s+/g, ' ').trim().slice(0, CORE_EVENT_NAME_MAX_LENGTH).trim();
+  const name = cutText(stripLoneSurrogates(value).replace(/\s+/g, ' ').trim(), CORE_EVENT_NAME_MAX_LENGTH).trim();
   return name === '' ? null : name;
 }
 
@@ -180,22 +180,47 @@ export const EXTRACTED_PRIZE_VALUE_MAX_LENGTH = 80;
 export const EXTRACTED_PROMO_VALUE_MAX_LENGTH = 80;
 export const EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH = 80;
 
-/** Write path only: keeps the FIRST entries and cuts each text with `cutText` (a `slice` that never leaves half an emoji), like the tier conditions. */
+/** A model text about to be stored: lone surrogates removed, then trimmed, so a text that was only a lone surrogate is empty. */
+function storedText(value: string): string {
+  return stripLoneSurrogates(value).trim();
+}
+
+/**
+ * Write path only: strips lone surrogates (the model's own, anywhere in a text), cuts each text with `cutText` (a `slice` that never leaves
+ * half an emoji), like the tier conditions, and keeps the FIRST 6 entries that are not empty after that. An entry that is empty after the
+ * strip is skipped and does not use a slot. A promo's `conditions` that are empty after the strip are left out (no `conditions` key), like
+ * an absent value.
+ */
 export function boundExtractedFacts(facts: {
   prizes: readonly PrizeFact[];
   promos: readonly PromoFact[];
   inclusions: readonly string[];
 }): { prizes: PrizeFact[]; promos: PromoFact[]; inclusions: string[] } {
   const max = EXTRACTED_FACT_LIST_MAX_ENTRIES;
-  return {
-    prizes: facts.prizes.slice(0, max).map((p) => ({ ...p, value: cutText(p.value, EXTRACTED_PRIZE_VALUE_MAX_LENGTH) })),
-    promos: facts.promos.slice(0, max).map((p) => {
-      const out: PromoFact = { ...p, value: cutText(p.value, EXTRACTED_PROMO_VALUE_MAX_LENGTH) };
-      if (p.conditions !== undefined) out.conditions = cutText(p.conditions, EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH);
-      return out;
-    }),
-    inclusions: facts.inclusions.slice(0, max).map((s) => cutText(s, EXTRACTED_INCLUSION_MAX_LENGTH)),
-  };
+  const prizes: PrizeFact[] = [];
+  for (const prize of facts.prizes) {
+    if (prizes.length === max) break;
+    const value = cutText(storedText(prize.value), EXTRACTED_PRIZE_VALUE_MAX_LENGTH);
+    if (value !== '') prizes.push({ ...prize, value });
+  }
+  const promos: PromoFact[] = [];
+  for (const promo of facts.promos) {
+    if (promos.length === max) break;
+    const value = cutText(storedText(promo.value), EXTRACTED_PROMO_VALUE_MAX_LENGTH);
+    if (value === '') continue;
+    const { conditions: rawConditions, ...rest } = promo;
+    const out: PromoFact = { ...rest, value };
+    const conditions = cutText(storedText(rawConditions ?? ''), EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH);
+    if (conditions !== '') out.conditions = conditions;
+    promos.push(out);
+  }
+  const inclusions: string[] = [];
+  for (const inclusion of facts.inclusions) {
+    if (inclusions.length === max) break;
+    const text = cutText(storedText(inclusion), EXTRACTED_INCLUSION_MAX_LENGTH);
+    if (text !== '') inclusions.push(text);
+  }
+  return { prizes, promos, inclusions };
 }
 
 /**

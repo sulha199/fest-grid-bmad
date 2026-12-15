@@ -175,3 +175,9 @@ test('isOnlineOnlyPlace is false without keywords, or when any keyword is not on
     assert.equal(isOnlineOnlyPlace('Gedung Y', keywords), false, JSON.stringify(keywords));
   }
 });
+
+test('normalizeLocationKeywords removes a lone surrogate anywhere in a keyword, and drops a keyword that was only one (Story 11.4 round 3, patch 2)', () => {
+  assert.deepEqual(normalizeLocationKeywords(['Pasar\ud83d Porosjayan', '\ude00Sleman', 'Gamping\ud83d', '\ud83d', ' \ude00 ']), ['Pasar Porosjayan', 'Sleman', 'Gamping']);
+  // A whole emoji pair stays; two spellings that differ only by a lone surrogate de-duplicate.
+  assert.deepEqual(normalizeLocationKeywords(['Kafe 😀', 'Sleman', 'Sle\ud83dman']), ['Kafe 😀', 'Sleman']);
+});

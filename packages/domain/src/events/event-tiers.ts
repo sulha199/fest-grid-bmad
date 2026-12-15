@@ -3,7 +3,7 @@
  * frozen; everything that decides what is kept lives here. Pure and dependency-free.
  */
 
-import { cutText } from './cut-text.js';
+import { cutText, stripLoneSurrogates } from './cut-text.js';
 
 export const EVENT_TIER_KINDS = ['VARIANT', 'TIME_WINDOW', 'OTHER'] as const;
 export type EventTierKind = (typeof EVENT_TIER_KINDS)[number];
@@ -40,12 +40,19 @@ export interface TierCallOption {
 /** An option whose price text is longer than this is rejected (a range or a sentence is not a price). Owner, 2026-12-12. */
 export const EVENT_TIER_PRICE_TEXT_MAX_LENGTH = 20;
 export const EVENT_TIER_CONDITIONS_MAX_LENGTH = 80;
+/** The tier label cap (write path only; supervising session under the owner's delegation, 2026-12-15, story 11.4 review round 3 patch 2). */
+export const EVENT_TIER_LABEL_MAX_LENGTH = 80;
 /** The event name the tier call uses for an option that applies to the whole post. */
 export const TIER_CALL_GENERAL_EVENT = 'GENERAL';
 
 const NON_RUPIAH_RE = /\$|€|£|¥|\b(usd|sgd|myr|eur|aud|gbp|jpy|rm)\b|\brm\s*\d/i;
 const FREE_PRICE_RE = /^\s*(?:gratis|free)\b|^\s*(?:rp\.?\s*|idr\s*)?0\s*$/i;
-const AMOUNT_RE = /(?:rp|idr)?\s*\.?\s*(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)(?:\s*(juta|jt|ribu|rb|k)(?![a-z]))?/gi;
+// Before the number: an optional currency word with the whitespace after it, then an optional dot with the whitespace after it. Only the
+// groups are read (`amountOfMatch`), never where the match starts, so whitespace in front of the number is not part of the pattern: the
+// old `(?:rp|idr)?\s*\.?\s*` let the engine split a whitespace run in many ways and retried it from every position inside the run
+// (a long run with no digit after it cost about the cube of its length, Story 11.4 review round 3 patch 1). Here a run is only read after
+// `rp`, `idr` or a dot, once per such start, so the scan is linear. The same captures as before (1,000,000 random strings, identical).
+const AMOUNT_RE = /(?:(?:rp|idr)\s*)?(?:\.\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)(?:\s*(juta|jt|ribu|rb|k)(?![a-z]))?/gi;
 const GROUPED_RE = /^\d{1,3}(?:[.,]\d{3})+$/;
 
 function amountOfMatch(match: RegExpExecArray): number {
@@ -90,6 +97,11 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+/** A model text that is about to be stored: lone surrogates removed, then trimmed (so a text that was only a lone surrogate is empty). */
+function storedText(value: unknown): string {
+  return typeof value === 'string' ? stripLoneSurrogates(value).trim() : '';
+}
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function dateOrUndefined(value: unknown): string | undefined {
@@ -98,7 +110,7 @@ function dateOrUndefined(value: unknown): string | undefined {
 }
 
 function toTier(option: TierCallOption, caption: string | null | undefined): EventTier | null {
-  const label = text(option.label);
+  const label = cutText(storedText(option.label), EVENT_TIER_LABEL_MAX_LENGTH);
   if (label === '') return null;
   const priceText = text(option.price);
   if (priceText.length > EVENT_TIER_PRICE_TEXT_MAX_LENGTH) return null;
@@ -109,7 +121,7 @@ function toTier(option: TierCallOption, caption: string | null | undefined): Eve
     audience: oneOf(EVENT_TIER_AUDIENCES, option.audience, 'OTHER'),
     lowConfidence: false,
   };
-  const conditions = cutText(text(option.conditions), EVENT_TIER_CONDITIONS_MAX_LENGTH);
+  const conditions = cutText(storedText(option.conditions), EVENT_TIER_CONDITIONS_MAX_LENGTH);
   if (conditions !== '') tier.conditions = conditions;
   if (amount !== null) {
     tier.price = amount;

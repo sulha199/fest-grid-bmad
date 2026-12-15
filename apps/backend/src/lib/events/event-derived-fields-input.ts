@@ -46,7 +46,7 @@ export function sortStoredSchedules<T extends StoredScheduleFacts>(rows: readonl
   );
 }
 
-/** The flag function's input from stored rows, in the same order as the facts (code review 2026-12-13: one ordering for both). `registrationAudience` is `undefined` until Story 11.4 adds the column. */
+/** The flag function's input from stored rows, in the same order as the facts (code review 2026-12-13: one ordering for both). `registrationAudience` is `undefined` until Story 11.4 Task 7.2 wires it (the column exists since migration 0110; the wiring waits for the smoke review of the audience values). */
 export function buildDisplayFlagInput(event: StoredEventFacts, scheduleRows: readonly StoredScheduleFacts[]): DisplayFlagInput {
   const rows: DisplayFlagRow[] = sortStoredSchedules(scheduleRows).map((s) => ({
     id: s.id,

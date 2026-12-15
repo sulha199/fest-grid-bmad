@@ -13,6 +13,7 @@ import {
   readEventNaming,
   readPrizeFacts,
   readPromoFacts,
+  boundExtractedFacts,
 } from './extraction-facts.js';
 
 test('closed-list normalizers return null for an unknown value', () => {
@@ -112,4 +113,86 @@ test('readPrizeFacts and readPromoFacts read arrays, jsonb strings and legacy st
 test('countNonEventModelStages counts valid non-event model stages only', () => {
   assert.strictEqual(countNonEventModelStages([{ stage: 'registration' }, { stage: 'event' }, { stage: 'other' }, { stage: 'bogus' }, {}, { stage: 3 }]), 2);
   assert.strictEqual(countNonEventModelStages([]), 0);
+});
+
+// V8's own check is the oracle for the tests (the project's TypeScript `lib` predates the method).
+const wellFormed = (text: string): boolean => (text as unknown as { isWellFormed(): boolean }).isWellFormed();
+// Story 11.4 review round 3, patch 2: the write-path bounds also strip lone surrogates (the model's, not only a cut's) and drop what is left empty.
+const HIGH = '\ud83d';
+const LOW = '\ude00';
+
+test('boundExtractedFacts strips a lone surrogate in the middle, at the start and at the end of every text it writes', () => {
+  const out = boundExtractedFacts({
+    prizes: [{ kind: 'ITEM', value: `Sepeda${HIGH} gunung` }, { kind: 'MONEY', value: `${LOW}Rp 1 juta`, isTotal: true }],
+    promos: [{ kind: 'PERCENT_OFF', value: `20%${HIGH}`, conditions: `Kode${LOW} A` }],
+    inclusions: [`Medali${HIGH}`, `${LOW}Jersey`, `Snack${HIGH}${LOW}`],
+  });
+  assert.deepStrictEqual(out.prizes, [{ kind: 'ITEM', value: 'Sepeda gunung' }, { kind: 'MONEY', value: 'Rp 1 juta', isTotal: true }]);
+  assert.deepStrictEqual(out.promos, [{ kind: 'PERCENT_OFF', value: '20%', conditions: 'Kode A' }]);
+  // The last inclusion is a whole pair (a high then a low): it stays.
+  assert.deepStrictEqual(out.inclusions, ['Medali', 'Jersey', `Snack${HIGH}${LOW}`]);
+  assert.ok(!/\\ud[89a-f][0-9a-f]{2}/i.test(JSON.stringify(out)), 'JSON.stringify writes no lone surrogate escape');
+});
+
+test('boundExtractedFacts drops a prize, a promo or an inclusion whose text is only a lone surrogate (stored empty is worse than absent)', () => {
+  const out = boundExtractedFacts({
+    prizes: [{ kind: 'ITEM', value: HIGH }, { kind: 'ITEM', value: ` ${LOW} ` }, { kind: 'ITEM', value: 'Piala' }],
+    promos: [{ kind: 'OTHER', value: `${LOW}${HIGH}` }, { kind: 'OTHER', value: 'Diskon', conditions: HIGH }],
+    inclusions: [HIGH, 'Medali', `${LOW}`],
+  });
+  assert.deepStrictEqual(out.prizes, [{ kind: 'ITEM', value: 'Piala' }]);
+  // A promo whose conditions are only a lone surrogate keeps its value and writes no `conditions` key at all.
+  assert.deepStrictEqual(out.promos, [{ kind: 'OTHER', value: 'Diskon' }]);
+  assert.deepStrictEqual(out.inclusions, ['Medali']);
+});
+
+test('boundExtractedFacts: an entry that is empty after the strip does not use one of the 6 slots', () => {
+  const out = boundExtractedFacts({
+    prizes: [...Array.from({ length: 3 }, () => ({ kind: 'ITEM' as const, value: HIGH })), ...Array.from({ length: 6 }, (_, i) => ({ kind: 'ITEM' as const, value: `P${i}` }))],
+    promos: [],
+    inclusions: [HIGH, HIGH, 'a', 'b', 'c', 'd', 'e', 'f', 'g'],
+  });
+  assert.deepStrictEqual(out.prizes.map((p) => p.value), ['P0', 'P1', 'P2', 'P3', 'P4', 'P5']);
+  assert.deepStrictEqual(out.inclusions, ['a', 'b', 'c', 'd', 'e', 'f']);
+});
+
+test('boundExtractedFacts keeps the first 6 promos that are not empty, and a promo without conditions gets none', () => {
+  const out = boundExtractedFacts({
+    prizes: [],
+    promos: [
+      { kind: 'OTHER', value: HIGH },
+      ...Array.from({ length: 8 }, (_, i) => ({ kind: 'OTHER' as const, value: `Promo ${i}`, ...(i === 1 ? { conditions: 'syarat' } : {}) })),
+    ],
+    inclusions: [],
+  });
+  assert.deepStrictEqual(out.promos.map((p) => p.value), ['Promo 0', 'Promo 1', 'Promo 2', 'Promo 3', 'Promo 4', 'Promo 5']);
+  assert.deepStrictEqual(out.promos.map((p) => p.conditions), [undefined, 'syarat', undefined, undefined, undefined, undefined]);
+  assert.ok(!('conditions' in out.promos[0]));
+});
+
+test('boundExtractedFacts keeps a valid emoji pair whole, and cuts at the bounds without half an emoji', () => {
+  const out = boundExtractedFacts({
+    prizes: [{ kind: 'ITEM', value: 'Piala 🏆 juara' }, { kind: 'ITEM', value: `${'p'.repeat(79)}😀 tail` }],
+    promos: [{ kind: 'OTHER', value: 'Diskon 🎉', conditions: `${'c'.repeat(79)}😀 tail` }],
+    inclusions: ['Medali 🏅', `${'i'.repeat(39)}😀 tail`],
+  });
+  assert.strictEqual(out.prizes[0].value, 'Piala 🏆 juara');
+  assert.strictEqual(out.prizes[1].value, 'p'.repeat(79));
+  assert.strictEqual(out.promos[0].value, 'Diskon 🎉');
+  assert.strictEqual(out.promos[0].conditions, 'c'.repeat(79));
+  assert.strictEqual(out.inclusions[0], 'Medali 🏅');
+  assert.strictEqual(out.inclusions[1], 'i'.repeat(39));
+  assert.ok(JSON.stringify(out).includes('🏆'));
+});
+
+test('boundExtractedFacts leaves the readers of stored rows alone: readPrizeFacts still returns a stored value as it is', () => {
+  // The write path strips; a reader of a stored row never rewrites what is stored.
+  assert.deepStrictEqual(readPrizeFacts([{ kind: 'ITEM', value: `a${HIGH}b` }]), [{ kind: 'ITEM', value: `a${HIGH}b` }]);
+  assert.deepStrictEqual(readPromoFacts([{ kind: 'OTHER', value: `a${LOW}b` }]), [{ kind: 'OTHER', value: `a${LOW}b` }]);
+});
+
+test('normalizeCoreEventName strips a lone surrogate before it trims and caps', () => {
+  assert.strictEqual(normalizeCoreEventName(`Fun${HIGH} Run`), 'Fun Run');
+  assert.strictEqual(normalizeCoreEventName(` ${HIGH} `), null);
+  assert.strictEqual(wellFormed(normalizeCoreEventName(`${'a'.repeat(118)}😀 b`) ?? ""), true);
 });

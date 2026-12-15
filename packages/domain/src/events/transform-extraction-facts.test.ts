@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import type { LocationDetails } from '@festgrid/shared-types';
 import { transformGeminiResponseToEventInfo } from './transform-gemini-response-to-event-info.js';
 import { buildEventInsertValues } from './build-event-insert-values.js';
+import { decideEventTiers } from './event-tiers.js';
 import type { GeminiEventPayload } from './types.js';
 import {
   EXTRACTED_FACT_LIST_MAX_ENTRIES,
@@ -200,5 +201,61 @@ describe('write-path bounds on prizes, promos and inclusions (review patch 3)', 
     assert.strictEqual(promo.value, long);
     assert.strictEqual(promo.conditions, long);
     assert.strictEqual(readPrizeFacts(Array.from({ length: 8 }, () => ({ kind: 'MONEY', value: 'a' }))).length, 8);
+  });
+});
+
+// V8's own check is the oracle for the tests (the project's TypeScript `lib` predates the method).
+const wellFormed = (text: string): boolean => (text as unknown as { isWellFormed(): boolean }).isWellFormed();
+// Story 11.4 review round 3, patch 2: a lone surrogate the model returns anywhere reaches no stored value. Checked on the whole message and on
+// the insert values (what the Drizzle write receives), by looking for a lone surrogate in every string, whatever the field.
+describe('lone surrogates from the model reach no stored value (round 3, patch 2)', () => {
+  const HIGH = '\ud83d';
+  const LOW = '\ude00';
+
+  function lonePaths(value: unknown, path = '$'): string[] {
+    if (typeof value === 'string') return wellFormed(value) ? [] : [path];
+    if (Array.isArray(value)) return value.flatMap((item, i) => lonePaths(item, `${path}[${i}]`));
+    if (value !== null && typeof value === 'object') return Object.entries(value).flatMap(([key, item]) => lonePaths(item, `${path}.${key}`));
+    return [];
+  }
+
+  const dirty = (): GeminiEventPayload =>
+    payload({
+      prizes: [{ kind: 'ITEM', value: `Sepeda${HIGH} gunung` }, { kind: 'ITEM', value: HIGH }] as unknown as GeminiEventPayload['prizes'],
+      promos: [{ kind: 'OTHER', value: `Diskon${LOW}`, conditions: `Kode${HIGH} A` }] as unknown as GeminiEventPayload['promos'],
+      inclusions: [`Medali${HIGH}`, `${LOW}`, 'Jersey 🏅'],
+      coreEventName: `Fun${HIGH} Run`,
+      locationKeywords: [`Sleman${HIGH}`, `${LOW}Gamping`],
+      // The production path: the post-extraction call builds the tiers with `decideEventTiers`; the transform's `readStoredEventTiers` is a reader.
+      eventTiers: decideEventTiers(
+        [
+          { event: 'GENERAL', label: `Early${HIGH}`, kind: 'TIME_WINDOW', audience: 'PUBLIC', conditions: `a${LOW}` },
+          { event: 'GENERAL', label: `${'x'.repeat(5000)}`, kind: 'OTHER', audience: 'PUBLIC' },
+        ],
+        'Event A',
+        ['Event A'],
+        ''
+      ),
+    });
+
+  it('the message carries cleaned facts, inclusions, core name and keywords', () => {
+    const message = transformGeminiResponseToEventInfo(dirty(), context);
+    assert.deepStrictEqual(message.prizes, [{ kind: 'ITEM', value: 'Sepeda gunung' }]);
+    assert.deepStrictEqual(message.promos, [{ kind: 'OTHER', value: 'Diskon', conditions: 'Kode A' }]);
+    assert.deepStrictEqual(message.inclusions, ['Medali', 'Jersey 🏅']);
+    assert.strictEqual(message.coreEventName, 'Fun Run');
+    assert.deepStrictEqual(message.locationKeywords, ['Sleman', 'Gamping']);
+    assert.deepStrictEqual(message.eventTiers?.map((t) => [t.label.length, t.conditions]), [[5, 'a'], [80, undefined]]);
+    assert.deepStrictEqual(lonePaths({ ...message, schedules: undefined }), []);
+  });
+
+  it('the insert values hold no lone surrogate in any string, and JSON.stringify of each jsonb value writes no \\ud8xx escape', () => {
+    const message = transformGeminiResponseToEventInfo(dirty(), context);
+    const built = buildEventInsertValues(message, null);
+    const values = built.event as unknown as Record<string, unknown>;
+    assert.deepStrictEqual(lonePaths(built), []);
+    for (const column of ['prizes', 'promos', 'eventTiers']) {
+      assert.ok(!/\\ud[89a-f][0-9a-f]{2}/i.test(JSON.stringify(values[column] ?? null)), column);
+    }
   });
 });

@@ -860,7 +860,7 @@ export const schedules = pgTable('schedules', {
   // DayOfWeek enum", not a strict Postgres enum type) rather than a DB-level enum constraint.
   applicableDaysOfWeek: text('applicable_days_of_week').array(),
   // Story 11.3 / AD-58 Rules 1 and 4. text + CHECK on the closed list (migration 0106), not a Postgres enum. Written by 11.4 (stage,
-  // stage_source) and 11.13 (is_display); until then every row keeps the defaults, which is today's behaviour.
+  // stage_source) only while `STAGE_WRITES_ENABLED` is on (it ships off, so a new row keeps the defaults) and by 11.13 (is_display).
   stage: text('stage').$type<ScheduleStage>().default('event').notNull(),
   stageSource: text('stage_source').$type<ScheduleStageSource>().default('default').notNull(),
   isDisplay: boolean('is_display').default(true).notNull(),
