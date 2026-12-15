@@ -1,3 +1,5 @@
+import { stripLoneSurrogates } from './cut-text.js';
+
 /** At most this many keywords are kept (most specific first), the rest are dropped. */
 export const MAX_LOCATION_KEYWORDS = 5;
 /** A keyword longer than this is not a place name (a sentence, a caption fragment) and is dropped. */
@@ -96,7 +98,7 @@ export function normalizeLocationKeywords(raw: unknown): string[] | undefined {
   for (const item of raw) {
     if (typeof item !== 'string') continue;
     // NFC so two spellings of one accented name de-duplicate; zero-width characters are invisible, so they never make an entry.
-    const keyword = item.normalize('NFC').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+    const keyword = stripLoneSurrogates(item).normalize('NFC').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
     if (keyword === '' || keyword.length > MAX_LOCATION_KEYWORD_LENGTH) continue;
     const key = keyword.toLowerCase();
     if (GENERIC_KEYWORDS.has(key) || SUMMARY_OF_PLACES.test(keyword)) continue;
