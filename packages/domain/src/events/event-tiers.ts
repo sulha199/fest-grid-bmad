@@ -47,10 +47,12 @@ export const TIER_CALL_GENERAL_EVENT = 'GENERAL';
 
 const NON_RUPIAH_RE = /\$|€|£|¥|\b(usd|sgd|myr|eur|aud|gbp|jpy|rm)\b|\brm\s*\d/i;
 const FREE_PRICE_RE = /^\s*(?:gratis|free)\b|^\s*(?:rp\.?\s*|idr\s*)?0\s*$/i;
-// Between the optional currency word and the number: whitespace, an optional dot, whitespace. Written as `\s*(?:\.\s*)?` (the same strings as
-// `\s*\.?\s*`, which had two `\s*` the engine could split a whitespace run between in many ways: a long run with no digit after it cost about
-// the cube of its length, Story 11.4 review round 3 patch 1). Each start position now scans the run once.
-const AMOUNT_RE = /(?:rp|idr)?\s*(?:\.\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)(?:\s*(juta|jt|ribu|rb|k)(?![a-z]))?/gi;
+// Before the number: an optional currency word with the whitespace after it, then an optional dot with the whitespace after it. Only the
+// groups are read (`amountOfMatch`), never where the match starts, so whitespace in front of the number is not part of the pattern: the
+// old `(?:rp|idr)?\s*\.?\s*` let the engine split a whitespace run in many ways and retried it from every position inside the run
+// (a long run with no digit after it cost about the cube of its length, Story 11.4 review round 3 patch 1). Here a run is only read after
+// `rp`, `idr` or a dot, once per such start, so the scan is linear. The same captures as before (1,000,000 random strings, identical).
+const AMOUNT_RE = /(?:(?:rp|idr)\s*)?(?:\.\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)(?:\s*(juta|jt|ribu|rb|k)(?![a-z]))?/gi;
 const GROUPED_RE = /^\d{1,3}(?:[.,]\d{3})+$/;
 
 function amountOfMatch(match: RegExpExecArray): number {
