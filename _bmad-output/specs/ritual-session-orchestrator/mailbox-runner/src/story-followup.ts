@@ -36,7 +36,19 @@ export interface FollowupStory {
   storyFile?: string;
 }
 
+/** Shared by the dev and the follow-up prompt: the story file is kept in line with the code, so the review has no drift to list. */
+const RECONCILE =
+  "reconcile the story file with the code and with recorded owner decisions: Status line, Acceptance Criteria text (never change an AC's meaning: where code and AC differ, record it as the story's own rules say), Tasks checkboxes, File List, Change Log, Dev Agent Record, Dev Notes, Completion Status, and every doc, walkthrough or code comment your change made stale.";
+
 const where = (s: FollowupStory) => (s.storyFile ? ` (_bmad-output/implementation-artifacts/${s.storyFile})` : "");
+
+/**
+ * First message of the `dev` child: the skill's default message plus one line that keeps the story file in line with the code
+ * before the status becomes `review` (round 1 of a review repeatedly listed Status, AC, File List and Dev Agent Record drift).
+ */
+export function devPrompt(s: FollowupStory): string {
+  return [`/bmad-dev-story ${s.id}`, "", `Before you set the status to \`review\`, ${RECONCILE}`].join("\n");
+}
 
 /**
  * First message of the follow-up child. `bmad-dev-story` looks for a "Review Follow-ups (AI)" subsection, which
@@ -51,8 +63,10 @@ export function followupPrompt(s: FollowupStory, patches: number, round: 1 | 2 =
     "",
     `This is ${which}${s.title ? ` (${s.title})` : ""}${where(s)}. There is no further round.`,
     `Review continuation: the ${patches} unchecked \`- [ ] [Review][Patch]\` lines under ${section} of the story file are your Review Follow-ups (AI). Do them before anything else, in order, and tick each \`[x]\` when fixed (a short note after it is welcome). You may tick them although they are outside the Tasks list.`,
-    "Fix only those items. Do not touch `[Review][Defer]` or dismissed items. Change no acceptance criterion, scope or architecture: if an item cannot be fixed without that, stop and ask, do not decide it.",
-    "Update the story text and the docs your fix touches in the same pass: Dev Notes, Completion Status, Dev Agent Record, File List, and every doc or walkthrough that describes the behaviour you changed. A fix round must not leave text that contradicts the code or an owner decision; the next review would list that again.",
+    "Apart from other instances of the same cause (next line), fix only those items. Do not touch `[Review][Defer]` or dismissed items. Change no acceptance criterion, scope or architecture: if an item cannot be fixed without that, stop and ask, do not decide it.",
+    "Fix the class, not the instance: for EACH patch, before editing, search the whole story diff and the files it touches for the same pattern or cause, and fix every instance. List the other places you fixed in the Dev Agent Record.",
+    "Each fixed patch gets a test that FAILS without the fix (add or extend one), or one line in the Dev Agent Record saying why none is possible.",
+    `Update the story text and the docs your fix touches in the same pass. Before you finish, ${RECONCILE} A fix round must not leave text that contradicts the code or an owner decision; the next review would list that again.`,
     "Follow the skill to its end: tests, lint and build pass, the File List and Dev Agent Record are updated, and the story status becomes `review`.",
   ].join("\n");
 }

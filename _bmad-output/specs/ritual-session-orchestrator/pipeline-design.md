@@ -193,6 +193,15 @@ answers, or escalates to the owner through the parent. The parent stays small an
 - One apply round per review. Items still open afterwards stop the pipeline. (For patch items this is superseded by `root-consultant-spec.md`, section 11: the review leaves patches as action items and a `followup` step fixes them, one round.)
 - Estimate (not measured): 1M to 2M tokens per call, at most two or three calls per story.
 
+**Follow-up prompt: fix the class, keep the story file consistent (added 2026-12-15).** On Story 11.4 three review rounds kept
+finding the remainder of earlier fixes: a text cut (round 1) left lone surrogates reaching the database (rounds 2 and 3); a
+one-file fix (round 1) left the same pattern in another file (round 2); patches without tests (round 1) were flagged for it
+(round 2); and "the story file contradicts the code or an owner decision" appeared as a patch in all three rounds. A review costs
+about US$5 whatever its patch count, so `followupPrompt` (rounds 1 and 2) now tells the child to search the story diff for the same
+cause before editing, to add a test that fails without each fix, and to reconcile the story file; `devPrompt` adds the reconcile
+line to `dev`. Review prompts, rounds and the one-automatic-round rule are unchanged. Not measured yet: rounds needed and patches
+per round per severity on the next three stories.
+
 Why not let the parent read code: every file it reads is re-read on all its later requests, which
 brings back the cost this design removes. Smaller risks: it becomes a second author instead of a
 check, and it may start fixing code outside the dev and review steps.
