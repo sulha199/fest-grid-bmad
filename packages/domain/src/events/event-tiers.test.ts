@@ -97,6 +97,14 @@ test('repeated labels collapse, empty labels and unknown fields are handled', ()
   assert.strictEqual(tiers[0].price, 10000);
   assert.deepStrictEqual(tiers[1], { label: 'Free pass', kind: 'OTHER', audience: 'OTHER', price: 0, lowConfidence: false });
   assert.strictEqual(tiers[2].conditions?.length, 80);
+  // A cut in the middle of an emoji drops the half (jsonb would refuse a lone surrogate).
+  const emojiTiers = decideEventTiers(
+    [opt({ label: 'A', conditions: `${'c'.repeat(79)}😀 tail` }), opt({ label: 'B' })],
+    'Event A',
+    NAMES,
+    ''
+  );
+  assert.strictEqual(emojiTiers[0].conditions, 'c'.repeat(79));
   assert.strictEqual(tiers[2].price, undefined);
   assert.strictEqual(tiers[2].lowConfidence, false);
 });

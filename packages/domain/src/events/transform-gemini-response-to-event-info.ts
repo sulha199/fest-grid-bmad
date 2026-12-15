@@ -56,6 +56,11 @@ export function transformGeminiResponseToEventInfo(
      * `env.stageWritesEnabled`.
      */
     stageWritesEnabled?: boolean;
+    /**
+     * Story 11.4 (AC 9): `true` only for the moderator re-extract Apply, which runs after the caption was blanked and carries the `isFree`
+     * value the preview already checked against the caption. Every other caller leaves it unset, so a missing caption is no free cue.
+     */
+    isFreeChecked?: boolean;
   }
 ): ExtractedEventMessage {
   // 1. Filter valid types and categories, fallback to OTHER if empty
@@ -150,9 +155,10 @@ export function transformGeminiResponseToEventInfo(
     promos: readPromoFacts(payload.promos),
     inclusions: (payload.inclusions ?? []).map((item) => (typeof item === 'string' ? item.trim() : '')).filter((item) => item !== ''),
   });
-  // `isFree` (gate item 1): with the caption in hand, `true` is kept only on a free cue; without it (the re-extract Apply) the value the
-  // preview already checked is carried. `false` and absent are never stored.
-  const isFree = payload.isFree === true && (context.sourcePostText === undefined || captionHasFreeCue(context.sourcePostText));
+  // `isFree` (gate item 1): `true` is kept only on a free cue in the caption. The one exception is the re-extract Apply, which has no
+  // caption and says so with `isFreeChecked: true` (the preview already checked the value). A missing caption on any other path is no
+  // cue (an image-only or cleared post). `false` and absent are never stored.
+  const isFree = payload.isFree === true && (context.isFreeChecked === true || captionHasFreeCue(context.sourcePostText));
   const coreEventName = normalizeCoreEventName(payload.coreEventName);
   const activityType = normalizeActivityType(payload.activityType);
   const registrationAudience = normalizeRegistrationAudience(payload.registrationAudience);

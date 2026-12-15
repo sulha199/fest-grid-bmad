@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   compareToRecorded,
+  expectedRequestCaps,
   fingerprintOf,
   observeExtractionCalls,
   readModelDefault,
@@ -18,7 +19,8 @@ import { EXTRACTION_FINGERPRINTS } from './extraction-fingerprints.js';
  * new fingerprint in extraction-fingerprints.ts in the same change; never edit a prompt or a schema to make a hash fit.
  */
 
-const REPO_ROOT = resolve(process.cwd(), '..', '..');
+// From this file (apps/backend/src/lib/ai-processor), not from the working directory: the test reads the same tree from any cwd.
+const REPO_ROOT = resolve(__dirname, '..', '..', '..', '..', '..');
 
 test('the four frozen calls match the recorded fingerprints, model and output caps', async () => {
   const observed = await observeExtractionCalls();
@@ -29,6 +31,14 @@ test('the four frozen calls match the recorded fingerprints, model and output ca
   assert.strictEqual(fingerprintOf(observed.secondXSystem, observed.secondXSchema), 'fcab594fe65d8479+198d082ed20a5fa7');
   assert.strictEqual(fingerprintOf(observed.tierSystem, observed.tierSchema), 'b1c3e3ce67c8617f+bfacd2f54dd6ec37');
   assert.strictEqual(observed.mainMaxOutputTokens, 8192);
+});
+
+test('the post-extraction requests carry the recorded caps: S, X and tier, below and at the 8192 ceiling', async () => {
+  const observed = await observeExtractionCalls();
+  // Written out, not computed: S = min(8192, 2048 + 200 n) + 1500, X = min(8192, 2048 + 200 n) + 600, tier = 1500.
+  assert.deepStrictEqual(observed.requestCaps, { 'S@3': 2648 + 1500, 'S@50': 8192 + 1500, 'X@3': 2648 + 600, 'X@50': 8192 + 600, tier: 1500 });
+  assert.deepStrictEqual(observed.requestCaps, expectedRequestCaps());
+  assert.deepStrictEqual(compareToRecorded(observed), []);
 });
 
 /** Flips one character of a string (the first character after the midpoint). */
@@ -63,6 +73,16 @@ test('negative control: a changed main maxOutputTokens, each post-call output ca
     const caps = { ...observed.outputCaps, [name]: observed.outputCaps[name] + 1 };
     assert.ok(compareToRecorded({ ...observed, outputCaps: caps }).some((l) => l.includes(`output cap "${name}"`)), name);
   }
+  // The caps the requests carry (arm X's included): any change to one of them, in either direction, fails.
+  for (const name of Object.keys(observed.requestCaps)) {
+    for (const delta of [1, -1]) {
+      const requestCaps = { ...observed.requestCaps, [name]: observed.requestCaps[name] + delta };
+      assert.ok(compareToRecorded({ ...observed, requestCaps }).some((l) => l.includes(`request cap "${name}"`)), `${name} ${delta}`);
+    }
+  }
+  // A call that built no request at all (a missing key) fails too.
+  const { 'X@3': _missing, ...withoutX } = observed.requestCaps;
+  assert.ok(compareToRecorded({ ...observed, requestCaps: withoutX }).some((l) => l.includes('request cap "X@3"')));
   assert.ok(compareToRecorded({ ...observed, modelDefault: 'gemini-9' }).some((l) => l.startsWith('model default')));
   assert.ok(compareToRecorded({ ...observed, modelDefault: null }).some((l) => l.startsWith('model default')));
   assert.ok(compareToRecorded({ ...observed, modelLiterals: ['gemini-9'] }).some((l) => l.includes('GEMINI_MODEL is set to gemini-9')));
@@ -83,7 +103,7 @@ test('no workflow and no source file assigns a literal GEMINI_MODEL, and the fou
   }
   // A per-call `model` would bypass the recorded default (`gemini-client.ts`: request.model ?? env.geminiModel).
   for (const file of ['post-extraction-prompts.ts', 'production-extraction-variant.ts']) {
-    const source = readFileSync(resolve(process.cwd(), 'src/lib/ai-processor', file), 'utf8');
+    const source = readFileSync(resolve(__dirname, file), 'utf8');
     assert.ok(!/^\s*model\s*:/m.test(source), `${file} sets a per-call model`);
   }
 });

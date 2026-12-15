@@ -3,6 +3,8 @@
  * frozen; everything that decides what is kept lives here. Pure and dependency-free.
  */
 
+import { cutText } from './cut-text.js';
+
 export const EVENT_TIER_KINDS = ['VARIANT', 'TIME_WINDOW', 'OTHER'] as const;
 export type EventTierKind = (typeof EVENT_TIER_KINDS)[number];
 
@@ -57,7 +59,8 @@ function amountOfMatch(match: RegExpExecArray): number {
 
 /**
  * The rupiah amount of a price as the post writes it (`Rp 200.000`, `IDR 35K`, `Gratis`): 0 for free, `null` when no number can be read or
- * the amount is in another currency. Reads the LEADING amount only (the model sometimes lets a price run on into neighbouring text).
+ * the amount is in another currency. Reads the FIRST number in the text, not necessarily a leading amount ("Batch 1 Rp 150.000" reads 1):
+ * recorded for the live-smoke count (review round 2, patch 4 held by the owner); the behaviour is unchanged until the owner decides.
  */
 export function parseTierAmount(price: string | null | undefined): number | null {
   const text = String(price ?? '').trim();
@@ -106,7 +109,7 @@ function toTier(option: TierCallOption, caption: string | null | undefined): Eve
     audience: oneOf(EVENT_TIER_AUDIENCES, option.audience, 'OTHER'),
     lowConfidence: false,
   };
-  const conditions = text(option.conditions).slice(0, EVENT_TIER_CONDITIONS_MAX_LENGTH);
+  const conditions = cutText(text(option.conditions), EVENT_TIER_CONDITIONS_MAX_LENGTH);
   if (conditions !== '') tier.conditions = conditions;
   if (amount !== null) {
     tier.price = amount;

@@ -1,6 +1,7 @@
 import { PARTICIPATION_MODES, REGISTRATION_AUDIENCES, SCHEDULE_STAGES } from '@festgrid/shared-types';
 import type { ParticipationModeValue, RegistrationAudienceValue, ScheduleStage, ScheduleStageSource } from '@festgrid/shared-types';
 import { classifyEventStages } from './classify-stage.js';
+import { cutText } from './cut-text.js';
 import { PRIZE_KINDS, PROMO_KINDS, type PrizeFact, type PromoFact } from './highlight-facts.js';
 
 /**
@@ -179,7 +180,7 @@ export const EXTRACTED_PRIZE_VALUE_MAX_LENGTH = 80;
 export const EXTRACTED_PROMO_VALUE_MAX_LENGTH = 80;
 export const EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH = 80;
 
-/** Write path only: keeps the FIRST entries and cuts each text with `slice`, like the tier conditions. */
+/** Write path only: keeps the FIRST entries and cuts each text with `cutText` (a `slice` that never leaves half an emoji), like the tier conditions. */
 export function boundExtractedFacts(facts: {
   prizes: readonly PrizeFact[];
   promos: readonly PromoFact[];
@@ -187,13 +188,13 @@ export function boundExtractedFacts(facts: {
 }): { prizes: PrizeFact[]; promos: PromoFact[]; inclusions: string[] } {
   const max = EXTRACTED_FACT_LIST_MAX_ENTRIES;
   return {
-    prizes: facts.prizes.slice(0, max).map((p) => ({ ...p, value: p.value.slice(0, EXTRACTED_PRIZE_VALUE_MAX_LENGTH) })),
+    prizes: facts.prizes.slice(0, max).map((p) => ({ ...p, value: cutText(p.value, EXTRACTED_PRIZE_VALUE_MAX_LENGTH) })),
     promos: facts.promos.slice(0, max).map((p) => {
-      const out: PromoFact = { ...p, value: p.value.slice(0, EXTRACTED_PROMO_VALUE_MAX_LENGTH) };
-      if (p.conditions !== undefined) out.conditions = p.conditions.slice(0, EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH);
+      const out: PromoFact = { ...p, value: cutText(p.value, EXTRACTED_PROMO_VALUE_MAX_LENGTH) };
+      if (p.conditions !== undefined) out.conditions = cutText(p.conditions, EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH);
       return out;
     }),
-    inclusions: facts.inclusions.slice(0, max).map((s) => s.slice(0, EXTRACTED_INCLUSION_MAX_LENGTH)),
+    inclusions: facts.inclusions.slice(0, max).map((s) => cutText(s, EXTRACTED_INCLUSION_MAX_LENGTH)),
   };
 }
 

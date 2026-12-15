@@ -27,6 +27,8 @@ export interface BuildExtractedEventMessageContext {
   geocodeSession?: GeocodeSession;
   /** Story 11.4 (AC 19): the stage switch. Omitted = `env.stageWritesEnabled` (unset or not "true" is off). Tests pass it explicitly. */
   stageWritesEnabled?: boolean;
+  /** Story 11.4 (AC 9): set only by the re-extract Apply (no caption): the preview already applied the free-cue check to `isFree`. */
+  isFreeChecked?: boolean;
 }
 
 /**
@@ -69,6 +71,7 @@ export async function buildExtractedEventMessage(
     childrensDataMatch: context.childrensDataMatch,
     registrationOptions: context.registrationOptions,
     stageWritesEnabled,
+    isFreeChecked: context.isFreeChecked,
   });
 
   // With the switch off the model's stages are dropped; the count is what a switch-on would have written (one log line per post).

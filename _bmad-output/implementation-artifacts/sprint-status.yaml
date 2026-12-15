@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-14T14:40:24Z
+last_updated: 2026-12-15T11:27:09Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2580,7 +2580,7 @@ development_status:
   11-2-build-the-replay-release-gate-with-a-fresh-caption-set-per-release: backlog
   11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns: done
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.4 absorbs 11.6 and 11.8.
-  11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet: in-progress
+  11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet: review
   11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package: done
   # 11.6 merged into 11.4 (2026-12-12).
   # 11.7 merged into 11.13 (2026-12-12).

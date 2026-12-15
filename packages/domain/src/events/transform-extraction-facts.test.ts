@@ -110,9 +110,14 @@ describe('facts and post-extraction results through the message (AC 9, 10, 11)',
     );
   });
 
-  it('is_free: true needs a free cue in the caption; without a caption (Apply) the preview-checked value is carried; false and absent are never stored', () => {
+  it('is_free: true needs a free cue in the caption; only the Apply (isFreeChecked) carries the preview-checked value without one; false and absent are never stored', () => {
     assert.strictEqual(transformGeminiResponseToEventInfo(rich, { ...context, sourcePostText: 'HTM Rp 50.000' }).isFree, undefined);
-    assert.strictEqual(transformGeminiResponseToEventInfo(rich, context).isFree, true);
+    // A missing caption (image-only or cleared post) is no free cue on every path except the Apply.
+    assert.strictEqual(transformGeminiResponseToEventInfo(rich, context).isFree, undefined);
+    assert.strictEqual(transformGeminiResponseToEventInfo(rich, { ...context, sourcePostText: '' }).isFree, undefined);
+    // The Apply: no caption, `isFreeChecked: true` carries the value the preview already checked.
+    assert.strictEqual(transformGeminiResponseToEventInfo(rich, { ...context, isFreeChecked: true }).isFree, true);
+    assert.strictEqual(transformGeminiResponseToEventInfo(payload({ isFree: false }), { ...context, isFreeChecked: true }).isFree, undefined);
     assert.strictEqual(transformGeminiResponseToEventInfo(payload({ isFree: false }), { ...context, sourcePostText: 'gratis' }).isFree, undefined);
     assert.strictEqual(transformGeminiResponseToEventInfo(payload(), { ...context, sourcePostText: 'gratis' }).isFree, undefined);
   });
@@ -166,6 +171,26 @@ describe('write-path bounds on prizes, promos and inclusions (review patch 3)', 
     assert.strictEqual(message.prizes?.length, EXTRACTED_FACT_LIST_MAX_ENTRIES);
     assert.strictEqual(message.prizes?.[0].value.length, EXTRACTED_PRIZE_VALUE_MAX_LENGTH);
     assert.strictEqual(message.prizes?.[5].value, 'Hadiah 5');
+  });
+
+  it('a cut in the middle of an emoji never leaves a lone surrogate (jsonb refuses it), for every capped text', () => {
+    const lone = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+    const emojiAt = (max: number) => `${'a'.repeat(max - 1)}😀 tail`; // the emoji starts at the last allowed unit
+    const message = run({
+      inclusions: [emojiAt(EXTRACTED_INCLUSION_MAX_LENGTH)],
+      prizes: [{ kind: 'MONEY', value: emojiAt(EXTRACTED_PRIZE_VALUE_MAX_LENGTH) }],
+      promos: [{ kind: 'PERCENT_OFF', value: emojiAt(EXTRACTED_PROMO_VALUE_MAX_LENGTH), conditions: emojiAt(EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH) }],
+    });
+    // Before: 'a'*39 + the high half of the emoji (40 units, lone surrogate). After: the half is dropped, 39 characters remain.
+    assert.strictEqual(message.inclusions?.[0], 'a'.repeat(EXTRACTED_INCLUSION_MAX_LENGTH - 1));
+    assert.strictEqual(message.prizes?.[0].value, 'a'.repeat(EXTRACTED_PRIZE_VALUE_MAX_LENGTH - 1));
+    assert.strictEqual(message.promos?.[0].value, 'a'.repeat(EXTRACTED_PROMO_VALUE_MAX_LENGTH - 1));
+    assert.strictEqual(message.promos?.[0].conditions, 'a'.repeat(EXTRACTED_PROMO_CONDITIONS_MAX_LENGTH - 1));
+    for (const text of [message.inclusions?.[0], message.prizes?.[0].value, message.promos?.[0].value, message.promos?.[0].conditions]) {
+      assert.ok(!lone.test(text ?? ''));
+    }
+    // An emoji that fits whole is kept.
+    assert.deepStrictEqual(run({ inclusions: ['Kaos 😀'] }).inclusions, ['Kaos 😀']);
   });
 
   it('a stored row with a longer value is read back unchanged (readers do not cap)', () => {

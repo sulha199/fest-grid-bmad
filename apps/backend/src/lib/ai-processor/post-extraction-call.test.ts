@@ -374,6 +374,24 @@ test('more distinct texts than the cap are not all sent', async () => {
   }
 });
 
+test('a location past the cap was never sent: the country consensus gives it no country (review round 1 patch 5, round 2)', async () => {
+  const q = quiet();
+  try {
+    const total = MAX_LOCATION_STRINGS_PER_CALL + 5;
+    const schedules = Array.from({ length: total }, (_, i) => ({ isMainSchedule: i === 0, eventStartDate: '2026-12-01', location: `Place ${i}` }));
+    const events = [event('Event A', { location: undefined, schedules })];
+    // Every sent string is coded `ID`: the consensus is clear, and it must not reach the five strings that were not sent.
+    const call = fakeCall((_k, record) => ({ locations: locationsOf(record).map((l) => ({ id: l.id, locationKeywords: [l.location], countryCode: 'ID' })), options: [], ...NAMING }), []);
+    await runPostExtractionCall(events, context(call));
+    const codes = events[0].schedules.map((s) => s.locationCountryCode);
+    assert.equal(codes.slice(0, MAX_LOCATION_STRINGS_PER_CALL).every((code) => code === 'ID'), true);
+    assert.deepEqual(codes.slice(MAX_LOCATION_STRINGS_PER_CALL), [undefined, undefined, undefined, undefined, undefined]);
+    assert.deepEqual(events[0].schedules.slice(MAX_LOCATION_STRINGS_PER_CALL).map((s) => s.locationKeywords), [undefined, undefined, undefined, undefined, undefined]);
+  } finally {
+    q.restore();
+  }
+});
+
 test('a text without a code takes the country most of the call strings share, but only with at least two coded strings', async () => {
   const q = quiet();
   try {

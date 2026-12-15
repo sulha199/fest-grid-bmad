@@ -14,7 +14,7 @@ import {
   favorites,
   users,
 } from '@festgrid/database';
-import type { EventInsertValues, ScheduleInsertValues } from '@festgrid/domain/events';
+import type { EventInsertValues, ProposedEventCorrection, ScheduleInsertValues } from '@festgrid/domain/events';
 import { insertEventWithPrimaryPost, setEventPrimaryPost, findEventsInconsistentWithEventPosts, enrichAndPromoteEvent } from './set-event-primary-post.js';
 
 test('set-event-primary-post integration tests', async (t) => {
@@ -803,6 +803,32 @@ test('enrichAndPromoteEvent integration tests', async (t) => {
     assert.deepStrictEqual([by('On').stage, by('On').stageSource], ['registration', 'model']);
   });
 
+  await t.test('AC 13: the model isMainSchedule is ignored on the mergeSchedules insert branch and on the patch: every true stores the same flags as every false', async () => {
+    const run = async (mainValue: boolean, key: string) => {
+      const { event: candidate } = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: key });
+      const [fresh] = await db.select().from(events).where(eq(events.id, candidate.id));
+      const post = await makePost(curatorAccount.id, `${key}-new`);
+      await enrichAndPromoteEvent(
+        db,
+        fresh,
+        newEventValues({ location: 'Original Location' }),
+        [
+          { isMainSchedule: mainValue, eventStartDate: '2026-05-01', location: 'Original Location' }, // matches the stored row: the patch branch
+          { isMainSchedule: mainValue, eventStartDate: '2026-06-01', location: 'Original Location', title: 'Second' }, // new rows: the insert branch
+          { isMainSchedule: mainValue, eventStartDate: '2026-07-01', location: 'Original Location', title: 'Third' },
+        ],
+        post.id,
+        0
+      );
+      const rows = await db.select().from(schedules).where(eq(schedules.eventId, candidate.id));
+      return rows.sort((a, b) => a.eventStartDate.localeCompare(b.eventStartDate)).map((r) => [r.eventStartDate, r.isMainSchedule, r.isDisplay]);
+    };
+    const allTrue = await run(true, 'main-true');
+    const allFalse = await run(false, 'main-false');
+    assert.deepStrictEqual(allTrue, allFalse);
+    assert.strictEqual(allTrue.filter((row) => row[1] === true).length, 1, 'exactly one main row, decided by the refresh');
+  });
+
   await t.test('facts and names on enrich: a new value replaces, a correction-named field is protected, additive only fills', async () => {
     const { event: candidate } = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'facts' });
     await db.update(events).set({ coreEventName: 'Old Core', registrationAudience: 'PUBLIC', prizes: [{ kind: 'OTHER', value: 'Old prize' }] }).where(eq(events.id, candidate.id));
@@ -857,6 +883,47 @@ test('enrichAndPromoteEvent integration tests', async (t) => {
     assert.strictEqual(afterAdditive.participationMode, 'move');
     assert.deepStrictEqual(afterAdditive.inclusions, ['Jersey']);
     assert.deepStrictEqual(afterAdditive.promos, [{ kind: 'PERCENT_OFF', value: '10%' }], 'additive fills an empty field');
+  });
+
+  // Review round 2: a correction can name only the fields of `ProposedEventCorrection`; this uses a real, reachable one (no cast). The fact
+  // fields (prizes, promos, inclusions, isFree) and the post-extraction fields are not in that type, so no correction can protect them today:
+  // the key-presence protection in `getProtectedFields` is ready for the first writer that names them.
+  await t.test('a correction naming description and organizerName protects them; the fact fields no correction can name still enrich', async () => {
+    const { event: candidate } = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'reachable' });
+    await db.update(events).set({ description: 'Corrected description', organizerName: 'Corrected organizer', inclusions: ['Old item'] }).where(eq(events.id, candidate.id));
+    const proposedData: ProposedEventCorrection = {
+      eventName: candidate.eventName,
+      types: [],
+      categories: [],
+      location: 'Original Location',
+      description: 'Corrected description',
+      organizerName: 'Corrected organizer',
+      schedules: [],
+    };
+    await db.insert(corrections).values({ eventId: candidate.id, submittedByUserId: testUser.id, status: 'applied', source: 'manual', proposedData });
+    const [fresh] = await db.select().from(events).where(eq(events.id, candidate.id));
+    const post = await makePost(curatorAccount.id, 'reachable-new');
+    await enrichAndPromoteEvent(
+      db,
+      fresh,
+      newEventValues({
+        location: 'Original Location',
+        description: 'Newer description',
+        organizerName: 'Newer organizer',
+        inclusions: ['New item'],
+        isFree: true,
+        prizes: [{ kind: 'MONEY', value: 'Rp 2 juta' }],
+      }),
+      [{ isMainSchedule: true, eventStartDate: '2026-05-01', location: 'Original Location' }],
+      post.id,
+      0
+    );
+    const [after] = await db.select().from(events).where(eq(events.id, candidate.id));
+    assert.strictEqual(after.description, 'Corrected description', 'a correction named description: protected');
+    assert.strictEqual(after.organizerName, 'Corrected organizer', 'a correction named organizerName: protected');
+    assert.deepStrictEqual(after.inclusions, ['New item']);
+    assert.strictEqual(after.isFree, true);
+    assert.deepStrictEqual(after.prizes, [{ kind: 'MONEY', value: 'Rp 2 juta' }]);
   });
 
   await t.test('tiers on enrich: union by case-insensitive label, the stored price wins, a one-tier reading removes nothing, a correction naming eventTiers protects them', async () => {

@@ -92,6 +92,8 @@ export async function applyPostReextraction(userId: string, jobId: string, now: 
         accountId: post.accountId,
         subscriberUserIds,
         childrensDataMatch: extracted.childrensDataMatch,
+        // Story 11.4 (AC 9): no caption here; the preview already applied the free-cue check to each event's `isFree`.
+        isFreeChecked: true,
         // Story 12.1: exactly the options the preview computed from the caption. A preview finished before this story has none, and `[]`
         // wins over the rule: Apply never recomputes them from a caption that is gone, and never labels one `IMAGE`.
         registrationOptions: extracted.registrationOptions?.[index] ?? [],

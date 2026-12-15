@@ -9,6 +9,7 @@ import { transformGeminiResponseToEventInfo } from '@festgrid/domain/events';
 import { matchesChildrensDataKeywordFilter, toRegistrationOptionPreview } from '@festgrid/domain/events';
 import { parsePlatformPostIdentity } from '@festgrid/domain/scraper';
 import { buildReextractImageReport, type ProcessingJobMessage, type ReextractImageOutcomes, type ReextractionPreviewResult } from '@festgrid/domain/posts';
+import { loadBackendEnv } from '../../env.js';
 import type { DbExecutor } from '../events/set-event-primary-post.js';
 import { evaluateIngestionMatch, type IngestionSourcePost } from '../ingestor/evaluate-ingestion-match.js';
 
@@ -37,6 +38,8 @@ export interface BuildReextractionPreviewInput {
   /** Story 10.6a -- what became of each image, and the slide cap the request used. Both are kept on the preview (no URL). */
   imageOutcomes?: ReextractImageOutcomes;
   imageCap?: number;
+  /** Story 11.4 (AC 16, 19): the stage switch, read as `buildExtractedEventMessage` reads it. Omitted = `env.stageWritesEnabled`. Tests pass it. */
+  stageWritesEnabled?: boolean;
 }
 
 /**
@@ -123,6 +126,9 @@ export async function loadSourcePost(executor: DbExecutor, postId: string): Prom
 export async function buildReextractionPreview(input: BuildReextractionPreviewInput): Promise<ReextractionPreviewResult> {
   const { executor, payload, message, rescraped } = input;
   const keptEvents = payload.events.slice(0, input.maxEvents);
+  // The same switch Apply reads (`buildExtractedEventMessage`): with it on, the preview shows the stages Apply would write, so the flags
+  // and the highlight the moderator approves are the ones that get stored (AC 16).
+  const stageWritesEnabled = input.stageWritesEnabled ?? loadBackendEnv().stageWritesEnabled;
 
   const sourcePost = input.postStored ? await loadSourcePost(executor, message.postId) : null;
   // A post that was deleted between the start and the run is reported as not stored.
@@ -144,6 +150,7 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
       sourceSocialMediaAccountId,
       resolvedScheduleLocations: new Map(),
       sourcePostText: message.content,
+      stageWritesEnabled,
     })
   );
   const ordered = assignExtractionOrdinals(eventMessages);
