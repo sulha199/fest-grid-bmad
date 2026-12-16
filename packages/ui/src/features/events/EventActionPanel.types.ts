@@ -35,10 +35,5 @@ export interface EventActionPanelProps {
 export interface EventActionPanelSkeletonProps {
   variant: Exclude<EventActionPanelVariant, 'row'>;
   label: string;
-  /**
-   * Only for the `aside` variant: the resolved shape of the real card, where it is known. Default `CALENDAR` (the common case: no trust
-   * line). `DIRECTIONS` adds the trust line; `ENDED` has the notice and no primary.
-   */
-  asideShape?: 'CALENDAR' | 'DIRECTIONS' | 'ENDED';
   className?: string;
 }

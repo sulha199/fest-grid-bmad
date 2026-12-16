@@ -1187,3 +1187,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `AppShell.tsx` slot: the dev `console.error` on a second claim fires on every legitimate Next and Previous overlap; the tab bar can flash for one frame on a cold load before the slot node commits; between `md` and `lg` the claimed slot holds an `lg:hidden` bar and the tab bar is hidden only below `md`.
 - Tests: the e2e owner-fix block runs only the Add-to-Calendar fixture, so the G2 Directions-inside-primary layout and the trust-line spacing at 320 px have no browser proof (`responsive-overflow.spec.ts`); `a11y.spec.ts` skips the live-event case when its card is not on the first page; `EventDetailWrapper.test.tsx` has a real 50 ms sleep for a negative assertion; Tailwind class assertions in jsdom lock implementation.
 - The 12.5b story text still says the filler is 3.5 rem and the slot has no styles of its own; 12.5 and RV6 changed both (documentation only).
+
+## Deferred from: code review of 12-5-show-the-event-action-bar-on-phones-and-the-side-card-on-desktop (2026-12-16)
+
+- Story 12.5, `EventDetailWrapper.tsx` (scroll-padding effect, lines 108-116): under React StrictMode in development the simulated cleanup runs while the page header is still in the DOM, so it does not restore, and the re-run saves its own `3.5rem` as the "original" padding; the padding stays set after leaving the route in dev. Dev only, untested; production is not affected.

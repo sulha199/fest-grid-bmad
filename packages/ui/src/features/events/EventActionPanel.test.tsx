@@ -249,18 +249,9 @@ describe('EventActionPanel', () => {
     expect(screen.getByRole('status').className).toContain('lg:w-[352px]');
   });
 
-  it('the aside skeleton height follows the card variant (review patch 6): calendar primary, directions primary, ended', () => {
-    const heightOf = (el: HTMLElement) => el.className.split(/\s+/).find((t) => t.startsWith('h-['));
-    const expected = { CALENDAR: 'h-[8.375rem]', DIRECTIONS: 'h-[10.125rem]', ENDED: 'h-[7.125rem]' } as const;
-    // Default (shape unknown while loading) is the common case, the calendar primary.
-    const dflt = render(<EventActionPanelSkeleton variant="aside" label="x" />);
-    expect(heightOf(screen.getByRole('status'))).toBe(expected.CALENDAR);
-    dflt.unmount();
-    for (const shape of ['CALENDAR', 'DIRECTIONS', 'ENDED'] as const) {
-      const r = render(<EventActionPanelSkeleton variant="aside" label="x" asideShape={shape} />);
-      expect(heightOf(screen.getByRole('status'))).toBe(expected[shape]);
-      r.unmount();
-    }
+  it('the aside skeleton has the common-case card height (calendar primary, 134 px)', () => {
+    render(<EventActionPanelSkeleton variant="aside" label="x" />);
+    expect(screen.getByRole('status').className).toContain('h-[8.375rem]');
   });
 
   it('source: uses the z-overlay-sticky token and no raw tier, no fixed/bottom/ms offsets', () => {

@@ -1079,7 +1079,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       aria-label={t("previous")}
       className={cn(isModal ? "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800" : pageNavButtonClass)}
     >
-      <ChevronLeft className="h-4 w-4" />
+      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
       <span className="sr-only">{t("previous")}</span>
     </CarouselPrevious>
   )
@@ -1091,9 +1091,9 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       className={cn(isModal ? "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800" : pageNavButtonClass)}
     >
       {nav.next.loading ? (
-        <span className="animate-spin inline-block h-4 w-4 border-2 border-current border-t-transparent rounded-full" />
+        <span className="animate-spin inline-block h-4 w-4 border-2 border-current border-t-transparent rounded-full" aria-hidden="true" />
       ) : (
-        <ChevronRight className="h-4 w-4" />
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
       )}
       <span className="sr-only">{t("next")}</span>
     </CarouselNext>

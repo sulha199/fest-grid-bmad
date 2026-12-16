@@ -4,8 +4,10 @@ import { Carousel, CarouselPrevious, CarouselNext } from '@/components/ui/carous
 import { EventPageHeader, PAGE_NAV_BUTTON_CLASS } from '../features/events/EventPageHeader';
 
 /**
- * The event page route's sticky header exactly as `EventDetailWrapper` composes it (real `EventPageHeader`, real carousel
- * Previous and Next with the page class and names), with and without list context. Shared by the axe and keyboard suites.
+ * The event page route's sticky header as `EventDetailWrapper` composes it: the real `EventPageHeader`, the real carousel Previous
+ * and Next with the page class and names, with and without list context. Shared by the axe and keyboard suites. It mirrors the
+ * wrapper's markup by hand (same `aria-hidden` icons, same names); it does not model the wrapper's `disabled` and loading wiring,
+ * which `EventDetailWrapper.test.tsx` covers.
  */
 export function PageHeaderHarness({ listContext, onBack = () => {} }: { listContext: boolean; onBack?: () => void }) {
   return (

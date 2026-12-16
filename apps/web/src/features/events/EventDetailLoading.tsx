@@ -22,7 +22,8 @@ export function EventDetailLoading({ claimBottomBar = false }: { claimBottomBar?
     <>
       {/* Same two columns as the loaded page at lg (the 352 px side card column), so the swap does not jump. */}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_352px] lg:gap-8 lg:items-start">
-        <div className="min-w-0">
+        {/* The same card as the loaded page (border, radius, margin), so the swap does not change what surrounds the header row. */}
+        <div className="bg-background border border-gray-100 dark:border-gray-800 rounded-xl my-6 shadow-sm min-w-0">
           {/* AC 17 and Story 12.5b AC 8: the fallback claims the slot (no tab bar), so it supplies the page's own way out, the same header
               row as the loaded page (not tracked by the scroll-padding effect: that belongs to the wrapper). */}
           <EventPageHeader backLabel={t("backToList") || "Back to Events"} onBack={() => router.push("/")} tracked={false} />

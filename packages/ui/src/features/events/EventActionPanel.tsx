@@ -20,14 +20,10 @@ const FOOTER_HEIGHT_CLASS = 'h-[calc(6.0625rem+env(safe-area-inset-bottom))]';
 const FOOTER_CLASS = `sticky bottom-0 z-overlay-sticky -mx-6 -mb-6 mt-6 px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-col justify-center ${FOOTER_HEIGHT_CLASS} bg-background border-t border-border`;
 const ASIDE_CLASS = 'hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky rounded-2xl border bg-card text-card-foreground p-4 space-y-3';
 
-// The card's skeleton heights, border-box: border 2 + p-4 32 + the rows (space-y-3 = 12 between them). The secondary row is 44 px.
-// CALENDAR: primary 44 + 12 + row 44 = 100 -> 134 px. DIRECTIONS: + 12 + the 16 px trust line -> 162 px.
-// ENDED: the 24 px notice + 12 + row 44 = 80 -> 114 px.
-export const ASIDE_SKELETON_HEIGHT_CLASS = {
-  CALENDAR: 'h-[8.375rem]',
-  DIRECTIONS: 'h-[10.125rem]',
-  ENDED: 'h-[7.125rem]',
-} as const;
+// The card's skeleton height, border-box: border 2 + p-4 32 + primary 44 + 12 + the 44 px secondary row = 134 px (the common case,
+// a calendar primary). The card is taller for a Directions primary (trust line, 162 px) and shorter for an ended event (114 px); the
+// shape is not known while the event loads, so the swap can shift by 28 px or 20 px there (accepted, review of 2026-12-16).
+const ASIDE_SKELETON_HEIGHT_CLASS = 'h-[8.375rem]';
 
 const PRIMARY_CLASS = 'min-h-11 w-full';
 
@@ -235,8 +231,8 @@ export function EventActionPanel({
 }
 
 /** Same height as the real variant (no layout shift), `role="status"`, no text. The bar's skeleton is `lg:hidden` too. */
-export function EventActionPanelSkeleton({ variant, label, asideShape = 'CALENDAR', className }: EventActionPanelSkeletonProps) {
+export function EventActionPanelSkeleton({ variant, label, className }: EventActionPanelSkeletonProps) {
   const sizeClass =
-    variant === 'bar' ? BAR_CLASS : variant === 'footer' ? `sticky bottom-0 z-overlay-sticky -mx-6 -mb-6 mt-6 ${FOOTER_HEIGHT_CLASS} bg-background border-t border-border` : `hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky ${ASIDE_SKELETON_HEIGHT_CLASS[asideShape]} rounded-2xl border bg-card`;
+    variant === 'bar' ? BAR_CLASS : variant === 'footer' ? `sticky bottom-0 z-overlay-sticky -mx-6 -mb-6 mt-6 ${FOOTER_HEIGHT_CLASS} bg-background border-t border-border` : `hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky ${ASIDE_SKELETON_HEIGHT_CLASS} rounded-2xl border bg-card`;
   return <div role="status" aria-busy="true" aria-label={label} className={cn('ph-no-capture', sizeClass, className)} />;
 }

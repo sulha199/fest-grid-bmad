@@ -254,6 +254,16 @@ describe('screen reader: event detail', () => {
       // The count is a description, so it is spoken once, not inside the name.
       expect(fav[0].match(/3/g)).toHaveLength(1);
     });
+    it.each(['aside', 'footer', 'row'] as const)('%s: the favorite is spoken once as "Favorite", pressed, with the count as its description (F7)', async (variant) => {
+      const actions = variant === 'row' ? actionsFor.ended : actionsFor.live;
+      const { container } = render(<EventActionPanel {...base} variant={variant} actions={actions} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);
+      const log = await spoken(container, 80);
+      const fav = [...new Set(log.filter((p) => p.startsWith('button, Favorite')))];
+      expect(fav).toHaveLength(1);
+      expect(fav[0]).toContain('pressed');
+      expect(fav[0].match(/3/g)).toHaveLength(1);
+      expect(log.join(' | ')).not.toContain('graphics-document');
+    });
     it('the labelled aside speaks the same names', async () => {
       const { container } = render(<EventActionPanel {...base} variant="aside" actions={actionsFor.live} favorite={{ isFavorited: false, onToggle: vi.fn() }} />);
       const log = await spoken(container, 80);
