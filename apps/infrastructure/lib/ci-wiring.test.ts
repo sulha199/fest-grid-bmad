@@ -118,9 +118,9 @@ test('CI wiring (CI speed-up): every package except the backend is tested in one
   assert.match(job, /pnpm --filter @festgrid\/database run migrate/);
   assert.match(job, /pnpm --filter @festgrid\/database run seed/);
   assert.ok(
-    job.indexOf("turbo run build --filter='@festgrid/database^...'") > 0 &&
-      job.indexOf("turbo run build --filter='@festgrid/database^...'") < job.indexOf('run seed'),
-    'the seed imports built workspace packages, so they must be built before it',
+    job.indexOf("turbo run build --filter='@festgrid/database^...' --filter='backend^...'") > 0 &&
+      job.indexOf("turbo run build --filter='@festgrid/database^...' --filter='backend^...'") < job.indexOf('run seed'),
+    'the seed and the infrastructure tests (esbuild bundles the backend) need built workspace packages, so they must be built before the seed',
   );
 });
 

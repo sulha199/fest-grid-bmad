@@ -159,9 +159,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The seed imports the built `dist` of the workspace packages the database package depends on.
-      - name: Build workspace packages the database depends on
-        run: pnpm exec turbo run build --filter='@festgrid/database^...'
+      # The seed imports the built `dist` of the database package's dependencies, and the infrastructure tests
+      # bundle the backend Lambdas with esbuild, which needs the built `dist` of everything the backend imports
+      # (a dependency turbo does not see from the infrastructure package). The old single job had built the lot.
+      - name: Build workspace packages the seed and the infrastructure tests need
+        run: pnpm exec turbo run build --filter='@festgrid/database^...' --filter='backend^...'
 
       - name: Run Database Migrations (test DB)
         run: pnpm --filter @festgrid/database run migrate
