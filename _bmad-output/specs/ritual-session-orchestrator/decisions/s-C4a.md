@@ -1,0 +1,42 @@
+# Decisions for slice C4a (Story 11.23)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else.
+
+## For every story in this batch
+
+- Never merge by hand; a merge to master deploys production. The owner merges every pull request. (owner, 2026-11-30, standing rule from slice C2)
+- No production database, no AWS, no writer credential, no real captions, no paid scrape, no Gemini run. (owner, 2026-12-16, slice prompt)
+- The repository is public: no real post URLs, captions, account or event names, post ids, keys, tokens or database URLs in any committed file or PR text. Fictional fixtures only. Phone numbers are personal data. Stage named files only. (owner, 2026-12-16, slice prompt)
+- Use the repo's own check tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm. Rebuild `packages/domain` and `packages/database` dist before backend tests. Two backend tests (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) fail on a clean Linux master: compare against a baseline taken on a clean `origin/master`; do not claim green without it. (owner, 2026-12-16, slice prompt)
+- Parallel work: slice C6a (branch `claude/p-12-5`, PR #313) may be in flight. Shared files that can conflict: `sprint-status.yaml`, `epics.md`, `prd.md`, `festgrid-architecture-spine.md`, `packages/domain/src/events/index.ts` (barrel: on a conflict keep BOTH sides' exports), `packages/domain/src/public-api.test.ts`, `docs/badges/domain-coverage.json` (regenerate with `pnpm coverage:badge` only if coverage moves, after merging master). Keep edits to those files minimal; merge `origin/master` before every push. PR #313 should merge before this slice's PR; say so in the PR body. (owner, 2026-12-16, slice prompt)
+- The diff touches the AI-processor path, so merging deploys production: say so in the PR body. (owner, 2026-12-16, slice prompt)
+- Story status in `sprint-status.yaml`: never set `done`; the owner decides. (owner, 2026-12-16, slice prompt)
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/epic-11-12-execution-slices.md`, row C4a and the manifest
+- `_bmad-output/planning-artifacts/epics.md`, "Story 11.23: Tier merge in shadow mode"
+- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, "Story 11.23 (new)"
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, "Tier Merge after Extraction" (FR137, Section 3.7, round 4), Section 4.23 (EventTier), FR142 (Data Backfills)
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, AD-62 (tier merge, contest words), AD-58 (stage, display flags), AD-60 (post-extraction call), AD-61 (frozen prompts, fingerprint ratchet)
+- `_bmad-output/implementation-artifacts/11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet.md`, "Dev Agent Record" and Dev Notes (what Story 11.4 built: `event-tiers.ts`, `participationMode`, `registrationAudience`, the `STAGE_WRITES_ENABLED` switch pattern)
+
+## Story 11.23 (Tier merge in shadow mode)
+
+- Decided in the proposal and the PRD, do not re-ask: shadow first; the switch ships OFF; existing events are never merged; no extra model request; FR142 (no tier merge on existing events). (sprint change proposal 2026-12-12, PRD Section 3.7 round 4)
+- One pure domain function in `packages/domain`, 100% unit tested with fictional fixtures including every PRD example; it applies PRD 3.7 round 4 exactly (same umbrella; closed-class token in every variant part including age and gender classes; same main dates; same place, geocoded place else normalised text; half rule on `participationMode` with a tie merging and a passing `compete` event joining; contest-word rule from AD-62, whole word, case-insensitive; `VENDOR`/`SPONSOR` counts as `spend`; `MIXED` never). (epics.md Story 11.23, AD-62)
+- Plug-in point: after the post-extraction call of Story 11.4 (`apps/backend/src/lib/ai-processor/post-extraction-call.ts`, `runPostExtractionCall`), on NEW extractions only. (owner, 2026-12-16, slice prompt)
+- New env switch with the same pattern as `STAGE_WRITES_ENABLED` (off by default, one log line, env read once); documented where `STAGE_WRITES_ENABLED` is documented (`docs/infrastructure/2-backend.md`). The NAME is an open question for the gate (below). (owner, 2026-12-16, slice prompt)
+- With the switch off: every decision is logged per post (merge or no merge, and the FIRST failing condition), data unchanged, no extra request. The log line carries counts and condition names only: no captions, no account or event names, no post ids in the committed log-format examples. It must be usable by Story 11.24. (owner, 2026-12-16, slice prompt)
+- The frozen prompts, their fingerprints and `maxOutputTokens` do not change; the fingerprint ratchet stays green (four frozen fingerprints unchanged). If the merge needs anything from the model that is not already returned: STOP and ask the owner. (owner, 2026-12-16, slice prompt)
+- Process tier is Full. Any database write, GraphQL schema change or auth change is raised at the gate. (epics.md Story 11.23; owner, 2026-12-16)
+- `docs/infrastructure/` is updated only if a service, queue, Lambda, scraper, database, host or library is added (CLAUDE.md section 4); the new switch is documented in `docs/infrastructure/2-backend.md`. (CLAUDE.md, owner slice prompt)
+- Out of scope: Story 11.24 (shadow run, switch decision, local), Stories 11.14 and 11.10 (slice C4), Stories 11.11 and 11.15 (backfill, local), turning any switch on. (execution-slices manifest)
+
+### Open questions for the Pre-Coding Approval Gate (NOT decided: a child must not apply these; the root session never answers them, only the owner does)
+
+1. Name of the switch. Recommendation: `TIER_MERGE_ENABLED` (same family as `STAGE_WRITES_ENABLED`; off when unset).
+2. Does the shadow log also record the would-be tiers? Recommendation: yes, counts only (tier count, number of priced tiers, number of `VENDOR`/`SPONSOR` tiers), never labels or prices.
+3. Log level and where Story 11.24 reads it. Recommendation: one `info` line per multi-event post in the AI-processor Lambda log group, a stable key=value format, read later with a CloudWatch Logs Insights query by the owner's local session.
+4. Any PRD example the function cannot satisfy exactly: raised by the dev child if found, escalated, not decided.
