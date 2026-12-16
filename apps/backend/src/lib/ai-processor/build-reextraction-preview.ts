@@ -52,7 +52,7 @@ export interface BuildReextractionPreviewInput {
 export function previewDerivedFields(
   types: string[] | null | undefined,
   scheduleValues: Array<{ title?: string | null; eventStartDate?: string | null; eventEndDate?: string | null; eventStartTime?: string | null; performers?: string[] | null; ticketPrice?: string | null; stage?: ScheduleStage }>,
-  eventFacts: { activityType?: string | null; prizes?: unknown; promos?: unknown; inclusions?: string[] | null; isFree?: boolean | null } = {},
+  eventFacts: { activityType?: string | null; prizes?: unknown; promos?: unknown; inclusions?: string[] | null; isFree?: boolean | null; registrationAudience?: string | null; eventTiers?: unknown } = {},
 ) {
   const event = {
     types: types ?? null,
@@ -61,6 +61,8 @@ export function previewDerivedFields(
     promos: eventFacts.promos ?? null,
     inclusions: eventFacts.inclusions ?? null,
     isFree: eventFacts.isFree ?? null,
+    registrationAudience: eventFacts.registrationAudience ?? null,
+    eventTiers: eventFacts.eventTiers ?? null,
   };
   const rows = scheduleValues.flatMap((s, index) =>
     s.eventStartDate

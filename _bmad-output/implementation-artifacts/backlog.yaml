@@ -3714,3 +3714,59 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:domain],
      note: "Section 'Deferred from: code review of story-11-4 round 2 (2026-12-14)'."}
+
+  FIND-261216-gc2:
+    {type: finding, status: backlog, created: 2026-12-16,
+     impact: internal, effort: s,
+     title: "A guard-filled rule_v2 stage can overwrite a stored model stage in mergeSchedules",
+     ref: [implementation-artifacts/11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet.md],
+     touches: [app:backend],
+     note: "Cause: resolveStagePatch ignores the incoming stage source, so a title-rule fill replaces a model stage. Low risk: STAGE_WRITES_ENABLED is off. Patch text: story 11-4, Review Findings round 3."}
+
+  FIND-261216-w3z:
+    {type: finding, status: backlog, created: 2026-12-16,
+     impact: internal, effort: s,
+     title: "Fingerprint ratchet does not prove the main call maxOutputTokens",
+     ref: [implementation-artifacts/11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet.md],
+     touches: [app:backend],
+     note: "Cause: env cap is pinned to the same 8192 as the variant, so deleting the variant cap stays green. Low risk: the fingerprints themselves are proven and the cap is unchanged. Patch text: story 11-4, Review Findings round 3."}
+
+  FIND-261216-y0x:
+    {type: finding, status: backlog, created: 2026-12-16,
+     impact: internal, effort: s,
+     title: "Story 11.4 tests that do not prove what the story says (log line, stepped path)",
+     ref: [implementation-artifacts/11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet.md],
+     touches: [app:backend],
+     note: "Cause: no test asserts the stage_writes=off discarded-count log line or a stepped-path step with the switch off and on. Low risk: STAGE_WRITES_ENABLED is off. Patch text: story 11-4, Review Findings round 3."}
+
+  FIND-261216-95x:
+    {type: finding, status: backlog, created: 2026-12-16,
+     impact: internal, effort: s,
+     title: "Enrich loop may read a jsonb fact that came back as a string as filled",
+     ref: [implementation-artifacts/11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet.md],
+     touches: [app:backend],
+     note: "Cause: isUnfilledValue on a string holding an empty array is false (unverified on a stored row). Low risk: only a stub-repeat link would skip a fill; STAGE_WRITES_ENABLED is off. Patch text: story 11-4, Review Findings round 3."}
+
+  FIND-261216-df0:
+    {type: finding, status: backlog, created: 2026-12-16,
+     impact: internal, effort: s,
+     title: "Stage-switch value can differ between the log line and the write path",
+     ref: [implementation-artifacts/11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet.md],
+     touches: [app:backend],
+     note: "Cause: the log reads env once while the builder and submitCorrection call loadBackendEnv per event. Low risk: only a test can change it mid-run; STAGE_WRITES_ENABLED is off. Patch text: story 11-4, Review Findings round 3."}
+
+  FIND-261216-oan:
+    {type: finding, status: backlog, created: 2026-12-16,
+     impact: internal, effort: s,
+     title: "Request-lock test and failure message lack the Story 11.4 gate reference",
+     ref: [implementation-artifacts/11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet.md],
+     touches: [app:backend],
+     note: "Cause: build-gemini-request.request-lock.test.ts still names only the Story 11.2 replay gate, not Story 11.4 findings 12.17. Low risk: text only. Patch text: story 11-4, Review Findings round 3."}
+
+  FIND-261216-r9c:
+    {type: finding, status: backlog, created: 2026-12-16,
+     impact: internal, effort: s,
+     title: "Ratchet test hygiene: non-re-entrant console muting and duplicated recorded hashes",
+     ref: [implementation-artifacts/11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet.md],
+     touches: [app:backend],
+     note: "Cause: observeRequestCaps and observeExtractionCalls overwrite console.* and the recorded hashes are copied into the test. Low risk: tests only. Patch text: story 11-4, Review Findings round 3."}
