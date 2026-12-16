@@ -70,3 +70,9 @@ here without asking, and asks about everything else.
 - Question: Story 11.23, the pipeline stopped after the review: both patches are applied, but the story status is `review` while the script expects `done`. The slice prompt said never to set `done`. Which way?
 - Answer: Allow the child to set done. The review child may write status `done` in the story file and in `sprint-status.yaml` for Story 11.23 once no review item is open; this changes the slice prompt's "never set done" for this story, by the owner's choice. The owner can set it back. Merging the pull request stays with the owner. (owner, 2026-12-16)
 - Request: popup in the root session, no request id
+
+## Closing record 2026-12-16 (root session)
+
+- Story 11.23 finished; slice review 1: clean (one reviewer pass, no reviewer subagents; none of the three layers ran). No pull request opened yet (owner decides).
+- The root set the status `done` of Story 11.23 by hand in the story file and `sprint-status.yaml`, within the owner's choice of 2026-12-16 ("allow the child to set done"), because the review step did not move the status after resume. The owner can set it back.
+- Usage (`usage-summary.ts`): children 4 sessions, 18.66M tokens, US$5.92; deciders 2 calls, US$0.41; orchestrator about US$5.44 (estimate); all-in about US$11.77; overhead / children by cost 0.99. Lines changed: source 1,164 (code 409, tests 755), docs 569. Lines per US$: children 196.7, all-in 98.9.
