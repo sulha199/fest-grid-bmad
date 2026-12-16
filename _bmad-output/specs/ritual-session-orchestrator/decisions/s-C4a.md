@@ -54,3 +54,7 @@ here without asking, and asks about everything else.
 - Gate item 5: the closed-class token list of the story (Dev Notes table) is approved as written. One exported constant in `tier-merge.ts`.
 - Gate item 6: the six rule meanings of the story (Dev Notes "Rule meanings, for the gate", items 1 to 6) are approved as written.
 - Requests: gate-11.23-1797401538534-1 (items 1 to 6 answered one by one; the whole-gate Approve is asked separately).
+
+### Gate approval 2026-12-16
+
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-16 (chosen in a popup in this session: "Approve"), after items 1 to 6 were answered one by one. Request: gate-11.23-1797401538534-1.
