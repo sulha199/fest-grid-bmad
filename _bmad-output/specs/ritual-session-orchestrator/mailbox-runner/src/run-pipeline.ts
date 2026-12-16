@@ -18,7 +18,8 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -30,6 +31,8 @@ import { logPaths, EXIT_MARKER, isOurProcess, safeLabel } from "./detached.js";
 import { updateFile, writeExtract } from "./decisions-context.js";
 import { ensureMailboxDirs, markResolved, pollForAnswer, writePendingRequest, type MailboxAnswer, type PendingRequest } from "./mailbox.js";
 import { mergeStep, realGh, repoFromRemote } from "./merge.js";
+import { masterStatusOf, openStatusPr, type StatusPrIo } from "./status-pr.js";
+import { syncMaster } from "./sync-master.js";
 import { answeredWhileDown, findReusableAnswer, retireGateQuestions, retireStale, takeUnconsumedGateAnswer } from "./stale-requests.js";
 import { recordKilledRun } from "./killed-run-usage.js";
 import { countOpenReviewItems } from "./story-followup.js";
@@ -208,7 +211,7 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
       title = head?.replace(/^#\s*Story\s+[\w.]+[:.\s-]*/i, "").trim() || undefined;
     }
     const open = file ? countOpenReviewItems(await readFile(path.join(a.artifacts, file), "utf-8")) : undefined;
-    return { status: entry?.status, storyFile: file, title, openPatches: open?.patches, openDecisions: open?.decisions };
+    return { status: entry?.status, key: entry?.key, storyFile: file, title, openPatches: open?.patches, openDecisions: open?.decisions };
   };
 
   /** Starts a detached child under `label`; it keeps running whatever happens to this process. */
@@ -462,6 +465,44 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
       const branch = (await git(a.cwd, "rev-parse", "--abbrev-ref", "HEAD")).trim();
       if (/^(master|main)$/.test(branch)) throw new Error(`--push refuses to push ${branch}`);
       await git(a.cwd, "push", "-u", "origin", branch);
+    },
+    // "Pull master first": merged once, when the pipeline hands the branch over (pipeline-design.md, "Status PRs and master sync").
+    syncMaster: async () =>
+      syncMaster(
+        {
+          git: (args) => git(a.cwd, ...args),
+          readFile: (f) => readFile(path.join(a.cwd, f), "utf-8"),
+          writeFile: (f, text) => writeFile(path.join(a.cwd, f), text),
+        },
+        (await git(a.cwd, "rev-parse", "--abbrev-ref", "HEAD")).trim(),
+      ),
+    // The early in-progress checkpoint; the engine uses it only with --push.
+    claim: {
+      masterStatus: async (_story, info) => masterStatusOf({ git: (args) => git(a.cwd, ...args) }, info.key!),
+      mark: async (_story, info) => {
+        await exec("python3", ["scripts/sprint-status-tool.py", "--path", path.join(a.artifacts, "sprint-status.yaml"), "set", info.key!, "in-progress", "--expect", "ready-for-dev", "--no-timestamp"], { cwd: a.cwd });
+      },
+      openPr: async (story, info) => {
+        const repo = repoFromRemote(await git(a.cwd, "remote", "get-url", "origin"));
+        if (!repo) throw new Error("origin is not a github.com remote");
+        if (!info.storyFile || !info.key) throw new Error(`no story file or sprint-status key for Story ${story}`);
+        const io: StatusPrIo = {
+          git: (args, cwd) => git(cwd ?? a.cwd, ...args),
+          gh: realGh,
+          tool: async (cwd, args) => (await exec("python3", [path.join(cwd, "scripts", "sprint-status-tool.py"), ...args], { cwd })).stdout,
+          mktemp: () => mkdtemp(path.join(tmpdir(), "status-pr-")),
+          writeFile: (f, text) => writeFile(f, text),
+          rm: (d) => rm(d, { recursive: true, force: true }),
+        };
+        return openStatusPr(
+          {
+            repo, batch: a.batch, story, title: info.title, key: info.key, status: "in-progress",
+            files: [path.relative(a.cwd, path.join(a.artifacts, info.storyFile)).split(path.sep).join("/")],
+            headRef: (await git(a.cwd, "rev-parse", "HEAD")).trim(),
+          },
+          io,
+        );
+      },
     },
     runChild,
     askGate,
