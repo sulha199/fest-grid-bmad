@@ -95,10 +95,33 @@ vi.mock("@/components/providers/auth-session-provider", () => ({
 }))
 
 // Mock next-intl
+// When `mockIntlMessages` is set (a test that needs the real strings) the mock reads the real locale file and fills `{name}` values;
+// otherwise it returns `Namespace.key` as before. `mockLocale` drives `useLocale`.
+let mockIntlMessages: Record<string, Record<string, unknown>> | null = null
+let mockLocale = "en"
 vi.mock("next-intl", () => ({
-  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
-  useLocale: () => "en",
+  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) => {
+    const message = mockIntlMessages?.[namespace]?.[key]
+    if (typeof message === "string") return message.replace(/\{(\w+)\}/g, (_m, name: string) => String(values?.[name] ?? ""))
+    return `${namespace}.${key}`
+  },
+  useLocale: () => mockLocale,
 }))
+
+// Lets a test replace the previous and next direction states (for example a loading Next) while the real hook still runs.
+let mockNavOverride: { previous?: Record<string, unknown>; next?: Record<string, unknown> } | null = null
+vi.mock("./navigation-hook", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./navigation-hook")>()
+  return {
+    ...actual,
+    useListNavigationForEvent: (...args: Parameters<typeof actual.useListNavigationForEvent>) => {
+      const real = actual.useListNavigationForEvent(...args)
+      return mockNavOverride ? { ...real, ...mockNavOverride } : real
+    },
+  }
+})
+import enMessages from "../../../locales/en.json"
+import idMessages from "../../../locales/id.json"
 
 // Story 1.6f Task 7: Task 6 removed the standalone top-level Add-to-Calendar
 // button that the calendar tests below used to click through to drive the
@@ -460,6 +483,9 @@ describe("EventDetailWrapper", () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    mockIntlMessages = null
+    mockLocale = "en"
+    mockNavOverride = null
     server.resetHandlers()
     queryClient.clear()
     vi.clearAllMocks()
@@ -2408,7 +2434,7 @@ describe("EventDetailWrapper", () => {
     const setSchedules = (...rows: Record<string, unknown>[]) => {
       currentMockEvent.schedules = rows.map((r) => sched(r)) as any
     }
-    const live = () => setSchedules({ eventStartDate: "2026-07-31", eventEndDate: "2026-08-03" })
+    const live = (over: Record<string, unknown> = {}) => setSchedules({ eventStartDate: "2026-07-31", eventEndDate: "2026-08-03", ...over })
     const ended = () => setSchedules({ eventStartDate: "2026-07-01", eventEndDate: "2026-07-02" })
     const upcoming = () => setSchedules({ eventStartDate: "2026-09-01" })
 
@@ -3005,7 +3031,7 @@ describe("EventDetailWrapper", () => {
     })
 
     it("layout fix L3: a LIVE event with no end date shows the line without the until part", async () => {
-      setSchedules({ eventStartDate: "2026-08-01", eventStartTime: "00:00:00", eventEndDate: null })
+      live({ eventStartDate: "2026-08-01", eventEndDate: null })
       renderIn({ shell: true })
       await waitFor(() => expect(screen.getAllByText("EventDetailsPage.liveStatusNow").length).toBeGreaterThan(0))
     })
@@ -3035,6 +3061,146 @@ describe("EventDetailWrapper", () => {
       const link = within(footer).getByRole("link", { name: /directionsButtonLabel/ })
       expect(link).toHaveTextContent("EventDetailsPage.directionsTrustLine")
       expect(footer.querySelector("p")).toBeNull()
+    })
+
+    describe("layout fix L3: the LIVE status line with the real messages", () => {
+      const endDate = (locale: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date("2026-08-03T12:00:00Z"))
+      const regionLabel = (messages: typeof enMessages) => messages.EventDetailsPage.actionRegionLabel
+      // The mock returns the real strings in these tests, so the region is found by its real name.
+      const bar = (messages: typeof enMessages = enMessages) =>
+        screen.getAllByRole("region", { name: regionLabel(messages) }).find((el) => el.className.includes("lg:hidden"))!
+
+      it("English: 'Happening now · until <end date>' with the date formatted in the page locale", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        live()
+        renderIn({ shell: true })
+        const expected = `Happening now · until ${endDate("en")}`
+        await waitFor(() => expect(within(bar()).getByText(expected)).toBeInTheDocument())
+        expect(expected).toMatch(/Aug/)
+        expect(within(bar()).getByText(expected).closest("p")).not.toHaveAttribute("aria-live")
+      })
+
+      it("Indonesian: 'Sedang berlangsung · s/d <end date>' with the date formatted in id", async () => {
+        mockIntlMessages = idMessages as never
+        mockLocale = "id"
+        live()
+        renderIn({ shell: true })
+        const expected = `Sedang berlangsung · s/d ${endDate("id")}`
+        await waitFor(() => expect(within(bar(idMessages as never)).getByText(expected)).toBeInTheDocument())
+        expect(expected).toMatch(/Agu/)
+      })
+
+      it("no end date: the line is just 'Happening now' / 'Sedang berlangsung', through the same live() helper", async () => {
+        for (const [messages, locale, text] of [[enMessages, "en", "Happening now"], [idMessages, "id", "Sedang berlangsung"]] as const) {
+          mockIntlMessages = messages as never
+          mockLocale = locale
+          live({ eventStartDate: "2026-08-01", eventEndDate: null })
+          const { unmount } = renderIn({ shell: true })
+          await waitFor(() => expect(within(bar(messages as never)).getByText(text)).toBeInTheDocument())
+          expect(bar(messages as never).textContent).not.toMatch(/until|s\/d|·/)
+          unmount()
+        }
+      })
+
+      it("the 60 s refresh across the start boundary adds the line and grows the bar from 64 px to 90 px", async () => {
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] })
+        vi.setSystemTime(new Date("2026-08-01T11:59:30Z"))
+        mockIntlMessages = enMessages as never
+        setSchedules({ eventStartDate: "2026-08-01", eventStartTime: "12:00:00", eventEndDate: "2026-08-03", eventEndTime: "20:00:00" })
+        renderIn({ shell: true })
+        await waitFor(() => expect(bar()).toBeTruthy(), { timeout: 3000 })
+        expect(screen.queryByText(/Happening now/)).toBeNull()
+        expect(bar().className).toContain("h-[calc(4rem+1px+env(safe-area-inset-bottom))]")
+        expect(bar().className).not.toContain("h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]")
+        vi.setSystemTime(new Date("2026-08-01T12:00:30Z"))
+        await vi.advanceTimersByTimeAsync(60_000)
+        await waitFor(() => expect(within(bar()).getByText(`Happening now · until ${endDate("en")}`)).toBeInTheDocument())
+        expect(bar().className).toContain("h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]")
+        expect(bar().className).not.toContain("h-[calc(4rem+1px+env(safe-area-inset-bottom))]")
+      })
+    })
+
+    describe("layout fix L1: the page route's Previous and Next are plain buttons outside the carousel", () => {
+      const list = (ids: string, current: { id: string; slug: string; name: string }) => {
+        currentMockEvent.id = current.id
+        currentMockEvent.slug = current.slug
+        currentMockEvent.eventName = current.name
+        mockSearchParams = new URLSearchParams(`fromList=favorites&favoriteIds=${ids}`)
+      }
+
+      it("with list context in the middle of a list: named buttons, no carousel ancestor, and a click on each replaces the route", async () => {
+        upcoming()
+        list("evt_1,evt_2,evt_3", { id: "evt_2", slug: "second-event", name: "Second Event" })
+        renderIn()
+        const header = await screen.findByTestId("event-page-header")
+        const prev = await within(header).findByRole("button", { name: "EventDetailsPage.previous" })
+        const next = await within(header).findByRole("button", { name: "EventDetailsPage.next" })
+        for (const b of [prev, next]) {
+          expect(b).toHaveAttribute("type", "button")
+          expect(b).toBeEnabled()
+          expect(b.closest("[aria-roledescription='carousel']")).toBeNull()
+          expect(b.closest("[class*='max-w-']")).toBeNull()
+        }
+        expect(prev).toHaveAccessibleName("EventDetailsPage.previous")
+        expect(next).toHaveAccessibleName("EventDetailsPage.next")
+        fireEvent.click(prev)
+        expect(mockRouterReplace).toHaveBeenLastCalledWith("/events/test-event?fromList=favorites&favoriteIds=evt_1%2Cevt_2%2Cevt_3")
+        fireEvent.click(next)
+        await waitFor(() => expect(mockRouterReplace).toHaveBeenLastCalledWith("/events/third-event?fromList=favorites&favoriteIds=evt_1%2Cevt_2%2Cevt_3"))
+        expect(mockRouterReplace).toHaveBeenCalledTimes(2)
+      })
+
+      it("first item: Previous is disabled and does nothing; last item: Next is disabled and does nothing", async () => {
+        upcoming()
+        list("evt_1,evt_2", { id: "evt_1", slug: "test-event", name: "Test Event" })
+        const first = renderIn()
+        let header = await screen.findByTestId("event-page-header")
+        let prev = await within(header).findByRole("button", { name: "EventDetailsPage.previous" })
+        expect(prev).toBeDisabled()
+        expect(within(header).getByRole("button", { name: "EventDetailsPage.next" })).toBeEnabled()
+        fireEvent.click(prev)
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+        first.unmount()
+        list("evt_1,evt_2", { id: "evt_2", slug: "second-event", name: "Second Event" })
+        renderIn()
+        header = await screen.findByTestId("event-page-header")
+        const next = await within(header).findByRole("button", { name: "EventDetailsPage.next" })
+        prev = within(header).getByRole("button", { name: "EventDetailsPage.previous" })
+        await waitFor(() => expect(next).toBeDisabled())
+        expect(prev).toBeEnabled()
+        fireEvent.click(next)
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+      })
+
+      it("a loading Next is disabled and shows the spinner (aria-hidden) with the name unchanged; a loading Previous is disabled", async () => {
+        upcoming()
+        list("evt_1,evt_2,evt_3", { id: "evt_2", slug: "second-event", name: "Second Event" })
+        mockNavOverride = { next: { target: null, disabled: true, loading: true }, previous: { target: { id: "evt_1", item: { id: "evt_1", slug: "test-event" } }, disabled: false, loading: true } }
+        renderIn()
+        const header = await screen.findByTestId("event-page-header")
+        const next = await within(header).findByRole("button", { name: "EventDetailsPage.next" })
+        const prev = within(header).getByRole("button", { name: "EventDetailsPage.previous" })
+        expect(next).toBeDisabled()
+        expect(prev).toBeDisabled()
+        const spinner = next.querySelector(".animate-spin")
+        expect(spinner).not.toBeNull()
+        expect(spinner).toHaveAttribute("aria-hidden", "true")
+        expect(next.querySelector("svg")).toBeNull()
+        expect(prev.querySelector(".animate-spin")).toBeNull()
+        fireEvent.click(next)
+        fireEvent.click(prev)
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+      })
+
+      it("without list context there are no Previous and Next buttons, and the page renders with no carousel context error", async () => {
+        upcoming()
+        renderIn()
+        const header = await screen.findByTestId("event-page-header")
+        expect(within(header).queryByRole("button", { name: "EventDetailsPage.previous" })).toBeNull()
+        expect(within(header).queryByRole("button", { name: "EventDetailsPage.next" })).toBeNull()
+        expect(within(header).getAllByRole("button")).toHaveLength(1)
+      })
     })
 
     it("no captured analytics payload carries a url, host or place name", async () => {

@@ -479,6 +479,33 @@ describe('keyboard: event action panel (Story 12.5)', () => {
     });
   }
 
+  it.each(['bar', 'footer', 'row'] as const)('%s: a favorite with a count keeps the same Tab order, and the count adds no tab stop (L2, F7)', async (variant) => {
+    const user = userEvent.setup();
+    const onToggle = vi.fn();
+    const actions = variant === 'row' ? actionsFor.ended : actionsFor.live;
+    render(<EventActionPanel {...base} variant={variant} actions={actions} favorite={{ isFavorited: false, count: 3, onToggle }} />);
+    const region = screen.getByRole('region', { name: 'Event actions' });
+    const expected = variant === 'row' ? ['Favorite', 'Share'] : ['Directions', 'Favorite', 'Calendar', 'Share'];
+    const seen: string[] = [];
+    for (let i = 0; i < expected.length; i++) {
+      await user.tab();
+      const el = document.activeElement as HTMLElement;
+      expect(region.contains(el)).toBe(true);
+      seen.push(el.getAttribute('aria-label') ?? el.textContent ?? '');
+      if (el.getAttribute('aria-label') === 'Favorite' || /^Directions/.test(el.textContent ?? '')) {
+        // The figure lives inside the favorite button as a non-focusable, aria-hidden element.
+        if (el.getAttribute('aria-label') === 'Favorite') {
+          expect(el.querySelector('[data-count]')).toHaveAttribute('aria-hidden', 'true');
+          await user.keyboard(' ');
+          expect(onToggle).toHaveBeenCalledTimes(1);
+        }
+      }
+    }
+    expect(seen.map((n) => n.replace(/Opens Google Maps.*$/, '').trim().replace(/^Directions.*/, 'Directions'))).toEqual(expected);
+    await user.tab();
+    expect(region.contains(document.activeElement)).toBe(false);
+  });
+
   it('the ended row: favorite then share only, with the same fixed names', async () => {
     const user = userEvent.setup();
     render(<EventActionPanel {...base} variant="row" actions={actionsFor.ended} favorite={{ isFavorited: false, onToggle: vi.fn() }} />);

@@ -151,8 +151,6 @@ describe('EventActionPanel', () => {
     const card = screen.getByRole('button', { name: 'Favorite' });
     expect(card.textContent?.trim()).toBe('Favorite');
     expect(card.lastElementChild).toHaveAttribute('data-count', '3');
-    cleanup();
-    setup({ variant: 'bar' });
     for (const variant of ['bar', 'footer', 'row'] as const) {
       cleanup();
       setup({ variant, actions: variant === 'row' ? ended : live });
@@ -163,6 +161,25 @@ describe('EventActionPanel', () => {
       expect(btn.className).toContain('w-auto');
       expect(btn.className).toContain('min-w-11');
       expect(btn.textContent).toBe('');
+      // The count is the hidden description outside the button, pointed at by aria-describedby.
+      const describedBy = btn.getAttribute('aria-describedby');
+      expect(describedBy).toBeTruthy();
+      const description = document.getElementById(describedBy!)!;
+      expect(description).toHaveAttribute('hidden');
+      expect(description.textContent).toBe('3');
+      expect(btn).not.toContainElement(description);
+    }
+  });
+
+  it('L2: a count of 0 is a real count: drawn beside the heart and described as 0, never as text in the button', () => {
+    for (const variant of ['bar', 'footer', 'row'] as const) {
+      setup({ variant, actions: variant === 'row' ? ended : live, favorite: { isFavorited: false, count: 0, onToggle: vi.fn() } });
+      const btn = screen.getByRole('button', { name: 'Favorite' });
+      expect(btn.querySelector('[data-count]')).toHaveAttribute('data-count', '0');
+      expect(btn.textContent).toBe('');
+      expect(btn).toHaveAccessibleDescription('0');
+      expect(document.getElementById(btn.getAttribute('aria-describedby')!)).toHaveAttribute('hidden');
+      cleanup();
     }
   });
 
@@ -204,6 +221,11 @@ describe('EventActionPanel', () => {
       const footer = screen.getByRole('region', { name: 'Event actions' });
       expect(footer.className).toContain('h-[calc(4.3125rem+env(safe-area-inset-bottom))]');
       expect(footer.querySelector('p')).toBeNull();
+      cleanup();
+      render(<EventActionPanelSkeleton variant="footer" label="x" />);
+      const skeleton = screen.getByRole('status');
+      expect(skeleton.className).toContain('h-[calc(4.3125rem+env(safe-area-inset-bottom))]');
+      expect(skeleton.className).toContain(footer.className.match(/h-\[calc\(4\.3125rem[^\]]*\]/)![0]);
       cleanup();
     }
   });

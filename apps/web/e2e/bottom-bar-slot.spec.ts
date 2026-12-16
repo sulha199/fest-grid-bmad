@@ -87,3 +87,58 @@ test.describe('lg and up', () => {
     expect(h).toBe(0);
   });
 });
+
+// Story 12.5 layout fix L3 (written, not yet run in a browser): the slot holds the LIVE bar (90 px of content, 91 px with the border) on the
+// seeded live event, below lg, at the phone and rail widths. The file-level skip above applies to these too.
+const LIVE_ROUTE = '/en/events/ongoing-culture-fest-2026-2027-fixed';
+const liveBar = (page: import('@playwright/test').Page) => page.locator('[data-bottom-bar-slot]').getByRole('region', { name: 'Event actions' });
+
+for (const width of [320, 390]) {
+  test.describe(`LIVE bar in the slot at ${width}px (phone)`, () => {
+    test.use({ viewport: { width, height: 700 } });
+
+    test('the slot is as tall as the 91 px bar, the scroll padding equals it, the tab bar is absent, and the last row clears it', async ({ page }) => {
+      await page.goto(LIVE_ROUTE);
+      const bar = liveBar(page);
+      await expect(bar).toBeVisible();
+      await expect(bar.getByText(/Happening now/)).toBeVisible();
+      const barBox = (await bar.boundingBox())!;
+      expect(barBox.height, 'LIVE bar: 90 px content + 1 px border + inset (0 here)').toBeCloseTo(91, 0);
+      expect(Math.abs(barBox.y + barBox.height - 700)).toBeLessThanOrEqual(1);
+      await expect(page.locator(tabBar)).toHaveCount(0);
+      const padding = await page.evaluate(() => parseFloat(document.documentElement.style.scrollPaddingBottom));
+      expect(Math.abs(padding - barBox.height)).toBeLessThanOrEqual(1);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const gap = await page.evaluate(() => {
+        const slot = document.querySelector('[data-bottom-bar-slot]') as HTMLElement;
+        const main = document.querySelector('main') as HTMLElement;
+        const last = main.querySelector('article')?.lastElementChild ?? main.lastElementChild;
+        return slot.getBoundingClientRect().top - last!.getBoundingClientRect().bottom;
+      });
+      expect(gap, 'the 90 px bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
+    });
+  });
+}
+
+for (const width of [768, 1023]) {
+  test.describe(`LIVE bar in the slot at ${width}px (rail, below lg)`, () => {
+    test.use({ viewport: { width, height: 800 } });
+    test('the 91 px bar is offset by the rail and clears the last content row', async ({ page }) => {
+      await page.goto(LIVE_ROUTE);
+      const bar = liveBar(page);
+      await expect(bar).toBeVisible();
+      const barBox = (await bar.boundingBox())!;
+      expect(barBox.height).toBeCloseTo(91, 0);
+      const rail = (await page.locator('nav > div.fixed.inset-y-0').boundingBox())!;
+      expect(barBox.x).toBeGreaterThanOrEqual(rail.x + rail.width - 1);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const gap = await page.evaluate(() => {
+        const slot = document.querySelector('[data-bottom-bar-slot]') as HTMLElement;
+        const main = document.querySelector('main') as HTMLElement;
+        const last = main.querySelector('article')?.lastElementChild ?? main.lastElementChild;
+        return slot.getBoundingClientRect().top - last!.getBoundingClientRect().bottom;
+      });
+      expect(gap, 'the 90 px bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
+    });
+  });
+}

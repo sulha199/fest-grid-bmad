@@ -52,6 +52,18 @@ describe('event page header (screen reader)', () => {
     expect(log.filter((p) => p.includes('graphics-document') || p.includes('img'))).toEqual([]);
   });
 
+  it('with list context: the header separator is not spoken (no separator role, no empty phrase)', async () => {
+    const { container } = render(<PageHeaderHarness listContext />);
+    const separator = container.querySelector('[data-testid="event-page-header"] > span[aria-hidden="true"]');
+    expect(separator).not.toBeNull();
+    const log = await spoken(container);
+    expect(log.some((p) => p.includes('separator'))).toBe(false);
+    expect(log.some((p) => p.trim() === '')).toBe(false);
+    // Only the three buttons are spoken, in order.
+    const buttons = log.filter((p) => p.startsWith('button'));
+    expect(buttons.map((p) => ['Back to Events', 'Previous event', 'Next event'].find((n) => p.includes(n)))).toEqual(['Back to Events', 'Previous event', 'Next event']);
+  });
+
   it('without list context: only Back is spoken', async () => {
     const { container } = render(<PageHeaderHarness listContext={false} />);
     const log = await spoken(container);

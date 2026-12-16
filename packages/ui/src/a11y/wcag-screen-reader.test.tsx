@@ -272,6 +272,28 @@ describe('screen reader: event detail', () => {
       expect(fav[0].match(/3/g)).toHaveLength(1);
       expect(log.join(' | ')).not.toContain('graphics-document');
     });
+    it('L4: the footer\'s two-line Directions primary is spoken once, with "Opens Google Maps" in its name', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="footer" actions={actionsFor.live} favorite={{ isFavorited: false, count: 3, onToggle: vi.fn() }} />);
+      const log = await spoken(container, 80);
+      // One pass over the region (the virtual cursor wraps and repeats once it reaches the end).
+      const pass = log.slice(0, log.findIndex((p) => p.startsWith('end of region')) + 1);
+      const links = pass.filter((p) => p.startsWith('link, Directions'));
+      expect(links).toHaveLength(1);
+      expect(links[0]).toContain('Opens Google Maps');
+      // The link is a single stop: one opening phrase, one closing phrase, and no second link around the trust line.
+      expect(pass.filter((p) => p.startsWith('end of link'))).toHaveLength(1);
+      expect(log.join(' | ')).not.toContain('graphics-document');
+    });
+    it.each(['bar', 'footer', 'row'] as const)('%s: the favorite beside the heart is spoken once with the count as description and the figure is not read as text (L2)', async (variant) => {
+      const actions = variant === 'row' ? actionsFor.ended : actionsFor.live;
+      const { container } = render(<EventActionPanel {...base} variant={variant} actions={actions} favorite={{ isFavorited: false, count: 7, onToggle: vi.fn() }} />);
+      const log = await spoken(container, 80);
+      const fav = [...new Set(log.filter((p) => p.startsWith('button, Favorite')))];
+      expect(fav).toHaveLength(1);
+      expect(fav[0]).toContain('not pressed');
+      expect(fav[0].match(/7/g)).toHaveLength(1);
+      expect(log.filter((p) => p === '7')).toHaveLength(0);
+    });
     it('the labelled aside speaks the same names', async () => {
       const { container } = render(<EventActionPanel {...base} variant="aside" actions={actionsFor.live} favorite={{ isFavorited: false, onToggle: vi.fn() }} />);
       const log = await spoken(container, 80);

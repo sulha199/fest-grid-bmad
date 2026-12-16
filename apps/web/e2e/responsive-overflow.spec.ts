@@ -159,6 +159,91 @@ test.describe('event page owner fixes (phone bar 64 px, sticky header)', () => {
   }
 });
 
+// Story 12.5 layout fixes L1, L3, L4 (written, not yet run in a browser): the LIVE phone bar is 90 px of content (a status line above the
+// 44 px row; 91 px with the 1 px border, plus the inset, 0 here), the modal footer is one 69 px row (border-box, plus the inset), and the
+// sticky page header row spans the page column above the card. The seeded 'Ongoing Culture Fest 2026-2027' is the live fixture.
+const LAYOUT_WIDTHS = [320, 390, 768, 1023];
+const LIVE_ROUTE = EVENT_ROUTE;
+
+test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky header row)', () => {
+  for (const width of LAYOUT_WIDTHS) {
+    test(`the LIVE bar is 90 px with its status line and clears the last content row at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await page.goto(LIVE_ROUTE);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const bar = page.getByRole('region', { name: 'Event actions' }).and(page.locator('.lg\\:hidden'));
+      await expect(bar).toBeVisible();
+      // 90 px of content (10 + 16 line + 10 + 44 row + 10) + the 1 px top border + the inset (0 in a desktop browser).
+      expect((await bar.boundingBox())!.height, 'LIVE bar: 90 px content + 1 px border + inset (0 here)').toBeCloseTo(91, 0);
+      const line = bar.getByText(/Happening now/);
+      await expect(line).toBeVisible();
+      const lineBox = (await line.boundingBox())!;
+      const directions = bar.getByRole('link', { name: /Directions/ });
+      await expect(directions).toBeVisible();
+      const directionsBox = (await directions.boundingBox())!;
+      expect(lineBox.y + lineBox.height, 'the status line sits above the primary').toBeLessThanOrEqual(directionsBox.y + 1);
+      expect(directionsBox.height).toBeGreaterThanOrEqual(44);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await settleLayout(page);
+      const gap = await page.evaluate(() => {
+        const slot = document.querySelector('[data-bottom-bar-slot]') as HTMLElement | null;
+        const main = document.querySelector('main') as HTMLElement | null;
+        if (!slot || !main) return null;
+        const last = main.querySelector('article')?.lastElementChild ?? main.lastElementChild;
+        if (!last) return null;
+        return slot.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
+      });
+      expect(gap, 'the slot and the last content element must both exist').not.toBeNull();
+      expect(gap as number, 'the 90 px bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+
+    test(`the sticky header row spans the page column above the card and stays at the top at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await page.goto(LIVE_ROUTE);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const row = page.getByTestId('event-page-header');
+      await expect(row).toBeVisible();
+      const rowBox = (await row.boundingBox())!;
+      expect(rowBox.height, 'h-14 row').toBeCloseTo(56, 0);
+      const cardBox = (await page.locator('main article').first().boundingBox())!;
+      expect(rowBox.y + rowBox.height, 'the row is above the card').toBeLessThanOrEqual(cardBox.y + 1);
+      expect(rowBox.x, 'the row is at least as wide as the card').toBeLessThanOrEqual(cardBox.x + 1);
+      expect(rowBox.x + rowBox.width).toBeGreaterThanOrEqual(cardBox.x + cardBox.width - 1);
+      const back = page.getByRole('button', { name: 'Back to Events' });
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await settleLayout(page);
+      const after = (await back.boundingBox())!;
+      expect(after.y, 'the row stays at the top of the viewport').toBeGreaterThanOrEqual(0);
+      expect(after.y).toBeLessThanOrEqual(rowBox.y + 1);
+    });
+
+    test(`the modal footer of a live event is one 69 px row with the trust line inside Directions at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await page.goto('/en');
+      // Event cards are <article> elements with no anchor: found by the seeded event's name; a missing fixture fails the run.
+      const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
+      await expect(card).toBeVisible({ timeout: 15000 });
+      await expect(async () => {
+        if (!(await page.getByRole('dialog').isVisible())) await card.click();
+        await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
+      }).toPass({ timeout: 40000 });
+      const footer = page.getByRole('dialog').getByRole('region', { name: 'Event actions' });
+      await expect(footer).toBeVisible({ timeout: 15000 });
+      // 12 + 44 + 12 + 1 px border = 69 px, plus the inset (0 here); the same for every primary.
+      expect((await footer.boundingBox())!.height, 'footer: one 69 px row').toBeCloseTo(69, 0);
+      const directions = footer.getByRole('link', { name: /Directions/ });
+      await expect(directions).toBeVisible();
+      await expect(directions.getByText('Opens Google Maps')).toBeVisible();
+      expect((await directions.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await footer.locator('p').count(), 'no separate trust-line row in the footer').toBe(0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
 test.describe('signed in', () => {
   test.skip(!userState, 'Set E2E_FAKE_AUTH=1 (or E2E_AUTH_USER_STORAGE_STATE) to run signed-in routes.');
   if (userState) test.use({ storageState: userState });

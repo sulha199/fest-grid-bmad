@@ -133,3 +133,33 @@ describe('getEventActionLiveEnd (layout fix L3)', () => {
     expect(getEventActionLiveEnd([reg], NOW, 'UTC')).toBeNull();
   });
 });
+
+describe('getEventActionLiveEnd agrees with getEventActionTimeState (layout fix L3)', () => {
+  const cases: Array<[string, EventActionTimeStateSchedule[]]> = [
+    ['none', []],
+    ['upcoming in 3 days', [sched(3 * 24 * HOUR, 'UTC')]],
+    ['starts in 2 hours', [sched(2 * HOUR, 'UTC')]],
+    ['started now', [sched(0, 'UTC')]],
+    ['running with an end date', [sched(-HOUR, 'UTC', { eventEndDate: wall(30 * HOUR, 'UTC').date, eventEndTime: '20:00:00' })]],
+    ['running without an end date', [sched(-HOUR, 'UTC')]],
+    ['ended an hour ago', [sched(-3 * HOUR, 'UTC', { eventEndDate: wall(-HOUR, 'UTC').date, eventEndTime: wall(-HOUR, 'UTC').time })]],
+    ['ends exactly now', [sched(-HOUR, 'UTC', { eventEndDate: wall(0, 'UTC').date, eventEndTime: wall(0, 'UTC').time })]],
+    ['running registration row only', [sched(-HOUR, 'UTC', { title: 'Registration', eventEndDate: wall(5 * 24 * HOUR, 'UTC').date })]],
+    ['running registration beside an upcoming event row', [sched(-HOUR, 'UTC', { title: 'Registration', eventEndDate: wall(5 * 24 * HOUR, 'UTC').date }), sched(3 * 24 * HOUR, 'UTC')]],
+    ['running registration beside a running event row', [sched(-HOUR, 'UTC', { title: 'Registration', eventEndDate: wall(5 * 24 * HOUR, 'UTC').date }), sched(-HOUR, 'UTC')]],
+    ['ended event row beside a running registration row', [sched(-3 * 24 * HOUR, 'UTC', { eventEndDate: wall(-2 * 24 * HOUR, 'UTC').date, eventEndTime: wall(-2 * 24 * HOUR, 'UTC').time }), sched(-5 * 24 * HOUR, 'UTC', { title: 'Registration', eventEndDate: wall(2 * 24 * HOUR, 'UTC').date, eventEndTime: wall(2 * 24 * HOUR, 'UTC').time })]],
+    ['date-only today', [{ title: 'Main Show', eventStartDate: '2026-06-10', timezone: 'UTC', timezoneStatus: 'RESOLVED' }]],
+    ['a null title', [sched(-HOUR, 'UTC', { title: null })]],
+  ];
+  for (const tz of ZONES) {
+    cases.push([`running in ${tz}`, [sched(-HOUR, tz, { eventEndDate: wall(30 * HOUR, tz).date, eventEndTime: '12:00:00' })]]);
+    cases.push([`starts in 2 hours in ${tz}`, [sched(2 * HOUR, tz)]]);
+  }
+  for (const [name, rows] of cases) {
+    it(`${name}: LIVE exactly when a live end is returned`, () => {
+      const state = getEventActionTimeState(rows, NOW, 'Asia/Tokyo');
+      const liveEnd = getEventActionLiveEnd(rows, NOW, 'Asia/Tokyo');
+      expect(liveEnd !== null).toBe(state === 'LIVE');
+    });
+  }
+});

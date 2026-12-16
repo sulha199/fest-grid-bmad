@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { db } from '../../db/client.js';
 import { socialMediaAccountProfiles, subscriptions, users } from '@festgrid/database';
-import { and, eq, inArray, like } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { subscribeToAccount } from './subscribe-to-account.js';
 import { attemptApifyAsyncTrigger, setAttemptApifyAsyncTrigger } from '../scraper/trigger-apify-for-target.js';
 import {
@@ -203,24 +203,6 @@ test('subscribe-to-account tests', async (t) => {
       setCallGeminiForAccountClassificationSeam(callGeminiForAccountClassificationSeam);
     });
 
-    // Profiles are reused by username, so a `gated-*` row left behind by an earlier run that failed
-    // (or was killed) before its cleanup would be found already classified, skip classification and
-    // fail Case A for ever after. Clear them before the cases and in an `after` hook, which runs even
-    // when an assertion fails.
-    const cleanupGatedProfiles = async () => {
-      const rows = await db
-        .select({ id: socialMediaAccountProfiles.id })
-        .from(socialMediaAccountProfiles)
-        .where(and(eq(socialMediaAccountProfiles.platform, testPlatform), like(socialMediaAccountProfiles.accountId, 'gated-%')));
-      if (rows.length === 0) return;
-      const ids = rows.map((r) => r.id);
-      await db.delete(accountTypeClassificationReviews).where(inArray(accountTypeClassificationReviews.accountId, ids));
-      await db.delete(subscriptions).where(inArray(subscriptions.accountId, ids));
-      await db.delete(socialMediaAccountProfiles).where(inArray(socialMediaAccountProfiles.id, ids));
-    };
-    await cleanupGatedProfiles();
-    subT.after(cleanupGatedProfiles);
-
     // Case A: ORGANIZER_VENUE_EVENT and CONFIRMED should trigger scrape
     let scrapeCalledA = false;
     setAttemptApifyAsyncTrigger(async () => {
@@ -344,6 +326,19 @@ test('subscribe-to-account tests', async (t) => {
     assert.strictEqual(scrapeCalledE, false, 'Scrape should NOT be triggered when classification fails');
     assert.ok(resultE.subscription, 'Subscription must still succeed on classification hard failure');
     assert.equal(resultE.profile.accountTypeStatus, 'AWAITING_APPROVAL');
+
+    // Cleanup extra profiles
+    const extraAccountIds = [`gated-abc-${ts}`, `gated-def-${ts}`, `gated-ghi-${ts}`, `gated-jkl-${ts}`, `gated-mno-${ts}`];
+    const profileRows = await db
+      .select({ id: socialMediaAccountProfiles.id })
+      .from(socialMediaAccountProfiles)
+      .where(and(eq(socialMediaAccountProfiles.platform, testPlatform), inArray(socialMediaAccountProfiles.accountId, extraAccountIds)));
+    if (profileRows.length > 0) {
+      const ids = profileRows.map(r => r.id);
+      await db.delete(accountTypeClassificationReviews).where(inArray(accountTypeClassificationReviews.accountId, ids));
+      await db.delete(subscriptions).where(inArray(subscriptions.accountId, ids));
+      await db.delete(socialMediaAccountProfiles).where(inArray(socialMediaAccountProfiles.id, ids));
+    }
   });
 
   // Story 3.16 -- helper to delete a directly-seeded profile row (+ its classification review /

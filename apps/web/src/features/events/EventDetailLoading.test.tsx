@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
 import React from "react"
-import { render, screen, cleanup, fireEvent } from "@testing-library/react"
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react"
 import { AppShell } from "@festgrid/ui"
 
 const mockRouterPush = vi.fn()
@@ -67,6 +67,33 @@ describe("EventDetailLoading", () => {
       const row = screen.getByTestId("event-page-header-loading")
       for (const c of ["sticky", "top-0", "h-14", "bg-background", "z-overlay-sticky"]) expect(row.className).toContain(c)
       expect(row).not.toHaveAttribute("data-event-page-header")
+    })
+
+    it("layout fix L1: the header row is above the card and the two-column grid, not inside them, with only Back (no list context while loading)", () => {
+      render(shell(<EventDetailLoading claimBottomBar />))
+      const row = screen.getByTestId("event-page-header-loading")
+      const skeleton = screen.getByLabelText("EventDetailsPage.loadingText")
+      const card = skeleton.closest("[class*='rounded-xl']") as HTMLElement
+      const grid = card.parentElement as HTMLElement
+      expect(grid.className).toContain("lg:grid-cols-")
+      expect(card).not.toContainElement(row)
+      expect(grid).not.toContainElement(row)
+      expect(row.closest("[class*='rounded-xl']")).toBeNull()
+      // Same parent as the grid, and before it in document order: the sticky row spans the page column above the card.
+      expect(row.parentElement).toBe(grid.parentElement)
+      expect(row.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      for (const c of ["sticky", "top-0", "h-14", "bg-background/85", "backdrop-blur-md", "border-b", "px-4"]) expect(row.className).toContain(c)
+      expect(within(row).getAllByRole("button")).toHaveLength(1)
+      // The separator is only drawn beside Previous and Next, so none here.
+      expect(row.querySelector("span[aria-hidden='true']")).toBeNull()
+    })
+
+    it("layout fix L1: without claimBottomBar (the modal's fallbacks) no page header row is rendered at all", () => {
+      const { container } = render(shell(<EventDetailLoading />))
+      expect(screen.queryByTestId("event-page-header-loading")).toBeNull()
+      expect(screen.queryByTestId("event-page-header")).toBeNull()
+      expect(container.querySelector("[data-event-page-header]")).toBeNull()
+      expect(screen.queryByRole("button")).toBeNull()
     })
 
     it("uses the stacked page skeleton at lg (one column), as the loaded page route does", () => {

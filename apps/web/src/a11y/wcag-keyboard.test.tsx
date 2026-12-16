@@ -43,6 +43,24 @@ describe('event page header (keyboard)', () => {
     expect(previous).toHaveFocus();
   });
 
+  it('with list context: the header separator is aria-hidden and not a tab stop, so exactly Back, Previous, Next are reachable', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<PageHeaderHarness listContext />);
+    const separator = container.querySelector('[data-testid="event-page-header"] > span[aria-hidden="true"]') as HTMLElement;
+    expect(separator).not.toBeNull();
+    expect(separator.hasAttribute('tabindex')).toBe(false);
+    expect(separator.textContent).toBe('');
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      await user.tab();
+      seen.push(document.activeElement?.getAttribute('aria-label') ?? '');
+      expect(document.activeElement).not.toBe(separator);
+    }
+    expect(seen).toEqual(['Back to Events', 'Previous event', 'Next event']);
+    await user.tab();
+    expect(container.contains(document.activeElement) && document.activeElement !== document.body).toBe(false);
+  });
+
   it('without list context: Back is the only control in the header, and Enter and Space activate it', async () => {
     const user = userEvent.setup();
     const onBack = vi.fn();

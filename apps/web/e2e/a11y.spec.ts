@@ -98,7 +98,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await page.goto('/en');
         // L5 (owner answer Q3): event cards are <article> elements with no anchor, so the card is found by the seeded event's name, and a
         // missing fixture FAILS the run instead of skipping it silently.
-        const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest' }).first();
+        const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
         await expect(card).toBeVisible({ timeout: 15000 });
         await expect(async () => {
           if (!(await page.getByRole('dialog').isVisible())) await card.click();
