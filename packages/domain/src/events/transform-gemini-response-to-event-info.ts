@@ -4,6 +4,18 @@ import { matchesChildrensDataKeywordFilter } from './matches-childrens-data-keyw
 import { sanitizeEventLinks } from './sanitize-event-links.js';
 import { selectRegistrationOptions, type RegistrationOptionDraft } from './select-registration-options.js';
 import { normalizeLocationKeywords } from './normalize-location-keywords.js';
+import {
+  guardScheduleStages,
+  normalizeActivityType,
+  normalizeCoreEventName,
+  normalizeParticipationMode,
+  normalizeRegistrationAudience,
+  captionHasFreeCue,
+  readPrizeFacts,
+  readPromoFacts,
+  boundExtractedFacts,
+} from './extraction-facts.js';
+import { readStoredEventTiers } from './event-tiers.js';
 
 // Story 3.6s — retyped from GeminiExtractionPayload (now the post-level wrapper carrying
 // `events[]`) to GeminiEventPayload (one event's worth of fields). The caller
@@ -38,6 +50,17 @@ export function transformGeminiResponseToEventInfo(
      * empty list means "none", never "recompute from a caption that is gone".
      */
     registrationOptions?: RegistrationOptionDraft[];
+    /**
+     * Story 11.4 (AC 19): the stage switch. Stages are carried (`stage`, `stageSource`) only when `true`; absent or `false` drops every
+     * model stage and skips the stage guard, so the schedule columns keep their defaults. Never defaulted on here: the caller reads
+     * `env.stageWritesEnabled`.
+     */
+    stageWritesEnabled?: boolean;
+    /**
+     * Story 11.4 (AC 9): `true` only for the moderator re-extract Apply, which runs after the caption was blanked and carries the `isFree`
+     * value the preview already checked against the caption. Every other caller leaves it unset, so a missing caption is no free cue.
+     */
+    isFreeChecked?: boolean;
   }
 ): ExtractedEventMessage {
   // 1. Filter valid types and categories, fallback to OTHER if empty
@@ -80,6 +103,10 @@ export function transformGeminiResponseToEventInfo(
   // writes individual performer names for a matched post, independent of whatever
   // Gemini extracted.
   const childrensDataMatch = context.childrensDataMatch ?? matchesChildrensDataKeywordFilter(context.sourcePostText);
+  // Story 11.4: the stage of each row (switch on only): the model's valid value, else the title rule (the stage guard, AD-58 Rule 1).
+  const stages = context.stageWritesEnabled
+    ? guardScheduleStages(payload.schedules.map((sch) => ({ title: sch.title ?? null, startDate: sch.eventStartDate, endDate: sch.eventEndDate ?? null, stage: sch.stage })))
+    : null;
   const schedules: ExtractedScheduleMessage[] = payload.schedules.map((sch, i) => {
     const locationDetails = context.resolvedScheduleLocations.get(i);
     const locationResolution = context.resolvedScheduleResolutions?.get(i);
@@ -88,6 +115,7 @@ export function transformGeminiResponseToEventInfo(
     const scheduleKeywords = sch.location?.trim() ? normalizeLocationKeywords(sch.locationKeywords) : undefined;
     return {
       isMainSchedule: sch.isMainSchedule,
+      ...(stages ? { stage: stages[i].stage, stageSource: stages[i].stageSource } : {}),
       eventStartDate: sch.eventStartDate,
       eventEndDate: sch.eventEndDate,
       eventStartTime: sch.eventStartTime,
@@ -121,6 +149,22 @@ export function transformGeminiResponseToEventInfo(
   // Present only when there is at least one (absent-not-empty, so an old-shape message stays identical).
   const registrationOptions = context.registrationOptions ?? selectRegistrationOptions(links, context.sourcePostText);
 
+  // Story 11.4: typed facts and the post-extraction call's results; absent-not-empty, so an old-shape message stays identical.
+  const { prizes, promos, inclusions } = boundExtractedFacts({
+    prizes: readPrizeFacts(payload.prizes),
+    promos: readPromoFacts(payload.promos),
+    inclusions: (payload.inclusions ?? []).map((item) => (typeof item === 'string' ? item.trim() : '')).filter((item) => item !== ''),
+  });
+  // `isFree` (gate item 1): `true` is kept only on a free cue in the caption. The one exception is the re-extract Apply, which has no
+  // caption and says so with `isFreeChecked: true` (the preview already checked the value). A missing caption on any other path is no
+  // cue (an image-only or cleared post). `false` and absent are never stored.
+  const isFree = payload.isFree === true && (context.isFreeChecked === true || captionHasFreeCue(context.sourcePostText));
+  const coreEventName = normalizeCoreEventName(payload.coreEventName);
+  const activityType = normalizeActivityType(payload.activityType);
+  const registrationAudience = normalizeRegistrationAudience(payload.registrationAudience);
+  const participationMode = normalizeParticipationMode(payload.participationMode);
+  const eventTiers = readStoredEventTiers(payload.eventTiers);
+
   return {
     postId: context.postId,
     sourceSocialMediaAccountId: context.sourceSocialMediaAccountId,
@@ -139,6 +183,15 @@ export function transformGeminiResponseToEventInfo(
     confidenceScore: payload.confidenceScore,
     links,
     ...(registrationOptions.length > 0 ? { registrationOptions } : {}),
-    organizerHandle: payload.organizerHandle
+    organizerHandle: payload.organizerHandle,
+    ...(prizes.length > 0 ? { prizes } : {}),
+    ...(promos.length > 0 ? { promos } : {}),
+    ...(inclusions.length > 0 ? { inclusions } : {}),
+    ...(isFree ? { isFree: true as const } : {}),
+    ...(coreEventName ? { coreEventName } : {}),
+    ...(activityType ? { activityType } : {}),
+    ...(registrationAudience ? { registrationAudience } : {}),
+    ...(participationMode ? { participationMode } : {}),
+    ...(eventTiers.length >= 2 ? { eventTiers } : {})
   };
 }

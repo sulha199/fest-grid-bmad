@@ -187,7 +187,8 @@ export async function buildGeminiExtractionRequest(
 
   // Story 3.6l: batch any additional carousel (Sidecar) slide images into the SAME request,
   // in slide order, stopping at the cap (MAX_CAROUSEL_IMAGES, or the caller's override). AD-13:
-  // batched not sequential -- a carousel post still costs exactly one Gemini call. Each slide is
+  // batched not sequential -- a carousel post still costs exactly ONE MAIN extraction request (Story 11.4 adds the post-extraction
+  // call after it: a post now costs 2 requests with one event and 3 with two or more). Each slide is
   // fetched inside its OWN try/catch so a single slide failure can never trigger the outer
   // cover-failure fallback below (which would otherwise wipe out the already-succeeded cover image
   // and switch to text-only). Extracted into a function (BUG-099) so the cover-fetch-failed path of

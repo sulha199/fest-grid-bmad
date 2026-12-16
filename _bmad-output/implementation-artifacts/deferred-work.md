@@ -1102,6 +1102,16 @@ Not implemented here per this investigation's explicit scope (investigation only
 - **BUG-261204-fxc** (the correction form can stay disabled about 16 s, not 8 s, or while the browser is offline, as the stored links load: `use-event-links-for-correction.ts` has an 8 s timeout per attempt plus `retry: 1`) is open and is **not** part of part C (API only). Default: its own small web-only pull request. The row and its note exist on `master` (pull request 309); none was created or edited here.
 - Optional, later, API-only: remove `EventLinkDescriptor.url` from the schema (it is `null` for every descriptor since part C). No story and no backlog row; there is no measurable trigger (no stale-tab count exists). Stale tabs until then: a browser tab opened before the part B web deploy of 2026-12-04 and not reloaded shows event links as anchors with no destination. **While the empty link rows stay in the correction form, nothing is sent and nothing is cleared (client validation rejects the null URL). But a signed-in user in such a tab who deletes the empty link rows and submits clears the event's stored links:** the pre-B `correction-dialog.tsx` seeds `initialValues.links` from `event.links` and `CorrectionForm.handleSubmit` sends `links: []` when the rows are gone but the initial values had links (read from the code of `5c1f695f`, not run in a browser; owner's local session, gate of part C, 2026-12-04). The window is narrow (a tab opened before the web deploy, event data refetched after the part C API deploy) and a reload heals it; whether Vercel Skew Protection is on was not verified. Accepted by AC 13 and owner answer Q6.
 
+## Deferred from: planning of story-12.5 (2026-12-05)
+
+- **"Follow organizer" on the event page** (handoff section 4, state 5, and decision D9's primary action for an ended event; the prototypes draw it on the ended card and bar): the owner chose to defer it, so Story 12.5 does not build it. An ended event shows "Telah berakhir" / "Acara ini telah berakhir." with favorite and share only. The follow control already exists on the organizer card of the detail view (subscribe toggle). Decide where a follow action belongs on an ended event when a later UI story or the next `bmad-ux` run reopens the page; no story and no backlog row (the owner's local session holds the backlog ID scheme).
+
+
+## Deferred from: code review of story 12-5b (2026-12-05)
+
+- **Suspense or loading fallback releases the slot (for Story 12.5):** a consumer whose Suspense boundary re-suspends, or a `loading.tsx` fallback that does not render `<BottomBarSlot>`, releases the claim in its layout-effect cleanup and the tab bar flashes back. Story 12.5 must render its skeleton inside `BottomBarSlot` and test the loading-to-loaded swap. Not a defect of the slot itself. No backlog row created: the batch decisions forbid it (the owner's local session holds the backlog ID scheme).
+- **Focus after the mobile profile menu is force-closed (low):** when the slot is claimed while the mobile profile sheet is open, `UserMenu` returns focus to the absent tab-bar trigger and focus falls to `<body>`. Only reachable by navigating from the open sheet to a claiming page.
+
 ## Deferred from: code review of story-0-57 (2026-12-06)
 
 - Per-IP budget rows (`ip-limit:<operation>:<hash>`, one per distinct address or IPv6 /64) are only pruned after 2 days by one unbounded `DELETE ... LIKE 'ip-limit:%'` in the job-engine sweep's retention step (`apps/backend/src/lib/rate-limit/prune-ip-budget.ts`). A caller with many addresses could grow `alert_email_rate_limits` and slow that delete. No consumer exists until Story 12.10; revisit with its real limits (batch the delete with a limit, or a coarse per-operation counter ahead of the per-IP insert).
@@ -1152,3 +1162,43 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `useWeeklyCalendarController.ts:60`: My Calendar drops a user-added schedule with `isDisplay === false`, as AC 20 says; the owner to confirm once non-event rows exist.
 - The event-detail view, ICS and `EventDetailWrapper` do not filter `isDisplay === false` rows (Story 11.25).
 - `highlight-items-list-documents.ratchet.test.ts` parses `.graphql` files only; a template-string document would bypass it (pre-existing).
+
+## Deferred from: code review of story-11-4 (2026-12-14)
+
+- Model-written text (prizes, promos, inclusions, tier labels and conditions, `coreEventName`) is stored with no code check for a phone number or email; only the frozen prompt forbids them. A code guard could reuse `carriesPhoneNumber`. Owner deferred it on 2026-12-14. (`packages/domain/src/events/extraction-facts.ts`, `event-tiers.ts`)
+- `withTimeout` in `post-extraction-call.ts` only races a timer, so a timed-out Gemini request still runs and spends quota, and the tier call can start while arm X is still in flight; the keywords call it replaces behaved the same.
+- Two events of one post with the same name get the same tier options, and `buildPostCallSchemaTier` does not dedupe its enum (`buildPostCallSchemaX` does); rare, and the tier schema is frozen, so a change goes through the gate.
+
+## Deferred from: code review of story-11-4 round 2 (2026-12-14)
+
+- `mergeSchedules` pairs an incoming row with a stored row by start date only (`findScheduleByStartDate`); when two stored rows share a date (event day and an announcement) the incoming stage can land on the wrong one, and `mergeEvents` does not copy a loser's `moderator` stage onto a winner row of the same date. Nothing writes `moderator` yet, so it bites with its first writer. (`set-event-primary-post.ts`, `merge-events.ts`)
+- Tier union: the stored tier always wins a label collision, so a tier stored as `lowConfidence` (price only on the poster) never becomes confident when a later caption states the same label and amount. (`event-tiers.ts` `unionEventTiers`)
+- Two events with the same name each take every tier option carrying that name, and an option whose event name is not in the list counts as `GENERAL` for every event; same root as the round 1 duplicate-name deferral. (`event-tiers.ts` `decideEventTiers`)
+
+## Deferred from: slice review 1 of C6a (story 12.5 with 12.5b), 2026-12-16
+
+- `packages/ui/src/features/events/event-action-time-state.ts:40` (via `isEventEnded`): a schedule with an end time but no end date and an end time earlier than the start time (overnight) may read ENDED before it starts, which drops the bar and footer. Check against the card badge, which uses the same helper, before changing either.
+- `event-action-time-state.ts:47-52`: an unparseable date gives NaN and every comparison is false, so a malformed row never ends and never starts; a schedule list with no `event`-stage row returns UPCOMING silently (temporary D2 behaviour, no marker at the return).
+- `event-action-time-state.ts:50`: a start with no time is 00:00, so a date-only event reads LIVE for the whole first day and offers Directions from midnight (pinned by a test; the product source is not named).
+- `EventDetailWrapper.tsx:113-117` and `AppShell.tsx` scroll-padding effects: the saved original padding depends on mount order during Next and Previous overlap and on the DOM count; the AppShell effect re-reads `previous` on each run. No evidence of a stuck padding in practice.
+- `EventDetailWrapper.tsx:829-843` `handleShare` has no in-flight guard (a second tap while a sheet is open falls back to copying and announces "Link copied"); `share-event.ts` checks `error instanceof Error` for AbortError.
+- `EventActionPanel.tsx` fixed heights (`h-[calc(4rem+1px+inset)]`, footer height) with a truncated trust line can clip at 200% text zoom (WCAG 1.4.4, 1.4.10); the owner fixed the 64 px height (RD item 4).
+- `resolve-event-actions.ts:63`: a hybrid event (real place plus online keywords) and a multi-venue event always use the event-level place, not the live schedule's venue.
+- `AppShell.tsx` slot: the dev `console.error` on a second claim fires on every legitimate Next and Previous overlap; the tab bar can flash for one frame on a cold load before the slot node commits; between `md` and `lg` the claimed slot holds an `lg:hidden` bar and the tab bar is hidden only below `md`.
+- Tests: the e2e owner-fix block runs only the Add-to-Calendar fixture, so the G2 Directions-inside-primary layout and the trust-line spacing at 320 px have no browser proof (`responsive-overflow.spec.ts`); `a11y.spec.ts` skips the live-event case when its card is not on the first page; `EventDetailWrapper.test.tsx` has a real 50 ms sleep for a negative assertion; Tailwind class assertions in jsdom lock implementation.
+- The 12.5b story text still says the filler is 3.5 rem and the slot has no styles of its own; 12.5 and RV6 changed both (documentation only).
+
+## Deferred from: code review of 12-5-show-the-event-action-bar-on-phones-and-the-side-card-on-desktop (2026-12-16)
+
+- Story 12.5, `EventDetailWrapper.tsx` (scroll-padding effect, lines 108-116): under React StrictMode in development the simulated cleanup runs while the page header is still in the DOM, so it does not restore, and the re-run saves its own `3.5rem` as the "original" padding; the padding stays set after leaving the route in dev. Dev only, untested; production is not affected.
+
+## Deferred from: code review of story-11-23 (2026-12-16)
+
+- `splitUmbrella` (`packages/domain/src/events/tier-merge.ts`) splits only on a spaced ASCII ` - ` and on any `:`: en and em dashes never split, and a time such as `Run 10:30` splits at the colon. It prefers a miss; Story 11.24 should read `no_shared_umbrella` with this in mind.
+- An AI job redelivered after a partial enqueue, with `TIER_MERGE_ENABLED` flipped or the model grouping different between attempts, can enqueue a merged event next to already ingested unmerged ones (`process-ai-job.ts`). Matters only once the switch is on.
+- `TIER_MERGE_ENABLED` is forwarded only by the prod `cdk deploy` step of `ci.yml` and read as the exact string `true`; a dev deploy or `TRUE` stays off (same pattern as `STAGE_WRITES_ENABLED`).
+- No `processAiJob` test pins that the audit and `extracted_event_count` values use the pre-merge count with the switch on; the test post has no stored row, so the audit insert fails its foreign key.
+
+## Deferred from: slice review of C4a (Story 11.23) (2026-12-16)
+
+- `applyTierMerge` builds the merged event with `...base` (the first non-vendor member), so facts the post-extraction call set per member (`coreEventName`, `activityType`, `isFree`) come from one variant while `eventName` becomes the umbrella; with the switch on, the highlight core name could name one tier only. Shadow mode hides it (the merged result is not used). Decide which of these the merged event keeps, drops or recomputes before Story 11.24 switches the merge on. (`packages/domain/src/events/tier-merge.ts` `applyTierMerge`)

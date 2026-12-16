@@ -90,6 +90,7 @@ test('stepped extraction: first request and steps (AD-46..AD-51)', async (t) => 
   let ingested: any[] = [];
   let aiMessages: Array<{ body: any; delaySeconds?: number }> = [];
   let geminiCalls: Array<{ imageParts: number }> = [];
+  let postExtractionCalls: string[] = [];
 
   t.beforeEach(() => {
     process.env.CURSOR_EXTRACTION_ENABLED = 'true';
@@ -98,6 +99,7 @@ test('stepped extraction: first request and steps (AD-46..AD-51)', async (t) => 
     ingested = [];
     aiMessages = [];
     geminiCalls = [];
+    postExtractionCalls = [];
     // Every slide and cover download answers with a tiny real image, so slides count as read.
     globalThis.fetch = (async () =>
       new Response(PNG_1X1, { status: 200, headers: { 'content-type': 'image/png' } })) as typeof fetch;
@@ -139,7 +141,12 @@ test('stepped extraction: first request and steps (AD-46..AD-51)', async (t) => 
   const gemini = (...answers: Array<{ text: string; finishReason?: string; outputTokens?: number }>) => {
     let i = 0;
     setCallGeminiSeam(async (request: any) => {
-      geminiCalls.push({ imageParts: Array.isArray(request.contents) ? request.contents.length - 1 : 0 });
+      // The post-extraction call (Story 11.4) is text-only and has its own requests: it is counted apart and answers nothing usable.
+      if (!Array.isArray(request.contents)) {
+        postExtractionCalls.push(String(request.contents));
+        return { text: '{}', finishReason: 'STOP', usage: { promptTokens: 10, outputTokens: 2 } };
+      }
+      geminiCalls.push({ imageParts: request.contents.length - 1 });
       const answer = answers[Math.min(i++, answers.length - 1)];
       return { text: answer.text, finishReason: answer.finishReason ?? 'STOP', usage: { promptTokens: 100, outputTokens: answer.outputTokens ?? 50 } };
     });
@@ -268,7 +275,7 @@ test('stepped extraction: first request and steps (AD-46..AD-51)', async (t) => 
     assert.ok(!('locationKeywords' in ingested[0].schedules[0]));
   });
 
-  await t.test('the keywords call of a step covers only the new events, and its answer reaches the ingestion messages', async () => {
+  await t.test('the post-extraction call of a step covers only the new events, makes no tier request, and its answer reaches the ingestion messages', async () => {
     const post = await makePost('step-kw-call');
     await startExtractionCursor(post.id, cursorFor(post.id));
     const found = { ...event('Mid', '2027-01-02'), location: 'Hall Seen Before' };
@@ -278,17 +285,31 @@ test('stepped extraction: first request and steps (AD-46..AD-51)', async (t) => 
     setCallGeminiSeam(async (request: any) => {
       call++;
       if (call === 1) return { text: roundup([found, fresh]), finishReason: 'STOP', usage: { promptTokens: 100, outputTokens: 50 } };
-      contents = String(request.contents).split('\n');
-      return { text: JSON.stringify([{ id: 's0', locationKeywords: ['Pasar Porosjayan', 'Gamping', 'Sleman'], countryCode: 'ID' }]) };
+      contents = String(request.contents).split('Location items (one JSON per line):\n')[1].split('\n');
+      return {
+        text: JSON.stringify({
+          locations: [{ id: 's0', locationKeywords: ['Pasar Porosjayan', 'Gamping', 'Sleman'], countryCode: 'ID' }],
+          options: [
+            { label: 'Early', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 'Rp 1.000' },
+            { label: 'Late', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 'Rp 2.000' }
+          ],
+          coreEventName: 'Fresh Located',
+          activityType: 'NONE',
+          registrationAudience: 'PUBLIC',
+          participationMode: 'enjoy'
+        })
+      };
     });
 
     await processAiJob(stepMessage(post, cursorFor(post.id)));
 
-    assert.strictEqual(call, 2, 'the extraction request plus one keywords call');
+    assert.strictEqual(call, 2, 'the extraction request plus one post-extraction request (arm S, no tier request)');
     assert.strictEqual(contents.length, 1, 'only the new event text is sent: the event an earlier step found is deduped first');
     assert.ok(contents[0].includes('Pasar Porosjayan, Gamping'));
     assert.strictEqual(ingested.length, 1);
     assert.deepStrictEqual(ingested[0].locationKeywords, ['Pasar Porosjayan', 'Gamping', 'Sleman']);
+    assert.strictEqual(ingested[0].coreEventName, 'Fresh Located');
+    assert.ok(!('eventTiers' in ingested[0]), 'the stepped path writes no tiers (owner 2026-12-14, gate item 10)');
     assert.ok(!('locationCountryCode' in ingested[0]), 'the transient country code never reaches the message');
   });
 

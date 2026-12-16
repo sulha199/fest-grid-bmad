@@ -61,6 +61,7 @@
     "@graphql-codegen/typescript-operations": "^6.1.2",
     "@graphql-codegen/typescript-react-query": "^7.0.5",
     "@graphql-typed-document-node/core": "^3.2.0",
+    "@guidepup/virtual-screen-reader": "^0.33.0",
     "@playwright/test": "1.62.0",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "16.3.0",

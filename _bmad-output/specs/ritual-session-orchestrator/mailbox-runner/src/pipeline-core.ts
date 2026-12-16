@@ -12,6 +12,7 @@
 import {
   appendRelayedAnswer,
   gateDelegable,
+  declaredStatus,
   gateGranted,
   listRelayedAnswers,
   recordGate,
@@ -20,7 +21,8 @@ import {
 import type { DecideRequest, Decision } from "./decider.js";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
 import { addLedgerEntry, ledgerEntry, ledgerPath, type FileChange } from "./slice-ledger.js";
-import { followupPrompt, secondReviewPrompt } from "./story-followup.js";
+import { devPrompt, followupPrompt, secondReviewPrompt } from "./story-followup.js";
+import { rank, type StatusPrResult } from "./status-pr.js";
 import { isReviewFile, parseSliceResult, reviewMayTouch, reviewPath, sliceFixPrompt, sliceReviewPrompt, type PromptStory } from "./slice-review.js";
 
 /** `followup` and `review2` are the follow-up round after a review that left patches (root-consultant-spec.md, 11.1); `followup2` and `review3` are the one extra round the owner approves with `--extra-followup`. */
@@ -42,6 +44,8 @@ export class Stop extends Error {}
 
 export interface StoryInfo {
   status?: string; // sprint-status.yaml value; undefined = not listed
+  /** The sprint-status.yaml key (`11-4-port-...`); the early status PR needs it. */
+  key?: string;
   storyFile?: string;
   title?: string;
   /** Unchecked `[Review][Patch]` / `[AI-Review]` items in the story file, and unchecked `[Review][Decision]` items. */
@@ -116,7 +120,23 @@ export interface PipelineState {
   heads?: Record<string, { start: string; beforeDev?: string }>;
   /** The end-of-slice review: phases finished, the phase whose child is running, and the dirty paths when it started. */
   sliceReview?: { done: string[]; running?: string; dirtyBefore?: string[]; /** The running child finished and a HOLD stopped the phase before its commit. */ held?: boolean };
+  /** Stories whose early `in-progress` PR was opened or found (or was not needed), with the PR number when there is one. */
+  statusPrs?: Record<string, { pr?: number; masterStatus?: string }>;
   startedAt: string;
+}
+
+/**
+ * The early status checkpoint (pipeline-design.md, "Status PRs and master sync"): before a story's first dev step its row
+ * goes to `in-progress` in a commit of its own and a small PR carries story file and row to master, so no other session
+ * starts it. Needs `--push`; nothing merges the PR.
+ */
+export interface ClaimDeps {
+  /** The story's row on origin/master after a fetch; undefined when the row is not there. */
+  masterStatus(story: string, info: StoryInfo): Promise<string | undefined>;
+  /** Sets the row to `in-progress` in the working tree (expects `ready-for-dev`); the engine commits it. */
+  mark(story: string, info: StoryInfo): Promise<void>;
+  /** Opens, or finds, the PR from origin/master that holds the story file and the row. */
+  openPr(story: string, info: StoryInfo): Promise<StatusPrResult>;
 }
 
 export interface Deps {
@@ -127,6 +147,10 @@ export interface Deps {
   /** Stages exactly `paths` and commits; false when nothing was staged. */
   commit(paths: string[], message: string): Promise<boolean>;
   push(): Promise<void>;
+  /** Merges origin/master into the branch ("pull master first"); a log line when it merged, undefined when master was already in. Throws when it cannot. */
+  syncMaster?(): Promise<string | undefined>;
+  /** The early status checkpoint; absent = none. */
+  claim?: ClaimDeps;
   runChild(spec: ChildSpec, hooks: ChildHooks): Promise<ChildResult>;
   /** `note` carries the decider's reason when it escalated. */
   askGate(story: string, info: StoryInfo, note?: string): Promise<GateAnswer>;
@@ -349,7 +373,12 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     const first = await deps.snapshot();
     const kept = resume && state.current?.story === story && state.current.step === step ? state.current.dirtyBefore : undefined;
     let resumingHold = resume && state.current?.story === story && state.current.step === step && state.current.held === true;
-    const statusOk = (i: StoryInfo) => i.status === EXPECTED_STATUS[step] || (step === "review" && followupDue(i)) || (step === "review2" && extraAllowed(story) && followupDue(i));
+    // An owner rule can keep a multi-part story `in-progress` after dev or after review ("Status after review: in-progress" in the decisions file,
+    // FIND-261213-k3v). After a review that holds only when no review item is open; anything else still stops.
+    const when = step === "dev" || step === "followup" || step === "followup2" ? "dev" : step === "review" || step === "review2" || step === "review3" ? "review" : undefined;
+    const declared = when && deps.decisions ? declaredStatus(await deps.decisions.read(), story, when) : undefined;
+    const keptByRule = (i: StoryInfo) => declared === "in-progress" && i.status === "in-progress" && (when === "dev" || (!(i.openPatches ?? 0) && !(i.openDecisions ?? 0)));
+    const statusOk = (i: StoryInfo) => i.status === EXPECTED_STATUS[step] || keptByRule(i) || (step === "review" && followupDue(i)) || (step === "review2" && extraAllowed(story) && followupDue(i));
     if (resumingHold && !statusOk(await deps.readStory(story))) {
       // The owner reverted more than the other story's row (the status of this one went with it): the child has to finish again.
       deps.log(`${titled(story, info)}: held ${step} no longer has status ${EXPECTED_STATUS[step]}; running the child again`);
@@ -413,8 +442,8 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
           : step === "review2"
           ? `review of ${titled(story, info)} still has open items after its follow-up round (status ${now.status ?? "missing"}, expected done)${followupDue(now) ? `; to let one more follow-up round fix them, resume with --extra-followup ${story}` : ""}`
           : step === "review"
-            ? `review of ${titled(story, info)} left action items open (status ${now.status ?? "missing"}, expected done${(now.openDecisions ?? 0) > 0 ? `; ${now.openDecisions} decision(s) are still open, the follow-up round starts only when none is` : ""})`
-            : `after ${step} of ${titled(story, info)} the status is ${now.status ?? "missing"}, expected ${EXPECTED_STATUS[step]}`,
+            ? `review of ${titled(story, info)} left action items open (status ${now.status ?? "missing"}, expected done${(now.openDecisions ?? 0) > 0 ? `; ${now.openDecisions} decision(s) are still open, the follow-up round starts only when none is` : ""}${now.status === "in-progress" && !(now.openPatches ?? 0) && !(now.openDecisions ?? 0) && !declared ? `; if an owner rule keeps this story in-progress, add the line "Status after review: in-progress" to its section of the decisions file and resume` : ""})`
+            : `after ${step} of ${titled(story, info)} the status is ${now.status ?? "missing"}, expected ${EXPECTED_STATUS[step]}${now.status === "in-progress" && when && !declared ? `; if an owner rule keeps this story in-progress, add the line "Status after ${when}: in-progress" to its section of the decisions file and resume` : ""}`,
       );
     }
     if ((step === "followup" || step === "followup2") && (now.openPatches ?? 0) > 0) {
@@ -531,6 +560,35 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     deps.log(`LEDGER ${titled(story, info)}: entry ${made ? "added" : "already there"} in ${file}`);
   };
 
+  /**
+   * Before a story's first dev step: the row goes to `in-progress` in its own commit and a small PR carries it to master.
+   * Only with --push. A story master already shows as in-progress or later while this branch still has it ready-for-dev was
+   * taken by another session: stop, the owner decides.
+   */
+  const claimStory = async (story: string, info: StoryInfo) => {
+    const claim = deps.claim!;
+    if (info.status === "ready-for-dev") {
+      const master = await claim.masterStatus(story, info);
+      if (rank(master) >= rank("in-progress")) {
+        throw new Stop(`REFUSED: master already shows ${titled(story, info)} as ${master}, so another session has taken it. The owner decides; resume only when the row on master is ready-for-dev again or this batch drops the story`);
+      }
+      const before = await deps.snapshot();
+      await claim.mark(story, info);
+      const now = await deps.snapshot();
+      const paths = now.dirty.filter((p) => !before.dirty.includes(p) && !NEVER_STAGE.some((re) => re.test(p)));
+      const made = await deps.commit(paths, `pipeline(${opts.batch}): ${titled(story, info)}, in-progress (early checkpoint)`);
+      if (made) await deps.push();
+    }
+    const r = await claim.openPr(story, info);
+    (state.statusPrs ??= {})[story] = r.kind === "behind" ? { masterStatus: r.masterStatus } : { pr: r.pr };
+    await save();
+    deps.log(
+      r.kind === "behind"
+        ? `STATUS ${titled(story, info)}: master already shows ${r.masterStatus}; no PR needed`
+        : `STATUS PR ${titled(story, info)}: in-progress ${r.kind === "opened" ? "opened" : "already open"} as pull request ${r.pr} (branch ${r.branch}); merge it so master shows the story as taken`,
+    );
+  };
+
   const savedCurrent = opts.resume ? state.current : undefined;
 
   /** The owner's flag is the approval; it is written to the decisions file once, so the next session can see it. */
@@ -567,6 +625,24 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     const doneSteps = state.done[story] ?? [];
     const has = (x: Step) => doneSteps.includes(x);
     const inFlight = savedCurrent && savedCurrent.story === story && savedCurrent.step !== "gate" ? savedCurrent.step : undefined;
+    // A story an owner rule keeps `in-progress` (FIND-261213-k3v): the status no longer says where it stands, `state.done` does.
+    if (step === "dev" && info.status === "in-progress" && deps.decisions && !(info.openPatches ?? 0) && !(info.openDecisions ?? 0)) {
+      const mdNow = await deps.decisions.read();
+      // The last finished step decides: a follow-up round still needs its next review.
+      const lastDone = doneSteps[doneSteps.length - 1];
+      const lastReview = lastDone === "review" || lastDone === "review2" || lastDone === "review3" ? lastDone : undefined;
+      if (lastReview && declaredStatus(mdNow, story, "review") === "in-progress") {
+        deps.log(`${titled(story, info)}: ${lastReview} done and the decisions file keeps the story in-progress; nothing left to run`);
+        if (guard && state.heads?.[story]) await appendLedger(story, info);
+        finished.push(story);
+        continue;
+      }
+    }
+    if (step === "dev" && info.status === "in-progress" && has("dev") && deps.decisions && declaredStatus(await deps.decisions.read(), story, "dev") === "in-progress") {
+      if (has("followup2") && !has("review3")) step = "review3";
+      else if (has("followup") && !has("review2")) step = "review2";
+      else if (!has("review")) step = "review";
+    }
     if (step === "dev" && info.status === "in-progress" && has("review")) {
       if (!has("followup")) step = "followup";
       else if (has("followup2")) return stopped(`review of ${titled(story, info)} still has open items after its extra follow-up round (status in-progress); there is no further round, the owner decides`, finished, deps);
@@ -601,9 +677,19 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
           setupDone = true;
           deps.log(`STEP setup: ${await deps.beforeDev()}`);
         }
+        if (opts.push && deps.claim && !state.statusPrs?.[story]) {
+          try {
+            await claimStory(story, info);
+          } catch (err) {
+            if (err instanceof Stop) throw err;
+            throw new Stop(`the early in-progress checkpoint of ${titled(story, info)} failed: ${(err instanceof Error ? err.message : String(err)).slice(0, 300)}. Fix it, then resume with --resume`);
+          }
+          info = await deps.readStory(story);
+        }
         state.heads![story].beforeDev ??= (await deps.snapshot()).head;
         await save();
-        const b = await runChildStep(story, "dev", info, savedCurrent?.story === story && savedCurrent.step === "dev");
+        const devResumed = savedCurrent?.story === story && savedCurrent.step === "dev";
+        const b = await runChildStep(story, "dev", info, devResumed, devResumed ? undefined : devPrompt({ id: story, title: info.title, storyFile: info.storyFile }));
         await finishStep(story, "dev", info, b);
         step = "review";
       }
@@ -766,6 +852,19 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
         if (err instanceof Stop) return stopped(err.message, finished, deps);
         throw err;
       }
+    }
+  }
+
+  // Pull master first: the branch the owner opens a pull request from contains master. After the slice review, so the review ranges stay the batch's own.
+  if (opts.push && deps.syncMaster) {
+    try {
+      const merged = await deps.syncMaster();
+      if (merged) {
+        deps.log(`MASTER ${merged}`);
+        await deps.push();
+      }
+    } catch (err) {
+      return stopped(err instanceof Error ? err.message : String(err), finished, deps);
     }
   }
 

@@ -991,6 +991,64 @@ test('FestgridBackendStack: CURSOR_EXTRACTION_ENABLED is on by default in aiProc
   }
 });
 
+// Story 11.4 (AD-58, AC 19): stage writes are off until the owner sets the repository variable STAGE_WRITES_ENABLED to "true" and redeploys.
+// The AI-processor Lambda (extraction) and the API Lambda (a correction's new row, the moderator Apply) read it; no other Lambda does.
+test('FestgridBackendStack: STAGE_WRITES_ENABLED is on the AI-processor and API Lambdas only, default "false"', () => {
+  const original = process.env.STAGE_WRITES_ENABLED;
+  const envOf = (stackId: string): Array<[string, Record<string, unknown> | undefined]> => {
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), stackId, { stageName: 'dev' }));
+    return Object.entries(template.findResources('AWS::Lambda::Function')).map(([logicalId, resource]) => [
+      logicalId,
+      (resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables,
+    ]);
+  };
+  const check = (stackId: string, expected: string) => {
+    const lambdas = envOf(stackId);
+    const carrying = lambdas.filter(([, vars]) => vars && 'STAGE_WRITES_ENABLED' in vars);
+    for (const [, vars] of carrying) assert.strictEqual(vars!.STAGE_WRITES_ENABLED, expected);
+    assert.strictEqual(carrying.length, 2, 'exactly two Lambdas read the switch');
+    assert.ok(carrying.some(([id]) => id.startsWith('AIProcessorLambda')) && carrying.some(([id]) => id.startsWith('ApiLambda')));
+  };
+  try {
+    delete process.env.STAGE_WRITES_ENABLED;
+    check('TestStackStageDefault', 'false');
+    process.env.STAGE_WRITES_ENABLED = '';
+    check('TestStackStageEmpty', 'false');
+    process.env.STAGE_WRITES_ENABLED = 'true';
+    check('TestStackStageOn', 'true');
+  } finally {
+    if (original === undefined) delete process.env.STAGE_WRITES_ENABLED;
+    else process.env.STAGE_WRITES_ENABLED = original;
+  }
+});
+
+// Story 11.23 (AD-62): the tier merge is shadow-only until the owner sets the repository variable TIER_MERGE_ENABLED to "true" and redeploys.
+// Only the AI-processor Lambda (it runs the post-extraction call) reads it.
+test('FestgridBackendStack: TIER_MERGE_ENABLED is on the AI-processor Lambda only, default "false"', () => {
+  const original = process.env.TIER_MERGE_ENABLED;
+  const check = (stackId: string, expected: string) => {
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), stackId, { stageName: 'dev' }));
+    const carrying = Object.entries(template.findResources('AWS::Lambda::Function')).filter(
+      ([, resource]) => 'TIER_MERGE_ENABLED' in ((resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables ?? {}),
+    );
+    assert.strictEqual(carrying.length, 1, 'exactly one Lambda reads the switch');
+    assert.ok(carrying[0][0].startsWith('AIProcessorLambda'));
+    const vars = (carrying[0][1].Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
+    assert.strictEqual(vars.TIER_MERGE_ENABLED, expected);
+  };
+  try {
+    delete process.env.TIER_MERGE_ENABLED;
+    check('TestStackTierMergeDefault', 'false');
+    process.env.TIER_MERGE_ENABLED = '';
+    check('TestStackTierMergeEmpty', 'false');
+    process.env.TIER_MERGE_ENABLED = 'true';
+    check('TestStackTierMergeOn', 'true');
+  } finally {
+    if (original === undefined) delete process.env.TIER_MERGE_ENABLED;
+    else process.env.TIER_MERGE_ENABLED = original;
+  }
+});
+
 // Story 4.2b (AC7): the API Lambda async-invokes the AI Lambda for manual "AI-Assisted
 // Correction" extraction. It needs (a) the AI Lambda's function name in its environment, (b) an
 // IAM grant for lambda:InvokeFunction scoped to that function, and (c) no automatic async retry

@@ -53,7 +53,7 @@ test('production extraction request lock (Story 11.1, AC 1)', async (t) => {
   await t.test('the cases cover what the story names (not vacuous)', async () => {
     assert.deepStrictEqual(LOCK_CASES.map((c) => c.id), ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7']);
     const l2 = await buildLockCaseSerialized(LOCK_CASES[1]);
-    assert.strictEqual(l2.request.maxOutputTokens, 4096);
+    assert.strictEqual(l2.request.maxOutputTokens, 8192, 'Story 11.4: the request-level cap of the variant wins over GEMINI_MAX_OUTPUT_TOKENS (4096 in this case)');
     assert.match(String(l2.request.systemInstruction), /Do not extract more than 3 events total/);
     assert.match(String(l2.request.systemInstruction), /published on 2027-01-05/);
     assert.strictEqual(l2.request.contents, 'Account Name Metadata: "Test Display Name"\nPost Content:\n"Second made-up caption\nwith a second line"');

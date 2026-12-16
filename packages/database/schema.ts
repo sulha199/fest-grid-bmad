@@ -2,7 +2,7 @@ import { pgTable, uuid, text, timestamp, boolean, date, time, jsonb, doublePreci
 import { relations, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource, REGISTRATION_OPTION_TYPES, REGISTRATION_OPTION_SOURCES } from '@festgrid/shared-types';
-import type { ProposedEventCorrection } from '@festgrid/domain/events';
+import type { ProposedEventCorrection, PrizeFact, PromoFact, EventTier } from '@festgrid/domain/events';
 import type { ExtractionAuditEventCompleteness } from '@festgrid/domain/events';
 import { POST_ACCOUNT_ROLES } from '@festgrid/domain/posts';
 import { EVENT_DETAIL_LEVELS } from '@festgrid/domain/events';
@@ -522,8 +522,10 @@ export const events = pgTable('events', {
   links: jsonb('links').$type<EventLink[]>(),
   // Story 11.3 (AD-59, AD-60) -- all nullable, no default: NULL = the post did not say / not composed yet.
   // prizes/promos/inclusions: NULL and {} mean the same to the highlight composer (11.7).
-  prizes: text('prizes').array(),
-  promos: text('promos').array(),
+  // Story 11.4 (migration 0110): typed items {kind, value, ...} as jsonb (was text[]). TRAP: like `links`, a value written through Drizzle is
+  // stored as a jsonb STRING holding the array, so raw SQL must unwrap with `#>> '{}'` first and readers accept both (`readPrizeFacts`).
+  prizes: jsonb('prizes').$type<PrizeFact[]>(),
+  promos: jsonb('promos').$type<PromoFact[]>(),
   inclusions: text('inclusions').array(),
   // NULL = the post did not say; false would claim the entry is known to be paid.
   isFree: boolean('is_free'),
@@ -534,10 +536,14 @@ export const events = pgTable('events', {
   // activityType is plain text, not a pgEnum: the closed list lives in the domain package (11.8/11.10).
   coreEventName: text('core_event_name'),
   activityType: text('activity_type'),
-  // Price tiers (AD-60 Rule 3): jsonb array, validated by a domain schema in 11.8. TRAP: like `links`, a value written through
-  // Drizzle is stored as a jsonb STRING holding the array, so raw SQL must unwrap with `#>> '{}'` first. `low_confidence` is a key
-  // inside each tier object, not a column. Typed unknown[] until 11.8 supplies the type.
-  priceTiers: jsonb('price_tiers').$type<unknown[]>(),
+  // Event tiers (AD-60 Rule 3, PRD 4.23): jsonb array of `EventTier`, written when an event has two or more (renamed from `price_tiers` by
+  // migration 0110). TRAP: like `links`, a value written through Drizzle is stored as a jsonb STRING holding the array, so raw SQL must
+  // unwrap with `#>> '{}'` first (`readStoredEventTiers` accepts both). `lowConfidence` is a key inside each tier object, not a column.
+  eventTiers: jsonb('event_tiers').$type<EventTier[]>(),
+  // Matching inputs from the post-extraction call (AD-60, Story 11.4), never displayed and never exposed through GraphQL. Text with a CHECK
+  // on the closed list (shared-types REGISTRATION_AUDIENCES / PARTICIPATION_MODES) added by hand in 0110, not Postgres enums; NULL = unknown.
+  registrationAudience: text('registration_audience'),
+  participationMode: text('participation_mode'),
   sourceSocialMediaAccountId: text('source_social_media_account_id'),
   // Story 3.6r / AD-30 — events.postId is kept as the PRIMARY-post pointer; it is no longer
   // 1:1 with posts (its unique() below is dropped in favor of postIdExtractionOrdinalUnq).
@@ -854,7 +860,7 @@ export const schedules = pgTable('schedules', {
   // DayOfWeek enum", not a strict Postgres enum type) rather than a DB-level enum constraint.
   applicableDaysOfWeek: text('applicable_days_of_week').array(),
   // Story 11.3 / AD-58 Rules 1 and 4. text + CHECK on the closed list (migration 0106), not a Postgres enum. Written by 11.4 (stage,
-  // stage_source) and 11.13 (is_display); until then every row keeps the defaults, which is today's behaviour.
+  // stage_source) only while `STAGE_WRITES_ENABLED` is on (it ships off, so a new row keeps the defaults) and by 11.13 (is_display).
   stage: text('stage').$type<ScheduleStage>().default('event').notNull(),
   stageSource: text('stage_source').$type<ScheduleStageSource>().default('default').notNull(),
   isDisplay: boolean('is_display').default(true).notNull(),

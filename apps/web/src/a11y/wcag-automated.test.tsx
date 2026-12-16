@@ -9,10 +9,13 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReportDialog } from '../features/events/report-dialog';
+import { EventActionPanel, EventActionPanelSkeleton, type EventActionPanelLabels } from '@festgrid/ui';
+import { resolveEventActions } from '@festgrid/domain/events';
 import { ReextractPreviewResult } from '../features/moderation/reextract-preview-result';
 import { PostGroupingReason, ReextractionDedupTier, RegistrationOptionType } from '@/generated/graphql';
 import type { ReextractionPreview } from '../features/moderation/use-post-reextraction-preview';
 import { describeViolations, wcagViolations } from './axe-helper';
+import { PageHeaderHarness } from './event-page-header-support';
 import LinkUnavailablePage from '../app/[locale]/link-unavailable/page';
 import enMessages from '../../locales/en.json';
 import idMessages from '../../locales/id.json';
@@ -99,5 +102,37 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     expect(screen.getByRole('list', { name: 'ReextractPreview.optionsHeading' })).toBeInTheDocument();
     const violations = await wcagViolations(container);
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+  });
+
+  // Story 12.5: the host's panel with the real EN and ID wording (the real labels, not the `key` stand-ins).
+  it.each(['en', 'id'] as const)('event action panel, every variant with the real %s labels', async (locale) => {
+    const ns = ({ en: enMessages, id: idMessages } as const)[locale].EventDetailsPage as Record<string, string>;
+    const labels: EventActionPanelLabels = {
+      actionRegionLabel: ns.actionRegionLabel, actionBarLoadingLabel: ns.actionBarLoadingLabel, actionFavoriteLabel: ns.actionFavoriteLabel,
+      actionCalendarLabel: ns.actionCalendarLabel, actionShareLabel: ns.actionShareLabel, addToCalendarButtonLabel: ns.addToCalendarButtonLabel,
+      directionsButtonLabel: ns.directionsButtonLabel, directionsTrustLine: ns.directionsTrustLine, linkOpensNewTabLabel: ns.linkOpensNewTabLabel,
+      eventEndedLabel: ns.eventEndedLabel,
+    };
+    const base = { directionsHref: 'https://www.google.com/maps/search/?api=1&query=Hall', favorite: { isFavorited: true, count: 2, onToggle: vi.fn() }, onAddToCalendar: vi.fn(), onShare: vi.fn(), labels };
+    for (const actions of [resolveEventActions({ timeState: 'LIVE', hasPlace: true, canAddToCalendar: true }), resolveEventActions({ timeState: 'ENDED', hasPlace: true, canAddToCalendar: true })]) {
+      for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
+        const { container, unmount } = render(<EventActionPanel {...base} variant={variant} actions={actions} />);
+        const violations = await wcagViolations(container);
+        expect(violations, `${variant}\n` + describeViolations(violations)).toEqual([]);
+        unmount();
+      }
+    }
+    const { container } = render(<EventActionPanelSkeleton variant="bar" label={labels.actionBarLoadingLabel} />);
+    expect(await wcagViolations(container)).toEqual([]);
+  });
+
+  // Review patch 3 (slice C6a): the event page route's sticky header (Back, Previous, Next as round icon buttons).
+  it.each([true, false])('event page header, list context %s: zero axe violations, every control named, decorative icons hidden', async (listContext) => {
+    const { container } = render(<PageHeaderHarness listContext={listContext} />);
+    const violations = await wcagViolations(container);
+    expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(listContext ? ['Back to Events', 'Previous event', 'Next event'] : ['Back to Events']);
+    for (const svg of Array.from(container.querySelectorAll('svg'))) expect(svg).toHaveAttribute('aria-hidden', 'true');
   });
 });

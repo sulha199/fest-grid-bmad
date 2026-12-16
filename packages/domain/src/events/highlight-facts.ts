@@ -1,11 +1,14 @@
 /**
- * Story 11.13 (AD-59, FR135): the typed facts the highlight composer reads. `events.prizes` and `events.promos` are plain `text[]` until
- * Story 11.4's migration converts them to jsonb, so the composer works on these typed shapes and the backend's stored-row reader builds
- * them (a stored string becomes an `OTHER` fact). Pure and dependency-free.
+ * Story 11.13 (AD-59, FR135): the typed facts the highlight composer reads. `events.prizes` and `events.promos` are typed jsonb items since
+ * Story 11.4's migration 0110 (a row stored before it was a `text[]`, read back as a bare string), so the composer works on these typed
+ * shapes and the stored-row reader builds them (a bare stored string becomes an `OTHER` fact). Pure and dependency-free.
  */
 
-export type PrizeKind = 'MONEY' | 'ITEM' | 'SCHOLARSHIP' | 'DOORPRIZE' | 'CERTIFICATE' | 'OTHER';
-export type PromoKind = 'PERCENT_OFF' | 'AMOUNT_OFF' | 'BUY_GET' | 'FREE_ITEM' | 'BUNDLE' | 'CASHBACK' | 'OTHER';
+/** The closed lists of the frozen main prompt's `prizes[].kind` and `promos[].kind` (Story 11.4), declared once. */
+export const PRIZE_KINDS = ['MONEY', 'ITEM', 'SCHOLARSHIP', 'DOORPRIZE', 'CERTIFICATE', 'OTHER'] as const;
+export const PROMO_KINDS = ['PERCENT_OFF', 'AMOUNT_OFF', 'BUY_GET', 'FREE_ITEM', 'BUNDLE', 'CASHBACK', 'OTHER'] as const;
+export type PrizeKind = (typeof PRIZE_KINDS)[number];
+export type PromoKind = (typeof PROMO_KINDS)[number];
 export type HighlightTierKind = 'VARIANT' | 'TIME_WINDOW' | 'OTHER';
 
 export interface PrizeFact {

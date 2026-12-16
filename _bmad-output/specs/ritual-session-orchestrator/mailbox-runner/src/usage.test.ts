@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { DEFAULT_SIGNAL } from "./detached.js";
-import { appendUsageRecord, formatUsageLine, isDeciderLabel, ritualSucceeded, summarizeUsage, usageReport, totalTokens, type UsageRecord, type UsageSource } from "./usage.js";
+import { totalLines, parseNumstat } from "./commit-lines.js";
+import { appendUsageRecord, blendedRate, formatUsageLine, isDeciderLabel, ritualSucceeded, summarizeUsage, usageReport, totalTokens, type UsageRecord, type UsageSource } from "./usage.js";
 
 const result: UsageSource = {
   num_turns: 12,
@@ -137,5 +138,65 @@ describe("usageReport", () => {
 
   it("totalTokens adds input, cache write, cache read and output", () => {
     assert.equal(totalTokens({ m: { inputTokens: 1, outputTokens: 2, cacheReadInputTokens: 3, cacheCreationInputTokens: 4 } as never }), 10);
+  });
+});
+
+describe("cost estimates and lines per token / per US$", () => {
+  const rec = (label: string, sessionId: string, tokens: number, cost: number, isError = false): UsageRecord => ({
+    label,
+    sessionId,
+    at: "t",
+    turns: 1,
+    isError,
+    costUsd: cost,
+    modelUsage: { m: { inputTokens: tokens, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, webSearchRequests: 0, costUSD: cost, contextWindow: 1, maxOutputTokens: 1 } },
+  });
+
+  it("blendedRate is cost over tokens of the sessions that report a cost, latest record per session", () => {
+    const records = [rec("a", "s1", 1_000_000, 1), rec("a", "s1", 2_000_000, 2), rec("k", "s2", 5_000_000, 0, true)];
+    assert.equal(blendedRate(records), 1e-6);
+    assert.equal(blendedRate([rec("k", "s2", 5_000_000, 0, true)]), undefined);
+    assert.equal(blendedRate([]), undefined);
+  });
+
+  it("estimates a killed run (tokens, cost 0) at the batch's rate and says so, in the line and in the total", () => {
+    const records = [rec("1.1/bmad-dev-story", "s1", 4_000_000, 4), rec("1.1/bmad-dev-story-2", "s2", 2_000_000, 0, true)];
+    const { lines, totalCostUsd, estimatedUsd, unpriced } = summarizeUsage(records, blendedRate(records));
+    assert.equal(totalCostUsd, 4);
+    assert.equal(estimatedUsd.toFixed(2), "2.00");
+    assert.equal(unpriced, 1);
+    assert.match(lines[1], /cost_usd=0\.00 \(cost not recorded: killed or errored run; estimated ~2\.00/);
+    assert.ok(!/estimated/.test(lines[0]));
+    const out = usageReport(records, { line: "o", tokens: 0 }).join("\n");
+    assert.match(out, /cost_usd=4\.00 \(\+ ~2\.00 estimated for 1 run\(s\) with tokens and no recorded cost\)/);
+    assert.match(out, /cost, recorded \+ estimated \(US\$\): children 6\.00/);
+  });
+
+  it("with no priced run there is no rate: the run is flagged, not given a cost", () => {
+    const { lines, estimatedUsd } = summarizeUsage([rec("k", "s", 1_000_000, 0, true)], undefined);
+    assert.equal(estimatedUsd, 0);
+    assert.match(lines[0], /no rate to estimate it/);
+  });
+
+  it("estimates the orchestrator at the same rate, and gives overhead / children by cost", () => {
+    const records = [rec("1.1/bmad-dev-story", "s1", 10_000_000, 10), rec("1.1/decider-gate-x-1", "s2", 1_000_000, 1)];
+    const out = usageReport(records, { line: "o", tokens: 5_000_000 }).join("\n");
+    assert.match(out, /orchestrator ~5\.00 \(estimate: its tokens at the batch's own rate of US\$1\.000 per M tokens/);
+    assert.match(out, /all-in 16\.00; overhead \/ children by cost = 0\.60/);
+  });
+
+  it("prints lines per M tokens and per US$ from the commits, children and all-in", () => {
+    const records = [rec("1.1/bmad-dev-story", "s1", 10_000_000, 10), rec("1.1/decider-gate-x-1", "s2", 2_000_000, 2)];
+    const lines = totalLines(parseNumstat("@@@abc\tx\n600\t0\tapps/a.ts\n400\t0\tapps/a.test.ts\n900\t0\tdocs/x.md\n8000\t0\tpackages/database/drizzle/meta/1_snapshot.json"));
+    const out = usageReport(records, { line: "o", tokens: 8_000_000 }, lines).join("\n");
+    assert.match(out, /lines changed \(added \+ deleted, 1 commit\(s\)\): source=1,000 \(code 600, tests 400\); not counted: docs 900, generated 8,000/);
+    assert.match(out, /lines per M tokens: children 100; all-in 50/);
+    assert.match(out, /lines per US\$: children 100\.0; all-in 50\.0 \| US\$ per 1,000 lines: children 10\.00; all-in 20\.00/);
+  });
+
+  it("says so when the lines are not measured, and prints no ratio with no denominator", () => {
+    assert.match(usageReport([rec("a/bmad-dev-story", "s", 1_000_000, 1)], { line: "o", tokens: 0 }).join("\n"), /lines changed: not measured \(give --batch or --since\)/);
+    const out = usageReport([], { line: "o", tokens: 0 }, totalLines(parseNumstat("@@@abc\tx\n10\t0\ta.ts"))).join("\n");
+    assert.match(out, /lines per M tokens: children \?; all-in \?/);
   });
 });

@@ -349,7 +349,7 @@ test('processManualExtractionJob REEXTRACT_PREVIEW (AD-40)', async (t) => {
         return { text: JSON.stringify({ isEvent: true, groupingReason: 'single-event', events: [previewEvent('2026-11-08')] }) } as any;
       }
       if (opts.keywordsCallFails) throw new Error('503 busy');
-      return { text: JSON.stringify([{ id: 's0', locationKeywords: ['Reex Zoo', 'Sleman'], countryCode: 'id' }]) } as any;
+      return { text: JSON.stringify({ locations: [{ id: 's0', locationKeywords: ['Reex Zoo', 'Sleman'], countryCode: 'id' }], options: [], coreEventName: 'Reex Fun Run', activityType: 'NONE', registrationAudience: 'PUBLIC', participationMode: 'move' }) } as any;
     });
     const id = await insertJob({
       message: message(post, 'Fun run at the zoo'),
@@ -363,12 +363,13 @@ test('processManualExtractionJob REEXTRACT_PREVIEW (AD-40)', async (t) => {
     return { row, requests, extracted: (row.resultData as any).extracted };
   }
 
-  await t.test('location keywords: one text-only call fills the preview events that Apply will persist', async () => {
+  await t.test('location keywords: the post-extraction call fills the preview events that Apply will persist', async () => {
     const { row, requests, extracted } = await runKeywordsPreview({});
     assert.strictEqual(row.status, 'SUCCEEDED');
-    assert.strictEqual(requests.length, 2, 'the extraction plus one keywords call');
+    assert.strictEqual(requests.length, 2, 'the extraction plus one post-extraction request (arm S)');
     assert.ok(!('responseSchema' in requests[0] && JSON.stringify(requests[0].responseSchema).includes('locationKeywords')));
-    assert.strictEqual(requests[1].contents.split('\n').length, 1, 'the event and its schedule share one text, sent once');
+    assert.strictEqual(requests[1].contents.split('Location items (one JSON per line):\n')[1].split('\n').length, 1, 'the event and its schedule share one text, sent once');
+    assert.deepStrictEqual([extracted.events[0].coreEventName, extracted.events[0].registrationAudience, extracted.events[0].participationMode], ['Reex Fun Run', 'PUBLIC', 'move'], 'the names ride in the preview raw event to Apply');
     assert.deepStrictEqual(extracted.events[0].locationKeywords, ['Reex Zoo', 'Sleman']);
     assert.deepStrictEqual(extracted.events[0].schedules[0].locationKeywords, ['Reex Zoo', 'Sleman']);
     assert.strictEqual(extracted.events[0].locationCountryCode, 'ID');
@@ -388,7 +389,7 @@ test('processManualExtractionJob REEXTRACT_PREVIEW (AD-40)', async (t) => {
       used.push(req.subscriberUserIds);
       if (used.length === 1) throw new AiGatewayExhaustedError('the moderator has no usable key');
       if (used.length === 2) return { text: JSON.stringify({ isEvent: true, groupingReason: 'single-event', events: [previewEvent('2026-11-08')] }) } as any;
-      return { text: JSON.stringify([{ id: 's0', locationKeywords: ['Reex Zoo', 'Sleman'], countryCode: 'ID' }]) } as any;
+      return { text: JSON.stringify({ locations: [{ id: 's0', locationKeywords: ['Reex Zoo', 'Sleman'], countryCode: 'ID' }], options: [], coreEventName: 'Reex Fun Run', activityType: 'NONE', registrationAudience: 'PUBLIC', participationMode: 'move' }) } as any;
     });
     const id = await insertJob({ message: message(post, 'Fun run at the zoo'), existingPostAccountId: account.id, mode: 'REEXTRACT_PREVIEW', postStored: true, rescraped: false });
     await processManualExtractionJob(id);

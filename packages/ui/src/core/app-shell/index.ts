@@ -6,3 +6,4 @@ export * from './NavRailItem';
 export * from './NavRailItem.types';
 export * from './profile-menu-entries';
 export * from './UserMenu';
+export * from './bottom-bar-slot';

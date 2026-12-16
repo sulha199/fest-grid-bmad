@@ -267,6 +267,52 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
     assert.strictEqual(byDate.get('2026-11-07')?.locationKeywords, null, 'a schedule without keywords stays null');
   });
 
+  // Story 11.4 (AC 16, 19): Apply writes what the preview carried (facts, names, audience, mode, tiers) exactly as ingestion would, and the
+  // model's stage only while the stage switch is on. Apply has no caption and no model call.
+  for (const switchOn of [false, true]) {
+    await t.test(`Story 11.4: Apply writes the previewed facts, names and tiers, and ${switchOn ? 'the stage with the switch on' : 'no stage with the switch off'}`, async () => {
+      const original = process.env.STAGE_WRITES_ENABLED;
+      if (switchOn) process.env.STAGE_WRITES_ENABLED = 'true';
+      else delete process.env.STAGE_WRITES_ENABLED;
+      try {
+        const post = await makePost();
+        const name = `Facts Fun Run ${switchOn ? 'on' : 'off'} ${suffix}`;
+        const raw = {
+          ...rawEvent(name, '2026-11-02'),
+          prizes: [{ kind: 'MONEY', value: 'Rp 1 juta' }],
+          promos: [{ kind: 'PERCENT_OFF', value: '20%' }],
+          inclusions: ['Jersey'],
+          isFree: true,
+          coreEventName: 'Facts Fun Run',
+          activityType: 'NONE',
+          registrationAudience: 'PUBLIC',
+          participationMode: 'move',
+          eventTiers: [
+            { label: '5K', kind: 'VARIANT', audience: 'PUBLIC', price: 50000, lowConfidence: false },
+            { label: '10K', kind: 'VARIANT', audience: 'PUBLIC', price: 80000, lowConfidence: true },
+          ],
+          schedules: [{ isMainSchedule: true, eventStartDate: '2026-11-02', title: 'Pendaftaran Batch 1', location: 'Apply Hall', stage: 'registration' }],
+        };
+        const job = await makeJob(post, [raw]);
+        const result = await applyPostReextraction(moderator.id, job.id);
+        assert.ok('summary' in result, JSON.stringify(result));
+        const [link] = await linkRows(post.id);
+        const [event] = await db.select().from(events).where(eq(events.id, link.eventId));
+        assert.deepStrictEqual(event.prizes, [{ kind: 'MONEY', value: 'Rp 1 juta' }]);
+        assert.deepStrictEqual(event.promos, [{ kind: 'PERCENT_OFF', value: '20%' }]);
+        assert.deepStrictEqual(event.inclusions, ['Jersey']);
+        assert.strictEqual(event.isFree, true, 'Apply has no caption: the value the preview checked is carried');
+        assert.deepStrictEqual([event.coreEventName, event.activityType, event.registrationAudience, event.participationMode], ['Facts Fun Run', 'NONE', 'PUBLIC', 'move']);
+        assert.deepStrictEqual((event.eventTiers ?? []).map((t) => [t.label, t.price, t.lowConfidence]), [['5K', 50000, false], ['10K', 80000, true]]);
+        const [schedule] = await db.select().from(schedules).where(eq(schedules.eventId, event.id));
+        assert.deepStrictEqual([schedule.stage, schedule.stageSource], switchOn ? ['registration', 'model'] : ['event', 'default']);
+      } finally {
+        if (original === undefined) delete process.env.STAGE_WRITES_ENABLED;
+        else process.env.STAGE_WRITES_ENABLED = original;
+      }
+    });
+  }
+
   await t.test('geocoding in one Apply shares a session: a place used by several events is looked up once and the budget leaves the rest as skipped', async () => {
     const post = await makePost();
     let lookups = 0;

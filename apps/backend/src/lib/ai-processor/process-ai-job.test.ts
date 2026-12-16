@@ -281,7 +281,7 @@ test('processAiJob orchestrator tests', async (t) => {
     }
   });
 
-  await t.test('Case A-kw: the keywords call fills location keywords on the enqueued event; a failing one changes nothing', async () => {
+  await t.test('Case A-kw: the post-extraction call fills location keywords and the naming on the enqueued event; a failing one changes nothing', async () => {
     const baseMessage = {
       accountId: profile.id,
       content: 'Pasar rakyat #sleman',
@@ -313,7 +313,16 @@ test('processAiJob orchestrator tests', async (t) => {
         call++;
         if (call === 1) return { text: extraction };
         if (keywordsCallFails) throw new Error('503 busy');
-        return { text: JSON.stringify([{ id: 's0', locationKeywords: ['Pasar Porosjayan', 'Gamping', 'Sleman'], countryCode: 'ID' }]) };
+        return {
+          text: JSON.stringify({
+            locations: [{ id: 's0', locationKeywords: ['Pasar Porosjayan', 'Gamping', 'Sleman'], countryCode: 'ID' }],
+            options: [],
+            coreEventName: 'Pasar Rakyat',
+            activityType: 'NONE',
+            registrationAudience: 'PUBLIC',
+            participationMode: 'enjoy'
+          })
+        };
       });
       setSendSqsMessage(async (_queueUrl, body) => {
         sqsBody = JSON.parse(body);
@@ -321,12 +330,17 @@ test('processAiJob orchestrator tests', async (t) => {
 
       await processAiJob({ ...baseMessage, postId: keywordsCallFails ? '00000000-0000-4000-8000-0000000000a2' : '00000000-0000-4000-8000-0000000000a1' });
 
-      assert.strictEqual(call, 2, 'the extraction plus exactly one keywords call, however many schedules share the text');
+      assert.strictEqual(call, 2, 'the extraction plus exactly one post-extraction request (arm S), however many schedules share the text');
       assert.ok(sqsBody, 'the event is enqueued either way');
       if (keywordsCallFails) {
         assert.strictEqual(sqsBody.locationKeywords, undefined);
         assert.strictEqual(sqsBody.schedules[0].locationKeywords, undefined);
+        assert.strictEqual(sqsBody.coreEventName, undefined);
       } else {
+        assert.deepStrictEqual(
+          [sqsBody.coreEventName, sqsBody.activityType, sqsBody.registrationAudience, sqsBody.participationMode],
+          ['Pasar Rakyat', 'NONE', 'PUBLIC', 'enjoy']
+        );
         assert.deepStrictEqual(sqsBody.locationKeywords, ['Pasar Porosjayan', 'Gamping', 'Sleman']);
         assert.deepStrictEqual(sqsBody.schedules[0].locationKeywords, ['Pasar Porosjayan', 'Gamping', 'Sleman']);
         assert.strictEqual(sqsBody.locationCountryCode, undefined);
@@ -2153,7 +2167,7 @@ test('processAiJob orchestrator tests', async (t) => {
     assert.deepStrictEqual(sqsBody.schedules[0].applicableDaysOfWeek, ['SAT', 'SUN']);
   });
 
-  await t.test('Case R (AC6/Task 10.1): exactly one Gemini call per processAiJob call regardless of final event count', async () => {
+  await t.test('Case R (AC6/Task 10.1, Story 11.4): three Gemini requests for a post with several events (extraction, arm X, per-event tier call), never one per event', async () => {
     const message: ProcessingJobMessage = {
       postId: '00000000-0000-4000-8000-000000000011',
       accountId: profile.id,
@@ -2202,7 +2216,7 @@ test('processAiJob orchestrator tests', async (t) => {
 
     await processAiJob(message);
 
-    assert.strictEqual(callGeminiCallCount, 1, 'processAiJob must call Gemini exactly once per post, regardless of how many events come back (AD-13)');
+    assert.strictEqual(callGeminiCallCount, 3, 'three events: the extraction, the second call (arm X) and the per-event tier call (Story 11.4), never one request per event (AD-13)');
   });
 
   await t.test('Case T (Story 0.52 AC6): logs outcome=empty_list_fallback_to_other when the raw category list is empty', async () => {

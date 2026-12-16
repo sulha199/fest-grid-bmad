@@ -41,7 +41,8 @@ import { eq } from 'drizzle-orm';
 import { socialMediaAccountProfiles, posts } from '@festgrid/database';
 import { assignExtractionOrdinals } from '@festgrid/domain';
 import { stripMalformedLocationKeywords } from '@festgrid/domain/events';
-import { generateLocationKeywords } from './generate-location-keywords.js';
+import { runPostExtractionCall } from './post-extraction-call.js';
+import { runTierMergeStep } from './tier-merge-step.js';
 import { writeExtractionAuditLog } from './write-extraction-audit-log.js';
 import type { ExtractionAuditEventCompleteness } from '@festgrid/domain/events';
 import { logExtractionScheduleCounts, logEnqueueScheduleCounts, logEnqueueTotals } from '../events/schedule-count-log.js';
@@ -474,14 +475,20 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
     events = events.slice(0, eventCap);
   }
 
-  // Search keywords for each distinct location text, from one batched text-only call (best-effort, never throws). Done here,
-  // not in the API Lambda's Apply, which has no time for a model call.
-  await generateLocationKeywords(events, {
+  // Story 11.4 (AD-60): the post-extraction call (best-effort, never throws): location keywords, the core name, activity type, registration
+  // audience, participation mode and the tiers (a post with two or more events also gets the per-event tier request). Done here, not in
+  // the API Lambda's Apply, which has no time for a model call.
+  await runPostExtractionCall(events, {
     callGemini: callGeminiSeam,
     subscriberUserIds,
     sourceText: message.content,
     postId: message.postId,
   });
+
+  // Story 11.23 (AD-62): the tier merge, in shadow mode unless TIER_MERGE_ENABLED is "true" (off: decided and logged, `events` unchanged).
+  // Single-pass path only. The audit counts below describe what the model extracted, so they use the count from before the merge.
+  const extractedEventCount = events.length;
+  events = runTierMergeStep(events, { postId: message.postId, sourceText: message.content, tierMergeEnabled: env.tierMergeEnabled });
 
   // 6-7. Per-event loop (Task 7.3/7.4, AC4): resolveAccountAndLocations/resolveScheduleTimezones
   // and transformGeminiResponseToEventInfo are unchanged functions -- calling them once per
@@ -497,6 +504,8 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
   // Story 3.6p (AD-29 Rule 6) -- per-event completeness signals collected during this loop,
   // written into the success-path extraction_audit_logs row's eventsCompleteness jsonb array.
   const eventsCompleteness: ExtractionAuditEventCompleteness[] = [];
+  // Story 11.4 (AC 19): model stages dropped because the stage switch is off, for one log line below.
+  let discardedNonEventStages = 0;
 
   for (let i = 0; i < events.length; i++) {
     const event = events[i];
@@ -527,7 +536,7 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
 
     // Location + timezone resolution and the transform live in buildExtractedEventMessage, shared
     // with the moderator re-extract Apply (AD-40).
-    const { eventMessage, defaultLocation } = await buildExtractedEventMessage(event, {
+    const { eventMessage, defaultLocation, discardedStages } = await buildExtractedEventMessage(event, {
       postId: message.postId,
       accountId: message.accountId,
       subscriberUserIds,
@@ -535,6 +544,7 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
       geocodeSession,
     });
     eventMessages.push(eventMessage);
+    discardedNonEventStages += discardedStages;
     defaultLocationForBackfill = defaultLocation;
     // Diagnostic only: the model's schedule count vs the built message's (see schedule-count-log.ts).
     logExtractionScheduleCounts({
@@ -567,11 +577,16 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
     });
   }
 
+  // Story 11.4 (AC 19): one line per post while stage writes are off: how many non-`event` model stages a switch-on would have written.
+  if (!env.stageWritesEnabled) {
+    console.info(`[processAiJob] stage_writes=off post=${message.postId} discarded_non_event_stages=${discardedNonEventStages}`);
+  }
+
   // Post-level completeness logging signal (Task 7.4).
-  if (payload.minEventCount !== undefined && events.length < payload.minEventCount) {
+  if (payload.minEventCount !== undefined && extractedEventCount < payload.minEventCount) {
     console.warn(
       `[processAiJob] Post ${message.postId} may be incompletely grouped: ` +
-        `minEventCount=${payload.minEventCount}, actual events=${events.length}`
+        `minEventCount=${payload.minEventCount}, actual events=${extractedEventCount}`
     );
   }
 
@@ -592,7 +607,7 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
   // Story 3.6p (AD-29) -- success-path audit-log write, after the per-event loop (every
   // eventsCompleteness entry is only knowable once that loop has run) and before step 7.5's
   // db.update(posts) call, still well before step 8's DataIngestionQueue enqueue. actualEventCount
-  // is events.length (the post-truncation count), matching step 7.5's own extractedEventCount
+  // is the post-truncation, pre-merge count, matching step 7.5's own extractedEventCount
   // exactly. auditLogId captures the inserted row's id for Story 3.6n/3.6o's own later backfill
   // call sites further down this same function body -- stays null if the write itself throws.
   let auditLogId: string | null = null;
@@ -604,7 +619,7 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
       hasFaceImage: payload.hasFaceImage ?? null,
       faceImageCount: payload.faceImageCount ?? null,
       minEventCount: payload.minEventCount ?? null,
-      actualEventCount: events.length,
+      actualEventCount: extractedEventCount,
       groupingReason: payload.groupingReason ?? null,
       eventsCompleteness,
       aiImageInput,
@@ -617,13 +632,13 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
 
   // 7.5. Persist post-level grouping facts (Task 5.1) -- the hidden prerequisite this story
   // must also do: posts.grouping_reason/extracted_event_count have existed since Story 3.6r
-  // but nothing has written them until now. events.length here is the post-truncation count
-  // (events actually kept and about to be ingested), not the model's raw count.
+  // but nothing has written them until now. extractedEventCount here is the post-truncation, pre-merge count
+  // (events kept after truncation, before any tier merge), not the model's raw count.
   await db
     .update(posts)
     .set({
       groupingReason: payload.groupingReason ?? null,
-      extractedEventCount: events.length,
+      extractedEventCount,
       title: payload.postTitle?.trim().slice(0, 200) || null,
     })
     .where(eq(posts.id, message.postId));

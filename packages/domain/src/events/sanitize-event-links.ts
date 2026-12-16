@@ -1,4 +1,5 @@
 import { EventLink } from '@festgrid/shared-types';
+import { stripLoneSurrogates } from './cut-text.js';
 
 const MAX_LINKS = 10;
 
@@ -9,7 +10,9 @@ const MAX_LINKS = 10;
  * - Drops any entry whose `url` does not parse as an absolute URL with an `http:`/`https:`
  *   protocol (guards against `javascript:`/`data:`/relative/malformed values ever reaching a
  *   rendered `href`).
- * - Trims `label`, treating an empty/whitespace-only label as absent.
+ * - Trims `label` after removing lone UTF-16 surrogates from it (Story 11.4 review round 3: a stored value that carries one breaks the raw
+ *   `(links #>> '{}')::jsonb` cast of the dedup match query), treating an empty/whitespace-only label as absent.
+ * - Drops an entry whose `url` holds a lone surrogate: a URL is never rewritten.
  * - Caps the result at the first 10 *valid* entries, in source order.
  * - Returns `undefined` (never `[]`) when no valid entries remain, matching this file's
  *   existing absent-not-empty convention (see `contactInfo`'s discard-at-classification
@@ -27,11 +30,11 @@ export function sanitizeEventLinks(links: EventLink[] | undefined): EventLink[] 
       break;
     }
 
-    if (!isAllowedHttpUrl(link?.url)) {
+    if (!isAllowedHttpUrl(link?.url) || stripLoneSurrogates(link.url) !== link.url) {
       continue;
     }
 
-    const trimmedLabel = link.label?.trim();
+    const trimmedLabel = stripLoneSurrogates(link.label ?? '').trim();
     const sanitizedLink: EventLink = trimmedLabel
       ? { url: link.url, label: trimmedLabel }
       : { url: link.url };

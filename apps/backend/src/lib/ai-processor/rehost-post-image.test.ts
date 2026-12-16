@@ -74,6 +74,8 @@ test('rehostPostImage integration/unit tests', async (t) => {
     maxReextractCarouselImages: 10,
     maxExtractedEventsPerPost: 10,
     cursorExtractionEnabled: false,
+    stageWritesEnabled: false,
+    tierMergeEnabled: false,
     geminiMaxOutputTokens: 8192,
     geminiExtractionTimeoutMs: 120000,
     geminiVerificationTimeoutMs: 10000,

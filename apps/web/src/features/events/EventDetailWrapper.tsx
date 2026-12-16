@@ -1,19 +1,25 @@
 "use client"
 
-import React, { useEffect, useMemo, useRef, useState } from "react"
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagramEmbedForEventQuery, useGetRelatedEventIdsQuery, useGetEventsQuery, useToggleFavoriteMutation, useSetCalendarAdditionsMutation, useResolveScheduleTimezoneMutation, useMeQuery, useGetMySubscriptionsQuery, useSubscribeToAccountMutation, useRemoveSubscriptionMutation, SoftDeleteAction } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
-import { EventDetailView, PageContainer, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
-import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, ResolvedInstagramEmbed } from "./mapper"
+import { BottomBarSlot, EventActionPanel, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
+import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, ResolvedInstagramEmbed } from "./mapper"
+import { buildEventSharePayload, shareEvent } from "./share-event"
+import { useViewerTimezoneState } from "./use-viewer-timezone"
+import { pickDirectionsPlace, resolveEventActions } from "@festgrid/domain/events"
+import { buildLocationMapUrl, buildLocationSearchQuery } from "@festgrid/domain/geolocation"
 import { useListNavigationForEvent } from "./navigation-hook"
 import { useRouter } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { useTranslations, useLocale } from "next-intl"
 import { usePostHog } from "@festgrid/analytics"
 import { toast } from "sonner"
+import { cn } from "@/lib/utils"
 import { ChevronLeft, ChevronRight, Home, X } from "lucide-react"
+import { EventPageHeader, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS } from "./EventPageHeader"
 import { CorrectionDialog } from "./correction-dialog"
 import { ReportDialog } from "./report-dialog"
 import { ModeratorSourcePostsPanel } from "@/features/moderation/moderator-source-posts-panel"
@@ -61,6 +67,22 @@ interface EventDetailWrapperProps {
   isModal?: boolean
 }
 
+// Story 12.5 -- "now" for the action panel, in whole minutes. The server snapshot is null, so server and client never disagree on
+// the first render; the 60 s tick (its subscription) re-reads it so a bar does not stay wrong after a start or an end.
+const NOW_TICK_MS = 60_000
+// The page route's sticky header row lives in `EventPageHeader`. The side card sticks below it (row 3.5 rem + 1.5 rem gap).
+// Next/Previous can mount the new page route before the old one unmounts, so the original padding is saved only by the first header in
+// the document and restored only when no header is left (a plain save-and-restore would capture its own value and leave it behind).
+// The headers are found in the DOM (by `PAGE_HEADER_SELECTOR`), so the state cannot drift from what is mounted.
+let scrollPaddingBeforeHeaders = ""
+const ASIDE_STICKY_OFFSET_CLASS = "lg:top-20"
+const subscribeToNowTick = (onChange: () => void) => {
+  const id = setInterval(onChange, NOW_TICK_MS)
+  return () => clearInterval(id)
+}
+const getNowSnapshot = (): number | null => Math.floor(Date.now() / NOW_TICK_MS) * NOW_TICK_MS
+const getServerNowSnapshot = (): number | null => null
+
 export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, isModal = false }) => {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -72,9 +94,27 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const [isHiddenAfterReport, setIsHiddenAfterReport] = useState(false)
   const [emblaApi, setEmblaApi] = useState<CarouselApi>()
   const [pendingCoauthorAccountId, setPendingCoauthorAccountId] = useState<string | null>(null)
+  const [isCalendarDialogOpen, setIsCalendarDialogOpen] = useState(false)
+  const calendarTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const nowMs = useSyncExternalStore(subscribeToNowTick, getNowSnapshot, getServerNowSnapshot)
+  const viewerTimezone = useViewerTimezoneState()
   const posthog = usePostHog()
   const t = useTranslations("EventDetailsPage")
   const labels = useEventDetailViewLabels()
+  const panelLabels = useEventActionPanelLabels()
+  // The page route's header row is sticky (h-14): keep a focused control from being hidden under it (WCAG 2.4.11), as AppShell does
+  // for the bottom. Set while the page route is mounted and restored on unmount.
+  useEffect(() => {
+    if (isModal) return
+    const root = document.documentElement
+    // This header is already in the DOM when the effect runs, so another one means an overlapping mount.
+    if (document.querySelectorAll(PAGE_HEADER_SELECTOR).length <= 1) scrollPaddingBeforeHeaders = root.style.scrollPaddingTop
+    root.style.scrollPaddingTop = PAGE_HEADER_SCROLL_PADDING
+    return () => {
+      // The cleanup runs after this header left the DOM.
+      if (document.querySelector(PAGE_HEADER_SELECTOR) === null) root.style.scrollPaddingTop = scrollPaddingBeforeHeaders
+    }
+  }, [isModal])
   const locale = useLocale()
   const tType = useTranslations("EventType")
   const tCategory = useTranslations("EventCategory")
@@ -739,6 +779,83 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     )
   }
 
+  // ---- Story 12.5: the action panel (bar, side card, modal footer, ended-event row) -----------------------------------------
+  const detailSchedules = mappedEventDetailProps?.schedules ?? []
+  const timeState =
+    mappedEventDetailProps && nowMs !== null && viewerTimezone.settled
+      ? getEventActionTimeState(detailSchedules, new Date(nowMs), viewerTimezone.timezone)
+      : null
+  const directionsPlace = mappedEventDetailProps
+    ? pickDirectionsPlace({
+        location: mappedEventDetailProps.location,
+        locationKeywords: mappedEventDetailProps.locationKeywords,
+        schedules: detailSchedules,
+      })
+    : null
+  const directionsHref = directionsPlace
+    ? buildLocationMapUrl(buildLocationSearchQuery({ keywords: directionsPlace.keywords, name: directionsPlace.name }) || directionsPlace.name)
+    : null
+  const panelActions = timeState
+    ? resolveEventActions({ timeState, hasPlace: directionsHref !== null, canAddToCalendar: detailSchedules.length > 0 })
+    : null
+  // "Loading": the event query is pending, or the event is here but `now` or the viewer zone is not settled yet. An error is neither.
+  const isPanelLoading = !error && (isPending || (!!mappedEventDetailProps && panelActions === null))
+  const isEndedEvent = !!panelActions && !panelActions.stickyBar
+  const showAside = !isModal && !error
+
+  const handleFavoriteToggle = () => {
+    if (!session) {
+      router.push("/login")
+      return
+    }
+    if (eventId) {
+      toggleFavorite({ eventId })
+    }
+  }
+
+  const handleCalendarOpen = (trigger: HTMLButtonElement) => {
+    if (!session) {
+      router.push("/login")
+      return
+    }
+    // Focus returns to the control that opened the dialog: the bar, the card and the footer share this one dialog, and only the
+    // visible one can be clicked (the others are display:none).
+    calendarTriggerRef.current = trigger
+    setIsCalendarDialogOpen(true)
+  }
+
+  const handleShare = async () => {
+    const event = data?.eventBySlug
+    if (!event) return
+    const payload = buildEventSharePayload({ origin: window.location.origin, locale, slug: event.slug, title: event.eventName })
+    const outcome = await shareEvent(payload, {
+      share: typeof navigator.share === "function" ? (d) => navigator.share(d) : undefined,
+      writeText: navigator.clipboard?.writeText ? (text) => navigator.clipboard.writeText(text) : undefined,
+    })
+    if (outcome === "native" || outcome === "copy") {
+      posthog.capture("event_shared", { eventId: event.id, method: outcome })
+      if (outcome === "copy") setLiveMessage(t("shareCopiedAnnouncement"))
+    } else if (outcome === "error") {
+      setLiveMessage(t("shareErrorAnnouncement"))
+    }
+  }
+
+  const panelProps = panelActions
+    ? {
+        actions: panelActions,
+        directionsHref,
+        favorite: {
+          isFavorited: data?.eventBySlug?.isFavorited ?? false,
+          count: data?.eventBySlug?.favoriteCount,
+          onToggle: handleFavoriteToggle,
+        },
+        onAddToCalendar: handleCalendarOpen,
+        onShare: handleShare,
+        onDirectionsOpen: () => posthog.capture("event_directions_opened", { eventId }),
+        labels: panelLabels,
+      }
+    : null
+
   const handleAddToCalendar = async (selectedIds: string[]) => {
     if (!session) {
       router.push("/login")
@@ -863,17 +980,23 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const mappedProps = mappedEventDetailProps
     ? {
         ...mappedEventDetailProps,
-        isAuthenticated: !!session,
-        onFavoriteToggle: () => {
-          if (!session) {
-            router.push("/login")
-            return
-          }
-          if (eventId) {
-            toggleFavorite({ eventId })
-          }
-        },
         onAddToCalendar: handleAddToCalendar,
+        addToCalendarDialog: {
+          open: isCalendarDialogOpen,
+          onOpenChange: setIsCalendarDialogOpen,
+          triggerRef: calendarTriggerRef,
+        },
+        // Ended event (owner, 2026-12-05): the notice above the title and a favorite and share row under it; the page route hides
+        // both at lg, where the side card shows the ended state.
+        endedNotice: isEndedEvent ? t("eventEndedNotice") : undefined,
+        endedNoticeClassName: isModal ? undefined : "lg:hidden",
+        underTitle:
+          isEndedEvent && panelProps ? (
+            <div className={isModal ? undefined : "lg:hidden"}>
+              <EventActionPanel variant="row" {...panelProps} />
+            </div>
+          ) : undefined,
+        stackMediaAboveDetails: showAside,
         onCategoryClick: (value: string) => {
           router.push(`/?categories=${encodeURIComponent(value)}`)
         },
@@ -946,58 +1069,65 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       }
     : null
 
-  const navigationHeader = (
+  // Owner fix 5 (G1, approved 2026-12-16): the page route's header is `EventPageHeader`; the modal keeps its own header
+  // (Close, and Previous and Next with list context).
+  const pageNavButtonClass = PAGE_NAV_BUTTON_CLASS
+  const previousButton = (
+    <CarouselPrevious
+      disabled={nav.previous.disabled || nav.previous.loading}
+      onClick={handlePrevious}
+      aria-label={t("previous")}
+      className={cn(isModal ? "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800" : pageNavButtonClass)}
+    >
+      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+      <span className="sr-only">{t("previous")}</span>
+    </CarouselPrevious>
+  )
+  const nextButton = (
+    <CarouselNext
+      disabled={nav.next.disabled || nav.next.loading}
+      onClick={handleNext}
+      aria-label={t("next")}
+      className={cn(isModal ? "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800" : pageNavButtonClass)}
+    >
+      {nav.next.loading ? (
+        <span className="animate-spin inline-block h-4 w-4 border-2 border-current border-t-transparent rounded-full" aria-hidden="true" />
+      ) : (
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+      )}
+      <span className="sr-only">{t("next")}</span>
+    </CarouselNext>
+  )
+
+  const navigationHeader = isModal ? (
     <div className="flex justify-between items-center mb-6 pb-3 border-b border-gray-100 dark:border-gray-800">
-      <div className="flex gap-2">
-        {nav.hasListContext ? (
+      <div className="flex flex-wrap gap-2">
+        {nav.hasListContext && (
           <>
-            <CarouselPrevious
-              disabled={nav.previous.disabled || nav.previous.loading}
-              onClick={handlePrevious}
-              aria-label={t("previous")}
-              className="static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              <span className="sr-only">{t("previous")}</span>
-            </CarouselPrevious>
-            <CarouselNext
-              disabled={nav.next.disabled || nav.next.loading}
-              onClick={handleNext}
-              aria-label={t("next")}
-              className="static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800"
-            >
-              {nav.next.loading ? (
-                <span className="animate-spin inline-block h-4 w-4 border-2 border-current border-t-transparent rounded-full" />
-              ) : (
-                <ChevronRight className="h-4 w-4" />
-              )}
-              <span className="sr-only">{t("next")}</span>
-            </CarouselNext>
+            {previousButton}
+            {nextButton}
           </>
-        ) : (
-          !isModal && (
-            <button
-              onClick={() => router.push("/")}
-              className="flex items-center gap-1.5 text-sm font-semibold px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              {t("backToList") || "Back to Events"}
-            </button>
-          )
         )}
       </div>
-      {isModal && (
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-100 hover:text-foreground dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-800"
-          aria-label={t("closeModal")}
-        >
-          <span className="sr-only">{t("closeModal")}</span>
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => router.back()}
+        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-100 hover:text-foreground dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-800"
+        aria-label={t("closeModal")}
+      >
+        <span className="sr-only">{t("closeModal")}</span>
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
     </div>
+  ) : (
+    <EventPageHeader backLabel={t("backToList") || "Back to Events"} onBack={() => router.push("/")}>
+      {nav.hasListContext && (
+        <>
+          {previousButton}
+          {nextButton}
+        </>
+      )}
+    </EventPageHeader>
   )
 
   const currentSlide = (
@@ -1070,13 +1200,35 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
             onReported={() => setIsHiddenAfterReport(true)}
           />
         )}
+        {/* The footer is the last child of the dialog's own scroll box (sticky bottom-0). An ended event has none at any width. */}
+        {!error && (panelProps ? (panelProps.actions.stickyBar ? <EventActionPanel variant="footer" {...panelProps} /> : null) : <EventActionPanelSkeleton variant="footer" label={panelLabels.actionBarLoadingLabel} />)}
       </>
     )
   }
 
+  // The bar (below lg) goes through the app shell's slot (Story 12.5b), so it is outside the carousel and replaces the tab bar. It is
+  // claimed in this render whenever the event is not known to be ended (loading, live, upcoming) and never for an ended event or an
+  // error. The hidden and not-found views returned above and claim nothing.
+  const barNode = error
+    ? null
+    : panelProps
+      ? panelProps.actions.stickyBar
+        ? <EventActionPanel variant="bar" {...panelProps} />
+        : null
+      : <EventActionPanelSkeleton variant="bar" label={panelLabels.actionBarLoadingLabel} />
+  const asideNode = !showAside
+    ? null
+    : panelProps
+      ? <EventActionPanel variant="aside" {...panelProps} className={ASIDE_STICKY_OFFSET_CLASS} />
+      : isPanelLoading
+        ? <EventActionPanelSkeleton variant="aside" label={panelLabels.actionBarLoadingLabel} className={ASIDE_STICKY_OFFSET_CLASS} />
+        : null
+
   return (
-    <PageContainer fullWidth={false} className="max-w-full lg:max-w-5xl mx-auto">
-      <div className="bg-background border border-gray-100 dark:border-gray-800 rounded-xl my-6 shadow-sm">
+    <PageContainer fullWidth={false} className={showAside ? "max-w-full lg:max-w-6xl mx-auto" : "max-w-full lg:max-w-5xl mx-auto"}>
+      {barNode && <BottomBarSlot>{barNode}</BottomBarSlot>}
+      <div className={showAside ? "lg:grid lg:grid-cols-[minmax(0,1fr)_352px] lg:gap-8 lg:items-start" : undefined}>
+      <div className="bg-background border border-gray-100 dark:border-gray-800 rounded-xl my-6 shadow-sm min-w-0">
         {detailViewContent}
         {moderatorSourcePostsPanel}
         {isCorrectionDialogOpen && data?.eventBySlug && (
@@ -1094,6 +1246,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
             onReported={() => setIsHiddenAfterReport(true)}
           />
         )}
+      </div>
+      {asideNode && <div className="my-6 lg:self-stretch">{asideNode}</div>}
       </div>
     </PageContainer>
   )

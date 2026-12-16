@@ -1,0 +1,61 @@
+/// <reference types="@testing-library/jest-dom" />
+/**
+ * Screen-reader simulation (Guidepup virtual screen reader) for the event page route's sticky header: Back, Previous and Next
+ * as round icon buttons. Catches what axe cannot: an icon spoken as an unnamed graphic, a name spoken twice, a missing role.
+ * It is a simulation, not NVDA, JAWS or VoiceOver; the manual pass in project-context.md "Accessibility" is still required.
+ * The shared components are covered in `packages/ui/src/a11y/wcag-screen-reader.test.tsx`.
+ */
+import React from 'react';
+import { render, cleanup } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { virtual } from '@guidepup/virtual-screen-reader';
+import { PageHeaderHarness } from './event-page-header-support';
+
+class MockResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+global.ResizeObserver = MockResizeObserver;
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: vi.fn().mockImplementation((query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn() })),
+});
+
+afterEach(cleanup);
+
+/** Everything the virtual cursor speaks while it walks `container` from start to end. */
+async function spoken(container: HTMLElement, steps = 40): Promise<string[]> {
+  await virtual.start({ container });
+  for (let i = 0; i < steps; i++) {
+    const before = (await virtual.lastSpokenPhrase()) as string;
+    await virtual.next();
+    if ((await virtual.lastSpokenPhrase()) === before && i > 0) break;
+  }
+  const all = (await virtual.spokenPhraseLog()) as string[];
+  await virtual.stop();
+  // The virtual cursor wraps round at the end of the tree: keep one pass only.
+  const wrap = all.indexOf(all[0], 1);
+  return wrap === -1 ? all : all.slice(0, wrap);
+}
+
+describe('event page header (screen reader)', () => {
+  it('with list context: Back, Previous and Next are each spoken once as a button by name, and no icon is spoken as a graphic', async () => {
+    const { container } = render(<PageHeaderHarness listContext />);
+    // Previous and Next are disabled by the carousel when there is nothing to scroll to; a disabled button is spoken as such.
+    container.querySelectorAll('button[disabled]').forEach((b) => b.removeAttribute('disabled'));
+    const log = await spoken(container);
+    for (const name of ['Back to Events', 'Previous event', 'Next event']) {
+      expect(log.filter((p) => p.startsWith('button') && p.includes(name))).toHaveLength(1);
+      expect(log.filter((p) => p.includes(name))).toHaveLength(1);
+    }
+    expect(log.filter((p) => p.includes('graphics-document') || p.includes('img'))).toEqual([]);
+  });
+
+  it('without list context: only Back is spoken', async () => {
+    const { container } = render(<PageHeaderHarness listContext={false} />);
+    const log = await spoken(container);
+    expect(log.filter((p) => p.includes('Back to Events'))).toHaveLength(1);
+    expect(log.some((p) => p.includes('Previous event') || p.includes('Next event'))).toBe(false);
+  });
+});

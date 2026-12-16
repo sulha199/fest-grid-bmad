@@ -11,29 +11,31 @@ Backlog `CC-261124-vjh`. Written 2026-11-29. Stories and dependencies: `epics.md
 
 Each slice is one batch and one pull request. A slice starts only when the slices it names are merged into `master`. Every merge to `master` deploys production, so the owner approves each merge.
 
-**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part D). Done before the reslice: C1 (11.9, 11.19, 0.55), C2 (11.1, 11.3, 11.5, 11.22), C5 (12.1, 12.1a, 12.3, 12.4), and C8 (0.57, PR #318). They stay in the table and the manifest, marked done, as history and as the slices the tooling tests resolve. The old slices L1 to L5 and C3 to C7 are replaced by the rows below them. Story 12.5a (Register call to action, split from 12.5 by PR #313) belongs to C6a after 12.1b; its sprint-status key arrives with PR #313, which also adds it to the C6a row and the manifest (the manifest test needs a sprint-status key for every story it lists).
+**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part D). Done before the reslice: C1 (11.9, 11.19, 0.55), C2 (11.1, 11.3, 11.5, 11.22), C5 (12.1, 12.1a, 12.3, 12.4), C8 (0.57, PR #318), C3 (11.13), C4a (11.23: PR #335, 2026-12-16) and L3 (11.4: PRs #327, #329, #330, #333; status PR #334, 2026-12-16; its Task 7.2 is merged, its seven round 3 patches are backlog rows FIND-261216-gc2, -w3z, -y0x, -95x, -df0, -oan, -r9c). Running: C6a (cloud root session `root C6a 2026-12-16` on branch `claude/p-12-5`; PR #313 merged into `master` on 2026-12-16 at 10:13 UTC, but Story 12.5 is still `in-progress`: F4 and F5 are open; the owner answered G1 and G2 and approved the gate on 2026-12-16). Open to start, per `resolve-slice` on 2026-12-16: C4 only after the owner approves the updated grid card prototype (the 11.14 precondition below). They stay in the table and the manifest, marked done, as history and as the slices the tooling tests resolve. The old slices L1 to L5 and C3 to C7 are replaced by the rows below them. Story 12.5a (Register call to action, split from 12.5 by PR #313) belongs to C6a after 12.1b; its sprint-status key (`backlog`) is on `master`, but PR #313 did not add it to the C6a row or the manifest, so it is still to be added (needs [L6] with it).
 
-| Slice | Where | Stories, in order | Needs |
-|---|---|---|---|
-| C1 Stop new wrong pins (done) | cloud | 11.9, 11.19, 0.55 | nothing |
-| C2 Foundations (done) | cloud | 11.1, 11.3, 11.5, 11.22 | nothing (11.3 ships a production migration) |
-| C5 Registration data and links (done) | cloud | Epic 12 readiness check, then 12.1, 12.3, 12.4 | nothing (independent of Epic 11) |
-| C8 Trusted client IP and per-IP limit (done, PR #318) | cloud | 0.57 | nothing (Story 12.10 uses it) |
-| C6a Action bar | cloud | 12.5 (finish, draft PR #313; PR #313 adds its follow-up Register story to this slice when it merges) | nothing |
-| L6 Registration backfill | local | 12.1b | nothing |
-| L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with the derivations slice) |
-| C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with the extraction slice) |
-| C3b Detail body | cloud | 11.25 | C6a, C3 |
-| C4a Tier merge shadow | cloud | 11.23 | L3 |
-| L4 Backfill | local | 11.11, then 11.15 | L3, C3 |
-| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) |
-| L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply |
-| C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a and L3; the sheet also waits for the Register story of PR #313 |
-| L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate |
-| L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions |
-| E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check |
+| Slice | Where | Stories, in order | Needs | Status |
+|---|---|---|---|---|
+| C1 Stop new wrong pins | cloud | 11.9, 11.19, 0.55 | nothing | done |
+| C2 Foundations | cloud | 11.1, 11.3, 11.5, 11.22 | nothing (11.3 ships a production migration) | done |
+| C5 Registration data and links | cloud | Epic 12 readiness check, then 12.1, 12.3, 12.4 | nothing (independent of Epic 11) | done |
+| C8 Trusted client IP and per-IP limit | cloud | 0.57 | nothing (Story 12.10 uses it) | done (PR #318) |
+| C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with the extraction slice) | done |
+| L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with the derivations slice) | done (2026-12-16); 7 deferred patches are backlog rows |
+| C6a Action bar | cloud | 12.5 (finish; PR #313 merged 2026-12-16) | nothing | running: 12.5 still `in-progress` on master after PR #313 merged; the follow-up Register story (12.5a) is not yet in this row; F1 to F3, F6 and F7 coded, F4 and F5 open (browser run, CI end-to-end job, screenshot retake, manual checks at 320 to 1280 px) |
+| L6 Registration backfill | local | 12.1b | nothing | ready (local); 12.1b is backlog |
+| C4a Tier merge shadow | cloud | 11.23 | L3 | done (PR #335, 2026-12-16); the switch `TIER_MERGE_ENABLED` is off; 4 deferred findings are backlog row FIND-261216-vpd |
+| C3b Detail body | cloud | 11.25 | C6a, C3 | waits for C6a (12.5 is not done) |
+| L4 Backfill | local | 11.11, then 11.15 | L3, C3 | ready (local); 11.11 is not built; its race-pack step waits for 11.10 |
+| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.14 waits for the owner to approve the updated grid card prototype; 11.10 ready |
+| C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a and L3; the sheet also waits for the Register story of PR #313 | waits for C6a; 12.6 also waits for 12.5a |
+| L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | ready (local); owner go-ahead per apply |
+| L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate | ready (local); memory gate is the owner's |
+| E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | waits for L4, duplicate sweep, AD-63 and the readiness check |
+| L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions | waits for a sample of 10 would-merge decisions (C4a is done) |
 
 Notes:
+- **Status column:** as of 2026-12-16, for people. The program reads `where`, `needs` and the stories from the manifest and `sprint-status.yaml`, not this column; update it when a slice starts or ends.
+- **Row order = working order** (proposal Part D): done slices first, then the running one, then the next ones in the order they should be started. A row's place is not a dependency; `Needs` is. The manifest below keeps its own order.
 - Slices that need nothing (C6a, L6, L3, C3, L1, L2) can start at once; run cloud slices one at a time anyway: they share `sprint-status.yaml` and `epics.md`.
 - **Process tiers** (owner P1): every story carries Full, Light or Small in `epics.md`; Light or Small escalates to Full on a database write, a GraphQL schema change or auth.
 - **11.14 precondition:** the grid card prototype is updated to the current colour tokens and approved by the owner before `bmad-create-story 11.14`.
@@ -86,7 +88,7 @@ slices:
   C6a:
     where: cloud
     needs: []
-    note: PR #313 (draft) holds 12.5 and the done 12.5b; when it merges it adds 12.5a here after 12.5, with needs [L6]
+    note: running (root session 2026-12-16); PR #313 merged 2026-12-16 with 12.5 (in-progress) and the done 12.5b; 12.5a is still to be added here after 12.5, with needs [L6]
     steps:
       - { story: "12.5" }
   L6:
@@ -97,13 +99,13 @@ slices:
   L3:
     where: local
     needs: []
-    note: ports the frozen prompts gated by the POC (findings 12.17 and 12.24) with the fingerprint ratchet; runs in parallel with C3
+    note: done (2026-12-16, sprint-status 11-4 done); ports the frozen prompts gated by the POC (findings 12.17 and 12.24) with the fingerprint ratchet
     steps:
       - { story: "11.4" }
   C3:
     where: cloud
     needs: []
-    note: two pull requests (API, then web after deploy-infrastructure is green)
+    note: done; two pull requests (API, then web after deploy-infrastructure is green)
     steps:
       - { story: "11.13" }
   C3b:

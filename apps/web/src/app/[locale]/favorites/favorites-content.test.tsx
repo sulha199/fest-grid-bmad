@@ -201,6 +201,12 @@ const server = setupServer(
   })
 );
 
+// FIND-261212-qg5: this file renders the whole favorites list in jsdom, about 0.1 to 0.45 s per test on an idle machine
+// (3.5 s for the 14 tests). On a loaded 2-core CI runner the file took 17 to 28 s and, with the CPU shared 9 ways in a
+// local repro, single tests passed the 5000 ms default and failed with "Test timed out in 5000ms". The tests were making
+// progress, only slowly, so the timeout for this file is raised; no assertion is changed and nothing is retried.
+vi.setConfig({ testTimeout: 20000 });
+
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
 afterAll(() => server.close());
 

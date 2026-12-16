@@ -186,7 +186,7 @@ test('processAiJob pre-AI face-blur gate (Story 3.20)', async (t) => {
     });
     let sentInlineData: string | undefined;
     setCallGeminiSeam(async (req: any) => {
-      sentInlineData = req.contents?.[1]?.inlineData?.data;
+      sentInlineData ??= req.contents?.[1]?.inlineData?.data; // the extraction request only: the post-extraction call (Story 11.4) is text-only
       return { text: JSON.stringify(singleEventPayload()) };
     });
 
@@ -217,7 +217,7 @@ test('processAiJob pre-AI face-blur gate (Story 3.20)', async (t) => {
     });
     let sentInlineData: string | undefined;
     setCallGeminiSeam(async (req: any) => {
-      sentInlineData = req.contents?.[1]?.inlineData?.data;
+      sentInlineData ??= req.contents?.[1]?.inlineData?.data; // the extraction request only: the post-extraction call (Story 11.4) is text-only
       return { text: JSON.stringify(singleEventPayload()) };
     });
 

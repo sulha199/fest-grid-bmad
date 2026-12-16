@@ -41,3 +41,22 @@ test('previewDerivedFields: flags are matched to rows by id, whatever the order 
   ]);
   assert.deepStrictEqual(result.schedules.map((s) => s.isMain), [false, true, false]);
 });
+
+// Story 11.4, Task 7.2: the preview reads the audience and the tiers the extraction would write, as the stored-row reader does.
+test('previewDerivedFields: the audience and the tiers of the extracted event take part in the flags and the highlight', () => {
+  const schedules = [
+    { title: 'Pendaftaran peserta', eventStartDate: '2090-03-01', stage: 'registration' as const },
+    { title: 'Technical meeting', eventStartDate: '2090-03-05', stage: 'preparation' as const },
+  ];
+  const isDisplay = (facts: { registrationAudience?: string | null }) => previewDerivedFields(['COMPETITION'], schedules, facts).schedules.map((s) => s.isDisplay);
+  assert.deepStrictEqual(isDisplay({ registrationAudience: 'PUBLIC' }), [true, false]);
+  assert.deepStrictEqual(isDisplay({ registrationAudience: 'VENDOR' }), [false, true]);
+  assert.deepStrictEqual(isDisplay({}), [true, false]);
+
+  const tiers = [
+    { label: 'Reguler', kind: 'VARIANT', audience: 'PUBLIC', lowConfidence: false },
+    { label: 'VIP', kind: 'VARIANT', audience: 'PUBLIC', lowConfidence: false },
+  ];
+  const withTiers = previewDerivedFields(['PERFORMANCE'], [{ title: 'Konser', eventStartDate: '2090-04-01' }], { eventTiers: tiers });
+  assert.ok(withTiers.highlightItems.some((item) => item.includes('Reguler') && item.includes('VIP')), withTiers.highlightItems.join(' | '));
+});
