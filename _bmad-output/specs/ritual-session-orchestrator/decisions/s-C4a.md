@@ -46,3 +46,11 @@ here without asking, and asks about everything else.
 - Question: Story 11.23, "same place" condition. PRD 3.7 and AD-62 say same geocoded place of the main schedules, else the same normalised location text, but the plug-in point (after `runPostExtractionCall`) runs BEFORE geocoding, so no event has a geocoded place there. Which should the story specify?
 - Answer: Text only at the plug-in point (Recommended). Decide right after `runPostExtractionCall` on the payload events, comparing normalised main-schedule location text only. No geocode call, no reordering. The function still implements and unit-tests the geocoded-place branch through an optional geocoded-place key per event, but the shadow log tests the text rule only; record this as a documented gap for Story 11.24. A different or missing place blocks the merge. (owner, chosen in a popup in this session, 2026-12-16)
 - Request: 51f05577-cdbf-442c-b464-b14a7c42c304
+
+### Relayed answers 2026-12-16 (owner, chosen in a popup in this session, to the gate items of Story 11.23)
+
+- Gate items 1 to 3: agreed as in the story. Switch name `TIER_MERGE_ENABLED` (AI-processor Lambda only, default off, nothing in this story turns it on). The shadow log also records the would-be tiers as counts only (`tiers`, `priced_tiers`, `vendor_sponsor_tiers`, never labels or prices). One `console.info` line per multi-event post in the AI-processor Lambda log group, stable `key=value` format as in the story (AC 9), read by Story 11.24 with a CloudWatch Logs Insights query. The post id appears in the runtime line only, never in a committed example.
+- Gate item 4: use the story's reading. The umbrella is the text before " - " or ":"; the PRD example "3K Fun Run" and "5K Race" is shorthand for names with an umbrella (for example "City Run - 3K Fun Run"); the same two names without an umbrella do not merge (pinned by a test). No change of the PRD or AD-62 rule.
+- Gate item 5: the closed-class token list of the story (Dev Notes table) is approved as written. One exported constant in `tier-merge.ts`.
+- Gate item 6: the six rule meanings of the story (Dev Notes "Rule meanings, for the gate", items 1 to 6) are approved as written.
+- Requests: gate-11.23-1797401538534-1 (items 1 to 6 answered one by one; the whole-gate Approve is asked separately).
