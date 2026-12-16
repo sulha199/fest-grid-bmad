@@ -1164,3 +1164,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `mergeSchedules` pairs an incoming row with a stored row by start date only (`findScheduleByStartDate`); when two stored rows share a date (event day and an announcement) the incoming stage can land on the wrong one, and `mergeEvents` does not copy a loser's `moderator` stage onto a winner row of the same date. Nothing writes `moderator` yet, so it bites with its first writer. (`set-event-primary-post.ts`, `merge-events.ts`)
 - Tier union: the stored tier always wins a label collision, so a tier stored as `lowConfidence` (price only on the poster) never becomes confident when a later caption states the same label and amount. (`event-tiers.ts` `unionEventTiers`)
 - Two events with the same name each take every tier option carrying that name, and an option whose event name is not in the list counts as `GENERAL` for every event; same root as the round 1 duplicate-name deferral. (`event-tiers.ts` `decideEventTiers`)
+
+## Deferred from: code review of story-11-23 (2026-12-16)
+
+- `splitUmbrella` (`packages/domain/src/events/tier-merge.ts`) splits only on a spaced ASCII ` - ` and on any `:`: en and em dashes never split, and a time such as `Run 10:30` splits at the colon. It prefers a miss; Story 11.24 should read `no_shared_umbrella` with this in mind.
+- An AI job redelivered after a partial enqueue, with `TIER_MERGE_ENABLED` flipped or the model grouping different between attempts, can enqueue a merged event next to already ingested unmerged ones (`process-ai-job.ts`). Matters only once the switch is on.
+- `TIER_MERGE_ENABLED` is forwarded only by the prod `cdk deploy` step of `ci.yml` and read as the exact string `true`; a dev deploy or `TRUE` stays off (same pattern as `STAGE_WRITES_ENABLED`).
+- No `processAiJob` test pins that the audit and `extracted_event_count` values use the pre-merge count with the switch on; the test post has no stored row, so the audit insert fails its foreign key.

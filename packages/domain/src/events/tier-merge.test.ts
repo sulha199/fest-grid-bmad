@@ -348,11 +348,11 @@ test('applyTierMerge: schedules kept in member order, base event fields, majorit
   assert.equal(out[0].schedules[1].title, 'Second row');
   const tie = [ev('Run - 5K', { mode: 'move' }), ev('Run - 10K', { mode: 'compete' })];
   assert.equal(applyTierMerge(tie, decideTierMerge(tie))[0].participationMode, 'move');
-  const tieOther = [ev('Run - 5K', { mode: 'move' }), ev('Run - 10K', { mode: 'move' }), ev('Run - 15K', { mode: 'move' })];
-  tieOther[0].participationMode = 'enjoy';
-  tieOther[1].participationMode = 'learn';
-  tieOther[2].participationMode = null;
-  assert.equal(applyTierMerge(tieOther, decideTierMerge(tieOther)).length, 3);
+  // A real tie between two modes that are not the first-listed one: spend listed first, move second, the tie still goes to move.
+  const tieSpendMove = [ev('Run - Booth 3x3', { mode: 'spend' }), ev('Run - 5K', { mode: 'move' })];
+  const tieDecision = decideTierMerge(tieSpendMove);
+  assert.equal(tieDecision.outcome, 'merge');
+  assert.equal(applyTierMerge(tieSpendMove, tieDecision)[0].participationMode, 'move');
 });
 
 test('applyTierMerge: tier price from the own option, from ticketPrice, or none; lowConfidence cases', () => {

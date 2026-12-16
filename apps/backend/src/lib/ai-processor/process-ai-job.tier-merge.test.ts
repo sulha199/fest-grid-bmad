@@ -123,6 +123,11 @@ test('processAiJob: the tier merge in shadow mode (off) and switched on', async 
     assert.deepStrictEqual(out.messages.map((m) => m.eventName), ['City Run - 3K Fun Run', 'City Run - 5K Race']);
     assert.deepStrictEqual(out.messages.map((m) => m.participationMode), ['move', 'compete']);
     assert.ok(out.messages.every((m) => m.eventTiers === undefined));
+    // AC 12: the stored result is what the model and the post-extraction call returned, event by event (nothing merged, nothing added or dropped).
+    assert.deepStrictEqual(out.messages.map((m) => m.schedules.map((s: any) => s.ticketPrice)), [['Rp 100.000'], ['Rp 150.000']]);
+    assert.deepStrictEqual(out.messages.map((m) => m.schedules.length), [1, 1]);
+    assert.deepStrictEqual(out.messages.map((m) => m.confidenceScore), [0.9, 0.9]);
+    assert.deepStrictEqual(out.messages.map((m) => m.categories), [['SPORTS_AND_FITNESS'], ['SPORTS_AND_FITNESS']]);
     assert.ok(out.line?.includes('switch=off decision=merge failed=none events=2'), out.line);
   });
 

@@ -295,7 +295,7 @@ State: **approved by the owner on 2026-12-16** (chosen in a popup: "Approve", re
 
 ## Completion Status
 
-Status: review. All 9 tasks are done and checked; the 13 acceptance criteria are implemented and tested (see the Dev Agent Record for the commands run and the baseline comparison). The Pre-Coding Approval Gate was approved by the owner on 2026-12-16. Gates 1 to 3: no gap found; no prerequisite story added. The switch `TIER_MERGE_ENABLED` ships off and nothing in this story turns it on; the owner merges the pull request (PR #313 first; merging deploys production).
+Status: done. All 9 tasks are done and checked; the 13 acceptance criteria are implemented and tested (see the Dev Agent Record for the commands run and the baseline comparison). The Pre-Coding Approval Gate was approved by the owner on 2026-12-16. Gates 1 to 3: no gap found; no prerequisite story added. The switch `TIER_MERGE_ENABLED` ships off and nothing in this story turns it on; the owner merges the pull request (PR #313 first; merging deploys production).
 
 ## Dev Agent Record
 
@@ -344,3 +344,18 @@ claude-sonnet-5-5 (Claude Code, `bmad-dev-story`)
 
 - 2026-12-16: story created (bmad-create-story, `claude-sonnet-5-5`), decisions from `decisions/s-C4a.md` applied; one owner answer recorded (same place: text only at the plug-in point); gate pending.
 - 2026-12-16: implemented (bmad-dev-story, `claude-sonnet-5-5`): domain tier merge, backend shadow step and switch `TIER_MERGE_ENABLED` (off), stack and CI wiring, docs, AD-62 and PRD markers; gate approved by the owner the same day; status review.
+
+### Review Findings
+
+Code review 2026-12-16 (bmad-code-review, range `cd2d731..HEAD`; Blind Hunter, Edge Case Hunter, Acceptance Auditor, all three completed). 0 decision-needed, 2 patch, 4 defer, 17 dismissed (owner-approved gate meanings 3, 4, 5, 6, the first-group `failed` rule of AC 3, the AC 9 log contract, cosmetic items). Row-count ratchet run on `process-ai-job.tier-merge.test.ts`: passes; its audit-log inserts fail the post foreign key, so no rows leak.
+
+- [x] [Review][Patch] Test `tieOther` in "applyTierMerge ... majority mode" asserts only `length === 3`; its members (enjoy, learn, no mode) are not core, so the group never merges and the "tie goes to move" case is not tested there. Use two or three `move`/`spend`/`compete`-joiner members with a real tie and assert `participationMode`. [packages/domain/src/events/tier-merge.test.ts:351]
+- [x] [Review][Patch] AC 12 asks for proof that switch off leaves the stored result identical; the off test checks names, modes and `eventTiers === undefined` only. Compare the whole enqueued message of an off run with the same input to a run that never passes through the step (or deep-equal the messages of an off run against a single-event/no-group fixture). [apps/backend/src/lib/ai-processor/process-ai-job.tier-merge.test.ts:119]
+- [x] [Review][Defer] `splitUmbrella` splits only on a spaced ASCII ` - ` and on any `:`; en/em dashes never split and a time such as `Run 10:30` splits at the colon. Prefers a miss, but Story 11.24 should read the `no_shared_umbrella` rate with this in mind. [packages/domain/src/events/tier-merge.ts:81] — deferred, shadow data decides.
+- [x] [Review][Defer] Redelivery of an AI job after a partial enqueue, with the switch flipped or the model grouping different between attempts, can enqueue a merged event next to already ingested unmerged ones. Same exposure as any non-deterministic extraction; matters only once the switch is on. [apps/backend/src/lib/ai-processor/process-ai-job.ts] — deferred until Story 11.24 decides the switch.
+- [x] [Review][Defer] `TIER_MERGE_ENABLED` is forwarded only by the prod `cdk deploy` step of `ci.yml` and read as the exact string `true`; a dev deploy or a `TRUE` value stays off, same as `STAGE_WRITES_ENABLED`. Document or normalise when the switch is first turned on. [.github/workflows/ci.yml, apps/infrastructure/lib/festgrid-backend-stack.ts] — deferred, existing switch pattern.
+- [x] [Review][Defer] No `processAiJob` test pins that `extraction_audit_logs.actual_event_count`, `posts.extracted_event_count` and the `minEventCount` warning use the pre-merge count with the switch on (the code does; the test post has no stored row, so the audit insert fails its foreign key). Add when a seeded-post fixture exists. [apps/backend/src/lib/ai-processor/process-ai-job.tier-merge.test.ts] — deferred, test-fixture limit.
+
+Not verified by this review: domain coverage gate (100%) and the full test suites; only the Dev Agent Record states them. The infrastructure baseline of Task 1.3 was taken on the branch head, not a clean `origin/master` (Acceptance Auditor), so the CI run is the confirmation.
+
+Rules read: this session: `_bmad-output/project-context.md`, `project-rules/backend-database.md`, `security.md`, `testing.md`. Blind Hunter, Edge Case Hunter, Acceptance Auditor: each reported all four of these files.
