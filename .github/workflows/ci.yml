@@ -334,4 +334,6 @@ jobs:
           CURSOR_EXTRACTION_ENABLED: ${{ vars.CURSOR_EXTRACTION_ENABLED }}
           # Story 11.4 (AC 19): unset means off; "true" switches stage writes on (the stack's default is 'false').
           STAGE_WRITES_ENABLED: ${{ vars.STAGE_WRITES_ENABLED }}
+          # Story 11.23: unset means off (shadow mode: the tier merge is only logged); "true" lets it change events (the stack's default is 'false').
+          TIER_MERGE_ENABLED: ${{ vars.TIER_MERGE_ENABLED }}
         run: pnpm --filter infrastructure exec cdk deploy FestgridBackendStack-prod --require-approval never

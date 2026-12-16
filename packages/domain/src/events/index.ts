@@ -44,6 +44,7 @@ export * from './registration-audience-label.js';
 export * from './highlight-facts.js';
 export * from './event-tiers.js';
 export * from './extraction-facts.js';
+export * from './tier-merge.js';
 export * from './compose-highlight.js';
 export * from './__fixtures__/ended-cases.js';
 

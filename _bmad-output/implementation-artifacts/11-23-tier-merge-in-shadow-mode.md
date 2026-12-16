@@ -8,7 +8,7 @@ baseline_commit: d4a2c7dd3d05f81e966462cfaf9567c1496c2b5d
 
 - **Epic:** 11 (Extraction and honest dates)
 - **Story ID:** 11.23 (sprint-status key `11-23-tier-merge-in-shadow-mode`)
-- **Status:** ready-for-dev
+- **Status:** review
 - **Process tier:** Full. **Where:** cloud (slice C4a, needs L3 = Story 11.4, done). **Depends on:** Story 11.4 (done: `participationMode`, `registrationAudience`, `eventTiers`, `event-tiers.ts`, the post-extraction call, the `STAGE_WRITES_ENABLED` switch pattern).
 - **Created:** 2026-12-16 (bmad-create-story, `claude-sonnet-5-5`). Decisions file (tracked source): `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C4a.md` (section "Story 11.23"). One owner answer taken while creating this story: **"same place" is decided on normalised location text only at the plug-in point** (see Dev Notes, "Owner answer recorded at story creation").
 - **Source documents:** `epics.md` "Story 11.23: Tier merge in shadow mode"; `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md` "Story 11.23 (new)"; PRD Section 3.7 "Tier Merge after Extraction" (FR137, round 4), Section 4.23 (`EventTier`), FR136 (vendor registration), FR142 (data backfills: no tier merge on existing events); spine AD-62 (tier merge, contest words), AD-58, AD-60, AD-61; Story 11.4 file ("Dev Agent Record" and Dev Notes).
@@ -56,30 +56,30 @@ baseline_commit: d4a2c7dd3d05f81e966462cfaf9567c1496c2b5d
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Preflight (AC 8, 10)**
-  - [ ] 1.1 Branch from current `master` (the slice branch `claude/s-C4a` already exists); merge `origin/master` before every push; main checkout, never a worktree.
-  - [ ] 1.2 Read the area rules (`backend-database.md`, `security.md`, `testing.md`), the Story 11.4 Dev Agent Record and the files in "Current state of the files this story changes".
-  - [ ] 1.3 Take a **baseline on a clean `origin/master`** before claiming green: rebuild `packages/domain` and `packages/database` dist, run the backend tests through `run-check.ts`; two backend tests (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) fail on a clean Linux master and are compared against that baseline.
-  - [ ] 1.4 Confirm with the owner's gate answers (Pre-Coding Approval Gate) before Task 2: the switch name, log fields, the token list and the rule meanings.
-- [ ] **Task 2: Domain, closed lists and token matcher (AC 2)**
-  - [ ] 2.1 `tier-merge.ts`: `TIER_MERGE_CONTEST_WORDS`, the closed-class token lists and `hasClosedClassToken(variantPart)`, `hasContestWord(name)` (whole word by Unicode letter/digit boundaries, case-insensitive), `splitUmbrella(name)`; `TIER_MERGE_CONDITIONS` (AC 3).
-  - [ ] 2.2 Tests for each list entry (match and a near-miss that must not match), the separators (` - ` before `:`, `:` before ` - `, neither), `cup` against `cupcake`, `race`.
-- [ ] **Task 3: Domain, the decision (AC 1 to 3, 6)**
-  - [ ] 3.1 `decideTierMerge`: main row through `guardScheduleStages` and `computeDisplayFlags`; place text or geocoded key; half rule; groups; first failing condition; counts.
-  - [ ] 3.2 Tests for every PRD example (AC 12) and every condition failing alone (one fixture per condition name), a `compete` joiner passing and failing, vendor and sponsor counted as `spend`, `MIXED`, two groups in one post, a post with a missing place, a tie, no mode.
-- [ ] **Task 4: Domain, the result (AC 4, 5)**
-  - [ ] 4.1 `applyTierMerge`: base event, name, schedules, tiers, audience, mode (majority, tie `move`), no mutation of the input.
-  - [ ] 4.2 Tests: every schedule row kept, tier price from own option, from `ticketPrice`, none; `lowConfidence` cases; vendor package becomes a `VENDOR` tier of the public event; an all-vendor post merges into one event; tie mode; input not mutated.
-- [ ] **Task 5: Exports and badge (AC 1)**
-  - [ ] 5.1 Export from `packages/domain/src/events/index.ts` (barrel: on a conflict with another PR keep BOTH sides' exports); `public-api.test.ts` loads it; regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` only if coverage moves, after merging master.
-- [ ] **Task 6: The switch (AC 7)**
-  - [ ] 6.1 `env.ts` (`tierMergeEnabled`), `festgrid-backend-stack.ts` (AI-processor Lambda only, default `'false'`), `ci.yml` forwarding, the stack test.
-- [ ] **Task 7: The backend step and the plug-in (AC 8, 9)**
-  - [ ] 7.1 `tier-merge-step.ts` (`runTierMergeStep(events, { postId, sourceText, tierMergeEnabled? })` returns the events to use; reads the env once through `loadBackendEnv()` when no explicit value is passed; logs; never throws).
-  - [ ] 7.2 Call it in `processAiJob` after `runPostExtractionCall` (single-pass path only); leave the stepped path, the preview and Apply untouched.
-  - [ ] 7.3 Tests: `tier-merge-step.test.ts` (off, on, single event logs nothing, failure leaves events and logs the class name, no log line carries a caption or name), `process-ai-job.tier-merge.test.ts` (stub `callGemini`; off: the message and the request count equal today's; on: one merged event with its tiers reaches the `DataIngestionQueue` message).
-- [ ] **Task 8: Docs (AC 13)** — `docs/infrastructure/2-backend.md`; hand-off lines for the PRD and spine markers (see Dev Notes).
-- [ ] **Task 9: Verify and deliver (AC 10, 11, 12)** — Verification Plan; PR body (PR #313 first; production deploys; switch off; nothing turned on); the owner merges.
+- [x] **Task 1: Preflight (AC 8, 10)**
+  - [x] 1.1 Branch from current `master` (the slice branch `claude/s-C4a` already exists); merge `origin/master` before every push; main checkout, never a worktree.
+  - [x] 1.2 Read the area rules (`backend-database.md`, `security.md`, `testing.md`), the Story 11.4 Dev Agent Record and the files in "Current state of the files this story changes".
+  - [x] 1.3 Take a **baseline on a clean `origin/master`** before claiming green: rebuild `packages/domain` and `packages/database` dist, run the backend tests through `run-check.ts`; two backend tests (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) fail on a clean Linux master and are compared against that baseline.
+  - [x] 1.4 Confirm with the owner's gate answers (Pre-Coding Approval Gate) before Task 2: the switch name, log fields, the token list and the rule meanings.
+- [x] **Task 2: Domain, closed lists and token matcher (AC 2)**
+  - [x] 2.1 `tier-merge.ts`: `TIER_MERGE_CONTEST_WORDS`, the closed-class token lists and `hasClosedClassToken(variantPart)`, `hasContestWord(name)` (whole word by Unicode letter/digit boundaries, case-insensitive), `splitUmbrella(name)`; `TIER_MERGE_CONDITIONS` (AC 3).
+  - [x] 2.2 Tests for each list entry (match and a near-miss that must not match), the separators (` - ` before `:`, `:` before ` - `, neither), `cup` against `cupcake`, `race`.
+- [x] **Task 3: Domain, the decision (AC 1 to 3, 6)**
+  - [x] 3.1 `decideTierMerge`: main row through `guardScheduleStages` and `computeDisplayFlags`; place text or geocoded key; half rule; groups; first failing condition; counts.
+  - [x] 3.2 Tests for every PRD example (AC 12) and every condition failing alone (one fixture per condition name), a `compete` joiner passing and failing, vendor and sponsor counted as `spend`, `MIXED`, two groups in one post, a post with a missing place, a tie, no mode.
+- [x] **Task 4: Domain, the result (AC 4, 5)**
+  - [x] 4.1 `applyTierMerge`: base event, name, schedules, tiers, audience, mode (majority, tie `move`), no mutation of the input.
+  - [x] 4.2 Tests: every schedule row kept, tier price from own option, from `ticketPrice`, none; `lowConfidence` cases; vendor package becomes a `VENDOR` tier of the public event; an all-vendor post merges into one event; tie mode; input not mutated.
+- [x] **Task 5: Exports and badge (AC 1)**
+  - [x] 5.1 Export from `packages/domain/src/events/index.ts` (barrel: on a conflict with another PR keep BOTH sides' exports); `public-api.test.ts` loads it; regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` only if coverage moves, after merging master.
+- [x] **Task 6: The switch (AC 7)**
+  - [x] 6.1 `env.ts` (`tierMergeEnabled`), `festgrid-backend-stack.ts` (AI-processor Lambda only, default `'false'`), `ci.yml` forwarding, the stack test.
+- [x] **Task 7: The backend step and the plug-in (AC 8, 9)**
+  - [x] 7.1 `tier-merge-step.ts` (`runTierMergeStep(events, { postId, sourceText, tierMergeEnabled? })` returns the events to use; reads the env once through `loadBackendEnv()` when no explicit value is passed; logs; never throws).
+  - [x] 7.2 Call it in `processAiJob` after `runPostExtractionCall` (single-pass path only); leave the stepped path, the preview and Apply untouched.
+  - [x] 7.3 Tests: `tier-merge-step.test.ts` (off, on, single event logs nothing, failure leaves events and logs the class name, no log line carries a caption or name), `process-ai-job.tier-merge.test.ts` (stub `callGemini`; off: the message and the request count equal today's; on: one merged event with its tiers reaches the `DataIngestionQueue` message).
+- [x] **Task 8: Docs (AC 13)** — `docs/infrastructure/2-backend.md`; hand-off lines for the PRD and spine markers (see Dev Notes).
+- [x] **Task 9: Verify and deliver (AC 10, 11, 12)** — Verification Plan; PR body (PR #313 first; production deploys; switch off; nothing turned on); the owner merges.
 
 ## Dev Notes
 
@@ -166,7 +166,16 @@ Branch `claude/s-C4a`, at `b54a9fe` (decisions file for this slice) on top of PR
 
 No new library, API or external service: nothing to research. TypeScript 6 strict; Unicode-aware regular expressions (`\p{L}`, `\p{N}`, the `u` flag) are already used in `post-extraction-call.ts` (`hashtagsOf`). Keep every pattern linear (Story 11.4 round 3 patch 1 fixed a cubic scan in `AMOUNT_RE`): no nested quantifiers over whitespace.
 
-### Documents that need a change but are edited minimally here (hand-off for the dev)
+### Implementation notes (added at hand-off to review; where the code fixes a meaning the story left open)
+
+- **Groups.** A group is the events with one normalised umbrella; an umbrella held by one event only is not a group. A post with no group of two or more reports `no_shared_umbrella`; `groups=` in the log counts the groups of two or more.
+- **Condition order inside a group** (the closed list's order): `contest_word` (the group has a contest-word event and fewer than two non-contest events remain), `class_token`, `main_dates`, `place` (all over the core members), then `half_rule` (post level), then `too_few_mergeable` (no core member, or fewer than two merged after the `compete` joiners). A missing main row or start date counts as `main_dates`.
+- **Log `modes=`** lists the modes the half rule saw (a `VENDOR`/`SPONSOR` event as `spend`), in the fixed order compete, move, enjoy, learn, spend, other, and `none` for an event with no mode; only modes that occur.
+- **Tier counts in the log** come from applying the merge in memory even with the switch off (pure, no side effect), so `tiers`, `priced_tiers` and `vendor_sponsor_tiers` describe what a switch-on would build.
+- **`BackendEnv`** gained the required field `tierMergeEnabled`, so the two existing tests that build a full env literal (`rehost-post-image.test.ts`, `upload-face-blur-thumbnail.test.ts`) got `tierMergeEnabled: false` (no other change to them).
+- **Audit counts.** `extractedEventCount` (a local taken before the step) feeds the `minEventCount` warning, `extraction_audit_logs.actual_event_count` and `posts.extracted_event_count`, as rule meaning 6 says; `eventsCompleteness` and the per-event loop run over the events after the step, so with the switch on the audit's per-event list describes the merged events.
+
+### Documents that need a change but are edited minimally here (hand-off for the dev; DONE: AD-62 status, the token list as AD-62 rule 5 and the PRD 3.7 marker were edited; `sprint-status.yaml` holds `review`; `epics.md` and `project-context.md` needed no edit)
 
 Spine AD-62 status line ("built in shadow mode, switch off, Story 11.23"; Story 11.24 still open); PRD 3.7 marker ("Story 11.23 built (shadow mode, switch off); Story 11.24 open") and the closed-class token list (add the table above to the architecture as the PRD says it belongs there, in AD-62); `sprint-status.yaml` 11-23 status. `epics.md` needs no edit. `project-context.md` "Planned changes in flight": no change needed (it does not list 11.23 as built).
 
@@ -221,19 +230,19 @@ Spine AD-62 status line ("built in shadow mode, switch off, Story 11.23"; Story 
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (nothing below is approved yet; the dev does not start Task 2 before the owner answers).
+State: **approved by the owner on 2026-12-16** (chosen in a popup: "Approve", request `gate-11.23-1797401538534-1`, after items 1 to 6 were answered one by one; recorded in the decisions file, "Gate approval 2026-12-16"). Answers: item 1 `TIER_MERGE_ENABLED`; item 2 yes, counts only (`tiers`, `priced_tiers`, `vendor_sponsor_tiers`); item 3 one `console.info` line per multi-event post, stable `key=value`, read with a CloudWatch Logs Insights query; item 4 the story's reading (umbrella text before " - " or ":"; the PRD example is shorthand for names with an umbrella; the same two names without one do not merge, pinned by a test; no PRD or AD-62 change); item 5 the token list approved as written; item 6 the six rule meanings approved as written.
 
-- [ ] Scope confirmation: the 13 acceptance criteria; Out of Scope (Story 11.24, Stories 11.14 and 11.10, Stories 11.11 and 11.15, turning any switch on).
-- [ ] Architecture and boundary confirmation: pure function in `packages/domain/src/events/`; backend step with the switch and the log only; no new service, queue, Lambda, table, column, GraphQL field or auth path; one environment variable on the AI-processor Lambda; no prerequisite story needed (Gates 1 to 3: no gap).
-- [ ] Gate 1/2/3 prerequisites: **no gap found** in any gate, so no prerequisite story exists; nothing to complete or to accept.
-- [ ] Testing plan confirmation: Testing Requirements (every PRD example, every condition alone, switch off and on, the baseline comparison).
-- [ ] **Gate item 1 (open, decisions file Q1): name of the switch.** Recommendation: `TIER_MERGE_ENABLED` (same family as `STAGE_WRITES_ENABLED`; off when unset).
-- [ ] **Gate item 2 (open, Q2): does the shadow log also record the would-be tiers?** Recommendation: yes, counts only (tier count, priced tiers, `VENDOR`/`SPONSOR` tiers), never labels or prices. The story's proposed log line already carries these three counts.
-- [ ] **Gate item 3 (open, Q3): log level and where Story 11.24 reads it.** Recommendation: one `info` line per multi-event post in the AI-processor Lambda log group, stable `key=value` format, read later with a CloudWatch Logs Insights query by the owner's local session. A single-event post logs nothing (not a decision).
-- [ ] **Gate item 4 (open, Q4): a PRD example the function cannot satisfy exactly.** Found at story creation, for the owner to see now: the PRD example "a post with a '3K Fun Run' (`move`) and a '5K Race' (`compete`) … becomes one event with two tiers" gives names with **no ` - ` or `:`**, so the two events have no shared umbrella under the written rule and cannot merge. The story reads the example as shorthand for names such as "City Run - 3K Fun Run" and "City Run - 5K Race" and builds the fixture that way. Owner: confirm that reading, or say the rule should also accept a shared leading word (that would be a rule change, not decided here). The dev raises any further example that does not fit.
-- [ ] **Gate item 5: the closed-class token list** (Dev Notes table) is the story's proposal; the PRD leaves the exact list to the architecture. Approve, edit or replace it.
-- [ ] **Gate item 6: the rule meanings** (Dev Notes "Rule meanings, for the gate", items 1 to 6): block versus leave out, main dates, merged event name and base fields, tier price, scope (single-pass only) and audit counts. Approve or change each.
-- [ ] Explicit human approval state: **PENDING** (owner).
+- [x] Scope confirmation: the 13 acceptance criteria; Out of Scope (Story 11.24, Stories 11.14 and 11.10, Stories 11.11 and 11.15, turning any switch on).
+- [x] Architecture and boundary confirmation: pure function in `packages/domain/src/events/`; backend step with the switch and the log only; no new service, queue, Lambda, table, column, GraphQL field or auth path; one environment variable on the AI-processor Lambda; no prerequisite story needed (Gates 1 to 3: no gap).
+- [x] Gate 1/2/3 prerequisites: **no gap found** in any gate, so no prerequisite story exists; nothing to complete or to accept.
+- [x] Testing plan confirmation: Testing Requirements (every PRD example, every condition alone, switch off and on, the baseline comparison).
+- [x] **Gate item 1 (open, decisions file Q1): name of the switch.** Recommendation: `TIER_MERGE_ENABLED` (same family as `STAGE_WRITES_ENABLED`; off when unset).
+- [x] **Gate item 2 (open, Q2): does the shadow log also record the would-be tiers?** Recommendation: yes, counts only (tier count, priced tiers, `VENDOR`/`SPONSOR` tiers), never labels or prices. The story's proposed log line already carries these three counts.
+- [x] **Gate item 3 (open, Q3): log level and where Story 11.24 reads it.** Recommendation: one `info` line per multi-event post in the AI-processor Lambda log group, stable `key=value` format, read later with a CloudWatch Logs Insights query by the owner's local session. A single-event post logs nothing (not a decision).
+- [x] **Gate item 4 (open, Q4): a PRD example the function cannot satisfy exactly.** Found at story creation, for the owner to see now: the PRD example "a post with a '3K Fun Run' (`move`) and a '5K Race' (`compete`) … becomes one event with two tiers" gives names with **no ` - ` or `:`**, so the two events have no shared umbrella under the written rule and cannot merge. The story reads the example as shorthand for names such as "City Run - 3K Fun Run" and "City Run - 5K Race" and builds the fixture that way. Owner: confirm that reading, or say the rule should also accept a shared leading word (that would be a rule change, not decided here). The dev raises any further example that does not fit.
+- [x] **Gate item 5: the closed-class token list** (Dev Notes table) is the story's proposal; the PRD leaves the exact list to the architecture. Approve, edit or replace it.
+- [x] **Gate item 6: the rule meanings** (Dev Notes "Rule meanings, for the gate", items 1 to 6): block versus leave out, main dates, merged event name and base fields, tier price, scope (single-pass only) and audit counts. Approve or change each.
+- [x] Explicit human approval state: **APPROVED** (owner, 2026-12-16).
 
 ## Testing Requirements
 
@@ -258,12 +267,12 @@ State: **pending approval** (nothing below is approved yet; the dev does not sta
 
 ## Deliverables Checklist
 
-- [ ] `tier-merge.ts` with `decideTierMerge`, `applyTierMerge`, the closed lists and the condition names; 100% tests
-- [ ] `tier-merge-step.ts` and the one call in `processAiJob`
-- [ ] The switch in `env.ts`, the stack (AI-processor only), `ci.yml` and the stack test
-- [ ] `docs/infrastructure/2-backend.md` updated; PRD 3.7 and AD-62 markers adjusted minimally
-- [ ] The baseline comparison on a clean `origin/master` recorded in the Dev Agent Record
-- [ ] PR body: PR #313 should merge first; merging deploys production (AI-processor path); the switch ships off; nothing turned on
+- [x] `tier-merge.ts` with `decideTierMerge`, `applyTierMerge`, the closed lists and the condition names; 100% tests
+- [x] `tier-merge-step.ts` and the one call in `processAiJob`
+- [x] The switch in `env.ts`, the stack (AI-processor only), `ci.yml` and the stack test
+- [x] `docs/infrastructure/2-backend.md` updated; PRD 3.7 and AD-62 markers adjusted minimally
+- [x] The baseline comparison on a clean `origin/master` recorded in the Dev Agent Record
+- [x] PR body: PR #313 should merge first; merging deploys production (AI-processor path); the switch ships off; nothing turned on
 
 ## Out of Scope
 
@@ -286,22 +295,52 @@ State: **pending approval** (nothing below is approved yet; the dev does not sta
 
 ## Completion Status
 
-Status: ready-for-dev. Ultimate context engine analysis completed - comprehensive developer guide created. The Pre-Coding Approval Gate is **pending**: the owner answers gate items 1 to 6 before Task 2 starts. Gates 1 to 3: no gap found; no prerequisite story added.
+Status: review. All 9 tasks are done and checked; the 13 acceptance criteria are implemented and tested (see the Dev Agent Record for the commands run and the baseline comparison). The Pre-Coding Approval Gate was approved by the owner on 2026-12-16. Gates 1 to 3: no gap found; no prerequisite story added. The switch `TIER_MERGE_ENABLED` ships off and nothing in this story turns it on; the owner merges the pull request (PR #313 first; merging deploys production).
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-_(to be filled by the dev session)_
+claude-sonnet-5-5 (Claude Code, `bmad-dev-story`)
 
 ### Debug Log References
 
+- The first `run-check.ts --kind build` failed on two existing tests that build a full `BackendEnv` (missing `tierMergeEnabled`); fixed. The next build failed once on `web#build` with no diagnostic; `pnpm build` in `apps/web` alone passed and the rerun of the whole build passed (flaky, not reproduced).
+- Domain coverage first showed 99.89% branches (lines of `mainRowOf` and a defensive `?.`); the code was simplified and a test for a schedule with no title or start date added: now 100% on all four counts.
+
 ### Implementation Plan / Completion Notes
+
+- Pure `decideTierMerge` / `applyTierMerge` / `splitUmbrella` / `hasClosedClassToken` / `hasContestWord` and the closed lists `TIER_MERGE_CONDITIONS`, `TIER_MERGE_CONTEST_WORDS`, `TIER_MERGE_CLASS_TOKENS` in `packages/domain/src/events/tier-merge.ts`; the backend step holds only the switch, the log and the call; one call in `processAiJob` after `runPostExtractionCall`, single-pass path only.
+- No prompt, schema, model ID or `maxOutputTokens` changed; the model request count is unchanged (3 for a two-event post, asserted off and on); no database, GraphQL or auth change; no new dependency.
 
 ### Completion Notes List
 
+- Verification Plan commands run in this session: `pnpm --filter @festgrid/domain test` (2320 pass, 0 fail, 100% statements, lines, functions and branches; `tier-merge.ts` 100%); `pnpm coverage:badge --check` (badge current, 100%, no regeneration needed); `run-check.ts --kind lint` (all 8 tasks pass, run again after the last edit); `run-check.ts --kind build` (all 8 pass; one non-reproduced `web#build` failure, see Debug Log); `run-check.ts --kind test` unfiltered.
+- **Baseline comparison.** Backend, domain, web and the other packages: all pass in the unfiltered run, including the new `tier-merge-step.test.ts` (8), `process-ai-job.tier-merge.test.ts` (3 cases) and the ratchets (fingerprint, request lock, single-place, matching-inputs, row-count) unedited. The two backend tests the owner expected to fail on Linux (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) did not fail here. **Infrastructure:** under `run-check.ts` the stack tests fail on a clean tree too: baseline on the clean branch head (changes stashed) 33 failures; with this story 34, the one extra being the new `TIER_MERGE_ENABLED` test, which fails only for the same environmental reason (the same cascade hits every stack test). Run alone with `pnpm test` in `apps/infrastructure`: 50 pass, 2 fail (`provisions correct resources`, `the job engine wiring`, both unrelated to this story: missing prod deploy environment variables), and the new `TIER_MERGE_ENABLED` test passes; it also passes when run by name. This is an environment difference to confirm in CI, recorded here rather than claimed green.
+- Runtime check (stub model, no production, no AWS, no paid call): the `processAiJob` test makes exactly 3 requests with the switch off and on; off enqueues the same two events as before (no `eventTiers`) and logs one line `switch=off decision=merge`; on enqueues one merged event with two `VARIANT` tiers (prices 100000 and 150000, `lowConfidence` false) and logs `switch=on`.
+- Documented gap for Story 11.24 (owner answer 2026-12-16): the place test compares normalised location text only at the plug-in point; the geocoded-key branch is implemented and tested but not used in production.
+- Not done on purpose: the PR (the owner's session raises it: PR #313 should merge first; merging deploys production; the switch ships off); the status is `review`, never `done`.
+
 ### File List
+
+- `packages/domain/src/events/tier-merge.ts` (new)
+- `packages/domain/src/events/tier-merge.test.ts` (new)
+- `packages/domain/src/events/index.ts` (one export line)
+- `apps/backend/src/lib/ai-processor/tier-merge-step.ts` (new)
+- `apps/backend/src/lib/ai-processor/tier-merge-step.test.ts` (new)
+- `apps/backend/src/lib/ai-processor/process-ai-job.tier-merge.test.ts` (new)
+- `apps/backend/src/lib/ai-processor/process-ai-job.ts` (the call, the `extractedEventCount` local)
+- `apps/backend/src/env.ts` (`tierMergeEnabled`)
+- `apps/backend/src/lib/ai-processor/rehost-post-image.test.ts`, `apps/backend/src/lib/ai-processor/upload-face-blur-thumbnail.test.ts` (`tierMergeEnabled: false` in the env literal)
+- `apps/infrastructure/lib/festgrid-backend-stack.ts`, `apps/infrastructure/lib/festgrid-backend-stack.test.ts` (variable on the AI-processor Lambda, test)
+- `.github/workflows/ci.yml` (forward `vars.TIER_MERGE_ENABLED`)
+- `docs/infrastructure/2-backend.md` (switch, log line, Logs Insights query)
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-62 status, token list as rule 5)
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (3.7 marker)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status `review`)
+- `_bmad-output/implementation-artifacts/11-23-tier-merge-in-shadow-mode.md` (this file)
 
 ### Change Log
 
 - 2026-12-16: story created (bmad-create-story, `claude-sonnet-5-5`), decisions from `decisions/s-C4a.md` applied; one owner answer recorded (same place: text only at the plug-in point); gate pending.
+- 2026-12-16: implemented (bmad-dev-story, `claude-sonnet-5-5`): domain tier merge, backend shadow step and switch `TIER_MERGE_ENABLED` (off), stack and CI wiring, docs, AD-62 and PRD markers; gate approved by the owner the same day; status review.

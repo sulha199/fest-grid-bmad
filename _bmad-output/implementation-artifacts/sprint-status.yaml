@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-16T06:10:46Z
+last_updated: 2026-12-16T07:04:57Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2601,7 +2601,7 @@ development_status:
   # 11.21 merged into 11.16 (2026-12-12).
   11-22-replace-the-temporal-toggle-with-a-time-dropdown-with-the-next-7-days-and-use-the-viewers-date: done
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): new stories.
-  11-23-tier-merge-in-shadow-mode: ready-for-dev
+  11-23-tier-merge-in-shadow-mode: review
   11-24-shadow-run-label-a-sample-before-reading-the-log-decide-the-tier-merge-switch: backlog
   11-25-show-the-event-detail-page-body-description-highlight-list-dummy-date-sentence-and-stage-labels: backlog
   epic-11-retrospective: optional
