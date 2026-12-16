@@ -108,7 +108,7 @@ describe('EventActionPanel', () => {
     const btn = screen.getByRole('button', { name: 'Favorite' });
     expect(btn).toHaveAttribute('aria-pressed', 'false');
     expect(btn).toHaveAccessibleDescription('3');
-    expect(screen.getByText('3')).toHaveAttribute('aria-hidden', 'true');
+    expect(btn.querySelector('[data-count]')).toHaveAttribute('data-count', '3');
     rerender(<EventActionPanel {...props} variant="bar" favorite={{ ...props.favorite, isFavorited: true }} />);
     expect(screen.getByRole('button', { name: 'Favorite' })).toHaveAttribute('aria-pressed', 'true');
   });
@@ -125,26 +125,35 @@ describe('EventActionPanel', () => {
   });
 
   for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
-    it(`${variant}: the favorite count is inside the favorite button, not in its name`, () => {
+    it(`${variant}: the favorite count is drawn inside the button from a data attribute, not as text (F7)`, () => {
       setup({ variant });
       const btn = screen.getByRole('button', { name: 'Favorite' });
-      const figure = screen.getByText('3');
-      expect(btn).toContainElement(figure);
+      const figure = btn.querySelector('[data-count]') as HTMLElement;
+      expect(figure).not.toBeNull();
+      expect(figure).toHaveAttribute('data-count', '3');
       expect(figure).toHaveAttribute('aria-hidden', 'true');
+      expect(figure.className).toContain('after:content-[attr(data-count)]');
+      // Not DOM text: nothing inside the button carries the digit, so the visible label is just "Favorite" (WCAG 2.5.3).
+      expect(btn.textContent).not.toMatch(/\d/);
       expect(btn).toHaveAccessibleName('Favorite');
       expect(btn).toHaveAccessibleDescription('3');
       expect(btn).toHaveAttribute('aria-pressed', 'false');
-      // The only element holding the figure: no loose number between the buttons.
-      expect(screen.getAllByText('3')).toHaveLength(1);
+      // The one text node holding the figure is the hidden description, outside the button.
+      const described = screen.getAllByText('3');
+      expect(described).toHaveLength(1);
+      expect(btn).not.toContainElement(described[0]);
+      expect(described[0]).toHaveAttribute('hidden');
     });
   }
 
   it('card: the figure follows the label; icon variants: a badge on the icon', () => {
     setup({ variant: 'aside' });
-    expect(screen.getByRole('button', { name: 'Favorite' }).textContent).toMatch(/Favorite\s*3$/);
+    const card = screen.getByRole('button', { name: 'Favorite' });
+    expect(card.textContent?.trim()).toBe('Favorite');
+    expect(card.lastElementChild).toHaveAttribute('data-count', '3');
     cleanup();
     setup({ variant: 'bar' });
-    expect(screen.getByText('3').className).toContain('absolute');
+    expect(screen.getByRole('button', { name: 'Favorite' }).querySelector('[data-count]')!.className).toContain('absolute');
   });
 
   it('no count: no description', () => {

@@ -2674,10 +2674,15 @@ describe("EventDetailWrapper", () => {
         expect(favs.length).toBeGreaterThan(0)
         for (const f of favs) {
           expect(f).toHaveAttribute("aria-pressed", "false")
-          const figure = f.querySelector("[aria-hidden='true'].tabular-nums")
+          // F7: the figure is drawn by CSS from data-count (not DOM text) and described once by a hidden element outside the button.
+          const figure = f.querySelector("[aria-hidden='true'][data-count]")
           expect(figure).not.toBeNull()
-          expect(figure!.textContent).toBe("3")
-          expect(f.getAttribute("aria-describedby")).toBe(figure!.id)
+          expect(figure!.getAttribute("data-count")).toBe("3")
+          expect(f.textContent).not.toMatch(/\d/)
+          const described = document.getElementById(f.getAttribute("aria-describedby")!)
+          expect(described).not.toBeNull()
+          expect(f.contains(described)).toBe(false)
+          expect(described!.textContent).toBe("3")
         }
       })
 
@@ -2689,7 +2694,7 @@ describe("EventDetailWrapper", () => {
         const fav = favs.find((f) => f.getAttribute("aria-pressed") === "false")!
         fireEvent.click(fav)
         await waitFor(() => expect(fav).toHaveAttribute("aria-pressed", "true"))
-        await waitFor(() => expect(fav.querySelector("[aria-hidden='true'].tabular-nums")!.textContent).toBe("4"))
+        await waitFor(() => expect(fav.querySelector("[data-count]")!.getAttribute("data-count")).toBe("4"))
         // the name is matched exactly by the role query above ("...actionFavoriteLabel", no figure); the figure is aria-hidden
         expect(screen.queryByRole("button", { name: /actionFavoriteLabel\s*\d/, hidden: true })).toBeNull()
         mockToggleFavoriteCount = 42
@@ -2704,7 +2709,7 @@ describe("EventDetailWrapper", () => {
         fireEvent.click(fav)
         await waitFor(() => expect(screen.getByText("EventDetailsPage.favoriteErrorAnnouncement")).toBeInTheDocument())
         expect(fav).toHaveAttribute("aria-pressed", "false")
-        expect(fav.querySelector("[aria-hidden='true'].tabular-nums")!.textContent).toBe("3")
+        expect(fav.querySelector("[data-count]")!.getAttribute("data-count")).toBe("3")
       })
     })
 

@@ -293,6 +293,16 @@ describe('WCAG automated ratchet', () => {
         }
       }
     });
+    it('F7: the visible count is not text in the favorite button, so its name matches its visible text (label in name, WCAG 2.5.3)', () => {
+      // The browser rule is axe label-content-name-mismatch (apps/web/e2e/a11y.spec.ts); jsdom cannot compute it, so pin the cause.
+      for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
+        const { unmount } = render(<EventActionPanel {...base} variant={variant} actions={actionsFor.live} />);
+        const fav = screen.getByRole('button', { name: 'Favorite' });
+        expect(fav.textContent).not.toMatch(/\d/);
+        expect(fav.querySelector('[data-count]')).toHaveAttribute('aria-hidden', 'true');
+        unmount();
+      }
+    });
     it('ended aside and row, a pressed favorite, and the skeletons', async () => {
       for (const variant of ['aside', 'row'] as const) {
         const { container, unmount } = render(<EventActionPanel {...base} favorite={{ ...base.favorite, isFavorited: true }} variant={variant} actions={actionsFor.ended} />);

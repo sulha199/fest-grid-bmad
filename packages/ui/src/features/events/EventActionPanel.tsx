@@ -55,15 +55,22 @@ export function EventActionPanel({
   if (ended && (variant === 'bar' || variant === 'footer')) return null;
 
   // The favorite count sits INSIDE the favorite button (owner fix 2, 2026-12-06): after the label on the card, a small badge on the
-  // icon elsewhere. It is an aria-hidden figure that is not part of the name (the name is the aria-label / the label text); the
-  // control's description points at it, so a screen reader says it once ("Favorite, toggle button, pressed, 12").
+  // icon elsewhere. Owner answer F7 (2026-12-16, option B): the figure is NOT DOM text. It is drawn by CSS from `data-count`
+  // (`after:content-[attr(data-count)]`), so it is not visible text for the accessible-name check (axe label-content-name-mismatch,
+  // WCAG 2.5.3) and the name stays the fixed "Favorite". The control's description points at a hidden element OUTSIDE the button that
+  // holds the figure as text, so a screen reader says it once ("Favorite, toggle button, pressed, 12"). Never put the count in an aria-label.
   const countText = hasCount ? (
-    <span id={countId} aria-hidden="true" className="text-sm tabular-nums">
-      {favorite.count}
-    </span>
+    <span aria-hidden="true" data-count={favorite.count} className="text-sm tabular-nums after:content-[attr(data-count)]" />
   ) : null;
   const countBadge = hasCount ? (
-    <span id={countId} aria-hidden="true" className="absolute -end-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-medium leading-5 tabular-nums text-primary-foreground">
+    <span
+      aria-hidden="true"
+      data-count={favorite.count}
+      className="absolute -end-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-medium leading-5 tabular-nums text-primary-foreground after:content-[attr(data-count)]"
+    />
+  ) : null;
+  const countDescription = hasCount ? (
+    <span id={countId} hidden>
       {favorite.count}
     </span>
   ) : null;
@@ -150,6 +157,7 @@ export function EventActionPanel({
           onPressedChange={favorite.onToggle}
           aria-describedby={describedBy}
         />
+        {countDescription}
         <IconButton label={labels.actionShareLabel} icon={<Share2 className="h-5 w-5" />} onClick={onShare} />
       </div>
     );
@@ -180,6 +188,7 @@ export function EventActionPanel({
               {labels.actionFavoriteLabel}
               {countText}
             </Button>
+            {countDescription}
           </div>
           {showCalendarControl && (
             <Button type="button" variant="outline" onClick={(e) => onAddToCalendar(e.currentTarget)} className="min-h-11 flex-1 px-2">
@@ -213,6 +222,7 @@ export function EventActionPanel({
             onPressedChange={favorite.onToggle}
             aria-describedby={describedBy}
           />
+          {countDescription}
           {showCalendarControl && (
             <IconButton label={labels.actionCalendarLabel} icon={<CalendarPlus className="h-5 w-5" />} onClick={(e) => onAddToCalendar(e.currentTarget)} />
           )}
