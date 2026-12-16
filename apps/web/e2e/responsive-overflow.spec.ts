@@ -231,6 +231,21 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
       }).toPass({ timeout: 40000 });
       const footer = page.getByRole('dialog').getByRole('region', { name: 'Event actions' });
       await expect(footer).toBeVisible({ timeout: 15000 });
+      // The dialog opens with a 200 ms zoom-in-95 animation, and `boundingBox()` includes the transform, so a
+      // read taken near its end is up to about 0.7 % short (68.49 instead of 69). Wait until the dialog and the
+      // fonts have settled, then measure until two reads agree; the 69 px and its tolerance stay as they were.
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
+      });
+      await expect
+        .poll(async () => {
+          const first = (await footer.boundingBox())!.height;
+          await page.waitForTimeout(100);
+          const second = (await footer.boundingBox())!.height;
+          return first === second ? second : -1;
+        }, { message: 'footer height is stable' })
+        .toBeGreaterThan(0);
       // 12 + 44 + 12 + 1 px border = 69 px, plus the inset (0 here); the same for every primary.
       expect((await footer.boundingBox())!.height, 'footer: one 69 px row').toBeCloseTo(69, 0);
       const directions = footer.getByRole('link', { name: /Directions/ });
