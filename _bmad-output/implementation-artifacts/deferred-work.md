@@ -1191,3 +1191,14 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: code review of 12-5-show-the-event-action-bar-on-phones-and-the-side-card-on-desktop (2026-12-16)
 
 - Story 12.5, `EventDetailWrapper.tsx` (scroll-padding effect, lines 108-116): under React StrictMode in development the simulated cleanup runs while the page header is still in the DOM, so it does not restore, and the re-run saves its own `3.5rem` as the "original" padding; the padding stays set after leaving the route in dev. Dev only, untested; production is not affected.
+
+## Deferred from: code review of story-11-23 (2026-12-16)
+
+- `splitUmbrella` (`packages/domain/src/events/tier-merge.ts`) splits only on a spaced ASCII ` - ` and on any `:`: en and em dashes never split, and a time such as `Run 10:30` splits at the colon. It prefers a miss; Story 11.24 should read `no_shared_umbrella` with this in mind.
+- An AI job redelivered after a partial enqueue, with `TIER_MERGE_ENABLED` flipped or the model grouping different between attempts, can enqueue a merged event next to already ingested unmerged ones (`process-ai-job.ts`). Matters only once the switch is on.
+- `TIER_MERGE_ENABLED` is forwarded only by the prod `cdk deploy` step of `ci.yml` and read as the exact string `true`; a dev deploy or `TRUE` stays off (same pattern as `STAGE_WRITES_ENABLED`).
+- No `processAiJob` test pins that the audit and `extracted_event_count` values use the pre-merge count with the switch on; the test post has no stored row, so the audit insert fails its foreign key.
+
+## Deferred from: slice review of C4a (Story 11.23) (2026-12-16)
+
+- `applyTierMerge` builds the merged event with `...base` (the first non-vendor member), so facts the post-extraction call set per member (`coreEventName`, `activityType`, `isFree`) come from one variant while `eventName` becomes the umbrella; with the switch on, the highlight core name could name one tier only. Shadow mode hides it (the merged result is not used). Decide which of these the merged event keeps, drops or recomputes before Story 11.24 switches the merge on. (`packages/domain/src/events/tier-merge.ts` `applyTierMerge`)
