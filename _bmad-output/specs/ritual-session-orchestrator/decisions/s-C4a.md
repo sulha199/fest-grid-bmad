@@ -40,3 +40,9 @@ here without asking, and asks about everything else.
 2. Does the shadow log also record the would-be tiers? Recommendation: yes, counts only (tier count, number of priced tiers, number of `VENDOR`/`SPONSOR` tiers), never labels or prices.
 3. Log level and where Story 11.24 reads it. Recommendation: one `info` line per multi-event post in the AI-processor Lambda log group, a stable key=value format, read later with a CloudWatch Logs Insights query by the owner's local session.
 4. Any PRD example the function cannot satisfy exactly: raised by the dev child if found, escalated, not decided.
+
+### Relayed answer 2026-12-16 (owner)
+
+- Question: Story 11.23, "same place" condition. PRD 3.7 and AD-62 say same geocoded place of the main schedules, else the same normalised location text, but the plug-in point (after `runPostExtractionCall`) runs BEFORE geocoding, so no event has a geocoded place there. Which should the story specify?
+- Answer: Text only at the plug-in point (Recommended). Decide right after `runPostExtractionCall` on the payload events, comparing normalised main-schedule location text only. No geocode call, no reordering. The function still implements and unit-tests the geocoded-place branch through an optional geocoded-place key per event, but the shadow log tests the text rule only; record this as a documented gap for Story 11.24. A different or missing place blocks the merge. (owner, chosen in a popup in this session, 2026-12-16)
+- Request: 51f05577-cdbf-442c-b464-b14a7c42c304
