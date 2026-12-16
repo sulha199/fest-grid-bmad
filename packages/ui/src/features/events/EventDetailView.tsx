@@ -206,7 +206,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   }, [isMenuOpen]);
 
   if (loading) {
-    return <EventDetailSkeleton label={labels.loadingText} />;
+    return <EventDetailSkeleton label={labels.loadingText} stacked={stackMediaAboveDetails} />;
   }
 
   if (error) {

@@ -58,6 +58,11 @@ test('pickDirectionsPlace: schedule place borrows the event keywords', () => {
   assert.deepEqual(r, { name: 'Park B', keywords: ['Town'] });
 });
 
+test('pickDirectionsPlace: an empty keyword list on the schedule borrows the event keywords (review patch 5)', () => {
+  const r = pickDirectionsPlace({ location: '', locationKeywords: ['Town'], schedules: [{ location: 'Park B', locationKeywords: [] }] });
+  assert.deepEqual(r, { name: 'Park B', keywords: ['Town'] });
+});
+
 test('pickDirectionsPlace: schedule place with no keywords anywhere', () => {
   assert.deepEqual(pickDirectionsPlace({ schedules: [{ location: 'Park B' }] }), { name: 'Park B', keywords: null });
 });

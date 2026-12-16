@@ -60,7 +60,8 @@ export function pickDirectionsPlace({ location, locationKeywords, schedules }: D
     return { name: location, keywords: locationKeywords ?? null };
   }
   for (const schedule of schedules) {
-    const keywords = schedule.locationKeywords ?? locationKeywords;
+    // An empty list on the schedule carries no keywords: fall back to the event's own (it may say online-only).
+    const keywords = schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords;
     if (isRealPlace(schedule.location, keywords)) {
       return { name: schedule.location, keywords: keywords ?? null };
     }

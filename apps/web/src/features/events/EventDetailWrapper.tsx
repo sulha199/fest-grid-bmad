@@ -19,6 +19,7 @@ import { usePostHog } from "@festgrid/analytics"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { ChevronLeft, ChevronRight, Home, X } from "lucide-react"
+import { EventPageHeader, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS } from "./EventPageHeader"
 import { CorrectionDialog } from "./correction-dialog"
 import { ReportDialog } from "./report-dialog"
 import { ModeratorSourcePostsPanel } from "@/features/moderation/moderator-source-posts-panel"
@@ -69,13 +70,10 @@ interface EventDetailWrapperProps {
 // Story 12.5 -- "now" for the action panel, in whole minutes. The server snapshot is null, so server and client never disagree on
 // the first render; the 60 s tick (its subscription) re-reads it so a bar does not stay wrong after a start or an end.
 const NOW_TICK_MS = 60_000
-// The page route's sticky header row (owner fix 5): the prototype's h-14. The side card sticks below it (row 3.5 rem + 1.5 rem gap).
-const PAGE_HEADER_HEIGHT_CLASS = "h-14" // 3.5 rem
-const PAGE_HEADER_SCROLL_PADDING = "3.5rem" // must equal PAGE_HEADER_HEIGHT_CLASS
+// The page route's sticky header row lives in `EventPageHeader`. The side card sticks below it (row 3.5 rem + 1.5 rem gap).
 // Next/Previous can mount the new page route before the old one unmounts, so the original padding is saved only by the first header in
 // the document and restored only when no header is left (a plain save-and-restore would capture its own value and leave it behind).
-// The headers are found in the DOM, so the state cannot drift from what is mounted.
-const PAGE_HEADER_SELECTOR = '[data-testid="event-page-header"]'
+// The headers are found in the DOM (by `PAGE_HEADER_SELECTOR`), so the state cannot drift from what is mounted.
 let scrollPaddingBeforeHeaders = ""
 const ASIDE_STICKY_OFFSET_CLASS = "lg:top-20"
 const subscribeToNowTick = (onChange: () => void) => {
@@ -1071,14 +1069,9 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       }
     : null
 
-  // Owner fix 5 (G1, approved 2026-12-16): on the page route the header is a sticky, opaque `h-14` row with round 40 px icon buttons
-  // (Back, then Previous and Next only with list context). The circle stays 40 px and a pseudo-element makes the hit area 44 px.
-  // The modal keeps its own header (Close, and Previous and Next with list context).
-  const roundButtonClass =
-    "relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800"
-  // CarouselPrevious/Next ship `absolute -left-12 top-1/2 -translate-y-1/2`: `relative` (in roundButtonClass) wins over `absolute`, and the
-  // offsets are reset so the button sits in the flex row (review of 2026-12-16).
-  const pageNavButtonClass = cn("left-auto right-auto top-auto translate-y-0", roundButtonClass)
+  // Owner fix 5 (G1, approved 2026-12-16): the page route's header is `EventPageHeader`; the modal keeps its own header
+  // (Close, and Previous and Next with list context).
+  const pageNavButtonClass = PAGE_NAV_BUTTON_CLASS
   const previousButton = (
     <CarouselPrevious
       disabled={nav.previous.disabled || nav.previous.loading}
@@ -1127,23 +1120,14 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       </button>
     </div>
   ) : (
-    <div data-testid="event-page-header" className={cn("sticky top-0 z-overlay-sticky mb-6 flex items-center gap-2 border-b border-gray-100 bg-background px-1", PAGE_HEADER_HEIGHT_CLASS, "dark:border-gray-800")}>
-      {/* AC 17: Back is always present on the page route (also with list context), so a phone visitor has an on-screen way out while the bar replaces the tab bar. Its name still names the destination. */}
-      <button
-        type="button"
-        onClick={() => router.push("/")}
-        aria-label={t("backToList") || "Back to Events"}
-        className={roundButtonClass}
-      >
-        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-      </button>
+    <EventPageHeader backLabel={t("backToList") || "Back to Events"} onBack={() => router.push("/")}>
       {nav.hasListContext && (
         <>
           {previousButton}
           {nextButton}
         </>
       )}
-    </div>
+    </EventPageHeader>
   )
 
   const currentSlide = (

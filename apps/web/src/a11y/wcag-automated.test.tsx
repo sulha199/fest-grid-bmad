@@ -15,6 +15,7 @@ import { ReextractPreviewResult } from '../features/moderation/reextract-preview
 import { PostGroupingReason, ReextractionDedupTier, RegistrationOptionType } from '@/generated/graphql';
 import type { ReextractionPreview } from '../features/moderation/use-post-reextraction-preview';
 import { describeViolations, wcagViolations } from './axe-helper';
+import { PageHeaderHarness } from './event-page-header-support';
 import LinkUnavailablePage from '../app/[locale]/link-unavailable/page';
 import enMessages from '../../locales/en.json';
 import idMessages from '../../locales/id.json';
@@ -123,5 +124,15 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     }
     const { container } = render(<EventActionPanelSkeleton variant="bar" label={labels.actionBarLoadingLabel} />);
     expect(await wcagViolations(container)).toEqual([]);
+  });
+
+  // Review patch 3 (slice C6a): the event page route's sticky header (Back, Previous, Next as round icon buttons).
+  it.each([true, false])('event page header, list context %s: zero axe violations, every control named, decorative icons hidden', async (listContext) => {
+    const { container } = render(<PageHeaderHarness listContext={listContext} />);
+    const violations = await wcagViolations(container);
+    expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(listContext ? ['Back to Events', 'Previous event', 'Next event'] : ['Back to Events']);
+    for (const svg of Array.from(container.querySelectorAll('svg'))) expect(svg).toHaveAttribute('aria-hidden', 'true');
   });
 });
