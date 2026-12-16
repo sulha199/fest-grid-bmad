@@ -64,3 +64,9 @@ here without asking, and asks about everything else.
 - Question: Code review of Story 11.23 found 0 decision-needed, 2 patch (both test gaps: the `tieOther` case never tests a real mode tie; the off-switch test does not compare the whole enqueued message, AC 12), 4 defer (backlog FIND-261216-vpd), 17 dismissed. How to handle the 2 patches?
 - Answer: Apply every patch (Recommended): fix both test gaps now, no per-finding confirmation, defer items untouched. Test-only; no change to an AC, scope or architecture. (owner, 2026-12-16)
 - Request: c64fe537-792b-45e2-86b9-183f98d87975
+
+### Relayed answer 2026-12-16 (owner, chosen in a popup in this session)
+
+- Question: Story 11.23, the pipeline stopped after the review: both patches are applied, but the story status is `review` while the script expects `done`. The slice prompt said never to set `done`. Which way?
+- Answer: Allow the child to set done. The review child may write status `done` in the story file and in `sprint-status.yaml` for Story 11.23 once no review item is open; this changes the slice prompt's "never set done" for this story, by the owner's choice. The owner can set it back. Merging the pull request stays with the owner. (owner, 2026-12-16)
+- Request: popup in the root session, no request id
