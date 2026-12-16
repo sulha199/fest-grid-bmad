@@ -29,6 +29,8 @@ export async function refreshEventDerivedFields(executor: DbExecutor, eventId: s
       promos: events.promos,
       inclusions: events.inclusions,
       isFree: events.isFree,
+      registrationAudience: events.registrationAudience,
+      eventTiers: events.eventTiers,
       highlight: events.highlight,
       highlightRulesVersion: events.highlightRulesVersion,
     })
