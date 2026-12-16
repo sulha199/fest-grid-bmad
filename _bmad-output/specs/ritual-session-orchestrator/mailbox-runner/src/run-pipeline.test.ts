@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
 import { DEFAULT_CONFIG, childCommand, contentHash, findUsageLimit, makeDeps, parseArgs, parsePorcelainZ, permissionModeWarnings } from "./run-pipeline.js";
@@ -159,7 +160,7 @@ describe("real git and sprint-status deps", () => {
   it("reads status, story file and title", async () => {
     const r = await repo();
     try {
-      assert.deepEqual(await r.deps.readStory("1.1"), { status: "ready-for-dev", storyFile: "1-1-first-thing.md", title: "First thing", openPatches: 0, openDecisions: 0 });
+      assert.deepEqual(await r.deps.readStory("1.1"), { status: "ready-for-dev", key: "1-1-first-thing", storyFile: "1-1-first-thing.md", title: "First thing", openPatches: 0, openDecisions: 0 });
       assert.equal((await r.deps.readStory("9.9")).status, undefined);
     } finally {
       await r.done();
@@ -660,6 +661,99 @@ describe("after a restart: stale questions, reused answers, cold cache, killed r
       const id = fresh!.replace(/\.json$/, "");
       await put(d.answers, fresh!, { requestId: id, answers: { x: "Stop" }, answeredAt: "" });
       assert.deepEqual(await p, { kind: "stop" });
+    } finally {
+      await r.done();
+    }
+  });
+});
+
+describe("the early checkpoint and pull master first, wired to real git", () => {
+  const TOOL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../../scripts/sprint-status-tool.py");
+  const SPRINT = "_bmad-output/implementation-artifacts/sprint-status.yaml";
+  const YAML = "last_updated: 2026-12-01T00:00:00Z\ndevelopment_status:\n  1-1-first-thing: ready-for-dev\n  1-2-second-thing: backlog\n";
+
+  /** A batch tree on `claude/t` with a bare origin, master pushed, and the real sprint-status tool in scripts/. */
+  async function withOrigin() {
+    const root = await mkdtemp(path.join(tmpdir(), "pipe-claim-"));
+    const origin = path.join(root, "origin.git");
+    const work = path.join(root, "work");
+    await mkdir(work, { recursive: true });
+    git(root, "init", "-q", "--bare", "-b", "master", origin);
+    git(work, "init", "-q", "-b", "master");
+    git(work, "config", "user.email", "t@example.com");
+    git(work, "config", "user.name", "t");
+    await mkdir(path.join(work, "scripts"), { recursive: true });
+    await mkdir(path.join(work, "_bmad-output", "implementation-artifacts"), { recursive: true });
+    await writeFile(path.join(work, "scripts", "sprint-status-tool.py"), await readFile(TOOL, "utf-8"));
+    await writeFile(path.join(work, SPRINT), YAML);
+    await writeFile(path.join(work, "_bmad-output", "implementation-artifacts", "1-1-first-thing.md"), "# Story 1.1: First thing\n");
+    git(work, "add", "."), git(work, "commit", "-q", "-m", "init");
+    git(work, "remote", "add", "origin", origin);
+    git(work, "push", "-q", "-u", "origin", "master");
+    git(work, "checkout", "-q", "-b", "claude/t");
+    const args = parseArgs(["--batch", "t", "--stories", "1.1", "--cwd", work, "--mailbox", path.join(work, "mailbox"), "--poll-ms", "20"]);
+    return { root, work, deps: makeDeps(args), done: () => rm(root, { recursive: true, force: true }) };
+  }
+
+  it("readStory gives the sprint-status key the checkpoint needs", async () => {
+    const r = await withOrigin();
+    try {
+      const info = await r.deps.readStory("1.1");
+      assert.equal(info.key, "1-1-first-thing");
+      assert.equal(info.status, "ready-for-dev");
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("claim.mark moves only that row to in-progress, expects ready-for-dev, and leaves last_updated alone", async () => {
+    const r = await withOrigin();
+    try {
+      const info = await r.deps.readStory("1.1");
+      await r.deps.claim!.mark("1.1", info);
+      assert.equal(await readFile(path.join(r.work, SPRINT), "utf-8"), YAML.replace("1-1-first-thing: ready-for-dev", "1-1-first-thing: in-progress"));
+      await assert.rejects(() => r.deps.claim!.mark("1.1", info), /expected `1-1-first-thing` to be `ready-for-dev` but it is `in-progress`|exited|Command failed/, "a second mark is refused, not silently repeated");
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("claim.masterStatus reads the row on origin/master after a fetch", async () => {
+    const r = await withOrigin();
+    try {
+      const info = await r.deps.readStory("1.1");
+      assert.equal(await r.deps.claim!.masterStatus("1.1", info), "ready-for-dev");
+      git(r.work, "checkout", "-q", "master");
+      await writeFile(path.join(r.work, SPRINT), YAML.replace("1-1-first-thing: ready-for-dev", "1-1-first-thing: in-progress"));
+      git(r.work, "commit", "-q", "-am", "someone claims it"), git(r.work, "push", "-q", "origin", "master");
+      git(r.work, "checkout", "-q", "claude/t");
+      assert.equal(await r.deps.claim!.masterStatus("1.1", info), "in-progress");
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("claim.openPr refuses an origin that is not a github.com remote, before it touches anything", async () => {
+    const r = await withOrigin();
+    try {
+      const info = await r.deps.readStory("1.1");
+      await assert.rejects(() => r.deps.claim!.openPr("1.1", info), /origin is not a github\.com remote/);
+      assert.equal(git(r.work, "worktree", "list", "--porcelain").split("\n").filter((l) => l.startsWith("worktree ")).length, 1);
+    } finally {
+      await r.done();
+    }
+  });
+
+  it("syncMaster merges what master gained, and says so once", async () => {
+    const r = await withOrigin();
+    try {
+      git(r.work, "checkout", "-q", "master");
+      await writeFile(path.join(r.work, "new-on-master.txt"), "x");
+      git(r.work, "add", "."), git(r.work, "commit", "-q", "-m", "master moves"), git(r.work, "push", "-q", "origin", "master");
+      git(r.work, "checkout", "-q", "claude/t");
+      assert.match((await r.deps.syncMaster!())!, /^merged origin\/master into claude\/t \(1 commit\)$/);
+      assert.equal(await readFile(path.join(r.work, "new-on-master.txt"), "utf-8"), "x");
+      assert.equal(await r.deps.syncMaster!(), undefined);
     } finally {
       await r.done();
     }

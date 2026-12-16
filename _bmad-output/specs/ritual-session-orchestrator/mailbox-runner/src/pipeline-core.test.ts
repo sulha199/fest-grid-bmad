@@ -17,6 +17,7 @@ import {
   type PipelineState,
   type StoryInfo,
 } from "./pipeline-core.js";
+import type { StatusPrResult } from "./status-pr.js";
 
 const DECISIONS = `# Decisions for batch b
 
@@ -1624,5 +1625,233 @@ describe("a story an owner rule keeps in-progress (FIND-261213-k3v)", () => {
     b.w.statusAfter = {};
     const again = await runPipeline({ ...OPTS, resume: true }, b.deps);
     assert.equal(again.ok, true, JSON.stringify(again));
+  });
+});
+
+describe("the early in-progress checkpoint and pull master first (CLAUDE.md section 6)", () => {
+  const PUSH = { ...OPTS, push: true };
+  const opened: StatusPrResult = { kind: "opened", pr: 41, branch: "claude/b-status-1-1-in-progress" };
+  /** Wires a fake `claim`; `calls` records the order of everything it and the children did. */
+  function withClaim(w: ReturnType<typeof world>["w"], deps: Deps, o: { master?: string; result?: StatusPrResult; openFails?: boolean } = {}) {
+    const calls: string[] = [];
+    deps.claim = {
+      masterStatus: async () => {
+        calls.push("masterStatus");
+        return o.master ?? "backlog";
+      },
+      mark: async (story) => {
+        calls.push("mark");
+        w.status[story] = "in-progress";
+        w.dirty.add("sprint-status.yaml");
+      },
+      openPr: async () => {
+        calls.push("openPr");
+        if (o.openFails) throw new Error("HTTP 422: validation failed");
+        return o.result ?? opened;
+      },
+    };
+    w.onChild = async (s) => void calls.push(`child:${s.step}`);
+    return calls;
+  }
+
+  it("marks the story in-progress in its own commit and opens the status PR before the dev child starts", async () => {
+    const { w, deps } = world();
+    const calls = withClaim(w, deps);
+    const out = await runPipeline(PUSH, deps);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.deepEqual(calls, ["child:create", "masterStatus", "mark", "openPr", "child:dev", "child:review"]);
+    const claimIdx = w.commits.findIndex((c) => /in-progress \(early checkpoint\)/.test(c.message));
+    assert.ok(claimIdx > w.commits.findIndex((c) => /, gate/.test(c.message)), "after the gate");
+    assert.ok(claimIdx < w.commits.findIndex((c) => /, dev/.test(c.message)), "before the dev commit");
+    assert.deepEqual(w.commits[claimIdx].paths, ["sprint-status.yaml"]);
+    assert.ok(w.logs.some((l) => /STATUS PR Story 1\.1 .*in-progress opened as pull request 41/.test(l)), w.logs.join("\n"));
+    assert.deepEqual(w.saved!.statusPrs, { "1.1": { pr: 41 } });
+  });
+
+  it("pushes the claim commit, so the batch branch shows the story as taken too", async () => {
+    const { w, deps } = world();
+    let pushesAtOpen = -1;
+    withClaim(w, deps);
+    const openPr = deps.claim!.openPr;
+    deps.claim!.openPr = async (s, i) => {
+      pushesAtOpen = w.pushes;
+      return openPr(s, i);
+    };
+    await runPipeline(PUSH, deps);
+    // create, gate and the claim commit were pushed before the PR was opened
+    assert.equal(pushesAtOpen, 3);
+  });
+
+  it("does nothing without --push: no claim commit, no PR", async () => {
+    const { w, deps } = world();
+    const calls = withClaim(w, deps);
+    const out = await runPipeline(OPTS, deps);
+    assert.equal(out.ok, true);
+    assert.ok(!calls.includes("mark") && !calls.includes("openPr") && !calls.includes("masterStatus"), calls.join(","));
+    assert.ok(!w.commits.some((c) => /early checkpoint/.test(c.message)));
+  });
+
+  it("without a claim dependency the pipeline runs as before", async () => {
+    const { w, deps } = world();
+    const out = await runPipeline(PUSH, deps);
+    assert.equal(out.ok, true);
+    assert.ok(!w.commits.some((c) => /early checkpoint/.test(c.message)));
+  });
+
+  for (const taken of ["in-progress", "review", "done"]) {
+    it(`stops when master already shows the story as ${taken}: another session has taken it`, async () => {
+      const { w, deps } = world();
+      const calls = withClaim(w, deps, { master: taken });
+      const out = await runPipeline(PUSH, deps);
+      assert.equal(out.ok, false);
+      assert.match(out.reason!, new RegExp(`REFUSED: master already shows Story 1\\.1 .* as ${taken}, so another session has taken it`));
+      assert.ok(!calls.includes("mark") && !calls.includes("openPr") && !calls.includes("child:dev"), calls.join(","));
+      assert.equal(w.status["1.1"], "ready-for-dev");
+    });
+  }
+
+  for (const fine of ["backlog", "ready-for-dev"]) {
+    it(`goes on when master still shows the story as ${fine}`, async () => {
+      const { w, deps } = world();
+      withClaim(w, deps, { master: fine });
+      assert.equal((await runPipeline(PUSH, deps)).ok, true);
+    });
+  }
+
+  it("a story already in-progress (a restart after the claim commit) is not marked or committed again, but its PR is still opened", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    const calls = withClaim(w, deps);
+    const out = await runPipeline({ ...PUSH, resume: true }, deps);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.ok(!calls.includes("mark") && !calls.includes("masterStatus"), calls.join(","));
+    assert.ok(calls.includes("openPr"));
+    assert.ok(!w.commits.some((c) => /early checkpoint/.test(c.message)));
+  });
+
+  it("master already showing the status needs no PR and does not stop the run", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    withClaim(w, deps, { result: { kind: "behind", masterStatus: "in-progress" } });
+    const out = await runPipeline({ ...PUSH, resume: true }, deps);
+    assert.equal(out.ok, true);
+    assert.ok(w.logs.some((l) => /master already shows in-progress; no PR needed/.test(l)));
+    assert.deepEqual(w.saved!.statusPrs, { "1.1": { masterStatus: "in-progress" } });
+  });
+
+  it("an open PR is reported as already open", async () => {
+    const { w, deps } = world({ "1.1": "in-progress" });
+    withClaim(w, deps, { result: { kind: "exists", pr: 40, branch: "claude/b-status-1-1-in-progress" } });
+    await runPipeline({ ...PUSH, resume: true }, deps);
+    assert.ok(w.logs.some((l) => /already open as pull request 40/.test(l)));
+  });
+
+  it("a resume after the dev child failed does not open the PR a second time", async () => {
+    const { w, deps } = world();
+    const calls = withClaim(w, deps);
+    w.childResult = (s) => (s.step === "dev" ? { exitCode: 1 } : { exitCode: 0, testsPassed: false });
+    assert.equal((await runPipeline(PUSH, deps)).ok, false);
+    w.childResult = (s) => ({ exitCode: 0, testsPassed: s.step === "dev" });
+    const out = await runPipeline({ ...PUSH, resume: true }, deps);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.equal(calls.filter((c) => c === "openPr").length, 1);
+    assert.equal(calls.filter((c) => c === "mark").length, 1);
+  });
+
+  it("a story that already ran dev gets no new claim (the status only goes up once)", async () => {
+    const { w, deps } = world({ "1.1": "review" });
+    const calls = withClaim(w, deps);
+    const out = await runPipeline(PUSH, deps);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.ok(!calls.includes("openPr") && !calls.includes("mark"), calls.join(","));
+  });
+
+  it("stops, without running dev, when the PR cannot be opened, and says how to go on", async () => {
+    const { w, deps } = world();
+    const calls = withClaim(w, deps, { openFails: true });
+    const out = await runPipeline(PUSH, deps);
+    assert.equal(out.ok, false);
+    assert.match(out.reason!, /early in-progress checkpoint of Story 1\.1 .* failed: HTTP 422.*--resume/);
+    assert.ok(!calls.includes("child:dev"));
+  });
+
+  it("works inside a slice run (the claim changes only the slice's own row)", async () => {
+    const SLICE = { id: "S1", hash: "a".repeat(64), stories: ["1.1"] };
+    const { w, deps } = world();
+    withClaim(w, deps);
+    const out = await runPipeline({ ...PUSH, slice: SLICE, noSliceReview: true }, deps);
+    assert.equal(out.ok, true, out.reason);
+    assert.ok(w.commits.some((c) => /early checkpoint/.test(c.message)));
+  });
+
+  describe("pull master first", () => {
+    it("merges master after lint, build and the slice review, then pushes the merge", async () => {
+      const { w, deps } = world();
+      const order: string[] = [];
+      deps.syncMaster = async () => {
+        order.push(`sync after checks ${w.checks.join("+")} with ${w.pushes} pushes`);
+        return "merged origin/master into claude/b (3 commits)";
+      };
+      const push = deps.push;
+      deps.push = async () => {
+        await push();
+        order.push(`push ${w.pushes}`);
+      };
+      const out = await runPipeline(PUSH, deps);
+      assert.equal(out.ok, true, JSON.stringify(out));
+      const syncAt = order.findIndex((o) => o.startsWith("sync"));
+      assert.match(order[syncAt], /after checks lint\+build/);
+      assert.equal(order.length, syncAt + 2, "one push after the merge and nothing after it");
+      assert.ok(w.logs.some((l) => l === "MASTER merged origin/master into claude/b (3 commits)"));
+    });
+
+    it("pushes nothing extra when master was already in the branch", async () => {
+      const { w, deps } = world();
+      deps.syncMaster = async () => undefined;
+      await runPipeline(PUSH, deps);
+      const base = world();
+      await runPipeline(PUSH, base.deps);
+      assert.equal(w.pushes, base.w.pushes);
+      assert.ok(!w.logs.some((l) => l.startsWith("MASTER")));
+    });
+
+    it("waits for the slice review, so the review ranges stay the batch's own", async () => {
+      const { w, deps } = world();
+      let stepsSeen: string[] = [];
+      deps.syncMaster = async () => {
+        stepsSeen = w.specs.map((s) => s.step);
+        return undefined;
+      };
+      const out = await runPipeline({ ...PUSH, slice: { id: "S1", hash: "a".repeat(64), stories: ["1.1"] } }, deps);
+      assert.equal(out.ok, true, out.reason);
+      assert.ok(stepsSeen.includes("slice-review"), stepsSeen.join(","));
+    });
+
+    it("is not called without --push", async () => {
+      const { deps } = world();
+      let called = 0;
+      deps.syncMaster = async () => void called++;
+      await runPipeline(OPTS, deps);
+      assert.equal(called, 0);
+    });
+
+    it("stops, with the reason, when master cannot be merged", async () => {
+      const { w, deps } = world();
+      deps.syncMaster = async () => {
+        throw new Error("REFUSED: master cannot be merged into claude/b (conflicts in apps/x/a.ts). Merge origin/master by hand, then resume with --resume");
+      };
+      const out = await runPipeline(PUSH, deps);
+      assert.equal(out.ok, false);
+      assert.match(out.reason!, /REFUSED: master cannot be merged into claude\/b/);
+      assert.ok(w.logs.some((l) => l.startsWith("STOP: REFUSED: master cannot be merged")));
+    });
+
+    it("is not asked for before a story fails: a stopped run is not handed over", async () => {
+      const { w, deps } = world();
+      let called = 0;
+      deps.syncMaster = async () => void called++;
+      w.childResult = () => ({ exitCode: 1 });
+      const out = await runPipeline(PUSH, deps);
+      assert.equal(out.ok, false);
+      assert.equal(called, 0);
+    });
   });
 });
