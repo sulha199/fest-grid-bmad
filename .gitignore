@@ -67,3 +67,6 @@ extraction-eval-recorded.json
 
 # Data-script rollback files (Story 0.55)
 apps/backend/.data-script-rollback/
+
+# Local-only working notes and reports (never commit: may hold real post URLs and account names)
+private/
