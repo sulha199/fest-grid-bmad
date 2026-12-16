@@ -9,25 +9,53 @@ on:
       - master
 
 jobs:
-  ci:
-    name: Continuous Integration
+  # Decides whether the code jobs below run. A pull request whose every changed file is documentation skips them
+  # (the aggregator jobs `ci` and `e2e` still run and report, so the required check names stay green and never hang
+  # pending). A push to master ALWAYS counts as code: everything that can deploy production runs in full.
+  # Fails closed: any doubt (not a merge commit, git error, an unlisted path) means `code=true`.
+  # Documentation = a file under docs/ (except docs/badges/, which scripts/coverage-badge.mjs --check reads), a
+  # Markdown or YAML file under _bmad-output/, or a Markdown file in the repository root. Nothing else: not .github/,
+  # scripts/, turbo.json, package.json or any source file, whatever its extension.
+  changes:
+    name: Detect code changes
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.detect.outputs.code }}
+    steps:
+      # Depth 2: on a pull request HEAD is GitHub's merge commit, HEAD^1 is the base branch tip.
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect documentation-only pull request
+        id: detect
         env:
-          POSTGRES_USER: festgrid
-          POSTGRES_PASSWORD: festgrid
-          POSTGRES_DB: festgrid_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgresql://festgrid:festgrid@localhost:5432/festgrid_test
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -u
+          code=true
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$(git rev-list --parents -n 1 HEAD | wc -w)" = "3" ]; then
+            if files=$(git diff --name-only HEAD^1 HEAD) && [ -n "$files" ]; then
+              not_docs=$(printf '%s\n' "$files" | grep -Ev '^(docs/|_bmad-output/.*\.(md|yaml)$|[^/]+\.md$)' || true)
+              badges=$(printf '%s\n' "$files" | grep -E '^docs/badges/' || true)
+              if [ -z "$not_docs" ] && [ -z "$badges" ]; then
+                code=false
+              fi
+            fi
+          fi
+          echo "Changed files:"; git diff --name-only HEAD^1 HEAD 2>/dev/null || true
+          echo "code=$code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+  # Lint, build, and the Web/API deploy-skew check. Independent of the tests, so it runs beside them.
+  lint-build:
+    name: Lint and Build
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       # Depth 2 (Story 0.56): on a pull request the checked-out commit is GitHub's merge commit, so its two
       # parents (HEAD^1 = the base branch, HEAD^2 = the pull request head) are in the clone. The GraphQL skew
@@ -52,8 +80,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .turbo
-          key: ${{ runner.os }}-turbo-${{ github.sha }}
+          key: ${{ runner.os }}-turbo-lint-build-${{ github.sha }}
           restore-keys: |
+            ${{ runner.os }}-turbo-lint-build-
             ${{ runner.os }}-turbo-
 
       - name: Install dependencies
@@ -70,13 +99,65 @@ jobs:
       # whose API change breaks a document the deployed web still sends. The codegen output is committed, so
       # "after codegen" means after the build. Depth 2 gives HEAD^1 (base) and HEAD^2 of the merge commit;
       # --require-merge-commit fails the step if HEAD is not a merge commit, since HEAD^1 would then not be the
-      # base. The condition is on the step, not the job (the job names are pinned by ci-wiring.test.ts). A push
-      # is not checked: a red `ci` on push would block the API deploy that closes the skew window. Accepted
-      # risk (owner): a pull request checked against an older base is not rechecked when another one merges
-      # first. The check reads only repository files and local git objects: no network, no secret.
+      # base. The condition is on the step, not the job. A push is not checked: a red run on push would block the
+      # API deploy that closes the skew window. Accepted risk (owner): a pull request checked against an older
+      # base is not rechecked when another one merges first. The check reads only repository files and local git
+      # objects: no network, no secret.
       - name: Check web GraphQL documents against the deployed API schema
         if: github.event_name == 'pull_request'
         run: pnpm --filter web run check:graphql-skew --require-merge-commit
+
+  # Every workspace test except apps/backend (which is sharded below and is 99% of the old 27 minute test step):
+  # `turbo run test` for the other packages, the accessibility audit and the domain coverage badge check. Own
+  # Postgres service: packages/database tests use it, and no other job shares this database.
+  workspace-tests:
+    name: Workspace tests (all but backend)
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: festgrid
+          POSTGRES_PASSWORD: festgrid
+          POSTGRES_DB: festgrid_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://festgrid:festgrid@localhost:5432/festgrid_test
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24' # pinned: Node 26 breaks apps/web tests (localStorage), see FIND-261126-lxi
+          cache: 'pnpm'
+
+      - name: Turbo Cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: ${{ runner.os }}-turbo-workspace-tests-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-workspace-tests-
+            ${{ runner.os }}-turbo-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Run Database Migrations (test DB)
         run: pnpm --filter @festgrid/database run migrate
@@ -84,33 +165,140 @@ jobs:
       - name: Seed test DB
         run: pnpm --filter @festgrid/database run seed
 
-      - name: Run tests
+      # Same filter as the root `test` script minus the backend. `^build` of each package is built by turbo itself.
+      # packages/domain fails here if it drops below 100% coverage (packages/domain/.c8rc.json).
+      - name: Run tests (all packages except backend)
         env:
           BACKEND_PORT: '4001'
           GEOAPIFY_API_KEY: 'test-geoapify-key'
-        run: pnpm run test
+        run: pnpm exec turbo run test --filter='!backend' --filter='!@festgrid/ai-dev-orchestrator'
 
       # Accessibility audit (project-context.md "Accessibility", PRD Section 5): axe-core (WCAG 2.2 A/AA), keyboard
-      # and virtual screen-reader suites for the navbar, the event list and the event detail. `pnpm run test`
-      # already runs them; this named step makes a failure show up as an accessibility failure. It needs no
-      # database or secrets. It does not replace the manual keyboard and screen-reader pass.
+      # and virtual screen-reader suites for the navbar, the event list and the event detail. The test step already
+      # runs them; this named step makes a failure show up as an accessibility failure. It needs no database or
+      # secrets. It does not replace the manual keyboard and screen-reader pass.
       - name: Run accessibility audit (axe, keyboard, screen reader)
         run: pnpm run test:a11y
 
-      # `pnpm run test` fails the build if packages/domain drops below 100% (packages/domain/.c8rc.json).
-      # This keeps the README's coverage badge honest: it fails if docs/badges/domain-coverage.json
-      # no longer matches the measured coverage.
+      # Keeps the README's coverage badge honest: fails if docs/badges/domain-coverage.json no longer matches the
+      # coverage the domain test step just measured.
       - name: Verify coverage badge is current
         run: node scripts/coverage-badge.mjs --check
+
+  # apps/backend tests, 4 shards in parallel. Each shard has its OWN Postgres service, migrated and seeded, and runs
+  # the unchanged row-count-ratchet wrapper on its share of the test files (TEST_SHARD, see
+  # apps/backend/scripts/shard-plan.ts: deterministic, self-checking that the shards together are every file once).
+  # Never point two shards at one database: the ratchet counts every table's rows. fail-fast is off so one red
+  # shard does not hide failures in the others.
+  backend-tests:
+    name: Backend tests (shard ${{ matrix.shard }}/4)
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: festgrid
+          POSTGRES_PASSWORD: festgrid
+          POSTGRES_DB: festgrid_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://festgrid:festgrid@localhost:5432/festgrid_test
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24' # pinned: Node 26 breaks apps/web tests (localStorage), see FIND-261126-lxi
+          cache: 'pnpm'
+
+      - name: Turbo Cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: ${{ runner.os }}-turbo-backend-tests-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-backend-tests-
+            ${{ runner.os }}-turbo-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The backend consumes the workspace packages from their built `dist`: build only its dependencies.
+      - name: Build workspace packages the backend depends on
+        run: pnpm exec turbo run build --filter='backend^...'
+
+      - name: Run Database Migrations (test DB)
+        run: pnpm --filter @festgrid/database run migrate
+
+      - name: Seed test DB
+        run: pnpm --filter @festgrid/database run seed
+
+      - name: Run backend tests (shard ${{ matrix.shard }} of 4, with the row-count ratchet)
+        env:
+          BACKEND_PORT: '4001'
+          GEOAPIFY_API_KEY: 'test-geoapify-key'
+          TEST_SHARD: ${{ matrix.shard }}/4
+        run: pnpm --filter backend run test
+
+  # Aggregator: keeps the check name `Continuous Integration` that a ruleset and Vercel match by (do not rename it).
+  # Runs always and passes only if every job it needs succeeded. A skipped test job counts as success ONLY when
+  # `changes` decided this is a documentation-only pull request; otherwise skipped, cancelled and failed all fail it.
+  ci:
+    name: Continuous Integration
+    needs: [changes, lint-build, workspace-tests, backend-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every CI job to have succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          code=$(echo "$NEEDS" | jq -r '.changes.outputs.code // "true"')
+          if [ "$(echo "$NEEDS" | jq -r '.changes.result')" != "success" ]; then
+            echo "::error::change detection did not succeed"; exit 1
+          fi
+          if [ "$code" = "false" ]; then
+            allowed='["success","skipped"]'
+          else
+            allowed='["success"]'
+          fi
+          bad=$(echo "$NEEDS" | jq -r --argjson ok "$allowed" 'to_entries[] | select(.value.result as $r | $ok | index($r) | not) | .key')
+          if [ -n "$bad" ]; then
+            echo "::error::not successful: $bad"; exit 1
+          fi
 
   # Playwright end-to-end suite (apps/web/e2e) against a production build of the web app and the backend
   # on a seeded Postgres. Sign-in and the Geoapify address lookups are answered by local stand-ins
   # (E2E_FAKE_AUTH=1, see apps/web/test-support), so the job needs no secrets and makes no calls to
   # Supabase or Geoapify. A red run blocks db-migrate and deploy-infrastructure (below). It cannot block
   # the frontend, which Vercel deploys from Git on its own: gate that with Vercel's Deployment Checks
-  # (SETUP_WALKTHROUGH.md), which reads this job by its name, so do not rename it.
-  e2e:
-    name: End-to-End Tests
+  # (SETUP_WALKTHROUGH.md), which reads the aggregator job `e2e` below by its name `End-to-End Tests`, so do not rename that one.
+  e2e-run:
+    name: End-to-End Tests (run)
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     services:
@@ -194,6 +382,30 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # Aggregator: keeps the check name `End-to-End Tests` that a ruleset and Vercel's Deployment Checks match by.
+  # Same rule as `ci`: passes only if `e2e-run` succeeded; skipped is accepted only for a documentation-only pull request.
+  e2e:
+    name: End-to-End Tests
+    needs: [changes, e2e-run]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the end-to-end run to have succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          code=$(echo "$NEEDS" | jq -r '.changes.outputs.code // "true"')
+          if [ "$(echo "$NEEDS" | jq -r '.changes.result')" != "success" ]; then
+            echo "::error::change detection did not succeed"; exit 1
+          fi
+          run=$(echo "$NEEDS" | jq -r '.["e2e-run"].result')
+          if [ "$run" = "success" ] || { [ "$code" = "false" ] && [ "$run" = "skipped" ]; }; then
+            exit 0
+          fi
+          echo "::error::end-to-end run result: $run"; exit 1
+
   # Backlog ID rules (backlog-spec.md §4, check 17): the unit tests for scripts/backlog_ids.py, then
   # `backlog-check.py --only 17` over backlog.yaml. Two parallel branches that mint the same id merge
   # cleanly into one file with a duplicate key, which YAML silently resolves by dropping a row; this
@@ -231,7 +443,7 @@ jobs:
 
   db-migrate:
     name: Database Migrations
-    needs: [ci, e2e]
+    needs: [ci, e2e, changes, lint-build, workspace-tests, backend-tests, e2e-run]
     runs-on: ubuntu-latest
     environment: production
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'
@@ -273,7 +485,7 @@ jobs:
 
   deploy-infrastructure:
     name: Deploy Infrastructure to AWS
-    needs: [ci, e2e, db-migrate]
+    needs: [ci, e2e, db-migrate, changes, lint-build, workspace-tests, backend-tests, e2e-run]
     runs-on: ubuntu-latest
     environment: production
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'
