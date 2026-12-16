@@ -25,8 +25,9 @@ import {
   type DataScriptDefinition,
   type DataScriptIO,
   type PlannedChange,
+  type PlannedUpdate,
 } from './data-script-harness.js';
-import { appliedFilePath, parseAppliedFile, parseRollbackFile } from './rollback-file.js';
+import { appliedFilePath, parseAppliedFile, parseRollbackFile, type RollbackUpdateChange } from './rollback-file.js';
 
 /**
  * Story 0.55 -- the data-script harness, on the LOCAL database only. Every run uses a synthetic
@@ -292,7 +293,7 @@ test('the data-script harness (local database)', async (t) => {
     assert.strictEqual(file.script, 'test-shift-end-date');
     assert.strictEqual(file.kind, 'apply');
     assert.deepStrictEqual(file.changes.map((change) => change.id).sort(), ids);
-    for (const change of file.changes) {
+    for (const change of file.changes as RollbackUpdateChange[]) {
       const row = original.find((candidate) => candidate.id === change.id)!;
       assert.deepStrictEqual(change.columns.eventEndDate, { before: row.eventEndDate, after: NEW_END_DATE });
       assert.strictEqual(change.columns.title.before, row.title);
@@ -439,7 +440,7 @@ test('the data-script harness (local database)', async (t) => {
 
   await t.test('a planned change that changes nothing is dropped and counted, and writes no file when nothing is left', async () => {
     const dir = path.join(tempDir(), 'rollback');
-    const definition = makeDefinition({ transform: (changes) => changes.map((change) => ({ ...change, after: { ...change.before } })) });
+    const definition = makeDefinition({ transform: (changes) => (changes as PlannedUpdate[]).map((change) => ({ ...change, after: { ...change.before } })) });
     const result = await run(['--apply', '--rollback-dir', dir], { definition });
     assert.strictEqual(result.code, EXIT_OK);
     assert.ok(result.out.includes('already-up-to-date: 3'));

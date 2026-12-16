@@ -4,6 +4,10 @@
  * the before and after values of the changed columns (plus its guard columns and outcome label). The file can hold real event
  * values, so it is git-ignored by default and its contents are never printed.
  *
+ * Version 2 (Story 12.1b) adds INSERT entries (`kind: 'insert'`: table, id, the written `values`, the `parent` row guard)
+ * for a script that creates rows with ids it made itself. An entry without `kind` is an update exactly as in version 1;
+ * versions 1 and 2 are both read, and a version 1 file with an insert entry is malformed.
+ *
  * Values must be JSON-safe: null, booleans, finite numbers, strings, arrays and plain objects of those,
  * and `Date` (stored as `{"$date": "<ISO>"}`). Anything else is rejected with a message that names the
  * column but never shows the value.
@@ -11,7 +15,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-export const ROLLBACK_FILE_VERSION = 1;
+export const ROLLBACK_FILE_VERSION = 2;
+export type RollbackFileVersion = 1 | 2;
 
 export type EncodedValue = null | boolean | number | string | EncodedValue[] | { [key: string]: EncodedValue };
 
@@ -20,7 +25,8 @@ export interface RollbackColumnChange {
   after: EncodedValue;
 }
 
-export interface RollbackChange {
+export interface RollbackUpdateChange {
+  kind?: 'update';
   table: string;
   id: string;
   columns: Record<string, RollbackColumnChange>;
@@ -29,8 +35,39 @@ export interface RollbackChange {
   outcome?: string;
 }
 
+/** A row the script inserts: its id was made by the script, so the plan can name it. */
+export interface RollbackInsertChange {
+  kind: 'insert';
+  table: string;
+  id: string;
+  /** Every non-id column written. */
+  values: Record<string, EncodedValue>;
+  /** The row the values were computed from; checked inside the insert, never written. */
+  parent?: { table: string; id: string; guard: Record<string, EncodedValue> };
+  outcome?: string;
+}
+
+/** What a restore's own file records for a row it deletes (the rows an apply had inserted): the row as it was expected to be. */
+export interface RollbackDeleteChange {
+  kind: 'delete';
+  table: string;
+  id: string;
+  values: Record<string, EncodedValue>;
+  outcome?: string;
+}
+
+export type RollbackChange = RollbackUpdateChange | RollbackInsertChange | RollbackDeleteChange;
+
+export function isInsertChange(change: RollbackChange): change is RollbackInsertChange {
+  return change.kind === 'insert';
+}
+
+export function isUpdateChange(change: RollbackChange): change is RollbackUpdateChange {
+  return change.kind === undefined || change.kind === 'update';
+}
+
 export interface RollbackFile {
-  version: typeof ROLLBACK_FILE_VERSION;
+  version: RollbackFileVersion;
   script: string;
   kind: 'apply' | 'restore';
   createdAt: string;
@@ -41,7 +78,7 @@ export interface RollbackFile {
 
 /** Written after the commit: which planned rows (`table:id`) were updated, and which were skipped. */
 export interface AppliedFile {
-  version: typeof ROLLBACK_FILE_VERSION;
+  version: RollbackFileVersion;
   /** Script, database hash and creation time of the rollback file this one belongs to; a restore refuses a mismatch. */
   script: string;
   target: string;
@@ -100,6 +137,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function parseInsertEntry(entry: Record<string, unknown>, index: number, version: RollbackFileVersion): RollbackInsertChange | RollbackDeleteChange {
+  const where = `change #${index + 1}`;
+  if (version < 2) throw new RollbackFileError(`${where} is an insert or delete, which a version 1 file cannot hold`);
+  if (!isRecord(entry.values) || Object.keys(entry.values).length === 0) throw new RollbackFileError(`${where} has no values`);
+  let parent: RollbackInsertChange['parent'];
+  if (entry.kind === 'delete') {
+    if (entry.parent !== undefined) throw new RollbackFileError(`${where} has a malformed parent`);
+  } else if (entry.parent !== undefined) {
+    const raw = entry.parent;
+    if (!isRecord(raw) || typeof raw.table !== 'string' || typeof raw.id !== 'string' || !isRecord(raw.guard)) throw new RollbackFileError(`${where} has a malformed parent`);
+    parent = { table: raw.table, id: raw.id, guard: raw.guard as Record<string, EncodedValue> };
+  }
+  return {
+    kind: entry.kind as 'insert' | 'delete',
+    table: entry.table as string,
+    id: entry.id as string,
+    values: entry.values as Record<string, EncodedValue>,
+    ...(parent ? { parent } : {}),
+    ...(entry.outcome !== undefined ? { outcome: entry.outcome as string } : {}),
+  } as RollbackInsertChange | RollbackDeleteChange;
+}
+
 /** Parses and validates a rollback file's text. Error messages never contain a value from the file. */
 export function parseRollbackFile(text: string): RollbackFile {
   let raw: unknown;
@@ -109,16 +168,19 @@ export function parseRollbackFile(text: string): RollbackFile {
     throw new RollbackFileError('the rollback file is not valid JSON');
   }
   if (!isRecord(raw)) throw new RollbackFileError('the rollback file is not an object');
-  if (raw.version !== ROLLBACK_FILE_VERSION) throw new RollbackFileError(`unsupported rollback file version (expected ${ROLLBACK_FILE_VERSION})`);
+  if (raw.version !== 1 && raw.version !== 2) throw new RollbackFileError('unsupported rollback file version (expected 1 or 2)');
+  const version: RollbackFileVersion = raw.version;
   if (typeof raw.script !== 'string' || raw.script === '') throw new RollbackFileError('the rollback file has no script name');
   if (raw.kind !== 'apply' && raw.kind !== 'restore') throw new RollbackFileError('the rollback file has an unknown kind');
   if (typeof raw.createdAt !== 'string') throw new RollbackFileError('the rollback file has no creation time');
   if (typeof raw.target !== 'string' || raw.target === '') throw new RollbackFileError('the rollback file does not name its database');
   if (!Array.isArray(raw.changes)) throw new RollbackFileError('the rollback file has no changes list');
   const changes: RollbackChange[] = raw.changes.map((entry: unknown, index: number) => {
-    if (!isRecord(entry) || typeof entry.table !== 'string' || typeof entry.id !== 'string' || !isRecord(entry.columns)) {
-      throw new RollbackFileError(`change #${index + 1} is malformed`);
-    }
+    if (!isRecord(entry) || typeof entry.table !== 'string' || typeof entry.id !== 'string') throw new RollbackFileError(`change #${index + 1} is malformed`);
+    if (entry.outcome !== undefined && typeof entry.outcome !== 'string') throw new RollbackFileError(`change #${index + 1} has a malformed outcome`);
+    if (entry.kind !== undefined && entry.kind !== 'update' && entry.kind !== 'insert' && entry.kind !== 'delete') throw new RollbackFileError(`change #${index + 1} has an unknown kind`);
+    if (entry.kind === 'insert' || entry.kind === 'delete') return parseInsertEntry(entry, index, version);
+    if (!isRecord(entry.columns)) throw new RollbackFileError(`change #${index + 1} is malformed`);
     const columns: Record<string, RollbackColumnChange> = {};
     for (const [column, change] of Object.entries(entry.columns)) {
       if (!isRecord(change) || !('before' in change) || !('after' in change)) {
@@ -128,7 +190,6 @@ export function parseRollbackFile(text: string): RollbackFile {
     }
     if (Object.keys(columns).length === 0) throw new RollbackFileError(`change #${index + 1} has no columns`);
     if (entry.guard !== undefined && !isRecord(entry.guard)) throw new RollbackFileError(`change #${index + 1} has a malformed guard`);
-    if (entry.outcome !== undefined && typeof entry.outcome !== 'string') throw new RollbackFileError(`change #${index + 1} has a malformed outcome`);
     return {
       table: entry.table,
       id: entry.id,
@@ -137,7 +198,7 @@ export function parseRollbackFile(text: string): RollbackFile {
       ...(entry.outcome !== undefined ? { outcome: entry.outcome } : {}),
     };
   });
-  return { version: ROLLBACK_FILE_VERSION, script: raw.script, kind: raw.kind, createdAt: raw.createdAt, target: raw.target, changes };
+  return { version, script: raw.script, kind: raw.kind, createdAt: raw.createdAt, target: raw.target, changes };
 }
 
 export function appliedFilePath(rollbackFilePath: string): string {
@@ -157,12 +218,12 @@ export function parseAppliedFile(text: string): AppliedFile {
   }
   const isList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string');
   if (
-    !isRecord(raw) || raw.version !== ROLLBACK_FILE_VERSION || !isList(raw.applied) || !isList(raw.skipped) ||
+    !isRecord(raw) || (raw.version !== 1 && raw.version !== 2) || !isList(raw.applied) || !isList(raw.skipped) ||
     typeof raw.script !== 'string' || typeof raw.target !== 'string' || typeof raw.createdAt !== 'string'
   ) {
     throw new RollbackFileError('the applied-rows file is malformed');
   }
-  return { version: ROLLBACK_FILE_VERSION, script: raw.script, target: raw.target, createdAt: raw.createdAt, applied: raw.applied, skipped: raw.skipped };
+  return { version: raw.version, script: raw.script, target: raw.target, createdAt: raw.createdAt, applied: raw.applied, skipped: raw.skipped };
 }
 
 export function serializeRollbackFile(file: RollbackFile): string {

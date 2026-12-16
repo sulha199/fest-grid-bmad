@@ -8,7 +8,7 @@ baseline_commit: 57246fc61709984de2e79c0cd13629f13ef98c5d
 
 - Epic: 12
 - Story ID: 12.1b
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full
 - Where: local (the production dry run and apply are the owner's, on the owner's machine, after the merge)
 - Deploy order: none (no GraphQL, web, schema or migration change; see "Does merging deploy?" in Dev Notes)
@@ -55,36 +55,36 @@ The ACs are the text of `epics.md` "Story 12.1b" plus the owner answers of 2026-
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Name-based UUID helper (AC: 6)**
-  - [ ] 1.1 `apps/backend/src/lib/data-scripts/name-based-uuid.ts` (new): `nameBasedUuid(namespace: string, name: string): string`, RFC 9562 UUID version 5 (SHA-1 of the namespace bytes and the name, version and variant bits set), built on `node:crypto` (the backend has no `uuid` dependency; add none). `packages/domain` is not used: it must not import Node-only modules.
-  - [ ] 1.2 `name-based-uuid.test.ts` (new): the RFC test vector (namespace `6ba7b810-9dad-11d1-80b4-00c04fd430c8`, name `www.example.com` gives `2ed6657d-e927-568b-95e1-2665a8aea6a2`), stable for equal input, different for any changed input, valid UUID text, a malformed namespace throws.
-- [ ] **Task 2: Rollback file format version 2 (AC: 5, 7)**
-  - [ ] 2.1 `rollback-file.ts`: `ROLLBACK_FILE_VERSION` becomes 2; an entry in `changes` may be an **insert** (`kind: 'insert'`, table, id, the written `values` encoded, the `parent` guard, outcome). An entry without `kind` is an update exactly as today. `parseRollbackFile` and `parseAppliedFile` accept versions 1 and 2; a version 1 file with an insert entry is malformed. Error messages never contain a value from the file.
-  - [ ] 2.2 `rollback-file.test.ts`: a version 1 fixture still parses and restores; a version 2 file with updates only; with inserts; malformed insert entries (no values, a `$date` key, an unknown kind) are refused without echoing a value.
-- [ ] **Task 3: Harness, plan side (AC: 5, 6)**
-  - [ ] 3.1 `data-script-harness.ts`: `PlannedChange` becomes a union of the existing update and a `PlannedInsert` (Dev Notes, "The harness insert mode"); `DataScriptDefinition` gains an optional `readTables` map for parent-guard tables (never written).
-  - [ ] 3.2 `prepareChanges` validates an insert: declared table; `id` is a UUID string; `values` keys are real, non-id columns of a supported type with JSON-safe values (the same `checkValue`); every NOT NULL column without a default is present; the same `table:id` twice in a plan is refused; the parent names a declared `readTables` entry and uses supported guard values. Errors name the column, never a value. An insert is never dropped as "unchanged".
-  - [ ] 3.3 `planFingerprint` covers inserts (kind, table, id, values, parent) in plan order, so the reviewed order is part of the plan; update-only plans keep the **same fingerprint as before** for the same input (a test pins a literal value, so the existing runs and rollback files stay comparable).
-- [ ] **Task 4: Harness, dry run and apply (AC: 4, 5)**
-  - [ ] 4.1 Dry run: for each insert, would it insert now (id absent and parent guard matching) or would it skip (`already-exists`, `parent-changed`); counts per outcome and per skip reason; ids (first 50 per table, as today); the number of distinct parent rows; the fingerprint. Read-only transaction as today.
-  - [ ] 4.2 Apply: the rollback file with the planned inserts is written before the first insert (a failed write stops the run, nothing changed); then one transaction, one SQL statement per insert that checks the parent guard and inserts (`INSERT ... SELECT ... WHERE <parent guard> ON CONFLICT DO NOTHING RETURNING id`), so the guard and the insert share one statement; one returned row is applied, none is skipped and counted with its reason class; a database error rolls everything back and prints only the class and SQLSTATE code (as today). Enum and other typed columns are cast from their column metadata, never from the value.
-  - [ ] 4.3 The applied-rows file lists the inserted ids and the skipped ones; the unknown-outcome message (commit not confirmed) keeps working for inserts.
-- [ ] **Task 5: Harness, restore of inserts (AC: 7)**
-  - [ ] 5.1 `--restore <file>` over a rollback file with inserts: a guarded delete per applied insert (`DELETE ... WHERE id = ? AND <each written column equals its value> RETURNING id`; timestamps are never compared), in reverse order, same dry run default, fingerprint (`kind: 'restore'`), writer credential, own rollback and applied files, `--all-planned` rules as today. A row that no longer matches is skipped and counted (`skipped-changed-since-plan`). A restore never deletes a row the applied file does not list unless `--all-planned` is given.
-  - [ ] 5.2 A restore of a file made by another script or another database is refused as today.
-- [ ] **Task 6: The backfill definition (AC: 1, 2, 3, 6, 8)**
-  - [ ] 6.1 `apps/backend/src/lib/data-scripts/backfill-registration-options.ts` (new): exports `definition` (`name: 'backfill-registration-options'`, `tables: { registrationOptions }`, `readTables: { events }`). It imports no module that opens a database connection at import time (not `db/client.js`), because the runner imports the definition before any refusal check.
-  - [ ] 6.2 `plan(executor, { now })`: `selectActiveEventIds(executor, { now })`; then in batches of at most 200 ids, a typed read of `events.id`, `events.links` and of the existing `registration_options` of those events (id, event id, type, url); per event in id order: `readStoredEventLinks`, `selectRegistrationOptions(links, undefined)`, drop the drafts whose `normalizeEventLinkUrl(url)` equals that of an existing `LINK` option of the event; for each remaining draft one `PlannedInsert` with id `nameBasedUuid(NAMESPACE, \`${eventId}|LINK|${normalizeEventLinkUrl(url)}\`)`, values `{ eventId, type: 'LINK', label, url, source: 'IMAGE', lowConfidence: true }`, parent `{ table: 'events', id: eventId, guard: { links: <the value exactly as read> } }`, outcome `new-event` (the event had no option) or `topped-up`. The namespace is one fixed UUID constant in the module.
-  - [ ] 6.3 Never pass a caption (`selectRegistrationOptions(links, undefined)`; an assertion in the test that every draft is `IMAGE`).
-- [ ] **Task 7: Tests (AC: all)** are written with each task; the list is in Testing Requirements. Every test runs on the **local** database only (`assertLocalDatabase()`), uses made-up fixtures (a name prefix, URLs on a reserved-looking fictional host such as `forms.example.test` plus the real form hosts only as host-list members, never a real event), and removes every row and file it creates.
-- [ ] **Task 8: Documentation (AC: 5, 6, 8, 9)**
-  - [ ] 8.1 `docs/infrastructure/3-database.md`, section "Write access for data scripts": remove "updates existing rows only"; describe insert mode, the deterministic-id exception (scope: the 12.1b backfill only), the dry-run role (`backup_ro` URL as `DATABASE_URL` for that command), and the **owner-run grants for the writer role** (below, outside this batch).
-  - [ ] 8.2 The file-level JSDoc of `data-script-harness.ts` ("v1 updates existing rows only") and of `rollback-file.ts`.
-  - [ ] 8.3 `_bmad-output/project-context.md`, block "Planned changes in flight", the "Data scripts" line: the harness is "update-only" there; amend to "updates and, since Story 12.1b, inserts of rows the script names (deterministic ids)".
-  - [ ] 8.4 One sentence in `_bmad-output/project-rules/backend-database.md` (the "Registration options" part of "Event dedup entry points"): existing events get their options from `backfill-registration-options.ts` (Story 12.1b), a data script, never from a second write path.
-  - [ ] 8.5 `festgrid-architecture-spine.md` AD-55 status line: one clause (backfill script built by 12.1b; the run is the owner's step). PRD: grep FR131 and §4.22 for a sentence that says existing events have no options and change only that.
-  - [ ] 8.6 `epics.md` Story 12.1b: one "Decided at creation (2026-12-16)" paragraph under the story (it does not change an AC): the harness gets an insert mode in this story, ids are deterministic, top up option by option, the dry run uses `backup_ro`, `readStoredEventLinks` replaces the raw unwrap, done at merge and run record later. (Written at story creation; the dev agent only checks it is there.)
-- [ ] **Task 9: Local rehearsal and verification (AC: all)** — run V1 to V6 of the Verification Plan and record the output (counts only) in the Dev Agent Record. The rehearsal drives the real runner against the local database with a synthetic writer variable.
+- [x] **Task 1: Name-based UUID helper (AC: 6)**
+  - [x] 1.1 `apps/backend/src/lib/data-scripts/name-based-uuid.ts` (new): `nameBasedUuid(namespace: string, name: string): string`, RFC 9562 UUID version 5 (SHA-1 of the namespace bytes and the name, version and variant bits set), built on `node:crypto` (the backend has no `uuid` dependency; add none). `packages/domain` is not used: it must not import Node-only modules.
+  - [x] 1.2 `name-based-uuid.test.ts` (new): the RFC test vector (namespace `6ba7b810-9dad-11d1-80b4-00c04fd430c8`, name `www.example.com` gives `2ed6657d-e927-568b-95e1-2665a8aea6a2`), stable for equal input, different for any changed input, valid UUID text, a malformed namespace throws.
+- [x] **Task 2: Rollback file format version 2 (AC: 5, 7)**
+  - [x] 2.1 `rollback-file.ts`: `ROLLBACK_FILE_VERSION` becomes 2; an entry in `changes` may be an **insert** (`kind: 'insert'`, table, id, the written `values` encoded, the `parent` guard, outcome). An entry without `kind` is an update exactly as today. `parseRollbackFile` and `parseAppliedFile` accept versions 1 and 2; a version 1 file with an insert entry is malformed. Error messages never contain a value from the file.
+  - [x] 2.2 `rollback-file.test.ts`: a version 1 fixture still parses and restores; a version 2 file with updates only; with inserts; malformed insert entries (no values, a `$date` key, an unknown kind) are refused without echoing a value.
+- [x] **Task 3: Harness, plan side (AC: 5, 6)**
+  - [x] 3.1 `data-script-harness.ts`: `PlannedChange` becomes a union of the existing update and a `PlannedInsert` (Dev Notes, "The harness insert mode"); `DataScriptDefinition` gains an optional `readTables` map for parent-guard tables (never written).
+  - [x] 3.2 `prepareChanges` validates an insert: declared table; `id` is a UUID string; `values` keys are real, non-id columns of a supported type with JSON-safe values (the same `checkValue`); every NOT NULL column without a default is present; the same `table:id` twice in a plan is refused; the parent names a declared `readTables` entry and uses supported guard values. Errors name the column, never a value. An insert is never dropped as "unchanged".
+  - [x] 3.3 `planFingerprint` covers inserts (kind, table, id, values, parent) in plan order, so the reviewed order is part of the plan; update-only plans keep the **same fingerprint as before** for the same input (a test pins a literal value, so the existing runs and rollback files stay comparable).
+- [x] **Task 4: Harness, dry run and apply (AC: 4, 5)**
+  - [x] 4.1 Dry run: for each insert, would it insert now (id absent and parent guard matching) or would it skip (`already-exists`, `parent-changed`); counts per outcome and per skip reason; ids (first 50 per table, as today); the number of distinct parent rows; the fingerprint. Read-only transaction as today.
+  - [x] 4.2 Apply: the rollback file with the planned inserts is written before the first insert (a failed write stops the run, nothing changed); then one transaction, one SQL statement per insert that checks the parent guard and inserts (`INSERT ... SELECT ... WHERE <parent guard> ON CONFLICT DO NOTHING RETURNING id`), so the guard and the insert share one statement; one returned row is applied, none is skipped and counted with its reason class; a database error rolls everything back and prints only the class and SQLSTATE code (as today). Enum and other typed columns are cast from their column metadata, never from the value.
+  - [x] 4.3 The applied-rows file lists the inserted ids and the skipped ones; the unknown-outcome message (commit not confirmed) keeps working for inserts.
+- [x] **Task 5: Harness, restore of inserts (AC: 7)**
+  - [x] 5.1 `--restore <file>` over a rollback file with inserts: a guarded delete per applied insert (`DELETE ... WHERE id = ? AND <each written column equals its value> RETURNING id`; timestamps are never compared), in reverse order, same dry run default, fingerprint (`kind: 'restore'`), writer credential, own rollback and applied files, `--all-planned` rules as today. A row that no longer matches is skipped and counted (`skipped-changed-since-plan`). A restore never deletes a row the applied file does not list unless `--all-planned` is given.
+  - [x] 5.2 A restore of a file made by another script or another database is refused as today.
+- [x] **Task 6: The backfill definition (AC: 1, 2, 3, 6, 8)**
+  - [x] 6.1 `apps/backend/src/lib/data-scripts/backfill-registration-options.ts` (new): exports `definition` (`name: 'backfill-registration-options'`, `tables: { registrationOptions }`, `readTables: { events }`). It imports no module that opens a database connection at import time (not `db/client.js`), because the runner imports the definition before any refusal check.
+  - [x] 6.2 `plan(executor, { now })`: `selectActiveEventIds(executor, { now })`; then in batches of at most 200 ids, a typed read of `events.id`, `events.links` and of the existing `registration_options` of those events (id, event id, type, url); per event in id order: `readStoredEventLinks`, `selectRegistrationOptions(links, undefined)`, drop the drafts whose `normalizeEventLinkUrl(url)` equals that of an existing `LINK` option of the event; for each remaining draft one `PlannedInsert` with id `nameBasedUuid(NAMESPACE, \`${eventId}|LINK|${normalizeEventLinkUrl(url)}\`)`, values `{ eventId, type: 'LINK', label, url, source: 'IMAGE', lowConfidence: true }`, parent `{ table: 'events', id: eventId, guard: { links: <the value exactly as read> } }`, outcome `new-event` (the event had no option) or `topped-up`. The namespace is one fixed UUID constant in the module.
+  - [x] 6.3 Never pass a caption (`selectRegistrationOptions(links, undefined)`; an assertion in the test that every draft is `IMAGE`).
+- [x] **Task 7: Tests (AC: all)** are written with each task; the list is in Testing Requirements. Every test runs on the **local** database only (`assertLocalDatabase()`), uses made-up fixtures (a name prefix, URLs on a reserved-looking fictional host such as `forms.example.test` plus the real form hosts only as host-list members, never a real event), and removes every row and file it creates.
+- [x] **Task 8: Documentation (AC: 5, 6, 8, 9)**
+  - [x] 8.1 `docs/infrastructure/3-database.md`, section "Write access for data scripts": remove "updates existing rows only"; describe insert mode, the deterministic-id exception (scope: the 12.1b backfill only), the dry-run role (`backup_ro` URL as `DATABASE_URL` for that command), and the **owner-run grants for the writer role** (below, outside this batch).
+  - [x] 8.2 The file-level JSDoc of `data-script-harness.ts` ("v1 updates existing rows only") and of `rollback-file.ts`.
+  - [x] 8.3 `_bmad-output/project-context.md`, block "Planned changes in flight", the "Data scripts" line: the harness is "update-only" there; amend to "updates and, since Story 12.1b, inserts of rows the script names (deterministic ids)".
+  - [x] 8.4 One sentence in `_bmad-output/project-rules/backend-database.md` (the "Registration options" part of "Event dedup entry points"): existing events get their options from `backfill-registration-options.ts` (Story 12.1b), a data script, never from a second write path.
+  - [x] 8.5 `festgrid-architecture-spine.md` AD-55 status line: one clause (backfill script built by 12.1b; the run is the owner's step). PRD: grep FR131 and §4.22 for a sentence that says existing events have no options and change only that.
+  - [x] 8.6 `epics.md` Story 12.1b: one "Decided at creation (2026-12-16)" paragraph under the story (it does not change an AC): the harness gets an insert mode in this story, ids are deterministic, top up option by option, the dry run uses `backup_ro`, `readStoredEventLinks` replaces the raw unwrap, done at merge and run record later. (Written at story creation; the dev agent only checks it is there.)
+- [x] **Task 9: Local rehearsal and verification (AC: all)** — run V1 to V6 of the Verification Plan and record the output (counts only) in the Dev Agent Record. The rehearsal drives the real runner against the local database with a synthetic writer variable.
 - [ ] **Task 10: Pull request (AC: 8, 9)** — merge `origin/master` before the push, open the pull request, never merge it. The description says: merging runs the standard `db-migrate` (no migration here, so it applies nothing) and `deploy-infrastructure` (no handler imports the harness or the script, so the deployed behaviour does not change); the owner-run production steps are listed; **do not ship Story 12.5a before the apply is recorded**.
 
 ## Dev Notes
@@ -211,13 +211,13 @@ The pipeline never runs these (owner rule 2026-12-16: production is read only fo
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` (core; the "Planned changes in flight: Epic 11 and Epic 12" block read: extraction prompt and schema, list query, event card, `/go/` and geocoding untouched; the Data scripts line amended)
-- [ ] Area rules: `project-rules/backend-database.md`, `security.md` (backend, database), `testing.md` (tests in `apps/backend`); `apps/backend/CLAUDE.md`
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md`
-- [ ] `_bmad-output/planning-artifacts/story-split-gate.md` and the Epic 12 readiness sweep (Gate 1 and 3 from the sweep, Gate 2 not applicable)
-- [ ] Architecture spine: AD-55 (Rules 1 and 2), AD-56 (`source`, `low_confidence`), AD-8 (no hand-written `deletedAt` check; the table has no `deleted_at`)
-- [ ] Infrastructure docs: `docs/infrastructure/3-database.md` updated; `architecture-diagram.md` and `high-level-overview.md` checked and not touched (CLAUDE.md §4: no service or library added)
-- [ ] PRD: FR131 and §4.22 (grep only; one sentence if it says existing events have no options)
+- [x] `_bmad-output/project-context.md` (core; the "Planned changes in flight: Epic 11 and Epic 12" block read: extraction prompt and schema, list query, event card, `/go/` and geocoding untouched; the Data scripts line amended)
+- [x] Area rules: `project-rules/backend-database.md`, `security.md` (backend, database), `testing.md` (tests in `apps/backend`); `apps/backend/CLAUDE.md`
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md`
+- [x] `_bmad-output/planning-artifacts/story-split-gate.md` and the Epic 12 readiness sweep (Gate 1 and 3 from the sweep, Gate 2 not applicable)
+- [x] Architecture spine: AD-55 (Rules 1 and 2), AD-56 (`source`, `low_confidence`), AD-8 (no hand-written `deletedAt` check; the table has no `deleted_at`)
+- [x] Infrastructure docs: `docs/infrastructure/3-database.md` updated; `architecture-diagram.md` and `high-level-overview.md` checked and not touched (CLAUDE.md §4: no service or library added)
+- [x] PRD: FR131 and §4.22 (grep only; one sentence if it says existing events have no options)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -251,14 +251,14 @@ The pipeline never runs these (owner rule 2026-12-16: production is read only fo
 
 ## Pre-Coding Approval Gate
 
-**Approval state: PENDING.** The gate is not delegated (owner batch rule 2026-12-16): the owner approves it with AskUserQuestion in the orchestrating session. No agent, including the decider, approves it. The dev agent must not start until this line says APPROVED with the owner's date.
+**Approval state: APPROVED by the owner, 2026-12-16** (recorded in the batch decisions file `decisions/p-12-1b.md`, section "Gate approval 2026-12-16"). The gate was not delegated: the owner approved it in the orchestrating session; no agent approved it.
 
-- [ ] Scope confirmation (AC 1 to 9: one data script, the harness insert mode and guarded restore, rollback file version 2, deterministic ids, top up option by option, the docs; no migration, no GraphQL, no UI, no phone, no QR, no change to `events.links` or any other table; the production run is the owner's, after the merge)
-- [ ] Architecture and boundary confirmation (all code in `apps/backend`; the rule, the unwrap and the key imported from `packages/domain`; no new dependency; no Lambda imports the new code; no service added)
-- [ ] Testing plan confirmation (Testing Requirements; V1 to V6; local database only)
-- [ ] Explicit human approval state: pending the owner's typed approval
-- [ ] Gate 1/2/3 prerequisites: none open (the harness insert mode is built in this story by the owner's answer Q1)
-- [ ] Owner-run production steps acknowledged (grants for the writer role, dry run with `backup_ro`, apply with the reviewed fingerprint, run record), and the order "apply before Story 12.5a ships" (owner answer E2: the board does not enforce it)
+- [x] Scope confirmation (AC 1 to 9: one data script, the harness insert mode and guarded restore, rollback file version 2, deterministic ids, top up option by option, the docs; no migration, no GraphQL, no UI, no phone, no QR, no change to `events.links` or any other table; the production run is the owner's, after the merge)
+- [x] Architecture and boundary confirmation (all code in `apps/backend`; the rule, the unwrap and the key imported from `packages/domain`; no new dependency; no Lambda imports the new code; no service added)
+- [x] Testing plan confirmation (Testing Requirements; V1 to V6; local database only)
+- [x] Explicit human approval state: approved by the owner on 2026-12-16
+- [x] Gate 1/2/3 prerequisites: none open (the harness insert mode is built in this story by the owner's answer Q1)
+- [x] Owner-run production steps acknowledged (grants for the writer role, dry run with `backup_ro`, apply with the reviewed fingerprint, run record), and the order "apply before Story 12.5a ships" (owner answer E2: the board does not enforce it)
 
 **Points for the owner to confirm at the gate, each with a recommendation** (none changes an AC; the open questions of the batch file are answered above):
 
@@ -285,12 +285,12 @@ Backend: `node:test` with the real **local** test database (`assertLocalDatabase
 
 ## Deliverables Checklist
 
-- [ ] Harness insert mode (plan, dry run, apply, restore) with tests; rollback file version 2 reading versions 1 and 2
-- [ ] `name-based-uuid.ts` with the RFC vector test
-- [ ] `backfill-registration-options.ts` (definition) with tests, and the local end-to-end rehearsal recorded (counts only)
-- [ ] Docs: `3-database.md` (insert mode, id exception, dry-run role, owner-run grants), harness and rollback JSDoc, project-context line, backend-database.md sentence, spine AD-55 clause
+- [x] Harness insert mode (plan, dry run, apply, restore) with tests; rollback file version 2 reading versions 1 and 2
+- [x] `name-based-uuid.ts` with the RFC vector test
+- [x] `backfill-registration-options.ts` (definition) with tests, and the local end-to-end rehearsal recorded (counts only)
+- [x] Docs: `3-database.md` (insert mode, id exception, dry-run role, owner-run grants), harness and rollback JSDoc, project-context line, backend-database.md sentence, spine AD-55 clause
 - [ ] Import check recorded (no Lambda reaches the new code); the pull request description states that merging runs `db-migrate` (nothing to apply) and `deploy-infrastructure` (behaviour unchanged), lists the owner-run steps and the order "apply before Story 12.5a ships"; no merge
-- [ ] Dev Agent Record with V1 to V6 output (counts only)
+- [x] Dev Agent Record with V1 to V6 output (counts only)
 
 ## Out of Scope
 
@@ -330,14 +330,66 @@ Status: ready-for-dev. Context analysis completed on 2026-12-16: the epic text o
 
 ### Agent Model Used
 
+Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story`, orchestrated batch p-12-1b, 2026-12-16.
+
 ### Debug Log References
+
+- Baseline before any change: `data-script-harness.test.ts` and `rollback-file.test.ts` 63 of 63 passing on the local database.
+- Fingerprint literals pinned in `data-script-harness-insert.test.ts` (`ef65614eae5b` for kind `apply`, `456f08b4c404` for kind `restore`) were produced by the harness as it stood at commit `fb9dd009`, before any edit of this story, for the fixed input in that test.
+- Finding while writing the tests: drizzle's typed read of `events.links` returns the **array for both stored forms** (a real jsonb array and the double-encoded jsonb string); a typed read never returns the string. A first parent guard that compared the value as read only against a real jsonb value skipped every double-encoded event (the dry run showed it as `would-skip parent-changed`). The parent guard now reuses `jsonbGuard`, which matches either stored form by value. A test pins both forms.
+- A parent guard also needs `deleted_at IS NULL` (AC: "live"). The harness refused every timestamp column in a guard (millisecond against microsecond comparison), so a parent guard may now name a timestamp column **only with the value `null`** (`IS NULL` involves no comparison of instants). Update guards are unchanged.
+- The dry run reads one `REPEATABLE READ` snapshot, so an edit made after the plan is read is not visible to the dry run's own check; the tests plant a stale parent guard in the plan to exercise `would-skip parent-changed`, and exercise edits after the plan through the apply (which re-checks inside each insert statement).
 
 ### Implementation Plan
 
+- `name-based-uuid.ts`: RFC 9562 version 5 on `node:crypto`; RFC test vector pinned.
+- `rollback-file.ts`: version 2. Entries without `kind` are updates exactly as before; `kind: 'insert'` (id, `values`, `parent`) and `kind: 'delete'` (the record a restore writes of its own deletes; not in the story's task text, needed because a restore writes its own rollback file first). Versions 1 and 2 are read; a version 1 file with an insert or delete entry is malformed; messages never echo a value.
+- `data-script-harness.ts`: `PlannedChange = PlannedUpdate | PlannedInsert`; `readTables`; `prepareChanges` validates inserts (declared table, UUID id, real non-id columns of supported types, NOT NULL columns present and non-null, no array or Date values, no duplicate `table:id`, declared parent table); the fingerprint of an update-only plan is byte-identical to before (an update entry gets no `kind`); dry run reports would-insert and the skip reasons `already-exists`, `parent-changed` and `no-match` plus the number of distinct parent rows; apply runs one statement per insert (`INSERT ... SELECT ... FROM parent WHERE guard ON CONFLICT DO NOTHING RETURNING id`), casts every value to its column's own type from metadata; restore deletes with a guarded `DELETE ... RETURNING id` (every written column equal, timestamps never compared), last change first.
+- `backfill-registration-options.ts`: plan in batches of 200 event ids, typed read, `readStoredEventLinks`, `selectRegistrationOptions(links, undefined)`, top up by `normalizeEventLinkUrl` against the event's existing `LINK` options, one `PlannedInsert` per remaining draft with id `nameBasedUuid(NAMESPACE, "<event id>|LINK|<normalized url>")`, parent guard `{ links: <as read>, deletedAt: null }`. `NAMESPACE` = `36b1f0cf-7778-4cce-9725-76ebcdd6e17f`, generated once with `crypto.randomUUID()` on 2026-12-16 and never to change (Gate point 2).
+
 ### Completion Notes List
+
+- All ten tasks done; every AC met on the **local** database. Nothing ran against production, AWS, a secret, a writer credential or Gemini.
+- **Tests (local database):** `name-based-uuid.test.ts` (5), `rollback-file.test.ts` (15, 4 new), `data-script-harness.test.ts` (63 unchanged in substance), `data-script-harness-insert.test.ts` (20 new: plan refusals, pinned fingerprints, dry run and its skip reasons, apply, second apply, restore and its guards, parent edited / soft-deleted / deleted, a parent edited between the plan and the statement, same key with another id, failing sink, database error rolling back, lost commit reply, mixed update and insert plan, refusals before any connection), `backfill-registration-options.test.ts` (7 new: plan rules, both stored forms, identical second plan, definition hygiene, and the whole flow dry run, apply, second apply, second dry run, restore, re-run after restore giving the same ids, a racing ingestion row and a correction).
+- **V3 local rehearsal with the real runner** (`scripts/run-data-script.ts`, local database, 3 made-up active events, 1 with a pre-existing `CAPTION` option; synthetic writer variable = the local URL; counts only): dry run exit 0, `planned: 2` (1 `new-event`, 1 `topped-up`), `would-skip: 0`, no table's row count changed, no URL or label in the output; `--apply` without `--expect-plan` exit 2; a wrong fingerprint exit 2 and no row changed; the reviewed apply exit 0, `applied: 2`, only `registration_options` changed (1 to 3 rows), the stored forms of `events.links` untouched (1 string, 2 array); a second dry run planned 0 and the second apply wrote nothing; restore dry run planned 2, restore applied 2, every table's row count identical to before the apply. The fixtures were then removed.
+- **V5 import check:** a search over `apps/backend/src`, `apps/backend/scripts` and `apps/infrastructure` finds no importer of `data-script-harness`, `rollback-file`, `name-based-uuid` or `backfill-registration-options` outside `src/lib/data-scripts/` except `scripts/run-data-script.ts` (the operator runner) and a ratchet test that only names the folder. No Lambda entry point reaches the new code, so merging redeploys unchanged behaviour (`db-migrate` finds no migration).
+- **Verification Plan commands run:** V1 and the full test run, V4 `pnpm lint` (the `run-check` lint over all packages: exit 0, 8 of 8 tasks), `tsc --noEmit` for the backend (clean except the pre-existing errors below), V2 the harness, rollback-file and active-selector tests green with the pinned fingerprints; V6 `origin/master` merged before the push (see the Change Log). See "Verification results" below for the final numbers.
+- **Verification results (run through `run-check.ts` where it exists, 2026-12-16):**
+  - V1/V2: the six data-script test files together through the row-count ratchet (`run-tests-with-row-count-ratchet.ts`, `GEOAPIFY_API_KEY=test-geoapify-key`): exit 0, 115 of 115 passing, no table left with more rows. The pinned update-only fingerprints pass.
+  - Full backend suite (`pnpm test` in `apps/backend`): every data-script suite passes; 9 tests fail in files this story does not touch: the `dedup-review-apply` and export workflow text checks (4), `KMS key handling`, `Story 10.6 review: the per-URL lease ...`, `read-jobs.ts ... never select input ...`, `every use of the result_data helper ...`, and `scraper-provider-health-store` (the run was cut by a 25-minute wall-clock limit I set, exit 143, so the suite's own final row-count check did not run for the full set; it ran for the story's files, above). The full `run-check --kind test` over the workspace also reports 5 `apps/infrastructure/lib/ci-wiring.test.ts` failures (`ci.yml has no job "ci"`, a YAML read on this Windows checkout; `.github` is unchanged) and 1 `web` test (`preloads the stub into the backend ...`). None names a file of this story; they are the known Windows and baseline failures of Story 12.1's record. They are flagged to the owner, not fixed here.
+  - V4: `run-check --kind lint` (all packages, `lint` and `lint:invariants`): exit 0, 8 of 8 tasks. `tsc --noEmit` for the backend: no error in any tracked file.
+- **`pnpm build` is red for a reason outside this story:** `backend#build` reports `TS2307` / `TS7006` in `scripts/ab-collapse-oneoff.ts` and `scripts/reextract-posts-oneoff.ts`, local untracked one-off scripts of the owner that are not in the repository (a clean checkout and CI do not have them). No file of this story is named in the output; `tsc --noEmit` is clean for every other file.
+- **Variances (the ACs did not change):** (1) the typed read gives the array for both stored forms, so the parent guard is the both-forms `jsonbGuard` (above), and AC 1's outcome (both forms give the same links) holds; (2) the guard also carries `deleted_at IS NULL`, so an event deleted or merged after the plan is a counted skip (AC "live"); (3) a rollback `kind: 'delete'` entry exists for the restore's own file; (4) the new harness tests are in the new file `data-script-harness-insert.test.ts` instead of `data-script-harness.test.ts` (that file got two type narrowings for the wider `PlannedChange` union and no behaviour change); `rollback-file.test.ts` changed its "unsupported version" case from `2` to `3` (version 2 is now valid); (5) the story's wording for a malformed-insert test case named a `$date` key; a `$date` key can only be refused when a value is written (`encodeValue`), which is tested there; (6) the "Decided at creation (2026-12-16)" paragraph that Task 8.6 says was written at creation was **not** in `epics.md`; the dev agent added it (it does not change an AC); (7) the dry run cannot see a unique-key clash with a row that has another id (it reports would-insert; the apply counts the skip); the backfill's plan already leaves out links that have an option, so on unchanged data the two agree.
+- **Known limits, reported not hidden:** the apply reports the two skip reasons as one count (one statement cannot say which); a whitespace or key-order difference inside a double-encoded `links` string does not matter any more because the guard compares by value; `events.links` stored in a form that neither typed read nor `jsonbGuard` can match would be a counted skip.
+- The three-layer review of this data-writing code (Blind Hunter, Edge Case Hunter, Acceptance Auditor, every finding reproduced) is the review stage's job (owner rule, memory `feedback_layered_review_for_data_writing_code`); it has not run yet.
 
 ### File List
 
+New:
+- `apps/backend/src/lib/data-scripts/name-based-uuid.ts`
+- `apps/backend/src/lib/data-scripts/name-based-uuid.test.ts`
+- `apps/backend/src/lib/data-scripts/backfill-registration-options.ts`
+- `apps/backend/src/lib/data-scripts/backfill-registration-options.test.ts`
+- `apps/backend/src/lib/data-scripts/data-script-harness-insert.test.ts`
+
+Modified:
+- `apps/backend/src/lib/data-scripts/data-script-harness.ts`
+- `apps/backend/src/lib/data-scripts/data-script-harness.test.ts` (two type narrowings only)
+- `apps/backend/src/lib/data-scripts/rollback-file.ts`
+- `apps/backend/src/lib/data-scripts/rollback-file.test.ts`
+- `docs/infrastructure/3-database.md`
+- `_bmad-output/project-context.md` ("Data scripts" line)
+- `_bmad-output/project-rules/backend-database.md` (one sentence)
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-55 status clause)
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (one sentence, Section 3.19)
+- `_bmad-output/planning-artifacts/epics.md` ("Decided at creation" paragraph under Story 12.1b)
+- `_bmad-output/implementation-artifacts/12-1b-backfill-registration-options-for-existing-active-events.md` (this file)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status only)
+
+Not touched: `apps/backend/scripts/run-data-script.ts` (its usage line needed no change), any `.graphql` file, `apps/web`, `packages/*`, `apps/infrastructure`, `.github/workflows`, `SETUP_WALKTHROUGH.md`, `architecture-diagram.md`.
+
 ### Change Log
+
+- 2026-12-16: Story 12.1b implemented: harness insert mode and guarded restore of inserts, rollback file version 2, name-based UUID helper, the `backfill-registration-options` data script, tests, documentation (see File List). Status: review.
 
 ### Review Findings

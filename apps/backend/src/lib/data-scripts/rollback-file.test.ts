@@ -63,7 +63,8 @@ test('parseRollbackFile and serializeRollbackFile', async (t) => {
     const bad = [
       '{ nope',
       JSON.stringify([]),
-      JSON.stringify({ ...file, version: 2 }),
+      JSON.stringify({ ...file, version: 3 }),
+      JSON.stringify({ ...file, version: 0 }),
       JSON.stringify({ ...file, script: '' }),
       JSON.stringify({ ...file, kind: marker }),
       JSON.stringify({ ...file, changes: 'x' }),
@@ -116,4 +117,59 @@ test('writeRollbackFileToDisk writes mode 0600, creates the directory, and never
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('rollback file version 2 (Story 12.1b): inserts, and version 1 still reads', async (t) => {
+  const marker = 'insert-marker-xyz';
+  const insert = {
+    kind: 'insert' as const,
+    table: 'registration_options',
+    id: '11111111-1111-5111-8111-111111111111',
+    values: { eventId: 'e', type: 'LINK', label: null, url: 'u', source: 'IMAGE', lowConfidence: true },
+    parent: { table: 'events', id: 'e', guard: { links: [{ url: 'u' }] } },
+    outcome: 'new-event',
+  };
+  const update = { table: 'schedules', id: 'id-1', columns: { title: { before: 'a', after: 'b' } } };
+  const base = { script: 's', kind: 'apply' as const, createdAt: '2033-01-01T00:00:00.000Z', target: 'abcd1234' };
+
+  await t.test('a version 1 file made by the old writer still parses and keeps its version', () => {
+    const text = JSON.stringify({ version: 1, ...base, changes: [update] });
+    const parsed = parseRollbackFile(text);
+    assert.strictEqual(parsed.version, 1);
+    assert.deepStrictEqual(parsed.changes, [update]);
+    const applied = parseAppliedFile(JSON.stringify({ version: 1, script: 's', target: 't', createdAt: 'c', applied: [], skipped: [] }));
+    assert.strictEqual(applied.version, 1);
+  });
+
+  await t.test('version 2 round trips updates only, inserts only, and mixed', () => {
+    for (const changes of [[update], [insert], [update, insert], [insert, { ...insert, id: 'x', parent: undefined, outcome: undefined }]]) {
+      const file: RollbackFile = { version: ROLLBACK_FILE_VERSION, ...base, changes: changes as RollbackFile['changes'] };
+      assert.strictEqual(ROLLBACK_FILE_VERSION, 2);
+      assert.deepStrictEqual(parseRollbackFile(serializeRollbackFile(file)), JSON.parse(JSON.stringify(file)));
+    }
+  });
+
+  await t.test('malformed insert entries are refused without echoing a value', () => {
+    const bad = [
+      { ...insert, values: undefined },
+      { ...insert, values: {} },
+      { ...insert, values: marker },
+      { ...insert, kind: marker },
+      { ...insert, parent: marker },
+      { ...insert, parent: { table: 'events', id: 'e', guard: marker } },
+      { ...insert, outcome: 5 },
+    ];
+    for (const entry of bad) {
+      assert.throws(
+        () => parseRollbackFile(JSON.stringify({ version: 2, ...base, changes: [entry] })),
+        (error: Error) => error instanceof RollbackFileError && !error.message.includes(marker)
+      );
+    }
+    // A version 1 file cannot hold an insert.
+    assert.throws(() => parseRollbackFile(JSON.stringify({ version: 1, ...base, changes: [insert] })), RollbackFileError);
+  });
+
+  await t.test('encodeValue still refuses a "$date" key in a value to be written', () => {
+    assert.throws(() => encodeValue({ $date: marker }, 'registration_options.label'), (error: Error) => !error.message.includes(marker));
+  });
 });
