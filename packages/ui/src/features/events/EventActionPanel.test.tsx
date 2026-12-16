@@ -1,0 +1,267 @@
+import * as React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { resolveEventActions } from '@festgrid/domain/events';
+import { EventActionPanel, EventActionPanelSkeleton } from './EventActionPanel';
+import type { EventActionPanelLabels } from './EventActionPanel.types';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const labels: EventActionPanelLabels = {
+  actionRegionLabel: 'Event actions',
+  actionBarLoadingLabel: 'Loading event actions',
+  actionFavoriteLabel: 'Favorite',
+  actionCalendarLabel: 'Calendar',
+  actionShareLabel: 'Share',
+  addToCalendarButtonLabel: 'Add to Calendar',
+  directionsButtonLabel: 'Directions',
+  directionsTrustLine: 'Opens Google Maps',
+  linkOpensNewTabLabel: '(opens in a new tab)',
+  eventEndedLabel: 'Ended',
+};
+
+const live = resolveEventActions({ timeState: 'LIVE', hasPlace: true, canAddToCalendar: true });
+const upcoming = resolveEventActions({ timeState: 'UPCOMING', hasPlace: false, canAddToCalendar: true });
+const ended = resolveEventActions({ timeState: 'ENDED', hasPlace: true, canAddToCalendar: true });
+
+function setup(over: Partial<React.ComponentProps<typeof EventActionPanel>> = {}) {
+  const props = {
+    variant: 'aside' as const,
+    actions: live,
+    directionsHref: 'https://www.google.com/maps/search/?api=1&query=Hall',
+    favorite: { isFavorited: false, count: 3, onToggle: vi.fn() },
+    onAddToCalendar: vi.fn(),
+    onShare: vi.fn(),
+    onDirectionsOpen: vi.fn(),
+    labels,
+    ...over,
+  };
+  const utils = render(<EventActionPanel {...props} />);
+  return { ...utils, props };
+}
+
+describe('EventActionPanel', () => {
+  afterEach(cleanup);
+
+  for (const variant of ['bar', 'aside', 'footer'] as const) {
+    it(`${variant}: region by name, ph-no-capture, directions link with trust line`, () => {
+      setup({ variant });
+      const region = screen.getByRole('region', { name: 'Event actions' });
+      expect(region.className).toContain('ph-no-capture');
+      const link = within(region).getByRole('link', { name: /Directions/ });
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(link).toHaveAttribute('href', expect.stringContaining('google.com/maps/search'));
+      const trust = within(region).getByText('Opens Google Maps');
+      expect(trust).toBeInTheDocument();
+      // Visible to everyone in every variant (AC 5, AC 13): never sr-only, never faded.
+      expect(trust.className).not.toContain('sr-only');
+      expect(trust.className).not.toMatch(/opacity-|\bhidden\b/);
+      if (variant === 'bar') {
+        // G2 option A: the second line INSIDE the 44 px primary, the primary's own colour; the link's name carries both texts.
+        expect(link).toContainElement(trust);
+        expect(link).toHaveAccessibleName(/Directions.*Opens Google Maps/);
+        expect(link.className).toContain('h-11');
+        expect(link.className).toContain('text-primary-foreground');
+        expect(trust.className).not.toContain('text-muted-foreground');
+      } else {
+        // Card and footer keep the line below the primary, muted.
+        expect(link).not.toContainElement(trust);
+        expect(trust.className).toContain('text-muted-foreground');
+      }
+    });
+  }
+
+  it('the primary keeps its text and a direction click reports it', async () => {
+    const { props } = setup({ variant: 'footer' });
+    await userEvent.click(screen.getByRole('link', { name: /Directions/ }));
+    expect(props.onDirectionsOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('add to calendar primary is a button and the calendar control is not repeated', async () => {
+    const { props } = setup({ variant: 'aside', actions: upcoming });
+    await userEvent.click(screen.getByRole('button', { name: 'Add to Calendar' }));
+    expect(props.onAddToCalendar).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Calendar' })).toBeNull();
+  });
+
+  it('aside: three labelled buttons whose names equal their text, 352px class', () => {
+    setup({ variant: 'aside' });
+    const region = screen.getByRole('region', { name: 'Event actions' });
+    expect(region.className).toContain('lg:w-[352px]');
+    for (const name of ['Favorite', 'Calendar', 'Share']) {
+      const b = within(region).getByRole('button', { name });
+      expect(b).toHaveTextContent(name);
+    }
+  });
+
+  it('icon variants carry the same names', () => {
+    setup({ variant: 'bar' });
+    for (const name of ['Favorite', 'Calendar', 'Share']) {
+      expect(screen.getByRole('button', { name }).className).toContain('min-h-11');
+    }
+  });
+
+  it('favorite has a fixed name and aria-pressed that flips; the count is aria-hidden and described once', () => {
+    const { rerender, props } = setup({ variant: 'bar' });
+    const btn = screen.getByRole('button', { name: 'Favorite' });
+    expect(btn).toHaveAttribute('aria-pressed', 'false');
+    expect(btn).toHaveAccessibleDescription('3');
+    expect(btn.querySelector('[data-count]')).toHaveAttribute('data-count', '3');
+    rerender(<EventActionPanel {...props} variant="bar" favorite={{ ...props.favorite, isFavorited: true }} />);
+    expect(screen.getByRole('button', { name: 'Favorite' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('favorite and share handlers fire on every variant', async () => {
+    for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
+      const { props, unmount } = setup({ variant });
+      await userEvent.click(screen.getByRole('button', { name: 'Favorite' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Share' }));
+      expect(props.favorite.onToggle).toHaveBeenCalledTimes(1);
+      expect(props.onShare).toHaveBeenCalledTimes(1);
+      unmount();
+    }
+  });
+
+  for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
+    it(`${variant}: the favorite count is drawn inside the button from a data attribute, not as text (F7)`, () => {
+      setup({ variant });
+      const btn = screen.getByRole('button', { name: 'Favorite' });
+      const figure = btn.querySelector('[data-count]') as HTMLElement;
+      expect(figure).not.toBeNull();
+      expect(figure).toHaveAttribute('data-count', '3');
+      expect(figure).toHaveAttribute('aria-hidden', 'true');
+      expect(figure.className).toContain('after:content-[attr(data-count)]');
+      // Not DOM text: nothing inside the button carries the digit, so the visible label is just "Favorite" (WCAG 2.5.3).
+      expect(btn.textContent).not.toMatch(/\d/);
+      expect(btn).toHaveAccessibleName('Favorite');
+      expect(btn).toHaveAccessibleDescription('3');
+      expect(btn).toHaveAttribute('aria-pressed', 'false');
+      // The one text node holding the figure is the hidden description, outside the button.
+      const described = screen.getAllByText('3');
+      expect(described).toHaveLength(1);
+      expect(btn).not.toContainElement(described[0]);
+      expect(described[0]).toHaveAttribute('hidden');
+    });
+  }
+
+  it('card: the figure follows the label; icon variants: a badge on the icon', () => {
+    setup({ variant: 'aside' });
+    const card = screen.getByRole('button', { name: 'Favorite' });
+    expect(card.textContent?.trim()).toBe('Favorite');
+    expect(card.lastElementChild).toHaveAttribute('data-count', '3');
+    cleanup();
+    setup({ variant: 'bar' });
+    expect(screen.getByRole('button', { name: 'Favorite' }).querySelector('[data-count]')!.className).toContain('absolute');
+  });
+
+  it('no count: no description', () => {
+    setup({ variant: 'row', favorite: { isFavorited: false, onToggle: vi.fn() } });
+    expect(screen.getByRole('button', { name: 'Favorite' })).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('row: two buttons, no primary', () => {
+    setup({ variant: 'row', actions: ended });
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('bar and footer render nothing for an ended event', () => {
+    for (const variant of ['bar', 'footer'] as const) {
+      const { container, unmount } = setup({ variant, actions: ended });
+      expect(container).toBeEmptyDOMElement();
+      unmount();
+    }
+  });
+
+  it('ended aside: Ended text, labelled favorite and share, no primary, no calendar', () => {
+    setup({ variant: 'aside', actions: ended });
+    expect(screen.getByText('Ended')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Calendar' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Favorite' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
+  });
+
+  it('no primary and no calendar handler: only favorite and share', () => {
+    setup({ variant: 'bar', actions: resolveEventActions({ timeState: 'UPCOMING', hasPlace: false, canAddToCalendar: false }), onAddToCalendar: undefined });
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Favorite', 'Share']);
+  });
+
+  it('directions without an href falls back to no primary', () => {
+    setup({ variant: 'aside', directionsHref: null });
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('passes the clicked calendar control to the handler', async () => {
+    const { props } = setup({ variant: 'bar' });
+    const btn = screen.getByRole('button', { name: 'Calendar' });
+    await userEvent.click(btn);
+    expect(props.onAddToCalendar).toHaveBeenCalledWith(btn);
+  });
+
+  it('skeleton: status, busy, labelled, same bar height class as the real bar, lg:hidden', () => {
+    const { container, unmount } = render(<EventActionPanelSkeleton variant="bar" label="Loading event actions" />);
+    const sk = screen.getByRole('status', { name: 'Loading event actions' });
+    expect(sk).toHaveAttribute('aria-busy', 'true');
+    expect(sk.className).toContain('h-[calc(4rem+1px+env(safe-area-inset-bottom))]');
+    expect(sk.className).toContain('lg:hidden');
+    unmount();
+    expect(container).toBeEmptyDOMElement();
+    for (const variant of ['aside', 'footer'] as const) {
+      const r = render(<EventActionPanelSkeleton variant={variant} label="x" />);
+      expect(screen.getByRole('status')).toBeInTheDocument();
+      r.unmount();
+    }
+  });
+
+  it('skeletons carry the same height class as the real bar and footer (no layout shift on the swap)', () => {
+    for (const variant of ['bar', 'footer'] as const) {
+      const real = setup({ variant });
+      const realClass = screen.getByRole('region', { name: 'Event actions' }).className;
+      real.unmount();
+      const sk = render(<EventActionPanelSkeleton variant={variant} label="x" />);
+      const skClass = screen.getByRole('status').className;
+      const height = (c: string) => c.split(/\s+/).find((t) => t.startsWith('h-['));
+      expect(height(skClass)).toBeDefined();
+      expect(height(skClass)).toBe(height(realClass));
+      sk.unmount();
+    }
+  });
+
+  it('the bar content is 64 px plus the inset (10 + 44 + 10), the primary is at least 44 px, the footer line has spacing below', () => {
+    setup({ variant: 'bar' });
+    const bar = screen.getByRole('region', { name: 'Event actions' });
+    expect(bar.className).toContain('pt-2.5');
+    expect(bar.className).toContain('pb-[calc(0.625rem+env(safe-area-inset-bottom))]');
+    expect(screen.getByRole('link', { name: /Directions/ }).className).toMatch(/\b(h-11|min-h-11)\b/);
+    cleanup();
+    setup({ variant: 'footer' });
+    expect(screen.getByRole('region', { name: 'Event actions' }).className).toContain('pb-[calc(0.75rem+env(safe-area-inset-bottom))]');
+  });
+
+  it('the aside is a sticky card and its skeleton is the same 352 px column', () => {
+    setup({ variant: 'aside' });
+    expect(screen.getByRole('region', { name: 'Event actions' }).className).toContain('sticky');
+    cleanup();
+    render(<EventActionPanelSkeleton variant="aside" label="x" />);
+    expect(screen.getByRole('status').className).toContain('lg:w-[352px]');
+  });
+
+  it('the aside skeleton has the common-case card height (calendar primary, 134 px)', () => {
+    render(<EventActionPanelSkeleton variant="aside" label="x" />);
+    expect(screen.getByRole('status').className).toContain('h-[8.375rem]');
+  });
+
+  it('source: uses the z-overlay-sticky token and no raw tier, no fixed/bottom/ms offsets', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'EventActionPanel.tsx'), 'utf8');
+    expect(src).toContain('z-overlay-sticky');
+    expect(src).not.toMatch(/z-(40|45|50)\b/);
+    expect(BAR_SRC(src)).not.toMatch(/\bfixed\b|\bms-|bottom-\d|\bm[bt]?-\d/);
+  });
+});
+
+function BAR_SRC(src: string) {
+  return /const BAR_CLASS = '([^']*)'/.exec(src)![1];
+}

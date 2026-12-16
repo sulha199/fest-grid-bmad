@@ -94,3 +94,11 @@ test('the serialized page state carries the link descriptor and no destination u
   expect(serialized).not.toMatch(/"url"/);
   expect(serialized).not.toMatch(/https?:\/\//);
 });
+
+test('the page route Suspense fallback claims the bottom-bar slot (Story 12.5)', async () => {
+  const { default: EventPage } = await import('./page');
+  getEventBySlugCachedMock.mockResolvedValue({ eventBySlug: { slug: 'same', eventName: 'E' } });
+  const tree = (await EventPage({ params: Promise.resolve({ slug: 'same', locale: 'en' }) })) as any;
+  const suspense = tree.props.children;
+  expect(suspense.props.fallback.props.claimBottomBar).toBe(true);
+});

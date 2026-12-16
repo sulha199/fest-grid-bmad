@@ -67,6 +67,15 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await audit(page, `list ${vpName} ${theme}`);
       });
 
+      // Story 12.5b: the app shell with a page claiming the bottom-bar slot (fixture route, served only with E2E_FAKE_AUTH=1).
+      test('bottom-bar slot claimed (fixture page)', async ({ page }) => {
+        test.skip(process.env.E2E_FAKE_AUTH !== '1', 'The fixture route is served only with E2E_FAKE_AUTH=1.');
+        await useTheme(page, theme);
+        await page.goto('/en/test-bottom-bar');
+        await expect(page.getByTestId('fixture-bar')).toBeAttached({ timeout: 15000 });
+        await audit(page, `bottom-bar slot ${vpName} ${theme}`);
+      });
+
       test('event detail (modal)', async ({ page }) => {
         await useTheme(page, theme);
         await page.goto('/en');
@@ -78,7 +87,26 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
           await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
         }).toPass({ timeout: 40000 });
         await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+        // Story 12.5: the panel is part of the audited page (the sticky footer, or the favorite and share row for an ended event).
+        await expect(page.getByRole('dialog').getByRole('region', { name: 'Event actions' })).toBeVisible({ timeout: 15000 });
         await audit(page, `detail modal ${vpName} ${theme}`);
+      });
+
+      // Story 12.5 review: the sticky modal footer of a live event (Directions, trust line, three icon controls), opened by its card.
+      test('event detail (modal, live event footer)', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto('/en');
+        const card = page.locator('a[href$="/events/ongoing-culture-fest-2026-2027-fixed"]').first();
+        test.skip((await card.count()) === 0, 'the live fixture is not on the first page of the list');
+        await expect(async () => {
+          if (!(await page.getByRole('dialog').isVisible())) await card.click();
+          await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
+        }).toPass({ timeout: 40000 });
+        const footer = page.getByRole('dialog').getByRole('region', { name: 'Event actions' });
+        await expect(footer).toBeVisible({ timeout: 15000 });
+        await expect(footer.getByRole('link', { name: /Directions/ })).toBeVisible();
+        await expect(footer.getByText('Opens Google Maps')).toBeVisible();
+        await audit(page, `detail modal footer ${vpName} ${theme}`);
       });
 
       test('event detail (full page)', async ({ page }) => {
@@ -88,6 +116,17 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
         await audit(page, `detail page ${vpName} ${theme}`);
       });
+
+      // Story 12.5: an ended event (notice, favorite and share row, the ended side card) and an upcoming one (bar or side card).
+      for (const [label, slug] of [['ended', 'past-jazz-night-2025-fixed'], ['upcoming', 'upcoming-family-workshop-2027-fixed']] as const) {
+        test(`event detail (full page, ${label} event)`, async ({ page }) => {
+          await useTheme(page, theme);
+          await page.goto(`/en/events/${slug}`);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await expect(page.getByRole('region', { name: 'Event actions' })).toBeVisible({ timeout: 15000 });
+          await audit(page, `detail page ${label} ${vpName} ${theme}`);
+        });
+      }
     });
   }
 }

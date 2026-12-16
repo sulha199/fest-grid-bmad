@@ -36,3 +36,6 @@ export * from './event-card-media-tokens';
 export * from './EventCardCalendarGridItem';
 export * from './EventCardCalendarGridItem.types';
 
+export * from './EventActionPanel';
+export * from './EventActionPanel.types';
+export * from './event-action-time-state';

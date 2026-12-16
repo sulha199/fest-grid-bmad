@@ -37,7 +37,8 @@ function trackDownloads(page: Page): string[] {
 async function openEvent(page: Page) {
   await page.goto(`/en/events/${EVENT_SLUG}`);
   await expect(page.getByRole("heading", { level: 1, name: "Upcoming Family Workshop 2027" })).toBeVisible();
-  const icons = page.getByRole("button", { name: "Add to Calendar", exact: true }).filter({ has: page.locator("svg") });
+  // Story 12.5: the action panel (outside the <article>) also has an "Add to Calendar" primary; the per-schedule toggles are inside it.
+  const icons = page.locator("article").getByRole("button", { name: "Add to Calendar", exact: true }).filter({ has: page.locator("svg") });
   await expect(icons).toHaveCount(2);
   return icons;
 }
@@ -125,8 +126,8 @@ test.describe("Add to calendar -- batch mutation and .ics download (seed: " + EV
     const operations = trackCalendarRequests(page);
     const downloads = trackDownloads(page);
 
-    await page.getByRole("button", { name: "More actions" }).click();
-    await page.getByRole("menuitem", { name: "Add to Calendar" }).click();
+    // Story 12.5: the dialog is opened from the visible action panel (the side card at lg, the bar below it), not from the menu.
+    await page.getByRole("region", { name: "Event actions" }).getByRole("button", { name: /^(Add to )?Calendar$/ }).click();
     const dialog = page.getByRole("dialog", { name: "Add to Calendar" });
     await expect(dialog).toBeVisible();
     for (const checkbox of await dialog.getByRole("checkbox").all()) {

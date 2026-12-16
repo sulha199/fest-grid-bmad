@@ -8,3 +8,4 @@ export * from './resolve-country-hint.js';
 export * from './build-location-queries.js';
 export * from './build-location-search-query.js';
 export * from './should-inherit-account-default-location.js';
+export * from './build-location-map-url.js';

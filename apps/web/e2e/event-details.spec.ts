@@ -54,10 +54,9 @@ test.describe("Event Details", () => {
       // Wait for heading to load
       await expect(page.getByRole("heading", { level: 1, name: "Ongoing Culture Fest 2026-2027" })).toBeVisible()
 
-      // Find the favorite button (it should be in "Add to Favorites" state initially)
-      const favBtn = page.getByRole("button", { name: "Add to Favorites" })
-      // The state is the name ("Add to Favorites" / "Remove from Favorites"), not aria-pressed as well.
-      await expect(favBtn).not.toHaveAttribute("aria-pressed")
+      // Story 12.5: the favorite has a fixed name ("Favorite") and aria-pressed carries the state; only the visible variant is exposed.
+      const favBtn = page.getByRole("region", { name: "Event actions" }).getByRole("button", { name: "Favorite" })
+      await expect(favBtn).toHaveAttribute("aria-pressed", "false")
 
       // Click to favorite
       await favBtn.click()
@@ -151,10 +150,18 @@ test.describe("Event Details", () => {
     const modalTitle = page.getByRole("dialog").getByRole("heading", { level: 1 })
     await expect(modalTitle).toHaveText(eventName)
 
-    // The very first render of the "Remove from Favorites" (favorited=true) button state --
-    // no intermediate "Add to Favorites" (favorited=false) flash corrected a moment later.
-    const favoriteButton = page.locator("role=dialog").getByRole("button", { name: "Remove from Favorites" })
+    // The very first render of the pressed favorite (aria-pressed="true") -- no intermediate unpressed flash corrected a moment later.
+    // The modal's footer (or, for an ended event, the row under the title) carries the control.
+    const favoriteButton = page.locator("role=dialog").getByRole("button", { name: "Favorite" })
     await expect(favoriteButton).toBeVisible({ timeout: 2000 })
-    await expect(favoriteButton).not.toHaveAttribute("aria-pressed")
+    await expect(favoriteButton).toHaveAttribute("aria-pressed", "true")
+  })
+
+  // Story 12.5 (AC 17): the page header always has Back, also with list context.
+  test("the event page has a Back control that goes to Discover", async ({ page }) => {
+    await page.goto("/en/events/ongoing-culture-fest-2026-2027-fixed")
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+    await page.getByRole("button", { name: "Back to Events" }).click()
+    await expect(page).toHaveURL(/\/en\/?(\?.*)?$/)
   })
 })

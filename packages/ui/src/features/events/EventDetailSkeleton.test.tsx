@@ -19,4 +19,15 @@ describe('EventDetailSkeleton', () => {
     );
     expect(inView.innerHTML).toBe(standalone.innerHTML);
   });
+
+  it('stacked: one column with no lg:grid-cols-5 and no col-span, the same shape as EventDetailView with stackMediaAboveDetails (review patch 1)', () => {
+    const labels = { loadingText: 'Loading event details...' } as never;
+    const { container: standalone } = render(<EventDetailSkeleton label="Loading event details..." stacked />);
+    expect(standalone.innerHTML).not.toContain('lg:grid-cols-5');
+    expect(standalone.innerHTML).not.toContain('lg:col-span');
+    const { container: inView } = render(
+      <EventDetailView loading stackMediaAboveDetails labels={labels} eventName="" location="" schedules={[]} />,
+    );
+    expect(inView.innerHTML).toBe(standalone.innerHTML);
+  });
 });
