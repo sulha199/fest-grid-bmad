@@ -232,11 +232,20 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
       const footer = page.getByRole('dialog').getByRole('region', { name: 'Event actions' });
       await expect(footer).toBeVisible({ timeout: 15000 });
       // The dialog opens with a 200 ms zoom-in-95 animation, and `boundingBox()` includes the transform, so a
-      // read taken near its end is up to about 0.7 % short (68.49 instead of 69). Wait until the dialog and the
-      // fonts have settled, then measure until two reads agree; the 69 px and its tolerance stay as they were.
-      await page.evaluate(async () => {
-        await document.fonts.ready;
-        await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
+      // read taken near its end is up to about 0.7 % short (68.49 instead of 69). Wait for the fonts and for the
+      // FINITE animations inside the dialog (never-ending ones, such as a spinner, are skipped: awaiting their
+      // `finished` hangs), capped at 3 s so this wait can never run to the test timeout; then measure until two
+      // reads agree. The 69 px and its tolerance stay as they were.
+      await page.getByRole('dialog').evaluate(async (dialog) => {
+        const cap = new Promise<void>((resolve) => setTimeout(resolve, 3000));
+        const settle = (async () => {
+          await document.fonts.ready;
+          const finite = dialog
+            .getAnimations({ subtree: true })
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+          await Promise.all(finite.map((a) => a.finished.catch(() => undefined)));
+        })();
+        await Promise.race([settle, cap]);
       });
       await expect
         .poll(async () => {
