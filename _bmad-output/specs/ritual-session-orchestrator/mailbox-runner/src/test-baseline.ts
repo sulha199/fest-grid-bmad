@@ -24,7 +24,14 @@ export interface Baseline {
   failures: Array<{ package: string; description: string; note?: string }>;
 }
 
-const key = (f: { package: string; description: string }) => `${f.package}\u0000${f.description}`;
+/**
+ * Vitest prints a failing test with its duration ("the cooldown cause shows the time 13ms"), and the duration changes from run to run.
+ * Matching on the raw text made a failure that is in the baseline look new every time its timing moved by a millisecond, so the
+ * duration is dropped from the key. A baseline file recorded with the duration in its descriptions still matches.
+ */
+export const stripDuration = (description: string): string => description.replace(/\s+\d+(?:\.\d+)?\s?m?s$/, "");
+
+const key = (f: { package: string; description: string }) => `${f.package}\u0000${stripDuration(f.description)}`;
 
 export function makeBaseline(raw: string, meta: { sha?: string; command?: string; now?: string }): Baseline {
   const s = summarizeTestOutput(raw);
