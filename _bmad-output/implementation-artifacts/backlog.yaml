@@ -3770,3 +3770,11 @@ items:
      ref: [implementation-artifacts/11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet.md],
      touches: [app:backend],
      note: "Cause: observeRequestCaps and observeExtractionCalls overwrite console.* and the recorded hashes are copied into the test. Low risk: tests only. Patch text: story 11-4, Review Findings round 3."}
+
+  FIND-261216-zy8:
+    {type: finding, status: backlog, created: 2026-12-16,
+     impact: internal, effort: s,
+     title: "Slice C6a review deferrals: overnight and date-only time state, scroll-padding save order, share double tap, fixed bar heights at text zoom, missing browser proof of the G2 layout",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: slice review 1 of C6a (story 12.5 with 12.5b), 2026-12-16. 10 findings."}
