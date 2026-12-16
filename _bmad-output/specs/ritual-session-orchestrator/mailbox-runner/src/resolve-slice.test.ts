@@ -249,7 +249,7 @@ describe("the real registry", () => {
     const m = parseManifest(text);
     const rows = text
       .split(/\r?\n/)
-      .map((l) => /^\|\s*([CLE]\d+[a-z]?)\s[^|]*\|\s*(cloud|local)\s*\|([^|]*)\|([^|]*)\|\s*$/.exec(l))
+      .map((l) => /^\|\s*([CLE]\d+[a-z]?)\s[^|]*\|\s*(cloud|local)\s*\|([^|]*)\|([^|]*)\|(?:[^|]*\|)?\s*$/.exec(l))
       .filter((x): x is RegExpExecArray => x !== null);
     assert.ok(rows.length >= 12, `expected the 12 rows of the table, found ${rows.length}`);
 
