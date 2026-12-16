@@ -76,3 +76,7 @@ here without asking, and asks about everything else.
 - Story 11.23 finished; slice review 1: clean (one reviewer pass, no reviewer subagents; none of the three layers ran). No pull request opened yet (owner decides).
 - The root set the status `done` of Story 11.23 by hand in the story file and `sprint-status.yaml`, within the owner's choice of 2026-12-16 ("allow the child to set done"), because the review step did not move the status after resume. The owner can set it back.
 - Usage (`usage-summary.ts`): children 4 sessions, 18.66M tokens, US$5.92; deciders 2 calls, US$0.41; orchestrator about US$5.44 (estimate); all-in about US$11.77; overhead / children by cost 0.99. Lines changed: source 1,164 (code 409, tests 755), docs 569. Lines per US$: children 196.7, all-in 98.9.
+
+### Merge instruction 2026-12-16 (owner, typed in this session)
+
+- "merge saat hijau": the owner asks that PR #335 (Story 11.23) be merged once CI is green. This is the owner's own instruction for this one pull request and replaces, for it only, the standing rule that the owner merges by hand. It is not a standing delegation for other pull requests. Merging deploys production; the switch `TIER_MERGE_ENABLED` stays off. PR #313 (slice C6a) was not yet merged when this was given. (owner, 2026-12-16)
