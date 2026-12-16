@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-12"
+last_updated: "2026-12-13"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -3149,25 +3149,25 @@ items:
      impact: user-visible, effort: l,
      title: "Registration options, CTA bar, composed highlight, honest dates and the extraction update",
      ref: [planning-artifacts/registration-extraction-correct-course-input-2026-11-24.md, planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
-     stories: [11-9-skip-geocoding-for-online-only-locations, 11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it, 0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps, 11-1-add-a-prompt-seam-to-the-extraction-request-builder, 11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package, 11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns, 12-1-store-registration-links-in-their-own-table, 12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only, 12-1a-show-registration-options-in-the-moderator-re-extract-preview, 12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it],
+     stories: [11-9-skip-geocoding-for-online-only-locations, 11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it, 0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps, 11-1-add-a-prompt-seam-to-the-extraction-request-builder, 11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package, 11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns, 12-1-store-registration-links-in-their-own-table, 12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only, 12-1a-show-registration-options-in-the-moderator-re-extract-preview, 12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it, 11-13-derive-display-flags-and-the-highlight-on-every-write-path-expose-them-and-ratchet-them, 11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet],
      touches: [cross:ai-extraction, cross:prd, cross:architecture, web:events, pkg:domain, pkg:database, pkg:ui, app:backend],
      note: "Approved 2026-11-27; PRD, UX, spine (AD-55..AD-61), epics.md and sprint-status keys applied; Epics 11 and 12 (32 stories) in sprint-status. Story files are created one by one, `stories:` lists those created so far (11.9 first, 2026-11-28; then 11.19); the rest are tracked in sprint-status."}
 
   IDEA-261124-8jo:
-    {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
+    {type: idea, status: skipped, created: 2026-11-24, parent: CC-261124-vjh,
      impact: cosmetic, effort: s,
      title: "Give each event its own cover slide on multi-event carousels",
-     ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
+     ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md, _bmad-output/poc/registration-extraction/findings.md],
      touches: [cross:ai-extraction, app:backend, web:events],
-     note: "C8 of the proposal; about 1 post in 100. Open decision 4 decided 2026-11-26: deferred, Story 11.17 not built in Epic 11. OCR alternative measured and not good enough (findings 11.20)."}
+     note: "cost: owner decision 2026-12-13, no story. About 1 post in 100; both cheaper routes failed (OCR for the index, findings 11.24; merge into the tier call, 11.23), so only the separate slide-map call (11.13) is left. Story 11.17 stays unused. Reopen if a cheaper mechanism lands elsewhere."}
 
   IDEA-261124-f6n:
-    {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
+    {type: idea, status: skipped, created: 2026-11-24, parent: CC-261124-vjh,
      impact: internal, effort: s,
      title: "Merge the slide map into the per-event tier call to keep multi-event carousels at 3 requests",
-     ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
+     ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md, _bmad-output/poc/registration-extraction/findings.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "Open decision 7 decided 2026-11-26: the slide map stays a separate call; run a merge POC only when the cover per event (IDEA-261124-8jo) is built."}
+     note: "value: dropped on POC evidence (findings 11.23, 2026-12-13): the merged call read promo price lists as options, and two sentences against that lost real options or split a fee into 11 variants. The slide map stays a separate call; tier call v3 stays frozen."}
 
   IDEA-261124-wk6:
     {type: idea, status: backlog, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3244,7 +3244,14 @@ items:
      title: "Deterministic OCR instead of the slide-map model call for the cover per event",
      ref: [_bmad-output/poc/registration-extraction/findings.md],
      touches: [cross:ai-extraction, app:backend],
-     note: "value: dropped on POC evidence (findings 11.20): OCR found 1 of 5 dedicated slides, the model 5; stylised type and abbreviations not read."}
+     note: "value: dropped on POC evidence (findings 11.20): OCR found 1 of 5 dedicated slides, the model 5; stylised type and abbreviations not read. Retested 2026-12-13 with fuzzy matching (findings 11.24): 7 of 27 dedicated slides (26%) and 6 false matches, so the skip stands."}
+
+  IDEA-261213-bbn:
+    {type: idea, status: skipped, created: 2026-12-13,
+     title: "Read registration phone numbers from the slide images with OCR",
+     ref: [_bmad-output/poc/registration-extraction/findings.md],
+     touches: [cross:ai-extraction, app:backend],
+     note: "cost: owner decision 2026-12-13, no story (findings 11.24). OCR adds a phone on 1.1% of live posts with a cue; recall 35% (62% best, full-res, 3 passes, under the 70% line); 14 s per image, +19% memory. Caption detector stays the only source (AD-56). Reopen if a cheaper reader gets 70%."}
 
   IDEA-261124-jz4:
     {type: idea, status: skipped, created: 2026-11-24, parent: CC-261124-vjh,
@@ -3651,3 +3658,59 @@ items:
      ref: [planning-artifacts/epic-11-12-reslicing-plan-2026-12-06.md],
      touches: [web:events],
      note: "Owner answer Q4 (2026-12-12): the description stays in the page body (Story 11.25); a short summary in the side card may come later, not now."}
+
+  FIND-261212-qg5:
+    {type: finding, status: done, created: 2026-12-12,
+     impact: internal, effort: s,
+     title: "Web unit tests fail at random on the CI runner: a different test each run, and a rerun of the failed job passes",
+     ref: [backlog/FIND-261212-qg5-web-vitest-tests-fail-at-random-on-the-ci-runner.md],
+     touches: [web:events, web:onboarding, cross:process],
+     note: "Loaded 2-core runner starved fixed test budgets (1 s findBy, 5 s test); reproduced locally under CPU contention. File budgets raised, one effect awaited. Watch next master runs."}
+
+  FIND-261213-cai:
+    {type: finding, status: backlog, created: 2026-12-13,
+     impact: internal, effort: m,
+     title: "Story 11.13 review deferrals: stale highlight on fact writes, file-level write ratchets, small gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, cross:process],
+     note: "Section 'Deferred from: code review of story-11-13 (2026-12-13)'."}
+
+  FIND-261213-ekm:
+    {type: finding, status: backlog, created: 2026-12-13,
+     impact: internal, effort: m,
+     title: "Slice C3 review 1 deferrals: highlight sweep starvation, refresh executor guard, duplicate comparator, small gaps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Section 'Deferred from: slice review 1 of C3 (story 11.13), 2026-12-13'."}
+
+  FIND-261213-k3v:
+    {type: finding, status: done, created: 2026-12-13,
+     impact: internal, effort: s,
+     title: "Pipeline stops after dev and after review when a status rule keeps a multi-part story in-progress",
+     ref: [specs/ritual-session-orchestrator/decisions/s-C3.md, backlog/FIND-261213-k3v-pipeline-stops-when-a-status-rule-keeps-a-multi-part-story-in-progress.md],
+     touches: [cross:process],
+     note: "FIXED 2026-12-13: a 'Status after review: in-progress' line in the decisions file lets the pipeline accept that status. Detail: pipeline-design.md, 'Status rule for a multi-part story'."}
+
+  FIND-261213-tww:
+    {type: finding, status: backlog, created: 2026-12-13,
+     impact: internal, effort: s,
+     title: "Story 11.13 PR 2 review deferrals: dummy date with real time, half-populated range, My Calendar and detail filtering",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Section 'Deferred from: code review of story-11-13 PR 2 web (2026-12-13)'."}
+
+  FIND-261214-x8v:
+    {type: finding, status: backlog, created: 2026-12-14,
+     impact: internal, effort: s,
+     title: "Story 11.4 review deferrals: no contact-data check on model text, uncancelled timeouts, duplicate event names in the tier call",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Section 'Deferred from: code review of story-11-4 (2026-12-14)'."}
+
+  FIND-261214-crn:
+    {type: finding, status: backlog, created: 2026-12-14,
+     impact: internal, effort: s,
+     title: "Story 11.4 review round 2 deferrals: stage rules when two stored rows share a start date, tier lowConfidence never upgrades, same-name events fan out tiers",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Section 'Deferred from: code review of story-11-4 round 2 (2026-12-14)'."}

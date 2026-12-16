@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { refreshEventDerivedFields } from '../lib/events/refresh-event-derived-fields.js';
+import { readHighlightItemsForEvents } from '../lib/events/read-highlight-items.js';
 import { alias } from 'drizzle-orm/pg-core';
 import { Resolvers, type EventFilter, type FilterNode, type UnprocessedPayloadSource } from '../generated/resolvers-types.js';
 import { db } from '../db/client.js';
@@ -44,7 +46,7 @@ import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 
 // FCM registration tokens are about 160 characters; this cap only stops junk or huge strings becoming primary keys.
 const MAX_FCM_TOKEN_LENGTH = 4096;
-import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, DedupDecisionClueError, toRegistrationOptionDescriptor, readStoredEventLinks, toEventLinkPublicId, toSafeRegistrationLabel, getDestinationHost } from '@festgrid/domain/events';
+import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, classifyStage, DedupDecisionClueError, toRegistrationOptionDescriptor, readStoredEventLinks, toEventLinkPublicId, toSafeRegistrationLabel, getDestinationHost } from '@festgrid/domain/events';
 import { resolveOutboundLink } from '../lib/outbound-links/resolve-outbound-link.js';
 import { addOutboundLinkBlock, listOutboundLinkBlocks, setOutboundLinkBlockDeleted, type OutboundLinkBlockRow } from '../lib/outbound-links/outbound-link-blocks.js';
 import { deriveEventLinkHash, getLinkIdSecret } from '../lib/outbound-links/event-link-hash.js';
@@ -125,6 +127,23 @@ function assertValidFlatFilter(filter: unknown): void {
       extensions: { code: 'BAD_USER_INPUT' }
     });
   }
+}
+
+/**
+ * Story 11.13 (owner decision 2026-12-13, finding D1): the rows that decide "past" for an event. A row counts when it is flagged
+ * (`is_display`); an event with NO flagged row (vendor-only registration, every row blocked) falls back to ALL its rows, as before the
+ * story, so it is not called ended while its dates are still ahead. The alias `f` keeps the inner lookup apart from the outer `schedules`.
+ */
+function flaggedOrNoFlaggedRowSql(eventId: unknown) {
+  return sql`(${schedules.isDisplay} OR NOT EXISTS (SELECT 1 FROM schedules f WHERE f.event_id = ${eventId} AND f.is_display))`;
+}
+
+/**
+ * The date range of one row for the past test. A flagged row uses its display columns (unchanged); an unflagged row has none (they are
+ * NULL), so it uses its stored dates: only reached for an event with no flagged row (`flaggedOrNoFlaggedRowSql`).
+ */
+function pastRowRangeSql() {
+  return sql`daterange(COALESCE(${schedules.displayStartDate}, ${schedules.eventStartDate}), COALESCE(${schedules.displayEndDate}, ${schedules.displayStartDate}, ${schedules.eventEndDate}, ${schedules.eventStartDate}), '[]')`;
 }
 
 /**
@@ -279,6 +298,16 @@ async function batchScheduleRowsForEvents({
     schedulesByEvent.set(eventId, list);
   }
   return schedulesByEvent;
+}
+
+// Story 11.13 (AD-59 Rule 1, AD-17): `Event.highlightItems` is resolved from ONE batched read for the rows of the page, and only when the
+// field is requested (like `Event.sourcePosts`, never a per-row query). The rows get it pre-populated; the field resolver reads it back.
+async function attachHighlightItems(rows: Array<{ id: string; highlightItems?: string[] }>, requested: boolean): Promise<void> {
+  if (!requested || rows.length === 0) return;
+  const byEvent = await readHighlightItemsForEvents(rows.map((row) => row.id));
+  for (const row of rows) {
+    row.highlightItems = byEvent.get(row.id) ?? [];
+  }
 }
 
 // Story 3.6w (AC1) -- `Query.suggestedEventMatches`'s own batched-IN idiom (AD-17): one join
@@ -1726,8 +1755,8 @@ export const resolvers: Resolvers = {
 
         // Update/insert schedules
         for (const s of proposedData.schedules) {
+          // Story 11.13 (AD-58 Rule 2): the input's `isMainSchedule` is accepted for old clients and ignored; the refresh below derives it.
           const fields = {
-            isMainSchedule: s.isMainSchedule,
             eventStartDate: s.eventStartDate,
             eventEndDate: s.eventEndDate || null,
             eventStartTime: s.eventStartTime || null,
@@ -1751,10 +1780,19 @@ export const resolvers: Resolvers = {
             await tx.insert(schedules)
               .values({
                 ...fields,
+                isMainSchedule: false,
                 eventId,
+                // Story 11.4 (AC 8, 19; owner 2026-12-14, gate item 8): a NEW row gets the title rule's stage with source `rule_v2`, only
+                // while the stage switch is on; with it off the column defaults (`event`, `default`) apply. Existing rows keep their stage.
+                ...(loadBackendEnv().stageWritesEnabled
+                  ? { stage: classifyStage({ title: fields.title, startDate: fields.eventStartDate, endDate: fields.eventEndDate }), stageSource: 'rule_v2' as const }
+                  : {}),
               });
           }
         }
+
+        // Story 11.13: flags, the one main row and the highlight are derived from the stored rows, in this transaction.
+        await refreshEventDerivedFields(tx, eventId);
 
         // Insert applied correction row
         const [inserted] = await tx.insert(corrections)
@@ -3806,8 +3844,11 @@ export const resolvers: Resolvers = {
           table: schedules,
           eventIdCol: schedules.eventId,
           correlateCol: events.id,
-          startCol: schedules.eventStartDate,
-          endCol: schedules.eventEndDate,
+          // Story 11.13 (AD-58 Rule 3): the list reads the DISPLAY dates of the rows that count (`is_display`); a registration window shows its
+          // end as a dummy date. `conditionCol` adds `AND is_display` inside the EXISTS (the generated columns are NULL for an unflagged row).
+          startCol: schedules.displayStartDate,
+          endCol: schedules.displayEndDate,
+          conditionCol: schedules.isDisplay,
           applicableDaysOfWeekCol: schedules.applicableDaysOfWeek,
           // BUG-096: lets the default-visibility `overlaps` cutoff read each schedule's own zone.
           timezoneCol: schedules.timezone,
@@ -3820,8 +3861,9 @@ export const resolvers: Resolvers = {
           table: schedules,
           eventIdCol: schedules.eventId,
           correlateCol: events.id,
-          startCol: schedules.eventStartDate,
-          endCol: schedules.eventEndDate,
+          startCol: schedules.displayStartDate,
+          endCol: schedules.displayEndDate,
+          conditionCol: schedules.isDisplay,
           endTimeCol: schedules.eventEndTime,
         },
         adminArea: sql`(${schedules.locationDetails}->>'adminArea')`,
@@ -3871,7 +3913,7 @@ export const resolvers: Resolvers = {
               eq(reports.eventId, events.id)
             ))
         ) : sql`false`,
-        isPastEvent: sql`NOT EXISTS (SELECT 1 FROM ${schedules} WHERE ${schedules.eventId} = ${events.id} AND daterange(${schedules.eventStartDate}, COALESCE(${schedules.eventEndDate}, ${schedules.eventStartDate}), '[]') && daterange(${buildPastCutoffDateSql(pastCutoff, schedules.timezone, schedules.timezoneStatus)}, NULL, '[]'))`,
+        isPastEvent: sql`NOT EXISTS (SELECT 1 FROM ${schedules} WHERE ${schedules.eventId} = ${events.id} AND ${flaggedOrNoFlaggedRowSql(events.id)} AND ${pastRowRangeSql()} && daterange(${buildPastCutoffDateSql(pastCutoff, schedules.timezone, schedules.timezoneStatus)}, NULL, '[]'))`,
         isHiddenByModeration: sql`(${events.deletedAt} IS NOT NULL)`
       };
 
@@ -3977,7 +4019,8 @@ export const resolvers: Resolvers = {
         // ships, extend this predicate with
         // `OR (schedules.applicable_days_of_week IS NOT NULL AND cardinality(schedules.applicable_days_of_week) > 0)`.
         // Do not build speculative SQL against a column that does not exist.
-        const isMultiDaySchedule = sql`(${schedules.eventEndDate} IS NOT NULL AND ${schedules.eventEndDate} <> ${schedules.eventStartDate})`;
+        // Story 11.13 (AD-58 Rule 3): the calendar reads the DISPLAY dates and only the rows that count (`is_display`), so a day's budget counts flagged rows.
+        const isMultiDaySchedule = sql`(${schedules.displayEndDate} IS NOT NULL AND ${schedules.displayEndDate} <> ${schedules.displayStartDate})`;
 
         // AC1/AC6 — the per-day rank. This ORDER BY is the *same* key the flat path's
         // single-exact-date tie-break uses (Task 4), which is what keeps the windowed fetch's
@@ -3992,7 +4035,7 @@ export const resolvers: Resolvers = {
         // chronological ORDER BY re-sorts the surviving rows, so this ranking order never leaks
         // into the response order.
         const dayRank = sql<number>`ROW_NUMBER() OVER (
-          PARTITION BY ${schedules.eventStartDate}
+          PARTITION BY ${schedules.displayStartDate}
           ORDER BY
             CASE WHEN ${isMultiDaySchedule} THEN 1 ELSE 0 END ASC,
             ${schedules.eventStartTime} ASC NULLS LAST,
@@ -4014,7 +4057,7 @@ export const resolvers: Resolvers = {
           // ("column reference \"id\" is ambiguous") unresolvable.
           eventId: sql<string>`${events.id}`.as('event_id'),
           scheduleId: sql<string>`${schedules.id}`.as('schedule_id'),
-          startDate: sql<string>`${schedules.eventStartDate}`.as('start_date'),
+          startDate: sql<string>`${schedules.displayStartDate}`.as('start_date'),
           startTime: sql<string | null>`${schedules.eventStartTime}`.as('start_time'),
           // The two window-computed projections are raw `sql` expressions, and drizzle likewise
           // requires them to be explicitly aliased before an outer query can reference them through
@@ -4026,7 +4069,7 @@ export const resolvers: Resolvers = {
         }).from(schedules)
           .innerJoin(events, eq(schedules.eventId, events.id))
           .leftJoin(posts, eq(events.postId, posts.id))
-          .where(whereClause ?? sql`true`)
+          .where(and(whereClause ?? sql`true`, eq(schedules.isDisplay, true)))
           .as('calendar_window_candidates');
 
         // The cutoff lives in an outer WHERE because Postgres cannot reference a window
@@ -4218,27 +4261,31 @@ export const resolvers: Resolvers = {
           // event by a date unrelated to the pinned one), so the pinned-date path no longer uses it.
           // Same pick in all three keys: among the event's schedules overlapping the date,
           // single-day ones before multi-day ones, then time, then id (mirrors `dayRank`).
+          // Story 11.13 (AD-58 Rule 3): s5, s6 and s7 read the DISPLAY dates of the flagged rows (`is_display`).
           itemsQuery.orderBy(sql`
-            (SELECT CASE WHEN s5.event_end_date IS NOT NULL AND s5.event_end_date <> s5.event_start_date THEN 1 ELSE 0 END
+            (SELECT CASE WHEN s5.display_end_date IS NOT NULL AND s5.display_end_date <> s5.display_start_date THEN 1 ELSE 0 END
               FROM schedules s5
               WHERE s5.event_id = ${events.id}
-                AND daterange(s5.event_start_date, COALESCE(s5.event_end_date, s5.event_start_date), '[]')
+                AND s5.is_display
+                AND daterange(s5.display_start_date, COALESCE(s5.display_end_date, s5.display_start_date), '[]')
                     && daterange(${singleExactDate}::date, ${singleExactDate}::date, '[]')
-              ORDER BY CASE WHEN s5.event_end_date IS NOT NULL AND s5.event_end_date <> s5.event_start_date THEN 1 ELSE 0 END ASC,
+              ORDER BY CASE WHEN s5.display_end_date IS NOT NULL AND s5.display_end_date <> s5.display_start_date THEN 1 ELSE 0 END ASC,
                 s5.event_start_time ASC NULLS LAST, s5.id ASC
               LIMIT 1) ASC NULLS LAST,
             (SELECT s6.event_start_time FROM schedules s6
               WHERE s6.event_id = ${events.id}
-                AND daterange(s6.event_start_date, COALESCE(s6.event_end_date, s6.event_start_date), '[]')
+                AND s6.is_display
+                AND daterange(s6.display_start_date, COALESCE(s6.display_end_date, s6.display_start_date), '[]')
                     && daterange(${singleExactDate}::date, ${singleExactDate}::date, '[]')
-              ORDER BY CASE WHEN s6.event_end_date IS NOT NULL AND s6.event_end_date <> s6.event_start_date THEN 1 ELSE 0 END ASC,
+              ORDER BY CASE WHEN s6.display_end_date IS NOT NULL AND s6.display_end_date <> s6.display_start_date THEN 1 ELSE 0 END ASC,
                 s6.event_start_time ASC NULLS LAST, s6.id ASC
               LIMIT 1) ASC NULLS LAST,
             (SELECT s7.id FROM schedules s7
               WHERE s7.event_id = ${events.id}
-                AND daterange(s7.event_start_date, COALESCE(s7.event_end_date, s7.event_start_date), '[]')
+                AND s7.is_display
+                AND daterange(s7.display_start_date, COALESCE(s7.display_end_date, s7.display_start_date), '[]')
                     && daterange(${singleExactDate}::date, ${singleExactDate}::date, '[]')
-              ORDER BY CASE WHEN s7.event_end_date IS NOT NULL AND s7.event_end_date <> s7.event_start_date THEN 1 ELSE 0 END ASC,
+              ORDER BY CASE WHEN s7.display_end_date IS NOT NULL AND s7.display_end_date <> s7.display_start_date THEN 1 ELSE 0 END ASC,
                 s7.event_start_time ASC NULLS LAST, s7.id ASC
               LIMIT 1) ASC
           `);
@@ -4247,20 +4294,24 @@ export const resolvers: Resolvers = {
           // under LIMIT/OFFSET Postgres may break the ties differently per page, which repeated one
           // card and skipped another while Discovery scrolled (2026-10-30: one pass over 664 rows held
           // 614 distinct events). `events.id` as the last key makes the order total.
+          // Story 11.13 (AD-58 Rule 3): the shape (upcoming, main, earliest) and the final `events.id` tie-break are unchanged; every
+          // subquery reads the DISPLAY date of the flagged rows (`is_display`). A main row that is not flagged has no display date, so
+          // the key falls through to the earliest flagged row.
           itemsQuery.orderBy(sql`
             COALESCE(
-              (SELECT s2.event_start_date FROM schedules s2
+              (SELECT s2.display_start_date FROM schedules s2
                 WHERE s2.event_id = ${events.id}
-                  AND COALESCE(s2.event_end_date, s2.event_start_date) >= ${today}
-                ORDER BY s2.event_start_date ASC, s2.event_start_time ASC NULLS LAST
+                  AND s2.is_display
+                  AND COALESCE(s2.display_end_date, s2.display_start_date) >= ${today}
+                ORDER BY s2.display_start_date ASC, s2.event_start_time ASC NULLS LAST
                 LIMIT 1),
-              (SELECT s3.event_start_date FROM schedules s3
-                WHERE s3.event_id = ${events.id} AND s3.is_main_schedule = true
-                ORDER BY s3.event_start_date ASC, s3.event_start_time ASC NULLS LAST
+              (SELECT s3.display_start_date FROM schedules s3
+                WHERE s3.event_id = ${events.id} AND s3.is_main_schedule = true AND s3.is_display
+                ORDER BY s3.display_start_date ASC, s3.event_start_time ASC NULLS LAST
                 LIMIT 1),
-              (SELECT s4.event_start_date FROM schedules s4
-                WHERE s4.event_id = ${events.id}
-                ORDER BY s4.event_start_date ASC, s4.event_start_time ASC NULLS LAST
+              (SELECT s4.display_start_date FROM schedules s4
+                WHERE s4.event_id = ${events.id} AND s4.is_display
+                ORDER BY s4.display_start_date ASC, s4.event_start_time ASC NULLS LAST
                 LIMIT 1)
             ) ASC,
             ${events.id} ASC
@@ -4290,6 +4341,9 @@ export const resolvers: Resolvers = {
           (item).schedules = schedulesByEvent.get((item).id) ?? [];
         }
       }
+
+      // Story 11.13: the detail list, one batched read for the page, only when requested (the shared list documents never request it).
+      await attachHighlightItems(items as Array<{ id: string; highlightItems?: string[] }>, getRequestedFieldNames(info, 'items').has('highlightItems'));
 
       // Story 1.3j (AC4, FIND-027) — the `totalCount` count query (formerly unconditional) is
       // gated on the field actually being requested, using the same info-driven signal
@@ -4434,6 +4488,11 @@ export const resolvers: Resolvers = {
           },
         });
         row.schedules = schedulesByEvent.get(row.id) ?? [];
+      }
+
+      // Story 11.13: the detail list, one batched read, only when requested.
+      if (row) {
+        await attachHighlightItems([row as { id: string; highlightItems?: string[] }], getRequestedFieldNames(info).has('highlightItems'));
       }
 
       return row;
@@ -4585,6 +4644,11 @@ export const resolvers: Resolvers = {
           },
         });
         row.schedules = schedulesByEvent.get(row.id) ?? [];
+      }
+
+      // Story 11.13: the detail list, one batched read, only when requested.
+      if (row) {
+        await attachHighlightItems([row as { id: string; highlightItems?: string[] }], getRequestedFieldNames(info).has('highlightItems'));
       }
 
       return row;
@@ -5379,6 +5443,8 @@ export const resolvers: Resolvers = {
         return false;
       }
     },
+    // Story 11.13: pre-populated by `attachHighlightItems` when requested; an event row that never went through it has none.
+    highlightItems: (parent) => (parent as { highlightItems?: string[] }).highlightItems ?? [],
     isExpiredForCurrentUser: async (parent, _, context) => {
       try {
         const authUser = requireAuth(context);
@@ -5395,7 +5461,8 @@ export const resolvers: Resolvers = {
           .from(schedules)
           .where(and(
             eq(schedules.eventId, parent.id),
-            sql`daterange(${schedules.eventStartDate}, COALESCE(${schedules.eventEndDate}, ${schedules.eventStartDate}), '[]') && daterange(${buildPastCutoffDateSql(pastCutoff, schedules.timezone, schedules.timezoneStatus)}, NULL, '[]')`
+            flaggedOrNoFlaggedRowSql(parent.id),
+            sql`${pastRowRangeSql()} && daterange(${buildPastCutoffDateSql(pastCutoff, schedules.timezone, schedules.timezoneStatus)}, NULL, '[]')`
           ));
         return rows.length === 0;
       } catch {
@@ -5404,6 +5471,8 @@ export const resolvers: Resolvers = {
     }
   },
   Schedule: {
+    // Story 11.13: the generated column is never NULL in Postgres (`is_display AND stage NOT IN (...)`), but drizzle types it nullable.
+    displayIsDummy: (parent) => parent.displayIsDummy ?? false,
     isAddedToCalendar: async (parent, _, context) => {
       // Story 1.6c (AC1) — passthrough: read the value pre-populated on the parent by the
       // batched schedules query (`event`/`eventBySlug`, Task 2). Falls back to the legacy

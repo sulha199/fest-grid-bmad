@@ -334,6 +334,8 @@ export type Event = {
   favoriteCount: Scalars['Int']['output'];
   hasPrivateContact: Scalars['Boolean']['output'];
   hashtags?: Maybe<Array<Scalars['String']['output']>>;
+  highlight?: Maybe<Scalars['String']['output']>;
+  highlightItems: Array<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   imageUrl?: Maybe<Scalars['String']['output']>;
   instagramEmbed?: Maybe<InstagramEmbed>;
@@ -1740,6 +1742,8 @@ export type ReextractionPreviewEvent = {
   dedup: ReextractionPreviewDedup;
   eventName: Scalars['String']['output'];
   extractionOrdinal: Scalars['Int']['output'];
+  highlight?: Maybe<Scalars['String']['output']>;
+  highlightItems?: Maybe<Array<Scalars['String']['output']>>;
   isStub: Scalars['Boolean']['output'];
   links: Array<ReextractionPreviewLink>;
   registrationOptions: Array<ReextractionPreviewRegistrationOption>;
@@ -1765,6 +1769,7 @@ export type ReextractionPreviewRegistrationOption = {
 export type ReextractionPreviewSchedule = {
   __typename?: 'ReextractionPreviewSchedule';
   endDate?: Maybe<Scalars['String']['output']>;
+  isDisplay?: Maybe<Scalars['Boolean']['output']>;
   isMain: Scalars['Boolean']['output'];
   startDate?: Maybe<Scalars['String']['output']>;
   title?: Maybe<Scalars['String']['output']>;
@@ -1895,6 +1900,9 @@ export type Schedule = {
   __typename?: 'Schedule';
   applicableDaysOfWeek?: Maybe<Array<DayOfWeek>>;
   createdAt: Scalars['String']['output'];
+  displayEndDate?: Maybe<Scalars['String']['output']>;
+  displayIsDummy: Scalars['Boolean']['output'];
+  displayStartDate?: Maybe<Scalars['String']['output']>;
   eventEndDate?: Maybe<Scalars['String']['output']>;
   eventEndTime?: Maybe<Scalars['String']['output']>;
   eventId: Scalars['ID']['output'];
@@ -1902,6 +1910,7 @@ export type Schedule = {
   eventStartTime?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   isAddedToCalendar: Scalars['Boolean']['output'];
+  isDisplay: Scalars['Boolean']['output'];
   isMainSchedule: Scalars['Boolean']['output'];
   location?: Maybe<Scalars['String']['output']>;
   locationDetails?: Maybe<LocationDetails>;
@@ -1909,6 +1918,7 @@ export type Schedule = {
   locationKeywords?: Maybe<Array<Scalars['String']['output']>>;
   performers?: Maybe<Array<Scalars['String']['output']>>;
   registrationUrl?: Maybe<Scalars['String']['output']>;
+  stage: ScheduleStage;
   ticketPrice?: Maybe<Scalars['String']['output']>;
   ticketUrl?: Maybe<Scalars['String']['output']>;
   timezone?: Maybe<Scalars['String']['output']>;
@@ -1916,6 +1926,15 @@ export type Schedule = {
   title?: Maybe<Scalars['String']['output']>;
   updatedAt: Scalars['String']['output'];
 };
+
+export enum ScheduleStage {
+  Announcement = 'announcement',
+  Event = 'event',
+  Other = 'other',
+  Preparation = 'preparation',
+  Registration = 'registration',
+  Submission = 'submission'
+}
 
 export enum ScheduleTimezoneStatus {
   NeedsClarification = 'NEEDS_CLARIFICATION',
@@ -2293,6 +2312,7 @@ export enum WidgetTheme {
 
 
 
+
 export type QueryActorRunsQueryVariables = Exact<{
   filters?: ActorRunFilters | null | undefined;
   first?: number | null | undefined;
@@ -2477,7 +2497,7 @@ export type GetEventsQueryVariables = Exact<{
 }>;
 
 
-export type GetEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, schedules: Array<{ id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
+export type GetEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
 
 export type GetFavoritedEventIdsQueryVariables = Exact<{
   query?: EventQueryConditionInput | null | undefined;
@@ -2492,7 +2512,7 @@ export type GetEventBySlugQueryVariables = Exact<{
 }>;
 
 
-export type GetEventBySlugQuery = { eventBySlug: { id: string, eventName: string, slug: string, description: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, videoUrl: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, publishedAt: string | null, hashtags: Array<string> | null, organizerName: string | null, contactInfo: string | null, hasPrivateContact: boolean, isFavorited: boolean, favoriteCount: number, isHiddenForCurrentUser: boolean, links: Array<{ id: string, label: string | null, host: string | null }> | null, sourceSocialMediaAccountProfile: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null, accountType: string | null, defaultLocation: { placeName: string | null, formattedAddress: string | null, city: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }>, sourcePosts: Array<{ postId: string, isPrimary: boolean, groupingReason: PostGroupingReason | null, extractedEventCount: number | null, title: string | null, postedAt: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, platformPostId: string | null, postType: string | null, account: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }> }>, schedules: Array<{ id: string, isMainSchedule: boolean, title: string | null, eventStartDate: string, isAddedToCalendar: boolean, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, performers: Array<string> | null, location: string | null, locationKeywords: Array<string> | null, ticketPrice: string | null, ticketUrl: string | null, registrationUrl: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { placeName: string | null, placeId: string | null, formattedAddress: string | null, timezone: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null }> } | null };
+export type GetEventBySlugQuery = { eventBySlug: { id: string, eventName: string, slug: string, description: string | null, highlight: string | null, highlightItems: Array<string>, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, videoUrl: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, publishedAt: string | null, hashtags: Array<string> | null, organizerName: string | null, contactInfo: string | null, hasPrivateContact: boolean, isFavorited: boolean, favoriteCount: number, isHiddenForCurrentUser: boolean, links: Array<{ id: string, label: string | null, host: string | null }> | null, sourceSocialMediaAccountProfile: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null, accountType: string | null, defaultLocation: { placeName: string | null, formattedAddress: string | null, city: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }>, sourcePosts: Array<{ postId: string, isPrimary: boolean, groupingReason: PostGroupingReason | null, extractedEventCount: number | null, title: string | null, postedAt: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, platformPostId: string | null, postType: string | null, account: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }> }>, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, title: string | null, eventStartDate: string, isAddedToCalendar: boolean, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, performers: Array<string> | null, location: string | null, locationKeywords: Array<string> | null, ticketPrice: string | null, ticketUrl: string | null, registrationUrl: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { placeName: string | null, placeId: string | null, formattedAddress: string | null, timezone: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null }> } | null };
 
 export type GetRelatedEventIdsQueryVariables = Exact<{
   eventId: string | number;
@@ -2547,7 +2567,7 @@ export type GetEventsForCalendarQueryVariables = Exact<{
 }>;
 
 
-export type GetEventsForCalendarQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, isFavorited: boolean, favoriteCount: number, schedules: Array<{ id: string, isMainSchedule: boolean, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
+export type GetEventsForCalendarQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, isFavorited: boolean, favoriteCount: number, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
 
 export type GetEventsForMyCalendarQueryVariables = Exact<{
   limit?: number | null | undefined;
@@ -2557,7 +2577,7 @@ export type GetEventsForMyCalendarQueryVariables = Exact<{
 }>;
 
 
-export type GetEventsForMyCalendarQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, isFavorited: boolean, favoriteCount: number, schedules: Array<{ id: string, isMainSchedule: boolean, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, ticketPrice: string | null, isAddedToCalendar: boolean, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
+export type GetEventsForMyCalendarQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, isFavorited: boolean, favoriteCount: number, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, eventStartDate: string, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, ticketPrice: string | null, isAddedToCalendar: boolean, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
 
 export type GetArchivedEventsQueryVariables = Exact<{
   limit?: number | null | undefined;
@@ -2566,7 +2586,7 @@ export type GetArchivedEventsQueryVariables = Exact<{
 }>;
 
 
-export type GetArchivedEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, slug: string, eventName: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, categories: Array<EventCategory> | null, types: Array<EventType> | null, deletedAt: string | null, isHiddenForCurrentUser: boolean, isExpiredForCurrentUser: boolean, schedules: Array<{ isMainSchedule: boolean, eventStartDate: string, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null }> }> } };
+export type GetArchivedEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, slug: string, eventName: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, categories: Array<EventCategory> | null, types: Array<EventType> | null, deletedAt: string | null, isHiddenForCurrentUser: boolean, isExpiredForCurrentUser: boolean, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, isMainSchedule: boolean, eventStartDate: string, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null }> }> } };
 
 export type GetMyAiEventFiltersQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -2793,7 +2813,7 @@ export type PostReextractionPreviewQueryVariables = Exact<{
 }>;
 
 
-export type PostReextractionPreviewQuery = { postReextractionPreview: { status: ExtractionJobState, errorCode: ExtractionErrorCode | null, errorMessage: string | null, preview: { applicable: boolean, groupingReason: PostGroupingReason | null, postStored: boolean, rescraped: boolean, imagesAvailable: number, imagesSent: number, applied: { groupingReason: PostGroupingReason | null, queuedForReview: number, skippedDeleted: number, reused: Array<{ slug: string, eventName: string, ordinal: number }>, created: Array<{ slug: string, eventName: string, ordinal: number }>, linkedToExisting: Array<{ slug: string, eventName: string }>, orphans: Array<{ slug: string, eventName: string }> } | null, events: Array<{ extractionOrdinal: number, eventName: string, alreadyRepresentedBySlug: string | null, isStub: boolean, links: Array<{ url: string, label: string | null }>, registrationOptions: Array<{ type: RegistrationOptionType, label: string | null, destinationHost: string | null, maskedPhone: string | null, lowConfidence: boolean }>, schedules: Array<{ title: string | null, startDate: string | null, endDate: string | null, isMain: boolean }>, dedup: { tier: ReextractionDedupTier, score: number | null, candidateSlug: string | null, candidateName: string | null } }> } | null } };
+export type PostReextractionPreviewQuery = { postReextractionPreview: { status: ExtractionJobState, errorCode: ExtractionErrorCode | null, errorMessage: string | null, preview: { applicable: boolean, groupingReason: PostGroupingReason | null, postStored: boolean, rescraped: boolean, imagesAvailable: number, imagesSent: number, applied: { groupingReason: PostGroupingReason | null, queuedForReview: number, skippedDeleted: number, reused: Array<{ slug: string, eventName: string, ordinal: number }>, created: Array<{ slug: string, eventName: string, ordinal: number }>, linkedToExisting: Array<{ slug: string, eventName: string }>, orphans: Array<{ slug: string, eventName: string }> } | null, events: Array<{ extractionOrdinal: number, eventName: string, alreadyRepresentedBySlug: string | null, isStub: boolean, highlight: string | null, highlightItems: Array<string> | null, links: Array<{ url: string, label: string | null }>, registrationOptions: Array<{ type: RegistrationOptionType, label: string | null, destinationHost: string | null, maskedPhone: string | null, lowConfidence: boolean }>, schedules: Array<{ title: string | null, startDate: string | null, endDate: string | null, isMain: boolean, isDisplay: boolean | null }>, dedup: { tier: ReextractionDedupTier, score: number | null, candidateSlug: string | null, candidateName: string | null } }> } | null } };
 
 export type ApplyReextractionSummaryFieldsFragment = { groupingReason: PostGroupingReason | null, queuedForReview: number, skippedDeleted: number, reused: Array<{ slug: string, eventName: string, ordinal: number }>, created: Array<{ slug: string, eventName: string, ordinal: number }>, linkedToExisting: Array<{ slug: string, eventName: string }>, orphans: Array<{ slug: string, eventName: string }> };
 
@@ -4056,6 +4076,11 @@ export const GetEventsDocument = new TypedDocumentString(`
       types
       categories
       schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
         id
         isMainSchedule
         eventStartDate
@@ -4134,6 +4159,8 @@ export const GetEventBySlugDocument = new TypedDocumentString(`
     eventName
     slug
     description
+    highlight
+    highlightItems
     location
     locationKeywords
     types
@@ -4210,6 +4237,11 @@ export const GetEventBySlugDocument = new TypedDocumentString(`
       }
     }
     schedules {
+      stage
+      isDisplay
+      displayStartDate
+      displayEndDate
+      displayIsDummy
       id
       isMainSchedule
       title
@@ -4482,6 +4514,11 @@ export const GetEventsForCalendarDocument = new TypedDocumentString(`
       isFavorited
       favoriteCount
       schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
         id
         isMainSchedule
         eventStartDate
@@ -4541,6 +4578,11 @@ export const GetEventsForMyCalendarDocument = new TypedDocumentString(`
       isFavorited
       favoriteCount
       schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
         id
         isMainSchedule
         eventStartDate
@@ -4604,6 +4646,11 @@ export const GetArchivedEventsDocument = new TypedDocumentString(`
       categories
       types
       schedules {
+        stage
+        isDisplay
+        displayStartDate
+        displayEndDate
+        displayIsDummy
         isMainSchedule
         eventStartDate
         ticketPrice
@@ -5956,7 +6003,10 @@ export const PostReextractionPreviewDocument = new TypedDocumentString(`
           startDate
           endDate
           isMain
+          isDisplay
         }
+        highlight
+        highlightItems
         dedup {
           tier
           score

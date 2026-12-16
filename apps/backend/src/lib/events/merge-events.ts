@@ -1,4 +1,5 @@
 import { eq, and, inArray } from 'drizzle-orm';
+import { refreshEventDerivedFields } from './refresh-event-derived-fields.js';
 import {
   events,
   schedules,
@@ -146,6 +147,10 @@ export async function mergeEvents(
       .values({
         eventId: winnerId,
         isMainSchedule: false,
+        // Story 11.4 (AC 8): the copy keeps the stage and where it came from (a moderator-set stage stays a moderator stage). Copying a
+        // stored stage is not a new stage decision, so the stage switch does not govern it.
+        stage: loserSchedule.stage,
+        stageSource: loserSchedule.stageSource,
         eventStartDate: loserSchedule.eventStartDate,
         eventEndDate: loserSchedule.eventEndDate,
         eventStartTime: loserSchedule.eventStartTime,
@@ -167,6 +172,9 @@ export async function mergeEvents(
     winnerSchedules.push(copy);
     scheduleIdMap.set(loserSchedule.id, copy.id);
   }
+
+  // Story 11.13 (AD-58 Rule 2): the winner's schedule set changed, so its flags, main row and highlight are derived again.
+  await refreshEventDerivedFields(executor, winnerId);
 
   // Step 4: calendar additions -- repoint to the mapped winner schedule, or dedupe-soft-delete
   // when the winner already has an active row for the same (userId, targetScheduleId)

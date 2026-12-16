@@ -48,6 +48,14 @@ export interface WeeklyCalendarViewScheduleShape {
    */
   timezone?: string | null;
   timezoneStatus?: string | null;
+  /**
+   * Story 11.13 (AD-58): passed on from `Schedule`. `eventStartDate` / `eventEndDate` already carry the display
+   * dates when the server sent them (`mapCalendarSchedules`); `displayIsDummy` says the date stands in for another
+   * moment (for example the end of registration). Not rendered yet (card redesign: Story 11.14).
+   */
+  stage?: string | null;
+  isDisplay?: boolean | null;
+  displayIsDummy?: boolean | null;
 }
 
 export interface WeeklyCalendarViewLabels {

@@ -20,7 +20,7 @@ test('extraction variant seam (Story 11.1)', async (t) => {
   await t.test('the production variant validates with the very object production callers import', () => {
     assert.strictEqual(PRODUCTION_EXTRACTION_VARIANT.validationSchema, extractedEventSchema);
     assert.strictEqual(PRODUCTION_EXTRACTION_VARIANT.id, 'production');
-    assert.strictEqual(PRODUCTION_EXTRACTION_VARIANT.maxOutputTokens, undefined);
+    assert.strictEqual(PRODUCTION_EXTRACTION_VARIANT.maxOutputTokens, 8192, 'Story 11.4: the frozen main call carries its own cap');
   });
 
   await t.test('the two schema names are still exported by the builder, with the same values', () => {
@@ -33,6 +33,7 @@ test('extraction variant seam (Story 11.1)', async (t) => {
     const context = { publishDate: '2026-08-10', maxEvents: 7, categoryGlossary: renderEventCategoryGlossary() };
     const prod = buildExtractionRequestParts(PRODUCTION_EXTRACTION_VARIANT, context, { geminiMaxOutputTokens: 8192 });
     assert.strictEqual(prod.maxOutputTokens, 8192);
+    assert.strictEqual(buildExtractionRequestParts(PRODUCTION_EXTRACTION_VARIANT, context, { geminiMaxOutputTokens: 4096 }).maxOutputTokens, 8192, 'the variant cap wins over the env cap');
     assert.match(prod.systemInstruction, /Do not extract more than 7 events total/);
     assert.match(prod.systemInstruction, /published on 2026-08-10/);
     const cand = buildExtractionRequestParts(makeCandidate(), context, { geminiMaxOutputTokens: 8192 });

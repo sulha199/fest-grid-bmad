@@ -9,6 +9,7 @@ import { db } from '../db/client.js';
 import { events, schedules } from '@festgrid/database';
 import type { ScheduleStage, ScheduleStageSource } from '@festgrid/shared-types';
 import { eq, inArray, like, sql } from 'drizzle-orm';
+import { readPrizeFacts, readPromoFacts } from '@festgrid/domain';
 
 /**
  * Story 11.3 (AD-58 Rules 1, 3, 4; AD-59; AD-60). Migration 0106 adds `schedules.stage`, `stage_source`, `is_display`, the three
@@ -286,13 +287,13 @@ test('schedules and events columns of migration 0106 (Story 11.3)', async (t) =>
     const rows = await db.execute(sql`
       SELECT column_name, data_type, udt_name, is_nullable, column_default, character_maximum_length FROM information_schema.columns
       WHERE table_schema = 'public' AND table_name = 'events'
-        AND column_name IN ('prizes','promos','inclusions','is_free','highlight','highlight_rules_version','core_event_name','activity_type','price_tiers')
+        AND column_name IN ('prizes','promos','inclusions','is_free','highlight','highlight_rules_version','core_event_name','activity_type','event_tiers')
       ORDER BY column_name`);
     assert.deepStrictEqual(
       Array.from(rows).map((r) => [r.column_name, r.udt_name]),
       [
-        ['activity_type', 'text'], ['core_event_name', 'text'], ['highlight', 'text'], ['highlight_rules_version', 'int4'],
-        ['inclusions', '_text'], ['is_free', 'bool'], ['price_tiers', 'jsonb'], ['prizes', '_text'], ['promos', '_text'],
+        ['activity_type', 'text'], ['core_event_name', 'text'], ['event_tiers', 'jsonb'], ['highlight', 'text'], ['highlight_rules_version', 'int4'],
+        ['inclusions', '_text'], ['is_free', 'bool'], ['prizes', 'jsonb'], ['promos', 'jsonb'],
       ]
     );
     for (const r of rows) {
@@ -308,25 +309,47 @@ test('schedules and events columns of migration 0106 (Story 11.3)', async (t) =>
     const eventId = await createEvent('events columns');
     const highlight = 'h'.repeat(5000);
     await db.update(events).set({
-      highlight, highlightRulesVersion: 1, isFree: false, prizes: ['a', 'b'], promos: [], inclusions: ['c'], coreEventName: 'core', activityType: 'run',
+      highlight, highlightRulesVersion: 1, isFree: false, prizes: [{ kind: 'ITEM', value: 'a' }, { kind: 'MONEY', value: 'b' }], promos: [], inclusions: ['c'], coreEventName: 'core', activityType: 'run',
     }).where(eq(events.id, eventId));
     const [row] = await db.select().from(events).where(eq(events.id, eventId));
     assert.strictEqual(row.highlight!.length, 5000);
     assert.strictEqual(row.highlight, highlight);
     assert.strictEqual(row.isFree, false);
-    assert.deepStrictEqual([row.prizes, row.promos, row.inclusions], [['a', 'b'], [], ['c']]);
+    assert.deepStrictEqual([row.prizes, row.promos, row.inclusions], [[{ kind: 'ITEM', value: 'a' }, { kind: 'MONEY', value: 'b' }], [], ['c']]);
     assert.strictEqual(row.coreEventName, 'core');
     assert.strictEqual(row.activityType, 'run');
     assert.strictEqual(row.highlightRulesVersion, 1);
   });
 
-  await t.test('events.price_tiers: records the jsonb form a Drizzle write leaves (the `links` trap), for 11.8 and 11.13', async () => {
+  await t.test('events.event_tiers: records the jsonb form a Drizzle write leaves (the `links` trap), for 11.8 and 11.13', async () => {
     const eventId = await createEvent('price tiers');
-    await db.update(events).set({ priceTiers: [{ label: 'Early', amount: 100000, low_confidence: false }] }).where(eq(events.id, eventId));
-    const rows = await db.execute(sql`SELECT jsonb_typeof(price_tiers) AS form, price_tiers #>> '{}' AS unwrapped FROM events WHERE id = ${eventId}`);
+    await db.update(events).set({ eventTiers: [{ label: 'Early', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 100000, lowConfidence: false }] }).where(eq(events.id, eventId));
+    const rows = await db.execute(sql`SELECT jsonb_typeof(event_tiers) AS form, event_tiers #>> '{}' AS unwrapped FROM events WHERE id = ${eventId}`);
     // Fact, not a rule to fix here: Drizzle with postgres.js stores the array as a jsonb STRING, so raw SQL must unwrap with #>> '{}'.
     assert.strictEqual(rows[0].form, 'string');
-    assert.deepStrictEqual(JSON.parse(rows[0].unwrapped as string), [{ label: 'Early', amount: 100000, low_confidence: false }]);
+    assert.deepStrictEqual(JSON.parse(rows[0].unwrapped as string), [{ label: 'Early', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 100000, lowConfidence: false }]);
+  });
+
+  await t.test('events.registration_audience and participation_mode: the CHECK lists hold, NULL is allowed (Story 11.4, 0110)', async () => {
+    const eventId = await createEvent('audience mode');
+    await db.update(events).set({ registrationAudience: 'MIXED', participationMode: 'move' }).where(eq(events.id, eventId));
+    await assert.rejects(() => db.update(events).set({ registrationAudience: 'NOPE' }).where(eq(events.id, eventId)), /events_registration_audience_check|check/i);
+    await assert.rejects(() => db.update(events).set({ participationMode: 'MOVE' }).where(eq(events.id, eventId)), /events_participation_mode_check|check/i);
+    await db.update(events).set({ registrationAudience: null, participationMode: null }).where(eq(events.id, eventId));
+    const [row] = await db.select().from(events).where(eq(events.id, eventId));
+    assert.deepStrictEqual([row.registrationAudience, row.participationMode], [null, null]);
+  });
+
+  await t.test('events.prizes and promos: typed items read back through readPrizeFacts / readPromoFacts in both stored forms (0110)', async () => {
+    const eventId = await createEvent('typed facts');
+    await db.update(events).set({ prizes: [{ kind: 'MONEY', value: 'Rp 1 juta', isTotal: true }], promos: [{ kind: 'PERCENT_OFF', value: '20%' }] }).where(eq(events.id, eventId));
+    const [row] = await db.select().from(events).where(eq(events.id, eventId));
+    assert.deepStrictEqual(readPrizeFacts(row.prizes), [{ kind: 'MONEY', value: 'Rp 1 juta', isTotal: true }]);
+    assert.deepStrictEqual(readPromoFacts(row.promos), [{ kind: 'PERCENT_OFF', value: '20%' }]);
+    // The migration's own conversion produces a real jsonb array (not the Drizzle string form); the reader accepts it too.
+    await db.execute(sql`UPDATE events SET prizes = '[{"kind":"OTHER","value":"Trophy"}]'::jsonb WHERE id = ${eventId}`);
+    const [converted] = await db.select().from(events).where(eq(events.id, eventId));
+    assert.deepStrictEqual(readPrizeFacts(converted.prizes), [{ kind: 'OTHER', value: 'Trophy' }]);
   });
 
   await t.test('idx_events_core_event_name_trgm is a valid partial GIN trigram index on core_event_name', async () => {

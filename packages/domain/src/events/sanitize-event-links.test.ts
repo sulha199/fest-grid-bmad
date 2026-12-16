@@ -94,3 +94,33 @@ test('sanitizeEventLinks - returns undefined (not []) when no valid entries rema
   const result = sanitizeEventLinks([{ url: 'javascript:x' }, { url: 'not a url' }]);
   assert.strictEqual(result, undefined);
 });
+
+// Story 11.4 review round 3 (owner asked to fold this into patch 2): a lone UTF-16 surrogate in a link reaches `events.links` (jsonb
+// written through Drizzle, stored as a jsonb string) and then breaks the raw cast `(links #>> '{}')::jsonb` of the dedup match query.
+const HIGH = '\ud83d';
+const LOW = '\ude00';
+
+test('sanitizeEventLinks - strips a lone surrogate from a label, and drops a label that was only one', () => {
+  const result = sanitizeEventLinks([
+    { url: 'https://example.com/a', label: `Tiket${HIGH} Early` },
+    { url: 'https://example.com/b', label: `${LOW}Daftar` },
+    { url: 'https://example.com/c', label: HIGH },
+    { url: 'https://example.com/d', label: 'Daftar 😀' },
+  ]);
+  assert.deepStrictEqual(result, [
+    { url: 'https://example.com/a', label: 'Tiket Early' },
+    { url: 'https://example.com/b', label: 'Daftar' },
+    { url: 'https://example.com/c' },
+    { url: 'https://example.com/d', label: 'Daftar 😀' },
+  ]);
+});
+
+test('sanitizeEventLinks - drops a link whose URL holds a lone surrogate (a URL is never rewritten), keeps the others', () => {
+  const result = sanitizeEventLinks([
+    { url: `https://example.com/a${HIGH}b`, label: 'Bad' },
+    { url: `https://example.com/${LOW}`, label: 'Bad 2' },
+    { url: 'https://example.com/ok', label: 'Ok' },
+  ]);
+  assert.deepStrictEqual(result, [{ url: 'https://example.com/ok', label: 'Ok' }]);
+  assert.strictEqual(sanitizeEventLinks([{ url: `https://example.com/${HIGH}` }]), undefined);
+});

@@ -426,6 +426,9 @@ export class FestgridBackendStack extends cdk.Stack {
         SYSTEM_ERROR_ALERT_EMAIL: process.env.SYSTEM_ERROR_ALERT_EMAIL,
         BYOK_KMS_KEY_ID: kmsKey.keyId,
         GEMINI_MODEL: process.env.GEMINI_MODEL,
+        // Story 11.4 (AD-58, AC 19): the stage switch. The API Lambda reads it for a schedule row a correction inserts and for the moderator Apply.
+        // Unset or any value but "true" is off; the owner switches stage writes on by setting the repository variable and redeploying.
+        STAGE_WRITES_ENABLED: process.env.STAGE_WRITES_ENABLED || 'false',
         GEMINI_FILTER_MODEL: process.env.GEMINI_FILTER_MODEL,
         API_KEY_INVALID_ATTEMPTS_THRESHOLD: process.env.API_KEY_INVALID_ATTEMPTS_THRESHOLD,
         GEMINI_POSTS_PER_KEY_PER_CYCLE: process.env.GEMINI_POSTS_PER_KEY_PER_CYCLE,
@@ -659,6 +662,8 @@ export class FestgridBackendStack extends cdk.Stack {
         // in the console for an immediate effect): new posts then take the one-request path, and chains in flight stop at
         // their next step and are flagged partial.
         CURSOR_EXTRACTION_ENABLED: process.env.CURSOR_EXTRACTION_ENABLED || 'true',
+        // Story 11.4 (AD-58, AC 19): the stage switch, default off (see the API Lambda's copy). Without it every new schedule keeps stage `event`.
+        STAGE_WRITES_ENABLED: process.env.STAGE_WRITES_ENABLED || 'false',
       },
     });
 

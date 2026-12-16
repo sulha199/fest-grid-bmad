@@ -39,6 +39,12 @@ export * from './match-suggestion-expiry.js';
 export * from './venue-text-match.js';
 export * from './unfilled.js';
 export * from './classify-stage.js';
+export * from './compute-display-flags.js';
+export * from './registration-audience-label.js';
+export * from './highlight-facts.js';
+export * from './event-tiers.js';
+export * from './extraction-facts.js';
+export * from './compose-highlight.js';
 export * from './__fixtures__/ended-cases.js';
 
 export const DEFAULT_CANCELLED_REPORT_THRESHOLD = 3;

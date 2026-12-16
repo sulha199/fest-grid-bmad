@@ -1134,3 +1134,43 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `apps/backend/src/lib/rate-limit/prune-ip-budget.ts:12-25`: the prune swallows every error to a message-only log and runs only in the five-minute sweep, so a failing prune is silent and rows grow; add a counter or alert when it fails twice in a row. Not verified that the sweep runs on dev.
 - `apps/web/src/lib/trusted-proxy-headers.ts:17-20`: only the first comma entry of `x-vercel-forwarded-for` is validated; a bad first entry skips to `x-real-ip`. Harmless on Vercel; note for 12.10.
 - Duplicate or case-variant `x-festgrid-*` headers from a direct caller reach the API joined as `"a, b"` and fail safe to the gateway IP with a trust alert; no test pins it.
+
+## Deferred from: code review of story-11-13 (2026-12-13)
+
+- Fact columns (`types`, `prizes`, `promos`, `inclusions`, `is_free`) written without a schedule write (`submitCorrection` event fields, moderator edits, data scripts) leave `events.highlight` stale until a rules-version bump; no ratchet covers them (`resolvers.ts:1972,2045,2080`).
+- The write-path ratchets (`schedule-write-paths-refresh`, `derived-fields-writers`, `schedule-display-columns-write`) match by file and allowlist whole files; `onConflictDoUpdate`, `schema.events` and raw SQL are not seen.
+- `highlightItems` is recomputed live while stored `highlight` can be stale; events returned by other paths get `[]`.
+- `backfill-overnight-end-dates` is allowlisted from the refresh although competition rule 3 reads end dates.
+- A stored `OTHER`-kind prize can never headline (to Story 11.4).
+- `buildEventInsertValues` no longer forces a main row; `scripts/poc-ingestion-preview.ts` and future callers must call the refresh.
+- No length cap on highlight text; no highlight test for `submitCorrection` childrensData suppression; Story 11.13 tests depend on shared-database state (`limit: 1000`).
+- `drizzle-where.ts` coarse bound can build an inverted daterange for a past `to` (the existing `fromSql` has the same exposure).
+
+## Deferred from: slice review 1 of C3 (story 11.13), 2026-12-13
+
+- `apps/backend/src/lib/events/recompute-stale-highlights.ts:41-74`: pages restart at the lowest `events.id` on every run, so 20 or more permanently failing stale events exhaust `maxFailures` each tick and later stale events are never reached after a rules-version bump. Keep a cursor across runs or order by the last attempt.
+- `apps/backend/src/lib/events/refresh-event-derived-fields.ts:36`: `executor` accepts a plain `db`, where the `FOR UPDATE` lock ends with the statement and the main-row swap is no longer serialized (`idx_schedules_one_main_per_event` can trip). Type it as a transaction or assert one.
+- Two comparators order the same rows: `compareRows` (`compute-display-flags.ts`, `<` on id) and `sortStoredSchedules` / `selectDisplaySchedule` (`localeCompare`, event start time first); they agree only for UUIDs. Share one.
+- `packages/domain/src/events/selectDisplaySchedule.ts` (`flaggedMode = some(isDisplay !== undefined)`): a payload with `isDisplay: null` enters flagged mode and falls back to real dates, unlike the SQL.
+- `build-reextraction-preview.ts` `previewDerivedFields`: rows without a start date are kept in `schedules` but dropped from the flags, so they preview as `isDisplay: false`, a state a stored row cannot have.
+- The three infra-wide docs and the written rules still say the old thing until the owner sends the docs change (AD-58 rule 3 and test (2) rewording, AD-58/AD-59 status, `project-context.md` planned-changes line, `backend-database.md` refresh rule, PRD markers, open-call item). Merge order: the `GRANT UPDATE ON schedules` for `dedup_review_apply` (owner) must run before PR 1 merges.
+
+## Deferred from: code review of story-11-13 PR 2 web (2026-12-13)
+
+- `EventListView.tsx:80-83`, `useWeeklyCalendarController.ts:74-76`: a dummy display date (`displayIsDummy`) is combined with the real start and end times and nothing marks it; the list card does not receive `displayIsDummy`. Invisible until Stories 11.4 and 11.14 ship (to 11.14).
+- A half-populated display range (start set, end null) pairs a display start with the real end date in the list and the calendar; the domain `selectDisplaySchedule` has the same fallback; no test covers a start-only or end-only range.
+- `useWeeklyCalendarController.ts:60`: My Calendar drops a user-added schedule with `isDisplay === false`, as AC 20 says; the owner to confirm once non-event rows exist.
+- The event-detail view, ICS and `EventDetailWrapper` do not filter `isDisplay === false` rows (Story 11.25).
+- `highlight-items-list-documents.ratchet.test.ts` parses `.graphql` files only; a template-string document would bypass it (pre-existing).
+
+## Deferred from: code review of story-11-4 (2026-12-14)
+
+- Model-written text (prizes, promos, inclusions, tier labels and conditions, `coreEventName`) is stored with no code check for a phone number or email; only the frozen prompt forbids them. A code guard could reuse `carriesPhoneNumber`. Owner deferred it on 2026-12-14. (`packages/domain/src/events/extraction-facts.ts`, `event-tiers.ts`)
+- `withTimeout` in `post-extraction-call.ts` only races a timer, so a timed-out Gemini request still runs and spends quota, and the tier call can start while arm X is still in flight; the keywords call it replaces behaved the same.
+- Two events of one post with the same name get the same tier options, and `buildPostCallSchemaTier` does not dedupe its enum (`buildPostCallSchemaX` does); rare, and the tier schema is frozen, so a change goes through the gate.
+
+## Deferred from: code review of story-11-4 round 2 (2026-12-14)
+
+- `mergeSchedules` pairs an incoming row with a stored row by start date only (`findScheduleByStartDate`); when two stored rows share a date (event day and an announcement) the incoming stage can land on the wrong one, and `mergeEvents` does not copy a loser's `moderator` stage onto a winner row of the same date. Nothing writes `moderator` yet, so it bites with its first writer. (`set-event-primary-post.ts`, `merge-events.ts`)
+- Tier union: the stored tier always wins a label collision, so a tier stored as `lowConfidence` (price only on the poster) never becomes confident when a later caption states the same label and amount. (`event-tiers.ts` `unionEventTiers`)
+- Two events with the same name each take every tier option carrying that name, and an option whose event name is not in the list counts as `GENERAL` for every event; same root as the round 1 duplicate-name deferral. (`event-tiers.ts` `decideEventTiers`)

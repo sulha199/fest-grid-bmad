@@ -21,7 +21,7 @@ function sourceFiles(dir: string): string[] {
 test('only buildExtractedEventMessage calls resolveAccountAndLocations', () => {
   const callers = sourceFiles(SRC)
     .filter((file) => /\bresolveAccountAndLocations\s*\(/.test(readFileSync(file, 'utf8')))
-    .map((file) => relative(SRC, file))
+    .map((file) => relative(SRC, file).split('\\').join('/'))
     .sort();
   assert.deepStrictEqual(callers, ['lib/ai-processor/build-extracted-event-message.ts', 'lib/ai-processor/resolve-account-and-locations.ts']);
 });

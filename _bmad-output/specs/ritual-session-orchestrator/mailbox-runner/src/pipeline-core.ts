@@ -12,6 +12,7 @@
 import {
   appendRelayedAnswer,
   gateDelegable,
+  declaredStatus,
   gateGranted,
   listRelayedAnswers,
   recordGate,
@@ -20,7 +21,7 @@ import {
 import type { DecideRequest, Decision } from "./decider.js";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
 import { addLedgerEntry, ledgerEntry, ledgerPath, type FileChange } from "./slice-ledger.js";
-import { followupPrompt, secondReviewPrompt } from "./story-followup.js";
+import { devPrompt, followupPrompt, secondReviewPrompt } from "./story-followup.js";
 import { isReviewFile, parseSliceResult, reviewMayTouch, reviewPath, sliceFixPrompt, sliceReviewPrompt, type PromptStory } from "./slice-review.js";
 
 /** `followup` and `review2` are the follow-up round after a review that left patches (root-consultant-spec.md, 11.1); `followup2` and `review3` are the one extra round the owner approves with `--extra-followup`. */
@@ -349,7 +350,12 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     const first = await deps.snapshot();
     const kept = resume && state.current?.story === story && state.current.step === step ? state.current.dirtyBefore : undefined;
     let resumingHold = resume && state.current?.story === story && state.current.step === step && state.current.held === true;
-    const statusOk = (i: StoryInfo) => i.status === EXPECTED_STATUS[step] || (step === "review" && followupDue(i)) || (step === "review2" && extraAllowed(story) && followupDue(i));
+    // An owner rule can keep a multi-part story `in-progress` after dev or after review ("Status after review: in-progress" in the decisions file,
+    // FIND-261213-k3v). After a review that holds only when no review item is open; anything else still stops.
+    const when = step === "dev" || step === "followup" || step === "followup2" ? "dev" : step === "review" || step === "review2" || step === "review3" ? "review" : undefined;
+    const declared = when && deps.decisions ? declaredStatus(await deps.decisions.read(), story, when) : undefined;
+    const keptByRule = (i: StoryInfo) => declared === "in-progress" && i.status === "in-progress" && (when === "dev" || (!(i.openPatches ?? 0) && !(i.openDecisions ?? 0)));
+    const statusOk = (i: StoryInfo) => i.status === EXPECTED_STATUS[step] || keptByRule(i) || (step === "review" && followupDue(i)) || (step === "review2" && extraAllowed(story) && followupDue(i));
     if (resumingHold && !statusOk(await deps.readStory(story))) {
       // The owner reverted more than the other story's row (the status of this one went with it): the child has to finish again.
       deps.log(`${titled(story, info)}: held ${step} no longer has status ${EXPECTED_STATUS[step]}; running the child again`);
@@ -413,8 +419,8 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
           : step === "review2"
           ? `review of ${titled(story, info)} still has open items after its follow-up round (status ${now.status ?? "missing"}, expected done)${followupDue(now) ? `; to let one more follow-up round fix them, resume with --extra-followup ${story}` : ""}`
           : step === "review"
-            ? `review of ${titled(story, info)} left action items open (status ${now.status ?? "missing"}, expected done${(now.openDecisions ?? 0) > 0 ? `; ${now.openDecisions} decision(s) are still open, the follow-up round starts only when none is` : ""})`
-            : `after ${step} of ${titled(story, info)} the status is ${now.status ?? "missing"}, expected ${EXPECTED_STATUS[step]}`,
+            ? `review of ${titled(story, info)} left action items open (status ${now.status ?? "missing"}, expected done${(now.openDecisions ?? 0) > 0 ? `; ${now.openDecisions} decision(s) are still open, the follow-up round starts only when none is` : ""}${now.status === "in-progress" && !(now.openPatches ?? 0) && !(now.openDecisions ?? 0) && !declared ? `; if an owner rule keeps this story in-progress, add the line "Status after review: in-progress" to its section of the decisions file and resume` : ""})`
+            : `after ${step} of ${titled(story, info)} the status is ${now.status ?? "missing"}, expected ${EXPECTED_STATUS[step]}${now.status === "in-progress" && when && !declared ? `; if an owner rule keeps this story in-progress, add the line "Status after ${when}: in-progress" to its section of the decisions file and resume` : ""}`,
       );
     }
     if ((step === "followup" || step === "followup2") && (now.openPatches ?? 0) > 0) {
@@ -567,6 +573,24 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     const doneSteps = state.done[story] ?? [];
     const has = (x: Step) => doneSteps.includes(x);
     const inFlight = savedCurrent && savedCurrent.story === story && savedCurrent.step !== "gate" ? savedCurrent.step : undefined;
+    // A story an owner rule keeps `in-progress` (FIND-261213-k3v): the status no longer says where it stands, `state.done` does.
+    if (step === "dev" && info.status === "in-progress" && deps.decisions && !(info.openPatches ?? 0) && !(info.openDecisions ?? 0)) {
+      const mdNow = await deps.decisions.read();
+      // The last finished step decides: a follow-up round still needs its next review.
+      const lastDone = doneSteps[doneSteps.length - 1];
+      const lastReview = lastDone === "review" || lastDone === "review2" || lastDone === "review3" ? lastDone : undefined;
+      if (lastReview && declaredStatus(mdNow, story, "review") === "in-progress") {
+        deps.log(`${titled(story, info)}: ${lastReview} done and the decisions file keeps the story in-progress; nothing left to run`);
+        if (guard && state.heads?.[story]) await appendLedger(story, info);
+        finished.push(story);
+        continue;
+      }
+    }
+    if (step === "dev" && info.status === "in-progress" && has("dev") && deps.decisions && declaredStatus(await deps.decisions.read(), story, "dev") === "in-progress") {
+      if (has("followup2") && !has("review3")) step = "review3";
+      else if (has("followup") && !has("review2")) step = "review2";
+      else if (!has("review")) step = "review";
+    }
     if (step === "dev" && info.status === "in-progress" && has("review")) {
       if (!has("followup")) step = "followup";
       else if (has("followup2")) return stopped(`review of ${titled(story, info)} still has open items after its extra follow-up round (status in-progress); there is no further round, the owner decides`, finished, deps);
@@ -603,7 +627,8 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
         }
         state.heads![story].beforeDev ??= (await deps.snapshot()).head;
         await save();
-        const b = await runChildStep(story, "dev", info, savedCurrent?.story === story && savedCurrent.step === "dev");
+        const devResumed = savedCurrent?.story === story && savedCurrent.step === "dev";
+        const b = await runChildStep(story, "dev", info, devResumed, devResumed ? undefined : devPrompt({ id: story, title: info.title, storyFile: info.storyFile }));
         await finishStep(story, "dev", info, b);
         step = "review";
       }

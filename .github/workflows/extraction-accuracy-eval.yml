@@ -25,6 +25,9 @@ on:
       # (extraction-variant.ts, extraction-variant-checks.ts). A prompt change in any later story must trigger this eval; the
       # extraction-prompt-single-place ratchet fails when the file holding the prompt or schema is not covered by this list.
       - 'apps/backend/src/lib/ai-processor/*extraction-variant*.ts'
+      # Story 11.4 (AD-61): the frozen post-extraction prompts and the fingerprints of the four calls.
+      - 'apps/backend/src/lib/ai-processor/post-extraction-prompts.ts'
+      - 'apps/backend/src/lib/ai-processor/extraction-fingerprints.ts'
       - 'apps/backend/src/validation/extracted-event.schema.ts'
       - 'apps/backend/src/lib/ai-gateway/gemini-client.ts'
       - 'apps/backend/src/lib/ai-gateway/render-event-category-glossary.ts'

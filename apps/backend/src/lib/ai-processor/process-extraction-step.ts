@@ -36,7 +36,7 @@ import { resolvePostPublisherOptIn } from '../posts/resolve-post-publisher-opt-i
 import { buildGeminiExtractionRequest } from './build-gemini-request.js';
 import { buildExtractedEventMessage } from './build-extracted-event-message.js';
 import { createGeocodeSession } from '../geolocation/geocode-session.js';
-import { generateLocationKeywords } from './generate-location-keywords.js';
+import { runPostExtractionCall } from './post-extraction-call.js';
 import { buildStepMessage, enqueueStepMessage } from './extraction-chain.js';
 import { writeExtractionAuditLog } from './write-extraction-audit-log.js';
 
@@ -258,14 +258,17 @@ export async function processExtractionStep(message: ProcessingJobMessage, deps:
     // Dedupe against the events earlier steps found, then reserve this step's ordinal range BEFORE anything is enqueued
     // (AD-48 Rule 2): a replay of this step starts after the reserved range and can never reuse a slot.
     const { fresh, keys } = newEventsByKey(cursor.foundKeys, run.events);
-    // Search keywords for this step's new events only (best-effort, never throws).
-    await generateLocationKeywords(fresh, { callGemini: deps.callGemini, subscriberUserIds, sourceText: caption, postId });
+    // The post-extraction call for this step's new events only (best-effort, never throws): arm S or X, NO tier request, and the options of
+    // an arm S answer are discarded, so the stepped path writes no tiers (owner 2026-12-14, gate item 10).
+    await runPostExtractionCall(fresh, { callGemini: deps.callGemini, subscriberUserIds, sourceText: caption, postId, stepped: true });
     const eventsCompleteness: ExtractionAuditEventCompleteness[] = [];
     const builtMessages = [];
+    // Story 11.4 (AC 19): model stages dropped because the stage switch is off, for one log line per step.
+    let discardedNonEventStages = 0;
     // No budget here (the AI Lambda has time); the session still de-duplicates a place used by several of this step's events.
     const geocodeSession = createGeocodeSession();
     for (let i = 0; i < fresh.length; i++) {
-      const { eventMessage } = await buildExtractedEventMessage(fresh[i], {
+      const { eventMessage, discardedStages } = await buildExtractedEventMessage(fresh[i], {
         postId,
         accountId: post.accountId,
         subscriberUserIds,
@@ -273,6 +276,7 @@ export async function processExtractionStep(message: ProcessingJobMessage, deps:
         geocodeSession,
       });
       builtMessages.push(eventMessage);
+      discardedNonEventStages += discardedStages;
       eventsCompleteness.push({
         eventIndex: i,
         minScheduleCount: fresh[i].minScheduleCount ?? null,
@@ -280,6 +284,9 @@ export async function processExtractionStep(message: ProcessingJobMessage, deps:
         confidenceScore: fresh[i].confidenceScore,
         actualScheduleCount: fresh[i].schedules.length,
       });
+    }
+    if (!env.stageWritesEnabled) {
+      console.info(`[processExtractionStep] stage_writes=off post=${postId} discarded_non_event_stages=${discardedNonEventStages}`);
     }
     const reserved = reserveOrdinalRange(cursor.nextOrdinal, builtMessages);
     if (reserved.events.length > 0) {

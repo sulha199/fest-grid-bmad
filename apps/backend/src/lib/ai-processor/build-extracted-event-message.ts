@@ -1,5 +1,6 @@
 import type { ExtractedEventMessage, GeminiEventPayload, RegistrationOptionDraft } from '@festgrid/domain';
-import { transformGeminiResponseToEventInfo } from '@festgrid/domain/events';
+import { countNonEventModelStages, transformGeminiResponseToEventInfo } from '@festgrid/domain/events';
+import { loadBackendEnv } from '../../env.js';
 import type { LocationDetails } from '@festgrid/shared-types';
 import { resolveAccountAndLocations } from './resolve-account-and-locations.js';
 import type { GeocodeSession } from '../geolocation/geocode-session.js';
@@ -24,6 +25,10 @@ export interface BuildExtractedEventMessageContext {
    * budget bounds the uncached lookups. Omitted = a private, unbudgeted one per event.
    */
   geocodeSession?: GeocodeSession;
+  /** Story 11.4 (AC 19): the stage switch. Omitted = `env.stageWritesEnabled` (unset or not "true" is off). Tests pass it explicitly. */
+  stageWritesEnabled?: boolean;
+  /** Story 11.4 (AC 9): set only by the re-extract Apply (no caption): the preview already applied the free-cue check to `isFree`. */
+  isFreeChecked?: boolean;
 }
 
 /**
@@ -35,7 +40,8 @@ export interface BuildExtractedEventMessageContext {
 export async function buildExtractedEventMessage(
   event: GeminiEventPayload,
   context: BuildExtractedEventMessageContext
-): Promise<{ eventMessage: ExtractedEventMessage; defaultLocation: LocationDetails | undefined }> {
+): Promise<{ eventMessage: ExtractedEventMessage; defaultLocation: LocationDetails | undefined; discardedStages: number }> {
+  const stageWritesEnabled = context.stageWritesEnabled ?? loadBackendEnv().stageWritesEnabled;
   const { sourceSocialMediaAccountId, defaultLocation, inheritedDefaultLocation, resolvedScheduleLocations, resolvedScheduleResolutions } = await resolveAccountAndLocations(
     context.accountId,
     event.schedules,
@@ -64,7 +70,12 @@ export async function buildExtractedEventMessage(
     sourcePostText: context.sourcePostText,
     childrensDataMatch: context.childrensDataMatch,
     registrationOptions: context.registrationOptions,
+    stageWritesEnabled,
+    isFreeChecked: context.isFreeChecked,
   });
 
-  return { eventMessage, defaultLocation };
+  // With the switch off the model's stages are dropped; the count is what a switch-on would have written (one log line per post).
+  const discardedStages = stageWritesEnabled ? 0 : countNonEventModelStages(event.schedules);
+
+  return { eventMessage, defaultLocation, discardedStages };
 }

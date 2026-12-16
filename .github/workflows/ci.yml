@@ -332,4 +332,6 @@ jobs:
           GEMINI_POSTS_PER_KEY_PER_CYCLE: ${{ vars.GEMINI_POSTS_PER_KEY_PER_CYCLE }}
           # Unset means on (the stack's default); "false" is the kill switch for stepped extraction (AD-51 Rule 2).
           CURSOR_EXTRACTION_ENABLED: ${{ vars.CURSOR_EXTRACTION_ENABLED }}
+          # Story 11.4 (AC 19): unset means off; "true" switches stage writes on (the stack's default is 'false').
+          STAGE_WRITES_ENABLED: ${{ vars.STAGE_WRITES_ENABLED }}
         run: pnpm --filter infrastructure exec cdk deploy FestgridBackendStack-prod --require-approval never

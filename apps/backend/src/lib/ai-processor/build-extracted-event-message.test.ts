@@ -159,3 +159,63 @@ test('buildExtractedEventMessage inherits the account default only for a confirm
     assert.strictEqual(eventMessage.location, 'Venue Road 1, Yogyakarta');
   });
 });
+
+// Story 11.4, AC 19: the stage switch is read in one place, `buildExtractedEventMessage`, shared by the AI processor, the stepped path and
+// the moderator Apply. Off (or unset): no stage on the message, the discarded non-`event` model stages are counted; on: the stage guard runs.
+test('buildExtractedEventMessage: stages are written only with the stage switch on, and the discarded ones are counted when it is off (Story 11.4)', async (t) => {
+  const original = resolveLocationSeam;
+  setResolveLocationSeam(async () => {
+    throw new Error('no geocoder in this test');
+  });
+  const originalEnv = process.env.STAGE_WRITES_ENABLED;
+  const [profile] = await db
+    .insert(socialMediaAccountProfiles)
+    .values({
+      accountId: 'platform-acc-stage-' + Math.random().toString(36).slice(2),
+      platform: 'instagram',
+      displayName: 'Stage Switch Account',
+      username: 'stage_switch_' + Math.random().toString(36).slice(2),
+    })
+    .returning();
+  t.after(async () => {
+    setResolveLocationSeam(original);
+    if (originalEnv === undefined) delete process.env.STAGE_WRITES_ENABLED;
+    else process.env.STAGE_WRITES_ENABLED = originalEnv;
+    await db.delete(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, profile.id));
+  });
+
+  const event = {
+    eventName: 'Stage Fun Run',
+    types: ['OTHER'],
+    categories: ['OTHER'],
+    schedules: [
+      { isMainSchedule: true, eventStartDate: '2026-11-15', stage: 'event', title: 'Race Day' },
+      { isMainSchedule: false, eventStartDate: '2026-10-01', stage: 'registration', title: 'Pendaftaran' },
+      { isMainSchedule: false, eventStartDate: '2026-11-20', title: 'Pengumuman' },
+    ],
+    confidenceScore: 0.9,
+  } as GeminiEventPayload;
+  const build = (extra: { stageWritesEnabled?: boolean } = {}) =>
+    buildExtractedEventMessage(event, { postId: randomUUID(), accountId: profile.id, subscriberUserIds: [], sourcePostText: 'invented caption', ...extra });
+
+  // Unset variable: off.
+  delete process.env.STAGE_WRITES_ENABLED;
+  const unset = await build();
+  assert.ok(unset.eventMessage.schedules.every((s) => !('stage' in s) && !('stageSource' in s)));
+  assert.strictEqual(unset.discardedStages, 1, 'one non-event model stage (registration) would have been written');
+
+  // Any value but "true": off.
+  process.env.STAGE_WRITES_ENABLED = 'TRUE';
+  assert.ok((await build()).eventMessage.schedules.every((s) => !('stage' in s)));
+
+  // "true": on, the guard fills the missing stage by the title rule.
+  process.env.STAGE_WRITES_ENABLED = 'true';
+  const on = await build();
+  assert.deepStrictEqual(on.eventMessage.schedules.map((s) => [s.stage, s.stageSource]), [['event', 'model'], ['registration', 'model'], ['announcement', 'rule_v2']]);
+  assert.strictEqual(on.discardedStages, 0);
+
+  // An explicit value wins over the environment (the way a caller or test pins it).
+  assert.ok((await build({ stageWritesEnabled: false })).eventMessage.schedules.every((s) => !('stage' in s)));
+  const { schedules: values } = buildEventInsertValues(on.eventMessage, null);
+  assert.deepStrictEqual(values.map((s) => [s.stage, s.stageSource]), [['event', 'model'], ['registration', 'model'], ['announcement', 'rule_v2']]);
+});

@@ -52,6 +52,35 @@ function makePreview(overrides: Partial<ReextractionPreview> = {}): Reextraction
 describe('ReextractPreviewResult (AD-40)', () => {
   afterEach(cleanup);
 
+  it('shows the highlight, the highlight items and isDisplay of each schedule (Story 11.13 AC 20)', () => {
+    const base = makePreview();
+    const preview = makePreview({
+      events: [
+        {
+          ...base.events[0],
+          highlight: 'Pilihan (2): 5K, 10K',
+          highlightItems: ['Pilihan (2): 5K, 10K', 'Diskon: 50%'],
+          schedules: [
+            { title: 'Race day', startDate: '2026-11-08', endDate: null, isMain: true, isDisplay: true },
+            { title: 'Announcement', startDate: '2026-10-01', endDate: null, isMain: false, isDisplay: false },
+          ],
+        },
+      ],
+    });
+    render(wrap(<ReextractPreviewResult preview={preview} />));
+    expect(screen.getByTestId('reextract-preview-highlight')).toHaveTextContent('Pilihan (2): 5K, 10K');
+    expect(screen.getByTestId('reextract-preview-highlight-items')).toHaveTextContent('Diskon: 50%');
+    expect(screen.getByText(/Race day: 2026-11-08.*isDisplay: true/)).toBeInTheDocument();
+    expect(screen.getByText(/Announcement: 2026-10-01.*isDisplay: false/)).toBeInTheDocument();
+  });
+
+  it('renders an older stored result without the new fields and shows no highlight block', () => {
+    render(wrap(<ReextractPreviewResult preview={makePreview()} />));
+    expect(screen.queryByTestId('reextract-preview-highlight')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('reextract-preview-highlight-items')).not.toBeInTheDocument();
+    expect(screen.queryByText(/isDisplay/)).not.toBeInTheDocument();
+  });
+
   describe('Apply (AD-40)', () => {
     const summary = {
       groupingReason: PostGroupingReason.Roundup,
