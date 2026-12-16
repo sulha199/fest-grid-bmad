@@ -23,6 +23,8 @@ export async function readHighlightItemsForEvents(eventIds: readonly string[]): 
       promos: events.promos,
       inclusions: events.inclusions,
       isFree: events.isFree,
+      registrationAudience: events.registrationAudience,
+      eventTiers: events.eventTiers,
     })
     .from(events)
     .where(inArray(events.id, ids));

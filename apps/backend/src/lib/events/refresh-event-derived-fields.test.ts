@@ -126,7 +126,7 @@ test('refreshEventDerivedFields: a stored OTHER prize composes as an OTHER fact'
   assert.strictEqual(stored.highlight, null);
 });
 
-test('stored-row readers: NULL and empty arrays are none; programme items are the named counting rows; audience and tiers are not read yet', () => {
+test('stored-row readers: NULL and empty arrays are none; programme items are the named counting rows; an absent audience and absent tiers read as unknown and none (Story 11.4 Task 7.2)', () => {
   assert.deepStrictEqual(readPrizeFacts(null), []);
   assert.deepStrictEqual(readPrizeFacts([]), []);
   assert.deepStrictEqual(readPrizeFacts(['A']), [{ kind: 'OTHER', value: 'A' }]);
@@ -147,7 +147,7 @@ test('stored-row readers: NULL and empty arrays are none; programme items are th
   });
   const input = buildDisplayFlagInput(event, [row('a')]);
   assert.deepStrictEqual(input.types, []);
-  assert.strictEqual(input.registrationAudience, undefined);
+  assert.strictEqual(input.registrationAudience, null);
 
   const facts = buildHighlightFacts(event, [
     row('a', { title: 'Opening', performers: ['  Rina  ', ''], ticketPrice: 'Rp 10.000' }),
