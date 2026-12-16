@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { events, eventPosts, eventSlugAliases, schedules, posts, corrections, calendarAdditions } from '@festgrid/database';
 import { db } from '../../db/client.js';
-import { isUnfilledValue, LOCATION_NOT_SPECIFIED, normalizeLocationText, readStoredEventTiers, unionEventTiers } from '@festgrid/domain/events';
+import { isUnfilledValue, LOCATION_NOT_SPECIFIED, RACE_PACK_NEVER_WRITTEN_FIELDS, normalizeLocationText, readStoredEventTiers, unionEventTiers } from '@festgrid/domain/events';
 import type { EventInsertValues, ScheduleInsertValues, ProposedEventCorrection } from '@festgrid/domain/events';
 import { isOrganizerAuthoredPost } from '../posts/is-organizer-authored-post.js';
 import { activeOnly } from '@festgrid/graphql-select';
@@ -261,6 +261,13 @@ export interface EnrichOptions {
    * never overwriting a better one), unless an applied correction named `links` (the same protection `links` has). Absent = none.
    */
   registrationOptions?: RegistrationOptionDraft[];
+  /**
+   * Story 11.10 (owner answer 2026-12-16): the new post is a race-pack pickup linked to its main event. The write is additive (fills empty
+   * fields only, never overwrites, never deletes a schedule), NEVER promotes the new post to primary (no re-slug, no alias; the post is only
+   * linked), adds the pickup's schedules as non-main rows, and never writes `RACE_PACK_NEVER_WRITTEN_FIELDS` or the location keywords, even
+   * when empty on the main event. It still unions registration options and tiers (Story 12.1 path) and skips fields a correction named.
+   */
+  racePackLink?: boolean;
 }
 
 function hasCompleteDateAndLocation(s: { eventStartDate?: string | null; location?: string | null }): boolean {
@@ -369,7 +376,8 @@ async function mergeSchedules(
   currentSchedules: ScheduleRow[],
   newSchedules: ScheduleInsertValues[],
   protectedFieldsByScheduleId: Map<string, Set<string>>,
-  additive = false
+  additive = false,
+  racePackLink = false
 ): Promise<void> {
   const matchedCurrentIds = new Set<string>();
 
@@ -383,7 +391,14 @@ async function mergeSchedules(
       // partial unique index (idx_schedules_one_main_per_event); blindly carrying over the new
       // extraction's own isMainSchedule flag here would violate it whenever the event already
       // has an (unmatched, orphaned-but-undeleted) main schedule.
-      await executor.insert(schedules).values({ ...newSchedule, eventId, isMainSchedule: false });
+      // Story 11.10 (owner answer 2026-12-16): a date a race-pack pickup adds is a preparation date, whatever stage the message carried
+      // (absent with the stage switch off, or `event`): an `event` row would let `computeDisplayFlags` make the pickup the main row and
+      // the display date, and the race day must stay both. The pickup's stage is a `default` source: only the rule decided it.
+      const pickupStage =
+        racePackLink && (newSchedule.stage === undefined || newSchedule.stage === 'event')
+          ? ({ stage: 'preparation', stageSource: 'default' } as const)
+          : {};
+      await executor.insert(schedules).values({ ...newSchedule, ...pickupStage, eventId, isMainSchedule: false });
       continue;
     }
 
@@ -525,20 +540,18 @@ export async function enrichAndPromoteEvent(
   newExtractionOrdinal: number | null,
   options: EnrichOptions = {}
 ): Promise<EnrichAndPromoteResult> {
-  const additive = options.additive === true;
+  const racePackLink = options.racePackLink === true;
+  const additive = options.additive === true || racePackLink;
   const previousOrganizerAuthored = candidateEvent.postId
     ? await isOrganizerAuthoredPost(candidateEvent.postId, executor)
     : false;
 
   const currentSchedules = await executor.select().from(schedules).where(eq(schedules.eventId, candidateEvent.id));
 
-  const shouldPromote = await shouldNewPostBecomePrimary(
-    executor,
-    candidateEvent.postId,
-    currentSchedules,
-    newPostId,
-    newSchedules
-  );
+  // A race-pack pickup never takes the primary post of the main event it joins (skip the ordering entirely).
+  const shouldPromote = racePackLink
+    ? false
+    : await shouldNewPostBecomePrimary(executor, candidateEvent.postId, currentSchedules, newPostId, newSchedules);
 
   // Field-level enrichment (AC4) -- every other field takes the new extraction's value when
   // non-null; a field named by an applied correction is skipped (candidate's value wins).
@@ -546,6 +559,7 @@ export async function enrichAndPromoteEvent(
   const eventPatch: Record<string, unknown> = {};
   for (const field of ENRICHABLE_EVENT_FIELDS) {
     if (protectedFields.event.has(field)) continue;
+    if (racePackLink && (RACE_PACK_NEVER_WRITTEN_FIELDS as readonly string[]).includes(field)) continue;
     const value = newEvent[field];
     if (value === null || value === undefined) continue;
     // Additive (stub repeat): fill only a field the candidate has not filled; an incoming placeholder
@@ -556,7 +570,8 @@ export async function enrichAndPromoteEvent(
     }
     eventPatch[field] = value;
   }
-  const eventKeywords = resolveKeywordsPatch({
+  // The location keywords belong to the location text, which a pickup never writes, so they are left alone too.
+  const eventKeywords = racePackLink ? undefined : resolveKeywordsPatch({
     currentText: candidateEvent.location,
     newText: newEvent.location,
     patchedText: 'location' in eventPatch ? (eventPatch.location as string) : undefined,
@@ -601,12 +616,13 @@ export async function enrichAndPromoteEvent(
   // Story 12.1: registration options union (never `events.links`'s overwrite). Skipped when a correction named `links` (the same protection
   // `links` has) and on an additive enrich (a stub repeat): that path leaves `events.links` alone by design, so it must not put a link from a
   // thin repost into the future call-to-action bar either (PR review of Story 12.1, the Q3b reasoning).
-  if (!additive && !protectedFields.event.has('links')) {
+  // A race-pack link is additive too but still unions them (owner answer 2026-12-16): the pickup's options only ever add.
+  if ((!additive || racePackLink) && !protectedFields.event.has('links')) {
     await unionRegistrationOptions(executor, candidateEvent.id, options.registrationOptions);
   }
 
   // Schedule merge (AC4), using the pre-enrichment snapshot fetched above.
-  await mergeSchedules(executor, candidateEvent.id, currentSchedules, newSchedules, protectedFields.byScheduleId, additive);
+  await mergeSchedules(executor, candidateEvent.id, currentSchedules, newSchedules, protectedFields.byScheduleId, additive, racePackLink);
 
   // Story 11.13 (AD-58 Rule 2): the schedules and facts changed, so the flags, the main row and the highlight are derived again.
   await refreshEventDerivedFields(executor, candidateEvent.id);

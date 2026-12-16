@@ -1,3 +1,4 @@
+import { DATE_WINDOW_DAYS, RACE_PACK_DATE_WINDOW_DAYS } from '@festgrid/domain/events';
 import type { MatchResult } from '../events/match-event-to-existing.js';
 
 /** The `event` value that marks a dedup decision line; the CloudWatch Logs Insights queries in
@@ -32,6 +33,10 @@ export interface DedupDecisionLog {
   /** The event row ingestion inserted; `null` for `linked` (no new row). */
   newEventId: string | null;
   postId: string;
+  /** Story 11.10: the new event is a race-pack pickup (activity type only, no name). */
+  racePack: boolean;
+  /** Story 11.10: the date window the decision used: `DATE_WINDOW_DAYS` (2) for an ordinary event, the race window for a pickup's search. */
+  windowDays: number;
 }
 
 /**
@@ -39,7 +44,12 @@ export interface DedupDecisionLog {
  * can be read from CloudWatch (the high path writes nothing else). Ids and numbers only: no event
  * name, caption, handle or account id.
  */
-export function buildDedupDecisionLog(match: MatchResult | null, newEventId: string | null, postId: string): DedupDecisionLog {
+export function buildDedupDecisionLog(
+  match: MatchResult | null,
+  newEventId: string | null,
+  postId: string,
+  racePack = false
+): DedupDecisionLog {
   if (!match) {
     return {
       event: DEDUP_DECISION_LOG_EVENT,
@@ -58,6 +68,8 @@ export function buildDedupDecisionLog(match: MatchResult | null, newEventId: str
       candidateEventId: null,
       newEventId,
       postId,
+      racePack,
+      windowDays: racePack ? RACE_PACK_DATE_WINDOW_DAYS : DATE_WINDOW_DAYS,
     };
   }
 
@@ -79,5 +91,7 @@ export function buildDedupDecisionLog(match: MatchResult | null, newEventId: str
     candidateEventId: candidate.id,
     newEventId,
     postId,
+    racePack,
+    windowDays: signals.windowDays,
   };
 }

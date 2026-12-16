@@ -20,6 +20,8 @@ function matchResult(overrides: Partial<Omit<MatchResult, 'candidate'>> = {}, si
       sharedLink: false,
       venueMatch: false,
       venueConflict: false,
+      racePackLink: false,
+      windowDays: 2,
       ...signals,
     },
   };
@@ -45,6 +47,8 @@ test('buildDedupDecisionLog', async (t) => {
       candidateEventId: 'candidate-id',
       newEventId: null,
       postId: 'post-1',
+      racePack: false,
+      windowDays: 2,
     });
   });
 
@@ -86,6 +90,19 @@ test('buildDedupDecisionLog', async (t) => {
   await t.test('an unusable date pair (Infinity) is logged as null, not as a non-JSON number', () => {
     const log = buildDedupDecisionLog(matchResult({}, { minDayDiff: Infinity }), null, 'p');
     assert.strictEqual(log.minDayDiff, null);
+  });
+
+  await t.test('race-pack decisions carry racePack and the window the search used (ids and numbers only)', () => {
+    const matched = buildDedupDecisionLog(matchResult({ tier: 'mid' }, { racePackLink: true, windowDays: 7 }), 'new-id', 'p', true);
+    assert.strictEqual(matched.racePack, true);
+    assert.strictEqual(matched.windowDays, 7);
+    const none = buildDedupDecisionLog(null, 'new-id', 'p', true);
+    assert.strictEqual(none.racePack, true);
+    assert.strictEqual(none.windowDays, 7);
+    const ordinary = buildDedupDecisionLog(null, 'new-id', 'p');
+    assert.strictEqual(ordinary.racePack, false);
+    assert.strictEqual(ordinary.windowDays, 2);
+    assert.ok(!JSON.stringify(matched).includes('A Private Event Name'));
   });
 
   await t.test('is a single JSON line that carries no event name or account id', () => {

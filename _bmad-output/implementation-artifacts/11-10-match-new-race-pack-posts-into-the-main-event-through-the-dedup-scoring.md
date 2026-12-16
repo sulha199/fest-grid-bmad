@@ -8,7 +8,7 @@ baseline_commit: f1100eafa76858fe9aa8fa51061de88b06fe717d
 
 - **Epic:** 11 (Extraction and honest dates)
 - **Story ID:** 11.10 (sprint-status key `11-10-match-new-race-pack-posts-into-the-main-event-through-the-dedup-scoring`)
-- **Status:** ready-for-dev
+- **Status:** review
 - **Process tier:** Full. **Where:** cloud (slice C4, branch `claude/s-C4`; this story only). **Depends on:** Story 11.4 (done: it writes `core_event_name` and `activity_type`; 11.3 added the columns and the trigram index; 11.5 is done).
 - **Created:** 2026-12-16 (bmad-create-story, `claude-sonnet-5-5`). Decisions file (tracked source): `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C4.md` (sections "For every story in this batch" and "Story 11.10"). **One owner answer taken while creating this story** (popup, 2026-12-16): a `high` race-pack match is an **additive merge that keeps the main event's primary post** (see Dev Notes, "Owner answer recorded at story creation").
 - **Source documents:** `epics.md` "Story 11.10"; `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md` "Story 11.10, Story 11.2" (11.10 depends on 11.4 only; a race-pack event merged into its main event joins no Event Group); `sprint-change-proposal-2026-11-24-registration-extraction.md` (11.10 block, revision 2); `epic-readiness/epic-11-readiness.md` ("AC-4, 11.3 (new columns) and 11.10 (race-pack matching)"); spine AD-30 Rule 7 (planned amendment, line 2118), AD-60 rule 5, AD-58, AD-61; PRD `coreEventName` and `activityType` (Section 4, "PLANNED (Stories 11.4, 11.10)") and Event Groups Section 3.20; Story 11.4 file (acceptance criteria 10 and 14); `backend-database.md` "Event dedup entry points".
@@ -48,27 +48,27 @@ baseline_commit: f1100eafa76858fe9aa8fa51061de88b06fe717d
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Preflight (AC 12, 13)**
-  - [ ] 1.1 Branch `claude/s-C4` (exists); main checkout, never a worktree; merge `origin/master` before every push. Cloud setup: `scripts/cloud-db-setup.sh` and `npm install` in `mailbox-runner/` before the first check; config preset `all-claude-medium`.
-  - [ ] 1.2 Read the area rules (`backend-database.md`, `security.md`, `testing.md`), the Story 11.4 file "Dev Agent Record" and the files in "Current state of the files this story changes".
-  - [ ] 1.3 Take a **baseline on a clean `origin/master`** (rebuild `packages/domain` and `packages/database` dist first; backend tests through `run-check.ts`, not raw pnpm). Two backend tests (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) fail on a clean Linux master: compare against `mailbox-runner/test-baseline.json` or this baseline; never claim green without it.
-  - [ ] 1.4 Do not start Task 2 until the Pre-Coding Approval Gate is approved (window value, exclusion list, eligibility list).
-- [ ] **Task 2: Domain, the race-pack helpers (AC 1, 2, 4, 5)**
-  - [ ] 2.1 New `packages/domain/src/events/race-pack-match.ts` (events-specific, pure, dependency-free; imports only other domain modules): `RACE_PACK_ACTIVITY_TYPE`, `RACE_PACK_DATE_WINDOW_DAYS`, `isRacePackEvent(activityType)`, `isRacePackMainCandidate(activityType)`, `selectRacePackNameInput({ coreEventName, eventName })`, `RACE_PACK_NEVER_WRITTEN_FIELDS` (AC 7d). Reuse `ACTIVITY_TYPES` from `extraction-facts.ts` (the closed list of 8); do not copy the literal a third time (`compute-display-flags.ts` has a private one: export and reuse it from here, or leave that file alone and add a test that the two strings are equal).
-  - [ ] 2.2 Export from `packages/domain/src/events/index.ts` (barrel: on a conflict keep BOTH sides' exports); `public-api.test.ts` loads it. 100% unit tests (Testing Requirements 1). Regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` only if coverage moves, after merging master.
-- [ ] **Task 3: Backend, the candidate search (AC 1 to 4, 6)**
-  - [ ] 3.1 In `match-event-to-existing.ts` add the race-pack search as a separate exported function (for example `findRacePackMatch`) beside `findMatchingEvent`, which calls it first for a race-pack event and falls through to the existing body unchanged. Extract the per-candidate scoring loop into one local function both searches use; never copy it. `CANDIDATE_LIMIT`, `NAME_SIMILARITY_FLOOR`, the same-post sibling guard (`NOT EXISTS ... event_posts`), the oldest-first tie-break and the shared-link admission are reused as they are.
-  - [ ] 3.2 The name condition is one exported builder (`buildRacePackNameCondition(input)`) so the test of AC 3 reads the same SQL the query runs. Candidate eligibility: `(events.activity_type IS NULL OR events.activity_type = 'NONE')`. The date condition uses `RACE_PACK_DATE_WINDOW_DAYS` (a `sql.raw(String(...))` of a trusted constant, as the existing code does for `DATE_WINDOW_DAYS`).
-  - [ ] 3.3 `MatchSignals` gains `racePackLink: boolean` and `windowDays: number`; `decideMatchTier` receives the race window as `windowDays` for race-pack search pairs only. **Never edit `DATE_WINDOW_DAYS`, the weights or the thresholds.** `drain-match-backlog.ts` and `dedup-review-apply.ts` are not edited.
-  - [ ] 3.4 `evaluateIngestionMatch` needs no change (it passes `event` with `activityType` and `coreEventName` from `buildEventInsertValues`); confirm it, and that a message without them (a pre-11.4 queued message) takes today's path.
-- [ ] **Task 4: Backend, the additive write (AC 7, 8)**
-  - [ ] 4.1 `set-event-primary-post.ts`: `EnrichOptions.racePackLink?: boolean`. In `enrichAndPromoteEvent`: `additive = options.additive || options.racePackLink`; `shouldPromote = false` when `racePackLink` (skip `shouldNewPostBecomePrimary`); skip `RACE_PACK_NEVER_WRITTEN_FIELDS` in the field loop and the `location` keywords patch; keep the `event_posts` insert of the else-branch. Everything else (protected fields, `mergeSchedules` additive branch, `refreshEventDerivedFields`) is reused. `becameOrganizerAuthored` is then false: no notification (a pickup is not a new event).
-  - [ ] 4.2 `write-ingestion-decision.ts`: pass `racePackLink: match.signals.racePackLink` next to `additive: match.signals.stubRepeat`. The `mid` and `low` branches are untouched.
-  - [ ] 4.3 `build-dedup-decision-log.ts` and its test: the two new fields (AC 10); the `new` (no match) log carries `racePack` of the new event and the window it searched with.
-- [ ] **Task 5: Tests (AC 1 to 11, 14)** see Testing Requirements; every DB row a test creates is deleted by the test (row-count ratchet).
-- [ ] **Task 6: Docs and diagram (AC 15)**
-  - [ ] 6.1 `docs/infrastructure/7-event-dedup.md`: the candidate section (race-pack search, core name, the window, eligibility), the merge section (additive, primary kept), the log fields and a Logs Insights query with placeholders.
-  - [ ] 6.2 `event-dedup-flow.html`: the race-pack branch and the status section at its foot. `backend-database.md`: one sentence in "Event dedup entry points" naming `racePackLink`, `RACE_PACK_DATE_WINDOW_DAYS` and the rule that the shared windows are untouched. Spine AD-30 Rule 7 planned-amendment line 2118: mark the race-pack matcher BUILT (one sentence; the spine is a shared file, keep the edit minimal). PRD markers and `epics.md` are left to the owner (hand-off list in the Dev Agent Record).
+- [x] **Task 1: Preflight (AC 12, 13)**
+  - [x] 1.1 Branch `claude/s-C4` (exists); main checkout, never a worktree; merge `origin/master` before every push. Cloud setup: `scripts/cloud-db-setup.sh` and `npm install` in `mailbox-runner/` before the first check; config preset `all-claude-medium`.
+  - [x] 1.2 Read the area rules (`backend-database.md`, `security.md`, `testing.md`), the Story 11.4 file "Dev Agent Record" and the files in "Current state of the files this story changes".
+  - [x] 1.3 Take a **baseline on a clean `origin/master`** (rebuild `packages/domain` and `packages/database` dist first; backend tests through `run-check.ts`, not raw pnpm). Two backend tests (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) fail on a clean Linux master: compare against `mailbox-runner/test-baseline.json` or this baseline; never claim green without it.
+  - [x] 1.4 Do not start Task 2 until the Pre-Coding Approval Gate is approved (window value, exclusion list, eligibility list). (Approved by the owner 2026-12-16, recorded in the decisions file.)
+- [x] **Task 2: Domain, the race-pack helpers (AC 1, 2, 4, 5)**
+  - [x] 2.1 New `packages/domain/src/events/race-pack-match.ts` (events-specific, pure, dependency-free; imports only other domain modules): `RACE_PACK_ACTIVITY_TYPE`, `RACE_PACK_DATE_WINDOW_DAYS`, `isRacePackEvent(activityType)`, `isRacePackMainCandidate(activityType)`, `selectRacePackNameInput({ coreEventName, eventName })`, `RACE_PACK_NEVER_WRITTEN_FIELDS` (AC 7d). Reuse `ACTIVITY_TYPES` from `extraction-facts.ts` (the closed list of 8); do not copy the literal a third time (`compute-display-flags.ts` has a private one: export and reuse it from here, or leave that file alone and add a test that the two strings are equal).
+  - [x] 2.2 Export from `packages/domain/src/events/index.ts` (barrel: on a conflict keep BOTH sides' exports); `public-api.test.ts` loads it. 100% unit tests (Testing Requirements 1). Regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` only if coverage moves, after merging master.
+- [x] **Task 3: Backend, the candidate search (AC 1 to 4, 6)**
+  - [x] 3.1 In `match-event-to-existing.ts` add the race-pack search as a separate exported function (for example `findRacePackMatch`) beside `findMatchingEvent`, which calls it first for a race-pack event and falls through to the existing body unchanged. Extract the per-candidate scoring loop into one local function both searches use; never copy it. `CANDIDATE_LIMIT`, `NAME_SIMILARITY_FLOOR`, the same-post sibling guard (`NOT EXISTS ... event_posts`), the oldest-first tie-break and the shared-link admission are reused as they are.
+  - [x] 3.2 The name condition is one exported builder (`buildRacePackNameCondition(input)`) so the test of AC 3 reads the same SQL the query runs. Candidate eligibility: `(events.activity_type IS NULL OR events.activity_type = 'NONE')`. The date condition uses `RACE_PACK_DATE_WINDOW_DAYS` (a `sql.raw(String(...))` of a trusted constant, as the existing code does for `DATE_WINDOW_DAYS`).
+  - [x] 3.3 `MatchSignals` gains `racePackLink: boolean` and `windowDays: number`; `decideMatchTier` receives the race window as `windowDays` for race-pack search pairs only. **Never edit `DATE_WINDOW_DAYS`, the weights or the thresholds.** `drain-match-backlog.ts` and `dedup-review-apply.ts` are not edited.
+  - [x] 3.4 `evaluateIngestionMatch` needs no change (it passes `event` with `activityType` and `coreEventName` from `buildEventInsertValues`); confirm it, and that a message without them (a pre-11.4 queued message) takes today's path.
+- [x] **Task 4: Backend, the additive write (AC 7, 8)**
+  - [x] 4.1 `set-event-primary-post.ts`: `EnrichOptions.racePackLink?: boolean`. In `enrichAndPromoteEvent`: `additive = options.additive || options.racePackLink`; `shouldPromote = false` when `racePackLink` (skip `shouldNewPostBecomePrimary`); skip `RACE_PACK_NEVER_WRITTEN_FIELDS` in the field loop and the `location` keywords patch; keep the `event_posts` insert of the else-branch. Everything else (protected fields, `mergeSchedules` additive branch, `refreshEventDerivedFields`) is reused. `becameOrganizerAuthored` is then false: no notification (a pickup is not a new event).
+  - [x] 4.2 `write-ingestion-decision.ts`: pass `racePackLink: match.signals.racePackLink` next to `additive: match.signals.stubRepeat`. The `mid` and `low` branches are untouched.
+  - [x] 4.3 `build-dedup-decision-log.ts` and its test: the two new fields (AC 10); the `new` (no match) log carries `racePack` of the new event and the window it searched with.
+- [x] **Task 5: Tests (AC 1 to 11, 14)** see Testing Requirements; every DB row a test creates is deleted by the test (row-count ratchet).
+- [x] **Task 6: Docs and diagram (AC 15)**
+  - [x] 6.1 `docs/infrastructure/7-event-dedup.md`: the candidate section (race-pack search, core name, the window, eligibility), the merge section (additive, primary kept), the log fields and a Logs Insights query with placeholders.
+  - [x] 6.2 `event-dedup-flow.html`: the race-pack branch and the status section at its foot. `backend-database.md`: one sentence in "Event dedup entry points" naming `racePackLink`, `RACE_PACK_DATE_WINDOW_DAYS` and the rule that the shared windows are untouched. Spine AD-30 Rule 7 planned-amendment line 2118: mark the race-pack matcher BUILT (one sentence; the spine is a shared file, keep the edit minimal). PRD markers and `epics.md` are left to the owner (hand-off list in the Dev Agent Record).
 - [ ] **Task 7: Verify and deliver (AC 12, 13)** Verification Plan; PR body: production deploys because the dedup path changed; Story 11.14 untouched; nothing turned on; the owner merges.
 
 ## Dev Notes
@@ -97,7 +97,9 @@ Weights: organizer 0.40, shared link 0.20, date+name 0.25 (the average of name s
 | organizer + venue | 0.800 high | 0.738 mid | 0.675 mid |
 | organizer + link + venue | 1.000 high | 0.938 high | 0.875 high |
 | link + venue (other account) | 0.600 mid | 0.538 mid | 0.475 mid |
-| link only, or venue only, or nothing | low | low | low (0.325, 0.275, 0.125) |
+| link only, or venue only, or nothing | low (one cell, see correction below) | low | low (0.325, 0.275, 0.125) |
+
+**Correction found by the dev's test (2026-12-16):** "link only" at gap 0 scores 0.20 + 0.25 × 1.0 = 0.45, which is `mid`, not `low` (the cell above was wrong; weights untouched). It never applies to a pickup, which is not same-day. "venue only" at gap 0 is 0.40 (low) and "nothing" 0.25 (low), as written.
 
 Consequences: a pickup posted by the organizer's own account, 2 or more days before the race, is a `mid` suggestion unless it shares a link **and** the venue (a pickup place is usually not the race place). A pickup from a different account with no shared link or venue is `low` and is not even queued. `areNamesAutoLinkable` and the mid-to-high promotion need `minDayDiff <= 0` (`MID_PROMOTION_MAX_DAY_DIFF`), so a pickup never takes that route. The dev's test reproduces this table exactly; if it differs, the test or the table is wrong, not the weights.
 
@@ -121,7 +123,8 @@ Real pickup-to-race gaps exist only in production and in gitignored `private/` f
 
 - A pending race-pack suggestion re-evaluated by the backlog drain uses the 2-day window and raw names, so the drain never auto-merges it (it stays `mid`); and the AI reviewer's floor refuses a pair more than 0 days apart without a shared link, so it escalates it to a moderator. This is the safe direction (a moderator decides) and is left as it is; teaching them the race window is a later decision, not part of this story.
 - **A main-event post that arrives after its pickup** (the pickup was stored first as its own event) is not matched by this story: the AC covers "new race-pack posts". The stored race-pack events are handled by Story 11.11's race-pack step (active ones) through this matcher. Raised at the gate (item 5) in case the owner wants a follow-up row.
-- Registration options of the pickup post are not unioned on an additive link (the same rule as a stub repeat); `events.links` is left alone.
+- **Reconciled with the owner's relayed answer of 2026-12-16 (decisions file):** the race-pack link **does** union the pickup's registration options and tiers through the existing Story 12.1 path (`unionRegistrationOptions`, skipped when an applied correction named `links`); this replaces the earlier wording of this bullet, which copied the stub-repeat rule. `events.links` itself is left alone (additive fill only).
+- **Stage of the pickup's added date (found in the code, same intent as the owner's answer):** with the stage switch off (its default, `STAGE_WRITES_ENABLED`) a message carries no stage and a new schedule row would default to `event`, so `computeDisplayFlags` would make the earlier pickup date the main row and the display date. In `mergeSchedules`, a row added by a race-pack link whose stage is absent or `event` is therefore inserted as `preparation` with source `default`, so the race day stays the main schedule (AC 7). A stage the model gave (`preparation`, `registration`, ...) is kept.
 
 ### Trap: an EXPLAIN on the small local table proves nothing about the indexes
 
@@ -219,20 +222,20 @@ No library is added or upgraded. PostgreSQL `pg_trgm`: the `%` operator uses `pg
 
 ## Pre-Coding Approval Gate
 
-State: **pending approval** (owner). Nothing below is decided except the one recorded owner answer; the dev must not start Task 2 before the owner approves.
+State: **approved** by the owner on 2026-12-16 (decisions file `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C4.md`, "Gate answers 2026-12-16"). Items 1 to 5 are recorded there: window 7; exclusion list kept as written (no test of filling a core name: Story 11.4 and the backfills are the writers); items 3 to 5 as written.
 
-- [ ] Scope confirmation: the 15 acceptance criteria; Out of Scope (Story 11.14, Stories 11.11 and 11.15, any production write, any weight or threshold change, the drain and the AI floor).
-- [ ] Architecture and boundary confirmation: pure helpers in `packages/domain/src/events/`; query and write in `apps/backend`; no migration, GraphQL, auth or infrastructure change; no prerequisite story needed (Gates 1 to 3: no gap; the destructive-write finding is handled inside the story).
-- [ ] Gate 1/2/3 prerequisites: **no gap found**, so no prerequisite story exists; nothing to complete or to accept.
-- [ ] Testing plan confirmation: Testing Requirements (including the measured table and the weekly-series fixture).
+- [x] Scope confirmation: the 15 acceptance criteria; Out of Scope (Story 11.14, Stories 11.11 and 11.15, any production write, any weight or threshold change, the drain and the AI floor).
+- [x] Architecture and boundary confirmation: pure helpers in `packages/domain/src/events/`; query and write in `apps/backend`; no migration, GraphQL, auth or infrastructure change; no prerequisite story needed (Gates 1 to 3: no gap; the destructive-write finding is handled inside the story).
+- [x] Gate 1/2/3 prerequisites: **no gap found**, so no prerequisite story exists; nothing to complete or to accept.
+- [x] Testing plan confirmation: Testing Requirements (including the measured table and the weekly-series fixture).
 - [x] Owner answer already recorded (2026-12-16, popup at story creation): `high` race-pack match is additive and keeps the main event's primary post.
-- [ ] **Gate item 1 (decisions file, open question 1): the wider window.** Proposed `RACE_PACK_DATE_WINDOW_DAYS = 7`, symmetric (±7 days), for race-pack candidates only. Reasoning and its limits: "Measured scoring" and "Real gaps" (assumption, not measured on real data; the real gap count is a local step). Approve 7, give another value, or ask for the local count first. The measurement table of AC 5 is produced after approval and recorded in the Dev Agent Record.
-- [ ] **Gate item 2: the exclusion list of the additive merge** (narrows the owner's answer): `activityType`, `coreEventName`, `location` and its keywords are never written onto the main event, even when empty there. Confirm, or name fields to add or remove.
-- [ ] **Gate item 3: which stored events are main-event candidates:** `activity_type` null or `'NONE'` only (so a `SIDE_ACTIVITY`, `OTHER` or another pickup is not a target). Confirm, or widen.
-- [ ] **Gate item 4: search order:** race-pack search first, ordinary search as the fallback, and `racePackLink` set on both when the candidate is a main event. Confirm.
-- [ ] **Gate item 5: stated consequences and gaps:** (a) most pickups 2 or more days before the race are `mid` suggestions (weights are fixed); (b) a main post that arrives after its pickup is not matched by this story; (c) the drain and the AI reviewer's floor do not know the race window. Accept, or ask for a follow-up row.
-- [ ] **Any change to an acceptance criterion, scope or architecture, any database write, GraphQL schema change or auth change** is the owner's: none is proposed here.
-- [ ] Explicit human approval state: **PENDING** (owner).
+- [x] **Gate item 1 (decisions file, open question 1): the wider window.** Proposed `RACE_PACK_DATE_WINDOW_DAYS = 7`, symmetric (±7 days), for race-pack candidates only. Reasoning and its limits: "Measured scoring" and "Real gaps" (assumption, not measured on real data; the real gap count is a local step). Approve 7, give another value, or ask for the local count first. The measurement table of AC 5 is produced after approval and recorded in the Dev Agent Record.
+- [x] **Gate item 2: the exclusion list of the additive merge** (narrows the owner's answer): `activityType`, `coreEventName`, `location` and its keywords are never written onto the main event, even when empty there. Confirm, or name fields to add or remove.
+- [x] **Gate item 3: which stored events are main-event candidates:** `activity_type` null or `'NONE'` only (so a `SIDE_ACTIVITY`, `OTHER` or another pickup is not a target). Confirm, or widen.
+- [x] **Gate item 4: search order:** race-pack search first, ordinary search as the fallback, and `racePackLink` set on both when the candidate is a main event. Confirm.
+- [x] **Gate item 5: stated consequences and gaps:** (a) most pickups 2 or more days before the race are `mid` suggestions (weights are fixed); (b) a main post that arrives after its pickup is not matched by this story; (c) the drain and the AI reviewer's floor do not know the race window. Accept, or ask for a follow-up row.
+- [x] **Any change to an acceptance criterion, scope or architecture, any database write, GraphQL schema change or auth change** is the owner's: none is proposed here.
+- [x] Explicit human approval state: **APPROVED** (owner, 2026-12-16).
 
 ## Testing Requirements
 
@@ -249,13 +252,13 @@ State: **pending approval** (owner). Nothing below is decided except the one rec
 
 ## Deliverables Checklist
 
-- [ ] `race-pack-match.ts` and its 100% test, exported through the `events` barrel
-- [ ] The race-pack search in `match-event-to-existing.ts` with the shared scoring loop
-- [ ] `racePackLink` in `enrichAndPromoteEvent` and in `writeIngestionDecision`
-- [ ] The two decision-log fields and their test
-- [ ] The measured table and the weekly-series count in the Dev Agent Record, the proposed window value for the owner
-- [ ] The integration, index-shape and isolation tests above
-- [ ] `7-event-dedup.md`, `event-dedup-flow.html` (flow and status), one sentence each in `backend-database.md` and the spine AD-30 Rule 7 line
+- [x] `race-pack-match.ts` and its 100% test, exported through the `events` barrel
+- [x] The race-pack search in `match-event-to-existing.ts` with the shared scoring loop
+- [x] `racePackLink` in `enrichAndPromoteEvent` and in `writeIngestionDecision`
+- [x] The two decision-log fields and their test
+- [x] The measured table and the weekly-series count in the Dev Agent Record, the proposed window value for the owner
+- [x] The integration, index-shape and isolation tests above
+- [x] `7-event-dedup.md`, `event-dedup-flow.html` (flow and status), one sentence each in `backend-database.md` and the spine AD-30 Rule 7 line
 - [ ] Pull request opened on `claude/s-C4` (production deploys; Story 11.14 untouched), not merged
 
 ## Out of Scope
@@ -269,22 +272,57 @@ State: **pending approval** (owner). Nothing below is decided except the one rec
 
 ## Definition of Done
 
-- [ ] AC satisfaction (all 15), with the owner's approved window value and gate answers recorded
-- [ ] Required tests passing: domain 100% gate, backend tests against the baseline (no new failure; the two known failures named), row-count ratchet clean, the named ratchets green and unedited
-- [ ] Lint and type checks passing for the touched packages (`packages/domain`, `apps/backend`)
-- [ ] Docs, diagram and the two one-line rule edits done in the same change
+- [x] AC satisfaction (all 15), with the owner's approved window value and gate answers recorded
+- [x] Required tests passing: domain 100% gate, backend tests against the baseline (no new failure; the two known failures named), row-count ratchet clean, the named ratchets green and unedited
+- [x] Lint and type checks passing for the touched packages (`packages/domain`, `apps/backend`)
+- [x] Docs, diagram and the two one-line rule edits done in the same change
 - [ ] PR opened with the production-deploy note; not merged; no file of Story 11.14, C6a or L6 touched; no real post URL, caption, name, id, key or database URL in any committed file or in the PR text
 
 ## Completion Status
 
-- [ ] Not started. Created 2026-12-16: status `ready-for-dev`; the Pre-Coding Approval Gate is **pending** the owner (window value 7 proposed; exclusion list; eligibility list; stated consequences).
+- [x] Implemented and verified 2026-12-16 (`claude-sonnet-5-5`, bmad-dev-story): status `review`. Pre-Coding Approval Gate approved by the owner (window 7; exclusion list as written; items 3 to 5 as written). Open: the pull request (Task 7 and the last Deliverables/DoD lines stay unticked until it is opened; the owner merges it, production deploys because the dedup path changed).
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
+claude-sonnet-5-5 (bmad-dev-story, cloud, branch `claude/s-C4`).
+
+### Implementation Plan
+
+- Domain: `race-pack-match.ts` (constants, `isRacePackEvent`, `isRacePackMainCandidate`, `selectRacePackNameInput`, `RACE_PACK_NEVER_WRITTEN_FIELDS`), exported through the `events` barrel; the literal comes from `ACTIVITY_TYPES[1]` (one source; a test reads `compute-display-flags.ts` to prove its private copy is the same string).
+- Backend matcher: `findMatchingEvent` keeps its ordinary SQL; the date/link admission, the same-post guard, the organizer-handle lookup and the per-candidate scoring loop became shared local functions used by both searches (no copy). `findRacePackMatch` (exported) and `buildRacePackNameCondition` (exported, the SQL the index-shape test reads) are new. A race-pack result ends the search only when it is `mid` or `high`; `low` or none falls through to the ordinary search. `racePackLink` is set on both searches when the candidate is a main event.
+- Write: `EnrichOptions.racePackLink` in `enrichAndPromoteEvent` (additive, `shouldPromote = false` without the ordering, `RACE_PACK_NEVER_WRITTEN_FIELDS` and the location keywords skipped, registration options still unioned); `mergeSchedules` inserts a pickup date with stage `preparation` (source `default`) when none or `event` came with it. `writeIngestionDecision` passes `racePackLink`; `buildDedupDecisionLog` gains `racePack` and `windowDays`.
+- No change to `match-scoring.ts`, `drain-match-backlog.ts`, `dedup-review-apply.ts`, any prompt, schema, GraphQL, migration or infrastructure file.
+
 ### Debug Log References
+
+- Backend `tsc` caught a `MatchSignals` fixture missing the two new fields (fixed in `build-dedup-decision-log.test.ts`). `pnpm build` caught `import.meta` in the new ratchet test (backend builds as CommonJS): it now resolves paths from `process.cwd()` like `suggested-match-resolve-ratchet.test.ts`.
+- Test (c) first admitted a match through the ordinary fallback at a 2-day gap: the fixture gap was moved to 7 days, which only the race window admits.
 
 ### Completion Notes List
 
+- **Measured table (AC 5a), pure test over `decideMatchTier`, name similarity 1.0, scored tier by day gap:** organizer only: mid, mid, mid (0, 1, 2 to 7 days). Organizer + link: high, high, mid. Organizer + venue: high, mid, mid. Organizer + link + venue: high, high, high. Link + venue (other account): mid, mid, mid. Link only: mid at gap 0 (0.45), low from gap 1. Venue only and nothing: low. A `high` at 5 days stays `high` with the race window and is `mid` with 2. No pickup reaches the mid-to-high promotion. **One cell of the story's pre-computed table was wrong** (link only, gap 0); recorded in Dev Notes, weights untouched.
+- **False-candidate cost (AC 5b), fictional weekly series (one event every 7 days, pickup 1 day before one of them): neighbours admitted by window 2, 3, 5, 7, 10, 14 days = 1, 1, 1, 2, 3, 4.** Window 7 adds one wrong-week neighbour (a score-0 date term, so it can only be `low` or `mid` through the organizer plus a very similar name, and the series' own next/previous event shares the core name). **Proposed value 7 (approved by the owner at the gate).** Real pickup-to-race gaps are NOT measured here (no production data read); the local read-only count belongs to Story 11.11's dry run (slice L4).
+- **Pickups that score mid (decisions-file request):** by the table, a pickup 2 or more days before the race, no shared link and no shared venue, scores 0.525 with the organizer's account (mid) and is low from another account with no link or venue; so most such pickups are `mid` suggestions for a moderator. The count on real data is not measured (no production access).
+- **Default-mode behaviour verified in the code before fixing the design (relayed answer asked for it):** `enrichAndPromoteEvent` non-additive overwrites fields, runs `shouldNewPostBecomePrimary` (may promote and re-slug) and `mergeSchedules` deletes every schedule the new post does not repeat; the new option avoids all three.
+- **Owner-decision conflict resolved toward the decisions file:** the story's Known-interplay bullet said registration options are not unioned on an additive link; the relayed owner answer says they are. Implemented as the answer; the bullet is corrected in Dev Notes.
+- **Stage of the pickup date (needs the owner's eye):** with the stage switch off a pickup's added date would have become the main schedule; the code stores it as `preparation` (source `default`). This follows the owner's stated intent (race day stays main) but is a small rule the story did not spell out; AC 7 and the AC text are unchanged.
+- Tests added: domain `race-pack-match.test.ts` (10 tests, 100% gate green, badge unchanged); backend `match-event-to-existing.race-pack.test.ts` (13 subtests: a to h, index shape and `pg_indexes`, the high merge through `evaluateIngestionMatch` and `writeIngestionDecision`, the mid queue, the preview and the message without `activityType`), two `racePackLink` cases in `set-event-primary-post.test.ts`, the race-pack case in `build-dedup-decision-log.test.ts`, `race-pack-window-isolation.ratchet.test.ts` (3). `event-matching-inputs-not-exposed.ratchet.test.ts` is unedited and green.
+- **Verification run (2026-12-16):** `run-check --kind lint`: all 8 tasks pass. `run-check --kind build` (unfiltered): all 8 pass. Domain tests with the 100% gate pass; `node scripts/coverage-badge.mjs --check`: current (100%). Backend, full run through `run-tests-with-row-count-ratchet.ts` (run-check's own 20-minute cap killed the backend task, so the direct command ran): 3542 tests, 3504 pass, 4 skipped, 34 fail, **all 34 in the scraper area** (`scraper lambda daily-batch branch` x4, `trigger-brightdata-for-target`, `get-scrape-targets batch targeting tests`, `scrape backoff (IDEA-105)`, `returns CAPACITY_EXHAUSTED...`); the baseline names four of these; for the rest I stashed my change and ran `get-scrape-targets.test.ts` and `scrape-backoff.test.ts` on the clean tree: the same failures (13). No dedup, ingestion, matcher, enrich or ratchet test fails. The row-count ratchet reports only 34 swept `profile_lookup_attempts` audit rows (the harness' own sweep). The `infrastructure` workspace (CDK stack tests) shows 2 failures standalone (a missing prod env var and a template mismatch) and more under the parallel `pnpm test`; they are not in the baseline but the change touches no infrastructure file or env variable, and the individual file I ran passes; flagged for the owner.
+- Not run: nothing against production data; no Gemini call; no new dependency.
+
 ### File List
+
+- NEW `packages/domain/src/events/race-pack-match.ts`, `packages/domain/src/events/race-pack-match.test.ts`
+- MODIFIED `packages/domain/src/events/index.ts`
+- MODIFIED `apps/backend/src/lib/events/match-event-to-existing.ts`, `apps/backend/src/lib/events/set-event-primary-post.ts`, `apps/backend/src/lib/ingestor/write-ingestion-decision.ts`, `apps/backend/src/lib/ingestor/build-dedup-decision-log.ts`
+- NEW tests `apps/backend/src/lib/events/match-event-to-existing.race-pack.test.ts`, `apps/backend/src/lib/events/race-pack-window-isolation.ratchet.test.ts`; MODIFIED tests `apps/backend/src/lib/events/set-event-primary-post.test.ts`, `apps/backend/src/lib/ingestor/build-dedup-decision-log.test.ts`
+- MODIFIED docs `docs/infrastructure/7-event-dedup.md`, `_bmad-output/planning-artifacts/diagrams/event-dedup-flow.html`, `_bmad-output/project-rules/backend-database.md`, `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-30 Rule 7 line, one sentence)
+- MODIFIED `_bmad-output/implementation-artifacts/11-10-match-new-race-pack-posts-into-the-main-event-through-the-dedup-scoring.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml` (this story's row only)
+- Hand-off for the owner (not edited): PRD markers and `epics.md` for Story 11.10.
+
+### Change Log
+
+- 2026-12-16: Story 11.10 implemented: race-pack search first against main events (core name, window 7), additive keep-primary `high` write, `racePack` and `windowDays` decision-log fields, docs and diagram, tests; status `review`.
+
