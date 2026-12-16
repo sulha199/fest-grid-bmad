@@ -85,7 +85,7 @@ The ACs are the text of `epics.md` "Story 12.1b" plus the owner answers of 2026-
   - [x] 8.5 `festgrid-architecture-spine.md` AD-55 status line: one clause (backfill script built by 12.1b; the run is the owner's step). PRD: grep FR131 and §4.22 for a sentence that says existing events have no options and change only that.
   - [x] 8.6 `epics.md` Story 12.1b: one "Decided at creation (2026-12-16)" paragraph under the story (it does not change an AC): the harness gets an insert mode in this story, ids are deterministic, top up option by option, the dry run uses `backup_ro`, `readStoredEventLinks` replaces the raw unwrap, done at merge and run record later. (Written at story creation; the dev agent only checks it is there.)
 - [x] **Task 9: Local rehearsal and verification (AC: all)** — run V1 to V6 of the Verification Plan and record the output (counts only) in the Dev Agent Record. The rehearsal drives the real runner against the local database with a synthetic writer variable.
-- [ ] **Task 10: Pull request (AC: 8, 9)** — merge `origin/master` before the push, open the pull request, never merge it. The description says: merging runs the standard `db-migrate` (no migration here, so it applies nothing) and `deploy-infrastructure` (no handler imports the harness or the script, so the deployed behaviour does not change); the owner-run production steps are listed; **do not ship Story 12.5a before the apply is recorded**.
+- [x] **Task 10: Pull request (AC: 8, 9)** — merge `origin/master` before the push, open the pull request, never merge it. The description says: merging runs the standard `db-migrate` (no migration here, so it applies nothing) and `deploy-infrastructure` (no handler imports the harness or the script, so the deployed behaviour does not change); the owner-run production steps are listed; **do not ship Story 12.5a before the apply is recorded**.
 
 ## Dev Notes
 
@@ -289,7 +289,7 @@ Backend: `node:test` with the real **local** test database (`assertLocalDatabase
 - [x] `name-based-uuid.ts` with the RFC vector test
 - [x] `backfill-registration-options.ts` (definition) with tests, and the local end-to-end rehearsal recorded (counts only)
 - [x] Docs: `3-database.md` (insert mode, id exception, dry-run role, owner-run grants), harness and rollback JSDoc, project-context line, backend-database.md sentence, spine AD-55 clause
-- [ ] Import check recorded (no Lambda reaches the new code); the pull request description states that merging runs `db-migrate` (nothing to apply) and `deploy-infrastructure` (behaviour unchanged), lists the owner-run steps and the order "apply before Story 12.5a ships"; no merge
+- [x] Import check recorded (no Lambda reaches the new code); the pull request description states that merging runs `db-migrate` (nothing to apply) and `deploy-infrastructure` (behaviour unchanged), lists the owner-run steps and the order "apply before Story 12.5a ships"; no merge
 - [x] Dev Agent Record with V1 to V6 output (counts only)
 
 ## Out of Scope
@@ -312,7 +312,7 @@ Backend: `node:test` with the real **local** test database (`assertLocalDatabase
 
 ## Completion Status
 
-Status: ready-for-dev. Context analysis completed on 2026-12-16: the epic text of Stories 12.1b, 12.1 and 12.1a, the Epic 12 readiness report, Story 12.1's file in full, AD-55 and AD-56, the area rules, the harness, rollback-file, runner and selector code, the domain rule and the stored-links reader, `3-database.md` and the CI deploy conditions were read. Six lightweight-guard findings, no new prerequisite story. Four batch questions and two more were answered by the owner on 2026-12-16 (above). The Pre-Coding Approval Gate is PENDING.
+Status: review. Implemented and verified on the local database on 2026-12-16 (see the Dev Agent Record). The Pre-Coding Approval Gate was approved by the owner on 2026-12-16. Pull request 340 (draft, opened by the pipeline; its description was updated with what merging deploys and the owner-run steps) is open and unmerged; `origin/master` was merged before the push. The three-layer review (Blind Hunter, Edge Case Hunter, Acceptance Auditor) is the next stage. The production run record below stays empty until the owner's run, and Story 12.5a must not ship before its apply row is filled.
 
 ### Production run record (the owner's run, after the merge; counts and ids only, never a URL, label, caption or phone)
 
@@ -390,6 +390,6 @@ Not touched: `apps/backend/scripts/run-data-script.ts` (its usage line needed no
 
 ### Change Log
 
-- 2026-12-16: Story 12.1b implemented: harness insert mode and guarded restore of inserts, rollback file version 2, name-based UUID helper, the `backfill-registration-options` data script, tests, documentation (see File List). Status: review.
+- 2026-12-16: Story 12.1b implemented (commit `1d992a39` on `claude/p-12-1b`, pull request 340, `origin/master` merged before the push): harness insert mode and guarded restore of inserts, rollback file version 2, name-based UUID helper, the `backfill-registration-options` data script, tests, documentation (see File List). Status: review.
 
 ### Review Findings
