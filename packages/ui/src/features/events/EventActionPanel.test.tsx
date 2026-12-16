@@ -196,7 +196,7 @@ describe('EventActionPanel', () => {
     const { container, unmount } = render(<EventActionPanelSkeleton variant="bar" label="Loading event actions" />);
     const sk = screen.getByRole('status', { name: 'Loading event actions' });
     expect(sk).toHaveAttribute('aria-busy', 'true');
-    expect(sk.className).toContain('h-[calc(4rem+env(safe-area-inset-bottom))]');
+    expect(sk.className).toContain('h-[calc(4rem+1px+env(safe-area-inset-bottom))]');
     expect(sk.className).toContain('lg:hidden');
     unmount();
     expect(container).toBeEmptyDOMElement();

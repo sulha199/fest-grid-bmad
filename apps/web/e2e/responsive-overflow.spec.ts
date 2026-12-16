@@ -133,12 +133,17 @@ test.describe('event page owner fixes (phone bar 64 px, sticky header)', () => {
       const bar = page.getByRole('region', { name: 'Event actions' });
       await expect(bar).toBeVisible();
       const box = await bar.boundingBox();
-      expect(box?.height, 'bar content 64 px + safe-area inset (0 here)').toBeCloseTo(64, 0);
+      // 64 px of content + the 1 px top border (border-box) + the safe-area inset (0 in a desktop browser; a device with an inset is taller).
+      expect(box?.height, 'bar: 64 px content + 1 px border + inset (0 here)').toBeCloseTo(65, 0);
       const directions = bar.getByRole('link', { name: /Directions/ });
       if (await directions.count()) {
         const d = await directions.boundingBox();
         expect(d!.height).toBeGreaterThanOrEqual(44);
         await expect(directions.getByText('Opens Google Maps')).toBeVisible();
+      } else {
+        // This fixture is an upcoming event, so its primary is Add to Calendar: the Directions-in-the-primary layout (G2) is NOT proven
+        // here. Say so in the report instead of passing silently (a fixture that starts within 24 hours with a place would prove it).
+        test.info().annotations.push({ type: 'not-covered', description: 'no Directions primary in this fixture (G2 layout not exercised in a browser)' });
       }
       const back = page.getByRole('button', { name: 'Back to Events' });
       const before = await back.boundingBox();

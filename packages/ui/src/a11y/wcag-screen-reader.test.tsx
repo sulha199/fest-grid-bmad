@@ -243,6 +243,8 @@ describe('screen reader: event detail', () => {
       const log = await spoken(container, 80);
       expect(log.some((p) => p.includes('region') && p.includes('Event actions'))).toBe(true);
       expect(log.some((p) => p.startsWith('link, Directions'))).toBe(true);
+      // G2 option A: the link's name carries the label and the trust line (the line is inside the primary).
+      expect(log.some((p) => p.startsWith('link, Directions') && p.includes('Opens Google Maps'))).toBe(true);
       const fav = [...new Set(log.filter((p) => p.startsWith('button, Favorite')))];
       expect(fav).toHaveLength(1);
       expect(fav[0]).toContain('pressed');

@@ -8,11 +8,12 @@ import { Button } from '../../core/ui/button';
 import { IconButton, ToggleIconButton } from '../../core/ui/icon-button';
 import type { EventActionPanelProps, EventActionPanelSkeletonProps } from './EventActionPanel.types';
 
-// The bar's filler (owner fix 4, 2026-12-16, G2 option A): 10 px + a 44 px control + 10 px = 64 px of content plus the bottom inset,
+// The bar's filler (owner fix 4, 2026-12-16, G2 option A): 10 px + a 44 px control + 10 px = 64 px of content plus the 1 px top border
+// and the bottom inset (border-box, so the height adds the border: the 44 px row is never squeezed),
 // for every primary (the Directions trust line is the second line INSIDE the primary, so it never adds a row). The skeleton has the
 // same class, so the swap shifts nothing. It follows the slot's contract (Story 12.5b): in flow, own height/background/top border,
 // lg:hidden, never fixed/ms-*/bottom-*. The line's distance to the bottom edge is the 10 px padding plus the inset.
-const BAR_CLASS = 'lg:hidden flex flex-col justify-center h-[calc(4rem+env(safe-area-inset-bottom))] pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] bg-background border-t border-border px-3';
+const BAR_CLASS = 'lg:hidden flex flex-col justify-center h-[calc(4rem+1px+env(safe-area-inset-bottom))] pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] bg-background border-t border-border px-3';
 // The footer: py-3 (1.5 rem) + 3.5 rem row + 1 rem trust line + 1 px border = 6.0625 rem plus the inset (the line has 12 px of padding
 // below it, at least 10 px, plus the inset), always reserved (skeleton: same height).
 const FOOTER_HEIGHT_CLASS = 'h-[calc(6.0625rem+env(safe-area-inset-bottom))]';
@@ -74,9 +75,9 @@ export function EventActionPanel({
               PRIMARY_CLASS,
             )}
           >
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex max-w-full min-w-0 items-center gap-2">
               <Navigation className="h-4 w-4" aria-hidden="true" />
-              <span>{labels.directionsButtonLabel}</span>
+              <span className="min-w-0 truncate">{labels.directionsButtonLabel}</span>
               <span className="sr-only"> {labels.linkOpensNewTabLabel}</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </span>

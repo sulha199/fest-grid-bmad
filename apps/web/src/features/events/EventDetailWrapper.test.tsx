@@ -2563,12 +2563,46 @@ describe("EventDetailWrapper", () => {
       it("page route: scroll-padding-top is set to the row height while mounted and restored on unmount", async () => {
         upcoming()
         document.documentElement.style.scrollPaddingTop = "7px"
-        const { unmount } = renderIn()
-        await screen.findByTestId("event-page-header")
-        expect(document.documentElement.style.scrollPaddingTop).toBe("3.5rem")
-        unmount()
-        expect(document.documentElement.style.scrollPaddingTop).toBe("7px")
-        document.documentElement.style.scrollPaddingTop = ""
+        try {
+          const { unmount } = renderIn()
+          await screen.findByTestId("event-page-header")
+          expect(document.documentElement.style.scrollPaddingTop).toBe("3.5rem")
+          unmount()
+          expect(document.documentElement.style.scrollPaddingTop).toBe("7px")
+        } finally {
+          document.documentElement.style.scrollPaddingTop = ""
+        }
+      })
+
+      it("page route: two overlapping mounts (Next/Previous) restore the original value only after the last unmount", async () => {
+        upcoming()
+        document.documentElement.style.scrollPaddingTop = "7px"
+        try {
+          const first = renderIn()
+          await screen.findByTestId("event-page-header")
+          const second = renderIn()
+          await waitFor(() => expect(screen.getAllByTestId("event-page-header")).toHaveLength(2))
+          first.unmount()
+          expect(document.documentElement.style.scrollPaddingTop).toBe("3.5rem")
+          second.unmount()
+          expect(document.documentElement.style.scrollPaddingTop).toBe("7px")
+        } finally {
+          document.documentElement.style.scrollPaddingTop = ""
+        }
+      })
+
+      it("page route: Back has a visible focus ring and Previous and Next sit in the flex row (offsets reset)", async () => {
+        upcoming()
+        renderIn()
+        const header = await screen.findByTestId("event-page-header")
+        expect(within(header).getByRole("button", { name: "EventDetailsPage.backToList" }).className).toContain("focus-visible:ring-2")
+        for (const name of ["EventDetailsPage.previous", "EventDetailsPage.next"]) {
+          const b = within(header).queryByRole("button", { name })
+          if (b) {
+            expect(b.className).toContain("top-auto")
+            expect(b.className).toContain("left-auto")
+          }
+        }
       })
 
       it("page route: Previous and Next are round 40 px buttons with the same 44 px hit area, only with list context", async () => {
@@ -2645,6 +2679,32 @@ describe("EventDetailWrapper", () => {
           expect(figure!.textContent).toBe("3")
           expect(f.getAttribute("aria-describedby")).toBe(figure!.id)
         }
+      })
+
+      it("after a toggle the count inside the button shows the server figure (and the name never carries it)", async () => {
+        upcoming()
+        mockToggleFavoriteCount = 4
+        renderIn()
+        const favs = await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel", hidden: true })
+        const fav = favs.find((f) => f.getAttribute("aria-pressed") === "false")!
+        fireEvent.click(fav)
+        await waitFor(() => expect(fav).toHaveAttribute("aria-pressed", "true"))
+        await waitFor(() => expect(fav.querySelector("[aria-hidden='true'].tabular-nums")!.textContent).toBe("4"))
+        // the name is matched exactly by the role query above ("...actionFavoriteLabel", no figure); the figure is aria-hidden
+        expect(screen.queryByRole("button", { name: /actionFavoriteLabel\s*\d/, hidden: true })).toBeNull()
+        mockToggleFavoriteCount = 42
+      })
+
+      it("a failed toggle rolls the count and the pressed state back", async () => {
+        upcoming()
+        currentMockEvent.id = "evt_fail"
+        renderIn()
+        const favs = await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel", hidden: true })
+        const fav = favs.find((f) => f.getAttribute("aria-pressed") === "false")!
+        fireEvent.click(fav)
+        await waitFor(() => expect(screen.getByText("EventDetailsPage.favoriteErrorAnnouncement")).toBeInTheDocument())
+        expect(fav).toHaveAttribute("aria-pressed", "false")
+        expect(fav.querySelector("[aria-hidden='true'].tabular-nums")!.textContent).toBe("3")
       })
     })
 

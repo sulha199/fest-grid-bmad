@@ -70,8 +70,13 @@ interface EventDetailWrapperProps {
 // the first render; the 60 s tick (its subscription) re-reads it so a bar does not stay wrong after a start or an end.
 const NOW_TICK_MS = 60_000
 // The page route's sticky header row (owner fix 5): the prototype's h-14. The side card sticks below it (row 3.5 rem + 1.5 rem gap).
-const PAGE_HEADER_HEIGHT_REM = "3.5rem"
-const PAGE_HEADER_HEIGHT_CLASS = "h-14"
+const PAGE_HEADER_HEIGHT_CLASS = "h-14" // 3.5 rem
+const PAGE_HEADER_SCROLL_PADDING = "3.5rem" // must equal PAGE_HEADER_HEIGHT_CLASS
+// Next/Previous can mount the new page route before the old one unmounts, so the original padding is saved only by the first header in
+// the document and restored only when no header is left (a plain save-and-restore would capture its own value and leave it behind).
+// The headers are found in the DOM, so the state cannot drift from what is mounted.
+const PAGE_HEADER_SELECTOR = '[data-testid="event-page-header"]'
+let scrollPaddingBeforeHeaders = ""
 const ASIDE_STICKY_OFFSET_CLASS = "lg:top-20"
 const subscribeToNowTick = (onChange: () => void) => {
   const id = setInterval(onChange, NOW_TICK_MS)
@@ -104,10 +109,12 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   useEffect(() => {
     if (isModal) return
     const root = document.documentElement
-    const previous = root.style.scrollPaddingTop
-    root.style.scrollPaddingTop = PAGE_HEADER_HEIGHT_REM
+    // This header is already in the DOM when the effect runs, so another one means an overlapping mount.
+    if (document.querySelectorAll(PAGE_HEADER_SELECTOR).length <= 1) scrollPaddingBeforeHeaders = root.style.scrollPaddingTop
+    root.style.scrollPaddingTop = PAGE_HEADER_SCROLL_PADDING
     return () => {
-      root.style.scrollPaddingTop = previous
+      // The cleanup runs after this header left the DOM.
+      if (document.querySelector(PAGE_HEADER_SELECTOR) === null) root.style.scrollPaddingTop = scrollPaddingBeforeHeaders
     }
   }, [isModal])
   const locale = useLocale()
@@ -1068,13 +1075,16 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   // (Back, then Previous and Next only with list context). The circle stays 40 px and a pseudo-element makes the hit area 44 px.
   // The modal keeps its own header (Close, and Previous and Next with list context).
   const roundButtonClass =
-    "relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 before:absolute before:-inset-0.5 before:content-[''] dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800"
+    "relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800"
+  // CarouselPrevious/Next ship `absolute -left-12 top-1/2 -translate-y-1/2`: `relative` (in roundButtonClass) wins over `absolute`, and the
+  // offsets are reset so the button sits in the flex row (review of 2026-12-16).
+  const pageNavButtonClass = cn("left-auto right-auto top-auto translate-y-0", roundButtonClass)
   const previousButton = (
     <CarouselPrevious
       disabled={nav.previous.disabled || nav.previous.loading}
       onClick={handlePrevious}
       aria-label={t("previous")}
-      className={cn(isModal ? "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800" : cn("translate-y-0 !relative", roundButtonClass))}
+      className={cn(isModal ? "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800" : pageNavButtonClass)}
     >
       <ChevronLeft className="h-4 w-4" />
       <span className="sr-only">{t("previous")}</span>
@@ -1085,7 +1095,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       disabled={nav.next.disabled || nav.next.loading}
       onClick={handleNext}
       aria-label={t("next")}
-      className={cn(isModal ? "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800" : cn("translate-y-0 !relative", roundButtonClass))}
+      className={cn(isModal ? "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800" : pageNavButtonClass)}
     >
       {nav.next.loading ? (
         <span className="animate-spin inline-block h-4 w-4 border-2 border-current border-t-transparent rounded-full" />
