@@ -1,0 +1,42 @@
+# Decisions for slice C4, Story 11.10 only (batch s-C4)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else.
+
+## For every story in this batch
+
+- Scope is Story 11.10 only (`--slice C4 --stories 11.10`). Story 11.14 is in slice C4 but waits for the owner to approve the updated grid card prototype: do not create, edit, estimate or touch it, in any file (its `sprint-status.yaml` row, its story file, the card code). A change that needs the card is escalated, not done. (owner, 2026-12-16, slice prompt)
+- Parallel work: slice C6a (branch `claude/p-12-5`, Story 12.5) runs in the cloud and L6 (Story 12.1b) runs locally. Do not change their `sprint-status.yaml` rows or stories, nor their rows in `epic-11-12-execution-slices.md`. Shared files that can conflict: `sprint-status.yaml`, `epics.md`, `prd.md`, `festgrid-architecture-spine.md`, `packages/domain/src/events/index.ts` (barrel: on a conflict keep BOTH sides' exports), `packages/domain/src/public-api.test.ts`, `docs/badges/domain-coverage.json` (regenerate with `pnpm coverage:badge` only if coverage moves, after merging master). Keep edits to those files minimal; merge `origin/master` before every push. (owner, 2026-12-16, slice prompt)
+- Never merge by hand; a merge to master deploys production. The owner merges every pull request. Open the pull request, do not merge it. (owner, 2026-12-16, slice prompt; standing rule from slice C2)
+- No production database, no AWS, no writer credential, no real captions, no paid scrape, no Gemini run. (CLAUDE.md, slice rules in `epic-11-12-execution-slices.md`)
+- The repository is public: no real post URLs, captions, account or event names, post ids, keys, tokens or database URLs in any committed file or PR text. Fictional fixtures only. Phone numbers are personal data. Stage named files only. (CLAUDE.md section 5)
+- Use the repo's own check tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm. Rebuild `packages/domain` and `packages/database` dist before backend tests. Two backend tests (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) fail on a clean Linux master: compare against `mailbox-runner/test-baseline.json` or a baseline taken on a clean `origin/master`; do not claim green without it. (slice C4a decisions, carried)
+- Cloud setup: `scripts/cloud-db-setup.sh` and `npm install` in `mailbox-runner/` before the first check. Config preset `all-claude-medium`. (owner, 2026-12-16, slice prompt)
+- One branch `claude/s-C4`; merge `origin/master` before every push; open a pull request when done; never merge it. If the diff changes the dedup or AI-processor path, say in the PR body that merging deploys production. (owner, 2026-12-16, slice prompt)
+- Decisions that are not the root's to make go to the owner; no citable source means ask. (owner, 2026-12-16, slice prompt)
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/epic-11-12-execution-slices.md`, row C4 and the manifest
+- `_bmad-output/planning-artifacts/epics.md`, "Story 11.10: Match new race-pack posts into the main event through the dedup scoring"
+- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, "Story 11.10, Story 11.2" (11.10 depends on 11.4 only; a race-pack event merged into its main event joins no Event Group)
+- `_bmad-output/planning-artifacts/epic-readiness/epic-11-readiness.md`, "AC-4, 11.3 (new columns) and 11.10 (race-pack matching)"
+- `_bmad-output/project-context.md`, "Planned changes in flight: Epic 11 and Epic 12 (CC-261124-vjh)"
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`: grep for the dedup scoring (AD-30 Rule 7 area), race pack, `coreEventName`, `activityType`; read only those sections
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`: AD-30 (dedup scoring, Rule 7), AD-58, AD-60, AD-61 via `scripts/md-outline.py find`
+- `_bmad-output/implementation-artifacts/11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet.md` and the Story 11.3 and 11.5 story files, "Dev Agent Record" (where `coreEventName` and `activityType` are written)
+
+## Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
+
+- Process tier Full, where cloud, depends on Story 11.4 only (done). A race-pack event merged into its main event joins no Event Group (Epic 13). (epics.md Story 11.10, reslice proposal 2026-12-12)
+- Corrections from the Epic 11 readiness sweep, to carry into `bmad-create-story` (the code facts date from 2026-11-27: re-check each one in the code before writing the story): (epic-11-readiness.md, AC-4)
+  - The 11.3 migration adds a GIN trigram index on `core_event_name`. The dedup candidate search uses trigram `%` (`match-event-to-existing.ts`, index `idx_events_event_name_trgm`, migration 0065). The story states whether the candidate search for race-pack posts reads `core_event_name` through that index or the raw name, and what the index needs.
+  - A wider race-pack window must not change the shared `DATE_WINDOW_DAYS = 2` (`match-scoring.ts`, also read by `drain-match-backlog.ts`). The wider window is a separate, race-pack-only constant or parameter.
+- Stored main events without a core name are matched on their raw name until Stories 11.11 and 11.15 fill it (epics.md AC). `coreEventName` is never displayed: add the test that no UI or GraphQL list field exposes it. (epics.md Story 11.10)
+- Frozen prompts, schemas, fingerprints and `maxOutputTokens` do not change; no new Gemini call. If the matcher needs anything from the model that is not already returned: STOP and ask the owner. (project-context.md, AD-61)
+- Out of scope: Story 11.14 (this slice, waiting), Stories 11.11 and 11.15 (backfill, local; their race-pack step reads the 11.10 matcher), any production data write. (execution-slices manifest)
+
+### Open questions for the Pre-Coding Approval Gate (NOT decided: a child must not apply these; the root session never answers them, only the owner does)
+
+1. The wider race-pack window: the story measures the gap between pickup and race on the fictional or committed fixtures and proposes a value. The value is the owner's to approve at the gate.
+2. Any change to an acceptance criterion, scope or architecture, any database write, GraphQL schema change or auth change.
