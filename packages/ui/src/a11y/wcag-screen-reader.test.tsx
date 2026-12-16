@@ -254,6 +254,14 @@ describe('screen reader: event detail', () => {
       // The count is a description, so it is spoken once, not inside the name.
       expect(fav[0].match(/3/g)).toHaveLength(1);
     });
+    it('L3: the live status line is spoken once, before the Directions link', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.live} statusLine="Happening now · until 12 Dec" favorite={{ isFavorited: false, onToggle: vi.fn() }} />);
+      const log = await spoken(container, 80);
+      const at = log.findIndex((p) => p.includes('Happening now'));
+      expect(at).toBeGreaterThan(-1);
+      expect([...new Set(log.filter((p) => p.includes('Happening now')))]).toHaveLength(1);
+      expect(at).toBeLessThan(log.findIndex((p) => p.startsWith('link, Directions')));
+    });
     it.each(['aside', 'footer', 'row'] as const)('%s: the favorite is spoken once as "Favorite", pressed, with the count as its description (F7)', async (variant) => {
       const actions = variant === 'row' ? actionsFor.ended : actionsFor.live;
       const { container } = render(<EventActionPanel {...base} variant={variant} actions={actions} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);

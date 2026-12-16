@@ -293,6 +293,13 @@ describe('WCAG automated ratchet', () => {
         }
       }
     });
+    it('L3: the live bar with its status line, and the footer with the trust line inside the primary, have no axe violations', async () => {
+      for (const variant of ['bar', 'footer'] as const) {
+        const { container, unmount } = render(<EventActionPanel {...base} variant={variant} actions={actionsFor.live} statusLine="Happening now · until 12 Dec" />);
+        await expectNoViolations(container);
+        unmount();
+      }
+    });
     it('F7: the visible count is not text in the favorite button, so its name matches its visible text (label in name, WCAG 2.5.3)', () => {
       // The browser rule is axe label-content-name-mismatch (apps/web/e2e/a11y.spec.ts); jsdom cannot compute it, so pin the cause.
       for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {

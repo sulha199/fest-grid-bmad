@@ -311,6 +311,8 @@
     "shareErrorAnnouncement": "Tidak dapat membagikan acara ini",
     "eventEndedNotice": "Acara ini telah berakhir.",
     "eventEndedLabel": "Telah berakhir",
+    "liveStatusUntil": "Sedang berlangsung · s/d {date}",
+    "liveStatusNow": "Sedang berlangsung",
     "favoriteSuccessAnnouncement": "Acara ditambahkan ke favorit",
     "unfavoriteSuccessAnnouncement": "Acara dihapus dari favorit",
     "favoriteErrorAnnouncement": "Terjadi kesalahan. Silakan coba lagi.",

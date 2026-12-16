@@ -5,7 +5,7 @@ import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagra
 import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
-import { BottomBarSlot, EventActionPanel, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
+import { BottomBarSlot, EventActionPanel, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
 import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, ResolvedInstagramEmbed } from "./mapper"
 import { buildEventSharePayload, shareEvent } from "./share-event"
 import { useViewerTimezoneState } from "./use-viewer-timezone"
@@ -840,8 +840,19 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     }
   }
 
+  // Layout fix L3 (AC 18): the LIVE status line, phone bar only; no line for any other state. Plain text, no registration text.
+  const liveEnd = timeState === "LIVE" && nowMs !== null ? getEventActionLiveEnd(detailSchedules, new Date(nowMs), viewerTimezone.timezone) : null
+  const statusLine = timeState === "LIVE"
+    ? liveEnd?.endDate
+      ? t("liveStatusUntil", {
+          date: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${liveEnd.endDate}T12:00:00Z`)),
+        })
+      : t("liveStatusNow")
+    : null
+
   const panelProps = panelActions
     ? {
+        statusLine,
         actions: panelActions,
         directionsHref,
         favorite: {
@@ -1071,32 +1082,38 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
 
   // Owner fix 5 (G1, approved 2026-12-16): the page route's header is `EventPageHeader`; the modal keeps its own header
   // (Close, and Previous and Next with list context).
-  const pageNavButtonClass = PAGE_NAV_BUTTON_CLASS
-  const previousButton = (
-    <CarouselPrevious
-      disabled={nav.previous.disabled || nav.previous.loading}
-      onClick={handlePrevious}
-      aria-label={t("previous")}
-      className={cn(isModal ? "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800" : pageNavButtonClass)}
-    >
-      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+  const modalNavButtonClass = "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800"
+  const previousDisabled = nav.previous.disabled || nav.previous.loading
+  const nextDisabled = nav.next.disabled || nav.next.loading
+  const previousIcon = <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+  const nextIcon = nav.next.loading ? (
+    <span className="animate-spin inline-block h-4 w-4 border-2 border-current border-t-transparent rounded-full" aria-hidden="true" />
+  ) : (
+    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+  )
+  // Layout fix L1: on the page route the row sits above the page card, outside the Carousel, so Previous and Next are plain buttons
+  // (CarouselPrevious/Next need the Carousel context). The modal keeps the Carousel buttons.
+  const previousButton = isModal ? (
+    <CarouselPrevious disabled={previousDisabled} onClick={handlePrevious} aria-label={t("previous")} className={modalNavButtonClass}>
+      {previousIcon}
       <span className="sr-only">{t("previous")}</span>
     </CarouselPrevious>
+  ) : (
+    <button type="button" disabled={previousDisabled} onClick={handlePrevious} aria-label={t("previous")} className={PAGE_NAV_BUTTON_CLASS}>
+      {previousIcon}
+      <span className="sr-only">{t("previous")}</span>
+    </button>
   )
-  const nextButton = (
-    <CarouselNext
-      disabled={nav.next.disabled || nav.next.loading}
-      onClick={handleNext}
-      aria-label={t("next")}
-      className={cn(isModal ? "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800" : pageNavButtonClass)}
-    >
-      {nav.next.loading ? (
-        <span className="animate-spin inline-block h-4 w-4 border-2 border-current border-t-transparent rounded-full" aria-hidden="true" />
-      ) : (
-        <ChevronRight className="h-4 w-4" aria-hidden="true" />
-      )}
+  const nextButton = isModal ? (
+    <CarouselNext disabled={nextDisabled} onClick={handleNext} aria-label={t("next")} className={modalNavButtonClass}>
+      {nextIcon}
       <span className="sr-only">{t("next")}</span>
     </CarouselNext>
+  ) : (
+    <button type="button" disabled={nextDisabled} onClick={handleNext} aria-label={t("next")} className={PAGE_NAV_BUTTON_CLASS}>
+      {nextIcon}
+      <span className="sr-only">{t("next")}</span>
+    </button>
   )
 
   const navigationHeader = isModal ? (
@@ -1149,7 +1166,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           {liveMessage}
         </div>
         <SubscriptionCapDialog state={capState} onClose={clearCapRefusal} />
-        {navigationHeader}
+        {isModal ? navigationHeader : null}
         <CarouselContent>
           {nav.hasListContext && !nav.previous.disabled && (
             <CarouselItem>
@@ -1225,6 +1242,9 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         : null
 
   return (
+    <>
+    {/* Layout fix L1: the sticky row spans the page column, above the page card (AC 17). */}
+    {navigationHeader}
     <PageContainer fullWidth={false} className={showAside ? "max-w-full lg:max-w-6xl mx-auto" : "max-w-full lg:max-w-5xl mx-auto"}>
       {barNode && <BottomBarSlot>{barNode}</BottomBarSlot>}
       <div className={showAside ? "lg:grid lg:grid-cols-[minmax(0,1fr)_352px] lg:gap-8 lg:items-start" : undefined}>
@@ -1250,5 +1270,6 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       {asideNode && <div className="my-6 lg:self-stretch">{asideNode}</div>}
       </div>
     </PageContainer>
+    </>
   )
 }

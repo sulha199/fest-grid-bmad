@@ -311,6 +311,8 @@
     "shareErrorAnnouncement": "Could not share this event",
     "eventEndedNotice": "This event has ended.",
     "eventEndedLabel": "Ended",
+    "liveStatusUntil": "Happening now · until {date}",
+    "liveStatusNow": "Happening now",
     "favoriteSuccessAnnouncement": "Event favorited",
     "unfavoriteSuccessAnnouncement": "Event removed from favorites",
     "favoriteErrorAnnouncement": "Something went wrong. Please try again.",

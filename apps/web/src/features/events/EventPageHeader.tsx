@@ -5,7 +5,7 @@ import { ChevronLeft } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-// The page route's sticky header row (owner fix 5, G1 approved 2026-12-16): the prototype's h-14, opaque, with round 40 px icon buttons
+// The page route's sticky header row (owner fix 5, G1 approved 2026-12-16): the prototype's h-14 (layout fix L1: full page column width, blurred translucent fill, token border), with round 40 px icon buttons
 // (Back, then Previous and Next only with list context). The circle stays 40 px and a pseudo-element makes the hit area 44 px.
 // One source for the loaded page (`EventDetailWrapper`) and the Suspense fallback (`EventDetailLoading`), so they cannot drift.
 export const PAGE_HEADER_HEIGHT_CLASS = "h-14" // 3.5 rem
@@ -15,7 +15,7 @@ export const PAGE_HEADER_ATTRIBUTE = "data-event-page-header"
 export const PAGE_HEADER_SELECTOR = `[${PAGE_HEADER_ATTRIBUTE}]`
 
 export const PAGE_ROUND_BUTTON_CLASS =
-  "relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800"
+  "relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 // CarouselPrevious/Next ship `absolute -left-12 top-1/2 -translate-y-1/2`: `relative` (in the round class) wins over `absolute`, and the
 // offsets are reset so the button sits in the flex row (review of 2026-12-16).
 export const PAGE_NAV_BUTTON_CLASS = cn("left-auto right-auto top-auto translate-y-0", PAGE_ROUND_BUTTON_CLASS)
@@ -36,12 +36,13 @@ export function EventPageHeader({ backLabel, onBack, children, tracked = true }:
     <div
       data-testid={tracked ? "event-page-header" : "event-page-header-loading"}
       {...marker}
-      className={cn("sticky top-0 z-overlay-sticky mb-6 flex items-center gap-2 border-b border-gray-100 bg-background px-1", PAGE_HEADER_HEIGHT_CLASS, "dark:border-gray-800")}
+      className={cn("sticky top-0 z-overlay-sticky flex items-center gap-1.5 border-b border-border bg-background/85 px-4 backdrop-blur-md", PAGE_HEADER_HEIGHT_CLASS)}
     >
       {/* AC 17: Back is always present on the page route (also with list context, also while loading). */}
       <button type="button" onClick={onBack} aria-label={backLabel} className={PAGE_ROUND_BUTTON_CLASS}>
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
       </button>
+      {children && <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />}
       {children}
     </div>
   )

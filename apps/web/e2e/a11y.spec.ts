@@ -96,8 +96,10 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
       test('event detail (modal, live event footer)', async ({ page }) => {
         await useTheme(page, theme);
         await page.goto('/en');
-        const card = page.locator('a[href$="/events/ongoing-culture-fest-2026-2027-fixed"]').first();
-        test.skip((await card.count()) === 0, 'the live fixture is not on the first page of the list');
+        // L5 (owner answer Q3): event cards are <article> elements with no anchor, so the card is found by the seeded event's name, and a
+        // missing fixture FAILS the run instead of skipping it silently.
+        const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest' }).first();
+        await expect(card).toBeVisible({ timeout: 15000 });
         await expect(async () => {
           if (!(await page.getByRole('dialog').isVisible())) await card.click();
           await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getEventActionTimeState, type EventActionTimeStateSchedule } from './event-action-time-state';
+import { getEventActionLiveEnd, getEventActionTimeState, type EventActionTimeStateSchedule } from './event-action-time-state';
 
 const NOW = new Date('2026-06-10T12:00:00Z');
 const HOUR = 3600 * 1000;
@@ -108,3 +108,28 @@ function wallShift(s: EventActionTimeStateSchedule, ms: number) {
   const get = (t: string) => parts.find((p) => p.type === t)!.value;
   return { eventStartDate: `${get('year')}-${get('month')}-${get('day')}`, eventStartTime: `${get('hour')}:${get('minute')}:${get('second')}` };
 }
+
+describe('getEventActionLiveEnd (layout fix L3)', () => {
+  const day = (offsetMs: number, tz: string) => wall(offsetMs, tz).date;
+  for (const tz of ZONES) {
+    it(`zone ${tz}: the latest end of the running event rows`, () => {
+      const a = sched(-HOUR, tz, { eventEndDate: day(30 * HOUR, tz), eventEndTime: '23:00:00' });
+      const b = sched(-2 * HOUR, tz, { eventEndDate: day(80 * HOUR, tz), eventEndTime: '10:00:00' });
+      expect(getEventActionLiveEnd([a, b], NOW, 'UTC')).toEqual({ endDate: day(80 * HOUR, tz) });
+    });
+  }
+  it('nothing running is null (upcoming, ended, none)', () => {
+    expect(getEventActionLiveEnd([], NOW, 'UTC')).toBeNull();
+    expect(getEventActionLiveEnd([sched(2 * HOUR, 'UTC', { eventEndDate: day(5 * HOUR, 'UTC') })], NOW, 'UTC')).toBeNull();
+    expect(getEventActionLiveEnd([sched(-5 * HOUR, 'UTC', { eventEndDate: day(-2 * HOUR, 'UTC'), eventEndTime: '00:00:00' })], NOW, 'UTC')).toBeNull();
+  });
+  it('a running row with no end date gives endDate null; a row with an end date wins over it', () => {
+    expect(getEventActionLiveEnd([sched(-HOUR, 'UTC')], NOW, 'UTC')).toEqual({ endDate: null });
+    const withEnd = sched(-HOUR, 'UTC', { eventEndDate: day(30 * HOUR, 'UTC'), eventEndTime: '20:00:00' });
+    expect(getEventActionLiveEnd([sched(-HOUR, 'UTC'), withEnd], NOW, 'UTC')).toEqual({ endDate: day(30 * HOUR, 'UTC') });
+  });
+  it('a running registration row does not count (the temporary stage filter)', () => {
+    const reg = sched(-HOUR, 'UTC', { title: 'Ticket Registration', eventEndDate: day(30 * HOUR, 'UTC') });
+    expect(getEventActionLiveEnd([reg], NOW, 'UTC')).toBeNull();
+  });
+});

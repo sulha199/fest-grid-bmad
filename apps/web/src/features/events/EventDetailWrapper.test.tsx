@@ -1,5 +1,5 @@
 import React from "react"
-import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react"
+import { render, screen, fireEvent, waitFor, within, act, cleanup } from "@testing-library/react"
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest"
 import { EventDetailWrapper } from "./EventDetailWrapper"
 import userEvent from "@testing-library/user-event"
@@ -2547,7 +2547,7 @@ describe("EventDetailWrapper", () => {
         expect(back.textContent).toBe("")
       })
 
-      it("page route: the header is a sticky opaque h-14 row on the overlay-sticky tier, and the side card sticks below it", async () => {
+      it("page route: the header is a sticky translucent h-14 row on the overlay-sticky tier, and the side card sticks below it", async () => {
         upcoming()
         renderIn()
         const row = await screen.findByTestId("event-page-header")
@@ -2979,6 +2979,62 @@ describe("EventDetailWrapper", () => {
       await waitFor(() => expect(screen.getByText("EventDetailsPage.eventEndedNotice")).toBeInTheDocument())
       expect(slotOf(container).children).toHaveLength(0)
       expect(tabBar(container)).not.toBeNull()
+    })
+
+    it("layout fix L1: the page route's header row is above the page card, outside the carousel and the page container, with plain Previous and Next", async () => {
+      upcoming()
+      const { container } = renderIn()
+      const row = await screen.findByTestId("event-page-header")
+      expect(row.closest("[class*='rounded-xl']")).toBeNull()
+      expect(row.closest("[class*='max-w-']")).toBeNull()
+      expect(row.closest("[aria-roledescription='carousel']")).toBeNull()
+      expect(container.querySelectorAll("[data-event-page-header]")).toHaveLength(1)
+      expect(row.className).toContain("bg-background/85")
+      expect(within(row).getByRole("button", { name: "EventDetailsPage.backToList" })).toBeInTheDocument()
+    })
+
+    it("layout fix L3: a LIVE event shows the status line above the phone bar's buttons, with and without an end date", async () => {
+      live()
+      renderIn({ shell: true })
+      await waitFor(() => expect(screen.getAllByText(/EventDetailsPage\.liveStatusUntil/).length).toBeGreaterThan(0))
+      const bar = regions().find((el) => el.className.includes("lg:hidden"))!
+      expect(within(bar).getByText(/liveStatusUntil/)).toBeInTheDocument()
+      expect(bar.className).toContain("h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]")
+      // Only the bar carries it.
+      expect(regions().filter((el) => /liveStatus/.test(el.textContent ?? ""))).toHaveLength(1)
+    })
+
+    it("layout fix L3: a LIVE event with no end date shows the line without the until part", async () => {
+      setSchedules({ eventStartDate: "2026-08-01", eventStartTime: "00:00:00", eventEndDate: null })
+      renderIn({ shell: true })
+      await waitFor(() => expect(screen.getAllByText("EventDetailsPage.liveStatusNow").length).toBeGreaterThan(0))
+    })
+
+    it("layout fix L3: upcoming and ended events have no status line and the 64 px bar", async () => {
+      upcoming()
+      renderIn({ shell: true })
+      await screen.findByRole("heading", { name: "Test Event" })
+      await waitFor(() => expect(regions().length).toBeGreaterThan(0))
+      expect(screen.queryByText(/liveStatus/)).toBeNull()
+      const bar = regions().find((el) => el.className.includes("lg:hidden"))!
+      expect(bar.className).toContain("h-[calc(4rem+1px+env(safe-area-inset-bottom))]")
+    })
+
+    it("layout fix L3: an ended event has no status line", async () => {
+      ended()
+      renderIn({ shell: true })
+      await screen.findByText("EventDetailsPage.eventEndedNotice")
+      expect(screen.queryByText(/liveStatus/)).toBeNull()
+    })
+
+    it("layout fix L4: the modal footer of a live event is one row with the trust line inside the Directions link", async () => {
+      live()
+      renderIn({ modal: true })
+      const footer = await waitFor(() => regions()[0])
+      expect(footer.className).toContain("h-[calc(4.3125rem+env(safe-area-inset-bottom))]")
+      const link = within(footer).getByRole("link", { name: /directionsButtonLabel/ })
+      expect(link).toHaveTextContent("EventDetailsPage.directionsTrustLine")
+      expect(footer.querySelector("p")).toBeNull()
     })
 
     it("no captured analytics payload carries a url, host or place name", async () => {

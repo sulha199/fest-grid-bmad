@@ -33,7 +33,7 @@ const PAIRS: Pair[] = [
   { fg: 'foreground', bg: 'background', min: TEXT, what: 'body text' },
   { fg: 'card-foreground', bg: 'card', min: TEXT, what: 'card text' },
   { fg: 'popover-foreground', bg: 'popover', min: TEXT, what: 'popover and menu text' },
-  { fg: 'primary-foreground', bg: 'primary', min: TEXT, what: 'primary button text, the Directions trust line inside the phone bar primary and the favorite count badge (Story 12.5)' },
+  { fg: 'primary-foreground', bg: 'primary', min: TEXT, what: 'primary button text, the Directions trust line inside the phone bar primary and the modal footer primary (Story 12.5, G2 and L4)' },
   { fg: 'secondary-foreground', bg: 'secondary', min: TEXT, what: 'secondary button text' },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent text' },
   { fg: 'success-foreground', bg: 'success', min: TEXT, what: 'success text' },
@@ -88,5 +88,18 @@ describe('design token contrast', () => {
   it('every listed known failure names a real pair', () => {
     const real = new Set((Object.keys(THEMES) as Theme[]).flatMap((th) => PAIRS.filter((p) => !p.only || p.only === th).map((p) => key(th, p))));
     for (const k of Object.keys(KNOWN_BELOW_AA)) expect(real.has(k), k).toBe(true);
+  });
+});
+
+// Layout fix L3 (AC 18, answer S2, approved 2026-12-16): the LIVE status line is `text-emerald-700` in light and
+// `dark:text-emerald-400` in dark, on the bar's `background`. Tailwind palette values (not design tokens), so they are pinned here.
+describe('live status line colours (Story 12.5, L3)', () => {
+  const EMERALD_700: [number, number, number] = [4, 120, 87]; // #047857
+  const EMERALD_400: [number, number, number] = [52, 211, 153]; // #34d399
+  it('emerald-700 on the light background is at least 4.5:1', () => {
+    expect(contrastRatio(EMERALD_700, hslTripleToRgb(THEMES.light.background))).toBeGreaterThanOrEqual(TEXT);
+  });
+  it('emerald-400 on the dark background is at least 4.5:1', () => {
+    expect(contrastRatio(EMERALD_400, hslTripleToRgb(THEMES.dark.background))).toBeGreaterThanOrEqual(TEXT);
   });
 });
