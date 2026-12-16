@@ -40,3 +40,11 @@ here without asking, and asks about everything else.
 
 1. The wider race-pack window: the story measures the gap between pickup and race on the fictional or committed fixtures and proposes a value. The value is the owner's to approve at the gate.
 2. Any change to an acceptance criterion, scope or architecture, any database write, GraphQL schema change or auth change.
+
+### Relayed answer 2026-12-16 (owner delegated the question to session "Epic 11-12 execution slices status")
+
+- Question: Story 11.10, how should a race-pack pickup post merge into its main event on a HIGH tier match? (default `enrichAndPromoteEvent` mode overwrites fields, can promote the pickup post to primary and delete schedules the pickup does not repeat)
+- Answer: Additive, keep primary. A high match fills only empty fields of the main event, adds the pickup date as a non-main schedule (stage: the pickup or preparation stage from 11.4, so `computeDisplayFlags` keeps the race day as the main schedule), never deletes a schedule, never makes the pickup post primary or changes the slug. A new no-promotion option on `enrichAndPromoteEvent`; it still unions registration options and tiers through the existing Story 12.1 path (`registration-options.ts`) and skips fields touched by an applied moderator correction. No AC change.
+- Sources: `festgrid-architecture-spine.md` AD-30, "Planned amendment, CC-261124-vjh", Rule 9 (union registration options and tiers, never overwrite moderator edits, rerun `computeDisplayFlags` and the composer) and the accept path (ACCEPT runs `mergeEvents()` with the existing candidate as winner); `epics.md` Story 11.10 and the Note about line 3786; `event-registration-cta-handoff-2026-11-20.md` line 406 (the merge is meant to keep the race day); `epic-11-readiness.md` AC-4 (`DATE_WINDOW_DAYS = 2` unchanged, weights and thresholds unchanged).
+- Also: measure in the story how many pickups score mid (about 0.53 for a pickup 2 or more days before the race, no shared link or venue) and report the number; a wider window for race-pack candidates only, only if the measurement shows it is needed (the value is a gate item). The answering session did not read `set-event-primary-post.ts`: the child verifies the default mode's behavior in the code before fixing the design.
+- Request: 725c5586-675a-4ceb-8de2-2b499b82ac93
