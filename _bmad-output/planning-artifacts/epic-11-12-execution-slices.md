@@ -11,7 +11,7 @@ Backlog `CC-261124-vjh`. Written 2026-11-29. Stories and dependencies: `epics.md
 
 Each slice is one batch and one pull request. A slice starts only when the slices it names are merged into `master`. Every merge to `master` deploys production, so the owner approves each merge.
 
-**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part D). Done before the reslice: C1 (11.9, 11.19, 0.55), C2 (11.1, 11.3, 11.5, 11.22), C5 (12.1, 12.1a, 12.3, 12.4), C8 (0.57, PR #318), C3 (11.13) and L3 (11.4: PRs #327, #329, #330, #333; status PR #334, 2026-12-16; its Task 7.2 is merged, its seven round 3 patches are backlog rows FIND-261216-gc2, -w3z, -y0x, -95x, -df0, -oan, -r9c). Running: C6a (cloud root session `root C6a 2026-12-16` on branch `claude/p-12-5`, PR #313 still a draft; the owner answered G1 and G2 and approved the gate on 2026-12-16). Open to start, per `resolve-slice` on 2026-12-16: C4a; C4 only after the owner approves the updated grid card prototype (the 11.14 precondition below). They stay in the table and the manifest, marked done, as history and as the slices the tooling tests resolve. The old slices L1 to L5 and C3 to C7 are replaced by the rows below them. Story 12.5a (Show the Register call to action in the action bar, split from 12.5 by PR #313) is in the C6a row and the manifest after 12.5, with `needs [L6]`: it reads the registration options that the 12.1b backfill fills. `resolve-slice` therefore refuses C6a until 12.1b is done.
+**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part D). Done before the reslice: C1 (11.9, 11.19, 0.55), C2 (11.1, 11.3, 11.5, 11.22), C5 (12.1, 12.1a, 12.3, 12.4), C8 (0.57, PR #318), C3 (11.13), C4a (11.23: PR #335, 2026-12-16) and L3 (11.4: PRs #327, #329, #330, #333; status PR #334, 2026-12-16; its Task 7.2 is merged, its seven round 3 patches are backlog rows FIND-261216-gc2, -w3z, -y0x, -95x, -df0, -oan, -r9c). Running: C6a (cloud root session `root C6a 2026-12-16` on branch `claude/p-12-5`; PR #313 merged into `master` on 2026-12-16 at 10:13 UTC, but Story 12.5 is still `in-progress`: F4 and F5 are open; the owner answered G1 and G2 and approved the gate on 2026-12-16). Open to start, per `resolve-slice` on 2026-12-16: C4 only after the owner approves the updated grid card prototype (the 11.14 precondition below). They stay in the table and the manifest, marked done, as history and as the slices the tooling tests resolve. The old slices L1 to L5 and C3 to C7 are replaced by the rows below them. Story 12.5a (Show the Register call to action in the action bar, split from 12.5 by PR #313) is in the C6a row and the manifest after 12.5, with `needs [L6]`: it reads the registration options that the 12.1b backfill fills. `resolve-slice` therefore refuses C6a until 12.1b is done.
 
 | Slice | Where | Stories, in order | Needs | Status |
 |---|---|---|---|---|
@@ -21,9 +21,9 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C8 Trusted client IP and per-IP limit | cloud | 0.57 | nothing (Story 12.10 uses it) | done (PR #318) |
 | C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with the extraction slice) | done |
 | L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with the derivations slice) | done (2026-12-16); 7 deferred patches are backlog rows |
-| C6a Action bar | cloud | 12.5 (PR #313 merged 2026-12-16; story still in-progress), then 12.5a | L6 (for 12.5a) | 12.5 code merged; waits for the local visual checks and the owner's `done` decision; 12.5a waits for L6 |
+| C6a Action bar | cloud | 12.5 (PR #313 merged 2026-12-16; story still in-progress), then 12.5a | L6 (for 12.5a) | 12.5 code merged, F1 to F3, F6 and F7 coded; F4 and F5 open (screenshot retake and manual checks at 320 to 1280 px, the owner's `done` decision); 12.5a waits for L6 |
 | L6 Registration backfill | local | 12.1b | nothing | ready (local); 12.1b is backlog |
-| C4a Tier merge shadow | cloud | 11.23 | L3 | ready (cloud); `resolve-slice` allows it |
+| C4a Tier merge shadow | cloud | 11.23 | L3 | done (PR #335, 2026-12-16); the switch `TIER_MERGE_ENABLED` is off; 4 deferred findings are backlog row FIND-261216-vpd |
 | C3b Detail body | cloud | 11.25 | C6a, C3 | waits for C6a (12.5 is in-progress and 12.5a is backlog) |
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 | ready (local); 11.11 is not built; its race-pack step waits for 11.10 |
 | C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.14 waits for the owner to approve the updated grid card prototype; 11.10 ready |
@@ -31,7 +31,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | ready (local); owner go-ahead per apply |
 | L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate | ready (local); memory gate is the owner's |
 | E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | waits for L4, duplicate sweep, AD-63 and the readiness check |
-| L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions | waits for C4a and a sample of 10 would-merge decisions |
+| L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions | waits for a sample of 10 would-merge decisions (C4a is done) |
 
 Notes:
 - **Status column:** as of 2026-12-16, for people. The program reads `where`, `needs` and the stories from the manifest and `sprint-status.yaml`, not this column; update it when a slice starts or ends.
