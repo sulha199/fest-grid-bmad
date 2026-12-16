@@ -122,6 +122,38 @@ test.describe('event action bar clearance', () => {
   }
 });
 
+// Story 12.5 owner fixes (2026-12-16): the phone bar's content is 64 px (plus the inset, 0 in a desktop browser), the Directions trust line
+// sits inside the 44 px primary, and the page header is a sticky h-14 row with round 40 px buttons that stays at the top while scrolling.
+test.describe('event page owner fixes (phone bar 64 px, sticky header)', () => {
+  for (const width of [320, 390]) {
+    test(`the bar is 64 px, the header row sticks and fits at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await page.goto('/en/events/upcoming-family-workshop-2027-fixed');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const bar = page.getByRole('region', { name: 'Event actions' });
+      await expect(bar).toBeVisible();
+      const box = await bar.boundingBox();
+      expect(box?.height, 'bar content 64 px + safe-area inset (0 here)').toBeCloseTo(64, 0);
+      const directions = bar.getByRole('link', { name: /Directions/ });
+      if (await directions.count()) {
+        const d = await directions.boundingBox();
+        expect(d!.height).toBeGreaterThanOrEqual(44);
+        await expect(directions.getByText('Opens Google Maps')).toBeVisible();
+      }
+      const back = page.getByRole('button', { name: 'Back to Events' });
+      const before = await back.boundingBox();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await settleLayout(page);
+      const after = await back.boundingBox();
+      expect(after!.y, 'the sticky header row stays at the top of the viewport').toBeLessThanOrEqual(before!.y + 1);
+      expect(after!.y).toBeGreaterThanOrEqual(0);
+      expect(after!.width).toBeCloseTo(40, 0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
 test.describe('signed in', () => {
   test.skip(!userState, 'Set E2E_FAKE_AUTH=1 (or E2E_AUTH_USER_STORAGE_STATE) to run signed-in routes.');
   if (userState) test.use({ storageState: userState });

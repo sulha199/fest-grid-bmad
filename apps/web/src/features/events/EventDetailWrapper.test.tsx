@@ -2538,7 +2538,52 @@ describe("EventDetailWrapper", () => {
         const back = await screen.findByRole("button", { name: /EventDetailsPage\.backToList/ })
         fireEvent.click(back)
         expect(mockRouterPush).toHaveBeenCalledWith("/")
-        expect(back.className).toContain("min-h-11")
+        // Owner fix 5: a round 40 px icon button (no visible text) with a 44 px hit area (a pseudo-element), named for the destination.
+        expect(back.className).toContain("h-10")
+        expect(back.className).toContain("w-10")
+        expect(back.className).toContain("rounded-full")
+        expect(back.className).toContain("before:-inset-0.5")
+        expect(back).toHaveAttribute("aria-label", "EventDetailsPage.backToList")
+        expect(back.textContent).toBe("")
+      })
+
+      it("page route: the header is a sticky opaque h-14 row on the overlay-sticky tier, and the side card sticks below it", async () => {
+        upcoming()
+        renderIn()
+        const row = await screen.findByTestId("event-page-header")
+        for (const c of ["sticky", "top-0", "h-14", "bg-background", "z-overlay-sticky"]) expect(row.className).toContain(c)
+        const aside = await waitFor(() => {
+          const a = regions().find((el) => el.className.includes("lg:w-[352px]"))
+          expect(a).toBeTruthy()
+          return a!
+        })
+        expect(aside.className).toContain("lg:top-20")
+      })
+
+      it("page route: scroll-padding-top is set to the row height while mounted and restored on unmount", async () => {
+        upcoming()
+        document.documentElement.style.scrollPaddingTop = "7px"
+        const { unmount } = renderIn()
+        await screen.findByTestId("event-page-header")
+        expect(document.documentElement.style.scrollPaddingTop).toBe("3.5rem")
+        unmount()
+        expect(document.documentElement.style.scrollPaddingTop).toBe("7px")
+        document.documentElement.style.scrollPaddingTop = ""
+      })
+
+      it("page route: Previous and Next are round 40 px buttons with the same 44 px hit area, only with list context", async () => {
+        upcoming()
+        const first = renderIn()
+        await screen.findByRole("button", { name: /EventDetailsPage\.backToList/ })
+        expect(screen.queryByRole("button", { name: "EventDetailsPage.previous" })).toBeNull()
+        expect(screen.queryByRole("button", { name: "EventDetailsPage.next" })).toBeNull()
+        first.unmount()
+        mockSearchParams = new URLSearchParams("fromList=favorites&favoriteIds=evt_1,evt_2")
+        renderIn()
+        for (const name of ["EventDetailsPage.previous", "EventDetailsPage.next"]) {
+          const b = await screen.findByRole("button", { name })
+          for (const c of ["h-10", "w-10", "rounded-full", "before:-inset-0.5"]) expect(b.className).toContain(c)
+        }
       })
 
       it("with list context Back is still rendered, goes to Discover, and comes before Previous and Next", async () => {
@@ -2582,6 +2627,24 @@ describe("EventDetailWrapper", () => {
         expect(screen.queryByRole("button", { name: /backToList/ })).toBeNull()
         expect(screen.getByRole("button", { name: "EventDetailsPage.closeModal" })).toBeInTheDocument()
         expect(await screen.findByRole("button", { name: "EventDetailsPage.previous" })).toBeInTheDocument()
+        // The modal's header is unchanged: not the sticky page row.
+        expect(screen.queryByTestId("event-page-header")).toBeNull()
+      })
+    })
+
+    describe("favorite count inside the favorite button (owner fix 2)", () => {
+      it("the count is inside the favorite button of the visible variants, not in its name, and updates after a toggle", async () => {
+        upcoming()
+        renderIn()
+        const favs = await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel", hidden: true })
+        expect(favs.length).toBeGreaterThan(0)
+        for (const f of favs) {
+          expect(f).toHaveAttribute("aria-pressed", "false")
+          const figure = f.querySelector("[aria-hidden='true'].tabular-nums")
+          expect(figure).not.toBeNull()
+          expect(figure!.textContent).toBe("3")
+          expect(f.getAttribute("aria-describedby")).toBe(figure!.id)
+        }
       })
     })
 

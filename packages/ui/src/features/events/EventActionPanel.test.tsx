@@ -58,6 +58,18 @@ describe('EventActionPanel', () => {
       // Visible to everyone in every variant (AC 5, AC 13): never sr-only, never faded.
       expect(trust.className).not.toContain('sr-only');
       expect(trust.className).not.toMatch(/opacity-|\bhidden\b/);
+      if (variant === 'bar') {
+        // G2 option A: the second line INSIDE the 44 px primary, the primary's own colour; the link's name carries both texts.
+        expect(link).toContainElement(trust);
+        expect(link).toHaveAccessibleName(/Directions.*Opens Google Maps/);
+        expect(link.className).toContain('h-11');
+        expect(link.className).toContain('text-primary-foreground');
+        expect(trust.className).not.toContain('text-muted-foreground');
+      } else {
+        // Card and footer keep the line below the primary, muted.
+        expect(link).not.toContainElement(trust);
+        expect(trust.className).toContain('text-muted-foreground');
+      }
     });
   }
 
@@ -112,6 +124,29 @@ describe('EventActionPanel', () => {
     }
   });
 
+  for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
+    it(`${variant}: the favorite count is inside the favorite button, not in its name`, () => {
+      setup({ variant });
+      const btn = screen.getByRole('button', { name: 'Favorite' });
+      const figure = screen.getByText('3');
+      expect(btn).toContainElement(figure);
+      expect(figure).toHaveAttribute('aria-hidden', 'true');
+      expect(btn).toHaveAccessibleName('Favorite');
+      expect(btn).toHaveAccessibleDescription('3');
+      expect(btn).toHaveAttribute('aria-pressed', 'false');
+      // The only element holding the figure: no loose number between the buttons.
+      expect(screen.getAllByText('3')).toHaveLength(1);
+    });
+  }
+
+  it('card: the figure follows the label; icon variants: a badge on the icon', () => {
+    setup({ variant: 'aside' });
+    expect(screen.getByRole('button', { name: 'Favorite' }).textContent).toMatch(/Favorite\s*3$/);
+    cleanup();
+    setup({ variant: 'bar' });
+    expect(screen.getByText('3').className).toContain('absolute');
+  });
+
   it('no count: no description', () => {
     setup({ variant: 'row', favorite: { isFavorited: false, onToggle: vi.fn() } });
     expect(screen.getByRole('button', { name: 'Favorite' })).not.toHaveAttribute('aria-describedby');
@@ -161,7 +196,7 @@ describe('EventActionPanel', () => {
     const { container, unmount } = render(<EventActionPanelSkeleton variant="bar" label="Loading event actions" />);
     const sk = screen.getByRole('status', { name: 'Loading event actions' });
     expect(sk).toHaveAttribute('aria-busy', 'true');
-    expect(sk.className).toContain('h-[calc(4.5rem+env(safe-area-inset-bottom))]');
+    expect(sk.className).toContain('h-[calc(4rem+env(safe-area-inset-bottom))]');
     expect(sk.className).toContain('lg:hidden');
     unmount();
     expect(container).toBeEmptyDOMElement();
@@ -184,6 +219,17 @@ describe('EventActionPanel', () => {
       expect(height(skClass)).toBe(height(realClass));
       sk.unmount();
     }
+  });
+
+  it('the bar content is 64 px plus the inset (10 + 44 + 10), the primary is at least 44 px, the footer line has spacing below', () => {
+    setup({ variant: 'bar' });
+    const bar = screen.getByRole('region', { name: 'Event actions' });
+    expect(bar.className).toContain('pt-2.5');
+    expect(bar.className).toContain('pb-[calc(0.625rem+env(safe-area-inset-bottom))]');
+    expect(screen.getByRole('link', { name: /Directions/ }).className).toMatch(/\b(h-11|min-h-11)\b/);
+    cleanup();
+    setup({ variant: 'footer' });
+    expect(screen.getByRole('region', { name: 'Event actions' }).className).toContain('pb-[calc(0.75rem+env(safe-area-inset-bottom))]');
   });
 
   it('the aside is a sticky card and its skeleton is the same 352 px column', () => {

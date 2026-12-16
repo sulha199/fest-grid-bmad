@@ -34,6 +34,7 @@ const PAIRS: Pair[] = [
   { fg: 'card-foreground', bg: 'card', min: TEXT, what: 'card text' },
   { fg: 'popover-foreground', bg: 'popover', min: TEXT, what: 'popover and menu text' },
   { fg: 'primary-foreground', bg: 'primary', min: TEXT, what: 'primary button text' },
+  { fg: 'primary-foreground', bg: 'primary', min: TEXT, what: 'Directions trust line inside the phone bar primary, and the favorite count badge (Story 12.5)' },
   { fg: 'secondary-foreground', bg: 'secondary', min: TEXT, what: 'secondary button text' },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent text' },
   { fg: 'success-foreground', bg: 'success', min: TEXT, what: 'success text' },

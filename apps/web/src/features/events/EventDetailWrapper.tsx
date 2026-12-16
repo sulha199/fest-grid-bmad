@@ -17,6 +17,7 @@ import { useSearchParams } from "next/navigation"
 import { useTranslations, useLocale } from "next-intl"
 import { usePostHog } from "@festgrid/analytics"
 import { toast } from "sonner"
+import { cn } from "@/lib/utils"
 import { ChevronLeft, ChevronRight, Home, X } from "lucide-react"
 import { CorrectionDialog } from "./correction-dialog"
 import { ReportDialog } from "./report-dialog"
@@ -68,6 +69,10 @@ interface EventDetailWrapperProps {
 // Story 12.5 -- "now" for the action panel, in whole minutes. The server snapshot is null, so server and client never disagree on
 // the first render; the 60 s tick (its subscription) re-reads it so a bar does not stay wrong after a start or an end.
 const NOW_TICK_MS = 60_000
+// The page route's sticky header row (owner fix 5): the prototype's h-14. The side card sticks below it (row 3.5 rem + 1.5 rem gap).
+const PAGE_HEADER_HEIGHT_REM = "3.5rem"
+const PAGE_HEADER_HEIGHT_CLASS = "h-14"
+const ASIDE_STICKY_OFFSET_CLASS = "lg:top-20"
 const subscribeToNowTick = (onChange: () => void) => {
   const id = setInterval(onChange, NOW_TICK_MS)
   return () => clearInterval(id)
@@ -94,6 +99,17 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const t = useTranslations("EventDetailsPage")
   const labels = useEventDetailViewLabels()
   const panelLabels = useEventActionPanelLabels()
+  // The page route's header row is sticky (h-14): keep a focused control from being hidden under it (WCAG 2.4.11), as AppShell does
+  // for the bottom. Set while the page route is mounted and restored on unmount.
+  useEffect(() => {
+    if (isModal) return
+    const root = document.documentElement
+    const previous = root.style.scrollPaddingTop
+    root.style.scrollPaddingTop = PAGE_HEADER_HEIGHT_REM
+    return () => {
+      root.style.scrollPaddingTop = previous
+    }
+  }, [isModal])
   const locale = useLocale()
   const tType = useTranslations("EventType")
   const tCategory = useTranslations("EventCategory")
@@ -1048,57 +1064,74 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       }
     : null
 
-  const navigationHeader = (
+  // Owner fix 5 (G1, approved 2026-12-16): on the page route the header is a sticky, opaque `h-14` row with round 40 px icon buttons
+  // (Back, then Previous and Next only with list context). The circle stays 40 px and a pseudo-element makes the hit area 44 px.
+  // The modal keeps its own header (Close, and Previous and Next with list context).
+  const roundButtonClass =
+    "relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 before:absolute before:-inset-0.5 before:content-[''] dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800"
+  const previousButton = (
+    <CarouselPrevious
+      disabled={nav.previous.disabled || nav.previous.loading}
+      onClick={handlePrevious}
+      aria-label={t("previous")}
+      className={cn(isModal ? "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800" : cn("translate-y-0 !relative", roundButtonClass))}
+    >
+      <ChevronLeft className="h-4 w-4" />
+      <span className="sr-only">{t("previous")}</span>
+    </CarouselPrevious>
+  )
+  const nextButton = (
+    <CarouselNext
+      disabled={nav.next.disabled || nav.next.loading}
+      onClick={handleNext}
+      aria-label={t("next")}
+      className={cn(isModal ? "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800" : cn("translate-y-0 !relative", roundButtonClass))}
+    >
+      {nav.next.loading ? (
+        <span className="animate-spin inline-block h-4 w-4 border-2 border-current border-t-transparent rounded-full" />
+      ) : (
+        <ChevronRight className="h-4 w-4" />
+      )}
+      <span className="sr-only">{t("next")}</span>
+    </CarouselNext>
+  )
+
+  const navigationHeader = isModal ? (
     <div className="flex justify-between items-center mb-6 pb-3 border-b border-gray-100 dark:border-gray-800">
       <div className="flex flex-wrap gap-2">
-        {/* AC 17: Back is always present on the page route (also with list context), so a phone visitor has an on-screen way out while the bar replaces the tab bar. */}
-        {!isModal && (
-          <button
-            type="button"
-            onClick={() => router.push("/")}
-            className="flex min-h-11 items-center gap-1.5 text-sm font-semibold px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-            {t("backToList") || "Back to Events"}
-          </button>
-        )}
         {nav.hasListContext && (
           <>
-            <CarouselPrevious
-              disabled={nav.previous.disabled || nav.previous.loading}
-              onClick={handlePrevious}
-              aria-label={t("previous")}
-              className="static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              <span className="sr-only">{t("previous")}</span>
-            </CarouselPrevious>
-            <CarouselNext
-              disabled={nav.next.disabled || nav.next.loading}
-              onClick={handleNext}
-              aria-label={t("next")}
-              className="static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800"
-            >
-              {nav.next.loading ? (
-                <span className="animate-spin inline-block h-4 w-4 border-2 border-current border-t-transparent rounded-full" />
-              ) : (
-                <ChevronRight className="h-4 w-4" />
-              )}
-              <span className="sr-only">{t("next")}</span>
-            </CarouselNext>
+            {previousButton}
+            {nextButton}
           </>
         )}
       </div>
-      {isModal && (
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-100 hover:text-foreground dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-800"
-          aria-label={t("closeModal")}
-        >
-          <span className="sr-only">{t("closeModal")}</span>
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+      <button
+        type="button"
+        onClick={() => router.back()}
+        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-100 hover:text-foreground dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-800"
+        aria-label={t("closeModal")}
+      >
+        <span className="sr-only">{t("closeModal")}</span>
+        <X className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
+  ) : (
+    <div data-testid="event-page-header" className={cn("sticky top-0 z-overlay-sticky mb-6 flex items-center gap-2 border-b border-gray-100 bg-background px-1", PAGE_HEADER_HEIGHT_CLASS, "dark:border-gray-800")}>
+      {/* AC 17: Back is always present on the page route (also with list context), so a phone visitor has an on-screen way out while the bar replaces the tab bar. Its name still names the destination. */}
+      <button
+        type="button"
+        onClick={() => router.push("/")}
+        aria-label={t("backToList") || "Back to Events"}
+        className={roundButtonClass}
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+      </button>
+      {nav.hasListContext && (
+        <>
+          {previousButton}
+          {nextButton}
+        </>
       )}
     </div>
   )
@@ -1192,9 +1225,9 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const asideNode = !showAside
     ? null
     : panelProps
-      ? <EventActionPanel variant="aside" {...panelProps} />
+      ? <EventActionPanel variant="aside" {...panelProps} className={ASIDE_STICKY_OFFSET_CLASS} />
       : isPanelLoading
-        ? <EventActionPanelSkeleton variant="aside" label={panelLabels.actionBarLoadingLabel} />
+        ? <EventActionPanelSkeleton variant="aside" label={panelLabels.actionBarLoadingLabel} className={ASIDE_STICKY_OFFSET_CLASS} />
         : null
 
   return (

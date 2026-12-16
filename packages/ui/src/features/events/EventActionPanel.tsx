@@ -8,13 +8,15 @@ import { Button } from '../../core/ui/button';
 import { IconButton, ToggleIconButton } from '../../core/ui/icon-button';
 import type { EventActionPanelProps, EventActionPanelSkeletonProps } from './EventActionPanel.types';
 
-// The bar's filler: a 3.5 rem content row plus a 1 rem trust-line row (always reserved, so the Directions line never changes the
-// height and the skeleton swap shifts nothing) plus the bottom inset. It follows the slot's contract (Story 12.5b): in flow, own
-// height/background/top border, lg:hidden, never fixed/ms-*/bottom-*.
-const BAR_CLASS = 'lg:hidden flex flex-col justify-center h-[calc(4.5rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] bg-background border-t border-border px-3';
-// The footer: py-3 (1.5 rem) + 3.5 rem row + 1 rem trust line + 1 px border = 6.0625 rem, always reserved (skeleton: same height).
-const FOOTER_HEIGHT_CLASS = 'h-[6.0625rem]';
-const FOOTER_CLASS = `sticky bottom-0 z-overlay-sticky -mx-6 -mb-6 mt-6 px-6 py-3 flex flex-col justify-center ${FOOTER_HEIGHT_CLASS} bg-background border-t border-border`;
+// The bar's filler (owner fix 4, 2026-12-16, G2 option A): 10 px + a 44 px control + 10 px = 64 px of content plus the bottom inset,
+// for every primary (the Directions trust line is the second line INSIDE the primary, so it never adds a row). The skeleton has the
+// same class, so the swap shifts nothing. It follows the slot's contract (Story 12.5b): in flow, own height/background/top border,
+// lg:hidden, never fixed/ms-*/bottom-*. The line's distance to the bottom edge is the 10 px padding plus the inset.
+const BAR_CLASS = 'lg:hidden flex flex-col justify-center h-[calc(4rem+env(safe-area-inset-bottom))] pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] bg-background border-t border-border px-3';
+// The footer: py-3 (1.5 rem) + 3.5 rem row + 1 rem trust line + 1 px border = 6.0625 rem plus the inset (the line has 12 px of padding
+// below it, at least 10 px, plus the inset), always reserved (skeleton: same height).
+const FOOTER_HEIGHT_CLASS = 'h-[calc(6.0625rem+env(safe-area-inset-bottom))]';
+const FOOTER_CLASS = `sticky bottom-0 z-overlay-sticky -mx-6 -mb-6 mt-6 px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-col justify-center ${FOOTER_HEIGHT_CLASS} bg-background border-t border-border`;
 const ASIDE_CLASS = 'hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky rounded-2xl border bg-card text-card-foreground p-4 space-y-3';
 
 const PRIMARY_CLASS = 'min-h-11 w-full';
@@ -42,10 +44,16 @@ export function EventActionPanel({
   // The bar and the footer are never rendered for an ended event (no sticky bar below lg, no footer in the modal).
   if (ended && (variant === 'bar' || variant === 'footer')) return null;
 
-  // The favorite count is an aria-hidden figure OUTSIDE the name; the control's description points at it, so a screen reader
-  // says it once ("Favorite, toggle button, pressed, 12") and never as part of the name.
-  const count = hasCount ? (
-    <span id={countId} aria-hidden="true" className="text-sm tabular-nums text-muted-foreground">
+  // The favorite count sits INSIDE the favorite button (owner fix 2, 2026-12-06): after the label on the card, a small badge on the
+  // icon elsewhere. It is an aria-hidden figure that is not part of the name (the name is the aria-label / the label text); the
+  // control's description points at it, so a screen reader says it once ("Favorite, toggle button, pressed, 12").
+  const countText = hasCount ? (
+    <span id={countId} aria-hidden="true" className="text-sm tabular-nums">
+      {favorite.count}
+    </span>
+  ) : null;
+  const countBadge = hasCount ? (
+    <span id={countId} aria-hidden="true" className="absolute -end-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-medium leading-5 tabular-nums text-primary-foreground">
       {favorite.count}
     </span>
   ) : null;
@@ -53,6 +61,29 @@ export function EventActionPanel({
 
   const primary = (() => {
     if (actions.primary === 'DIRECTIONS' && directionsHref) {
+      // G2 option A: in the phone bar the trust line is the second line inside the 44 px primary (primary text colour, full opacity).
+      if (variant === 'bar') {
+        return (
+          <a
+            href={directionsHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onDirectionsOpen}
+            className={cn(
+              'inline-flex h-11 flex-col items-center justify-center rounded-md bg-primary px-4 text-sm font-medium leading-4 text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              PRIMARY_CLASS,
+            )}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Navigation className="h-4 w-4" aria-hidden="true" />
+              <span>{labels.directionsButtonLabel}</span>
+              <span className="sr-only"> {labels.linkOpensNewTabLabel}</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+            <span className="max-w-full truncate text-xs font-normal leading-4">{labels.directionsTrustLine}</span>
+          </a>
+        );
+      }
       return (
         <a
           href={directionsHref}
@@ -84,7 +115,7 @@ export function EventActionPanel({
 
   const showCalendarControl = actions.icons.includes('CALENDAR') && !!onAddToCalendar;
   const trustLine =
-    actions.primary === 'DIRECTIONS' && directionsHref ? (
+    actions.primary === 'DIRECTIONS' && directionsHref && variant !== 'bar' ? (
       <p className="h-4 truncate text-xs leading-4 text-muted-foreground">{labels.directionsTrustLine}</p>
     ) : null;
 
@@ -92,17 +123,23 @@ export function EventActionPanel({
     <Heart className={cn('h-5 w-5', filled && 'fill-red-500 text-red-500')} aria-hidden="true" />
   );
 
+  const heartWithBadge = (
+    <span className="relative inline-flex">
+      {heart(favorite.isFavorited)}
+      {countBadge}
+    </span>
+  );
+
   if (variant === 'row') {
     return (
       <div role="region" aria-label={labels.actionRegionLabel} className={cn('ph-no-capture flex items-center gap-1', className)}>
         <ToggleIconButton
           label={labels.actionFavoriteLabel}
-          icon={heart(favorite.isFavorited)}
+          icon={heartWithBadge}
           pressed={favorite.isFavorited}
           onPressedChange={favorite.onToggle}
           aria-describedby={describedBy}
         />
-        {count}
         <IconButton label={labels.actionShareLabel} icon={<Share2 className="h-5 w-5" />} onClick={onShare} />
       </div>
     );
@@ -131,8 +168,8 @@ export function EventActionPanel({
             >
               {heart(favorite.isFavorited)}
               {labels.actionFavoriteLabel}
+              {countText}
             </Button>
-            {count}
           </div>
           {showCalendarControl && (
             <Button type="button" variant="outline" onClick={(e) => onAddToCalendar(e.currentTarget)} className="min-h-11 flex-1 px-2">
@@ -156,17 +193,16 @@ export function EventActionPanel({
       aria-label={labels.actionRegionLabel}
       className={cn('ph-no-capture', variant === 'bar' ? BAR_CLASS : FOOTER_CLASS, className)}
     >
-      <div className="flex h-14 items-center gap-1">
+      <div className={cn('flex items-center gap-1', variant === 'bar' ? 'h-11' : 'h-14')}>
         {primary && <div className="min-w-0 flex-1">{primary}</div>}
         <div className={cn('flex items-center gap-1', !primary && 'flex-1 justify-end')}>
           <ToggleIconButton
             label={labels.actionFavoriteLabel}
-            icon={heart(favorite.isFavorited)}
+            icon={heartWithBadge}
             pressed={favorite.isFavorited}
             onPressedChange={favorite.onToggle}
             aria-describedby={describedBy}
           />
-          {count}
           {showCalendarControl && (
             <IconButton label={labels.actionCalendarLabel} icon={<CalendarPlus className="h-5 w-5" />} onClick={(e) => onAddToCalendar(e.currentTarget)} />
           )}
