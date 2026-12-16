@@ -159,6 +159,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The seed imports the built `dist` of the workspace packages the database package depends on.
+      - name: Build workspace packages the database depends on
+        run: pnpm exec turbo run build --filter='@festgrid/database^...'
+
       - name: Run Database Migrations (test DB)
         run: pnpm --filter @festgrid/database run migrate
 

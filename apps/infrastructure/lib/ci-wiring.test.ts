@@ -117,6 +117,11 @@ test('CI wiring (CI speed-up): every package except the backend is tested in one
   assert.match(job, /postgres:16/, 'the workspace job has its own database');
   assert.match(job, /pnpm --filter @festgrid\/database run migrate/);
   assert.match(job, /pnpm --filter @festgrid\/database run seed/);
+  assert.ok(
+    job.indexOf("turbo run build --filter='@festgrid/database^...'") > 0 &&
+      job.indexOf("turbo run build --filter='@festgrid/database^...'") < job.indexOf('run seed'),
+    'the seed imports built workspace packages, so they must be built before it',
+  );
 });
 
 test('CI wiring (CI speed-up): the backend tests run in 4 shards, each with its own database and the ratchet wrapper', () => {
