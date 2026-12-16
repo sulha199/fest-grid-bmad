@@ -25,6 +25,7 @@ Follow `ritual-pipeline` steps 2 to 7 with `--slice <id>` in place of `--stories
 - `HOLD: ...` from the script: a step touched a story outside the slice. Report it with the story ids. Never pass `--accept-held` unless the owner says so for those ids.
 - `STOP: REFUSED: ... changed since this batch started`: the scope changed mid-run. Escalate to the owner, do not resume.
 - A story outside the slice that a child or the decider proposes is escalated, never added.
+- `STATUS PR ... pull request <n>`: name it to the owner at once (one line); it carries only the story file and the `in-progress` row, so the owner can merge it while the slice runs. Never merge it. Before you hand a branch over (or open a pull request of your own), pull `origin/master` into it first; the script does so at the end of a `--push` run (CLAUDE.md section 6).
 - Decisions: from the recorded decisions and the decider child first; anything without a citable source goes to the owner (section 11.2). Write each decision into `decisions/<batch>.md` before acting on it.
 
 ## Local session (production data, POC)

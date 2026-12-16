@@ -6,13 +6,18 @@ import * as path from 'node:path';
 // Story 0.i3z: the invariant-sweep suite runs in CI, and a red CI run keeps a change from shipping.
 //
 // What a repository file CAN pin, this test pins:
-//   - the two CI jobs keep the names that Vercel's Deployment Checks and a GitHub ruleset match by
-//     (SETUP_WALKTHROUGH.md: "so do not rename it"); a rename silently drops the requirement;
-//   - the "Continuous Integration" job runs the whole workspace `test` script, which reaches this
-//     package's tests (the invariant sweep, the Lambda-timeout check, the IAM-grant walker);
+//   - the two CI check names that Vercel's Deployment Checks and a GitHub ruleset match by
+//     (SETUP_WALKTHROUGH.md: "so do not rename it") stay, now on AGGREGATOR jobs (`ci`, `e2e`) that run
+//     always and pass only if every job they need succeeded (a skipped one counts only for a
+//     documentation-only pull request); a rename silently drops the requirement;
+//   - the tests are split over parallel jobs (lint-build, workspace-tests, 4 backend shards, e2e-run) and
+//     together still cover every package, including this package's tests (the invariant sweep, the
+//     Lambda-timeout check, the IAM-grant walker);
 //   - the workspace `test` script does not exclude this package;
 //   - a pull request to master triggers the workflow, so the checks exist on a PR to be required;
-//   - the database migration and the AWS deploy both wait for `ci` and `e2e`.
+//   - the database migration and the AWS deploy wait for the aggregators AND every test job, and a push to
+//     master is never treated as documentation-only;
+//   - the backend shard plan covers every backend test file exactly once.
 //
 // What it cannot pin: whether GitHub refuses to MERGE a pull request while those checks are red.
 // That is the `protect-master` ruleset's "Require status checks to pass" rule, a repository setting.
@@ -50,6 +55,9 @@ function needsOf(jobId: string): string[] {
   return match[1].split(',').map((entry) => entry.trim()).filter(Boolean);
 }
 
+/** Every job a green deploy must have waited for. */
+const TEST_JOBS = ['changes', 'lint-build', 'workspace-tests', 'backend-tests', 'e2e-run'];
+
 test('CI wiring (Story 0.i3z): the checks keep the names a ruleset and Vercel match by', () => {
   assert.match(jobBlock('ci'), /^ {4}name: Continuous Integration$/m);
   assert.match(jobBlock('e2e'), /^ {4}name: End-to-End Tests$/m);
@@ -60,10 +68,74 @@ test('CI wiring (Story 0.i3z): a pull request to master triggers the workflow', 
   assert.match(triggers, /^ {2}pull_request:\s*\n {4}branches:\s*\n {6}- master$/m);
 });
 
-test('CI wiring (Story 0.i3z): the Continuous Integration job runs lint and the whole workspace test script', () => {
-  const ci = jobBlock('ci');
-  assert.match(ci, /^ {8}run: pnpm run lint$/m, 'the ci job must run `pnpm run lint`');
-  assert.match(ci, /^ {8}run: pnpm run test$/m, 'the ci job must run `pnpm run test`');
+test('CI wiring (CI speed-up): the aggregators run always and fail unless every needed job succeeded', () => {
+  for (const [jobId, needed] of [
+    ['ci', ['changes', 'lint-build', 'workspace-tests', 'backend-tests']],
+    ['e2e', ['changes', 'e2e-run']],
+  ] as const) {
+    const job = jobBlock(jobId);
+    assert.match(job, /^ {4}if: always\(\)$/m, `${jobId} must run even when a needed job failed or was skipped`);
+    assert.match(job, /^ {10}NEEDS: \$\{\{ toJSON\(needs\) \}\}$/m, `${jobId} must read the results of its needs`);
+    const needs = needsOf(jobId);
+    for (const need of needed) assert.ok(needs.includes(need), `${jobId} must need ${need}, found [${needs.join(', ')}]`);
+    assert.match(job, /exit 1/, `${jobId} must exit non-zero on a bad result`);
+    // A skipped job may pass only on a documentation-only pull request (`code` false), never in the success-only list.
+    assert.match(job, /"success","skipped"|"skipped" \]/, `${jobId} must spell out the one case where skipped is accepted`);
+  }
+  assert.doesNotMatch(jobBlock('ci'), /run: pnpm/, 'the aggregator runs no tests itself');
+});
+
+test('CI wiring (CI speed-up): the test jobs are skipped only through the change detector', () => {
+  for (const jobId of ['lint-build', 'workspace-tests', 'backend-tests', 'e2e-run']) {
+    const job = jobBlock(jobId);
+    assert.match(job, /^ {4}needs: \[changes\]$/m, `${jobId} must wait for change detection`);
+    assert.match(job, /^ {4}if: needs\.changes\.outputs\.code == 'true'$/m, `${jobId} may be skipped only when change detection says documentation-only`);
+  }
+  const changes = jobBlock('changes');
+  assert.doesNotMatch(changes, /^ {4}needs:/m);
+  // Fail closed: only a pull request that is a merge commit can be documentation-only; a push never is.
+  assert.match(changes, /\[ "\$EVENT_NAME" = "pull_request" \]/, 'only a pull_request event can be documentation-only');
+  assert.match(changes, /^ {10}fetch-depth: 2$/m);
+  assert.match(changes, /code=true\n/, 'the default must be code=true');
+  // Paths that must never be treated as documentation: docs/badges is read by the badge check.
+  assert.match(changes, /grep -E '\^docs\/badges\/'/, 'docs/badges/ must count as code');
+  assert.doesNotMatch(changes, /\.github|scripts\/|turbo|package\.json/, 'config and scripts are never documentation');
+});
+
+test('CI wiring (CI speed-up): lint, build and the skew check live in the Lint and Build job', () => {
+  const job = jobBlock('lint-build');
+  assert.match(job, /^ {8}run: pnpm run lint$/m, 'the lint-build job must run `pnpm run lint`');
+  assert.match(job, /^ {8}run: pnpm run build$/m, 'the lint-build job must run `pnpm run build`');
+});
+
+test('CI wiring (CI speed-up): every package except the backend is tested in one job, with the gates kept', () => {
+  const job = jobBlock('workspace-tests');
+  assert.match(job, /run: pnpm exec turbo run test --filter='!backend' --filter='!@festgrid\/ai-dev-orchestrator'$/m);
+  assert.ok(!job.includes(`!${infraPackage.name}`), 'the workspace job must not exclude the infrastructure package');
+  assert.match(job, /^ {8}run: pnpm run test:a11y$/m, 'the accessibility audit must stay');
+  assert.match(job, /^ {8}run: node scripts\/coverage-badge\.mjs --check$/m, 'the coverage badge check must stay');
+  assert.match(job, /postgres:16/, 'the workspace job has its own database');
+  assert.match(job, /pnpm --filter @festgrid\/database run migrate/);
+  assert.match(job, /pnpm --filter @festgrid\/database run seed/);
+  assert.ok(
+    job.indexOf("turbo run build --filter='@festgrid/database^...' --filter='backend^...'") > 0 &&
+      job.indexOf("turbo run build --filter='@festgrid/database^...' --filter='backend^...'") < job.indexOf('run seed'),
+    'the seed and the infrastructure tests (esbuild bundles the backend) need built workspace packages, so they must be built before the seed',
+  );
+});
+
+test('CI wiring (CI speed-up): the backend tests run in 4 shards, each with its own database and the ratchet wrapper', () => {
+  const job = jobBlock('backend-tests');
+  assert.match(job, /^ {8}shard: \[1, 2, 3, 4\]$/m, 'the matrix must be shards 1 to 4');
+  assert.match(job, /^ {10}fail-fast: false$|^ {6}fail-fast: false$/m, 'one red shard must not cancel the others');
+  assert.match(job, /^ {10}TEST_SHARD: \$\{\{ matrix\.shard \}\}\/4$/m, 'the shard count in TEST_SHARD must equal the matrix size');
+  assert.match(job, /^ {8}run: pnpm --filter backend run test$/m, 'a shard runs the backend test script (the ratchet wrapper)');
+  assert.match(job, /^ {6}postgres:$/m, 'each shard needs its own Postgres service');
+  assert.match(job, /pnpm --filter @festgrid\/database run migrate/);
+  assert.match(job, /pnpm --filter @festgrid\/database run seed/);
+  assert.match(job, /turbo run build --filter='backend\^\.\.\.'/);
+  const script = fs.readFileSync(path.join(repoRoot, 'apps/backend/package.json'), 'utf8');
+  assert.match(script, /"test": "cross-env NODE_ENV=test tsx scripts\/run-tests-with-row-count-ratchet\.ts"/);
 });
 
 test('CI wiring (Story 0.i3z): the workspace test script reaches the infrastructure tests', () => {
@@ -95,28 +167,80 @@ test('CI wiring (backlog IDs): the Backlog IDs job runs check 17 with full histo
 // Story 0.56: the web/API skew check. Depth 2 gives the merge commit's two parents; the step runs on a pull
 // request only (the condition sits on the step, never on the job, so the job names and the push run stay as
 // they are) and passes --require-merge-commit so that dropping the rule is a red test, not a silent change.
-test('CI wiring (Story 0.56): the ci job runs the GraphQL skew check on pull requests with depth 2 and the merge-commit rule', () => {
-  const ci = jobBlock('ci');
-  const checkout = ci.match(/- name: Checkout Repository\n\s+uses: actions\/checkout@v4\n((?: {8,}[^\n]*\n?)*)/);
-  assert.ok(checkout, 'the ci job has a checkout step');
-  assert.match(checkout[1], /^ {10}fetch-depth: 2$/m, 'the ci checkout needs fetch-depth: 2 so HEAD^1 and HEAD^2 exist');
+// Since the CI speed-up the step sits in the lint-build job (it needs the build's codegen output).
+test('CI wiring (Story 0.56): the lint-build job runs the GraphQL skew check on pull requests with depth 2 and the merge-commit rule', () => {
+  const job = jobBlock('lint-build');
+  const checkout = job.match(/- name: Checkout Repository\n\s+uses: actions\/checkout@v4\n((?: {8,}[^\n]*\n?)*)/);
+  assert.ok(checkout, 'the lint-build job has a checkout step');
+  assert.match(checkout[1], /^ {10}fetch-depth: 2$/m, 'the checkout needs fetch-depth: 2 so HEAD^1 and HEAD^2 exist');
 
-  const step = ci.match(/^ {6}- name: [^\n]*\n(?: {8}[^\n]*\n?)*?^ {8}run: pnpm --filter web run check:graphql-skew[^\n]*$/m);
-  assert.ok(step, 'the ci job must run `pnpm --filter web run check:graphql-skew`');
+  const step = job.match(/^ {6}- name: [^\n]*\n(?: {8}[^\n]*\n?)*?^ {8}run: pnpm --filter web run check:graphql-skew[^\n]*$/m);
+  assert.ok(step, 'the lint-build job must run `pnpm --filter web run check:graphql-skew`');
   assert.match(step[0], /^ {8}if: github\.event_name == 'pull_request'$/m, 'the step runs on pull requests only');
   assert.match(step[0], /--require-merge-commit/, 'the step must pass --require-merge-commit');
-
-  assert.doesNotMatch(ci, /^ {4}if:/m, 'the condition belongs on the step, not on the ci job');
-  assert.match(ci, /^ {4}name: Continuous Integration$/m);
-  for (const jobId of ['db-migrate', 'deploy-infrastructure']) {
-    const needs = needsOf(jobId);
-    assert.ok(needs.includes('ci') && needs.includes('e2e'), `job "${jobId}" must still need ci and e2e`);
-  }
 });
 
 test('CI wiring (Story 0.i3z): a red check stops the database migration and the AWS deploy', () => {
   for (const jobId of ['db-migrate', 'deploy-infrastructure']) {
     const needs = needsOf(jobId);
-    assert.ok(needs.includes('ci') && needs.includes('e2e'), `job "${jobId}" must need both ci and e2e, found [${needs.join(', ')}]`);
+    for (const need of ['ci', 'e2e', ...TEST_JOBS]) {
+      assert.ok(needs.includes(need), `job "${jobId}" must need ${need}, found [${needs.join(', ')}]`);
+    }
+    // The guard and the environment stay exactly as they were.
+    const job = jobBlock(jobId);
+    assert.match(job, /^ {4}if: github\.ref == 'refs\/heads\/master' && github\.event_name == 'push'$/m);
+    assert.match(job, /^ {4}environment: production$/m);
+    assert.match(job, /^ {4}concurrency:$/m);
+  }
+  assert.match(jobBlock('db-migrate'), /^ {6}group: db-migrate$/m);
+  assert.match(jobBlock('deploy-infrastructure'), /^ {6}group: deploy-infrastructure$/m);
+});
+
+// ---- Backend shard plan (apps/backend/scripts/shard-plan.ts) ----
+
+interface ShardPlan {
+  planShards(files: readonly string[], count: number): string[][];
+  filesForShard(files: readonly string[], spec: { index: number; count: number }): string[];
+  parseShardSpec(raw: string): { index: number; count: number };
+  HEAVY_FILE_SECONDS: Record<string, number>;
+}
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const shardPlan = require(path.join(repoRoot, 'apps/backend/scripts/shard-plan.ts')) as ShardPlan;
+
+function backendTestFiles(): string[] {
+  return fs.globSync('src/**/*.test.ts', { cwd: path.join(repoRoot, 'apps/backend') }).map((file) => file.replace(/\\/g, '/'));
+}
+
+test('backend shard plan: every test file runs in exactly one of the 4 shards', () => {
+  const files = backendTestFiles();
+  assert.ok(files.length > 200, 'the glob must find the backend test files');
+  const plan = shardPlan.planShards(files, 4);
+  assert.equal(plan.length, 4);
+  const all = plan.flat();
+  assert.equal(all.length, files.length, 'no file may be dropped or duplicated');
+  assert.deepEqual([...all].sort(), [...files].sort());
+  for (const shard of plan) assert.ok(shard.length > 0, 'no shard may be empty');
+  // filesForShard (the one the runner calls) agrees with the plan.
+  for (let index = 1; index <= 4; index++) {
+    assert.deepEqual(shardPlan.filesForShard(files, { index, count: 4 }), plan[index - 1]);
+  }
+});
+
+test('backend shard plan: deterministic, and the slowest file does not share a shard with other heavy files', () => {
+  const files = backendTestFiles();
+  assert.deepEqual(shardPlan.planShards(files, 4), shardPlan.planShards([...files].reverse(), 4));
+  const plan = shardPlan.planShards(files, 4);
+  const slowest = Object.entries(shardPlan.HEAVY_FILE_SECONDS).sort((a, b) => b[1] - a[1])[0][0];
+  assert.ok(files.includes(slowest), `HEAVY_FILE_SECONDS names ${slowest}, which no longer exists: update the table`);
+  const shardOfSlowest = plan.find((shard) => shard.includes(slowest));
+  assert.ok(shardOfSlowest);
+  const otherHeavy = shardOfSlowest.filter((file) => file !== slowest && (shardPlan.HEAVY_FILE_SECONDS[file] ?? 0) >= 15);
+  assert.deepEqual(otherHeavy, [], 'the slowest file should not be packed with other slow files');
+});
+
+test('backend shard plan: a bad TEST_SHARD fails loudly instead of running everything or nothing', () => {
+  assert.deepEqual(shardPlan.parseShardSpec('2/4'), { index: 2, count: 4 });
+  for (const bad of ['', '0/4', '5/4', '2', 'a/b', '2/0', '1/4/4']) {
+    assert.throws(() => shardPlan.parseShardSpec(bad), `"${bad}" must be rejected`);
   }
 });

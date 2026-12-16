@@ -38,6 +38,7 @@ tsx src/launch-detached.ts --mailbox ../mailbox --label pipeline/<batch> -- \
 - A resume after more than 55 minutes idle prints a `NOTE`: the prompt cache is cold. The tokens of a run killed without a `result` line are taken from its transcript into `usage.jsonl` (same session id, so a later complete record replaces it).
 - A decider's source must be a file git tracks; the extract under `mailbox/context/` (gitignored) names the tracked decisions file to cite.
 - The first step is chosen from `sprint-status.yaml`, so a story that is already `ready-for-dev` starts at the gate.
+- With `--push`, the first dev step is preceded by the early `in-progress` checkpoint and its pull request (see "Status PRs and master sync").
 - One story at a time. Lint and build run once after the last story, and before any merge.
 
 ### The script stops, and does not guess, when
@@ -72,6 +73,20 @@ The gate approval is not a status, so the script writes it into the decisions fi
 Before each step the script records which paths are already dirty. After it, it stages by name only the
 paths that became dirty during the step, and commits. It merges only as described under Autonomy. With `--push` it pushes after
 each step, and only a non-`master` branch. In cloud, `--push` is required for resume in a new session.
+
+### Status PRs and master sync
+
+CLAUDE.md section 6 is the rule; this is how the script does it (`status-pr.ts`, `sync-master.ts`, the `claim` and `syncMaster` deps).
+
+| When | What | Where it stops |
+|---|---|---|
+| After the gate, before the first `dev` of a story (only `--push`) | Reads the row on `origin/master`. If it is `in-progress`, `review` or `done` while this branch still has the story `ready-for-dev`, another session has it: `STOP: REFUSED: master already shows ...`. Otherwise sets the row to `in-progress` (`sprint-status-tool.py set --expect ready-for-dev --no-timestamp`), commits it on its own (`in-progress (early checkpoint)`), pushes, then opens the status PR. | the owner decides; resume after the row on master is `ready-for-dev` again |
+| Opening the status PR | A throwaway worktree on a fresh `origin/master`, branch `claude/<batch>-status-<story>-in-progress`: the story file (from the batch commit) and the one row, nothing else. Skipped when master already shows `in-progress` or later (`no PR needed`) or an open PR for the branch exists (`already open`). The script never waits for the merge and never merges it. | `STOP: the early in-progress checkpoint of ... failed` (push or `gh` error); `--resume` repeats it, idempotently |
+| After lint, build and the slice review, before the run ends (only `--push`) | `git fetch origin master`, then merge `origin/master` into the batch branch (no rebase) and push the merge. Not before: a merge earlier in the run would put master's files into the ledger and into the second review's range. In `sprint-status.yaml` a conflict on `last_updated:` and on neighbouring rows is resolved by "later time, higher status per row"; any other conflict aborts the merge. | `STOP: REFUSED: master cannot be merged into ...`; merge by hand, then `--resume` |
+
+- Status order is `backlog < ready-for-dev < in-progress < review < done`. `--no-timestamp` keeps the status PR and the batch commit from disagreeing on `last_updated:`, the line two branches always both change.
+- The in-progress move is also the claim: a second session that starts the same story after the status PR is merged stops at the first check. Before the PR is merged only the open PR shows it. Merge it promptly.
+- Not covered: a story whose `ready-for-dev` PR is wanted before the gate (the pipeline stops at the gate with the story file only on the batch branch). Not tried against GitHub: the PR creation, which goes through `gh api`, like `merge.ts`.
 
 ## Part 1b: running it in Claude Code on the web
 

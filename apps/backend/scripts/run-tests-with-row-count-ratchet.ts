@@ -14,6 +14,8 @@ import { gte, inArray, sql } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { getTablesInDeleteOrder, profileLookupAttempts, vendorCallLocks } from '@festgrid/database';
 import { db } from '../src/db/client.js';
+import { globSync } from 'node:fs';
+import { filesForShard, parseShardSpec } from './shard-plan.js';
 
 async function snapshotCounts(): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
@@ -66,7 +68,20 @@ function runRealTests(): Promise<number> {
     // argv) can be ratchet-checked in isolation -- useful for bisecting a leak to one file without
     // running the whole suite.
     const passthroughArgs = process.argv.slice(2);
-    const testArgs = passthroughArgs.length > 0 ? passthroughArgs : ['src/**/*.test.ts'];
+    // CI shards (ci.yml `backend-tests`): TEST_SHARD="2/4" runs only the files the deterministic plan in
+    // shard-plan.ts assigns to shard 2 of 4, against that job's own database (so the ratchet below stays exact).
+    // Unset (local runs, `pnpm run test`) runs the whole suite exactly as before. Explicit file arguments win.
+    const shardEnv = process.env.TEST_SHARD;
+    let testArgs: string[];
+    if (passthroughArgs.length > 0) {
+      testArgs = passthroughArgs;
+    } else if (shardEnv) {
+      const spec = parseShardSpec(shardEnv);
+      testArgs = filesForShard(globSync('src/**/*.test.ts'), spec);
+      console.log(`Test shard ${spec.index}/${spec.count}: ${testArgs.length} test files`);
+    } else {
+      testArgs = ['src/**/*.test.ts'];
+    }
     // Spawn tsx's CLI module directly via the current Node binary instead of spawning the bare
     // "tsx" command name. On Windows, pnpm only installs a "tsx.CMD"/"tsx.ps1" shim into
     // node_modules/.bin -- there is no extension-less "tsx" executable -- and Node's spawn (with
