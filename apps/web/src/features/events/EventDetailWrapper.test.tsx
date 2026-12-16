@@ -2653,6 +2653,31 @@ describe("EventDetailWrapper", () => {
         }
       })
 
+      it("every icon in the page header and in the modal header is aria-hidden (the real wrapper, not a harness)", async () => {
+        upcoming()
+        mockSearchParams = new URLSearchParams("fromList=favorites&favoriteIds=evt_1,evt_2")
+        const page = renderIn()
+        const header = await screen.findByTestId("event-page-header")
+        const pageButtons = [
+          await within(header).findByRole("button", { name: /EventDetailsPage\.backToList/ }),
+          await within(header).findByRole("button", { name: "EventDetailsPage.previous" }),
+          await within(header).findByRole("button", { name: "EventDetailsPage.next" }),
+        ]
+        for (const b of pageButtons) {
+          const icons = b.querySelectorAll("svg")
+          expect(icons.length).toBeGreaterThan(0)
+          icons.forEach((svg) => expect(svg.getAttribute("aria-hidden")).toBe("true"))
+        }
+        page.unmount()
+        renderIn({ modal: true })
+        for (const name of ["EventDetailsPage.previous", "EventDetailsPage.next", "EventDetailsPage.closeModal"]) {
+          const b = await screen.findByRole("button", { name })
+          const icons = b.querySelectorAll("svg")
+          expect(icons.length).toBeGreaterThan(0)
+          icons.forEach((svg) => expect(svg.getAttribute("aria-hidden")).toBe("true"))
+        }
+      })
+
       it("modal route: no Back, Close stays, and with list context Previous and Next stay", async () => {
         upcoming()
         mockSearchParams = new URLSearchParams("fromList=favorites&favoriteIds=evt_1,evt_2")
