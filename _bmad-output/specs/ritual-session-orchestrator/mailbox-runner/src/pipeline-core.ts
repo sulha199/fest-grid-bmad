@@ -22,6 +22,7 @@ import type { DecideRequest, Decision } from "./decider.js";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
 import { addLedgerEntry, ledgerEntry, ledgerPath, type FileChange } from "./slice-ledger.js";
 import { devPrompt, followupPrompt, secondReviewPrompt } from "./story-followup.js";
+import { rank, type StatusPrResult } from "./status-pr.js";
 import { isReviewFile, parseSliceResult, reviewMayTouch, reviewPath, sliceFixPrompt, sliceReviewPrompt, type PromptStory } from "./slice-review.js";
 
 /** `followup` and `review2` are the follow-up round after a review that left patches (root-consultant-spec.md, 11.1); `followup2` and `review3` are the one extra round the owner approves with `--extra-followup`. */
@@ -43,6 +44,8 @@ export class Stop extends Error {}
 
 export interface StoryInfo {
   status?: string; // sprint-status.yaml value; undefined = not listed
+  /** The sprint-status.yaml key (`11-4-port-...`); the early status PR needs it. */
+  key?: string;
   storyFile?: string;
   title?: string;
   /** Unchecked `[Review][Patch]` / `[AI-Review]` items in the story file, and unchecked `[Review][Decision]` items. */
@@ -117,7 +120,23 @@ export interface PipelineState {
   heads?: Record<string, { start: string; beforeDev?: string }>;
   /** The end-of-slice review: phases finished, the phase whose child is running, and the dirty paths when it started. */
   sliceReview?: { done: string[]; running?: string; dirtyBefore?: string[]; /** The running child finished and a HOLD stopped the phase before its commit. */ held?: boolean };
+  /** Stories whose early `in-progress` PR was opened or found (or was not needed), with the PR number when there is one. */
+  statusPrs?: Record<string, { pr?: number; masterStatus?: string }>;
   startedAt: string;
+}
+
+/**
+ * The early status checkpoint (pipeline-design.md, "Status PRs and master sync"): before a story's first dev step its row
+ * goes to `in-progress` in a commit of its own and a small PR carries story file and row to master, so no other session
+ * starts it. Needs `--push`; nothing merges the PR.
+ */
+export interface ClaimDeps {
+  /** The story's row on origin/master after a fetch; undefined when the row is not there. */
+  masterStatus(story: string, info: StoryInfo): Promise<string | undefined>;
+  /** Sets the row to `in-progress` in the working tree (expects `ready-for-dev`); the engine commits it. */
+  mark(story: string, info: StoryInfo): Promise<void>;
+  /** Opens, or finds, the PR from origin/master that holds the story file and the row. */
+  openPr(story: string, info: StoryInfo): Promise<StatusPrResult>;
 }
 
 export interface Deps {
@@ -128,6 +147,10 @@ export interface Deps {
   /** Stages exactly `paths` and commits; false when nothing was staged. */
   commit(paths: string[], message: string): Promise<boolean>;
   push(): Promise<void>;
+  /** Merges origin/master into the branch ("pull master first"); a log line when it merged, undefined when master was already in. Throws when it cannot. */
+  syncMaster?(): Promise<string | undefined>;
+  /** The early status checkpoint; absent = none. */
+  claim?: ClaimDeps;
   runChild(spec: ChildSpec, hooks: ChildHooks): Promise<ChildResult>;
   /** `note` carries the decider's reason when it escalated. */
   askGate(story: string, info: StoryInfo, note?: string): Promise<GateAnswer>;
@@ -537,6 +560,35 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     deps.log(`LEDGER ${titled(story, info)}: entry ${made ? "added" : "already there"} in ${file}`);
   };
 
+  /**
+   * Before a story's first dev step: the row goes to `in-progress` in its own commit and a small PR carries it to master.
+   * Only with --push. A story master already shows as in-progress or later while this branch still has it ready-for-dev was
+   * taken by another session: stop, the owner decides.
+   */
+  const claimStory = async (story: string, info: StoryInfo) => {
+    const claim = deps.claim!;
+    if (info.status === "ready-for-dev") {
+      const master = await claim.masterStatus(story, info);
+      if (rank(master) >= rank("in-progress")) {
+        throw new Stop(`REFUSED: master already shows ${titled(story, info)} as ${master}, so another session has taken it. The owner decides; resume only when the row on master is ready-for-dev again or this batch drops the story`);
+      }
+      const before = await deps.snapshot();
+      await claim.mark(story, info);
+      const now = await deps.snapshot();
+      const paths = now.dirty.filter((p) => !before.dirty.includes(p) && !NEVER_STAGE.some((re) => re.test(p)));
+      const made = await deps.commit(paths, `pipeline(${opts.batch}): ${titled(story, info)}, in-progress (early checkpoint)`);
+      if (made) await deps.push();
+    }
+    const r = await claim.openPr(story, info);
+    (state.statusPrs ??= {})[story] = r.kind === "behind" ? { masterStatus: r.masterStatus } : { pr: r.pr };
+    await save();
+    deps.log(
+      r.kind === "behind"
+        ? `STATUS ${titled(story, info)}: master already shows ${r.masterStatus}; no PR needed`
+        : `STATUS PR ${titled(story, info)}: in-progress ${r.kind === "opened" ? "opened" : "already open"} as pull request ${r.pr} (branch ${r.branch}); merge it so master shows the story as taken`,
+    );
+  };
+
   const savedCurrent = opts.resume ? state.current : undefined;
 
   /** The owner's flag is the approval; it is written to the decisions file once, so the next session can see it. */
@@ -624,6 +676,15 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
         if (deps.beforeDev && !setupDone) {
           setupDone = true;
           deps.log(`STEP setup: ${await deps.beforeDev()}`);
+        }
+        if (opts.push && deps.claim && !state.statusPrs?.[story]) {
+          try {
+            await claimStory(story, info);
+          } catch (err) {
+            if (err instanceof Stop) throw err;
+            throw new Stop(`the early in-progress checkpoint of ${titled(story, info)} failed: ${(err instanceof Error ? err.message : String(err)).slice(0, 300)}. Fix it, then resume with --resume`);
+          }
+          info = await deps.readStory(story);
         }
         state.heads![story].beforeDev ??= (await deps.snapshot()).head;
         await save();
@@ -791,6 +852,19 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
         if (err instanceof Stop) return stopped(err.message, finished, deps);
         throw err;
       }
+    }
+  }
+
+  // Pull master first: the branch the owner opens a pull request from contains master. After the slice review, so the review ranges stay the batch's own.
+  if (opts.push && deps.syncMaster) {
+    try {
+      const merged = await deps.syncMaster();
+      if (merged) {
+        deps.log(`MASTER ${merged}`);
+        await deps.push();
+      }
+    } catch (err) {
+      return stopped(err instanceof Error ? err.message : String(err), finished, deps);
     }
   }
 
