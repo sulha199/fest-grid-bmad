@@ -6895,9 +6895,10 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** the event detail, **then** the page body shows the description (`events.description`; only in the body, owner Q4: the side card keeps register, heart, calendar and share), the ordered highlight list, the full dummy-date sentence and per-schedule stage labels; each section appears only when it has data.
-*   **And** EN and ID copy (locale parity ratchet); `EXPERIENCE.md` Accessibility Floor A-1 to A-10; tokens only.
+*   **And** (scope widened 2026-12-16, owner answer, typed in the root C6a session: the page-body differences between the shipped event page and the prototypes `detail-mobile-page.html` and `detail-desktop-tablet-modal.html` are added to this story, not to Story 12.5, whose scope is unchanged) the page body follows those prototypes (their layout and structure, not their markup or colours: `EXPERIENCE.md` A-8), with each part shown only when it has data: (1) the Instagram post (the oEmbed that today sits above the title) moves into the source-post row and shows only when the visitor expands it, with the oEmbed still never gating the primary content (AD-16 Rule 7) and no embed fetched until it is expanded; (2) the highlight list is the prototype's highlight callout; (3) a "What this event is" block for the description, an "Information and files" block for the event's links and files, and the organizer row with its follow button, in the prototype's order; (4) the page header is the prototype's full-width sticky header with Back, Previous and Next, and the kebab menu (D10), which Story 12.5 does not render (its AC 3); (5) the title block is the prototype's, with its status and place chips; the registration-derived status chip needs Story 12.5a and is shown only when that story has shipped. A part of the prototype that has no data source today is listed by this story's `bmad-create-story` as a question to the owner, not invented.
+*   **And** this widening is made without a GraphQL schema or database change where the fields exist; if one is needed, the story escalates to Full (Process tier above), and its size is judged again at `bmad-create-story` (Gate 2 of `story-split-gate.md`).
 
-**Depends on:** Stories 12.5 and 11.13.
+**Depends on:** Stories 12.5 and 11.13; for the registration-derived status chip, Story 12.5a.
 
 ### Epic 12: Registration, CTA bar and prices
 
