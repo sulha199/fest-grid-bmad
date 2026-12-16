@@ -11,7 +11,7 @@ Backlog `CC-261124-vjh`. Written 2026-11-29. Stories and dependencies: `epics.md
 
 Each slice is one batch and one pull request. A slice starts only when the slices it names are merged into `master`. Every merge to `master` deploys production, so the owner approves each merge.
 
-**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part D). Done before the reslice: C1 (11.9, 11.19, 0.55), C2 (11.1, 11.3, 11.5, 11.22), C5 (12.1, 12.1a, 12.3, 12.4), and C8 (0.57, PR #318). They stay in the table and the manifest, marked done, as history and as the slices the tooling tests resolve. The old slices L1 to L5 and C3 to C7 are replaced by the rows below them. Story 12.5a (Register call to action, split from 12.5 by PR #313) belongs to C6a after 12.1b; its sprint-status key arrives with PR #313, which also adds it to the C6a row and the manifest (the manifest test needs a sprint-status key for every story it lists).
+**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part D). Done before the reslice: C1 (11.9, 11.19, 0.55), C2 (11.1, 11.3, 11.5, 11.22), C5 (12.1, 12.1a, 12.3, 12.4), C8 (0.57, PR #318), C3 (11.13) and L3 (11.4: PRs #327, #329, #330, #333; status PR #334, 2026-12-16; its Task 7.2 is merged, its seven round 3 patches are backlog rows FIND-261216-gc2, -w3z, -y0x, -95x, -df0, -oan, -r9c). Running: C6a (cloud root session `root C6a 2026-12-16` on branch `claude/p-12-5`, PR #313 still a draft; the owner answered G1 and G2 and approved the gate on 2026-12-16). Open to start, per `resolve-slice` on 2026-12-16: C4a; C4 only after the owner approves the updated grid card prototype (the 11.14 precondition below). They stay in the table and the manifest, marked done, as history and as the slices the tooling tests resolve. The old slices L1 to L5 and C3 to C7 are replaced by the rows below them. Story 12.5a (Register call to action, split from 12.5 by PR #313) belongs to C6a after 12.1b; its sprint-status key arrives with PR #313, which also adds it to the C6a row and the manifest (the manifest test needs a sprint-status key for every story it lists).
 
 | Slice | Where | Stories, in order | Needs |
 |---|---|---|---|
@@ -19,10 +19,10 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C2 Foundations (done) | cloud | 11.1, 11.3, 11.5, 11.22 | nothing (11.3 ships a production migration) |
 | C5 Registration data and links (done) | cloud | Epic 12 readiness check, then 12.1, 12.3, 12.4 | nothing (independent of Epic 11) |
 | C8 Trusted client IP and per-IP limit (done, PR #318) | cloud | 0.57 | nothing (Story 12.10 uses it) |
-| C6a Action bar | cloud | 12.5 (finish, draft PR #313; PR #313 adds its follow-up Register story to this slice when it merges) | nothing |
+| C6a Action bar (running, root session since 2026-12-16) | cloud | 12.5 (finish, draft PR #313; PR #313 adds its follow-up Register story to this slice when it merges) | nothing |
 | L6 Registration backfill | local | 12.1b | nothing |
-| L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with the derivations slice) |
-| C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with the extraction slice) |
+| L3 Extraction v2 (done) | local | 11.4 | nothing (runs in parallel with the derivations slice) |
+| C3 Derivations (done) | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with the extraction slice) |
 | C3b Detail body | cloud | 11.25 | C6a, C3 |
 | C4a Tier merge shadow | cloud | 11.23 | L3 |
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 |
@@ -86,7 +86,7 @@ slices:
   C6a:
     where: cloud
     needs: []
-    note: PR #313 (draft) holds 12.5 and the done 12.5b; when it merges it adds 12.5a here after 12.5, with needs [L6]
+    note: running (root session 2026-12-16); PR #313 (draft) holds 12.5 and the done 12.5b; when it merges it adds 12.5a here after 12.5, with needs [L6]
     steps:
       - { story: "12.5" }
   L6:
@@ -97,13 +97,13 @@ slices:
   L3:
     where: local
     needs: []
-    note: ports the frozen prompts gated by the POC (findings 12.17 and 12.24) with the fingerprint ratchet; runs in parallel with C3
+    note: done (2026-12-16, sprint-status 11-4 done); ports the frozen prompts gated by the POC (findings 12.17 and 12.24) with the fingerprint ratchet
     steps:
       - { story: "11.4" }
   C3:
     where: cloud
     needs: []
-    note: two pull requests (API, then web after deploy-infrastructure is green)
+    note: done; two pull requests (API, then web after deploy-infrastructure is green)
     steps:
       - { story: "11.13" }
   C3b:
