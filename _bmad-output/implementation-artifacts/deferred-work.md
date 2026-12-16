@@ -1171,3 +1171,7 @@ Not implemented here per this investigation's explicit scope (investigation only
 - An AI job redelivered after a partial enqueue, with `TIER_MERGE_ENABLED` flipped or the model grouping different between attempts, can enqueue a merged event next to already ingested unmerged ones (`process-ai-job.ts`). Matters only once the switch is on.
 - `TIER_MERGE_ENABLED` is forwarded only by the prod `cdk deploy` step of `ci.yml` and read as the exact string `true`; a dev deploy or `TRUE` stays off (same pattern as `STAGE_WRITES_ENABLED`).
 - No `processAiJob` test pins that the audit and `extracted_event_count` values use the pre-merge count with the switch on; the test post has no stored row, so the audit insert fails its foreign key.
+
+## Deferred from: slice review of C4a (Story 11.23) (2026-12-16)
+
+- `applyTierMerge` builds the merged event with `...base` (the first non-vendor member), so facts the post-extraction call set per member (`coreEventName`, `activityType`, `isFree`) come from one variant while `eventName` becomes the umbrella; with the switch on, the highlight core name could name one tier only. Shadow mode hides it (the merged result is not used). Decide which of these the merged event keeps, drops or recomputes before Story 11.24 switches the merge on. (`packages/domain/src/events/tier-merge.ts` `applyTierMerge`)

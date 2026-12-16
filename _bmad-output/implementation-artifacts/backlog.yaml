@@ -3778,3 +3778,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: ## Deferred from: code review of story-11-23 (2026-12-16). 4 findings."}
+
+  FIND-261216-px5:
+    {type: finding, status: backlog, created: 2026-12-16,
+     impact: internal, effort: s,
+     title: "Slice C4a review: merged event inherits per-variant facts from its base member",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain],
+     note: "Deferred from: ## Deferred from: slice review of C4a (Story 11.23) (2026-12-16). 1 finding."}
