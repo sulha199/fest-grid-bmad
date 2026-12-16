@@ -664,6 +664,9 @@ export class FestgridBackendStack extends cdk.Stack {
         CURSOR_EXTRACTION_ENABLED: process.env.CURSOR_EXTRACTION_ENABLED || 'true',
         // Story 11.4 (AD-58, AC 19): the stage switch, default off (see the API Lambda's copy). Without it every new schedule keeps stage `event`.
         STAGE_WRITES_ENABLED: process.env.STAGE_WRITES_ENABLED || 'false',
+        // Story 11.23 (AD-62): the tier-merge switch, default off, this Lambda only (it runs the post-extraction call; the API Lambda never merges).
+        // Off: the merge is decided and logged per multi-event post (shadow mode) and no event changes. The owner turns it on in Story 11.24.
+        TIER_MERGE_ENABLED: process.env.TIER_MERGE_ENABLED || 'false',
       },
     });
 
