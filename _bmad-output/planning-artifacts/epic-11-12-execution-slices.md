@@ -26,7 +26,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C4a Tier merge shadow | cloud | 11.23 | L3 | done (PR #335, 2026-12-16); the switch `TIER_MERGE_ENABLED` is off; 4 deferred findings are backlog row FIND-261216-vpd |
 | C3b Detail body | cloud | 11.25 | C6a, C3 | waits for C6a (12.5 is not done) |
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 | ready (local); 11.11 is not built; its race-pack step waits for 11.10 |
-| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.14 waits for the owner to approve the updated grid card prototype; 11.10 ready |
+| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.10 done (2026-12-17, PR #347 open, the owner merges; its merge deploys production); 11.14 still waits for the owner to approve the updated grid card prototype |
 | C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a and L3; the sheet also waits for the Register story of PR #313 | waits for C6a; 12.6 also waits for 12.5a |
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | ready (local); owner go-ahead per apply |
 | L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate | ready (local); memory gate is the owner's |
