@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-17T01:36:56Z
+last_updated: 2026-12-17T09:33:38Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2611,8 +2611,12 @@ development_status:
   12-1a-show-registration-options-in-the-moderator-re-extract-preview: done
   # Added 2026-12-02 (owner answer at Story 12.1 creation): the local backfill of options for existing events.
   12-1b-backfill-registration-options-for-existing-active-events: done
+  # Added 2026-12-17 (CC-261217-njt, sprint-change-proposal-2026-12-17-registration-link-rule.md): the registration-link rule without a host gate.
+  12-1c-pick-registration-links-by-label-path-and-platform-hints: backlog
   12-2-decode-qr-codes-into-registration-links-behind-the-memory-gate: backlog
   12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only: done
+  # Added 2026-12-17 (CC-261217-njt): the caution mark for shorteners and link hubs; 12.5a waits for it.
+  12-3a-mark-a-registration-option-whose-destination-hides-its-target: backlog
   12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it: done
   # Added 2026-12-01 (owner answer Q3): moderator page for the blocklist and kill switch. Does not block 12.5.
   12-4a-add-a-moderator-page-for-the-destination-blocklist-and-kill-switch: backlog
