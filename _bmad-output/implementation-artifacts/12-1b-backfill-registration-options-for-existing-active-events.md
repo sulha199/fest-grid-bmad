@@ -312,7 +312,7 @@ Backend: `node:test` with the real **local** test database (`assertLocalDatabase
 
 ## Completion Status
 
-Status: review. Implemented and verified on the local database on 2026-12-16 (see the Dev Agent Record). The Pre-Coding Approval Gate was approved by the owner on 2026-12-16. Pull request 340 (draft, opened by the pipeline; its description was updated with what merging deploys and the owner-run steps) is open and unmerged; `origin/master` was merged before the push. The three-layer review (Blind Hunter, Edge Case Hunter, Acceptance Auditor) is the next stage. The production run record below stays empty until the owner's run, and Story 12.5a must not ship before its apply row is filled.
+Status: review. Implemented and verified on the local database on 2026-12-16 (see the Dev Agent Record). The Pre-Coding Approval Gate was approved by the owner on 2026-12-16. Pull request 340 (draft, opened by the orchestrating session; its description states what merging deploys and the owner-run steps) is open and unmerged; `origin/master` was merged before the push. The three-layer review (Blind Hunter, Edge Case Hunter, Acceptance Auditor) is the next stage. The production run record below stays empty until the owner's run, and Story 12.5a must not ship before its apply row is filled.
 
 ### Production run record (the owner's run, after the merge; counts and ids only, never a URL, label, caption or phone)
 
