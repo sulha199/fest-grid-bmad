@@ -27,10 +27,13 @@ export interface RegistrationOptionPreview {
 }
 
 /**
- * Form and ticketing hosts: a link to one of them (or a subdomain) is a registration link. One place; an addition is a one-line change
- * with a test. Starting list, reviewed by the owner at the Story 12.1 gate.
+ * Platform hints (Story 12.1c, AD-55 rule 1): form, ticketing and registration platforms. A link whose host is one of these (or a
+ * subdomain) is a registration link. A hint only ADDS a signal and is never a gate: a host that is not listed is judged by its label and
+ * by the path and query of its URL. General shops, portals, clubs, venues and creator sites do not belong here. One place; an addition is
+ * a one-line change with a test. Groups: the starting list of Story 12.1, the platforms the owner named from the data, the owner's list.
  */
-export const REGISTRATION_LINK_HOSTS: readonly string[] = [
+export const REGISTRATION_PLATFORM_HINTS: readonly string[] = [
+  // Starting list of Story 12.1
   'forms.gle',
   'forms.office.com',
   'typeform.com',
@@ -46,15 +49,67 @@ export const REGISTRATION_LINK_HOSTS: readonly string[] = [
   'lu.ma',
   'meetup.com',
   'ticketmaster.com',
-  'bookmyshow.com'
+  'bookmyshow.com',
+  // Platforms the owner named from the data (2026-12-17)
+  'artatix.co.id',
+  'findtix.id',
+  'evogate.id',
+  'snaptix.id',
+  'book101.com',
+  'qrtour.id',
+  'wootix.id',
+  'aftereo.com',
+  'goers.co',
+  // The owner's group A list (2026-12-17), without the entries above
+  'go-tix.id',
+  'megatix.co.id',
+  'tribunbooking.com',
+  'karcis.id',
+  'tix.id',
+  'eventori.id',
+  'agendakota.id',
+  'sistic.com.sg',
+  'ticketmaster.sg',
+  'peatix.com',
+  'ticket2u.com.my',
+  'cloudjoi.com',
+  'allticket.com',
+  'thaiticketmajor.com',
+  'ticketmelon.com',
+  'eventpop.me',
+  'ticketbox.vn',
+  'smtickets.com',
+  'ticketnet.com.ph',
+  'tiptip.co',
+  'cognitix.id',
+  'serenic.id',
+  'tixspot.id',
+  'mytix.id',
+  'belitiket.id',
+  'tiketbox.com',
+  'tiketevent.id',
+  'rajakarcis.com',
+  'karcisbola.com',
+  'jogjatix.id',
+  'karciskita.id',
+  'eventkampus.com',
+  'raceid.com',
+  'run.id',
+  'indorace.com',
+  'pandarasports.com',
+  'imroadrunner.com',
+  'cause.id',
+  '99virtualrace.com'
 ];
 
-/** A host plus a path prefix (a host that serves more than forms is qualified by its path). */
+/** A host plus a path prefix, also a platform hint (a host that serves more than forms is qualified by its path). */
 export const REGISTRATION_LINK_PATHS: ReadonlyArray<{ host: string; pathPrefix: string }> = [
-  { host: 'docs.google.com', pathPrefix: '/forms' }
+  { host: 'docs.google.com', pathPrefix: '/forms' },
+  { host: 'tokopedia.com', pathPrefix: '/events' },
+  { host: 'dicoding.com', pathPrefix: '/events' }
 ];
 
-/** Words in a link label that make it a registration link, English and Indonesian. Matched as whole words, case-insensitive. */
+/** Signal 1: words in a link label that make it a registration link, English and Indonesian. Matched as whole words, case-insensitive. */
 export const REGISTRATION_LABEL_CUES: readonly string[] = [
   'daftar',
   'pendaftaran',
@@ -81,6 +136,36 @@ export const REGISTRATION_LABEL_CUES: readonly string[] = [
 
 const LABEL_CUE_PATTERN = new RegExp(
   `(?<![\\p{L}\\p{N}])(?:${REGISTRATION_LABEL_CUES.map((cue) => cue.replace(/ /g, '\\s+')).join('|')})(?![\\p{L}\\p{N}])`,
+  'iu'
+);
+
+/**
+ * Signal 2: words in the path or query of a URL (never the host or the fragment) that make it a registration link. Same whole-word,
+ * case-insensitive match as the label cues, so `/join` and `?step=register` match while `/joint` and `/ordering` do not.
+ */
+export const REGISTRATION_PATH_CUES: readonly string[] = [
+  'daftar',
+  'pendaftaran',
+  'registrasi',
+  'register',
+  'registration',
+  'rsvp',
+  'tiket',
+  'ticket',
+  'tickets',
+  'checkout',
+  'booking',
+  'reservasi',
+  'apply',
+  'join',
+  'form',
+  'formulir',
+  'buy',
+  'order'
+];
+
+const PATH_CUE_PATTERN = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${REGISTRATION_PATH_CUES.join('|')})(?![\\p{L}\\p{N}])`,
   'iu'
 );
 
@@ -126,20 +211,38 @@ export function carriesPhoneNumber(host: string, pathname: string): boolean {
   return isHostOrSubdomain(host, 'whatsapp.com') && (pathname === '/send' || pathname.startsWith('/send/'));
 }
 
-function isRegistrationLink(link: EventLink, host: string, pathname: string): boolean {
-  if (REGISTRATION_LINK_HOSTS.some((candidate) => isHostOrSubdomain(host, candidate))) {
-    return true;
+/** Decodes percent-escapes; a malformed escape (`%`, `%zz`) cannot be decoded, so the text is matched as written. */
+function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
   }
-  if (
+}
+
+/** Signal 2: a registration word in the path or the query of the URL (never the host, never the fragment). */
+function hasPathCue(parsed: URL): boolean {
+  return PATH_CUE_PATTERN.test(safeDecode(parsed.pathname)) || PATH_CUE_PATTERN.test(safeDecode(parsed.search));
+}
+
+/** Signal 3: the host is on the platform hints list, or its host and path match an entry of the host-and-path list. */
+function isPlatformHint(host: string, pathname: string): boolean {
+  return (
+    REGISTRATION_PLATFORM_HINTS.some((candidate) => isHostOrSubdomain(host, candidate)) ||
     REGISTRATION_LINK_PATHS.some(
       (entry) =>
         isHostOrSubdomain(host, entry.host) &&
         (pathname === entry.pathPrefix || pathname.startsWith(`${entry.pathPrefix}/`))
     )
-  ) {
+  );
+}
+
+/** A link is a registration link when ANY of three signals holds: its label has a cue, its path or query has a cue, or its host is a hint. */
+function isRegistrationLink(link: EventLink, host: string, parsed: URL): boolean {
+  if (link.label !== undefined && LABEL_CUE_PATTERN.test(link.label)) {
     return true;
   }
-  return link.label !== undefined && LABEL_CUE_PATTERN.test(link.label);
+  return hasPathCue(parsed) || isPlatformHint(host, parsed.pathname);
 }
 
 /** A URL without its query string, scheme and leading `www.`, lower-case: the form a caption is searched for. */
@@ -149,8 +252,9 @@ function toCaptionSearchForm(url: string): string {
 
 /**
  * Picks the registration links of an event (Story 12.1, owner answer Q5 of the Epic 12 readiness, AC2). One pure rule over EVERY link of
- * `events.links`, not only the ones in the caption: a link qualifies when its host is a form or ticketing host, or its label carries a
- * registration cue. Links that do not qualify stay in `events.links` only.
+ * `events.links`, not only the ones in the caption: a link qualifies when ANY of three signals holds (Story 12.1c): its label carries a
+ * registration cue, the path or query of its URL has a registration word, or its host is a platform hint. Links with no signal stay in
+ * `events.links` only.
  *
  * - Links go through `sanitizeEventLinks` first (idempotent), so no unvalidated URL reaches the table.
  * - A WhatsApp link that carries a number is never a `LINK` option, even with a registration label (Story 12.8 stores a number as a phone).
@@ -175,7 +279,7 @@ export function selectRegistrationOptions(
   for (const link of sanitized) {
     const parsed = new URL(link.url);
     const host = getDestinationHost(link.url) as string;
-    if (carriesPhoneNumber(host, parsed.pathname) || !isRegistrationLink(link, host, parsed.pathname)) {
+    if (carriesPhoneNumber(host, parsed.pathname) || !isRegistrationLink(link, host, parsed)) {
       continue;
     }
     if (new TextEncoder().encode(link.url).length > MAX_REGISTRATION_OPTION_URL_BYTES) {
