@@ -28,8 +28,6 @@ const LABELS: EventDetailViewLabels = {
   addToCalendarDialogTitle: 'Add to calendar',
   addToCalendarConfirmLabel: 'Confirm',
   addToCalendarCancelLabel: 'Cancel',
-  moreActionsButtonLabel: 'More',
-  correctDataMenuItemLabel: 'Correct data',
   timezoneClarificationLabel: 'Clarify timezone',
   timezoneSelectLabel: 'Timezone',
   timezoneSelectPlaceholder: 'Select',

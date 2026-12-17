@@ -34,8 +34,6 @@ describe('EventDetailView', () => {
       addToCalendarConfirmLabel: 'Confirm',
       addToCalendarCancelLabel: 'Cancel',
       privateContactMessageLabel: "Contact info isn't shown to protect the poster's privacy — see the original post for details.",
-      moreActionsButtonLabel: 'More actions',
-      correctDataMenuItemLabel: 'Correct Data',
       publishedLabel: 'Published',
       categoriesAndTypesAriaLabel: 'Event categories and types',
       hashtagsListAriaLabel: 'Hashtags',
@@ -649,12 +647,6 @@ describe('EventDetailView', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('the "More actions" menu no longer has an Add to Calendar item', () => {
-    render(<EventDetailView {...fullProps} onAddToCalendar={vi.fn()} onCorrectData={vi.fn()} onReport={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Correct Data', 'Report']);
-  });
-
   // Story 12.5: the dialog is controlled from the action panel, which lives outside the view.
   const openAddToCalendarFromMenu = () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open calendar dialog' }));
@@ -1117,123 +1109,6 @@ describe('EventDetailView', () => {
       <EventDetailView {...fullProps} isSubscribingToAccount={false} isUnsubscribingFromAccount={false} onUnsubscribeFromAccount={vi.fn()} />
     );
     expect(screen.getByTestId('subscribe-toggle')).toHaveAttribute('aria-busy', 'false');
-  });
-
-  // More Actions Menu Tests (Story 4.1, Task 3)
-  it('renders more actions menu and calls onCorrectData on click', () => {
-    const onCorrectData = vi.fn();
-    const props = {
-      ...minimalProps,
-      onCorrectData,
-      labels: {
-        ...minimalProps.labels,
-        moreActionsButtonLabel: 'More actions',
-        correctDataMenuItemLabel: 'Correct Data',
-      },
-    };
-
-    render(<EventDetailView {...props} />);
-
-    const moreBtn = screen.getByRole('button', { name: 'More actions' });
-    expect(moreBtn).toBeInTheDocument();
-    expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
-
-    // Click to open menu
-    fireEvent.click(moreBtn);
-    expect(moreBtn).toHaveAttribute('aria-expanded', 'true');
-
-    const correctItem = screen.getByRole('menuitem', { name: 'Correct Data' });
-    expect(correctItem).toBeInTheDocument();
-
-    // Click menu item
-    fireEvent.click(correctItem);
-    expect(onCorrectData).toHaveBeenCalledTimes(1);
-    expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('closes more actions menu on Escape key press', () => {
-    const onCorrectData = vi.fn();
-    const props = {
-      ...minimalProps,
-      onCorrectData,
-      labels: {
-        ...minimalProps.labels,
-        moreActionsButtonLabel: 'More actions',
-        correctDataMenuItemLabel: 'Correct Data',
-      },
-    };
-
-    render(<EventDetailView {...props} />);
-
-    const moreBtn = screen.getByRole('button', { name: 'More actions' });
-    fireEvent.click(moreBtn);
-    
-    // Press Escape
-    fireEvent.keyDown(moreBtn, { key: 'Escape' });
-    expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('does not render more actions button if onCorrectData is not passed', () => {
-    render(<EventDetailView {...minimalProps} />);
-    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
-  });
-
-  it('renders both menu items and calls correct handlers when both are provided', () => {
-    const onCorrectData = vi.fn();
-    const onReport = vi.fn();
-    const props = {
-      ...minimalProps,
-      onCorrectData,
-      onReport,
-      labels: {
-        ...minimalProps.labels,
-        moreActionsButtonLabel: 'More actions',
-        correctDataMenuItemLabel: 'Correct Data',
-        reportMenuItemLabel: 'Report Event',
-      },
-    };
-
-    render(<EventDetailView {...props} />);
-
-    const moreBtn = screen.getByRole('button', { name: 'More actions' });
-    fireEvent.click(moreBtn);
-
-    const correctItem = screen.getByRole('menuitem', { name: 'Correct Data' });
-    const reportItem = screen.getByRole('menuitem', { name: 'Report Event' });
-    expect(correctItem).toBeInTheDocument();
-    expect(reportItem).toBeInTheDocument();
-
-    // Click report item
-    fireEvent.click(reportItem);
-    expect(onReport).toHaveBeenCalledTimes(1);
-    expect(onCorrectData).not.toHaveBeenCalled();
-    expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('renders more actions button and functions when only onReport is provided', () => {
-    const onReport = vi.fn();
-    const props = {
-      ...minimalProps,
-      onReport,
-      labels: {
-        ...minimalProps.labels,
-        moreActionsButtonLabel: 'More actions',
-        reportMenuItemLabel: 'Report Event',
-      },
-    };
-
-    render(<EventDetailView {...props} />);
-
-    const moreBtn = screen.getByRole('button', { name: 'More actions' });
-    expect(moreBtn).toBeInTheDocument();
-    fireEvent.click(moreBtn);
-
-    const reportItem = screen.getByRole('menuitem', { name: 'Report Event' });
-    expect(reportItem).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Correct Data' })).not.toBeInTheDocument();
-
-    fireEvent.click(reportItem);
-    expect(onReport).toHaveBeenCalledTimes(1);
   });
 
   describe('coauthors (Story 0.i6g)', () => {

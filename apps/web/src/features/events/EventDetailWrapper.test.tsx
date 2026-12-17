@@ -1048,6 +1048,64 @@ describe("EventDetailWrapper", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
+  // Story 12.5, layout fix L8: the "More actions" kebab sits in the top header row, not in the organizer row.
+  it("page route: the kebab is the last control of the sticky top row (after Back), outside the page card and the event article", async () => {
+    renderComponent()
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    const row = screen.getByTestId("event-page-header")
+    const kebab = await screen.findByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })
+    expect(row).toContainElement(kebab)
+    expect(kebab.closest("article")).toBeNull()
+    expect(kebab).toHaveAttribute("aria-haspopup", "menu")
+    expect(kebab.parentElement).toHaveClass("ml-auto")
+    expect(row.lastElementChild).toBe(kebab.parentElement)
+    // The round 40 px button of the row, with the 44 px hit area.
+    expect(kebab).toHaveClass("h-10", "w-10", "rounded-full", "bg-muted", "border-border", "text-muted-foreground")
+    expect(kebab.className).toContain("before:-inset-0.5")
+    // Exactly one kebab in the document.
+    expect(screen.getAllByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).toHaveLength(1)
+  })
+
+  it("page route: the menu holds Correct data and Report only (no Add to calendar, no Follow organizer), and an authenticated pick opens its dialog", async () => {
+    renderComponent()
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" }))
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
+      "EventDetailsPage.correctDataMenuItemLabel",
+      "EventDetailsPage.reportMenuItemLabel",
+    ])
+    fireEvent.click(screen.getByRole("menuitem", { name: "EventDetailsPage.reportMenuItemLabel" }))
+    expect(mockRouterPush).not.toHaveBeenCalledWith("/login")
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+  })
+
+  it("@modal route: the kebab sits in the modal header on the right, directly before Close, and the modal has no Back", async () => {
+    render(
+      <NuqsTestingAdapter>
+        <QueryClientProvider client={queryClient}>
+          <EventDetailWrapper slug="test-event" isModal />
+        </QueryClientProvider>
+      </NuqsTestingAdapter>
+    )
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    const kebab = await screen.findByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })
+    const close = screen.getByRole("button", { name: "EventDetailsPage.closeModal" })
+    expect(kebab.parentElement).toBe(close.parentElement)
+    expect(kebab.nextElementSibling).toBe(close)
+    expect(kebab.closest("article")).toBeNull()
+    expect(screen.queryByRole("button", { name: "EventDetailsPage.backToList" })).not.toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).toHaveLength(1)
+    fireEvent.click(kebab)
+    expect(screen.getAllByRole("menuitem")).toHaveLength(2)
+  })
+
+  it("there is no kebab while the event loads or when it failed to load", async () => {
+    const { unmount } = renderComponent()
+    expect(screen.queryByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).not.toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    unmount()
+  })
+
   // Story 1.6f Task 8 (AC3): badge click navigates to Discovery with exactly
   // one facet param -- no existing searchParams carried over.
   it("clicking a category badge calls router.push with exactly /?categories=<value>, not carrying over existing searchParams", async () => {

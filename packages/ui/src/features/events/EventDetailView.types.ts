@@ -71,9 +71,6 @@ export interface EventDetailViewLabels {
   unknownAccountLabel?: string;
   unsubscribeSuccessAnnouncement?: string;
   unsubscribeErrorAnnouncement?: string;
-  moreActionsButtonLabel: string;
-  correctDataMenuItemLabel: string;
-  reportMenuItemLabel?: string;
   timezoneClarificationLabel: string;
   timezoneSelectLabel: string;
   timezoneSelectPlaceholder: string;
@@ -319,6 +316,4 @@ export interface EventDetailViewProps {
   /** Stack the poster above the details (the page route, when the side card takes the right column). Default: the 3/5 + 2/5 grid. */
   stackMediaAboveDetails?: boolean;
   onResolveScheduleTimezone?: (scheduleId: string, timezone: string) => void;
-  onCorrectData?: () => void;
-  onReport?: () => void;
 }

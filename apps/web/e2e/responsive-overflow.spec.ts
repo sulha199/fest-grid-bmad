@@ -268,6 +268,46 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
   }
 });
 
+test.describe('event page kebab in the top header row (layout fix L8; written, not run in a session without a browser)', () => {
+  test('Back, the separator, Previous, Next and the kebab fit one row at 320 px, and the kebab is the right-most control', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: VIEWPORT_HEIGHT });
+    await page.goto(LIVE_ROUTE);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const row = page.getByTestId('event-page-header');
+    const kebab = row.getByRole('button', { name: 'More actions' });
+    await expect(kebab).toBeVisible();
+    const rowBox = (await row.boundingBox())!;
+    const kebabBox = (await kebab.boundingBox())!;
+    expect(kebabBox.width).toBeCloseTo(40, 0);
+    expect(kebabBox.x + kebabBox.width, 'the kebab stays inside the row').toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
+    for (const button of await row.getByRole('button').all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.y, 'one row: every control is on the same line').toBeGreaterThanOrEqual(rowBox.y - 0.5);
+      expect(box.y + box.height).toBeLessThanOrEqual(rowBox.y + rowBox.height + 0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(kebabBox.x + kebabBox.width + 0.5);
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test('at 1280 px the open menu is the top element at each of its items, beside the sticky side card', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(LIVE_ROUTE);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.getByTestId('event-page-header').getByRole('button', { name: 'More actions' }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    for (const item of await menu.getByRole('menuitem').all()) {
+      const box = (await item.boundingBox())!;
+      const onTop = await item.evaluate((el, point) => {
+        const hit = document.elementFromPoint(point.x, point.y);
+        return !!hit && (el === hit || el.contains(hit));
+      }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      expect(onTop, 'no side card or bar paints over a menu item').toBe(true);
+    }
+  });
+});
+
 test.describe('signed in', () => {
   test.skip(!userState, 'Set E2E_FAKE_AUTH=1 (or E2E_AUTH_USER_STORAGE_STATE) to run signed-in routes.');
   if (userState) test.use({ storageState: userState });

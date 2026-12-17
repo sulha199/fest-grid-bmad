@@ -38,4 +38,5 @@ export * from './EventCardCalendarGridItem.types';
 
 export * from './EventActionPanel';
 export * from './EventActionPanel.types';
+export * from './EventActionsMenu';
 export * from './event-action-time-state';

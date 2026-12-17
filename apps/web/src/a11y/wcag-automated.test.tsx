@@ -126,6 +126,18 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     expect(await wcagViolations(container)).toEqual([]);
   });
 
+  // Layout fix L8: the kebab at the right end of the page header, closed and open (the panel is a portal, so audit the whole body).
+  it.each([true, false])('event page header with the kebab, list context %s: zero axe violations closed and open, the kebab is named once', async (listContext) => {
+    render(<PageHeaderHarness listContext={listContext} withKebab />);
+    expect(await wcagViolations(document.body)).toEqual([]);
+    const kebab = screen.getByRole('button', { name: 'More actions' });
+    expect(kebab.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    fireEvent.click(kebab);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    const violations = await wcagViolations(document.body);
+    expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+  });
+
   // Review patch 3 (slice C6a): the event page route's sticky header (Back, Previous, Next as round icon buttons).
   it.each([true, false])('event page header, list context %s: zero axe violations, every control named, decorative icons hidden', async (listContext) => {
     const { container } = render(<PageHeaderHarness listContext={listContext} />);

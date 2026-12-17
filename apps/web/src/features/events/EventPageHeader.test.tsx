@@ -60,3 +60,26 @@ describe("EventPageHeader markup (layout fix L1)", () => {
     cleanup()
   })
 })
+
+describe("EventPageHeader right slot (layout fix L8)", () => {
+  it("puts the actions at the right end after the left group, and renders no slot without actions", () => {
+    const { rerender } = render(
+      <EventPageHeader backLabel="Back to Events" onBack={() => {}} actions={<button type="button">Kebab</button>}>
+        <button type="button">Previous</button>
+      </EventPageHeader>,
+    )
+    const row = screen.getByTestId("event-page-header")
+    const kebab = screen.getByRole("button", { name: "Kebab" })
+    expect(kebab.parentElement).toHaveClass("ml-auto")
+    expect(row.lastElementChild).toBe(kebab.parentElement)
+    const order = Array.from(row.querySelectorAll("button")).map((b) => b.textContent || b.getAttribute("aria-label"))
+    expect(order).toEqual(["Back to Events", "Previous", "Kebab"])
+    rerender(<EventPageHeader backLabel="Back to Events" onBack={() => {}} />)
+    expect(row.querySelector(".ml-auto")).toBeNull()
+  })
+
+  it("the loading fallback's row has no kebab", () => {
+    const src = fs.readFileSync(path.join(__dirname, "EventDetailLoading.tsx"), "utf8")
+    expect(src).not.toContain("actions=")
+  })
+})

@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarDays, CalendarPlus, ExternalLink, Info, User, DollarSign, MoreVertical, AlertCircle, Instagram, Phone, Link as LinkIcon } from 'lucide-react';
+import { CalendarDays, CalendarPlus, ExternalLink, Info, User, DollarSign, AlertCircle, Instagram, Phone, Link as LinkIcon } from 'lucide-react';
 import { detectPlatformFromUrl } from '@festgrid/domain';
 import { isOnlineOnlyPlace, isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
 import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
@@ -107,103 +107,12 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   underTitle,
   stackMediaAboveDetails = false,
   onResolveScheduleTimezone,
-  onCorrectData,
-  onReport,
 }) => {
-  const [isMenuOpen, setIsMenuOpen] = React.useState(false);
-  const menuContainerRef = React.useRef<HTMLDivElement>(null);
-  const menuTriggerRef = React.useRef<HTMLButtonElement>(null);
-
   const [timezoneStates, setTimezoneStates] = React.useState<Record<string, { value: string }>>({})
 
   // Story 11.19: the stored placeholder ("Location not specified") is not a place: no address line, no map link, like a blank one.
   const hasEventLocation = !isUnfilledValue(location, [LOCATION_NOT_SPECIFIED]);
 
-
-  const menuActions = React.useMemo(() => {
-    const list: { label: string; onClick: () => void }[] = [];
-    if (onCorrectData) {
-      list.push({
-        label: labels.correctDataMenuItemLabel,
-        onClick: onCorrectData,
-      });
-    }
-    if (onReport) {
-      list.push({
-        label: labels.reportMenuItemLabel || 'Report',
-        onClick: onReport,
-      });
-    }
-    return list;
-  }, [onCorrectData, onReport, labels.correctDataMenuItemLabel, labels.reportMenuItemLabel]);
-
-  React.useEffect(() => {
-    if (!isMenuOpen) return;
-
-    // WAI-ARIA menu button pattern: opening the menu moves focus to its first item.
-    const menuItems = () =>
-      Array.from(menuContainerRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
-    menuItems()[0]?.focus();
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsMenuOpen(false);
-        menuTriggerRef.current?.focus();
-        return;
-      }
-
-      // Arrow keys, Home and End move between the items (the trigger counts as "before the first item").
-      if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) && menuContainerRef.current?.contains(document.activeElement)) {
-        const items = menuItems();
-        if (items.length > 0) {
-          e.preventDefault();
-          const current = items.indexOf(document.activeElement as HTMLElement);
-          let next = 0;
-          if (e.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % items.length;
-          else if (e.key === 'ArrowUp') next = current <= 0 ? items.length - 1 : current - 1;
-          else if (e.key === 'End') next = items.length - 1;
-          items[next]?.focus();
-        }
-        return;
-      }
-      
-      if (e.key === 'Tab' && menuContainerRef.current) {
-        const focusable = menuContainerRef.current.querySelectorAll<HTMLElement>(
-          'button, [tabindex="0"]'
-        );
-        const focusableElements = Array.from(focusable).filter((el) => el.tabIndex !== -1);
-        if (focusableElements.length > 0) {
-          const first = focusableElements[0];
-          const last = focusableElements[focusableElements.length - 1];
-          if (e.shiftKey) {
-            if (document.activeElement === first) {
-              e.preventDefault();
-              last?.focus();
-            }
-          } else {
-            if (document.activeElement === last) {
-              e.preventDefault();
-              first?.focus();
-            }
-          }
-        }
-      }
-    };
-
-    const handleOutsideClick = (e: PointerEvent) => {
-      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
-        setIsMenuOpen(false);
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('pointerdown', handleOutsideClick);
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('pointerdown', handleOutsideClick);
-    };
-  }, [isMenuOpen]);
 
   if (loading) {
     return <EventDetailSkeleton label={labels.loadingText} stacked={stackMediaAboveDetails} />;
@@ -339,43 +248,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                 />
               )}
             </div>
-            {menuActions.length > 0 && (
-              <div className="flex items-center gap-3 shrink-0">
-                <div className="relative" ref={menuContainerRef}>
-                  <button
-                    ref={menuTriggerRef}
-                    onClick={() => setIsMenuOpen(!isMenuOpen)}
-                    className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                    aria-label={labels.moreActionsButtonLabel}
-                    aria-haspopup="menu"
-                    aria-expanded={isMenuOpen}
-                  >
-                    <MoreVertical className="w-6 h-6 text-gray-500" />
-                  </button>
-                  {isMenuOpen && (
-                    <div
-                      className={`absolute right-0 mt-1 w-48 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-md shadow-lg py-1 ${OVERLAY_MODAL_Z} focus:outline-none`}
-                      role="menu"
-                      aria-orientation="vertical"
-                    >
-                      {menuActions.map((action, idx) => (
-                        <button
-                          key={idx}
-                          onClick={() => {
-                            setIsMenuOpen(false);
-                            action.onClick();
-                          }}
-                          className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                          role="menuitem"
-                        >
-                          {action.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
 
           {endedNotice && (
@@ -877,7 +749,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           locale={locale}
           formatScheduleDate={formatScheduleDate}
           triggerEl={addToCalendarDialog.triggerRef?.current ?? null}
-          fallbackEl={menuTriggerRef.current}
         />
       )}
     </article>
@@ -1004,8 +875,6 @@ interface AddToCalendarDialogProps {
   locale?: string;
   formatScheduleDate: (schedule: ScheduleDetail) => string;
   triggerEl: HTMLElement | null;
-  /** Where focus lands when the opening control is gone (unmounted when the event ended, or swapped for another variant). */
-  fallbackEl?: HTMLElement | null;
 }
 
 const AddToCalendarDialog: React.FC<AddToCalendarDialogProps> = ({
@@ -1016,7 +885,6 @@ const AddToCalendarDialog: React.FC<AddToCalendarDialogProps> = ({
   onConfirm,
   formatScheduleDate,
   triggerEl,
-  fallbackEl,
 }) => {
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -1090,12 +958,12 @@ const AddToCalendarDialog: React.FC<AddToCalendarDialogProps> = ({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('pointerdown', handleOutsideClick);
-      const target = triggerEl?.isConnected ? triggerEl : fallbackEl?.isConnected ? fallbackEl : null;
+      const target = triggerEl?.isConnected ? triggerEl : null;
       if (target) {
         setTimeout(() => target.focus(), 0);
       }
     };
-  }, [isOpen, onClose, triggerEl, fallbackEl, isSubmitting]);
+  }, [isOpen, onClose, triggerEl, isSubmitting]);
 
   if (!isOpen) return null;
 

@@ -19,6 +19,7 @@ import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
+import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
@@ -277,21 +278,43 @@ describe('keyboard: event list', () => {
 });
 
 describe('keyboard: event detail', () => {
-  it('More actions menu: Enter opens it, ArrowDown walks the items, Escape closes and returns focus', async () => {
+  // Story 12.5, layout fix L8: the kebab moved out of EventDetailView into EventActionsMenu (the top header row); the same pattern, now on a Radix popover.
+  it('More actions menu: Enter opens it, focus lands on the first item, ArrowDown walks the items, Escape closes and returns focus', async () => {
     const user = userEvent.setup();
-    render(<EventDetailView {...detailProps} />);
+    render(<EventActionsMenu items={[{ label: 'Correct Data', onClick: vi.fn() }, { label: 'Report', onClick: vi.fn() }]} triggerLabel="More actions" />);
     const trigger = screen.getByRole('button', { name: 'More actions' });
     trigger.focus();
     await user.keyboard('{Enter}');
-    const menu = screen.getByRole('menu');
-    await vi.waitFor(() => expect(menu).toContainElement(document.activeElement as HTMLElement));
-    const first = document.activeElement;
+    const menu = await screen.findByRole('menu');
+    const first = screen.getByRole('menuitem', { name: 'Correct Data' });
+    await vi.waitFor(() => expect(first).toHaveFocus());
     await user.keyboard('{ArrowDown}');
-    expect(document.activeElement).not.toBe(first);
+    expect(screen.getByRole('menuitem', { name: 'Report' })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(first).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(screen.getByRole('menuitem', { name: 'Report' })).toHaveFocus();
     expect(menu).toContainElement(document.activeElement as HTMLElement);
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  it('More actions menu: Tab wraps inside the open menu in both directions and never leaves it stranded', async () => {
+    const user = userEvent.setup();
+    render(<EventActionsMenu items={[{ label: 'Correct Data', onClick: vi.fn() }, { label: 'Report', onClick: vi.fn() }]} triggerLabel="More actions" />);
+    screen.getByRole('button', { name: 'More actions' }).focus();
+    await user.keyboard(' ');
+    const menu = await screen.findByRole('menu');
+    await vi.waitFor(() => expect(screen.getByRole('menuitem', { name: 'Correct Data' })).toHaveFocus());
+    for (let i = 0; i < 5; i++) {
+      await user.tab();
+      expect(menu).toContainElement(document.activeElement as HTMLElement);
+    }
+    for (let i = 0; i < 5; i++) {
+      await user.tab({ shift: true });
+      expect(menu).toContainElement(document.activeElement as HTMLElement);
+    }
   });
 
   it('event links (Story 12.4 part B): Tab reaches each /go/ link in order and Enter follows it', async () => {

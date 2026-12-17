@@ -25,10 +25,10 @@ export const EventPreviewCard: React.FC<EventPreviewCardProps> = ({ imageUrl, im
 
   return (
     <div aria-hidden="true" className={cn("animate-pulse flex flex-col gap-6", className)}>
-      {/* Mirrors EventDetailView's "Header controls" row (the More actions button alone since Story 12.5: favorite, calendar and
-          share moved to the action panel, right-aligned above the image) — EventDetailView's own loading skeleton
-          omits this row entirely, but the populated view always reserves the space, so a peek
-          card without it still shifts size once it becomes the real current slide. */}
+      {/* Reserves a 40 px row above the image, as the populated EventDetailView's header-controls row did when it held the More actions
+          button. Since Story 12.5 layout fix L8 that button is in the page's top header row, so this spacer is no longer a mirror of
+          a control; it was left as it is (no browser here to prove the peek card's size either way) and is worth a second look when
+          the page body is rebuilt (Story 11.25). */}
       <div className="flex justify-end gap-3 mb-2">
         <div className="h-10 w-10 rounded-full bg-gray-200 dark:bg-gray-800" />
       </div>

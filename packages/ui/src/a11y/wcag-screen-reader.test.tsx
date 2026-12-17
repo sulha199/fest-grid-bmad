@@ -15,6 +15,7 @@ import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { EventCard } from '../features/events/EventCard';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
+import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { EventDetailSkeleton } from '../features/events/EventDetailSkeleton';
 import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
@@ -57,7 +58,7 @@ type DetailProps = React.ComponentProps<typeof EventDetailView>;
 const detailProps = {
   eventName: 'Test Event', location: 'Test Location', description: 'A great event description.', labels: detailLabels,
   schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', title: 'Morning Session' }],
-  onAddToCalendar: vi.fn(), isAddedToCalendar: false, onCorrectData: vi.fn(), 
+  onAddToCalendar: vi.fn(), isAddedToCalendar: false,
 } as unknown as DetailProps;
 
 describe('screen reader: navbar', () => {
@@ -174,12 +175,12 @@ describe('screen reader: event list', () => {
 });
 
 describe('screen reader: event detail', () => {
-  it('speaks the title as the level-1 heading and the More actions menu button (the heart moved to the action panel, Story 12.5)', async () => {
+  it('speaks the title as the level-1 heading and no More actions button inside the view (the heart moved to the action panel, Story 12.5; the kebab moved to the header row, L8)', async () => {
     const { container } = render(<EventDetailView {...detailProps} />);
     const log = await spoken(container, 120);
     expect(has(log, 'heading, Test Event, level 1')).toBe(true);
     expect(log.some((p) => p.includes('Favorite'))).toBe(false);
-    expect(log.some((p) => p.startsWith('button, More actions') && p.includes('has popup menu'))).toBe(true);
+    expect(log.some((p) => p.includes('More actions'))).toBe(false);
   });
 
   it('event links (Story 12.4 part B) are spoken as links named label, host and "opens in a new tab", with no URL', async () => {
@@ -223,17 +224,25 @@ describe('screen reader: event detail', () => {
     expect(log.some((p) => p.includes('status') && p.includes('Loading event details...'))).toBe(true);
   });
 
-  it('the open menu is announced as a menu of named items, and the dialog (opened from the panel) has a name', async () => {
+  it('the add-to-calendar dialog (opened from the panel) has a name', async () => {
     render(<EventWithCalendarControl {...detailProps} />);
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    let log = await spoken(document.body, 150);
-    expect(log.some((p) => p.startsWith('menu'))).toBe(true);
-    expect(has(log, 'menuitem, Correct Data')).toBe(true);
-    expect(has(log, 'menuitem, Add to Calendar')).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     fireEvent.click(within(screen.getByRole('region', { name: 'Event actions' })).getByRole('button', { name: 'Add to Calendar' }));
-    log = await spoken(document.body, 200);
+    const log = await spoken(document.body, 200);
     expect(log.some((p) => p.startsWith('dialog') && p.includes('Select Schedules'))).toBe(true);
+  });
+
+  it('the kebab is spoken once as a button with a popup menu, and the open menu as a named menu of named items (layout fix L8)', async () => {
+    const { container } = render(<EventActionsMenu items={[{ label: 'Correct Data', onClick: vi.fn() }, { label: 'Report', onClick: vi.fn() }]} triggerLabel="More actions" />);
+    let log = await spoken(container, 20);
+    expect([...new Set(log.filter((p) => p.includes('More actions')))]).toHaveLength(1); // the reader repeats its last stop, so compare distinct phrases
+    expect(log.some((p) => p.startsWith('button, More actions') && p.includes('has popup menu'))).toBe(true);
+    expect(log.some((p) => p.startsWith('graphics'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    log = await spoken(document.body, 80);
+    expect(log.some((p) => p.startsWith('menu') && p.includes('More actions'))).toBe(true);
+    expect(has(log, 'menuitem, Correct Data')).toBe(true);
+    expect(has(log, 'menuitem, Report')).toBe(true);
+    expect(has(log, 'menuitem, Add to Calendar')).toBe(false);
   });
 
   describe('event action panel (Story 12.5)', () => {

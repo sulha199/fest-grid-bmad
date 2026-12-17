@@ -24,6 +24,24 @@ Object.defineProperty(window, 'matchMedia', {
 afterEach(cleanup);
 
 describe('event page header (keyboard)', () => {
+  it('with the kebab (layout fix L8): Tab order is Back, Previous, Next, then the kebab; Enter opens it, focus lands on the first item, Escape returns focus to the kebab', async () => {
+    const user = userEvent.setup();
+    render(<PageHeaderHarness listContext withKebab />);
+    screen.getByRole('button', { name: 'Previous event' }).removeAttribute('disabled');
+    screen.getByRole('button', { name: 'Next event' }).removeAttribute('disabled');
+    const seen: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      await user.tab();
+      seen.push(document.activeElement?.getAttribute('aria-label') ?? '');
+    }
+    expect(seen).toEqual(['Back to Events', 'Previous event', 'Next event', 'More actions']);
+    const kebab = screen.getByRole('button', { name: 'More actions' });
+    await user.keyboard('{Enter}');
+    await vi.waitFor(() => expect(screen.getByRole('menuitem', { name: 'Correct Data' })).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(kebab).toHaveFocus();
+  });
+
   it('with list context: Tab reaches Back, then Previous, then Next, in that order, and each has its name', async () => {
     const user = userEvent.setup();
     render(<PageHeaderHarness listContext />);

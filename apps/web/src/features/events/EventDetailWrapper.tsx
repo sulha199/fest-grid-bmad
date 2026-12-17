@@ -5,7 +5,7 @@ import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagra
 import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
-import { BottomBarSlot, EventActionPanel, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
+import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
 import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, ResolvedInstagramEmbed } from "./mapper"
 import { buildEventSharePayload, shareEvent } from "./share-event"
 import { useViewerTimezoneState } from "./use-viewer-timezone"
@@ -19,7 +19,7 @@ import { usePostHog } from "@festgrid/analytics"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { ChevronLeft, ChevronRight, Home, X } from "lucide-react"
-import { EventPageHeader, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS } from "./EventPageHeader"
+import { EventPageHeader, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS, PAGE_ROUND_BUTTON_CLASS } from "./EventPageHeader"
 import { CorrectionDialog } from "./correction-dialog"
 import { ReportDialog } from "./report-dialog"
 import { ModeratorSourcePostsPanel } from "@/features/moderation/moderator-source-posts-panel"
@@ -1025,20 +1025,6 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
               resolveScheduleTimezone({ scheduleId, timezone })
             }
           : undefined,
-        onCorrectData: () => {
-          if (!session) {
-            router.push("/login")
-            return
-          }
-          setIsCorrectionDialogOpen(true)
-        },
-        onReport: () => {
-          if (!session) {
-            router.push("/login")
-            return
-          }
-          setIsReportDialogOpen(true)
-        },
         isSubscribedToAccount: !!isSubscribedToAccount,
         isSubscribingToAccount: isSubscribingToAccount,
         onSubscribeToAccount: () => {
@@ -1116,6 +1102,29 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     </button>
   )
 
+  // Layout fix L8: the "More actions" kebab sits in the top header row (the page's sticky row, the modal's header before Close). The
+  // wrapper owns the two flows: a signed-out visitor goes to /login, otherwise the dialog opens. Only a loaded event shows it.
+  const openAfterSignIn = (open: () => void) => () => {
+    if (!session) {
+      router.push("/login")
+      return
+    }
+    open()
+  }
+  const kebabItems = [
+    { label: t("correctDataMenuItemLabel"), onClick: openAfterSignIn(() => setIsCorrectionDialogOpen(true)) },
+    { label: t("reportMenuItemLabel"), onClick: openAfterSignIn(() => setIsReportDialogOpen(true)) },
+  ]
+  const showKebab = !isPending && !error && !!mappedProps
+  const pageKebab = showKebab ? <EventActionsMenu items={kebabItems} triggerLabel={t("moreActionsButtonLabel")} triggerClassName={PAGE_ROUND_BUTTON_CLASS} /> : null
+  const modalKebab = showKebab ? (
+    <EventActionsMenu
+      items={kebabItems}
+      triggerLabel={t("moreActionsButtonLabel")}
+      triggerClassName="h-10 w-10 rounded-full border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-100 hover:text-foreground dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-800"
+    />
+  ) : null
+
   const navigationHeader = isModal ? (
     <div className="flex justify-between items-center mb-6 pb-3 border-b border-gray-100 dark:border-gray-800">
       <div className="flex flex-wrap gap-2">
@@ -1126,18 +1135,21 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           </>
         )}
       </div>
-      <button
-        type="button"
-        onClick={() => router.back()}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-100 hover:text-foreground dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-800"
-        aria-label={t("closeModal")}
-      >
-        <span className="sr-only">{t("closeModal")}</span>
-        <X className="h-4 w-4" aria-hidden="true" />
-      </button>
+      <div className="flex items-center gap-2">
+        {modalKebab}
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-100 hover:text-foreground dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-800"
+          aria-label={t("closeModal")}
+        >
+          <span className="sr-only">{t("closeModal")}</span>
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   ) : (
-    <EventPageHeader backLabel={t("backToList") || "Back to Events"} onBack={() => router.push("/")}>
+    <EventPageHeader backLabel={t("backToList") || "Back to Events"} onBack={() => router.push("/")} actions={pageKebab}>
       {nav.hasListContext && (
         <>
           {previousButton}

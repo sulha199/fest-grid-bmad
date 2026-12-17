@@ -26,11 +26,13 @@ interface EventPageHeaderProps {
   onBack: () => void
   /** Previous and Next, only with list context. */
   children?: React.ReactNode
+  /** The right end of the row (layout fix L8): the "More actions" kebab. The loading fallback passes none. */
+  actions?: React.ReactNode
   /** The loaded page marks its header for the scroll-padding effect; the loading fallback does not (it has no such effect). */
   tracked?: boolean
 }
 
-export function EventPageHeader({ backLabel, onBack, children, tracked = true }: EventPageHeaderProps) {
+export function EventPageHeader({ backLabel, onBack, children, actions, tracked = true }: EventPageHeaderProps) {
   const marker = tracked ? { [PAGE_HEADER_ATTRIBUTE]: "" } : {}
   return (
     <div
@@ -44,6 +46,7 @@ export function EventPageHeader({ backLabel, onBack, children, tracked = true }:
       </button>
       {children && <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />}
       {children}
+      {actions && <div className="ml-auto flex shrink-0 items-center gap-1.5">{actions}</div>}
     </div>
   )
 }

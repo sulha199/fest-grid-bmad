@@ -17,6 +17,7 @@ import { EventCardCompact } from '../features/events/EventCardCompact';
 import { EventListView } from '../features/events/EventListView';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel, EventActionPanelSkeleton } from '../features/events/EventActionPanel';
+import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { LocationNotSpecifiedLabelProvider } from '../features/events/LocationNotSpecifiedLabel';
 import { SearchBar } from '../features/events/SearchBar';
@@ -271,13 +272,26 @@ describe('WCAG automated ratchet', () => {
         unmount();
       }
     });
-    it('more-actions menu open, then the add-to-calendar dialog opened from the panel', async () => {
-      render(<EventWithCalendarControl {...({ ...detailFull, onAddToCalendar: vi.fn(), isAddedToCalendar: false, onCorrectData: vi.fn() } as unknown as DetailProps)} />);
-      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-      await expectNoViolations(document.body);
-      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    it('add-to-calendar dialog opened from the panel', async () => {
+      render(<EventWithCalendarControl {...({ ...detailFull, onAddToCalendar: vi.fn(), isAddedToCalendar: false } as unknown as DetailProps)} />);
       fireEvent.click(within(screen.getByRole('region', { name: 'Event actions' })).getByRole('button', { name: 'Add to Calendar' }));
       expect(screen.getByRole('dialog')).toBeInTheDocument();
+      await expectNoViolations(document.body);
+    });
+  });
+
+  describe('More actions menu (Story 12.5, layout fix L8: the kebab in the top header row)', () => {
+    const items = [{ label: 'Correct Data', onClick: vi.fn() }, { label: 'Report', onClick: vi.fn() }];
+    it('closed and open, with the round trigger of the header row', async () => {
+      render(<EventActionsMenu items={items} triggerLabel="More actions" triggerClassName="h-10 w-10 rounded-full border border-border bg-muted text-muted-foreground" />);
+      await expectNoViolations(document.body);
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      await expectNoViolations(document.body);
+    });
+    it('a single item', async () => {
+      render(<EventActionsMenu items={[items[1]!]} triggerLabel="More actions" />);
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
       await expectNoViolations(document.body);
     });
   });

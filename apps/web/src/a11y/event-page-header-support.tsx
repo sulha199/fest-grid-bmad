@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { EventPageHeader, PAGE_NAV_BUTTON_CLASS } from '../features/events/EventPageHeader';
+import { EventActionsMenu } from '@festgrid/ui';
+import { EventPageHeader, PAGE_NAV_BUTTON_CLASS, PAGE_ROUND_BUTTON_CLASS } from '../features/events/EventPageHeader';
 
 /**
  * The event page route's sticky header as `EventDetailWrapper` composes it: the real `EventPageHeader`, plain Previous
@@ -8,10 +9,12 @@ import { EventPageHeader, PAGE_NAV_BUTTON_CLASS } from '../features/events/Event
  * wrapper's markup by hand (same `aria-hidden` icons, same names); it does not model the wrapper's `disabled` and loading wiring,
  * which `EventDetailWrapper.test.tsx` covers.
  */
-export function PageHeaderHarness({ listContext, onBack = () => {} }: { listContext: boolean; onBack?: () => void }) {
+export function PageHeaderHarness({ listContext, onBack = () => {}, withKebab = false }: { listContext: boolean; onBack?: () => void; withKebab?: boolean }) {
   return (
     <div className="w-full">
-      <EventPageHeader backLabel="Back to Events" onBack={onBack}>
+      <EventPageHeader backLabel="Back to Events" onBack={onBack}
+        actions={withKebab ? <EventActionsMenu items={[{ label: 'Correct Data', onClick: () => {} }, { label: 'Report', onClick: () => {} }]} triggerLabel="More actions" triggerClassName={PAGE_ROUND_BUTTON_CLASS} /> : undefined}
+      >
         {listContext && (
           <>
             <button type="button" aria-label="Previous event" className={PAGE_NAV_BUTTON_CLASS}>

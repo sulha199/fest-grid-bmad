@@ -40,6 +40,16 @@ async function spoken(container: HTMLElement, steps = 40): Promise<string[]> {
 }
 
 describe('event page header (screen reader)', () => {
+  it('with the kebab (layout fix L8): spoken last, once, as a button with a popup menu, and no icon as a graphic', async () => {
+    const { container } = render(<PageHeaderHarness listContext withKebab />);
+    container.querySelectorAll('button[disabled]').forEach((b) => b.removeAttribute('disabled'));
+    const log = await spoken(container);
+    const buttons = [...new Set(log.filter((p) => p.startsWith('button')))];
+    expect(buttons.map((p) => ['Back to Events', 'Previous event', 'Next event', 'More actions'].find((n) => p.includes(n)))).toEqual(['Back to Events', 'Previous event', 'Next event', 'More actions']);
+    expect(buttons[3]).toContain('has popup menu');
+    expect(log.filter((p) => p.includes('graphics-document') || p.includes('img'))).toEqual([]);
+  });
+
   it('with list context: Back, Previous and Next are each spoken once as a button by name, and no icon is spoken as a graphic', async () => {
     const { container } = render(<PageHeaderHarness listContext />);
     // Previous and Next are disabled by the carousel when there is nothing to scroll to; a disabled button is spoken as such.
