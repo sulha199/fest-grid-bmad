@@ -48,6 +48,7 @@ test('buildDedupDecisionLog', async (t) => {
       newEventId: null,
       postId: 'post-1',
       racePack: false,
+      racePackLink: false,
       windowDays: 2,
     });
   });
@@ -95,9 +96,11 @@ test('buildDedupDecisionLog', async (t) => {
   await t.test('race-pack decisions carry racePack and the window the search used (ids and numbers only)', () => {
     const matched = buildDedupDecisionLog(matchResult({ tier: 'mid' }, { racePackLink: true, windowDays: 7 }), 'new-id', 'p', true);
     assert.strictEqual(matched.racePack, true);
+    assert.strictEqual(matched.racePackLink, true);
     assert.strictEqual(matched.windowDays, 7);
     const none = buildDedupDecisionLog(null, 'new-id', 'p', true);
     assert.strictEqual(none.racePack, true);
+    assert.strictEqual(none.racePackLink, false);
     assert.strictEqual(none.windowDays, 7);
     const ordinary = buildDedupDecisionLog(null, 'new-id', 'p');
     assert.strictEqual(ordinary.racePack, false);

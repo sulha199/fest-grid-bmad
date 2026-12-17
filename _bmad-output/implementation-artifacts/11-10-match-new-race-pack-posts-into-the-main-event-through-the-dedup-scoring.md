@@ -8,7 +8,7 @@ baseline_commit: f1100eafa76858fe9aa8fa51061de88b06fe717d
 
 - **Epic:** 11 (Extraction and honest dates)
 - **Story ID:** 11.10 (sprint-status key `11-10-match-new-race-pack-posts-into-the-main-event-through-the-dedup-scoring`)
-- **Status:** review
+- **Status:** done
 - **Process tier:** Full. **Where:** cloud (slice C4, branch `claude/s-C4`; this story only). **Depends on:** Story 11.4 (done: it writes `core_event_name` and `activity_type`; 11.3 added the columns and the trigram index; 11.5 is done).
 - **Created:** 2026-12-16 (bmad-create-story, `claude-sonnet-5-5`). Decisions file (tracked source): `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C4.md` (sections "For every story in this batch" and "Story 11.10"). **One owner answer taken while creating this story** (popup, 2026-12-16): a `high` race-pack match is an **additive merge that keeps the main event's primary post** (see Dev Notes, "Owner answer recorded at story creation").
 - **Source documents:** `epics.md` "Story 11.10"; `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md` "Story 11.10, Story 11.2" (11.10 depends on 11.4 only; a race-pack event merged into its main event joins no Event Group); `sprint-change-proposal-2026-11-24-registration-extraction.md` (11.10 block, revision 2); `epic-readiness/epic-11-readiness.md` ("AC-4, 11.3 (new columns) and 11.10 (race-pack matching)"); spine AD-30 Rule 7 (planned amendment, line 2118), AD-60 rule 5, AD-58, AD-61; PRD `coreEventName` and `activityType` (Section 4, "PLANNED (Stories 11.4, 11.10)") and Event Groups Section 3.20; Story 11.4 file (acceptance criteria 10 and 14); `backend-database.md` "Event dedup entry points".
@@ -326,3 +326,19 @@ claude-sonnet-5-5 (bmad-dev-story, cloud, branch `claude/s-C4`).
 
 - 2026-12-16: Story 11.10 implemented: race-pack search first against main events (core name, window 7), additive keep-primary `high` write, `racePack` and `windowDays` decision-log fields, docs and diagram, tests; status `review`.
 
+
+### Review Findings
+
+Code review 2026-12-16 (Blind Hunter, Edge Case Hunter, Acceptance Auditor; 3 of 3 layers returned). Diff: `claude/s-C4` against `origin/master`.
+
+- [x] [Review][Decision] (owner 2026-12-16: keep as written, accepted consequence, no change) A race-pack `mid` against a main event ends the search, so an ordinary-search `high` (a repeat pickup of an already stored pickup, same day and venue) is never reached and the new pickup is inserted as a third event — AC 6 says only `low` falls through, so the code matches the story; the choice is whether `mid` should also fall through and the better tier win (blind+edge+auditor).
+- [x] [Review][Patch] `mergeSchedules` matched branch (pickup date equals an existing schedule date, gap 0) fills the race-day row's `location`, coordinates and may patch its `stage` via `resolveStagePatch`; with `racePackLink` skip location, coordinates, keywords and stage patches in that branch [apps/backend/src/lib/events/set-event-primary-post.ts:425-447]
+- [x] [Review][Patch] `pickupStage` rewrites only `undefined` or `event`; a `null` or other stage on a pickup row is stored as is — treat `null` as absent too [apps/backend/src/lib/events/set-event-primary-post.ts:397-400]
+- [x] [Review][Patch] A stored main event whose `core_event_name` is `''` is never matched (`IS NULL` leg false, similarity 0): make the raw-name leg `(core IS NULL OR core = '')` on bare columns and add a test [apps/backend/src/lib/events/match-event-to-existing.ts:209-211]
+- [x] [Review][Patch] Test gaps against Testing Requirements 3(f) and 4: no `merged_into_event_id` exclusion case, no `CANDIDATE_LIMIT` case for the race-pack search, no assertion of the event's display date after `refreshEventDerivedFields`, no same-date pickup case, no pickup-through-ordinary-fallback case (`racePackLink` true with `windowDays` 2) [apps/backend/src/lib/events/match-event-to-existing.race-pack.test.ts]
+- [x] [Review][Patch] The decision log cannot tell a `racePackLink` write from a plain match, and a no-match pickup logs `windowDays: 7` though the fallback ran with 2: add `racePackLink` to the line and document both in `7-event-dedup.md` [apps/backend/src/lib/ingestor/build-dedup-decision-log.ts:44-95]
+- [x] [Review][Defer] Redelivery or Apply of an already linked pickup finds no `events` row and `buildSameSourcePostGuard` excludes the main event, so a third event can be inserted — same shape as every `high` enrich today [apps/backend/src/lib/ingestor/write-ingestion-decision.ts:109] — deferred, pre-existing
+- [x] [Review][Defer] The candidate query joins `schedules`, so `CANDIDATE_LIMIT` (20) caps event-schedule rows, not events; the 7-day window makes multi-schedule events crowd it — the ordinary search has the same shape [apps/backend/src/lib/events/match-event-to-existing.ts:179-196] — deferred, pre-existing
+- [x] [Review][Defer] `activityType` comparisons are exact-case (`NONE`, `RACE_PACK_COLLECTION`); an empty or differently cased stored value is never a pickup target [packages/domain/src/events/race-pack-match.ts] — deferred, pre-existing data contract
+
+Dismissed as noise: 11 (the Blind Hunter claim that the dedup-flow diagram update is missing was a false alarm: the diagram is in the commit, only outside the diff given to it; the union of a pickup's registration options is the owner's answer of 2026-12-16; `registrationAudience` and `participationMode` filling stays inside the owner's exclusion list as written; the `mid`-pickup duplicate card and the 0.3 trigram recall limit are consequences the owner accepted at the gate; substring-scan ratchet, regex-read domain test, `ACTIVITY_TYPES[1]` position, hard-coded gap table and redundant condition are cosmetic).

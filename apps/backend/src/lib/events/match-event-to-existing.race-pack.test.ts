@@ -354,6 +354,77 @@ test('findMatchingEvent: race-pack search (Story 11.10)', async (t) => {
     const pickupDay = rows.find((r) => r.eventStartDate === '2032-02-08');
     assert.strictEqual(raceDay?.isMainSchedule, true, 'the race day stays the main schedule');
     assert.ok(pickupDay && pickupDay.isMainSchedule === false, 'the pickup date is a non-main schedule');
+    assert.strictEqual(raceDay?.isDisplay, true, 'the race day is still the display schedule');
+    assert.strictEqual(pickupDay?.isDisplay, false, 'the pickup date is not a display schedule: the event shows the race day');
+    assert.strictEqual(pickupDay?.stage, 'preparation');
+  });
+
+  await t.test('a pickup dated on a day the main event already has keeps that row: no place, no stage change, no extra row', async () => {
+    const main = await makeStoredEvent({
+      tag: 'm',
+      eventName: `Mike Run ${suffix}`,
+      coreEventName: `Mike Run ${suffix}`,
+      startDate: '2032-05-10',
+      location: null,
+      links: [{ url: `https://register.example/mike-${suffix}` }],
+    });
+    const pickupPost = await makePost(account.id, 'm-pickup');
+    const message = pickupMessage(pickupPost.id, {
+      eventName: `Mike Run Race Pack ${suffix}`,
+      coreEventName: `Mike Run ${suffix}`,
+      links: [{ url: `https://register.example/mike-${suffix}` }] as never,
+      schedules: [{ isMainSchedule: true, eventStartDate: '2032-05-10', location: 'Mike Pickup Hall', stage: 'preparation' } as never],
+    });
+    const evaluation = await evaluateIngestionMatch(db, message, sourcePostFor(pickupPost));
+    assert.strictEqual(evaluation.match?.signals.racePackLink, true);
+    if (evaluation.match?.tier !== 'high') return assert.fail('expected high (organizer, shared link, same date)');
+    await writeIngestionDecision(db, message, 0, evaluation);
+    const rows = await db.select().from(schedules).where(eq(schedules.eventId, main.event.id));
+    assert.strictEqual(rows.length, 1, 'the same-date pickup row is matched to the race day, not added');
+    assert.strictEqual(rows[0].location, null, 'the pickup venue is not written on the race day');
+    assert.notStrictEqual(rows[0].stage, 'preparation', 'the race day keeps its stage');
+    assert.strictEqual(rows[0].isMainSchedule, true);
+  });
+
+  await t.test('a stored main event whose core name is an empty string is matched on its raw name', async () => {
+    const { event } = await makeStoredEvent({ tag: 'n', eventName: `November Run ${suffix}`, coreEventName: '', startDate: '2032-06-10' });
+    const result = await findMatchingEvent(
+      db,
+      pickupEvent({ coreEventName: `November Run ${suffix}`, eventName: `November Run Pickup ${suffix}` }),
+      [pickupSchedule('2032-06-08')],
+      source(),
+      undefined
+    );
+    assert.strictEqual(result?.candidate.id, event.id);
+  });
+
+  await t.test('a main event merged into another is not a candidate of the race-pack search', async () => {
+    const name = `Oscar Run ${suffix}`;
+    const winner = await makeStoredEvent({ tag: 'o1', eventName: 'Unrelated Winner ' + suffix, coreEventName: 'Unrelated Winner ' + suffix, startDate: '2032-07-30' });
+    const merged = await makeStoredEvent({ tag: 'o2', eventName: name, coreEventName: name, startDate: '2032-07-10' });
+    await db.update(events).set({ mergedIntoEventId: winner.event.id }).where(eq(events.id, merged.event.id));
+    const result = await findMatchingEvent(db, pickupEvent({ coreEventName: name, eventName: name + ' Pickup' }), [pickupSchedule('2032-07-08')], source(), undefined);
+    assert.strictEqual(result, null);
+  });
+
+  await t.test('the candidate limit holds for the race-pack search: more main events than the limit still resolve to one of them', async () => {
+    const name = `Papa Run ${suffix}`;
+    const ids = new Set<string>();
+    for (let i = 0; i < 22; i += 1) {
+      const { event } = await makeStoredEvent({ tag: `p${i}`, eventName: name, coreEventName: name, startDate: '2032-08-10' });
+      ids.add(event.id);
+    }
+    const result = await findMatchingEvent(db, pickupEvent({ coreEventName: name, eventName: name + ' Pickup' }), [pickupSchedule('2032-08-08')], source(), undefined);
+    assert.ok(result && ids.has(result.candidate.id));
+  });
+
+  await t.test('a pickup with no core name is compared by its raw name in the race-pack search (the ordinary fallback only ever sees other pickups)', async () => {
+    const name = `Quebec Run ${suffix}`;
+    const { event } = await makeStoredEvent({ tag: 'q', eventName: name, coreEventName: null, startDate: '2032-09-10' });
+    const result = await findMatchingEvent(db, pickupEvent({ coreEventName: null, eventName: name }), [pickupSchedule('2032-09-10')], source(), undefined);
+    assert.strictEqual(result?.candidate.id, event.id);
+    assert.strictEqual(result?.signals.racePackLink, true);
+    assert.strictEqual(result?.signals.windowDays, RACE_PACK_DATE_WINDOW_DAYS);
   });
 
   await t.test('a mid pair queues one suggestion and inserts the pickup as its own event', async () => {

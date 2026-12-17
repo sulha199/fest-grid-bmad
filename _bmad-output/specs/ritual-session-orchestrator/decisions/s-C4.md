@@ -55,3 +55,21 @@ here without asking, and asks about everything else.
 - Gate item 2: keep the exclusion list as written. `activityType`, `coreEventName`, `location` and its keywords are never written onto the main event, even when empty there ("pilih B"). Reason given by the owner: extraction (Story 11.4) writes `coreEventName` and `activityType` for new events and the backfills (11.11, 11.15) fill old ones, so Story 11.10 is not a third writer; the matcher falls back to the raw `event_name` for a main event without a core name. No test is added for filling a core name.
 - Gate items 3 to 5 (candidates with `activity_type` null or `NONE` only; race-pack search first, ordinary search as fallback, `racePackLink` set on both; consequences accepted: most pickups 2 or more days before the race stay `mid`, a main post that arrives after its pickup is not matched here, the drain and the AI reviewer do not know the race window): approved as written in the story, no change requested.
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-16 ("pilih B, lanjutkan gate"). Request: gate-11.10-1797441311197-1 (the pipeline restarted after a container restart, so the answer is given to the resumed run's new request).
+
+### Relayed answer 2026-12-16 (delegate: decider)
+
+- Question: Story 11.10 code review, 1 decision-needed finding (5 patches and 3 deferrals are already written to the story file). Today a race-pack search that finds only a `mid` main event ends the search, so a repeat pickup (same day, same venue as a stored pickup) that would score `high` in the ordinary search is not linked and is inserted as a third event. This matches AC 6 as written (only `low` falls through). What should the matcher do?
+- Answer: Keep as written (Recommended)
+- Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C4.md#Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
+- Request: bd56f0e1-a073-4fdb-9450-e4d8872d8251
+
+### Relayed answer 2026-12-16 (owner)
+
+- Question: Story 11.10 review: how should the 5 patch findings be handled? (1) mergeSchedules matched branch: with racePackLink skip location, coordinates, keywords and stage patches on a same-date pickup; (2) pickupStage: also rewrite a null stage; (3) empty-string core_event_name: raw-name leg on `core IS NULL OR core = ''`; (4) test gaps: merged exclusion, CANDIDATE_LIMIT, display date, same-date pickup, ordinary-fallback racePackLink; (5) add racePackLink to the decision log and document it.
+- Answer: Apply every patch
+- Request: 5ecf5000-eb7c-4070-8f80-3505b12c8ba9
+
+### Owner instruction 2026-12-17 (typed in the root session): set Story 11.10 to done
+
+- Question: the review of Story 11.10 left no open item (5 patches applied, 3 deferrals logged), but the pipeline stopped because the status was still `review` and it expects `done`. May the root set `done`?
+- Answer: "you set story as done" (owner). The root set `done` for Story 11.10 only, in the story file and its `sprint-status.yaml` row, by hand. The owner can set it back. This does not change the rule for other stories; merging the pull request stays with the owner.

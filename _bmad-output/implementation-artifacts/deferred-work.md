@@ -1202,3 +1202,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: slice review of C4a (Story 11.23) (2026-12-16)
 
 - `applyTierMerge` builds the merged event with `...base` (the first non-vendor member), so facts the post-extraction call set per member (`coreEventName`, `activityType`, `isFree`) come from one variant while `eventName` becomes the umbrella; with the switch on, the highlight core name could name one tier only. Shadow mode hides it (the merged result is not used). Decide which of these the merged event keeps, drops or recomputes before Story 11.24 switches the merge on. (`packages/domain/src/events/tier-merge.ts` `applyTierMerge`)
+
+## Deferred from: code review of story-11-10 (2026-12-16)
+
+- Redelivery or moderator Apply of an already linked race-pack pickup finds no `events` row for its (post, ordinal), and `buildSameSourcePostGuard` excludes the main event it linked, so a third event can be inserted; every `high` enrich has the same shape today.
+- The race-pack and ordinary candidate queries join `schedules`, so `CANDIDATE_LIMIT` caps event-schedule rows, not events; the wider race-pack window makes multi-schedule main events crowd the limit.
+- `activityType` helpers (`isRacePackEvent`, `isRacePackMainCandidate`) compare exact-case; a stored empty or differently cased value is never a pickup target.

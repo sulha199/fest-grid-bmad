@@ -363,6 +363,9 @@ async function getProtectedFields(executor: DbExecutor, eventId: string): Promis
   return { event, byScheduleId };
 }
 
+/** Story 11.10 (review): schedule fields about the place; a race-pack pickup never fills them on a schedule the main event already holds. */
+const RACE_PACK_SCHEDULE_PLACE_FIELDS: ReadonlySet<string> = new Set(['location', 'locationDetails', 'latitude', 'longitude', 'timezone', 'timezoneStatus']);
+
 /**
  * AC4's schedule merge: an existing candidate schedule with the same `eventStartDate` as a new
  * schedule is updated in place (respecting per-field correction protection); a new schedule with
@@ -395,7 +398,7 @@ async function mergeSchedules(
       // (absent with the stage switch off, or `event`): an `event` row would let `computeDisplayFlags` make the pickup the main row and
       // the display date, and the race day must stay both. The pickup's stage is a `default` source: only the rule decided it.
       const pickupStage =
-        racePackLink && (newSchedule.stage === undefined || newSchedule.stage === 'event')
+        racePackLink && (newSchedule.stage == null || newSchedule.stage === 'event')
           ? ({ stage: 'preparation', stageSource: 'default' } as const)
           : {};
       await executor.insert(schedules).values({ ...newSchedule, ...pickupStage, eventId, isMainSchedule: false });
@@ -424,6 +427,9 @@ async function mergeSchedules(
     ];
     for (const [field, value] of candidates) {
       if (protectedFields.has(field)) continue;
+      // Story 11.10 (review): a pickup dated on a day the main event already has a schedule is not the place for the pickup's venue:
+      // the race day keeps its own location and coordinates, the same rule as the event-level `location` exclusion.
+      if (racePackLink && RACE_PACK_SCHEDULE_PLACE_FIELDS.has(field)) continue;
       if (value === null || value === undefined) continue;
       // Additive (stub repeat): a filled value is never overwritten.
       if (additive && !isUnfilledValue((match as Record<string, unknown>)[field])) continue;
@@ -433,10 +439,11 @@ async function mergeSchedules(
     // kept (a lookup that found nothing, or was skipped, leaves the stored details and their resolution as they are).
     if ('locationDetails' in patch) patch.locationResolution = newSchedule.locationResolution ?? null;
     // Story 11.4 (AC 8): the stage and its source move together, under the moderator-protection rule.
-    const stagePatch = resolveStagePatch(match, newSchedule, additive);
+    // A pickup never changes the stage of a schedule the main event already holds (the race day stays the race day).
+    const stagePatch = racePackLink ? null : resolveStagePatch(match, newSchedule, additive);
     if (stagePatch) Object.assign(patch, stagePatch);
     // Same rule as the event-level keywords: they follow the schedule's location text, whichever way it went.
-    const scheduleKeywords = resolveKeywordsPatch({
+    const scheduleKeywords = racePackLink ? undefined : resolveKeywordsPatch({
       currentText: match.location,
       newText: newSchedule.location,
       patchedText: 'location' in patch ? (patch.location as string | null) : undefined,

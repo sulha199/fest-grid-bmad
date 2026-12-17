@@ -175,7 +175,7 @@ export async function findRacePackMatch(
   const nameInput = selectRacePackNameInput(newEvent);
   if (nameInput.length === 0 || usableNewDates.length === 0) return null;
 
-  const candidateName = sql`COALESCE(${events.coreEventName}, ${events.eventName})`;
+  const candidateName = sql`COALESCE(NULLIF(${events.coreEventName}, ''), ${events.eventName})`;
   const candidateRows = await tx
     .select({ eventId: events.id, nameSim: sql<number>`similarity(${candidateName}, ${nameInput})` })
     .from(events)
@@ -204,10 +204,10 @@ export async function findRacePackMatch(
 /**
  * Story 11.10 (AC 3): the name leg of the race-pack candidate query, built in one place so the index-shape test reads the SQL the
  * query runs. Bare indexed columns on the left of `%` (the GIN trigram indexes `idx_events_core_event_name_trgm` and
- * `idx_events_event_name_trgm` serve the column, never a function over it); a stored event without a core name is matched on its raw name.
+ * `idx_events_event_name_trgm` serve the column, never a function over it); a stored event without a core name (NULL or empty) is matched on its raw name.
  */
 export function buildRacePackNameCondition(nameInput: string): SQL {
-  return sql`(${events.coreEventName} % ${nameInput} OR (${events.coreEventName} IS NULL AND ${events.eventName} % ${nameInput}))`;
+  return sql`(${events.coreEventName} % ${nameInput} OR ((${events.coreEventName} IS NULL OR ${events.coreEventName} = '') AND ${events.eventName} % ${nameInput}))`;
 }
 
 /** The organizer-handle leg (AC1, Design Decision 4): `(platform, username)` against `social_media_account_profiles`, case-insensitive, `@` stripped. */

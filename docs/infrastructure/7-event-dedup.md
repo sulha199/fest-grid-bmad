@@ -37,7 +37,7 @@
 
 ## Reading the auto-link rate (CloudWatch)
 
-The high path leaves no row behind, so every ingestion match decision writes one JSON line, `event_dedup_decision`, to the Ingestor Lambda's log group (`FestgridBackendStack-prod-IngestorLambdaprodD47C8C-QtiWoT3ac652`; use `MSYS_NO_PATHCONV=1` in Git Bash). It holds ids, the tier, the score and the signals, never an event name, caption or account id. Since Story 11.10 it also holds `racePack` (the new event is a pickup) and `windowDays` (the date window the decision used: 2, or 7 for a pickup's search). `outcome` is `linked` (high), `queued` (mid), or `new` (low, or no candidate). It is written after the transaction commits, so a rolled-back attempt logs nothing.
+The high path leaves no row behind, so every ingestion match decision writes one JSON line, `event_dedup_decision`, to the Ingestor Lambda's log group (`FestgridBackendStack-prod-IngestorLambdaprodD47C8C-QtiWoT3ac652`; use `MSYS_NO_PATHCONV=1` in Git Bash). It holds ids, the tier, the score and the signals, never an event name, caption or account id. Since Story 11.10 it also holds `racePack` (the new event is a pickup), `racePackLink` (the write was the additive keep-primary link of a pickup into its main event) and `windowDays` (the date window the winning search used: 2, or 7 for the race-pack search; a pickup with no candidate logs 7 although the ordinary fallback search also ran with 2). `outcome` is `linked` (high), `queued` (mid), or `new` (low, or no candidate). It is written after the transaction commits, so a rolled-back attempt logs nothing.
 
 ```
 fields @timestamp, @message

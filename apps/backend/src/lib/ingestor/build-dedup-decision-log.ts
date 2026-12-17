@@ -35,6 +35,8 @@ export interface DedupDecisionLog {
   postId: string;
   /** Story 11.10: the new event is a race-pack pickup (activity type only, no name). */
   racePack: boolean;
+  /** Story 11.10 (review): the write was the additive keep-primary race-pack link (a `high` against a main event); false for any other decision. */
+  racePackLink: boolean;
   /** Story 11.10: the date window the decision used: `DATE_WINDOW_DAYS` (2) for an ordinary event, the race window for a pickup's search. */
   windowDays: number;
 }
@@ -69,6 +71,7 @@ export function buildDedupDecisionLog(
       newEventId,
       postId,
       racePack,
+      racePackLink: false,
       windowDays: racePack ? RACE_PACK_DATE_WINDOW_DAYS : DATE_WINDOW_DAYS,
     };
   }
@@ -92,6 +95,7 @@ export function buildDedupDecisionLog(
     newEventId,
     postId,
     racePack,
+    racePackLink: signals.racePackLink === true,
     windowDays: signals.windowDays,
   };
 }
