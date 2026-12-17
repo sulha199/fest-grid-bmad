@@ -33,3 +33,7 @@ here without asking, and asks about everything else.
 - Use fictional fixtures: made-up event names and hosts such as `tickets.example.test`; real platform hosts from the list may appear only in the hints constant and its tests.
 - Out of scope: Story 12.3a (the caution mark, runs after this story), the 12.1b dry run and apply, Stories 12.8, 12.10, 12.5a.
 - Pre-Coding Approval Gate: NOT approved yet. The owner approves it; it is relayed through the local session.
+
+### Gate approval 2026-12-17
+
+- Pre-Coding Approval Gate: approved by delegate: decider on 2026-12-17. Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C5b.md#Story 12.1c (Pick registration links by label, path and platform hints)
