@@ -36,6 +36,8 @@ here without asking, and asks about everything else.
 
 ### Gate approval 2026-12-17
 
+- Correction (2026-12-18, local session): the owner approved this gate in the cloud session's chat on 2026-12-17 and the session recorded it in the story file (commit 1b138c48). The line below is the pipeline's automatic note; its cited source (this file) says "NOT approved yet", so it is not the basis of the approval.
+
 - Pre-Coding Approval Gate: approved by delegate: decider on 2026-12-17. Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C5b.md#Story 12.1c (Pick registration links by label, path and platform hints)
 
 ### Relayed answer 2026-12-17 (delegate: decider)

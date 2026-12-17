@@ -4,7 +4,7 @@
 
 - Epic: 12
 - Story ID: 12.1c
-- Status: review
+- Status: done
 - Process tier: Light (escalates to Full on a GraphQL schema change, a database write or auth; none is planned, see Dev Notes "Tier check")
 - Where: cloud for the code; the production dry run and the apply of Story 12.1b are the owner's, local (slice L6)
 - Deploy order: API only (no schema change, no GraphQL change, no migration). Merging redeploys the API Lambdas that bundle `@festgrid/domain`; nothing else changes.
@@ -275,12 +275,13 @@ Story created by claude-sonnet-5-5 (bmad-create-story, 2026-12-17). Implemented 
 - `packages/domain/src/events/select-registration-options.test.ts` (modified)
 - `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (modified: AD-55 Status)
 - `_bmad-output/implementation-artifacts/12-1c-pick-registration-links-by-label-path-and-platform-hints.md` (this file)
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (story row: review)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (story row: done)
 
 ### Change Log
 
 - 2026-12-17: Story created from `epics.md` "Story 12.1c" and the owner's decisions of 2026-12-17 (CC-261217-njt). Status: ready-for-dev; Pre-Coding Approval Gate pending.
 - 2026-12-17: Implemented the three-signal rule, the 64-host `REGISTRATION_PLATFORM_HINTS`, two new host-and-path entries and the 18 `REGISTRATION_PATH_CUES`; tests extended to 34; AD-55 Status updated. Status: review.
+- 2026-12-18: Owner review of PR 352 by the local session: four review patches checked as applied (37 tests in `select-registration-options.test.ts`); domain tests, full lint and full build pass on the branch (run-check.ts); CI green except the end-to-end run still pending at the time. Status: done (owner instruction, 2026-12-18: mark done when complete). The 12.1b dry run and apply remain the owner's local step.
 
 ### Review Findings
 
