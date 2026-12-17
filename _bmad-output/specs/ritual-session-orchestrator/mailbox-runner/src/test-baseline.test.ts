@@ -89,3 +89,22 @@ describe("run-check --baseline (end to end, fake test command)", () => {
     }
   });
 });
+
+describe("baseline: a changing duration in the test name", () => {
+  const vitest = (name: string, ms: number) =>
+    [`web:test:      × ${name} ${ms}ms`, "web:test: ok", "Tasks:    10 successful, 11 total"].join("\n");
+
+  it("still matches a baseline failure whose duration moved", () => {
+    const baseline = makeBaseline(vitest("the cooldown cause shows the time", 12), { now: "t" });
+    const v = judgeAgainstBaseline(summarizeTestOutput(vitest("the cooldown cause shows the time", 13)), baseline);
+    assert.equal(v.pass, true);
+    assert.equal(v.ignored, 1);
+  });
+
+  it("still reports a different test as new, whatever its duration", () => {
+    const baseline = makeBaseline(vitest("the cooldown cause shows the time", 12), { now: "t" });
+    const v = judgeAgainstBaseline(summarizeTestOutput(vitest("another test", 12)), baseline);
+    assert.equal(v.pass, false);
+    assert.equal(v.newFailures.length, 1);
+  });
+});
