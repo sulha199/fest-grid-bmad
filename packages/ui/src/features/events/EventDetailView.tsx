@@ -225,6 +225,29 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         </section>
       )}
 
+      {/* Hashtags (Story 1.6g) -- the linked post's extracted hashtags, directly under the About block. */}
+      {hasHashtags && (
+        <ul className="flex flex-wrap gap-2" aria-label={labels.hashtagsListAriaLabel}>
+          {hashtags!.map((tag, idx) => (
+            <li key={`hashtag-${idx}`}>
+              {onHashtagClick ? (
+                <button
+                  type="button"
+                  onClick={() => onHashtagClick(tag)}
+                  className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium hover:bg-primary/20 transition-colors"
+                >
+                  #{tag}
+                </button>
+              ) : (
+                <span className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium inline-block">
+                  #{tag}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
       {/* Information and files (PB6). The contact line (Story 3.6i: the private-contact fallback message takes precedence over a stored
           contactInfo value) is the first tile. Event links (Story 12.4 part B, AD-57): every link is a plain anchor to the first-party
           `/go/{id}` route (never next/link, which would prefetch it). The text is the label, or the host when there is no label (shown
@@ -309,29 +332,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         onAddToCalendar={onAddToCalendar}
         onResolveScheduleTimezone={onResolveScheduleTimezone}
       />
-
-      {/* Hashtags (Story 1.6g) -- the linked post's extracted hashtags, after the schedule and before the sources. */}
-      {hasHashtags && (
-        <ul className="flex flex-wrap gap-2" aria-label={labels.hashtagsListAriaLabel}>
-          {hashtags!.map((tag, idx) => (
-            <li key={`hashtag-${idx}`}>
-              {onHashtagClick ? (
-                <button
-                  type="button"
-                  onClick={() => onHashtagClick(tag)}
-                  className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium hover:bg-primary/20 transition-colors"
-                >
-                  #{tag}
-                </button>
-              ) : (
-                <span className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium inline-block">
-                  #{tag}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
 
       {/* Sources (PB8): one disclosure row per source post; the poster / Instagram embed only inside the expanded primary row. */}
       <EventSourcePosts

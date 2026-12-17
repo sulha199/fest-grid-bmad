@@ -84,7 +84,7 @@ const full: EventDetailViewProps = {
 const view = (over: Partial<EventDetailViewProps> = {}) => render(<EventDetailView {...full} {...over} />);
 
 describe('EventDetailView page body (Story 11.25)', () => {
-  it('PB1: renders one column in the order title, highlight, organizer, About, Information, Schedule, hashtags, Sources, related', () => {
+  it('PB1: renders one column in the order title, highlight, organizer, About, hashtags, Information, Schedule, Sources, related', () => {
     view({ endedNotice: 'This event has ended.' });
     const order = [
       screen.getByText('This event has ended.'),
@@ -92,9 +92,9 @@ describe('EventDetailView page body (Story 11.25)', () => {
       screen.getByRole('region', { name: 'Highlights' }),
       screen.getByTestId('subscribe-toggle'),
       screen.getByRole('heading', { name: 'About this event' }),
+      screen.getByRole('list', { name: 'Hashtags' }),
       screen.getByRole('heading', { name: 'Information and files' }),
       screen.getByRole('heading', { name: 'Schedule and stages' }),
-      screen.getByRole('list', { name: 'Hashtags' }),
       screen.getByRole('heading', { name: 'Sources' }),
       screen.getByRole('region', { name: 'Related events' }),
     ];
