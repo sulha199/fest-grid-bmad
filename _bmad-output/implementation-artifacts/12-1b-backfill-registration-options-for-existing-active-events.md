@@ -318,11 +318,13 @@ Status: review. Implemented and verified on the local database on 2026-12-16 (se
 
 **Do not ship Story 12.5a before the apply row below is filled.**
 
+**Status 2026-12-17: apply ON HOLD (owner).** The dry run found far fewer options than active events, and the owner asked for the registration rule (the host list and label cues of Story 12.1, owner answer Q5) to be reviewed before anything is written. The rule is changed through `bmad-correct-course`, not here. A rule change voids the plan fingerprint below: dry run again, then apply. Nothing was written to production.
+
 | Step | Date | Result (counts, fingerprint, file paths, not contents) |
 |---|---|---|
-| Grants for the writer role | | |
-| Dry run (`DATABASE_URL` = `backup_ro`): events scanned, planned inserts by outcome, would-skip by reason, fingerprint | | |
-| Apply (`--apply --expect-plan <fingerprint>`): planned, applied, skipped | | |
+| Grants for the writer role | 2026-12-17 | Not run. The owner chose the database credential of the Lambda (the apply is not run yet). |
+| Dry run (`DATABASE_URL` = `backup_ro`): events scanned, planned inserts by outcome, would-skip by reason, fingerprint | 2026-12-17 | `backup_ro`, read-only transaction, 71 s, no error. Planned inserts 53 (all `new-event`, none `topped-up`) in 53 distinct events; would-skip 0; fingerprint `3568581def38`. The dry run prints no "events scanned" (deferred finding FIND-261216-ipd); a read-only diagnostic of the same day gave: active events 1,232; events that already have an option 152; events with a stored link 371 (861 have none); events with a qualifying link 205 (152 already covered, 53 planned); links stored 435, of which 228 do not qualify (214 with a label, 14 without). |
+| Apply (`--apply --expect-plan <fingerprint>`): planned, applied, skipped | | **Not run.** On hold until the registration rule is reviewed (owner, 2026-12-17). Plan `3568581def38` is void after a rule change. |
 | Rollback file and applied-rows file kept at (paths) | | |
 | Restore needed? | | |
 
