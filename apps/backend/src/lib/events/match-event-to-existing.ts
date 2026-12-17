@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { events, schedules, socialMediaAccountProfiles } from '@festgrid/database';
 import { activeOnly } from '@festgrid/graphql-select';
 import type { EventInsertValues, ScheduleInsertValues } from '@festgrid/domain/events';
@@ -6,9 +6,13 @@ import {
   DATE_WINDOW_DAYS,
   SHARED_LINK_DATE_WINDOW_DAYS,
   decideMatchTier,
+  RACE_PACK_DATE_WINDOW_DAYS,
   hasSharedEventLink,
+  isRacePackEvent,
+  isRacePackMainCandidate,
   minScheduleDayDifference,
   normalizeEventLinkUrl,
+  selectRacePackNameInput,
   type MatchTier,
   type PromotionRule,
 } from '@festgrid/domain/events';
@@ -66,6 +70,13 @@ export interface MatchSignals {
   sharedLink: boolean;
   venueMatch: boolean;
   venueConflict: boolean;
+  /**
+   * Story 11.10: the new event is a race-pack pickup and the candidate is a main event (activity null or `NONE`), so a `high` link is the
+   * additive, keep-primary write. Set on the race-pack search and on the ordinary fallback.
+   */
+  racePackLink: boolean;
+  /** The date window the search admitted this pair with: `DATE_WINDOW_DAYS`, or `RACE_PACK_DATE_WINDOW_DAYS` for a race-pack search. */
+  windowDays: number;
 }
 
 export interface MatchResult {
@@ -104,35 +115,126 @@ export async function findMatchingEvent(
     return null;
   }
 
-  // Resolve the organizer-handle leg (AC1, Design Decision 4): `(platform, username)` against
-  // `social_media_account_profiles`, case-insensitive, `@`-prefix stripped. `undefined` when the
-  // caller already discounted it (roundup/curator-sourced) or no handle was extracted at all.
-  let organizerHandleAccountId: string | null = null;
-  if (organizerHandle) {
-    const normalizedHandle = organizerHandle.trim().replace(/^@/, '').toLowerCase();
-    if (normalizedHandle.length > 0) {
-      const [handleAccount] = await tx
-        .select({ id: socialMediaAccountProfiles.id })
-        .from(socialMediaAccountProfiles)
-        .where(sql`lower(${socialMediaAccountProfiles.username}) = ${normalizedHandle}`)
-        .limit(1);
-      organizerHandleAccountId = handleAccount?.id ?? null;
-    }
+  const organizerHandleAccountId = await resolveOrganizerHandleAccountId(tx, organizerHandle);
+  const racePackNew = isRacePackEvent(newEvent.activityType);
+
+  // Story 11.10 (AC 1, 6): a race-pack pickup is searched against main events first, with its own name input and window. Only a
+  // usable (mid or high) result ends the search here; none, or only `low`, falls through to today's search unchanged.
+  if (racePackNew) {
+    const racePackMatch = await findRacePackMatch(tx, newEvent, newSchedules, usableNewDates, sourcePost, organizerHandleAccountId);
+    if (racePackMatch && racePackMatch.tier !== 'low') return racePackMatch;
   }
 
   // Candidate SELECT: events joined to schedules, soft-delete/merge-excluded, within the date
   // window, and trigram-similar on event_name. One row per (event, matching schedule) pair --
   // deduplicated into per-event aggregates below.
+  const candidateRows = await tx
+    .select({
+      eventId: events.id,
+      nameSim: sql<number>`similarity(${events.eventName}, ${newEvent.eventName})`,
+    })
+    .from(events)
+    .innerJoin(schedules, eq(schedules.eventId, events.id))
+    .where(
+      and(
+        activeOnly(events),
+        isNull(events.mergedIntoEventId),
+        sql`${events.eventName} % ${newEvent.eventName}`,
+        sql`similarity(${events.eventName}, ${newEvent.eventName}) > ${NAME_SIMILARITY_FLOOR}`,
+        buildDateAndLinkAdmission(newEvent, usableNewDates, DATE_WINDOW_DAYS),
+        buildSameSourcePostGuard(sourcePost.postId)
+      )
+    )
+    // Name similarity first (so the LIMIT drops only the weakest), then oldest first: with N
+    // identical stubs the absorbing event is always the oldest, never an arbitrary one (AD-30
+    // Rule 7, 2026-10-25).
+    .orderBy(desc(sql`similarity(${events.eventName}, ${newEvent.eventName})`), asc(events.createdAt), asc(events.id))
+    .limit(CANDIDATE_LIMIT);
+
+  return scoreCandidates(tx, newEvent, newSchedules, sourcePost, organizerHandleAccountId, candidateRows, {
+    windowDays: DATE_WINDOW_DAYS,
+    // A standard-path `high` against a main event of a pickup still takes the additive, keep-primary write (AC 7).
+    markRacePackLink: racePackNew,
+  });
+}
+
+/**
+ * Story 11.10 (AC 1 to 4): the race-pack candidate search. Main events only (`isRacePackMainCandidate`), the name input is the
+ * new event's core name, a candidate's name is its core name or, when that is null, its raw name, and the date window is
+ * `RACE_PACK_DATE_WINDOW_DAYS` (the shared `DATE_WINDOW_DAYS` is untouched). Scored by the same `decideMatchTier`, with the race
+ * window passed as its `windowDays`. Exported for Stories 11.11 and 11.15's race-pack step.
+ */
+export async function findRacePackMatch(
+  tx: DbExecutor,
+  newEvent: EventInsertValues,
+  newSchedules: ScheduleInsertValues[],
+  usableNewDates: string[],
+  sourcePost: MatchSourcePost,
+  organizerHandleAccountId: string | null
+): Promise<MatchResult | null> {
+  const nameInput = selectRacePackNameInput(newEvent);
+  if (nameInput.length === 0 || usableNewDates.length === 0) return null;
+
+  const candidateName = sql`COALESCE(NULLIF(${events.coreEventName}, ''), ${events.eventName})`;
+  const candidateRows = await tx
+    .select({ eventId: events.id, nameSim: sql<number>`similarity(${candidateName}, ${nameInput})` })
+    .from(events)
+    .innerJoin(schedules, eq(schedules.eventId, events.id))
+    .where(
+      and(
+        activeOnly(events),
+        isNull(events.mergedIntoEventId),
+        sql`(${events.activityType} IS NULL OR ${events.activityType} = 'NONE')`,
+        buildRacePackNameCondition(nameInput),
+        // The similarity filter may wrap the columns (it is not the index leg); the `%` leg above may not.
+        sql`similarity(${candidateName}, ${nameInput}) > ${NAME_SIMILARITY_FLOOR}`,
+        buildDateAndLinkAdmission(newEvent, usableNewDates, RACE_PACK_DATE_WINDOW_DAYS),
+        buildSameSourcePostGuard(sourcePost.postId)
+      )
+    )
+    .orderBy(desc(sql`similarity(${candidateName}, ${nameInput})`), asc(events.createdAt), asc(events.id))
+    .limit(CANDIDATE_LIMIT);
+
+  return scoreCandidates(tx, newEvent, newSchedules, sourcePost, organizerHandleAccountId, candidateRows, {
+    windowDays: RACE_PACK_DATE_WINDOW_DAYS,
+    markRacePackLink: true,
+  });
+}
+
+/**
+ * Story 11.10 (AC 3): the name leg of the race-pack candidate query, built in one place so the index-shape test reads the SQL the
+ * query runs. Bare indexed columns on the left of `%` (the GIN trigram indexes `idx_events_core_event_name_trgm` and
+ * `idx_events_event_name_trgm` serve the column, never a function over it); a stored event without a core name (NULL or empty) is matched on its raw name.
+ */
+export function buildRacePackNameCondition(nameInput: string): SQL {
+  return sql`(${events.coreEventName} % ${nameInput} OR ((${events.coreEventName} IS NULL OR ${events.coreEventName} = '') AND ${events.eventName} % ${nameInput}))`;
+}
+
+/** The organizer-handle leg (AC1, Design Decision 4): `(platform, username)` against `social_media_account_profiles`, case-insensitive, `@` stripped. */
+async function resolveOrganizerHandleAccountId(tx: DbExecutor, organizerHandle: string | undefined): Promise<string | null> {
+  if (!organizerHandle) return null;
+  const normalizedHandle = organizerHandle.trim().replace(/^@/, '').toLowerCase();
+  if (normalizedHandle.length === 0) return null;
+  const [handleAccount] = await tx
+    .select({ id: socialMediaAccountProfiles.id })
+    .from(socialMediaAccountProfiles)
+    .where(sql`lower(${socialMediaAccountProfiles.username}) = ${normalizedHandle}`)
+    .limit(1);
+  return handleAccount?.id ?? null;
+}
+
+/**
+ * Date admission: a schedule within +/-`windowDays` of one of the new item's dates, OR (BUG-063) a stored link equal (after the same
+ * normalization `hasSharedEventLink` applies) to one of the new item's links with a schedule within +/-SHARED_LINK_DATE_WINDOW_DAYS.
+ * `events.links` is read raw here, and the column is written JSON-stringified through drizzle/postgres.js, so it is usually a jsonb
+ * *string* holding the array -- unwrap it with `#>> '{}'` before `jsonb_path_query` (lax mode: tolerates a non-array).
+ */
+function buildDateAndLinkAdmission(newEvent: EventInsertValues, usableNewDates: string[], windowDays: number): SQL | undefined {
   const dateConditions = usableNewDates.map(
     (d) =>
-      sql`${schedules.eventStartDate} BETWEEN (${d}::date - INTERVAL '${sql.raw(String(DATE_WINDOW_DAYS))} days') AND (${d}::date + INTERVAL '${sql.raw(String(DATE_WINDOW_DAYS))} days')`
+      sql`${schedules.eventStartDate} BETWEEN (${d}::date - INTERVAL '${sql.raw(String(windowDays))} days') AND (${d}::date + INTERVAL '${sql.raw(String(windowDays))} days')`
   );
 
-  // BUG-063 -- second admission path: a stored link equal (after the same normalization
-  // `hasSharedEventLink` applies) to one of the new item's links, with a schedule within
-  // +/-SHARED_LINK_DATE_WINDOW_DAYS. `events.links` is read raw here, and the column is written
-  // JSON-stringified through drizzle/postgres.js, so it is usually a jsonb *string* holding the
-  // array -- unwrap it with `#>> '{}'` before `jsonb_path_query` (lax mode: tolerates a non-array).
   const newLinkUrls = Array.from(
     new Set((newEvent.links ?? []).map((link) => link.url).filter((url): url is string => Boolean(url)).map(normalizeEventLinkUrl))
   );
@@ -165,41 +267,37 @@ export async function findMatchingEvent(
           )`
         );
 
-  const candidateRows = await tx
-    .select({
-      eventId: events.id,
-      nameSim: sql<number>`similarity(${events.eventName}, ${newEvent.eventName})`,
-    })
-    .from(events)
-    .innerJoin(schedules, eq(schedules.eventId, events.id))
-    .where(
-      and(
-        activeOnly(events),
-        isNull(events.mergedIntoEventId),
-        sql`${events.eventName} % ${newEvent.eventName}`,
-        sql`similarity(${events.eventName}, ${newEvent.eventName}) > ${NAME_SIMILARITY_FLOOR}`,
-        or(...dateConditions, sharedLinkCandidate),
-        // Dev Note (discovered during this story's own weight/threshold validation against the
-        // CC-024 reference posts) -- a multi-event post (Story 3.6s) extracts several genuinely
-        // distinct events sharing the SAME postId at different extractionOrdinals. Without this
-        // exclusion, processing a later ordinal could find an earlier ordinal's
-        // already-inserted sibling event as a "candidate" and merge two deliberately-split
-        // events back together -- undermining 3.6s's own grouping decision. AC1's idempotency
-        // lookup only catches a redelivery of the EXACT same (postId, ordinal) pair; it does not
-        // guard this sibling-ordinal case, so it is guarded here instead: never match against an
-        // event already linked (via event_posts) to this same new item's postId.
-        sql`NOT EXISTS (
-          SELECT 1 FROM event_posts ep_self
-          WHERE ep_self.event_id = ${events.id} AND ep_self.post_id = ${sourcePost.postId}
-        )`
-      )
-    )
-    // Name similarity first (so the LIMIT drops only the weakest), then oldest first: with N
-    // identical stubs the absorbing event is always the oldest, never an arbitrary one (AD-30
-    // Rule 7, 2026-10-25).
-    .orderBy(desc(sql`similarity(${events.eventName}, ${newEvent.eventName})`), asc(events.createdAt), asc(events.id))
-    .limit(CANDIDATE_LIMIT);
+  return or(...dateConditions, sharedLinkCandidate);
+}
 
+/**
+ * Dev Note (discovered during Story 3.6v's own weight/threshold validation against the CC-024 reference posts) -- a multi-event post
+ * (Story 3.6s) extracts several genuinely distinct events sharing the SAME postId at different extractionOrdinals. Without this
+ * exclusion, processing a later ordinal could find an earlier ordinal's already-inserted sibling event as a "candidate" and merge two
+ * deliberately-split events back together. AC1's idempotency lookup only catches a redelivery of the EXACT same (postId, ordinal) pair,
+ * so the sibling case is guarded here: never match against an event already linked (via event_posts) to this same new item's postId.
+ */
+function buildSameSourcePostGuard(postId: string): SQL {
+  return sql`NOT EXISTS (
+          SELECT 1 FROM event_posts ep_self
+          WHERE ep_self.event_id = ${events.id} AND ep_self.post_id = ${postId}
+        )`;
+}
+
+/**
+ * The scoring loop both searches share: loads each candidate, resolves the signals and asks `decideMatchTier` (never a second tier
+ * derivation), then picks the best by tier rank, then score. `windowDays` is the window the search admitted with; `markRacePackLink`
+ * marks `racePackLink` when the candidate is a main event (the new event is a pickup).
+ */
+async function scoreCandidates(
+  tx: DbExecutor,
+  newEvent: EventInsertValues,
+  newSchedules: ScheduleInsertValues[],
+  sourcePost: MatchSourcePost,
+  organizerHandleAccountId: string | null,
+  candidateRows: Array<{ eventId: string; nameSim: number }>,
+  options: { windowDays: number; markRacePackLink: boolean }
+): Promise<MatchResult | null> {
   if (candidateRows.length === 0) {
     return null;
   }
@@ -246,7 +344,7 @@ export async function findMatchingEvent(
       candidateEventName: candidateEvent.eventName,
       newVenues: newSchedules,
       candidateVenues: candidateSchedules,
-      windowDays: DATE_WINDOW_DAYS,
+      windowDays: options.windowDays,
       newIsStub: sourcePost.isStub ?? false,
       candidateIsStub: candidateEvent.detailLevel === 'stub',
     });
@@ -269,6 +367,8 @@ export async function findMatchingEvent(
           sharedLink,
           venueMatch,
           venueConflict,
+          racePackLink: options.markRacePackLink && isRacePackMainCandidate(candidateEvent.activityType),
+          windowDays: options.windowDays,
         },
       };
     }
