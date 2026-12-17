@@ -48,4 +48,4 @@ The three deferrals of the per-story review (redelivery of a linked pickup, `CAN
 - Null-date early return and sibling guard in both searches (Edge Case Hunter 9): verified, no defect.
 - Story file says `done` with Task 7 unticked (Acceptance Auditor): follows the owner's instruction of 2026-12-17.
 
-Result: decisions-needed
+Result: patches

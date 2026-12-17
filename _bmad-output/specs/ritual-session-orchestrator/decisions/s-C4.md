@@ -73,3 +73,9 @@ here without asking, and asks about everything else.
 
 - Question: the review of Story 11.10 left no open item (5 patches applied, 3 deferrals logged), but the pipeline stopped because the status was still `review` and it expects `done`. May the root set `done`?
 - Answer: "you set story as done" (owner). The root set `done` for Story 11.10 only, in the story file and its `sprint-status.yaml` row, by hand. The owner can set it back. This does not change the rule for other stories; merging the pull request stays with the owner.
+
+### Relayed answers 2026-12-17 (owner, chosen in a popup in the root session): slice review 1 of C4, `slice-ledgers/C4-review-1.md`
+
+- Decision 1 (never-written fields of the additive race-pack merge): "Add event and time fields". In addition to `activityType`, `coreEventName`, `location` and its keywords (gate item 2), a race-pack link never writes `isFree`, `participationMode` and `registrationAudience` onto the main event, and on a same-date schedule match never writes `eventStartTime`, `eventEndTime`, `eventEndDate`, `ticketPrice`, `title` and `performers`. The other empty fields (`prizes`, `inclusions`, `promos`, `organizerName`, `description`) are still filled. This widens the list the owner approved at gate item 2; the owner chose it here. Tests for each added field.
+- Decision 2 (dedup diagram): "Add the node". `event-dedup-flow.html` gets the race-pack search node in the SVG flow, "Where to look" names `findRacePackMatch` and the new log fields (`racePack`, `racePackLink`, `windowDays`), and the status entry covers the same-date pickup rule and the `preparation` stage rule.
+- The review's six patches are applied in the fix round. Result line of `C4-review-1.md` changed from `decisions-needed` to `patches` by the root, per the owner's answers.
