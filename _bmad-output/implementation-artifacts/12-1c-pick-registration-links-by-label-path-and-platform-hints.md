@@ -204,13 +204,13 @@ Yes, in the ordinary way: `packages/domain` is bundled into the API Lambdas, so 
 
 ## Pre-Coding Approval Gate
 
-State: **PENDING APPROVAL.** The owner approves this gate (relayed through the local session `backfill 12.1b Status progres proses`); neither the root session nor the local session approves it on its own. When approved, the owner's approval (date and wording) is recorded here before dev starts. The dev agent does not start while any box is open.
+State: **APPROVED** (2026-12-17). The owner wrote in the chat of the cloud session that runs slice C5b, on 2026-12-17: "saya approve", then asked the session to record the approval in this file on their behalf. Recorded by the cloud session at the owner's explicit instruction. Original text: The owner approves this gate (relayed through the local session `backfill 12.1b Status progres proses`); neither the root session nor the local session approves it on its own. When approved, the owner's approval (date and wording) is recorded here before dev starts. The dev agent does not start while any box is open.
 
-- [ ] Scope confirmation: one pure function in `packages/domain`, three signals, a renamed and filled platform-hints list and two host-and-path entries; no backfill change, no schema, GraphQL, web or infrastructure change; Process tier stays Light
-- [ ] Architecture and boundary confirmation: the rule stays in `packages/domain/src/events/` and stays pure; no second copy anywhere; `wa.me`-style links stay out before any signal
-- [ ] Testing plan confirmation: Task 3 and AC 8 (each signal alone, the pinned hint set, the frozen-input superset test, near misses, malformed escapes), 100% domain coverage, the backend files re-run against a clean-master baseline
-- [ ] Explicit human approval state (Default: pending approval)
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gate 1 and Gate 3 from the swept Epic 12 readiness report plus the scope guard, Gate 2 not applicable (no UI); no gap found, no prerequisite story
+- [x] Scope confirmation: one pure function in `packages/domain`, three signals, a renamed and filled platform-hints list and two host-and-path entries; no backfill change, no schema, GraphQL, web or infrastructure change; Process tier stays Light
+- [x] Architecture and boundary confirmation: the rule stays in `packages/domain/src/events/` and stays pure; no second copy anywhere; `wa.me`-style links stay out before any signal
+- [x] Testing plan confirmation: Task 3 and AC 8 (each signal alone, the pinned hint set, the frozen-input superset test, near misses, malformed escapes), 100% domain coverage, the backend files re-run against a clean-master baseline
+- [x] Explicit human approval state: approved by the owner, 2026-12-17
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gate 1 and Gate 3 from the swept Epic 12 readiness report plus the scope guard, Gate 2 not applicable (no UI); no gap found, no prerequisite story
 
 ## Testing Requirements
 
