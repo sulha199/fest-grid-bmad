@@ -94,10 +94,13 @@ test('buildDedupDecisionLog', async (t) => {
   });
 
   await t.test('race-pack decisions carry racePack and the window the search used (ids and numbers only)', () => {
-    const matched = buildDedupDecisionLog(matchResult({ tier: 'mid' }, { racePackLink: true, windowDays: 7 }), 'new-id', 'p', true);
+    const matched = buildDedupDecisionLog(matchResult({ tier: 'high' }, { racePackLink: true, windowDays: 7 }), 'new-id', 'p', true);
     assert.strictEqual(matched.racePack, true);
     assert.strictEqual(matched.racePackLink, true);
     assert.strictEqual(matched.windowDays, 7);
+    // A queued `mid` pickup writes no link, so it must not count as one (the signal only says the candidate is a main event).
+    const queued = buildDedupDecisionLog(matchResult({ tier: 'mid' }, { racePackLink: true, windowDays: 7 }), 'new-id', 'p', true);
+    assert.strictEqual(queued.racePackLink, false);
     const none = buildDedupDecisionLog(null, 'new-id', 'p', true);
     assert.strictEqual(none.racePack, true);
     assert.strictEqual(none.racePackLink, false);

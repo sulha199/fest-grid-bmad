@@ -1,4 +1,4 @@
-import { ACTIVITY_TYPES } from './extraction-facts.js';
+import { ACTIVITY_TYPE_NONE, ACTIVITY_TYPE_RACE_PACK_COLLECTION } from './extraction-facts.js';
 
 /**
  * Story 11.10 (AD-30 Rule 7, planned amendment): pure helpers of the race-pack matcher. A race-pack pickup post is searched
@@ -7,7 +7,7 @@ import { ACTIVITY_TYPES } from './extraction-facts.js';
  */
 
 /** The `activityType` of a pickup post (one source: the closed list of `extraction-facts.ts`). */
-export const RACE_PACK_ACTIVITY_TYPE = ACTIVITY_TYPES[1];
+export const RACE_PACK_ACTIVITY_TYPE = ACTIVITY_TYPE_RACE_PACK_COLLECTION;
 
 /**
  * Days each way a race-pack candidate may be apart from the pickup (owner approved 7 on 2026-12-16: an assumption, not measured on real
@@ -25,7 +25,7 @@ export function isRacePackEvent(activityType: string | null | undefined): boolea
 
 /** True when a stored event may be the main event of a pickup: no activity type, or `NONE`. Anything else (another pickup too) is not. */
 export function isRacePackMainCandidate(activityType: string | null | undefined): boolean {
-  return activityType == null || activityType === 'NONE';
+  return activityType == null || activityType === ACTIVITY_TYPE_NONE;
 }
 
 /** The name the race-pack search compares: the trimmed core name, else the raw event name (trimmed), else empty. */

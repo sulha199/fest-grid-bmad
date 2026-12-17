@@ -13,6 +13,7 @@ import {
   eventSlugAliases,
   schedules,
   postAccountAssociations,
+  registrationOptions,
 } from '@festgrid/database';
 import type { EventInsertValues, ExtractedEventMessage, ScheduleInsertValues } from '@festgrid/domain/events';
 import { DATE_WINDOW_DAYS, RACE_PACK_DATE_WINDOW_DAYS } from '@festgrid/domain/events';
@@ -384,6 +385,56 @@ test('findMatchingEvent: race-pack search (Story 11.10)', async (t) => {
     assert.strictEqual(rows[0].location, null, 'the pickup venue is not written on the race day');
     assert.notStrictEqual(rows[0].stage, 'preparation', 'the race day keeps its stage');
     assert.strictEqual(rows[0].isMainSchedule, true);
+  });
+
+  await t.test('a race-pack link still unions the pickup\'s registration options onto the main event (owner answer 2026-12-16)', async () => {
+    const main = await makeStoredEvent({
+      tag: 'r',
+      eventName: `Romeo Run ${suffix}`,
+      coreEventName: `Romeo Run ${suffix}`,
+      startDate: '2032-10-10',
+      location: 'Romeo Park',
+      links: [{ url: `https://register.example/romeo-${suffix}` }],
+    });
+    const pickupPost = await makePost(account.id, 'r-pickup');
+    const optionUrl = `https://forms.example/romeo-pickup-${suffix}`;
+    const message = pickupMessage(pickupPost.id, {
+      eventName: `Romeo Run Race Pack ${suffix}`,
+      coreEventName: `Romeo Run ${suffix}`,
+      links: [{ url: `https://register.example/romeo-${suffix}` }] as never,
+      schedules: [{ isMainSchedule: true, eventStartDate: '2032-10-08', location: 'Romeo Park' }],
+      registrationOptions: [{ type: 'LINK', label: null, url: optionUrl, source: 'CAPTION', lowConfidence: false }] as never,
+    });
+    const evaluation = await evaluateIngestionMatch(db, message, sourcePostFor(pickupPost));
+    assert.strictEqual(evaluation.match?.tier, 'high', 'organizer + shared link + same venue, 2 days apart');
+    assert.strictEqual(evaluation.match?.signals.racePackLink, true);
+    await writeIngestionDecision(db, message, 0, evaluation);
+    const options = await db.select().from(registrationOptions).where(eq(registrationOptions.eventId, main.event.id));
+    assert.ok(options.some((o) => o.url === optionUrl), 'the pickup\'s option lands on the main event');
+  });
+
+  await t.test('a main event reached through the ordinary fallback (core names differ, raw names match) is a race-pack link with window 2', async () => {
+    const name = `Sierra Run ${suffix}`;
+    const link = { url: `https://register.example/sierra-${suffix}` };
+    const { event } = await makeStoredEvent({
+      tag: 's',
+      eventName: name,
+      coreEventName: 'Tango Marathon',
+      startDate: '2032-11-10',
+      location: 'Sierra Park',
+      links: [link],
+    });
+    const result = await findMatchingEvent(
+      db,
+      pickupEvent({ eventName: name, coreEventName: 'Uniform Night Run', links: [link] as never }),
+      [pickupSchedule('2032-11-08', { location: 'Sierra Park' })],
+      source(),
+      undefined
+    );
+    assert.strictEqual(result?.candidate.id, event.id, 'the race-pack search (core names) misses it, the fallback (raw names) finds it');
+    assert.strictEqual(result?.tier, 'high');
+    assert.strictEqual(result?.signals.racePackLink, true, 'the candidate is a main event');
+    assert.strictEqual(result?.signals.windowDays, DATE_WINDOW_DAYS);
   });
 
   await t.test('a stored main event whose core name is an empty string is matched on its raw name', async () => {

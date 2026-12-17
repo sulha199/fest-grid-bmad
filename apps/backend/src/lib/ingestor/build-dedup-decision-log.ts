@@ -95,7 +95,7 @@ export function buildDedupDecisionLog(
     newEventId,
     postId,
     racePack,
-    racePackLink: signals.racePackLink === true,
+    racePackLink: tier === 'high' && signals.racePackLink === true,
     windowDays: signals.windowDays,
   };
 }

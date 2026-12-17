@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import {
   ACTIVITY_TYPES,
+  ACTIVITY_TYPE_NONE,
   DATE_WINDOW_DAYS,
   RACE_PACK_ACTIVITY_TYPE,
   RACE_PACK_DATE_WINDOW_DAYS,
@@ -49,11 +50,17 @@ test('the never-written list is exactly the approved fields', () => {
   assert.deepStrictEqual([...RACE_PACK_NEVER_WRITTEN_FIELDS].sort(), ['activityType', 'coreEventName', 'location']);
 });
 
-test('the pickup literal has one source', () => {
-  assert.strictEqual(RACE_PACK_ACTIVITY_TYPE, ACTIVITY_TYPES[1]);
-  // compute-display-flags keeps a private copy of the literal: it must read the same string.
+test('the pickup and NONE literals have one source, looked up by member name', () => {
+  assert.strictEqual(RACE_PACK_ACTIVITY_TYPE, 'RACE_PACK_COLLECTION');
+  assert.strictEqual(ACTIVITY_TYPE_NONE, 'NONE');
+  assert.ok(ACTIVITY_TYPES.includes(RACE_PACK_ACTIVITY_TYPE), 'the pickup is a member of the closed list');
+  assert.ok(ACTIVITY_TYPES.includes(ACTIVITY_TYPE_NONE), 'NONE is a member of the closed list');
+  // compute-display-flags must import the constant, not keep a copy of the literal.
   const source = readFileSync(new URL('./compute-display-flags.ts', import.meta.url), 'utf8');
-  assert.match(source, new RegExp(`const RACE_PACK_COLLECTION = '${RACE_PACK_ACTIVITY_TYPE}'`));
+  assert.match(source, /ACTIVITY_TYPE_RACE_PACK_COLLECTION/);
+  assert.ok(!source.includes("'RACE_PACK_COLLECTION'"), 'no private copy of the pickup literal');
+  const matchSource = readFileSync(new URL('./race-pack-match.ts', import.meta.url), 'utf8');
+  assert.ok(!matchSource.includes("'NONE'"), 'race-pack-match.ts names NONE through the constant');
 });
 
 // Measured scoring (story AC 5, table of Dev Notes "Measured scoring"). Name similarity 1.0.
@@ -90,7 +97,7 @@ test('measured scoring table: tier by signal combination and day gap (race windo
   for (const row of ROWS) {
     [0, 1, 2, 5, 7].forEach((gap, index) => {
       const expected = row.tiers[Math.min(index, 2)];
-      // The table lists the scored tier: the same-day mid-to-high promotion (gap 0) is the existing rule, never reached by a pickup.
+      // The table lists the scored tier: the same-day mid-to-high promotion (gap 0) is the existing rule and has its own test below.
       assert.strictEqual(decisionFor(row, gap, RACE_PACK_DATE_WINDOW_DAYS).scoredTier, expected, `${row.label} gap ${gap}`);
     });
   }
@@ -102,23 +109,33 @@ test('a high at 5 days stays high with the race window and is capped to mid with
   assert.strictEqual(tierFor(row, 5, DATE_WINDOW_DAYS), 'mid');
 });
 
-test('no pickup reaches the mid-to-high promotion (it needs a same-day pair)', () => {
+test('the mid-to-high promotion applies to a pickup only on the same day, and only to an auto-linkable pair', () => {
   for (const row of ROWS) {
     for (const gap of [1, 2, 5, 7]) {
-      const decision = decideMatchTier({
-        organizerMatch: row.organizer,
-        sharedLink: row.link,
-        nameSimilarity: 1,
-        minDayDiff: gap,
-        newEventName: 'Alpha Run',
-        candidateEventName: 'Alpha Run',
-        newVenues: venueA as never,
-        candidateVenues: (row.venue ? venueA : venueB) as never,
-        windowDays: RACE_PACK_DATE_WINDOW_DAYS,
-      });
-      assert.notStrictEqual(decision.promotionRule, 'mid-to-high', `${row.label} gap ${gap}`);
+      assert.notStrictEqual(decisionFor(row, gap, RACE_PACK_DATE_WINDOW_DAYS).promotionRule, 'mid-to-high', `${row.label} gap ${gap}`);
     }
+    // Same day (gap 0): names are identical (auto-linkable), no venue conflict unless the venues differ; organizer or link needed.
+    const decision = decisionFor(row, 0, RACE_PACK_DATE_WINDOW_DAYS);
+    const lifted = decision.scoredTier === 'mid' && (row.organizer || row.link) && !decision.venueConflict;
+    assert.strictEqual(decision.promotionRule, lifted ? 'mid-to-high' : null, `${row.label} gap 0`);
+    assert.strictEqual(decision.tier, lifted ? 'high' : decision.scoredTier, `${row.label} gap 0 tier`);
   }
+  // A concrete case: a same-day pickup of the organizer's account, same name, no link, a main event with no stored venue: lifted to high.
+  const same = decideMatchTier({
+    organizerMatch: true,
+    sharedLink: false,
+    nameSimilarity: 1,
+    minDayDiff: 0,
+    newEventName: 'Alpha Run',
+    candidateEventName: 'Alpha Run',
+    newVenues: venueA as never,
+    candidateVenues: [],
+    windowDays: RACE_PACK_DATE_WINDOW_DAYS,
+  });
+  assert.strictEqual(same.scoredTier, 'mid');
+  assert.strictEqual(same.venueConflict, false);
+  assert.strictEqual(same.promotionRule, 'mid-to-high');
+  assert.strictEqual(same.tier, 'high');
 });
 
 test('false-candidate cost of widening: neighbours of a weekly series admitted per window', () => {
