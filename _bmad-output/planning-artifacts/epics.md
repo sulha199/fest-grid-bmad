@@ -6905,6 +6905,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Spec:** PRD §3.19 (FR131 to FR134), §3.16 and §5 Security, §4.22 and §4.23; spine AD-55, AD-56, AD-57 and the planned amendments to AD-7, AD-8, AD-29, AD-30 Rule 9, AD-33, AD-40; UX `DESIGN.md` "Planned components" and `EXPERIENCE.md` "Planned: Event Registration and Call to Action"; prototypes `prototypes/registration-cta/`.
 **FRs covered:** FR131, FR132, FR133, FR134, FR137 (display side).
 **Order (resliced 2026-12-12):** finish 12.5 (draft PR #313; PR #313 also holds 12.5b, done, and 12.5a, which reads the options and needs 12.1b; their blocks come with that PR); 12.1b (priority raised: 22 of 1,046 active events have options); 12.5a; 12.4a; 12.6 (after 12.5a and 11.4); 12.8; 12.10 (after 12.4, 12.5, 12.8; 0.57 is done, PR #318); 12.2 last (after 11.2 and the memory gate). Merged: 12.7 into 12.6, 12.9 into 12.8, 12.11z into 12.10 (proposal `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part B). Every story is Process tier Full. *Superseded order:* (5) 12.1 -> 12.1a -> 12.1b (a local data step, before 12.5 ships) -> 12.3 -> 12.4 -> 12.5 -> 12.6 -> 12.7, with 12.4a after 12.4 and not blocking 12.5; (6) 12.8 -> 12.9 -> 12.10; (8) 12.z; (9) 12.2 last. Epic 12 needs Epic 11 only for prices (12.7 waits for 11.8) and the replay gate (12.2 waits for 11.2).
+**Order (amended 2026-12-17, CC-261217-njt, `sprint-change-proposal-2026-12-17-registration-link-rule.md`; replaces the order above):** finish 12.5; **12.1c** (the registration-link rule, owner review of answer Q5); **12.3a** (caution mark for shorteners and link hubs); **12.8**; **12.10**; the owner's local run of 12.1b (dry run again after 12.1c, then apply); **12.5a**; 12.4a; 12.6 (after 12.5a and 11.4); 12.2 last. The Register button (12.5a) and the WhatsApp and phone actions (12.8, 12.10) ship together.
 **Readiness swept 2026-12-01** (`bmad-epic-readiness-check`, Gate 1 + Gate 3, `epic-readiness/epic-12-readiness.md`; owner answers to Q1 to Q6 applied the same day): two new Epic 0 stories, 0.56 (CI check of web queries against the deployed schema, run before 12.1) and 0.57 (trusted client IP and per-IP limiter, needed by 12.10); two lettered Epic 12 stories, 12.1a (the web half of 12.1, so 12.1 is API only) and 12.4a (moderator page for the blocklist and kill switch). Every story that changes both the schema and the web queries (12.1, 12.3, 12.4, 12.7, 12.10) carries a **Deploy order** line: the web goes live 2.5 to 3 minutes before the API, so an API addition merges and deploys before the web reads it, and the web stops reading a field before the API removes it. 12.7 is blocked on Story 11.2 through 11.8. The other AC corrections for `bmad-create-story` are in the report.
 
 ### Story 12.1: Store registration links in their own table
@@ -6917,6 +6918,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** the migration, **then** `registration_options` exists as AD-55 defines it, with RLS and **no price column** (decision 10); an option whose value was read from an image gets `lowConfidence` (decision 9).
 *   **And** extraction writes the registration links of an event into it, chosen by one rule in code in `packages/domain` (owner answer Q5, 2026-12-01; this replaces "the caption links": no prompt or schema change, because Story 11.2 is not built): a link in `events.links` (which holds the links from the caption and the links read from the image, production prompt rule 5b) whose host is on a list of form and ticketing hosts, or whose label has a registration cue. The rule does not look only at the caption. Code sets the source: a link whose URL appears in the caption text is `CAPTION`; any other is `IMAGE` with `lowConfidence = true` (decision 9). Other links stay in `events.links`. A `wa.me` link carries a phone number: it is never stored as type `LINK`; Story 12.8 detects it and stores it only as a phone option. Enrich and merge union the options (AD-30 Rule 9); the re-extract preview exposes them through `ReextractionPreviewEvent.registrationOptions` without writing (AD-40).
+
+*   **Amended 2026-12-17 (owner, CC-261217-njt):** the host list above is no longer a gate. A link is picked when its label has a registration cue, or the path or query of its URL has a registration word, or its host is on a list of platform hints that only adds a signal; see Story 12.1c. The text above stays as the record of what Story 12.1 built.
 
 *   **And** (owner answers, 2026-12-02, at story creation): of the AD-55 Rule 2 deletions this story implements only **permanent delete** (the foreign key from `registration_options.event_id` to `events.id` is `ON DELETE CASCADE`; a test proves it). Takedown, "a re-extract no longer finds it" and "event end + 1 day" belong to Story 12.9, where phones first exist; this story writes no phone and adds no post column. A moderator or user **correction that sets `links`** deletes the `LINK` options (source `CAPTION` or `IMAGE`) whose URL is no longer listed and never adds one (a correction needs only a signed-in user, so its input never reaches the call-to-action bar); a correction that omits `links` changes nothing (Story 4.10). The AI dedup review role `dedup_review_apply` needs `SELECT, UPDATE` on the new table because `mergeEvents` repoints options; the owner runs that grant on production right after the migration, and this story documents it and tests that `mergeEvents` writes only documented tables. Existing events get options through Story 12.1b, not here.
 
@@ -6963,9 +6966,30 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Decided at creation (2026-12-16, owner answers; the acceptance criteria above are unchanged):** the Story 0.55 harness gets an insert mode inside this story (one consumer, so no separate story); the new rows' ids are made by the script (name-based UUID of event id, type and normalized URL), a scoped exception to database-generated ids; an event that already has options is topped up option by option (a link that has an option of any source gets nothing); the dry run uses the `backup_ro` role as `DATABASE_URL` for that command; the stored links are read through a typed read plus `readStoredEventLinks` (Story 12.4) instead of the raw `#>> '{}'` unwrap, with the same outcome; the story is `done` at merge and review, and the production run record is filled in later by the owner's run (the board does not stop Story 12.5a from shipping before the apply: the owner keeps that order).
 
+**Amended 2026-12-17 (owner, CC-261217-njt):** the production dry run of 2026-12-17 (read only, `backup_ro`) planned 53 inserts in 53 events; the owner reviewed the rule it applies and holds the apply. The plan fingerprint `3568581def38` is void. Story 12.1c changes the rule; after it merges the dry run is repeated and the apply stays the owner's local step, with approval after the exact SQL and the counts are shown, before Story 12.5a ships.
+
 **Resliced 2026-12-12:** priority raised (22 of 1,046 active events have options). **Process tier:** Full. **Where:** local.
 
 **Decided at creation (2026-12-16, owner; story file `12-1b-backfill-registration-options-for-existing-active-events.md`; no AC is reworded):** the harness gets its insert mode **inside this story** (rollback deletes the inserted rows, guarded); the inserted rows' ids are made by the script, deterministically (a scoped exception to "ids are generated by PostgreSQL", this backfill only); an event that already has options is topped up option by option, never skipped as a whole and never touched where an option exists; the dry run uses the `backup_ro` role's URL as `DATABASE_URL` for that command (the harness reads `DATABASE_URL` for a dry run and only `--apply` reads `DATA_SCRIPT_WRITER_DATABASE_URL`); the stored `links` are read through a typed read and `readStoredEventLinks` (Story 12.4), which unwraps the same double-encoded string as the `#>> '{}'` above; the story is `done` at merge and review, and the production dry-run output is recorded in the story file afterwards (the pipeline never touches production). Order kept: apply before Story 12.5a ships.
+
+### Story 12.1c: Pick registration links by label, path and platform hints
+
+**As a** visitor,
+**I want** a link to become a registration option when its label, its path or its platform says so,
+**So that** the Register button is not missing for organizers who use shorteners, link hubs or unlisted ticketing platforms.
+
+**Acceptance Criteria:**
+
+*   **Given** the links of an event, **then** `selectRegistrationOptions` (`packages/domain`, the one copy) picks a link when any one of three signals holds: its label has a registration cue (the 21 words, unchanged); the path or query of its URL has a registration whole word (`daftar`, `pendaftaran`, `registrasi`, `register`, `registration`, `rsvp`, `tiket`, `ticket(s)`, `checkout`, `booking`, `reservasi`, `apply`, `join`, `form`, `formulir`, `buy`, `order`); its host is on `REGISTRATION_PLATFORM_HINTS` (the former `REGISTRATION_LINK_HOSTS` plus the platforms listed in the proposal), or on a host-and-path hint (`docs.google.com/forms`, `tokopedia.com/events`, `dicoding.com/events`). The hint list only adds a signal and is never a gate: a host that is not on it is judged by the other two signals. A link with no signal stays in `events.links` only.
+*   **And** the new rule is a **superset** of the old one: a test proves that no link the old rule picked is dropped. A `wa.me`-style link is still never a `LINK`; source, `lowConfidence`, dedup and the 2000-byte limit are unchanged. A malformed percent-escape in a path never throws.
+*   **And** tests cover each signal alone, no signal, a shortener or link hub with a label, an unlabelled platform link, an informational label on an unknown host (not picked), a root URL of a hinted host, a general shop link (not picked), and a path cue inside a longer word (not picked).
+*   **And** the Story 12.1b backfill needs no code change (it calls the same function). After this story merges, its production dry run is repeated (a new fingerprint); the apply stays the owner's local step, before Story 12.5a ships, with the owner's approval after the exact SQL and the counts are shown.
+
+**Depends on:** Stories 12.1, 12.1b.
+
+**Deploy order:** API only (no schema change).
+
+**Note:** Added 2026-12-17 by CC-261217-njt (`sprint-change-proposal-2026-12-17-registration-link-rule.md`, proposals 1 and 2) from the owner's review of answer Q5. **Process tier:** Light. **Where:** cloud for the code; the dry run and apply are local (slice L6).
 
 ### Story 12.3: Read registration options through a separate uncached query that returns safe descriptors only
 
@@ -6984,6 +7008,24 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Depends on:** Story 12.1.
 
 **Deploy order:** API only. No web document reads the new query in this story; its first web reader ships with 12.5, after this story's API is deployed.
+
+### Story 12.3a: Mark a registration option whose destination hides its target
+
+**As a** visitor,
+**I want** a warning mark when a registration link goes through a shortener or a link hub,
+**So that** I know the page I will reach is not shown by its address.
+
+**Acceptance Criteria:**
+
+*   **Given** an option, **then** `RegistrationOptionDescriptor` gains `destinationKind` (`DIRECT`, `SHORTENER`, `LINK_HUB`), computed at read time by one function `classifyDestinationHost` in `packages/domain` from two small lists (`LINK_SHORTENER_HOSTS`: `bit.ly`, `s.id`, `tinyurl.com`, `twb.nz`, `is.gd`, `t.ly`, `cutt.ly`, `rebrand.ly`, `rb.gy`, `shorturl.at`, `ow.ly`; `LINK_HUB_HOSTS`: `linktr.ee`, `linktree.com`, `lynk.id`, `beacons.ai`, `bio.link`, `lnk.bio`, `taplink.cc`). Nothing is stored and nothing is fetched: no network call, so AD-57 and its SSRF review are not touched. An addition to a list is a one-line change with a test.
+*   **And** wherever the destination host is shown (the bar's trust line, the kebab rows, the sheet of Story 12.6), a `SHORTENER` or `LINK_HUB` option also shows a caution icon with an accessible name and text ("Opens another page via bit.ly" / "Membuka halaman lain lewat bit.ly"; EN and ID), never colour alone. A `DIRECT` option looks as before. The mark never blocks or delays the click; `/go/` is unchanged.
+*   **And** `DESIGN.md` ("Planned components") and `EXPERIENCE.md` get one entry each for the mark, and every file that mentions the new field joins `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts`, each with its reason and the story, in its own pull request.
+
+**Depends on:** Story 12.3.
+
+**Deploy order:** two pull requests. (A, API) the field and `classifyDestinationHost`. (B, web) the query document and the mark, merged only after A's `deploy-infrastructure` job is green.
+
+**Note:** Added 2026-12-17 by CC-261217-njt (proposal 3). About 40% of the qualifying links of the active events go through a shortener or Linktree, so Story 12.5a waits for this story. **Process tier:** Full (GraphQL schema change). **Where:** cloud.
 
 ### Story 12.4: Add the first-party link endpoint `/go/` with allow-list, blocklist and kill switch, and move the existing event links onto it
 
@@ -7091,7 +7133,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** this story stops selecting the dead `Schedule.ticketUrl` and `registrationUrl` in `apps/web/src/features/events/queries.graphql` (they have no column and no resolver), and adds **every file it owns that mentions `registrationOptions` or the descriptor type** (its `.graphql` document, the query hook and the components that show the options) to `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts`, each with a reason and the story, in its own pull request; metadata, share and analytics files and the cached event read stay banned even when listed (owner decision, 2026-12-02). List the files when the story is created.
 *   **And** EN + ID copy, tokens only, lucide icons, cases in the axe, keyboard and screen-reader suites; `pnpm --filter web run check:graphql-skew` passes with no added exception.
 
-**Depends on:** Stories 12.3, 12.4, 12.5; Story 12.1b (the backfill) must be done before this story ships, because until it runs an existing event has no option and the Register button is missing.
+**Depends on:** Stories 12.3, 12.3a, 12.4, 12.5, 12.8, 12.10 (amended 2026-12-17, CC-261217-njt: the Register button, the caution mark and the WhatsApp and phone actions ship together); Story 12.1b (the backfill, applied after Story 12.1c changes its rule) must be done before this story ships, because until it runs an existing event has no option and the Register button is missing.
 
 **Deploy order:** web only. The field it reads is already served by the API from Story 12.3, and the `/go/` route from Story 12.4.
 
