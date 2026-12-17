@@ -1207,3 +1207,34 @@ Not implemented here per this investigation's explicit scope (investigation only
 
 - The event kebab's Correct data and Report items send a signed-in user to `/login` when the auth session is still resolving (`session` undefined in `EventDetailWrapper.openAfterSignIn`); the same check existed in the old handlers. Needs a session-loading state from `useAuthSession` before redirecting. (No backlog row written: decisions file for 12.5 says the owner's local session holds the backlog ID scheme.)
 - After the Report or Correct data dialog (opened from the event kebab) closes, focus drops to the page body: both are controlled Radix dialogs with no `Dialog.Trigger`, whose default close focus goes to the trigger ref. The old menu had the same gap. Fix in the two dialogs (`onCloseAutoFocus` returning focus to the kebab, `[data-event-actions-menu]`). Found while writing the keyboard case of review patch 7.
+
+## Deferred from: code review of 12-1b-backfill-registration-options-for-existing-active-events (2026-12-17)
+
+- source_spec: `_bmad-output/implementation-artifacts/12-1b-backfill-registration-options-for-existing-active-events.md`
+  summary: The dry run prints no "events scanned" count (Dev Notes item 6), so the owner cannot tell scanned events from planned ones. `plan()` has no way to report a count.
+  evidence: Acceptance Auditor. Not an acceptance criterion.
+- source_spec: `_bmad-output/implementation-artifacts/12-1b-backfill-registration-options-for-existing-active-events.md`
+  summary: `jsonbGuard` compares a double-encoded string byte for byte with `JSON.stringify` of the value read, so a `links` text written by anything but the application would never match its own guard and every insert for that event reads as parent-changed.
+  evidence: Edge Case Hunter and Blind Hunter; the guard is Story 0.55's, shared with updates. The dry run shows the skip count.
+- source_spec: `_bmad-output/implementation-artifacts/12-1b-backfill-registration-options-for-existing-active-events.md`
+  summary: Dry run and apply issue one to two sequential queries per planned row over a slow link, in one transaction, with no progress output or documented size limit.
+  evidence: Blind Hunter. Measure on the first owner run.
+- source_spec: `_bmad-output/implementation-artifacts/12-1b-backfill-registration-options-for-existing-active-events.md`
+  summary: Rollback file version 2 is written for update-only runs too, so an older checkout refuses a restore of such a file.
+  evidence: Blind Hunter. Low.
+- source_spec: `_bmad-output/implementation-artifacts/12-1b-backfill-registration-options-for-existing-active-events.md`
+  summary: `insertValue` writes every jsonb value double encoded, and `prepareInsert` trusts `hasDefault` (also true for `$defaultFn`); a future insert script can hit either.
+  evidence: Blind Hunter. Nothing in `registration_options` hits either today.
+
+## Deferred from: code review of story-11-10 (2026-12-16)
+
+- Redelivery or moderator Apply of an already linked race-pack pickup finds no `events` row for its (post, ordinal), and `buildSameSourcePostGuard` excludes the main event it linked, so a third event can be inserted; every `high` enrich has the same shape today.
+- The race-pack and ordinary candidate queries join `schedules`, so `CANDIDATE_LIMIT` caps event-schedule rows, not events; the wider race-pack window makes multi-schedule main events crowd the limit.
+- `activityType` helpers (`isRacePackEvent`, `isRacePackMainCandidate`) compare exact-case; a stored empty or differently cased value is never a pickup target.
+
+## Deferred from: slice review of C4 (Story 11.10) (2026-12-17)
+
+- The re-extract Apply path (`applyPostReextraction`) calls `enrichAndPromoteEvent` without `racePackLink`, and logs no `racePack` field, so re-applying a pickup post that reuses its stored event gets the ordinary write and no race-pack log. (`apps/backend/src/lib/extraction/apply-post-reextraction.ts`)
+- Schedules a race-pack link inserts as non-main rows bypass correction protection: a pickup schedule a moderator removed comes back with the next pickup post. (`apps/backend/src/lib/events/set-event-primary-post.ts` `mergeSchedules`)
+- A main post that arrives after its pickup is matched on the ordinary path (2-day window, standard overwrite write); a `high` there writes main-event fields onto a row typed as a pickup. Accepted at gate item 5; Story 11.11's race-pack step is the planned home. No test covers the reversed order. (`apps/backend/src/lib/events/match-event-to-existing.ts`)
+- The window-isolation ratchet is a source-string grep: it does not prove the drain or the AI reviewer never pass a pickup through `findMatchingEvent`, and a comment naming `activityType` in an evidence file fails it. (`race-pack-window-isolation.ratchet.test.ts`)

@@ -660,6 +660,82 @@ test('enrichAndPromoteEvent integration tests', async (t) => {
     assert.strictEqual(after.description, 'Repost description');
   });
 
+  // --- Story 11.10: a race-pack pickup links additively and never takes the primary post ---------------
+  await t.test('racePackLink: adds the pickup schedule and link, keeps primary, slug, race day and the never-written fields', async () => {
+    // The candidate (the main event) is curator-sourced and the pickup post is organizer-authored: the default write WOULD promote it.
+    const { event: candidate, schedule: raceDay, second } = await makeThinCandidate('rp');
+    await db.update(events).set({ location: 'Location not specified', description: '' }).where(eq(events.id, candidate.id));
+    const [mainEvent] = await db.select().from(events).where(eq(events.id, candidate.id));
+    const pickupPost = await makePost(organizerAccount.id, 'rp-pickup-new');
+
+    const result = await enrichAndPromoteEvent(
+      db,
+      mainEvent,
+      newEventValues({
+        eventName: 'Alpha Run Race Pack ' + suffix,
+        slug: 'ig_p_pickup' + suffix,
+        location: 'Pickup Hall',
+        description: 'Collect your bib here',
+        organizerName: 'Alpha Org',
+        coreEventName: 'Alpha Run',
+        activityType: 'RACE_PACK_COLLECTION',
+      }),
+      [{ isMainSchedule: true, eventStartDate: '2026-04-29', location: 'Pickup Hall' }], // no stage: the stage switch is off
+      pickupPost.id,
+      0,
+      { racePackLink: true }
+    );
+
+    const [after] = await db.select().from(events).where(eq(events.id, candidate.id));
+    assert.strictEqual(after.postId, candidate.postId, 'the primary post is kept');
+    assert.strictEqual(after.slug, candidate.slug, 'no re-slug');
+    assert.strictEqual(after.eventName, candidate.eventName, 'the name is kept');
+    assert.strictEqual(after.location, 'Location not specified', 'location is never written, even when empty');
+    assert.strictEqual(after.activityType, null, 'activityType is never written, even when empty');
+    assert.strictEqual(after.coreEventName, null, 'coreEventName is never written, even when empty');
+    assert.strictEqual(after.description, 'Collect your bib here', 'another empty field is filled');
+    assert.strictEqual(after.organizerName, 'Alpha Org');
+    assert.strictEqual(result.becameOrganizerAuthored, false, 'a pickup is not a new event: no notification');
+
+    assert.strictEqual((await db.select().from(eventSlugAliases).where(eq(eventSlugAliases.eventId, candidate.id))).length, 0, 'no alias');
+    const links = await db.select().from(eventPosts).where(eq(eventPosts.eventId, candidate.id));
+    assert.ok(links.some((l) => l.postId === pickupPost.id), 'the pickup post is linked');
+
+    const rows = await db.select().from(schedules).where(eq(schedules.eventId, candidate.id));
+    for (const r of rows) if (!scheduleIds.includes(r.id)) scheduleIds.push(r.id);
+    assert.ok(rows.some((r) => r.id === raceDay.id), 'the race-day schedule is kept');
+    assert.ok(rows.some((r) => r.id === second.id), 'a schedule the pickup does not repeat is never deleted');
+    const pickupRow = rows.find((r) => r.eventStartDate === '2026-04-29');
+    assert.ok(pickupRow, 'the pickup date is added');
+    assert.strictEqual(pickupRow.isMainSchedule, false, 'as a non-main schedule');
+    assert.strictEqual(pickupRow.stage, 'preparation', 'a pickup date is a preparation date even when the message carries no stage');
+    assert.strictEqual(pickupRow.stageSource, 'default');
+    assert.strictEqual(rows.filter((r) => r.isMainSchedule).length, 1, 'one main schedule remains: the race day');
+    assert.strictEqual(rows.find((r) => r.isMainSchedule)?.id, raceDay.id);
+  });
+
+  await t.test('racePackLink: a filled field is not overwritten and a correction-protected field is respected', async () => {
+    const { event: candidate } = await makeThinCandidate('rp-protect');
+    await db.update(events).set({ organizerName: 'Kept Org', description: '' }).where(eq(events.id, candidate.id));
+    const [mainEvent] = await db.select().from(events).where(eq(events.id, candidate.id));
+    await db.insert(corrections).values({
+      eventId: candidate.id,
+      submittedByUserId: testUser.id,
+      status: 'applied',
+      source: 'manual',
+      proposedData: { eventName: candidate.eventName, types: [], categories: [], location: 'Original Location', description: '', schedules: [] },
+    });
+    const pickupPost = await makePost(curatorAccount.id, 'rp-protect-new');
+
+    await enrichAndPromoteEvent(db, mainEvent, newEventValues({ organizerName: 'Other Org', description: 'Pickup text' }), [], pickupPost.id, 0, {
+      racePackLink: true,
+    });
+
+    const [after] = await db.select().from(events).where(eq(events.id, candidate.id));
+    assert.strictEqual(after.organizerName, 'Kept Org');
+    assert.strictEqual(after.description, '', 'a field an applied correction named is skipped');
+  });
+
   await t.test('R-O-R alias reclaim: promoting back onto a slug that already exists as this event\'s own alias deletes it instead of duplicating', async () => {
     const { event: candidate } = await makeCandidate({
       accountId: curatorAccount.id,

@@ -22,11 +22,11 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with the extraction slice) | done |
 | L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with the derivations slice) | done (2026-12-16); 7 deferred patches are backlog rows |
 | C6a Action bar and event page | cloud | 12.5, then 11.25 (one package: one batch, one pull request, one screenshot review) | C3 (done) | 12.5 code merged with PR #313 (story in-progress), the layout fixes L1 to L5 and F8 are coded (CI green on `fc4f21c0`, 2026-12-16); the kebab in the top row (L8) and the page body of Story 11.25 (PB1 to PB10) are the approved package of 2026-12-17 and not coded; F4 (manual checks at 320 to 1280 px) is open; the `done` decision is the owner's |
-| L6 Registration backfill | local | 12.1b | nothing | ready (local); 12.1b is backlog |
-| C6b Register call to action | cloud | 12.5a | C6a, L6 | waits for C6a (12.5 and 11.25 are not done: the package) and L6 (12.1b is backlog) |
+| L6 Registration backfill | local | 12.1b | nothing | done (12.1b merged on master, PR #340, 2026-12-17); the owner still has to run the backfill with `--apply` before 12.5a ships |
+| C6b Register call to action | cloud | 12.5a | C6a, L6 | waits for C6a (12.5 in-progress and 11.25 not done: the package); L6 is done in code (12.1b merged) |
 | C4a Tier merge shadow | cloud | 11.23 | L3 | done (PR #335, 2026-12-16); the switch `TIER_MERGE_ENABLED` is off; 4 deferred findings are backlog row FIND-261216-vpd |
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 | ready (local); 11.11 is not built; its race-pack step waits for 11.10 |
-| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.14 waits for the owner to approve the updated grid card prototype; 11.10 ready |
+| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.10 done and merged (2026-12-17, PR #347); 11.14 still waits for the owner to approve the updated grid card prototype |
 | C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a, C6b and L3 | waits for C6a (12.5 in-progress, 11.25 backlog) and C6b (12.5a backlog) |
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | ready (local); owner go-ahead per apply |
 | L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate | ready (local); memory gate is the owner's |

@@ -6,6 +6,7 @@ import type { IngestionMatchEvaluation } from './evaluate-ingestion-match.js';
 import { buildDedupDecisionLog, type DedupDecisionLog } from './build-dedup-decision-log.js';
 import { logIngestScheduleCounts } from '../events/schedule-count-log.js';
 import { insertRegistrationOptions } from '../events/registration-options.js';
+import { isRacePackEvent } from '@festgrid/domain/events';
 import { refreshEventDerivedFields } from '../events/refresh-event-derived-fields.js';
 
 type EventRow = typeof events.$inferSelect;
@@ -73,7 +74,8 @@ export async function writeIngestionDecision(
       // A stub repeat (AD-30 Rule 7, 2026-10-25) only adds to the existing event: a thin curator
       // repost must not overwrite its fields or delete its schedules.
       // Story 12.1: the new post's registration options are unioned into the event's own (a pre-deploy message has none).
-      { additive: match.signals.stubRepeat, registrationOptions: message.registrationOptions }
+      // Story 11.10: a pickup linked to a main event only adds (racePackLink) and never takes the primary post.
+      { additive: match.signals.stubRepeat, registrationOptions: message.registrationOptions, racePackLink: match.signals.racePackLink }
     );
 
     // Diagnostic only: the message's schedules vs the enriched event's schedules afterwards (a merge, so
@@ -95,7 +97,7 @@ export async function writeIngestionDecision(
       inserted: true,
       event: enrichedEvent,
       shouldNotify: becameOrganizerAuthored,
-      dedupDecisionLog: buildDedupDecisionLog(match, null, message.postId),
+      dedupDecisionLog: buildDedupDecisionLog(match, null, message.postId, isRacePackEvent(event.activityType)),
     };
   }
 
@@ -162,6 +164,6 @@ export async function writeIngestionDecision(
     inserted: true,
     event: insertedRow,
     shouldNotify: !isStub,
-    dedupDecisionLog: buildDedupDecisionLog(match, insertedRow.id, message.postId),
+    dedupDecisionLog: buildDedupDecisionLog(match, insertedRow.id, message.postId, isRacePackEvent(event.activityType)),
   };
 }

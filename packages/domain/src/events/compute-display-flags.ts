@@ -1,4 +1,5 @@
 import type { ScheduleStage } from '@festgrid/shared-types';
+import { ACTIVITY_TYPE_RACE_PACK_COLLECTION } from './extraction-facts.js';
 import { isVendorRegistrationTitle } from './registration-audience-label.js';
 
 /**
@@ -32,7 +33,6 @@ export interface DisplayFlags {
   isMainSchedule: boolean;
 }
 
-const RACE_PACK_COLLECTION = 'RACE_PACK_COLLECTION';
 
 function isBlockedRegistration(row: DisplayFlagRow, audience: RegistrationAudience | null | undefined): boolean {
   return row.stage === 'registration' && (audience === 'VENDOR' || audience === 'SPONSOR' || isVendorRegistrationTitle(row.title));
@@ -61,7 +61,7 @@ function flaggedIds(input: DisplayFlagInput): Set<string> {
   }
 
   // Rule 4: a race pack with no main event: the registration rows, else the pickup (preparation) rows.
-  if (input.activityType === RACE_PACK_COLLECTION) {
+  if (input.activityType === ACTIVITY_TYPE_RACE_PACK_COLLECTION) {
     const registrations = pick((row) => row.stage === 'registration' && !blocked(row));
     if (registrations.size > 0) return registrations;
     const pickups = pick((row) => row.stage === 'preparation');
