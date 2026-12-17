@@ -211,13 +211,18 @@ export function carriesPhoneNumber(host: string, pathname: string): boolean {
   return isHostOrSubdomain(host, 'whatsapp.com') && (pathname === '/send' || pathname.startsWith('/send/'));
 }
 
-/** Decodes percent-escapes; a malformed escape (`%`, `%zz`) cannot be decoded, so the text is matched as written. */
+/**
+ * Decodes percent-escapes run by run; a run that cannot be decoded (`%E0%A4%A`) is kept as written, and a stray `%` or `%zz` is not a
+ * run at all, so one malformed escape never stops a valid one elsewhere in the text from being decoded.
+ */
 function safeDecode(text: string): string {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return text;
-  }
+  return text.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return run;
+    }
+  });
 }
 
 /** Signal 2: a registration word in the path or the query of the URL (never the host, never the fragment). */
@@ -226,7 +231,8 @@ function hasPathCue(parsed: URL): boolean {
 }
 
 /** Signal 3: the host is on the platform hints list, or its host and path match an entry of the host-and-path list. */
-function isPlatformHint(host: string, pathname: string): boolean {
+function isPlatformHint(host: string, rawPathname: string): boolean {
+  const pathname = rawPathname.toLowerCase();
   return (
     REGISTRATION_PLATFORM_HINTS.some((candidate) => isHostOrSubdomain(host, candidate)) ||
     REGISTRATION_LINK_PATHS.some(
@@ -257,7 +263,7 @@ function toCaptionSearchForm(url: string): string {
  * `events.links` only.
  *
  * - Links go through `sanitizeEventLinks` first (idempotent), so no unvalidated URL reaches the table.
- * - A WhatsApp link that carries a number is never a `LINK` option, even with a registration label (Story 12.8 stores a number as a phone).
+ * - A WhatsApp link that carries a number is never a `LINK` option, even with a registration label, path word or query word (Story 12.8 stores a number as a phone).
  * - A URL longer than `MAX_REGISTRATION_OPTION_URL_BYTES` is skipped (it would break the table's unique index); it stays in `events.links`.
  * - The source is code's, never the model's: a URL that appears in the caption text is `CAPTION`; any other is `IMAGE` with
  *   `lowConfidence`. `captionText` of `undefined` means "no caption available" (`IMAGE`); `''` is a real, empty caption (also `IMAGE`).

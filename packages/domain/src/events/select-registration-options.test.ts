@@ -367,7 +367,23 @@ test('a path-signal link keeps the 2000-byte limit and the caption source; two s
   const [fromCaption] = selectRegistrationOptions([{ url: 'https://acme.example.test/daftar' }], 'lihat acme.example.test/daftar');
   assert.deepStrictEqual([fromCaption?.source, fromCaption?.lowConfidence], ['CAPTION', false]);
   const both = selectRegistrationOptions([{ url: 'https://tix.id/daftar', label: 'Daftar' }, { url: 'https://tix.id/daftar/' }], undefined);
-  assert.strictEqual(both.length, 1);
+  assert.deepStrictEqual(both.map((d) => [d.url, d.label]), [['https://tix.id/daftar', 'Daftar']]);
+  const filled = selectRegistrationOptions([{ url: 'https://tix.id/daftar' }, { url: 'https://tix.id/daftar/', label: 'Daftar' }], undefined);
+  assert.deepStrictEqual(filled.map((d) => [d.url, d.label]), [['https://tix.id/daftar', 'Daftar']]);
+});
+
+test('label alone - a cue in the label picks a link on an unknown host with no path word', () => {
+  const result = selectRegistrationOptions([{ url: 'https://acme.example.test/page-one', label: 'Daftar sekarang' }], undefined);
+  assert.deepStrictEqual(urls(result), ['https://acme.example.test/page-one']);
+});
+
+test('a valid escape is decoded even when another escape in the same URL is malformed', () => {
+  assert.strictEqual(selectRegistrationOptions([{ url: 'https://acme.example.test/%64aftar/%' }], undefined).length, 1);
+  assert.strictEqual(selectRegistrationOptions([{ url: 'https://acme.example.test/x?a=%zz&b=%6Aoin' }], undefined).length, 1);
+});
+
+test('host-and-path entries match the path in any letter case', () => {
+  assert.strictEqual(selectRegistrationOptions([{ url: 'https://tokopedia.com/Events/acme' }], undefined).length, 1);
 });
 
 test('getDestinationHost - lower-case, www removed, null for garbage', () => {

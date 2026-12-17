@@ -37,3 +37,10 @@ here without asking, and asks about everything else.
 ### Gate approval 2026-12-17
 
 - Pre-Coding Approval Gate: approved by delegate: decider on 2026-12-17. Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C5b.md#Story 12.1c (Pick registration links by label, path and platform hints)
+
+### Relayed answer 2026-12-17 (delegate: decider)
+
+- Question: Story 12.1c code review (commit ed3ce3b) is done: 0 decision-needed, 4 patch, 0 defer, 14 dismissed. All three reviewers ran, and the Acceptance Auditor found no AC violation. The 4 patches, all low severity, are now in the story file under 'Review Findings': (1) safeDecode decodes all-or-nothing, so '/%64aftar/%' is missed; (2) REGISTRATION_LINK_PATHS matches case-sensitively, so 'tokopedia.com/Events/x' is missed; (3) a doc-comment and AD-55 wording fix; (4) two stronger tests (label alone; dedup keeps the right URL and label). How should I handle the patches?
+- Answer: Apply every patch
+- Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C5b.md#Story 12.1c (Pick registration links by label, path and platform hints)
+- Request: 3a3869b2-f693-484a-acf4-fde8f2a744ad
