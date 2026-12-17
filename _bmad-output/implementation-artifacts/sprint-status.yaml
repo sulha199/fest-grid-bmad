@@ -2612,7 +2612,7 @@ development_status:
   # Added 2026-12-02 (owner answer at Story 12.1 creation): the local backfill of options for existing events.
   12-1b-backfill-registration-options-for-existing-active-events: done
   # Added 2026-12-17 (CC-261217-njt, sprint-change-proposal-2026-12-17-registration-link-rule.md): the registration-link rule without a host gate.
-  12-1c-pick-registration-links-by-label-path-and-platform-hints: ready-for-dev
+  12-1c-pick-registration-links-by-label-path-and-platform-hints: in-progress
   12-2-decode-qr-codes-into-registration-links-behind-the-memory-gate: backlog
   12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only: done
   # Added 2026-12-17 (CC-261217-njt): the caution mark for shorteners and link hubs; 12.5a waits for it.
