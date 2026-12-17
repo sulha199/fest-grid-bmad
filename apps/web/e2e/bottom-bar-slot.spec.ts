@@ -91,6 +91,27 @@ test.describe('lg and up', () => {
 // Story 12.5 layout fix L3 (written, not yet run in a browser): the slot holds the LIVE bar (90 px of content, 91 px with the border) on the
 // seeded live event, below lg, at the phone and rail widths. The file-level skip above applies to these too.
 const LIVE_ROUTE = '/en/events/ongoing-culture-fest-2026-2027-fixed';
+/**
+ * Scrolls to the end and repeats until the document height has stopped changing. The event page's related-events section is lazy: it
+ * is an empty sentinel until the first scroll brings it near the viewport, then a skeleton (two compact cards, about 132 px) and then
+ * the cards. A single `scrollTo` therefore ends 132 px short of the real end and the last row reads as covered by the bar (CI
+ * 2026-12-17: gap -132 at 390 px); the page itself is fine, because the slot is in flow after `<main>` and the visitor scrolls on.
+ */
+async function scrollToSettledEnd(page: import('@playwright/test').Page): Promise<void> {
+  let previous = -1;
+  let stable = 0;
+  for (let i = 0; i < 50 && stable < 3; i++) {
+    const height = await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      return document.documentElement.scrollHeight;
+    });
+    stable = height === previous ? stable + 1 : 0;
+    previous = height;
+    await page.waitForTimeout(300);
+  }
+  expect(stable, 'the page height must settle (related events loaded)').toBeGreaterThanOrEqual(3);
+}
+
 const liveBar = (page: import('@playwright/test').Page) => page.locator('[data-bottom-bar-slot]').getByRole('region', { name: 'Event actions' });
 
 for (const width of [320, 390]) {
@@ -108,7 +129,7 @@ for (const width of [320, 390]) {
       await expect(page.locator(tabBar)).toHaveCount(0);
       const padding = await page.evaluate(() => parseFloat(document.documentElement.style.scrollPaddingBottom));
       expect(Math.abs(padding - barBox.height)).toBeLessThanOrEqual(1);
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await scrollToSettledEnd(page);
       const gap = await page.evaluate(() => {
         const slot = document.querySelector('[data-bottom-bar-slot]') as HTMLElement;
         const main = document.querySelector('main') as HTMLElement;
@@ -131,7 +152,7 @@ for (const width of [768, 1023]) {
       expect(barBox.height).toBeCloseTo(91, 0);
       const rail = (await page.locator('nav > div.fixed.inset-y-0').boundingBox())!;
       expect(barBox.x).toBeGreaterThanOrEqual(rail.x + rail.width - 1);
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await scrollToSettledEnd(page);
       const gap = await page.evaluate(() => {
         const slot = document.querySelector('[data-bottom-bar-slot]') as HTMLElement;
         const main = document.querySelector('main') as HTMLElement;

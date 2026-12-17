@@ -132,7 +132,9 @@ test.describe('event page body (Story 11.25)', () => {
     await expect(card).toBeVisible({ timeout: 15_000 });
     await card.click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { level: 1 })).toBeVisible();
+    // The dialog opens before its event has loaded (skeleton first); wait 15 s like the card above, not the 5 s default
+    // (CI 2026-12-17: first attempt timed out here, the retry passed).
+    await expect(dialog.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
     await dialog.getByRole('button', { name: 'View poster' }).click();
     const failures = await overflowAtEveryWidth(page, 'event modal with the poster open');
     expect(failures, 'overflowing widths').toEqual([]);
