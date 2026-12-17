@@ -1,44 +1,25 @@
 import React from 'react';
-import { CalendarDays, CalendarPlus, ExternalLink, Info, User, DollarSign, AlertCircle, Instagram, Phone, Link as LinkIcon } from 'lucide-react';
-import { detectPlatformFromUrl } from '@festgrid/domain';
-import { isOnlineOnlyPlace, isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
-import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
-import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventDetailViewCoauthor, EventDetailViewSourcePost, EventDetailViewRelatedEventGroup, EventDetailViewRelatedEvent } from './EventDetailView.types';
-import { EventImage } from './EventImage';
+import { ExternalLink, Info, Instagram, Phone, Link as LinkIcon } from 'lucide-react';
+import { isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
+import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventDetailViewRelatedEventGroup, EventDetailViewRelatedEvent } from './EventDetailView.types';
 import { EventDetailSkeleton } from './EventDetailSkeleton';
-import { InstagramEmbed } from './InstagramEmbed';
+import { EventTitleBlock } from './EventTitleBlock';
+import { EventHighlightCallout } from './EventHighlightCallout';
+import { EventScheduleTimeline } from './EventScheduleTimeline';
+import { EventSourcePosts } from './EventSourcePosts';
 import { SubscribedAccountCard } from '../subscriptions';
-import { PlatformIcon } from '../../core/platform-icon';
-import { LocationLink } from '../../core/LocationLink';
-import { formatShortEventDateTime, computeRelatedEventDateBox, selectAndSortRelatedEvents } from './format-event-date';
+import { computeRelatedEventDateBox, selectAndSortRelatedEvents } from './format-event-date';
 import { EventCardCompact } from './EventCardCompact';
 import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
+import { useScopedTimezone } from '../../hooks/useScopedLocale';
+
+/** The tile of the "Information and files" block (PB6): 44 px minimum, tokens only. */
+const INFO_TILE = 'flex min-h-11 items-center gap-2 rounded-xl border bg-card p-3 text-xs font-semibold text-foreground';
 
 /** Story 3.6u (AC6) — how many events render inline per Related Events group before the
  * "See all N" link takes over. Not a prop: EXPERIENCE.md §3 fixes this at 5, same as the
  * server-side cap documented in AC6's own text. */
 const RELATED_EVENTS_INLINE_CAP = 5;
-
-/**
- * Story 11.9 — one location line: the map link for a place, plain text for an online-only location ("Zoom", "Online"). An
- * online-only location has no place to open on a map, so it renders no link and no icon, and keeps the inherited text colour. The
- * decision reads the text and its keywords (not a stored resolution), so it also holds for old rows and follows a moderator's edit.
- *
- * `ownKeywords` are the keywords that belong to `name`, the same ones the backend decides with; `keywords` are the ones the map
- * search uses, which may be borrowed from the event. `searchQuery` is built here so an online-only line never pays for it.
- */
-function LocationLine({
-  name,
-  keywords,
-  ownKeywords,
-}: {
-  name: string;
-  keywords?: readonly string[] | null;
-  ownKeywords?: readonly string[] | null;
-}) {
-  if (isOnlineOnlyPlace(name, ownKeywords)) return <span>{name}</span>;
-  return <LocationLink name={name} searchQuery={buildLocationSearchQuery({ keywords, name })} />;
-}
 
 /**
  * EventDetailView is a reusable, presentation-only component that displays
@@ -52,6 +33,8 @@ function LocationLine({
 export const EventDetailView: React.FC<EventDetailViewProps> = ({
   eventName,
   description,
+  highlight,
+  highlightItems,
   schedules,
   location,
   locationKeywords,
@@ -105,17 +88,20 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   endedNotice,
   endedNoticeClassName,
   underTitle,
-  stackMediaAboveDetails = false,
+  onExpandPrimarySource,
+  now: nowProp,
+  viewerTimezone: viewerTimezoneProp,
   onResolveScheduleTimezone,
 }) => {
-  const [timezoneStates, setTimezoneStates] = React.useState<Record<string, { value: string }>>({})
+  // The clock for the schedule badges: a prop (fixed in tests), else the time of the first render.
+  const [mountNow] = React.useState(() => new Date());
+  const scopedTimezone = useScopedTimezone();
 
   // Story 11.19: the stored placeholder ("Location not specified") is not a place: no address line, no map link, like a blank one.
   const hasEventLocation = !isUnfilledValue(location, [LOCATION_NOT_SPECIFIED]);
 
-
   if (loading) {
-    return <EventDetailSkeleton label={labels.loadingText} stacked={stackMediaAboveDetails} />;
+    return <EventDetailSkeleton label={labels.loadingText} />;
   }
 
   if (error) {
@@ -171,347 +157,160 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
 
   const isTogglePending = isSubscribingToAccount || isUnsubscribingFromAccount;
   const canActOnSubscription = !!(accountPlatform && accountUsername);
-  const hasTags = (types && types.length > 0) || (categories && categories.length > 0);
-  const hasSourceAttribution = originalPostUrl || sourcePostUrl;
   const hasHashtags = hashtags && hashtags.length > 0;
-
-  // Story 3.6u (AC4/AC5, Design Decision #1) — `sourcePosts.length > 1` is the only gate.
-  // `<= 1` (including `sourcePosts` absent entirely, e.g. an older cached response or a caller
-  // that never passes it) falls through to the exact existing Attributions + flat-`coauthors`
-  // branch below, byte-identical to today.
-  const hasMultiplePosts = !!sourcePosts && sourcePosts.length > 1;
+  const place = hasEventLocation ? location : null;
+  const hasInformation = !!hasPrivateContact || !!contactInfo || (!!links && links.length > 0);
 
   return (
     <article className="flex flex-col gap-6">
-      <div className={stackMediaAboveDetails ? 'grid grid-cols-1 gap-6' : 'grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-8'}>
-        {/* Left Column: Media */}
-        <div className={`order-2 lg:order-1 min-w-0 flex flex-col gap-6 ${stackMediaAboveDetails ? '' : 'lg:col-span-3'}`}>
-          {instagramEmbedStatus ? (
-            <InstagramEmbed
-              status={instagramEmbedStatus}
-              html={instagramEmbedHtml}
-              durableImageUrl={instagramEmbedDurableImageUrl}
-              durableImageAlt={imageAlt}
-              eventName={eventName}
-              labels={{
-                contentNoLongerAvailableLabel: labels.contentNoLongerAvailableLabel,
-                embedLoadingLabel: labels.embedLoadingLabel,
-                embedRegionLabel: labels.embedRegionLabel,
-              }}
-            />
-          ) : (
-            <EventImage
-              imageUrl={imageUrl}
-              imageAlt={imageAlt}
-              eventName={eventName}
-              videoUrl={videoUrl}
-              videoAlt={videoAlt}
-              imageFallbackUrl={imageFallbackUrl}
-              originalPostUrl={originalPostUrl}
-              sourcePostUrl={sourcePostUrl}
-              videoUnavailableLabel={labels.videoUnavailableLabel}
-              viewOriginalPostLabel={labels.viewOriginalPostLabel}
-              viewSourceLabel={labels.viewSourceLabel}
-            />
-          )}
+      {endedNotice && (
+        <p className={`ph-no-capture flex items-center gap-2 rounded-xl border bg-muted p-3 text-sm text-muted-foreground ${endedNoticeClassName ?? ''}`}>
+          <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{endedNotice}</span>
+        </p>
+      )}
+
+      <EventTitleBlock
+        eventName={eventName}
+        place={place}
+        categories={categories}
+        types={types}
+        onCategoryClick={onCategoryClick}
+        onTypeClick={onTypeClick}
+        underTitle={underTitle}
+        categoriesAndTypesAriaLabel={labels.categoriesAndTypesAriaLabel}
+      />
+
+      <EventHighlightCallout highlight={highlight} highlightItems={highlightItems} regionLabel={labels.highlightsHeading ?? 'Highlights'} />
+
+      {/* Organizer row (PB4): below the highlight; the follow control is a labelled button at the right end. */}
+      {accountId && (
+        <div className="border-b pb-5">
+          <SubscribedAccountCard
+            account={{
+              accountId,
+              platform: accountPlatform,
+              username: accountUsername,
+              displayName: accountName,
+              profileImageUrl: accountPlatformIconUrl,
+            }}
+            accountHref={accountHref}
+            isSubscribed={!!isSubscribedToAccount}
+            onSubscribe={canActOnSubscription ? onSubscribeToAccount : undefined}
+            onUnsubscribe={canActOnSubscription ? onUnsubscribeFromAccount : undefined}
+            isStatusLoading={isSubscriptionStatusLoading}
+            isTogglePending={isTogglePending}
+            location={accountLocation}
+            variant="detail"
+            labels={{
+              subscribeLabel: labels.subscribeButtonLabel,
+              unsubscribeLabel: labels.unsubscribeButtonLabel,
+              checkingSubscriptionLabel: labels.checkingSubscriptionLabel,
+              unknownAccountLabel: labels.unknownAccountLabel,
+              followLabel: labels.followShortLabel ?? 'Follow',
+              followingLabel: labels.followingShortLabel ?? 'Following',
+            }}
+            size="md"
+          />
         </div>
+      )}
 
-        {/* Right Column: Details & Content */}
-        <div className={`order-1 lg:order-2 min-w-0 flex flex-col gap-6 ${stackMediaAboveDetails ? '' : 'lg:col-span-2'}`}>
-          {/* Header controls */}
-          <div className="flex justify-between items-center gap-3 mb-2">
-            <div className="flex-1 min-w-0">
-              {accountId && (
-                <SubscribedAccountCard
-                  account={{
-                    accountId,
-                    platform: accountPlatform,
-                    username: accountUsername,
-                    displayName: accountName,
-                    profileImageUrl: accountPlatformIconUrl,
-                  }}
-                  accountHref={accountHref}
-                  isSubscribed={!!isSubscribedToAccount}
-                  onSubscribe={canActOnSubscription ? onSubscribeToAccount : undefined}
-                  onUnsubscribe={canActOnSubscription ? onUnsubscribeFromAccount : undefined}
-                  isStatusLoading={isSubscriptionStatusLoading}
-                  isTogglePending={isTogglePending}
-                  location={accountLocation}
-                  variant="detail"
-                  labels={{
-                    subscribeLabel: labels.subscribeButtonLabel,
-                    unsubscribeLabel: labels.unsubscribeButtonLabel,
-                    checkingSubscriptionLabel: labels.checkingSubscriptionLabel,
-                    unknownAccountLabel: labels.unknownAccountLabel,
-                  }}
-                  size="sm"
-                />
-              )}
-            </div>
-          </div>
-
-          {endedNotice && (
-            <p className={`ph-no-capture flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground ${endedNoticeClassName ?? ''}`}>
-              <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{endedNotice}</span>
-            </p>
-          )}
-
-          <header className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold break-words text-gray-900 dark:text-gray-100">{eventName}</h1>
-        {underTitle}
-
-        {hasTags && (
-          <ul className="flex flex-wrap gap-2" aria-label={labels.categoriesAndTypesAriaLabel}>
-            {categories?.map((category, idx) => (
-              <li key={`cat-${idx}`}>
-                {onCategoryClick ? (
-                  <button
-                    type="button"
-                    onClick={() => onCategoryClick(category.value)}
-                    className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium hover:bg-primary/20 transition-colors"
-                  >
-                    {category.label}
-                  </button>
-                ) : (
-                  <span className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium inline-block">
-                    {category.label}
-                  </span>
-                )}
-              </li>
-            ))}
-            {types?.map((type, idx) => (
-              <li key={`type-${idx}`}>
-                {onTypeClick ? (
-                  <button
-                    type="button"
-                    onClick={() => onTypeClick(type.value)}
-                    className="px-3 py-1 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-full text-sm font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                  >
-                    {type.label}
-                  </button>
-                ) : (
-                  <span className="px-3 py-1 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-full text-sm font-medium inline-block">
-                    {type.label}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </header>
-
-      {/* Description */}
+      {/* About this event (PB5) */}
       {description && (
-        <section>
-          <p className="text-gray-700 dark:text-gray-300 whitespace-pre-wrap break-words leading-relaxed">{description}</p>
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.aboutHeading ?? 'About this event'}</h2>
+          <div className="rounded-xl border bg-card p-4">
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{description}</p>
+          </div>
         </section>
       )}
 
-      {/* Contact Info (Story 3.6i): private-contact fallback message takes
-          precedence over a stored contactInfo value -- hasPrivateContact means
-          any contactInfo has already been discarded server-side, so this branch
-          never has a stored value to lose by preferring the fallback. */}
-      {(hasPrivateContact || contactInfo) && (
-        <section>
-          {hasPrivateContact ? (
-            (() => {
-              const privateContactLinkUrl = originalPostUrl || sourcePostUrl;
-              return privateContactLinkUrl ? (
-                <a
-                  href={privateContactLinkUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400 hover:underline hover:text-primary"
-                >
-                  <Instagram className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{labels.privateContactMessageLabel}</span>
-                  <ExternalLink className="w-3 h-3 shrink-0 mt-0.5" />
-                </a>
-              ) : (
-                <div className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400">
-                  <Instagram className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{labels.privateContactMessageLabel}</span>
-                </div>
-              );
-            })()
-          ) : (
-            <div className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400">
-              <Phone className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{contactInfo}</span>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Event links (Story 12.4 part B, AD-57): every link is a plain anchor to the first-party `/go/{id}` route (never next/link, which would
-          prefetch it). The text is the label, or the host when there is no label (shown once), or a generic text when both are missing; when a
-          label is shown the host stays visible next to it. The destination URL never reaches this component. Entirely omitted when links is
-          absent or empty -- no empty-state placeholder. */}
-      {links && links.length > 0 && (
-        <section className="flex flex-col gap-2">
-          {links.map((link, index) => {
-            const label = link.label?.trim() || null;
-            const host = link.host?.trim() || null;
-            // The host is shown once: next to a label that differs from it, or as the text itself.
-            const showHostBesideLabel = label !== null && host !== null && label.toLowerCase() !== host.toLowerCase();
-            return (
-              <a
-                // The index stays in the key: two identical stored URLs derive the same id.
-                key={`${link.id}-${index}`}
-                href={`/go/${link.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400 hover:underline hover:text-primary"
-              >
-                <LinkIcon className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
-                  {label ?? host ?? labels.linkFallbackLabel ?? 'Event link'}
-                  {showHostBesideLabel && (
-                    <>
-                      {' '}
-                      <span className="ml-1 text-xs opacity-80">{host}</span>
-                    </>
-                  )}{' '}
-                  <span className="sr-only">{labels.linkOpensNewTabLabel ?? 'opens in a new tab'}</span>
-                </span>
-                <ExternalLink className="w-3 h-3 shrink-0 mt-0.5" aria-hidden="true" />
-              </a>
-            );
-          })}
-        </section>
-      )}
-
-      {/* Schedules */}
-      <section className="flex flex-col gap-4">
-        {schedules && schedules.length > 0 ? (
-          <ul className="flex flex-col gap-4">
-            {schedules.map((schedule, idx) => {
-              const scheduleAsHeader = !schedule.title && schedules.length === 1;
-              return (
-                <li key={idx} className="p-4 border border-gray-200 dark:border-gray-800 rounded-lg flex flex-col gap-3">
-                  <h3 className="font-semibold flex items-center gap-2">
-                    {onAddToCalendar ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          // onAddToCalendar takes the FULL intended selection (same contract as the
-                          // dialog's confirm): flip only this schedule against what is already added,
-                          // never "just this one", which would un-add every other added schedule.
-                          const addedIds = schedules.filter((s) => s.isAddedToCalendar).map((s) => s.id);
-                          onAddToCalendar?.(
-                            schedule.isAddedToCalendar
-                              ? addedIds.filter((id) => id !== schedule.id)
-                              : [...addedIds, schedule.id],
-                          );
-                        }}
-                        className="p-1 -m-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                        aria-label={labels.addToCalendarButtonLabel}
-                        aria-pressed={!!schedule.isAddedToCalendar}
+      {/* Information and files (PB6). The contact line (Story 3.6i: the private-contact fallback message takes precedence over a stored
+          contactInfo value) is the first tile. Event links (Story 12.4 part B, AD-57): every link is a plain anchor to the first-party
+          `/go/{id}` route (never next/link, which would prefetch it). The text is the label, or the host when there is no label (shown
+          once), or a generic text when both are missing; when a label is shown the host stays visible next to it. The destination URL
+          never reaches this component. Entirely omitted when there is neither a contact row nor a link. */}
+      {hasInformation && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.informationHeading ?? 'Information and files'}</h2>
+          <ul className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
+            {(hasPrivateContact || contactInfo) && (
+              <li className="min-w-0">
+                {hasPrivateContact ? (
+                  (() => {
+                    const privateContactLinkUrl = originalPostUrl || sourcePostUrl;
+                    return privateContactLinkUrl ? (
+                      <a
+                        href={privateContactLinkUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`${INFO_TILE} hover:bg-muted`}
                       >
-                        <CalendarPlus className={`w-5 h-5 ${schedule.isAddedToCalendar ? 'fill-primary text-primary' : 'text-gray-500'}`} />
-                      </button>
+                        <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="min-w-0 break-words">{labels.privateContactMessageLabel}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </a>
                     ) : (
-                      <CalendarDays className="w-5 h-5 text-gray-500" />
-                    )}
-                    {
-                      scheduleAsHeader ?
-                        formatScheduleDate(schedule) :
-                        (schedule.title || `${labels.defaultScheduleTitle} ${idx + 1}`)
-                    }
-                  </h3>
-
-                  {schedule.timezoneStatus === 'NEEDS_CLARIFICATION' && onResolveScheduleTimezone && (
-                    <div className="flex items-start gap-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded">
-                      <AlertCircle className="w-4 h-4 text-yellow-600 dark:text-yellow-500 shrink-0 mt-0.5" />
-                      <div className="flex-1 flex flex-col gap-2">
-                        <p className="text-sm text-yellow-800 dark:text-yellow-200">{labels.timezoneClarificationLabel}</p>
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            value={timezoneStates[schedule.id]?.value || ''}
-                            onChange={(e) => setTimezoneStates(prev => ({ ...prev, [schedule.id]: { value: e.target.value } }))}
-                            placeholder={labels.timezoneSelectPlaceholder}
-                            className="px-2 py-1 text-sm border border-yellow-300 dark:border-yellow-700 bg-white dark:bg-gray-900 rounded text-gray-900 dark:text-gray-100"
-                            aria-label={labels.timezoneSelectLabel}
-                          />
-                          <button
-                            onClick={() => {
-                              const value = timezoneStates[schedule.id]?.value;
-                              if (value) {
-                                onResolveScheduleTimezone(schedule.id, value);
-                                setTimezoneStates(prev => ({ ...prev, [schedule.id]: { value: '' } }));
-                              }
-                            }}
-                            disabled={!timezoneStates[schedule.id]?.value}
-                            className="px-3 py-1 text-sm bg-primary text-white rounded hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                          >
-                            {labels.timezoneSubmitLabel}
-                          </button>
-                        </div>
+                      <div className={INFO_TILE}>
+                        <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="min-w-0 break-words">{labels.privateContactMessageLabel}</span>
                       </div>
-                    </div>
-                  )}
-
-                  <div className={`flex flex-col gap-2 text-sm text-gray-600 dark:text-gray-400 ${scheduleAsHeader ? "" : "ml-7"}`}>
-                    {!scheduleAsHeader && (
-                      <p className="font-medium text-gray-900 dark:text-gray-100">
-                        {formatScheduleDate(schedule)}
-                      </p>
-                    )}
-
-                    {schedule.location ? (
-                      <address className="not-italic flex items-start gap-2">
-                        <span className="sr-only">{labels.locationLabel}:</span>
-                        <LocationLine
-                          name={schedule.location}
-                          keywords={schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords}
-                          ownKeywords={schedule.locationKeywords}
-                        />
-                      </address>
-                    ) : hasEventLocation ? (
-                      <address className="not-italic flex items-start gap-2">
-                        <span className="sr-only">{labels.locationLabel}:</span>
-                        <LocationLine
-                          name={location}
-                          keywords={locationKeywords}
-                          ownKeywords={locationKeywords}
-                        />
-                      </address>
-                    ) : null}
-
-                    {schedule.performers && (
-                      <div className="flex items-start gap-2">
-                        <User className="w-4 h-4 shrink-0 mt-0.5" />
-                        <div>
-                          <span className="sr-only">{labels.performersLabel}:</span>
-                          <span>{schedule.performers}</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {schedule.ticketPrice && (
-                      <div className="flex items-start gap-2">
-                        <DollarSign className="w-4 h-4 shrink-0 mt-0.5" />
-                        <div>
-                          <span className="sr-only">{labels.ticketPriceLabel}:</span>
-                          <span>{schedule.ticketPrice}</span>
-                        </div>
-                      </div>
-                    )}
+                    );
+                  })()
+                ) : (
+                  <div className={INFO_TILE}>
+                    <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-words">{contactInfo}</span>
                   </div>
+                )}
+              </li>
+            )}
+            {links?.map((link, index) => {
+              const label = link.label?.trim() || null;
+              const host = link.host?.trim() || null;
+              // The host is shown once: next to a label that differs from it, or as the text itself.
+              const showHostBesideLabel = label !== null && host !== null && label.toLowerCase() !== host.toLowerCase();
+              return (
+                // The index stays in the key: two identical stored URLs derive the same id.
+                <li key={`${link.id}-${index}`} className="min-w-0">
+                  <a href={`/go/${link.id}`} target="_blank" rel="noopener noreferrer" className={`${INFO_TILE} hover:bg-muted`}>
+                    <LinkIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-words">
+                      {label ?? host ?? labels.linkFallbackLabel ?? 'Event link'}
+                      {showHostBesideLabel && (
+                        <>
+                          {' '}
+                          <span className="ml-1 text-xs opacity-80">{host}</span>
+                        </>
+                      )}{' '}
+                      <span className="sr-only">{labels.linkOpensNewTabLabel ?? 'opens in a new tab'}</span>
+                    </span>
+                    <ExternalLink className="ml-auto h-3 w-3 shrink-0" aria-hidden="true" />
+                  </a>
                 </li>
               );
             })}
           </ul>
-        ) : (
-          <p className="text-gray-500 dark:text-gray-400 italic">{labels.noSchedulesLabel}</p>
-        )}
-      </section>
+        </section>
+      )}
 
-      {/* Hashtags (Story 1.6g) — the linked post's extracted hashtags, rendered above the
-          Attributions/View Original section regardless of whether the single-linked-post or
-          multi-post (sourcePosts) attribution branch is active below. */}
+      {/* Schedule and stages (PB7) */}
+      <EventScheduleTimeline
+        schedules={schedules}
+        labels={labels}
+        place={place}
+        hasEventLocation={hasEventLocation}
+        location={location}
+        locationKeywords={locationKeywords}
+        now={nowProp ?? mountNow}
+        viewerTimezone={viewerTimezoneProp ?? scopedTimezone}
+        locale={locale}
+        formatScheduleDate={formatScheduleDate}
+        onAddToCalendar={onAddToCalendar}
+        onResolveScheduleTimezone={onResolveScheduleTimezone}
+      />
+
+      {/* Hashtags (Story 1.6g) -- the linked post's extracted hashtags, after the schedule and before the sources. */}
       {hasHashtags && (
         <ul className="flex flex-wrap gap-2" aria-label={labels.hashtagsListAriaLabel}>
           {hashtags!.map((tag, idx) => (
@@ -534,162 +333,36 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         </ul>
       )}
 
-      {/* Attributions (Story 3.6u AC4) — single-/no-linked-post regression branch, completely
-          unchanged from pre-3.6u markup/data source (EventDetailViewProps.coauthors, not
-          sourcePosts). */}
-      {!hasMultiplePosts && (
-        <>
-          {hasSourceAttribution && (
-            <section className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-col gap-3 text-sm text-gray-500 dark:text-gray-400">
-              <div className="flex items-center gap-4 flex-wrap">
-                {hasSourceAttribution && publishedAt && (
-                  <span className="flex items-center gap-1">
-                    <span className="sr-only">{labels.publishedLabel} </span>
-                    {formatShortEventDateTime(locale, undefined, new Date(publishedAt), false, {
-                      today: labels.today,
-                      tomorrow: labels.tomorrow,
-                      yesterday: labels.yesterday,
-                    })}
-                    <span aria-hidden="true"> · </span>
-                  </span>
-                )}
-                {originalPostUrl && (
-                  <a href={originalPostUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:underline text-primary">
-                    <PlatformIcon
-                      platform={accountPlatform || detectPlatformFromUrl(originalPostUrl || sourcePostUrl || '') || 'instagram'}
-                      className="w-3 h-3 text-pink-600 dark:text-pink-400"
-                    />
-                    {labels.viewOriginalPostLabel} <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-                {sourcePostUrl && !(originalPostUrl && detectPlatformFromUrl(sourcePostUrl) === 'instagram') && (
-                  <a href={sourcePostUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:underline text-primary">
-                    {labels.viewSourceLabel} <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-              </div>
-            </section>
-          )}
+      {/* Sources (PB8): one disclosure row per source post; the poster / Instagram embed only inside the expanded primary row. */}
+      <EventSourcePosts
+        sourcePosts={sourcePosts}
+        originalPostUrl={originalPostUrl}
+        sourcePostUrl={sourcePostUrl}
+        publishedAt={publishedAt}
+        accountName={accountName}
+        accountUsername={accountUsername}
+        accountPlatform={accountPlatform}
+        coauthors={coauthors}
+        onSubscribeToCoauthor={onSubscribeToCoauthor}
+        onUnsubscribeFromCoauthor={onUnsubscribeFromCoauthor}
+        isSubscriptionStatusLoading={isSubscriptionStatusLoading}
+        media={{
+          eventName,
+          imageUrl,
+          imageAlt,
+          videoUrl,
+          videoAlt,
+          imageFallbackUrl,
+          instagramEmbedStatus,
+          instagramEmbedHtml,
+          instagramEmbedDurableImageUrl,
+        }}
+        onExpandPrimarySource={onExpandPrimarySource}
+        labels={labels}
+        locale={locale}
+      />
 
-          {coauthors && coauthors.length > 0 && (
-            <ul className="flex flex-col gap-2" aria-label={labels.coauthorsListAriaLabel}>
-              {coauthors.map((coauthor: EventDetailViewCoauthor) => (
-                <li key={coauthor.accountId}>
-                  <SubscribedAccountCard
-                    account={{
-                      accountId: coauthor.accountId,
-                      platform: coauthor.platform,
-                      username: coauthor.username,
-                      displayName: coauthor.displayName,
-                      profileImageUrl: coauthor.profileImageUrl,
-                    }}
-                    accountHref={coauthor.accountHref}
-                    isSubscribed={coauthor.isSubscribed}
-                    onSubscribe={onSubscribeToCoauthor ? () => onSubscribeToCoauthor(coauthor.accountId) : undefined}
-                    onUnsubscribe={onUnsubscribeFromCoauthor ? () => onUnsubscribeFromCoauthor(coauthor.accountId) : undefined}
-                    isStatusLoading={isSubscriptionStatusLoading}
-                    isTogglePending={coauthor.isTogglePending}
-                    variant="detail"
-                    size="sm"
-                    labels={{
-                      subscribeLabel: labels.subscribeButtonLabel,
-                      unsubscribeLabel: labels.unsubscribeButtonLabel,
-                      checkingSubscriptionLabel: labels.checkingSubscriptionLabel,
-                      unknownAccountLabel: labels.unknownAccountLabel,
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-
-      {/* Source Posts list (Story 3.6u, AC5) — one entry per linked post, in `sourcePosts`' own
-          primary-first-then-link-order (rendered as given, not re-sorted here). Replaces the
-          Attributions block + flat-coauthors `<ul>` above entirely once there is more than one
-          linked post. `<ol>` (not `<ul>`) because list position carries meaning here (primary
-          first) — unlike the coauthors `<ul>` above, which has no meaningful order. */}
-      {hasMultiplePosts && (
-        <ol className="flex flex-col gap-4 mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
-          {(sourcePosts as EventDetailViewSourcePost[]).map((sourcePost) => {
-            const postHasAttribution = sourcePost.originalPostUrl || sourcePost.sourcePostUrl;
-            return (
-              <li key={sourcePost.postId} className="flex flex-col gap-3 text-sm text-gray-500 dark:text-gray-400">
-                <div className="flex items-center gap-2 flex-wrap">
-                  {sourcePost.isPrimary && (
-                    <span className="px-2 py-0.5 bg-primary/10 text-primary rounded-full text-xs font-medium">
-                      {labels.sourcePostsPrimaryLabel}
-                    </span>
-                  )}
-                  {sourcePost.account?.displayName && (
-                    <span className="font-medium text-gray-900 dark:text-gray-100">
-                      {sourcePost.account.displayName}
-                    </span>
-                  )}
-                  {sourcePost.postedAt && (
-                    <span className="flex items-center gap-1">
-                      {formatShortEventDateTime(locale, undefined, new Date(sourcePost.postedAt), false, {
-                        today: labels.today,
-                        tomorrow: labels.tomorrow,
-                        yesterday: labels.yesterday,
-                      })}
-                    </span>
-                  )}
-                  {postHasAttribution && (
-                    <a
-                      href={sourcePost.originalPostUrl || sourcePost.sourcePostUrl || undefined}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1 hover:underline text-primary"
-                    >
-                      <PlatformIcon
-                        platform={sourcePost.account?.platform || detectPlatformFromUrl(sourcePost.originalPostUrl || sourcePost.sourcePostUrl || '') || 'instagram'}
-                        className="w-3 h-3 text-pink-600 dark:text-pink-400"
-                      />
-                      {sourcePost.originalPostUrl ? labels.viewOriginalPostLabel : labels.viewSourceLabel} <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                </div>
-
-                {sourcePost.coauthors.length > 0 && (
-                  <ul className="flex flex-col gap-2" aria-label={labels.coauthorsListAriaLabel}>
-                    {sourcePost.coauthors.map((coauthor) => (
-                      <li key={coauthor.accountId}>
-                        <SubscribedAccountCard
-                          account={{
-                            accountId: coauthor.accountId,
-                            platform: coauthor.platform,
-                            username: coauthor.username,
-                            displayName: coauthor.displayName,
-                            profileImageUrl: coauthor.profileImageUrl,
-                          }}
-                          accountHref={coauthor.accountHref}
-                          isSubscribed={coauthor.isSubscribed}
-                          onSubscribe={onSubscribeToCoauthor ? () => onSubscribeToCoauthor(coauthor.accountId) : undefined}
-                          onUnsubscribe={onUnsubscribeFromCoauthor ? () => onUnsubscribeFromCoauthor(coauthor.accountId) : undefined}
-                          isStatusLoading={isSubscriptionStatusLoading}
-                          isTogglePending={coauthor.isTogglePending}
-                          variant="detail"
-                          size="sm"
-                          labels={{
-                            subscribeLabel: labels.subscribeButtonLabel,
-                            unsubscribeLabel: labels.unsubscribeButtonLabel,
-                            checkingSubscriptionLabel: labels.checkingSubscriptionLabel,
-                            unknownAccountLabel: labels.unknownAccountLabel,
-                          }}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
-
-      {/* Related Events (Story 3.6u, AC6) — always rendered (even with no groups yet) so the
+      {/* Related Events (Story 3.6u, AC6) -- always rendered (even with no groups yet) so the
           caller's `useVisibleOnce` sentinel, attached via `relatedEventsSentinelRef`, has
           something to observe before any data exists. Lazy-loaded by the caller; this component
           never gates on it, it just renders whatever has been handed to it so far. */}
@@ -700,7 +373,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           role={labels.relatedEventsSectionAriaLabel ? 'region' : undefined}
           aria-label={labels.relatedEventsSectionAriaLabel}
           aria-busy={isRelatedEventsLoading ? 'true' : undefined}
-          className="flex flex-col gap-4 mt-4 pt-4 border-t border-gray-100 dark:border-gray-800"
+          className="flex flex-col gap-4"
         >
           {isRelatedEventsLoading ? (
             <ol className="flex flex-col gap-2" aria-hidden="true">
@@ -736,8 +409,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           )}
         </div>
       )}
-        </div>
-      </div>
 
       {onAddToCalendar && addToCalendarDialog && (
         <AddToCalendarDialog
@@ -789,10 +460,10 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
   if (!group.isLoading && visibleEvents.length === 0) return null;
 
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">{group.accountLabel}</h2>
+    <section className="flex flex-col gap-2 rounded-xl border bg-card p-3">
+      <h2 className="text-sm font-bold text-foreground">{group.accountLabel}</h2>
       {group.note ? (
-        <p className="text-xs text-gray-500 dark:text-gray-400" data-testid="related-events-note">
+        <p className="text-xs text-muted-foreground" data-testid="related-events-note">
           {group.note}
         </p>
       ) : null}

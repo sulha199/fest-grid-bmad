@@ -129,12 +129,18 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     { slug }
   )
 
-  // Story 3.7i (AC1, AD-16 Rule 7) -- fires unconditionally in parallel with the primary
-  // query above, no `enabled` gate. Cheap even for the overwhelmingly-common legacy-slug
-  // case: Story 3.7h's `NOT_RESOLVABLE_FROM_SLUG` branch does no DB lookup/Meta call.
+  // Story 11.25 (PB8, AC 9; AD-16 Rule 7) -- the Instagram embed is no longer on top of the page: it lives in the expanded primary
+  // source row ("View poster"). Both embed queries wait for that first expand, so a page that is never expanded sends no embed request.
+  // The slug is stored, not a boolean, so opening another event (Next/Previous) starts again without an effect.
+  const [embedRequestedForSlug, setEmbedRequestedForSlug] = useState<string | null>(null)
+  const isEmbedRequested = embedRequestedForSlug === slug
+
+  // Story 3.7i (AC1, AD-16 Rule 7) -- the slug-based lookup. Cheap even for the overwhelmingly-common legacy-slug case: Story 3.7h's
+  // `NOT_RESOLVABLE_FROM_SLUG` branch does no DB lookup/Meta call. Enabled only after the expand (Story 11.25).
   const { data: embedBySlugData } = useGetInstagramEmbedBySlugQuery(
     graphqlClient,
-    { slug }
+    { slug },
+    { enabled: isEmbedRequested }
   )
 
   // Story 3.7i (AC3) -- legacy-hex-slug fallback. Fires only once we know both the event's
@@ -145,15 +151,15 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     graphqlClient,
     { eventId: data?.eventBySlug?.id || "" },
     {
-      enabled: !!data?.eventBySlug?.id && embedBySlugData?.instagramEmbedBySlug?.status === 'NOT_RESOLVABLE_FROM_SLUG',
+      enabled: isEmbedRequested && !!data?.eventBySlug?.id && embedBySlugData?.instagramEmbedBySlug?.status === 'NOT_RESOLVABLE_FROM_SLUG',
     }
   )
 
   // Story 3.6u (Task 6, AC6) — Related Events, lazy-loaded near viewport. `sentinelRef` is
   // attached to EventDetailView's own Related Events section wrapper (always rendered, even
   // with no data yet, per that component's own comment) so this fires once the section nears
-  // the viewport; never gates the primary `useGetEventBySlugQuery` above (AD-16 Rule 7, matching
-  // the unconditional `useGetInstagramEmbedBySlugQuery` precedent just above).
+  // the viewport; never gates the primary `useGetEventBySlugQuery` above (AD-16 Rule 7, like the embed queries above, which wait for
+  // the visitor's expand and never gate anything).
   const { sentinelRef: relatedEventsSentinelRef, isVisible: isRelatedEventsSectionVisible } = useVisibleOnce()
 
   const relatedEventsSubjectEventId = data?.eventBySlug?.id || ""
@@ -1013,7 +1019,9 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
               <EventActionPanel variant="row" {...panelProps} />
             </div>
           ) : undefined,
-        stackMediaAboveDetails: showAside,
+        onExpandPrimarySource: () => setEmbedRequestedForSlug(slug),
+        viewerTimezone: viewerTimezone.timezone,
+        now: nowMs !== null ? new Date(nowMs) : undefined,
         onCategoryClick: (value: string) => {
           router.push(`/?categories=${encodeURIComponent(value)}`)
         },
@@ -1172,7 +1180,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       ) : error ? (
         <EventDetailView error={{ message: (error as Error).message || "Unknown error" }} labels={labels} eventName="" location="" schedules={[]} />
       ) : mappedProps ? (
-        <EventDetailView {...mappedProps} />
+        <EventDetailView key={slug} {...mappedProps} />
       ) : null}
     </CarouselItem>
   )
@@ -1266,7 +1274,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     <PageContainer fullWidth={false} className={showAside ? "max-w-full lg:max-w-6xl mx-auto" : "max-w-full lg:max-w-5xl mx-auto"}>
       {barNode && <BottomBarSlot>{barNode}</BottomBarSlot>}
       <div className={showAside ? "lg:grid lg:grid-cols-[minmax(0,1fr)_352px] lg:gap-8 lg:items-start" : undefined}>
-      <div className="bg-background border border-gray-100 dark:border-gray-800 rounded-xl my-6 shadow-sm min-w-0">
+      {/* Story 11.25 (PB1): no bordered, shadowed page card around the body. */}
+      <div className="my-6 min-w-0">
         {detailViewContent}
         {moderatorSourcePostsPanel}
         {isCorrectionDialogOpen && data?.eventBySlug && (

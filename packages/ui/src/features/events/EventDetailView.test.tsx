@@ -84,12 +84,19 @@ describe('EventDetailView', () => {
     onSubscribeToAccount: vi.fn(),
   };
 
+  // Story 11.25 (PB7): the schedule card shows the stored stage and a time badge; opening the poster is the one place an image appears.
+  const expandPoster = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'View poster' }));
+  };
+
   it('renders minimal guaranteed fields correctly', () => {
     render(<EventDetailView {...minimalProps} />);
     
     expect(screen.getByRole('heading', { name: 'Test Event' })).toBeInTheDocument();
     expect(screen.getByText('Mon, Aug 10, 2026')).toBeInTheDocument(); // fallback header when single schedule
-    expect(screen.getByText('Test Location')).toBeInTheDocument();
+    // The place shows in the chip row, at the right of the schedule heading and in the schedule card.
+    expect(screen.getAllByText('Test Location')).toHaveLength(3);
+    expect(screen.getByText('Test Location', { selector: 'address *' })).toBeInTheDocument();
   });
 
   it('renders full data including multiple schedules and fallback location', () => {
@@ -120,13 +127,11 @@ describe('EventDetailView', () => {
   });
 
   // Story 1.6e AC1: schedule title no longer competes visually with the event's own title.
-  it('removes text-lg from the schedule title, keeping the other classes (AC1)', () => {
+  it('keeps the schedule title small: a bold text-sm heading, never text-lg (AC1, Story 11.25 PB7)', () => {
     render(<EventDetailView {...fullProps} />);
     const title = screen.getByText('Morning Session').closest('h3')!;
-    expect(title).toHaveClass('font-semibold');
-    expect(title).toHaveClass('flex');
-    expect(title).toHaveClass('items-center');
-    expect(title).toHaveClass('gap-2');
+    expect(title).toHaveClass('font-bold');
+    expect(title).toHaveClass('text-sm');
     expect(title).not.toHaveClass('text-lg');
   });
 
@@ -186,15 +191,14 @@ describe('EventDetailView', () => {
       expect(buttons[1]).toHaveAttribute('aria-pressed', 'false');
     });
 
-    it('falls back to the non-interactive CalendarDays icon when onAddToCalendar is absent (no regression)', () => {
+    it('renders no per-schedule calendar control when onAddToCalendar is absent (no regression)', () => {
       const { container } = render(<EventDetailView {...fullProps} />);
       expect(screen.queryByRole('button', { name: 'Add to Calendar' })).not.toBeInTheDocument();
-      // The decorative icon still renders (svg present, no button wrapper).
       const titles = container.querySelectorAll('h3');
       expect(titles.length).toBeGreaterThan(0);
       titles.forEach((title) => {
-        expect(title.querySelector('svg')).toBeTruthy();
         expect(title.querySelector('button')).toBeNull();
+        expect(title.parentElement!.querySelector('button')).toBeNull();
       });
     });
 
@@ -329,7 +333,7 @@ describe('EventDetailView', () => {
 
     it('renders an online-only event-level location as plain text when the schedule has none', () => {
       render(<EventDetailView {...fullProps} location="Online" schedules={scheduleWith()} />);
-      const address = screen.getByText('Online').closest('address')!;
+      const address = screen.getByText('Online', { selector: 'address *' }).closest('address')!;
       expect(address.querySelector('a')).toBeNull();
       expect(address.querySelector('svg')).toBeNull();
     });
@@ -344,7 +348,8 @@ describe('EventDetailView', () => {
     it('does not fall through to a place event-level location when the schedule location is online-only', () => {
       render(<EventDetailView {...fullProps} location="Gedung Y" schedules={scheduleWith('Instagram Live')} />);
       expect(screen.getByText('Instagram Live').closest('address')!.querySelector('a')).toBeNull();
-      expect(screen.queryByText('Gedung Y')).not.toBeInTheDocument();
+      // The event-level place stays in the chip row and the schedule heading, but never becomes this schedule's location line.
+      expect(screen.queryByText('Gedung Y', { selector: 'address *' })).not.toBeInTheDocument();
     });
 
     it('renders plain text when the keywords of that location are all online-only', () => {
@@ -364,21 +369,12 @@ describe('EventDetailView', () => {
     });
   });
 
-  // Story 1.6f Task 1 (AC1): responsive layout reorder -- jsdom doesn't evaluate
-  // @media queries, so assert on the className string containing the expected
-  // order-*/lg:order-* tokens rather than a real layout measurement.
-  it('applies order-2 lg:order-1 to the media column and order-1 lg:order-2 to the details column', () => {
+  // Story 11.25 (PB1): the body is one column; there is no media/details grid and no poster above the title.
+  it('renders one column: no media/details grid and no order-* reordering classes', () => {
     const { container } = render(<EventDetailView {...fullProps} />);
-    const grid = container.querySelector('.grid');
-    expect(grid).toBeTruthy();
-    const gridChildren = Array.from(grid!.children);
-    expect(gridChildren.length).toBe(2);
-    const mediaColumn = gridChildren[0] as HTMLElement;
-    const detailsColumn = gridChildren[1] as HTMLElement;
-    expect(mediaColumn.className).toContain('order-2');
-    expect(mediaColumn.className).toContain('lg:order-1');
-    expect(detailsColumn.className).toContain('order-1');
-    expect(detailsColumn.className).toContain('lg:order-2');
+    expect(container.querySelector('.grid-cols-1.lg\\:grid-cols-5')).toBeNull();
+    expect(container.querySelector('.lg\\:order-1')).toBeNull();
+    expect(container.querySelector('.lg\\:order-2')).toBeNull();
   });
 
   it('renders tags when provided', () => {
@@ -480,8 +476,10 @@ describe('EventDetailView', () => {
     expect(screen.queryByRole('list', { name: /Event categories and types/i })).not.toBeInTheDocument();
   });
 
-  it('renders image success', () => {
+  it('renders image success (inside the expanded primary source row)', () => {
     render(<EventDetailView {...fullProps} />);
+    expect(screen.queryByRole('img', { name: 'Custom Alt Text' })).not.toBeInTheDocument();
+    expandPoster();
     const img = screen.getByRole('img', { name: 'Custom Alt Text' });
     expect(img).toBeInTheDocument();
     expect(img).toHaveAttribute('src', 'https://example.com/image.jpg');
@@ -489,6 +487,7 @@ describe('EventDetailView', () => {
 
   it('renders image fallback on error', () => {
     render(<EventDetailView {...fullProps} />);
+    expandPoster();
     const img = screen.getByRole('img', { name: 'Custom Alt Text' });
     fireEvent.error(img);
     // Should remove the img element and render the fallback icon
@@ -507,6 +506,7 @@ describe('EventDetailView', () => {
       instagramEmbedHtml: '<blockquote class="instagram-media">post</blockquote>',
     };
     render(<EventDetailView {...props} />);
+    expandPoster();
 
     // The InstagramEmbed's labeled region replaces EventImage's plain <img>.
     expect(screen.getByRole('region', { name: 'Embedded post' })).toBeInTheDocument();
@@ -515,6 +515,7 @@ describe('EventDetailView', () => {
 
   it('renders the unchanged EventImage path when instagramEmbedStatus is absent (AC2 regression guard)', () => {
     render(<EventDetailView {...fullProps} />);
+    expandPoster();
 
     expect(screen.queryByRole('region', { name: 'Embedded post' })).not.toBeInTheDocument();
     const img = screen.getByRole('img', { name: 'Custom Alt Text' });
@@ -529,6 +530,7 @@ describe('EventDetailView', () => {
       instagramEmbedDurableImageUrl: 'https://example.com/durable.jpg',
     };
     render(<EventDetailView {...props} />);
+    expandPoster();
 
     const img = screen.getByRole('img', { name: 'Custom Alt Text' });
     expect(img).toHaveAttribute('src', 'https://example.com/durable.jpg');
@@ -541,6 +543,7 @@ describe('EventDetailView', () => {
       videoAlt: 'Test Video Alt',
     };
     render(<EventDetailView {...props} />);
+    expandPoster();
 
     // Assert video element exists
     const video = screen.getByTestId('event-video');
@@ -563,6 +566,7 @@ describe('EventDetailView', () => {
       },
     };
     render(<EventDetailView {...props} />);
+    expandPoster();
 
     const video = screen.getByTestId('event-video');
     expect(video).toBeInTheDocument();
@@ -590,6 +594,7 @@ describe('EventDetailView', () => {
       imageFallbackUrl: 'https://example.com/fallback.jpg',
     };
     render(<EventDetailView {...props} />);
+    expandPoster();
 
     const img = screen.getByRole('img', { name: 'Custom Alt Text' });
     expect(img).toBeInTheDocument();
@@ -628,18 +633,11 @@ describe('EventDetailView', () => {
   it('renders underTitle right under the heading and the ended notice above the title block', () => {
     render(<EventDetailView {...minimalProps} endedNotice="This event has ended." underTitle={<div data-testid="under">row</div>} />);
     const heading = screen.getByRole('heading', { name: 'Test Event' });
-    expect(heading.parentElement).toContainElement(screen.getByTestId('under'));
+    expect(heading.closest('header')).toContainElement(screen.getByTestId('under'));
     const notice = screen.getByText('This event has ended.');
     expect(notice.closest('p')).toHaveClass('bg-muted', 'text-muted-foreground', 'ph-no-capture');
     expect(notice.closest('p')).not.toHaveAttribute('role');
     expect(notice.closest('p')!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('stackMediaAboveDetails drops the 3/5 + 2/5 grid', () => {
-    const { container, rerender } = render(<EventDetailView {...minimalProps} />);
-    expect(container.querySelector('.lg\\:grid-cols-5')).not.toBeNull();
-    rerender(<EventDetailView {...minimalProps} stackMediaAboveDetails />);
-    expect(container.querySelector('.lg\\:grid-cols-5')).toBeNull();
   });
 
   it('renders no calendar dialog when no controlled dialog prop is given', () => {

@@ -1,10 +1,14 @@
+---
+baseline_commit: 63a86b42cb5ff37b507049364b496f8af77b8812
+---
+
 # Story 11.25: Show the event detail page body: description, highlight list, dummy-date sentence and stage labels
 
 ## Story Details
 
 - Epic: 11
 - Story ID: 11.25
-- Status: ready-for-dev (the story file was written on 2026-12-17 and refreshed by the create step of 2026-12-17 against the code after Story 12.5's L8; the status row moves to `ready-for-dev` in `sprint-status.yaml`, and reaches `master` through the pipeline's status pull request, CLAUDE.md section 6)
+- Status: review (dev finished 2026-12-17; the `sprint-status.yaml` row moves to `review` with the code in the package's pull request, CLAUDE.md section 6; created and refreshed by the create step of 2026-12-17)
 - Process tier: **Full** (owner-approved package; the epics text said Light, escalating to Full on a schema change: none is expected, but the batch is one pull request with Story 12.5 and is judged at its larger tier)
 - Slice and batch: **C6a, step 2 of 2** (step 1 is Story 12.5, task L8); one batch, **one pull request** with Story 12.5, one screenshot review at the end (owner answer K2, 2026-12-16; slice C3b is removed by the root)
 - Depends on: Story 12.5 (task L8 builds first and is commit 1 of 3; the top row of L1 is coded), Story 11.13 (done: the fields below exist), Story 12.5b (done: the slot). Does **not** depend on Story 12.5a: the registration status chip is added to this story's title block by 12.5a later.
@@ -40,32 +44,32 @@ The ACs are the text of `epics.md` "Story 11.25" (first criterion) and the crite
 
 The batch builds **Story 12.5 task L8 first** (commit 1 of 3, in the Story 12.5 file), then this story in two commits. Commit boundaries are for the dev and review agents; the owner reviews once, at the end, with the screenshot table. **If the package grows, Task 4 (PB8, the Instagram move) is cut out first**, because it carries the only AD-16 risk.
 
-- [ ] **Task 1: The single-column frame, the title block and the highlight callout (AC: 2, 3, 4, 11; commit 2)**
-  - [ ] 1.1 `apps/web/src/features/events/EventDetailWrapper.tsx`: remove the bordered, shadowed page card around the body on the page route (`bg-background border border-gray-100 ... rounded-xl my-6 shadow-sm`, `:1269`); keep `PageContainer`, the `1fr` plus 352 px grid at `lg` (`:1268`) and the side card.
-  - [ ] 1.2 `packages/ui/src/features/events/EventDetailView.tsx` and `EventDetailView.types.ts`: one column in the order of AC 2; remove the media column, the `lg:grid-cols-5` grid and `stackMediaAboveDetails` (`:186-220`) together with every test and caller that sets it; the poster leaves the top (Task 4 puts it in the Sources row); keep the ended notice and the `underTitle` row.
-  - [ ] 1.3 Title block (AC 3): the place chip, the title classes, the category and type tiles with a 44 px hit area where they are filter buttons. New small presentational components live in `packages/ui/src/features/events/` (for example `EventTitleBlock.tsx`), not inside the 1183-line view.
-  - [ ] 1.4 Highlight callout (AC 4): `EventHighlightCallout.tsx` (new, `packages/ui`), a labelled region, tokens only.
-  - [ ] 1.5 `EventDetailSkeleton.tsx` + test, `EventDetailLoading.tsx` + test, `event-preview-card.tsx` (the swipe peek skeleton): follow the new order and heights (project rule "Keep Skeletons in Sync With Their Real Component"); the `stacked` prop leaves if dead; the existing test that the view's `loading` state and `EventDetailSkeleton` are byte-identical stays.
-  - [ ] 1.6 `apps/web/locales/en.json` and `id.json`, `apps/web/src/features/events/mapper.ts` + `mapper.test.ts`: the new keys (Dev Notes); `token-contrast.test.ts`: the callout, tile and chip pairs.
-- [ ] **Task 2: Organizer row, About, Information and files (AC: 5, 6, 7; commit 2)**
-  - [ ] 2.1 `packages/ui/src/features/subscriptions/SubscribedAccountCard.tsx` + tests: the `detail` variant becomes the labelled follow button of AC 5 (today an icon-only `rounded-full p-2` toggle with a gray 20 px icon, `:95-112`); the `list` and other variants are not touched; `aria-pressed` stays the one state signal; the confirm-then-refetch behaviour of the subscribe toggle (project rule, FIND-022) is unchanged.
-  - [ ] 2.2 `EventDetailView.tsx`: the organizer row below the highlight (avatar 44 px, name, `@username`, follow button), the About block (AC 6), the Information block with the contact row first and one tile per `/go/{id}` link (AC 7, AD-57 exactly as shipped, `:347-383` moves into tiles); the hashtags list stays after About.
-  - [ ] 2.3 Tests: the `/go/` link cases of Story 12.4 part B stay green; the follow button's name contains its visible text; the subscription flow cases (sign-in redirect, cap dialog, loading, pending) are unchanged; each block is omitted without data.
-- [ ] **Task 3: Schedule and stages (AC: 8; commit 3)**
-  - [ ] 3.1 `EventScheduleTimeline.tsx` (new, `packages/ui`) or the same block inside the view: heading with the event's place, rail, cards, status badge, stage label, the dummy-date sentence (`displayIsDummy`, `displayStartDate`, `displayEndDate`), the existing location (`LocationLine`), performers, price and timezone-clarification content, and the per-schedule calendar toggle **unchanged in name and `aria-pressed`** with a 44 px hit area (today `p-1 -m-1` around a 20 px icon = 28 px).
-  - [ ] 3.2 `EventDetailWrapper.tsx` and `mapper.ts`: pass `stage`, `displayIsDummy` and the display dates (already mapped at `mapper.ts:113` for `displayIsDummy`; check the other fields), the labels; `EventDetailView.types.ts` (`ScheduleDetail.stage`, `displayIsDummy` exist at `:42-46`).
-  - [ ] 3.3 Tests: badge per state (Now, Upcoming, Ended) in EN and ID, the stage labels, the dummy sentence per stage, a row with no stage label, the toggle's name and `aria-pressed`, the batched calendar flow unchanged ("Add-to-Calendar Writes Are Batched").
-- [ ] **Task 4: Sources and the Instagram post (AC: 9; commit 3; cut first if the package grows)**
-  - [ ] 4.1 `EventSourcePosts.tsx` (new, `packages/ui`) or the view: one disclosure row per source post; the expand button and panel for the primary post only (`aria-expanded`, `aria-controls`); the existing single-post attribution and the multi-post list (`EventDetailView.tsx:537-690`) fold into it; co-authors keep showing; the existing label `sourcePostsPrimaryLabel` is the "Main post" badge.
-  - [ ] 4.2 `EventDetailWrapper.tsx`: the Instagram embed queries (`useGetInstagramEmbedBySlugQuery` at `:135`, which is **unconditional** today, and `useGetInstagramEmbedForEventQuery` at `:144`, enabled when the slug read is not resolvable) get an `enabled` flag that is false until the visitor expands the row; the view reports the expand through a callback; `ResolvedInstagramEmbed` (`mapper.ts:69`) is built only after it. The oEmbed still never gates the primary content (AD-16 Rule 7).
-  - [ ] 4.3 `InstagramEmbed.tsx` only if its loading state needs a hook for the panel; the embed skeleton inside the panel is non-blocking and localized.
-  - [ ] 4.4 Tests: no embed query is sent and no embed markup exists before the expand (a spy on the two query hooks); after the expand the embed or, without one, the event image shows; the page renders fully with the embed pending or failed; `event-details-instagram-csp.spec.ts` and `event-details-preconnect-header.spec.ts` stay green (they assert response headers; see Dev Notes, "The Instagram embed").
-- [ ] **Task 5: Related events skin, skeleton, specs and the screenshot table (AC: 10, 11; commit 3)**
-  - [ ] 5.1 `EventDetailView.tsx`: heading and card skin of the related block; behaviour (lazy, per group, `useVisibleOnce`) unchanged.
-  - [ ] 5.2 e2e: `responsive-overflow.spec.ts`, `a11y.spec.ts`, `event-details.spec.ts` (page and modal; live, upcoming, ended; phone and desktop; light and dark; `a11y-baseline.json` still empty), plus the specs that read the old top-of-page poster if any (search at the dev step).
-  - [ ] 5.3 The screenshot review table (specified in Testing Requirements), filled by a session that can run a browser; **empty and marked so until then**.
-- [ ] **Task 6: Tests across the package (AC: all)**: unit, component, axe, keyboard and screen-reader cases per changed control (A-7); the locale parity test; V1 to V8.
-- [ ] **Task 7: Records (AC: 14)**: `frontend-ui.md`; the Dev Agent Record with the PLANNED lines made true; File List; Change Log. The status moves only as the root's pull requests say; the story never goes to `done` before the owner decides.
+- [x] **Task 1: The single-column frame, the title block and the highlight callout (AC: 2, 3, 4, 11; commit 2)**
+  - [x] 1.1 `apps/web/src/features/events/EventDetailWrapper.tsx`: remove the bordered, shadowed page card around the body on the page route (`bg-background border border-gray-100 ... rounded-xl my-6 shadow-sm`, `:1269`); keep `PageContainer`, the `1fr` plus 352 px grid at `lg` (`:1268`) and the side card.
+  - [x] 1.2 `packages/ui/src/features/events/EventDetailView.tsx` and `EventDetailView.types.ts`: one column in the order of AC 2; remove the media column, the `lg:grid-cols-5` grid and `stackMediaAboveDetails` (`:186-220`) together with every test and caller that sets it; the poster leaves the top (Task 4 puts it in the Sources row); keep the ended notice and the `underTitle` row.
+  - [x] 1.3 Title block (AC 3): the place chip, the title classes, the category and type tiles with a 44 px hit area where they are filter buttons. New small presentational components live in `packages/ui/src/features/events/` (for example `EventTitleBlock.tsx`), not inside the 1183-line view.
+  - [x] 1.4 Highlight callout (AC 4): `EventHighlightCallout.tsx` (new, `packages/ui`), a labelled region, tokens only.
+  - [x] 1.5 `EventDetailSkeleton.tsx` + test, `EventDetailLoading.tsx` + test, `event-preview-card.tsx` (the swipe peek skeleton): follow the new order and heights (project rule "Keep Skeletons in Sync With Their Real Component"); the `stacked` prop leaves if dead; the existing test that the view's `loading` state and `EventDetailSkeleton` are byte-identical stays.
+  - [x] 1.6 `apps/web/locales/en.json` and `id.json`, `apps/web/src/features/events/mapper.ts` + `mapper.test.ts`: the new keys (Dev Notes); `token-contrast.test.ts`: the callout, tile and chip pairs.
+- [x] **Task 2: Organizer row, About, Information and files (AC: 5, 6, 7; commit 2)**
+  - [x] 2.1 `packages/ui/src/features/subscriptions/SubscribedAccountCard.tsx` + tests: the `detail` variant becomes the labelled follow button of AC 5 (today an icon-only `rounded-full p-2` toggle with a gray 20 px icon, `:95-112`); the `list` and other variants are not touched; `aria-pressed` stays the one state signal; the confirm-then-refetch behaviour of the subscribe toggle (project rule, FIND-022) is unchanged.
+  - [x] 2.2 `EventDetailView.tsx`: the organizer row below the highlight (avatar 44 px, name, `@username`, follow button), the About block (AC 6), the Information block with the contact row first and one tile per `/go/{id}` link (AC 7, AD-57 exactly as shipped, `:347-383` moves into tiles); the hashtags list stays after About.
+  - [x] 2.3 Tests: the `/go/` link cases of Story 12.4 part B stay green; the follow button's name contains its visible text; the subscription flow cases (sign-in redirect, cap dialog, loading, pending) are unchanged; each block is omitted without data.
+- [x] **Task 3: Schedule and stages (AC: 8; commit 3)**
+  - [x] 3.1 `EventScheduleTimeline.tsx` (new, `packages/ui`) or the same block inside the view: heading with the event's place, rail, cards, status badge, stage label, the dummy-date sentence (`displayIsDummy`, `displayStartDate`, `displayEndDate`), the existing location (`LocationLine`), performers, price and timezone-clarification content, and the per-schedule calendar toggle **unchanged in name and `aria-pressed`** with a 44 px hit area (today `p-1 -m-1` around a 20 px icon = 28 px).
+  - [x] 3.2 `EventDetailWrapper.tsx` and `mapper.ts`: pass `stage`, `displayIsDummy` and the display dates (already mapped at `mapper.ts:113` for `displayIsDummy`; check the other fields), the labels; `EventDetailView.types.ts` (`ScheduleDetail.stage`, `displayIsDummy` exist at `:42-46`).
+  - [x] 3.3 Tests: badge per state (Now, Upcoming, Ended) in EN and ID, the stage labels, the dummy sentence per stage, a row with no stage label, the toggle's name and `aria-pressed`, the batched calendar flow unchanged ("Add-to-Calendar Writes Are Batched").
+- [x] **Task 4: Sources and the Instagram post (AC: 9; commit 3; cut first if the package grows)**
+  - [x] 4.1 `EventSourcePosts.tsx` (new, `packages/ui`) or the view: one disclosure row per source post; the expand button and panel for the primary post only (`aria-expanded`, `aria-controls`); the existing single-post attribution and the multi-post list (`EventDetailView.tsx:537-690`) fold into it; co-authors keep showing; the existing label `sourcePostsPrimaryLabel` is the "Main post" badge.
+  - [x] 4.2 `EventDetailWrapper.tsx`: the Instagram embed queries (`useGetInstagramEmbedBySlugQuery` at `:135`, which is **unconditional** today, and `useGetInstagramEmbedForEventQuery` at `:144`, enabled when the slug read is not resolvable) get an `enabled` flag that is false until the visitor expands the row; the view reports the expand through a callback; `ResolvedInstagramEmbed` (`mapper.ts:69`) is built only after it. The oEmbed still never gates the primary content (AD-16 Rule 7).
+  - [x] 4.3 `InstagramEmbed.tsx` only if its loading state needs a hook for the panel; the embed skeleton inside the panel is non-blocking and localized.
+  - [x] 4.4 Tests: no embed query is sent and no embed markup exists before the expand (a spy on the two query hooks); after the expand the embed or, without one, the event image shows; the page renders fully with the embed pending or failed; `event-details-instagram-csp.spec.ts` and `event-details-preconnect-header.spec.ts` stay green (they assert response headers; see Dev Notes, "The Instagram embed").
+- [x] **Task 5: Related events skin, skeleton, specs and the screenshot table (AC: 10, 11; commit 3)**
+  - [x] 5.1 `EventDetailView.tsx`: heading and card skin of the related block; behaviour (lazy, per group, `useVisibleOnce`) unchanged.
+  - [x] 5.2 e2e: `responsive-overflow.spec.ts`, `a11y.spec.ts`, `event-details.spec.ts` (page and modal; live, upcoming, ended; phone and desktop; light and dark; `a11y-baseline.json` still empty), plus the specs that read the old top-of-page poster if any (search at the dev step).
+  - [x] 5.3 The screenshot review table (specified in Testing Requirements), filled by a session that can run a browser; **empty and marked so until then**.
+- [x] **Task 6: Tests across the package (AC: all)**: unit, component, axe, keyboard and screen-reader cases per changed control (A-7); the locale parity test; V1 to V8.
+- [x] **Task 7: Records (AC: 14)**: `frontend-ui.md`; the Dev Agent Record with the PLANNED lines made true; File List; Change Log. The status moves only as the root's pull requests say; the story never goes to `done` before the owner decides.
 
 ## Dev Notes
 
@@ -88,6 +92,8 @@ Read in full or by the relevant ranges before writing this section (UPDATE files
 - **`packages/ui/src/features/subscriptions/SubscribedAccountCard.tsx`:** the `detail` variant's follow control is an icon-only toggle (`:95-112`); other variants use the same file.
 - **`EventDetailSkeleton.tsx`, `EventDetailLoading.tsx`, `event-preview-card.tsx`:** mirror the real layout and must follow it.
 - **Not touched:** `AppShell`, the slot, `EventActionPanel`, `EventPageHeader` (Story 12.5), `queries.graphql`, `apps/backend`, `apps/infrastructure`, `packages/domain`, `design-artifacts/`.
+
+**After the dev step (2026-12-17), what the code now is** (the paragraphs above describe the code before this story and are kept as the record of what changed): `EventDetailView.tsx` is the one-column body and composes `EventTitleBlock`, `EventHighlightCallout`, `EventScheduleTimeline` and `EventSourcePosts` (all new, `packages/ui/src/features/events/`, props only); the view's `LocationLine` moved into `EventScheduleTimeline.tsx`; `schedule-time-state.ts` holds `getScheduleTimeState`; `stackMediaAboveDetails` and the skeleton's `stacked` prop are gone; the view takes `onExpandPrimarySource`, `now` and `viewerTimezone`; `EventDetailViewLabels` gained optional keys with English defaults (`stageLabels` and `dummyDateSentence` are resolver and map labels wired in `mapper.ts` from `stage*` and `dummyDate*` keys, `sourcesCountLabel` from `sourcesCount`); `EventDetailWrapper.tsx` has no page card, stores the slug whose embed was requested and passes `enabled` to both embed queries, and keys the view by slug.
 
 ### The data behind each block (all already selected by `getEventBySlug`)
 
@@ -254,15 +260,15 @@ Vitest with Testing Library; `msw` only where the wrapper test already uses it; 
 
 ## Deliverables Checklist
 
-- [ ] Title block, highlight, organizer, About, Information (Tasks 1 and 2)
-- [ ] Schedule and stages with badges, stage labels and the dummy-date sentence (Task 3)
-- [ ] Sources with the Instagram post inside the expanded primary row; the embed queries gated (Task 4)
-- [ ] Related skin, skeletons in sync, specs (Task 5)
-- [ ] EN and ID keys, parity green
-- [ ] axe, keyboard and screen-reader cases; browser scenarios (or the plain statement that they could not run)
-- [ ] `check:graphql-skew` green with no exception; no `.graphql`, generated file or migration in the diff
-- [ ] Records: `frontend-ui.md`, the Dev Agent Record with the PLANNED lines made true
-- [ ] The screenshot review table filled from a browser session (or empty and marked so)
+- [x] Title block, highlight, organizer, About, Information (Tasks 1 and 2)
+- [x] Schedule and stages with badges, stage labels and the dummy-date sentence (Task 3)
+- [x] Sources with the Instagram post inside the expanded primary row; the embed queries gated (Task 4)
+- [x] Related skin, skeletons in sync, specs (Task 5)
+- [x] EN and ID keys, parity green
+- [x] axe, keyboard and screen-reader cases; browser scenarios written, **not run in a browser by this session** (see the Dev Agent Record: CI end-to-end job is the proof)
+- [x] `check:graphql-skew` green with no exception; no `.graphql`, generated file or migration in the diff
+- [x] Records: `frontend-ui.md`, the Dev Agent Record with the PLANNED lines made true
+- [x] The screenshot review table: **EMPTY and marked so** (no browser session ran; see the Dev Agent Record)
 
 ## Out of Scope
 
@@ -284,15 +290,19 @@ Vitest with Testing Library; `msw` only where the wrapper test already uses it; 
 
 ## Completion Status
 
-Status: ready-for-dev. The story file was written on 2026-12-17 after the owner approved the gate for the package as written, and refreshed the same day by `bmad-create-story` against the code on branch `claude/c6a-close-12-5`, where Story 12.5's task L8 (commit 1 of the package) is already coded and reviewed. Dev has not started on this story; it begins after the status pull request of CLAUDE.md section 6 is open. Ultimate context engine analysis completed - comprehensive developer guide created.
+Status: review. All tasks of the approved package part "page body" are coded on branch `claude/c6a-close-12-5` (commits 2 and 3 of the package; commit 1, Story 12.5's L8, was already there). Unit, component, axe, keyboard and screen-reader suites, lint and build ran green locally; the new Playwright cases were written but **not run in a browser by this session** (CI end-to-end job is the proof). The screenshot review table is **empty and marked so**; the owner's manual checks at 320 to 1280 px are **NOT done**. Not a merge approval; the story never goes to `done` before the owner decides.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-Claude Sonnet 5.5 (claude-sonnet-5-5), create step, 2026-12-17.
+Claude Sonnet 5.5 (claude-sonnet-5-5): create step and dev step, 2026-12-17.
 
 ### Debug Log References
+
+- `run-check --kind build` and `--kind lint`: green (final, unfiltered). `--kind test`, unfiltered: the first run passed everything except one timing-sensitive wrapper test (`labels each group from the already-loaded sourcePosts account data`, a `waitFor` of the related-events flow this story does not touch; it passes alone, three times, and with its whole file); a second unfiltered run was killed at the 1200 s limit inside `backend:test` (untouched by this story; the first run finished in 172 s), so no single unfiltered green summary exists. `--filter web` and `--filter @festgrid/ui` reported ALL TESTS PASSED (turbo cache hits, same inputs). The reviewer should re-run the unfiltered test in CI.
+- `pnpm --filter web run check:graphql-skew`: passed, 0 accepted exceptions. `git diff --stat` shows no `.graphql`, no `generated/` file and no migration.
+- `tsc` for `packages/ui` could not be run on its own (`tsconfig.json` `baseUrl` is deprecated under TypeScript 6, TS5101, a pre-existing setting); the type check ran through `pnpm build` (ui package build and `next build` type check), both green.
 
 ### Implementation Plan
 
@@ -300,14 +310,73 @@ See "Implementation Plan (Rule-Compliant)" above.
 
 ### Completion Notes List
 
+- Dev step (2026-12-17), commits 2 and 3 of the package (the code is one working-tree change; the owner's pull request holds the commits the root makes): **Task 1** `EventTitleBlock` (place chip, title classes, one-style tiles; filter tiles keep their look and get a 44 px hit area from an `after:` pseudo-element), `EventHighlightCallout` (region "Highlights", title line, ordered list, tokens only), the one-column frame (`EventDetailView` loses the media column, the grid and `stackMediaAboveDetails`; the page card is gone from `EventDetailWrapper`), `EventDetailSkeleton` (no `stacked` prop; same single column), `EventDetailLoading` (no page card), `event-preview-card.tsx` (same six blocks), the keys in `en.json` and `id.json`, the mapper labels, the contrast pairs. **Task 2** the labelled follow button in `SubscribedAccountCard` (`detail` variant, only when both follow labels are passed; `AccountAvatar` gained a `md` size of 44 px), the organizer row, "About this event", "Information and files". **Task 3** `EventScheduleTimeline` and the pure `getScheduleTimeState`. **Task 4** `EventSourcePosts`; the two embed queries are `enabled` only after the first expand, remembered per slug. **Task 5** related skin, e2e specs, screenshot table (empty, marked). **Task 6** unit, component, axe, keyboard and screen-reader cases. **Task 7** `frontend-ui.md`.
+- Owner decisions applied from the decisions file (no question asked): the package gate of 2026-12-17 as written; PB1 to PB10 as the ACs; the seven deliberate differences; the three-commit order; PB8 not cut (the package did not grow past what could be built and tested); browser proof only from CI.
+- **Deviations and judgment calls, each for the reviewer (no AC meaning changed):**
+  1. **Hashtags position.** AC 2 lists the order "... Schedule and stages, hashtags, Sources ..." and its parenthesis says "after the About block", and Task 2.2 says "stays after About". The list is explicit and "where the shipped page puts them" is after the schedules, so the hashtags are rendered after "Schedule and stages" and before "Sources". If the owner wants them directly under About, it is a one-block move.
+  2. **The follow button's name changes with its state.** AC 5 asks for a labelled button "Follow" / "Following" with `aria-pressed`; `frontend-ui.md` accessibility rule 3 says a toggle never has both a changing name and `aria-pressed`. The AC (owner-approved) wins; the old icon toggle already had a changing `aria-label` plus `aria-pressed`. Recorded in `frontend-ui.md`. The accessible name is the visible text (WCAG 2.5.3), also while the status loads (the button is disabled and `aria-busy`, with no pressed state).
+  3. **"Main event" label.** Every stored row is still `stage = 'event'`, so a "Main event" badge on every card would say nothing. It is shown for `event` rows only when the same event has a registration, submission, announcement or preparation row. Other stages always show their label; `other` and no stage show none.
+  4. **Which date a dummy sentence names.** Registration and submission: the end of the display window; announcement and preparation: the display start (both fall back to the real dates). The EN texts other than "Registration until" are the drafts of `EVENT-CARD-DESIGN.md` and still need the owner's check at review.
+  5. **Sources with no link.** With no `sourcePosts` list of two or more and no original or source link, but with an image, a video or a fallback image, the single primary row still appears (so the poster does not vanish from the page); with nothing at all, the section is omitted. The "Main post" badge is shown only when there are two or more posts.
+  6. **No per-post embed.** Only the primary row expands (D4). The embed queries are enabled per slug after the first expand and `EventDetailView` is keyed by slug, so Next and Previous start again closed.
+  7. **Peek card.** The swipe peek no longer draws the neighbour's image (the page has no poster above the title); it mirrors the six skeleton blocks. Its `imageUrl` and `imageAlt` props stay accepted and ignored so the carousel call sites did not change.
+  8. **Decorative icons.** The platform icon in a source link and the avatar's fallback platform icon were spoken as an unnamed "graphics-document"; both are now `aria-hidden` (the screen-reader suite checks it).
+  9. **Time badge colours.** "Now" keeps the existing `bg-emerald-700` with white text of the card badge; "Upcoming" and "Ended" use `bg-muted` with token text. The "Ended" notice moved to `rounded-xl border bg-muted p-3` (T1).
+  10. **Unchanged on purpose.** The `detail` variant is still used for co-authors; they get no follow labels, so they keep the icon toggle. `InstagramEmbed.tsx` needed no change. The Instagram `preconnect` header stays (finding in Dev Notes).
+- **Not run, said plainly:** no Playwright run (no browser stack in this session): `a11y.spec.ts` (new: page body with the Sources row open for live, upcoming and ended fixtures and for the modal), `responsive-overflow.spec.ts` (new: the page body at 320 to 1440 px closed and open, page and modal, last row reachable), `event-details.spec.ts` (new: order and no embed request before the expand) were written and are untested here; **the CI end-to-end job is the proof**. The existing specs `bottom-bar-slot`, `event-details-instagram-csp` and `event-details-preconnect-header` were not changed. The fixtures' primary source row must offer "View poster" (they carry a post); if CI shows otherwise the new cases fail, they never skip.
+- **Screenshot review table (V7): EMPTY.** No session ran a browser, so no "prototype versus result" image exists and the table was not started. The owner's manual checks at 320 to 1280 px are **NOT done**. The class-based numbers of "Prototype against shipped" are still not measured in a browser (sticky row inside `<main>`, the open kebab against the side card, the first paint of the collapsed Sources section).
+- **PLANNED lines made true** (`design-artifacts/` not edited; the next `bmad-ux` run owns its markers): `EXPERIENCE.md` "Planned: Card Highlight, Detail Highlight List and Dummy-Date Labels", the bullet "Event detail" (the full ordered highlight list; the full dummy-date sentence) is now built for the detail page; the card and no-pin bullets belong to other stories. No `DESIGN.md` "PLANNED" line concerns the page body.
+- **Follow-ups for the owner's local session and the root** (not done here, outside the story's allowed files): `epics.md` and the slice manifest alignment (AC 14); the status row of `sprint-status.yaml` and the status pull request (CLAUDE.md section 6); the tab-bar-free layout proof of the empty related-events region in a browser.
+
 - Create step, refresh (2026-12-17): the owner's decisions file for 11.25 was read; its section "Story 11.25" and the gate approval of 2026-12-17 cover this story (the gate is approved as written; no gate is asked again, and no AC is changed). The anchors of the `Current code state` section and the prototype table were re-read and corrected because Story 12.5's L8 landed on the branch; `sprint-status.yaml` row set to `ready-for-dev`.
 - Create step (2026-12-17): the story file was written from the approved package text; `epics.md` Story 11.25, Story 12.5 and Story 12.5a were aligned; no code, no test, no migration, no status change, no `sprint-status.yaml` or slice-manifest edit.
 
 ### File List
 
-- `_bmad-output/implementation-artifacts/11-25-show-the-event-detail-page-body-description-highlight-list-dummy-date-sentence-and-stage-labels.md` (new)
+- `_bmad-output/project-rules/frontend-ui.md`
+- `apps/web/e2e/a11y.spec.ts`
+- `apps/web/e2e/event-details.spec.ts`
+- `apps/web/e2e/responsive-overflow.spec.ts`
+- `apps/web/locales/en.json`
+- `apps/web/locales/id.json`
+- `apps/web/src/a11y/token-contrast.test.ts`
+- `apps/web/src/features/events/EventDetailLoading.test.tsx`
+- `apps/web/src/features/events/EventDetailLoading.tsx`
+- `apps/web/src/features/events/EventDetailWrapper.test.tsx`
+- `apps/web/src/features/events/EventDetailWrapper.tsx`
+- `apps/web/src/features/events/event-preview-card.test.tsx`
+- `apps/web/src/features/events/event-preview-card.tsx`
+- `apps/web/src/features/events/mapper.test.ts`
+- `apps/web/src/features/events/mapper.ts`
+- `packages/ui/src/a11y/wcag-automated.test.tsx`
+- `packages/ui/src/a11y/wcag-keyboard.test.tsx`
+- `packages/ui/src/a11y/wcag-screen-reader.test.tsx`
+- `packages/ui/src/core/account-avatar.tsx`
+- `packages/ui/src/features/events/EventDetailSkeleton.test.tsx`
+- `packages/ui/src/features/events/EventDetailSkeleton.tsx`
+- `packages/ui/src/features/events/EventDetailView.test.tsx`
+- `packages/ui/src/features/events/EventDetailView.tsx`
+- `packages/ui/src/features/events/EventDetailView.types.ts`
+- `packages/ui/src/features/events/index.ts`
+- `packages/ui/src/features/subscriptions/SubscribedAccountCard.test.tsx`
+- `packages/ui/src/features/subscriptions/SubscribedAccountCard.tsx`
+- `packages/ui/src/features/subscriptions/SubscribedAccountCard.types.ts`
+- `packages/ui/src/features/events/EventDetailView.body.test.tsx` (new)
+- `packages/ui/src/features/events/EventHighlightCallout.test.tsx` (new)
+- `packages/ui/src/features/events/EventHighlightCallout.tsx` (new)
+- `packages/ui/src/features/events/EventScheduleTimeline.test.tsx` (new)
+- `packages/ui/src/features/events/EventScheduleTimeline.tsx` (new)
+- `packages/ui/src/features/events/EventSourcePosts.test.tsx` (new)
+- `packages/ui/src/features/events/EventSourcePosts.tsx` (new)
+- `packages/ui/src/features/events/EventTitleBlock.test.tsx` (new)
+- `packages/ui/src/features/events/EventTitleBlock.tsx` (new)
+- `packages/ui/src/features/events/schedule-time-state.test.ts` (new)
+- `packages/ui/src/features/events/schedule-time-state.ts` (new)
+- `_bmad-output/implementation-artifacts/11-25-show-the-event-detail-page-body-description-highlight-list-dummy-date-sentence-and-stage-labels.md`
 
 ### Change Log
+
+- 2026-12-17 (dev step, `bmad-dev-story`): Story 11.25 built (the page body, PB1 to PB10): one-column frame, title block, highlight callout, labelled follow button, About, Information and files, Schedule and stages (time badge, stored stage, dummy-date sentence), Sources with the poster and the Instagram embed behind an expand (embed queries enabled only after it), related skin, skeleton, loading fallback and peek card in step, EN and ID keys, tests (unit, component, axe, keyboard, screen reader, contrast pairs), Playwright cases written (not run here), `frontend-ui.md`. No `.graphql`, API or migration. Status `review`.
 
 - 2026-12-17 (create step, `bmad-create-story`): code references re-read against the branch after Story 12.5's L8 (`EventDetailView.tsx` 1183 to 1055 lines, kebab gone from the view, `EventPageHeader` has the `actions` slot; every `file:line` anchor, the H1 and H2 rows of the prototype table and the size note updated); status `ready-for-dev`; no AC changed.
 - 2026-12-17: Story 11.25 file created (status `backlog`) from the owner-approved package (gate approved as written, 2026-12-17). Tier Full; slice C6a step 2, one batch and one pull request with Story 12.5.

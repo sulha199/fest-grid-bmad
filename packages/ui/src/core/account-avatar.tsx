@@ -9,7 +9,7 @@ export interface AccountAvatarProps {
   profileImageUrl?: string | null;
   displayName?: string | null;
   username?: string | null;
-  size?: 'xs' | 'sm' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   platform?: string | null;
 }
 
@@ -53,6 +53,8 @@ export function AccountAvatar({
       ? 'w-16 h-16 sm:w-20 sm:h-20'
       : size === 'xs'
       ? 'w-5 h-5'
+      : size === 'md'
+      ? 'w-11 h-11'
       : 'w-10 h-10';
 
   const commonClasses = `${sizeClasses} rounded-full shrink-0 border border-slate-200 dark:border-slate-800 overflow-hidden`;
@@ -66,7 +68,7 @@ export function AccountAvatar({
         data-testid="avatar-fallback-container"
       >
         {platform ? (
-          <div className="w-full h-full flex items-center justify-center" data-testid="avatar-fallback-platform-icon">
+          <div className="w-full h-full flex items-center justify-center" aria-hidden="true" data-testid="avatar-fallback-platform-icon">
             <PlatformIcon platform={platform} className="w-full h-full text-pink-600 dark:text-pink-400" />
           </div>
         ) : (

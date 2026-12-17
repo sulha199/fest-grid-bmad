@@ -101,6 +101,28 @@ export interface EventDetailViewLabels {
   relatedEventsSeeAllLabel?: (count: number) => string;
   /** `aria-label` for the Related Events section's wrapper region. */
   relatedEventsSectionAriaLabel?: string;
+
+  // Story 11.25 (PB1 to PB9): the page body. Every key is optional with an English default so a caller that predates the story still renders.
+  highlightsHeading?: string;
+  aboutHeading?: string;
+  informationHeading?: string;
+  scheduleHeading?: string;
+  sourcesHeading?: string;
+  /** "{count, plural, one {# post} other {# posts}}", resolved by the caller. */
+  sourcesCountLabel?: (count: number) => string;
+  viewPosterButton?: string;
+  hidePosterButton?: string;
+  /** The visible text of the follow button when not subscribed (PB4). */
+  followShortLabel?: string;
+  /** The visible text of the follow button when subscribed (PB4). */
+  followingShortLabel?: string;
+  scheduleStatusNow?: string;
+  scheduleStatusUpcoming?: string;
+  scheduleStatusEnded?: string;
+  /** Stage labels by the stored `stage`; `other` has none. */
+  stageLabels?: Partial<Record<'event' | 'registration' | 'submission' | 'announcement' | 'preparation', string>>;
+  /** The full dummy-date sentence of a schedule whose `displayIsDummy` is true, by stage ("Registration until 6 November 2026"). */
+  dummyDateSentence?: (stage: string, date: string) => string | null;
 }
 
 /**
@@ -315,7 +337,14 @@ export interface EventDetailViewProps {
   endedNoticeClassName?: string;
   /** Static content under the `<h1>` (the favorite and share row of an ended event). */
   underTitle?: ReactNode;
-  /** Stack the poster above the details (the page route, when the side card takes the right column). Default: the 3/5 + 2/5 grid. */
-  stackMediaAboveDetails?: boolean;
+  /**
+   * Story 11.25 (PB8): called once when the visitor first expands the primary source row, so the caller can start the Instagram embed
+   * queries. Nothing about the embed is fetched or rendered before that (AD-16 Rule 7).
+   */
+  onExpandPrimarySource?: () => void;
+  /** Story 11.25 (PB7): the clock for the schedule badges; a fixed value in tests. Default: the time of the first render. */
+  now?: Date;
+  /** Story 11.25 (PB7): the viewer zone for a schedule without its own RESOLVED zone. */
+  viewerTimezone?: string;
   onResolveScheduleTimezone?: (scheduleId: string, timezone: string) => void;
 }

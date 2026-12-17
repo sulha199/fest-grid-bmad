@@ -129,6 +129,33 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
           await audit(page, `detail page ${label} ${vpName} ${theme}`);
         });
       }
+
+      // Story 11.25 (PB10): the page body with the primary source row OPEN (the poster or the Instagram embed shown), for the live, upcoming and
+      // ended fixtures. The button must exist: a missing row FAILS the run, it never skips.
+      for (const [label, slug] of [['live', 'ongoing-culture-fest-2026-2027-fixed'], ['upcoming', 'upcoming-family-workshop-2027-fixed'], ['ended', 'past-jazz-night-2025-fixed']] as const) {
+        test(`event detail body (full page, ${label} event, Sources row open)`, async ({ page }) => {
+          await useTheme(page, theme);
+          await page.goto(`/en/events/${slug}`);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await page.getByRole('button', { name: 'View poster' }).click();
+          await expect(page.getByRole('button', { name: 'Hide poster' })).toHaveAttribute('aria-expanded', 'true');
+          await audit(page, `detail page body ${label} sources open ${vpName} ${theme}`);
+        });
+      }
+
+      test('event detail body (modal, Sources row open)', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto('/en');
+        const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
+        await expect(card).toBeVisible({ timeout: 15000 });
+        await expect(async () => {
+          if (!(await page.getByRole('dialog').isVisible())) await card.click();
+          await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
+        }).toPass({ timeout: 40000 });
+        await page.getByRole('dialog').getByRole('button', { name: 'View poster' }).click();
+        await expect(page.getByRole('dialog').getByRole('button', { name: 'Hide poster' })).toBeVisible();
+        await audit(page, `detail modal body sources open ${vpName} ${theme}`);
+      });
     });
   }
 }

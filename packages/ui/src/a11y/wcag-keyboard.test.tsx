@@ -379,6 +379,61 @@ describe('keyboard: event detail', () => {
     expect(followed).toEqual(['/go/el_a', '/go/el_b']);
   });
 
+  it('page body (Story 11.25): Enter and Space on the follow button and on the poster button; focus stays on the poster button', async () => {
+    const user = userEvent.setup();
+    const onSubscribe = vi.fn();
+    const props = {
+      ...detailProps,
+      onAddToCalendar: undefined,
+      accountId: '123', accountUsername: 'festorganizer', accountPlatform: 'instagram', accountName: 'FestOrganizer',
+      onSubscribeToAccount: onSubscribe,
+      originalPostUrl: 'https://instagram.com/p/123',
+      imageUrl: 'https://example.com/image.jpg', imageAlt: 'Poster',
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    const follow = screen.getByRole('button', { name: 'Follow' });
+    follow.focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onSubscribe).toHaveBeenCalledTimes(2);
+    const poster = screen.getByRole('button', { name: 'View poster' });
+    poster.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('img', { name: 'Poster' })).toBeInTheDocument();
+    const hide = screen.getByRole('button', { name: 'Hide poster' });
+    expect(hide).toHaveFocus();
+    expect(hide).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard(' ');
+    expect(screen.queryByRole('img', { name: 'Poster' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View poster' })).toHaveFocus();
+  });
+
+  it('page body: Tab visits the follow button, then the source link and the poster button, and no control sits outside the reading order', async () => {
+    const user = userEvent.setup();
+    const props = {
+      ...detailProps,
+      onAddToCalendar: undefined,
+      accountId: '123', accountUsername: 'festorganizer', accountPlatform: 'instagram',
+      onSubscribeToAccount: vi.fn(),
+      originalPostUrl: 'https://instagram.com/p/123',
+      imageUrl: 'https://example.com/image.jpg',
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    const seen: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      await user.tab();
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) break;
+      seen.push(el.getAttribute('data-testid') === 'subscribe-toggle' ? 'follow' : (el.textContent ?? '').trim());
+    }
+    const followAt = seen.indexOf('follow');
+    const linkAt = seen.findIndex((t) => t.includes('View original post'));
+    const posterAt = seen.findIndex((t) => t.includes('View poster'));
+    expect(followAt).toBeGreaterThanOrEqual(0);
+    expect(linkAt).toBeGreaterThan(followAt);
+    expect(posterAt).toBeGreaterThan(linkAt);
+  });
+
   it('an online-only location is not a tab stop', async () => {
     const user = userEvent.setup();
     const props = { ...detailProps, location: 'Online', schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z' }] } as unknown as DetailProps;

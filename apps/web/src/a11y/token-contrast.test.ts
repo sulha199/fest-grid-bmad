@@ -49,6 +49,12 @@ const PAIRS: Pair[] = [
   // they are not held to 3:1. Text-entry controls use `border-field-border`.
   { fg: 'field-border', bg: 'background', min: UI, what: 'text-entry control border' },
   { fg: 'field-border', bg: 'card', min: UI, what: 'text-entry control border on a card or dialog' },
+  // Story 11.25 (page body): the highlight callout (title and list), the About card, the Information tiles, the source rows, the chips,
+  // the schedule badges (Upcoming, Ended) and the ended notice.
+  { fg: 'foreground', bg: 'muted', min: TEXT, what: 'highlight callout title, Upcoming badge and ended notice text on a muted surface (Story 11.25)' },
+  { fg: 'foreground', bg: 'card', min: TEXT, what: 'tag and place chips, Information tiles, source row names, labelled follow button (Story 11.25)' },
+  { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'About text, schedule details and source dates on a card (Story 11.25)' },
+  { fg: 'primary', bg: 'card', min: TEXT, what: 'source-post links as text on a card (Story 11.25)' },
   { fg: 'destructive', bg: 'card', min: TEXT, what: 'destructive text on a card or menu (light only: the dark theme uses text-red-400)', only: 'light' },
 ];
 

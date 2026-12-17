@@ -24,10 +24,9 @@ export function EventDetailLoading({ claimBottomBar = false }: { claimBottomBar?
       <EventPageHeader backLabel={t("backToList") || "Back to Events"} onBack={() => router.push("/")} tracked={false} />
       {/* Same two columns as the loaded page at lg (the 352 px side card column), so the swap does not jump. */}
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_352px] lg:gap-8 lg:items-start">
-        {/* The same card as the loaded page (border, radius, margin), so the swap does not change what surrounds the header row. */}
-        <div className="bg-background border border-gray-100 dark:border-gray-800 rounded-xl my-6 shadow-sm min-w-0">
-          {/* Stacked like the loaded page route (the media above the details, next to the side card). */}
-          <EventDetailSkeleton label={t("loadingText")} stacked />
+        {/* The same frame as the loaded page (Story 11.25, PB1: no page card; one column, the same vertical margin). */}
+        <div className="my-6 min-w-0">
+          <EventDetailSkeleton label={t("loadingText")} />
         </div>
         {/* Only a visual placeholder for the column: the page skeleton above already announces the loading state once. */}
         <div className="my-6 lg:self-stretch" aria-hidden="true">

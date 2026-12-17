@@ -94,6 +94,53 @@ test.describe('signed out', () => {
   describeRoutes('signed out', ['/en', '/en/login', EVENT_ROUTE, '/en/events/past-jazz-night-2025-fixed', '/en/events/upcoming-family-workshop-2027-fixed', '/en/test-swipe', ...(process.env.E2E_FAKE_AUTH === '1' ? ['/en/test-bottom-bar'] : [])]);
 });
 
+// Story 11.25 (PB1 to PB8): the page body is one column. The poster row is closed on load; the "View poster" panel is opened here so the
+// widest block (the embed or the image) is measured at every width too. Never passes by skipping: the button must exist on the fixtures.
+test.describe('event page body (Story 11.25)', () => {
+  for (const route of [EVENT_ROUTE, '/en/events/upcoming-family-workshop-2027-fixed', '/en/events/past-jazz-night-2025-fixed']) {
+    test(`${route}: no overflow at 320 to 1440 px with the Sources row closed and open, and the last block is reachable`, async ({ page }) => {
+      const pageErrors = trackPageErrors(page);
+      await gotoRoute(page, route);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await settleLayout(page);
+      expect(await overflowAtEveryWidth(page, `${route} (closed)`), 'overflowing widths, closed').toEqual([]);
+      const opener = page.getByRole('button', { name: 'View poster' });
+      await expect(opener, 'the primary source row must offer the poster').toBeVisible();
+      await opener.click();
+      await expect(page.getByRole('button', { name: 'Hide poster' })).toHaveAttribute('aria-expanded', 'true');
+      await settleLayout(page);
+      expect(await overflowAtEveryWidth(page, `${route} (open)`), 'overflowing widths, open').toEqual([]);
+      await expectHealthyPage(page, pageErrors);
+      // The last row of the body ends above the bottom bar (below lg) or the page end.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await settleLayout(page);
+      const reachable = await page.evaluate(() => {
+        const last = document.querySelector('main article')?.lastElementChild as HTMLElement | null;
+        if (!last) return null;
+        const slot = document.querySelector('[data-bottom-bar-slot]') as HTMLElement | null;
+        const limit = slot && slot.getBoundingClientRect().height > 0 ? slot.getBoundingClientRect().top : window.innerHeight;
+        return limit - last.getBoundingClientRect().bottom;
+      });
+      expect(reachable, 'the article must have a last block').not.toBeNull();
+      expect(reachable as number).toBeGreaterThanOrEqual(-1);
+    });
+  }
+
+  test('the event modal (opened from a card) has no overflow at 320 to 1440 px with the Sources row open', async ({ page }) => {
+    await gotoRoute(page, '/en');
+    const card = page.locator('article').first();
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await card.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { level: 1 })).toBeVisible();
+    await dialog.getByRole('button', { name: 'View poster' }).click();
+    const failures = await overflowAtEveryWidth(page, 'event modal with the poster open');
+    expect(failures, 'overflowing widths').toEqual([]);
+    const inner = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(inner, 'the dialog content must not be wider than its box').toBeLessThanOrEqual(0);
+  });
+});
+
 // Story 12.5 (AC 10): the action bar never covers content. Scrolled to the end, the last element of the page must end above the slot (below
 // lg the bar is in the slot, in flow after <main>), and the slot must hold the bar (not the tab bar) while the event is not ended.
 test.describe('event action bar clearance', () => {

@@ -40,3 +40,8 @@ export * from './EventActionPanel';
 export * from './EventActionPanel.types';
 export * from './EventActionsMenu';
 export * from './event-action-time-state';
+export * from './EventTitleBlock';
+export * from './EventHighlightCallout';
+export * from './EventScheduleTimeline';
+export * from './EventSourcePosts';
+export * from './schedule-time-state';

@@ -241,6 +241,52 @@ describe('WCAG automated ratchet', () => {
       expect(container.querySelectorAll('a[href^="/go/"]')).toHaveLength(3);
       await expectNoViolations(container);
     });
+    it('page body (Story 11.25): highlight, labelled follow button, About, Information tiles, schedule badges and dummy sentence, Sources collapsed and expanded', async () => {
+      const props = {
+        ...detailFull,
+        highlight: 'Free entry',
+        highlightItems: ['Live band', 'Food stalls'],
+        contactInfo: '+62 000 0000',
+        links: [{ id: 'el_a', label: 'Tickets', host: 'tickets.example.test' }],
+        hashtags: ['contoh'],
+        publishedAt: '2026-08-01T10:00:00Z',
+        now: new Date('2026-08-10T11:00:00Z'),
+        viewerTimezone: 'UTC',
+        schedules: [
+          { id: 'r', title: 'Sign-up', eventStartDate: '2026-08-01', eventEndDate: '2026-08-05', stage: 'registration', displayIsDummy: true, displayStartDate: '2026-08-01', displayEndDate: '2026-08-05' },
+          { id: 'e', title: 'The show', eventStartDate: '2026-08-10', eventEndDate: '2026-08-12', stage: 'event', isAddedToCalendar: true },
+          { id: 'f', title: 'Finale', eventStartDate: '2026-09-10', stage: 'event' },
+        ],
+        onAddToCalendar: vi.fn(),
+        labels: {
+          ...detailLabels,
+          stageLabels: { registration: 'Registration', event: 'Main event' },
+          dummyDateSentence: (_stage: string, date: string) => `Registration until ${date}`,
+        },
+        sourcePosts: [
+          { postId: 'p1', isPrimary: true, originalPostUrl: 'https://instagram.com/p/123', postedAt: '2026-08-01T10:00:00Z', account: { accountId: '123', username: 'festorganizer', displayName: 'FestOrganizer', platform: 'instagram' }, coauthors: [] },
+          { postId: 'p2', isPrimary: false, originalPostUrl: 'https://instagram.com/p/456', account: { accountId: '9', username: 'lain' }, coauthors: [] },
+        ],
+      };
+      const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+      expect(screen.getByRole('region', { name: 'Highlights' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Follow' })).toHaveAttribute('aria-pressed', 'false');
+      expect(container).toHaveTextContent('Registration until August 5, 2026');
+      await expectNoViolations(container);
+      fireEvent.click(screen.getByRole('button', { name: 'View poster' }));
+      expect(screen.getByRole('button', { name: 'Hide poster' })).toHaveAttribute('aria-expanded', 'true');
+      await expectNoViolations(container);
+    });
+    it('page body: subscribed state (Following) and an event with no optional block have no violations', async () => {
+      for (const props of [
+        { ...detailFull, isSubscribedToAccount: true, onUnsubscribeFromAccount: vi.fn() },
+        { eventName: 'Test Event', location: '', schedules: [], labels: detailLabels },
+      ]) {
+        const { container, unmount } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+        await expectNoViolations(container);
+        unmount();
+      }
+    });
     it('online-only schedule location is plain text with no nested interactive control', async () => {
       const props = { ...detailFull, schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', location: 'Zoom Meeting' }] };
       const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);

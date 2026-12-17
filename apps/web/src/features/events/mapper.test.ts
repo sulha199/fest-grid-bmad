@@ -605,6 +605,12 @@ describe('EventDetailViewLabels locale parity ratchet', () => {
     'videoUnavailableLabel',
     // Has no production wiring in `mapper.ts`'s `useEventDetailViewLabels()` at all.
     'scheduleCheckboxLabel',
+    // Story 11.25: resolver and map labels, wired in the mapper from differently named keys (`sourcesCount`, `stageMainEvent` ...
+    // `stagePreparation`, `dummyDateRegistration` ... `dummyDatePreparation`); the "mapper wires the Story 11.25 keys" test below
+    // proves each of those keys exists in both locale files.
+    'sourcesCountLabel',
+    'stageLabels',
+    'dummyDateSentence',
   ] as const;
 
   /**
@@ -689,6 +695,33 @@ describe('EventDetailViewLabels locale parity ratchet', () => {
     expect(findMissingKeys(panelKeys, idLocale.EventDetailsPage)).toEqual([]);
     const mapperSource = readFileSync(join(__dirname, 'mapper.ts'), 'utf-8');
     for (const key of panelKeys) expect(mapperSource).toContain(`${key}: t('${key}')`);
+  });
+
+  // Story 11.25: the page-body keys that the label interface reaches through a resolver or a map.
+  it('mapper wires the Story 11.25 keys: each exists in en and id, and is read by useEventDetailViewLabels', () => {
+    const keys = [
+      'sourcesCount',
+      'stageMainEvent',
+      'stageRegistration',
+      'stageSubmission',
+      'stageAnnouncement',
+      'stagePreparation',
+      'dummyDateRegistration',
+      'dummyDateSubmission',
+      'dummyDateAnnouncement',
+      'dummyDatePreparation',
+    ];
+    const mapperSource = readFileSync(join(__dirname, 'mapper.ts'), 'utf-8');
+    for (const key of keys) {
+      expect(enLocale.EventDetailsPage, `en.json ${key}`).toHaveProperty(key);
+      expect(idLocale.EventDetailsPage, `id.json ${key}`).toHaveProperty(key);
+      expect(mapperSource).toContain(`t('${key}'`);
+    }
+    // The dummy-date sentences carry the date placeholder in both languages.
+    for (const key of keys.filter((k) => k.startsWith('dummyDate'))) {
+      expect(enLocale.EventDetailsPage[key]).toContain('{date}');
+      expect(idLocale.EventDetailsPage[key]).toContain('{date}');
+    }
   });
 
   it('the old changing-name favorite keys are gone from the event detail namespace', () => {

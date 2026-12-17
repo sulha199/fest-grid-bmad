@@ -192,6 +192,12 @@ let currentMockEmbedBySlugResult: { status: string; html: string | null; durable
 let currentMockEmbedForEventResult: { status: string; html: string | null; durableImageUrl: string | null } | null = null
 let currentMockEmbedForEventDelayMs = 0
 const mockGetInstagramEmbedForEventHandler = vi.fn()
+const mockGetInstagramEmbedBySlugHandler = vi.fn()
+
+// Story 11.25 (PB8): the poster and the Instagram embed live in the primary source row and nothing is fetched before the visitor opens it.
+const expandPoster = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.viewPosterButton" }))
+}
 
 const api = graphql.link("*/api/graphql")
 
@@ -204,6 +210,7 @@ const handlers = [
     })
   }),
   api.query("getInstagramEmbedBySlug", () => {
+    mockGetInstagramEmbedBySlugHandler()
     return HttpResponse.json({
       data: { instagramEmbedBySlug: { ...currentMockEmbedBySlugResult } },
     })
@@ -411,6 +418,7 @@ describe("EventDetailWrapper", () => {
     currentMockEmbedForEventResult = null
     currentMockEmbedForEventDelayMs = 0
     mockGetInstagramEmbedForEventHandler.mockClear()
+    mockGetInstagramEmbedBySlugHandler.mockClear()
     currentMockRelatedEventGroups = []
     currentMockRelatedEventIdsDelayMs = 0
     mockGetRelatedEventIdsHandler.mockClear()
@@ -566,6 +574,8 @@ describe("EventDetailWrapper", () => {
   })
 
   it("renders the InstagramEmbed path when the slug-based query resolves AVAILABLE (Story 3.7i)", async () => {
+    // The poster row needs a source link (Story 11.25).
+    currentMockEvent = { ...currentMockEvent, originalPostUrl: "https://instagram.com/p/abc123" }
     currentMockEmbedBySlugResult = {
       status: "AVAILABLE",
       html: "<blockquote class='instagram-media'>post</blockquote>",
@@ -575,11 +585,33 @@ describe("EventDetailWrapper", () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
-    expect(screen.getByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).toBeInTheDocument()
+    await expandPoster()
+    expect(await screen.findByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).toBeInTheDocument()
 
     // AC3 -- proves the legacy-fallback hook stays disabled on the happy path, mirroring
     // Story 3.7h's own "AVAILABLE never joins" proof one layer up the stack.
     expect(mockGetInstagramEmbedForEventHandler).not.toHaveBeenCalled()
+  })
+
+  it("sends no embed request and renders no embed markup until the visitor opens the primary source row (Story 11.25 PB8, AD-16 Rule 7)", async () => {
+    // The poster row needs a source link (Story 11.25).
+    currentMockEvent = { ...currentMockEvent, originalPostUrl: "https://instagram.com/p/abc123" }
+    currentMockEmbedBySlugResult = { status: "AVAILABLE", html: "<blockquote class='instagram-media'>post</blockquote>", durableImageUrl: null }
+
+    renderComponent()
+
+    // The whole page renders without the embed.
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    const opener = await screen.findByRole("button", { name: "EventDetailsPage.viewPosterButton" })
+    expect(opener).toHaveAttribute("aria-expanded", "false")
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(mockGetInstagramEmbedBySlugHandler).not.toHaveBeenCalled()
+    expect(mockGetInstagramEmbedForEventHandler).not.toHaveBeenCalled()
+    expect(screen.queryByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).not.toBeInTheDocument()
+
+    fireEvent.click(opener)
+    await waitFor(() => expect(mockGetInstagramEmbedBySlugHandler).toHaveBeenCalledTimes(1))
+    expect(await screen.findByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).toBeInTheDocument()
   })
 
   it("renders InstagramEmbed's own unavailable state (not the plain EventImage) when the slug-based query resolves UNAVAILABLE with no fallback (Story 3.7i)", async () => {
@@ -596,7 +628,8 @@ describe("EventDetailWrapper", () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
-    const region = screen.getByRole("region", { name: "EventDetailsPage.embedRegionLabel" })
+    await expandPoster()
+    const region = await screen.findByRole("region", { name: "EventDetailsPage.embedRegionLabel" })
     expect(region).toBeInTheDocument()
     expect(within(region).getByText("EventDetailsPage.contentNoLongerAvailableLabel")).toBeInTheDocument()
   })
@@ -614,11 +647,14 @@ describe("EventDetailWrapper", () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    await expandPoster()
     expect(screen.queryByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).not.toBeInTheDocument()
-    expect(screen.getByRole("img", { name: "Test Event" })).toHaveAttribute("src", "https://example.com/evt.jpg")
+    expect(await screen.findByRole("img", { name: "Test Event" })).toHaveAttribute("src", "https://example.com/evt.jpg")
   })
 
   it("falls back to the legacy per-event embed query when the slug-based query resolves NOT_RESOLVABLE_FROM_SLUG, without gating primary content on it (Story 3.7i AC1/AC3)", async () => {
+    // The poster row needs a source link (Story 11.25).
+    currentMockEvent = { ...currentMockEvent, originalPostUrl: "https://instagram.com/p/abc123" }
     currentMockEmbedBySlugResult = { status: "NOT_RESOLVABLE_FROM_SLUG", html: null, durableImageUrl: null }
     currentMockEmbedForEventResult = { status: "AVAILABLE", html: "<blockquote>fallback embed</blockquote>", durableImageUrl: null }
     currentMockEmbedForEventDelayMs = 50
@@ -628,6 +664,7 @@ describe("EventDetailWrapper", () => {
     // Primary content (the event heading) renders before the delayed fallback response
     // resolves -- proves AC1: primary content never gates on the fallback round trip.
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    await expandPoster()
     expect(screen.queryByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).not.toBeInTheDocument()
 
     // The embed region eventually appears once the delayed fallback resolves -- proves AC3.
@@ -1248,10 +1285,9 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Second Event" })).toBeInTheDocument()
 
-    // Two decorative peek images (evt_1 has none, evt_3 does) plus none for evt_1 itself.
-    const peekImages = await screen.findAllByRole("img", { hidden: true })
-    const peekSrcs = peekImages.map((img) => (img as HTMLImageElement).src)
-    expect(peekSrcs).toContain("https://example.com/evt3.jpg")
+    // Story 11.25: the page has no poster above the title, so the peek cards are skeletons only (no image) on both sides.
+    expect(document.querySelectorAll('[aria-hidden="true"].animate-pulse')).toHaveLength(2)
+    expect(document.querySelector('img[src="https://example.com/evt3.jpg"]')).toBeNull()
 
     // Only real content ("Second Event") is a heading — peek cards carry no real text.
     expect(screen.queryByText("Test Event")).not.toBeInTheDocument()
@@ -1394,6 +1430,7 @@ describe("EventDetailWrapper", () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    await expandPoster()
 
     const videoEl = screen.getByTestId("event-video") as HTMLVideoElement
     expect(videoEl).toBeInTheDocument()
@@ -1406,7 +1443,9 @@ describe("EventDetailWrapper", () => {
 
     renderComponent()
 
-    // Wait for the event to load and find the image
+    // Wait for the event to load, open the poster row and find the image
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    await expandPoster()
     const img = await screen.findByRole("img", { name: "Test Event" })
     expect(img).toBeInTheDocument()
     expect(img).toHaveAttribute("src", "https://example.com/original.jpg")

@@ -14,10 +14,10 @@ import { EventDetailLoading } from "./EventDetailLoading"
 describe("EventDetailLoading", () => {
   afterEach(cleanup)
 
-  it("without claimBottomBar it renders no Back control and keeps the two-column skeleton (the modal)", () => {
+  it("without claimBottomBar it renders no Back control and the same one-column skeleton (the modal)", () => {
     render(<EventDetailLoading />)
     expect(screen.queryByRole("button")).toBeNull()
-    expect(screen.getByLabelText("EventDetailsPage.loadingText").firstElementChild!.className).toContain("lg:grid-cols-5")
+    expect(screen.getByLabelText("EventDetailsPage.loadingText").innerHTML).not.toContain("lg:grid-cols-5")
   })
 
   it("renders the event-detail skeleton with the localized loading label, not the RouteLoader logo", () => {
@@ -73,12 +73,14 @@ describe("EventDetailLoading", () => {
       render(shell(<EventDetailLoading claimBottomBar />))
       const row = screen.getByTestId("event-page-header-loading")
       const skeleton = screen.getByLabelText("EventDetailsPage.loadingText")
-      const card = skeleton.closest("[class*='rounded-xl']") as HTMLElement
+      // Story 11.25 (PB1): no bordered page card any more; the skeleton's frame is a plain margin box in the grid.
+      const card = skeleton.parentElement as HTMLElement
       const grid = card.parentElement as HTMLElement
       expect(grid.className).toContain("lg:grid-cols-")
       expect(card).not.toContainElement(row)
       expect(grid).not.toContainElement(row)
-      expect(row.closest("[class*='rounded-xl']")).toBeNull()
+      expect(card.className).not.toContain("rounded-xl")
+      expect(card.className).not.toContain("border")
       // Same parent as the grid, and before it in document order: the sticky row spans the page column above the card.
       expect(row.parentElement).toBe(grid.parentElement)
       expect(row.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -96,11 +98,11 @@ describe("EventDetailLoading", () => {
       expect(screen.queryByRole("button")).toBeNull()
     })
 
-    it("uses the stacked page skeleton at lg (one column), as the loaded page route does", () => {
+    it("uses the one-column page skeleton at lg, as the loaded page route does", () => {
       render(shell(<EventDetailLoading claimBottomBar />))
-      const grid = screen.getByLabelText("EventDetailsPage.loadingText").firstElementChild as HTMLElement
-      expect(grid.className).toContain("grid-cols-1")
-      expect(grid.className).not.toContain("lg:grid-cols-5")
+      const skeleton = screen.getByLabelText("EventDetailsPage.loadingText")
+      expect(skeleton.className).toContain("flex-col")
+      expect(skeleton.innerHTML).not.toContain("lg:grid-cols-5")
     })
 
     it("does not claim by default (the modal's fallbacks), so the tab bar stays", () => {

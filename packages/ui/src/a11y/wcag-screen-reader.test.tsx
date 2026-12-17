@@ -201,6 +201,51 @@ describe('screen reader: event detail', () => {
     expect(log.join(' | ')).not.toMatch(/https?:/);
   });
 
+  it('page body (Story 11.25): the sections are spoken in order as named headings, the highlight as a region, Follow with its pressed state, each name once', async () => {
+    const props = {
+      ...detailProps,
+      onAddToCalendar: undefined,
+      highlight: 'Free entry',
+      highlightItems: ['Live band'],
+      accountId: '123', accountUsername: 'festorganizer', accountPlatform: 'instagram', accountName: 'FestOrganizer',
+      onSubscribeToAccount: vi.fn(),
+      contactInfo: '+62 000 0000',
+      links: [{ id: 'el_a', label: 'Tickets', host: 'tickets.example.test' }],
+      originalPostUrl: 'https://instagram.com/p/123',
+      imageUrl: 'https://example.com/image.jpg',
+      now: new Date('2026-08-01T00:00:00Z'),
+      viewerTimezone: 'UTC',
+    } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 400);
+    const at = (needle: string) => log.findIndex((p) => p.includes(needle));
+    const order = ['heading, Test Event, level 1', 'region, Highlights', 'button, Follow', 'heading, About this event', 'heading, Information and files', 'heading, Schedule and stages', 'heading, Sources'];
+    for (const needle of order) expect(at(needle), needle).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < order.length; i++) expect(at(order[i]), order[i]).toBeGreaterThan(at(order[i - 1]));
+    expect(log.some((p) => p.startsWith('button, Follow') && p.includes('not pressed'))).toBe(true);
+    expect(log.some((p) => p.startsWith('button, View poster') && p.includes('not expanded'))).toBe(true);
+    expect(log.some((p) => p.includes('Follow Follow'))).toBe(false);
+    expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
+  });
+
+  it('page body: a following account is spoken as a pressed Following button; the schedule badge and stage are spoken as text', async () => {
+    const props = {
+      ...detailProps,
+      onAddToCalendar: undefined,
+      accountId: '123', accountUsername: 'festorganizer', accountPlatform: 'instagram',
+      isSubscribedToAccount: true, onUnsubscribeFromAccount: vi.fn(),
+      schedules: [{ id: 's1', title: 'Sign-up', eventStartDate: '2026-08-01', eventEndDate: '2026-08-05', stage: 'registration' }, { id: 's2', title: 'Show', eventStartDate: '2026-09-01', stage: 'event' }],
+      now: new Date('2026-08-10T00:00:00Z'),
+      viewerTimezone: 'UTC',
+      labels: { ...detailLabels, stageLabels: { registration: 'Registration', event: 'Main event' }, scheduleStatusEnded: 'Ended', scheduleStatusUpcoming: 'Upcoming' },
+    } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 400);
+    expect(log.some((p) => p.startsWith('button, Following') && p.includes('pressed') && !p.includes('not pressed'))).toBe(true);
+    const text = log.join(' | ');
+    for (const word of ['Ended', 'Registration', 'Upcoming', 'Main event']) expect(text).toContain(word);
+  });
+
   it('an online-only location is spoken as "Location: Online" and not as a link', async () => {
     const props = { ...detailProps, schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', location: 'Online' }] } as unknown as DetailProps;
     const { container } = render(<EventDetailView {...props} />);
