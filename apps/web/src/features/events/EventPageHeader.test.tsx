@@ -1,9 +1,13 @@
 import fs from "node:fs"
 import path from "node:path"
 import React from "react"
-import { describe, it, expect } from "vitest"
-import { cleanup, render, screen } from "@testing-library/react"
+import { describe, it, expect, vi } from "vitest"
+import { cleanup, render, screen, within } from "@testing-library/react"
+import { EventDetailLoading } from "./EventDetailLoading"
 import { EventPageHeader, PAGE_HEADER_HEIGHT_CLASS, PAGE_HEADER_SCROLL_PADDING, PAGE_ROUND_BUTTON_CLASS } from "./EventPageHeader"
+
+vi.mock("next-intl", () => ({ useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}` }))
+vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 // A Tailwind class cannot be derived from a constant, so the three hand-kept values are pinned here: the row's `h-14`, the
 // scroll padding that keeps a focused control out from under it, and the side card's sticky offset below it (row + 1.5 rem gap).
@@ -79,7 +83,9 @@ describe("EventPageHeader right slot (layout fix L8)", () => {
   })
 
   it("the loading fallback's row has no kebab", () => {
-    const src = fs.readFileSync(path.join(__dirname, "EventDetailLoading.tsx"), "utf8")
-    expect(src).not.toContain("actions=")
+    render(<EventDetailLoading claimBottomBar />)
+    const row = screen.getByTestId("event-page-header")
+    expect(within(row).queryByRole("button", { name: /moreActionsButtonLabel/ })).not.toBeInTheDocument()
+    expect(row.querySelector(".ml-auto")).toBeNull()
   })
 })

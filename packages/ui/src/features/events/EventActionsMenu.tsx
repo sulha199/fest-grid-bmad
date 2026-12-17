@@ -60,6 +60,7 @@ export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, trigg
           type="button"
           aria-label={triggerLabel}
           aria-haspopup="menu"
+          data-event-actions-menu=""
           aria-expanded={open}
           className={cn('inline-flex items-center justify-center', triggerClassName)}
         >

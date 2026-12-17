@@ -1095,14 +1095,36 @@ describe("EventDetailWrapper", () => {
     expect(kebab.closest("article")).toBeNull()
     expect(screen.queryByRole("button", { name: "EventDetailsPage.backToList" })).not.toBeInTheDocument()
     expect(screen.getAllByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).toHaveLength(1)
+    // The kebab and Close share one look: 40 px round, a 44 px hit area and the focus ring.
+    for (const b of [kebab, close]) for (const c of ["h-10", "w-10", "rounded-full", "before:-inset-0.5", "focus-visible:ring-2"]) expect(b.className).toContain(c)
+    expect(kebab.parentElement).toHaveClass("shrink-0")
     fireEvent.click(kebab)
     expect(screen.getAllByRole("menuitem")).toHaveLength(2)
   })
 
-  it("there is no kebab while the event loads or when it failed to load", async () => {
+  it("there is no kebab while the event loads", async () => {
+    // The event read never answers: the wrapper stays pending.
+    server.use(api.query("getEventBySlug", async () => {
+      await delay("infinite")
+      return HttpResponse.json({ data: {} })
+    }))
     const { unmount } = renderComponent()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(screen.queryByRole("heading", { name: "Test Event" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).not.toBeInTheDocument()
-    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    unmount()
+  })
+
+  it("there is no kebab when the event failed to load", async () => {
+    server.use(api.query("getEventBySlug", () => HttpResponse.json({ errors: [{ message: "Event read failed" }] })))
+    const { unmount } = renderComponent()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    })
+    expect(screen.queryByRole("heading", { name: "Test Event" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).not.toBeInTheDocument()
     unmount()
   })
 

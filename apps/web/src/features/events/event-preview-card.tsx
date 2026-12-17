@@ -25,13 +25,9 @@ export const EventPreviewCard: React.FC<EventPreviewCardProps> = ({ imageUrl, im
 
   return (
     <div aria-hidden="true" className={cn("animate-pulse flex flex-col gap-6", className)}>
-      {/* Reserves a 40 px row above the image, as the populated EventDetailView's header-controls row did when it held the More actions
-          button. Since Story 12.5 layout fix L8 that button is in the page's top header row, so this spacer is no longer a mirror of
-          a control; it was left as it is (no browser here to prove the peek card's size either way) and is worth a second look when
-          the page body is rebuilt (Story 11.25). */}
-      <div className="flex justify-end gap-3 mb-2">
-        <div className="h-10 w-10 rounded-full bg-gray-200 dark:bg-gray-800" />
-      </div>
+      {/* No header-controls spacer: the More actions button that made EventDetailView's first row 40 px high moved to the page's top
+          header row (Story 12.5 layout fix L8), so the populated slide no longer reserves that row; the organizer card that still
+          sits there is not mirrored here (its height is proven in a browser only with the page body of Story 11.25). */}
       {/* Intentionally keeps a fixed aspect-video shape as a reasonable skeleton estimate
           (since the real image's actual aspect ratio isn't known until it loads),
           capped at max-h-[70vh] to match the real component's outer bound. */}

@@ -663,6 +663,43 @@ describe('EventDetailView', () => {
     await waitFor(() => expect(opener).toHaveFocus());
   });
 
+  it('returns focus to the fallback (the header kebab) when the control that opened the dialog is gone on close', async () => {
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      const [openerGone, setOpenerGone] = React.useState(false);
+      const ref = React.useRef<HTMLButtonElement>(null);
+      return (
+        <>
+          <button type="button" data-event-actions-menu="" aria-label="Kebab" />
+          {!openerGone && (
+            <button ref={ref} type="button" onClick={() => setOpen(true)}>
+              Open calendar dialog
+            </button>
+          )}
+          <button type="button" onClick={() => setOpenerGone(true)}>
+            Remove opener
+          </button>
+          <EventDetailView
+            {...fullProps}
+            onAddToCalendar={vi.fn()}
+            addToCalendarDialog={{
+              open,
+              onOpenChange: setOpen,
+              triggerRef: ref,
+              getFallbackFocus: () => document.querySelector<HTMLElement>('[data-event-actions-menu]'),
+            }}
+          />
+        </>
+      );
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open calendar dialog' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove opener' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Kebab' })).toHaveFocus());
+  });
+
   it('opens add to calendar dialog via the overflow menu and handles confirm', async () => {
     const onAddToCalendar = vi.fn();
     const testProps = {

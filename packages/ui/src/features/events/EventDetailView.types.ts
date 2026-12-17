@@ -306,6 +306,8 @@ export interface EventDetailViewProps {
     onOpenChange: (open: boolean) => void;
     /** The control that opened the dialog; focus returns to it. */
     triggerRef?: RefObject<HTMLElement | null>;
+    /** Where focus goes when the opening control is gone on close (the event ended, the panel variant swapped): the header kebab. */
+    getFallbackFocus?: () => HTMLElement | null;
   };
   /** Ended event: the notice above the title block (plain text on `bg-muted`, not a live region). */
   endedNotice?: string | null;

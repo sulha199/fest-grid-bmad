@@ -152,6 +152,25 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   }
 }
 
+// Story 12.5, layout fix L8: the event kebab's menu (a popover in a portal) on the page, opened, at phone and desktop width in both themes.
+// Written in the code review of 2026-12-17; NOT run in a session without a browser (the CI end-to-end job is the proof).
+for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
+  for (const theme of THEMES) {
+    test.describe(`More actions menu, opened (${vpName}, ${theme})`, () => {
+      test.use({ viewport });
+
+      test('has no axe violations with the menu open', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto('/en/events/ongoing-culture-fest-2026-2027-fixed');
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await page.getByRole('button', { name: 'More actions' }).click();
+        await expect(page.getByRole('menu')).toBeVisible();
+        await audit(page, `more actions menu open ${vpName} ${theme}`);
+      });
+    });
+  }
+}
+
 test.describe('popups (desktop, light)', () => {
   test.use({ viewport: VIEWPORTS.desktop });
 

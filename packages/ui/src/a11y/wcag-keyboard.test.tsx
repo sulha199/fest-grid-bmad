@@ -8,6 +8,7 @@
 import React from 'react';
 import { render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import * as RadixDialog from '@radix-ui/react-dialog';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { AppShell } from '../core/app-shell/AppShell';
 import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
@@ -315,6 +316,39 @@ describe('keyboard: event detail', () => {
       await user.tab({ shift: true });
       expect(menu).toContainElement(document.activeElement as HTMLElement);
     }
+  });
+
+  it('More actions menu: picking an item with Enter closes the menu and opens a dialog that takes focus; Escape closes the dialog', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <EventActionsMenu items={[{ label: 'Correct Data', onClick: vi.fn() }, { label: 'Report', onClick: () => setOpen(true) }]} triggerLabel="More actions" />
+          <RadixDialog.Root open={open} onOpenChange={setOpen}>
+            <RadixDialog.Portal>
+              <RadixDialog.Content aria-describedby={undefined}>
+                <RadixDialog.Title>Report this event</RadixDialog.Title>
+                <button type="button">Send</button>
+              </RadixDialog.Content>
+            </RadixDialog.Portal>
+          </RadixDialog.Root>
+        </>
+      );
+    }
+    render(<Harness />);
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('menu');
+    await user.keyboard('{ArrowDown}{Enter}');
+    const dialog = await screen.findByRole('dialog', { name: 'Report this event' });
+    await vi.waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    // Where focus lands after the dialog closes is NOT pinned: a controlled Radix dialog has no Trigger, so it drops focus to the page
+    // body (the case for ReportDialog and CorrectionDialog; deferred, see deferred-work.md, code review of story-12-5 2026-12-17).
   });
 
   it('event links (Story 12.4 part B): Tab reaches each /go/ link in order and Enter follows it', async () => {

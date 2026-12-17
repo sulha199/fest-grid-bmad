@@ -749,6 +749,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           locale={locale}
           formatScheduleDate={formatScheduleDate}
           triggerEl={addToCalendarDialog.triggerRef?.current ?? null}
+          getFallbackFocus={addToCalendarDialog.getFallbackFocus}
         />
       )}
     </article>
@@ -875,6 +876,7 @@ interface AddToCalendarDialogProps {
   locale?: string;
   formatScheduleDate: (schedule: ScheduleDetail) => string;
   triggerEl: HTMLElement | null;
+  getFallbackFocus?: () => HTMLElement | null;
 }
 
 const AddToCalendarDialog: React.FC<AddToCalendarDialogProps> = ({
@@ -885,6 +887,7 @@ const AddToCalendarDialog: React.FC<AddToCalendarDialogProps> = ({
   onConfirm,
   formatScheduleDate,
   triggerEl,
+  getFallbackFocus,
 }) => {
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -958,12 +961,13 @@ const AddToCalendarDialog: React.FC<AddToCalendarDialogProps> = ({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('pointerdown', handleOutsideClick);
-      const target = triggerEl?.isConnected ? triggerEl : null;
+      const fallback = getFallbackFocus?.() ?? null;
+      const target = triggerEl?.isConnected ? triggerEl : fallback?.isConnected ? fallback : null;
       if (target) {
         setTimeout(() => target.focus(), 0);
       }
     };
-  }, [isOpen, onClose, triggerEl, isSubmitting]);
+  }, [isOpen, onClose, triggerEl, getFallbackFocus, isSubmitting]);
 
   if (!isOpen) return null;
 

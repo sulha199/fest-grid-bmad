@@ -76,6 +76,10 @@ const NOW_TICK_MS = 60_000
 // The headers are found in the DOM (by `PAGE_HEADER_SELECTOR`), so the state cannot drift from what is mounted.
 let scrollPaddingBeforeHeaders = ""
 const ASIDE_STICKY_OFFSET_CLASS = "lg:top-20"
+// The modal header's round 40 px buttons (the kebab and Close): the look the modal always had, plus the 44 px hit area and the focus ring of the
+// page header's buttons (AC 17, review of 2026-12-17).
+const MODAL_ROUND_BUTTON_CLASS =
+  "relative h-10 w-10 shrink-0 rounded-full border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-100 hover:text-foreground dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-800 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 const subscribeToNowTick = (onChange: () => void) => {
   const id = setInterval(onChange, NOW_TICK_MS)
   return () => clearInterval(id)
@@ -996,6 +1000,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           open: isCalendarDialogOpen,
           onOpenChange: setIsCalendarDialogOpen,
           triggerRef: calendarTriggerRef,
+          // The opening control can be gone on close (the event ended, the panel variant swapped): focus goes to the header kebab.
+          getFallbackFocus: () => document.querySelector<HTMLElement>("[data-event-actions-menu]"),
         },
         // Ended event (owner, 2026-12-05): the notice above the title and a favorite and share row under it; the page route hides
         // both at lg, where the side card shows the ended state.
@@ -1121,13 +1127,13 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     <EventActionsMenu
       items={kebabItems}
       triggerLabel={t("moreActionsButtonLabel")}
-      triggerClassName="h-10 w-10 rounded-full border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-100 hover:text-foreground dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-800"
+      triggerClassName={MODAL_ROUND_BUTTON_CLASS}
     />
   ) : null
 
   const navigationHeader = isModal ? (
     <div className="flex justify-between items-center mb-6 pb-3 border-b border-gray-100 dark:border-gray-800">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex min-w-0 flex-wrap gap-2">
         {nav.hasListContext && (
           <>
             {previousButton}
@@ -1135,12 +1141,12 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           </>
         )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {modalKebab}
         <button
           type="button"
           onClick={() => router.back()}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-100 hover:text-foreground dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-800"
+          className={cn("inline-flex items-center justify-center", MODAL_ROUND_BUTTON_CLASS)}
           aria-label={t("closeModal")}
         >
           <span className="sr-only">{t("closeModal")}</span>
