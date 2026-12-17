@@ -130,8 +130,12 @@ test.describe('event page body (Story 11.25)', () => {
     await gotoRoute(page, '/en');
     const card = page.locator('article').first();
     await expect(card).toBeVisible({ timeout: 15_000 });
-    await card.click();
     const dialog = page.getByRole('dialog');
+    // The click can land before hydration and open nothing: click again until the dialog is there (the neighbouring card-opening cases do the same).
+    await expect(async () => {
+      if (!(await dialog.isVisible())) await card.click();
+      await expect(dialog).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 40_000 });
     // The dialog opens before its event has loaded (skeleton first); wait 15 s like the card above, not the 5 s default
     // (CI 2026-12-17: first attempt timed out here, the retry passed).
     await expect(dialog.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
@@ -252,8 +256,8 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       await page.goto(LIVE_ROUTE);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      const row = page.getByTestId('event-page-header');
-      // The loading fallback has its own heading and header row (`event-page-header-loading`): wait for the loaded row with the same
+      const row = page.getByRole('main').getByTestId('event-page-header');
+      // The streamed server HTML also holds the hidden loading fallback's header, so the locator is scoped to <main> (the loaded page). The loading fallback has its own heading and header row (`event-page-header-loading`): wait for the loaded row with the same
       // 15 s the neighbouring cases use, not the 5 s default (CI 2026-12-17: first attempt timed out, retry passed).
       await expect(row).toBeVisible({ timeout: 15_000 });
       const rowBox = (await row.boundingBox())!;
@@ -324,7 +328,7 @@ test.describe('event page kebab in the top header row (layout fix L8; written, n
     await page.setViewportSize({ width: 320, height: VIEWPORT_HEIGHT });
     await page.goto(LIVE_ROUTE);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    const row = page.getByTestId('event-page-header');
+    const row = page.getByRole('main').getByTestId('event-page-header');
     // Wait for the loaded row first (the loading fallback has its own `event-page-header-loading` row), 15 s like the neighbouring cases.
     await expect(row).toBeVisible({ timeout: 15_000 });
     const kebab = row.getByRole('button', { name: 'More actions' });
@@ -347,7 +351,7 @@ test.describe('event page kebab in the top header row (layout fix L8; written, n
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(LIVE_ROUTE);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await page.getByTestId('event-page-header').getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('main').getByTestId('event-page-header').getByRole('button', { name: 'More actions' }).click();
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();
     for (const item of await menu.getByRole('menuitem').all()) {
