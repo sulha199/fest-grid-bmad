@@ -109,3 +109,18 @@ describe('live status line colours (Story 12.5, L3)', () => {
     expect(contrastRatio(EMERALD_400, hslTripleToRgb(THEMES.dark.background))).toBeGreaterThanOrEqual(TEXT);
   });
 });
+
+// Story 11.25 (CI fix, 2026-12-17): the running schedule card is `bg-primary/5` over the page `background`. Its detail lines (location
+// link, performers, price) use `text-foreground`; `text-muted-foreground` on this tint failed axe color-contrast in the browser.
+describe('running schedule card tint (Story 11.25)', () => {
+  const blend = (theme: Theme): [number, number, number] => {
+    const fg = hslTripleToRgb(THEMES[theme].primary);
+    const bg = hslTripleToRgb(THEMES[theme].background);
+    return [0, 1, 2].map((i) => Math.round(fg[i] * 0.05 + bg[i] * 0.95)) as [number, number, number];
+  };
+  for (const theme of Object.keys(THEMES) as Theme[]) {
+    it(`${theme} foreground on the primary/5 tint is at least 4.5:1`, () => {
+      expect(contrastRatio(hslTripleToRgb(THEMES[theme].foreground), blend(theme))).toBeGreaterThanOrEqual(TEXT);
+    });
+  }
+});

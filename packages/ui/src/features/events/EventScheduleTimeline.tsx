@@ -210,7 +210,9 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                   </div>
                 )}
 
-                <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+                {/* The running card sits on a primary tint (`bg-primary/5`), where `text-muted-foreground` falls below 4.5:1 (axe color-contrast,
+            CI 2026-12-17): its details use `text-foreground` there; see token-contrast.test.ts. */}
+                <div className={`flex flex-col gap-2 text-sm ${state === 'NOW' ? 'text-foreground' : 'text-muted-foreground'}`}>
                   {!scheduleAsHeader && <p className="font-medium text-foreground">{dateText}</p>}
 
                   {schedule.location ? (

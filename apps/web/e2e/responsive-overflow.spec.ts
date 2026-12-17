@@ -251,7 +251,9 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
       await page.goto(LIVE_ROUTE);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const row = page.getByTestId('event-page-header');
-      await expect(row).toBeVisible();
+      // The loading fallback has its own heading and header row (`event-page-header-loading`): wait for the loaded row with the same
+      // 15 s the neighbouring cases use, not the 5 s default (CI 2026-12-17: first attempt timed out, retry passed).
+      await expect(row).toBeVisible({ timeout: 15_000 });
       const rowBox = (await row.boundingBox())!;
       expect(rowBox.height, 'h-14 row').toBeCloseTo(56, 0);
       const cardBox = (await page.locator('main article').first().boundingBox())!;
@@ -321,6 +323,8 @@ test.describe('event page kebab in the top header row (layout fix L8; written, n
     await page.goto(LIVE_ROUTE);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const row = page.getByTestId('event-page-header');
+    // Wait for the loaded row first (the loading fallback has its own `event-page-header-loading` row), 15 s like the neighbouring cases.
+    await expect(row).toBeVisible({ timeout: 15_000 });
     const kebab = row.getByRole('button', { name: 'More actions' });
     await expect(kebab).toBeVisible();
     const rowBox = (await row.boundingBox())!;
