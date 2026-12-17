@@ -79,3 +79,11 @@ here without asking, and asks about everything else.
 - Decision 1 (never-written fields of the additive race-pack merge): "Add event and time fields". In addition to `activityType`, `coreEventName`, `location` and its keywords (gate item 2), a race-pack link never writes `isFree`, `participationMode` and `registrationAudience` onto the main event, and on a same-date schedule match never writes `eventStartTime`, `eventEndTime`, `eventEndDate`, `ticketPrice`, `title` and `performers`. The other empty fields (`prizes`, `inclusions`, `promos`, `organizerName`, `description`) are still filled. This widens the list the owner approved at gate item 2; the owner chose it here. Tests for each added field.
 - Decision 2 (dedup diagram): "Add the node". `event-dedup-flow.html` gets the race-pack search node in the SVG flow, "Where to look" names `findRacePackMatch` and the new log fields (`racePack`, `racePackLink`, `windowDays`), and the status entry covers the same-date pickup rule and the `preparation` stage rule.
 - The review's six patches are applied in the fix round. Result line of `C4-review-1.md` changed from `decisions-needed` to `patches` by the root, per the owner's answers.
+
+## Closing record 2026-12-17 (root session)
+
+- Story 11.10 finished; PR #347 opened, not merged (the owner merges; merging deploys production). Slice review 1: patches (6 patches, 2 owner decisions answered, 4 findings deferred as FIND-261217-shl); single-story slice, so no second review and the fix round was not re-reviewed.
+- Checks: lint and build passed (pipeline); domain tests passed; backend tests 4 failures, all in `test-baseline.json` (no new failure).
+- Not done by the root: the early `in-progress` status pull request (CLAUDE.md section 6), because the pipeline ran without `--push`. Story 11.10 was set `done` by hand on the owner's instruction of 2026-12-17.
+- Story 11.14 untouched; rows of slices C6a and L6 untouched. Status cell of row C4 updated: 11.10 done, 11.14 waits for the prototype.
+- Usage (`usage-summary.ts`): children 5 sessions, 32.02M tokens, US$10.22; deciders 3 calls, US$0.57; orchestrator about US$10.46 (estimate); all-in about US$21.25; overhead / children by cost 1.08. Lines changed: source 1,203 (code 354, tests 849), docs 646. Lines per US$: children 117.7, all-in 56.6.
