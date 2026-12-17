@@ -1202,3 +1202,21 @@ Not implemented here per this investigation's explicit scope (investigation only
 ## Deferred from: slice review of C4a (Story 11.23) (2026-12-16)
 
 - `applyTierMerge` builds the merged event with `...base` (the first non-vendor member), so facts the post-extraction call set per member (`coreEventName`, `activityType`, `isFree`) come from one variant while `eventName` becomes the umbrella; with the switch on, the highlight core name could name one tier only. Shadow mode hides it (the merged result is not used). Decide which of these the merged event keeps, drops or recomputes before Story 11.24 switches the merge on. (`packages/domain/src/events/tier-merge.ts` `applyTierMerge`)
+
+## Deferred from: code review of 12-1b-backfill-registration-options-for-existing-active-events (2026-12-17)
+
+- source_spec: `_bmad-output/implementation-artifacts/12-1b-backfill-registration-options-for-existing-active-events.md`
+  summary: The dry run prints no "events scanned" count (Dev Notes item 6), so the owner cannot tell scanned events from planned ones. `plan()` has no way to report a count.
+  evidence: Acceptance Auditor. Not an acceptance criterion.
+- source_spec: `_bmad-output/implementation-artifacts/12-1b-backfill-registration-options-for-existing-active-events.md`
+  summary: `jsonbGuard` compares a double-encoded string byte for byte with `JSON.stringify` of the value read, so a `links` text written by anything but the application would never match its own guard and every insert for that event reads as parent-changed.
+  evidence: Edge Case Hunter and Blind Hunter; the guard is Story 0.55's, shared with updates. The dry run shows the skip count.
+- source_spec: `_bmad-output/implementation-artifacts/12-1b-backfill-registration-options-for-existing-active-events.md`
+  summary: Dry run and apply issue one to two sequential queries per planned row over a slow link, in one transaction, with no progress output or documented size limit.
+  evidence: Blind Hunter. Measure on the first owner run.
+- source_spec: `_bmad-output/implementation-artifacts/12-1b-backfill-registration-options-for-existing-active-events.md`
+  summary: Rollback file version 2 is written for update-only runs too, so an older checkout refuses a restore of such a file.
+  evidence: Blind Hunter. Low.
+- source_spec: `_bmad-output/implementation-artifacts/12-1b-backfill-registration-options-for-existing-active-events.md`
+  summary: `insertValue` writes every jsonb value double encoded, and `prepareInsert` trusts `hasDefault` (also true for `$defaultFn`); a future insert script can hit either.
+  evidence: Blind Hunter. Nothing in `registration_options` hits either today.

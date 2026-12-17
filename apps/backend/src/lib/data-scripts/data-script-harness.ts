@@ -27,7 +27,8 @@
  *  - `--restore <rollback-file>` puts the "before" values of the APPLIED rows back, in reverse order,
  *    under the same rules (dry run by default, fingerprint, writer credential, guard, one transaction,
  *    its own files). Without the `.applied.json` file the outcome of that run is unknown and restore
- *    refuses; `--all-planned` restores every planned row after the operator has checked.
+ *    refuses; `--all-planned` restores every planned row after the operator has checked (for inserts that
+ *    deletes a planned row that already existed unchanged, for example one an earlier run inserted).
  *
  * Column types the guard supports (each verified by a test): text, varchar, uuid, enum, date, time,
  * integer, double precision, boolean, jsonb and text arrays. Anything else (timestamps: millisecond
@@ -55,7 +56,9 @@
  * plan, the fingerprint and the rollback file name them before the insert; see `name-based-uuid.ts`). Same rails as
  * updates: dry run by default, fingerprint, writer credential, rollback file first, one transaction. Each insert is ONE
  * statement, `INSERT ... SELECT ... FROM <parent> WHERE <parent guard> ON CONFLICT DO NOTHING RETURNING id`, so the
- * guard on the row the values were computed from and the insert share one snapshot; no row returned is a counted skip
+ * guard on the row the values were computed from is evaluated in the same statement as the insert (READ COMMITTED: a
+ * change to the parent that commits after that statement's snapshot but before the run commits is not seen, and the
+ * writer role has no UPDATE on the parent, so a row lock is not available); no row returned is a counted skip
  * (the id or a unique key exists, or the parent changed). It never updates an existing row. `--restore` of an inserting
  * run deletes exactly the rows that run inserted, each only while it is still exactly as inserted (every written column
  * equal; timestamps are never compared). Insert values may not be arrays or Dates (not supported). A parent guard compares a jsonb column by value in either stored form and may name a timestamp column only as NULL (`deleted_at IS NULL`). Delete exists only for
@@ -608,7 +611,7 @@ function insertValue(column: PgColumn, value: unknown): SQL {
   return sql`${value}::${castType(column)}`;
 }
 
-/** One statement per insert: the parent guard and the insert share one snapshot. Table and column names come from the schema objects. */
+/** One statement per insert: the parent guard is evaluated in the same statement as the insert (not locked, see the header). Table and column names come from the schema objects. */
 function insertStatement(change: PreparedInsert): SQL {
   const columns = columnsOf(change.tableDef);
   const entries: [PgColumn, SQL][] = [

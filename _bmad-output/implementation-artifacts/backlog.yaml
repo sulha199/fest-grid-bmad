@@ -3794,3 +3794,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:domain],
      note: "Deferred from: ## Deferred from: slice review of C4a (Story 11.23) (2026-12-16). 1 finding."}
+
+  FIND-261216-ipd:
+    {type: finding, status: backlog, created: 2026-12-16,
+     impact: latent, effort: s,
+     title: "Story 12.1b review: dry-run scanned count, jsonb guard on non-canonical text, round trips, rollback file version, insert-mode jsonb and default traps",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of 12-1b-backfill-registration-options-for-existing-active-events (2026-12-17). 5 findings."}

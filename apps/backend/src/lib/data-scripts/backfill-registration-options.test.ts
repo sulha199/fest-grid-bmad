@@ -66,7 +66,8 @@ test('backfill-registration-options (local database)', async (t) => {
   await makeEvent('b-real-array', [{ url: 'https://example.test/bf-b-form', label: 'Registrasi' }]);
   const c = await makeEvent('c-caption-option', [{ url: `https://tally.so/r/${MARKER}-c/?utm_source=x`, label: 'Daftar' }, form('c2')]);
   const d = await makeEvent('d-image-option', [form('d')]);
-  await makeEvent('e-deleted', [form('e')], { deleted: true });
+  // A merged event is a soft-deleted one (`mergeEvents` sets `events.deleted_at`, see `merge-events.ts`), so this fixture is both.
+  await makeEvent('e-deleted-or-merged', [form('e')], { deleted: true });
   await makeEvent('f-ended', [form('f')], { ended: true });
   await makeEvent('g-null-links', undefined);
   await makeEvent('h-garbage-string', 'not json at all', { doubleEncoded: true });
@@ -108,8 +109,8 @@ test('backfill-registration-options (local database)', async (t) => {
       assert.strictEqual(change.values.type, 'LINK');
       assert.strictEqual(change.values.source, 'IMAGE');
       assert.strictEqual(change.values.lowConfidence, true);
-      assert.ok(!('phoneE164' in change.values));
-      assert.strictEqual(change.id, nameBasedUuid(NAMESPACE, `${change.values.eventId}|LINK|${(change.values.url as string).trim().toLowerCase().split('?')[0].replace(/\/$/, '')}`));
+      // No phone is written, and it is named as NULL so the restore guard checks it (AC 7).
+      assert.strictEqual(change.values.phoneE164, null);
       assert.strictEqual(change.id, backfillOptionId(change.values.eventId as string, change.values.url as string));
       assert.deepStrictEqual(Object.keys(change.parent!.guard).sort(), ['deletedAt', 'links']);
       assert.strictEqual(change.parent!.guard.deletedAt, null);
@@ -123,6 +124,13 @@ test('backfill-registration-options (local database)', async (t) => {
     assert.deepStrictEqual(forA.map((change) => change.values.url), [form('a').url]);
   });
 
+  await t.test('the option id is pinned: a changed NAMESPACE or normalizer would change every id', () => {
+    assert.strictEqual(NAMESPACE, '36b1f0cf-7778-4cce-9725-76ebcdd6e17f');
+    assert.strictEqual(backfillOptionId('00000000-0000-4000-8000-000000000001', 'https://Example.test/Reg/?utm=1'), '49034023-0bac-513a-9de1-f22156ca4b6d');
+    assert.strictEqual(backfillOptionId('00000000-0000-4000-8000-000000000001', 'https://example.test/reg'), '49034023-0bac-513a-9de1-f22156ca4b6d');
+    assert.strictEqual(nameBasedUuid(NAMESPACE, '00000000-0000-4000-8000-000000000001|LINK|https://example.test/reg'), '49034023-0bac-513a-9de1-f22156ca4b6d');
+  });
+
   await t.test('both stored forms of links give the same plan', async () => {
     const a = await db.select({ links: events.links }).from(events).where(eq(events.id, idOf('a-double-encoded')));
     const [kind] = (await db.execute(sql`select jsonb_typeof(links) as kind from events where id = ${idOf('a-double-encoded')}`)) as unknown as { kind: string }[];
@@ -130,11 +138,15 @@ test('backfill-registration-options (local database)', async (t) => {
     assert.ok(Array.isArray(a[0].links));
     // Same links, stored as a real array on a fresh event: the same insert values.
     const twin = await makeEvent('z-twin', [form('a'), { url: 'https://example.test/bf-site', label: 'Website' }], { doubleEncoded: false });
-    const plan = await fixturePlan();
-    const values = (eventId: string) => plan.filter((change) => change.values.eventId === eventId).map((change) => [change.values.url, change.values.label]);
-    assert.deepStrictEqual(values(twin), values(idOf('a-double-encoded')));
-    await db.delete(events).where(eq(events.id, twin));
-    fixtureIds.delete('z-twin');
+    try {
+      const plan = await fixturePlan();
+      const values = (eventId: string) => plan.filter((change) => change.values.eventId === eventId).map((change) => [change.values.url, change.values.label]);
+      assert.deepStrictEqual(values(twin), values(idOf('a-double-encoded')));
+    } finally {
+      // Also when an assertion fails: a leaked active event would fail the row-count ratchet and skew later plans.
+      await db.delete(events).where(eq(events.id, twin));
+      fixtureIds.delete('z-twin');
+    }
   });
 
   await t.test('the plan is identical on a second run with the same now', async () => {
@@ -232,6 +244,24 @@ test('backfill-registration-options (local database)', async (t) => {
     assert.ok(rerun.out.includes('applied: 4'), text(rerun));
     assert.deepStrictEqual((await snapshot()).options.map((row) => row.id), after.options.map((row) => row.id));
     await db.delete(registrationOptions).where(inArray(registrationOptions.id, created.map((row) => row.id)));
+  });
+
+  await t.test('restore keeps a row that got a phone after the run (AC 7)', async () => {
+    const dir = path.join(tempDir(), 'rollback');
+    const applied = await run(['--apply', '--rollback-dir', dir]);
+    assert.ok(applied.out.includes('applied: 4'), text(applied));
+    const withPhone = backfillOptionId(idOf('b-real-array'), 'https://example.test/bf-b-form');
+    try {
+      await db.update(registrationOptions).set({ phoneE164: '+62000000001' }).where(eq(registrationOptions.id, withPhone));
+      const rollback = path.join(dir, fs.readdirSync(dir).find((name) => !name.endsWith('.applied.json')) as string);
+      const restore = await run(['--restore', rollback, '--apply', '--rollback-dir', path.join(tempDir(), 'restore')]);
+      assert.strictEqual(restore.code, EXIT_OK, text(restore));
+      assert.ok(restore.out.includes('applied: 3'), text(restore));
+      const kept = await db.select({ id: registrationOptions.id }).from(registrationOptions).where(eq(registrationOptions.id, withPhone));
+      assert.strictEqual(kept.length, 1, 'the row with a phone is not deleted');
+    } finally {
+      await db.delete(registrationOptions).where(inArray(registrationOptions.id, [withPhone, backfillOptionId(idOf('a-double-encoded'), form('a').url), backfillOptionId(c, form('c2').url), backfillOptionId(l, form('l').url)]));
+    }
   });
 
   await t.test('an ingestion that inserted the same link first, and a correction of the links, are counted skips', async () => {
