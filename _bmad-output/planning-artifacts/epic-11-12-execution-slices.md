@@ -21,14 +21,13 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C8 Trusted client IP and per-IP limit | cloud | 0.57 | nothing (Story 12.10 uses it) | done (PR #318) |
 | C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with the extraction slice) | done |
 | L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with the derivations slice) | done (2026-12-16); 7 deferred patches are backlog rows |
-| C6a Action bar | cloud | 12.5 (PR #313 merged 2026-12-16; story still in-progress) | nothing | 12.5 code merged, F1 to F3, F6 and F7 coded; the owner's layout fixes (top row, favorite count, status line, modal footer) and F4 (screenshot retake, manual checks at 320 to 1280 px) are open; the `done` decision is the owner's |
+| C6a Action bar and event page | cloud | 12.5, then 11.25 (one package: one batch, one pull request, one screenshot review) | C3 (done) | 12.5 code merged with PR #313 (story in-progress), the layout fixes L1 to L5 and F8 are coded (CI green on `fc4f21c0`, 2026-12-16); the kebab in the top row (L8) and the page body of Story 11.25 (PB1 to PB10) are the approved package of 2026-12-17 and not coded; F4 (manual checks at 320 to 1280 px) is open; the `done` decision is the owner's |
 | L6 Registration backfill | local | 12.1b | nothing | ready (local); 12.1b is backlog |
-| C6b Register call to action | cloud | 12.5a | C6a, L6 | waits for C6a (12.5 is in-progress) and L6 (12.1b is backlog) |
+| C6b Register call to action | cloud | 12.5a | C6a, L6 | waits for C6a (12.5 and 11.25 are not done: the package) and L6 (12.1b is backlog) |
 | C4a Tier merge shadow | cloud | 11.23 | L3 | done (PR #335, 2026-12-16); the switch `TIER_MERGE_ENABLED` is off; 4 deferred findings are backlog row FIND-261216-vpd |
-| C3b Detail body | cloud | 11.25 | C6a, C3 | waits for C6a (12.5 is in-progress); its registration-derived chip is shown only after C6b |
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 | ready (local); 11.11 is not built; its race-pack step waits for 11.10 |
 | C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.14 waits for the owner to approve the updated grid card prototype; 11.10 ready |
-| C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a, C6b and L3 | waits for C6a (12.5 in-progress) and C6b (12.5a backlog) |
+| C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a, C6b and L3 | waits for C6a (12.5 in-progress, 11.25 backlog) and C6b (12.5a backlog) |
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | ready (local); owner go-ahead per apply |
 | L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate | ready (local); memory gate is the owner's |
 | E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | waits for L4, duplicate sweep, AD-63 and the readiness check |
@@ -88,10 +87,11 @@ slices:
       - { story: "0.57" }
   C6a:
     where: cloud
-    needs: []
-    note: PR #313 merged 2026-12-16 with 12.5 (still in-progress) and the done 12.5b; 12.5a (split from 12.5) is the slice C6b
+    needs: [C3]
+    note: PR #313 merged 2026-12-16 with 12.5 (still in-progress) and the done 12.5b; 12.5a (split from 12.5) is the slice C6b; Story 11.25 joined this slice on 2026-12-17 (the owner approved the one package "event page = prototype": one batch, one pull request; the slice C3b is removed)
     steps:
       - { story: "12.5" }
+      - { story: "11.25" }
   C6b:
     where: cloud
     needs: [C6a, L6]
@@ -115,11 +115,6 @@ slices:
     note: done; two pull requests (API, then web after deploy-infrastructure is green)
     steps:
       - { story: "11.13" }
-  C3b:
-    where: cloud
-    needs: [C6a, C3]
-    steps:
-      - { story: "11.25" }
   C4a:
     where: cloud
     needs: [L3]
