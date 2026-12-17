@@ -21,6 +21,10 @@ export const ACTIVITY_TYPES = [
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
+/** The two members the matcher and the display flags name, looked up by member name so a reorder of the list cannot change them. */
+export const ACTIVITY_TYPE_NONE: ActivityType = ACTIVITY_TYPES.find((t) => t === 'NONE')!;
+export const ACTIVITY_TYPE_RACE_PACK_COLLECTION: ActivityType = ACTIVITY_TYPES.find((t) => t === 'RACE_PACK_COLLECTION')!;
+
 const CORE_EVENT_NAME_MAX_LENGTH = 120;
 
 function member<T extends string>(list: readonly T[], value: unknown): T | null {
