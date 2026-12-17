@@ -1208,3 +1208,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Redelivery or moderator Apply of an already linked race-pack pickup finds no `events` row for its (post, ordinal), and `buildSameSourcePostGuard` excludes the main event it linked, so a third event can be inserted; every `high` enrich has the same shape today.
 - The race-pack and ordinary candidate queries join `schedules`, so `CANDIDATE_LIMIT` caps event-schedule rows, not events; the wider race-pack window makes multi-schedule main events crowd the limit.
 - `activityType` helpers (`isRacePackEvent`, `isRacePackMainCandidate`) compare exact-case; a stored empty or differently cased value is never a pickup target.
+
+## Deferred from: slice review of C4 (Story 11.10) (2026-12-17)
+
+- The re-extract Apply path (`applyPostReextraction`) calls `enrichAndPromoteEvent` without `racePackLink`, and logs no `racePack` field, so re-applying a pickup post that reuses its stored event gets the ordinary write and no race-pack log. (`apps/backend/src/lib/extraction/apply-post-reextraction.ts`)
+- Schedules a race-pack link inserts as non-main rows bypass correction protection: a pickup schedule a moderator removed comes back with the next pickup post. (`apps/backend/src/lib/events/set-event-primary-post.ts` `mergeSchedules`)
+- A main post that arrives after its pickup is matched on the ordinary path (2-day window, standard overwrite write); a `high` there writes main-event fields onto a row typed as a pickup. Accepted at gate item 5; Story 11.11's race-pack step is the planned home. No test covers the reversed order. (`apps/backend/src/lib/events/match-event-to-existing.ts`)
+- The window-isolation ratchet is a source-string grep: it does not prove the drain or the AI reviewer never pass a pickup through `findMatchingEvent`, and a comment naming `activityType` in an evidence file fails it. (`race-pack-window-isolation.ratchet.test.ts`)

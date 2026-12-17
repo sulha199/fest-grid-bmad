@@ -3802,3 +3802,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: ## Deferred from: code review of story-11-10 (2026-12-16). 3 findings."}
+
+  FIND-261217-shl:
+    {type: finding, status: backlog, created: 2026-12-17,
+     impact: internal, effort: s,
+     title: "Story 11.10 slice review deferrals: re-extract apply path, removed pickup schedules, reversed order, ratchet grep",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: ## Deferred from: slice review of C4 (Story 11.10) (2026-12-17). 4 findings."}
