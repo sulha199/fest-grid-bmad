@@ -57,6 +57,12 @@ export function EventActionPanel({
   className,
 }: EventActionPanelProps) {
   const countId = React.useId();
+  // The phone bar follows the prototype `bar-states.html` (owner answer 2026-12-18, "samakan ikon dan border"; `prototype-parity` in packages/visual-audit
+  // pins it): 20 px icons and a 1 px border on the icon buttons. The shared Button forces every icon to 16 px with `[&_svg]:size-4`, which beats an
+  // `h-5 w-5` on the svg itself, so the bar overrides it on the button (a local override, the primitive stays as it is). Other variants are unchanged.
+  const isBar = variant === 'bar';
+  const barIconSize = isBar ? 'h-5 w-5' : 'h-4 w-4';
+  const barIconButton = isBar ? 'border border-border [&_svg]:size-5' : undefined;
   const ended = !actions.stickyBar;
   const hasCount = favorite.count !== undefined;
 
@@ -94,7 +100,7 @@ export function EventActionPanel({
             )}
           >
             <span className="inline-flex max-w-full min-w-0 items-center gap-2">
-              <Navigation className="h-4 w-4" aria-hidden="true" />
+              <Navigation className={barIconSize} aria-hidden="true" />
               <span className="min-w-0 truncate">{labels.directionsButtonLabel}</span>
               <span className="sr-only"> {labels.linkOpensNewTabLabel}</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -123,8 +129,8 @@ export function EventActionPanel({
     }
     if (actions.primary === 'ADD_TO_CALENDAR' && onAddToCalendar) {
       return (
-        <Button type="button" onClick={(e) => onAddToCalendar(e.currentTarget)} className={PRIMARY_CLASS}>
-          <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+        <Button type="button" onClick={(e) => onAddToCalendar(e.currentTarget)} className={cn(PRIMARY_CLASS, isBar && '[&_svg]:size-5')}>
+          <CalendarPlus className={barIconSize} aria-hidden="true" />
           {labels.addToCalendarButtonLabel}
         </Button>
       );
@@ -230,16 +236,16 @@ export function EventActionPanel({
           <ToggleIconButton
             label={labels.actionFavoriteLabel}
             icon={heartWithCount}
-            className={favoriteButtonClass}
+            className={cn(favoriteButtonClass, barIconButton)}
             pressed={favorite.isFavorited}
             onPressedChange={favorite.onToggle}
             aria-describedby={describedBy}
           />
           {countDescription}
           {showCalendarControl && (
-            <IconButton label={labels.actionCalendarLabel} icon={<CalendarPlus className="h-5 w-5" />} onClick={(e) => onAddToCalendar(e.currentTarget)} />
+            <IconButton label={labels.actionCalendarLabel} icon={<CalendarPlus className="h-5 w-5" />} className={barIconButton} onClick={(e) => onAddToCalendar(e.currentTarget)} />
           )}
-          <IconButton label={labels.actionShareLabel} icon={<Share2 className="h-5 w-5" />} onClick={onShare} />
+          <IconButton label={labels.actionShareLabel} icon={<Share2 className="h-5 w-5" />} className={barIconButton} onClick={onShare} />
         </div>
       </div>
     </div>

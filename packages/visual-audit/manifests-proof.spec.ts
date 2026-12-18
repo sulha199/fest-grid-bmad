@@ -444,8 +444,9 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
       expect(parity.comparedCount).toBeGreaterThan(15);
       // Open (undecided) differences are a ratchet: it only goes down (the owner decides, then the entry is fixed or becomes accepted).
       // A new one needs an owner question, not a bigger number here. Found when the gate was tightened on 2026-12-18: 15 pinned root causes
-      // + 2 derived label entries + 3 colour entries (bar, favorite and share background), and C3 has the status dot colour on top.
-      const budget = name === C3_ENTRY_NAME ? 21 : 20;
+      // + 2 derived label entries + 3 colour entries (C3: +1, the status dot); the 8 icon-size and icon-button-border entries went away the same day
+      // when the bar followed the prototype (owner: "samakan ikon dan border").
+      const budget = name === C3_ENTRY_NAME ? 13 : 12;
       expect(parity.open.length, 'undecided differences only shrink').toBeLessThanOrEqual(budget);
       // Every accepted deviation names its basis (a record, not a shrug).
       for (const a of parity.accepted) {
@@ -472,7 +473,7 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
   for (const [label, css, anchor, property, live] of [
     ['radius 6px -> 20px on the primary (ledger pinned at 6px vs 12px)', '[role="region"] a{border-radius:20px !important}', 'primary', 'border-top-left-radius', '20px'],
     ['inner padding 16px -> 24px on the primary (ledger pinned at 16px vs 12px)', '[role="region"] a{padding-left:24px !important}', 'primary', 'padding-left', '24px'],
-    ['icon 16px -> 24px on the favorite (ledger pinned at 16px vs 20px)', '[role="region"] [aria-label="Simpan ke favorit"] svg{width:24px !important;height:24px !important}', 'favorite-icon', 'box.width', '24px'],
+    ['icon 16px -> 24px on the favorite (the prototype is 20px)', '[role="region"] [aria-label="Simpan ke favorit"] svg{width:24px !important;height:24px !important}', 'favorite-icon', 'box.width', '24px'],
     ['primary background -> red (colour is compared too; the prototype is not authoritative for it, but a change must show)', '[role="region"] a{background-color:rgb(255,0,0) !important}', 'primary', 'background-color', 'rgb(255, 0, 0)'],
     ['status dot colour changes (ledger pinned at rgb(4, 120, 87) vs rgb(11, 131, 91))', '[role="region"] p > span[aria-hidden="true"]{background-color:rgb(255,0,0) !important}', 'status-dot', 'background-color', 'rgb(255, 0, 0)'],
         ['a 1px change of the side inset (the old 1px tolerance hid it)', '[role="region"]{padding-left:17px !important}', 'primary', 'box.x', '17px'],

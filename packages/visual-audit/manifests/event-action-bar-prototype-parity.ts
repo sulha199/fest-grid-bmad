@@ -153,11 +153,6 @@ const BASIS_PRIMITIVE_LOOK =
   'rounded-xl bold button with shadow-md. EXPERIENCE.md A-8 says translate layout, not classes; whether radius/weight/shadow are layout is the owner\'s call.';
 const BASIS_PRIMARY_PADDING =
   `Undecided ${OPEN_SINCE}: the live primary has px-4 (16 px) inside the 44 px control, the prototype px-3 (12 px). It narrows the room the label has before it truncates.`;
-const BASIS_ICON_SIZE =
-  `Undecided ${OPEN_SINCE}: the prototype draws 20 px icons (w-5 h-5). The component also says h-5 w-5, but the shared Button's "[&_svg]:size-4" wins, so every icon renders 16 px. ` +
-  'Fixing it in the component is a local override (tier 1); changing the primitive is global (tier 3).';
-const BASIS_ICON_BUTTON_BORDER =
-  `Undecided ${OPEN_SINCE}: the prototype's favorite and share buttons have a 1 px border; the live IconButton has none (the box is the same, border-box).`;
 const BASIS_COLOUR =
   `Undecided ${OPEN_SINCE}: colour is compared but the prototype is not authoritative for it (EXPERIENCE.md A-8: it predates the contrast change, tokens and a11y rules win). ` +
   'Live bar is a solid background, the prototype is bg-background/95 with backdrop-blur; its favorite and share buttons are filled (bg-background), live ones are transparent; ' +
@@ -182,15 +177,9 @@ const OPEN_BOTH_FRAMES: NonNullable<FrameSpec['acceptedDeviations']> = [
   open('primary', 'padding-right', '16px', '12px', BASIS_PRIMARY_PADDING),
   open('favorite', 'border-top-left-radius', '6px', '12px', BASIS_PRIMITIVE_LOOK),
   open('share', 'border-top-left-radius', '6px', '12px', BASIS_PRIMITIVE_LOOK),
-  open('favorite', 'border-top-width', '0px', '1px', BASIS_ICON_BUTTON_BORDER),
-  open('share', 'border-top-width', '0px', '1px', BASIS_ICON_BUTTON_BORDER),
   open('bar', 'background-color', 'rgb(249, 250, 251)', 'rgba(249, 250, 251, 0.95)', BASIS_COLOUR),
   open('favorite', 'background-color', 'rgba(0, 0, 0, 0)', 'rgb(249, 250, 251)', BASIS_COLOUR),
   open('share', 'background-color', 'rgba(0, 0, 0, 0)', 'rgb(249, 250, 251)', BASIS_COLOUR),
-  ...['primary-icon', 'favorite-icon', 'share-icon'].flatMap((anchor) => [
-    open(anchor, 'box.width', '16px', '20px', BASIS_ICON_SIZE),
-    open(anchor, 'box.height', '16px', '20px', BASIS_ICON_SIZE),
-  ]),
 ];
 
 export const C1_CAPTION = 'C1. Registration closed, event upcoming: calendar is primary';
