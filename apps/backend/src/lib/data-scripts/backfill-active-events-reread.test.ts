@@ -12,7 +12,7 @@ import type { EventTier } from '@festgrid/domain';
 import { db } from '../../db/client.js';
 import { assertLocalDatabase } from '../test-support/assert-local-database.js';
 import { refreshEventDerivedFields } from '../events/refresh-event-derived-fields.js';
-import { EXIT_OK, WRITER_ENV_VAR, runDataScript, type DataScriptConnection, type DataScriptDefinition, type DataScriptIO, type PlannedUpdate } from './data-script-harness.js';
+import { EXIT_OK, EXIT_REFUSED, WRITER_ENV_VAR, runDataScript, type DataScriptConnection, type DataScriptDefinition, type DataScriptIO, type PlannedUpdate } from './data-script-harness.js';
 import { definition } from './backfill-active-events-reread.js';
 import { LAYER2_ANSWER_FORMAT, writeAnswer, type Layer2Answer, type Layer2AnswerEvent } from '../layer2/layer2-answer.js';
 
@@ -62,20 +62,20 @@ test('backfill-active-events-reread (local database)', async (t) => {
   const makePost = async (n: number): Promise<string> => {
     const [post] = await db
       .insert(posts)
-      .values({ accountId: profile.id, platform: 'instagram', postUrl: `https://rr-layer2.example.invalid/${n}`, publishedAt: new Date(`2033-03-0${n}T00:00:00.000Z`) })
+      .values({ accountId: profile.id, platform: 'instagram', postUrl: `https://rr-layer2.example.invalid/${n}`, publishedAt: new Date(`2033-03-${String(n).padStart(2, '0')}T00:00:00.000Z`) })
       .returning({ id: posts.id });
     postIds.push(post.id);
     return post.id;
   };
-  const [p1, p2, p3, p4, p5, p6] = [await makePost(1), await makePost(2), await makePost(3), await makePost(4), await makePost(5), await makePost(6)];
+  const [p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11] = [await makePost(1), await makePost(2), await makePost(3), await makePost(4), await makePost(5), await makePost(6), await makePost(7), await makePost(8), await makePost(9), await makePost(10), await makePost(11)];
 
   const ids = new Map<string, string>();
-  async function makeEvent(key: string, name: string, postId: string, rows: Array<{ title: string; start: string; performers?: string[] }>, extra: Record<string, unknown> = {}): Promise<void> {
+  async function makeEvent(key: string, name: string, postId: string, rows: Array<{ title: string; start: string; performers?: string[]; stage?: typeof schedules.$inferInsert.stage }>, extra: Record<string, unknown> = {}): Promise<void> {
     const [event] = await db.insert(events).values({ eventName: `${PREFIX}${name}`, location: 'Test City', postId, extractionOrdinal: 0, ...extra }).returning({ id: events.id });
     ids.set(key, event.id);
     await db.insert(eventPosts).values({ eventId: event.id, postId, extractionOrdinal: 0 });
     for (const [i, row] of rows.entries()) {
-      await db.insert(schedules).values({ eventId: event.id, isMainSchedule: i === 0, eventStartDate: row.start, title: row.title, stage: 'event', stageSource: 'rule_v2', ...(row.performers ? { performers: row.performers } : {}) });
+      await db.insert(schedules).values({ eventId: event.id, isMainSchedule: i === 0, eventStartDate: row.start, title: row.title, stage: row.stage ?? 'event', stageSource: 'rule_v2', ...(row.performers ? { performers: row.performers } : {}) });
     }
   }
   await makeEvent('a', 'Alpha Run', p1, [{ title: 'Lomba Alpha', start: D(20) }]);
@@ -91,6 +91,17 @@ test('backfill-active-events-reread (local database)', async (t) => {
   await db.insert(eventPosts).values({ eventId: ids.get('d')!, postId: p5, extractionOrdinal: 0 });
   await makeEvent('u', 'Upsilon Run', p6, [{ title: 'Lomba Upsilon', start: D(23) }]);
   await db.execute(sql`update events set prizes = to_jsonb('not json'::text) where id = ${ids.get('u')!}`);
+  // m: the main row moves when the filled activity type is a race pack (preparation row first and main today, registration row second).
+  await makeEvent('m', 'Mu Run', p7, [{ title: 'Ambil Paket', start: D(24), stage: 'preparation' }, { title: 'Daftar Paket', start: D(25), stage: 'registration' }]);
+  // g: two rows on one date, the answer's schedule has no title: the pair is ambiguous and no performer is written.
+  await makeEvent('g', 'Gimel Run', p8, [{ title: 'Sesi Pagi', start: D(26) }, { title: 'Sesi Siang', start: D(26) }]);
+  // h: the answer's event pairs to no stored event: stale.
+  await makeEvent('h', 'Eta Run', p9, [{ title: 'Lomba Eta', start: D(27) }]);
+  // j1 / j2: the same empty prizes in both stored jsonb forms (a real array, and the double-encoded text of one).
+  await makeEvent('j1', 'Jay One', p10, [{ title: 'Lomba Jay One', start: D(28) }]);
+  await makeEvent('j2', 'Jay Two', p11, [{ title: 'Lomba Jay Two', start: D(28) }]);
+  await db.execute(sql`update events set prizes = '[]'::jsonb where id = ${ids.get('j1')!}`);
+  await db.execute(sql`update events set prizes = to_jsonb('[]'::text) where id = ${ids.get('j2')!}`);
   const allIds = [...ids.values()];
   const idOf = (key: string): string => ids.get(key) as string;
 
@@ -122,6 +133,11 @@ test('backfill-active-events-reread (local database)', async (t) => {
   writeAnswer(answers, answer(p4, [answerEvent('Delta Run', D(22), { coreEventName: 'Primary Name' })]));
   writeAnswer(answers, answer(p5, [answerEvent('Delta Run', D(22), { coreEventName: 'Secondary Name', inclusions: ['Towel'] })]));
   writeAnswer(answers, answer(p6, [answerEvent('Upsilon Run', D(23), { coreEventName: 'Upsilon' })]));
+  writeAnswer(answers, answer(p7, [answerEvent('Mu Run', D(24), { coreEventName: 'Pack', activityType: 'RACE_PACK_COLLECTION', schedules: [{ eventStartDate: D(24), title: null, performers: [] }] })]));
+  writeAnswer(answers, answer(p8, [answerEvent('Gimel Run', D(26), { coreEventName: 'Gimel Core', schedules: [{ eventStartDate: D(26), title: null, performers: ['Ghost Band'] }] })]));
+  writeAnswer(answers, answer(p9, [answerEvent('Unrelated Zzz Qqq', D(29), { coreEventName: 'Never Written' })]));
+  writeAnswer(answers, answer(p10, [answerEvent('Jay One', D(28), { coreEventName: 'Jay', prizes: [{ kind: 'MONEY', value: '1 juta' }] })]));
+  writeAnswer(answers, answer(p11, [answerEvent('Jay Two', D(28), { coreEventName: 'Jay', prizes: [{ kind: 'MONEY', value: '1 juta' }] })]));
   fs.writeFileSync(path.join(answers, '00000000-0000-4000-8000-0000000000ff.json'), '{"format":');
 
   let scheduleIds: string[] = [];
@@ -189,6 +205,44 @@ test('backfill-active-events-reread (local database)', async (t) => {
     const d = (await fixturePlan()).find((c) => c.table === 'events' && c.id === idOf('d'));
     assert.strictEqual(d?.after.coreEventName, 'Primary Name', 'the primary post first');
     assert.deepStrictEqual(d?.after.inclusions, ['Towel'], 'a field the first answer left empty is filled from the next');
+  });
+
+  await t.test('a filled activity type that changes the flags moves the main row: the row that stops being main is updated first', async () => {
+    const plan = await fixturePlan();
+    const rows = await db.select().from(schedules).where(eq(schedules.eventId, idOf('m'))).orderBy(schedules.eventStartDate);
+    const [prep, reg] = rows.map((r) => plan.find((c) => c.table === 'schedules' && c.id === r.id));
+    assert.strictEqual(prep?.after.isMainSchedule, false);
+    assert.strictEqual(reg?.after.isMainSchedule, true);
+    assert.ok(plan.indexOf(prep as PlannedUpdate) < plan.indexOf(reg as PlannedUpdate), 'the old main row is updated before the new one');
+  });
+
+  await t.test('an ambiguous schedule pair writes no performers and is counted; a stale answer is counted and writes nothing', async () => {
+    const plan = await fixturePlan();
+    const gRows = await db.select({ id: schedules.id }).from(schedules).where(eq(schedules.eventId, idOf('g')));
+    assert.ok(!plan.some((c) => c.table === 'schedules' && gRows.some((r) => r.id === c.id && 'performers' in c.after)), 'no performer on an ambiguous pair');
+    assert.strictEqual(plan.find((c) => c.table === 'events' && c.id === idOf('g'))?.after.coreEventName, 'Gimel Core', 'the event facts are still filled');
+    assert.strictEqual(plan.find((c) => c.table === 'events' && c.id === idOf('h')), undefined, 'a stale answer writes nothing');
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (line: unknown) => void lines.push(String(line));
+    try {
+      await db.transaction(async (tx) => definition.plan(tx as never, { now: NOW }));
+    } finally {
+      console.log = original;
+    }
+    const report = lines.join('\n');
+    assert.match(report, /schedule pairs ambiguous: [1-9]/);
+    assert.match(report, /stale \(no event pairs\): [2-9]/, 'the past-event answer and the unrelated answer');
+  });
+
+  await t.test('empty prizes in both stored jsonb forms give the same plan', async () => {
+    const plan = await fixturePlan();
+    const one = plan.find((c) => c.table === 'events' && c.id === idOf('j1'));
+    const two = plan.find((c) => c.table === 'events' && c.id === idOf('j2'));
+    assert.ok(one && two, 'both forms are planned');
+    assert.deepStrictEqual(Object.keys(one.after).sort(), Object.keys(two.after).sort());
+    assert.deepStrictEqual([one.after.coreEventName, one.after.prizes], [two.after.coreEventName, two.after.prizes]);
+    assert.strictEqual(one.outcome, two.outcome);
   });
 
   await t.test('the plan is identical on a second run, and the report holds counts only', async () => {
@@ -261,6 +315,8 @@ test('backfill-active-events-reread (local database)', async (t) => {
 
   await t.test('dry run, apply, parity, second plan, restore', async () => {
     const before = await snapshot();
+    const plannedEventIds = new Set((await fixturePlan()).filter((c) => c.table === 'events').map((c) => c.id));
+    assert.ok(plannedEventIds.size >= 5);
     const dry = await run([]);
     assert.strictEqual(dry.code, EXIT_OK, text(dry));
     assert.ok(!text(dry).includes(PREFIX) && !text(dry).includes('Alpha'));
@@ -290,9 +346,14 @@ test('backfill-active-events-reread (local database)', async (t) => {
     const b = await eventOf('b');
     assert.deepStrictEqual([b.coreEventName, b.activityType, b.inclusions, b.isFree], ['Stored Core', 'NONE', ['Bag'], false]);
     assert.deepStrictEqual((await rowOf('b')).performers, ['Stored Band']);
+    const storedTiers = typeof b.eventTiers === 'string' ? JSON.parse(b.eventTiers) : b.eventTiers;
+    assert.deepStrictEqual(storedTiers, [tier('Stored', 5000)], 'stored tiers are never replaced or merged');
+    const mRows = await db.select().from(schedules).where(eq(schedules.eventId, idOf('m'))).orderBy(schedules.eventStartDate);
+    assert.deepStrictEqual(mRows.map((r) => r.isMainSchedule), [false, true], 'the main row moved without a unique-index error');
 
     // Parity (V7): the one writer finds nothing left to change, and a second plan is empty.
-    for (const key of ['a', 'd']) {
+    for (const [key, id] of ids) {
+      if (!plannedEventIds.has(id)) continue;
       const result = await db.transaction(async (tx) => refreshEventDerivedFields(tx, idOf(key)));
       assert.deepStrictEqual({ s: result.schedulesChanged, h: result.highlightChanged }, { s: 0, h: false }, `parity ${key}`);
     }
@@ -305,6 +366,56 @@ test('backfill-active-events-reread (local database)', async (t) => {
     const restored = await snapshot();
     assert.deepStrictEqual(strip(restored.schedules, ['updatedAt', ...GENERATED]), strip(before.schedules, ['updatedAt', ...GENERATED]));
     assert.deepStrictEqual(strip(restored.events, ['updatedAt']), strip(before.events, ['updatedAt']));
+  });
+
+  await t.test('refused before any connection without the writer variable or without --expect-plan', async () => {
+    for (const [argv, env, expected] of [
+      [['--apply', '--expect-plan', 'abc'], { DATABASE_URL: 'x' }, /writer credential/],
+      [['--apply'], { DATABASE_URL: 'x', [WRITER_ENV_VAR]: 'x' }, /--expect-plan/],
+    ] as const) {
+      const err: string[] = [];
+      const io: DataScriptIO = {
+        argv: [...argv],
+        env,
+        async connect(): Promise<DataScriptConnection> {
+          throw new Error('a connection was opened before the refusal');
+        },
+        now: () => NOW,
+        log: () => undefined,
+        error: (line) => err.push(line),
+        defaultRollbackDir: path.join(tempDir(), 'default'),
+      };
+      assert.strictEqual(await runDataScript(fixtureOnly, io), EXIT_REFUSED);
+      assert.match(err.join('\n'), expected);
+    }
+  });
+
+  await t.test('a row edited between the plan and the apply is skipped and counted, never overwritten', async () => {
+    const aRow = await rowOf('a');
+    const review = await run([]);
+    const fingerprint = review.out.find((line) => line.startsWith('Plan fingerprint: '))?.slice('Plan fingerprint: '.length) as string;
+    let edited = false;
+    const editing: DataScriptDefinition = {
+      ...fixtureOnly,
+      async plan(executor, context) {
+        const plan = await fixtureOnly.plan(executor, context);
+        if (!edited) {
+          edited = true;
+          await db.update(schedules).set({ performers: ['Edited Since'] }).where(eq(schedules.id, aRow.id));
+        }
+        return plan;
+      },
+    };
+    const dir = path.join(tempDir(), 'rollback');
+    const applied = await run(['--apply', '--expect-plan', fingerprint, '--rollback-dir', dir], editing);
+    assert.strictEqual(applied.code, EXIT_OK, text(applied));
+    assert.ok(applied.out.some((line) => /^skipped-changed-since-plan: [1-9]/.test(line)), text(applied));
+    assert.deepStrictEqual((await rowOf('a')).performers, ['Edited Since'], 'the edited row was not overwritten');
+    // Put the fixtures back to their start state for the next test.
+    await db.update(schedules).set({ performers: aRow.performers }).where(eq(schedules.id, aRow.id));
+    const rollback = path.join(dir, fs.readdirSync(dir).find((name) => !name.endsWith('.applied.json')) as string);
+    const restore = await run(['--restore', rollback, '--apply', '--rollback-dir', path.join(tempDir(), 'restore')]);
+    assert.strictEqual(restore.code, EXIT_OK, text(restore));
   });
 
   await t.test('an answer made earlier never overwrites a value written since', async () => {
