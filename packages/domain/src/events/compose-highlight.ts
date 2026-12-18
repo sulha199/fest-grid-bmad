@@ -226,6 +226,40 @@ function programmeItem(f: HighlightFacts): string | null {
   return best.length === 0 ? null : formatList(HIGHLIGHT_PROGRAMME_LABEL, best.map((item) => item.name));
 }
 
+/** The kind of one highlight entry: the ladder head (`TIERS`, `PROGRAMME`) or the rung that produced it. Story 11.25, Task 12 (owner decision HA). */
+export type HighlightKind = 'TIERS' | 'PROGRAMME' | 'PRIZE' | 'PERFORMERS' | 'PROMO' | 'FREE' | 'PRICE_HOOK' | 'INCLUSIONS';
+
+/** Every kind, in a stable order (the GraphQL enum `HighlightKind` lists the same values). */
+export const HIGHLIGHT_KINDS: readonly HighlightKind[] = ['TIERS', 'PROGRAMME', 'PRIZE', 'PERFORMERS', 'PROMO', 'FREE', 'PRICE_HOOK', 'INCLUSIONS'];
+
+export interface HighlightEntry {
+  kind: HighlightKind;
+  text: string;
+}
+
+const RUNG_KIND: Record<RungName, HighlightKind> = {
+  prize: 'PRIZE',
+  performers: 'PERFORMERS',
+  promo: 'PROMO',
+  free: 'FREE',
+  priceHook: 'PRICE_HOOK',
+  inclusions: 'INCLUSIONS',
+};
+
+/**
+ * The detail list with the kind of each item: one entry per ladder rung that has content (the ladder head first: tier list, then programme
+ * items, then the type ladder). The texts and their order are exactly those of `composeHighlight(facts, 'detail')`, which is derived from this.
+ */
+export function composeHighlightEntries(facts: HighlightFacts): HighlightEntry[] {
+  const rule: TypeRule = TYPE_RULES[ruleTypeOf(facts.types)];
+  const candidates: { kind: HighlightKind; text: string | null }[] = [
+    { kind: 'TIERS', text: tierItem(facts) },
+    { kind: 'PROGRAMME', text: programmeItem(facts) },
+    ...rule.ladder.map((name) => ({ kind: RUNG_KIND[name], text: RUNGS[name](facts, rule) })),
+  ];
+  return candidates.filter((c): c is HighlightEntry => c.text !== null);
+}
+
 /**
  * `composeHighlight(facts, 'detail')` returns the ordered list of one item per ladder rung that has content (the ladder head first: tier
  * list, then programme items, then the type ladder). `composeHighlight(facts, 'card')` returns the first of that list whole, or null.
@@ -234,7 +268,6 @@ export function composeHighlight(facts: HighlightFacts, mode: 'detail'): string[
 export function composeHighlight(facts: HighlightFacts, mode: 'card'): string | null;
 export function composeHighlight(facts: HighlightFacts, mode: 'card' | 'detail'): string | null | string[];
 export function composeHighlight(facts: HighlightFacts, mode: 'card' | 'detail'): string | null | string[] {
-  const rule: TypeRule = TYPE_RULES[ruleTypeOf(facts.types)];
-  const items = [tierItem(facts), programmeItem(facts), ...rule.ladder.map((name) => RUNGS[name](facts, rule))].filter((item): item is string => item !== null);
+  const items = composeHighlightEntries(facts).map((entry) => entry.text);
   return mode === 'detail' ? items : (items[0] ?? null);
 }

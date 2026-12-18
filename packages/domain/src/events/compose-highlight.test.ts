@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import {
+  HIGHLIGHT_KINDS,
   HIGHLIGHT_RULES_VERSION,
   TYPE_PRECEDENCE,
   TYPE_RULES,
   composeHighlight,
+  composeHighlightEntries,
   parseAmount,
   ruleTypeOf,
 } from './compose-highlight.js';
@@ -406,4 +408,51 @@ test('a promo is ranked by the first amount it names, not by every digit joined 
   assert.strictEqual(result, 'Diskon (2): 60%, 50% off min. belanja 100K', 'the 60% promo ranks first (60 > 50, never 50100)');
   // Two promos with no number rank 0 and 0: composing must not throw (the amount of a promo without a number is 0).
   assert.doesNotThrow(() => card({ types: ['PROMOTION'], promos: [{ kind: 'PERCENT_OFF', value: 'diskon' }, { kind: 'PERCENT_OFF', value: 'potongan' }] }));
+});
+
+// Story 11.25, Task 12 (owner decision HA): the kind of each detail item.
+test('composeHighlightEntries: texts and order equal composeHighlight detail for every event type', () => {
+  const rich = {
+    prizes: [{ kind: 'MONEY' as const, value: 'Rp 5 juta' }],
+    promos: [{ kind: 'PERCENT_OFF' as const, value: '20% off' }],
+    inclusions: ['Kaos'],
+    isFree: true,
+    performers: ['Alpha Band'],
+    ticketPrices: ['Mulai dari Rp 50.000'],
+  };
+  for (const type of Object.keys(TYPE_RULES)) {
+    const e = facts({ types: [type], ...rich });
+    assert.deepStrictEqual(composeHighlightEntries(e).map((x) => x.text), composeHighlight(e, 'detail'), type);
+  }
+  const tiers = [
+    { label: '3K', kind: 'VARIANT' as const, audience: 'PUBLIC' },
+    { label: '5K', kind: 'VARIANT' as const, audience: 'PUBLIC' },
+  ];
+  const item = (title: string, startDate: string) => ({ title, startDate, hasSpeakers: false });
+  const e = facts({ types: ['COMPETITION'], tiers, programmeItems: [item('Sesi A', '2027-03-01'), item('Sesi B', '2027-03-02'), item('Sesi C', '2027-03-03')], ...rich });
+  assert.deepStrictEqual(composeHighlightEntries(e).map((x) => x.text), composeHighlight(e, 'detail'));
+});
+
+test('composeHighlightEntries: the kind follows the ladder head and the rung', () => {
+  const tiers = [
+    { label: '3K', kind: 'VARIANT' as const, audience: 'PUBLIC' },
+    { label: '5K', kind: 'VARIANT' as const, audience: 'PUBLIC' },
+  ];
+  const item = (title: string, startDate: string) => ({ title, startDate, hasSpeakers: false });
+  const e = facts({
+    types: ['COMPETITION'],
+    tiers,
+    programmeItems: [item('Sesi A', '2027-03-01'), item('Sesi B', '2027-03-02'), item('Sesi C', '2027-03-03')],
+    prizes: [{ kind: 'MONEY', value: 'Rp 1 juta' }],
+    isFree: true,
+    promos: [{ kind: 'PERCENT_OFF', value: '10% off' }],
+    inclusions: ['Voucher'],
+  });
+  assert.deepStrictEqual(composeHighlightEntries(e).map((x) => x.kind), ['TIERS', 'PROGRAMME', 'PRIZE', 'FREE', 'INCLUSIONS', 'PROMO']);
+  const perf = facts({ types: ['PERFORMANCE'], performers: ['Alpha Band'], ticketPrices: ['Mulai dari Rp 50.000'], inclusions: ['Kaos'] });
+  assert.deepStrictEqual(composeHighlightEntries(perf).map((x) => x.kind), ['PERFORMERS', 'INCLUSIONS']);
+  const hook = facts({ types: ['PROMOTION'], promos: [{ kind: 'OTHER', value: 'Mulai dari Rp 25.000' }] });
+  assert.ok(composeHighlightEntries(hook).some((x) => x.kind === 'PRICE_HOOK'));
+  assert.deepStrictEqual(composeHighlightEntries(facts()), []);
+  assert.deepStrictEqual([...HIGHLIGHT_KINDS], ['TIERS', 'PROGRAMME', 'PRIZE', 'PERFORMERS', 'PROMO', 'FREE', 'PRICE_HOOK', 'INCLUSIONS']);
 });
