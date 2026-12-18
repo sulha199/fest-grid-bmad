@@ -135,7 +135,27 @@ test('GraphQL display and highlight fields (Story 11.13)', async (t) => {
       const withItems = await countSelects(() => gql(c.query('highlightItems'), c.variables));
       // The batched read is exactly two SELECTs (the events' facts, the schedules): nothing without the field, never one per row.
       assert.strictEqual(withItems - without, 2, `${c.name}: highlightItems adds exactly the two batched reads`);
+      // Story 11.25 (Task 12): highlightEntries is served by the same read, alone or together with highlightItems.
+      const withEntries = await countSelects(() => gql(c.query('highlightEntries { kind text }'), c.variables));
+      assert.strictEqual(withEntries - without, 2, `${c.name}: highlightEntries adds exactly the two batched reads`);
+      const withBoth = await countSelects(() => gql(c.query('highlightItems highlightEntries { kind text }'), c.variables));
+      assert.strictEqual(withBoth - without, 2, `${c.name}: both fields share one batched read`);
     }
+  });
+
+  await t.test('highlightEntries carries the kind of each item and its texts equal highlightItems (Story 11.25, decision HA)', async () => {
+    const e = await createEvent('entries', ['Band E']);
+    const data = await gql<{ event: { highlightItems: string[]; highlightEntries: Array<{ kind: string; text: string }> } }>(
+      `query($id: ID!) { event(id: $id) { highlightItems highlightEntries { kind text } } }`,
+      { id: e.id }
+    );
+    assert.deepStrictEqual(data.event.highlightEntries, [{ kind: 'PERFORMERS', text: 'Penampil: Band E' }]);
+    assert.deepStrictEqual(data.event.highlightEntries.map((x) => x.text), data.event.highlightItems);
+    const alone = await gql<{ eventBySlug: { highlightEntries: Array<{ kind: string; text: string }> } }>(
+      `query($slug: String!) { eventBySlug(slug: $slug) { highlightEntries { kind text } } }`,
+      { slug: e.slug }
+    );
+    assert.deepStrictEqual(alone.eventBySlug.highlightEntries, [{ kind: 'PERFORMERS', text: 'Penampil: Band E' }]);
   });
 
   await t.test('an event without schedules has an empty detail list, never null', async () => {
@@ -144,6 +164,8 @@ test('GraphQL display and highlight fields (Story 11.13)', async (t) => {
     const data = await gql<{ event: { highlight: string | null; highlightItems: string[] } }>(`query($id: ID!) { event(id: $id) { highlight highlightItems } }`, { id: event.id });
     assert.strictEqual(data.event.highlight, null);
     assert.deepStrictEqual(data.event.highlightItems, []);
+    const entries = await gql<{ event: { highlightEntries: unknown[] } }>(`query($id: ID!) { event(id: $id) { highlightEntries { kind text } } }`, { id: event.id });
+    assert.deepStrictEqual(entries.event.highlightEntries, []);
     assert.strictEqual((await db.select({ id: events.id }).from(events).where(eq(events.id, event.id))).length, 1);
   });
 });

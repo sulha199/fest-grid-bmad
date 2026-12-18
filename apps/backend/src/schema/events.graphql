@@ -191,6 +191,27 @@ type Event {
   # Story 11.13 (AD-59 Rule 1): the detail list, composed at read time. Resolved from ONE batched read for the page and only when
   # requested; the shared list documents must not request it (a test scans them).
   highlightItems: [String!]!
+  # Story 11.25 (owner decision HA, 2026-12-18): the same detail list with the kind of each item, so the page can draw an icon per kind. The
+  # texts and their order equal `highlightItems` (one batched read serves both). Additive; the shared list documents must not request it
+  # (the same test scans them as for `highlightItems`).
+  highlightEntries: [HighlightEntry!]!
+}
+
+# Story 11.25: the rung that produced a highlight item (`TIERS` and `PROGRAMME` are the ladder head).
+enum HighlightKind {
+  TIERS
+  PROGRAMME
+  PRIZE
+  PERFORMERS
+  PROMO
+  FREE
+  PRICE_HOOK
+  INCLUSIONS
+}
+
+type HighlightEntry {
+  kind: HighlightKind!
+  text: String!
 }
 
 enum PostGroupingReason {

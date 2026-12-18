@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { refreshEventDerivedFields } from '../lib/events/refresh-event-derived-fields.js';
-import { readHighlightItemsForEvents } from '../lib/events/read-highlight-items.js';
+import { readHighlightEntriesForEvents } from '../lib/events/read-highlight-items.js';
 import { alias } from 'drizzle-orm/pg-core';
 import { Resolvers, type EventFilter, type FilterNode, type UnprocessedPayloadSource } from '../generated/resolvers-types.js';
 import { db } from '../db/client.js';
@@ -54,7 +54,7 @@ import { transformGeminiResponseToFilterExpression, dropUnsupportedVenueTypes, v
 import type { FilterValidationIssue } from '@festgrid/domain/ai-event-filters';
 import type { EventFilterInput } from '@festgrid/domain/events';
 import { SUPPORTED_PLATFORMS, SubscriptionCapReachedError, type ScrapablePlatform, type SupportedPlatform } from '@festgrid/domain/subscriptions';
-import { ScraperCapacityExceededError, ApifyRequestTimeoutError, isCycleElapsed, matchesChildrensDataKeywordFilter, buildCorrectionClassificationText, resolveScrapeHandle } from '@festgrid/domain';
+import { ScraperCapacityExceededError, ApifyRequestTimeoutError, isCycleElapsed, matchesChildrensDataKeywordFilter, buildCorrectionClassificationText, resolveScrapeHandle, type HighlightEntry } from '@festgrid/domain';
 import { PostAlreadyExtractedError, PostNotFoundError, PostAlreadyQueuedError, postGroupingReasonToGraphQL, isPostGroupingReason, REEXTRACT_APPLY_WINDOW_MS, type ReextractionPreviewResult } from '@festgrid/domain/posts';
 import { subscribeToAccount as subscribeToAccountFn } from '../lib/subscriptions/subscribe-to-account.js';
 import { restoreSubscription } from '../lib/subscriptions/restore-subscription.js';
@@ -302,13 +302,19 @@ async function batchScheduleRowsForEvents({
 
 // Story 11.13 (AD-59 Rule 1, AD-17): `Event.highlightItems` is resolved from ONE batched read for the rows of the page, and only when the
 // field is requested (like `Event.sourcePosts`, never a per-row query). The rows get it pre-populated; the field resolver reads it back.
-async function attachHighlightItems(rows: Array<{ id: string; highlightItems?: string[] }>, requested: boolean): Promise<void> {
+// Story 11.25 (Task 12): `Event.highlightEntries` comes from the same read and the texts of `highlightItems` are derived from it, so the
+// read runs when EITHER field is requested and the two never disagree.
+type HighlightRow = { id: string; highlightItems?: string[]; highlightEntries?: HighlightEntry[] };
+async function attachHighlightItems(rows: HighlightRow[], requested: boolean): Promise<void> {
   if (!requested || rows.length === 0) return;
-  const byEvent = await readHighlightItemsForEvents(rows.map((row) => row.id));
+  const byEvent = await readHighlightEntriesForEvents(rows.map((row) => row.id));
   for (const row of rows) {
-    row.highlightItems = byEvent.get(row.id) ?? [];
+    const entries = byEvent.get(row.id) ?? [];
+    row.highlightEntries = entries;
+    row.highlightItems = entries.map((entry) => entry.text);
   }
 }
+const requestsHighlight = (fields: Set<string>): boolean => fields.has('highlightItems') || fields.has('highlightEntries');
 
 // Story 3.6w (AC1) -- `Query.suggestedEventMatches`'s own batched-IN idiom (AD-17): one join
 // query over `events`/`posts`/`socialMediaAccountProfiles` keyed by `inArray(events.id, ...)`
@@ -4343,7 +4349,7 @@ export const resolvers: Resolvers = {
       }
 
       // Story 11.13: the detail list, one batched read for the page, only when requested (the shared list documents never request it).
-      await attachHighlightItems(items as Array<{ id: string; highlightItems?: string[] }>, getRequestedFieldNames(info, 'items').has('highlightItems'));
+      await attachHighlightItems(items as HighlightRow[], requestsHighlight(getRequestedFieldNames(info, 'items')));
 
       // Story 1.3j (AC4, FIND-027) — the `totalCount` count query (formerly unconditional) is
       // gated on the field actually being requested, using the same info-driven signal
@@ -4492,7 +4498,7 @@ export const resolvers: Resolvers = {
 
       // Story 11.13: the detail list, one batched read, only when requested.
       if (row) {
-        await attachHighlightItems([row as { id: string; highlightItems?: string[] }], getRequestedFieldNames(info).has('highlightItems'));
+        await attachHighlightItems([row as HighlightRow], requestsHighlight(getRequestedFieldNames(info)));
       }
 
       return row;
@@ -4648,7 +4654,7 @@ export const resolvers: Resolvers = {
 
       // Story 11.13: the detail list, one batched read, only when requested.
       if (row) {
-        await attachHighlightItems([row as { id: string; highlightItems?: string[] }], getRequestedFieldNames(info).has('highlightItems'));
+        await attachHighlightItems([row as HighlightRow], requestsHighlight(getRequestedFieldNames(info)));
       }
 
       return row;
@@ -5445,6 +5451,7 @@ export const resolvers: Resolvers = {
     },
     // Story 11.13: pre-populated by `attachHighlightItems` when requested; an event row that never went through it has none.
     highlightItems: (parent) => (parent as { highlightItems?: string[] }).highlightItems ?? [],
+    highlightEntries: (parent) => (parent as { highlightEntries?: HighlightEntry[] }).highlightEntries ?? [],
     isExpiredForCurrentUser: async (parent, _, context) => {
       try {
         const authUser = requireAuth(context);
