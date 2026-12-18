@@ -22,8 +22,20 @@ describe("EventDetailLoading", () => {
 
   it("layout fix L11: without claimBottomBar the skeleton sits in the modal's scroll region (the dialog has no padding of its own)", () => {
     render(<EventDetailLoading />)
-    const region = screen.getByLabelText("EventDetailsPage.loadingText").parentElement as HTMLElement
-    for (const c of ["min-h-0", "flex-1", "overflow-y-auto", "px-6", "pb-6", "pt-6"]) expect(region.className).toContain(c)
+    const region = screen.getByTestId("event-modal-loading-header").parentElement as HTMLElement
+    for (const c of ["min-h-0", "flex-1", "overflow-y-auto", "px-6", "pb-6"]) expect(region.className).toContain(c)
+    expect(region.className).not.toContain("pt-6")
+  })
+
+  it("review round 6: the modal fallback holds the header row's place and has the footer skeleton as a sibling after the region", () => {
+    render(<EventDetailLoading />)
+    const header = screen.getByTestId("event-modal-loading-header")
+    expect(header).toHaveClass("h-14", "-mx-6")
+    const region = header.parentElement as HTMLElement
+    expect(screen.getByLabelText("EventDetailsPage.loadingText").parentElement).toHaveClass("mt-4")
+    const footer = region.nextElementSibling as HTMLElement
+    expect(footer).not.toBeNull()
+    expect(footer.getAttribute("aria-label")).toBe("EventDetailsPage.actionBarLoadingLabel")
   })
 
   it("renders the event-detail skeleton with the localized loading label, not the RouteLoader logo", () => {
@@ -119,7 +131,9 @@ describe("EventDetailLoading", () => {
 
     it("does not claim by default (the modal's fallbacks), so the tab bar stays", () => {
       const { container } = render(shell(<EventDetailLoading />))
-      expect(screen.queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })).toBeNull()
+      // The modal fallback has the dialog's footer skeleton (review round 6), which is not in the bottom-bar slot and claims nothing.
+      const footer = screen.getByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })
+      expect(footer.closest("[data-bottom-bar-slot]")).toBeNull()
       expect(tabBar(container)).not.toBeNull()
     })
   })

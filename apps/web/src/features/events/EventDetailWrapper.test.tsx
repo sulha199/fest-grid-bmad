@@ -2857,13 +2857,16 @@ describe("EventDetailWrapper", () => {
         const heading = await screen.findByRole("heading", { name: "Test Event" })
         const row = screen.getByTestId("event-modal-header")
         for (const c of ["sticky", "top-0", "h-14", "-mx-6", "bg-background/85", "backdrop-blur-md", "border-b", "border-border", "px-4"]) expect(row.className).toContain(c)
-        // The row precedes the content stack and is not inside it (a `space-y-4` margin-top above a sticky row would leave a strip).
-        const stack = heading.closest(".space-y-4") as HTMLElement
+        // The row precedes the content stack and is not inside it (a margin-top above a sticky row would leave a strip).
+        const stack = screen.getByTestId("event-detail-stack")
+        expect(heading.closest("[data-testid='event-detail-stack']")).toBe(stack)
         expect(stack).not.toBeNull()
         expect(stack).not.toContainElement(row)
         expect(row.compareDocumentPosition(stack) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         // 16 px between the row and the first block (AC 19): the stack's own mt-4, with no other margin or padding in between.
         expect(stack).toHaveClass("mt-4")
+        // Review round 6: no `space-y-*` on the stack, which gave CarouselContent a second 16 px (32 px in all).
+        expect(stack.className).not.toMatch(/space-y/)
         // The round buttons are on the page row's tokens, not the raw white and gray classes.
         const names = ["backToList", "previous", "next", "moreActionsButtonLabel", "closeModal"].map((n) => `EventDetailsPage.${n}`)
         const buttons = names.map((name) => screen.getByRole("button", { name }))

@@ -154,7 +154,7 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     const violations = await wcagViolations(container);
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(listContext ? ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close'] : ['Back to Events', 'More actions', 'Close']);
+    expect(names).toEqual(listContext ? ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close modal'] : ['Back to Events', 'More actions', 'Close modal']);
     for (const svg of Array.from(container.querySelectorAll('svg'))) expect(svg).toHaveAttribute('aria-hidden', 'true');
   });
 });

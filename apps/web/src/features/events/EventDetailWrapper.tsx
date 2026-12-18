@@ -115,6 +115,11 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       if (document.querySelector(PAGE_HEADER_SELECTOR) === null) root.style.scrollPaddingTop = scrollPaddingBeforeHeaders
     }
   }, [isModal])
+  // Previous and Next keep the modal's scroll region mounted: the next event starts at the top (review round 6).
+  const modalScrollRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (isModal && modalScrollRef.current) modalScrollRef.current.scrollTop = 0
+  }, [isModal, slug])
   const locale = useLocale()
   const tType = useTranslations("EventType")
   const tCategory = useTranslations("EventCategory")
@@ -1148,7 +1153,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       <button
         type="button"
         onClick={() => router.back()}
-        aria-label={t("backToList") || "Back to Events"}
+        aria-label={t("backToList")}
         className={cn(PAGE_ROUND_BUTTON_CLASS, "md:hidden")}
       >
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -1174,7 +1179,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       </div>
     </div>
   ) : (
-    <EventPageHeader backLabel={t("backToList") || "Back to Events"} onBack={() => router.push("/")} actions={pageKebab}>
+    <EventPageHeader backLabel={t("backToList")} onBack={() => router.push("/")} actions={pageKebab}>
       {nav.hasListContext && (
         <>
           {previousButton}
@@ -1198,10 +1203,10 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
 
   const detailViewContent = (
     <Carousel className="w-full" setApi={setEmblaApi} opts={{ startIndex: currentSlideIndex }}>
-      {/* Layout fix L10: the modal's sticky row sits above the stack, so the stack's `space-y-4` gives no margin to the row (a margin-top would
-          leave a strip above it); the 16 px under the row is this stack's own `mt-4` (AC 19). */}
+      {/* Layout fix L10: the modal's sticky row sits above the stack, so the stack has no `space-y-*` (it would give `CarouselContent` a second
+          16 px margin after the sr-only live region: 32 px, review round 6); the 16 px under the row is this stack's own `mt-4` (AC 19). */}
       {isModal ? navigationHeader : null}
-      <div className={cn("space-y-4", isModal && "mt-4")}>
+      <div data-testid="event-detail-stack" className={cn(isModal && "mt-4")}>
         <div aria-live="polite" className="sr-only">
           {liveMessage}
         </div>
@@ -1242,7 +1247,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         {/* Layout fix L11 (AC 10): the dialog (`@modal/layout.tsx`) is a flex column with no padding. The scrolling region and the footer are
             siblings, so the footer is the last row of the dialog and sits on its bottom edge at every scroll position; the content scrolls
             above it. The moderator panel and the dialogs stay in the scrolling region. */}
-        <div data-testid="event-modal-scroll" className={MODAL_SCROLL_REGION_CLASS}>
+        <div ref={modalScrollRef} data-testid="event-modal-scroll" className={MODAL_SCROLL_REGION_CLASS}>
           {detailViewContent}
           {moderatorSourcePostsPanel}
           {isCorrectionDialogOpen && data?.eventBySlug && (

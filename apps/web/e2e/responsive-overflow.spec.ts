@@ -144,6 +144,14 @@ test.describe('event page body (Story 11.25)', () => {
     expect(failures, 'overflowing widths').toEqual([]);
     const inner = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(inner, 'the dialog content must not be wider than its box').toBeLessThanOrEqual(0);
+    // The dialog and the scroll region clip horizontal overflow (`overflow-hidden`, `overflow-x-hidden`), so the dialog's own scrollWidth
+    // can no longer show it: probe the region too (review round 6; frontend-ui.md "Responsive Containment").
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await settleLayout(page);
+      const regionInner = await dialog.getByTestId('event-modal-scroll').evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(regionInner, `the scroll region's content must not be wider than its box at ${width}px`).toBeLessThanOrEqual(0);
+    }
   });
 });
 
@@ -564,9 +572,10 @@ test.describe('PWA install banner', () => {
 // no local stack; the proof is the CI end-to-end job. A failure here is a finding, never a reason to loosen a tolerance.
 async function openLiveEventModal(page: Page) {
   await page.goto('/en');
-  // Event cards are <article> elements with no anchor: found by the seeded event's name; a missing fixture fails the run.
+  // Event cards are <article> elements with no anchor, so the modal can only be opened by a click on the card: it is found by the seeded
+  // event's name (the same fixture as `LIVE_ROUTE`), and a missing fixture fails the run with this message, not with a layout failure.
   const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
-  await expect(card).toBeVisible({ timeout: 15000 });
+  await expect(card, 'the seeded live fixture "Ongoing Culture Fest 2026-2027" must be on the first list page').toBeVisible({ timeout: 15000 });
   const dialog = page.getByRole('dialog');
   await expect(async () => {
     if (!(await dialog.isVisible())) await card.click();
@@ -651,9 +660,12 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
         expect(Math.abs(footerBox.y + footerBox.height - (dialogBox.y + dialogBox.height)), `${label}: the footer's bottom edge is the dialog's`).toBeLessThanOrEqual(1);
         expect(Math.abs(footerBox.x - dialogBox.x), `${label}: the footer spans the dialog`).toBeLessThanOrEqual(1);
         expect(Math.abs(footerBox.width - dialogBox.width), `${label}: the footer spans the dialog`).toBeLessThanOrEqual(2);
-        // No content pixel inside the footer's box: the element at a few points inside it belongs to the footer.
+        // No content pixel inside the footer's box: the element at a few points inside it belongs to the footer. A point outside the
+        // viewport makes `elementFromPoint` return null, so the footer is scrolled into view first and an off-screen footer fails loudly.
+        await footer.scrollIntoViewIfNeeded();
         const belongs = await footer.evaluate((el) => {
           const r = el.getBoundingClientRect();
+          if (r.bottom > window.innerHeight || r.top < 0) return [false];
           return [r.top + 4, r.top + r.height / 2, r.bottom - 4].flatMap((y) => [r.left + 8, r.left + r.width / 2, r.right - 8].map((x) => {
             const hit = document.elementFromPoint(x, y);
             return hit !== null && el.contains(hit);
@@ -662,6 +674,9 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
         expect(belongs, `${label}: every probe inside the footer hits the footer`).not.toContain(false);
       };
       await probe('top');
+      // The middle and end probes only mean something when the content scrolls under the footer; say so when it does not (a very tall viewport).
+      const scrolls = await scroll.evaluate((el) => el.scrollHeight > el.clientHeight);
+      if (!scrolls) test.info().annotations.push({ type: 'not-covered', description: `L11 @ ${width}px: the content fits without scrolling, so the beneath-the-footer case was not exercised` });
       await scroll.evaluate((el) => { el.scrollTop = Math.floor((el.scrollHeight - el.clientHeight) / 2); });
       await probe('middle');
       await scroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });

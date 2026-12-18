@@ -87,7 +87,7 @@ describe('event modal header (screen reader, layout fix L10)', () => {
     const { container } = render(<ModalHeaderHarness listContext />);
     const log = await spoken(container);
     const buttons = log.filter((p) => p.includes('button'));
-    expect(buttons.map((p) => ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close'].find((n) => p.includes(n)))).toEqual(['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close']);
+    expect(buttons.map((p) => ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close modal'].find((n) => p.includes(n)))).toEqual(['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close modal']);
     expect(log.some((p) => /separator/i.test(p))).toBe(false);
   });
 });

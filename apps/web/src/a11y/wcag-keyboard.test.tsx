@@ -97,7 +97,7 @@ describe('event modal header (keyboard, layout fix L10)', () => {
     const user = userEvent.setup();
     const onBack = vi.fn();
     render(<ModalHeaderHarness listContext onBack={onBack} />);
-    for (const name of ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close']) {
+    for (const name of ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close modal']) {
       await user.tab();
       expect(screen.getByRole('button', { name })).toHaveFocus();
     }
@@ -105,5 +105,9 @@ describe('event modal header (keyboard, layout fix L10)', () => {
     screen.getByRole('button', { name: 'Back to Events' }).focus();
     await user.keyboard('{Enter}');
     expect(onBack).toHaveBeenCalledTimes(2);
+    // Close is activated too (review round 6): both controls call the handler.
+    screen.getByRole('button', { name: 'Close modal' }).focus()
+    await user.keyboard('{Enter}');
+    expect(onBack).toHaveBeenCalledTimes(3);
   });
 });

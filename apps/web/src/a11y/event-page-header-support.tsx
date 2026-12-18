@@ -59,7 +59,7 @@ export function ModalHeaderHarness({ listContext, onBack = () => {} }: { listCon
       )}
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <EventActionsMenu items={[{ label: 'Correct Data', onClick: () => {} }]} triggerLabel="More actions" triggerClassName={PAGE_ROUND_BUTTON_CLASS} />
-        <button type="button" onClick={onBack} aria-label="Close" className={cn(PAGE_ROUND_BUTTON_CLASS, 'max-md:hidden')}>
+        <button type="button" onClick={onBack} aria-label="Close modal" className={cn(PAGE_ROUND_BUTTON_CLASS, 'max-md:hidden')}>
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
