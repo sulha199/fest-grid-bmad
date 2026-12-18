@@ -6762,6 +6762,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Resliced 2026-12-12:** stays a separate story (owner decision). Additional ACs: tiers written as `EventTier` into `events.event_tiers`; `registration_audience` and `participation_mode` not backfilled; the run reports `core_event_name` coverage after it (Epic 13 prerequisite). **Process tier:** Full. **Where:** local.
 
+**Decided at creation (2026-12-18, story file `11-15-backfill-active-events-by-re-reading-captions-in-a-local-session-layer-2.md`; no AC changes):** a separate reader script spawns the local `claude -p` once per request through the production request builder (blurred images) and stores each validated answer, facts only, in a git-ignored answers folder; the harness definition only reads that folder, so the harness is unchanged; "facts" are the four columns 11.11 left unwritten (`prizes`, `promos`, `inclusions`, `is_free`) plus the empty `performers` of schedule rows (owner), every field only where empty and never united; a picked post is scraped through the app's post scraper with the local database for bookkeeping and a second read-only connection to production (`LAYER2_SOURCE_DATABASE_URL`), the caption of a curator account held in memory only.
+
 ### Story 11.16: Pin repair: investigate wrong-city matches, clear online-only pins, re-geocode never-attempted pins
 
 **Resliced 2026-12-12:** absorbs Stories 11.20 and 11.21, in that order inside the story: the 11.20 investigation first (a city check only for a verified cause), then the clearing of online-only pins below, then the 11.21 re-geocode. Each apply needs the owner's go-ahead and the writer role. **Process tier:** Full. **Where:** local.

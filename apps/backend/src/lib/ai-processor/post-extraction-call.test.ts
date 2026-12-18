@@ -434,3 +434,29 @@ test('duplicate event names in arm X: each name goes to its own event in order',
     q.restore();
   }
 });
+
+// Story 11.15: the optional `storedPriceTexts` replaces the arm-S price line; omitted, the request is the one above.
+test('storedPriceTexts replaces the arm S price line, drops blanks and repeats, and arm X is unchanged', async () => {
+  const seenS: Seen[] = [];
+  await runPostExtractionCall(
+    [event('Event A')],
+    context(fakeCall(() => ({ locations: [], options: [], ...NAMING }), seenS), { storedPriceTexts: [['  Stored 10k ', 'Stored 10k', '', 'Stored 20k']] })
+  );
+  assert.match(seenS[0].contents, /Event name:\nEvent A\n\nPrice text stored for this event: Stored 10k; Stored 20k\n\n/);
+  assert.doesNotMatch(seenS[0].contents, /Rp 50.000/);
+
+  const seenNone: Seen[] = [];
+  await runPostExtractionCall([event('Event A')], context(fakeCall(() => ({ locations: [], options: [], ...NAMING }), seenNone), { storedPriceTexts: [[]] }));
+  assert.doesNotMatch(seenNone[0].contents, /Price text stored/);
+  const seenMissing: Seen[] = [];
+  await runPostExtractionCall([event('Event A')], context(fakeCall(() => ({ locations: [], options: [], ...NAMING }), seenMissing), { storedPriceTexts: [] }));
+  assert.doesNotMatch(seenMissing[0].contents, /Price text stored/);
+
+  const withTexts: Seen[] = [];
+  const without: Seen[] = [];
+  const x = () => [event('Event A'), event('Event B')];
+  const answerX = (kind: string) => (kind === 'tier' ? { options: [] } : { locations: [], events: [] });
+  await runPostExtractionCall(x(), context(fakeCall((k) => answerX(k), withTexts), { storedPriceTexts: [['A'], ['B']] }));
+  await runPostExtractionCall(x(), context(fakeCall((k) => answerX(k), without)));
+  assert.deepEqual(withTexts.map((s) => s.contents), without.map((s) => s.contents));
+});
