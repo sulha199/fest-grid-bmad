@@ -2519,19 +2519,23 @@ describe("EventDetailWrapper", () => {
 
       triggerSentinelVisible()
 
+      // Everything is checked on ONE group object, inside the same waitFor callback. The mock
+      // keeps only the latest render's props in a module variable, so reading it again after the
+      // wait could pick up a different, later render (one whose group has no events) when the run
+      // is slow: seen twice on master CI and once in four runs locally with the CPU busy. The
+      // cause of that later render was not traced.
+      let group: any
       await waitFor(() => {
-        expect(capturedEventDetailViewProps.relatedEventGroups?.[0]?.events).toHaveLength(2)
+        group = capturedEventDetailViewProps.relatedEventGroups?.[0]
+        // No second account-resolving query was ever registered for this flow -- `getEvents`
+        // (the only query the second step fires) never selects account/sourcePosts fields, and
+        // this test's handler list has no separate per-account query the label could come from.
+        expect(group?.events.map((e: any) => e.id).sort()).toEqual(["evt_2", "evt_3"])
       })
 
-      const group = capturedEventDetailViewProps.relatedEventGroups[0]
       expect(group.accountLabel).toBe("EventDetailsPage.relatedEventsGroupLabel")
       expect(group.seeAllHref).toBe("/posts/ig/post/ig-post-1/events")
       expect(group.totalCount).toBe(2)
-
-      // No second account-resolving query was ever registered for this flow -- `getEvents`
-      // (the only query the second step fires) never selects account/sourcePosts fields, and
-      // this test's handler list has no separate per-account query the label could come from.
-      expect(group.events.map((e: any) => e.id).sort()).toEqual(["evt_2", "evt_3"])
     })
 
     it("heads the group with the post title when the source post has one, falling back to the account label otherwise", async () => {
