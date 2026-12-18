@@ -208,4 +208,15 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     renderTimeline([]);
     expect(screen.getByText('No schedules available.')).toBeInTheDocument();
   });
+
+  it.each([
+    ['both dates missing', { eventStartDate: undefined, eventEndDate: undefined, displayStartDate: undefined, displayEndDate: undefined }],
+    ['an invalid date', { eventStartDate: 'not-a-date', displayStartDate: undefined, displayEndDate: undefined, eventEndDate: undefined }],
+  ])('a dummy row with %s never prints "undefined" or the raw value: it falls back to the plain date row', (_name, over) => {
+    renderTimeline([run({ stage: 'registration', displayIsDummy: true, ...(over as Partial<ScheduleDetail>) })], { formatScheduleDate: () => 'plain date row' });
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('plain date row');
+    expect(text).not.toContain('undefined');
+    expect(text).not.toContain('Registration until');
+  });
 });

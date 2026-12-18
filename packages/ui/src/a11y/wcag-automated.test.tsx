@@ -27,6 +27,7 @@ import { LocationRadiusFilter } from '../features/events/LocationRadiusFilter';
 import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { describeViolations, wcagViolations } from './axe-helper';
+import { bodyTestLabels } from '../features/events/test-body-labels';
 
 vi.mock('nuqs', async () => {
   const ReactMock = await vi.importActual<typeof import('react')>('react');
@@ -52,6 +53,7 @@ function TestLink({ href, children, className, ...rest }: { href: string; classN
 const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
 
 const detailLabels = {
+  ...bodyTestLabels,
   loadingText: 'Loading event details...', errorText: 'Failed to load event.', locationLabel: 'Location', performersLabel: 'Performers',
   ticketPriceLabel: 'Ticket Price', noSchedulesLabel: 'No schedules available.', defaultScheduleTitle: 'Schedule',
   addToCalendarButtonLabel: 'Add to Calendar',

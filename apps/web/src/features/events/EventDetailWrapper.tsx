@@ -134,11 +134,18 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   // source row ("View poster"). Both embed queries wait for that first expand, so a page that is never expanded sends no embed request.
   // The slug is stored, not a boolean, so opening another event (Next/Previous) starts again without an effect.
   const [embedRequestedForSlug, setEmbedRequestedForSlug] = useState<string | null>(null)
-  const isEmbedRequested = embedRequestedForSlug === slug
+  // The view is remounted collapsed on every slug change (`key={slug}`), so the request is forgotten with it: Next then Previous
+  // (A, B, A) must not fetch for A while A's row is closed. Adjusted during render (no effect, no extra paint).
+  const [lastSlug, setLastSlug] = useState(slug)
+  if (lastSlug !== slug) {
+    setLastSlug(slug)
+    setEmbedRequestedForSlug(null)
+  }
+  const isEmbedRequested = embedRequestedForSlug === slug && lastSlug === slug
 
   // Story 3.7i (AC1, AD-16 Rule 7) -- the slug-based lookup. Cheap even for the overwhelmingly-common legacy-slug case: Story 3.7h's
   // `NOT_RESOLVABLE_FROM_SLUG` branch does no DB lookup/Meta call. Enabled only after the expand (Story 11.25).
-  const { data: embedBySlugData } = useGetInstagramEmbedBySlugQuery(
+  const { data: embedBySlugData, isLoading: isEmbedBySlugLoading } = useGetInstagramEmbedBySlugQuery(
     graphqlClient,
     { slug },
     { enabled: isEmbedRequested }
@@ -148,7 +155,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   // id (from the primary query) and that the slug-based lookup (Story 3.7h) could not
   // resolve it -- never fired for a platform-prefixed slug, where the AVAILABLE/UNAVAILABLE
   // result from embedBySlugData is already authoritative.
-  const { data: embedForEventData } = useGetInstagramEmbedForEventQuery(
+  const { data: embedForEventData, isLoading: isEmbedForEventLoading } = useGetInstagramEmbedForEventQuery(
     graphqlClient,
     { eventId: data?.eventBySlug?.id || "" },
     {
@@ -1024,6 +1031,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
             </div>
           ) : undefined,
         onExpandPrimarySource: () => setEmbedRequestedForSlug(slug),
+        // The panel shows a skeleton while either embed query is in flight (no image first, no layout shift when the embed arrives).
+        instagramEmbedPending: isEmbedRequested && (isEmbedBySlugLoading || isEmbedForEventLoading),
         viewerTimezone: viewerTimezone.timezone,
         now: nowMs !== null ? new Date(nowMs) : undefined,
         onCategoryClick: (value: string) => {

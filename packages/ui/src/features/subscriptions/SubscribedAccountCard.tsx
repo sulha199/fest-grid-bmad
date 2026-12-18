@@ -33,7 +33,12 @@ export function SubscribedAccountCard({
 
   // Story 11.25 (PB4): the labelled follow button. The visible text is the accessible name; `aria-pressed` is the one state signal.
   const isLabelledFollow = variant === 'detail' && !!labels?.followLabel && !!labels?.followingLabel;
-  const followText = isSubscribed ? labels?.followingLabel : labels?.followLabel;
+  // While the status loads the visible text (the accessible name) is the checking label, never "Follow" (the viewer may already follow).
+  const followText = isStatusLoading
+    ? labels?.checkingSubscriptionLabel || labels?.followLabel
+    : isSubscribed
+      ? labels?.followingLabel
+      : labels?.followLabel;
 
   const handleClick = isStatusLoading ? undefined : isSubscribed ? onUnsubscribe : onSubscribe;
   const isDisabled =
@@ -97,7 +102,7 @@ export function SubscribedAccountCard({
         </div>
       )}
       {isLabelledFollow && (
-        <div className="ml-4 flex-shrink-0">
+        <div className="ms-4 flex-shrink-0">
           <button
             type="button"
             data-testid="subscribe-toggle"
@@ -119,7 +124,7 @@ export function SubscribedAccountCard({
         </div>
       )}
       {variant !== 'list' && !isLabelledFollow && (
-        <div className="ml-4 flex-shrink-0">
+        <div className="ms-4 flex-shrink-0">
           <button
             type="button"
             data-testid="subscribe-toggle"

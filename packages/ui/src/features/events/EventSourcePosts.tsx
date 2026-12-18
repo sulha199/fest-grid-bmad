@@ -46,6 +46,8 @@ export interface EventSourcePostsProps {
     instagramEmbedStatus?: 'AVAILABLE' | 'UNAVAILABLE' | null;
     instagramEmbedHtml?: string | null;
     instagramEmbedDurableImageUrl?: string | null;
+    /** True while the embed queries (started by the first expand) are in flight: the panel shows a skeleton of its own size instead of the image. */
+    instagramEmbedPending?: boolean;
   };
   /** Called once, the first time the visitor expands the primary row. */
   onExpandPrimarySource?: () => void;
@@ -86,7 +88,7 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
   const hasExpandedOnce = React.useRef(false);
 
   const hasMultiplePosts = !!sourcePosts && sourcePosts.length > 1;
-  const rows: SourceRow[] = hasMultiplePosts
+  const rawRows: SourceRow[] = hasMultiplePosts
     ? (sourcePosts as EventDetailViewSourcePost[]).map((post) => {
         const href = post.originalPostUrl || post.sourcePostUrl || null;
         return {
@@ -117,6 +119,11 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
           },
         ]
       : [];
+
+  // Exactly one row is the primary one: the first flagged `isPrimary`, else the first row (a list with none flagged would leave the poster
+  // unreachable; several flagged would give duplicate panel ids and one shared `expanded` flag).
+  const primaryIndex = Math.max(0, rawRows.findIndex((row) => row.isPrimary));
+  const rows: SourceRow[] = rawRows.map((row, index) => ({ ...row, isPrimary: index === primaryIndex }));
 
   // Co-authors with no source link at all still show (the old block rendered them regardless of the attribution).
   const orphanCoauthors = rows.length === 0 && coauthors && coauthors.length > 0 ? coauthors : [];
@@ -171,12 +178,12 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
   };
 
   const count = rows.length;
-  const countText = labels.sourcesCountLabel?.(count) ?? `${count} ${count === 1 ? 'post' : 'posts'}`;
+  const countText = labels.sourcesCountLabel(count);
 
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.sourcesHeading ?? 'Sources'}</h2>
+        <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.sourcesHeading}</h2>
         {rows.length > 0 && <span className="text-xs text-muted-foreground">{countText}</span>}
       </div>
       {rows.length > 0 && (
@@ -201,9 +208,9 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  {row.links.map((link) => (
+                  {row.links.map((link, linkIndex) => (
                     <a
-                      key={link.href}
+                      key={`${linkIndex}-${link.href}`}
                       href={link.href}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -223,7 +230,7 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
                       onClick={toggle}
                       className="inline-flex min-h-11 items-center gap-1 rounded-md border bg-background px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {expanded ? (labels.hidePosterButton ?? 'Hide poster') : (labels.viewPosterButton ?? 'View poster')}
+                      {expanded ? labels.hidePosterButton : labels.viewPosterButton}
                       <ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
                     </button>
                   )}
@@ -231,7 +238,12 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
                 {isExpandable && (
                   <div id={panelId} hidden={!expanded} className="min-w-0">
                     {expanded &&
-                      (media.instagramEmbedStatus ? (
+                      (media.instagramEmbedPending && !media.instagramEmbedStatus ? (
+                        <div role="status" aria-busy="true" data-testid="source-embed-pending" className="flex flex-col gap-2">
+                          <span className="sr-only">{labels.embedLoadingLabel}</span>
+                          <div aria-hidden="true" className="aspect-square w-full animate-pulse rounded-xl bg-muted" />
+                        </div>
+                      ) : media.instagramEmbedStatus ? (
                         <InstagramEmbed
                           status={media.instagramEmbedStatus}
                           html={media.instagramEmbedHtml}

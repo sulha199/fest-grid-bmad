@@ -413,7 +413,7 @@ describe('SubscribedAccountCard', () => {
 
   // Story 11.25 (PB4): the `detail` variant becomes a labelled follow button when both follow labels are given.
   describe('labelled follow button (Story 11.25, PB4)', () => {
-    const followLabels = { followLabel: 'Follow', followingLabel: 'Following', subscribeLabel: 'Subscribe to this account', unsubscribeLabel: 'Unsubscribe from this account' };
+    const followLabels = { checkingSubscriptionLabel: 'Checking subscription status', followLabel: 'Follow', followingLabel: 'Following', subscribeLabel: 'Subscribe to this account', unsubscribeLabel: 'Unsubscribe from this account' };
 
     it('shows "Follow" with aria-pressed=false, named by its visible text (WCAG 2.5.3), at least 44 px high', () => {
       const onSubscribe = vi.fn();
@@ -442,7 +442,9 @@ describe('SubscribedAccountCard', () => {
       expect(loading).toBeDisabled();
       expect(loading).toHaveAttribute('aria-busy', 'true');
       expect(loading).not.toHaveAttribute('aria-pressed');
-      expect(loading).toHaveTextContent('Follow');
+      expect(loading).toHaveTextContent('Checking subscription status');
+      expect(loading).not.toHaveTextContent('Follow');
+      expect(screen.getByRole('button', { name: 'Checking subscription status' })).toBe(loading);
       rerender(<SubscribedAccountCard {...defaultProps} isTogglePending onSubscribe={vi.fn()} labels={followLabels} />);
       expect(screen.getByTestId('subscribe-toggle')).toBeDisabled();
     });

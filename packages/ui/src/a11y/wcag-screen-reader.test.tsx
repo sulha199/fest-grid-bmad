@@ -23,6 +23,7 @@ import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilte
 import { SearchBar } from '../features/events/SearchBar';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
+import { bodyTestLabels } from '../features/events/test-body-labels';
 
 afterEach(cleanup);
 
@@ -45,6 +46,7 @@ function TestLink({ href, children, className, ...rest }: { href: string; classN
 }
 const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
 const detailLabels = {
+  ...bodyTestLabels,
   loadingText: 'Loading event details...', errorText: 'Failed to load event.', locationLabel: 'Location', performersLabel: 'Performers',
   ticketPriceLabel: 'Ticket Price', noSchedulesLabel: 'No schedules available.', defaultScheduleTitle: 'Schedule',
   addToCalendarButtonLabel: 'Add to Calendar',
@@ -253,6 +255,24 @@ describe('screen reader: event detail', () => {
     expect(toggle[0]).toContain('pressed');
     expect(toggle[0]).not.toContain('not pressed');
     expect(log.some((p) => p.startsWith('button, Add to Calendar'))).toBe(false);
+  });
+
+  it('category and type filter tiles (rule 7): a named list of buttons, each tile spoken once by its own name', async () => {
+    const props = {
+      ...detailProps,
+      onAddToCalendar: undefined,
+      categories: [{ value: 'running', label: 'Running' }],
+      types: [{ value: 'race', label: 'Race' }],
+      onCategoryClick: vi.fn(),
+      onTypeClick: vi.fn(),
+    } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 200);
+    expect(log.some((p) => p.startsWith(`list, ${detailLabels.categoriesAndTypesAriaLabel}`))).toBe(true);
+    for (const name of ['Running', 'Race']) {
+      expect([...new Set(log.filter((p) => p.startsWith(`button, ${name}`)))]).toHaveLength(1);
+      expect(log.filter((p) => p.startsWith(`button, ${name}`) && p.includes('graphics'))).toEqual([]);
+    }
   });
 
   it('page body: a following account is spoken as a pressed Following button; the schedule badge and stage are spoken as text', async () => {

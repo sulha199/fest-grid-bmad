@@ -84,9 +84,9 @@ export interface EventDetailViewLabels {
   embedRegionLabel?: string;
   publishedLabel: string;
   /** Visually hidden suffix of every event link (Story 12.4 part B). English default "opens in a new tab". */
-  linkOpensNewTabLabel?: string;
+  linkOpensNewTabLabel: string;
   /** Link text when an event link has neither a label nor a host (Story 12.4 part B). English default "Event link". */
-  linkFallbackLabel?: string;
+  linkFallbackLabel: string;
   today?: string;
   tomorrow?: string;
   yesterday?: string;
@@ -102,23 +102,23 @@ export interface EventDetailViewLabels {
   /** `aria-label` for the Related Events section's wrapper region. */
   relatedEventsSectionAriaLabel?: string;
 
-  // Story 11.25 (PB1 to PB9): the page body. Every key is optional with an English default so a caller that predates the story still renders.
-  highlightsHeading?: string;
-  aboutHeading?: string;
-  informationHeading?: string;
-  scheduleHeading?: string;
-  sourcesHeading?: string;
+  // Story 11.25 (PB1 to PB9): the page body. Every visible word is REQUIRED and resolved by the caller (no English fallback in the components: RTL / i18n rule); `stageLabels`, `dummyDateSentence` and `scheduleRemindLabel` stay optional because their absence has a defined non-text behaviour.
+  highlightsHeading: string;
+  aboutHeading: string;
+  informationHeading: string;
+  scheduleHeading: string;
+  sourcesHeading: string;
   /** "{count, plural, one {# post} other {# posts}}", resolved by the caller. */
-  sourcesCountLabel?: (count: number) => string;
-  viewPosterButton?: string;
-  hidePosterButton?: string;
+  sourcesCountLabel: (count: number) => string;
+  viewPosterButton: string;
+  hidePosterButton: string;
   /** The visible text of the follow button when not subscribed (PB4). */
-  followShortLabel?: string;
+  followShortLabel: string;
   /** The visible text of the follow button when subscribed (PB4). */
-  followingShortLabel?: string;
-  scheduleStatusNow?: string;
-  scheduleStatusUpcoming?: string;
-  scheduleStatusEnded?: string;
+  followingShortLabel: string;
+  scheduleStatusNow: string;
+  scheduleStatusUpcoming: string;
+  scheduleStatusEnded: string;
   /** The visible word on the per-schedule calendar toggle ("Remind me" / "Ingatkan", 10 px by rule A-11); the accessible name is "{word}: {addToCalendarButtonLabel}". */
   scheduleRemindLabel?: string;
   /** Stage labels by the stored `stage`; `other` has none. */
@@ -258,6 +258,8 @@ export interface EventDetailViewProps {
   instagramEmbedStatus?: 'AVAILABLE' | 'UNAVAILABLE' | null;
   instagramEmbedHtml?: string | null;
   instagramEmbedDurableImageUrl?: string | null;
+  /** True while the embed queries (started by the first expand of the primary source row) are in flight (Story 11.25 review patch). */
+  instagramEmbedPending?: boolean;
 
   // External URLs (AC15, AC16)
   originalPostUrl?: string | null;

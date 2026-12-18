@@ -53,17 +53,20 @@ function isDummyRow(schedule: ScheduleDetail): boolean {
   return !!schedule.displayIsDummy && !!schedule.stage && schedule.stage !== 'event' && schedule.stage !== 'other';
 }
 
-function formatDisplayDay(locale: string, day: string): string {
+/** The long day, or `null` when the value is missing or not a date (the dummy sentence then falls back to the plain date row). */
+function formatDisplayDay(locale: string, day: string | null | undefined): string | null {
+  if (!day) return null;
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day}T00:00:00Z` : day);
+  if (Number.isNaN(date.getTime())) return null;
   try {
-    const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day}T00:00:00Z` : day);
     return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
   } catch {
-    return day;
+    return null;
   }
 }
 
-/** The day a dummy sentence names: the end of a window (registration, submission), else the day itself. */
-function dummyDay(schedule: ScheduleDetail): string {
+/** The day a dummy sentence names: the end of a window (registration, submission), else the day itself. May be missing. */
+function dummyDay(schedule: ScheduleDetail): string | null | undefined {
   const windowStage = schedule.stage === 'registration' || schedule.stage === 'submission';
   const start = schedule.displayStartDate ?? schedule.eventStartDate;
   const end = schedule.displayEndDate ?? schedule.eventEndDate ?? start;
@@ -97,9 +100,9 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
 }) => {
   const [timezoneStates, setTimezoneStates] = React.useState<Record<string, { value: string }>>({});
   const badgeText: Record<ScheduleTimeState, string> = {
-    NOW: labels.scheduleStatusNow ?? 'Now',
-    UPCOMING: labels.scheduleStatusUpcoming ?? 'Upcoming',
-    ENDED: labels.scheduleStatusEnded ?? 'Ended',
+    NOW: labels.scheduleStatusNow,
+    UPCOMING: labels.scheduleStatusUpcoming,
+    ENDED: labels.scheduleStatusEnded,
   };
   // `event` is a distinguishing label only when the event also has a registration, submission, announcement or preparation row; while
   // every stored row is still `event` a "Main event" label on each card would say nothing.
@@ -114,7 +117,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.scheduleHeading ?? 'Schedule and stages'}</h2>
+        <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.scheduleHeading}</h2>
         {place ? (
           <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
             <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -128,9 +131,8 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
             const scheduleAsHeader = !schedule.title && schedules.length === 1;
             const state = getScheduleTimeState(schedule, now, viewerTimezone);
             const stageLabel = stageLabelOf(schedule);
-            const dummySentence = isDummyRow(schedule)
-              ? (labels.dummyDateSentence?.(schedule.stage as string, formatDisplayDay(locale, dummyDay(schedule))) ?? null)
-              : null;
+            const dummyDayText = isDummyRow(schedule) ? formatDisplayDay(locale, dummyDay(schedule)) : null;
+            const dummySentence = dummyDayText ? (labels.dummyDateSentence?.(schedule.stage as string, dummyDayText) ?? null) : null;
             const dateText = dummySentence ?? formatScheduleDate(schedule);
             return (
               <li

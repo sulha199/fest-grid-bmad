@@ -5,6 +5,7 @@ import '@testing-library/jest-dom/vitest';
 import { EventDetailView } from './EventDetailView';
 import { formatShortEventDateTime } from './format-event-date';
 import type { ComponentProps } from 'react';
+import { bodyTestLabels } from './test-body-labels';
 
 describe('EventDetailView', () => {
   afterEach(() => {
@@ -20,6 +21,7 @@ describe('EventDetailView', () => {
       },
     ],
     labels: {
+      ...bodyTestLabels,
       loadingText: 'Loading event details...',
       errorText: 'Failed to load event.',
       locationLabel: 'Location',

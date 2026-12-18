@@ -15,6 +15,8 @@ export function getScheduleTimeState(
   now: Date,
   viewerTimezone: string | undefined,
 ): ScheduleTimeState {
+  // A row with no start date (bad data) has no time to compare: it reads as upcoming, never a crash.
+  if (!schedule.eventStartDate) return 'UPCOMING';
   const zone = resolveScheduleTimezone(schedule) ?? viewerTimezone;
   if (isEventEnded(now, zone, schedule.eventStartDate, schedule.eventStartTime, schedule.eventEndDate, schedule.eventEndTime)) {
     return 'ENDED';

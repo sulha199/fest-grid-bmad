@@ -29,4 +29,8 @@ describe('getScheduleTimeState (Story 11.25, PB7)', () => {
     expect(getScheduleTimeState({ ...row, timezone: 'Asia/Jakarta', timezoneStatus: 'RESOLVED' }, NOW, 'UTC')).toBe('ENDED');
     expect(getScheduleTimeState({ ...row, timezone: 'Asia/Jakarta', timezoneStatus: 'NEEDS_CLARIFICATION' }, NOW, 'UTC')).toBe('UPCOMING');
   });
+
+  it('a row with no start date reads as upcoming and does not throw', () => {
+    expect(getScheduleTimeState({ eventStartDate: undefined } as never, new Date('2026-12-10T05:00:00Z'), 'UTC')).toBe('UPCOMING');
+  });
 });

@@ -52,6 +52,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   instagramEmbedStatus,
   instagramEmbedHtml,
   instagramEmbedDurableImageUrl,
+  instagramEmbedPending,
   originalPostUrl,
   sourcePostUrl,
   publishedAt,
@@ -182,7 +183,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         categoriesAndTypesAriaLabel={labels.categoriesAndTypesAriaLabel}
       />
 
-      <EventHighlightCallout highlightEntries={highlightEntries} highlight={highlight} highlightItems={highlightItems} regionLabel={labels.highlightsHeading ?? 'Highlights'} />
+      <EventHighlightCallout highlightEntries={highlightEntries} highlight={highlight} highlightItems={highlightItems} regionLabel={labels.highlightsHeading} />
 
       {/* Organizer row (PB4): below the highlight; the follow control is a labelled button at the right end. */}
       {accountId && (
@@ -208,8 +209,8 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
               unsubscribeLabel: labels.unsubscribeButtonLabel,
               checkingSubscriptionLabel: labels.checkingSubscriptionLabel,
               unknownAccountLabel: labels.unknownAccountLabel,
-              followLabel: labels.followShortLabel ?? 'Follow',
-              followingLabel: labels.followingShortLabel ?? 'Following',
+              followLabel: labels.followShortLabel,
+              followingLabel: labels.followingShortLabel,
             }}
             size="md"
           />
@@ -219,7 +220,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
       {/* About this event (PB5) */}
       {description && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.aboutHeading ?? 'About this event'}</h2>
+          <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.aboutHeading}</h2>
           <div className="rounded-xl border bg-card p-4">
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{description}</p>
           </div>
@@ -256,7 +257,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           never reaches this component. Entirely omitted when there is neither a contact row nor a link. */}
       {hasInformation && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.informationHeading ?? 'Information and files'}</h2>
+          <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.informationHeading}</h2>
           <ul className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
             {(hasPrivateContact || contactInfo) && (
               <li className="min-w-0">
@@ -300,16 +301,16 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                   <a href={`/go/${link.id}`} target="_blank" rel="noopener noreferrer" className={`${INFO_TILE} hover:bg-muted`}>
                     <LinkIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="min-w-0 break-words">
-                      {label ?? host ?? labels.linkFallbackLabel ?? 'Event link'}
+                      {label ?? host ?? labels.linkFallbackLabel}
                       {showHostBesideLabel && (
                         <>
                           {' '}
-                          <span className="ml-1 text-xs opacity-80">{host}</span>
+                          <span className="ms-1 text-xs opacity-80">{host}</span>
                         </>
                       )}{' '}
-                      <span className="sr-only">{labels.linkOpensNewTabLabel ?? 'opens in a new tab'}</span>
+                      <span className="sr-only">{labels.linkOpensNewTabLabel}</span>
                     </span>
-                    <ExternalLink className="ml-auto h-3 w-3 shrink-0" aria-hidden="true" />
+                    <ExternalLink className="ms-auto h-3 w-3 shrink-0" aria-hidden="true" />
                   </a>
                 </li>
               );
@@ -357,6 +358,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           instagramEmbedStatus,
           instagramEmbedHtml,
           instagramEmbedDurableImageUrl,
+          instagramEmbedPending,
         }}
         onExpandPrimarySource={onExpandPrimarySource}
         labels={labels}

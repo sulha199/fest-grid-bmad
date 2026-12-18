@@ -9,7 +9,8 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReportDialog } from '../features/events/report-dialog';
-import { EventActionPanel, EventActionPanelSkeleton, type EventActionPanelLabels } from '@festgrid/ui';
+import { EventActionPanel, EventActionPanelSkeleton, EventDetailView, type EventActionPanelLabels } from '@festgrid/ui';
+import { useEventDetailViewLabels } from '../features/events/mapper';
 import { resolveEventActions } from '@festgrid/domain/events';
 import { ReextractPreviewResult } from '../features/moderation/reextract-preview-result';
 import { PostGroupingReason, ReextractionDedupTier, RegistrationOptionType } from '@/generated/graphql';
@@ -44,7 +45,54 @@ vi.mock('next-intl/server', () => ({
   },
   setRequestLocale: vi.fn(),
 }));
-vi.mock('next-intl', () => ({ useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}` }));
+// Stand-in text (`Namespace.key`) unless a case sets `realMessagesLocale`: then the real EN or ID wording, with the two ICU shapes the page body uses.
+let realMessagesLocale: 'en' | 'id' | null = null;
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace: string) => (key: string, values?: Record<string, string | number>) => {
+    if (!realMessagesLocale) return `${namespace}.${key}`;
+    const messages = ({ en: enMessages, id: idMessages } as const)[realMessagesLocale] as unknown as Record<string, Record<string, string>>;
+    let text = messages[namespace][key];
+    if (text.includes(', plural,')) {
+      const count = Number(values?.count);
+      const match = text.match(new RegExp(`${count === 1 ? 'one' : 'other'} \\{([^}]*)\\}`));
+      text = (match ? match[1] : text).replace('#', String(count));
+    }
+    return text.replace(/\{(\w+)\}/g, (whole, name) => (values && name in values ? String(values[name]) : whole));
+  },
+}));
+
+const BodyWithRealLabels = () => {
+  const labels = useEventDetailViewLabels();
+  return (
+    <EventDetailView
+      eventName="Example Run 2026"
+      location="Gelora Bung Karno, Jakarta"
+      description="A run through the city."
+      labels={labels}
+      highlightEntries={[{ kind: 'prize', text: 'Prize pool 10 million' }, { kind: 'free', text: 'Free entry' }]}
+      categories={[{ value: 'sports', label: 'Sports' }]}
+      types={[{ value: 'race', label: 'Race' }]}
+      onCategoryClick={vi.fn()}
+      onTypeClick={vi.fn()}
+      accountId="a1"
+      accountUsername="organizer"
+      accountPlatform="instagram"
+      onSubscribeToAccount={vi.fn()}
+      onAddToCalendar={vi.fn()}
+      now={new Date('2026-08-10T00:00:00Z')}
+      viewerTimezone="UTC"
+      originalPostUrl="https://www.instagram.com/p/abc/"
+      sourcePosts={[
+        { postId: 'p1', isPrimary: true, originalPostUrl: 'https://www.instagram.com/p/abc/', sourcePostUrl: null, postedAt: '2026-08-01T00:00:00Z', account: { username: 'organizer', platform: 'instagram' }, coauthors: [] },
+        { postId: 'p2', isPrimary: false, originalPostUrl: 'https://www.instagram.com/p/def/', sourcePostUrl: null, postedAt: '2026-08-02T00:00:00Z', account: { username: 'second', platform: 'instagram' }, coauthors: [] },
+      ] as never}
+      schedules={[
+        { id: 's1', title: 'Sign-up', eventStartDate: '2026-08-01', eventEndDate: '2026-11-06', stage: 'registration', displayIsDummy: true },
+        { id: 's2', title: 'Race day', eventStartDate: '2026-11-08T05:00:00Z', stage: 'event' },
+      ] as never}
+    />
+  );
+};
 
 describe('WCAG automated ratchet (apps/web popups)', () => {
   afterEach(cleanup);
@@ -54,6 +102,22 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const violations = await wcagViolations(container);
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+  });
+
+  // Story 11.25 (File Change Plan, review patch): the page body with the real EN and ID wording, collapsed and with the poster row open.
+  it.each(['en', 'id'] as const)('event page body (Story 11.25) with the real %s labels: zero axe violations, collapsed and with the poster row open', async (locale) => {
+    realMessagesLocale = locale;
+    try {
+      const { container } = render(<BodyWithRealLabels />);
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      let violations = await wcagViolations(container);
+      expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: ({ en: enMessages, id: idMessages } as const)[locale].EventDetailsPage.viewPosterButton }));
+      violations = await wcagViolations(container);
+      expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+    } finally {
+      realMessagesLocale = null;
+    }
   });
 
   it('report dialog: open, and with a reason chosen', async () => {

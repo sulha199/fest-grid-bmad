@@ -144,4 +144,41 @@ describe('EventSourcePosts (Story 11.25, PB8)', () => {
     });
     expect(screen.getByText('Rekan')).toBeInTheDocument();
   });
+
+  it('with several posts and none flagged primary the first row is the primary one and its poster can be opened', () => {
+    renderSources({ sourcePosts: [post({ postId: 'p1' }), post({ postId: 'p2', originalPostUrl: 'https://instagram.com/p/bbb' })] });
+    const buttons = screen.getAllByRole('button', { name: 'View poster' });
+    expect(buttons).toHaveLength(1);
+    fireEvent.click(buttons[0]);
+    expect(buttons[0]).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('img', { name: 'Poster' })).toBeInTheDocument();
+  });
+
+  it('with several posts flagged primary only the first is expandable (one button, one panel id)', () => {
+    renderSources({ sourcePosts: [post({ postId: 'p1', isPrimary: true }), post({ postId: 'p2', isPrimary: true, originalPostUrl: 'https://instagram.com/p/bbb' })] });
+    expect(screen.getAllByRole('button', { name: 'View poster' })).toHaveLength(1);
+    expect(screen.getAllByText('Main post')).toHaveLength(1);
+  });
+
+  it('a post whose original and source URL are the same renders its link once without a duplicate-key warning', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderSources({ originalPostUrl: 'https://example.com/same', sourcePostUrl: 'https://example.com/same' });
+    expect(error.mock.calls.filter((call) => String(call[0]).includes('same key'))).toEqual([]);
+    error.mockRestore();
+  });
+
+  it('while the embed queries are in flight the opened panel shows a labelled skeleton, not the image', () => {
+    renderSources({ originalPostUrl: 'https://instagram.com/p/aaa', media: { ...media, instagramEmbedPending: true } });
+    fireEvent.click(screen.getByRole('button', { name: 'View poster' }));
+    const pending = screen.getByTestId('source-embed-pending');
+    expect(pending).toHaveAttribute('aria-busy', 'true');
+    expect(within(pending).getByText('Loading embed')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Poster' })).not.toBeInTheDocument();
+  });
+
+  it('once the embed has arrived the skeleton is gone', () => {
+    renderSources({ originalPostUrl: 'https://instagram.com/p/aaa', media: { ...media, instagramEmbedPending: false, instagramEmbedStatus: 'UNAVAILABLE', instagramEmbedDurableImageUrl: 'https://example.com/d.jpg' } });
+    fireEvent.click(screen.getByRole('button', { name: 'View poster' }));
+    expect(screen.queryByTestId('source-embed-pending')).not.toBeInTheDocument();
+  });
 });

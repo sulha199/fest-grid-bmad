@@ -616,6 +616,41 @@ describe("EventDetailWrapper", () => {
     expect(await screen.findByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).toBeInTheDocument()
   })
 
+  it("forgets the expand when another event is shown: Next then Previous (A, B, A) fetches nothing while A's row is closed (review patch, AD-16 Rule 7)", async () => {
+    currentMockEvent = { ...currentMockEvent, originalPostUrl: "https://instagram.com/p/abc123" }
+    currentMockEmbedBySlugResult = { status: "AVAILABLE", html: "<blockquote class='instagram-media'>post</blockquote>", durableImageUrl: null }
+    const tree = (slug: string) => (
+      <NuqsTestingAdapter>
+        <QueryClientProvider client={queryClient}>
+          <EventDetailWrapper slug={slug} />
+        </QueryClientProvider>
+      </NuqsTestingAdapter>
+    )
+    const { rerender } = render(tree("test-event"))
+    await expandPoster()
+    await waitFor(() => expect(mockGetInstagramEmbedBySlugHandler).toHaveBeenCalledTimes(1))
+    rerender(tree("second-event"))
+    expect(await screen.findByRole("button", { name: "EventDetailsPage.viewPosterButton" })).toHaveAttribute("aria-expanded", "false")
+    rerender(tree("test-event"))
+    expect(await screen.findByRole("button", { name: "EventDetailsPage.viewPosterButton" })).toHaveAttribute("aria-expanded", "false")
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(mockGetInstagramEmbedBySlugHandler).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows the poster panel's skeleton while the embed query is in flight, then the embed (review patch)", async () => {
+    currentMockEvent = { ...currentMockEvent, originalPostUrl: "https://instagram.com/p/abc123", imageUrl: "https://example.com/evt.jpg" }
+    currentMockEmbedBySlugResult = { status: "NOT_RESOLVABLE_FROM_SLUG", html: null, durableImageUrl: null }
+    currentMockEmbedForEventResult = { status: "AVAILABLE", html: "<blockquote>late</blockquote>", durableImageUrl: null }
+    currentMockEmbedForEventDelayMs = 300
+    renderComponent()
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    await expandPoster()
+    expect(await screen.findByTestId("source-embed-pending")).toBeInTheDocument()
+    expect(screen.queryByRole("img", { name: /./ })).not.toBeInTheDocument()
+    expect(await screen.findByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).toBeInTheDocument()
+    expect(screen.queryByTestId("source-embed-pending")).not.toBeInTheDocument()
+  })
+
   it("renders InstagramEmbed's own unavailable state (not the plain EventImage) when the slug-based query resolves UNAVAILABLE with no fallback (Story 3.7i)", async () => {
     // `instagramEmbedStatus` is still truthy ('UNAVAILABLE'), so EventDetailView's
     // `instagramEmbedStatus ? <InstagramEmbed/> : <EventImage/>` branch (unchanged by this
@@ -1436,7 +1471,7 @@ describe("EventDetailWrapper", () => {
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
     await expandPoster()
 
-    const videoEl = screen.getByTestId("event-video") as HTMLVideoElement
+    const videoEl = await screen.findByTestId("event-video") as HTMLVideoElement
     expect(videoEl).toBeInTheDocument()
     expect(videoEl).toHaveAttribute("src", "https://example.com/video.mp4")
   })

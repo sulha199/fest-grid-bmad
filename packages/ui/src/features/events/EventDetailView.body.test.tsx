@@ -4,12 +4,14 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { EventDetailView } from './EventDetailView';
 import type { EventDetailViewProps } from './EventDetailView.types';
+import { bodyTestLabels } from './test-body-labels';
 
 afterEach(cleanup);
 
 const NOW = new Date('2026-12-10T05:00:00Z');
 
 const labels = {
+  ...bodyTestLabels,
   loadingText: 'Loading event details...',
   errorText: 'Failed',
   locationLabel: 'Location',

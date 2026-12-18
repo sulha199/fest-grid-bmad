@@ -24,6 +24,7 @@ import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
+import { bodyTestLabels } from '../features/events/test-body-labels';
 
 vi.mock('nuqs', async () => {
   const ReactMock = await vi.importActual<typeof import('react')>('react');
@@ -54,6 +55,7 @@ async function tabOrder(user: ReturnType<typeof userEvent.setup>, presses: numbe
 }
 
 const detailLabels = {
+  ...bodyTestLabels,
   loadingText: 'Loading event details...', errorText: 'Failed to load event.', locationLabel: 'Location', performersLabel: 'Performers',
   ticketPriceLabel: 'Ticket Price', noSchedulesLabel: 'No schedules available.', defaultScheduleTitle: 'Schedule',
   addToCalendarButtonLabel: 'Add to Calendar',
@@ -298,6 +300,40 @@ describe('keyboard: schedule calendar toggle (Story 11.25, rule A-11)', () => {
     await user.keyboard(' ');
     expect(onAddToCalendar).toHaveBeenCalledTimes(2);
     expect(toggle).toHaveFocus();
+  });
+});
+
+describe('keyboard: category and type filter tiles (Story 11.25, rule 7)', () => {
+  it('each tile is a Tab stop in reading order, Enter and Space each pick its own filter value, and the focus stays on it', async () => {
+    const user = userEvent.setup();
+    const onCategoryClick = vi.fn();
+    const onTypeClick = vi.fn();
+    const props = {
+      ...detailProps,
+      onAddToCalendar: undefined,
+      categories: [{ value: 'running', label: 'Running' }],
+      types: [{ value: 'race', label: 'Race' }],
+      onCategoryClick,
+      onTypeClick,
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    const list = screen.getByRole('list', { name: detailLabels.categoriesAndTypesAriaLabel });
+    const category = within(list).getByRole('button', { name: 'Running' });
+    const type = within(list).getByRole('button', { name: 'Race' });
+    for (let i = 0; i < 12 && document.activeElement !== category; i++) await user.tab();
+    expect(category).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onCategoryClick).toHaveBeenLastCalledWith('running');
+    await user.keyboard(' ');
+    expect(onCategoryClick).toHaveBeenCalledTimes(2);
+    expect(category).toHaveFocus();
+    await user.tab();
+    expect(type).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onTypeClick).toHaveBeenLastCalledWith('race');
+    await user.keyboard(' ');
+    expect(onTypeClick).toHaveBeenCalledTimes(2);
+    expect(type).toHaveFocus();
   });
 });
 
