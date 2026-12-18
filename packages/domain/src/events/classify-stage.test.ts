@@ -330,3 +330,10 @@ test('no case returns "other"', () => {
     }
   }
 });
+
+test('Story 11.11: an `event` stage of another source blocks the ticket-sale promotion; other stages and none do not', () => {
+  assert.deepStrictEqual(classifyEventStages([row('Presale 2')], ['event']), ['registration']);
+  assert.deepStrictEqual(classifyEventStages([row('Presale 2')], ['registration', 'other', 'preparation']), ['event']);
+  assert.deepStrictEqual(classifyEventStages([row('Presale 2')], []), ['event']);
+  assert.deepStrictEqual(classifyEventStages([row('Presale 2')]), classifyEventStages([row('Presale 2')], []));
+});

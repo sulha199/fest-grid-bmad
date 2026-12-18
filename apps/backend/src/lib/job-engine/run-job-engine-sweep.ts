@@ -1,3 +1,4 @@
+import { healDisplayFlags } from '../events/heal-display-flags.js';
 import { recomputeStaleHighlights } from '../events/recompute-stale-highlights.js';
 import { sweepStaleManualExtractionRetention } from '../extraction/sweep-stale-manual-extraction-jobs.js';
 import { pruneIpRateLimitRows } from '../rate-limit/prune-ip-budget.js';
@@ -28,6 +29,8 @@ export interface JobEngineSweepSteps {
   promoteQueuedJobs: () => Promise<number>;
   reinvokeStranded: () => Promise<number>;
   collectLateResults: () => Promise<number>;
+  /** Story 11.11 (AD-58 Rule 5): repairs the stored display flags of active events that differ from `computeDisplayFlags` (database only, capped per run). */
+  healDisplayFlags: () => Promise<number>;
   /** Story 11.13 (AD-59 Rule 4): rewrites the highlight of active events stored with an older rules version (database only, capped per run). */
   recomputeHighlights: () => Promise<number>;
   retention: () => Promise<void>;
@@ -57,6 +60,7 @@ export const defaultSteps: JobEngineSweepSteps = {
   promoteQueuedJobs: () => promoteOwnersWithQueuedJobs(),
   reinvokeStranded: () => reinvokeStrandedAdmittedJobs(),
   collectLateResults: () => collectLateVendorResults(),
+  healDisplayFlags: () => healDisplayFlags(),
   recomputeHighlights: () => recomputeStaleHighlights(),
   retention: retainManualExtractionAndPruneIpBudgets,
   announceEnded: () => announceEndedJobs(),
@@ -72,6 +76,7 @@ export async function runJobEngineSweep(steps: JobEngineSweepSteps = defaultStep
     ['promoting queued jobs', steps.promoteQueuedJobs, 'promoted {n} queued job(s)'],
     ['re-invoking stranded jobs', steps.reinvokeStranded, 're-invoked {n} admitted job(s) nobody was running'],
     ['collecting late vendor results', steps.collectLateResults, 'collected {n} late vendor result(s)'],
+    ['healing display flags', steps.healDisplayFlags, 'repaired the display flags of {n} event(s)'],
     ['recomputing stale highlights', steps.recomputeHighlights, 'recomputed {n} stale highlight(s)'],
   ];
   for (const [label, step, message] of counted) {
