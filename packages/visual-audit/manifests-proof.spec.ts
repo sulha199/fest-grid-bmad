@@ -433,10 +433,7 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     return rule?.details as ParityCheckResult;
   };
 
-  for (const [name, maxOpen] of [
-    [C1_ENTRY_NAME, 4],
-    [C3_ENTRY_NAME, 5],
-  ] as const) {
+  for (const name of [C1_ENTRY_NAME, C3_ENTRY_NAME]) {
     test(`${name}: the real component matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
       const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
       const parity = parityOf(result);
@@ -445,8 +442,8 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
       expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
       // It compared something real: box + css values on several anchors, not a vacuous pass.
       expect(parity.comparedCount).toBeGreaterThan(15);
-      // Open (undecided) differences are a ratchet: the count may only go down. Raising it needs an owner decision, not a bigger number here.
-      expect(parity.open.length).toBeLessThanOrEqual(maxOpen);
+      // Open (undecided) differences are a ratchet that is now at zero: a new one needs an owner question, not a bigger number here.
+      expect(parity.open, 'no undecided difference').toEqual([]);
       // Every accepted deviation names its basis (a record, not a shrug).
       for (const a of parity.accepted) {
         expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);

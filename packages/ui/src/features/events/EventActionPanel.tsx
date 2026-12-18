@@ -13,7 +13,9 @@ import type { EventActionPanelProps, EventActionPanelSkeletonProps } from './Eve
 // for every primary (the Directions trust line is the second line INSIDE the primary, so it never adds a row). The skeleton has the
 // same class, so the swap shifts nothing. It follows the slot's contract (Story 12.5b): in flow, own height/background/top border,
 // lg:hidden, never fixed/ms-*/bottom-*. The line's distance to the bottom edge is the 10 px padding plus the inset.
-const BAR_BASE_CLASS = 'lg:hidden flex flex-col justify-center pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] bg-background border-t border-border px-3';
+// Side inset 16 px and 8 px between the primary and the icon buttons (owner answer, 2026-12-18: follow the prototype `bar-states.html`, `px-4` / `gap-2`;
+// `prototype-parity` in packages/visual-audit pins it). The modal footer keeps its own 24 px inset and 4 px gap.
+const BAR_BASE_CLASS = 'lg:hidden flex flex-col justify-center pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] bg-background border-t border-border px-4';
 // The two heights (layout fix L3, owner-accepted deviation from AC 11, phone bar only): 64 px of content without the live status line,
 // 90 px = 10 + 16 + 10 + 44 + 10 with it, each plus the 1 px border and the inset. The skeleton keeps the 64 px class, so a LIVE bar
 // grows by 26 px when it replaces the skeleton; a test pins both classes.
@@ -222,9 +224,9 @@ export function EventActionPanel({
           <span className="min-w-0 truncate">{statusLine}</span>
         </p>
       )}
-      <div className="flex h-11 items-center gap-1">
+      <div className={cn('flex h-11 items-center', variant === 'bar' ? 'gap-2' : 'gap-1')}>
         {primary && <div className="min-w-0 flex-1">{primary}</div>}
-        <div className={cn('flex items-center gap-1', !primary && 'flex-1 justify-end')}>
+        <div className={cn('flex items-center', variant === 'bar' ? 'gap-2' : 'gap-1', !primary && 'flex-1 justify-end')}>
           <ToggleIconButton
             label={labels.actionFavoriteLabel}
             icon={heartWithCount}

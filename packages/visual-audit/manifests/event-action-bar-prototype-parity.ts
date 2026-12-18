@@ -120,24 +120,8 @@ const BASIS_G2_OPTION_A =
   'Owner answer G2 = option A (2026-12-16, decisions/p-12-5.md, "Answers G1 and G2"): the Directions trust line is the second line ' +
   'inside the 44 px primary, so the primary text is 16 px leading, not the prototype\'s single 20 px line.';
 
-/**
- * Open: nobody has decided it. Searched Story 12.5 and decisions/p-12-5.md on 2026-12-18 and found no record of the bar
- * using a 12 px side inset and a 4 px gap (`px-3`, `gap-1` in `EventActionPanel.tsx`) against the prototype's 16 px and 8 px
- * (`px-4`, `gap-2`). The owner either asks for the prototype's spacing or accepts the component's; until then it stays listed.
- */
-const OPEN_SIDE_INSET =
-  'OPEN since 2026-12-18, undecided: the component\'s bar has a 12 px side inset and a 4 px gap, the prototype 16 px and 8 px. ' +
-  'No owner decision found in Story 12.5 or decisions/p-12-5.md.';
-
-type Deviations = NonNullable<PrototypeParityRule['acceptedDeviations']>;
-
-/** The horizontal differences both frames share (inset 12 vs 16 px, gap 4 vs 8 px): primary shifts and narrows, icons shift. */
-const OPEN_HORIZONTAL: Deviations = [
-  { anchor: 'primary', property: 'box.x', status: 'open', reason: OPEN_SIDE_INSET },
-  { anchor: 'primary', property: 'box.width', status: 'open', reason: OPEN_SIDE_INSET },
-  { anchor: 'favorite', property: 'box.x', status: 'open', reason: OPEN_SIDE_INSET },
-  { anchor: 'share', property: 'box.x', status: 'open', reason: OPEN_SIDE_INSET },
-];
+// No `open` entry is left: the side inset (16 px) and the gap (8 px) follow the prototype since the owner's answer of 2026-12-18.
+// If a difference nobody has decided on shows up, list it here with `status: 'open'` and the date, never widen a tolerance.
 
 export const C1_CAPTION = 'C1. Registration closed, event upcoming: calendar is primary';
 export const C3_CAPTION = 'C3. Live now with a location: directions is primary';
@@ -153,7 +137,6 @@ export const C1_FRAME: FrameSpec = {
     { anchor: 'primary', property: 'box.y', reason: BASIS_LIVE_LINE_ONLY },
     { anchor: 'favorite', property: 'box.y', reason: BASIS_LIVE_LINE_ONLY },
     { anchor: 'share', property: 'box.y', reason: BASIS_LIVE_LINE_ONLY },
-    ...OPEN_HORIZONTAL,
   ],
 };
 
@@ -164,8 +147,6 @@ export const C3_FRAME: FrameSpec = {
   // The live dot is the one visible element of the status line whose box is not markup padding.
   acceptedDeviations: [
     { anchor: 'primary', property: 'line-height', reason: BASIS_G2_OPTION_A },
-    ...OPEN_HORIZONTAL,
-    { anchor: 'status-dot', property: 'box.x', status: 'open', reason: OPEN_SIDE_INSET },
   ],
   anchors: [{ name: 'status-dot', selector: ':scope > p > span[aria-hidden="true"]', referenceSelector: ':scope > p > span.rounded-full', properties: [] }],
 };
