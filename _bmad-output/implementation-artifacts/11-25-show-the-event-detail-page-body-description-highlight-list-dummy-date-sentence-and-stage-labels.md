@@ -412,6 +412,26 @@ See "Implementation Plan (Rule-Compliant)" above.
   10. **Unchanged on purpose.** The `detail` variant is still used for co-authors; they get no follow labels, so they keep the icon toggle. `InstagramEmbed.tsx` needed no change. The Instagram `preconnect` header stays (finding in Dev Notes).
 - **Not run, said plainly:** no Playwright run (no browser stack in this session): `a11y.spec.ts` (new: page body with the Sources row open for live, upcoming and ended fixtures and for the modal), `responsive-overflow.spec.ts` (new: the page body at 320 to 1440 px closed and open, page and modal, last row reachable), `event-details.spec.ts` (new: order and no embed request before the expand) were written and are untested here; **the CI end-to-end job is the proof**. The existing specs `bottom-bar-slot`, `event-details-instagram-csp` and `event-details-preconnect-header` were not changed. The fixtures' primary source row must offer "View poster" (they carry a post); if CI shows otherwise the new cases fail, they never skip.
 - **Screenshot review table (V7): EMPTY.** No session ran a browser, so no "prototype versus result" image exists and the table was not started. The owner's manual checks at 320 to 1280 px are **NOT done**. The class-based numbers of "Prototype against shipped" are still not measured in a browser (sticky row inside `<main>`, the open kebab against the side card, the first paint of the collapsed Sources section).
+- **Screenshot comparison, the root session's reading (2026-12-18, recorded at the owner's request; this is NOT the owner's manual check F4 and does not tick Task 5, Task 7, F4 or F5).** Source: a real local Chromium run of the package branch head `dc936967` against the seeded local fixtures (live, upcoming, ended; phone 390 px, desktop 1440 px; the modal opened from the list), next to the prototype frames (`detail-mobile-page.html`, `bar-states.html`, `detail-desktop-tablet-modal.html`). Images were sent to the owner in chat only, not committed. Not seen: dark mode, 320, 768 and 1024 px, the ID locale, and any event with a prize, an About text or a registration chip (the fixtures have none).
+
+  | # | Area | Result against the prototype |
+  | --- | --- | --- |
+  | 1 | Gap between the top bar and the content (L9, 16 px below `lg`) | Same on phone; no large gap on desktop. The 24 px from `lg` was not measured in the image. |
+  | 2 | Place under the top bar (Z7) | Same idea: a plain text line with a pin icon, not a pill. |
+  | 3 | Title, category chips, source account row with Follow | Same order and look. |
+  | 4 | Highlight callout (Z2) | Fixture has performers only, so it shows neutral with a microphone icon (deliberate: green is for the prize only). The green prize look is NOT seen in any image. |
+  | 5 | About ("Tentang acara") | Not comparable: the fixtures have no description. |
+  | 6 | Information and files row | Differs in look: one link row in the shot against the prototype's four tiles (the fixture has one link; whether the tile layout is intended was not checked in this round). |
+  | 7 | Schedule: the NOW card (Z3) | Border only, no tint, like the prototype. |
+  | 8 | Schedule: "Remind me" label (Z5) | Present next to the calendar icon. The 10 px size was not measured in the image. |
+  | 9 | Stage labels (Z6) | Shown only when an event has more than one stage; no such fixture in these shots. |
+  | 10 | Registration chip and the "Register now" button | Not comparable until Story 12.5a (slice C6c); the bar shows Directions instead. |
+  | 11 | Phone top bar on the full page | Back, Prev, Next, kebab: like the prototype. |
+  | 12 | Phone modal opened from the list (M-1) | NOT re-shot in this round; the header (Back only below `md`) is covered by the CI tests, not by an image. |
+  | 13 | Desktop modal (D-1) | The footer bar sits flush with the dialog bottom (L11). The modal header (Prev, Next, kebab, X) differs from the prototype's header on purpose. |
+  | 14 | Desktop modal look (D-2) | Still a centered popup; the split view is a separate story (decision DP), not built here. |
+  | 15 | Related events block | Not visible in the fixtures. |
+  | 16 | Ended and upcoming fixtures | Shots were taken; the root did not inspect them closely in this round. |
 - **PLANNED lines made true** (`design-artifacts/` not edited; the next `bmad-ux` run owns its markers): `EXPERIENCE.md` "Planned: Card Highlight, Detail Highlight List and Dummy-Date Labels", the bullet "Event detail" (the full ordered highlight list; the full dummy-date sentence) is now built for the detail page; the card and no-pin bullets belong to other stories. No `DESIGN.md` "PLANNED" line concerns the page body.
 - **Follow-ups for the owner's local session and the root** (not done here, outside the story's allowed files): `epics.md` and the slice manifest alignment (AC 14); the status row of `sprint-status.yaml` and the status pull request (CLAUDE.md section 6); the tab-bar-free layout proof of the empty related-events region in a browser.
 
