@@ -13,11 +13,21 @@ import type { EventActionPanelProps, EventActionPanelSkeletonProps } from './Eve
 // for every primary (the Directions trust line is the second line INSIDE the primary, so it never adds a row). The skeleton has the
 // same class, so the swap shifts nothing. It follows the slot's contract (Story 12.5b): in flow, own height/background/top border,
 // lg:hidden, never fixed/ms-*/bottom-*. The line's distance to the bottom edge is the 10 px padding plus the inset.
-const BAR_CLASS = 'lg:hidden flex flex-col justify-center h-[calc(4rem+1px+env(safe-area-inset-bottom))] pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] bg-background border-t border-border px-3';
-// The footer: py-3 (1.5 rem) + 3.5 rem row + 1 rem trust line + 1 px border = 6.0625 rem plus the inset (the line has 12 px of padding
-// below it, at least 10 px, plus the inset), always reserved (skeleton: same height).
-const FOOTER_HEIGHT_CLASS = 'h-[calc(6.0625rem+env(safe-area-inset-bottom))]';
-const FOOTER_CLASS = `sticky bottom-0 z-overlay-sticky -mx-6 -mb-6 mt-6 px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-col justify-center ${FOOTER_HEIGHT_CLASS} bg-background border-t border-border`;
+const BAR_BASE_CLASS = 'lg:hidden flex flex-col justify-center pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] bg-background border-t border-border px-3';
+// The two heights (layout fix L3, owner-accepted deviation from AC 11, phone bar only): 64 px of content without the live status line,
+// 90 px = 10 + 16 + 10 + 44 + 10 with it, each plus the 1 px border and the inset. The skeleton keeps the 64 px class, so a LIVE bar
+// grows by 26 px when it replaces the skeleton; a test pins both classes.
+export const BAR_HEIGHT_CLASS = 'h-[calc(4rem+1px+env(safe-area-inset-bottom))]';
+export const BAR_LIVE_HEIGHT_CLASS = 'h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]';
+const BAR_CLASS = `${BAR_BASE_CLASS} ${BAR_HEIGHT_CLASS}`;
+// The footer (layout fix L4, L11): one row, py-3 (1.5 rem) + the 44 px row + the 1 px border = 4.3125 rem plus the inset, for every primary
+// (the Directions trust line is the second line inside the primary, as in the bar; the 10 px below it is the footer's own 12 px
+// padding plus the inset). Skeleton: same height. Layout fix L11 (AC 10): the footer is the last row of the dialog's flex column, not
+// `sticky` and with no negative margins: the dialog has no padding, so it sits on the dialog's bottom edge at every scroll position,
+// and its rounded bottom corners follow the dialog's (`rounded-b-xl`, the dialog is `rounded-xl`).
+const FOOTER_HEIGHT_CLASS = 'h-[calc(4.3125rem+env(safe-area-inset-bottom))]';
+const FOOTER_BASE_CLASS = `shrink-0 rounded-b-xl ${FOOTER_HEIGHT_CLASS} bg-background border-t border-border`;
+const FOOTER_CLASS = `${FOOTER_BASE_CLASS} px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-col justify-center`;
 const ASIDE_CLASS = 'hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky rounded-2xl border bg-card text-card-foreground p-4 space-y-3';
 
 // The card's skeleton height, border-box: border 2 + p-4 32 + primary 44 + 12 + the 44 px secondary row = 134 px (the common case,
@@ -40,6 +50,7 @@ export function EventActionPanel({
   onAddToCalendar,
   onShare,
   onDirectionsOpen,
+  statusLine,
   labels,
   className,
 }: EventActionPanelProps) {
@@ -50,20 +61,13 @@ export function EventActionPanel({
   // The bar and the footer are never rendered for an ended event (no sticky bar below lg, no footer in the modal).
   if (ended && (variant === 'bar' || variant === 'footer')) return null;
 
-  // The favorite count sits INSIDE the favorite button (owner fix 2, 2026-12-06): after the label on the card, a small badge on the
-  // icon elsewhere. Owner answer F7 (2026-12-16, option B): the figure is NOT DOM text. It is drawn by CSS from `data-count`
+  // The favorite count sits INSIDE the favorite button (owner fix 2, 2026-12-06): after the label on the card, beside the heart (L2) on the
+  // other surfaces. Owner answer F7 (2026-12-16, option B): the figure is NOT DOM text. It is drawn by CSS from `data-count`
   // (`after:content-[attr(data-count)]`), so it is not visible text for the accessible-name check (axe label-content-name-mismatch,
   // WCAG 2.5.3) and the name stays the fixed "Favorite". The control's description points at a hidden element OUTSIDE the button that
   // holds the figure as text, so a screen reader says it once ("Favorite, toggle button, pressed, 12"). Never put the count in an aria-label.
   const countText = hasCount ? (
     <span aria-hidden="true" data-count={favorite.count} className="text-sm tabular-nums after:content-[attr(data-count)]" />
-  ) : null;
-  const countBadge = hasCount ? (
-    <span
-      aria-hidden="true"
-      data-count={favorite.count}
-      className="absolute -end-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-medium leading-5 tabular-nums text-primary-foreground after:content-[attr(data-count)]"
-    />
   ) : null;
   const countDescription = hasCount ? (
     <span id={countId} hidden>
@@ -74,8 +78,8 @@ export function EventActionPanel({
 
   const primary = (() => {
     if (actions.primary === 'DIRECTIONS' && directionsHref) {
-      // G2 option A: in the phone bar the trust line is the second line inside the 44 px primary (primary text colour, full opacity).
-      if (variant === 'bar') {
+      // G2 option A (bar) and layout fix L4 (footer): the trust line is the second line inside the 44 px primary (primary text colour, full opacity).
+      if (variant === 'bar' || variant === 'footer') {
         return (
           <a
             href={directionsHref}
@@ -128,7 +132,7 @@ export function EventActionPanel({
 
   const showCalendarControl = actions.icons.includes('CALENDAR') && !!onAddToCalendar;
   const trustLine =
-    actions.primary === 'DIRECTIONS' && directionsHref && variant !== 'bar' ? (
+    actions.primary === 'DIRECTIONS' && directionsHref && variant === 'aside' ? (
       <p className="h-4 truncate text-xs leading-4 text-muted-foreground">{labels.directionsTrustLine}</p>
     ) : null;
 
@@ -136,19 +140,22 @@ export function EventActionPanel({
     <Heart className={cn('h-5 w-5', filled && 'fill-red-500 text-red-500')} aria-hidden="true" />
   );
 
-  const heartWithBadge = (
-    <span className="relative inline-flex">
+  // Layout fix L2 (owner answer Q1, option A): the count sits beside the heart inside the favorite button, never over it.
+  const heartWithCount = (
+    <span className="inline-flex items-center gap-1">
       {heart(favorite.isFavorited)}
-      {countBadge}
+      {countText}
     </span>
   );
+  const favoriteButtonClass = 'w-auto min-w-11 px-2';
 
   if (variant === 'row') {
     return (
       <div role="region" aria-label={labels.actionRegionLabel} className={cn('ph-no-capture flex items-center gap-1', className)}>
         <ToggleIconButton
           label={labels.actionFavoriteLabel}
-          icon={heartWithBadge}
+          icon={heartWithCount}
+          className={favoriteButtonClass}
           pressed={favorite.isFavorited}
           onPressedChange={favorite.onToggle}
           aria-describedby={describedBy}
@@ -206,14 +213,22 @@ export function EventActionPanel({
     <div
       role="region"
       aria-label={labels.actionRegionLabel}
-      className={cn('ph-no-capture', variant === 'bar' ? BAR_CLASS : FOOTER_CLASS, className)}
+      className={cn('ph-no-capture', variant === 'bar' ? (statusLine ? `${BAR_BASE_CLASS} ${BAR_LIVE_HEIGHT_CLASS}` : BAR_CLASS) : FOOTER_CLASS, className)}
     >
-      <div className={cn('flex items-center gap-1', variant === 'bar' ? 'h-11' : 'h-14')}>
+      {/* Layout fix L3 (AC 18): plain text above the buttons, LIVE only, in reading order before the primary; not a live region. */}
+      {variant === 'bar' && statusLine && (
+        <p className="mb-2.5 flex h-4 items-center gap-1.5 text-xs font-semibold leading-4 text-emerald-700 dark:text-emerald-400">
+          <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+          <span className="min-w-0 truncate">{statusLine}</span>
+        </p>
+      )}
+      <div className="flex h-11 items-center gap-1">
         {primary && <div className="min-w-0 flex-1">{primary}</div>}
         <div className={cn('flex items-center gap-1', !primary && 'flex-1 justify-end')}>
           <ToggleIconButton
             label={labels.actionFavoriteLabel}
-            icon={heartWithBadge}
+            icon={heartWithCount}
+            className={favoriteButtonClass}
             pressed={favorite.isFavorited}
             onPressedChange={favorite.onToggle}
             aria-describedby={describedBy}
@@ -225,7 +240,6 @@ export function EventActionPanel({
           <IconButton label={labels.actionShareLabel} icon={<Share2 className="h-5 w-5" />} onClick={onShare} />
         </div>
       </div>
-      {trustLine}
     </div>
   );
 }
@@ -233,6 +247,6 @@ export function EventActionPanel({
 /** Same height as the real variant (no layout shift), `role="status"`, no text. The bar's skeleton is `lg:hidden` too. */
 export function EventActionPanelSkeleton({ variant, label, className }: EventActionPanelSkeletonProps) {
   const sizeClass =
-    variant === 'bar' ? BAR_CLASS : variant === 'footer' ? `sticky bottom-0 z-overlay-sticky -mx-6 -mb-6 mt-6 ${FOOTER_HEIGHT_CLASS} bg-background border-t border-border` : `hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky ${ASIDE_SKELETON_HEIGHT_CLASS} rounded-2xl border bg-card`;
+    variant === 'bar' ? BAR_CLASS : variant === 'footer' ? FOOTER_BASE_CLASS : `hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky ${ASIDE_SKELETON_HEIGHT_CLASS} rounded-2xl border bg-card`;
   return <div role="status" aria-busy="true" aria-label={label} className={cn('ph-no-capture', sizeClass, className)} />;
 }

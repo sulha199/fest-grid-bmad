@@ -1,65 +1,58 @@
 "use client"
 
-import React, { useState } from "react"
-import Image from "next/image"
+import React from "react"
 import { cn } from "@/lib/utils"
 
 interface EventPreviewCardProps {
+  /** Kept for the carousel's call sites. Since Story 11.25 the page has no poster above the title, so the peek draws none either. */
   imageUrl?: string | null
-  imageAlt: string
+  imageAlt?: string
   className?: string
 }
 
 /**
- * A decorative, non-interactive "peek" preview shown on the adjacent Carousel
- * slides in EventDetailWrapper. Only the image is real (already loaded via the
- * list-navigation hook's target item, no extra fetch); everything else mirrors
- * EventDetailView's own `loading`-skeleton proportions (packages/ui/src/features/
- * events/EventDetailView.tsx) — not a smaller/generic shape — so the active and
- * peek slides don't visibly jump in size while swiping. Title/tags/schedules are
- * always skeleton placeholders, never real text, since this slide's full data is
- * intentionally not fetched unless/until it becomes the current slide.
+ * A decorative, non-interactive "peek" preview shown on the adjacent Carousel slides in EventDetailWrapper. It mirrors the proportions
+ * of `EventDetailSkeleton` (packages/ui/src/features/events/EventDetailSkeleton.tsx), the single source of truth for the event page's
+ * loading shape (Story 11.25, PB1: place line, title, tag tiles, organizer row, About card, information tiles, a schedule card, a sources
+ * row), not a smaller or generic shape, so the active and peek slides don't visibly jump in size while swiping. Everything is a
+ * skeleton placeholder, never real text, since this slide's full data is intentionally not fetched unless it becomes the current slide.
+ * The poster is no longer on top of the page (it sits in the expanded Sources row), so the peek shows no image either.
  */
-export const EventPreviewCard: React.FC<EventPreviewCardProps> = ({ imageUrl, imageAlt, className }) => {
-  const [imgError, setImgError] = useState(false)
-
+export const EventPreviewCard: React.FC<EventPreviewCardProps> = ({ className }) => {
   return (
     <div aria-hidden="true" className={cn("animate-pulse flex flex-col gap-6", className)}>
-      {/* Mirrors EventDetailView's "Header controls" row (the More actions button alone since Story 12.5: favorite, calendar and
-          share moved to the action panel, right-aligned above the image) — EventDetailView's own loading skeleton
-          omits this row entirely, but the populated view always reserves the space, so a peek
-          card without it still shifts size once it becomes the real current slide. */}
-      <div className="flex justify-end gap-3 mb-2">
-        <div className="h-10 w-10 rounded-full bg-gray-200 dark:bg-gray-800" />
+      <div className="flex flex-col gap-3">
+        <div className="h-4 w-28 rounded bg-gray-200 dark:bg-gray-800" />
+        <div className="h-8 w-3/4 rounded bg-gray-200 dark:bg-gray-800" />
+        <div className="flex gap-2">
+          <div className="h-6 w-20 rounded-md bg-gray-200 dark:bg-gray-800" />
+          <div className="h-6 w-24 rounded-md bg-gray-200 dark:bg-gray-800" />
+        </div>
       </div>
-      {/* Intentionally keeps a fixed aspect-video shape as a reasonable skeleton estimate
-          (since the real image's actual aspect ratio isn't known until it loads),
-          capped at max-h-[70vh] to match the real component's outer bound. */}
-      <div className="relative w-full aspect-video max-h-[70vh] rounded-xl overflow-hidden bg-gray-200 dark:bg-gray-800 flex items-center justify-center">
-        {!imgError && imageUrl && (
-          // unoptimized: imageUrl is a hotlinked scraped-platform CDN URL whose host can't be
-          // statically enumerated (see next.config.js's img-src CSP comment) -- Next's image
-          // optimizer rejects unconfigured remote hosts, so this bypasses the optimizer/allowlist
-          // entirely while still getting next/image's native lazy-loading. FIND-031.
-          <Image
-            src={imageUrl}
-            alt={imageAlt}
-            fill
-            unoptimized
-            onError={() => setImgError(true)}
-            className="object-contain"
-          />
-        )}
+      <div className="flex items-center gap-3 border-b pb-5">
+        <div className="h-11 w-11 shrink-0 rounded-full bg-gray-200 dark:bg-gray-800" />
+        <div className="flex flex-1 flex-col gap-2">
+          <div className="h-4 w-1/3 rounded bg-gray-200 dark:bg-gray-800" />
+          <div className="h-3 w-1/4 rounded bg-gray-200 dark:bg-gray-800" />
+        </div>
+        <div className="h-11 w-24 rounded-lg bg-gray-200 dark:bg-gray-800" />
       </div>
-      <div className="flex flex-col gap-4">
-        <div className="h-8 bg-gray-200 dark:bg-gray-800 rounded w-3/4" />
-        <div className="h-4 bg-gray-200 dark:bg-gray-800 rounded w-1/2" />
+      <div className="flex flex-col gap-3">
+        <div className="h-4 w-32 rounded bg-gray-200 dark:bg-gray-800" />
+        <div className="h-24 w-full rounded-xl bg-gray-200 dark:bg-gray-800" />
       </div>
-      <div className="flex gap-2">
-        <div className="h-6 bg-gray-200 dark:bg-gray-800 rounded w-20" />
-        <div className="h-6 bg-gray-200 dark:bg-gray-800 rounded w-24" />
+      <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
+        <div className="h-11 rounded-xl bg-gray-200 dark:bg-gray-800" />
+        <div className="h-11 rounded-xl bg-gray-200 dark:bg-gray-800" />
       </div>
-      <div className="h-24 bg-gray-200 dark:bg-gray-800 rounded w-full" />
+      <div className="flex flex-col gap-3">
+        <div className="h-4 w-40 rounded bg-gray-200 dark:bg-gray-800" />
+        <div className="h-28 w-full rounded-xl bg-gray-200 dark:bg-gray-800" />
+      </div>
+      <div className="flex flex-col gap-3">
+        <div className="h-4 w-24 rounded bg-gray-200 dark:bg-gray-800" />
+        <div className="h-16 w-full rounded-xl bg-gray-200 dark:bg-gray-800" />
+      </div>
     </div>
   )
 }

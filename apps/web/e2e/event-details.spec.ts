@@ -6,6 +6,32 @@ if (storageStatePath) {
 }
 
 test.describe("Event Details", () => {
+  // Story 11.25 (PB1, PB8; AD-16 Rule 7): the body order, and nothing of the Instagram embed is requested before the visitor opens the row.
+  test("page body: sections in order, no poster on top, and no embed request until 'View poster' is opened", async ({ page }) => {
+    const embedOperations: string[] = []
+    page.on("request", (request) => {
+      if (request.method() !== "POST" || !request.url().includes("/api/graphql")) return
+      const body = request.postData() ?? ""
+      if (/getInstagramEmbed(BySlug|ForEvent)/.test(body)) embedOperations.push(body.includes("getInstagramEmbedBySlug") ? "bySlug" : "forEvent")
+    })
+    await page.goto("/en/events/ongoing-culture-fest-2026-2027-fixed")
+    await expect(page.getByRole("heading", { level: 1, name: "Ongoing Culture Fest 2026-2027" })).toBeVisible()
+    const article = page.locator("main article").first()
+    const headings = await article.getByRole("heading").allInnerTexts()
+    const at = (name: string) => headings.findIndex((h) => h.toLowerCase() === name.toLowerCase())
+    expect(at("Schedule and stages"), "the schedule heading").toBeGreaterThanOrEqual(0)
+    expect(at("Sources"), "the sources heading").toBeGreaterThan(at("Schedule and stages"))
+    // No image or embed before the visitor asks for it (the poster left the top of the page).
+    await expect(article.locator("iframe, blockquote.instagram-media")).toHaveCount(0)
+    await page.waitForTimeout(500)
+    expect(embedOperations, "no embed query before the expand").toEqual([])
+    const opener = article.getByRole("button", { name: "View poster" })
+    await expect(opener).toHaveAttribute("aria-expanded", "false")
+    await opener.click()
+    await expect(article.getByRole("button", { name: "Hide poster" })).toHaveAttribute("aria-expanded", "true")
+    await expect.poll(() => embedOperations.length, { message: "the embed query starts after the expand" }).toBeGreaterThan(0)
+  })
+
   test("should open modal when clicking an event card, update the URL, and support close", async ({ page }) => {
     // Navigate to the main discovery page
     await page.goto("/en")

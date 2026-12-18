@@ -28,6 +28,8 @@ export interface EventActionPanelProps {
   onAddToCalendar?: (trigger: HTMLButtonElement) => void;
   onShare: () => void;
   onDirectionsOpen?: () => void;
+  /** Layout fix L3 (AC 18): the LIVE status text above the phone bar's buttons; only the `bar` variant shows it. */
+  statusLine?: string | null;
   labels: EventActionPanelLabels;
   className?: string;
 }

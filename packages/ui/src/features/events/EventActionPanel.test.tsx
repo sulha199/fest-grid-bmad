@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resolveEventActions } from '@festgrid/domain/events';
-import { EventActionPanel, EventActionPanelSkeleton } from './EventActionPanel';
+import { BAR_HEIGHT_CLASS, BAR_LIVE_HEIGHT_CLASS, EventActionPanel, EventActionPanelSkeleton } from './EventActionPanel';
 import type { EventActionPanelLabels } from './EventActionPanel.types';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,15 +58,15 @@ describe('EventActionPanel', () => {
       // Visible to everyone in every variant (AC 5, AC 13): never sr-only, never faded.
       expect(trust.className).not.toContain('sr-only');
       expect(trust.className).not.toMatch(/opacity-|\bhidden\b/);
-      if (variant === 'bar') {
-        // G2 option A: the second line INSIDE the 44 px primary, the primary's own colour; the link's name carries both texts.
+      if (variant === 'bar' || variant === 'footer') {
+        // G2 option A (bar) and layout fix L4 (footer): the second line INSIDE the 44 px primary, the primary's own colour; the link's name carries both texts.
         expect(link).toContainElement(trust);
         expect(link).toHaveAccessibleName(/Directions.*Opens Google Maps/);
         expect(link.className).toContain('h-11');
         expect(link.className).toContain('text-primary-foreground');
         expect(trust.className).not.toContain('text-muted-foreground');
       } else {
-        // Card and footer keep the line below the primary, muted.
+        // The card keeps the line below the primary, muted.
         expect(link).not.toContainElement(trust);
         expect(trust.className).toContain('text-muted-foreground');
       }
@@ -146,14 +146,100 @@ describe('EventActionPanel', () => {
     });
   }
 
-  it('card: the figure follows the label; icon variants: a badge on the icon', () => {
+  it('card: the figure follows the label; icon variants: beside the heart, never a badge over it (L2)', () => {
     setup({ variant: 'aside' });
     const card = screen.getByRole('button', { name: 'Favorite' });
     expect(card.textContent?.trim()).toBe('Favorite');
     expect(card.lastElementChild).toHaveAttribute('data-count', '3');
+    for (const variant of ['bar', 'footer', 'row'] as const) {
+      cleanup();
+      setup({ variant, actions: variant === 'row' ? ended : live });
+      const btn = screen.getByRole('button', { name: 'Favorite' });
+      const figure = btn.querySelector('[data-count]')!;
+      expect(figure.className).not.toContain('absolute');
+      expect(figure.previousElementSibling?.tagName.toLowerCase()).toBe('svg');
+      expect(btn.className).toContain('w-auto');
+      expect(btn.className).toContain('min-w-11');
+      expect(btn.textContent).toBe('');
+      // The count is the hidden description outside the button, pointed at by aria-describedby.
+      const describedBy = btn.getAttribute('aria-describedby');
+      expect(describedBy).toBeTruthy();
+      const description = document.getElementById(describedBy!)!;
+      expect(description).toHaveAttribute('hidden');
+      expect(description.textContent).toBe('3');
+      expect(btn).not.toContainElement(description);
+    }
+  });
+
+  it('L2: a count of 0 is a real count: drawn beside the heart and described as 0, never as text in the button', () => {
+    for (const variant of ['bar', 'footer', 'row'] as const) {
+      setup({ variant, actions: variant === 'row' ? ended : live, favorite: { isFavorited: false, count: 0, onToggle: vi.fn() } });
+      const btn = screen.getByRole('button', { name: 'Favorite' });
+      expect(btn.querySelector('[data-count]')).toHaveAttribute('data-count', '0');
+      expect(btn.textContent).toBe('');
+      expect(btn).toHaveAccessibleDescription('0');
+      expect(document.getElementById(btn.getAttribute('aria-describedby')!)).toHaveAttribute('hidden');
+      cleanup();
+    }
+  });
+
+  it('L3: the LIVE status line sits above the buttons inside the bar region, plain text, two pinned heights', () => {
+    setup({ variant: 'bar', statusLine: 'Happening now · until 12 Dec' });
+    const region = screen.getByRole('region', { name: 'Event actions' });
+    const line = within(region).getByText('Happening now · until 12 Dec');
+    expect(line.closest('p')!.className).toContain('text-emerald-700');
+    expect(line.closest('p')!.className).toContain('dark:text-emerald-400');
+    expect(line.closest('p')!.className).not.toContain('animate-pulse');
+    expect(line.closest('[aria-live]')).toBeNull();
+    // Reading order: the line, then the primary.
+    expect(line.compareDocumentPosition(screen.getByRole('link', { name: /Directions/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(region.className).toContain(BAR_LIVE_HEIGHT_CLASS);
+    expect(region.className).not.toContain(BAR_HEIGHT_CLASS);
+    expect(BAR_LIVE_HEIGHT_CLASS).toBe('h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]');
+    cleanup();
+    // The skeleton keeps the 64 px class: the owner-accepted AC 11 deviation, pinned.
+    render(<EventActionPanelSkeleton variant="bar" label="x" />);
+    expect(screen.getByRole('status').className).toContain(BAR_HEIGHT_CLASS);
+    expect(screen.getByRole('status').className).not.toContain(BAR_LIVE_HEIGHT_CLASS);
     cleanup();
     setup({ variant: 'bar' });
-    expect(screen.getByRole('button', { name: 'Favorite' }).querySelector('[data-count]')!.className).toContain('absolute');
+    expect(screen.getByRole('region', { name: 'Event actions' }).className).toContain(BAR_HEIGHT_CLASS);
+    expect(screen.queryByText(/Happening/)).toBeNull();
+  });
+
+  it('L3: only the bar shows the status line', () => {
+    for (const variant of ['aside', 'footer', 'row'] as const) {
+      setup({ variant, statusLine: 'Happening now' });
+      expect(screen.queryByText('Happening now')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('L11: the footer and its skeleton are the last row of a flex column: shrink-0, rounded bottom corners, not sticky, no negative margins', () => {
+    setup({ variant: 'footer', actions: live });
+    const footer = screen.getByRole('region', { name: 'Event actions' });
+    for (const c of ['shrink-0', 'rounded-b-xl', 'bg-background', 'border-t', 'border-border', 'px-6']) expect(footer.className).toContain(c);
+    expect(footer.className).not.toMatch(/sticky|-mb-6|-mx-6|mt-6|bg-background\//);
+    cleanup();
+    render(<EventActionPanelSkeleton variant="footer" label="x" />);
+    const skeleton = screen.getByRole('status');
+    for (const c of ['shrink-0', 'rounded-b-xl', 'bg-background', 'border-t']) expect(skeleton.className).toContain(c);
+    expect(skeleton.className).not.toMatch(/sticky|-mb-6|-mx-6|mt-6/);
+  });
+
+  it('L4: the footer is one 69 px row for every primary, with the same height as its skeleton', () => {
+    for (const actions of [live, upcoming]) {
+      setup({ variant: 'footer', actions });
+      const footer = screen.getByRole('region', { name: 'Event actions' });
+      expect(footer.className).toContain('h-[calc(4.3125rem+env(safe-area-inset-bottom))]');
+      expect(footer.querySelector('p')).toBeNull();
+      cleanup();
+      render(<EventActionPanelSkeleton variant="footer" label="x" />);
+      const skeleton = screen.getByRole('status');
+      expect(skeleton.className).toContain('h-[calc(4.3125rem+env(safe-area-inset-bottom))]');
+      expect(skeleton.className).toContain(footer.className.match(/h-\[calc\(4\.3125rem[^\]]*\]/)![0]);
+      cleanup();
+    }
   });
 
   it('no count: no description', () => {
@@ -263,5 +349,5 @@ describe('EventActionPanel', () => {
 });
 
 function BAR_SRC(src: string) {
-  return /const BAR_CLASS = '([^']*)'/.exec(src)![1];
+  return /const BAR_BASE_CLASS = '([^']*)'/.exec(src)![1];
 }

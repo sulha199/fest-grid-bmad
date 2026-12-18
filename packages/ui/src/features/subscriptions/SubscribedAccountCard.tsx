@@ -31,6 +31,15 @@ export function SubscribedAccountCard({
     ? labels?.unsubscribeLabel || 'Unsubscribe'
     : labels?.subscribeLabel || 'Subscribe';
 
+  // Story 11.25 (PB4): the labelled follow button. The visible text is the accessible name; `aria-pressed` is the one state signal.
+  const isLabelledFollow = variant === 'detail' && !!labels?.followLabel && !!labels?.followingLabel;
+  // While the status loads the visible text (the accessible name) is the checking label, never "Follow" (the viewer may already follow).
+  const followText = isStatusLoading
+    ? labels?.checkingSubscriptionLabel || labels?.followLabel
+    : isSubscribed
+      ? labels?.followingLabel
+      : labels?.followLabel;
+
   const handleClick = isStatusLoading ? undefined : isSubscribed ? onUnsubscribe : onSubscribe;
   const isDisabled =
     !!isStatusLoading ||
@@ -92,8 +101,30 @@ export function SubscribedAccountCard({
           {identityContent}
         </div>
       )}
-      {variant !== 'list' && (
-        <div className="ml-4 flex-shrink-0">
+      {isLabelledFollow && (
+        <div className="ms-4 flex-shrink-0">
+          <button
+            type="button"
+            data-testid="subscribe-toggle"
+            onClick={handleClick}
+            disabled={isDisabled}
+            aria-busy={!!isStatusLoading || !!isTogglePending}
+            aria-pressed={isStatusLoading ? undefined : isSubscribed}
+            className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border px-4 text-sm font-semibold disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+              isSubscribed ? 'border-border bg-muted text-foreground' : 'border-primary bg-background text-foreground hover:bg-muted'
+            }`}
+          >
+            {isSubscribed ? (
+              <UserCheck className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>{followText}</span>
+          </button>
+        </div>
+      )}
+      {variant !== 'list' && !isLabelledFollow && (
+        <div className="ms-4 flex-shrink-0">
           <button
             type="button"
             data-testid="subscribe-toggle"

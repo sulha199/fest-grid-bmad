@@ -1,0 +1,157 @@
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { EventActionsMenu } from './EventActionsMenu';
+
+// Story 12.5, layout fix L8: the menu moved out of EventDetailView; these are its former cases plus the new ones.
+const twoItems = () => [
+  { label: 'Correct Data', onClick: vi.fn() },
+  { label: 'Report Event', onClick: vi.fn() },
+];
+
+describe('EventActionsMenu', () => {
+  afterEach(cleanup);
+
+  it('renders nothing without an item', () => {
+    const { container } = render(<EventActionsMenu items={[]} triggerLabel="More actions" />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('is a closed menu button named by its label, with the icon hidden', () => {
+    render(<EventActionsMenu items={twoItems()} triggerLabel="More actions" />);
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('takes the caller\'s classes for the trigger', () => {
+    render(<EventActionsMenu items={twoItems()} triggerLabel="More actions" triggerClassName="h-10 w-10 rounded-full" />);
+    expect(screen.getByRole('button', { name: 'More actions' })).toHaveClass('h-10', 'w-10', 'rounded-full');
+  });
+
+  it('opens a menu of named items, runs the clicked item once and closes', () => {
+    const items = twoItems();
+    render(<EventActionsMenu items={items} triggerLabel="More actions" />);
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('menu', { name: 'More actions' })).toBeInTheDocument();
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Correct Data', 'Report Event']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Report Event' }));
+    expect(items[1]!.onClick).toHaveBeenCalledTimes(1);
+    expect(items[0]!.onClick).not.toHaveBeenCalled();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('works with a single item', () => {
+    const items = [{ label: 'Report Event', onClick: vi.fn() }];
+    render(<EventActionsMenu items={items} triggerLabel="More actions" />);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.queryByRole('menuitem', { name: 'Correct Data' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Report Event' }));
+    expect(items[0]!.onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws the panel in a portal on the overlay-modal tier, outside the row that holds the kebab (it is never under the sticky side card)', () => {
+    render(
+      <div data-testid="row" className="sticky z-overlay-sticky">
+        <EventActionsMenu items={twoItems()} triggerLabel="More actions" />
+      </div>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    const menu = screen.getByRole('menu');
+    expect(screen.getByTestId('row')).not.toContainElement(menu);
+    expect(menu.className).toMatch(/z-overlay-modal/);
+    expect(menu.className).not.toMatch(/z-overlay-sticky/);
+    expect(menu).toHaveClass('w-56', 'bg-popover', 'text-popover-foreground', 'rounded-xl', 'border', 'shadow-lg');
+    expect(menu.className).not.toMatch(/bg-white|gray-/);
+  });
+
+  it('is not recorded by autocapture', () => {
+    render(<EventActionsMenu items={twoItems()} triggerLabel="More actions" />);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menu')).toHaveClass('ph-no-capture');
+  });
+
+  describe('keyboard (WAI-ARIA menu button pattern, moved unchanged)', () => {
+    it('Enter and Space open it and focus moves to the first item', async () => {
+      const user = userEvent.setup();
+      render(<EventActionsMenu items={twoItems()} triggerLabel="More actions" />);
+      const trigger = screen.getByRole('button', { name: 'More actions' });
+      trigger.focus();
+      await user.keyboard('{Enter}');
+      await vi.waitFor(() => expect(screen.getByRole('menuitem', { name: 'Correct Data' })).toHaveFocus());
+      await user.keyboard('{Escape}');
+      expect(trigger).toHaveFocus();
+      await user.keyboard(' ');
+      await vi.waitFor(() => expect(screen.getByRole('menuitem', { name: 'Correct Data' })).toHaveFocus());
+    });
+
+    it('arrows, Home and End move between the items and wrap', async () => {
+      const user = userEvent.setup();
+      render(<EventActionsMenu items={twoItems()} triggerLabel="More actions" />);
+      screen.getByRole('button', { name: 'More actions' }).focus();
+      await user.keyboard('{Enter}');
+      const first = await screen.findByRole('menuitem', { name: 'Correct Data' });
+      const second = screen.getByRole('menuitem', { name: 'Report Event' });
+      await vi.waitFor(() => expect(first).toHaveFocus());
+      await user.keyboard('{ArrowDown}');
+      expect(second).toHaveFocus();
+      await user.keyboard('{ArrowDown}');
+      expect(first).toHaveFocus();
+      await user.keyboard('{ArrowUp}');
+      expect(second).toHaveFocus();
+      await user.keyboard('{Home}');
+      expect(first).toHaveFocus();
+      await user.keyboard('{End}');
+      expect(second).toHaveFocus();
+    });
+
+    it('Tab wraps inside the menu and never leaves it stranded', async () => {
+      const user = userEvent.setup();
+      render(<EventActionsMenu items={twoItems()} triggerLabel="More actions" />);
+      screen.getByRole('button', { name: 'More actions' }).focus();
+      await user.keyboard('{Enter}');
+      const first = await screen.findByRole('menuitem', { name: 'Correct Data' });
+      const second = screen.getByRole('menuitem', { name: 'Report Event' });
+      await vi.waitFor(() => expect(first).toHaveFocus());
+      await user.tab();
+      expect(second).toHaveFocus();
+      await user.tab();
+      expect(first).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(second).toHaveFocus();
+    });
+
+    it('Escape closes it and returns focus to the trigger', async () => {
+      const user = userEvent.setup();
+      render(<EventActionsMenu items={twoItems()} triggerLabel="More actions" />);
+      const trigger = screen.getByRole('button', { name: 'More actions' });
+      trigger.focus();
+      await user.keyboard('{Enter}');
+      await screen.findByRole('menu');
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('a click outside closes it', async () => {
+      const user = userEvent.setup();
+      render(
+        <div>
+          <button type="button">Elsewhere</button>
+          <EventActionsMenu items={twoItems()} triggerLabel="More actions" />
+        </div>,
+      );
+      await user.click(screen.getByRole('button', { name: 'More actions' }));
+      await screen.findByRole('menu');
+      await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+  });
+});

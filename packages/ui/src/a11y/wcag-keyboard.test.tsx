@@ -8,6 +8,7 @@
 import React from 'react';
 import { render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import * as RadixDialog from '@radix-ui/react-dialog';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { AppShell } from '../core/app-shell/AppShell';
 import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
@@ -19,9 +20,11 @@ import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
+import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
+import { bodyTestLabels } from '../features/events/test-body-labels';
 
 vi.mock('nuqs', async () => {
   const ReactMock = await vi.importActual<typeof import('react')>('react');
@@ -52,6 +55,7 @@ async function tabOrder(user: ReturnType<typeof userEvent.setup>, presses: numbe
 }
 
 const detailLabels = {
+  ...bodyTestLabels,
   loadingText: 'Loading event details...', errorText: 'Failed to load event.', locationLabel: 'Location', performersLabel: 'Performers',
   ticketPriceLabel: 'Ticket Price', noSchedulesLabel: 'No schedules available.', defaultScheduleTitle: 'Schedule',
   addToCalendarButtonLabel: 'Add to Calendar',
@@ -276,22 +280,134 @@ describe('keyboard: event list', () => {
   });
 });
 
-describe('keyboard: event detail', () => {
-  it('More actions menu: Enter opens it, ArrowDown walks the items, Escape closes and returns focus', async () => {
+describe('keyboard: schedule calendar toggle (Story 11.25, rule A-11)', () => {
+  it('is reached by Tab with the name "Remind me: Add to Calendar", and Enter and Space each send the full selection with the focus kept', async () => {
     const user = userEvent.setup();
-    render(<EventDetailView {...detailProps} />);
+    const onAddToCalendar = vi.fn();
+    const props = {
+      ...detailProps,
+      onAddToCalendar,
+      labels: { ...detailLabels, scheduleRemindLabel: 'Remind me' },
+      schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', title: 'Morning Session', isAddedToCalendar: false }],
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    const toggle = screen.getByRole('button', { name: 'Remind me: Add to Calendar' });
+    expect(toggle).toHaveTextContent('Remind me');
+    for (let i = 0; i < 12 && document.activeElement !== toggle; i++) await user.tab();
+    expect(toggle).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onAddToCalendar).toHaveBeenLastCalledWith(['s1']);
+    await user.keyboard(' ');
+    expect(onAddToCalendar).toHaveBeenCalledTimes(2);
+    expect(toggle).toHaveFocus();
+  });
+});
+
+describe('keyboard: category and type filter tiles (Story 11.25, rule 7)', () => {
+  it('each tile is a Tab stop in reading order, Enter and Space each pick its own filter value, and the focus stays on it', async () => {
+    const user = userEvent.setup();
+    const onCategoryClick = vi.fn();
+    const onTypeClick = vi.fn();
+    const props = {
+      ...detailProps,
+      onAddToCalendar: undefined,
+      categories: [{ value: 'running', label: 'Running' }],
+      types: [{ value: 'race', label: 'Race' }],
+      onCategoryClick,
+      onTypeClick,
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    const list = screen.getByRole('list', { name: detailLabels.categoriesAndTypesAriaLabel });
+    const category = within(list).getByRole('button', { name: 'Running' });
+    const type = within(list).getByRole('button', { name: 'Race' });
+    for (let i = 0; i < 12 && document.activeElement !== category; i++) await user.tab();
+    expect(category).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onCategoryClick).toHaveBeenLastCalledWith('running');
+    await user.keyboard(' ');
+    expect(onCategoryClick).toHaveBeenCalledTimes(2);
+    expect(category).toHaveFocus();
+    await user.tab();
+    expect(type).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onTypeClick).toHaveBeenLastCalledWith('race');
+    await user.keyboard(' ');
+    expect(onTypeClick).toHaveBeenCalledTimes(2);
+    expect(type).toHaveFocus();
+  });
+});
+
+describe('keyboard: event detail', () => {
+  // Story 12.5, layout fix L8: the kebab moved out of EventDetailView into EventActionsMenu (the top header row); the same pattern, now on a Radix popover.
+  it('More actions menu: Enter opens it, focus lands on the first item, ArrowDown walks the items, Escape closes and returns focus', async () => {
+    const user = userEvent.setup();
+    render(<EventActionsMenu items={[{ label: 'Correct Data', onClick: vi.fn() }, { label: 'Report', onClick: vi.fn() }]} triggerLabel="More actions" />);
     const trigger = screen.getByRole('button', { name: 'More actions' });
     trigger.focus();
     await user.keyboard('{Enter}');
-    const menu = screen.getByRole('menu');
-    await vi.waitFor(() => expect(menu).toContainElement(document.activeElement as HTMLElement));
-    const first = document.activeElement;
+    const menu = await screen.findByRole('menu');
+    const first = screen.getByRole('menuitem', { name: 'Correct Data' });
+    await vi.waitFor(() => expect(first).toHaveFocus());
     await user.keyboard('{ArrowDown}');
-    expect(document.activeElement).not.toBe(first);
+    expect(screen.getByRole('menuitem', { name: 'Report' })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(first).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(screen.getByRole('menuitem', { name: 'Report' })).toHaveFocus();
     expect(menu).toContainElement(document.activeElement as HTMLElement);
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  it('More actions menu: Tab wraps inside the open menu in both directions and never leaves it stranded', async () => {
+    const user = userEvent.setup();
+    render(<EventActionsMenu items={[{ label: 'Correct Data', onClick: vi.fn() }, { label: 'Report', onClick: vi.fn() }]} triggerLabel="More actions" />);
+    screen.getByRole('button', { name: 'More actions' }).focus();
+    await user.keyboard(' ');
+    const menu = await screen.findByRole('menu');
+    await vi.waitFor(() => expect(screen.getByRole('menuitem', { name: 'Correct Data' })).toHaveFocus());
+    for (let i = 0; i < 5; i++) {
+      await user.tab();
+      expect(menu).toContainElement(document.activeElement as HTMLElement);
+    }
+    for (let i = 0; i < 5; i++) {
+      await user.tab({ shift: true });
+      expect(menu).toContainElement(document.activeElement as HTMLElement);
+    }
+  });
+
+  it('More actions menu: picking an item with Enter closes the menu and opens a dialog that takes focus; Escape closes the dialog', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <EventActionsMenu items={[{ label: 'Correct Data', onClick: vi.fn() }, { label: 'Report', onClick: () => setOpen(true) }]} triggerLabel="More actions" />
+          <RadixDialog.Root open={open} onOpenChange={setOpen}>
+            <RadixDialog.Portal>
+              <RadixDialog.Content aria-describedby={undefined}>
+                <RadixDialog.Title>Report this event</RadixDialog.Title>
+                <button type="button">Send</button>
+              </RadixDialog.Content>
+            </RadixDialog.Portal>
+          </RadixDialog.Root>
+        </>
+      );
+    }
+    render(<Harness />);
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('menu');
+    await user.keyboard('{ArrowDown}{Enter}');
+    const dialog = await screen.findByRole('dialog', { name: 'Report this event' });
+    await vi.waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    // Where focus lands after the dialog closes is NOT pinned: a controlled Radix dialog has no Trigger, so it drops focus to the page
+    // body (the case for ReportDialog and CorrectionDialog; deferred, see deferred-work.md, code review of story-12-5 2026-12-17).
   });
 
   it('event links (Story 12.4 part B): Tab reaches each /go/ link in order and Enter follows it', async () => {
@@ -320,6 +436,61 @@ describe('keyboard: event detail', () => {
     expect(second).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(followed).toEqual(['/go/el_a', '/go/el_b']);
+  });
+
+  it('page body (Story 11.25): Enter and Space on the follow button and on the poster button; focus stays on the poster button', async () => {
+    const user = userEvent.setup();
+    const onSubscribe = vi.fn();
+    const props = {
+      ...detailProps,
+      onAddToCalendar: undefined,
+      accountId: '123', accountUsername: 'festorganizer', accountPlatform: 'instagram', accountName: 'FestOrganizer',
+      onSubscribeToAccount: onSubscribe,
+      originalPostUrl: 'https://instagram.com/p/123',
+      imageUrl: 'https://example.com/image.jpg', imageAlt: 'Poster',
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    const follow = screen.getByRole('button', { name: 'Follow' });
+    follow.focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onSubscribe).toHaveBeenCalledTimes(2);
+    const poster = screen.getByRole('button', { name: 'View poster' });
+    poster.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('img', { name: 'Poster' })).toBeInTheDocument();
+    const hide = screen.getByRole('button', { name: 'Hide poster' });
+    expect(hide).toHaveFocus();
+    expect(hide).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard(' ');
+    expect(screen.queryByRole('img', { name: 'Poster' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View poster' })).toHaveFocus();
+  });
+
+  it('page body: Tab visits the follow button, then the source link and the poster button, and no control sits outside the reading order', async () => {
+    const user = userEvent.setup();
+    const props = {
+      ...detailProps,
+      onAddToCalendar: undefined,
+      accountId: '123', accountUsername: 'festorganizer', accountPlatform: 'instagram',
+      onSubscribeToAccount: vi.fn(),
+      originalPostUrl: 'https://instagram.com/p/123',
+      imageUrl: 'https://example.com/image.jpg',
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    const seen: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      await user.tab();
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) break;
+      seen.push(el.getAttribute('data-testid') === 'subscribe-toggle' ? 'follow' : (el.textContent ?? '').trim());
+    }
+    const followAt = seen.indexOf('follow');
+    const linkAt = seen.findIndex((t) => t.includes('View original post'));
+    const posterAt = seen.findIndex((t) => t.includes('View poster'));
+    expect(followAt).toBeGreaterThanOrEqual(0);
+    expect(linkAt).toBeGreaterThan(followAt);
+    expect(posterAt).toBeGreaterThan(linkAt);
   });
 
   it('an online-only location is not a tab stop', async () => {
@@ -478,6 +649,33 @@ describe('keyboard: event action panel (Story 12.5)', () => {
       expect(screen.getByRole('region', { name: 'Event actions' }).contains(document.activeElement)).toBe(false);
     });
   }
+
+  it.each(['bar', 'footer', 'row'] as const)('%s: a favorite with a count keeps the same Tab order, and the count adds no tab stop (L2, F7)', async (variant) => {
+    const user = userEvent.setup();
+    const onToggle = vi.fn();
+    const actions = variant === 'row' ? actionsFor.ended : actionsFor.live;
+    render(<EventActionPanel {...base} variant={variant} actions={actions} favorite={{ isFavorited: false, count: 3, onToggle }} />);
+    const region = screen.getByRole('region', { name: 'Event actions' });
+    const expected = variant === 'row' ? ['Favorite', 'Share'] : ['Directions', 'Favorite', 'Calendar', 'Share'];
+    const seen: string[] = [];
+    for (let i = 0; i < expected.length; i++) {
+      await user.tab();
+      const el = document.activeElement as HTMLElement;
+      expect(region.contains(el)).toBe(true);
+      seen.push(el.getAttribute('aria-label') ?? el.textContent ?? '');
+      if (el.getAttribute('aria-label') === 'Favorite' || /^Directions/.test(el.textContent ?? '')) {
+        // The figure lives inside the favorite button as a non-focusable, aria-hidden element.
+        if (el.getAttribute('aria-label') === 'Favorite') {
+          expect(el.querySelector('[data-count]')).toHaveAttribute('aria-hidden', 'true');
+          await user.keyboard(' ');
+          expect(onToggle).toHaveBeenCalledTimes(1);
+        }
+      }
+    }
+    expect(seen.map((n) => n.replace(/Opens Google Maps.*$/, '').trim().replace(/^Directions.*/, 'Directions'))).toEqual(expected);
+    await user.tab();
+    expect(region.contains(document.activeElement)).toBe(false);
+  });
 
   it('the ended row: favorite then share only, with the same fixed names', async () => {
     const user = userEvent.setup();

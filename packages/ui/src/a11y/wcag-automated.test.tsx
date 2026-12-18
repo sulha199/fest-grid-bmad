@@ -17,6 +17,7 @@ import { EventCardCompact } from '../features/events/EventCardCompact';
 import { EventListView } from '../features/events/EventListView';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel, EventActionPanelSkeleton } from '../features/events/EventActionPanel';
+import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { LocationNotSpecifiedLabelProvider } from '../features/events/LocationNotSpecifiedLabel';
 import { SearchBar } from '../features/events/SearchBar';
@@ -26,6 +27,7 @@ import { LocationRadiusFilter } from '../features/events/LocationRadiusFilter';
 import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { describeViolations, wcagViolations } from './axe-helper';
+import { bodyTestLabels } from '../features/events/test-body-labels';
 
 vi.mock('nuqs', async () => {
   const ReactMock = await vi.importActual<typeof import('react')>('react');
@@ -51,6 +53,7 @@ function TestLink({ href, children, className, ...rest }: { href: string; classN
 const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
 
 const detailLabels = {
+  ...bodyTestLabels,
   loadingText: 'Loading event details...', errorText: 'Failed to load event.', locationLabel: 'Location', performersLabel: 'Performers',
   ticketPriceLabel: 'Ticket Price', noSchedulesLabel: 'No schedules available.', defaultScheduleTitle: 'Schedule',
   addToCalendarButtonLabel: 'Add to Calendar',
@@ -227,6 +230,26 @@ describe('WCAG automated ratchet', () => {
         unmount();
       }
     });
+    it('the highlight callout with every kind of entry (Story 11.25, decision HA): axe is clean, icons are decorative', async () => {
+      const kinds = ['TIERS', 'PROGRAMME', 'PRIZE', 'PERFORMERS', 'PROMO', 'FREE', 'PRICE_HOOK', 'INCLUSIONS', 'UNKNOWN'];
+      const props = { ...detailFull, highlightEntries: kinds.map((kind) => ({ kind, text: `Entry ${kind}` })) };
+      const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+      const region = screen.getByRole('region', { name: 'Highlights' });
+      expect(within(region).getAllByRole('listitem')).toHaveLength(kinds.length);
+      expect(region.querySelectorAll('svg:not([aria-hidden="true"])')).toHaveLength(0);
+      await expectNoViolations(container);
+    });
+    it('the schedule calendar toggle with the visible word "Remind me" (rule A-11): no name/label mismatch, the word is in the name', async () => {
+      const props = {
+        ...detailFull,
+        onAddToCalendar: vi.fn(),
+        labels: { ...detailFull.labels, scheduleRemindLabel: 'Remind me' },
+      };
+      const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+      const toggles = within(container).queryAllByRole('button', { name: 'Remind me: Add to Calendar' });
+      expect(toggles.length).toBeGreaterThan(0);
+      await expectNoViolations(container);
+    });
     it('event links through /go/ (Story 12.4 part B): a label with its host, the host alone, and the generic text', async () => {
       const props = {
         ...detailFull,
@@ -239,6 +262,52 @@ describe('WCAG automated ratchet', () => {
       const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
       expect(container.querySelectorAll('a[href^="/go/"]')).toHaveLength(3);
       await expectNoViolations(container);
+    });
+    it('page body (Story 11.25): highlight, labelled follow button, About, Information tiles, schedule badges and dummy sentence, Sources collapsed and expanded', async () => {
+      const props = {
+        ...detailFull,
+        highlight: 'Free entry',
+        highlightItems: ['Live band', 'Food stalls'],
+        contactInfo: '+62 000 0000',
+        links: [{ id: 'el_a', label: 'Tickets', host: 'tickets.example.test' }],
+        hashtags: ['contoh'],
+        publishedAt: '2026-08-01T10:00:00Z',
+        now: new Date('2026-08-10T11:00:00Z'),
+        viewerTimezone: 'UTC',
+        schedules: [
+          { id: 'r', title: 'Sign-up', eventStartDate: '2026-08-01', eventEndDate: '2026-08-05', stage: 'registration', displayIsDummy: true, displayStartDate: '2026-08-01', displayEndDate: '2026-08-05' },
+          { id: 'e', title: 'The show', eventStartDate: '2026-08-10', eventEndDate: '2026-08-12', stage: 'event', isAddedToCalendar: true },
+          { id: 'f', title: 'Finale', eventStartDate: '2026-09-10', stage: 'event' },
+        ],
+        onAddToCalendar: vi.fn(),
+        labels: {
+          ...detailLabels,
+          stageLabels: { registration: 'Registration', event: 'Main event' },
+          dummyDateSentence: (_stage: string, date: string) => `Registration until ${date}`,
+        },
+        sourcePosts: [
+          { postId: 'p1', isPrimary: true, originalPostUrl: 'https://instagram.com/p/123', postedAt: '2026-08-01T10:00:00Z', account: { accountId: '123', username: 'festorganizer', displayName: 'FestOrganizer', platform: 'instagram' }, coauthors: [] },
+          { postId: 'p2', isPrimary: false, originalPostUrl: 'https://instagram.com/p/456', account: { accountId: '9', username: 'lain' }, coauthors: [] },
+        ],
+      };
+      const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+      expect(screen.getByRole('region', { name: 'Highlights' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Follow' })).toHaveAttribute('aria-pressed', 'false');
+      expect(container).toHaveTextContent('Registration until August 5, 2026');
+      await expectNoViolations(container);
+      fireEvent.click(screen.getByRole('button', { name: 'View poster' }));
+      expect(screen.getByRole('button', { name: 'Hide poster' })).toHaveAttribute('aria-expanded', 'true');
+      await expectNoViolations(container);
+    });
+    it('page body: subscribed state (Following) and an event with no optional block have no violations', async () => {
+      for (const props of [
+        { ...detailFull, isSubscribedToAccount: true, onUnsubscribeFromAccount: vi.fn() },
+        { eventName: 'Test Event', location: '', schedules: [], labels: detailLabels },
+      ]) {
+        const { container, unmount } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+        await expectNoViolations(container);
+        unmount();
+      }
     });
     it('online-only schedule location is plain text with no nested interactive control', async () => {
       const props = { ...detailFull, schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', location: 'Zoom Meeting' }] };
@@ -271,13 +340,26 @@ describe('WCAG automated ratchet', () => {
         unmount();
       }
     });
-    it('more-actions menu open, then the add-to-calendar dialog opened from the panel', async () => {
-      render(<EventWithCalendarControl {...({ ...detailFull, onAddToCalendar: vi.fn(), isAddedToCalendar: false, onCorrectData: vi.fn() } as unknown as DetailProps)} />);
-      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-      await expectNoViolations(document.body);
-      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    it('add-to-calendar dialog opened from the panel', async () => {
+      render(<EventWithCalendarControl {...({ ...detailFull, onAddToCalendar: vi.fn(), isAddedToCalendar: false } as unknown as DetailProps)} />);
       fireEvent.click(within(screen.getByRole('region', { name: 'Event actions' })).getByRole('button', { name: 'Add to Calendar' }));
       expect(screen.getByRole('dialog')).toBeInTheDocument();
+      await expectNoViolations(document.body);
+    });
+  });
+
+  describe('More actions menu (Story 12.5, layout fix L8: the kebab in the top header row)', () => {
+    const items = [{ label: 'Correct Data', onClick: vi.fn() }, { label: 'Report', onClick: vi.fn() }];
+    it('closed and open, with the round trigger of the header row', async () => {
+      render(<EventActionsMenu items={items} triggerLabel="More actions" triggerClassName="h-10 w-10 rounded-full border border-border bg-muted text-muted-foreground" />);
+      await expectNoViolations(document.body);
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      await expectNoViolations(document.body);
+    });
+    it('a single item', async () => {
+      render(<EventActionsMenu items={[items[1]!]} triggerLabel="More actions" />);
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
       await expectNoViolations(document.body);
     });
   });
@@ -291,6 +373,13 @@ describe('WCAG automated ratchet', () => {
           await expectNoViolations(container);
           unmount();
         }
+      }
+    });
+    it('L3: the live bar with its status line, and the footer with the trust line inside the primary, have no axe violations', async () => {
+      for (const variant of ['bar', 'footer'] as const) {
+        const { container, unmount } = render(<EventActionPanel {...base} variant={variant} actions={actionsFor.live} statusLine="Happening now · until 12 Dec" />);
+        await expectNoViolations(container);
+        unmount();
       }
     });
     it('F7: the visible count is not text in the favorite button, so its name matches its visible text (label in name, WCAG 2.5.3)', () => {

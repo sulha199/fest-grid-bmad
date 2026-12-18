@@ -8,7 +8,7 @@ import { resolvers } from './resolvers.js';
 import { db } from '../db/client.js';
 import { events, schedules } from '@festgrid/database';
 import { refreshEventDerivedFields } from '../lib/events/refresh-event-derived-fields.js';
-import { readHighlightItemsForEvents } from '../lib/events/read-highlight-items.js';
+import { readHighlightEntriesForEvents } from '../lib/events/read-highlight-items.js';
 
 /**
  * Story 11.13 (AC 17): the additive GraphQL fields `Schedule.stage`, `isDisplay`, `displayStartDate`, `displayEndDate`, `displayIsDummy` and
@@ -98,11 +98,11 @@ test('GraphQL display and highlight fields (Story 11.13)', async (t) => {
       return (original as (...a: unknown[]) => unknown)(...args);
     }) as typeof db.select;
     try {
-      const map = await readHighlightItemsForEvents(ids);
+      const map = await readHighlightEntriesForEvents(ids);
       assert.strictEqual(map.size, 10);
       assert.strictEqual(selects, 2);
       selects = 0;
-      assert.strictEqual((await readHighlightItemsForEvents([])).size, 0);
+      assert.strictEqual((await readHighlightEntriesForEvents([])).size, 0);
       assert.strictEqual(selects, 0);
     } finally {
       (db as unknown as { select: unknown }).select = original;

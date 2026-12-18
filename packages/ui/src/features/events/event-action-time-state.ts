@@ -54,3 +54,33 @@ export function getEventActionTimeState(
   }
   return soonest <= STARTS_SOON_WINDOW_MS ? 'STARTS_SOON' : 'UPCOMING';
 }
+
+export interface EventActionLiveEnd {
+  /** The end date ("YYYY-MM-DD", venue time) of the running event-stage row that ends last, or null when no running row has one. */
+  endDate: string | null;
+}
+
+/**
+ * Layout fix L3 (AC 18): the end date for the LIVE status line. Looks at the same rows that can make the state LIVE (event stage,
+ * started, not ended) and returns the one that ends last; `null` when nothing is running. `now` is passed in (no clock here). The
+ * caller formats the date; it carries no zone because a date with no time is read as that calendar day.
+ */
+export function getEventActionLiveEnd(
+  schedules: readonly EventActionTimeStateSchedule[],
+  now: Date,
+  viewerTimezone: string | undefined,
+): EventActionLiveEnd | null {
+  const zoneOf = (s: EventActionTimeStateSchedule) => resolveScheduleTimezone(s) ?? viewerTimezone;
+  let running = false;
+  let latest: { at: number; date: string } | null = null;
+  for (const s of selectEventStageRows(schedules)) {
+    const zone = zoneOf(s);
+    if (isEventEnded(now, zone, s.eventStartDate, s.eventStartTime, s.eventEndDate, s.eventEndTime)) continue;
+    if (combineDateTime(s.eventStartDate, s.eventStartTime, zone).getTime() > now.getTime()) continue;
+    running = true;
+    if (!s.eventEndDate) continue;
+    const at = combineDateTime(s.eventEndDate, s.eventEndTime, zone).getTime();
+    if (latest === null || at > latest.at) latest = { at, date: s.eventEndDate };
+  }
+  return running ? { endDate: latest?.date ?? null } : null;
+}

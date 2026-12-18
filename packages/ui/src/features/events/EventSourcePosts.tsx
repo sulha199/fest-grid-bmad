@@ -1,0 +1,285 @@
+import React from 'react';
+import { ChevronDown, ExternalLink } from 'lucide-react';
+import { detectPlatformFromUrl } from '@festgrid/domain';
+import type {
+  EventDetailViewCoauthor,
+  EventDetailViewLabels,
+  EventDetailViewSourcePost,
+} from './EventDetailView.types';
+import { EventImage } from './EventImage';
+import { InstagramEmbed } from './InstagramEmbed';
+import { SubscribedAccountCard } from '../subscriptions';
+import { PlatformIcon } from '../../core/platform-icon';
+import { formatShortEventDateTime } from './format-event-date';
+
+interface SourceRow {
+  key: string;
+  isPrimary: boolean;
+  name: string | null;
+  postedAt: string | null;
+  platform: string | null;
+  links: { href: string; label: string }[];
+  coauthors: EventDetailViewCoauthor[];
+}
+
+export interface EventSourcePostsProps {
+  sourcePosts?: EventDetailViewSourcePost[];
+  /** The single-post data of the event (used when there is no `sourcePosts` list of two or more). */
+  originalPostUrl?: string | null;
+  sourcePostUrl?: string | null;
+  publishedAt?: string | null;
+  accountName?: string | null;
+  accountUsername?: string | null;
+  accountPlatform?: string | null;
+  coauthors?: EventDetailViewCoauthor[];
+  onSubscribeToCoauthor?: (accountId: string) => void;
+  onUnsubscribeFromCoauthor?: (accountId: string) => void;
+  isSubscriptionStatusLoading?: boolean;
+  /** What the primary row's panel shows after the expand: the Instagram embed, else the event image. */
+  media: {
+    eventName: string;
+    imageUrl?: string | null;
+    imageAlt?: string | null;
+    videoUrl?: string | null;
+    videoAlt?: string | null;
+    imageFallbackUrl?: string | null;
+    instagramEmbedStatus?: 'AVAILABLE' | 'UNAVAILABLE' | null;
+    instagramEmbedHtml?: string | null;
+    instagramEmbedDurableImageUrl?: string | null;
+    /** True while the embed queries (started by the first expand) are in flight: the panel shows a skeleton of its own size instead of the image. */
+    instagramEmbedPending?: boolean;
+  };
+  /** Called once, the first time the visitor expands the primary row. */
+  onExpandPrimarySource?: () => void;
+  labels: EventDetailViewLabels;
+  locale: string;
+}
+
+/** `@username` (or the display name) of a post's account. */
+function accountLabel(displayName?: string | null, username?: string | null): string | null {
+  return displayName?.trim() || (username?.trim() ? `@${username.trim()}` : null);
+}
+
+/**
+ * Story 11.25 (PB8): "Sources". One disclosure row per source post; only the primary post expands, to the poster (the Instagram embed,
+ * else the event image). **Nothing of the embed is rendered, and the caller fetches nothing, until the visitor expands the row**
+ * (AD-16 Rule 7: the primary content never waits for the oEmbed). Non-primary posts show the link only. With fewer than two source
+ * posts the existing single-post attribution is the one row.
+ */
+export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
+  sourcePosts,
+  originalPostUrl,
+  sourcePostUrl,
+  publishedAt,
+  accountName,
+  accountUsername,
+  accountPlatform,
+  coauthors,
+  onSubscribeToCoauthor,
+  onUnsubscribeFromCoauthor,
+  isSubscriptionStatusLoading,
+  media,
+  onExpandPrimarySource,
+  labels,
+  locale,
+}) => {
+  const [expanded, setExpanded] = React.useState(false);
+  const panelId = React.useId();
+  const hasExpandedOnce = React.useRef(false);
+
+  const hasMultiplePosts = !!sourcePosts && sourcePosts.length > 1;
+  const rawRows: SourceRow[] = hasMultiplePosts
+    ? (sourcePosts as EventDetailViewSourcePost[]).map((post) => {
+        const href = post.originalPostUrl || post.sourcePostUrl || null;
+        return {
+          key: post.postId,
+          isPrimary: post.isPrimary,
+          name: accountLabel(post.account?.displayName, post.account?.username),
+          postedAt: post.postedAt ?? null,
+          platform: post.account?.platform || detectPlatformFromUrl(href || '') || 'instagram',
+          links: href ? [{ href, label: post.originalPostUrl ? labels.viewOriginalPostLabel : labels.viewSourceLabel }] : [],
+          coauthors: post.coauthors,
+        };
+      })
+    : originalPostUrl || sourcePostUrl || media.imageUrl || media.videoUrl || media.imageFallbackUrl
+      ? [
+          {
+            key: 'single',
+            isPrimary: true,
+            name: accountLabel(accountName, accountUsername),
+            postedAt: publishedAt ?? null,
+            platform: accountPlatform || detectPlatformFromUrl(originalPostUrl || sourcePostUrl || '') || 'instagram',
+            links: [
+              ...(originalPostUrl ? [{ href: originalPostUrl, label: labels.viewOriginalPostLabel }] : []),
+              ...(sourcePostUrl && !(originalPostUrl && detectPlatformFromUrl(sourcePostUrl) === 'instagram')
+                ? [{ href: sourcePostUrl, label: labels.viewSourceLabel }]
+                : []),
+            ],
+            coauthors: coauthors ?? [],
+          },
+        ]
+      : [];
+
+  // Exactly one row is the primary one: the first flagged `isPrimary`, else the first row (a list with none flagged would leave the poster
+  // unreachable; several flagged would give duplicate panel ids and one shared `expanded` flag).
+  const primaryIndex = Math.max(0, rawRows.findIndex((row) => row.isPrimary));
+  const rows: SourceRow[] = rawRows.map((row, index) => ({ ...row, isPrimary: index === primaryIndex }));
+
+  // Co-authors with no source link at all still show (the old block rendered them regardless of the attribution).
+  const orphanCoauthors = rows.length === 0 && coauthors && coauthors.length > 0 ? coauthors : [];
+  if (rows.length === 0 && orphanCoauthors.length === 0) return null;
+
+  const formatPosted = (iso: string) =>
+    formatShortEventDateTime(locale, undefined, new Date(iso), false, {
+      today: labels.today,
+      tomorrow: labels.tomorrow,
+      yesterday: labels.yesterday,
+    });
+
+  const renderCoauthors = (list: EventDetailViewCoauthor[]) =>
+    list.length > 0 ? (
+      <ul className="flex flex-col gap-2" aria-label={labels.coauthorsListAriaLabel}>
+        {list.map((coauthor) => (
+          <li key={coauthor.accountId}>
+            <SubscribedAccountCard
+              account={{
+                accountId: coauthor.accountId,
+                platform: coauthor.platform,
+                username: coauthor.username,
+                displayName: coauthor.displayName,
+                profileImageUrl: coauthor.profileImageUrl,
+              }}
+              accountHref={coauthor.accountHref}
+              isSubscribed={coauthor.isSubscribed}
+              onSubscribe={onSubscribeToCoauthor ? () => onSubscribeToCoauthor(coauthor.accountId) : undefined}
+              onUnsubscribe={onUnsubscribeFromCoauthor ? () => onUnsubscribeFromCoauthor(coauthor.accountId) : undefined}
+              isStatusLoading={isSubscriptionStatusLoading}
+              isTogglePending={coauthor.isTogglePending}
+              variant="detail"
+              size="sm"
+              labels={{
+                subscribeLabel: labels.subscribeButtonLabel,
+                unsubscribeLabel: labels.unsubscribeButtonLabel,
+                checkingSubscriptionLabel: labels.checkingSubscriptionLabel,
+                unknownAccountLabel: labels.unknownAccountLabel,
+              }}
+            />
+          </li>
+        ))}
+      </ul>
+    ) : null;
+
+  const toggle = () => {
+    setExpanded((value) => !value);
+    if (!hasExpandedOnce.current) {
+      hasExpandedOnce.current = true;
+      onExpandPrimarySource?.();
+    }
+  };
+
+  const count = rows.length;
+  const countText = labels.sourcesCountLabel(count);
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.sourcesHeading}</h2>
+        {rows.length > 0 && <span className="text-xs text-muted-foreground">{countText}</span>}
+      </div>
+      {rows.length > 0 && (
+        <ol className="flex flex-col gap-2">
+          {rows.map((row) => {
+            const isExpandable = row.isPrimary;
+            const showBadge = hasMultiplePosts && row.isPrimary;
+            return (
+              <li key={row.key} className="flex flex-col gap-2 rounded-xl border bg-card p-3 text-sm">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {showBadge && (
+                    <span className="rounded border border-border bg-background px-2 py-0.5 text-xs font-semibold text-foreground">
+                      {labels.sourcePostsPrimaryLabel}
+                    </span>
+                  )}
+                  {row.name && <span className="min-w-0 break-words font-medium text-foreground">{row.name}</span>}
+                  {row.postedAt && (
+                    <span className="text-xs text-muted-foreground">
+                      <span className="sr-only">{labels.publishedLabel} </span>
+                      {formatPosted(row.postedAt)}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  {row.links.map((link, linkIndex) => (
+                    <a
+                      key={`${linkIndex}-${link.href}`}
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center gap-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span aria-hidden="true" className="inline-flex">
+                        <PlatformIcon platform={row.platform ?? 'instagram'} className="h-3 w-3 text-pink-600 dark:text-pink-400" />
+                      </span>
+                      {link.label} <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  ))}
+                  {isExpandable && (
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls={panelId}
+                      onClick={toggle}
+                      className="inline-flex min-h-11 items-center gap-1 rounded-md border bg-background px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {expanded ? labels.hidePosterButton : labels.viewPosterButton}
+                      <ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                {isExpandable && (
+                  <div id={panelId} hidden={!expanded} className="min-w-0">
+                    {expanded &&
+                      (media.instagramEmbedPending && !media.instagramEmbedStatus ? (
+                        <div role="status" aria-busy="true" data-testid="source-embed-pending" className="flex flex-col gap-2">
+                          <span className="sr-only">{labels.embedLoadingLabel}</span>
+                          <div aria-hidden="true" className="aspect-square w-full animate-pulse rounded-xl bg-muted" />
+                        </div>
+                      ) : media.instagramEmbedStatus ? (
+                        <InstagramEmbed
+                          status={media.instagramEmbedStatus}
+                          html={media.instagramEmbedHtml}
+                          durableImageUrl={media.instagramEmbedDurableImageUrl}
+                          durableImageAlt={media.imageAlt}
+                          eventName={media.eventName}
+                          labels={{
+                            contentNoLongerAvailableLabel: labels.contentNoLongerAvailableLabel,
+                            embedLoadingLabel: labels.embedLoadingLabel,
+                            embedRegionLabel: labels.embedRegionLabel,
+                          }}
+                        />
+                      ) : (
+                        <EventImage
+                          imageUrl={media.imageUrl}
+                          imageAlt={media.imageAlt}
+                          eventName={media.eventName}
+                          videoUrl={media.videoUrl}
+                          videoAlt={media.videoAlt}
+                          imageFallbackUrl={media.imageFallbackUrl}
+                          originalPostUrl={originalPostUrl}
+                          sourcePostUrl={sourcePostUrl}
+                          videoUnavailableLabel={labels.videoUnavailableLabel}
+                          viewOriginalPostLabel={labels.viewOriginalPostLabel}
+                          viewSourceLabel={labels.viewSourceLabel}
+                        />
+                      ))}
+                  </div>
+                )}
+                {renderCoauthors(row.coauthors)}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {renderCoauthors(orphanCoauthors)}
+    </section>
+  );
+};

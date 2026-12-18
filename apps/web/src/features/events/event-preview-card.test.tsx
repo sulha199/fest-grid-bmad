@@ -1,5 +1,5 @@
 import React from "react"
-import { render, screen, fireEvent } from "@testing-library/react"
+import { render } from "@testing-library/react"
 import { describe, it, expect, afterEach } from "vitest"
 import { EventPreviewCard } from "./event-preview-card"
 
@@ -8,34 +8,16 @@ describe("EventPreviewCard", () => {
     document.body.innerHTML = ""
   })
 
-  it("renders the real image when imageUrl is provided", () => {
-    render(<EventPreviewCard imageUrl="https://example.com/evt.jpg" imageAlt="Some Event" />)
+  it("draws no image (the page has no poster above the title since Story 11.25), even when an imageUrl is passed", () => {
+    const { container } = render(<EventPreviewCard imageUrl="https://example.com/evt.jpg" imageAlt="Some Event" />)
 
-    const img = screen.getByRole("img", { hidden: true }) as HTMLImageElement
-    expect(img.src).toBe("https://example.com/evt.jpg")
-    expect(img.alt).toBe("Some Event")
-  })
-
-  it("renders a placeholder block instead of an <img> when imageUrl is absent", () => {
-    render(<EventPreviewCard imageUrl={null} imageAlt="Some Event" />)
-
-    expect(screen.queryByRole("img", { hidden: true })).not.toBeInTheDocument()
-  })
-
-  it("falls back to a placeholder block when the real image fails to load", () => {
-    render(<EventPreviewCard imageUrl="https://example.com/broken.jpg" imageAlt="Some Event" />)
-
-    const img = screen.getByRole("img", { hidden: true })
-    fireEvent(img, new Event("error"))
-
-    expect(screen.queryByRole("img", { hidden: true })).not.toBeInTheDocument()
+    expect(container.querySelector("img")).toBeNull()
+    expect(container.innerHTML).not.toContain("aspect-video")
   })
 
   it("never renders real title/date text — only skeleton placeholders", () => {
     const { container } = render(<EventPreviewCard imageUrl="https://example.com/evt.jpg" imageAlt="Some Event" />)
 
-    // Only the alt text (on the hidden <img>) should reference the event — no
-    // visible text content anywhere else in the card.
     expect(container.textContent).toBe("")
   })
 
@@ -43,5 +25,21 @@ describe("EventPreviewCard", () => {
     const { container } = render(<EventPreviewCard imageUrl={null} imageAlt="Some Event" />)
 
     expect(container.firstChild).toHaveAttribute("aria-hidden", "true")
+  })
+
+  it("follows the page order of the skeleton: title block, organizer row, About, information tiles, schedule, sources", () => {
+    const { container } = render(<EventPreviewCard />)
+
+    // Six blocks, the same count as EventDetailSkeleton's top-level children.
+    expect((container.firstChild as HTMLElement).children).toHaveLength(6)
+  })
+
+  it("draws the place as a 16 px text line, not a 24 px pill, like the loading skeleton (Task 8, Z7)", () => {
+    const { container } = render(<EventPreviewCard />)
+    const placeLine = (container.firstChild as HTMLElement).firstElementChild!.firstElementChild as HTMLElement
+
+    expect(placeLine.className).toContain("h-4")
+    expect(placeLine.className).not.toContain("h-6")
+    expect(placeLine.className).not.toContain("rounded-md")
   })
 })

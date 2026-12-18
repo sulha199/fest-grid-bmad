@@ -71,9 +71,6 @@ export interface EventDetailViewLabels {
   unknownAccountLabel?: string;
   unsubscribeSuccessAnnouncement?: string;
   unsubscribeErrorAnnouncement?: string;
-  moreActionsButtonLabel: string;
-  correctDataMenuItemLabel: string;
-  reportMenuItemLabel?: string;
   timezoneClarificationLabel: string;
   timezoneSelectLabel: string;
   timezoneSelectPlaceholder: string;
@@ -83,13 +80,13 @@ export interface EventDetailViewLabels {
   videoUnavailableLabel?: string;
   privateContactMessageLabel: string;
   contentNoLongerAvailableLabel?: string;
-  embedLoadingLabel?: string;
+  embedLoadingLabel: string;
   embedRegionLabel?: string;
   publishedLabel: string;
   /** Visually hidden suffix of every event link (Story 12.4 part B). English default "opens in a new tab". */
-  linkOpensNewTabLabel?: string;
+  linkOpensNewTabLabel: string;
   /** Link text when an event link has neither a label nor a host (Story 12.4 part B). English default "Event link". */
-  linkFallbackLabel?: string;
+  linkFallbackLabel: string;
   today?: string;
   tomorrow?: string;
   yesterday?: string;
@@ -104,6 +101,30 @@ export interface EventDetailViewLabels {
   relatedEventsSeeAllLabel?: (count: number) => string;
   /** `aria-label` for the Related Events section's wrapper region. */
   relatedEventsSectionAriaLabel?: string;
+
+  // Story 11.25 (PB1 to PB9): the page body. Every visible word is REQUIRED and resolved by the caller (no English fallback in the components: RTL / i18n rule); `stageLabels` and `dummyDateSentence` stay optional because their absence has a defined non-text behaviour.
+  highlightsHeading: string;
+  aboutHeading: string;
+  informationHeading: string;
+  scheduleHeading: string;
+  sourcesHeading: string;
+  /** "{count, plural, one {# post} other {# posts}}", resolved by the caller. */
+  sourcesCountLabel: (count: number) => string;
+  viewPosterButton: string;
+  hidePosterButton: string;
+  /** The visible text of the follow button when not subscribed (PB4). */
+  followShortLabel: string;
+  /** The visible text of the follow button when subscribed (PB4). */
+  followingShortLabel: string;
+  scheduleStatusNow: string;
+  scheduleStatusUpcoming: string;
+  scheduleStatusEnded: string;
+  /** The visible word on the per-schedule calendar toggle ("Remind me" / "Ingatkan", 10 px by rule A-11); the accessible name is "{word}: {addToCalendarButtonLabel}". */
+  scheduleRemindLabel: string;
+  /** Stage labels by the stored `stage`; `other` has none. */
+  stageLabels?: Partial<Record<'event' | 'registration' | 'submission' | 'announcement' | 'preparation', string>>;
+  /** The full dummy-date sentence of a schedule whose `displayIsDummy` is true, by stage ("Registration until 6 November 2026"). */
+  dummyDateSentence?: (stage: string, date: string) => string | null;
 }
 
 /**
@@ -211,9 +232,11 @@ export interface EventDetailViewProps {
   // Base data
   eventName: string;
   description?: string | null;
-  /** Story 11.13 (AD-59): the card text and the detail list of highlights. Passed on, not rendered yet (detail body: Story 11.25). */
+  /** Story 11.13 (AD-59): the card text and the detail list of highlights. Rendered by the highlight callout only as the fallback when `highlightEntries` is empty. */
   highlight?: string | null;
   highlightItems?: string[] | null;
+  /** Story 11.25 (decision HA): the detail list with the kind of each item (`Event.highlightEntries`); preferred over `highlightItems`, which stays as the fallback. */
+  highlightEntries?: Array<{ kind?: string | null; text: string }> | null;
   schedules: ScheduleDetail[];
   location: string;
   /** Event-level place-name keywords; used when a schedule has none. */
@@ -235,6 +258,8 @@ export interface EventDetailViewProps {
   instagramEmbedStatus?: 'AVAILABLE' | 'UNAVAILABLE' | null;
   instagramEmbedHtml?: string | null;
   instagramEmbedDurableImageUrl?: string | null;
+  /** True while the embed queries (started by the first expand of the primary source row) are in flight (Story 11.25 review patch). */
+  instagramEmbedPending?: boolean;
 
   // External URLs (AC15, AC16)
   originalPostUrl?: string | null;
@@ -309,6 +334,8 @@ export interface EventDetailViewProps {
     onOpenChange: (open: boolean) => void;
     /** The control that opened the dialog; focus returns to it. */
     triggerRef?: RefObject<HTMLElement | null>;
+    /** Where focus goes when the opening control is gone on close (the event ended, the panel variant swapped): the header kebab. */
+    getFallbackFocus?: () => HTMLElement | null;
   };
   /** Ended event: the notice above the title block (plain text on `bg-muted`, not a live region). */
   endedNotice?: string | null;
@@ -316,9 +343,14 @@ export interface EventDetailViewProps {
   endedNoticeClassName?: string;
   /** Static content under the `<h1>` (the favorite and share row of an ended event). */
   underTitle?: ReactNode;
-  /** Stack the poster above the details (the page route, when the side card takes the right column). Default: the 3/5 + 2/5 grid. */
-  stackMediaAboveDetails?: boolean;
+  /**
+   * Story 11.25 (PB8): called once when the visitor first expands the primary source row, so the caller can start the Instagram embed
+   * queries. Nothing about the embed is fetched or rendered before that (AD-16 Rule 7).
+   */
+  onExpandPrimarySource?: () => void;
+  /** Story 11.25 (PB7): the clock for the schedule badges; a fixed value in tests. Default: the time of the first render. */
+  now?: Date;
+  /** Story 11.25 (PB7): the viewer zone for a schedule without its own RESOLVED zone. */
+  viewerTimezone?: string;
   onResolveScheduleTimezone?: (scheduleId: string, timezone: string) => void;
-  onCorrectData?: () => void;
-  onReport?: () => void;
 }

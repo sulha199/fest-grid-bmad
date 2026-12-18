@@ -5,6 +5,7 @@ import '@testing-library/jest-dom/vitest';
 import { EventDetailView } from './EventDetailView';
 import { formatShortEventDateTime } from './format-event-date';
 import type { ComponentProps } from 'react';
+import { bodyTestLabels } from './test-body-labels';
 
 describe('EventDetailView', () => {
   afterEach(() => {
@@ -20,6 +21,7 @@ describe('EventDetailView', () => {
       },
     ],
     labels: {
+      ...bodyTestLabels,
       loadingText: 'Loading event details...',
       errorText: 'Failed to load event.',
       locationLabel: 'Location',
@@ -34,8 +36,6 @@ describe('EventDetailView', () => {
       addToCalendarConfirmLabel: 'Confirm',
       addToCalendarCancelLabel: 'Cancel',
       privateContactMessageLabel: "Contact info isn't shown to protect the poster's privacy — see the original post for details.",
-      moreActionsButtonLabel: 'More actions',
-      correctDataMenuItemLabel: 'Correct Data',
       publishedLabel: 'Published',
       categoriesAndTypesAriaLabel: 'Event categories and types',
       hashtagsListAriaLabel: 'Hashtags',
@@ -86,12 +86,19 @@ describe('EventDetailView', () => {
     onSubscribeToAccount: vi.fn(),
   };
 
+  // Story 11.25 (PB7): the schedule card shows the stored stage and a time badge; opening the poster is the one place an image appears.
+  const expandPoster = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'View poster' }));
+  };
+
   it('renders minimal guaranteed fields correctly', () => {
     render(<EventDetailView {...minimalProps} />);
     
     expect(screen.getByRole('heading', { name: 'Test Event' })).toBeInTheDocument();
     expect(screen.getByText('Mon, Aug 10, 2026')).toBeInTheDocument(); // fallback header when single schedule
-    expect(screen.getByText('Test Location')).toBeInTheDocument();
+    // The place shows in the place line, at the right of the schedule heading and in the schedule card.
+    expect(screen.getAllByText('Test Location')).toHaveLength(3);
+    expect(screen.getByText('Test Location', { selector: 'address *' })).toBeInTheDocument();
   });
 
   it('renders full data including multiple schedules and fallback location', () => {
@@ -122,13 +129,11 @@ describe('EventDetailView', () => {
   });
 
   // Story 1.6e AC1: schedule title no longer competes visually with the event's own title.
-  it('removes text-lg from the schedule title, keeping the other classes (AC1)', () => {
+  it('keeps the schedule title small: a bold text-sm heading, never text-lg (AC1, Story 11.25 PB7)', () => {
     render(<EventDetailView {...fullProps} />);
     const title = screen.getByText('Morning Session').closest('h3')!;
-    expect(title).toHaveClass('font-semibold');
-    expect(title).toHaveClass('flex');
-    expect(title).toHaveClass('items-center');
-    expect(title).toHaveClass('gap-2');
+    expect(title).toHaveClass('font-bold');
+    expect(title).toHaveClass('text-sm');
     expect(title).not.toHaveClass('text-lg');
   });
 
@@ -140,7 +145,7 @@ describe('EventDetailView', () => {
       const onAddToCalendar = vi.fn();
       render(<EventDetailView {...fullProps} onAddToCalendar={onAddToCalendar} />);
 
-      const buttons = screen.getAllByRole('button', { name: 'Add to Calendar' });
+      const buttons = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
       expect(buttons).toHaveLength(2); // one per schedule in fullProps
 
       fireEvent.click(buttons[0]);
@@ -148,6 +153,19 @@ describe('EventDetailView', () => {
 
       fireEvent.click(buttons[1]);
       expect(onAddToCalendar).toHaveBeenCalledWith(['sched-2']);
+    });
+
+    it('with the "Remind me" label wired, the toggle shows the word and its name is "Remind me: Add to Calendar" through the full view (rule A-11)', () => {
+      const onAddToCalendar = vi.fn();
+      const props = { ...fullProps, labels: { ...fullProps.labels, scheduleRemindLabel: 'Remind me' } };
+      render(<EventDetailView {...props} onAddToCalendar={onAddToCalendar} />);
+
+      const buttons = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
+      expect(buttons).toHaveLength(2);
+      buttons.forEach((button) => expect(button).toHaveTextContent('Remind me'));
+      expect(screen.queryByRole('button', { name: 'Add to Calendar' })).not.toBeInTheDocument();
+      fireEvent.click(buttons[0]);
+      expect(onAddToCalendar).toHaveBeenCalledWith(['sched-1']);
     });
 
     it('sends the FULL intended selection: toggling one schedule on keeps the already-added ones, toggling an added one off removes only it', () => {
@@ -161,7 +179,7 @@ describe('EventDetailView', () => {
       };
       render(<EventDetailView {...testProps} onAddToCalendar={onAddToCalendar} />);
 
-      const buttons = screen.getAllByRole('button', { name: 'Add to Calendar' });
+      const buttons = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
 
       // sched-2 already added: turning sched-1 on must not drop sched-2 (the old call passed just ['sched-1'])
       fireEvent.click(buttons[0]);
@@ -183,20 +201,19 @@ describe('EventDetailView', () => {
       };
       render(<EventDetailView {...testProps} onAddToCalendar={onAddToCalendar} />);
 
-      const buttons = screen.getAllByRole('button', { name: 'Add to Calendar' });
+      const buttons = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
       expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
       expect(buttons[1]).toHaveAttribute('aria-pressed', 'false');
     });
 
-    it('falls back to the non-interactive CalendarDays icon when onAddToCalendar is absent (no regression)', () => {
+    it('renders no per-schedule calendar control when onAddToCalendar is absent (no regression)', () => {
       const { container } = render(<EventDetailView {...fullProps} />);
-      expect(screen.queryByRole('button', { name: 'Add to Calendar' })).not.toBeInTheDocument();
-      // The decorative icon still renders (svg present, no button wrapper).
+      expect(screen.queryByRole('button', { name: 'Remind me: Add to Calendar' })).not.toBeInTheDocument();
       const titles = container.querySelectorAll('h3');
       expect(titles.length).toBeGreaterThan(0);
       titles.forEach((title) => {
-        expect(title.querySelector('svg')).toBeTruthy();
         expect(title.querySelector('button')).toBeNull();
+        expect(title.parentElement!.querySelector('button')).toBeNull();
       });
     });
 
@@ -207,7 +224,7 @@ describe('EventDetailView', () => {
       const onAddToCalendar = vi.fn();
       render(<EventDetailView {...fullProps} onAddToCalendar={onAddToCalendar} isAuthenticated={false} />);
 
-      const buttons = screen.getAllByRole('button', { name: 'Add to Calendar' });
+      const buttons = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
       fireEvent.click(buttons[0]);
       expect(onAddToCalendar).toHaveBeenCalledWith(['sched-1']);
     });
@@ -331,7 +348,7 @@ describe('EventDetailView', () => {
 
     it('renders an online-only event-level location as plain text when the schedule has none', () => {
       render(<EventDetailView {...fullProps} location="Online" schedules={scheduleWith()} />);
-      const address = screen.getByText('Online').closest('address')!;
+      const address = screen.getByText('Online', { selector: 'address *' }).closest('address')!;
       expect(address.querySelector('a')).toBeNull();
       expect(address.querySelector('svg')).toBeNull();
     });
@@ -346,7 +363,8 @@ describe('EventDetailView', () => {
     it('does not fall through to a place event-level location when the schedule location is online-only', () => {
       render(<EventDetailView {...fullProps} location="Gedung Y" schedules={scheduleWith('Instagram Live')} />);
       expect(screen.getByText('Instagram Live').closest('address')!.querySelector('a')).toBeNull();
-      expect(screen.queryByText('Gedung Y')).not.toBeInTheDocument();
+      // The event-level place stays in the place line and the schedule heading, but never becomes this schedule's location line.
+      expect(screen.queryByText('Gedung Y', { selector: 'address *' })).not.toBeInTheDocument();
     });
 
     it('renders plain text when the keywords of that location are all online-only', () => {
@@ -366,21 +384,12 @@ describe('EventDetailView', () => {
     });
   });
 
-  // Story 1.6f Task 1 (AC1): responsive layout reorder -- jsdom doesn't evaluate
-  // @media queries, so assert on the className string containing the expected
-  // order-*/lg:order-* tokens rather than a real layout measurement.
-  it('applies order-2 lg:order-1 to the media column and order-1 lg:order-2 to the details column', () => {
+  // Story 11.25 (PB1): the body is one column; there is no media/details grid and no poster above the title.
+  it('renders one column: no media/details grid and no order-* reordering classes', () => {
     const { container } = render(<EventDetailView {...fullProps} />);
-    const grid = container.querySelector('.grid');
-    expect(grid).toBeTruthy();
-    const gridChildren = Array.from(grid!.children);
-    expect(gridChildren.length).toBe(2);
-    const mediaColumn = gridChildren[0] as HTMLElement;
-    const detailsColumn = gridChildren[1] as HTMLElement;
-    expect(mediaColumn.className).toContain('order-2');
-    expect(mediaColumn.className).toContain('lg:order-1');
-    expect(detailsColumn.className).toContain('order-1');
-    expect(detailsColumn.className).toContain('lg:order-2');
+    expect(container.querySelector('.grid-cols-1.lg\\:grid-cols-5')).toBeNull();
+    expect(container.querySelector('.lg\\:order-1')).toBeNull();
+    expect(container.querySelector('.lg\\:order-2')).toBeNull();
   });
 
   it('renders tags when provided', () => {
@@ -482,8 +491,10 @@ describe('EventDetailView', () => {
     expect(screen.queryByRole('list', { name: /Event categories and types/i })).not.toBeInTheDocument();
   });
 
-  it('renders image success', () => {
+  it('renders image success (inside the expanded primary source row)', () => {
     render(<EventDetailView {...fullProps} />);
+    expect(screen.queryByRole('img', { name: 'Custom Alt Text' })).not.toBeInTheDocument();
+    expandPoster();
     const img = screen.getByRole('img', { name: 'Custom Alt Text' });
     expect(img).toBeInTheDocument();
     expect(img).toHaveAttribute('src', 'https://example.com/image.jpg');
@@ -491,6 +502,7 @@ describe('EventDetailView', () => {
 
   it('renders image fallback on error', () => {
     render(<EventDetailView {...fullProps} />);
+    expandPoster();
     const img = screen.getByRole('img', { name: 'Custom Alt Text' });
     fireEvent.error(img);
     // Should remove the img element and render the fallback icon
@@ -509,6 +521,7 @@ describe('EventDetailView', () => {
       instagramEmbedHtml: '<blockquote class="instagram-media">post</blockquote>',
     };
     render(<EventDetailView {...props} />);
+    expandPoster();
 
     // The InstagramEmbed's labeled region replaces EventImage's plain <img>.
     expect(screen.getByRole('region', { name: 'Embedded post' })).toBeInTheDocument();
@@ -517,6 +530,7 @@ describe('EventDetailView', () => {
 
   it('renders the unchanged EventImage path when instagramEmbedStatus is absent (AC2 regression guard)', () => {
     render(<EventDetailView {...fullProps} />);
+    expandPoster();
 
     expect(screen.queryByRole('region', { name: 'Embedded post' })).not.toBeInTheDocument();
     const img = screen.getByRole('img', { name: 'Custom Alt Text' });
@@ -531,6 +545,7 @@ describe('EventDetailView', () => {
       instagramEmbedDurableImageUrl: 'https://example.com/durable.jpg',
     };
     render(<EventDetailView {...props} />);
+    expandPoster();
 
     const img = screen.getByRole('img', { name: 'Custom Alt Text' });
     expect(img).toHaveAttribute('src', 'https://example.com/durable.jpg');
@@ -543,6 +558,7 @@ describe('EventDetailView', () => {
       videoAlt: 'Test Video Alt',
     };
     render(<EventDetailView {...props} />);
+    expandPoster();
 
     // Assert video element exists
     const video = screen.getByTestId('event-video');
@@ -565,6 +581,7 @@ describe('EventDetailView', () => {
       },
     };
     render(<EventDetailView {...props} />);
+    expandPoster();
 
     const video = screen.getByTestId('event-video');
     expect(video).toBeInTheDocument();
@@ -592,6 +609,7 @@ describe('EventDetailView', () => {
       imageFallbackUrl: 'https://example.com/fallback.jpg',
     };
     render(<EventDetailView {...props} />);
+    expandPoster();
 
     const img = screen.getByRole('img', { name: 'Custom Alt Text' });
     expect(img).toBeInTheDocument();
@@ -630,29 +648,16 @@ describe('EventDetailView', () => {
   it('renders underTitle right under the heading and the ended notice above the title block', () => {
     render(<EventDetailView {...minimalProps} endedNotice="This event has ended." underTitle={<div data-testid="under">row</div>} />);
     const heading = screen.getByRole('heading', { name: 'Test Event' });
-    expect(heading.parentElement).toContainElement(screen.getByTestId('under'));
+    expect(heading.closest('header')).toContainElement(screen.getByTestId('under'));
     const notice = screen.getByText('This event has ended.');
     expect(notice.closest('p')).toHaveClass('bg-muted', 'text-muted-foreground', 'ph-no-capture');
     expect(notice.closest('p')).not.toHaveAttribute('role');
     expect(notice.closest('p')!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('stackMediaAboveDetails drops the 3/5 + 2/5 grid', () => {
-    const { container, rerender } = render(<EventDetailView {...minimalProps} />);
-    expect(container.querySelector('.lg\\:grid-cols-5')).not.toBeNull();
-    rerender(<EventDetailView {...minimalProps} stackMediaAboveDetails />);
-    expect(container.querySelector('.lg\\:grid-cols-5')).toBeNull();
-  });
-
   it('renders no calendar dialog when no controlled dialog prop is given', () => {
     render(<EventDetailView {...fullProps} onAddToCalendar={vi.fn()} />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('the "More actions" menu no longer has an Add to Calendar item', () => {
-    render(<EventDetailView {...fullProps} onAddToCalendar={vi.fn()} onCorrectData={vi.fn()} onReport={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Correct Data', 'Report']);
   });
 
   // Story 12.5: the dialog is controlled from the action panel, which lives outside the view.
@@ -669,6 +674,43 @@ describe('EventDetailView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it('returns focus to the fallback (the header kebab) when the control that opened the dialog is gone on close', async () => {
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      const [openerGone, setOpenerGone] = React.useState(false);
+      const ref = React.useRef<HTMLButtonElement>(null);
+      return (
+        <>
+          <button type="button" data-event-actions-menu="" aria-label="Kebab" />
+          {!openerGone && (
+            <button ref={ref} type="button" onClick={() => setOpen(true)}>
+              Open calendar dialog
+            </button>
+          )}
+          <button type="button" onClick={() => setOpenerGone(true)}>
+            Remove opener
+          </button>
+          <EventDetailView
+            {...fullProps}
+            onAddToCalendar={vi.fn()}
+            addToCalendarDialog={{
+              open,
+              onOpenChange: setOpen,
+              triggerRef: ref,
+              getFallbackFocus: () => document.querySelector<HTMLElement>('[data-event-actions-menu]'),
+            }}
+          />
+        </>
+      );
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open calendar dialog' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove opener' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Kebab' })).toHaveFocus());
   });
 
   it('opens add to calendar dialog via the overflow menu and handles confirm', async () => {
@@ -1117,123 +1159,6 @@ describe('EventDetailView', () => {
       <EventDetailView {...fullProps} isSubscribingToAccount={false} isUnsubscribingFromAccount={false} onUnsubscribeFromAccount={vi.fn()} />
     );
     expect(screen.getByTestId('subscribe-toggle')).toHaveAttribute('aria-busy', 'false');
-  });
-
-  // More Actions Menu Tests (Story 4.1, Task 3)
-  it('renders more actions menu and calls onCorrectData on click', () => {
-    const onCorrectData = vi.fn();
-    const props = {
-      ...minimalProps,
-      onCorrectData,
-      labels: {
-        ...minimalProps.labels,
-        moreActionsButtonLabel: 'More actions',
-        correctDataMenuItemLabel: 'Correct Data',
-      },
-    };
-
-    render(<EventDetailView {...props} />);
-
-    const moreBtn = screen.getByRole('button', { name: 'More actions' });
-    expect(moreBtn).toBeInTheDocument();
-    expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
-
-    // Click to open menu
-    fireEvent.click(moreBtn);
-    expect(moreBtn).toHaveAttribute('aria-expanded', 'true');
-
-    const correctItem = screen.getByRole('menuitem', { name: 'Correct Data' });
-    expect(correctItem).toBeInTheDocument();
-
-    // Click menu item
-    fireEvent.click(correctItem);
-    expect(onCorrectData).toHaveBeenCalledTimes(1);
-    expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('closes more actions menu on Escape key press', () => {
-    const onCorrectData = vi.fn();
-    const props = {
-      ...minimalProps,
-      onCorrectData,
-      labels: {
-        ...minimalProps.labels,
-        moreActionsButtonLabel: 'More actions',
-        correctDataMenuItemLabel: 'Correct Data',
-      },
-    };
-
-    render(<EventDetailView {...props} />);
-
-    const moreBtn = screen.getByRole('button', { name: 'More actions' });
-    fireEvent.click(moreBtn);
-    
-    // Press Escape
-    fireEvent.keyDown(moreBtn, { key: 'Escape' });
-    expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('does not render more actions button if onCorrectData is not passed', () => {
-    render(<EventDetailView {...minimalProps} />);
-    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
-  });
-
-  it('renders both menu items and calls correct handlers when both are provided', () => {
-    const onCorrectData = vi.fn();
-    const onReport = vi.fn();
-    const props = {
-      ...minimalProps,
-      onCorrectData,
-      onReport,
-      labels: {
-        ...minimalProps.labels,
-        moreActionsButtonLabel: 'More actions',
-        correctDataMenuItemLabel: 'Correct Data',
-        reportMenuItemLabel: 'Report Event',
-      },
-    };
-
-    render(<EventDetailView {...props} />);
-
-    const moreBtn = screen.getByRole('button', { name: 'More actions' });
-    fireEvent.click(moreBtn);
-
-    const correctItem = screen.getByRole('menuitem', { name: 'Correct Data' });
-    const reportItem = screen.getByRole('menuitem', { name: 'Report Event' });
-    expect(correctItem).toBeInTheDocument();
-    expect(reportItem).toBeInTheDocument();
-
-    // Click report item
-    fireEvent.click(reportItem);
-    expect(onReport).toHaveBeenCalledTimes(1);
-    expect(onCorrectData).not.toHaveBeenCalled();
-    expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('renders more actions button and functions when only onReport is provided', () => {
-    const onReport = vi.fn();
-    const props = {
-      ...minimalProps,
-      onReport,
-      labels: {
-        ...minimalProps.labels,
-        moreActionsButtonLabel: 'More actions',
-        reportMenuItemLabel: 'Report Event',
-      },
-    };
-
-    render(<EventDetailView {...props} />);
-
-    const moreBtn = screen.getByRole('button', { name: 'More actions' });
-    expect(moreBtn).toBeInTheDocument();
-    fireEvent.click(moreBtn);
-
-    const reportItem = screen.getByRole('menuitem', { name: 'Report Event' });
-    expect(reportItem).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Correct Data' })).not.toBeInTheDocument();
-
-    fireEvent.click(reportItem);
-    expect(onReport).toHaveBeenCalledTimes(1);
   });
 
   describe('coauthors (Story 0.i6g)', () => {

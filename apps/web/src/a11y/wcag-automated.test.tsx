@@ -9,13 +9,14 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReportDialog } from '../features/events/report-dialog';
-import { EventActionPanel, EventActionPanelSkeleton, type EventActionPanelLabels } from '@festgrid/ui';
+import { EventActionPanel, EventActionPanelSkeleton, EventDetailView, type EventActionPanelLabels } from '@festgrid/ui';
+import { useEventDetailViewLabels } from '../features/events/mapper';
 import { resolveEventActions } from '@festgrid/domain/events';
 import { ReextractPreviewResult } from '../features/moderation/reextract-preview-result';
 import { PostGroupingReason, ReextractionDedupTier, RegistrationOptionType } from '@/generated/graphql';
 import type { ReextractionPreview } from '../features/moderation/use-post-reextraction-preview';
 import { describeViolations, wcagViolations } from './axe-helper';
-import { PageHeaderHarness } from './event-page-header-support';
+import { ModalHeaderHarness, PageHeaderHarness } from './event-page-header-support';
 import LinkUnavailablePage from '../app/[locale]/link-unavailable/page';
 import enMessages from '../../locales/en.json';
 import idMessages from '../../locales/id.json';
@@ -44,7 +45,54 @@ vi.mock('next-intl/server', () => ({
   },
   setRequestLocale: vi.fn(),
 }));
-vi.mock('next-intl', () => ({ useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}` }));
+// Stand-in text (`Namespace.key`) unless a case sets `realMessagesLocale`: then the real EN or ID wording, with the two ICU shapes the page body uses.
+let realMessagesLocale: 'en' | 'id' | null = null;
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace: string) => (key: string, values?: Record<string, string | number>) => {
+    if (!realMessagesLocale) return `${namespace}.${key}`;
+    const messages = ({ en: enMessages, id: idMessages } as const)[realMessagesLocale] as unknown as Record<string, Record<string, string>>;
+    let text = messages[namespace][key];
+    if (text.includes(', plural,')) {
+      const count = Number(values?.count);
+      const match = text.match(new RegExp(`${count === 1 ? 'one' : 'other'} \\{([^}]*)\\}`));
+      text = (match ? match[1] : text).replace('#', String(count));
+    }
+    return text.replace(/\{(\w+)\}/g, (whole, name) => (values && name in values ? String(values[name]) : whole));
+  },
+}));
+
+const BodyWithRealLabels = () => {
+  const labels = useEventDetailViewLabels();
+  return (
+    <EventDetailView
+      eventName="Example Run 2026"
+      location="Gelora Bung Karno, Jakarta"
+      description="A run through the city."
+      labels={labels}
+      highlightEntries={[{ kind: 'PRIZE', text: 'Prize pool 10 million' }, { kind: 'FREE', text: 'Free entry' }]}
+      categories={[{ value: 'sports', label: 'Sports' }]}
+      types={[{ value: 'race', label: 'Race' }]}
+      onCategoryClick={vi.fn()}
+      onTypeClick={vi.fn()}
+      accountId="a1"
+      accountUsername="organizer"
+      accountPlatform="instagram"
+      onSubscribeToAccount={vi.fn()}
+      onAddToCalendar={vi.fn()}
+      now={new Date('2026-08-10T00:00:00Z')}
+      viewerTimezone="UTC"
+      originalPostUrl="https://www.instagram.com/p/abc/"
+      sourcePosts={[
+        { postId: 'p1', isPrimary: true, originalPostUrl: 'https://www.instagram.com/p/abc/', sourcePostUrl: null, postedAt: '2026-08-01T00:00:00Z', account: { username: 'organizer', platform: 'instagram' }, coauthors: [] },
+        { postId: 'p2', isPrimary: false, originalPostUrl: 'https://www.instagram.com/p/def/', sourcePostUrl: null, postedAt: '2026-08-02T00:00:00Z', account: { username: 'second', platform: 'instagram' }, coauthors: [] },
+      ] as never}
+      schedules={[
+        { id: 's1', title: 'Sign-up', eventStartDate: '2026-08-01', eventEndDate: '2026-11-06', stage: 'registration', displayIsDummy: true },
+        { id: 's2', title: 'Race day', eventStartDate: '2026-11-08T05:00:00Z', stage: 'event' },
+      ] as never}
+    />
+  );
+};
 
 describe('WCAG automated ratchet (apps/web popups)', () => {
   afterEach(cleanup);
@@ -54,6 +102,25 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const violations = await wcagViolations(container);
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+  });
+
+  // Story 11.25 (File Change Plan, review patch): the page body with the real EN and ID wording, collapsed and with the poster row open.
+  it.each(['en', 'id'] as const)('event page body (Story 11.25) with the real %s labels: zero axe violations, collapsed and with the poster row open', async (locale) => {
+    realMessagesLocale = locale;
+    try {
+      const { container } = render(<BodyWithRealLabels />);
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      // The kinds are the API's upper-case names: the prize row takes the green tile, the free row the neutral one.
+      expect(container.querySelector('[data-kind="PRIZE"]')?.className).toContain('bg-emerald-100');
+      expect(container.querySelector('[data-kind="FREE"]')?.className).not.toContain('bg-emerald-100');
+      let violations = await wcagViolations(container);
+      expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: ({ en: enMessages, id: idMessages } as const)[locale].EventDetailsPage.viewPosterButton }));
+      violations = await wcagViolations(container);
+      expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+    } finally {
+      realMessagesLocale = null;
+    }
   });
 
   it('report dialog: open, and with a reason chosen', async () => {
@@ -126,6 +193,18 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     expect(await wcagViolations(container)).toEqual([]);
   });
 
+  // Layout fix L8: the kebab at the right end of the page header, closed and open (the panel is a portal, so audit the whole body).
+  it.each([true, false])('event page header with the kebab, list context %s: zero axe violations closed and open, the kebab is named once', async (listContext) => {
+    render(<PageHeaderHarness listContext={listContext} withKebab />);
+    expect(await wcagViolations(document.body)).toEqual([]);
+    const kebab = screen.getByRole('button', { name: 'More actions' });
+    expect(kebab.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    fireEvent.click(kebab);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    const violations = await wcagViolations(document.body);
+    expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+  });
+
   // Review patch 3 (slice C6a): the event page route's sticky header (Back, Previous, Next as round icon buttons).
   it.each([true, false])('event page header, list context %s: zero axe violations, every control named, decorative icons hidden', async (listContext) => {
     const { container } = render(<PageHeaderHarness listContext={listContext} />);
@@ -133,6 +212,16 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
     expect(names).toEqual(listContext ? ['Back to Events', 'Previous event', 'Next event'] : ['Back to Events']);
+    for (const svg of Array.from(container.querySelectorAll('svg'))) expect(svg).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  // Layout fix L10: the modal's header row (Back below md, Close from md, kebab, Previous and Next).
+  it.each([true, false])('event modal header, list context %s: zero axe violations, every control named once, decorative icons hidden', async (listContext) => {
+    const { container } = render(<ModalHeaderHarness listContext={listContext} />);
+    const violations = await wcagViolations(container);
+    expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(listContext ? ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close modal'] : ['Back to Events', 'More actions', 'Close modal']);
     for (const svg of Array.from(container.querySelectorAll('svg'))) expect(svg).toHaveAttribute('aria-hidden', 'true');
   });
 });

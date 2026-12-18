@@ -1,9 +1,9 @@
 "use client"
 
-import { BottomBarSlot, EventActionPanelSkeleton, EventDetailSkeleton } from "@festgrid/ui"
+import { BottomBarSlot, EventActionPanelSkeleton, EventDetailSkeleton, PageContainer } from "@festgrid/ui"
 import { useTranslations } from "next-intl"
 import { useRouter } from "@/i18n/navigation"
-import { EventPageHeader } from "./EventPageHeader"
+import { EventPageHeader, MODAL_SCROLL_REGION_CLASS, PAGE_BODY_TOP_PADDING_CLASS } from "./EventPageHeader"
 
 /**
  * The event-detail loading state for route-level boundaries (the intercepted modal's
@@ -15,26 +15,43 @@ import { EventPageHeader } from "./EventPageHeader"
 export function EventDetailLoading({ claimBottomBar = false }: { claimBottomBar?: boolean } = {}) {
   const t = useTranslations("EventDetailsPage")
   const router = useRouter()
-  if (!claimBottomBar) return <EventDetailSkeleton label={t("loadingText")} />
+  // The loaded page is `lg:max-w-5xl` for an ended event (no side card) while this fallback is `6xl`: an accepted shift for ended events.
+  // The intercepted modal: the dialog is a flex column (layout fix L11), so the skeleton sits in the same scroll region as the loaded content.
+  if (!claimBottomBar) {
+    // Review round 6: the same frame as the loaded dialog, so the swap shifts nothing: a placeholder for the sticky header row (h-14, then
+    // the stack's 16 px) and the footer skeleton as a sibling after the region. An ended event has no footer, an accepted shift.
+    return (
+      <>
+        <div className={MODAL_SCROLL_REGION_CLASS}>
+          <div aria-hidden="true" data-testid="event-modal-loading-header" className="-mx-6 h-14 border-b border-border" />
+          <div className="mt-4">
+            <EventDetailSkeleton label={t("loadingText")} />
+          </div>
+        </div>
+        <EventActionPanelSkeleton variant="footer" label={t("actionBarLoadingLabel")} />
+      </>
+    )
+  }
   // Story 12.5: the page route's fallback claims the app shell's bottom-bar slot with the bar's skeleton, so the tab bar does not
   // flash back while the event loads or re-suspends (Next and Previous). The intercepted modal's fallbacks never pass this prop.
   return (
     <>
+      {/* Layout fix L1: the same row as the loaded page, above the card (AC 17, Story 12.5b AC 8: the fallback supplies the page's own way out; not tracked by the scroll-padding effect). */}
+      <EventPageHeader backLabel={t("backToList")} onBack={() => router.push("/")} tracked={false} />
       {/* Same two columns as the loaded page at lg (the 352 px side card column), so the swap does not jump. */}
+      {/* Layout fix L9 (AC 19): the same container and top padding as the loaded page, so the swap shifts nothing. */}
+      <PageContainer fullWidth={false} className={`max-w-full lg:max-w-6xl mx-auto ${PAGE_BODY_TOP_PADDING_CLASS}`}>
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_352px] lg:gap-8 lg:items-start">
-        {/* The same card as the loaded page (border, radius, margin), so the swap does not change what surrounds the header row. */}
-        <div className="bg-background border border-gray-100 dark:border-gray-800 rounded-xl my-6 shadow-sm min-w-0">
-          {/* AC 17 and Story 12.5b AC 8: the fallback claims the slot (no tab bar), so it supplies the page's own way out, the same header
-              row as the loaded page (not tracked by the scroll-padding effect: that belongs to the wrapper). */}
-          <EventPageHeader backLabel={t("backToList") || "Back to Events"} onBack={() => router.push("/")} tracked={false} />
-          {/* Stacked like the loaded page route (the media above the details, next to the side card). */}
-          <EventDetailSkeleton label={t("loadingText")} stacked />
+        {/* The same frame as the loaded page (Story 11.25, PB1: no page card; one column, the same vertical margin). */}
+        <div className="mb-6 min-w-0">
+          <EventDetailSkeleton label={t("loadingText")} />
         </div>
         {/* Only a visual placeholder for the column: the page skeleton above already announces the loading state once. */}
-        <div className="my-6 lg:self-stretch" aria-hidden="true">
+        <div className="mb-6 lg:self-stretch" aria-hidden="true">
           <EventActionPanelSkeleton variant="aside" label={t("actionBarLoadingLabel")} />
         </div>
       </div>
+      </PageContainer>
       <BottomBarSlot>
         <EventActionPanelSkeleton variant="bar" label={t("actionBarLoadingLabel")} />
       </BottomBarSlot>

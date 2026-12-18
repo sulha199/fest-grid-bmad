@@ -33,7 +33,7 @@ const PAIRS: Pair[] = [
   { fg: 'foreground', bg: 'background', min: TEXT, what: 'body text' },
   { fg: 'card-foreground', bg: 'card', min: TEXT, what: 'card text' },
   { fg: 'popover-foreground', bg: 'popover', min: TEXT, what: 'popover and menu text' },
-  { fg: 'primary-foreground', bg: 'primary', min: TEXT, what: 'primary button text, the Directions trust line inside the phone bar primary and the favorite count badge (Story 12.5)' },
+  { fg: 'primary-foreground', bg: 'primary', min: TEXT, what: 'primary button text, the Directions trust line inside the phone bar primary and the modal footer primary (Story 12.5, G2 and L4)' },
   { fg: 'secondary-foreground', bg: 'secondary', min: TEXT, what: 'secondary button text' },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent text' },
   { fg: 'success-foreground', bg: 'success', min: TEXT, what: 'success text' },
@@ -49,6 +49,12 @@ const PAIRS: Pair[] = [
   // they are not held to 3:1. Text-entry controls use `border-field-border`.
   { fg: 'field-border', bg: 'background', min: UI, what: 'text-entry control border' },
   { fg: 'field-border', bg: 'card', min: UI, what: 'text-entry control border on a card or dialog' },
+  // Story 11.25 (page body): the highlight callout (title and list), the About card, the Information tiles, the source rows, the chips,
+  // the schedule badges (Upcoming, Ended) and the ended notice.
+  { fg: 'foreground', bg: 'muted', min: TEXT, what: 'highlight callout title, Upcoming badge and ended notice text on a muted surface (Story 11.25)' },
+  { fg: 'foreground', bg: 'card', min: TEXT, what: 'tag and place chips, Information tiles, source row names, labelled follow button (Story 11.25)' },
+  { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'About text, schedule details and source dates on a card (Story 11.25)' },
+  { fg: 'primary', bg: 'card', min: TEXT, what: 'source-post links as text on a card (Story 11.25)' },
   { fg: 'destructive', bg: 'card', min: TEXT, what: 'destructive text on a card or menu (light only: the dark theme uses text-red-400)', only: 'light' },
 ];
 
@@ -88,5 +94,35 @@ describe('design token contrast', () => {
   it('every listed known failure names a real pair', () => {
     const real = new Set((Object.keys(THEMES) as Theme[]).flatMap((th) => PAIRS.filter((p) => !p.only || p.only === th).map((p) => key(th, p))));
     for (const k of Object.keys(KNOWN_BELOW_AA)) expect(real.has(k), k).toBe(true);
+  });
+});
+
+// Layout fix L3 (AC 18, answer S2, approved 2026-12-16): the LIVE status line is `text-emerald-700` in light and
+// `dark:text-emerald-400` in dark, on the bar's `background`. Tailwind palette values (not design tokens), so they are pinned here.
+describe('live status line colours (Story 12.5, L3)', () => {
+  const EMERALD_700: [number, number, number] = [4, 120, 87]; // #047857
+  const EMERALD_400: [number, number, number] = [52, 211, 153]; // #34d399
+  it('emerald-700 on the light background is at least 4.5:1', () => {
+    expect(contrastRatio(EMERALD_700, hslTripleToRgb(THEMES.light.background))).toBeGreaterThanOrEqual(TEXT);
+  });
+  it('emerald-400 on the dark background is at least 4.5:1', () => {
+    expect(contrastRatio(EMERALD_400, hslTripleToRgb(THEMES.dark.background))).toBeGreaterThanOrEqual(TEXT);
+  });
+});
+
+// Story 11.25 (Task 10, owner decision HA, 2026-12-18): the prize icon tile of the highlight callout is the only green: `text-emerald-800` on
+// `bg-emerald-100` in light, `dark:text-emerald-300` on `dark:bg-emerald-950` in dark. Palette values (not design tokens), so they are pinned
+// here; an icon is a graphic part, so 3:1 is the floor (WCAG 1.4.11), and the pairs are checked at the text floor too. The neutral tiles use
+// `foreground` on `background` (a pair above) and the callout rows use `foreground` and `muted-foreground` on `muted` (pairs above).
+describe('highlight prize tile colours (Story 11.25, Task 10)', () => {
+  const EMERALD_100: [number, number, number] = [209, 250, 229]; // #d1fae5
+  const EMERALD_800: [number, number, number] = [6, 95, 70]; // #065f46
+  const EMERALD_300: [number, number, number] = [110, 231, 183]; // #6ee7b7
+  const EMERALD_950: [number, number, number] = [2, 44, 34]; // #022c22
+  it('light: emerald-800 on emerald-100 is at least 4.5:1', () => {
+    expect(contrastRatio(EMERALD_800, EMERALD_100)).toBeGreaterThanOrEqual(TEXT);
+  });
+  it('dark: emerald-300 on emerald-950 is at least 4.5:1', () => {
+    expect(contrastRatio(EMERALD_300, EMERALD_950)).toBeGreaterThanOrEqual(TEXT);
   });
 });

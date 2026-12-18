@@ -1203,6 +1203,11 @@ Not implemented here per this investigation's explicit scope (investigation only
 
 - `applyTierMerge` builds the merged event with `...base` (the first non-vendor member), so facts the post-extraction call set per member (`coreEventName`, `activityType`, `isFree`) come from one variant while `eventName` becomes the umbrella; with the switch on, the highlight core name could name one tier only. Shadow mode hides it (the merged result is not used). Decide which of these the merged event keeps, drops or recomputes before Story 11.24 switches the merge on. (`packages/domain/src/events/tier-merge.ts` `applyTierMerge`)
 
+## Deferred from: code review of story-12-5 (2026-12-17)
+
+- The event kebab's Correct data and Report items send a signed-in user to `/login` when the auth session is still resolving (`session` undefined in `EventDetailWrapper.openAfterSignIn`); the same check existed in the old handlers. Needs a session-loading state from `useAuthSession` before redirecting. (No backlog row written: decisions file for 12.5 says the owner's local session holds the backlog ID scheme.)
+- After the Report or Correct data dialog (opened from the event kebab) closes, focus drops to the page body: both are controlled Radix dialogs with no `Dialog.Trigger`, whose default close focus goes to the trigger ref. The old menu had the same gap. Fix in the two dialogs (`onCloseAutoFocus` returning focus to the kebab, `[data-event-actions-menu]`). Found while writing the keyboard case of review patch 7.
+
 ## Deferred from: code review of 12-1b-backfill-registration-options-for-existing-active-events (2026-12-17)
 
 - source_spec: `_bmad-output/implementation-artifacts/12-1b-backfill-registration-options-for-existing-active-events.md`

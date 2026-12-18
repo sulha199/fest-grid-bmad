@@ -1,0 +1,287 @@
+import React from 'react';
+import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import { EventDetailView } from './EventDetailView';
+import type { EventDetailViewProps } from './EventDetailView.types';
+import { bodyTestLabels } from './test-body-labels';
+
+afterEach(cleanup);
+
+const NOW = new Date('2026-12-10T05:00:00Z');
+
+const labels = {
+  ...bodyTestLabels,
+  loadingText: 'Loading event details...',
+  errorText: 'Failed',
+  locationLabel: 'Location',
+  performersLabel: 'Performers',
+  ticketPriceLabel: 'Ticket price',
+  noSchedulesLabel: 'No schedules',
+  defaultScheduleTitle: 'Schedule',
+  addToCalendarButtonLabel: 'Add to Calendar',
+  viewOriginalPostLabel: 'View original post',
+  viewSourceLabel: 'View source',
+  addToCalendarDialogTitle: 'Select',
+  addToCalendarConfirmLabel: 'Confirm',
+  addToCalendarCancelLabel: 'Cancel',
+  timezoneClarificationLabel: 'tz',
+  timezoneSelectLabel: 'tz',
+  timezoneSelectPlaceholder: 'tz',
+  timezoneSubmitLabel: 'tz',
+  timezoneSubmitSuccessAnnouncement: 'tz',
+  timezoneSubmitErrorAnnouncement: 'tz',
+  privateContactMessageLabel: 'Contact is private; see the original post.',
+  publishedLabel: 'Published',
+  categoriesAndTypesAriaLabel: 'Categories and types',
+  hashtagsListAriaLabel: 'Hashtags',
+  subscribeButtonLabel: 'Subscribe to this account',
+  unsubscribeButtonLabel: 'Unsubscribe from this account',
+  followShortLabel: 'Follow',
+  followingShortLabel: 'Following',
+  highlightsHeading: 'Highlights',
+  aboutHeading: 'About this event',
+  informationHeading: 'Information and files',
+  scheduleHeading: 'Schedule and stages',
+  sourcesHeading: 'Sources',
+  sourcePostsPrimaryLabel: 'Main post',
+  viewPosterButton: 'View poster',
+  hidePosterButton: 'Hide poster',
+  relatedEventsSectionAriaLabel: 'Related events',
+  linkOpensNewTabLabel: 'opens in a new tab',
+  linkFallbackLabel: 'Event link',
+} as unknown as EventDetailViewProps['labels'];
+
+const full: EventDetailViewProps = {
+  eventName: 'Contoh Festival',
+  description: 'Line one.\nLine two.',
+  highlight: 'Free entry',
+  highlightItems: ['Live band', 'Food stalls'],
+  highlightEntries: [
+    { kind: 'FREE', text: 'Free entry' },
+    { kind: 'PERFORMERS', text: 'Live band' },
+  ],
+  location: 'Gedung Contoh',
+  schedules: [{ id: 's1', title: 'Main day', eventStartDate: '2026-12-20', eventEndDate: '2026-12-21', stage: 'event' }],
+  categories: [{ value: 'MUSIC', label: 'Music' }],
+  types: [{ value: 'FESTIVAL', label: 'Festival' }],
+  hashtags: ['contoh'],
+  links: [
+    { id: 'lnk_1', label: 'Tickets', host: 'tiket.example.test' },
+    { id: 'lnk_2', label: null, host: 'daftar.example.test' },
+    { id: 'lnk_3', label: null, host: null },
+  ],
+  contactInfo: '+62 000 0000',
+  originalPostUrl: 'https://instagram.com/p/aaa',
+  publishedAt: '2026-12-01T10:00:00Z',
+  accountId: 'a1',
+  accountName: 'Akun Contoh',
+  accountUsername: 'akun_contoh',
+  accountPlatform: 'instagram',
+  accountHref: '/en/ig/akun_contoh',
+  onSubscribeToAccount: vi.fn(),
+  relatedEventGroups: [],
+  relatedEventsSentinelRef: () => {},
+  now: NOW,
+  viewerTimezone: 'UTC',
+  labels,
+};
+
+const view = (over: Partial<EventDetailViewProps> = {}) => render(<EventDetailView {...full} {...over} />);
+
+describe('EventDetailView page body (Story 11.25)', () => {
+  it('PB1: renders one column in the order title, highlight, organizer, About, hashtags, Information, Schedule, Sources, related', () => {
+    view({ endedNotice: 'This event has ended.' });
+    const order = [
+      screen.getByText('This event has ended.'),
+      screen.getByRole('heading', { level: 1 }),
+      screen.getByRole('region', { name: 'Highlights' }),
+      screen.getByTestId('subscribe-toggle'),
+      screen.getByRole('heading', { name: 'About this event' }),
+      screen.getByRole('list', { name: 'Hashtags' }),
+      screen.getByRole('heading', { name: 'Information and files' }),
+      screen.getByRole('heading', { name: 'Schedule and stages' }),
+      screen.getByRole('heading', { name: 'Sources' }),
+      screen.getByRole('region', { name: 'Related events' }),
+    ];
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING, `block ${i}`).toBeTruthy();
+    }
+  });
+
+  it('PB1: no media/details grid, and no poster or embed above the title or anywhere before the expand', () => {
+    const { container } = view({ imageUrl: 'https://example.com/p.jpg', instagramEmbedStatus: 'AVAILABLE', instagramEmbedHtml: '<blockquote class="instagram-media">x</blockquote>' });
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.innerHTML).not.toContain('instagram-media');
+    expect(container.innerHTML).not.toContain('lg:grid-cols-5');
+  });
+
+  it('every block is omitted without data', () => {
+    view({
+      description: null,
+      highlight: null,
+      highlightEntries: null,
+      highlightItems: null,
+      links: null,
+      contactInfo: null,
+      hasPrivateContact: false,
+      accountId: null,
+      hashtags: null,
+      originalPostUrl: null,
+      sourcePostUrl: null,
+      imageUrl: null,
+      categories: [],
+      types: [],
+      location: '',
+      relatedEventsSentinelRef: undefined,
+    });
+    for (const name of ['About this event', 'Information and files', 'Sources']) expect(screen.queryByRole('heading', { name })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Highlights' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Follow/ })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Hashtags' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Categories and types' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Schedule and stages' })).toBeInTheDocument();
+  });
+
+  it('PB2: the place line is omitted for the stored placeholder and for a blank place', () => {
+    const { rerender } = view({ location: 'Location not specified' });
+    expect(screen.queryByText('Location not specified')).toBeNull();
+    rerender(<EventDetailView {...full} location="" />);
+    expect(screen.queryByText('Gedung Contoh')).toBeNull();
+  });
+
+  it('PB4: the organizer row has the avatar, the name, @username and a labelled Follow button with aria-pressed', () => {
+    const onSubscribe = vi.fn();
+    view({ onSubscribeToAccount: onSubscribe });
+    const organizer = screen.getByTestId('subscribe-toggle').closest('div.border-b') as HTMLElement;
+    expect(within(organizer).getByText('Akun Contoh')).toBeInTheDocument();
+    expect(within(organizer).getByText('@akun_contoh')).toBeInTheDocument();
+    const follow = screen.getByRole('button', { name: 'Follow' });
+    expect(follow).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(follow);
+    expect(onSubscribe).toHaveBeenCalledTimes(1);
+    expect(within(organizer).getByTestId('avatar-fallback-container')).toHaveClass('w-11', 'h-11');
+  });
+
+  it('PB4: Following when subscribed, and the unsubscribe flow is the same handler', () => {
+    const onUnsubscribe = vi.fn();
+    view({ isSubscribedToAccount: true, onUnsubscribeFromAccount: onUnsubscribe });
+    const following = screen.getByRole('button', { name: 'Following' });
+    expect(following).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(following);
+    expect(onUnsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('PB4: a signed-out or loading status keeps the button disabled while pending', () => {
+    view({ isSubscriptionStatusLoading: true });
+    expect(screen.getByTestId('subscribe-toggle')).toBeDisabled();
+  });
+
+  it('PB5: About shows the description with its line breaks kept, in a card under a heading', () => {
+    view();
+    const heading = screen.getByRole('heading', { name: 'About this event' });
+    const text = screen.getByText(/Line one\./);
+    expect(heading.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(text).toHaveClass('whitespace-pre-wrap', 'text-sm', 'text-muted-foreground', 'leading-relaxed');
+    expect(text.textContent).toBe('Line one.\nLine two.');
+  });
+
+  it('PB5/PB6: the contact line is the first tile of Information and files; the private-contact message wins over a stored value', () => {
+    const { rerender } = view();
+    const info = screen.getByRole('heading', { name: 'Information and files' }).parentElement as HTMLElement;
+    const tiles = within(info).getAllByRole('listitem');
+    expect(tiles[0]).toHaveTextContent('+62 000 0000');
+    expect(tiles).toHaveLength(4);
+    rerender(<EventDetailView {...full} hasPrivateContact />);
+    const tiles2 = within(screen.getByRole('heading', { name: 'Information and files' }).parentElement as HTMLElement).getAllByRole('listitem');
+    expect(tiles2[0]).toHaveTextContent('Contact is private; see the original post.');
+    expect(screen.queryByText('+62 000 0000')).toBeNull();
+    expect(within(tiles2[0]).getByRole('link')).toHaveAttribute('href', 'https://instagram.com/p/aaa');
+  });
+
+  it('PB6: one tile per link under the AD-57 rules: /go/{id}, label else host else generic, host beside a different label, new tab, no destination URL', () => {
+    const { container } = view();
+    const links = within(screen.getByRole('heading', { name: 'Information and files' }).parentElement as HTMLElement).getAllByRole('link');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/go/lnk_1', '/go/lnk_2', '/go/lnk_3']);
+    for (const a of links) {
+      expect(a).toHaveAttribute('target', '_blank');
+      expect(a).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(a).toHaveTextContent('opens in a new tab');
+      expect(a).toHaveClass('min-h-11');
+    }
+    expect(links[0]).toHaveTextContent('Tickets');
+    expect(links[0]).toHaveTextContent('tiket.example.test');
+    expect(links[1]).toHaveTextContent('daftar.example.test');
+    expect(links[2]).toHaveTextContent('Event link');
+    expect(container.innerHTML).not.toMatch(/href="https?:\/\/(tiket|daftar)/);
+  });
+
+  it('PB6: the block is absent when there is neither a link nor a contact row', () => {
+    view({ links: [], contactInfo: null });
+    expect(screen.queryByRole('heading', { name: 'Information and files' })).toBeNull();
+  });
+
+  it('PB3: the highlight callout reads highlightEntries from the props, with no separate title line', () => {
+    view();
+    const region = screen.getByRole('region', { name: 'Highlights' });
+    expect(region).toHaveTextContent('Free entry');
+    expect(within(region).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(region).getAllByText('Free entry')).toHaveLength(1);
+  });
+
+  it('PB3: without entries the callout falls back to highlightItems (neutral icons)', () => {
+    view({ highlightEntries: null });
+    const region = screen.getByRole('region', { name: 'Highlights' });
+    expect(within(region).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Live band', 'Food stalls']);
+  });
+
+  it('PB7: the schedule block uses the badge and the stage label of the stored stage', () => {
+    view({
+      schedules: [
+        { id: 'r', title: 'Sign-up', eventStartDate: '2026-12-01', eventEndDate: '2026-12-05', stage: 'registration', displayIsDummy: true, displayStartDate: '2026-12-01', displayEndDate: '2026-12-05' },
+        { id: 'e', title: 'The show', eventStartDate: '2026-12-20', stage: 'event' },
+      ],
+      labels: {
+        ...labels,
+        scheduleStatusEnded: 'Ended',
+        scheduleStatusUpcoming: 'Upcoming',
+        stageLabels: { registration: 'Registration', event: 'Main event' },
+        dummyDateSentence: (_stage, date) => `Registration until ${date}`,
+      },
+    });
+    const [reg, show] = within(screen.getByRole('heading', { name: 'Schedule and stages' }).parentElement!.parentElement as HTMLElement).getAllByRole('listitem');
+    expect(reg).toHaveTextContent('Ended');
+    expect(reg).toHaveTextContent('Registration until December 5, 2026');
+    expect(show).toHaveTextContent('Upcoming');
+    expect(show).toHaveTextContent('Main event');
+  });
+
+  it('PB8: expanding the primary row reports the expand once and shows the image', () => {
+    const onExpand = vi.fn();
+    view({ imageUrl: 'https://example.com/p.jpg', imageAlt: 'Poster', onExpandPrimarySource: onExpand });
+    fireEvent.click(screen.getByRole('button', { name: 'View poster' }));
+    expect(onExpand).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('img', { name: 'Poster' })).toBeInTheDocument();
+  });
+
+  it('PB8: the page renders completely while the embed status is still unknown (pending) after the expand', () => {
+    view({ imageUrl: 'https://example.com/p.jpg', imageAlt: 'Poster', instagramEmbedStatus: null });
+    fireEvent.click(screen.getByRole('button', { name: 'View poster' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Contoh Festival' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Schedule and stages' })).toBeInTheDocument();
+  });
+
+  it('PB2: the skeleton and the loading state of the view are the same one-column shape', () => {
+    const { container } = view({ loading: true });
+    expect(container.querySelector('[role="status"]')).toHaveAttribute('aria-busy', 'true');
+    expect(container.querySelector('.animate-spin')).toBeNull();
+  });
+
+  it('uses no z-45/z-50 literal or white-on-emerald in the new body, and no raw gray outside the shared account card', () => {
+    const { container } = view({ imageUrl: 'https://example.com/p.jpg', accountId: null });
+    const html = container.innerHTML;
+    expect(html).not.toMatch(/text-gray-\d/);
+    expect(html).not.toMatch(/\bz-(45|50)\b/);
+    expect(html).not.toMatch(/emerald-600/);
+  });
+});

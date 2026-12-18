@@ -15,6 +15,7 @@ import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { EventCard } from '../features/events/EventCard';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
+import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { EventDetailSkeleton } from '../features/events/EventDetailSkeleton';
 import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
@@ -22,6 +23,7 @@ import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilte
 import { SearchBar } from '../features/events/SearchBar';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
+import { bodyTestLabels } from '../features/events/test-body-labels';
 
 afterEach(cleanup);
 
@@ -44,6 +46,7 @@ function TestLink({ href, children, className, ...rest }: { href: string; classN
 }
 const navLabels = { discover: 'Discover', feed: 'Feed', favorites: 'Favorites', calendar: 'Calendar', login: 'Login' };
 const detailLabels = {
+  ...bodyTestLabels,
   loadingText: 'Loading event details...', errorText: 'Failed to load event.', locationLabel: 'Location', performersLabel: 'Performers',
   ticketPriceLabel: 'Ticket Price', noSchedulesLabel: 'No schedules available.', defaultScheduleTitle: 'Schedule',
   addToCalendarButtonLabel: 'Add to Calendar',
@@ -57,7 +60,7 @@ type DetailProps = React.ComponentProps<typeof EventDetailView>;
 const detailProps = {
   eventName: 'Test Event', location: 'Test Location', description: 'A great event description.', labels: detailLabels,
   schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', title: 'Morning Session' }],
-  onAddToCalendar: vi.fn(), isAddedToCalendar: false, onCorrectData: vi.fn(), 
+  onAddToCalendar: vi.fn(), isAddedToCalendar: false,
 } as unknown as DetailProps;
 
 describe('screen reader: navbar', () => {
@@ -174,12 +177,12 @@ describe('screen reader: event list', () => {
 });
 
 describe('screen reader: event detail', () => {
-  it('speaks the title as the level-1 heading and the More actions menu button (the heart moved to the action panel, Story 12.5)', async () => {
+  it('speaks the title as the level-1 heading and no More actions button inside the view (the heart moved to the action panel, Story 12.5; the kebab moved to the header row, L8)', async () => {
     const { container } = render(<EventDetailView {...detailProps} />);
     const log = await spoken(container, 120);
     expect(has(log, 'heading, Test Event, level 1')).toBe(true);
     expect(log.some((p) => p.includes('Favorite'))).toBe(false);
-    expect(log.some((p) => p.startsWith('button, More actions') && p.includes('has popup menu'))).toBe(true);
+    expect(log.some((p) => p.includes('More actions'))).toBe(false);
   });
 
   it('event links (Story 12.4 part B) are spoken as links named label, host and "opens in a new tab", with no URL', async () => {
@@ -198,6 +201,96 @@ describe('screen reader: event detail', () => {
     expect(links.some((p) => p.includes('rsvp.example.test') && p.includes('opens in a new tab'))).toBe(true);
     expect(links.some((p) => p.includes('Event link') && p.includes('opens in a new tab'))).toBe(true);
     expect(log.join(' | ')).not.toMatch(/https?:/);
+  });
+
+  it('page body (Story 11.25): the sections are spoken in order as named headings, the highlight as a region, Follow with its pressed state, each name once', async () => {
+    const props = {
+      ...detailProps,
+      onAddToCalendar: undefined,
+      highlight: 'Free entry',
+      highlightItems: ['Live band'],
+      accountId: '123', accountUsername: 'festorganizer', accountPlatform: 'instagram', accountName: 'FestOrganizer',
+      onSubscribeToAccount: vi.fn(),
+      contactInfo: '+62 000 0000',
+      links: [{ id: 'el_a', label: 'Tickets', host: 'tickets.example.test' }],
+      originalPostUrl: 'https://instagram.com/p/123',
+      imageUrl: 'https://example.com/image.jpg',
+      now: new Date('2026-08-01T00:00:00Z'),
+      viewerTimezone: 'UTC',
+    } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 400);
+    const at = (needle: string) => log.findIndex((p) => p.includes(needle));
+    const order = ['heading, Test Event, level 1', 'region, Highlights', 'button, Follow', 'heading, About this event', 'heading, Information and files', 'heading, Schedule and stages', 'heading, Sources'];
+    for (const needle of order) expect(at(needle), needle).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < order.length; i++) expect(at(order[i]), order[i]).toBeGreaterThan(at(order[i - 1]));
+    expect(log.some((p) => p.startsWith('button, Follow') && p.includes('not pressed'))).toBe(true);
+    expect(log.some((p) => p.startsWith('button, View poster') && p.includes('not expanded'))).toBe(true);
+    expect(log.some((p) => p.includes('Follow Follow'))).toBe(false);
+    expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
+  });
+
+  it('highlight callout (Story 11.25): every entry text is spoken once, in order, and no icon or kind is named', async () => {
+    const kinds = ['PRIZE', 'PERFORMERS', 'FREE', 'UNKNOWN'];
+    const props = { ...detailProps, onAddToCalendar: undefined, highlightEntries: kinds.map((kind) => ({ kind, text: `Entry ${kind}` })) } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 200);
+    const at = kinds.map((k) => log.findIndex((p) => p.includes(`Entry ${k}`)));
+    at.forEach((i, n) => expect(i, kinds[n]).toBeGreaterThanOrEqual(0));
+    for (let i = 1; i < at.length; i++) expect(at[i]).toBeGreaterThan(at[i - 1]);
+    for (const k of kinds) expect([...new Set(log.filter((p) => p.includes(`Entry ${k}`)))]).toHaveLength(1);
+    expect(log.some((p) => /graphics-document|trophy|sparkles/i.test(p))).toBe(false);
+  });
+
+  it('schedule calendar toggle (rule A-11): spoken as a button named "Remind me: Add to Calendar" with its pressed state', async () => {
+    const props = {
+      ...detailProps,
+      labels: { ...detailLabels, scheduleRemindLabel: 'Remind me' },
+      schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', title: 'Morning Session', isAddedToCalendar: true }],
+    } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 200);
+    const toggle = log.filter((p) => p.startsWith('button, Remind me: Add to Calendar'));
+    expect([...new Set(toggle)]).toHaveLength(1);
+    expect(toggle[0]).toContain('pressed');
+    expect(toggle[0]).not.toContain('not pressed');
+    expect(log.some((p) => p.startsWith('button, Add to Calendar'))).toBe(false);
+  });
+
+  it('category and type filter tiles (rule 7): a named list of buttons, each tile spoken once by its own name', async () => {
+    const props = {
+      ...detailProps,
+      onAddToCalendar: undefined,
+      categories: [{ value: 'running', label: 'Running' }],
+      types: [{ value: 'race', label: 'Race' }],
+      onCategoryClick: vi.fn(),
+      onTypeClick: vi.fn(),
+    } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 200);
+    expect(log.some((p) => p.startsWith(`list, ${detailLabels.categoriesAndTypesAriaLabel}`))).toBe(true);
+    for (const name of ['Running', 'Race']) {
+      expect([...new Set(log.filter((p) => p.startsWith(`button, ${name}`)))]).toHaveLength(1);
+      expect(log.filter((p) => p.startsWith(`button, ${name}`) && p.includes('graphics'))).toEqual([]);
+    }
+  });
+
+  it('page body: a following account is spoken as a pressed Following button; the schedule badge and stage are spoken as text', async () => {
+    const props = {
+      ...detailProps,
+      onAddToCalendar: undefined,
+      accountId: '123', accountUsername: 'festorganizer', accountPlatform: 'instagram',
+      isSubscribedToAccount: true, onUnsubscribeFromAccount: vi.fn(),
+      schedules: [{ id: 's1', title: 'Sign-up', eventStartDate: '2026-08-01', eventEndDate: '2026-08-05', stage: 'registration' }, { id: 's2', title: 'Show', eventStartDate: '2026-09-01', stage: 'event' }],
+      now: new Date('2026-08-10T00:00:00Z'),
+      viewerTimezone: 'UTC',
+      labels: { ...detailLabels, stageLabels: { registration: 'Registration', event: 'Main event' }, scheduleStatusEnded: 'Ended', scheduleStatusUpcoming: 'Upcoming' },
+    } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 400);
+    expect(log.some((p) => p.startsWith('button, Following') && p.includes('pressed') && !p.includes('not pressed'))).toBe(true);
+    const text = log.join(' | ');
+    for (const word of ['Ended', 'Registration', 'Upcoming', 'Main event']) expect(text).toContain(word);
   });
 
   it('an online-only location is spoken as "Location: Online" and not as a link', async () => {
@@ -223,17 +316,25 @@ describe('screen reader: event detail', () => {
     expect(log.some((p) => p.includes('status') && p.includes('Loading event details...'))).toBe(true);
   });
 
-  it('the open menu is announced as a menu of named items, and the dialog (opened from the panel) has a name', async () => {
+  it('the add-to-calendar dialog (opened from the panel) has a name', async () => {
     render(<EventWithCalendarControl {...detailProps} />);
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
-    let log = await spoken(document.body, 150);
-    expect(log.some((p) => p.startsWith('menu'))).toBe(true);
-    expect(has(log, 'menuitem, Correct Data')).toBe(true);
-    expect(has(log, 'menuitem, Add to Calendar')).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     fireEvent.click(within(screen.getByRole('region', { name: 'Event actions' })).getByRole('button', { name: 'Add to Calendar' }));
-    log = await spoken(document.body, 200);
+    const log = await spoken(document.body, 200);
     expect(log.some((p) => p.startsWith('dialog') && p.includes('Select Schedules'))).toBe(true);
+  });
+
+  it('the kebab is spoken once as a button with a popup menu, and the open menu as a named menu of named items (layout fix L8)', async () => {
+    const { container } = render(<EventActionsMenu items={[{ label: 'Correct Data', onClick: vi.fn() }, { label: 'Report', onClick: vi.fn() }]} triggerLabel="More actions" />);
+    let log = await spoken(container, 20);
+    expect([...new Set(log.filter((p) => p.includes('More actions')))]).toHaveLength(1); // the reader repeats its last stop, so compare distinct phrases
+    expect(log.some((p) => p.startsWith('button, More actions') && p.includes('has popup menu'))).toBe(true);
+    expect(log.some((p) => p.startsWith('graphics'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    log = await spoken(document.body, 80);
+    expect(log.some((p) => p.startsWith('menu') && p.includes('More actions'))).toBe(true);
+    expect(has(log, 'menuitem, Correct Data')).toBe(true);
+    expect(has(log, 'menuitem, Report')).toBe(true);
+    expect(has(log, 'menuitem, Add to Calendar')).toBe(false);
   });
 
   describe('event action panel (Story 12.5)', () => {
@@ -254,6 +355,14 @@ describe('screen reader: event detail', () => {
       // The count is a description, so it is spoken once, not inside the name.
       expect(fav[0].match(/3/g)).toHaveLength(1);
     });
+    it('L3: the live status line is spoken once, before the Directions link', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.live} statusLine="Happening now · until 12 Dec" favorite={{ isFavorited: false, onToggle: vi.fn() }} />);
+      const log = await spoken(container, 80);
+      const at = log.findIndex((p) => p.includes('Happening now'));
+      expect(at).toBeGreaterThan(-1);
+      expect([...new Set(log.filter((p) => p.includes('Happening now')))]).toHaveLength(1);
+      expect(at).toBeLessThan(log.findIndex((p) => p.startsWith('link, Directions')));
+    });
     it.each(['aside', 'footer', 'row'] as const)('%s: the favorite is spoken once as "Favorite", pressed, with the count as its description (F7)', async (variant) => {
       const actions = variant === 'row' ? actionsFor.ended : actionsFor.live;
       const { container } = render(<EventActionPanel {...base} variant={variant} actions={actions} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);
@@ -263,6 +372,28 @@ describe('screen reader: event detail', () => {
       expect(fav[0]).toContain('pressed');
       expect(fav[0].match(/3/g)).toHaveLength(1);
       expect(log.join(' | ')).not.toContain('graphics-document');
+    });
+    it('L4: the footer\'s two-line Directions primary is spoken once, with "Opens Google Maps" in its name', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="footer" actions={actionsFor.live} favorite={{ isFavorited: false, count: 3, onToggle: vi.fn() }} />);
+      const log = await spoken(container, 80);
+      // One pass over the region (the virtual cursor wraps and repeats once it reaches the end).
+      const pass = log.slice(0, log.findIndex((p) => p.startsWith('end of region')) + 1);
+      const links = pass.filter((p) => p.startsWith('link, Directions'));
+      expect(links).toHaveLength(1);
+      expect(links[0]).toContain('Opens Google Maps');
+      // The link is a single stop: one opening phrase, one closing phrase, and no second link around the trust line.
+      expect(pass.filter((p) => p.startsWith('end of link'))).toHaveLength(1);
+      expect(log.join(' | ')).not.toContain('graphics-document');
+    });
+    it.each(['bar', 'footer', 'row'] as const)('%s: the favorite beside the heart is spoken once with the count as description and the figure is not read as text (L2)', async (variant) => {
+      const actions = variant === 'row' ? actionsFor.ended : actionsFor.live;
+      const { container } = render(<EventActionPanel {...base} variant={variant} actions={actions} favorite={{ isFavorited: false, count: 7, onToggle: vi.fn() }} />);
+      const log = await spoken(container, 80);
+      const fav = [...new Set(log.filter((p) => p.startsWith('button, Favorite')))];
+      expect(fav).toHaveLength(1);
+      expect(fav[0]).toContain('not pressed');
+      expect(fav[0].match(/7/g)).toHaveLength(1);
+      expect(log.filter((p) => p === '7')).toHaveLength(0);
     });
     it('the labelled aside speaks the same names', async () => {
       const { container } = render(<EventActionPanel {...base} variant="aside" actions={actionsFor.live} favorite={{ isFavorited: false, onToggle: vi.fn() }} />);

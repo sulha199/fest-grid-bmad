@@ -17,8 +17,14 @@ export interface SubscribedAccountCardProps {
     unsubscribeLabel?: string;
     checkingSubscriptionLabel?: string;
     unknownAccountLabel?: string;
+    /**
+     * Story 11.25 (PB4): when BOTH are given, the `detail` variant renders a labelled button ("Follow" / "Following") whose
+     * accessible name is its visible text (WCAG 2.5.3) instead of the icon-only toggle. Without them the toggle is unchanged.
+     */
+    followLabel?: string;
+    followingLabel?: string;
   };
-  size?: 'sm' | 'lg';
+  size?: 'sm' | 'md' | 'lg';
   className?: string;
   location?: {
     name: string;

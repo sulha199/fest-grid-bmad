@@ -21,13 +21,12 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C8 Trusted client IP and per-IP limit | cloud | 0.57 | nothing (Story 12.10 uses it) | done (PR #318) |
 | C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with the extraction slice) | done |
 | L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with the derivations slice) | done (2026-12-16); 7 deferred patches are backlog rows |
-| C6a Action bar | cloud | 12.5 (finish; PR #313 merged 2026-12-16) | nothing | running: 12.5 still `in-progress` on master after PR #313 merged; the follow-up Register story (12.5a) is slice C6c; F1 to F3, F6 and F7 coded, F4 and F5 open (browser run, CI end-to-end job, screenshot retake, manual checks at 320 to 1280 px) |
+| C6a Action bar and event page | cloud | 12.5, then 11.25 (one package: one batch, one pull request, one screenshot review) | C3 (done) | 12.5 code merged with PR #313 (story in-progress), the layout fixes L1 to L5 and F8 are coded (CI green on `fc4f21c0`, 2026-12-16); the kebab in the top row (L8) and the page body of Story 11.25 (PB1 to PB10) are the approved package of 2026-12-17 and not coded; F4 (manual checks at 320 to 1280 px) is open; the `done` decision is the owner's |
 | L6 Registration backfill | local | 12.1b | nothing | 12.1b is done at merge (PR #340); its dry run (2026-12-17) planned 53 inserts and the apply is on hold until Story 12.1c changes the rule; the owner repeats the dry run after 12.1c |
 | C5b Registration rule | cloud | 12.1c, 12.3a | nothing | ready (cloud); added 2026-12-17 by CC-261217-njt; 12.3a is two pull requests (API, then web) |
 | C6b WhatsApp and phone | cloud | 12.8, 12.10 | C6a | waits for C6a (12.5 is not done); added 2026-12-17 by CC-261217-njt |
 | C6c Register button | cloud | 12.5a | C6a, C5b, C6b, L6 | waits for C6a, C5b and C6b; the 12.1b apply (after 12.1c) must be done before it ships and the board does not check it; added 2026-12-17 by CC-261217-njt |
 | C4a Tier merge shadow | cloud | 11.23 | L3 | done (PR #335, 2026-12-16); the switch `TIER_MERGE_ENABLED` is off; 4 deferred findings are backlog row FIND-261216-vpd |
-| C3b Detail body | cloud | 11.25 | C6a, C3 | waits for C6a (12.5 is not done) |
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 | ready (local); 11.11 is not built; its race-pack step waits for 11.10 |
 | C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.10 done and merged (2026-12-17, PR #347); 11.14 still waits for the owner to approve the updated grid card prototype |
 | C6 Registration rest | cloud | 12.4a, 12.6 | C6a, C6c, L3 | waits for C6a and C6c (12.6 waits for 12.5a); 12.8 and 12.10 moved to C6b on 2026-12-17 |
@@ -90,10 +89,11 @@ slices:
       - { story: "0.57" }
   C6a:
     where: cloud
-    needs: []
-    note: running (root session 2026-12-16); PR #313 merged 2026-12-16 with 12.5 (in-progress) and the done 12.5b; 12.5a is slice C6c (2026-12-17), so this entry is unchanged
+    needs: [C3]
+    note: PR #313 merged 2026-12-16 with 12.5 (still in-progress) and the done 12.5b; 12.5a (split from 12.5) is the slice C6c; Story 11.25 joined this slice on 2026-12-17 (the owner approved the one package "event page = prototype": one batch, one pull request; the slice C3b is removed)
     steps:
       - { story: "12.5" }
+      - { story: "11.25" }
   L6:
     where: local
     needs: []
@@ -132,11 +132,6 @@ slices:
     note: done; two pull requests (API, then web after deploy-infrastructure is green)
     steps:
       - { story: "11.13" }
-  C3b:
-    where: cloud
-    needs: [C6a, C3]
-    steps:
-      - { story: "11.25" }
   C4a:
     where: cloud
     needs: [L3]
