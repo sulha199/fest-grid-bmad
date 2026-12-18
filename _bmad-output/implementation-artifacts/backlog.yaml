@@ -3890,3 +3890,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-11-15, round 2 (2026-12-18). 4 findings."}
+
+  FIND-261218-niv:
+    {type: finding, status: backlog, created: 2026-12-18, parent: IDEA-261124-8jo,
+     impact: internal, effort: s,
+     title: "Layer 2 follow-ups round 3: the CLI reader's timeout kill does not stop a child tree, the Windows length estimate undercounts emoji, a UTF-16 pick file is refused confusingly",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-11-15, round 3 (2026-12-18). 3 findings."}

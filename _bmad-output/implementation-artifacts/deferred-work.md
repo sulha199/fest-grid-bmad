@@ -1246,3 +1246,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `layer2-reread.ts --again --limit n` rereads the same first n posts each time (no cursor). (`apps/backend/scripts/layer2-reread.ts`)
 - `answersDirAllowed` / `insideRepository` allow any in-repository path with a `private` component and do not resolve a junction or symlink with `realpath`. (`apps/backend/scripts/layer2-reread.ts`)
 - A multi-event post whose naming or tier call comes back `partial` is saved and skipped on resume, with no per-event marker. (`apps/backend/src/lib/layer2/read-post.ts`)
+
+## Deferred from: code review of story-11-15, round 3 (2026-12-18)
+
+- The CLI reader's timeout path calls `child.kill()` only: on Windows a child tree or a `.cmd` shim can keep running and billing after the kill, and stdout is collected with no size cap. (`apps/backend/src/lib/layer2/local-model-reader.ts`)
+- The Windows command-line length estimate counts an astral character (emoji) as 1 where Windows counts 2; the 767-character margin absorbs it unless the system text holds hundreds of them. (`apps/backend/src/lib/layer2/local-model-reader.ts`)
+- A pick file saved as UTF-16 by Windows PowerShell makes every id miss the shortlist, so the run is refused with a confusing message. (`apps/backend/scripts/layer2-reread.ts`)
