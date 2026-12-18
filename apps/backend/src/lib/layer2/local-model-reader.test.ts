@@ -4,7 +4,22 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import * as fs from 'node:fs';
 import type { ChildProcess } from 'node:child_process';
-import { ClaudeCliReader, FakeLocalModelReader, LocalModelError, buildSystemText, stripJsonFence, toPlainJsonSchema, type SpawnFn } from './local-model-reader.js';
+import { buildGeminiExtractionRequest } from '../ai-processor/build-gemini-request.js';
+import {
+  ClaudeCliReader,
+  FakeLocalModelReader,
+  LOCAL_MODEL_ERROR_KINDS,
+  LocalModelError,
+  MAX_COMMAND_LINE_CHARS,
+  buildChildEnv,
+  buildCliArgs,
+  buildSystemText,
+  commandLineLength,
+  stripJsonFence,
+  toPlainJsonSchema,
+  windowsArgLength,
+  type SpawnFn,
+} from './local-model-reader.js';
 
 // Made-up fixtures only. The real CLI is never started: every call goes through a fake spawn.
 
@@ -63,6 +78,44 @@ test('failures are typed and the temp folder is deleted each time', async () => 
     await assert.rejects(reader.read(request), (error: unknown) => error instanceof LocalModelError && error.kind === kind);
     assert.ok(runs[0].cwd && !fs.existsSync(runs[0].cwd));
   }
+});
+
+test('a call that dies without a report (timeout, exit, malformed) books its whole budget, so the cap holds', async () => {
+  const cases: Array<[string, (c: EventEmitter & { stdout: PassThrough }) => void, string]> = [
+    ['exit', (c) => c.emit('close', 1), 'exit'],
+    ['malformed', (c) => c.emit('close', 0), 'malformed'],
+  ];
+  for (const [, behaviour, kind] of cases) {
+    const reader = new ClaudeCliReader(options(fakeSpawn(behaviour, [])));
+    await assert.rejects(reader.read(request), (error: unknown) => error instanceof LocalModelError && error.kind === kind && error.costUsd === 0.5);
+  }
+  const hung: SpawnFn = () => Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(), kill: () => undefined }) as unknown as ChildProcess;
+  await assert.rejects(new ClaudeCliReader(options(hung, { timeoutMs: 10 })).read({ ...request, maxBudgetUsd: 0.07 }), (e: LocalModelError) => e.kind === 'timeout' && e.costUsd === 0.07);
+  // A child that never started (no process id) spent nothing; one that started and then errored may have.
+  const never: SpawnFn = () => {
+    const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(), kill: () => undefined });
+    queueMicrotask(() => child.emit('error', new Error('x')));
+    return child as unknown as ChildProcess;
+  };
+  await assert.rejects(new ClaudeCliReader(options(never)).read(request), (e: LocalModelError) => e.kind === 'spawn' && e.costUsd === 0);
+  const started: SpawnFn = () => {
+    const child = Object.assign(new EventEmitter(), { pid: 42, stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(), kill: () => undefined });
+    queueMicrotask(() => child.emit('error', new Error('x')));
+    return child as unknown as ChildProcess;
+  };
+  await assert.rejects(new ClaudeCliReader(options(started)).read(request), (e: LocalModelError) => e.kind === 'spawn' && e.costUsd === 0.5);
+});
+
+test('a failed removal of the temp folder never replaces the real error', async () => {
+  const hung: SpawnFn = () => Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(), kill: () => undefined }) as unknown as ChildProcess;
+  let removals = 0;
+  const reader = new ClaudeCliReader(options(hung, { timeoutMs: 10, removeDir: () => { removals += 1; throw Object.assign(new Error('busy'), { code: 'EBUSY' }); } }));
+  await assert.rejects(reader.read(request), (error: unknown) => error instanceof LocalModelError && error.kind === 'timeout');
+  assert.equal(removals, 1);
+});
+
+test('the error kinds are a closed list a log line can print', () => {
+  assert.deepEqual([...LOCAL_MODEL_ERROR_KINDS].sort(), ['budget', 'cli-error', 'exit', 'malformed', 'spawn', 'timeout', 'too-long']);
 });
 
 test('a missing cost counts as 0 and an absent result text as empty', async () => {
@@ -143,6 +196,13 @@ test('the child gets an allow-listed environment only, and a per-request budget 
   assert.equal(runs[0].args[runs[0].args.indexOf('--max-budget-usd') + 1], '0.12');
 });
 
+test('the child environment keeps what Windows and the CLI need, and the API key only on an explicit opt-in', () => {
+  const env = { PATH: 'p', PATHEXT: '.EXE', ComSpec: 'cmd', WINDIR: 'w', HOMEDRIVE: 'C:', HOMEPATH: '\\u', CLAUDE_CODE_X: '1', DATABASE_URL: 'secret', ANTHROPIC_API_KEY: 'k' };
+  assert.deepEqual(Object.keys(buildChildEnv(env)).sort(), ['CLAUDE_CODE_X', 'ComSpec', 'HOMEDRIVE', 'HOMEPATH', 'PATH', 'PATHEXT', 'WINDIR']);
+  assert.equal(buildChildEnv({ ...env, LAYER2_PASS_ANTHROPIC_API_KEY: 'true' }).ANTHROPIC_API_KEY, 'k');
+  assert.equal('LAYER2_PASS_ANTHROPIC_API_KEY' in buildChildEnv({ ...env, LAYER2_PASS_ANTHROPIC_API_KEY: 'true' }), false);
+});
+
 test('a CLI budget stop or error result carries its cost on the error', async () => {
   const run = (result: Record<string, unknown>) =>
     new ClaudeCliReader(
@@ -160,6 +220,27 @@ test('a CLI budget stop or error result carries its cost on the error', async ()
 test('a command line over the Windows limit is refused before spawning', { skip: process.platform !== 'win32' }, async () => {
   const runs: FakeRun[] = [];
   const reader = new ClaudeCliReader(options(fakeSpawn(() => undefined, runs)));
-  await assert.rejects(reader.read({ ...request, systemInstruction: 'x'.repeat(31_000) }), (e: LocalModelError) => e.kind === 'too-long');
+  await assert.rejects(reader.read({ ...request, systemInstruction: 'x'.repeat(33_000) }), (e: LocalModelError) => e.kind === 'too-long');
   assert.equal(runs.length, 0);
+});
+
+test('the command-line length counts what Windows really takes: quotes escaped once, backslashes before a quote doubled', () => {
+  assert.equal(windowsArgLength('plain'), 5);
+  assert.equal(windowsArgLength(''), 2);
+  assert.equal(windowsArgLength('a b'), 5); // "a b"
+  assert.equal(windowsArgLength('say "x"'), 11); // "say \"x\""
+  assert.equal(windowsArgLength('a\\"b'), 8); // one backslash before a quote doubles, then the quote's own escape: "a\\\"b"
+  assert.equal(windowsArgLength('a b\\'), 7); // trailing backslash doubled before the closing quote
+  assert.equal(commandLineLength('bin', ['-p', 'a b']), 3 + 1 + 2 + 1 + 5);
+});
+
+test('the REAL production request (frozen prompt, category glossary, schema) fits the Windows limit with room to spare', async () => {
+  const built = await buildGeminiExtractionRequest(
+    { postId: 'p', accountId: '', content: 'Fictional caption', postUrl: '', publishedAt: '2031-01-01T00:00:00.000Z' },
+    { blurFacesBeforeAi: { isOwnerOptedIn: false }, maxCarouselImages: 3, slidesWhenCoverFails: true, coverExpiresAt: null },
+  );
+  const args = buildCliArgs('fake-model', 0.5, { systemInstruction: built.request.systemInstruction ?? '', text: 'x', images: [], responseSchema: built.request.responseSchema });
+  const length = commandLineLength('claude', args);
+  assert.ok(length < MAX_COMMAND_LINE_CHARS, `the real command line is ${length} characters, the guard is ${MAX_COMMAND_LINE_CHARS}`);
+  assert.ok(length > 20_000, 'the probe really measured the long system text');
 });

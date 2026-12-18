@@ -1,8 +1,9 @@
 /**
  * Story 11.15 -- layer 2 of the active-event backfill: fills the facts a re-read of captions and images found, where the stored value is
  * empty. The model is NOT called here (the harness plan is deterministic and cannot call one): the re-read is done beforehand by
- * `scripts/layer2-reread.ts`, which writes one answer file per post into the answers folder (`LAYER2_ANSWERS_DIR`, default
- * `.layer2-answers` in the working directory). This definition only READS that folder. A data script through the Story 0.55 harness:
+ * `scripts/layer2-reread.ts`, which writes one answer file per post into the answers folder (`LAYER2_ANSWERS_DIR`, default the git-ignored
+ * `apps/backend/.layer2-answers`, the SAME default the reader uses, whatever the working directory). This definition only READS that folder;
+ * it refuses a missing or empty folder and a folder inside the repository that is not git-ignored, and prints the folder it read. A data script through the Story 0.55 harness:
  *
  *   npx tsx scripts/run-data-script.ts src/lib/data-scripts/backfill-active-events-reread.ts          (dry run; DATABASE_URL = the `backup_ro` URL)
  *   ... --apply --expect-plan <fingerprint> --rollback-dir <a folder outside the repository>          (needs DATA_SCRIPT_WRITER_DATABASE_URL)
@@ -23,7 +24,6 @@
  *
  * This module imports nothing that opens a database connection (not `db/client.js`): the runner imports the definition before any refusal check.
  */
-import * as path from 'node:path';
 import { asc, inArray } from 'drizzle-orm';
 import { eventPosts, events, posts, schedules } from '@festgrid/database';
 import {
@@ -41,7 +41,7 @@ import { REEXTRACT_MAX_CAROUSEL_IMAGES } from '@festgrid/domain/posts';
 import type { DataScriptDefinition, PlannedChange, PlannedUpdate } from './data-script-harness.js';
 import { selectActiveEventIds } from './active-selector.js';
 import { buildDisplayFlagInput, buildHighlightFacts, sortStoredSchedules, type StoredScheduleFacts } from '../events/event-derived-fields-input.js';
-import { readAnswers, type Layer2AnswerEvent } from '../layer2/layer2-answer.js';
+import { answersDirAllowed, defaultAnswersDir, readAnswers, type Layer2AnswerEvent } from '../layer2/layer2-answer.js';
 import { selectLayer2Sources } from '../layer2/select-layer2-posts.js';
 import { selectRescrapeShortlist } from '../layer2/select-rescrape-shortlist.js';
 
@@ -66,6 +66,8 @@ export interface RereadCoverage {
   performersFilled: number;
   schedulePairsAmbiguous: number;
   coreNameBefore: number;
+  /** Names this plan fills (layer 2); `coreNameBefore` is what was stored already (layer 1 and earlier). */
+  coreNameFilled: number;
   coreNameAfter: number;
   coreNameLeftEmpty: number;
   coreNameSkippedUnguardable: number;
@@ -82,8 +84,13 @@ function isBlank(value: string | null | undefined): boolean {
   return value === null || value === undefined || value.trim() === '';
 }
 
-/** A jsonb column as the harness wants it (null, an array or an object): the double-encoded string is parsed. `usable` is false for anything else. */
-function jsonbOf(raw: unknown): { usable: boolean; value: unknown } {
+/**
+ * A jsonb column as the harness wants it (null, an array or an object): the double-encoded string is parsed. `usable` is false for anything
+ * the plan cannot read. The JSON text "null" (and SQL NULL) read as an EMPTY value. The driver already decodes a stored jsonb string "null"
+ * to null, so such a row plans like an empty one; the harness guard for null is `IS NULL`, which cannot match that stored text, so the
+ * apply skips the row as changed-since-plan (counted, never overwritten). A harness change is out of this story's scope.
+ */
+export function jsonbOf(raw: unknown): { usable: boolean; value: unknown } {
   if (raw === null || raw === undefined) return { usable: true, value: null };
   let value = raw;
   if (typeof value === 'string') {
@@ -93,12 +100,17 @@ function jsonbOf(raw: unknown): { usable: boolean; value: unknown } {
       return { usable: false, value: null };
     }
   }
-  return typeof value === 'object' && value !== null ? { usable: true, value } : { usable: false, value: null };
+  if (value === null) return { usable: true, value: null };
+  return typeof value === 'object' ? { usable: true, value } : { usable: false, value: null };
 }
 
+/** The folder the reader wrote into: the same default function as the reader, refused when it is inside the repository and not git-ignored. */
 export function answersDir(env: NodeJS.ProcessEnv = process.env): string {
-  const configured = env.LAYER2_ANSWERS_DIR;
-  return configured && configured.trim() !== '' ? path.resolve(configured) : path.resolve(process.cwd(), '.layer2-answers');
+  const dir = defaultAnswersDir(env);
+  if (!answersDirAllowed(dir)) {
+    throw new Error('Refused: the answers folder must be outside the repository (or in a private folder, or the git-ignored default).');
+  }
+  return dir;
 }
 
 export function printRereadCoverage(coverage: RereadCoverage, log: (line: string) => void = console.log): void {
@@ -112,6 +124,9 @@ export function printRereadCoverage(coverage: RereadCoverage, log: (line: string
   log(`events skipped as unguardable: ${coverage.eventsUnguardable}`);
   log(
     `core_event_name coverage: filled before ${coverage.coreNameBefore}, after ${coverage.coreNameAfter}, left empty ${coverage.coreNameLeftEmpty}, skipped as unguardable ${coverage.coreNameSkippedUnguardable} (of ${coverage.eventsScanned})`,
+  );
+  log(
+    `core_event_name by layer: already stored (layer 1 and earlier) ${coverage.coreNameBefore}, filled by this plan (layer 2) ${coverage.coreNameFilled}, left empty ${coverage.coreNameLeftEmpty}`,
   );
   log(`schedule rows to change by outcome: ${sorted(coverage.scheduleRowsByOutcome)}`);
   log(`events to change by outcome: ${sorted(coverage.eventRowsByOutcome)}`);
@@ -153,6 +168,7 @@ export const definition: DataScriptDefinition = {
       performersFilled: 0,
       schedulePairsAmbiguous: 0,
       coreNameBefore: 0,
+      coreNameFilled: 0,
       coreNameAfter: 0,
       coreNameLeftEmpty: 0,
       coreNameSkippedUnguardable: 0,
@@ -161,7 +177,13 @@ export const definition: DataScriptDefinition = {
       eventRowsByOutcome: {},
     };
 
-    const { answers, malformed } = readAnswers(answersDir());
+    const folder = answersDir();
+    // A reader run from another working directory used to leave this folder empty: say which folder is read, and refuse an empty one.
+    console.log(`answers folder: ${folder}`);
+    const { answers, malformed } = readAnswers(folder);
+    if (answers.length === 0 && malformed === 0) {
+      throw new Error('Refused: the answers folder is missing or holds no answer file (run scripts/layer2-reread.ts --read first, or set LAYER2_ANSWERS_DIR).');
+    }
     coverage.answersRead = answers.length;
     coverage.answersMalformed = malformed;
 
@@ -321,6 +343,7 @@ export const definition: DataScriptDefinition = {
 
         const anythingFilled = filledFields.size > 0 || plannedPerformers.size > 0;
         const coreName = anythingFilled && !unguardable ? running.coreEventName : event.coreEventName;
+        if (mine && !unguardable && filledFields.has('coreEventName')) coverage.coreNameFilled += 1;
         if (!isBlank(coreName)) coverage.coreNameAfter += 1;
         else if (unguardable) coverage.coreNameSkippedUnguardable += 1;
         else coverage.coreNameLeftEmpty += 1;

@@ -48,7 +48,10 @@ export interface Layer2FillDecision {
   keptStored: Layer2EventField[];
 }
 
-/** A jsonb list is empty when it is null or an array of no items, in either stored form. An unreadable string is somebody's data: not empty. */
+/**
+ * A jsonb list is empty when it is null (a stored SQL NULL or the JSON text `"null"`), an array of no items or an object with no keys (the
+ * schema treats NULL and `{}` alike for these columns), in either stored form. An unreadable string is somebody's data: not empty.
+ */
 function isEmptyJsonList(stored: unknown): boolean {
   if (stored === null || stored === undefined) return true;
   let value = stored;
@@ -60,7 +63,8 @@ function isEmptyJsonList(stored: unknown): boolean {
     }
   }
   if (value === null) return true;
-  return Array.isArray(value) && value.length === 0;
+  if (Array.isArray(value)) return value.length === 0;
+  return typeof value === 'object' && Object.keys(value).length === 0;
 }
 
 export function decideLayer2Fills(stored: Layer2StoredEvent, answer: Layer2AnswerFacts): Layer2FillDecision {

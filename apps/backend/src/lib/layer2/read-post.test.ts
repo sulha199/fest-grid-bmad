@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { POST_CALL_S_SYSTEM, POST_CALL_TIER_SYSTEM, POST_CALL_X_SYSTEM } from '../ai-processor/post-extraction-prompts.js';
 import { FakeLocalModelReader, LocalModelError, type LocalModelRequest } from './local-model-reader.js';
+import { isLayer2Answer } from './layer2-answer.js';
 import { readPost, type ReadPostInput } from './read-post.js';
 
 // Made-up fixtures only: fictional names, a fictional caption, no URL.
@@ -106,7 +107,7 @@ test('an invalid answer is retried once; a second invalid answer is recorded fai
 test('a reader failure is recorded failed with the class only', async () => {
   const reader = new FakeLocalModelReader(() => new LocalModelError('timeout'));
   const result = await readPost(baseInput(reader));
-  assert.deepEqual([result.outcome, result.failure, result.requests], ['failed', 'LocalModelError', 1]);
+  assert.deepEqual([result.outcome, result.failure, result.requests], ['failed', 'LocalModelError:timeout', 1]);
 });
 
 test('no caption and no image is no-input and no model call is made', async () => {
@@ -190,4 +191,43 @@ test('the spending cap counts failed calls and caps each call at what is left', 
   const billed = new FakeLocalModelReader(() => new LocalModelError('budget', 0.7));
   const failed = await readPost(baseInput(billed, { maxCostUsd: 0.5 }));
   assert.deepEqual([failed.outcome, failed.costUsd], ['failed', 0.7]);
+});
+
+test('a model that answers the naming call with nothing is a good read (saved, so a resume does not pay again); a call that fails or is no JSON object is not', async () => {
+  const good = answerFor([eventPayload('Zork Fest', '2031-03-01')]);
+  const empty = new FakeLocalModelReader((request) => (request.systemInstruction === POST_CALL_S_SYSTEM ? JSON.stringify({ locations: [], options: [], coreEventName: null, activityType: null }) : good(request)));
+  const saved = await readPost(baseInput(empty));
+  assert.equal(saved.outcome, 'read');
+  assert.deepEqual([saved.answer!.events[0].coreEventName, saved.answer!.events[0].activityType, saved.answer!.events[0].eventTiers], [null, null, []]);
+
+  const garbage = new FakeLocalModelReader((request) => (request.systemInstruction === POST_CALL_S_SYSTEM ? 'not json at all' : good(request)));
+  assert.deepEqual([(await readPost(baseInput(garbage))).failure], ['post-call']);
+  const list = new FakeLocalModelReader((request) => (request.systemInstruction === POST_CALL_S_SYSTEM ? '[1]' : good(request)));
+  assert.deepEqual([(await readPost(baseInput(list))).failure], ['post-call']);
+
+  // arm X: the second (tier) call failing is a failure too
+  const two = answerFor([eventPayload('Zork Fest', '2031-03-01'), eventPayload('Quux Fest', '2031-04-01')]);
+  const tierDown = new FakeLocalModelReader((request) => (request.systemInstruction === POST_CALL_TIER_SYSTEM ? new LocalModelError('exit') : two(request)));
+  assert.deepEqual([(await readPost(baseInput(tierDown))).failure], ['post-call']);
+});
+
+test('the spending cap is hard: a call that timed out is on the ledger, and a call with less than the floor left is never started', async () => {
+  // every call times out and the reader reports the whole budget it was given
+  const hung = new FakeLocalModelReader((request) => new LocalModelError('timeout', request.maxBudgetUsd ?? 0));
+  const result = await readPost(baseInput(hung, { maxCostUsd: 0.5 }));
+  assert.deepEqual([result.outcome, result.failure, result.requests, result.costUsd], ['failed', 'LocalModelError:timeout', 1, 0.5]);
+
+  const none = new FakeLocalModelReader(() => '{}');
+  const floor = await readPost(baseInput(none, { maxCostUsd: 0.005 }));
+  assert.deepEqual([floor.outcome, floor.failure, none.requests.length], ['failed', 'LocalModelError:budget', 0]);
+});
+
+test('an answer over the answer file caps is cut to them, never lost', async () => {
+  const performers = Array.from({ length: 60 }, (_, i) => `Band ${i}`);
+  const payload = eventPayload('Z'.repeat(400), '2031-03-01', { schedules: [{ isMainSchedule: true, eventStartDate: '2031-03-01', title: 'Day', performers }] });
+  const result = await readPost(baseInput(new FakeLocalModelReader(answerFor([payload]))));
+  assert.equal(result.outcome, 'read');
+  assert.equal(result.answer!.events[0].eventName.length, 300);
+  assert.equal(result.answer!.events[0].schedules[0].performers.length, 50);
+  assert.equal(isLayer2Answer(result.answer), true);
 });

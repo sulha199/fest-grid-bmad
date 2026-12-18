@@ -8,15 +8,16 @@ import { eventPosts, events, posts, schedules, socialMediaAccountProfiles } from
 import { db } from '../src/db/client.js';
 import { assertLocalDatabase } from '../src/lib/test-support/assert-local-database.js';
 import { selectLayer2Sources } from '../src/lib/layer2/select-layer2-posts.js';
-import { FakeLocalModelReader, type LocalModelRequest } from '../src/lib/layer2/local-model-reader.js';
+import { FakeLocalModelReader, LocalModelError, type LocalModelRequest } from '../src/lib/layer2/local-model-reader.js';
 import { POST_CALL_S_SYSTEM } from '../src/lib/ai-processor/post-extraction-prompts.js';
-import { readAnswers, type Layer2Answer } from '../src/lib/layer2/layer2-answer.js';
+import { readAnswers, readSkipMarker, type Layer2Answer } from '../src/lib/layer2/layer2-answer.js';
 import { EXIT_OK, EXIT_REFUSED, isWeaker, runLayer2Reread, type Layer2RereadIO } from './layer2-reread.js';
 
 /** Story 11.15 -- the reader script on the LOCAL database with made-up fixtures and a fake reader. Nothing is spawned, fetched or scraped. */
 assertLocalDatabase();
 
 const PREFIX = 'rr-script ';
+const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 const NOW = new Date('2033-03-10T00:00:00.000Z');
 const USERNAME = 'rr-script-account';
 const CAPTION = 'Fictional caption for the script test';
@@ -32,12 +33,14 @@ test('layer2-reread script (local database)', async (t) => {
   await db.delete(events).where(like(events.eventName, `${PREFIX}%`));
   await db.delete(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.username, USERNAME));
   const [profile] = await db.insert(socialMediaAccountProfiles).values({ accountId: 'rr-script-1', platform: 'instagram', username: USERNAME, displayName: 'RR', accountType: 'CURATOR_GUIDE' }).returning({ id: socialMediaAccountProfiles.id });
+  await db.delete(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.username, `${USERNAME}-personal`));
+  const [personal] = await db.insert(socialMediaAccountProfiles).values({ accountId: 'rr-script-2', platform: 'instagram', username: `${USERNAME}-personal`, displayName: 'RR2', accountType: 'PERSONAL', accountTypeStatus: 'CONFIRMED' }).returning({ id: socialMediaAccountProfiles.id });
   const postIds: string[] = [];
   const eventIds: string[] = [];
-  async function fixture(n: number, content: string | null, start: string): Promise<string> {
+  async function fixture(n: number, content: string | null, start: string, accountId = profile.id): Promise<string> {
     const [post] = await db
       .insert(posts)
-      .values({ accountId: profile.id, platform: 'instagram', postUrl: `https://rr-script.example.invalid/${n}`, publishedAt: new Date('2033-03-01T00:00:00.000Z'), content })
+      .values({ accountId, platform: 'instagram', postUrl: `https://rr-script.example.invalid/${n}`, publishedAt: new Date('2033-03-01T00:00:00.000Z'), content })
       .returning({ id: posts.id });
     postIds.push(post.id);
     const [event] = await db.insert(events).values({ eventName: `${PREFIX}Event ${n}`, location: 'Test City', postId: post.id, extractionOrdinal: 0 }).returning({ id: events.id });
@@ -49,17 +52,20 @@ test('layer2-reread script (local database)', async (t) => {
   const withCaption = await fixture(1, CAPTION, '2033-06-01');
   const bare = await fixture(2, '', '2033-06-02'); // no caption, no image, far future: on the shortlist
   const bareSoon = await fixture(3, null, '2033-03-20'); // ends in 10 days: not on the shortlist
+  const gated = await fixture(4, '', '2033-06-03', personal.id); // a personal account's post, on the shortlist
   const fixtureIds = new Set(postIds);
   t.after(async () => {
     await db.delete(events).where(inArray(events.id, eventIds));
     await db.delete(posts).where(inArray(posts.id, postIds));
-    await db.delete(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, profile.id));
+    await db.delete(socialMediaAccountProfiles).where(inArray(socialMediaAccountProfiles.id, [profile.id, personal.id]));
     for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
   });
 
   const out: string[] = [];
   const err: string[] = [];
   let scrapes = 0;
+  let leases = 0;
+  let released = 0;
   let reader: FakeLocalModelReader | null = null;
   const answer = (request: LocalModelRequest): string => {
     if (request.systemInstruction === POST_CALL_S_SYSTEM) return JSON.stringify({ locations: [], options: [], coreEventName: 'Core', activityType: 'NONE' });
@@ -78,6 +84,10 @@ test('layer2-reread script (local database)', async (t) => {
       scrapes += 1;
       return { content: SCRAPED_CAPTION, imageUrl: null, additionalImageUrls: [] };
     },
+    async claimScrape() {
+      leases += 1;
+      return { release: async () => { released += 1; } };
+    },
     makeReader: () => (reader = new FakeLocalModelReader(answer, 0.5)),
     maxEvents: 10,
     maxCarouselImages: 3,
@@ -92,6 +102,8 @@ test('layer2-reread script (local database)', async (t) => {
     out.length = 0;
     err.length = 0;
     scrapes = 0;
+    leases = 0;
+    released = 0;
     reader = null;
   };
 
@@ -117,6 +129,8 @@ test('layer2-reread script (local database)', async (t) => {
     await refuse(['--list', '--shortlist-file', path.join(__dirname, 'out.tsv')]);
     await refuse(['--read', '--model', 'm', '--max-total-usd', '5', '--limit', '0.5']);
     await refuse(['--read', '--model', 'm', '--max-total-usd', '5', '--answers-dir', path.join(__dirname, '..', 'src', 'answers-here')]);
+    await refuse(['--read', '--model', 'm', '--max-total-usd', '5', '--answers-dir', path.join(REPO_ROOT, '..x', 'answers')]);
+    await refuse(['--list', '--shortlist-file', path.join(REPO_ROOT, '..x', 'out.tsv')]);
     assert.equal(connected, 0);
   });
 
@@ -126,10 +140,10 @@ test('layer2-reread script (local database)', async (t) => {
     const rowsBefore = (await db.select({ id: posts.id }).from(posts)).length;
     assert.equal(await runLayer2Reread(['--list', '--shortlist-file', file], io()), EXIT_OK, err.join('\n'));
     const text = out.join('\n');
-    assert.match(text, /re-scrape shortlist: 1 posts/);
-    assert.ok(text.includes(bare) && !text.includes(bareSoon) && !text.includes(withCaption));
+    assert.match(text, /re-scrape shortlist: 2 posts/);
+    assert.ok(text.includes(bare) && text.includes(gated) && !text.includes(bareSoon) && !text.includes(withCaption));
     assert.ok(!text.includes(CAPTION) && !text.includes('example.invalid'), 'no caption or link on the screen');
-    assert.match(fs.readFileSync(file, 'utf8'), new RegExp(`^${bare}\tcurator\thttps://rr-script.example.invalid/2`));
+    assert.match(fs.readFileSync(file, 'utf8'), new RegExp(`${bare}\tcurator\thttps://rr-script.example.invalid/2`));
     assert.equal((await db.select({ id: posts.id }).from(posts)).length, rowsBefore);
   });
 
@@ -205,6 +219,86 @@ test('layer2-reread script (local database)', async (t) => {
     assert.match(out.join('\n'), /failed=1/);
     assert.match(out.join('\n'), /failed \(scrape: Error\)/, 'the failure class is logged');
     assert.deepEqual(readAnswers(dir).answers.map((a) => a.postId), [withCaption]);
+  });
+
+  await t.test('a pick owned by an account the scrape gate refuses is skipped before any lease or scrape', async () => {
+    reset();
+    const picks = path.join(tempDir(), 'picks.txt');
+    fs.writeFileSync(picks, `${gated}\n`);
+    const dir = tempDir();
+    assert.equal(await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '5', '--picks', picks, '--answers-dir', dir, '--limit', '1'], io()), EXIT_OK, err.join('\n'));
+    assert.deepEqual([scrapes, leases], [0, 0]);
+    assert.match(out.join('\n'), /skipped \(account-not-scrapable\)/);
+    assert.match(out.join('\n'), /skipped=1/);
+    assert.deepEqual(readAnswers(dir).answers, []);
+  });
+
+  await t.test('a picked post is scraped under the single-flight lease, released after; a busy lease skips the post', async () => {
+    reset();
+    const picks = path.join(tempDir(), 'picks.txt');
+    fs.writeFileSync(picks, `${bare}\n`);
+    assert.equal(await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '5', '--picks', picks, '--answers-dir', tempDir(), '--limit', '1'], io()), EXIT_OK, err.join('\n'));
+    assert.deepEqual([scrapes, leases, released], [1, 1, 1]);
+
+    reset();
+    assert.equal(await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '5', '--picks', picks, '--answers-dir', tempDir(), '--limit', '1'], io({}, { async claimScrape() { return null; } })), EXIT_OK);
+    assert.equal(scrapes, 0);
+    assert.match(out.join('\n'), /skipped \(scrape-in-flight\)/);
+  });
+
+  await t.test('an answer file that cannot be written is counted unwritable and the run goes on to the summary lines', async () => {
+    reset();
+    const blocker = path.join(tempDir(), 'a-file');
+    fs.writeFileSync(blocker, 'x');
+    const code = await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '5', '--answers-dir', path.join(blocker, 'sub')], io());
+    assert.equal(code, EXIT_OK, err.join('\n'));
+    assert.match(out.join('\n'), /unwritable \(/);
+    assert.match(out.join('\n'), /unwritable=1/);
+    assert.match(out.join('\n'), /spent: /);
+  });
+
+  await t.test('a picked post with no caption and no image, and a post that stays invalid, leave a marker; a resume does not read or scrape them again', async () => {
+    reset();
+    const dir = tempDir();
+    const picks = path.join(tempDir(), 'picks.txt');
+    fs.writeFileSync(picks, `${bare}\n`);
+    const empty = { async scrape() { scrapes += 1; return { content: '', imageUrl: null, additionalImageUrls: [] }; } };
+    const argv = ['--read', '--model', 'm', '--max-total-usd', '5', '--picks', picks, '--answers-dir', dir, '--limit', '1'];
+    assert.equal(await runLayer2Reread(argv, io({}, empty)), EXIT_OK, err.join('\n'));
+    assert.equal(readSkipMarker(dir, bare), 'no-input');
+    assert.equal(scrapes, 1);
+    reset();
+    assert.equal(await runLayer2Reread(argv, io({}, empty)), EXIT_OK);
+    assert.equal(scrapes, 0, 'no second scrape of the marked pick');
+
+    reset();
+    const garbage = tempDir();
+    const code = await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '5', '--answers-dir', garbage], io({}, { makeReader: () => (reader = new FakeLocalModelReader(() => 'not json')) }));
+    assert.equal(code, EXIT_OK);
+    assert.equal(readSkipMarker(garbage, withCaption), 'invalid-answer');
+    assert.match(out.join('\n'), /failed \(invalid-answer\)/);
+    reset();
+    await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '5', '--answers-dir', garbage], io());
+    assert.equal(reader, null, 'the marked post is not read again');
+    reset();
+    await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '5', '--again', '--answers-dir', garbage], io());
+    assert.ok(reader, '--again reads it anew');
+  });
+
+  await t.test('--canary with a smaller --limit reads only that many; the cap is hard when every call times out', async () => {
+    reset();
+    const picks = path.join(tempDir(), 'picks.txt');
+    fs.writeFileSync(picks, `${bare}\n`);
+    assert.equal(await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '50', '--canary', '--limit', '1', '--picks', picks, '--answers-dir', tempDir()], io()), EXIT_OK, err.join('\n'));
+    assert.match(out.join('\n'), /posts attempted: 1,/);
+
+    reset();
+    const dir = tempDir();
+    const hung = { makeReader: ({ maxBudgetUsd }: { maxBudgetUsd: number }) => (reader = new FakeLocalModelReader((request) => new LocalModelError('timeout', request.maxBudgetUsd ?? maxBudgetUsd))) };
+    assert.equal(await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '0.4', '--picks', picks, '--answers-dir', dir], io({}, hung)), EXIT_OK, err.join('\n'));
+    assert.match(out.join('\n'), /posts attempted: 1,/, 'the first post booked the whole 0.4 and the run stopped');
+    assert.match(out.join('\n'), /spent: 0\.4000 USD of 0\.4 USD \(stopped at the cap/);
+    assert.match(out.join('\n'), /failed \(LocalModelError:timeout\)/, 'the failure kind is logged');
   });
 
   await t.test('the script imports no connection module at load', () => {

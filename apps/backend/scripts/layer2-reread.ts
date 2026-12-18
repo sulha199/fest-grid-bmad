@@ -23,11 +23,21 @@ import { and, eq, inArray } from 'drizzle-orm';
 import * as schema from '@festgrid/database';
 import { eventPosts, events, posts, schedules } from '@festgrid/database';
 import { REEXTRACT_MAX_CAROUSEL_IMAGES } from '@festgrid/domain/posts';
+import { isScrapableAccountType } from '@festgrid/domain/scraper';
 import { isLocalDatabaseUrl } from '../src/lib/test-support/assert-local-database.js';
 import type { DbExecutor } from '../src/lib/events/set-event-primary-post.js';
-import { readOneAnswer, writeAnswer, type Layer2Answer } from '../src/lib/layer2/layer2-answer.js';
+import {
+  answersDirAllowed,
+  defaultAnswersDir,
+  insideRepositoryUnprotected,
+  readOneAnswer,
+  readSkipMarker,
+  writeAnswer,
+  writeSkipMarker,
+  type Layer2Answer,
+} from '../src/lib/layer2/layer2-answer.js';
 import { ClaudeCliReader, type LocalModelReader } from '../src/lib/layer2/local-model-reader.js';
-import { readPost, type Layer2SourcePost, type Layer2StoredEventRef } from '../src/lib/layer2/read-post.js';
+import { MIN_CALL_BUDGET_USD, readPost, type Layer2SourcePost, type Layer2StoredEventRef } from '../src/lib/layer2/read-post.js';
 import { selectLayer2Sources, type Layer2SourceSet } from '../src/lib/layer2/select-layer2-posts.js';
 import { selectRescrapeShortlist } from '../src/lib/layer2/select-rescrape-shortlist.js';
 
@@ -37,7 +47,6 @@ export const EXIT_REFUSED = 2;
 const CANARY_POSTS = 3;
 const SCRAPE_BUDGET_MS = 5 * 60_000;
 const ID_PRINT_CAP = 50;
-const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 
 export interface ScrapedForRead {
   content: string;
@@ -54,6 +63,8 @@ export interface Layer2RereadIO {
   connectSource: (url: string) => Promise<{ db: DbExecutor; close: () => Promise<void> }>;
   /** Scrapes one picked post right now. `null` = the platform has no such post. */
   scrape: (post: { platform: string; postUrl: string }) => Promise<ScrapedForRead | null>;
+  /** The per-URL single-flight lease around a scrape (AD-34 Rule 7); `null` = a scrape of this post is already in flight. */
+  claimScrape: (postUrl: string) => Promise<{ release: () => Promise<void> } | null>;
   makeReader: (options: { model: string; maxBudgetUsd: number }) => LocalModelReader;
   maxEvents: number;
   maxCarouselImages: number;
@@ -117,22 +128,6 @@ function databaseIdentity(url: string): string | null {
   }
 }
 
-function insideRepository(file: string): boolean {
-  const resolved = path.resolve(file);
-  const relative = path.relative(REPO_ROOT, resolved);
-  const inside = relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
-  return inside && !relative.split(path.sep).includes('private');
-}
-
-/** An answers folder holds real event and performer names: inside the repository only the git-ignored default is allowed. */
-function answersDirAllowed(dir: string): boolean {
-  const relative = path.relative(REPO_ROOT, path.resolve(dir));
-  const inside = relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
-  if (!inside) return true;
-  const parts = relative.split(path.sep);
-  return parts.includes('private') || relative === path.join('apps', 'backend', '.layer2-answers');
-}
-
 function factCount(answer: Layer2Answer): number {
   return answer.events.reduce(
     (sum, e) =>
@@ -156,6 +151,15 @@ function readPickIds(file: string): string[] {
     .filter((line) => line !== '');
 }
 
+/** A marker that cannot be written is not worth stopping the run for: the post is then only read again on the next resume. */
+function writeMarker(dir: string, postId: string, reason: 'no-input' | 'invalid-answer', at: string): void {
+  try {
+    writeSkipMarker(dir, postId, reason, at);
+  } catch {
+    /* the next resume reads the post again */
+  }
+}
+
 function count(kinds: Record<string, number>, key: string): void {
   kinds[key] = (kinds[key] ?? 0) + 1;
 }
@@ -177,7 +181,7 @@ function printList(set: Layer2SourceSet, shortlist: string[], log: (line: string
   if (shortlist.length > ID_PRINT_CAP) log(`  ... and ${shortlist.length - ID_PRINT_CAP} more (all of them are in the shortlist file)`);
 }
 
-async function loadReadInputs(db: DbExecutor, postId: string): Promise<{ post: Layer2SourcePost; platform: string; postUrl: string; stored: Layer2StoredEventRef[] } | null> {
+async function loadReadInputs(db: DbExecutor, postId: string): Promise<{ post: Layer2SourcePost; platform: string; postUrl: string; scrapable: boolean; stored: Layer2StoredEventRef[] } | null> {
   const [row] = await db
     .select({
       id: posts.id,
@@ -195,7 +199,7 @@ async function loadReadInputs(db: DbExecutor, postId: string): Promise<{ post: L
     .limit(1);
   if (!row) return null;
   const owner = await db
-    .select({ type: schema.socialMediaAccountProfiles.accountType, username: schema.socialMediaAccountProfiles.username, displayName: schema.socialMediaAccountProfiles.displayName })
+    .select({ type: schema.socialMediaAccountProfiles.accountType, status: schema.socialMediaAccountProfiles.accountTypeStatus, username: schema.socialMediaAccountProfiles.username, displayName: schema.socialMediaAccountProfiles.displayName })
     .from(posts)
     .innerJoin(schema.socialMediaAccountProfiles, eq(schema.socialMediaAccountProfiles.id, posts.accountId))
     .where(eq(posts.id, postId))
@@ -220,6 +224,9 @@ async function loadReadInputs(db: DbExecutor, postId: string): Promise<{ post: L
   return {
     platform: row.platform,
     postUrl: row.postUrl,
+    // The scrape gate (AD-34): the rule is `isScrapableAccountType`, asked of the owning account's row in the SOURCE database (the local
+    // database holds no such account). No owner row = never classified = allowed, as in `post-scrape-gate.ts`.
+    scrapable: owner[0] === undefined ? true : isScrapableAccountType(owner[0].type, owner[0].status),
     stored,
     post: {
       id: row.id,
@@ -264,12 +271,12 @@ export async function runLayer2Reread(argv: string[], io: Layer2RereadIO): Promi
       return EXIT_REFUSED;
     }
   }
-  if (options.shortlistFile && insideRepository(options.shortlistFile)) {
+  if (options.shortlistFile && insideRepositoryUnprotected(options.shortlistFile)) {
     io.error('Refused: the shortlist file must be outside the repository (or in a private folder).');
     return EXIT_REFUSED;
   }
   const picks = options.picks ? readPickIds(options.picks) : [];
-  const answersDir = path.resolve(options.answersDir ?? io.env.LAYER2_ANSWERS_DIR ?? path.join(REPO_ROOT, 'apps', 'backend', '.layer2-answers'));
+  const answersDir = options.answersDir ? path.resolve(options.answersDir) : defaultAnswersDir(io.env);
   if (!answersDirAllowed(answersDir)) {
     io.error('Refused: the answers folder must be outside the repository (or in a private folder, or the git-ignored default).');
     return EXIT_REFUSED;
@@ -306,66 +313,110 @@ export async function runLayer2Reread(argv: string[], io: Layer2RereadIO): Promi
       .filter((post) => post.kind !== 'none' || pickSet.has(post.postId))
       .map((post) => post.postId)
       .sort((a, b) => Number(pickSet.has(b)) - Number(pickSet.has(a)) || (a < b ? -1 : a > b ? 1 : 0));
-    const limit = options.canary ? CANARY_POSTS : options.limit;
+    // A canary is at most 3 posts; an explicit smaller --limit wins (it never reads MORE than the owner asked for).
+    const limit = options.canary ? Math.min(CANARY_POSTS, options.limit ?? CANARY_POSTS) : options.limit;
     const cap = options.maxTotalUsd as number;
     const reader = (budget: number) => io.makeReader({ model: options.model as string, maxBudgetUsd: budget });
     let spent = 0;
     const outcomes: Record<string, number> = {};
     let done = 0;
-    if (!options.again) queue = queue.filter((id) => readOneAnswer(answersDir, id) === null || (count(outcomes, 'skipped'), false));
+    // A post with an answer, or with a skip marker (a read that cannot give one), is not paid for again; --again reads it anew.
+    if (!options.again) {
+      queue = queue.filter((id) => {
+        if (readOneAnswer(answersDir, id) === null && readSkipMarker(answersDir, id) === null) return true;
+        count(outcomes, 'skipped');
+        return false;
+      });
+    }
     if (limit !== undefined) queue = queue.slice(0, limit);
     let stoppedAtCap = false;
     for (const [index, postId] of queue.entries()) {
-      if (spent >= cap) {
+      const label = `[${index + 1}/${queue.length}] ${postId}`;
+      // The cap is hard: no call starts with less than the floor left of it.
+      if (cap - spent < MIN_CALL_BUDGET_USD) {
         stoppedAtCap = true;
         break;
       }
       const inputs = await loadReadInputs(source.db, postId);
       if (!inputs) {
         count(outcomes, 'failed');
-        io.log(`[${index + 1}/${queue.length}] ${postId} failed (post missing)`);
+        io.log(`${label} failed (post missing)`);
         continue;
       }
       let post = inputs.post;
-      if (pickSet.has(postId)) {
-        // Scraped right before it is read (AC 3); caption and links live in memory for this one read (AC 4).
-        let scraped: ScrapedForRead | null = null;
-        let scrapeFailure = '';
-        try {
-          scraped = await io.scrape({ platform: inputs.platform, postUrl: inputs.postUrl });
-        } catch (error) {
-          scraped = null;
-          scrapeFailure = error instanceof Error ? error.name.slice(0, 40) : 'unknown';
-        }
-        if (!scraped) {
-          count(outcomes, 'failed');
-          io.log(`[${index + 1}/${queue.length}] ${postId} failed (scrape${scrapeFailure ? `: ${scrapeFailure}` : ': no result'})`);
+      const picked = pickSet.has(postId);
+      let lease: { release: () => Promise<void> } | null = null;
+      if (picked) {
+        // The scrape gate and the single-flight lease come first (AD-34 Rules 6 and 7): a personal or unclassified-pending account is never
+        // scraped, and one URL is never scraped twice at once.
+        if (!inputs.scrapable) {
+          count(outcomes, 'skipped');
+          io.log(`${label} skipped (account-not-scrapable)`);
           continue;
         }
-        post = { ...post, content: scraped.content, imageUrl: scraped.imageUrl, additionalImageUrls: scraped.additionalImageUrls, coverExpiresAt: null };
+        lease = await io.claimScrape(inputs.postUrl);
+        if (lease === null) {
+          count(outcomes, 'skipped');
+          io.log(`${label} skipped (scrape-in-flight)`);
+          continue;
+        }
+      }
+      try {
+        if (picked) {
+          // Scraped right before it is read (AC 3); caption and links live in memory for this one read (AC 4).
+          let scraped: ScrapedForRead | null = null;
+          let scrapeFailure = '';
+          try {
+            scraped = await io.scrape({ platform: inputs.platform, postUrl: inputs.postUrl });
+          } catch (error) {
+            scraped = null;
+            scrapeFailure = error instanceof Error ? error.name.slice(0, 40) : 'unknown';
+          }
+          if (!scraped) {
+            count(outcomes, 'failed');
+            io.log(`${label} failed (scrape${scrapeFailure ? `: ${scrapeFailure}` : ': no result'})`);
+            continue;
+          }
+          post = { ...post, content: scraped.content, imageUrl: scraped.imageUrl, additionalImageUrls: scraped.additionalImageUrls, coverExpiresAt: null };
+        }
+      } finally {
+        await lease?.release();
       }
       const result = await readPost({
         post,
         storedEvents: inputs.stored,
-        reader: reader(Math.max(0.01, cap - spent)),
-        maxCostUsd: Math.max(0.01, cap - spent),
+        reader: reader(cap - spent),
+        maxCostUsd: cap - spent,
         now,
         maxEvents: io.maxEvents,
         maxCarouselImages: io.maxCarouselImages,
       });
       spent += result.costUsd;
       done += 1;
+      let outcome: string = result.outcome;
+      let detail = result.failure ? ` (${result.failure})` : '';
       if (result.outcome === 'read' && result.answer) {
         const previous = options.again ? readOneAnswer(answersDir, postId) : null;
         if (previous && isWeaker(result.answer, previous)) {
           count(outcomes, 'kept-previous');
-          io.log(`[${index + 1}/${queue.length}] ${postId} kept the previous answer (the new read has fewer events or facts)`);
+          io.log(`${label} kept the previous answer (the new read has fewer events or facts)`);
           continue;
         }
-        writeAnswer(answersDir, result.answer);
+        try {
+          writeAnswer(answersDir, result.answer);
+        } catch (error) {
+          // The read is paid for: a file that cannot be written (the folder, a disk, a cap) is counted and logged by class, and the run goes on.
+          outcome = 'unwritable';
+          detail = ` (${error instanceof Error ? error.name.slice(0, 40) : 'unknown'})`;
+        }
+      } else if (result.outcome === 'no-input' && picked) {
+        // A picked post that scrapes with no caption and no image would be scraped (paid, outside the cap) again on every resume.
+        writeMarker(answersDir, postId, 'no-input', now.toISOString());
+      } else if (result.outcome === 'failed' && result.failure === 'invalid-answer') {
+        writeMarker(answersDir, postId, 'invalid-answer', now.toISOString());
       }
-      count(outcomes, result.outcome);
-      io.log(`[${index + 1}/${queue.length}] ${postId} ${result.outcome}${result.failure ? ` (${result.failure})` : ''} requests=${result.requests}`);
+      count(outcomes, outcome);
+      io.log(`${label} ${outcome}${detail} requests=${result.requests}`);
     }
     io.log(`posts attempted: ${done}, outcomes: ${Object.entries(outcomes).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join(' ') || 'none'}`);
     io.log(`spent: ${spent.toFixed(4)} USD of ${cap} USD${stoppedAtCap ? ' (stopped at the cap; run again to resume)' : ''}`);
@@ -395,6 +446,10 @@ async function main(): Promise<number> {
       const { fetchScrapedPost } = await import('../src/lib/scraper/post-scraper.js');
       const scraped = await fetchScrapedPost({ platform: platform as never, url: postUrl, budgetMs: SCRAPE_BUDGET_MS, order: ['apify', 'brightdata'] as never });
       return scraped ? { content: scraped.content ?? '', imageUrl: scraped.imageUrl ?? null, additionalImageUrls: scraped.additionalImageUrls ?? [] } : null;
+    },
+    async claimScrape(postUrl) {
+      const { claimPostUrlScrape } = await import('../src/lib/scraper/post-url-scrape-lease.js');
+      return claimPostUrlScrape(postUrl, SCRAPE_BUDGET_MS + 60_000);
     },
     makeReader: ({ model, maxBudgetUsd }) => new ClaudeCliReader({ model, maxBudgetUsd }),
   });

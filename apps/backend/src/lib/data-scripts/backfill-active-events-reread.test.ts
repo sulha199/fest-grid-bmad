@@ -13,8 +13,8 @@ import { db } from '../../db/client.js';
 import { assertLocalDatabase } from '../test-support/assert-local-database.js';
 import { refreshEventDerivedFields } from '../events/refresh-event-derived-fields.js';
 import { EXIT_OK, EXIT_REFUSED, WRITER_ENV_VAR, runDataScript, type DataScriptConnection, type DataScriptDefinition, type DataScriptIO, type PlannedUpdate } from './data-script-harness.js';
-import { definition } from './backfill-active-events-reread.js';
-import { LAYER2_ANSWER_FORMAT, writeAnswer, type Layer2Answer, type Layer2AnswerEvent } from '../layer2/layer2-answer.js';
+import { answersDir, definition, jsonbOf } from './backfill-active-events-reread.js';
+import { LAYER2_ANSWER_FORMAT, defaultAnswersDir, writeAnswer, type Layer2Answer, type Layer2AnswerEvent } from '../layer2/layer2-answer.js';
 
 /**
  * Story 11.15 -- the layer 2 definition and its whole flow, on the LOCAL database only, with made-up fixtures (name prefix, year 2033).
@@ -102,6 +102,10 @@ test('backfill-active-events-reread (local database)', async (t) => {
   await makeEvent('j2', 'Jay Two', p11, [{ title: 'Lomba Jay Two', start: D(28) }]);
   await db.execute(sql`update events set prizes = '[]'::jsonb where id = ${ids.get('j1')!}`);
   await db.execute(sql`update events set prizes = to_jsonb('[]'::text) where id = ${ids.get('j2')!}`);
+  // k1: a stored `{}` means "no value" (the schema reads NULL and {} alike): filled.
+  const p12 = await makePost(12);
+  await makeEvent('k1', 'Kappa One', p12, [{ title: 'Lomba Kappa One', start: D(18) }]);
+  await db.execute(sql`update events set prizes = '{}'::jsonb where id = ${ids.get('k1')!}`);
   const allIds = [...ids.values()];
   const idOf = (key: string): string => ids.get(key) as string;
 
@@ -138,6 +142,7 @@ test('backfill-active-events-reread (local database)', async (t) => {
   writeAnswer(answers, answer(p9, [answerEvent('Unrelated Zzz Qqq', D(29), { coreEventName: 'Never Written' })]));
   writeAnswer(answers, answer(p10, [answerEvent('Jay One', D(28), { coreEventName: 'Jay', prizes: [{ kind: 'MONEY', value: '1 juta' }] })]));
   writeAnswer(answers, answer(p11, [answerEvent('Jay Two', D(28), { coreEventName: 'Jay', prizes: [{ kind: 'MONEY', value: '1 juta' }] })]));
+  writeAnswer(answers, answer(p12, [answerEvent('Kappa One', D(18), { coreEventName: 'Kappa', prizes: [{ kind: 'MONEY', value: '1 juta' }] })]));
   fs.writeFileSync(path.join(answers, '00000000-0000-4000-8000-0000000000ff.json'), '{"format":');
 
   let scheduleIds: string[] = [];
@@ -243,6 +248,53 @@ test('backfill-active-events-reread (local database)', async (t) => {
     assert.deepStrictEqual(Object.keys(one.after).sort(), Object.keys(two.after).sort());
     assert.deepStrictEqual([one.after.coreEventName, one.after.prizes], [two.after.coreEventName, two.after.prizes]);
     assert.strictEqual(one.outcome, two.outcome);
+  });
+
+  await t.test('a stored empty object is an empty value and is filled; the JSON text "null" reads as an empty value too', async () => {
+    const k1 = (await fixturePlan()).find((c) => c.table === 'events' && c.id === idOf('k1'));
+    assert.deepStrictEqual([k1?.after.coreEventName, k1?.after.prizes], ['Kappa', [{ kind: 'MONEY', value: '1 juta' }]]);
+    assert.deepStrictEqual(jsonbOf('null'), { usable: true, value: null }, 'the text "null" is empty, not unguardable');
+    assert.deepStrictEqual(jsonbOf(null), { usable: true, value: null });
+    assert.deepStrictEqual(jsonbOf('{}'), { usable: true, value: {} });
+    assert.deepStrictEqual(jsonbOf('[1]'), { usable: true, value: [1] });
+    assert.deepStrictEqual(jsonbOf('{not json'), { usable: false, value: null });
+    assert.deepStrictEqual(jsonbOf('5'), { usable: false, value: null }, 'a scalar is stays');
+  });
+
+  await t.test('the answers folder is the one shared default, is printed, and an empty, missing or unprotected folder is refused', async () => {
+    assert.strictEqual(answersDir({}), defaultAnswersDir({}));
+    assert.ok(answersDir({}).endsWith(path.join('apps', 'backend', '.layer2-answers')), 'not the working directory');
+    assert.throws(() => answersDir({ LAYER2_ANSWERS_DIR: path.join(__dirname, 'not-ignored-answers') }), /outside the repository/);
+    const saved = process.env.LAYER2_ANSWERS_DIR;
+    try {
+      for (const dir of [tempDir(), path.join(tempDir(), 'missing')]) {
+        process.env.LAYER2_ANSWERS_DIR = dir;
+        await assert.rejects(db.transaction(async (tx) => definition.plan(tx as never, { now: NOW })), /holds no answer file/);
+      }
+    } finally {
+      process.env.LAYER2_ANSWERS_DIR = saved;
+    }
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (line: unknown) => void lines.push(String(line));
+    try {
+      await db.transaction(async (tx) => definition.plan(tx as never, { now: NOW }));
+    } finally {
+      console.log = original;
+    }
+    assert.ok(lines.includes(`answers folder: ${answers}`), 'the folder that was read is printed');
+  });
+
+  await t.test('the core-name coverage tells what layer 1 had stored from what this plan fills (layer 2)', async () => {
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (line: unknown) => void lines.push(String(line));
+    try {
+      await db.transaction(async (tx) => definition.plan(tx as never, { now: NOW }));
+    } finally {
+      console.log = original;
+    }
+    assert.match(lines.join('\n'), /core_event_name by layer: already stored \(layer 1 and earlier\) [1-9]\d*, filled by this plan \(layer 2\) [1-9]\d*, left empty \d+/);
   });
 
   await t.test('the plan is identical on a second run, and the report holds counts only', async () => {

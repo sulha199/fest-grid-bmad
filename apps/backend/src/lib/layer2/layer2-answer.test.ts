@@ -3,7 +3,22 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { LAYER2_ANSWER_FORMAT, canonicalAnswerJson, isLayer2Answer, readAnswers, readOneAnswer, writeAnswer, type Layer2Answer } from './layer2-answer.js';
+import {
+  LAYER2_ANSWER_FORMAT,
+  answersDirAllowed,
+  canonicalAnswerJson,
+  clampAnswer,
+  defaultAnswersDir,
+  insideRepositoryUnprotected,
+  isInsideRepository,
+  isLayer2Answer,
+  readAnswers,
+  readOneAnswer,
+  readSkipMarker,
+  writeAnswer,
+  writeSkipMarker,
+  type Layer2Answer,
+} from './layer2-answer.js';
 
 // Made-up fixtures only.
 const POST_A = '00000000-0000-4000-8000-00000000000a';
@@ -115,4 +130,62 @@ test('values outside the domain enums and caps are refused', () => {
   assert.equal(bad((a) => { a.events[0].coreEventName = 'x'.repeat(121); }), false);
   assert.equal(bad((a) => { a.events[0].inclusions = ['x'.repeat(201)]; }), false);
   assert.equal(bad((a) => { a.events[0].schedules[0].performers = Array.from({ length: 51 }, () => 'P'); }), false);
+});
+
+test('clampAnswer cuts every over-cap string and list so the answer is valid again, and changes nothing else', () => {
+  const big = answer();
+  const event = big.events[0];
+  event.eventName = 'N'.repeat(400);
+  event.coreEventName = 'C'.repeat(200);
+  event.prizes[0].value = 'P'.repeat(300);
+  event.promos[0].conditions = 'Q'.repeat(900);
+  event.inclusions = Array.from({ length: 40 }, () => 'I'.repeat(250));
+  event.eventTiers[0].label = 'L'.repeat(300);
+  event.eventTiers[0].conditions = 'K'.repeat(900);
+  event.schedules[0].performers = Array.from({ length: 70 }, () => 'B'.repeat(400));
+  assert.equal(isLayer2Answer(big), false);
+  const clamped = clampAnswer(big);
+  assert.equal(isLayer2Answer(clamped), true);
+  assert.equal(clamped.events[0].inclusions.length, 30);
+  assert.equal(clamped.events[0].schedules[0].performers.length, 50);
+  assert.deepEqual(clampAnswer(answer()), answer(), 'an answer inside the caps is unchanged');
+  const many = { ...answer(), events: Array.from({ length: 60 }, () => answer().events[0]) };
+  assert.equal(clampAnswer(many).events.length, 50);
+});
+
+test('a stale temp file of an earlier run cannot make the write fail', () => {
+  const dir = tempDir();
+  fs.writeFileSync(path.join(dir, `${POST_A}.json.${process.pid}.tmp`), 'stale');
+  assert.doesNotThrow(() => writeAnswer(dir, answer()));
+  assert.equal(readOneAnswer(dir, POST_A)?.postId, POST_A);
+});
+
+test('the default answers folder is one place, never the working directory; a first segment of two dots is still inside the repository', () => {
+  const root = path.join(os.tmpdir(), 'repo-root-fixture');
+  assert.equal(defaultAnswersDir({}, root), path.join(root, 'apps', 'backend', '.layer2-answers'));
+  assert.equal(defaultAnswersDir({ LAYER2_ANSWERS_DIR: ' ' }, root), path.join(root, 'apps', 'backend', '.layer2-answers'));
+  assert.equal(defaultAnswersDir({ LAYER2_ANSWERS_DIR: path.join(os.tmpdir(), 'elsewhere') }, root), path.join(os.tmpdir(), 'elsewhere'));
+  assert.equal(isInsideRepository(path.join(root, '..x', 'a'), root), true, 'a folder named ..x is inside');
+  assert.equal(isInsideRepository(path.join(root, '..', 'sibling'), root), false);
+  assert.equal(isInsideRepository(root, root), false);
+  assert.equal(answersDirAllowed(path.join(root, '..x'), root), false);
+  assert.equal(answersDirAllowed(path.join(root, 'src', 'answers'), root), false);
+  assert.equal(answersDirAllowed(path.join(root, 'apps', 'backend', '.layer2-answers'), root), true);
+  assert.equal(answersDirAllowed(path.join(root, 'x', 'private', 'a'), root), true);
+  assert.equal(answersDirAllowed(path.join(root, '..', 'outside'), root), true);
+  assert.equal(insideRepositoryUnprotected(path.join(root, '..x', 'file.tsv'), root), true);
+  assert.equal(insideRepositoryUnprotected(path.join(root, 'private', 'file.tsv'), root), false);
+  assert.equal(insideRepositoryUnprotected(path.join(root, '..', 'file.tsv'), root), false);
+});
+
+test('a skip marker is read back, is not an answer, and a damaged one reads as none', () => {
+  const dir = tempDir();
+  writeSkipMarker(dir, POST_A, 'no-input', '2031-01-01T00:00:00.000Z');
+  assert.equal(readSkipMarker(dir, POST_A), 'no-input');
+  assert.equal(readSkipMarker(dir, POST_B), null);
+  assert.deepEqual(readAnswers(dir), { answers: [], malformed: 0 }, 'a marker is not an answer file');
+  fs.writeFileSync(path.join(dir, `${POST_B}.skip`), '{"postId":"other","reason":"no-input"}');
+  assert.equal(readSkipMarker(dir, POST_B), null);
+  fs.writeFileSync(path.join(dir, `${POST_B}.skip`), 'not json');
+  assert.equal(readSkipMarker(dir, POST_B), null);
 });

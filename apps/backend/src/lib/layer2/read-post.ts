@@ -17,13 +17,19 @@ import { compileValidator } from '../../validation/validate.js';
 import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
 import { buildGeminiExtractionRequest, type BuildGeminiExtractionRequestResult } from '../ai-processor/build-gemini-request.js';
 import { runPostExtractionCall, type PostExtractionGeminiCall } from '../ai-processor/post-extraction-call.js';
-import { LAYER2_ANSWER_FORMAT, type Layer2Answer, type Layer2AnswerEvent } from './layer2-answer.js';
-import { LocalModelError, stripJsonFence, type LocalModelImage, type LocalModelReader, type LocalModelRequest } from './local-model-reader.js';
+import { LAYER2_ANSWER_FORMAT, clampAnswer, type Layer2Answer, type Layer2AnswerEvent } from './layer2-answer.js';
+import { DEFAULT_CLI_TIMEOUT_MS, LocalModelError, stripJsonFence, type LocalModelImage, type LocalModelReader, type LocalModelRequest } from './local-model-reader.js';
 
 const validateExtractedEvent = compileValidator<any>(extractedEventSchema);
 
-/** Each request of a read gets this long (the CLI is slower than the gateway). */
-export const LAYER2_REQUEST_TIMEOUT_MS = 180_000;
+/**
+ * Each request of a read gets this long (the CLI is slower than the gateway). LONGER than the CLI's own timeout, so the CLI gives up first
+ * and its booked cost is on the ledger before the race in the post-extraction call gives up on a call that is still running.
+ */
+export const LAYER2_REQUEST_TIMEOUT_MS = DEFAULT_CLI_TIMEOUT_MS + 60_000;
+
+/** No call is started with less than this left of the budget (the CLI would stop at once and the cap would be nominal). */
+export const MIN_CALL_BUDGET_USD = 0.01;
 
 export interface Layer2SourcePost {
   id: string;
@@ -100,7 +106,7 @@ export async function readPost(input: ReadPostInput): Promise<ReadPostResult> {
   let requests = 0;
   const call = async (request: LocalModelRequest): Promise<string> => {
     const remaining = input.maxCostUsd === undefined ? undefined : input.maxCostUsd - costUsd;
-    if (remaining !== undefined && remaining <= 0) throw new LocalModelError('budget');
+    if (remaining !== undefined && remaining < MIN_CALL_BUDGET_USD) throw new LocalModelError('budget');
     requests += 1;
     try {
       const response = await reader.read(remaining === undefined ? request : { ...request, maxBudgetUsd: remaining });
@@ -173,14 +179,25 @@ export async function readPost(input: ReadPostInput): Promise<ReadPostResult> {
     const storedPriceTexts =
       extracted.length === 1 ? [first && first.kind === 'reuse' ? storedById.get(first.eventId)?.priceTexts ?? [] : []] : undefined;
 
+    // A call that returned a JSON object counts as answered, even when the object holds nothing ("the model found no name" is an answer);
+    // a call that threw or returned text that is no JSON object is a failure.
+    let postCallsAnswered = 0;
     const adapted: PostExtractionGeminiCall = async (request) => {
-      const text = await call({
-        systemInstruction: request.systemInstruction ?? '',
-        text: typeof request.contents === 'string' ? request.contents : '',
-        images: [],
-        responseSchema: request.responseSchema,
-      });
-      return { text: stripJsonFence(text) };
+      const text = stripJsonFence(
+        await call({
+          systemInstruction: request.systemInstruction ?? '',
+          text: typeof request.contents === 'string' ? request.contents : '',
+          images: [],
+          responseSchema: request.responseSchema,
+        }),
+      );
+      try {
+        const parsed: unknown = JSON.parse(text);
+        if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) postCallsAnswered += 1;
+      } catch {
+        /* not JSON: the post-extraction call fails on it and the answer is not counted */
+      }
+      return { text };
     };
     const postCall = await withQuietConsole(() =>
       runPostExtractionCall(extracted, {
@@ -193,8 +210,10 @@ export async function readPost(input: ReadPostInput): Promise<ReadPostResult> {
       }),
     );
 
-    // A failed naming or tier call must not be saved as a good read: the post would be skipped on resume with no core name and no tiers.
-    if (extracted.length > 0 && (postCall.naming === 'failed' || postCall.tiers === 'failed')) {
+    // A call that FAILED (it threw, timed out or returned no JSON object) must not be saved as a good read: the post would be skipped on
+    // resume with no core name and no tiers. An answer that holds nothing is saved (its naming status reads 'failed' too, so the count of
+    // answered calls decides, not the status).
+    if (extracted.length > 0 && postCallsAnswered < postCall.requests) {
       return { outcome: 'failed', failure: 'post-call', costUsd, requests };
     }
 
@@ -226,7 +245,7 @@ export async function readPost(input: ReadPostInput): Promise<ReadPostResult> {
       };
     });
 
-    const answer: Layer2Answer = {
+    const answer: Layer2Answer = clampAnswer({
       format: LAYER2_ANSWER_FORMAT,
       postId: post.id,
       readAt: input.now.toISOString(),
@@ -239,10 +258,12 @@ export async function readPost(input: ReadPostInput): Promise<ReadPostResult> {
         partial: built.imageOutcomes.overCapSlides > 0,
       },
       events,
-    };
+    });
     return { outcome: 'read', answer, costUsd, requests };
   } catch (error) {
-    // The class only: an error text can quote a caption fragment or a link.
-    return { outcome: 'failed', failure: error instanceof Error ? error.name.slice(0, 40) : 'unknown', costUsd, requests };
+    // The class only: an error text can quote a caption fragment or a link. A model error adds its kind (a closed list), so a missing binary,
+    // a timeout and a budget stop can be told apart.
+    const failure = error instanceof LocalModelError ? `LocalModelError:${error.kind}` : error instanceof Error ? error.name.slice(0, 40) : 'unknown';
+    return { outcome: 'failed', failure, costUsd, requests };
   }
 }

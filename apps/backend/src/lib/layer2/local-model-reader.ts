@@ -38,9 +38,13 @@ export interface LocalModelReader {
   read(request: LocalModelRequest): Promise<LocalModelResponse>;
 }
 
+/** The closed list of failure kinds; it is the only thing a log line may say about a failed call (never text from the CLI). */
+export const LOCAL_MODEL_ERROR_KINDS = ['timeout', 'spawn', 'exit', 'malformed', 'cli-error', 'budget', 'too-long'] as const;
+export type LocalModelErrorKind = (typeof LOCAL_MODEL_ERROR_KINDS)[number];
+
 export class LocalModelError extends Error {
-  /** What the failed call may have cost (a CLI budget stop or error result reports it); 0 when unknown. The caller adds it to its ledger. */
-  constructor(readonly kind: 'timeout' | 'spawn' | 'exit' | 'malformed' | 'cli-error' | 'budget' | 'too-long', readonly costUsd = 0) {
+  /** What the failed call may have cost: what the CLI reported, or the call's whole budget when it died without a report (timeout, exit, malformed). The caller adds it to its ledger. */
+  constructor(readonly kind: LocalModelErrorKind, readonly costUsd = 0) {
     super(`local model call failed: ${kind}`);
     this.name = 'LocalModelError';
   }
@@ -72,17 +76,71 @@ export function stripJsonFence(text: string): string {
   return (match ? match[1] : text).trim();
 }
 
-/** The names the CLI child needs; nothing else of the parent environment (database URLs, writer variable, vendor tokens) reaches it. */
-const CHILD_ENV_ALLOW_LIST = ['PATH', 'Path', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'SYSTEMROOT', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'CLAUDE_CONFIG_DIR'];
+/**
+ * The names the CLI child needs; nothing else of the parent environment (database URLs, writer variable, vendor tokens) reaches it.
+ * Windows needs `PATHEXT`, `ComSpec`, `WINDIR` and the home drive and path to start a shim or find its user folder; `CLAUDE_CODE_*` are the CLI's
+ * own settings. `ANTHROPIC_API_KEY` changes the billing, so it passes only when the owner sets `LAYER2_PASS_ANTHROPIC_API_KEY=true`
+ * (an owner who signs in to the CLI does not need it).
+ */
+const CHILD_ENV_ALLOW_LIST = [
+  'PATH', 'Path', 'PATHEXT', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'SYSTEMROOT', 'SystemRoot', 'SystemDrive',
+  'WINDIR', 'windir', 'ComSpec', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'CLAUDE_CONFIG_DIR',
+];
+const CHILD_ENV_ALLOW_PREFIXES = ['CLAUDE_CODE_'];
 
 export function buildChildEnv(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
   for (const name of CHILD_ENV_ALLOW_LIST) if (source[name] !== undefined) out[name] = source[name];
+  for (const name of Object.keys(source)) if (CHILD_ENV_ALLOW_PREFIXES.some((prefix) => name.startsWith(prefix)) && source[name] !== undefined) out[name] = source[name];
+  if (source.LAYER2_PASS_ANTHROPIC_API_KEY === 'true' && source.ANTHROPIC_API_KEY !== undefined) out.ANTHROPIC_API_KEY = source.ANTHROPIC_API_KEY;
   return out;
 }
 
-/** Windows allows 32,767 characters on a command line; quotes in the system text are escaped, so keep a margin. */
-export const MAX_COMMAND_LINE_CHARS = 30_000;
+/** Windows refuses a command line over 32,767 characters; the margin covers the terminating character and the executable's own quoting. */
+export const MAX_COMMAND_LINE_CHARS = 32_000;
+
+/** The length one argument takes on a Windows command line as Node writes it: quoted when it holds a space or a quote, each quote escaped, backslashes before a quote doubled. */
+export function windowsArgLength(arg: string): number {
+  if (arg === '') return 2;
+  if (!/[\s"]/.test(arg)) return arg.length;
+  let length = 2;
+  let backslashes = 0;
+  for (const char of arg) {
+    if (char === '\\') {
+      backslashes += 1;
+      length += 1;
+    } else if (char === '"') {
+      length += backslashes + 2;
+      backslashes = 0;
+    } else {
+      backslashes = 0;
+      length += 1;
+    }
+  }
+  return length + backslashes;
+}
+
+export function commandLineLength(bin: string, args: readonly string[]): number {
+  return args.reduce((sum, arg) => sum + 1 + windowsArgLength(arg), windowsArgLength(bin));
+}
+
+/** The CLI arguments of one call: the system text is the long one (the schema is in it). Exported so a test can measure the real request. */
+export function buildCliArgs(model: string, budgetUsd: number, request: LocalModelRequest): string[] {
+  return [
+    '-p',
+    '--model', model,
+    '--input-format', 'stream-json',
+    '--output-format', 'stream-json',
+    '--verbose',
+    '--system-prompt', buildSystemText(request),
+    '--tools', '',
+    '--setting-sources', '',
+    '--disable-slash-commands',
+    '--strict-mcp-config',
+    '--no-session-persistence',
+    '--max-budget-usd', String(budgetUsd),
+  ];
+}
 
 export type SpawnFn = (command: string, args: readonly string[], options: SpawnOptions) => ChildProcess;
 
@@ -95,6 +153,8 @@ export interface ClaudeCliReaderOptions {
   bin?: string;
   spawn?: SpawnFn;
   env?: NodeJS.ProcessEnv;
+  /** Test seam: removes the temporary working folder (default `fs.rmSync` with retries). */
+  removeDir?: (dir: string) => void;
 }
 
 export const DEFAULT_CLI_TIMEOUT_MS = 180_000;
@@ -119,28 +179,19 @@ export class ClaudeCliReader implements LocalModelReader {
     try {
       return await this.run(request, cwd);
     } finally {
-      fs.rmSync(cwd, { recursive: true, force: true });
+      // On Windows the killed child may still hold the folder for a moment: retry, and never let a failed removal replace the real error.
+      try {
+        (this.options.removeDir ?? ((dir: string) => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })))(cwd);
+      } catch {
+        /* an empty temp folder left behind is harmless */
+      }
     }
   }
 
   private run(request: LocalModelRequest, cwd: string): Promise<LocalModelResponse> {
     const budgetUsd = request.maxBudgetUsd ?? this.options.maxBudgetUsd;
-    const args = [
-      '-p',
-      '--model', this.options.model,
-      '--input-format', 'stream-json',
-      '--output-format', 'stream-json',
-      '--verbose',
-      '--system-prompt', buildSystemText(request),
-      '--tools', '',
-      '--setting-sources', '',
-      '--disable-slash-commands',
-      '--strict-mcp-config',
-      '--no-session-persistence',
-      '--max-budget-usd', String(budgetUsd),
-    ];
-    const commandLineLength = args.reduce((sum, arg) => sum + arg.length + (arg.match(/"/g)?.length ?? 0) + 3, this.bin.length);
-    if (process.platform === 'win32' && commandLineLength > MAX_COMMAND_LINE_CHARS) return Promise.reject(new LocalModelError('too-long'));
+    const args = buildCliArgs(this.options.model, budgetUsd, request);
+    if (process.platform === 'win32' && commandLineLength(this.bin, args) > MAX_COMMAND_LINE_CHARS) return Promise.reject(new LocalModelError('too-long'));
     const content: unknown[] = [{ type: 'text', text: request.text }];
     for (const image of request.images) {
       content.push({ type: 'image', source: { type: 'base64', media_type: image.mimeType, data: image.dataBase64 } });
@@ -165,7 +216,8 @@ export class ClaudeCliReader implements LocalModelReader {
       };
       const timer = setTimeout(() => {
         child.kill();
-        finish(() => reject(new LocalModelError('timeout')));
+        // The CLI may have spent up to its own cap before it was killed: the whole call budget goes on the caller's ledger.
+        finish(() => reject(new LocalModelError('timeout', budgetUsd)));
       }, this.options.timeoutMs ?? DEFAULT_CLI_TIMEOUT_MS);
       child.stdout?.on('data', (chunk: Buffer | string) => {
         stdout += chunk.toString();
@@ -173,10 +225,11 @@ export class ClaudeCliReader implements LocalModelReader {
       child.stderr?.on('data', () => {
         /* never echoed, never kept */
       });
-      child.on('error', () => finish(() => reject(new LocalModelError('spawn'))));
+      // A child that never got a process id was never started: nothing was spent. One that did start may have.
+      child.on('error', () => finish(() => reject(new LocalModelError('spawn', child.pid === undefined ? 0 : budgetUsd))));
       child.on('close', (code) => finish(() => {
         const parsed = parseCliResult(stdout);
-        if (parsed === null) reject(new LocalModelError(code === 0 ? 'malformed' : 'exit'));
+        if (parsed === null) reject(new LocalModelError(code === 0 ? 'malformed' : 'exit', budgetUsd));
         else if (parsed.budget) reject(new LocalModelError('budget', Math.max(parsed.costUsd, budgetUsd)));
         else if (parsed.isError) reject(new LocalModelError('cli-error', parsed.costUsd));
         else resolve({ text: parsed.text, costUsd: parsed.costUsd });

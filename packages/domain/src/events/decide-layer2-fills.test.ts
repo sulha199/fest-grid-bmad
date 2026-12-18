@@ -49,6 +49,15 @@ test('stored values stay, including NONE, a stored false and stored tiers', () =
   assert.deepStrictEqual([...keptStored].sort(), ['activityType', 'coreEventName', 'eventTiers', 'inclusions', 'isFree', 'prizes', 'promos']);
 });
 
+test('a stored empty object `{}` (the schema reads NULL and {} alike), as an object or as its jsonb string, counts as empty; a non-empty object stays', () => {
+  const { fills } = decideLayer2Fills({ ...emptyStored, prizes: {}, promos: '{}', eventTiers: '{}' }, fullAnswer);
+  assert.ok(fills.prizes && fills.promos && fills.eventTiers);
+  const kept = decideLayer2Fills({ ...emptyStored, prizes: { a: 1 }, promos: '{"a":1}' }, fullAnswer);
+  assert.strictEqual(kept.fills.prizes, undefined);
+  assert.ok(kept.keptStored.includes('prizes') && kept.keptStored.includes('promos'));
+  assert.strictEqual(decideLayer2Fills({ ...emptyStored, prizes: 5 }, fullAnswer).fills.prizes, undefined, 'a stored number stays');
+});
+
 test('an unreadable stored jsonb string or unreadable tier entries are somebody\'s data and stay', () => {
   const { fills, keptStored } = decideLayer2Fills({ ...emptyStored, prizes: '{not json', eventTiers: [{ nonsense: true }] }, fullAnswer);
   assert.strictEqual(fills.prizes, undefined);
