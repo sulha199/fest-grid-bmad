@@ -21,6 +21,8 @@ import { defaultRegistry, registerManifestEntry, type ManifestEntry } from './sr
 import { MOBILE_PANEL_HTML } from './manifests/event-card-masonry-thumbnail-fallback.js';
 import { checkPlacementOrder } from './src/rules/placement-order.js';
 import { PHASE2_ENTRY_NAME, buildPhase2CanaryEntry } from './manifests/grid-container-masonry-phase2.js';
+import { C1_ENTRY_NAME, C3_ENTRY_NAME, C3_FRAME, buildActionBarParityEntry } from './manifests/event-action-bar-prototype-parity.js';
+import type { ParityCheckResult } from './src/rules/prototype-parity.js';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
@@ -422,4 +424,76 @@ test.describe('rule-based example: GridContainer masonry Phase 2, client-mounted
       expect(result.pass).toBe(false);
     });
   }
+});
+
+test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fidelity gate)', () => {
+  const parityOf = (result: Awaited<ReturnType<typeof runManifestEntry>>): ParityCheckResult => {
+    const rule = result.ruleResults.find((r) => r.kind === 'prototype-parity');
+    expect(rule, 'the entry ran a prototype-parity rule').toBeDefined();
+    return rule?.details as ParityCheckResult;
+  };
+
+  for (const [name, maxOpen] of [
+    [C1_ENTRY_NAME, 4],
+    [C3_ENTRY_NAME, 5],
+  ] as const) {
+    test(`${name}: the real component matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+      const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
+      const parity = parityOf(result);
+      expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+      expect(parity.findings, 'no unrecorded difference').toEqual([]);
+      expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+      // It compared something real: box + css values on several anchors, not a vacuous pass.
+      expect(parity.comparedCount).toBeGreaterThan(15);
+      // Open (undecided) differences are a ratchet: the count may only go down. Raising it needs an owner decision, not a bigger number here.
+      expect(parity.open.length).toBeLessThanOrEqual(maxOpen);
+      // Every accepted deviation names its basis (a record, not a shrug).
+      for (const a of parity.accepted) {
+        expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+      }
+    });
+  }
+
+  test('negative canary "drift": a primary 12px taller than the prototype fails and names primary.box.height', async ({ page }) => {
+    const entry = buildActionBarParityEntry({ ...C3_FRAME, id: 'canary-drift' });
+    if (entry.render.kind !== 'client-bundle') throw new Error('expected a client-bundle render');
+    const original = entry.render.documentTemplate;
+    if (!original) throw new Error('expected a documentTemplate');
+    entry.render.documentTemplate = (body) => original(body).replace('</head>', '<style>[role="region"] a{height:56px !important}</style></head>');
+    const name = 'event-action-panel:bar-prototype-parity-canary-drift:390x300';
+    if (!defaultRegistry.has(name)) registerManifestEntry(name, entry);
+    const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass).toBe(false);
+    expect(parity.findings.some((f) => f.anchor === 'primary' && f.property === 'box.height'), result.ruleResults[0].message).toBe(true);
+  });
+
+  test('negative canary "stale ledger": an accepted deviation that no longer differs fails the check', async ({ page }) => {
+    const entry = buildActionBarParityEntry({
+      ...C3_FRAME,
+      id: 'canary-stale',
+      acceptedDeviations: [...(C3_FRAME.acceptedDeviations ?? []), { anchor: 'bar', property: 'box.width', reason: 'A difference that was fixed long ago but is still listed as accepted.' }],
+    });
+    const name = 'event-action-panel:bar-prototype-parity-canary-stale:390x300';
+    if (!defaultRegistry.has(name)) registerManifestEntry(name, entry);
+    const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass).toBe(false);
+    expect(parity.findings).toEqual([]);
+    expect(parity.staleDeviations.map((d) => `${d.anchor}.${d.property}`)).toEqual(['bar.box.width']);
+  });
+
+  test('negative canary "typo": an anchor selector that matches nothing on either side fails instead of passing vacuously', async ({ page }) => {
+    const entry = buildActionBarParityEntry({
+      ...C3_FRAME,
+      id: 'canary-typo',
+      anchors: [{ name: 'typo', selector: '.does-not-exist', referenceSelector: '.does-not-exist', properties: [] }],
+    });
+    const name = 'event-action-panel:bar-prototype-parity-canary-typo:390x300';
+    if (!defaultRegistry.has(name)) registerManifestEntry(name, entry);
+    const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass).toBe(false);
+    expect(parity.findings.some((f) => f.anchor === 'typo' && f.property === '(element)')).toBe(true);
+  });
 });

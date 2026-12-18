@@ -21,6 +21,10 @@
       "types": "./src/features/events/EventCard.tsx",
       "default": "./src/features/events/EventCard.tsx"
     },
+    "./event-action-panel": {
+      "types": "./src/features/events/EventActionPanel.tsx",
+      "default": "./src/features/events/EventActionPanel.tsx"
+    },
     "./grid-container": {
       "types": "./src/core/grid-container.tsx",
       "default": "./src/core/grid-container.tsx"

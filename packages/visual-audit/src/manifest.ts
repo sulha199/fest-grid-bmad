@@ -146,7 +146,49 @@ export interface PlacementOrderRule {
   itemIndexAttribute: string;
 }
 
-export type Rule = SiblingDimensionRule | SiblingGapRule | IntraBoxRatioRule | OverflowRule | ColorRule | PlacementOrderRule;
+/** One element pair compared by `prototype-parity`: the same element in the live render and in the prototype. */
+export interface ParityAnchorSpec {
+  /** Name used in findings and in `acceptedDeviations`. */
+  name: string;
+  /** CSS selector inside the live root. `:scope` is the root itself. Must match 0 or 1 element. */
+  selector: string;
+  /** CSS selector inside the prototype root. `:scope` is the root itself. Must match 0 or 1 element. */
+  referenceSelector: string;
+  /** Computed CSS properties compared on this anchor, replacing the rule-wide list (box properties are always compared). */
+  properties?: string[];
+  /** `false` skips the box comparison (default true): for a wrapper whose box includes markup-only padding. */
+  compareBox?: boolean;
+}
+
+/**
+ * Prototype parity: the validated prototype HTML is the contract; the live render of the real
+ * component must match it element by element (box geometry relative to the root, plus computed
+ * style). Both sides are rendered with the SAME CSS, built from the real `apps/web` Tailwind
+ * config (`vendor/tailwind.parity.generated.css`), so a difference comes from markup/classes, never
+ * from a token. See `rules/prototype-parity.ts` for the findings vs accepted-deviation ledger.
+ *
+ * Needs `entry.mode === 'rule'` or `'reference'` alike: it reads only its own fields.
+ */
+export interface PrototypeParityRule {
+  kind: 'prototype-parity';
+  /** Validated prototype HTML, relative to the repo root. */
+  prototypeHtmlPath: string;
+  /** Playwright selector (CSS, `:has-text()`, ...) of the ONE element in the prototype that frames this state. */
+  referenceRoot: string;
+  /** CSS selector of the root element in the live render (one match). */
+  liveRoot: string;
+  /** Viewport used to render the prototype page (a multi-frame prototype page is wider than one frame). */
+  referenceViewport: Viewport;
+  anchors: ParityAnchorSpec[];
+  /** Computed CSS properties compared on every anchor. Defaults to `DEFAULT_PARITY_PROPERTIES`. */
+  properties?: string[];
+  /** Tolerance for box edges and px-valued lengths. Default 1px. */
+  tolerancePx?: number;
+  /** Differences the owner accepted, each with its reason (a stale or reason-less entry fails). */
+  acceptedDeviations?: Array<{ anchor: string; property: string; status?: 'accepted' | 'open'; reason: string }>;
+}
+
+export type Rule = SiblingDimensionRule | SiblingGapRule | IntraBoxRatioRule | OverflowRule | ColorRule | PlacementOrderRule | PrototypeParityRule;
 
 export interface ReferenceSource {
   /** Path to the validated prototype HTML, relative to the repo root. */

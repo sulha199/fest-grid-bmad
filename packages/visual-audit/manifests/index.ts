@@ -8,6 +8,7 @@ import './event-card-date-box-react-mount.js';
 import './event-card-date-box-sizing.js';
 import './grid-container-masonry.js';
 import './grid-container-masonry-phase2.js';
+import './event-action-bar-prototype-parity.js';
 
 export { entry as eventCardMasonryThumbnailFallback } from './event-card-masonry-thumbnail-fallback.js';
 export { entry as masonryColumnWidthInvariant } from './masonry-column-width-invariant.js';
@@ -21,3 +22,4 @@ export { entry as eventCardDateBoxReactMount } from './event-card-date-box-react
 export { widthEntry as eventCardDateBoxWidthConsistency, heightEntry as eventCardDateBoxHeightMatchesThumbnail } from './event-card-date-box-sizing.js';
 export { entry as gridContainerMasonry } from './grid-container-masonry.js';
 export { entry as gridContainerMasonryPhase2 } from './grid-container-masonry-phase2.js';
+export { c1Entry as eventActionBarParityC1, c3Entry as eventActionBarParityC3 } from './event-action-bar-prototype-parity.js';

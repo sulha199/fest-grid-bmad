@@ -745,6 +745,9 @@ importers:
         specifier: ^24.0.0
         version: 24.0.0
     devDependencies:
+      '@festgrid/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@festgrid/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
