@@ -13,7 +13,7 @@ interface EventPreviewCardProps {
 /**
  * A decorative, non-interactive "peek" preview shown on the adjacent Carousel slides in EventDetailWrapper. It mirrors the proportions
  * of `EventDetailSkeleton` (packages/ui/src/features/events/EventDetailSkeleton.tsx), the single source of truth for the event page's
- * loading shape (Story 11.25, PB1: chip row, title, tag tiles, organizer row, About card, information tiles, a schedule card, a sources
+ * loading shape (Story 11.25, PB1: place line, title, tag tiles, organizer row, About card, information tiles, a schedule card, a sources
  * row), not a smaller or generic shape, so the active and peek slides don't visibly jump in size while swiping. Everything is a
  * skeleton placeholder, never real text, since this slide's full data is intentionally not fetched unless it becomes the current slide.
  * The poster is no longer on top of the page (it sits in the expanded Sources row), so the peek shows no image either.
@@ -22,7 +22,7 @@ export const EventPreviewCard: React.FC<EventPreviewCardProps> = ({ className })
   return (
     <div aria-hidden="true" className={cn("animate-pulse flex flex-col gap-6", className)}>
       <div className="flex flex-col gap-3">
-        <div className="h-6 w-28 rounded-md bg-gray-200 dark:bg-gray-800" />
+        <div className="h-4 w-28 rounded bg-gray-200 dark:bg-gray-800" />
         <div className="h-8 w-3/4 rounded bg-gray-200 dark:bg-gray-800" />
         <div className="flex gap-2">
           <div className="h-6 w-20 rounded-md bg-gray-200 dark:bg-gray-800" />

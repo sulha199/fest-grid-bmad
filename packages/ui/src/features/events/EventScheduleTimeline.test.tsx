@@ -179,10 +179,11 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     expect(onAdd).toHaveBeenLastCalledWith([]);
   });
 
-  it('without the remind label the toggle is icon-only and keeps the plain name', () => {
-    renderTimeline([run()], { onAddToCalendar: vi.fn(), labels: { ...labels, scheduleRemindLabel: undefined } });
-    const button = screen.getByRole('button', { name: 'Add to Calendar' });
-    expect(button).toHaveTextContent('');
+  it('the toggle always shows the visible word and its name starts with it (the label is required, rule A-11)', () => {
+    renderTimeline([run()], { onAddToCalendar: vi.fn() });
+    const button = screen.getByRole('button', { name: 'Remind me: Add to Calendar' });
+    expect(button.textContent).toBe('Remind me');
+    expect(screen.queryByRole('button', { name: 'Add to Calendar' })).toBeNull();
   });
 
   it('renders no toggle without onAddToCalendar', () => {

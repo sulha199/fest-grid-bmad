@@ -6,7 +6,7 @@ export interface EventDetailSkeletonProps {
 }
 
 /**
- * Skeleton for the event-detail view: one column in the order of the real page (Story 11.25, PB1): chip row, title, tag tiles, organizer
+ * Skeleton for the event-detail view: one column in the order of the real page (Story 11.25, PB1): place line (a one-line text, 16 px, no pill), title, tag tiles, organizer
  * row, "About" card, "Information and files" tiles, one schedule card, one "Sources" row. The blocks that depend on data (highlight,
  * ended notice) are not drawn.
  *
@@ -17,9 +17,9 @@ export interface EventDetailSkeletonProps {
  */
 export const EventDetailSkeleton: React.FC<EventDetailSkeletonProps> = ({ label }) => (
   <div className="animate-pulse flex flex-col gap-6" role="status" aria-busy="true" aria-label={label}>
-    {/* Title block: chip row, title, tag tiles */}
+    {/* Title block: place line (text height, not a pill: Z7), title, tag tiles */}
     <div className="flex flex-col gap-3">
-      <div className="h-6 w-28 rounded-md bg-gray-200 dark:bg-gray-800"></div>
+      <div className="h-4 w-28 rounded bg-gray-200 dark:bg-gray-800"></div>
       <div className="h-8 w-3/4 rounded bg-gray-200 dark:bg-gray-800"></div>
       <div className="flex gap-2">
         <div className="h-6 w-20 rounded-md bg-gray-200 dark:bg-gray-800"></div>

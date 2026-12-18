@@ -80,7 +80,7 @@ export interface EventDetailViewLabels {
   videoUnavailableLabel?: string;
   privateContactMessageLabel: string;
   contentNoLongerAvailableLabel?: string;
-  embedLoadingLabel?: string;
+  embedLoadingLabel: string;
   embedRegionLabel?: string;
   publishedLabel: string;
   /** Visually hidden suffix of every event link (Story 12.4 part B). English default "opens in a new tab". */
@@ -102,7 +102,7 @@ export interface EventDetailViewLabels {
   /** `aria-label` for the Related Events section's wrapper region. */
   relatedEventsSectionAriaLabel?: string;
 
-  // Story 11.25 (PB1 to PB9): the page body. Every visible word is REQUIRED and resolved by the caller (no English fallback in the components: RTL / i18n rule); `stageLabels`, `dummyDateSentence` and `scheduleRemindLabel` stay optional because their absence has a defined non-text behaviour.
+  // Story 11.25 (PB1 to PB9): the page body. Every visible word is REQUIRED and resolved by the caller (no English fallback in the components: RTL / i18n rule); `stageLabels` and `dummyDateSentence` stay optional because their absence has a defined non-text behaviour.
   highlightsHeading: string;
   aboutHeading: string;
   informationHeading: string;
@@ -120,7 +120,7 @@ export interface EventDetailViewLabels {
   scheduleStatusUpcoming: string;
   scheduleStatusEnded: string;
   /** The visible word on the per-schedule calendar toggle ("Remind me" / "Ingatkan", 10 px by rule A-11); the accessible name is "{word}: {addToCalendarButtonLabel}". */
-  scheduleRemindLabel?: string;
+  scheduleRemindLabel: string;
   /** Stage labels by the stored `stage`; `other` has none. */
   stageLabels?: Partial<Record<'event' | 'registration' | 'submission' | 'announcement' | 'preparation', string>>;
   /** The full dummy-date sentence of a schedule whose `displayIsDummy` is true, by stage ("Registration until 6 November 2026"). */

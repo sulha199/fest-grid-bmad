@@ -18,4 +18,6 @@ export const bodyTestLabels = {
   scheduleStatusEnded: 'Ended',
   linkOpensNewTabLabel: 'opens in a new tab',
   linkFallbackLabel: 'Event link',
+  scheduleRemindLabel: 'Remind me',
+  embedLoadingLabel: 'Loading embedded post',
 };

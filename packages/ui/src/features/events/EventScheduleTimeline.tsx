@@ -169,7 +169,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                         );
                       }}
                       className="-my-2 -me-2 inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={labels.scheduleRemindLabel ? `${labels.scheduleRemindLabel}: ${labels.addToCalendarButtonLabel}` : labels.addToCalendarButtonLabel}
+                      aria-label={`${labels.scheduleRemindLabel}: ${labels.addToCalendarButtonLabel}`}
                       aria-pressed={!!schedule.isAddedToCalendar}
                     >
                       <CalendarPlus
@@ -177,7 +177,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                         aria-hidden="true"
                       />
                       {/* Rule A-11 (owner decision 2026-12-18): the one 10 px text, a control label; its words are inside the accessible name (WCAG 2.5.3). */}
-                      {labels.scheduleRemindLabel && <span className="text-[10px] font-medium leading-none text-muted-foreground">{labels.scheduleRemindLabel}</span>}
+                      <span className="text-[10px] font-medium leading-none text-muted-foreground">{labels.scheduleRemindLabel}</span>
                     </button>
                   )}
                 </div>

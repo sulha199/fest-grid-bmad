@@ -69,7 +69,7 @@ const BodyWithRealLabels = () => {
       location="Gelora Bung Karno, Jakarta"
       description="A run through the city."
       labels={labels}
-      highlightEntries={[{ kind: 'prize', text: 'Prize pool 10 million' }, { kind: 'free', text: 'Free entry' }]}
+      highlightEntries={[{ kind: 'PRIZE', text: 'Prize pool 10 million' }, { kind: 'FREE', text: 'Free entry' }]}
       categories={[{ value: 'sports', label: 'Sports' }]}
       types={[{ value: 'race', label: 'Race' }]}
       onCategoryClick={vi.fn()}
@@ -110,6 +110,9 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     try {
       const { container } = render(<BodyWithRealLabels />);
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      // The kinds are the API's upper-case names: the prize row takes the green tile, the free row the neutral one.
+      expect(container.querySelector('[data-kind="PRIZE"]')?.className).toContain('bg-emerald-100');
+      expect(container.querySelector('[data-kind="FREE"]')?.className).not.toContain('bg-emerald-100');
       let violations = await wcagViolations(container);
       expect(violations, '\n' + describeViolations(violations)).toEqual([]);
       fireEvent.click(screen.getByRole('button', { name: ({ en: enMessages, id: idMessages } as const)[locale].EventDetailsPage.viewPosterButton }));

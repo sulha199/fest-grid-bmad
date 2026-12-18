@@ -33,4 +33,13 @@ describe("EventPreviewCard", () => {
     // Six blocks, the same count as EventDetailSkeleton's top-level children.
     expect((container.firstChild as HTMLElement).children).toHaveLength(6)
   })
+
+  it("draws the place as a 16 px text line, not a 24 px pill, like the loading skeleton (Task 8, Z7)", () => {
+    const { container } = render(<EventPreviewCard />)
+    const placeLine = (container.firstChild as HTMLElement).firstElementChild!.firstElementChild as HTMLElement
+
+    expect(placeLine.className).toContain("h-4")
+    expect(placeLine.className).not.toContain("h-6")
+    expect(placeLine.className).not.toContain("rounded-md")
+  })
 })

@@ -27,8 +27,17 @@ describe('EventDetailSkeleton', () => {
     expect(container.innerHTML).not.toContain('lg:grid-cols-5');
     expect(container.innerHTML).not.toContain('lg:col-span');
     expect(container.innerHTML).not.toContain('aspect-video');
-    // chip row + title + tiles, organizer row, About, information tiles, schedule, sources
+    // place line + title + tiles, organizer row, About, information tiles, schedule, sources
     expect((container.firstChild as HTMLElement).children).toHaveLength(6);
+  });
+
+  it('draws the place as a 16 px text line, not a 24 px pill (Task 8, Z7): the swap to the real title block does not shift the layout', () => {
+    const { container } = render(<EventDetailSkeleton label="Loading event details..." />);
+    const titleBlock = (container.firstChild as HTMLElement).firstElementChild as HTMLElement;
+    const placeLine = titleBlock.firstElementChild as HTMLElement;
+    expect(placeLine.className).toContain('h-4');
+    expect(placeLine.className).not.toContain('h-6');
+    expect(placeLine.className).not.toContain('rounded-md');
   });
 
   it('is a status region with no spinner', () => {

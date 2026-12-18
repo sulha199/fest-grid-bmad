@@ -96,7 +96,7 @@ describe('EventDetailView', () => {
     
     expect(screen.getByRole('heading', { name: 'Test Event' })).toBeInTheDocument();
     expect(screen.getByText('Mon, Aug 10, 2026')).toBeInTheDocument(); // fallback header when single schedule
-    // The place shows in the chip row, at the right of the schedule heading and in the schedule card.
+    // The place shows in the place line, at the right of the schedule heading and in the schedule card.
     expect(screen.getAllByText('Test Location')).toHaveLength(3);
     expect(screen.getByText('Test Location', { selector: 'address *' })).toBeInTheDocument();
   });
@@ -145,7 +145,7 @@ describe('EventDetailView', () => {
       const onAddToCalendar = vi.fn();
       render(<EventDetailView {...fullProps} onAddToCalendar={onAddToCalendar} />);
 
-      const buttons = screen.getAllByRole('button', { name: 'Add to Calendar' });
+      const buttons = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
       expect(buttons).toHaveLength(2); // one per schedule in fullProps
 
       fireEvent.click(buttons[0]);
@@ -179,7 +179,7 @@ describe('EventDetailView', () => {
       };
       render(<EventDetailView {...testProps} onAddToCalendar={onAddToCalendar} />);
 
-      const buttons = screen.getAllByRole('button', { name: 'Add to Calendar' });
+      const buttons = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
 
       // sched-2 already added: turning sched-1 on must not drop sched-2 (the old call passed just ['sched-1'])
       fireEvent.click(buttons[0]);
@@ -201,14 +201,14 @@ describe('EventDetailView', () => {
       };
       render(<EventDetailView {...testProps} onAddToCalendar={onAddToCalendar} />);
 
-      const buttons = screen.getAllByRole('button', { name: 'Add to Calendar' });
+      const buttons = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
       expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
       expect(buttons[1]).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('renders no per-schedule calendar control when onAddToCalendar is absent (no regression)', () => {
       const { container } = render(<EventDetailView {...fullProps} />);
-      expect(screen.queryByRole('button', { name: 'Add to Calendar' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Remind me: Add to Calendar' })).not.toBeInTheDocument();
       const titles = container.querySelectorAll('h3');
       expect(titles.length).toBeGreaterThan(0);
       titles.forEach((title) => {
@@ -224,7 +224,7 @@ describe('EventDetailView', () => {
       const onAddToCalendar = vi.fn();
       render(<EventDetailView {...fullProps} onAddToCalendar={onAddToCalendar} isAuthenticated={false} />);
 
-      const buttons = screen.getAllByRole('button', { name: 'Add to Calendar' });
+      const buttons = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
       fireEvent.click(buttons[0]);
       expect(onAddToCalendar).toHaveBeenCalledWith(['sched-1']);
     });
@@ -363,7 +363,7 @@ describe('EventDetailView', () => {
     it('does not fall through to a place event-level location when the schedule location is online-only', () => {
       render(<EventDetailView {...fullProps} location="Gedung Y" schedules={scheduleWith('Instagram Live')} />);
       expect(screen.getByText('Instagram Live').closest('address')!.querySelector('a')).toBeNull();
-      // The event-level place stays in the chip row and the schedule heading, but never becomes this schedule's location line.
+      // The event-level place stays in the place line and the schedule heading, but never becomes this schedule's location line.
       expect(screen.queryByText('Gedung Y', { selector: 'address *' })).not.toBeInTheDocument();
     });
 
