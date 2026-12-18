@@ -682,7 +682,10 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
       await scroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
       await probe('end');
       const header = dialog.getByTestId('event-modal-header');
-      expect((await header.boundingBox())!.y, 'the sticky header stays at the dialog top').toBeCloseTo((await dialog.boundingBox())!.y, 0);
+      // The dialog has a 1 px border (`border` in dialog.tsx), and a sticky row sticks to the scrollport, which is inside the border: the row's
+      // top is the dialog's top plus its border (`clientTop`), measured in the same layout, not the dialog's outer top.
+      const dialogInnerTop = await dialog.evaluate((el) => el.getBoundingClientRect().top + el.clientTop);
+      expect((await header.boundingBox())!.y, 'the sticky header stays at the dialog top, inside its border').toBeCloseTo(dialogInnerTop, 0);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });

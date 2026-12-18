@@ -28,10 +28,16 @@ export async function measurePopup(page: Page, popup: Locator): Promise<PopupMea
           return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
         };
         const rectOf = (r: DOMRect) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
-        const style = getComputedStyle(el);
-        const scrollable = (style.overflowY === 'auto' || style.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1;
+        const scrolls = (node: Element) => {
+          const s = getComputedStyle(node);
+          return (s.overflowY === 'auto' || s.overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1;
+        };
+        // The overlay itself or, when it is a flex column with an inner scrolling region (the event modal: header, scroller, footer), that
+        // region: every vertical scroller inside the overlay is scrolled to its end, outermost first.
+        const scrollers = [el, ...Array.from(el.querySelectorAll('*'))].filter(scrolls);
+        const scrollable = scrollers.length > 0;
         const items = Array.from(el.querySelectorAll(selector)).filter(visible);
-        el.scrollTop = el.scrollHeight;
+        for (const scroller of scrollers) scroller.scrollTop = scroller.scrollHeight;
         requestAnimationFrame(() => {
           const lowest = items.map((n) => n.getBoundingClientRect()).sort((a, b) => b.bottom - a.bottom)[0];
           resolve({
