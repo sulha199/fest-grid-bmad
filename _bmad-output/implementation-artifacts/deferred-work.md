@@ -1233,3 +1233,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Schedules a race-pack link inserts as non-main rows bypass correction protection: a pickup schedule a moderator removed comes back with the next pickup post. (`apps/backend/src/lib/events/set-event-primary-post.ts` `mergeSchedules`)
 - A main post that arrives after its pickup is matched on the ordinary path (2-day window, standard overwrite write); a `high` there writes main-event fields onto a row typed as a pickup. Accepted at gate item 5; Story 11.11's race-pack step is the planned home. No test covers the reversed order. (`apps/backend/src/lib/events/match-event-to-existing.ts`)
 - The window-isolation ratchet is a source-string grep: it does not prove the drain or the AI reviewer never pass a pickup through `findMatchingEvent`, and a comment naming `activityType` in an evidence file fails it. (`race-pack-window-isolation.ratchet.test.ts`)
+
+## Deferred from: code review of story-11-15 (2026-12-18)
+
+- Layer 2 answer files carry no model, prompt-version or rules-version stamp, so old answers pass after the extraction prompt or `HIGHLIGHT_RULES_VERSION` changes. (`apps/backend/src/lib/layer2/layer2-answer.ts`)
+- The `layer2-local-only` ratchet does not scan `apps/backend/scripts/` or the CDK entry points, does not assert `child_process` is imported only from `lib/layer2/`, and misses dynamic imports. (`layer2-local-only.ratchet.test.ts`)
+- The source-versus-local database check compares hostname text (`localhost` vs `127.0.0.1`), and the read-only session setting is not verified with `SHOW transaction_read_only` on a pooler URL. (`apps/backend/scripts/layer2-reread.ts`)

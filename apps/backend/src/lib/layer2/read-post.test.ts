@@ -155,3 +155,39 @@ test('console output of the builder is silenced and restored', async () => {
   await readPost(baseInput(reader, { buildRequest: async (...args) => { console.error('https://example.invalid/leak'); void args; return builtRequest(withImage)(); } }));
   assert.equal(console.error, before);
 });
+
+test('a failed naming call is recorded failed (post-call), not saved as a good read', async () => {
+  const good = answerFor([eventPayload('Zork Fest', '2031-03-01')]);
+  const reader = new FakeLocalModelReader((request) => (request.systemInstruction === POST_CALL_S_SYSTEM ? new LocalModelError('timeout') : good(request)));
+  const result = await readPost(baseInput(reader));
+  assert.deepEqual([result.outcome, result.failure, result.answer], ['failed', 'post-call', undefined]);
+});
+
+test('an image-only read of a poster keeps no performers (childrens data cannot be ruled out)', async () => {
+  const reader = new FakeLocalModelReader(answerFor([eventPayload('Zork Fest', '2031-03-01')]));
+  const input = baseInput(reader);
+  input.post.content = '';
+  const result = await readPost(input);
+  assert.equal(result.outcome, 'read');
+  assert.equal(result.answer!.read.childrensData, true);
+  assert.deepEqual(result.answer!.events[0].schedules[0].performers, []);
+});
+
+test('the spending cap counts failed calls and caps each call at what is left', async () => {
+  const good = answerFor([eventPayload('Zork Fest', '2031-03-01')]);
+  const seen: Array<number | undefined> = [];
+  const reader = new FakeLocalModelReader((request, index) => {
+    seen.push(request.maxBudgetUsd);
+    return index === 0 ? 'not json' : good(request);
+  }, 0.4);
+  const result = await readPost(baseInput(reader, { maxCostUsd: 1 }));
+  // call 1 (0.4, invalid), call 2 (0.4, valid), then the post call has 0.2 left and is capped at it
+  assert.equal(seen[0], 1);
+  assert.ok(Math.abs((seen[1] ?? 0) - 0.6) < 1e-9);
+  assert.ok(Math.abs((seen[2] ?? 0) - 0.2) < 1e-9);
+  assert.ok(result.costUsd >= 1 - 1e-9 || result.outcome !== 'read');
+
+  const billed = new FakeLocalModelReader(() => new LocalModelError('budget', 0.7));
+  const failed = await readPost(baseInput(billed, { maxCostUsd: 0.5 }));
+  assert.deepEqual([failed.outcome, failed.costUsd], ['failed', 0.7]);
+});

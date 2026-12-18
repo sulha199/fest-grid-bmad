@@ -99,3 +99,20 @@ test('readAnswers sorts by post id and counts truncated, wrong-version and misma
 test('a missing folder reads as empty', () => {
   assert.deepEqual(readAnswers(path.join(os.tmpdir(), 'layer2-answer-test-does-not-exist')), { answers: [], malformed: 0 });
 });
+
+test('values outside the domain enums and caps are refused', () => {
+  const bad = (change: (a: Layer2Answer) => void): boolean => {
+    const copy = JSON.parse(JSON.stringify(answer())) as Layer2Answer;
+    change(copy);
+    return isLayer2Answer(copy);
+  };
+  assert.equal(bad(() => undefined), true);
+  assert.equal(bad((a) => { (a.events[0] as { activityType: string }).activityType = 'BOGUS'; }), false);
+  assert.equal(bad((a) => { (a.events[0].prizes[0] as { kind: string }).kind = 'ZZZ'; }), false);
+  assert.equal(bad((a) => { (a.events[0].promos[0] as { kind: string }).kind = 'ZZZ'; }), false);
+  assert.equal(bad((a) => { (a.events[0].eventTiers[0] as { kind: string }).kind = '??'; }), false);
+  assert.equal(bad((a) => { (a.events[0].eventTiers[0] as { audience: string }).audience = '??'; }), false);
+  assert.equal(bad((a) => { a.events[0].coreEventName = 'x'.repeat(121); }), false);
+  assert.equal(bad((a) => { a.events[0].inclusions = ['x'.repeat(201)]; }), false);
+  assert.equal(bad((a) => { a.events[0].schedules[0].performers = Array.from({ length: 51 }, () => 'P'); }), false);
+});

@@ -5,6 +5,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { ACTIVITY_TYPES, EVENT_TIER_AUDIENCES, EVENT_TIER_KINDS, PRIZE_KINDS, PROMO_KINDS } from '@festgrid/domain';
 import type { ActivityType, EventTier, PrizeFact, PromoFact } from '@festgrid/domain';
 import { compileValidator } from '../../validation/validate.js';
 
@@ -50,6 +51,9 @@ export interface Layer2Answer {
 
 const str = { type: 'string' } as const;
 const nullableStr = { type: ['string', 'null'] } as const;
+/** Caps: an answer file is hand-editable and resumable, so its values are bounded like the data they are written into. */
+const shortStr = { type: 'string', maxLength: 200 } as const;
+const nameStr = { type: 'string', maxLength: 300 } as const;
 
 const answerSchema = {
   type: 'object',
@@ -80,19 +84,19 @@ const answerSchema = {
         additionalProperties: false,
         required: ['eventName', 'startDates', 'coreEventName', 'activityType', 'prizes', 'promos', 'inclusions', 'isFree', 'eventTiers', 'schedules'],
         properties: {
-          eventName: str,
+          eventName: nameStr,
           startDates: { type: 'array', items: str },
-          coreEventName: nullableStr,
-          activityType: nullableStr,
+          coreEventName: { type: ['string', 'null'], maxLength: 120 },
+          activityType: { enum: [...ACTIVITY_TYPES, null] },
           prizes: {
             type: 'array',
-            items: { type: 'object', additionalProperties: false, required: ['kind', 'value'], properties: { kind: str, value: str, isTotal: { type: 'boolean' } } },
+            items: { type: 'object', additionalProperties: false, required: ['kind', 'value'], properties: { kind: { enum: [...PRIZE_KINDS] }, value: shortStr, isTotal: { type: 'boolean' } } },
           },
           promos: {
             type: 'array',
-            items: { type: 'object', additionalProperties: false, required: ['kind', 'value'], properties: { kind: str, value: str, conditions: str } },
+            items: { type: 'object', additionalProperties: false, required: ['kind', 'value'], properties: { kind: { enum: [...PROMO_KINDS] }, value: shortStr, conditions: { type: 'string', maxLength: 500 } } },
           },
-          inclusions: { type: 'array', items: str },
+          inclusions: { type: 'array', maxItems: 30, items: shortStr },
           isFree: { enum: [true, null] },
           eventTiers: {
             type: 'array',
@@ -101,10 +105,10 @@ const answerSchema = {
               additionalProperties: false,
               required: ['label', 'kind', 'audience', 'lowConfidence'],
               properties: {
-                label: str,
-                kind: str,
-                audience: str,
-                conditions: str,
+                label: shortStr,
+                kind: { enum: [...EVENT_TIER_KINDS] },
+                audience: { enum: [...EVENT_TIER_AUDIENCES] },
+                conditions: { type: 'string', maxLength: 500 },
                 price: { type: 'number' },
                 startDate: str,
                 endDate: str,
@@ -118,7 +122,7 @@ const answerSchema = {
               type: 'object',
               additionalProperties: false,
               required: ['eventStartDate', 'title', 'performers'],
-              properties: { eventStartDate: nullableStr, title: nullableStr, performers: { type: 'array', items: str } },
+              properties: { eventStartDate: nullableStr, title: nullableStr, performers: { type: 'array', maxItems: 50, items: nameStr } },
             },
           },
         },

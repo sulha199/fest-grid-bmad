@@ -25,7 +25,7 @@ import { eventPosts, events, posts, schedules } from '@festgrid/database';
 import { REEXTRACT_MAX_CAROUSEL_IMAGES } from '@festgrid/domain/posts';
 import { isLocalDatabaseUrl } from '../src/lib/test-support/assert-local-database.js';
 import type { DbExecutor } from '../src/lib/events/set-event-primary-post.js';
-import { readOneAnswer, writeAnswer } from '../src/lib/layer2/layer2-answer.js';
+import { readOneAnswer, writeAnswer, type Layer2Answer } from '../src/lib/layer2/layer2-answer.js';
 import { ClaudeCliReader, type LocalModelReader } from '../src/lib/layer2/local-model-reader.js';
 import { readPost, type Layer2SourcePost, type Layer2StoredEventRef } from '../src/lib/layer2/read-post.js';
 import { selectLayer2Sources, type Layer2SourceSet } from '../src/lib/layer2/select-layer2-posts.js';
@@ -95,7 +95,10 @@ function parseArgs(argv: string[]): Options | string {
         const number = Number(value);
         if (!Number.isFinite(number) || number <= 0) return `${arg} needs a positive number`;
         if (arg === '--max-total-usd') options.maxTotalUsd = number;
-        else options.limit = Math.floor(number);
+        else {
+          options.limit = Math.floor(number);
+          if (options.limit < 1) return `${arg} needs a whole number of 1 or more`;
+        }
       }
     } else return `unknown argument ${arg}`;
   }
@@ -119,6 +122,30 @@ function insideRepository(file: string): boolean {
   const relative = path.relative(REPO_ROOT, resolved);
   const inside = relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
   return inside && !relative.split(path.sep).includes('private');
+}
+
+/** An answers folder holds real event and performer names: inside the repository only the git-ignored default is allowed. */
+function answersDirAllowed(dir: string): boolean {
+  const relative = path.relative(REPO_ROOT, path.resolve(dir));
+  const inside = relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+  if (!inside) return true;
+  const parts = relative.split(path.sep);
+  return parts.includes('private') || relative === path.join('apps', 'backend', '.layer2-answers');
+}
+
+function factCount(answer: Layer2Answer): number {
+  return answer.events.reduce(
+    (sum, e) =>
+      sum +
+      (e.coreEventName ? 1 : 0) + (e.activityType ? 1 : 0) + e.prizes.length + e.promos.length + e.inclusions.length + (e.isFree ? 1 : 0) +
+      e.eventTiers.length + e.schedules.reduce((n, s) => n + s.performers.length, 0),
+    0,
+  );
+}
+
+/** --again keeps the old answer when the new read has fewer events or fewer facts. */
+export function isWeaker(next: Layer2Answer, previous: Layer2Answer): boolean {
+  return next.events.length < previous.events.length || factCount(next) < factCount(previous);
 }
 
 function readPickIds(file: string): string[] {
@@ -198,7 +225,7 @@ async function loadReadInputs(db: DbExecutor, postId: string): Promise<{ post: L
       id: row.id,
       content: row.content,
       // The re-hosted full copy, else the post's own image link; never the stored thumbnail.
-      imageUrl: row.durableImageUrl ?? row.imageUrl,
+      imageUrl: row.durableImageUrl && row.durableImageUrl.trim() !== '' ? row.durableImageUrl : row.imageUrl,
       additionalImageUrls: row.additionalImageUrls ?? [],
       coverExpiresAt: row.imageUrlExpiresAt,
       publishedAt: row.publishedAt.toISOString(),
@@ -242,7 +269,11 @@ export async function runLayer2Reread(argv: string[], io: Layer2RereadIO): Promi
     return EXIT_REFUSED;
   }
   const picks = options.picks ? readPickIds(options.picks) : [];
-  const answersDir = path.resolve(options.answersDir ?? io.env.LAYER2_ANSWERS_DIR ?? path.join(process.cwd(), '.layer2-answers'));
+  const answersDir = path.resolve(options.answersDir ?? io.env.LAYER2_ANSWERS_DIR ?? path.join(REPO_ROOT, 'apps', 'backend', '.layer2-answers'));
+  if (!answersDirAllowed(answersDir)) {
+    io.error('Refused: the answers folder must be outside the repository (or in a private folder, or the git-ignored default).');
+    return EXIT_REFUSED;
+  }
 
   const source = await io.connectSource(sourceUrl);
   try {
@@ -270,7 +301,11 @@ export async function runLayer2Reread(argv: string[], io: Layer2RereadIO): Promi
       return EXIT_REFUSED;
     }
     const pickSet = new Set(picks);
-    let queue = [...set.posts.values()].filter((post) => post.kind !== 'none' || pickSet.has(post.postId)).map((post) => post.postId).sort();
+    // Picked posts go first, so a --canary or --limit run always reaches the scrape path.
+    let queue = [...set.posts.values()]
+      .filter((post) => post.kind !== 'none' || pickSet.has(post.postId))
+      .map((post) => post.postId)
+      .sort((a, b) => Number(pickSet.has(b)) - Number(pickSet.has(a)) || (a < b ? -1 : a > b ? 1 : 0));
     const limit = options.canary ? CANARY_POSTS : options.limit;
     const cap = options.maxTotalUsd as number;
     const reader = (budget: number) => io.makeReader({ model: options.model as string, maxBudgetUsd: budget });
@@ -295,14 +330,16 @@ export async function runLayer2Reread(argv: string[], io: Layer2RereadIO): Promi
       if (pickSet.has(postId)) {
         // Scraped right before it is read (AC 3); caption and links live in memory for this one read (AC 4).
         let scraped: ScrapedForRead | null = null;
+        let scrapeFailure = '';
         try {
           scraped = await io.scrape({ platform: inputs.platform, postUrl: inputs.postUrl });
-        } catch {
+        } catch (error) {
           scraped = null;
+          scrapeFailure = error instanceof Error ? error.name.slice(0, 40) : 'unknown';
         }
         if (!scraped) {
           count(outcomes, 'failed');
-          io.log(`[${index + 1}/${queue.length}] ${postId} failed (scrape)`);
+          io.log(`[${index + 1}/${queue.length}] ${postId} failed (scrape${scrapeFailure ? `: ${scrapeFailure}` : ': no result'})`);
           continue;
         }
         post = { ...post, content: scraped.content, imageUrl: scraped.imageUrl, additionalImageUrls: scraped.additionalImageUrls, coverExpiresAt: null };
@@ -311,13 +348,22 @@ export async function runLayer2Reread(argv: string[], io: Layer2RereadIO): Promi
         post,
         storedEvents: inputs.stored,
         reader: reader(Math.max(0.01, cap - spent)),
+        maxCostUsd: Math.max(0.01, cap - spent),
         now,
         maxEvents: io.maxEvents,
         maxCarouselImages: io.maxCarouselImages,
       });
       spent += result.costUsd;
       done += 1;
-      if (result.outcome === 'read' && result.answer) writeAnswer(answersDir, result.answer);
+      if (result.outcome === 'read' && result.answer) {
+        const previous = options.again ? readOneAnswer(answersDir, postId) : null;
+        if (previous && isWeaker(result.answer, previous)) {
+          count(outcomes, 'kept-previous');
+          io.log(`[${index + 1}/${queue.length}] ${postId} kept the previous answer (the new read has fewer events or facts)`);
+          continue;
+        }
+        writeAnswer(answersDir, result.answer);
+      }
       count(outcomes, result.outcome);
       io.log(`[${index + 1}/${queue.length}] ${postId} ${result.outcome}${result.failure ? ` (${result.failure})` : ''} requests=${result.requests}`);
     }

@@ -124,3 +124,42 @@ test('the fake reader records requests and can fail', async () => {
   await assert.rejects(fake.read(request));
   assert.equal(fake.requests.length, 2);
 });
+
+test('the child gets an allow-listed environment only, and a per-request budget overrides the reader cap', async () => {
+  const runs: Array<{ args: readonly string[]; env?: NodeJS.ProcessEnv }> = [];
+  const spawn: SpawnFn = (_c, args, spawnOptions) => {
+    const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(), kill: () => undefined });
+    runs.push({ args, env: spawnOptions.env as NodeJS.ProcessEnv });
+    child.stdin.on('data', () => undefined);
+    child.stdin.on('end', () => {
+      child.stdout.write(JSON.stringify({ type: 'result', result: 'ok', total_cost_usd: 0.01 }) + '\n');
+      child.emit('close', 0);
+    });
+    return child as unknown as ChildProcess;
+  };
+  const env = { PATH: '/bin', HOME: '/home/x', DATABASE_URL: 'postgres://secret', LAYER2_SOURCE_DATABASE_URL: 'postgres://secret', DATA_SCRIPT_WRITER_DATABASE_URL: 'x', ANTHROPIC_API_KEY: 'k' };
+  await new ClaudeCliReader(options(spawn, { env })).read({ ...request, maxBudgetUsd: 0.12 });
+  assert.deepEqual(Object.keys(runs[0].env ?? {}).sort(), ['HOME', 'PATH']);
+  assert.equal(runs[0].args[runs[0].args.indexOf('--max-budget-usd') + 1], '0.12');
+});
+
+test('a CLI budget stop or error result carries its cost on the error', async () => {
+  const run = (result: Record<string, unknown>) =>
+    new ClaudeCliReader(
+      options(
+        fakeSpawn((child) => {
+          child.stdout.write(JSON.stringify({ type: 'result', ...result }) + '\n');
+          child.emit('close', 1);
+        }, []),
+      ),
+    ).read(request);
+  await assert.rejects(run({ subtype: 'error_max_budget_usd' }), (e: LocalModelError) => e.kind === 'budget' && e.costUsd === 0.5);
+  await assert.rejects(run({ is_error: true, total_cost_usd: 0.03 }), (e: LocalModelError) => e.kind === 'cli-error' && e.costUsd === 0.03);
+});
+
+test('a command line over the Windows limit is refused before spawning', { skip: process.platform !== 'win32' }, async () => {
+  const runs: FakeRun[] = [];
+  const reader = new ClaudeCliReader(options(fakeSpawn(() => undefined, runs)));
+  await assert.rejects(reader.read({ ...request, systemInstruction: 'x'.repeat(31_000) }), (e: LocalModelError) => e.kind === 'too-long');
+  assert.equal(runs.length, 0);
+});

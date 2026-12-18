@@ -310,7 +310,7 @@ export const definition: DataScriptDefinition = {
             for (const pair of match.pairs) {
               const row = rows.find((r) => r.id === pair.rowId)!;
               const names = candidate.answerEvent.schedules[pair.scheduleIndex].performers;
-              if ((row.performers ?? []).length === 0 && !plannedPerformers.has(row.id) && names.length > 0) plannedPerformers.set(row.id, [...names]);
+              if ((row.performers ?? []).every((name) => name.trim() === '') && !plannedPerformers.has(row.id) && names.length > 0) plannedPerformers.set(row.id, [...names]);
             }
           }
           for (const field of filledFields) bump(coverage.filled, field);

@@ -10,8 +10,8 @@ import { assertLocalDatabase } from '../src/lib/test-support/assert-local-databa
 import { selectLayer2Sources } from '../src/lib/layer2/select-layer2-posts.js';
 import { FakeLocalModelReader, type LocalModelRequest } from '../src/lib/layer2/local-model-reader.js';
 import { POST_CALL_S_SYSTEM } from '../src/lib/ai-processor/post-extraction-prompts.js';
-import { readAnswers } from '../src/lib/layer2/layer2-answer.js';
-import { EXIT_OK, EXIT_REFUSED, runLayer2Reread, type Layer2RereadIO } from './layer2-reread.js';
+import { readAnswers, type Layer2Answer } from '../src/lib/layer2/layer2-answer.js';
+import { EXIT_OK, EXIT_REFUSED, isWeaker, runLayer2Reread, type Layer2RereadIO } from './layer2-reread.js';
 
 /** Story 11.15 -- the reader script on the LOCAL database with made-up fixtures and a fake reader. Nothing is spawned, fetched or scraped. */
 assertLocalDatabase();
@@ -115,6 +115,8 @@ test('layer2-reread script (local database)', async (t) => {
     await refuse(['--read', '--model', 'm']);
     await refuse(['--read', '--model', 'm', '--max-total-usd', '0']);
     await refuse(['--list', '--shortlist-file', path.join(__dirname, 'out.tsv')]);
+    await refuse(['--read', '--model', 'm', '--max-total-usd', '5', '--limit', '0.5']);
+    await refuse(['--read', '--model', 'm', '--max-total-usd', '5', '--answers-dir', path.join(__dirname, '..', 'src', 'answers-here')]);
     assert.equal(connected, 0);
   });
 
@@ -173,6 +175,26 @@ test('layer2-reread script (local database)', async (t) => {
     assert.match(out.join('\n'), /posts attempted: 1,/, 'the canary reads at most 3 posts; only one qualifies without picks');
   });
 
+  await t.test('picked posts go first, so --canary always reaches the scrape path', async () => {
+    reset();
+    const picks = path.join(tempDir(), 'picks.txt');
+    fs.writeFileSync(picks, `${bare}\n`);
+    assert.equal(await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '50', '--again', '--canary', '--picks', picks, '--answers-dir', tempDir()], io()), EXIT_OK, err.join('\n'));
+    assert.equal(scrapes, 1);
+  });
+
+  await t.test('--again keeps the previous answer when the new read has fewer events or facts', () => {
+    const event = (facts: number) => ({
+      eventName: 'E', startDates: [], coreEventName: null, activityType: null, prizes: [], promos: [],
+      inclusions: Array.from({ length: facts }, () => 'i'), isFree: null, eventTiers: [], schedules: [],
+    });
+    const make = (list: ReturnType<typeof event>[]) => ({ format: 1, postId: 'p', readAt: 'x', read: {}, events: list }) as unknown as Layer2Answer;
+    assert.equal(isWeaker(make([]), make([event(1)])), true, 'fewer events');
+    assert.equal(isWeaker(make([event(0)]), make([event(2)])), true, 'fewer facts');
+    assert.equal(isWeaker(make([event(2)]), make([event(2)])), false, 'equal is not weaker');
+    assert.equal(isWeaker(make([event(3)]), make([event(2)])), false);
+  });
+
   await t.test('a scrape that fails is counted failed and nothing is written', async () => {
     reset();
     const dir = tempDir();
@@ -181,6 +203,7 @@ test('layer2-reread script (local database)', async (t) => {
     const code = await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '5', '--picks', picks, '--answers-dir', dir, '--limit', '5'], io({}, { async scrape() { throw new Error('vendor down'); } }));
     assert.equal(code, EXIT_OK);
     assert.match(out.join('\n'), /failed=1/);
+    assert.match(out.join('\n'), /failed \(scrape: Error\)/, 'the failure class is logged');
     assert.deepEqual(readAnswers(dir).answers.map((a) => a.postId), [withCaption]);
   });
 

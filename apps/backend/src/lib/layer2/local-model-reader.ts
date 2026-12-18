@@ -25,6 +25,8 @@ export interface LocalModelRequest {
   images: LocalModelImage[];
   /** The JSON schema the answer must follow (plain JSON Schema). Given to the model in the system text. */
   responseSchema?: unknown;
+  /** Overrides the reader's own spending cap for this one call (what is left of the post's or the run's budget). */
+  maxBudgetUsd?: number;
 }
 
 export interface LocalModelResponse {
@@ -37,7 +39,8 @@ export interface LocalModelReader {
 }
 
 export class LocalModelError extends Error {
-  constructor(readonly kind: 'timeout' | 'spawn' | 'exit' | 'malformed' | 'cli-error' | 'budget') {
+  /** What the failed call may have cost (a CLI budget stop or error result reports it); 0 when unknown. The caller adds it to its ledger. */
+  constructor(readonly kind: 'timeout' | 'spawn' | 'exit' | 'malformed' | 'cli-error' | 'budget' | 'too-long', readonly costUsd = 0) {
     super(`local model call failed: ${kind}`);
     this.name = 'LocalModelError';
   }
@@ -68,6 +71,18 @@ export function stripJsonFence(text: string): string {
   const match = /^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/i.exec(text);
   return (match ? match[1] : text).trim();
 }
+
+/** The names the CLI child needs; nothing else of the parent environment (database URLs, writer variable, vendor tokens) reaches it. */
+const CHILD_ENV_ALLOW_LIST = ['PATH', 'Path', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'SYSTEMROOT', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'CLAUDE_CONFIG_DIR'];
+
+export function buildChildEnv(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  for (const name of CHILD_ENV_ALLOW_LIST) if (source[name] !== undefined) out[name] = source[name];
+  return out;
+}
+
+/** Windows allows 32,767 characters on a command line; quotes in the system text are escaped, so keep a margin. */
+export const MAX_COMMAND_LINE_CHARS = 30_000;
 
 export type SpawnFn = (command: string, args: readonly string[], options: SpawnOptions) => ChildProcess;
 
@@ -109,6 +124,7 @@ export class ClaudeCliReader implements LocalModelReader {
   }
 
   private run(request: LocalModelRequest, cwd: string): Promise<LocalModelResponse> {
+    const budgetUsd = request.maxBudgetUsd ?? this.options.maxBudgetUsd;
     const args = [
       '-p',
       '--model', this.options.model,
@@ -121,8 +137,10 @@ export class ClaudeCliReader implements LocalModelReader {
       '--disable-slash-commands',
       '--strict-mcp-config',
       '--no-session-persistence',
-      '--max-budget-usd', String(this.options.maxBudgetUsd),
+      '--max-budget-usd', String(budgetUsd),
     ];
+    const commandLineLength = args.reduce((sum, arg) => sum + arg.length + (arg.match(/"/g)?.length ?? 0) + 3, this.bin.length);
+    if (process.platform === 'win32' && commandLineLength > MAX_COMMAND_LINE_CHARS) return Promise.reject(new LocalModelError('too-long'));
     const content: unknown[] = [{ type: 'text', text: request.text }];
     for (const image of request.images) {
       content.push({ type: 'image', source: { type: 'base64', media_type: image.mimeType, data: image.dataBase64 } });
@@ -132,7 +150,7 @@ export class ClaudeCliReader implements LocalModelReader {
     return new Promise<LocalModelResponse>((resolve, reject) => {
       let child: ChildProcess;
       try {
-        child = this.spawnFn(this.bin, args, { cwd, env: this.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+        child = this.spawnFn(this.bin, args, { cwd, env: buildChildEnv(this.env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
       } catch {
         reject(new LocalModelError('spawn'));
         return;
@@ -158,9 +176,9 @@ export class ClaudeCliReader implements LocalModelReader {
       child.on('error', () => finish(() => reject(new LocalModelError('spawn'))));
       child.on('close', (code) => finish(() => {
         const parsed = parseCliResult(stdout);
-        if (parsed === 'budget') reject(new LocalModelError('budget'));
-        else if (parsed === null) reject(new LocalModelError(code === 0 ? 'malformed' : 'exit'));
-        else if (parsed.isError) reject(new LocalModelError('cli-error'));
+        if (parsed === null) reject(new LocalModelError(code === 0 ? 'malformed' : 'exit'));
+        else if (parsed.budget) reject(new LocalModelError('budget', Math.max(parsed.costUsd, budgetUsd)));
+        else if (parsed.isError) reject(new LocalModelError('cli-error', parsed.costUsd));
         else resolve({ text: parsed.text, costUsd: parsed.costUsd });
       }));
       child.stdin?.on('error', () => undefined);
@@ -169,7 +187,7 @@ export class ClaudeCliReader implements LocalModelReader {
   }
 }
 
-function parseCliResult(stdout: string): { text: string; costUsd: number; isError: boolean } | 'budget' | null {
+function parseCliResult(stdout: string): { text: string; costUsd: number; isError: boolean; budget: boolean } | null {
   let result: Record<string, unknown> | null = null;
   for (const line of stdout.split('\n')) {
     if (line.trim() === '') continue;
@@ -181,10 +199,10 @@ function parseCliResult(stdout: string): { text: string; costUsd: number; isErro
     }
   }
   if (!result) return null;
-  if (typeof result.subtype === 'string' && result.subtype.includes('budget')) return 'budget';
+  const budget = typeof result.subtype === 'string' && result.subtype.includes('budget');
   const text = typeof result.result === 'string' ? result.result : '';
   const costUsd = typeof result.total_cost_usd === 'number' && Number.isFinite(result.total_cost_usd) ? result.total_cost_usd : 0;
-  return { text, costUsd, isError: result.is_error === true };
+  return { text, costUsd, isError: result.is_error === true, budget };
 }
 
 /** The reader every test uses: answers come from a function, nothing is spawned. */

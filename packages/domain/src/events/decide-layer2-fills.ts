@@ -84,7 +84,7 @@ export function decideLayer2Fills(stored: Layer2StoredEvent, answer: Layer2Answe
   decide('promos', answer.promos.length > 0, isEmptyJsonList(stored.promos), () => {
     fills.promos = [...answer.promos];
   });
-  decide('inclusions', answer.inclusions.length > 0, stored.inclusions === null || stored.inclusions.length === 0, () => {
+  decide('inclusions', answer.inclusions.length > 0, stored.inclusions === null || stored.inclusions.every((item) => item.trim() === ''), () => {
     fills.inclusions = [...answer.inclusions];
   });
   decide('isFree', answer.isFree === true, stored.isFree === null, () => {

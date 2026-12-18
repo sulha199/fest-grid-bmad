@@ -64,3 +64,8 @@ test('one tier is not written, and a blank answer name is no answer', () => {
   const { fills } = decideLayer2Fills(emptyStored, { ...noAnswer, coreEventName: '  ', eventTiers: [tier('Only')] });
   assert.deepStrictEqual(fills, {});
 });
+
+test('stored inclusions of blank strings only count as empty', () => {
+  const { fills } = decideLayer2Fills({ ...emptyStored, inclusions: ['', '  '] }, { ...noAnswer, inclusions: ['Medal'] });
+  assert.deepEqual(fills.inclusions, ['Medal']);
+});

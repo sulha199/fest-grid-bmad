@@ -18,7 +18,7 @@ import { extractedEventSchema } from '../../validation/extracted-event.schema.js
 import { buildGeminiExtractionRequest, type BuildGeminiExtractionRequestResult } from '../ai-processor/build-gemini-request.js';
 import { runPostExtractionCall, type PostExtractionGeminiCall } from '../ai-processor/post-extraction-call.js';
 import { LAYER2_ANSWER_FORMAT, type Layer2Answer, type Layer2AnswerEvent } from './layer2-answer.js';
-import { stripJsonFence, type LocalModelImage, type LocalModelReader, type LocalModelRequest } from './local-model-reader.js';
+import { LocalModelError, stripJsonFence, type LocalModelImage, type LocalModelReader, type LocalModelRequest } from './local-model-reader.js';
 
 const validateExtractedEvent = compileValidator<any>(extractedEventSchema);
 
@@ -51,6 +51,8 @@ export interface ReadPostInput {
   now: Date;
   maxEvents: number;
   maxCarouselImages: number;
+  /** The spending left for THIS post: no call starts once its cost (failed calls included) reaches it, and each call is capped at what remains. */
+  maxCostUsd?: number;
   /** Test seam; default is the production builder. */
   buildRequest?: (message: ProcessingJobMessage, options: Record<string, unknown>) => Promise<BuildGeminiExtractionRequestResult>;
 }
@@ -97,10 +99,18 @@ export async function readPost(input: ReadPostInput): Promise<ReadPostResult> {
   let costUsd = 0;
   let requests = 0;
   const call = async (request: LocalModelRequest): Promise<string> => {
+    const remaining = input.maxCostUsd === undefined ? undefined : input.maxCostUsd - costUsd;
+    if (remaining !== undefined && remaining <= 0) throw new LocalModelError('budget');
     requests += 1;
-    const response = await reader.read(request);
-    costUsd += response.costUsd;
-    return response.text;
+    try {
+      const response = await reader.read(remaining === undefined ? request : { ...request, maxBudgetUsd: remaining });
+      costUsd += response.costUsd;
+      return response.text;
+    } catch (error) {
+      // A failed call may still have been billed: it goes on the ledger.
+      if (error instanceof LocalModelError) costUsd += error.costUsd;
+      throw error;
+    }
   };
 
   try {
@@ -172,7 +182,7 @@ export async function readPost(input: ReadPostInput): Promise<ReadPostResult> {
       });
       return { text: stripJsonFence(text) };
     };
-    await withQuietConsole(() =>
+    const postCall = await withQuietConsole(() =>
       runPostExtractionCall(extracted, {
         callGemini: adapted,
         subscriberUserIds: [],
@@ -183,13 +193,20 @@ export async function readPost(input: ReadPostInput): Promise<ReadPostResult> {
       }),
     );
 
-    const childrensData = matchesChildrensDataKeywordFilter(caption);
+    // A failed naming or tier call must not be saved as a good read: the post would be skipped on resume with no core name and no tiers.
+    if (extracted.length > 0 && (postCall.naming === 'failed' || postCall.tiers === 'failed')) {
+      return { outcome: 'failed', failure: 'post-call', costUsd, requests };
+    }
+
+    // An image-only read cannot be checked against the keyword filter, so it is treated as children's data (no performers kept).
+    const childrensData = matchesChildrensDataKeywordFilter(caption) || (caption.trim() === '' && images.length > 0);
     const events: Layer2AnswerEvent[] = extracted.map((event) => {
       const info = transformGeminiResponseToEventInfo(event, {
         postId: post.id,
         sourceSocialMediaAccountId: '',
         resolvedScheduleLocations: new Map(),
         sourcePostText: caption,
+        childrensDataMatch: childrensData,
       });
       return {
         eventName: event.eventName,

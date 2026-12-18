@@ -3874,3 +3874,11 @@ items:
      ref: [planning-artifacts/sprint-change-proposal-2026-12-17-registration-link-rule.md],
      touches: [pkg:domain, app:backend],
      note: "value: about 150 information links (guidebook, website, group chats) would become Register buttons, and it needs a migration and an AC change."}
+
+  FIND-261218-71x:
+    {type: finding, status: backlog, created: 2026-12-18, parent: IDEA-261124-8jo,
+     impact: internal, effort: s,
+     title: "Layer 2 follow-ups: answer files have no prompt-version stamp, the local-only ratchet misses scripts, and the source DB check compares host text",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-11-15 (2026-12-18). 3 findings."}
