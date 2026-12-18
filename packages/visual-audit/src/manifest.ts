@@ -156,8 +156,14 @@ export interface ParityAnchorSpec {
   referenceSelector: string;
   /** Computed CSS properties compared on this anchor, replacing the rule-wide list (box properties are always compared). */
   properties?: string[];
-  /** `false` skips the box comparison (default true): for a wrapper whose box includes markup-only padding. */
-  compareBox?: boolean;
+  /** `false` skips the box comparison (default true): for a wrapper whose box includes markup-only padding. An array compares only those edges (an icon: `['width','height']`). */
+  compareBox?: boolean | Array<'x' | 'y' | 'width' | 'height'>;
+  /**
+   * `'element'` (default): the element's own border box. `'text'`: the union box of the text the element renders
+   * (its text nodes, descendants included, `sr-only` text excluded): use it where the live side has bare text and the
+   * prototype wraps it in a span (or the other way round), so the glyphs' position is compared, not the wrapper's.
+   */
+  measure?: 'element' | 'text';
 }
 
 /**
@@ -182,10 +188,10 @@ export interface PrototypeParityRule {
   anchors: ParityAnchorSpec[];
   /** Computed CSS properties compared on every anchor. Defaults to `DEFAULT_PARITY_PROPERTIES`. */
   properties?: string[];
-  /** Tolerance for box edges and px-valued lengths. Default 1px. */
+  /** Tolerance for box edges and px-valued lengths. Default 1px; a manifest that pins pixel spacing should say 0.25. */
   tolerancePx?: number;
   /** Differences the owner accepted, each with its reason (a stale or reason-less entry fails). */
-  acceptedDeviations?: Array<{ anchor: string; property: string; status?: 'accepted' | 'open'; reason: string }>;
+  acceptedDeviations?: Array<{ anchor: string; property: string; status?: 'accepted' | 'open'; reason: string; live?: string; reference?: string }>;
 }
 
 export type Rule = SiblingDimensionRule | SiblingGapRule | IntraBoxRatioRule | OverflowRule | ColorRule | PlacementOrderRule | PrototypeParityRule;

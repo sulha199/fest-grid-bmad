@@ -44,6 +44,14 @@ export interface AcceptedDeviation {
   status?: 'accepted' | 'open';
   /** Accepted: the owner decision or story/fix id that allows it. Open: what is undecided and since when. Required. */
   reason: string;
+  /**
+   * Pin the accepted difference to the exact values it was accepted at (live value as `box`/computed prints it).
+   * Without a pin, an accepted deviation also hides FURTHER drift on the same property (accepted at 16px vs 20px,
+   * later 30px vs 20px: still "accepted"). With a pin, a changed value is a finding again and the pinned entry goes stale.
+   * Give both, or neither.
+   */
+  live?: string;
+  reference?: string;
 }
 
 export interface ParityFinding {
@@ -57,8 +65,11 @@ export interface ParityAnchorMeasure {
   name: string;
   /** Overrides the rule-wide property list for this anchor (an icon-only button has no type to compare). */
   properties?: readonly string[];
-  /** `false` skips the box comparison (default true): for a wrapper whose box includes markup-only padding. */
-  compareBox?: boolean;
+  /**
+   * `false` skips the box comparison (default true): for a wrapper whose box includes markup-only padding.
+   * `['width','height']` compares only those edges: for an icon whose size is the contract and whose position follows from its button.
+   */
+  compareBox?: boolean | ReadonlyArray<'x' | 'y' | 'width' | 'height'>;
   /** `null` = the selector matched nothing on that side. */
   live: ParityMeasure | null;
   reference: ParityMeasure | null;
@@ -173,7 +184,13 @@ export function compareAnchor(
 
   const findings: ParityFinding[] = [];
   let comparedCount = 0;
-  for (const property of anchor.compareBox === false ? [] : BOX_PROPERTIES) {
+  const boxProperties =
+    anchor.compareBox === false
+      ? []
+      : Array.isArray(anchor.compareBox)
+        ? BOX_PROPERTIES.filter((p) => (anchor.compareBox as ReadonlyArray<string>).includes(p.slice(4)))
+        : BOX_PROPERTIES;
+  for (const property of boxProperties) {
     comparedCount += 1;
     const live = boxValue(anchor.live.box, property);
     const reference = boxValue(anchor.reference.box, property);
@@ -210,7 +227,14 @@ export function checkParity(input: ParityCheckInput): ParityCheckResult {
   const open: Array<ParityFinding & { reason: string }> = [];
   const used = new Set<number>();
   for (const finding of all) {
-    const index = deviations.findIndex((d) => d.anchor === finding.anchor && d.property === finding.property && d.reason.trim() !== '');
+    const index = deviations.findIndex(
+      (d) =>
+        d.anchor === finding.anchor &&
+        d.property === finding.property &&
+        d.reason.trim() !== '' &&
+        (d.live === undefined || valuesMatch(d.live, finding.live, tolerancePx)) &&
+        (d.reference === undefined || valuesMatch(d.reference, finding.reference, tolerancePx))
+    );
     if (index === -1) {
       findings.push(finding);
     } else {

@@ -68,15 +68,40 @@ export interface FrameSpec {
  * element sits and how big it is (box geometry relative to the bar, plus type size), never its colour, shadow, radius
  * or the padding structure of the prototype's own wrapper divs.
  */
+/**
+ * What an element's own look contributes to where things sit: type size and leading (always), plus, on the primary, the
+ * inner padding (it decides how much room the label has before it truncates) and the properties the owner has not ruled on.
+ * Shape (radius), weight and shadow are compared but are NOT layout: any difference is recorded as an `open` ledger entry
+ * pinned to its values, so it is reported on every run and cannot drift further unnoticed. Colour stays out (A-8).
+ */
+const PRIMARY_PROPERTIES = [...LAYOUT_PROPERTIES, 'font-weight', 'padding-left', 'padding-right', 'border-top-left-radius', 'box-shadow'];
+const ICON_BUTTON_PROPERTIES = ['border-top-left-radius', 'border-top-width'];
+
+/** An icon's size is the contract; where it sits follows from its button's box and the label (both compared). */
+const ICON_SIZE: Array<'width' | 'height'> = ['width', 'height'];
+
+const PRIMARY_LIVE = ':scope > div > .min-w-0.flex-1 > *';
+const PRIMARY_REF = ':scope > div > button.flex-1';
+
 const COMMON_ANCHORS: PrototypeParityRule['anchors'] = [
-  { name: 'bar', selector: ':scope', referenceSelector: ':scope', properties: [] },
+  // The bar's own box (its height is the sum of every inset) and its top border (a removed 1px border moves the content 0.5px).
+  { name: 'bar', selector: ':scope', referenceSelector: ':scope', properties: ['border-top-width'] },
   // The <p> box includes the prototype's wrapper padding (markup), so only its type size is compared; the visible dot below carries the position.
   { name: 'status-line', selector: ':scope > p', referenceSelector: ':scope > p', compareBox: false },
-  { name: 'primary', selector: ':scope > div > .min-w-0.flex-1 > *', referenceSelector: ':scope > div > button.flex-1' },
-  // An icon-only button has no text, so only its box is compared.
-  { name: 'favorite', selector: '[aria-label="Simpan ke favorit"]', referenceSelector: '[aria-label="Simpan ke favorit"]', properties: [] },
-  { name: 'share', selector: '[aria-label="Bagikan"]', referenceSelector: '[aria-label="Bagikan"]', properties: [] },
+  { name: 'primary', selector: PRIMARY_LIVE, referenceSelector: PRIMARY_REF, properties: PRIMARY_PROPERTIES },
+  { name: 'primary-icon', selector: `${PRIMARY_LIVE} svg:first-of-type`, referenceSelector: `${PRIMARY_REF} svg:first-of-type`, compareBox: ICON_SIZE, properties: [] },
+  { name: 'favorite', selector: '[aria-label="Simpan ke favorit"]', referenceSelector: '[aria-label="Simpan ke favorit"]', properties: ICON_BUTTON_PROPERTIES },
+  { name: 'favorite-icon', selector: '[aria-label="Simpan ke favorit"] svg', referenceSelector: '[aria-label="Simpan ke favorit"] svg', compareBox: ICON_SIZE, properties: [] },
+  { name: 'share', selector: '[aria-label="Bagikan"]', referenceSelector: '[aria-label="Bagikan"]', properties: ICON_BUTTON_PROPERTIES },
+  { name: 'share-icon', selector: '[aria-label="Bagikan"] svg', referenceSelector: '[aria-label="Bagikan"] svg', compareBox: ICON_SIZE, properties: [] },
 ];
+
+/**
+ * 0.25 px, not the engine's 1 px: the rule pins pixel spacing, and with 1 px a 2 px change of a centred child (it moves 1 px)
+ * or the removal of the 1 px top border (it moves 0.5 px) went unseen. Chromium lays both sides out identically (the unmutated
+ * control is clean at 0 px), so 0.25 px only absorbs float noise.
+ */
+const TOLERANCE_PX = 0.25;
 
 /** Exported for the proof spec's negative canaries (never part of the real gate). */
 export function buildActionBarParityEntry(frame: FrameSpec): ManifestEntry {
@@ -102,6 +127,7 @@ export function buildActionBarParityEntry(frame: FrameSpec): ManifestEntry {
         // `bar-states.html` is a multi-frame page (min-w-[1300px]); render it wide enough to hold the frames.
         referenceViewport: { width: 1400, height: 1000 },
         properties: [...LAYOUT_PROPERTIES],
+        tolerancePx: TOLERANCE_PX,
         anchors: [...COMMON_ANCHORS, ...(frame.anchors ?? [])],
         acceptedDeviations: frame.acceptedDeviations ?? [],
       },
@@ -120,8 +146,44 @@ const BASIS_G2_OPTION_A =
   'Owner answer G2 = option A (2026-12-16, decisions/p-12-5.md, "Answers G1 and G2"): the Directions trust line is the second line ' +
   'inside the 44 px primary, so the primary text is 16 px leading, not the prototype\'s single 20 px line.';
 
-// No `open` entry is left: the side inset (16 px) and the gap (8 px) follow the prototype since the owner's answer of 2026-12-18.
-// If a difference nobody has decided on shows up, list it here with `status: 'open'` and the date, never widen a tolerance.
+const OPEN_SINCE = 'since 2026-12-18 (the gate was tightened and found it)';
+const BASIS_PRIMITIVE_LOOK =
+  `Undecided ${OPEN_SINCE}: the primary is the shared shadcn Button (tier 3: shape, weight and shadow come from the primitive and from tokens), the prototype draws a ` +
+  'rounded-xl bold button with shadow-md. EXPERIENCE.md A-8 says translate layout, not classes; whether radius/weight/shadow are layout is the owner\'s call.';
+const BASIS_PRIMARY_PADDING =
+  `Undecided ${OPEN_SINCE}: the live primary has px-4 (16 px) inside the 44 px control, the prototype px-3 (12 px). It narrows the room the label has before it truncates.`;
+const BASIS_ICON_SIZE =
+  `Undecided ${OPEN_SINCE}: the prototype draws 20 px icons (w-5 h-5). The component also says h-5 w-5, but the shared Button's "[&_svg]:size-4" wins, so every icon renders 16 px. ` +
+  'Fixing it in the component is a local override (tier 1); changing the primitive is global (tier 3).';
+const BASIS_ICON_BUTTON_BORDER =
+  `Undecided ${OPEN_SINCE}: the prototype's favorite and share buttons have a 1 px border; the live IconButton has none (the box is the same, border-box).`;
+const BASIS_LABEL_DERIVED =
+  `Derived from the open differences above (bold label is wider, 20 px vs 16 px icon, the live-only external-link icon in C3), ${OPEN_SINCE}. ` +
+  'Not pinned: a glyph box depends on the installed font; the root causes are pinned.';
+
+/** An undecided difference, pinned to the values it was found at: a further change of either value is a finding again. */
+function open(anchor: string, property: string, live: string, reference: string, reason: string): NonNullable<FrameSpec['acceptedDeviations']>[number] {
+  return { anchor, property, status: 'open', live, reference, reason };
+}
+const SHADOW_PROTOTYPE =
+  'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 4px 6px -1px, rgba(0, 0, 0, 0.1) 0px 2px 4px -2px';
+
+/** The open differences both frames share (the same buttons in both). Each frame adds its derived label entries. */
+const OPEN_BOTH_FRAMES: NonNullable<FrameSpec['acceptedDeviations']> = [
+  open('primary', 'font-weight', '500', '700', BASIS_PRIMITIVE_LOOK),
+  open('primary', 'border-top-left-radius', '6px', '12px', BASIS_PRIMITIVE_LOOK),
+  open('primary', 'box-shadow', 'none', SHADOW_PROTOTYPE, BASIS_PRIMITIVE_LOOK),
+  open('primary', 'padding-left', '16px', '12px', BASIS_PRIMARY_PADDING),
+  open('primary', 'padding-right', '16px', '12px', BASIS_PRIMARY_PADDING),
+  open('favorite', 'border-top-left-radius', '6px', '12px', BASIS_PRIMITIVE_LOOK),
+  open('share', 'border-top-left-radius', '6px', '12px', BASIS_PRIMITIVE_LOOK),
+  open('favorite', 'border-top-width', '0px', '1px', BASIS_ICON_BUTTON_BORDER),
+  open('share', 'border-top-width', '0px', '1px', BASIS_ICON_BUTTON_BORDER),
+  ...['primary-icon', 'favorite-icon', 'share-icon'].flatMap((anchor) => [
+    open(anchor, 'box.width', '16px', '20px', BASIS_ICON_SIZE),
+    open(anchor, 'box.height', '16px', '20px', BASIS_ICON_SIZE),
+  ]),
+];
 
 export const C1_CAPTION = 'C1. Registration closed, event upcoming: calendar is primary';
 export const C3_CAPTION = 'C3. Live now with a location: directions is primary';
@@ -130,13 +192,19 @@ export const C1_FRAME: FrameSpec = {
   id: 'c1-calendar-primary',
   caption: C1_CAPTION,
   panel: { timeState: 'UPCOMING', hasPlace: false, canAddToCalendar: true },
+  // The live label is a bare text node of the Button, the prototype's is a span: compare the glyph box.
+  anchors: [{ name: 'primary-label', selector: PRIMARY_LIVE, referenceSelector: PRIMARY_REF, measure: 'text', properties: [] }],
   acceptedDeviations: [
     // The prototype frame carries a "Pendaftaran ditutup" line the shipped bar does not: it pushes everything below it down 26 px.
-    { anchor: 'status-line', property: '(element)', reason: BASIS_LIVE_LINE_ONLY },
-    { anchor: 'bar', property: 'box.height', reason: BASIS_LIVE_LINE_ONLY },
-    { anchor: 'primary', property: 'box.y', reason: BASIS_LIVE_LINE_ONLY },
-    { anchor: 'favorite', property: 'box.y', reason: BASIS_LIVE_LINE_ONLY },
-    { anchor: 'share', property: 'box.y', reason: BASIS_LIVE_LINE_ONLY },
+    { anchor: 'status-line', property: '(element)', live: 'missing', reference: 'present', reason: BASIS_LIVE_LINE_ONLY },
+    { anchor: 'bar', property: 'box.height', live: '65px', reference: '91px', reason: BASIS_LIVE_LINE_ONLY },
+    { anchor: 'primary', property: 'box.y', live: '11px', reference: '37px', reason: BASIS_LIVE_LINE_ONLY },
+    { anchor: 'favorite', property: 'box.y', live: '11px', reference: '37px', reason: BASIS_LIVE_LINE_ONLY },
+    { anchor: 'share', property: 'box.y', live: '11px', reference: '37px', reason: BASIS_LIVE_LINE_ONLY },
+    { anchor: 'primary-label', property: 'box.y', live: '24px', reference: '50px', reason: BASIS_LIVE_LINE_ONLY },
+    ...OPEN_BOTH_FRAMES,
+    { anchor: 'primary-label', property: 'box.x', status: 'open', reason: BASIS_LABEL_DERIVED },
+    { anchor: 'primary-label', property: 'box.width', status: 'open', reason: BASIS_LABEL_DERIVED },
   ],
 };
 
@@ -146,9 +214,19 @@ export const C3_FRAME: FrameSpec = {
   panel: { timeState: 'LIVE', hasPlace: true, canAddToCalendar: false, statusLine: 'Sedang berlangsung · s/d 12 Des' },
   // The live dot is the one visible element of the status line whose box is not markup padding.
   acceptedDeviations: [
-    { anchor: 'primary', property: 'line-height', reason: BASIS_G2_OPTION_A },
+    { anchor: 'primary', property: 'line-height', live: '16px', reference: '20px', reason: BASIS_G2_OPTION_A },
+    { anchor: 'primary-label', property: 'box.y', live: '43px', reference: '49px', reason: BASIS_G2_OPTION_A },
+    { anchor: 'primary-label', property: 'box.height', live: '16px', reference: '20px', reason: BASIS_G2_OPTION_A },
+    ...OPEN_BOTH_FRAMES,
+    { anchor: 'primary-label', property: 'box.x', status: 'open', reason: BASIS_LABEL_DERIVED },
+    { anchor: 'primary-label', property: 'box.width', status: 'open', reason: BASIS_LABEL_DERIVED },
   ],
-  anchors: [{ name: 'status-dot', selector: ':scope > p > span[aria-hidden="true"]', referenceSelector: ':scope > p > span.rounded-full', properties: [] }],
+  anchors: [
+    { name: 'status-dot', selector: ':scope > p > span[aria-hidden="true"]', referenceSelector: ':scope > p > span.rounded-full', properties: [] },
+    // Bare text on the prototype side, a span on the live side: compare where the glyphs sit.
+    { name: 'status-text', selector: ':scope > p', referenceSelector: ':scope > p', measure: 'text', properties: [] },
+    { name: 'primary-label', selector: `${PRIMARY_LIVE} span.min-w-0.truncate`, referenceSelector: `${PRIMARY_REF} span.truncate`, properties: [] },
+  ],
 };
 
 export const c1Entry: ManifestEntry = buildActionBarParityEntry(C1_FRAME);

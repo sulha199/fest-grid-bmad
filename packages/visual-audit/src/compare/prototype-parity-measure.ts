@@ -11,14 +11,20 @@ import type { ParityMeasure } from '../rules/prototype-parity.js';
 const FREEZE_MOTION_CSS = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}';
 
 /**
- * Measures each selector inside the one element `rootSelector` matches on `page`.
+ * Measures each target inside the one element `rootSelector` matches on `page`.
  * `rootSelector` is a Playwright selector and must match exactly one element (strict). An anchor
  * selector is plain CSS, `:scope` meaning the root; it must match 0 or 1 element (`null` = none).
  */
+export interface AnchorTarget {
+  selector: string;
+  /** Default `'element'`; `'text'` measures the union box of the rendered text nodes. */
+  measure?: 'element' | 'text';
+}
+
 export async function measureAnchors(
   page: Page,
   rootSelector: string,
-  selectors: string[],
+  targets: AnchorTarget[],
   properties: string[]
 ): Promise<Array<ParityMeasure | null>> {
   await page.addStyleTag({ content: FREEZE_MOTION_CSS });
@@ -26,7 +32,7 @@ export async function measureAnchors(
   return page.locator(rootSelector).evaluate(
     (root, args) => {
       const rootRect = root.getBoundingClientRect();
-      return args.selectors.map((selector) => {
+      return args.targets.map(({ selector, measure }) => {
         let element: Element | null;
         if (selector === ':scope') {
           element = root;
@@ -40,7 +46,30 @@ export async function measureAnchors(
         if (element === null) {
           return null;
         }
-        const rect = element.getBoundingClientRect();
+        let rect = element.getBoundingClientRect();
+        if (measure === 'text') {
+          // Union of the glyph boxes of every text node under the element; `sr-only` text (1px, clipped) is not visible text.
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          let left = Infinity;
+          let top = Infinity;
+          let right = -Infinity;
+          let bottom = -Infinity;
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            if ((node.textContent ?? '').trim() === '') continue;
+            const parent = node.parentElement;
+            if (parent !== null && parent.closest('.sr-only') !== null) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            for (const r of Array.from(range.getClientRects())) {
+              left = Math.min(left, r.left);
+              top = Math.min(top, r.top);
+              right = Math.max(right, r.right);
+              bottom = Math.max(bottom, r.bottom);
+            }
+          }
+          if (left === Infinity) return null;
+          rect = new DOMRect(left, top, right - left, bottom - top);
+        }
         const style = window.getComputedStyle(element);
         const computed: Record<string, string> = {};
         for (const property of args.properties) {
@@ -52,6 +81,6 @@ export async function measureAnchors(
         };
       });
     },
-    { selectors, properties }
+    { targets, properties }
   );
 }

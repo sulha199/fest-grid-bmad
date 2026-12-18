@@ -187,8 +187,8 @@ export async function runManifestEntry(page: Page, name: string, options: RunMan
       try {
         await mountPrototypeFile(referencePage, options.repoRoot, rule.prototypeHtmlPath, rule.referenceViewport, { parityCss: true });
         const [liveMeasures, referenceMeasures] = await Promise.all([
-          measureAnchors(page, rule.liveRoot, rule.anchors.map((a) => a.selector), measuredProperties),
-          measureAnchors(referencePage, rule.referenceRoot, rule.anchors.map((a) => a.referenceSelector), measuredProperties),
+          measureAnchors(page, rule.liveRoot, rule.anchors.map((a) => ({ selector: a.selector, measure: a.measure })), measuredProperties),
+          measureAnchors(referencePage, rule.referenceRoot, rule.anchors.map((a) => ({ selector: a.referenceSelector, measure: a.measure })), measuredProperties),
         ]);
         const result = checkParity({
           anchors: rule.anchors.map((a, index) => ({ name: a.name, properties: a.properties, compareBox: a.compareBox, live: liveMeasures[index], reference: referenceMeasures[index] })),

@@ -442,8 +442,10 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
       expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
       // It compared something real: box + css values on several anchors, not a vacuous pass.
       expect(parity.comparedCount).toBeGreaterThan(15);
-      // Open (undecided) differences are a ratchet that is now at zero: a new one needs an owner question, not a bigger number here.
-      expect(parity.open, 'no undecided difference').toEqual([]);
+      // Open (undecided) differences are a ratchet: it only goes down (the owner decides, then the entry is fixed or becomes accepted).
+      // A new one needs an owner question, not a bigger number here. 17 = 15 pinned root causes + 2 derived label entries, found when
+      // the gate was tightened on 2026-12-18.
+      expect(parity.open.length, 'undecided differences only shrink').toBeLessThanOrEqual(17);
       // Every accepted deviation names its basis (a record, not a shrug).
       for (const a of parity.accepted) {
         expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
@@ -464,6 +466,31 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     expect(result.pass).toBe(false);
     expect(parity.findings.some((f) => f.anchor === 'primary' && f.property === 'box.height'), result.ruleResults[0].message).toBe(true);
   });
+
+  // The tightening of 2026-12-18: an open or accepted entry is pinned to its values, so drift BEHIND the ledger is a finding again.
+  for (const [label, css, anchor, property, live] of [
+    ['radius 6px -> 20px on the primary (ledger pinned at 6px vs 12px)', '[role="region"] a{border-radius:20px !important}', 'primary', 'border-top-left-radius', '20px'],
+    ['inner padding 16px -> 24px on the primary (ledger pinned at 16px vs 12px)', '[role="region"] a{padding-left:24px !important}', 'primary', 'padding-left', '24px'],
+    ['icon 16px -> 24px on the favorite (ledger pinned at 16px vs 20px)', '[role="region"] [aria-label="Simpan ke favorit"] svg{width:24px !important;height:24px !important}', 'favorite-icon', 'box.width', '24px'],
+    ['a 1px change of the side inset (the old 1px tolerance hid it)', '[role="region"]{padding-left:17px !important}', 'primary', 'box.x', '17px'],
+  ] as const) {
+    test(`negative canary "drift behind the ledger": ${label}`, async ({ page }) => {
+      const id = `canary-pinned-${anchor}-${property}`.replace(/[^a-z0-9-]/gi, '-');
+      const entry = buildActionBarParityEntry({ ...C3_FRAME, id });
+      if (entry.render.kind !== 'client-bundle') throw new Error('expected a client-bundle render');
+      const original = entry.render.documentTemplate;
+      if (!original) throw new Error('expected a documentTemplate');
+      entry.render.documentTemplate = (body) => original(body).replace('</head>', `<style>${css}</style></head>`);
+      const name = `event-action-panel:bar-prototype-parity-${id}:390x300`;
+      if (!defaultRegistry.has(name)) registerManifestEntry(name, entry);
+      const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
+      const parity = parityOf(result);
+      expect(result.pass).toBe(false);
+      const hit = parity.findings.find((f) => f.anchor === anchor && f.property === property);
+      expect(hit, result.ruleResults[0].message).toBeDefined();
+      expect(hit?.live).toBe(live);
+    });
+  }
 
   test('negative canary "stale ledger": an accepted deviation that no longer differs fails the check', async ({ page }) => {
     const entry = buildActionBarParityEntry({

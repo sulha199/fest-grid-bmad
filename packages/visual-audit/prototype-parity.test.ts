@@ -193,6 +193,32 @@ test('checkParity', async (t) => {
     assert.strictEqual(r.staleDeviations.length, 1);
   });
 
+  await t.test('a PINNED deviation covers only the values it was accepted at: further drift is a finding and the pin goes stale', () => {
+    const deviation = { anchor: 'bar', property: 'box.height', live: '90px', reference: '44px', reason: 'Layout fix L3: owner-accepted taller live bar' };
+    const same = checkParity({ anchors: [anchor('bar', measure({ height: 90 }), measure())], properties: PROPS, acceptedDeviations: [deviation] });
+    assert.strictEqual(same.pass, true);
+    const drifted = checkParity({ anchors: [anchor('bar', measure({ height: 70 }), measure())], properties: PROPS, acceptedDeviations: [deviation] });
+    assert.strictEqual(drifted.pass, false);
+    assert.deepStrictEqual(drifted.findings.map((f) => `${f.anchor}.${f.property}=${f.live}`), ['bar.box.height=70px']);
+    assert.strictEqual(drifted.staleDeviations.length, 1);
+  });
+
+  await t.test('an UNPINNED deviation still hides further drift (why a ledger entry should carry its values)', () => {
+    const r = checkParity({
+      anchors: [anchor('bar', measure({ height: 70 }), measure())],
+      properties: PROPS,
+      acceptedDeviations: [{ anchor: 'bar', property: 'box.height', reason: 'Layout fix L3: owner-accepted taller live bar' }],
+    });
+    assert.strictEqual(r.pass, true);
+  });
+
+  await t.test('compareBox as an array compares only those edges (an icon: size is the contract, position follows its button)', () => {
+    const moved = { ...anchor('icon', measure({ x: 10, y: 10 }), measure()), compareBox: ['width', 'height'] as const };
+    assert.strictEqual(checkParity({ anchors: [moved], properties: [] }).findings.length, 0);
+    const resized = { ...anchor('icon', measure({ width: 16 }), measure()), compareBox: ['width', 'height'] as const };
+    assert.deepStrictEqual(checkParity({ anchors: [resized], properties: [] }).findings.map((f) => f.property), ['box.width']);
+  });
+
   await t.test('LAYOUT_PROPERTIES holds only markup-independent sizing, never colour, shadow, radius or padding', () => {
     assert.deepStrictEqual([...LAYOUT_PROPERTIES], ['font-size', 'line-height']);
   });
