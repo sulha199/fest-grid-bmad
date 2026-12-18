@@ -61,6 +61,7 @@ graph TD
         Apify["Apify: Instagram scraping"]
         BD["Bright Data: Instagram scraping"]
         Gemini["Google Gemini API: event extraction"]
+        ClaudeCLI["Claude CLI on the owner machine: layer 2 re-read, local operator tool only, no Lambda"]
         Geo["Geoapify: geocoding, map tiles"]
         FCM["Firebase Cloud Messaging: push"]
     end
@@ -121,6 +122,7 @@ graph TD
     GHA_DA -- validate: read-only checks, READ ONLY transaction --> DB
     GHA_DA -- apply: guarded merges through resolveSuggestedMatch, write role, owner approval --> DB
     GHA_EV -. live path only, when the secrets are set: reads the labelled set .-> S3L
+    ClaudeCLI -. "local only: reads via backup_ro, writes answer files, the apply runs through the data-script harness" .-> DB
     GHA_EV -. live path only: paced extraction calls .-> Gemini
     AI_SKILL -- dispatches the export on master, reads its report from the job log --> GHA_DE
     AI_SKILL -- opens and closes labelled issues, one comment per run --> GH_ISSUES
@@ -139,7 +141,7 @@ graph TD
 | Background jobs | One `jobs` record (with `job_attempts`) for every long vendor-backed action, a handler registry, and one worker that runs in the scraper or AI-processor Lambda. Started and handed off by async Lambda invoke carrying only the job id; ended by a database-only sweep every 5 minutes (a second EventBridge rule beside the hourly vendor sweep). Since Story 10.3 a job holds one of its owner's places (3 at once) from admission, the rest wait in a per-user queue, a due WAITING job is re-admitted through the same queue, the same work started twice is one job, and the same sweep also expires over-waited queued jobs and promotes queued jobs into free places. The subscription cap (5 for every non-moderator, counting reserved slots) uses the same per-user row lock. The same sweep ends with one step that tells each job owner (in-app count, push, and for a moderator one mail), reading the job rows, never hooked into the ending writes; no new Lambda, queue or secret | CDK stack, Architecture Spine AD-53, apps/backend/src/lib/job-engine |
 | Database | Supabase PostgreSQL via the transaction-mode pooler; Drizzle ORM; postgres.js client | docs/infrastructure/3-database.md, package.json |
 | Scraping | Apify and Bright Data (Instagram), with webhook callbacks. Profile lookups go through swappable profile scraper adapters (`PROFILE_SCRAPER_PROVIDER_ORDER`) | CDK stack, docs/infrastructure/testing-brightdata-webhook-locally.md |
-| AI | Google Gemini via @google/genai | package.json |
+| AI | Google Gemini via @google/genai. Local operator tool only (Story 11.15, not part of the deployed stack): the owner's logged-in Claude CLI (`claude -p`) re-reads captions and images for the layer 2 backfill, through `apps/backend/scripts/layer2-reread.ts`; no Lambda imports it | package.json, docs/infrastructure/3-database.md |
 | Secrets and keys | AWS KMS for BYOK keys; Secrets Manager for provider tokens and the CDK-generated event-link id key (Story 12.4), the web-to-API proxy secret and the client-IP hash key (Story 0.57) | CDK stack |
 | Media | S3 behind CloudFront (origin access control) for durable post media | CDK stack |
 | Backups | Nightly and on-demand `pg_dump` (custom format) from a GitHub Actions runner to a private, encrypted S3 bucket with 30-day expiry; Supabase free plan has no managed backups. After each backup a restore test restores the dump into a throwaway `postgres:17` container and compares it with production | .github/workflows/prod-db-backup.yml, .github/workflows/prod-db-restore-test.yml, scripts/compare-restored-db.sh, CDK stack, docs/infrastructure/3-database.md |

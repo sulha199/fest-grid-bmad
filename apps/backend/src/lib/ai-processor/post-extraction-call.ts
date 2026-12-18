@@ -51,6 +51,12 @@ export interface PostExtractionContext {
   timeoutMs?: number;
   /** For the log line only. */
   postId?: string;
+  /**
+   * Story 11.15 (layer 2 re-read): the price strings STORED for each event (one list per event, same order as `events`). When given, they
+   * replace the model's own schedule prices in the "Price text stored for this event" line of arm S, so the tier input is the stored price
+   * string. Omitted (every production caller), the request is byte-identical to before.
+   */
+  storedPriceTexts?: ReadonlyArray<readonly string[]>;
 }
 
 export type PostExtractionPartOutcome = 'ok' | 'partial' | 'failed' | 'none' | 'off';
@@ -178,6 +184,15 @@ function distinctPrices(event: GeminiEventPayload): string[] {
   return prices;
 }
 
+function distinctTexts(texts: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const text of texts) {
+    const trimmed = typeof text === 'string' ? text.trim() : '';
+    if (trimmed !== '' && !out.includes(trimmed)) out.push(trimmed);
+  }
+  return out;
+}
+
 async function ask(context: PostExtractionContext, request: Omit<GeminiCallRequest, 'provider' | 'subscriberUserIds'>): Promise<unknown> {
   const result = await withTimeout(
     context.callGemini({ ...request, responseMimeType: 'application/json', provider: 'gemini', subscriberUserIds: context.subscriberUserIds }),
@@ -257,6 +272,8 @@ export async function runPostExtractionCall(events: GeminiEventPayload[], contex
     result.naming = 'failed';
     result.tiers = context.stepped ? 'off' : 'failed';
 
+    const armSPrices = context.storedPriceTexts ? distinctTexts(context.storedPriceTexts[0] ?? []) : distinctPrices(events[0]);
+
     // -- the second call (arm S or X)
     let answer: Record<string, unknown> | null = null;
     result.requests++;
@@ -266,7 +283,7 @@ export async function runPostExtractionCall(events: GeminiEventPayload[], contex
           ? await ask(context, {
               contents:
                 `Post caption:${NL}"${caption}"${NL}${NL}Event name:${NL}${names[0]}${NL}${NL}` +
-                (distinctPrices(events[0]).length > 0 ? `Price text stored for this event: ${distinctPrices(events[0]).join('; ')}${NL}${NL}` : '') +
+                (armSPrices.length > 0 ? `Price text stored for this event: ${armSPrices.join('; ')}${NL}${NL}` : '') +
                 locationBlock(lines),
               systemInstruction: POST_CALL_S_SYSTEM,
               responseSchema: buildPostCallSchemaS(),

@@ -63,6 +63,7 @@ graph TD
         Supabase[Supabase (PostgreSQL)]
         FCM[Firebase Cloud Messaging]
         Gemini[Google Gemini API]
+        ClaudeCLI["Claude CLI on the owner machine: layer 2 re-read, local operator tool only, no Lambda"]
         Geoapify[Geoapify]
         SES[Amazon SES]
         CW[CloudWatch alarms and SNS ops topic that e-mails the owner, prod only]
@@ -124,6 +125,7 @@ graph TD
     AI_Skill -- dispatches the export, reads its report from the job log --> GHA_DedupExport
     GHA_ExtractionEval -. live path only, when the secrets are set: reads the labelled set .-> S3_Labelled
     GHA_ExtractionEval -. live path only: paced extraction calls .-> Gemini
+    ClaudeCLI -. "local only: reads via backup_ro, writes answer files, the apply runs through the data-script harness" .-> Supabase
     AI_Skill -- dispatches validate; apply only when the owner says so --> GHA_DedupApply
     AI_Skill -- opens and closes labelled issues --> GH_Issues
 ```

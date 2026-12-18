@@ -1,0 +1,201 @@
+/**
+ * Story 11.15 -- the adapter seam for the local model of the layer 2 re-read (project rule "Adapter Pattern"): one request in, text and cost
+ * out. The one real implementation spawns the owner's installed Claude CLI (`claude -p`) in an EMPTY temporary working directory, so no
+ * project or user instruction leaks into the reading; images travel as base64 blocks on stdin, never on disk. Every test uses the fake.
+ * Node-only: no Lambda imports this folder (ratchet test). Never logs a caption, a prompt or the CLI's stderr.
+ *
+ * UNVERIFIED against the real CLI (Task 1's one made-up-data call was not run, see the story's Dev Agent Record): the stream-json input
+ * and result shapes below follow the CLI's documented print mode, and the owner's first `--canary` read is the proof.
+ */
+import { spawn as nodeSpawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+
+export interface LocalModelImage {
+  mimeType: string;
+  /** Already face-blurred bytes, base64. */
+  dataBase64: string;
+}
+
+export interface LocalModelRequest {
+  systemInstruction: string;
+  /** The user text (caption wrapper, or the post-extraction request body). */
+  text: string;
+  images: LocalModelImage[];
+  /** The JSON schema the answer must follow (plain JSON Schema). Given to the model in the system text. */
+  responseSchema?: unknown;
+}
+
+export interface LocalModelResponse {
+  text: string;
+  costUsd: number;
+}
+
+export interface LocalModelReader {
+  read(request: LocalModelRequest): Promise<LocalModelResponse>;
+}
+
+export class LocalModelError extends Error {
+  constructor(readonly kind: 'timeout' | 'spawn' | 'exit' | 'malformed' | 'cli-error' | 'budget') {
+    super(`local model call failed: ${kind}`);
+    this.name = 'LocalModelError';
+  }
+}
+
+/** A Gemini `responseSchema` as plain JSON Schema: `nullable: true` becomes a `null` member of `type`; Gemini-only keys are dropped. */
+export function toPlainJsonSchema(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(toPlainJsonSchema);
+  if (typeof schema !== 'object' || schema === null) return schema;
+  const source = schema as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (key === 'nullable' || key === 'propertyOrdering') continue;
+    out[key] = toPlainJsonSchema(value);
+  }
+  if (source.nullable === true && typeof out.type === 'string') out.type = [String(out.type).toLowerCase(), 'null'];
+  else if (typeof out.type === 'string') out.type = out.type.toLowerCase();
+  return out;
+}
+
+export function buildSystemText(request: LocalModelRequest): string {
+  if (request.responseSchema === undefined) return request.systemInstruction;
+  return `${request.systemInstruction}\n\nReturn ONLY one JSON value that conforms to this JSON Schema, with no markdown fence and no other text:\n${JSON.stringify(toPlainJsonSchema(request.responseSchema))}`;
+}
+
+/** The model's text without a markdown fence around it. */
+export function stripJsonFence(text: string): string {
+  const match = /^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/i.exec(text);
+  return (match ? match[1] : text).trim();
+}
+
+export type SpawnFn = (command: string, args: readonly string[], options: SpawnOptions) => ChildProcess;
+
+export interface ClaudeCliReaderOptions {
+  model: string;
+  /** The spending cap handed to the CLI for one call. */
+  maxBudgetUsd: number;
+  timeoutMs?: number;
+  /** The CLI path; default `LAYER2_CLAUDE_BIN`, then `claude`. */
+  bin?: string;
+  spawn?: SpawnFn;
+  env?: NodeJS.ProcessEnv;
+}
+
+export const DEFAULT_CLI_TIMEOUT_MS = 180_000;
+
+export class ClaudeCliReader implements LocalModelReader {
+  private readonly bin: string;
+  private readonly spawnFn: SpawnFn;
+  private readonly env: NodeJS.ProcessEnv;
+
+  constructor(private readonly options: ClaudeCliReaderOptions) {
+    this.env = options.env ?? process.env;
+    this.bin = options.bin ?? this.env.LAYER2_CLAUDE_BIN ?? 'claude';
+    this.spawnFn = options.spawn ?? nodeSpawn;
+    // A test must never start the real CLI: the default binary with the real spawn under the test runner is a bug in the test.
+    if (!options.spawn && this.bin === 'claude' && process.env.NODE_TEST_CONTEXT !== undefined) {
+      throw new Error('ClaudeCliReader: the real Claude CLI must not be started from a test');
+    }
+  }
+
+  async read(request: LocalModelRequest): Promise<LocalModelResponse> {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'layer2-cli-'));
+    try {
+      return await this.run(request, cwd);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  }
+
+  private run(request: LocalModelRequest, cwd: string): Promise<LocalModelResponse> {
+    const args = [
+      '-p',
+      '--model', this.options.model,
+      '--input-format', 'stream-json',
+      '--output-format', 'stream-json',
+      '--verbose',
+      '--system-prompt', buildSystemText(request),
+      '--tools', '',
+      '--setting-sources', '',
+      '--disable-slash-commands',
+      '--strict-mcp-config',
+      '--no-session-persistence',
+      '--max-budget-usd', String(this.options.maxBudgetUsd),
+    ];
+    const content: unknown[] = [{ type: 'text', text: request.text }];
+    for (const image of request.images) {
+      content.push({ type: 'image', source: { type: 'base64', media_type: image.mimeType, data: image.dataBase64 } });
+    }
+    const input = `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`;
+
+    return new Promise<LocalModelResponse>((resolve, reject) => {
+      let child: ChildProcess;
+      try {
+        child = this.spawnFn(this.bin, args, { cwd, env: this.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+      } catch {
+        reject(new LocalModelError('spawn'));
+        return;
+      }
+      let stdout = '';
+      let settled = false;
+      const finish = (action: () => void): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        action();
+      };
+      const timer = setTimeout(() => {
+        child.kill();
+        finish(() => reject(new LocalModelError('timeout')));
+      }, this.options.timeoutMs ?? DEFAULT_CLI_TIMEOUT_MS);
+      child.stdout?.on('data', (chunk: Buffer | string) => {
+        stdout += chunk.toString();
+      });
+      child.stderr?.on('data', () => {
+        /* never echoed, never kept */
+      });
+      child.on('error', () => finish(() => reject(new LocalModelError('spawn'))));
+      child.on('close', (code) => finish(() => {
+        const parsed = parseCliResult(stdout);
+        if (parsed === 'budget') reject(new LocalModelError('budget'));
+        else if (parsed === null) reject(new LocalModelError(code === 0 ? 'malformed' : 'exit'));
+        else if (parsed.isError) reject(new LocalModelError('cli-error'));
+        else resolve({ text: parsed.text, costUsd: parsed.costUsd });
+      }));
+      child.stdin?.on('error', () => undefined);
+      child.stdin?.end(input);
+    });
+  }
+}
+
+function parseCliResult(stdout: string): { text: string; costUsd: number; isError: boolean } | 'budget' | null {
+  let result: Record<string, unknown> | null = null;
+  for (const line of stdout.split('\n')) {
+    if (line.trim() === '') continue;
+    try {
+      const event: unknown = JSON.parse(line);
+      if (typeof event === 'object' && event !== null && (event as Record<string, unknown>).type === 'result') result = event as Record<string, unknown>;
+    } catch {
+      /* a non-JSON line is ignored */
+    }
+  }
+  if (!result) return null;
+  if (typeof result.subtype === 'string' && result.subtype.includes('budget')) return 'budget';
+  const text = typeof result.result === 'string' ? result.result : '';
+  const costUsd = typeof result.total_cost_usd === 'number' && Number.isFinite(result.total_cost_usd) ? result.total_cost_usd : 0;
+  return { text, costUsd, isError: result.is_error === true };
+}
+
+/** The reader every test uses: answers come from a function, nothing is spawned. */
+export class FakeLocalModelReader implements LocalModelReader {
+  readonly requests: LocalModelRequest[] = [];
+  constructor(private readonly answer: (request: LocalModelRequest, callIndex: number) => string | Error, private readonly costUsd = 0.01) {}
+
+  async read(request: LocalModelRequest): Promise<LocalModelResponse> {
+    this.requests.push(request);
+    const value = this.answer(request, this.requests.length - 1);
+    if (value instanceof Error) throw value;
+    return { text: value, costUsd: this.costUsd };
+  }
+}
