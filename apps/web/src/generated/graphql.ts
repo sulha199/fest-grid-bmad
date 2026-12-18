@@ -335,6 +335,7 @@ export type Event = {
   hasPrivateContact: Scalars['Boolean']['output'];
   hashtags?: Maybe<Array<Scalars['String']['output']>>;
   highlight?: Maybe<Scalars['String']['output']>;
+  highlightEntries: Array<HighlightEntry>;
   highlightItems: Array<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   imageUrl?: Maybe<Scalars['String']['output']>;
@@ -532,6 +533,23 @@ export type FilterNode = {
 
 export enum GeolocationProvider {
   Geoapify = 'GEOAPIFY'
+}
+
+export type HighlightEntry = {
+  __typename?: 'HighlightEntry';
+  kind: HighlightKind;
+  text: Scalars['String']['output'];
+};
+
+export enum HighlightKind {
+  Free = 'FREE',
+  Inclusions = 'INCLUSIONS',
+  Performers = 'PERFORMERS',
+  PriceHook = 'PRICE_HOOK',
+  Prize = 'PRIZE',
+  Programme = 'PROGRAMME',
+  Promo = 'PROMO',
+  Tiers = 'TIERS'
 }
 
 export enum ImageStorageOptInSource {

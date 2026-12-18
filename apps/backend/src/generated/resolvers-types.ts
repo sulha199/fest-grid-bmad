@@ -314,6 +314,7 @@ export type Event = {
   hasPrivateContact: Scalars['Boolean']['output'];
   hashtags?: Maybe<Array<Scalars['String']['output']>>;
   highlight?: Maybe<Scalars['String']['output']>;
+  highlightEntries: Array<HighlightEntry>;
   highlightItems: Array<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   imageUrl?: Maybe<Scalars['String']['output']>;
@@ -520,6 +521,22 @@ export type FilterNodeInput = {
 
 export type GeolocationProvider =
   | 'GEOAPIFY';
+
+export type HighlightEntry = {
+  __typename?: 'HighlightEntry';
+  kind: HighlightKind;
+  text: Scalars['String']['output'];
+};
+
+export type HighlightKind =
+  | 'FREE'
+  | 'INCLUSIONS'
+  | 'PERFORMERS'
+  | 'PRICE_HOOK'
+  | 'PRIZE'
+  | 'PROGRAMME'
+  | 'PROMO'
+  | 'TIERS';
 
 export type ImageStorageOptInSource =
   | 'ACCOUNT_OWNER'
@@ -2307,6 +2324,8 @@ export type ResolversTypes = ResolversObject<{
   FilterNodeInput: FilterNodeInput;
   Float: ResolverTypeWrapper<Scalars['Float']['output']>;
   GeolocationProvider: GeolocationProvider;
+  HighlightEntry: ResolverTypeWrapper<HighlightEntry>;
+  HighlightKind: HighlightKind;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
   ImageStorageOptInSource: ImageStorageOptInSource;
   InstagramEmbed: ResolverTypeWrapper<InstagramEmbed>;
@@ -2480,6 +2499,7 @@ export type ResolversParentTypes = ResolversObject<{
   FilterNode: FilterNode;
   FilterNodeInput: FilterNodeInput;
   Float: Scalars['Float']['output'];
+  HighlightEntry: HighlightEntry;
   ID: Scalars['ID']['output'];
   InstagramEmbed: InstagramEmbed;
   InstagramEmbedBySlug: InstagramEmbedBySlug;
@@ -2736,6 +2756,7 @@ export type EventResolvers<ContextType = GraphQLContext, ParentType extends Reso
   hasPrivateContact?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   hashtags?: Resolver<Maybe<Array<ResolversTypes['String']>>, ParentType, ContextType>;
   highlight?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  highlightEntries?: Resolver<Array<ResolversTypes['HighlightEntry']>, ParentType, ContextType>;
   highlightItems?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   imageUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -2843,6 +2864,12 @@ export type FilterNodeResolvers<ContextType = GraphQLContext, ParentType extends
   field?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   op?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   value?: Resolver<Maybe<ResolversTypes['JSON']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type HighlightEntryResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['HighlightEntry'] = ResolversParentTypes['HighlightEntry']> = ResolversObject<{
+  kind?: Resolver<ResolversTypes['HighlightKind'], ParentType, ContextType>;
+  text?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -3637,6 +3664,7 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   ExtractionJobStatus?: ExtractionJobStatusResolvers<ContextType>;
   ExtractionQuota?: ExtractionQuotaResolvers<ContextType>;
   FilterNode?: FilterNodeResolvers<ContextType>;
+  HighlightEntry?: HighlightEntryResolvers<ContextType>;
   InstagramEmbed?: InstagramEmbedResolvers<ContextType>;
   InstagramEmbedBySlug?: InstagramEmbedBySlugResolvers<ContextType>;
   JSON?: GraphQLScalarType;
