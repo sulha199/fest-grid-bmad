@@ -112,6 +112,10 @@ Pending suggestions: `SELECT * FROM event_match_candidates WHERE status = 'pendi
 
 3. **Choose the winner** as the event holding the *main* schedule (the race day), not the deadline post. A loser's schedules are copied onto the winner as non-main, its posts are linked to the winner, favorites, reports and calendar entries are repointed, and the loser's slug becomes an alias, so old links still resolve. The winner keeps its own primary post, name and organizer.
 
+## Race-pack events stored before Story 11.10
+
+Stored events with `activity_type = RACE_PACK_COLLECTION` that were never linked to their main event are linked once by `apps/backend/src/backfill-race-pack-links.ts` (Story 11.11), through the Story 11.10 matcher `findRacePackMatch` and never another path. Run it after the active-events backfill (the matcher reads stored core names and activity types). Dry run: `DATABASE_URL=<read url> pnpm tsx src/backfill-race-pack-links.ts`. Apply: `... --apply --moderator-id <users.id> --expect-plan <fingerprint>` with `DATA_SCRIPT_WRITER_DATABASE_URL` set. A `high` pair is merged (the main event wins) and journaled in `event_merges`: undo it with `undoEventMerge` using the journal ids the script prints and writes to its applied-rows file. A `mid` pair becomes a pending suggestion; `--restore <applied-file> --apply` removes the suggestion rows the run inserted while they are still pending.
+
 ## Draining the moderator backlog
 
 `drain-event-match-backlog.ts` re-evaluates every **pending** `event_match_candidates` row with the exact decision ingestion uses now (it shares `decideMatchTier`) and accepts the ones ingestion would auto-link, through `mergeEvents()` with the existing event as winner, as the moderator accept button does. Each merge is journaled in `event_merges` and reversible with `undoEventMerge`. A pair whose events were merged or deleted since is skipped as stale. Re-running is safe: accepted rows are no longer pending.

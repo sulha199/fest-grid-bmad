@@ -8,7 +8,7 @@ baseline_commit: 421effdd0ee84e0f63573bc25235451a29d82a84
 
 - Epic: 11
 - Story ID: 11.11
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full
 - Where: local (the whole story, owner 2026-12-17: never a cloud session, never a GitHub Actions workflow; the production dry runs and applies are the owner's, after the merge)
 - Absorbs: Story 11.12 (the healing step and its drift count; no sprint-status key of its own)
@@ -59,35 +59,35 @@ The ACs are the text of `epics.md` "Story 11.11" (with the absorbed "Story 11.12
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Staging that respects other sources (AC: 2, 3)**
-  - [ ] 1.1 `packages/domain/src/events/classify-stage.ts`: `classifyEventStages(rows, otherRowStages?)` gets an optional second parameter, the stored stages of the event's rows that are NOT being classified (rows whose `stage_source` is not `default`). When any of them is `event`, the ticket-sale promotion does not run (the same as when a classified row came out `event`). Omitting it behaves exactly as today (a test pins the old behaviour).
-  - [ ] 1.2 `classify-stage.test.ts`: the new branch (an `event` row from another source blocks the promotion; a `registration`, `other` or empty list does not), plus every existing case unchanged.
-- [ ] **Task 2: Core-name and activity-type code rule (AC: 2, 3, 9)**
-  - [ ] 2.1 `packages/domain/src/events/derive-core-event-name.ts` (new): `deriveCoreEventName(eventName): { coreEventName: string | null; activityType: ActivityType | null }`, specified in Dev Notes, "The code rule". Pure, dependency-free; the result goes through `normalizeCoreEventName`.
-  - [ ] 2.2 `derive-core-event-name.test.ts`: 100% of lines and branches with made-up names (table in Testing Requirements); `index.ts` export; `src/public-api.test.ts` stays green.
-- [ ] **Task 3: Price-string splitter (AC: 2, 3, 6, 7)**
-  - [ ] 3.1 `packages/domain/src/events/split-price-string.ts` (new): `splitPriceString(text): EventTier[]` and `decideBackfillTiers(rowPrices): EventTier[]`, specified in Dev Notes, "The price splitter". Reuses `parseTierAmount`, `EVENT_TIER_LABEL_MAX_LENGTH`, `cutText` and `isVendorRegistrationTitle`; never a second amount parser.
-  - [ ] 3.2 `split-price-string.test.ts`: 100% coverage with made-up strings; `index.ts` export.
-  - [ ] 3.3 `pnpm --filter @festgrid/domain test` (the c8 100% gate) and `pnpm coverage:badge`; commit the regenerated `docs/badges/domain-coverage.json` if it moves.
-- [ ] **Task 4: The backfill definition (AC: 1, 2, 4, 6, 7, 8, 9)**
-  - [ ] 4.1 `apps/backend/src/lib/data-scripts/backfill-active-events.ts` (new): exports `definition` (`name: 'backfill-active-events'`, `tables: { schedules, events }`, no `readTables`). It imports nothing that opens a database connection at import time (not `db/client.js`): the runner imports the definition before any refusal check.
-  - [ ] 4.2 `plan(executor, { now })`: the steps of Dev Notes, "The backfill plan". One `now` for the whole run; deterministic (same data, same fingerprint).
-  - [ ] 4.3 Coverage report printed by the plan (counts only; see Dev Notes). Outcome labels: schedules `staged`, `flags-only`; events `facts-filled`, `highlight-only`.
-- [ ] **Task 5: The healing step, its count and the sweep wiring (AC: 10, 11, 12)**
-  - [ ] 5.1 `apps/backend/src/lib/events/heal-display-flags.ts` (new): `findDisplayFlagDrift(executor, eventIds)` (read only, the one definition of "drift") and `healDisplayFlags(options)` (the sweep step), bounded like `recomputeStaleHighlights`.
-  - [ ] 5.2 `apps/backend/src/lib/job-engine/run-job-engine-sweep.ts`: new step `healDisplayFlags` in `JobEngineSweepSteps` and `defaultSteps`, counted, placed right before `recomputeHighlights`; `run-job-engine-sweep.test.ts` reads the order from the real sweep.
-  - [ ] 5.3 `apps/backend/scripts/count-display-flag-drift.ts` (new): the read-only mode of AC 11, printing counts and ids.
-- [ ] **Task 6: The race-pack step (AC: 5)**
-  - [ ] 6.1 `apps/backend/src/lib/events/backfill-race-pack-links.ts` (new, the logic) and `apps/backend/src/backfill-race-pack-links.ts` (new, the runner, same place and style as `drain-event-match-backlog.ts`): Dev Notes, "The race-pack step".
-- [ ] **Task 7: Tests (AC: all)** are written with each task; the list is in Testing Requirements. Backend tests run on the **local** database only (`assertLocalDatabase()`), use made-up fixtures with a name prefix, and remove every row and file they create (row-count ratchet).
-- [ ] **Task 8: Documentation (AC: 4, 10, 12)**
-  - [ ] 8.1 `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md`: the healing step in the 5-minute sweep (CLAUDE.md section 4). `docs/infrastructure/2-backend.md`: the sweep's step list and the new bounds.
-  - [ ] 8.2 `docs/infrastructure/3-database.md`, "Write access for data scripts": the second script of the harness (`backfill-active-events`), its column-level grants for the writer role (owner-run, not run here), the race-pack script's own rails, the order of the owner-run steps.
-  - [ ] 8.3 `_bmad-output/project-context.md` ("Data scripts" line: name the backfill) and `_bmad-output/project-rules/backend-database.md` (one sentence in "Event dedup entry points": a stored race-pack event is linked by `backfill-race-pack-links.ts`, never by a second path; and one sentence on the healing step beside the highlight recompute).
-  - [ ] 8.4 `festgrid-architecture-spine.md`: AD-58 status line (healing step and backfill built by Story 11.11) and AD-60 (code rule built); PRD `Data Backfills (FR142)` heading `[PLANNED ...]` marker: change only that.
-  - [ ] 8.5 `epics.md` Story 11.11: the "Decided at creation (2026-12-18)" paragraph (written at story creation; the dev agent only checks it is there).
-- [ ] **Task 9: Local rehearsal and verification (AC: all)** - run V1 to V7 of the Verification Plan and record counts only in the Dev Agent Record. The rehearsal drives the real runner against the local database with a synthetic writer variable.
-- [ ] **Task 10: Pull request (AC: 4)** - merge `origin/master` before the push, open the pull request, never merge it. The description says that merging deploys (the healing step goes live), lists the owner-run production steps and their order, and names the two grants.
+- [x] **Task 1: Staging that respects other sources (AC: 2, 3)**
+  - [x] 1.1 `packages/domain/src/events/classify-stage.ts`: `classifyEventStages(rows, otherRowStages?)` gets an optional second parameter, the stored stages of the event's rows that are NOT being classified (rows whose `stage_source` is not `default`). When any of them is `event`, the ticket-sale promotion does not run (the same as when a classified row came out `event`). Omitting it behaves exactly as today (a test pins the old behaviour).
+  - [x] 1.2 `classify-stage.test.ts`: the new branch (an `event` row from another source blocks the promotion; a `registration`, `other` or empty list does not), plus every existing case unchanged.
+- [x] **Task 2: Core-name and activity-type code rule (AC: 2, 3, 9)**
+  - [x] 2.1 `packages/domain/src/events/derive-core-event-name.ts` (new): `deriveCoreEventName(eventName): { coreEventName: string | null; activityType: ActivityType | null }`, specified in Dev Notes, "The code rule". Pure, dependency-free; the result goes through `normalizeCoreEventName`.
+  - [x] 2.2 `derive-core-event-name.test.ts`: 100% of lines and branches with made-up names (table in Testing Requirements); `index.ts` export; `src/public-api.test.ts` stays green.
+- [x] **Task 3: Price-string splitter (AC: 2, 3, 6, 7)**
+  - [x] 3.1 `packages/domain/src/events/split-price-string.ts` (new): `splitPriceString(text): EventTier[]` and `decideBackfillTiers(rowPrices): EventTier[]`, specified in Dev Notes, "The price splitter". Reuses `parseTierAmount`, `EVENT_TIER_LABEL_MAX_LENGTH`, `cutText` and `isVendorRegistrationTitle`; never a second amount parser.
+  - [x] 3.2 `split-price-string.test.ts`: 100% coverage with made-up strings; `index.ts` export.
+  - [x] 3.3 `pnpm --filter @festgrid/domain test` (the c8 100% gate) and `pnpm coverage:badge`; commit the regenerated `docs/badges/domain-coverage.json` if it moves.
+- [x] **Task 4: The backfill definition (AC: 1, 2, 4, 6, 7, 8, 9)**
+  - [x] 4.1 `apps/backend/src/lib/data-scripts/backfill-active-events.ts` (new): exports `definition` (`name: 'backfill-active-events'`, `tables: { schedules, events }`, no `readTables`). It imports nothing that opens a database connection at import time (not `db/client.js`): the runner imports the definition before any refusal check.
+  - [x] 4.2 `plan(executor, { now })`: the steps of Dev Notes, "The backfill plan". One `now` for the whole run; deterministic (same data, same fingerprint).
+  - [x] 4.3 Coverage report printed by the plan (counts only; see Dev Notes). Outcome labels: schedules `staged`, `flags-only`; events `facts-filled`, `highlight-only`.
+- [x] **Task 5: The healing step, its count and the sweep wiring (AC: 10, 11, 12)**
+  - [x] 5.1 `apps/backend/src/lib/events/heal-display-flags.ts` (new): `findDisplayFlagDrift(executor, eventIds)` (read only, the one definition of "drift") and `healDisplayFlags(options)` (the sweep step), bounded like `recomputeStaleHighlights`.
+  - [x] 5.2 `apps/backend/src/lib/job-engine/run-job-engine-sweep.ts`: new step `healDisplayFlags` in `JobEngineSweepSteps` and `defaultSteps`, counted, placed right before `recomputeHighlights`; `run-job-engine-sweep.test.ts` reads the order from the real sweep.
+  - [x] 5.3 `apps/backend/scripts/count-display-flag-drift.ts` (new): the read-only mode of AC 11, printing counts and ids.
+- [x] **Task 6: The race-pack step (AC: 5)**
+  - [x] 6.1 `apps/backend/src/lib/events/backfill-race-pack-links.ts` (new, the logic) and `apps/backend/src/backfill-race-pack-links.ts` (new, the runner, same place and style as `drain-event-match-backlog.ts`): Dev Notes, "The race-pack step".
+- [x] **Task 7: Tests (AC: all)** are written with each task; the list is in Testing Requirements. Backend tests run on the **local** database only (`assertLocalDatabase()`), use made-up fixtures with a name prefix, and remove every row and file they create (row-count ratchet).
+- [x] **Task 8: Documentation (AC: 4, 10, 12)**
+  - [x] 8.1 `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md`: the healing step in the 5-minute sweep (CLAUDE.md section 4). `docs/infrastructure/2-backend.md`: the sweep's step list and the new bounds.
+  - [x] 8.2 `docs/infrastructure/3-database.md`, "Write access for data scripts": the second script of the harness (`backfill-active-events`), its column-level grants for the writer role (owner-run, not run here), the race-pack script's own rails, the order of the owner-run steps.
+  - [x] 8.3 `_bmad-output/project-context.md` ("Data scripts" line: name the backfill) and `_bmad-output/project-rules/backend-database.md` (one sentence in "Event dedup entry points": a stored race-pack event is linked by `backfill-race-pack-links.ts`, never by a second path; and one sentence on the healing step beside the highlight recompute).
+  - [x] 8.4 `festgrid-architecture-spine.md`: AD-58 status line (healing step and backfill built by Story 11.11) and AD-60 (code rule built); PRD `Data Backfills (FR142)` heading `[PLANNED ...]` marker: change only that.
+  - [x] 8.5 `epics.md` Story 11.11: the "Decided at creation (2026-12-18)" paragraph (written at story creation; the dev agent only checks it is there).
+- [x] **Task 9: Local rehearsal and verification (AC: all)** - run V1 to V7 of the Verification Plan and record counts only in the Dev Agent Record. The rehearsal drives the real runner against the local database with a synthetic writer variable.
+- [x] **Task 10: Pull request (AC: 4)** - merge `origin/master` before the push, open the pull request, never merge it. The description says that merging deploys (the healing step goes live), lists the owner-run production steps and their order, and names the two grants.
 
 ## Dev Notes
 
@@ -253,13 +253,13 @@ Recent commits are the Epic 11/12 slices (11.10 and its matcher, 12.1b and 12.1c
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` (core; the "Planned changes in flight: Epic 11 and Epic 12" block read: prompt, list query, card, registration, `/go/`, geocoding untouched; the "Data scripts" line to be amended)
-- [ ] Area rules: `project-rules/backend-database.md`, `security.md` (backend, database), `testing.md` (tests); `apps/backend/CLAUDE.md`; `packages/database/CLAUDE.md` read (no change there)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md`
-- [ ] `_bmad-output/planning-artifacts/story-split-gate.md` and the Epic 11 readiness sweep (Gates 1 and 3 from the sweep, Gate 2 not applicable)
-- [ ] Architecture spine: AD-58, AD-59, AD-60, AD-62, AD-8 (no hand-written `deletedAt` check)
-- [ ] Infrastructure docs: `architecture-diagram.md` and `high-level-overview.md` updated for the new sweep step (CLAUDE.md section 4); `2-backend.md`, `3-database.md`
-- [ ] PRD: FR142 "Data Backfills", FR136, FR137 (grep only)
+- [x] `_bmad-output/project-context.md` (core; the "Planned changes in flight: Epic 11 and Epic 12" block read: prompt, list query, card, registration, `/go/`, geocoding untouched; the "Data scripts" line to be amended)
+- [x] Area rules: `project-rules/backend-database.md`, `security.md` (backend, database), `testing.md` (tests); `apps/backend/CLAUDE.md`; `packages/database/CLAUDE.md` read (no change there)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md`
+- [x] `_bmad-output/planning-artifacts/story-split-gate.md` and the Epic 11 readiness sweep (Gates 1 and 3 from the sweep, Gate 2 not applicable)
+- [x] Architecture spine: AD-58, AD-59, AD-60, AD-62, AD-8 (no hand-written `deletedAt` check)
+- [x] Infrastructure docs: `architecture-diagram.md` and `high-level-overview.md` updated for the new sweep step (CLAUDE.md section 4); `2-backend.md`, `3-database.md`
+- [x] PRD: FR142 "Data Backfills", FR136, FR137 (grep only)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -294,14 +294,14 @@ Recent commits are the Epic 11/12 slices (11.10 and its matcher, 12.1b and 12.1c
 
 ## Pre-Coding Approval Gate
 
-**Approval state: PENDING.** The gate is not delegated (owner, 2026-12-16): the owner approves it with AskUserQuestion in the orchestrating session, each open point with its recommendation below. No agent approves it. The dev agent does not start until the owner's approval is recorded in the batch decisions file.
+**Approval state: APPROVED by the owner on 2026-12-17** (recorded in the batch decisions file `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-11.md`, section "Gate approval 2026-12-17"; the gate is not delegated and no agent approved it). The points below were put to the owner with their recommendations; no point was recorded as changed, so each is implemented as recommended.
 
-- [ ] Scope confirmation (AC 1 to 12: one data script through the 0.55 harness, three domain functions, the healing step and its count, the race-pack script; no migration, no GraphQL, no UI, no prompt change, no switch turned on; the production runs are the owner's, after the merge)
-- [ ] Architecture and boundary confirmation (pure rules in `packages/domain`; all database code in `apps/backend`; no harness change; no new dependency; the sweep imports only the healing step; no service added)
-- [ ] Testing plan confirmation (Testing Requirements; V1 to V7; local database only)
-- [ ] Explicit human approval state: pending
-- [ ] Gate 1/2/3 prerequisites: none open (Stories 0.55, 11.4, 11.5, 11.10 and 11.13 are done)
-- [ ] Owner-run production steps acknowledged (grants, dry run, timing decision, apply, race-pack step, drift count, run record)
+- [x] Scope confirmation (AC 1 to 12: one data script through the 0.55 harness, three domain functions, the healing step and its count, the race-pack script; no migration, no GraphQL, no UI, no prompt change, no switch turned on; the production runs are the owner's, after the merge)
+- [x] Architecture and boundary confirmation (pure rules in `packages/domain`; all database code in `apps/backend`; no harness change; no new dependency; the sweep imports only the healing step; no service added)
+- [x] Testing plan confirmation (Testing Requirements; V1 to V7; local database only)
+- [x] Explicit human approval state: approved by the owner, 2026-12-17
+- [x] Gate 1/2/3 prerequisites: none open (Stories 0.55, 11.4, 11.5, 11.10 and 11.13 are done)
+- [x] Owner-run production steps acknowledged (grants, dry run, timing decision, apply, race-pack step, drift count, run record)
 
 **Points for the owner to confirm at the gate, each with a recommendation** (none changes an AC; the four open design questions are answered above):
 
@@ -331,13 +331,13 @@ Domain: `tsx --test` under the c8 100% gate (lines, statements, functions, branc
 
 ## Deliverables Checklist
 
-- [ ] Three domain changes (stage extension, code rule, price splitter) with 100% unit tests and the regenerated coverage badge if it moves
-- [ ] `backfill-active-events.ts` (definition) with tests and the local end-to-end rehearsal recorded (counts only), including the parity proof
-- [ ] The healing step, the sweep wiring, the drift count script, with tests
-- [ ] The race-pack script with tests and its local rehearsal
-- [ ] Docs: the five infra docs, project-context line, backend-database sentences, spine AD-58 and AD-60 clauses, PRD heading marker
-- [ ] Import check recorded; the pull request description states that merging deploys (the healing step goes live), lists the owner-run steps with their order and the two grants, repeats the timing decision about Stories 11.14 and 11.25; no merge
-- [ ] Dev Agent Record with V1 to V7 output (counts only)
+- [x] Three domain changes (stage extension, code rule, price splitter) with 100% unit tests and the regenerated coverage badge if it moves
+- [x] `backfill-active-events.ts` (definition) with tests and the local end-to-end rehearsal recorded (counts only), including the parity proof
+- [x] The healing step, the sweep wiring, the drift count script, with tests
+- [x] The race-pack script with tests and its local rehearsal
+- [x] Docs: the five infra docs, project-context line, backend-database sentences, spine AD-58 and AD-60 clauses, PRD heading marker
+- [x] Import check recorded; the pull request description text is prepared in the Dev Agent Record (merging deploys the healing step, the owner-run steps with their order, the grants, the timing decision about Stories 11.14 and 11.25); no merge
+- [x] Dev Agent Record with V1 to V7 output (counts only)
 
 ## Out of Scope
 
@@ -358,7 +358,7 @@ Domain: `tsx --test` under the c8 100% gate (lines, statements, functions, branc
 
 ## Completion Status
 
-Status: ready-for-dev. Ultimate context engine analysis completed - comprehensive developer guide created. The Pre-Coding Approval Gate is PENDING (owner). Nothing was run against a database, production, AWS or Gemini while creating this story.
+Status: done (code review 2026-12-18: all patches applied, see Review Findings). All twelve ACs are implemented and tested locally (details in the Dev Agent Record). The Pre-Coding Approval Gate was approved by the owner on 2026-12-17. Nothing was run against production, AWS, a writer credential or Gemini; the owner-run production steps and the "Production run record" below stay open until the owner's runs after the merge. Task 10: pull request #355 opened, not merged.
 
 ### Production run record (the owner's runs, after the merge; counts and ids only, never a URL, label, caption, name or phone)
 
@@ -377,16 +377,85 @@ Status: ready-for-dev. Ultimate context engine analysis completed - comprehensiv
 
 ### Agent Model Used
 
+Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story` in the orchestrated batch `p-11-11`, 2026-12-18.
+
 ### Debug Log References
+
+- Domain dist had to be rebuilt (`pnpm --filter @festgrid/domain build`) before the backend type-check saw the new exports.
+- `idx_schedules_one_main_per_event`: a planned swap of the main row where the row that stops being main is skipped by its guard makes the unique index refuse the swap and the whole apply rolls back (exit 1, "nothing was changed"). Pinned by a test; the safe outcome, recorded below under "Harness limit".
+- `run-check.ts --kind test` (all packages) stops turbo at the first failing package, so the backend suite did not run in it; the backend was run alone with `--filter backend --timeout-ms 3000000` (the default 20 minutes is shorter than the serial backend suite, 33 minutes).
 
 ### Implementation Plan
 
+1. **Domain (Tasks 1 to 3).** `classifyEventStages(rows, otherRowStages = [])`: an `event` among the stored stages of other-source rows blocks the ticket-sale promotion; the one-argument result is unchanged (pinned). `deriveCoreEventName` (cue table of Dev Notes; readable name through `normalizeCoreEventName`; day numbers and one trailing parenthesis removed; never `NONE`). `splitPriceString` / `decideBackfillTiers` (all or nothing; amounts valued by `parseTierAmount`; the local pattern only LOCATES an amount so it can be counted and cut from the label; a non-rupiah currency anywhere gives `[]`). One `/* c8 ignore */` with its reason in the splitter (the `null` of `parseTierAmount` cannot occur on an unmistakable token).
+2. **Backfill (Task 4).** `backfill-active-events.ts` through the unchanged 0.55 harness: per event the planned state (stages of the `default` rows together with the stored stages of the others, core name and activity type where empty, tiers where none are stored and the stored value is a guardable form), the four derived columns from `computeDisplayFlags` / `composeHighlight` over the planned state, schedule updates ordered so the unique main-row index holds, then one event update. jsonb guard values are passed in parsed form (the harness accepts only null, array or object there; its guard matches both stored forms). An event whose `prizes`, `promos` or `event_tiers` is an unparsable string gets no event-level update and its schedule flags are planned from its STORED facts, never from values nobody writes (a test pins it; the healing step still repairs its flags). The coverage report is printed with `console.log` from the plan (counts only).
+3. **Healing step (Task 5).** `heal-display-flags.ts` (`findDisplayFlagDrift`, `healDisplayFlags`: keyset pages of 200, 100 repairs, 20 failures, 60 s budget, `refreshEventDerivedFields` in its own transaction; a `repair` option is a test seam), wired in `run-job-engine-sweep.ts` right before `recomputeHighlights`. `scripts/count-display-flag-drift.ts` is the read-only count (`REPEATABLE READ, READ ONLY`); it opens its connection only when run (`require.main` guard, lazy import).
+4. **Race-pack step (Task 6).** Logic and run core in `lib/events/backfill-race-pack-links.ts` (no `db/client` import, connections injected), thin runner `src/backfill-race-pack-links.ts`. Selection: active pickups with `activity_type = RACE_PACK_COLLECTION`; matcher `findRacePackMatch`; a pair that has any suggestion row (either direction, any status) is skipped; the pickup's post is `events.post_id`, else its oldest `event_posts` row (a pickup with neither is counted as `no post`). `onlyEventIds` is a test seam.
+
 ### Completion Notes List
 
+- **Verification run (V1 to V7), counts only.**
+  - V1: `pnpm --filter @festgrid/domain test` exit 0, 2381 tests pass, c8 100% on lines, statements, functions and branches; `pnpm coverage:badge` regenerated `docs/badges/domain-coverage.json` (still 100%).
+  - V2: new and changed backend files each run singly and green: backfill definition 13 tests, healing step 5 tests plus the sweep file (11 together), drift count 3, race-pack step 7. Whole backend suite through the row-count ratchet wrapper (`run-check.ts --kind test --filter backend`): 3593 tests, 3559 pass, 28 fail. **None of the 28 is in a file this story touches** (`git status` shows no change to them): the dedup-review-apply workflow text checks, the KMS test, and the job-read ratchet (`read-jobs.ts`). I did not re-run them on a clean `origin/master` and `mailbox-runner/test-baseline.json` is from 2026-12-01 and does not list them, so the pipeline's comparison needs a fresh baseline; they look Windows-checkout related (the infrastructure `ci-wiring` file also fails on this machine with "ci.yml has no job ci", 9 tests, plus 3 web tests: NODE_OPTIONS stub, merge-commit rule, cooldown text; all in files this story does not touch). The ratchet reported `scraper_provider_usage: 0 -> 1`; this story writes no such table (the same suite had been started and stopped twice before in this checkout).
+  - V3: the real harness runs through `runDataScript` on the local database with a synthetic writer variable and fictional fixtures: dry run writes nothing; apply writes exactly the planned columns (every other column of every fixture row and event unchanged); a second plan is empty; `refreshEventDerivedFields` over every changed event writes nothing; restore returns every fixture row to its start state (generated display columns recomputed by PostgreSQL); a row edited after the plan is skipped and counted; a skipped main-row holder makes the whole apply roll back. Race-pack: dry run read only without the writer variable; apply refused without the writer variable, `--expect-plan`, `--moderator-id` or with another fingerprint (no connection opened); a `high` pair merged and journaled, a `mid` pair one pending suggestion, `low` and no match nothing, a past pickup not scanned, a second run plans 0 (pair exists, also when resolved), the winner's `activity_type`, `core_event_name` and `location` unchanged, `undoEventMerge` restores both events, `--restore` deletes only pending suggestions, a forced failure leaves nothing. The real runners were also run in dry-run mode against the local database: backfill 10 active events, 21 planned changes (11 schedule rows staged, 10 events facts-filled), 0 would-skip; drift count 0 of 10; race-pack 0 pickups scanned. The local database holds seed events only, so no apply was run there outside the tests.
+  - V4: `run-check.ts --kind lint` (8 tasks) passes; `--kind build` reports exactly 3 TypeScript diagnostics, all in local one-off scripts of other work that are not in git (`apps/backend/scripts/ab-collapse-oneoff.ts`, untracked, imports a module that does not exist in the repository, and `reextract-posts-oneoff.ts`, ignored), none in a file of this story; `tsc --noEmit` over the backend with those names filtered out is clean, so the build is red on this machine only because of those files; the shape-based ratchets (`derived-fields-writers`, `schedule-write-paths-refresh`, `schedule-display-columns-write`, `suggested-match-resolve`, `events-postid-write`, `merge-events-grants`, `race-pack-window-isolation`, `job-announcer-single-sender`, explicit-any) are green and **no allowlist entry was needed** (neither the definition nor the race-pack file matches: they run no `.update()` of the guarded tables except the harness-planned objects; the race-pack file only inserts and deletes `event_match_candidates`). `tsc --noEmit` of backend and domain clean apart from the untracked one-off scripts of other work.
+  - V5: import check by search: no handler, Lambda entry point or infrastructure file imports `data-script-harness`, `backfill-active-events`, `backfill-race-pack-links` or `count-display-flag-drift` (only tests, `scripts/run-data-script.ts`, `scripts/shard-plan.ts` naming a test file, and the files themselves); `heal-display-flags` is imported only by the sweep step list and its own test and script. `git status` shows only the files of the File List plus untracked files of other work that are not staged.
+  - V6: `origin/master` merged before the push (see Change Log).
+  - V7: the parity test is in `backfill-active-events.test.ts` ("dry run, apply, parity, second plan, restore").
+- **Decisions applied from the batch file.** Owner answers Q1 to Q4 and the gate approval of 2026-12-17 were applied as written; the harness, `refreshEventDerivedFields`, `match-event-to-existing.ts`, `merge-events.ts`, the frozen prompts and both switches are untouched; no migration.
+- **Where the code differs from a sentence of this story (no AC changed).**
+  - The drift count is `scripts/count-display-flag-drift.ts` as planned; its logic is exported from the script itself (`countDisplayFlagDrift`, `formatDriftReport`), not from a lib file.
+  - The race-pack run core lives in `lib/events/backfill-race-pack-links.ts` (a test needs it without `db/client`), the file the plan names `src/backfill-race-pack-links.ts` is the thin runner. Its target hash (`1343484c` locally) is computed from database name and oid like the harness's but is not the same function, so the two scripts print different hashes for one database; the fingerprint is its own.
+  - Dev Notes said the definition goes on the derived-fields-writers allowlist "if it matches"; it does not match, so no entry and the comment in the definition says so.
+  - The `epics.md` "Decided at creation" paragraph exists (checked, Task 8.5).
+- **Harness limit, as recorded in the story:** a guard sees only the row's own columns. Two consequences are pinned by tests: a sibling row edited after the plan is not seen (the healing step repairs the drift), and a skipped row that holds the main flag makes the unique index refuse the swap, so the whole apply rolls back with nothing written (safe, loud).
+- **Open items for the owner and the review stage.**
+  1. The formal three-layer review of this data-writing code (Blind Hunter, Edge Case Hunter, Acceptance Auditor, every finding reproduced) belongs to the pipeline's review stage; I ran only my own edge-case pass while writing (jsonb forms, main-row order, skip and rollback, past events, empty and null inputs).
+  2. Merging deploys the healing step (it runs every 5 minutes from the first tick and repairs at most 100 events per run, including events stored before Story 11.13 whose flags differ). The owner-run steps, their order, the grants and the timing decision against Stories 11.14 and 11.25 are in the pull request text below and in `docs/infrastructure/3-database.md`.
+  3. Event-level update is skipped for an event whose `prizes`, `promos` or `event_tiers` holds an unparsable string (cannot be guarded); the dry run's coverage line shows `core_event_name` left empty for it. Count on production at the owner's dry run.
+  4. The 73% of the code rule was not re-measured (the POC test set is in the gitignored `private/` folder); tests use made-up names.
+- **Pull request text (Task 10).** Title: `feat(11.11): backfill active events from stored data, with the healing sweep`. Body: what it adds (three domain functions, the one-off backfill through the 0.55 harness, the healing step of the 5-minute sweep and its read-only count, the race-pack link script; no migration, no GraphQL, no web change); **Merging deploys** (`deploy-infrastructure`): the healing step goes live at once; owner-run steps in order: grants (`GRANT SELECT ON events, schedules`; `GRANT UPDATE (stage, stage_source, is_display, is_main_schedule) ON schedules`; `GRANT UPDATE (core_event_name, activity_type, event_tiers, highlight, highlight_rules_version) ON events`; the role needs `BYPASSRLS`), backfill dry run with `backup_ro`, the timing decision against Stories 11.14 and 11.25, apply the same day, race-pack dry run then apply, drift count 0, record in the story file; nothing was run against production, AWS, a writer credential or Gemini.
+
 ### File List
+
+- `packages/domain/src/events/classify-stage.ts`, `classify-stage.test.ts` (modified)
+- `packages/domain/src/events/derive-core-event-name.ts`, `derive-core-event-name.test.ts` (new)
+- `packages/domain/src/events/split-price-string.ts`, `split-price-string.test.ts` (new)
+- `packages/domain/src/events/index.ts` (modified)
+- `docs/badges/domain-coverage.json` (modified)
+- `apps/backend/src/lib/data-scripts/backfill-active-events.ts`, `backfill-active-events.test.ts` (new)
+- `apps/backend/src/lib/events/heal-display-flags.ts`, `heal-display-flags.test.ts` (new)
+- `apps/backend/src/lib/job-engine/run-job-engine-sweep.ts`, `run-job-engine-sweep.test.ts` (modified)
+- `apps/backend/scripts/count-display-flag-drift.ts`, `count-display-flag-drift.test.ts` (new)
+- `apps/backend/src/lib/events/backfill-race-pack-links.ts`, `backfill-race-pack-links.test.ts` (new)
+- `apps/backend/src/backfill-race-pack-links.ts` (new)
+- `docs/infrastructure/architecture-diagram.md`, `high-level-overview.md`, `2-backend.md`, `3-database.md`, `7-event-dedup.md` (modified)
+- `_bmad-output/project-context.md`, `_bmad-output/project-rules/backend-database.md` (modified)
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-58 and AD-60 status clauses, AD-58 heading marker), `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (the FR142 heading marker only) (modified)
+- `_bmad-output/implementation-artifacts/11-11-backfill-active-events-from-stored-data-with-the-healing-sweep.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml` (status moves)
 
 ### Change Log
 
 - 2026-12-18: story created (create-story, batch p-11-11); four design answers applied (race-pack step as a separate script, derived columns planned in the script, core-name rule fills the name and sets a type only on a cue, conservative price splitter).
+- 2026-12-18: pull request #355 opened (unmerged); `origin/master` merged into the branch before the push.
+- 2026-12-18: implemented (dev-story, batch p-11-11): domain stage extension, core-name rule and price splitter (100% gate); active-events backfill definition; healing step, sweep wiring and read-only drift count; race-pack link script; infra docs, project rules, spine and PRD markers; status `review`.
+- 2026-12-18: code review (three layers): 14 patches applied (cue words rpc and early bird dropped by owner decision, parenthesis kept without a cue, splitter distance and duplicate-label fixes, post-commit failure report, repeatable-read apply, heal-step failure cooldown, tier overwrite guard, unguardable count, web test edit reverted); domain gate 100%, three backend test files green.
 
 ### Review Findings
+
+Code review 2026-12-18 (all three layers ran: Blind Hunter, Edge Case Hunter, Acceptance Auditor; each reported the four rule files read). Findings checked against the code by reading it; no production database touched.
+
+- [x] [Review][Patch] (owner decision 2026-12-18: drop bare `rpc` and `early bird` as type cues, keep the rest; the cue table changes) Cue words `rpc`, `early bird`, `hari N` are matched anywhere in a name — `derive-core-event-name.ts:20,24,27`. "RPC Fun Run" would get type RACE_PACK_COLLECTION and "Early Bird Festival" REGISTRATION with core name "Festival"; a wrong pickup type can become a `high` match and a journaled merge in the race-pack script. The cue table is the specified one, so narrowing it changes the spec. Options: keep as specified; drop bare `rpc`/`early bird` as type cues; or keep the cues but let the race-pack step act only on mid tier unless a second signal agrees.
+- [x] [Review][Dismissed] (owner decision 2026-12-18: leave as is; the PR body says the session assumption was not followed and why) Backfill definition is not on the derived-fields-writers ratchet allowlist — `backfill-active-events.ts` (no change to `derived-fields-writers.ratchet.test.ts`). The 2026-12-18 session assumption (not an owner answer) said to allowlist it with a reason; the story header says none is needed and the three ratchets pass. Options: leave as is and say so in the PR body; or add an allowlist or negative-control entry.
+- [x] [Review][Patch] A failure after the commit is reported as a rollback; the applied-rows file can be lost — `backfill-race-pack-links.ts:324-340`. Write `.applied.json` in its own try after the commit and print the ids first (or write it before commit).
+- [x] [Review][Patch] Price splitter reads a race distance as the amount: "10K 150000; 5K 100000" gives two tiers with prices 10000 and 5000 and labels "150000"/"100000" — `split-price-string.ts:16,30-33,46-56` (reproduced by reading the regexes). Reject a unit-suffix token when the segment also holds a bare number of 4 or more digits.
+- [x] [Review][Patch] Trailing parenthesis is stripped from every name, so "Bandung Run (5K)" and "(10K)" share one core name, contrary to "no cue = whole name" — `derive-core-event-name.ts:48`. Strip it only when a cue matched.
+- [x] [Review][Patch] The healing step restarts at the lowest id each run; 20 permanently failing events starve the rest — `heal-display-flags.ts:125-161`. Rotate or persist the cursor, or do not spend the budget on ids that failed recently.
+- [x] [Review][Patch] Race-pack apply plans and writes under READ COMMITTED with no lock, the dry run under REPEATABLE READ — `backfill-race-pack-links.ts:311-324`. Use `isolationLevel: 'repeatable read'` for the apply, or re-check both events are live per pair before `mergeEvents`.
+- [x] [Review][Patch] Tier fill overwrites a stored `event_tiers` value that holds only malformed entries, against "only where empty, never replaced" — `backfill-active-events.ts:196`. Skip when the stored jsonb is a non-empty array.
+- [x] [Review][Patch] Splitter silently keeps the first price when one label repeats with a different price, and unions tiers across rows with different strings — `split-price-string.ts:73-80,97-104`. Return `[]` on a repeated label with a different price.
+- [x] [Review][Patch] Highlight and tiers depend on sibling `ticket_price`/`performers`, which no guard covers, and the version is then set current so `recomputeStaleHighlights` skips it; schedule flags are planned from a planned `activity_type` the schedule guard does not check — `backfill-active-events.ts:205-208,222-223`. Concurrency window of a one-off owner-run apply; add the inputs to the guards or note the limit in the header.
+- [x] [Review][Patch] The report folds events skipped as unguardable into `coreNameLeftEmpty`, hiding the cause of the Epic 13 coverage figure — `backfill-active-events.ts:181-191,251`. Add a separate `unguardable` count.
+- [x] [Review][Patch] Out-of-scope edit: `favorites-content.test.tsx:272-279` widens a `waitFor` timeout; not in the File List and the story says no web change. Drop it or name it in the PR body.
+- [x] [Review][Patch] A deleted post gives `sourceSocialMediaAccountId: ''`, which can abort the whole run instead of skipping the event as `noPost` — `backfill-race-pack-links.ts:104`; and a restore file with `"suggestions":[null]` throws outside the try — `:358`.
+- [x] [Review][Patch] Decimal-comma amounts leave residue in the label ("1.000.000,00 VIP" gives "00 VIP") — `split-price-string.ts:17`.

@@ -70,10 +70,12 @@ export function classifyStage(row: ClassifyStageInput): TitleRuleStage {
  * The stages of all rows of ONE event, in the same order. Each row is classified by `classifyStage`; then, only when NO row of the
  * event came out `event`, every `registration` row with ticket-sale wording, no registration-process word and one date becomes `event`
  * (fix 1: a lone ticket-sale row is the event day, but not when the event has a real event-day row). Pass the rows of one event only.
+ * `otherRowStages` (Story 11.11) are the stored stages of the event's rows that are NOT being classified (a model or moderator stage): an
+ * `event` among them blocks the promotion the same way. Omitted, the result is exactly the one-argument result.
  */
-export function classifyEventStages(rows: readonly ClassifyStageInput[]): TitleRuleStage[] {
+export function classifyEventStages(rows: readonly ClassifyStageInput[], otherRowStages: readonly string[] = []): TitleRuleStage[] {
   const stages = rows.map(classifyStage);
-  if (stages.includes('event')) return stages;
+  if (stages.includes('event') || otherRowStages.includes('event')) return stages;
   return stages.map((stage, i) => {
     const { title, startDate, endDate } = rows[i];
     const text = String(title); // a registration row always has a title: a null title is `event`

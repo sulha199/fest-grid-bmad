@@ -6676,6 +6676,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Stories 11.5, 11.7, 11.8 (tier schema), 11.9 and 11.13 shipped and Story 0.55 (active selector, script harness); the race-pack step after 11.10.
 
+**Decided at creation (2026-12-18, story file `11-11-backfill-active-events-from-stored-data-with-the-healing-sweep.md`; no AC changes):** the race-pack step is a separate drain-style script run after the main apply (high tier: the journaled `mergeEvents`; mid tier: an `event_match_candidates` row; the harness is not changed); the backfill plans the derived columns itself with the same pure functions (`computeDisplayFlags`, `composeHighlight`) and writes them through the harness with the rollback copy; the code rule writes the readable name as `core_event_name` and sets `activity_type` only when a cue word matched (never `NONE`); the splitter turns only one string with two or more labelled rupiah amounts into `VARIANT` tiers; `classifyEventStages` gets an optional parameter for rows of other sources; the healing step goes live when the pull request merges (bounded, 100 repairs per run).
+
 ### Story 11.12 (merged into Story 11.11): Recompute display flags of active events in the scheduled sweep and report drift
 
 **Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 11.11. The acceptance criteria below are carried by Story 11.11; this block stays so older references resolve. No sprint-status key of its own.
