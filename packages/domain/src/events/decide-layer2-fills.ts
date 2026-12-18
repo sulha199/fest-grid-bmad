@@ -19,6 +19,8 @@ export interface Layer2StoredEvent {
   inclusions: readonly string[] | null;
   isFree: boolean | null;
   eventTiers: unknown;
+  /** True when any schedule row of the event holds a ticket price. Blocks the `is_free` fill. */
+  hasTicketPrice?: boolean;
 }
 
 export interface Layer2AnswerFacts {
@@ -91,12 +93,24 @@ export function decideLayer2Fills(stored: Layer2StoredEvent, answer: Layer2Answe
   decide('inclusions', answer.inclusions.length > 0, stored.inclusions === null || stored.inclusions.every((item) => item.trim() === ''), () => {
     fills.inclusions = [...answer.inclusions];
   });
-  decide('isFree', answer.isFree === true, stored.isFree === null, () => {
+  // Tiers: two or more only; any stored tier (or a stored array of entries nobody can read) blocks the fill. No merge.
+  const storedTiers = readStoredEventTiers(stored.eventTiers);
+  const tiersFillable = answer.eventTiers.length >= 2 && isEmptyJsonList(stored.eventTiers) && storedTiers.length === 0;
+  // `is_free` is never filled for an event that says it costs something: a stored ticket price, or two or more paid tiers (stored, or filled by this decision).
+  const priceSpeaks = priceBlocksIsFree({ hasTicketPrice: stored.hasTicketPrice, tiers: tiersFillable ? answer.eventTiers : storedTiers });
+  decide('isFree', answer.isFree === true && !priceSpeaks, stored.isFree === null, () => {
     fills.isFree = true;
   });
-  // Tiers: two or more only; any stored tier (or a stored array of entries nobody can read) blocks the fill. No merge.
-  decide('eventTiers', answer.eventTiers.length >= 2, isEmptyJsonList(stored.eventTiers) && readStoredEventTiers(stored.eventTiers).length === 0, () => {
+  decide('eventTiers', answer.eventTiers.length >= 2, tiersFillable, () => {
     fills.eventTiers = [...answer.eventTiers];
   });
   return { fills, keptStored };
+}
+
+/**
+ * True when what the event says about price contradicts "free": a stored ticket price on any schedule row, or two or more paid tiers (a
+ * price above 0; a free tier of a paid event does not make it free, and a free-looking caption cue such as "free parking" is not enough).
+ */
+export function priceBlocksIsFree(input: { hasTicketPrice?: boolean; tiers: readonly EventTier[] }): boolean {
+  return input.hasTicketPrice === true || input.tiers.filter((tier) => typeof tier.price === 'number' && tier.price > 0).length >= 2;
 }

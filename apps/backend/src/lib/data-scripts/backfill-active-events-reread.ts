@@ -3,7 +3,7 @@
  * empty. The model is NOT called here (the harness plan is deterministic and cannot call one): the re-read is done beforehand by
  * `scripts/layer2-reread.ts`, which writes one answer file per post into the answers folder (`LAYER2_ANSWERS_DIR`, default the git-ignored
  * `apps/backend/.layer2-answers`, the SAME default the reader uses, whatever the working directory). This definition only READS that folder;
- * it refuses a missing or empty folder and a folder inside the repository that is not git-ignored, and prints the folder it read. A data script through the Story 0.55 harness:
+ * it refuses a missing or empty folder and a folder inside the repository unless it is the git-ignored default or lies under a `private` folder (git-ignore status and symlinks are not checked), and prints the folder it read. It takes no flags: for a reader run with `--answers-dir`, set `LAYER2_ANSWERS_DIR` to the line the reader printed. A data script through the Story 0.55 harness:
  *
  *   npx tsx scripts/run-data-script.ts src/lib/data-scripts/backfill-active-events-reread.ts          (dry run; DATABASE_URL = the `backup_ro` URL)
  *   ... --apply --expect-plan <fingerprint> --rollback-dir <a folder outside the repository>          (needs DATA_SCRIPT_WRITER_DATABASE_URL)
@@ -18,8 +18,11 @@
  *    id); each field takes the first non-empty value.
  *  - Never written: `ticket_price`, `registration_audience`, `participation_mode`, `stage`, `stage_source`, dates, titles, locations.
  *    `STAGE_WRITES_ENABLED` and `TIER_MERGE_ENABLED` are neither read nor changed.
- *  - The derived columns (`is_display`, `is_main_schedule`, `highlight`, `highlight_rules_version`) are planned from the PLANNED state with
- *    the same pure functions `refreshEventDerivedFields` uses, so the stored highlight is reproducible from stored facts.
+ *  - `is_free` is never filled when any schedule row holds a ticket price or the event has two or more paid tiers (stored, or filled by this plan).
+ *  - The `highlight` columns are planned from the PLANNED state with the same pure functions `refreshEventDerivedFields` uses, so the stored
+ *    highlight is reproducible from stored facts. The schedule flags (`is_display`, `is_main_schedule`) are planned from the STORED activity
+ *    type and core name, never from a value this plan writes: the schedule and event updates are separate guarded writes, and a flag must not
+ *    apply when the event update was skipped. The 5-minute `healDisplayFlags` sweep (or a second run) moves the flags to a filled activity type.
  *  - The plan prints a coverage report (counts only) with `console.log`.
  *
  * This module imports nothing that opens a database connection (not `db/client.js`): the runner imports the definition before any refusal check.
@@ -31,6 +34,8 @@ import {
   composeHighlight,
   computeDisplayFlags,
   decideLayer2Fills,
+  priceBlocksIsFree,
+  readStoredEventTiers,
   matchExtractedSchedulesToRows,
   pairPostEventsToItems,
   type Layer2AnswerFacts,
@@ -298,7 +303,10 @@ export const definition: DataScriptDefinition = {
         const tiersJson = jsonbOf(event.eventTiers);
         const unguardable = !prizes.usable || !promos.usable || !tiersJson.usable;
         const mine = candidates.get(eventId);
+        const rows = sortStoredSchedules(rowsOf.get(eventId) ?? []);
+        const hasTicketPrice = rows.some((row) => !isBlank(row.ticketPrice));
         let running: Layer2StoredEvent = {
+          hasTicketPrice,
           coreEventName: event.coreEventName,
           activityType: event.activityType,
           prizes: event.prizes,
@@ -308,7 +316,6 @@ export const definition: DataScriptDefinition = {
           eventTiers: event.eventTiers,
         };
         const filledFields = new Set<Layer2EventField>();
-        const rows = sortStoredSchedules(rowsOf.get(eventId) ?? []);
         const plannedPerformers = new Map<string, string[]>();
 
         if (mine && unguardable) coverage.eventsUnguardable += 1;
@@ -334,6 +341,11 @@ export const definition: DataScriptDefinition = {
               const names = candidate.answerEvent.schedules[pair.scheduleIndex].performers;
               if ((row.performers ?? []).every((name) => name.trim() === '') && !plannedPerformers.has(row.id) && names.length > 0) plannedPerformers.set(row.id, [...names]);
             }
+          }
+          // A paid tier filled from a LATER answer can contradict an `is_free` filled from an earlier one: the price wins.
+          if (filledFields.has('isFree') && priceBlocksIsFree({ hasTicketPrice, tiers: readStoredEventTiers(running.eventTiers) })) {
+            filledFields.delete('isFree');
+            running = { ...running, isFree: event.isFree };
           }
           for (const field of filledFields) bump(coverage.filled, field);
           for (const field of alreadyHad) bump(coverage.alreadyHad, field);
@@ -361,7 +373,13 @@ export const definition: DataScriptDefinition = {
           eventTiers: running.eventTiers,
         };
         const plannedRows: ScheduleRow[] = rows.map((r) => (plannedPerformers.has(r.id) ? { ...r, performers: plannedPerformers.get(r.id)! } : r));
-        const flags = computeDisplayFlags(buildDisplayFlagInput(plannedEvent, plannedRows));
+        // The schedule updates and the event update are separate guarded writes (the harness guard sees one table), so a schedule update must
+        // never rest on an event value that this plan writes: the flags are computed with the STORED activity type and core name (the other
+        // flag inputs, `types` and `registrationAudience`, are never written). A row's own planned performers are in its own guarded update.
+        // When the event update is skipped at apply, nothing is half-applied; when it applies, the 5-minute `healDisplayFlags` sweep (or a
+        // second run of this script) brings the flags to the new activity type.
+        const flagEvent = { ...plannedEvent, activityType: event.activityType, coreEventName: event.coreEventName };
+        const flags = computeDisplayFlags(buildDisplayFlagInput(flagEvent, plannedRows));
         const flagOf = new Map(flags.map((f) => [f.id, f]));
         const highlight = composeHighlight(buildHighlightFacts(plannedEvent, plannedRows), 'card');
 

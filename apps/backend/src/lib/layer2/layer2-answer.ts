@@ -168,7 +168,16 @@ export function answerFileName(postId: string): string {
   return `${postId}.json`;
 }
 
-const cut = (text: string, max: number): string => (text.length > max ? text.slice(0, max) : text);
+/**
+ * Cuts on CODE POINTS (the schema's `maxLength` counts them too), so an emoji across the cap is kept whole or dropped whole and the value never
+ * ends in a lone surrogate, which the database refuses and which would roll back the whole apply.
+ */
+const cut = (text: string, max: number): string => {
+  // Fast path: a string of `max` or fewer UTF-16 units has at most `max` code points.
+  if (text.length <= max) return text;
+  const points = Array.from(text);
+  return points.length > max ? points.slice(0, max).join('') : text;
+};
 
 /**
  * The answer with every string and list cut to the caps of the answer file. A model answer that passed the extraction schema can still be
@@ -269,12 +278,13 @@ export function answersDirAllowed(dir: string, repoRoot: string = REPO_ROOT): bo
 
 // -- skip markers ---------------------------------------------------------------------------------------------------------------------------
 
-export const SKIP_REASONS = ['no-input', 'invalid-answer'] as const;
+export const SKIP_REASONS = ['no-input', 'invalid-answer', 'scrape-empty', 'scrape-error'] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 
 /**
- * A post whose read cannot give an answer (a scraped pick with no caption and no image, or two invalid model answers) leaves a small marker
- * `<postId>.skip` (post id, reason, time; no caption), so a resume does not scrape and pay for it again. `--again` reads such a post anew.
+ * A post whose read cannot give an answer (a scraped pick with no caption and no image, a pick whose scrape returned nothing or threw, or two
+ * invalid model answers) leaves a small marker `<postId>.skip` (post id, reason, time; no caption), so a resume does not scrape and pay for it
+ * again. `--again` reads such a post anew (and so retries a scrape that failed for a passing reason).
  */
 export function writeSkipMarker(dir: string, postId: string, reason: SkipReason, at: string): void {
   fs.mkdirSync(dir, { recursive: true });

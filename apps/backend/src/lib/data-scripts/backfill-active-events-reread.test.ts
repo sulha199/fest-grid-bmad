@@ -70,12 +70,12 @@ test('backfill-active-events-reread (local database)', async (t) => {
   const [p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11] = [await makePost(1), await makePost(2), await makePost(3), await makePost(4), await makePost(5), await makePost(6), await makePost(7), await makePost(8), await makePost(9), await makePost(10), await makePost(11)];
 
   const ids = new Map<string, string>();
-  async function makeEvent(key: string, name: string, postId: string, rows: Array<{ title: string; start: string; performers?: string[]; stage?: typeof schedules.$inferInsert.stage }>, extra: Record<string, unknown> = {}): Promise<void> {
+  async function makeEvent(key: string, name: string, postId: string, rows: Array<{ title: string; start: string; performers?: string[]; ticketPrice?: string; stage?: typeof schedules.$inferInsert.stage }>, extra: Record<string, unknown> = {}): Promise<void> {
     const [event] = await db.insert(events).values({ eventName: `${PREFIX}${name}`, location: 'Test City', postId, extractionOrdinal: 0, ...extra }).returning({ id: events.id });
     ids.set(key, event.id);
     await db.insert(eventPosts).values({ eventId: event.id, postId, extractionOrdinal: 0 });
     for (const [i, row] of rows.entries()) {
-      await db.insert(schedules).values({ eventId: event.id, isMainSchedule: i === 0, eventStartDate: row.start, title: row.title, stage: row.stage ?? 'event', stageSource: 'rule_v2', ...(row.performers ? { performers: row.performers } : {}) });
+      await db.insert(schedules).values({ eventId: event.id, isMainSchedule: i === 0, eventStartDate: row.start, title: row.title, stage: row.stage ?? 'event', stageSource: 'rule_v2', ...(row.performers ? { performers: row.performers } : {}), ...(row.ticketPrice ? { ticketPrice: row.ticketPrice } : {}) });
     }
   }
   await makeEvent('a', 'Alpha Run', p1, [{ title: 'Lomba Alpha', start: D(20) }]);
@@ -106,6 +106,14 @@ test('backfill-active-events-reread (local database)', async (t) => {
   const p12 = await makePost(12);
   await makeEvent('k1', 'Kappa One', p12, [{ title: 'Lomba Kappa One', start: D(18) }]);
   await db.execute(sql`update events set prizes = '{}'::jsonb where id = ${ids.get('k1')!}`);
+  // n: a race-pack activity type is stored but the flags are stale (preparation row main, registration row second): a flags-only move.
+  const p13 = await makePost(13);
+  await makeEvent('n', 'Nu Run', p13, [{ title: 'Ambil Paket', start: D(14), stage: 'preparation' }, { title: 'Daftar Paket', start: D(15), stage: 'registration' }], { activityType: 'RACE_PACK_COLLECTION' });
+  // f1: a stored ticket price; f2: two paid tiers in the answer. Both answers say "free": is_free stays empty.
+  const p14 = await makePost(14);
+  await makeEvent('f1', 'Phi One', p14, [{ title: 'Lomba Phi One', start: D(16), ticketPrice: 'Rp 50.000' }]);
+  const p15 = await makePost(15);
+  await makeEvent('f2', 'Phi Two', p15, [{ title: 'Lomba Phi Two', start: D(17) }]);
   const allIds = [...ids.values()];
   const idOf = (key: string): string => ids.get(key) as string;
 
@@ -142,7 +150,10 @@ test('backfill-active-events-reread (local database)', async (t) => {
   writeAnswer(answers, answer(p9, [answerEvent('Unrelated Zzz Qqq', D(29), { coreEventName: 'Never Written' })]));
   writeAnswer(answers, answer(p10, [answerEvent('Jay One', D(28), { coreEventName: 'Jay', prizes: [{ kind: 'MONEY', value: '1 juta' }] })]));
   writeAnswer(answers, answer(p11, [answerEvent('Jay Two', D(28), { coreEventName: 'Jay', prizes: [{ kind: 'MONEY', value: '1 juta' }] })]));
-  writeAnswer(answers, answer(p12, [answerEvent('Kappa One', D(18), { coreEventName: 'Kappa', prizes: [{ kind: 'MONEY', value: '1 juta' }] })]));
+  writeAnswer(answers, answer(p12, [answerEvent('Kappa One', D(18), { coreEventName: 'Kappa', isFree: true, prizes: [{ kind: 'MONEY', value: '1 juta' }] })]));
+  writeAnswer(answers, answer(p13, [answerEvent('Nu Run', D(14), { coreEventName: 'Nu', schedules: [{ eventStartDate: D(14), title: null, performers: [] }] })]));
+  writeAnswer(answers, answer(p14, [answerEvent('Phi One', D(16), { coreEventName: 'Phi', isFree: true })]));
+  writeAnswer(answers, answer(p15, [answerEvent('Phi Two', D(17), { coreEventName: 'Phi', isFree: true, eventTiers: [tier('Early', 10000), tier('Late', 20000)] })]));
   fs.writeFileSync(path.join(answers, '00000000-0000-4000-8000-0000000000ff.json'), '{"format":');
 
   let scheduleIds: string[] = [];
@@ -182,7 +193,7 @@ test('backfill-active-events-reread (local database)', async (t) => {
     assert.strictEqual(a?.after.coreEventName, 'Alpha');
     assert.strictEqual(a?.after.activityType, 'NONE', 'the model NONE is written when empty');
     assert.deepStrictEqual(a?.after.inclusions, ['Medal']);
-    assert.strictEqual(a?.after.isFree, true);
+    assert.ok(!('isFree' in (a?.after ?? {})), 'two paid tiers block is_free');
     assert.strictEqual((a?.after.eventTiers as unknown[]).length, 2);
     assert.ok(typeof a?.after.highlight === 'string' || a?.after.highlight === null);
     assert.strictEqual(a?.outcome, 'facts-filled');
@@ -212,13 +223,31 @@ test('backfill-active-events-reread (local database)', async (t) => {
     assert.deepStrictEqual(d?.after.inclusions, ['Towel'], 'a field the first answer left empty is filled from the next');
   });
 
-  await t.test('a filled activity type that changes the flags moves the main row: the row that stops being main is updated first', async () => {
+  await t.test('a stored activity type that makes the flags stale moves the main row: the row that stops being main is updated first', async () => {
     const plan = await fixturePlan();
-    const rows = await db.select().from(schedules).where(eq(schedules.eventId, idOf('m'))).orderBy(schedules.eventStartDate);
+    const rows = await db.select().from(schedules).where(eq(schedules.eventId, idOf('n'))).orderBy(schedules.eventStartDate);
     const [prep, reg] = rows.map((r) => plan.find((c) => c.table === 'schedules' && c.id === r.id));
     assert.strictEqual(prep?.after.isMainSchedule, false);
     assert.strictEqual(reg?.after.isMainSchedule, true);
     assert.ok(plan.indexOf(prep as PlannedUpdate) < plan.indexOf(reg as PlannedUpdate), 'the old main row is updated before the new one');
+  });
+
+  await t.test('a schedule flag never rests on an event value this plan writes: a filled activity type plans no flag update', async () => {
+    const plan = await fixturePlan();
+    const m = plan.find((c) => c.table === 'events' && c.id === idOf('m'));
+    assert.strictEqual(m?.after.activityType, 'RACE_PACK_COLLECTION', 'the event update fills the activity type');
+    const rows = await db.select({ id: schedules.id }).from(schedules).where(eq(schedules.eventId, idOf('m')));
+    assert.ok(!plan.some((c) => c.table === 'schedules' && rows.some((r) => r.id === c.id)), 'no flag update waits on the event update');
+  });
+
+  await t.test('is_free is not filled for an event with a stored ticket price or two paid tiers', async () => {
+    const plan = await fixturePlan();
+    const f1 = plan.find((c) => c.table === 'events' && c.id === idOf('f1'));
+    const f2 = plan.find((c) => c.table === 'events' && c.id === idOf('f2'));
+    assert.strictEqual(f1?.after.coreEventName, 'Phi');
+    assert.ok(!('isFree' in (f1?.after ?? {})), 'a stored ticket price blocks is_free');
+    assert.strictEqual((f2?.after.eventTiers as unknown[]).length, 2);
+    assert.ok(!('isFree' in (f2?.after ?? {})), 'two paid tiers block is_free');
   });
 
   await t.test('an ambiguous schedule pair writes no performers and is counted; a stale answer is counted and writes nothing', async () => {
@@ -393,7 +422,8 @@ test('backfill-active-events-reread (local database)', async (t) => {
     assert.strictEqual(a.coreEventName, 'Alpha');
     assert.strictEqual(a.activityType, 'NONE');
     assert.deepStrictEqual(a.inclusions, ['Medal']);
-    assert.strictEqual(a.isFree, true);
+    assert.strictEqual(a.isFree, null, 'two paid tiers: not free');
+    assert.strictEqual((await eventOf('k1')).isFree, true, 'a free cue with no price and no tier fills is_free');
     assert.deepStrictEqual((await rowOf('a')).performers, ['Alpha Band']);
     const b = await eventOf('b');
     assert.deepStrictEqual([b.coreEventName, b.activityType, b.inclusions, b.isFree], ['Stored Core', 'NONE', ['Bag'], false]);
@@ -401,13 +431,18 @@ test('backfill-active-events-reread (local database)', async (t) => {
     const storedTiers = typeof b.eventTiers === 'string' ? JSON.parse(b.eventTiers) : b.eventTiers;
     assert.deepStrictEqual(storedTiers, [tier('Stored', 5000)], 'stored tiers are never replaced or merged');
     const mRows = await db.select().from(schedules).where(eq(schedules.eventId, idOf('m'))).orderBy(schedules.eventStartDate);
-    assert.deepStrictEqual(mRows.map((r) => r.isMainSchedule), [false, true], 'the main row moved without a unique-index error');
+    assert.deepStrictEqual(mRows.map((r) => r.isMainSchedule), [true, false], 'm: the flags wait for the sweep, nothing half-applied');
+    const nRows = await db.select().from(schedules).where(eq(schedules.eventId, idOf('n'))).orderBy(schedules.eventStartDate);
+    assert.deepStrictEqual(nRows.map((r) => r.isMainSchedule), [false, true], 'n: the main row moved without a unique-index error');
 
     // Parity (V7): the one writer finds nothing left to change, and a second plan is empty.
     for (const [key, id] of ids) {
       if (!plannedEventIds.has(id)) continue;
       const result = await db.transaction(async (tx) => refreshEventDerivedFields(tx, idOf(key)));
-      assert.deepStrictEqual({ s: result.schedulesChanged, h: result.highlightChanged }, { s: 0, h: false }, `parity ${key}`);
+      // The highlight is always at parity. The flags of an event whose activity type was FILLED are the sweep's job (this plan never writes a
+      // flag from a value it writes); the one writer brings them in line here, as the sweep would.
+      assert.strictEqual(result.highlightChanged, false, `parity ${key} highlight`);
+      if (key !== 'm' && key !== 'a') assert.strictEqual(result.schedulesChanged, 0, `parity ${key} flags`);
     }
     const second = await run([]);
     assert.ok(second.out.includes('planned: 0'), text(second));
@@ -415,6 +450,9 @@ test('backfill-active-events-reread (local database)', async (t) => {
     const rollback = path.join(dir, fs.readdirSync(dir).find((name) => !name.endsWith('.applied.json')) as string);
     const restore = await run(['--restore', rollback, '--apply', '--rollback-dir', path.join(tempDir(), 'restore')]);
     assert.strictEqual(restore.code, EXIT_OK, text(restore));
+    // The parity loop above ran the one writer (the sweep's job) on events whose flags this plan leaves alone: put those flags back.
+    await db.update(schedules).set({ isMainSchedule: false }).where(inArray(schedules.eventId, allIds));
+    for (const row of before.schedules) await db.update(schedules).set({ isDisplay: row.isDisplay, isMainSchedule: row.isMainSchedule }).where(eq(schedules.id, row.id));
     const restored = await snapshot();
     assert.deepStrictEqual(strip(restored.schedules, ['updatedAt', ...GENERATED]), strip(before.schedules, ['updatedAt', ...GENERATED]));
     assert.deepStrictEqual(strip(restored.events, ['updatedAt']), strip(before.events, ['updatedAt']));
@@ -468,6 +506,34 @@ test('backfill-active-events-reread (local database)', async (t) => {
     const rollback = path.join(dir, fs.readdirSync(dir).find((name) => !name.endsWith('.applied.json')) as string);
     const restore = await run(['--restore', rollback, '--apply', '--rollback-dir', path.join(tempDir(), 'restore')]);
     assert.strictEqual(restore.code, EXIT_OK, text(restore));
+  });
+
+  await t.test('an event edited between the plan and the apply: its update is skipped and no schedule flag of it is applied', async () => {
+    const mBefore = await db.select().from(schedules).where(eq(schedules.eventId, idOf('m'))).orderBy(schedules.eventStartDate);
+    const review = await run([]);
+    const fingerprint = review.out.find((line) => line.startsWith('Plan fingerprint: '))?.slice('Plan fingerprint: '.length) as string;
+    let edited = false;
+    const editing: DataScriptDefinition = {
+      ...fixtureOnly,
+      async plan(executor, context) {
+        const plan = await fixtureOnly.plan(executor, context);
+        if (!edited) {
+          edited = true;
+          await db.update(events).set({ types: ['Edited Since'] }).where(eq(events.id, idOf('m')));
+        }
+        return plan;
+      },
+    };
+    const dir = path.join(tempDir(), 'rollback');
+    const applied = await run(['--apply', '--expect-plan', fingerprint, '--rollback-dir', dir], editing);
+    assert.strictEqual(applied.code, EXIT_OK, text(applied));
+    const m = await eventOf('m');
+    assert.strictEqual(m.activityType, null, 'the event update was skipped');
+    const mAfter = await db.select().from(schedules).where(eq(schedules.eventId, idOf('m'))).orderBy(schedules.eventStartDate);
+    assert.deepStrictEqual(mAfter.map((r) => [r.isDisplay, r.isMainSchedule]), mBefore.map((r) => [r.isDisplay, r.isMainSchedule]), 'no flag applied on a value that was never written');
+    await db.update(events).set({ types: null }).where(eq(events.id, idOf('m')));
+    const rollback = path.join(dir, fs.readdirSync(dir).find((name) => !name.endsWith('.applied.json')) as string);
+    await run(['--restore', rollback, '--apply', '--rollback-dir', path.join(tempDir(), 'restore')]);
   });
 
   await t.test('an answer made earlier never overwrites a value written since', async () => {

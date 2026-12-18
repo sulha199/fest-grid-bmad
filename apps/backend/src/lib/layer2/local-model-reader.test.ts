@@ -203,6 +203,13 @@ test('the child environment keeps what Windows and the CLI need, and the API key
   assert.equal('LAYER2_PASS_ANTHROPIC_API_KEY' in buildChildEnv({ ...env, LAYER2_PASS_ANTHROPIC_API_KEY: 'true' }), false);
 });
 
+test('the child environment keeps the proxy, certificate and program-folder names, and still drops every secret', () => {
+  const names = { HTTPS_PROXY: 'h', NO_PROXY: 'n', NODE_EXTRA_CA_CERTS: 'c', SSL_CERT_FILE: 's', ProgramFiles: 'pf', 'ProgramFiles(x86)': 'pf86' };
+  const child = buildChildEnv({ ...names, DATABASE_URL: 'secret', DATA_SCRIPT_WRITER_DATABASE_URL: 'secret', APIFY_TOKEN: 'secret' });
+  assert.deepEqual(Object.keys(child).sort(), Object.keys(names).sort());
+  assert.deepEqual(child, names);
+});
+
 test('a CLI budget stop or error result carries its cost on the error', async () => {
   const run = (result: Record<string, unknown>) =>
     new ClaudeCliReader(

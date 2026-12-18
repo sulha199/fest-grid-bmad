@@ -79,12 +79,14 @@ export function stripJsonFence(text: string): string {
 /**
  * The names the CLI child needs; nothing else of the parent environment (database URLs, writer variable, vendor tokens) reaches it.
  * Windows needs `PATHEXT`, `ComSpec`, `WINDIR` and the home drive and path to start a shim or find its user folder; `CLAUDE_CODE_*` are the CLI's
- * own settings. `ANTHROPIC_API_KEY` changes the billing, so it passes only when the owner sets `LAYER2_PASS_ANTHROPIC_API_KEY=true`
+ * own settings; the proxy and certificate names carry no secret of this repository. `ANTHROPIC_API_KEY` changes the billing, so it passes only when the owner sets `LAYER2_PASS_ANTHROPIC_API_KEY=true`
  * (an owner who signs in to the CLI does not need it).
  */
 const CHILD_ENV_ALLOW_LIST = [
   'PATH', 'Path', 'PATHEXT', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'SYSTEMROOT', 'SystemRoot', 'SystemDrive',
   'WINDIR', 'windir', 'ComSpec', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'CLAUDE_CONFIG_DIR',
+  // A proxied or corporate-certificate setup needs these or every call fails the same way; Windows needs the program folders to find the CLI's own tools.
+  'HTTPS_PROXY', 'https_proxy', 'NO_PROXY', 'no_proxy', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE', 'ProgramFiles', 'ProgramFiles(x86)',
 ];
 const CHILD_ENV_ALLOW_PREFIXES = ['CLAUDE_CODE_'];
 

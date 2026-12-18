@@ -11,7 +11,7 @@ import { selectLayer2Sources } from '../src/lib/layer2/select-layer2-posts.js';
 import { FakeLocalModelReader, LocalModelError, type LocalModelRequest } from '../src/lib/layer2/local-model-reader.js';
 import { POST_CALL_S_SYSTEM } from '../src/lib/ai-processor/post-extraction-prompts.js';
 import { readAnswers, readSkipMarker, type Layer2Answer } from '../src/lib/layer2/layer2-answer.js';
-import { EXIT_OK, EXIT_REFUSED, isWeaker, runLayer2Reread, type Layer2RereadIO } from './layer2-reread.js';
+import { EXIT_FAILED, EXIT_OK, EXIT_REFUSED, isWeaker, runLayer2Reread, type Layer2RereadIO } from './layer2-reread.js';
 
 /** Story 11.15 -- the reader script on the LOCAL database with made-up fixtures and a fake reader. Nothing is spawned, fetched or scraped. */
 assertLocalDatabase();
@@ -219,6 +219,63 @@ test('layer2-reread script (local database)', async (t) => {
     assert.match(out.join('\n'), /failed=1/);
     assert.match(out.join('\n'), /failed \(scrape: Error\)/, 'the failure class is logged');
     assert.deepEqual(readAnswers(dir).answers.map((a) => a.postId), [withCaption]);
+  });
+
+  await t.test('a picked post whose scrape fails or returns nothing leaves a marker: a second run does not scrape it again', async () => {
+    const picks = path.join(tempDir(), 'picks.txt');
+    fs.writeFileSync(picks, `${bare}
+`);
+    for (const [reason, failing] of [
+      ['scrape-error', async () => { scrapes += 1; throw new Error('vendor down'); }],
+      ['scrape-empty', async () => { scrapes += 1; return null; }],
+    ] as const) {
+      reset();
+      const dir = tempDir();
+      const argv = ['--read', '--model', 'm', '--max-total-usd', '5', '--picks', picks, '--answers-dir', dir, '--limit', '1'];
+      assert.equal(await runLayer2Reread(argv, io({}, { scrape: failing })), EXIT_OK, err.join('\n'));
+      assert.equal(scrapes, 1);
+      assert.equal(readSkipMarker(dir, bare), reason);
+      reset();
+      assert.equal(await runLayer2Reread(argv, io({}, { scrape: failing })), EXIT_OK, err.join('\n'));
+      assert.equal(scrapes, 0, `a resume does not scrape the failed pick again (${reason})`);
+      reset();
+      await runLayer2Reread([...argv, '--again'], io({}, { scrape: failing }));
+      assert.equal(scrapes, 1, '--again tries it anew');
+    }
+  });
+
+  await t.test('a run in a folder other than the default prints the exact LAYER2_ANSWERS_DIR line; the default folder prints none', async () => {
+    reset();
+    const dir = tempDir();
+    assert.equal(await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '5', '--limit', '1', '--answers-dir', dir], io()), EXIT_OK, err.join('\n'));
+    assert.ok(out.includes(`LAYER2_ANSWERS_DIR=${dir}`), out.join('\n'));
+
+    reset();
+    assert.equal(await runLayer2Reread(['--read', '--model', 'm', '--max-total-usd', '5', '--limit', '1', '--answers-dir', dir], io({ LAYER2_ANSWERS_DIR: dir })), EXIT_OK, err.join('\n'));
+    assert.ok(!out.some((line) => line.startsWith('LAYER2_ANSWERS_DIR=')), 'the folder is the default of this environment: no line');
+  });
+
+  await t.test('a call that cannot work stops the run after the limit of identical spawn, too-long or exit failures; other failures do not', async () => {
+    const picks = path.join(tempDir(), 'picks.txt');
+    fs.writeFileSync(picks, `${bare}
+`);
+    const argv = (dir: string) => ['--read', '--model', 'm', '--max-total-usd', '50', '--picks', picks, '--answers-dir', dir];
+    for (const kind of ['spawn', 'too-long', 'exit'] as const) {
+      reset();
+      const broken = { maxConsecutiveHardFailures: 1, makeReader: () => (reader = new FakeLocalModelReader(() => new LocalModelError(kind))) };
+      assert.equal(await runLayer2Reread(argv(tempDir()), io({}, broken)), EXIT_FAILED, out.join('\n'));
+      assert.match(out.join('\n'), /posts attempted: 1,/, 'the second post was never tried');
+      assert.equal(err.filter((line) => line.startsWith('Stopped: ')).length, 1, 'one clear line');
+      assert.ok(err.join('\n').includes(`"${kind}"`));
+    }
+    reset();
+    const slow = { maxConsecutiveHardFailures: 1, makeReader: () => (reader = new FakeLocalModelReader(() => new LocalModelError('timeout'))) };
+    assert.equal(await runLayer2Reread(argv(tempDir()), io({}, slow)), EXIT_OK);
+    assert.match(out.join('\n'), /posts attempted: 2,/, 'a timeout is not a hard failure');
+    reset();
+    let calls = 0;
+    const mixed = { maxConsecutiveHardFailures: 2, makeReader: () => (reader = new FakeLocalModelReader(() => new LocalModelError(calls++ % 2 === 0 ? 'spawn' : 'exit'))) };
+    assert.equal(await runLayer2Reread(argv(tempDir()), io({}, mixed)), EXIT_OK, 'two different kinds in a row do not stop the run');
   });
 
   await t.test('a pick owned by an account the scrape gate refuses is skipped before any lease or scrape', async () => {

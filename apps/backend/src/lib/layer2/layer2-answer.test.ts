@@ -153,6 +153,28 @@ test('clampAnswer cuts every over-cap string and list so the answer is valid aga
   assert.equal(clampAnswer(many).events.length, 50);
 });
 
+test('clampAnswer cuts on code points: an emoji across the cap never leaves a lone surrogate', () => {
+  const lone = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+  const smile = '\u{1F600}';
+  const big = answer();
+  const event = big.events[0];
+  // 199 letters then an emoji (2 UTF-16 units, 1 code point): a unit cut at 200 would end in a lone high surrogate.
+  event.prizes[0].value = `${'P'.repeat(199)}${smile}${'P'.repeat(5)}`;
+  event.promos[0].conditions = `${'Q'.repeat(499)}${smile}${'Q'.repeat(5)}`;
+  event.eventTiers[0].label = `${'L'.repeat(199)}${smile}${'L'.repeat(5)}`;
+  event.inclusions = [`${'I'.repeat(199)}${smile}${smile}`];
+  event.schedules[0].performers = [`${'B'.repeat(299)}${smile}${smile}`];
+  event.eventName = `${'N'.repeat(299)}${smile}${smile}`;
+  const clamped = clampAnswer(big);
+  assert.equal(isLayer2Answer(clamped), true);
+  assert.equal(lone.test(JSON.stringify(clamped)), false, 'no lone surrogate in any value');
+  assert.equal(canonicalAnswerJson(clamped).includes('\\ud83d"'), false, 'no escaped lone high surrogate in the file');
+  assert.equal(Array.from(clamped.events[0].prizes[0].value).length, 200);
+  assert.equal(clamped.events[0].prizes[0].value.endsWith(smile), true, 'the emoji at the boundary is kept whole');
+  assert.equal(clamped.events[0].inclusions[0].endsWith(smile), true);
+  assert.equal(Array.from(clamped.events[0].eventName).length, 300);
+});
+
 test('a stale temp file of an earlier run cannot make the write fail', () => {
   const dir = tempDir();
   fs.writeFileSync(path.join(dir, `${POST_A}.json.${process.pid}.tmp`), 'stale');

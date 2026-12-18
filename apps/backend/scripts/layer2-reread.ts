@@ -35,6 +35,7 @@ import {
   writeAnswer,
   writeSkipMarker,
   type Layer2Answer,
+  type SkipReason,
 } from '../src/lib/layer2/layer2-answer.js';
 import { ClaudeCliReader, type LocalModelReader } from '../src/lib/layer2/local-model-reader.js';
 import { MIN_CALL_BUDGET_USD, readPost, type Layer2SourcePost, type Layer2StoredEventRef } from '../src/lib/layer2/read-post.js';
@@ -47,6 +48,10 @@ export const EXIT_REFUSED = 2;
 const CANARY_POSTS = 3;
 const SCRAPE_BUDGET_MS = 5 * 60_000;
 const ID_PRINT_CAP = 50;
+/** A model call that cannot work at all (no binary, a refused command line, a crashing CLI) fails the same way for every post: stop after this many in a row. */
+export const MAX_CONSECUTIVE_HARD_FAILURES = 3;
+export const ANSWERS_DIR_VARIABLE = 'LAYER2_ANSWERS_DIR';
+const HARD_FAILURE_KINDS = ['spawn', 'too-long', 'exit'] as const;
 
 export interface ScrapedForRead {
   content: string;
@@ -68,6 +73,8 @@ export interface Layer2RereadIO {
   makeReader: (options: { model: string; maxBudgetUsd: number }) => LocalModelReader;
   maxEvents: number;
   maxCarouselImages: number;
+  /** Test seam: how many posts in a row may fail with the same spawn, too-long or exit failure before the run stops (default 3). */
+  maxConsecutiveHardFailures?: number;
   /** Test seam: replaces the source selection (the default is `selectLayer2Sources`). */
   selectSources?: typeof selectLayer2Sources;
 }
@@ -152,7 +159,7 @@ function readPickIds(file: string): string[] {
 }
 
 /** A marker that cannot be written is not worth stopping the run for: the post is then only read again on the next resume. */
-function writeMarker(dir: string, postId: string, reason: 'no-input' | 'invalid-answer', at: string): void {
+function writeMarker(dir: string, postId: string, reason: SkipReason, at: string): void {
   try {
     writeSkipMarker(dir, postId, reason, at);
   } catch {
@@ -330,6 +337,10 @@ export async function runLayer2Reread(argv: string[], io: Layer2RereadIO): Promi
     }
     if (limit !== undefined) queue = queue.slice(0, limit);
     let stoppedAtCap = false;
+    let hardFailureKind: string | null = null;
+    let hardFailureRun = 0;
+    let stoppedForFailures = false;
+    const hardFailureLimit = io.maxConsecutiveHardFailures ?? MAX_CONSECUTIVE_HARD_FAILURES;
     for (const [index, postId] of queue.entries()) {
       const label = `[${index + 1}/${queue.length}] ${postId}`;
       // The cap is hard: no call starts with less than the floor left of it.
@@ -373,6 +384,8 @@ export async function runLayer2Reread(argv: string[], io: Layer2RereadIO): Promi
             scrapeFailure = error instanceof Error ? error.name.slice(0, 40) : 'unknown';
           }
           if (!scraped) {
+            // Without a marker every later resume would scrape (and pay for) this post again, outside the spend cap.
+            writeMarker(answersDir, postId, scrapeFailure ? 'scrape-error' : 'scrape-empty', now.toISOString());
             count(outcomes, 'failed');
             io.log(`${label} failed (scrape${scrapeFailure ? `: ${scrapeFailure}` : ': no result'})`);
             continue;
@@ -417,10 +430,25 @@ export async function runLayer2Reread(argv: string[], io: Layer2RereadIO): Promi
       }
       count(outcomes, outcome);
       io.log(`${label} ${outcome}${detail} requests=${result.requests}`);
+      // The same hard failure post after post means the call itself cannot work: stop with one clear line instead of walking the whole queue.
+      const kind = HARD_FAILURE_KINDS.find((k) => result.failure === `LocalModelError:${k}`) ?? null;
+      if (kind !== null && kind === hardFailureKind) hardFailureRun += 1;
+      else hardFailureRun = kind === null ? 0 : 1;
+      hardFailureKind = kind;
+      if (kind !== null && hardFailureRun >= hardFailureLimit) {
+        stoppedForFailures = true;
+        io.error(`Stopped: ${hardFailureRun} posts in a row failed with "${kind}"; the model CLI cannot work (check LAYER2_CLAUDE_BIN: a .cmd shim must be the real executable, the PATH, the proxy and certificate variables). No answer was lost; fix it and run again.`);
+        break;
+      }
     }
     io.log(`posts attempted: ${done}, outcomes: ${Object.entries(outcomes).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join(' ') || 'none'}`);
     io.log(`spent: ${spent.toFixed(4)} USD of ${cap} USD${stoppedAtCap ? ' (stopped at the cap; run again to resume)' : ''}`);
-    return EXIT_OK;
+    // The data script takes no flags: when this run used another folder than the shared default, say exactly what to set for it.
+    if (path.resolve(answersDir) !== path.resolve(defaultAnswersDir(io.env))) {
+      io.log('The answers folder of this run is not the default one. To plan with these answers, run the data script with:');
+      io.log(`${ANSWERS_DIR_VARIABLE}=${answersDir}`);
+    }
+    return stoppedForFailures ? EXIT_FAILED : EXIT_OK;
   } finally {
     await source.close();
   }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { decideLayer2Fills, type Layer2AnswerFacts, type Layer2StoredEvent } from './decide-layer2-fills.js';
+import { decideLayer2Fills, priceBlocksIsFree, type Layer2AnswerFacts, type Layer2StoredEvent } from './decide-layer2-fills.js';
 import type { EventTier } from './event-tiers.js';
 
 // All values are made up.
@@ -77,4 +77,33 @@ test('one tier is not written, and a blank answer name is no answer', () => {
 test('stored inclusions of blank strings only count as empty', () => {
   const { fills } = decideLayer2Fills({ ...emptyStored, inclusions: ['', '  '] }, { ...noAnswer, inclusions: ['Medal'] });
   assert.deepEqual(fills.inclusions, ['Medal']);
+});
+
+const paid = (label: string, price: number): EventTier => ({ ...tier(label), price });
+const freeAnswer: Layer2AnswerFacts = { ...noAnswer, isFree: true };
+
+test('is_free is not filled when the event holds a ticket price', () => {
+  assert.strictEqual(decideLayer2Fills({ ...emptyStored, hasTicketPrice: true }, freeAnswer).fills.isFree, undefined);
+  assert.strictEqual(decideLayer2Fills({ ...emptyStored, hasTicketPrice: false }, freeAnswer).fills.isFree, true);
+  assert.strictEqual(decideLayer2Fills(emptyStored, freeAnswer).fills.isFree, true);
+});
+
+test('is_free is not filled when two or more paid tiers are stored or are filled by the same decision', () => {
+  const stored = { ...emptyStored, eventTiers: [paid('A', 10000), paid('B', 20000)] };
+  assert.strictEqual(decideLayer2Fills(stored, freeAnswer).fills.isFree, undefined);
+  const planned = decideLayer2Fills(emptyStored, { ...freeAnswer, eventTiers: [paid('A', 10000), paid('B', 20000)] });
+  assert.strictEqual(planned.fills.isFree, undefined);
+  assert.strictEqual(planned.fills.eventTiers?.length, 2, 'the tiers themselves are still filled');
+});
+
+test('one paid tier, or free tiers of an event, do not block is_free', () => {
+  assert.strictEqual(decideLayer2Fills({ ...emptyStored, eventTiers: [paid('A', 10000)] }, freeAnswer).fills.isFree, true);
+  assert.strictEqual(decideLayer2Fills(emptyStored, { ...freeAnswer, eventTiers: [paid('A', 0), paid('B', 0)] }).fills.isFree, true);
+  assert.strictEqual(decideLayer2Fills(emptyStored, { ...freeAnswer, eventTiers: [paid('A', 5000), tier('No price')] }).fills.isFree, true);
+});
+
+test('priceBlocksIsFree', () => {
+  assert.strictEqual(priceBlocksIsFree({ tiers: [] }), false);
+  assert.strictEqual(priceBlocksIsFree({ hasTicketPrice: true, tiers: [] }), true);
+  assert.strictEqual(priceBlocksIsFree({ tiers: [paid('A', 1), paid('B', 2)] }), true);
 });
