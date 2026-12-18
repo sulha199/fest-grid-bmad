@@ -2592,7 +2592,7 @@ development_status:
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.13 absorbs 11.7 and 11.18z.
   11-13-derive-display-flags-and-the-highlight-on-every-write-path-expose-them-and-ratchet-them: done
   11-14-redesign-the-grid-card-card-part-only: backlog
-  11-15-backfill-active-events-by-re-reading-captions-in-a-local-session-layer-2: ready-for-dev
+  11-15-backfill-active-events-by-re-reading-captions-in-a-local-session-layer-2: in-progress
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.16 absorbs 11.20 and 11.21.
   11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins: backlog
   # 11.18z merged into 11.13 (2026-12-12).
