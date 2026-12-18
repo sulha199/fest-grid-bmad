@@ -53,6 +53,7 @@ function buildEvent(
     description: 'A test event',
     highlight: null,
     highlightItems: [],
+    highlightEntries: [],
     location: 'Somevenue, City',
     types: null,
     categories: null,
@@ -706,6 +707,7 @@ describe('EventDetailViewLabels locale parity ratchet', () => {
       'stageSubmission',
       'stageAnnouncement',
       'stagePreparation',
+      'scheduleRemindLabel',
       'dummyDateRegistration',
       'dummyDateSubmission',
       'dummyDateAnnouncement',
@@ -794,6 +796,18 @@ describe('mapGraphQLEventToDetailViewProps display fields and highlight (Story 1
   it('passes the display fields of each schedule on', () => {
     const schedule = toSchedule(buildEvent({ isDisplay: false, displayStartDate: null, displayEndDate: null, displayIsDummy: true }));
     expect(schedule).toMatchObject({ isDisplay: false, displayStartDate: null, displayEndDate: null, displayIsDummy: true, stage: 'event' });
+  });
+
+  it('passes highlightEntries on with their kinds (a whitelist copy), and null when the server sent none (Story 11.25, decision HA)', () => {
+    const entries = [
+      { kind: 'PRIZE', text: 'Hadiah: Rp 1 juta' },
+      { kind: 'PERFORMERS', text: 'Penampil: Band A' },
+    ];
+    const event = { ...buildEvent({}), highlightEntries: entries.map((e) => ({ ...e, __typename: 'HighlightEntry', extra: 'x' })) } as never;
+    const props = mapGraphQLEventToDetailViewProps(event, LABELS, 'en', (k) => k, (k) => k);
+    expect(props.highlightEntries).toEqual(entries);
+    const none = mapGraphQLEventToDetailViewProps({ ...buildEvent({}), highlightEntries: undefined } as never, LABELS, 'en', (k) => k, (k) => k);
+    expect(none.highlightEntries).toBeNull();
   });
 
   it('passes highlight and highlightItems on, and null when the server sent none', () => {

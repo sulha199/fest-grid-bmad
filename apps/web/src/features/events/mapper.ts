@@ -77,6 +77,7 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     scheduleStatusNow: t('scheduleStatusNow'),
     scheduleStatusUpcoming: t('scheduleStatusUpcoming'),
     scheduleStatusEnded: t('scheduleStatusEnded'),
+    scheduleRemindLabel: t('scheduleRemindLabel'),
     stageLabels: {
       event: t('stageMainEvent'),
       registration: t('stageRegistration'),
@@ -220,6 +221,7 @@ export function mapGraphQLEventToDetailViewProps(
     description: event.description,
     highlight: event.highlight ?? null,
     highlightItems: event.highlightItems ?? null,
+    highlightEntries: event.highlightEntries?.map((entry) => ({ kind: entry.kind, text: entry.text })) ?? null,
     schedules: mappedSchedules,
     location: event.location || '',
     locationKeywords: event.locationKeywords ?? null,

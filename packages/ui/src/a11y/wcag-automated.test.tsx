@@ -228,6 +228,26 @@ describe('WCAG automated ratchet', () => {
         unmount();
       }
     });
+    it('the highlight callout with every kind of entry (Story 11.25, decision HA): axe is clean, icons are decorative', async () => {
+      const kinds = ['TIERS', 'PROGRAMME', 'PRIZE', 'PERFORMERS', 'PROMO', 'FREE', 'PRICE_HOOK', 'INCLUSIONS', 'UNKNOWN'];
+      const props = { ...detailFull, highlightEntries: kinds.map((kind) => ({ kind, text: `Entry ${kind}` })) };
+      const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+      const region = screen.getByRole('region', { name: 'Highlights' });
+      expect(within(region).getAllByRole('listitem')).toHaveLength(kinds.length);
+      expect(region.querySelectorAll('svg:not([aria-hidden="true"])')).toHaveLength(0);
+      await expectNoViolations(container);
+    });
+    it('the schedule calendar toggle with the visible word "Remind me" (rule A-11): no name/label mismatch, the word is in the name', async () => {
+      const props = {
+        ...detailFull,
+        onAddToCalendar: vi.fn(),
+        labels: { ...detailFull.labels, scheduleRemindLabel: 'Remind me' },
+      };
+      const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+      const toggles = within(container).queryAllByRole('button', { name: 'Remind me: Add to Calendar' });
+      expect(toggles.length).toBeGreaterThan(0);
+      await expectNoViolations(container);
+    });
     it('event links through /go/ (Story 12.4 part B): a label with its host, the host alone, and the generic text', async () => {
       const props = {
         ...detailFull,

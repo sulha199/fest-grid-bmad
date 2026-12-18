@@ -119,6 +119,8 @@ export interface EventDetailViewLabels {
   scheduleStatusNow?: string;
   scheduleStatusUpcoming?: string;
   scheduleStatusEnded?: string;
+  /** The visible word on the per-schedule calendar toggle ("Remind me" / "Ingatkan", 10 px by rule A-11); the accessible name is "{word}: {addToCalendarButtonLabel}". */
+  scheduleRemindLabel?: string;
   /** Stage labels by the stored `stage`; `other` has none. */
   stageLabels?: Partial<Record<'event' | 'registration' | 'submission' | 'announcement' | 'preparation', string>>;
   /** The full dummy-date sentence of a schedule whose `displayIsDummy` is true, by stage ("Registration until 6 November 2026"). */
@@ -230,9 +232,11 @@ export interface EventDetailViewProps {
   // Base data
   eventName: string;
   description?: string | null;
-  /** Story 11.13 (AD-59): the card text and the detail list of highlights. Passed on, not rendered yet (detail body: Story 11.25). */
+  /** Story 11.13 (AD-59): the card text and the detail list of highlights. Rendered by the highlight callout only as the fallback when `highlightEntries` is empty. */
   highlight?: string | null;
   highlightItems?: string[] | null;
+  /** Story 11.25 (decision HA): the detail list with the kind of each item (`Event.highlightEntries`); preferred over `highlightItems`, which stays as the fallback. */
+  highlightEntries?: Array<{ kind?: string | null; text: string }> | null;
   schedules: ScheduleDetail[];
   location: string;
   /** Event-level place-name keywords; used when a schedule has none. */

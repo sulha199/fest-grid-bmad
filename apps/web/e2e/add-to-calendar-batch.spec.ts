@@ -38,7 +38,7 @@ async function openEvent(page: Page) {
   await page.goto(`/en/events/${EVENT_SLUG}`);
   await expect(page.getByRole("heading", { level: 1, name: "Upcoming Family Workshop 2027" })).toBeVisible();
   // Story 12.5: the action panel (outside the <article>) also has an "Add to Calendar" primary; the per-schedule toggles are inside it.
-  const icons = page.locator("article").getByRole("button", { name: "Add to Calendar", exact: true }).filter({ has: page.locator("svg") });
+  const icons = page.locator("article").getByRole("button", { name: "Remind me: Add to Calendar", exact: true }).filter({ has: page.locator("svg") });
   await expect(icons).toHaveCount(2);
   return icons;
 }

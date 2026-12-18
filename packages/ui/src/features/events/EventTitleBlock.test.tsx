@@ -9,7 +9,7 @@ afterEach(cleanup);
 const base = { eventName: 'Contoh Festival', categoriesAndTypesAriaLabel: 'Categories and types' };
 
 describe('EventTitleBlock (Story 11.25, PB2)', () => {
-  it('shows the place chip, the title classes and the tiles', () => {
+  it('shows the place as plain text (no border, no background, no pill), the title classes and the tiles', () => {
     render(
       <EventTitleBlock
         {...base}
@@ -18,7 +18,11 @@ describe('EventTitleBlock (Story 11.25, PB2)', () => {
         types={[{ value: 'FESTIVAL', label: 'Festival' }]}
       />,
     );
-    expect(screen.getByText('Gedung Contoh')).toBeInTheDocument();
+    const place = screen.getByText('Gedung Contoh');
+    const line = place.closest('p') as HTMLElement;
+    expect(line).toHaveClass('text-xs', 'text-muted-foreground');
+    for (const c of ['border', 'bg-card', 'rounded-md', 'rounded-full', 'px-2.5', 'py-1']) expect(line).not.toHaveClass(c);
+    expect(line.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     const h1 = screen.getByRole('heading', { level: 1, name: 'Contoh Festival' });
     for (const c of ['text-2xl', 'font-bold', 'tracking-tight', 'leading-snug', 'break-words']) expect(h1).toHaveClass(c);
     const list = screen.getByRole('list', { name: 'Categories and types' });
@@ -28,7 +32,7 @@ describe('EventTitleBlock (Story 11.25, PB2)', () => {
     for (const c of ['rounded-md', 'border', 'bg-card', 'px-2.5', 'py-1', 'text-xs', 'font-medium']) expect(cat).toHaveClass(c);
   });
 
-  it('omits the place chip without a place, the tiles without tags, and never draws a status chip', () => {
+  it('omits the place line without a place, the tiles without tags, and never draws a status chip', () => {
     const { container } = render(<EventTitleBlock {...base} place={null} />);
     expect(container.querySelector('svg')).toBeNull();
     expect(screen.queryByRole('list')).toBeNull();

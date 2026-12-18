@@ -79,7 +79,7 @@ const BADGE_CLASS: Record<ScheduleTimeState, string> = {
 /**
  * Story 11.25 (PB7): "Schedule and stages". A vertical rail; one card per schedule with the time badge (text, not colour alone), the
  * stored stage label, the title, the date line (the full dummy-date sentence when `displayIsDummy`), the existing location, performers,
- * price and timezone-clarification content, and the per-schedule calendar toggle (name "Add to Calendar", `aria-pressed`, unchanged).
+ * price and timezone-clarification content, and the per-schedule calendar toggle (the visible word "Remind me" at 10 px by rule A-11, name "Remind me: Add to Calendar", `aria-pressed`). The running card has no tint.
  */
 export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
   schedules,
@@ -136,7 +136,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
               <li
                 key={schedule.id ?? idx}
                 className={`relative flex flex-col gap-3 rounded-xl border p-4 ${
-                  state === 'NOW' ? 'border-primary/30 bg-primary/5' : 'bg-card'
+                  state === 'NOW' ? 'border-primary/30 bg-card' : 'bg-card'
                 }`}
               >
                 <span
@@ -166,14 +166,16 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                           schedule.isAddedToCalendar ? addedIds.filter((id) => id !== schedule.id) : [...addedIds, schedule.id],
                         );
                       }}
-                      className="-my-2 -me-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={labels.addToCalendarButtonLabel}
+                      className="-my-2 -me-2 inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={labels.scheduleRemindLabel ? `${labels.scheduleRemindLabel}: ${labels.addToCalendarButtonLabel}` : labels.addToCalendarButtonLabel}
                       aria-pressed={!!schedule.isAddedToCalendar}
                     >
                       <CalendarPlus
                         className={`h-5 w-5 ${schedule.isAddedToCalendar ? 'fill-primary text-primary' : 'text-muted-foreground'}`}
                         aria-hidden="true"
                       />
+                      {/* Rule A-11 (owner decision 2026-12-18): the one 10 px text, a control label; its words are inside the accessible name (WCAG 2.5.3). */}
+                      {labels.scheduleRemindLabel && <span className="text-[10px] font-medium leading-none text-muted-foreground">{labels.scheduleRemindLabel}</span>}
                     </button>
                   )}
                 </div>
@@ -210,9 +212,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                   </div>
                 )}
 
-                {/* The running card sits on a primary tint (`bg-primary/5`), where `text-muted-foreground` falls below 4.5:1 (axe color-contrast,
-            CI 2026-12-17): its details use `text-foreground` there; see token-contrast.test.ts. */}
-                <div className={`flex flex-col gap-2 text-sm ${state === 'NOW' ? 'text-foreground' : 'text-muted-foreground'}`}>
+                <div className="flex flex-col gap-2 text-sm text-muted-foreground">
                   {!scheduleAsHeader && <p className="font-medium text-foreground">{dateText}</p>}
 
                   {schedule.location ? (

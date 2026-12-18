@@ -35,6 +35,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   description,
   highlight,
   highlightItems,
+  highlightEntries,
   schedules,
   location,
   locationKeywords,
@@ -181,7 +182,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         categoriesAndTypesAriaLabel={labels.categoriesAndTypesAriaLabel}
       />
 
-      <EventHighlightCallout highlight={highlight} highlightItems={highlightItems} regionLabel={labels.highlightsHeading ?? 'Highlights'} />
+      <EventHighlightCallout highlightEntries={highlightEntries} highlight={highlight} highlightItems={highlightItems} regionLabel={labels.highlightsHeading ?? 'Highlights'} />
 
       {/* Organizer row (PB4): below the highlight; the follow control is a labelled button at the right end. */}
       {accountId && (

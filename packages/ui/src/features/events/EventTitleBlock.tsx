@@ -4,7 +4,7 @@ import type { EventDetailViewTagOption } from './EventDetailView.types';
 
 export interface EventTitleBlockProps {
   eventName: string;
-  /** The event's place name; `null` or empty when unfilled (the chip is then omitted). */
+  /** The event's place name; `null` or empty when unfilled (the line is then omitted). */
   place?: string | null;
   categories?: EventDetailViewTagOption[];
   types?: EventDetailViewTagOption[];
@@ -20,8 +20,8 @@ const TILE = 'rounded-md border bg-card px-2.5 py-1 text-xs font-medium text-for
 const TILE_BUTTON = `${TILE} relative inline-block hover:bg-muted transition-colors after:absolute after:-inset-x-1 after:-inset-y-[9px] after:content-['']`;
 
 /**
- * Story 11.25 (PB2): the chip row (the event's place), the title, the under-title slot and the category and type tiles.
- * Presentation only. The registration status chip is Story 12.5a and joins the chip row then.
+ * Story 11.25 (PB2): the place as plain text (pin icon and name, no chip, border or background; owner request Z7), the title, the under-title slot and the category and type tiles.
+ * Presentation only. The registration status chip is Story 12.5a and joins the place line then.
  */
 export const EventTitleBlock: React.FC<EventTitleBlockProps> = ({
   eventName,
@@ -38,12 +38,10 @@ export const EventTitleBlock: React.FC<EventTitleBlockProps> = ({
     <header className="flex flex-col gap-3">
       <div className="flex flex-col gap-2.5">
         {place ? (
-          <div className="flex flex-wrap gap-2">
-            <span className={`${TILE} inline-flex min-w-0 max-w-full items-center gap-1`}>
-              <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">{place}</span>
-            </span>
-          </div>
+          <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+            <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span className="truncate">{place}</span>
+          </p>
         ) : null}
         <h1 className="text-2xl font-bold tracking-tight leading-snug break-words text-foreground">{eventName}</h1>
       </div>

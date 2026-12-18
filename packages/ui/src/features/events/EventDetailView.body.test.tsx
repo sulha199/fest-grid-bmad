@@ -55,6 +55,10 @@ const full: EventDetailViewProps = {
   description: 'Line one.\nLine two.',
   highlight: 'Free entry',
   highlightItems: ['Live band', 'Food stalls'],
+  highlightEntries: [
+    { kind: 'FREE', text: 'Free entry' },
+    { kind: 'PERFORMERS', text: 'Live band' },
+  ],
   location: 'Gedung Contoh',
   schedules: [{ id: 's1', title: 'Main day', eventStartDate: '2026-12-20', eventEndDate: '2026-12-21', stage: 'event' }],
   categories: [{ value: 'MUSIC', label: 'Music' }],
@@ -114,6 +118,7 @@ describe('EventDetailView page body (Story 11.25)', () => {
     view({
       description: null,
       highlight: null,
+      highlightEntries: null,
       highlightItems: null,
       links: null,
       contactInfo: null,
@@ -136,7 +141,7 @@ describe('EventDetailView page body (Story 11.25)', () => {
     expect(screen.getByRole('heading', { name: 'Schedule and stages' })).toBeInTheDocument();
   });
 
-  it('PB2: the place chip is omitted for the stored placeholder and for a blank place', () => {
+  it('PB2: the place line is omitted for the stored placeholder and for a blank place', () => {
     const { rerender } = view({ location: 'Location not specified' });
     expect(screen.queryByText('Location not specified')).toBeNull();
     rerender(<EventDetailView {...full} location="" />);
@@ -214,11 +219,18 @@ describe('EventDetailView page body (Story 11.25)', () => {
     expect(screen.queryByRole('heading', { name: 'Information and files' })).toBeNull();
   });
 
-  it('PB3: the highlight callout reads highlight and highlightItems from the props', () => {
+  it('PB3: the highlight callout reads highlightEntries from the props, with no separate title line', () => {
     view();
     const region = screen.getByRole('region', { name: 'Highlights' });
     expect(region).toHaveTextContent('Free entry');
     expect(within(region).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(region).getAllByText('Free entry')).toHaveLength(1);
+  });
+
+  it('PB3: without entries the callout falls back to highlightItems (neutral icons)', () => {
+    view({ highlightEntries: null });
+    const region = screen.getByRole('region', { name: 'Highlights' });
+    expect(within(region).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Live band', 'Food stalls']);
   });
 
   it('PB7: the schedule block uses the badge and the stage label of the stored stage', () => {

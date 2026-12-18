@@ -22,6 +22,7 @@ const labels = {
   scheduleStatusNow: 'Now',
   scheduleStatusUpcoming: 'Upcoming',
   scheduleStatusEnded: 'Ended',
+  scheduleRemindLabel: 'Remind me',
   stageLabels: {
     event: 'Main event',
     registration: 'Registration',
@@ -81,11 +82,18 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
-  it('the running card carries the primary tint; others do not', () => {
+  it('the running card has the card background, no tint, keeps its border, and its details are muted like the others (Z3, 2026-12-18)', () => {
     renderTimeline([run(), run({ id: 's2', title: 'Later', eventStartDate: '2026-12-20', eventEndDate: '2026-12-21' })]);
     const [running, later] = screen.getAllByRole('listitem');
     expect(running.className).toContain('border-primary/30');
     expect(later.className).not.toContain('border-primary/30');
+    for (const card of [running, later]) {
+      expect(card).toHaveClass('bg-card');
+      expect(card.className).not.toContain('bg-primary');
+    }
+    const details = (card: HTMLElement) => card.querySelector('div.flex.flex-col.gap-2.text-sm') as HTMLElement;
+    expect(details(running)).toHaveClass('text-muted-foreground');
+    expect(details(running).className).toBe(details(later).className);
   });
 
   it('shows the stage label from the stored stage, and "Main event" only when other stages exist; `other` and none show no label', () => {
@@ -149,22 +157,32 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('date:2026-12-09');
   });
 
-  it('the per-schedule calendar toggle keeps its name, aria-pressed and the full-selection contract, with a 44 px target and no new visible word', () => {
+  it('the per-schedule calendar toggle shows the word "Remind me" (10 px, rule A-11), is named "Remind me: Add to Calendar", keeps aria-pressed, the full-selection contract and a 44 px target', () => {
     const onAdd = vi.fn();
     renderTimeline(
       [run({ id: 's1', isAddedToCalendar: true }), run({ id: 's2', title: 'Two', isAddedToCalendar: false })],
       { onAddToCalendar: onAdd },
     );
-    const buttons = screen.getAllByRole('button', { name: 'Add to Calendar' });
+    const buttons = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
     expect(buttons).toHaveLength(2);
     expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
     expect(buttons[1]).toHaveAttribute('aria-pressed', 'false');
-    expect(buttons[0]).toHaveClass('h-11', 'w-11');
-    expect(buttons[0]).toHaveTextContent('');
+    expect(buttons[0]).toHaveClass('h-11', 'min-w-11');
+    expect(buttons[0]).toHaveTextContent('Remind me');
+    const word = screen.getAllByText('Remind me')[0];
+    expect(word).toHaveClass('text-[10px]', 'font-medium', 'text-muted-foreground');
+    // WCAG 2.5.3: the visible word is the start of the accessible name.
+    expect(buttons[0].getAttribute('aria-label')?.startsWith('Remind me')).toBe(true);
     fireEvent.click(buttons[1]);
     expect(onAdd).toHaveBeenLastCalledWith(['s1', 's2']);
     fireEvent.click(buttons[0]);
     expect(onAdd).toHaveBeenLastCalledWith([]);
+  });
+
+  it('without the remind label the toggle is icon-only and keeps the plain name', () => {
+    renderTimeline([run()], { onAddToCalendar: vi.fn(), labels: { ...labels, scheduleRemindLabel: undefined } });
+    const button = screen.getByRole('button', { name: 'Add to Calendar' });
+    expect(button).toHaveTextContent('');
   });
 
   it('renders no toggle without onAddToCalendar', () => {

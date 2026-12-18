@@ -368,6 +368,7 @@
     "scheduleStatusNow": "Now",
     "scheduleStatusUpcoming": "Upcoming",
     "scheduleStatusEnded": "Ended",
+    "scheduleRemindLabel": "Remind me",
     "stageMainEvent": "Main event",
     "stageRegistration": "Registration",
     "stageSubmission": "Submission",

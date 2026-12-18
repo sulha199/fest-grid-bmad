@@ -110,17 +110,19 @@ describe('live status line colours (Story 12.5, L3)', () => {
   });
 });
 
-// Story 11.25 (CI fix, 2026-12-17): the running schedule card is `bg-primary/5` over the page `background`. Its detail lines (location
-// link, performers, price) use `text-foreground`; `text-muted-foreground` on this tint failed axe color-contrast in the browser.
-describe('running schedule card tint (Story 11.25)', () => {
-  const blend = (theme: Theme): [number, number, number] => {
-    const fg = hslTripleToRgb(THEMES[theme].primary);
-    const bg = hslTripleToRgb(THEMES[theme].background);
-    return [0, 1, 2].map((i) => Math.round(fg[i] * 0.05 + bg[i] * 0.95)) as [number, number, number];
-  };
-  for (const theme of Object.keys(THEMES) as Theme[]) {
-    it(`${theme} foreground on the primary/5 tint is at least 4.5:1`, () => {
-      expect(contrastRatio(hslTripleToRgb(THEMES[theme].foreground), blend(theme))).toBeGreaterThanOrEqual(TEXT);
-    });
-  }
+// Story 11.25 (Task 10, owner decision HA, 2026-12-18): the prize icon tile of the highlight callout is the only green: `text-emerald-800` on
+// `bg-emerald-100` in light, `dark:text-emerald-300` on `dark:bg-emerald-950` in dark. Palette values (not design tokens), so they are pinned
+// here; an icon is a graphic part, so 3:1 is the floor (WCAG 1.4.11), and the pairs are checked at the text floor too. The neutral tiles use
+// `foreground` on `background` (a pair above) and the callout rows use `foreground` and `muted-foreground` on `muted` (pairs above).
+describe('highlight prize tile colours (Story 11.25, Task 10)', () => {
+  const EMERALD_100: [number, number, number] = [209, 250, 229]; // #d1fae5
+  const EMERALD_800: [number, number, number] = [6, 95, 70]; // #065f46
+  const EMERALD_300: [number, number, number] = [110, 231, 183]; // #6ee7b7
+  const EMERALD_950: [number, number, number] = [2, 44, 34]; // #022c22
+  it('light: emerald-800 on emerald-100 is at least 4.5:1', () => {
+    expect(contrastRatio(EMERALD_800, EMERALD_100)).toBeGreaterThanOrEqual(TEXT);
+  });
+  it('dark: emerald-300 on emerald-950 is at least 4.5:1', () => {
+    expect(contrastRatio(EMERALD_300, EMERALD_950)).toBeGreaterThanOrEqual(TEXT);
+  });
 });

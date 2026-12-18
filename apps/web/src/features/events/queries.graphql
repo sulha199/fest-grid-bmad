@@ -59,6 +59,10 @@ query getEventBySlug($slug: String!) {
     description
     highlight
     highlightItems
+    highlightEntries {
+      kind
+      text
+    }
     location
     locationKeywords    types
     categories
