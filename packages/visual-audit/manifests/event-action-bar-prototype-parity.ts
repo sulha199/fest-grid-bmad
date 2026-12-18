@@ -72,10 +72,11 @@ export interface FrameSpec {
  * What an element's own look contributes to where things sit: type size and leading (always), plus, on the primary, the
  * inner padding (it decides how much room the label has before it truncates) and the properties the owner has not ruled on.
  * Shape (radius), weight and shadow are compared but are NOT layout: any difference is recorded as an `open` ledger entry
- * pinned to its values, so it is reported on every run and cannot drift further unnoticed. Colour stays out (A-8).
+ * pinned to its values, so it is reported on every run and cannot drift further unnoticed. Colour is compared the same way (A-8: the prototypes
+ * are not authoritative for it, so a difference never fails by itself; it is an owner question, and a colour that fails contrast is `accepted` citing A-8).
  */
-const PRIMARY_PROPERTIES = [...LAYOUT_PROPERTIES, 'font-weight', 'padding-left', 'padding-right', 'border-top-left-radius', 'box-shadow'];
-const ICON_BUTTON_PROPERTIES = ['border-top-left-radius', 'border-top-width'];
+const PRIMARY_PROPERTIES = [...LAYOUT_PROPERTIES, 'font-weight', 'padding-left', 'padding-right', 'border-top-left-radius', 'box-shadow', 'color', 'background-color'];
+const ICON_BUTTON_PROPERTIES = ['border-top-left-radius', 'border-top-width', 'background-color', 'color', 'border-top-color'];
 
 /** An icon's size is the contract; where it sits follows from its button's box and the label (both compared). */
 const ICON_SIZE: Array<'width' | 'height'> = ['width', 'height'];
@@ -85,9 +86,9 @@ const PRIMARY_REF = ':scope > div > button.flex-1';
 
 const COMMON_ANCHORS: PrototypeParityRule['anchors'] = [
   // The bar's own box (its height is the sum of every inset) and its top border (a removed 1px border moves the content 0.5px).
-  { name: 'bar', selector: ':scope', referenceSelector: ':scope', properties: ['border-top-width'] },
+  { name: 'bar', selector: ':scope', referenceSelector: ':scope', properties: ['border-top-width', 'border-top-color', 'background-color'] },
   // The <p> box includes the prototype's wrapper padding (markup), so only its type size is compared; the visible dot below carries the position.
-  { name: 'status-line', selector: ':scope > p', referenceSelector: ':scope > p', compareBox: false },
+  { name: 'status-line', selector: ':scope > p', referenceSelector: ':scope > p', compareBox: false, properties: [...LAYOUT_PROPERTIES, 'color'] },
   { name: 'primary', selector: PRIMARY_LIVE, referenceSelector: PRIMARY_REF, properties: PRIMARY_PROPERTIES },
   { name: 'primary-icon', selector: `${PRIMARY_LIVE} svg:first-of-type`, referenceSelector: `${PRIMARY_REF} svg:first-of-type`, compareBox: ICON_SIZE, properties: [] },
   { name: 'favorite', selector: '[aria-label="Simpan ke favorit"]', referenceSelector: '[aria-label="Simpan ke favorit"]', properties: ICON_BUTTON_PROPERTIES },
@@ -157,6 +158,10 @@ const BASIS_ICON_SIZE =
   'Fixing it in the component is a local override (tier 1); changing the primitive is global (tier 3).';
 const BASIS_ICON_BUTTON_BORDER =
   `Undecided ${OPEN_SINCE}: the prototype's favorite and share buttons have a 1 px border; the live IconButton has none (the box is the same, border-box).`;
+const BASIS_COLOUR =
+  `Undecided ${OPEN_SINCE}: colour is compared but the prototype is not authoritative for it (EXPERIENCE.md A-8: it predates the contrast change, tokens and a11y rules win). ` +
+  'Live bar is a solid background, the prototype is bg-background/95 with backdrop-blur; its favorite and share buttons are filled (bg-background), live ones are transparent; ' +
+  'the live status dot is bg-current (emerald-700), the prototype\'s is the bg-success token.';
 const BASIS_LABEL_DERIVED =
   `Derived from the open differences above (bold label is wider, 20 px vs 16 px icon, the live-only external-link icon in C3), ${OPEN_SINCE}. ` +
   'Not pinned: a glyph box depends on the installed font; the root causes are pinned.';
@@ -179,6 +184,9 @@ const OPEN_BOTH_FRAMES: NonNullable<FrameSpec['acceptedDeviations']> = [
   open('share', 'border-top-left-radius', '6px', '12px', BASIS_PRIMITIVE_LOOK),
   open('favorite', 'border-top-width', '0px', '1px', BASIS_ICON_BUTTON_BORDER),
   open('share', 'border-top-width', '0px', '1px', BASIS_ICON_BUTTON_BORDER),
+  open('bar', 'background-color', 'rgb(249, 250, 251)', 'rgba(249, 250, 251, 0.95)', BASIS_COLOUR),
+  open('favorite', 'background-color', 'rgba(0, 0, 0, 0)', 'rgb(249, 250, 251)', BASIS_COLOUR),
+  open('share', 'background-color', 'rgba(0, 0, 0, 0)', 'rgb(249, 250, 251)', BASIS_COLOUR),
   ...['primary-icon', 'favorite-icon', 'share-icon'].flatMap((anchor) => [
     open(anchor, 'box.width', '16px', '20px', BASIS_ICON_SIZE),
     open(anchor, 'box.height', '16px', '20px', BASIS_ICON_SIZE),
@@ -215,6 +223,7 @@ export const C3_FRAME: FrameSpec = {
   // The live dot is the one visible element of the status line whose box is not markup padding.
   acceptedDeviations: [
     { anchor: 'primary', property: 'line-height', live: '16px', reference: '20px', reason: BASIS_G2_OPTION_A },
+    open('status-dot', 'background-color', 'rgb(4, 120, 87)', 'rgb(11, 131, 91)', BASIS_COLOUR),
     { anchor: 'primary-label', property: 'box.y', live: '43px', reference: '49px', reason: BASIS_G2_OPTION_A },
     { anchor: 'primary-label', property: 'box.height', live: '16px', reference: '20px', reason: BASIS_G2_OPTION_A },
     ...OPEN_BOTH_FRAMES,
@@ -222,7 +231,7 @@ export const C3_FRAME: FrameSpec = {
     { anchor: 'primary-label', property: 'box.width', status: 'open', reason: BASIS_LABEL_DERIVED },
   ],
   anchors: [
-    { name: 'status-dot', selector: ':scope > p > span[aria-hidden="true"]', referenceSelector: ':scope > p > span.rounded-full', properties: [] },
+    { name: 'status-dot', selector: ':scope > p > span[aria-hidden="true"]', referenceSelector: ':scope > p > span.rounded-full', properties: ['background-color'] },
     // Bare text on the prototype side, a span on the live side: compare where the glyphs sit.
     { name: 'status-text', selector: ':scope > p', referenceSelector: ':scope > p', measure: 'text', properties: [] },
     { name: 'primary-label', selector: `${PRIMARY_LIVE} span.min-w-0.truncate`, referenceSelector: `${PRIMARY_REF} span.truncate`, properties: [] },
