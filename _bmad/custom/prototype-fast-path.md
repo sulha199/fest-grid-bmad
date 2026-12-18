@@ -9,7 +9,7 @@ All of these:
 - The work is UI only: layout, spacing, type, icons, shape, colour of components that already exist, or a new state of one.
 - The component can be mounted alone by the `packages/visual-audit` engine (a client-bundle entry like `manifests/client-entries/event-action-panel-entry.ts`).
 
-It does not apply to a new page, new data, new behaviour or new copy. Those go through the full story ritual.
+A frame whose differences all fall in tier 3 or 4 files stops at the check above, so it ends as a report, not as an edit. It does not apply to a new page, new data, new behaviour or new copy. Those go through the full story ritual.
 
 ## The contract
 
@@ -22,6 +22,7 @@ It does not apply to a new page, new data, new behaviour or new copy. Those go t
 1. **Read the rules** the quick-dev persistent facts already require (`project-context.md`, `frontend-ui.md`, `testing.md`).
 2. **Red first.** For each frame in scope, add (or find) the parity manifest entry. Rebuild the CSS if a prototype or class is new: `pnpm --filter @festgrid/visual-audit build:vendor-parity-tailwind`. Run it:
    `cd packages/visual-audit && npx playwright test manifests-proof.spec.ts -g "<entry name>"`. The findings are the work list. If it is green already, nothing is left to do.
+   **Stale-prototype check (do it on the first red run, before any edit).** If it reports more than 10 differences, or more than 10 % of the compared values, treat the prototype as possibly stale and **stop**: do not mass-edit the component to match it. A prototype predates every later owner decision and token change (the second use of this path, `event-card-calendar-row/thumbnail-fallback.html` of 2026-09-14, gave 64 differences in 252 values against a card that had been reworked since). Classify the files the differences live in (step 3) and ask the owner with `AskUserQuestion`: update the prototype to the shipped design, change the component to the prototype (a story if tier 3 or 4), or record the differences as `open`. The git history of this clone is squashed, so file dates cannot answer it; the red run does.
 3. **Classify the scope before editing a file**: `pnpm --filter @festgrid/visual-audit scope:classify -- <file> ...`, and again with `--diff` before the lint/build/test gate. The tiers are below.
 4. **Implement** tier 1 and tier 2 changes. Narrow a tier 2 change behind the variant or prop the prototype is about (`variant === 'bar' && ...`), so the other variants do not move.
 5. **Close the loop** until the entry reports no unrecorded difference and no stale ledger entry. What cannot or should not be matched goes in the ledger:

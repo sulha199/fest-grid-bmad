@@ -21,6 +21,10 @@
       "types": "./src/features/events/EventCard.tsx",
       "default": "./src/features/events/EventCard.tsx"
     },
+    "./event-card-compact": {
+      "types": "./src/features/events/EventCardCompact.tsx",
+      "default": "./src/features/events/EventCardCompact.tsx"
+    },
     "./event-action-panel": {
       "types": "./src/features/events/EventActionPanel.tsx",
       "default": "./src/features/events/EventActionPanel.tsx"
