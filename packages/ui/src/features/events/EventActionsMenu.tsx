@@ -1,0 +1,101 @@
+'use client';
+
+import * as React from 'react';
+import { MoreVertical } from 'lucide-react';
+
+import { cn } from '../../lib/utils';
+import { Popover, PopoverContent, PopoverTrigger } from '../../core/ui/popover';
+
+export interface EventActionsMenuItem {
+  label: string;
+  onClick: () => void;
+}
+
+export interface EventActionsMenuProps {
+  /** Items in display order. The kebab is not rendered when there is none. */
+  items: EventActionsMenuItem[];
+  /** The kebab's accessible name ("More actions"). */
+  triggerLabel: string;
+  /** Classes of the trigger (the caller's round-button look); the icon stays `aria-hidden`. */
+  triggerClassName?: string;
+}
+
+const ITEM_CLASS =
+  'w-full rounded-md px-4 py-2 text-left text-sm text-popover-foreground transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+/**
+ * The event's "More actions" kebab (Story 12.5, layout fix L8): moved out of `EventDetailView` so it can sit in the top header row.
+ *
+ * The panel is drawn through the shared Radix `Popover` (a portal at the `z-overlay-modal` tier, AD-33), so the sticky side card and the
+ * sticky bar, which are on the lower `z-overlay-sticky` tier, can never paint over it. Radix gives the outside click, Escape and the
+ * focus return to the trigger. This component keeps the WAI-ARIA menu button pattern the hand-rolled menu had: focus moves to the first
+ * item on open, Arrow Up and Down, Home and End move between the items. Tab wraps from the last item to the first (and Shift+Tab back) through the focus loop of the Radix popover, which is why there is no Tab branch here: handling it twice would wrap twice.
+ */
+export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, triggerLabel, triggerClassName }) => {
+  const [open, setOpen] = React.useState(false);
+  const menuRef = React.useRef<HTMLDivElement>(null);
+
+  if (items.length === 0) return null;
+
+  const menuItems = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const entries = menuItems();
+    if (entries.length === 0) return;
+    const current = entries.indexOf(document.activeElement as HTMLElement);
+    let next: number | null = null;
+    if (event.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % entries.length;
+    else if (event.key === 'ArrowUp') next = current <= 0 ? entries.length - 1 : current - 1;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = entries.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    entries[next]?.focus();
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={triggerLabel}
+          aria-haspopup="menu"
+          data-event-actions-menu=""
+          aria-expanded={open}
+          className={cn('inline-flex items-center justify-center', triggerClassName)}
+        >
+          <MoreVertical className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        ref={menuRef}
+        role="menu"
+        aria-orientation="vertical"
+        aria-label={triggerLabel}
+        align="end"
+        className="ph-no-capture w-56 rounded-xl p-1 shadow-lg"
+        onKeyDown={handleKeyDown}
+        onOpenAutoFocus={(event) => {
+          // WAI-ARIA menu button pattern: opening the menu moves focus to its first item (Radix would focus the panel itself).
+          event.preventDefault();
+          menuItems()[0]?.focus();
+        }}
+      >
+        {items.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            role="menuitem"
+            className={ITEM_CLASS}
+            onClick={() => {
+              setOpen(false);
+              item.onClick();
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+};

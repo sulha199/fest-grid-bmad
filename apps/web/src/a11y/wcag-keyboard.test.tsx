@@ -8,7 +8,7 @@ import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { PageHeaderHarness } from './event-page-header-support';
+import { ModalHeaderHarness, PageHeaderHarness } from './event-page-header-support';
 
 class MockResizeObserver {
   observe() {}
@@ -24,6 +24,24 @@ Object.defineProperty(window, 'matchMedia', {
 afterEach(cleanup);
 
 describe('event page header (keyboard)', () => {
+  it('with the kebab (layout fix L8): Tab order is Back, Previous, Next, then the kebab; Enter opens it, focus lands on the first item, Escape returns focus to the kebab', async () => {
+    const user = userEvent.setup();
+    render(<PageHeaderHarness listContext withKebab />);
+    screen.getByRole('button', { name: 'Previous event' }).removeAttribute('disabled');
+    screen.getByRole('button', { name: 'Next event' }).removeAttribute('disabled');
+    const seen: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      await user.tab();
+      seen.push(document.activeElement?.getAttribute('aria-label') ?? '');
+    }
+    expect(seen).toEqual(['Back to Events', 'Previous event', 'Next event', 'More actions']);
+    const kebab = screen.getByRole('button', { name: 'More actions' });
+    await user.keyboard('{Enter}');
+    await vi.waitFor(() => expect(screen.getByRole('menuitem', { name: 'Correct Data' })).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(kebab).toHaveFocus();
+  });
+
   it('with list context: Tab reaches Back, then Previous, then Next, in that order, and each has its name', async () => {
     const user = userEvent.setup();
     render(<PageHeaderHarness listContext />);
@@ -43,6 +61,24 @@ describe('event page header (keyboard)', () => {
     expect(previous).toHaveFocus();
   });
 
+  it('with list context: the header separator is aria-hidden and not a tab stop, so exactly Back, Previous, Next are reachable', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<PageHeaderHarness listContext />);
+    const separator = container.querySelector('[data-testid="event-page-header"] > span[aria-hidden="true"]') as HTMLElement;
+    expect(separator).not.toBeNull();
+    expect(separator.hasAttribute('tabindex')).toBe(false);
+    expect(separator.textContent).toBe('');
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      await user.tab();
+      seen.push(document.activeElement?.getAttribute('aria-label') ?? '');
+      expect(document.activeElement).not.toBe(separator);
+    }
+    expect(seen).toEqual(['Back to Events', 'Previous event', 'Next event']);
+    await user.tab();
+    expect(container.contains(document.activeElement) && document.activeElement !== document.body).toBe(false);
+  });
+
   it('without list context: Back is the only control in the header, and Enter and Space activate it', async () => {
     const user = userEvent.setup();
     const onBack = vi.fn();
@@ -53,5 +89,25 @@ describe('event page header (keyboard)', () => {
     await user.keyboard('{Enter}');
     await user.keyboard(' ');
     expect(onBack).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('event modal header (keyboard, layout fix L10)', () => {
+  it('Tab order is Back, Previous, Next, the kebab, then Close; Back and Close both call the close handler on Enter', async () => {
+    const user = userEvent.setup();
+    const onBack = vi.fn();
+    render(<ModalHeaderHarness listContext onBack={onBack} />);
+    for (const name of ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close modal']) {
+      await user.tab();
+      expect(screen.getByRole('button', { name })).toHaveFocus();
+    }
+    await user.click(screen.getByRole('button', { name: 'Back to Events' }));
+    screen.getByRole('button', { name: 'Back to Events' }).focus();
+    await user.keyboard('{Enter}');
+    expect(onBack).toHaveBeenCalledTimes(2);
+    // Close is activated too (review round 6): both controls call the handler.
+    screen.getByRole('button', { name: 'Close modal' }).focus()
+    await user.keyboard('{Enter}');
+    expect(onBack).toHaveBeenCalledTimes(3);
   });
 });

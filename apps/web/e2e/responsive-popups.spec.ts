@@ -107,6 +107,17 @@ const scenarios: PopupScenario[] = [
     },
   },
   {
+    // Story 12.5, layout fix L8: the event kebab's menu (a portal popover). Written in the code review of 2026-12-17, not run without a browser.
+    name: 'event detail: More actions menu',
+    route: '/en/events/ongoing-culture-fest-2026-2027-fixed',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'More actions' }).click();
+      const menu = page.getByRole('menu');
+      await expect(menu).toBeVisible();
+      return menu;
+    },
+  },
+  {
     name: 'calendar: week picker popover',
     route: '/en/my-calendar',
     session: 'user',

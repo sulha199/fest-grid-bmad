@@ -96,8 +96,10 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
       test('event detail (modal, live event footer)', async ({ page }) => {
         await useTheme(page, theme);
         await page.goto('/en');
-        const card = page.locator('a[href$="/events/ongoing-culture-fest-2026-2027-fixed"]').first();
-        test.skip((await card.count()) === 0, 'the live fixture is not on the first page of the list');
+        // L5 (owner answer Q3): event cards are <article> elements with no anchor, so the card is found by the seeded event's name, and a
+        // missing fixture FAILS the run instead of skipping it silently.
+        const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
+        await expect(card).toBeVisible({ timeout: 15000 });
         await expect(async () => {
           if (!(await page.getByRole('dialog').isVisible())) await card.click();
           await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
@@ -127,6 +129,33 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
           await audit(page, `detail page ${label} ${vpName} ${theme}`);
         });
       }
+
+      // Story 11.25 (PB10): the page body with the primary source row OPEN (the poster or the Instagram embed shown), for the live, upcoming and
+      // ended fixtures. The button must exist: a missing row FAILS the run, it never skips.
+      for (const [label, slug] of [['live', 'ongoing-culture-fest-2026-2027-fixed'], ['upcoming', 'upcoming-family-workshop-2027-fixed'], ['ended', 'past-jazz-night-2025-fixed']] as const) {
+        test(`event detail body (full page, ${label} event, Sources row open)`, async ({ page }) => {
+          await useTheme(page, theme);
+          await page.goto(`/en/events/${slug}`);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await page.getByRole('button', { name: 'View poster' }).click();
+          await expect(page.getByRole('button', { name: 'Hide poster' })).toHaveAttribute('aria-expanded', 'true');
+          await audit(page, `detail page body ${label} sources open ${vpName} ${theme}`);
+        });
+      }
+
+      test('event detail body (modal, Sources row open)', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto('/en');
+        const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
+        await expect(card).toBeVisible({ timeout: 15000 });
+        await expect(async () => {
+          if (!(await page.getByRole('dialog').isVisible())) await card.click();
+          await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
+        }).toPass({ timeout: 40000 });
+        await page.getByRole('dialog').getByRole('button', { name: 'View poster' }).click();
+        await expect(page.getByRole('dialog').getByRole('button', { name: 'Hide poster' })).toBeVisible();
+        await audit(page, `detail modal body sources open ${vpName} ${theme}`);
+      });
     });
   }
 }
@@ -145,6 +174,25 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await expect(page.getByRole('radiogroup', { name: 'Filter events by time' })).toBeVisible();
         await expect(page.getByRole('radio', { name: 'Next 7 days' })).toBeVisible();
         await audit(page, `time dropdown open ${vpName} ${theme}`);
+      });
+    });
+  }
+}
+
+// Story 12.5, layout fix L8: the event kebab's menu (a popover in a portal) on the page, opened, at phone and desktop width in both themes.
+// Written in the code review of 2026-12-17; NOT run in a session without a browser (the CI end-to-end job is the proof).
+for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
+  for (const theme of THEMES) {
+    test.describe(`More actions menu, opened (${vpName}, ${theme})`, () => {
+      test.use({ viewport });
+
+      test('has no axe violations with the menu open', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto('/en/events/ongoing-culture-fest-2026-2027-fixed');
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await page.getByRole('button', { name: 'More actions' }).click();
+        await expect(page.getByRole('menu')).toBeVisible();
+        await audit(page, `more actions menu open ${vpName} ${theme}`);
       });
     });
   }

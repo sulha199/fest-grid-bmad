@@ -142,11 +142,13 @@ describe('Event documents request the display fields (Story 11.13 AC 20)', () =>
     const names = collectSelectedFieldNames(findOperation(documentNode, name)!.selectionSet);
     expect(names).not.toContain('highlight');
     expect(names).not.toContain('highlightItems');
+    expect(names).not.toContain('highlightEntries');
   });
 
-  it('getEventBySlug requests highlight and highlightItems', () => {
+  it('getEventBySlug requests highlight, highlightItems and highlightEntries (Story 11.25, decision HA)', () => {
     const names = collectSelectedFieldNames(findOperation(documentNode, 'getEventBySlug')!.selectionSet);
     expect(names).toContain('highlight');
     expect(names).toContain('highlightItems');
+    expect(names).toContain('highlightEntries');
   });
 });

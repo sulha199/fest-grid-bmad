@@ -1,9 +1,11 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, afterEach } from 'vitest';
+import { render, screen, cleanup } from '@testing-library/react';
 import { EventDetailSkeleton } from './EventDetailSkeleton';
 import { EventDetailView } from './EventDetailView';
 
 describe('EventDetailSkeleton', () => {
+  afterEach(cleanup);
+
   it('is a busy, labelled placeholder', () => {
     render(<EventDetailSkeleton label="Loading event details..." />);
     const el = screen.getByLabelText('Loading event details...');
@@ -20,14 +22,27 @@ describe('EventDetailSkeleton', () => {
     expect(inView.innerHTML).toBe(standalone.innerHTML);
   });
 
-  it('stacked: one column with no lg:grid-cols-5 and no col-span, the same shape as EventDetailView with stackMediaAboveDetails (review patch 1)', () => {
-    const labels = { loadingText: 'Loading event details...' } as never;
-    const { container: standalone } = render(<EventDetailSkeleton label="Loading event details..." stacked />);
-    expect(standalone.innerHTML).not.toContain('lg:grid-cols-5');
-    expect(standalone.innerHTML).not.toContain('lg:col-span');
-    const { container: inView } = render(
-      <EventDetailView loading stackMediaAboveDetails labels={labels} eventName="" location="" schedules={[]} />,
-    );
-    expect(inView.innerHTML).toBe(standalone.innerHTML);
+  it('is one column in the order of the real page (Story 11.25, PB1): no media/details grid, no image box', () => {
+    const { container } = render(<EventDetailSkeleton label="Loading event details..." />);
+    expect(container.innerHTML).not.toContain('lg:grid-cols-5');
+    expect(container.innerHTML).not.toContain('lg:col-span');
+    expect(container.innerHTML).not.toContain('aspect-video');
+    // place line + title + tiles, organizer row, About, information tiles, schedule, sources
+    expect((container.firstChild as HTMLElement).children).toHaveLength(6);
+  });
+
+  it('draws the place as a 16 px text line, not a 24 px pill (Task 8, Z7): the swap to the real title block does not shift the layout', () => {
+    const { container } = render(<EventDetailSkeleton label="Loading event details..." />);
+    const titleBlock = (container.firstChild as HTMLElement).firstElementChild as HTMLElement;
+    const placeLine = titleBlock.firstElementChild as HTMLElement;
+    expect(placeLine.className).toContain('h-4');
+    expect(placeLine.className).not.toContain('h-6');
+    expect(placeLine.className).not.toContain('rounded-md');
+  });
+
+  it('is a status region with no spinner', () => {
+    const { container } = render(<EventDetailSkeleton label="Loading event details..." />);
+    expect(screen.getByRole('status', { name: 'Loading event details...' })).toBeInTheDocument();
+    expect(container.querySelector('.animate-spin')).toBeNull();
   });
 });

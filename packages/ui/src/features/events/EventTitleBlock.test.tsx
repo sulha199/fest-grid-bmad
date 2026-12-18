@@ -1,0 +1,73 @@
+import React from 'react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import { EventTitleBlock } from './EventTitleBlock';
+
+afterEach(cleanup);
+
+const base = { eventName: 'Contoh Festival', categoriesAndTypesAriaLabel: 'Categories and types' };
+
+describe('EventTitleBlock (Story 11.25, PB2)', () => {
+  it('shows the place as plain text (no border, no background, no pill), the title classes and the tiles', () => {
+    render(
+      <EventTitleBlock
+        {...base}
+        place="Gedung Contoh"
+        categories={[{ value: 'MUSIC', label: 'Music' }]}
+        types={[{ value: 'FESTIVAL', label: 'Festival' }]}
+      />,
+    );
+    const place = screen.getByText('Gedung Contoh');
+    const line = place.closest('p') as HTMLElement;
+    expect(line).toHaveClass('text-xs', 'text-muted-foreground');
+    for (const c of ['border', 'bg-card', 'rounded-md', 'rounded-full', 'px-2.5', 'py-1']) expect(line).not.toHaveClass(c);
+    expect(line.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Contoh Festival' });
+    for (const c of ['text-2xl', 'font-bold', 'tracking-tight', 'leading-snug', 'break-words']) expect(h1).toHaveClass(c);
+    const list = screen.getByRole('list', { name: 'Categories and types' });
+    // One neutral style for category and type tiles.
+    const [cat, type] = Array.from(list.querySelectorAll('span.inline-block')) as HTMLElement[];
+    expect(cat.className).toBe(type.className);
+    for (const c of ['rounded-md', 'border', 'bg-card', 'px-2.5', 'py-1', 'text-xs', 'font-medium']) expect(cat).toHaveClass(c);
+  });
+
+  it('omits the place line without a place, the tiles without tags, and never draws a status chip', () => {
+    const { container } = render(<EventTitleBlock {...base} place={null} />);
+    expect(container.querySelector('svg')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it('the pin icon is decorative', () => {
+    const { container } = render(<EventTitleBlock {...base} place="Gedung Contoh" />);
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('a filter tile stays a button with its handler and a 44 px hit area, and keeps its look', () => {
+    const onCategoryClick = vi.fn();
+    const onTypeClick = vi.fn();
+    render(
+      <EventTitleBlock
+        {...base}
+        categories={[{ value: 'MUSIC', label: 'Music' }]}
+        types={[{ value: 'FESTIVAL', label: 'Festival' }]}
+        onCategoryClick={onCategoryClick}
+        onTypeClick={onTypeClick}
+      />,
+    );
+    const music = screen.getByRole('button', { name: 'Music' });
+    fireEvent.click(music);
+    fireEvent.click(screen.getByRole('button', { name: 'Festival' }));
+    expect(onCategoryClick).toHaveBeenCalledWith('MUSIC');
+    expect(onTypeClick).toHaveBeenCalledWith('FESTIVAL');
+    // 26 px tile + 2 x 9 px of the pseudo-element = 44 px.
+    expect(music.className).toContain("after:-inset-y-[9px]");
+    expect(music).toHaveClass('rounded-md', 'border', 'bg-card', 'text-xs');
+  });
+
+  it('renders the under-title slot between the title and the tiles', () => {
+    render(<EventTitleBlock {...base} underTitle={<div data-testid="under" />} types={[{ value: 'A', label: 'A' }]} />);
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.compareDocumentPosition(screen.getByTestId('under')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

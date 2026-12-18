@@ -41,9 +41,6 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     timezoneSubmitLabel: t('timezoneSubmitLabel'),
     timezoneSubmitSuccessAnnouncement: t('timezoneSubmitSuccessAnnouncement'),
     timezoneSubmitErrorAnnouncement: t('timezoneSubmitErrorAnnouncement'),
-    moreActionsButtonLabel: t('moreActionsButtonLabel'),
-    correctDataMenuItemLabel: t('correctDataMenuItemLabel'),
-    reportMenuItemLabel: t('reportMenuItemLabel'),
     privateContactMessageLabel: t('privateContactMessageLabel'),
     contentNoLongerAvailableLabel: t('contentNoLongerAvailableLabel'),
     embedLoadingLabel: t('embedLoadingLabel'),
@@ -66,6 +63,42 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     sourcePostsPrimaryLabel: t('sourcePostsPrimaryLabel'),
     relatedEventsSeeAllLabel: (count: number) => t('relatedEventsSeeAllLabel', { count }),
     relatedEventsSectionAriaLabel: t('relatedEventsSectionAriaLabel'),
+    // Story 11.25 (PB1 to PB9): the page body.
+    highlightsHeading: t('highlightsHeading'),
+    aboutHeading: t('aboutHeading'),
+    informationHeading: t('informationHeading'),
+    scheduleHeading: t('scheduleHeading'),
+    sourcesHeading: t('sourcesHeading'),
+    sourcesCountLabel: (count: number) => t('sourcesCount', { count }),
+    viewPosterButton: t('viewPosterButton'),
+    hidePosterButton: t('hidePosterButton'),
+    followShortLabel: t('followShortLabel'),
+    followingShortLabel: t('followingShortLabel'),
+    scheduleStatusNow: t('scheduleStatusNow'),
+    scheduleStatusUpcoming: t('scheduleStatusUpcoming'),
+    scheduleStatusEnded: t('scheduleStatusEnded'),
+    scheduleRemindLabel: t('scheduleRemindLabel'),
+    stageLabels: {
+      event: t('stageMainEvent'),
+      registration: t('stageRegistration'),
+      submission: t('stageSubmission'),
+      announcement: t('stageAnnouncement'),
+      preparation: t('stagePreparation'),
+    },
+    dummyDateSentence: (stage: string, date: string) => {
+      switch (stage) {
+        case 'registration':
+          return t('dummyDateRegistration', { date })
+        case 'submission':
+          return t('dummyDateSubmission', { date })
+        case 'announcement':
+          return t('dummyDateAnnouncement', { date })
+        case 'preparation':
+          return t('dummyDatePreparation', { date })
+        default:
+          return null
+      }
+    },
   };
 }
 
@@ -188,6 +221,7 @@ export function mapGraphQLEventToDetailViewProps(
     description: event.description,
     highlight: event.highlight ?? null,
     highlightItems: event.highlightItems ?? null,
+    highlightEntries: event.highlightEntries?.map((entry) => ({ kind: entry.kind, text: entry.text })) ?? null,
     schedules: mappedSchedules,
     location: event.location || '',
     locationKeywords: event.locationKeywords ?? null,

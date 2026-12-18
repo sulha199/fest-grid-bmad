@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
 import React from "react"
-import { render, screen, cleanup, fireEvent } from "@testing-library/react"
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react"
 import { AppShell } from "@festgrid/ui"
 
 const mockRouterPush = vi.fn()
@@ -14,10 +14,28 @@ import { EventDetailLoading } from "./EventDetailLoading"
 describe("EventDetailLoading", () => {
   afterEach(cleanup)
 
-  it("without claimBottomBar it renders no Back control and keeps the two-column skeleton (the modal)", () => {
+  it("without claimBottomBar it renders no Back control and the same one-column skeleton (the modal)", () => {
     render(<EventDetailLoading />)
     expect(screen.queryByRole("button")).toBeNull()
-    expect(screen.getByLabelText("EventDetailsPage.loadingText").firstElementChild!.className).toContain("lg:grid-cols-5")
+    expect(screen.getByLabelText("EventDetailsPage.loadingText").innerHTML).not.toContain("lg:grid-cols-5")
+  })
+
+  it("layout fix L11: without claimBottomBar the skeleton sits in the modal's scroll region (the dialog has no padding of its own)", () => {
+    render(<EventDetailLoading />)
+    const region = screen.getByTestId("event-modal-loading-header").parentElement as HTMLElement
+    for (const c of ["min-h-0", "flex-1", "overflow-y-auto", "px-6", "pb-6"]) expect(region.className).toContain(c)
+    expect(region.className).not.toContain("pt-6")
+  })
+
+  it("review round 6: the modal fallback holds the header row's place and has the footer skeleton as a sibling after the region", () => {
+    render(<EventDetailLoading />)
+    const header = screen.getByTestId("event-modal-loading-header")
+    expect(header).toHaveClass("h-14", "-mx-6")
+    const region = header.parentElement as HTMLElement
+    expect(screen.getByLabelText("EventDetailsPage.loadingText").parentElement).toHaveClass("mt-4")
+    const footer = region.nextElementSibling as HTMLElement
+    expect(footer).not.toBeNull()
+    expect(footer.getAttribute("aria-label")).toBe("EventDetailsPage.actionBarLoadingLabel")
   })
 
   it("renders the event-detail skeleton with the localized loading label, not the RouteLoader logo", () => {
@@ -69,16 +87,53 @@ describe("EventDetailLoading", () => {
       expect(row).not.toHaveAttribute("data-event-page-header")
     })
 
-    it("uses the stacked page skeleton at lg (one column), as the loaded page route does", () => {
+    it("layout fix L1: the header row is above the card and the two-column grid, not inside them, with only Back (no list context while loading)", () => {
       render(shell(<EventDetailLoading claimBottomBar />))
-      const grid = screen.getByLabelText("EventDetailsPage.loadingText").firstElementChild as HTMLElement
-      expect(grid.className).toContain("grid-cols-1")
-      expect(grid.className).not.toContain("lg:grid-cols-5")
+      const row = screen.getByTestId("event-page-header-loading")
+      const skeleton = screen.getByLabelText("EventDetailsPage.loadingText")
+      // Story 11.25 (PB1): no bordered page card any more; the skeleton's frame is a plain margin box in the grid.
+      const card = skeleton.parentElement as HTMLElement
+      const grid = card.parentElement as HTMLElement
+      expect(grid.className).toContain("lg:grid-cols-")
+      expect(card).not.toContainElement(row)
+      expect(grid).not.toContainElement(row)
+      expect(card.className).not.toContain("rounded-xl")
+      expect(card.className).not.toContain("border")
+      // Before the grid in document order and outside the padded container: the sticky row spans the page column above the card.
+      const pageContainer = grid.parentElement as HTMLElement
+      expect(pageContainer).not.toContainElement(row)
+      expect(row.parentElement).toBe(pageContainer.parentElement)
+      // Layout fix L9 (AC 19): the same container and top padding as the loaded page: 16 px, 16 px from sm, 24 px from lg.
+      for (const c of ["pt-4", "sm:pt-4", "lg:pt-6", "lg:max-w-6xl"]) expect(pageContainer.className).toContain(c)
+      expect(card.className).toContain("mb-6")
+      expect(card.className).not.toMatch(/(^|\s)my-6(\s|$)/)
+      expect(row.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      for (const c of ["sticky", "top-0", "h-14", "bg-background/85", "backdrop-blur-md", "border-b", "px-4"]) expect(row.className).toContain(c)
+      expect(within(row).getAllByRole("button")).toHaveLength(1)
+      // The separator is only drawn beside Previous and Next, so none here.
+      expect(row.querySelector("span[aria-hidden='true']")).toBeNull()
+    })
+
+    it("layout fix L1: without claimBottomBar (the modal's fallbacks) no page header row is rendered at all", () => {
+      const { container } = render(shell(<EventDetailLoading />))
+      expect(screen.queryByTestId("event-page-header-loading")).toBeNull()
+      expect(screen.queryByTestId("event-page-header")).toBeNull()
+      expect(container.querySelector("[data-event-page-header]")).toBeNull()
+      expect(screen.queryByRole("button")).toBeNull()
+    })
+
+    it("uses the one-column page skeleton at lg, as the loaded page route does", () => {
+      render(shell(<EventDetailLoading claimBottomBar />))
+      const skeleton = screen.getByLabelText("EventDetailsPage.loadingText")
+      expect(skeleton.className).toContain("flex-col")
+      expect(skeleton.innerHTML).not.toContain("lg:grid-cols-5")
     })
 
     it("does not claim by default (the modal's fallbacks), so the tab bar stays", () => {
       const { container } = render(shell(<EventDetailLoading />))
-      expect(screen.queryByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })).toBeNull()
+      // The modal fallback has the dialog's footer skeleton (review round 6), which is not in the bottom-bar slot and claims nothing.
+      const footer = screen.getByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })
+      expect(footer.closest("[data-bottom-bar-slot]")).toBeNull()
       expect(tabBar(container)).not.toBeNull()
     })
   })

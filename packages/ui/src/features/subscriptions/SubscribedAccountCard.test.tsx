@@ -411,6 +411,64 @@ describe('SubscribedAccountCard', () => {
     });
   });
 
+  // Story 11.25 (PB4): the `detail` variant becomes a labelled follow button when both follow labels are given.
+  describe('labelled follow button (Story 11.25, PB4)', () => {
+    const followLabels = { checkingSubscriptionLabel: 'Checking subscription status', followLabel: 'Follow', followingLabel: 'Following', subscribeLabel: 'Subscribe to this account', unsubscribeLabel: 'Unsubscribe from this account' };
+
+    it('shows "Follow" with aria-pressed=false, named by its visible text (WCAG 2.5.3), at least 44 px high', () => {
+      const onSubscribe = vi.fn();
+      render(<SubscribedAccountCard {...defaultProps} variant="detail" onSubscribe={onSubscribe} labels={followLabels} size="md" />);
+      const button = screen.getByRole('button', { name: 'Follow' });
+      expect(button).toHaveTextContent('Follow');
+      expect(button).not.toHaveAttribute('aria-label');
+      expect(button).toHaveAttribute('aria-pressed', 'false');
+      expect(button).toHaveClass('min-h-11');
+      fireEvent.click(button);
+      expect(onSubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows "Following" with aria-pressed=true and unsubscribes on click', () => {
+      const onUnsubscribe = vi.fn();
+      render(<SubscribedAccountCard {...defaultProps} isSubscribed variant="detail" onUnsubscribe={onUnsubscribe} labels={followLabels} />);
+      const button = screen.getByRole('button', { name: 'Following' });
+      expect(button).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(button);
+      expect(onUnsubscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it('while the status loads or a toggle is pending it is disabled and busy, keeps its visible text and has no pressed state while loading', () => {
+      const { rerender } = render(<SubscribedAccountCard {...defaultProps} isStatusLoading onSubscribe={vi.fn()} labels={followLabels} />);
+      const loading = screen.getByTestId('subscribe-toggle');
+      expect(loading).toBeDisabled();
+      expect(loading).toHaveAttribute('aria-busy', 'true');
+      expect(loading).not.toHaveAttribute('aria-pressed');
+      expect(loading).toHaveTextContent('Checking subscription status');
+      expect(loading).not.toHaveTextContent('Follow');
+      expect(screen.getByRole('button', { name: 'Checking subscription status' })).toBe(loading);
+      rerender(<SubscribedAccountCard {...defaultProps} isTogglePending onSubscribe={vi.fn()} labels={followLabels} />);
+      expect(screen.getByTestId('subscribe-toggle')).toBeDisabled();
+    });
+
+    it('is disabled without a handler, as the icon toggle is', () => {
+      render(<SubscribedAccountCard {...defaultProps} labels={followLabels} />);
+      expect(screen.getByTestId('subscribe-toggle')).toBeDisabled();
+    });
+
+    it('stays the icon-only toggle when only one of the two follow labels is given, and for the list variant nothing renders', () => {
+      const { rerender } = render(<SubscribedAccountCard {...defaultProps} onSubscribe={vi.fn()} labels={{ followLabel: 'Follow' }} />);
+      expect(screen.getByTestId('subscribe-toggle')).toHaveAttribute('aria-label', 'Subscribe');
+      rerender(<SubscribedAccountCard {...defaultProps} variant="list" labels={followLabels} />);
+      expect(screen.queryByTestId('subscribe-toggle')).not.toBeInTheDocument();
+    });
+
+    it('the visible text is the whole name: the icon is decorative and the text uses tokens (no gray, no white-on-emerald)', () => {
+      render(<SubscribedAccountCard {...defaultProps} onSubscribe={vi.fn()} labels={followLabels} />);
+      const button = screen.getByTestId('subscribe-toggle');
+      expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+      expect(button.className).not.toMatch(/text-gray|text-white|emerald-600/);
+    });
+  });
+
   describe('showPlatformBadge prop (Story 0.i6c)', () => {
     it('renders the platform display name pill when showPlatformBadge is true and account.platform is present', () => {
       render(<SubscribedAccountCard {...defaultProps} showPlatformBadge />);

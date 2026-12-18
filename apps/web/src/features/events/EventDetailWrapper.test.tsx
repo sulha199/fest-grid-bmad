@@ -1,5 +1,5 @@
 import React from "react"
-import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react"
+import { render, screen, fireEvent, waitFor, within, act, cleanup } from "@testing-library/react"
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from "vitest"
 import { EventDetailWrapper } from "./EventDetailWrapper"
 import userEvent from "@testing-library/user-event"
@@ -57,11 +57,12 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing"
 const mockRouterPush = vi.fn()
 const mockRouterReplace = vi.fn()
 const mockRouterPrefetch = vi.fn()
+const mockRouterBack = vi.fn()
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({
     push: mockRouterPush,
     replace: mockRouterReplace,
-    back: vi.fn(),
+    back: mockRouterBack,
     prefetch: mockRouterPrefetch,
   }),
   Link: ({ href, children, ...rest }: any) => React.createElement("a", { href, ...rest }, children),
@@ -95,10 +96,33 @@ vi.mock("@/components/providers/auth-session-provider", () => ({
 }))
 
 // Mock next-intl
+// When `mockIntlMessages` is set (a test that needs the real strings) the mock reads the real locale file and fills `{name}` values;
+// otherwise it returns `Namespace.key` as before. `mockLocale` drives `useLocale`.
+let mockIntlMessages: Record<string, Record<string, unknown>> | null = null
+let mockLocale = "en"
 vi.mock("next-intl", () => ({
-  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
-  useLocale: () => "en",
+  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) => {
+    const message = mockIntlMessages?.[namespace]?.[key]
+    if (typeof message === "string") return message.replace(/\{(\w+)\}/g, (_m, name: string) => String(values?.[name] ?? ""))
+    return `${namespace}.${key}`
+  },
+  useLocale: () => mockLocale,
 }))
+
+// Lets a test replace the previous and next direction states (for example a loading Next) while the real hook still runs.
+let mockNavOverride: { previous?: Record<string, unknown>; next?: Record<string, unknown> } | null = null
+vi.mock("./navigation-hook", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./navigation-hook")>()
+  return {
+    ...actual,
+    useListNavigationForEvent: (...args: Parameters<typeof actual.useListNavigationForEvent>) => {
+      const real = actual.useListNavigationForEvent(...args)
+      return mockNavOverride ? { ...real, ...mockNavOverride } : real
+    },
+  }
+})
+import enMessages from "../../../locales/en.json"
+import idMessages from "../../../locales/id.json"
 
 // Story 1.6f Task 7: Task 6 removed the standalone top-level Add-to-Calendar
 // button that the calendar tests below used to click through to drive the
@@ -169,6 +193,12 @@ let currentMockEmbedBySlugResult: { status: string; html: string | null; durable
 let currentMockEmbedForEventResult: { status: string; html: string | null; durableImageUrl: string | null } | null = null
 let currentMockEmbedForEventDelayMs = 0
 const mockGetInstagramEmbedForEventHandler = vi.fn()
+const mockGetInstagramEmbedBySlugHandler = vi.fn()
+
+// Story 11.25 (PB8): the poster and the Instagram embed live in the primary source row and nothing is fetched before the visitor opens it.
+const expandPoster = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.viewPosterButton" }))
+}
 
 const api = graphql.link("*/api/graphql")
 
@@ -181,6 +211,7 @@ const handlers = [
     })
   }),
   api.query("getInstagramEmbedBySlug", () => {
+    mockGetInstagramEmbedBySlugHandler()
     return HttpResponse.json({
       data: { instagramEmbedBySlug: { ...currentMockEmbedBySlugResult } },
     })
@@ -388,6 +419,7 @@ describe("EventDetailWrapper", () => {
     currentMockEmbedForEventResult = null
     currentMockEmbedForEventDelayMs = 0
     mockGetInstagramEmbedForEventHandler.mockClear()
+    mockGetInstagramEmbedBySlugHandler.mockClear()
     currentMockRelatedEventGroups = []
     currentMockRelatedEventIdsDelayMs = 0
     mockGetRelatedEventIdsHandler.mockClear()
@@ -456,10 +488,14 @@ describe("EventDetailWrapper", () => {
     mockRouterReplace.mockClear()
     mockRouterPush.mockClear()
     mockRouterPrefetch.mockClear()
+    mockRouterBack.mockClear()
   })
 
   afterEach(() => {
     vi.useRealTimers()
+    mockIntlMessages = null
+    mockLocale = "en"
+    mockNavOverride = null
     server.resetHandlers()
     queryClient.clear()
     vi.clearAllMocks()
@@ -540,6 +576,8 @@ describe("EventDetailWrapper", () => {
   })
 
   it("renders the InstagramEmbed path when the slug-based query resolves AVAILABLE (Story 3.7i)", async () => {
+    // The poster row needs a source link (Story 11.25).
+    currentMockEvent = { ...currentMockEvent, originalPostUrl: "https://instagram.com/p/abc123" }
     currentMockEmbedBySlugResult = {
       status: "AVAILABLE",
       html: "<blockquote class='instagram-media'>post</blockquote>",
@@ -549,11 +587,68 @@ describe("EventDetailWrapper", () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
-    expect(screen.getByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).toBeInTheDocument()
+    await expandPoster()
+    expect(await screen.findByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).toBeInTheDocument()
 
     // AC3 -- proves the legacy-fallback hook stays disabled on the happy path, mirroring
     // Story 3.7h's own "AVAILABLE never joins" proof one layer up the stack.
     expect(mockGetInstagramEmbedForEventHandler).not.toHaveBeenCalled()
+  })
+
+  it("sends no embed request and renders no embed markup until the visitor opens the primary source row (Story 11.25 PB8, AD-16 Rule 7)", async () => {
+    // The poster row needs a source link (Story 11.25).
+    currentMockEvent = { ...currentMockEvent, originalPostUrl: "https://instagram.com/p/abc123" }
+    currentMockEmbedBySlugResult = { status: "AVAILABLE", html: "<blockquote class='instagram-media'>post</blockquote>", durableImageUrl: null }
+
+    renderComponent()
+
+    // The whole page renders without the embed.
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    const opener = await screen.findByRole("button", { name: "EventDetailsPage.viewPosterButton" })
+    expect(opener).toHaveAttribute("aria-expanded", "false")
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(mockGetInstagramEmbedBySlugHandler).not.toHaveBeenCalled()
+    expect(mockGetInstagramEmbedForEventHandler).not.toHaveBeenCalled()
+    expect(screen.queryByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).not.toBeInTheDocument()
+
+    fireEvent.click(opener)
+    await waitFor(() => expect(mockGetInstagramEmbedBySlugHandler).toHaveBeenCalledTimes(1))
+    expect(await screen.findByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).toBeInTheDocument()
+  })
+
+  it("forgets the expand when another event is shown: Next then Previous (A, B, A) fetches nothing while A's row is closed (review patch, AD-16 Rule 7)", async () => {
+    currentMockEvent = { ...currentMockEvent, originalPostUrl: "https://instagram.com/p/abc123" }
+    currentMockEmbedBySlugResult = { status: "AVAILABLE", html: "<blockquote class='instagram-media'>post</blockquote>", durableImageUrl: null }
+    const tree = (slug: string) => (
+      <NuqsTestingAdapter>
+        <QueryClientProvider client={queryClient}>
+          <EventDetailWrapper slug={slug} />
+        </QueryClientProvider>
+      </NuqsTestingAdapter>
+    )
+    const { rerender } = render(tree("test-event"))
+    await expandPoster()
+    await waitFor(() => expect(mockGetInstagramEmbedBySlugHandler).toHaveBeenCalledTimes(1))
+    rerender(tree("second-event"))
+    expect(await screen.findByRole("button", { name: "EventDetailsPage.viewPosterButton" })).toHaveAttribute("aria-expanded", "false")
+    rerender(tree("test-event"))
+    expect(await screen.findByRole("button", { name: "EventDetailsPage.viewPosterButton" })).toHaveAttribute("aria-expanded", "false")
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(mockGetInstagramEmbedBySlugHandler).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows the poster panel's skeleton while the embed query is in flight, then the embed (review patch)", async () => {
+    currentMockEvent = { ...currentMockEvent, originalPostUrl: "https://instagram.com/p/abc123", imageUrl: "https://example.com/evt.jpg" }
+    currentMockEmbedBySlugResult = { status: "NOT_RESOLVABLE_FROM_SLUG", html: null, durableImageUrl: null }
+    currentMockEmbedForEventResult = { status: "AVAILABLE", html: "<blockquote>late</blockquote>", durableImageUrl: null }
+    currentMockEmbedForEventDelayMs = 300
+    renderComponent()
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    await expandPoster()
+    expect(await screen.findByTestId("source-embed-pending")).toBeInTheDocument()
+    expect(screen.queryByRole("img", { name: /./ })).not.toBeInTheDocument()
+    expect(await screen.findByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).toBeInTheDocument()
+    expect(screen.queryByTestId("source-embed-pending")).not.toBeInTheDocument()
   })
 
   it("renders InstagramEmbed's own unavailable state (not the plain EventImage) when the slug-based query resolves UNAVAILABLE with no fallback (Story 3.7i)", async () => {
@@ -570,7 +665,8 @@ describe("EventDetailWrapper", () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
-    const region = screen.getByRole("region", { name: "EventDetailsPage.embedRegionLabel" })
+    await expandPoster()
+    const region = await screen.findByRole("region", { name: "EventDetailsPage.embedRegionLabel" })
     expect(region).toBeInTheDocument()
     expect(within(region).getByText("EventDetailsPage.contentNoLongerAvailableLabel")).toBeInTheDocument()
   })
@@ -588,11 +684,14 @@ describe("EventDetailWrapper", () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    await expandPoster()
     expect(screen.queryByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).not.toBeInTheDocument()
-    expect(screen.getByRole("img", { name: "Test Event" })).toHaveAttribute("src", "https://example.com/evt.jpg")
+    expect(await screen.findByRole("img", { name: "Test Event" })).toHaveAttribute("src", "https://example.com/evt.jpg")
   })
 
   it("falls back to the legacy per-event embed query when the slug-based query resolves NOT_RESOLVABLE_FROM_SLUG, without gating primary content on it (Story 3.7i AC1/AC3)", async () => {
+    // The poster row needs a source link (Story 11.25).
+    currentMockEvent = { ...currentMockEvent, originalPostUrl: "https://instagram.com/p/abc123" }
     currentMockEmbedBySlugResult = { status: "NOT_RESOLVABLE_FROM_SLUG", html: null, durableImageUrl: null }
     currentMockEmbedForEventResult = { status: "AVAILABLE", html: "<blockquote>fallback embed</blockquote>", durableImageUrl: null }
     currentMockEmbedForEventDelayMs = 50
@@ -602,6 +701,7 @@ describe("EventDetailWrapper", () => {
     // Primary content (the event heading) renders before the delayed fallback response
     // resolves -- proves AC1: primary content never gates on the fallback round trip.
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    await expandPoster()
     expect(screen.queryByRole("region", { name: "EventDetailsPage.embedRegionLabel" })).not.toBeInTheDocument()
 
     // The embed region eventually appears once the delayed fallback resolves -- proves AC3.
@@ -1022,6 +1122,88 @@ describe("EventDetailWrapper", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
+  // Story 12.5, layout fix L8: the "More actions" kebab sits in the top header row, not in the organizer row.
+  it("page route: the kebab is the last control of the sticky top row (after Back), outside the page card and the event article", async () => {
+    renderComponent()
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    const row = screen.getByTestId("event-page-header")
+    const kebab = await screen.findByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })
+    expect(row).toContainElement(kebab)
+    expect(kebab.closest("article")).toBeNull()
+    expect(kebab).toHaveAttribute("aria-haspopup", "menu")
+    expect(kebab.parentElement).toHaveClass("ml-auto")
+    expect(row.lastElementChild).toBe(kebab.parentElement)
+    // The round 40 px button of the row, with the 44 px hit area.
+    expect(kebab).toHaveClass("h-10", "w-10", "rounded-full", "bg-muted", "border-border", "text-muted-foreground")
+    expect(kebab.className).toContain("before:-inset-0.5")
+    // Exactly one kebab in the document.
+    expect(screen.getAllByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).toHaveLength(1)
+  })
+
+  it("page route: the menu holds Correct data and Report only (no Add to calendar, no Follow organizer), and an authenticated pick opens its dialog", async () => {
+    renderComponent()
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" }))
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
+      "EventDetailsPage.correctDataMenuItemLabel",
+      "EventDetailsPage.reportMenuItemLabel",
+    ])
+    fireEvent.click(screen.getByRole("menuitem", { name: "EventDetailsPage.reportMenuItemLabel" }))
+    expect(mockRouterPush).not.toHaveBeenCalledWith("/login")
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+  })
+
+  it("@modal route: the kebab sits in the modal header on the right, directly before Close; Back is the phone-only twin of Close (layout fix L10)", async () => {
+    render(
+      <NuqsTestingAdapter>
+        <QueryClientProvider client={queryClient}>
+          <EventDetailWrapper slug="test-event" isModal />
+        </QueryClientProvider>
+      </NuqsTestingAdapter>
+    )
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    const kebab = await screen.findByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })
+    const close = screen.getByRole("button", { name: "EventDetailsPage.closeModal" })
+    expect(kebab.parentElement).toBe(close.parentElement)
+    expect(kebab.nextElementSibling).toBe(close)
+    expect(kebab.closest("article")).toBeNull()
+    // jsdom applies no media query: the two breakpoint variants are both in the tree here and one is `display: none` per width (below).
+    expect(screen.getByRole("button", { name: "EventDetailsPage.backToList" })).toHaveClass("md:hidden")
+    expect(close).toHaveClass("max-md:hidden")
+    expect(screen.getAllByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).toHaveLength(1)
+    // The kebab and Close share one look: 40 px round, a 44 px hit area and the focus ring.
+    for (const b of [kebab, close]) for (const c of ["h-10", "w-10", "rounded-full", "before:-inset-0.5", "focus-visible:ring-2"]) expect(b.className).toContain(c)
+    expect(kebab.parentElement).toHaveClass("shrink-0")
+    fireEvent.click(kebab)
+    expect(screen.getAllByRole("menuitem")).toHaveLength(2)
+  })
+
+  it("there is no kebab while the event loads", async () => {
+    // The event read never answers: the wrapper stays pending.
+    server.use(api.query("getEventBySlug", async () => {
+      await delay("infinite")
+      return HttpResponse.json({ data: {} })
+    }))
+    const { unmount } = renderComponent()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(screen.queryByRole("heading", { name: "Test Event" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).not.toBeInTheDocument()
+    unmount()
+  })
+
+  it("there is no kebab when the event failed to load", async () => {
+    server.use(api.query("getEventBySlug", () => HttpResponse.json({ errors: [{ message: "Event read failed" }] })))
+    const { unmount } = renderComponent()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    })
+    expect(screen.queryByRole("heading", { name: "Test Event" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).not.toBeInTheDocument()
+    unmount()
+  })
+
   // Story 1.6f Task 8 (AC3): badge click navigates to Discovery with exactly
   // one facet param -- no existing searchParams carried over.
   it("clicking a category badge calls router.push with exactly /?categories=<value>, not carrying over existing searchParams", async () => {
@@ -1142,10 +1324,9 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Second Event" })).toBeInTheDocument()
 
-    // Two decorative peek images (evt_1 has none, evt_3 does) plus none for evt_1 itself.
-    const peekImages = await screen.findAllByRole("img", { hidden: true })
-    const peekSrcs = peekImages.map((img) => (img as HTMLImageElement).src)
-    expect(peekSrcs).toContain("https://example.com/evt3.jpg")
+    // Story 11.25: the page has no poster above the title, so the peek cards are skeletons only (no image) on both sides.
+    expect(document.querySelectorAll('[aria-hidden="true"].animate-pulse')).toHaveLength(2)
+    expect(document.querySelector('img[src="https://example.com/evt3.jpg"]')).toBeNull()
 
     // Only real content ("Second Event") is a heading — peek cards carry no real text.
     expect(screen.queryByText("Test Event")).not.toBeInTheDocument()
@@ -1288,8 +1469,9 @@ describe("EventDetailWrapper", () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    await expandPoster()
 
-    const videoEl = screen.getByTestId("event-video") as HTMLVideoElement
+    const videoEl = await screen.findByTestId("event-video") as HTMLVideoElement
     expect(videoEl).toBeInTheDocument()
     expect(videoEl).toHaveAttribute("src", "https://example.com/video.mp4")
   })
@@ -1300,7 +1482,9 @@ describe("EventDetailWrapper", () => {
 
     renderComponent()
 
-    // Wait for the event to load and find the image
+    // Wait for the event to load, open the poster row and find the image
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    await expandPoster()
     const img = await screen.findByRole("img", { name: "Test Event" })
     expect(img).toBeInTheDocument()
     expect(img).toHaveAttribute("src", "https://example.com/original.jpg")
@@ -2335,19 +2519,23 @@ describe("EventDetailWrapper", () => {
 
       triggerSentinelVisible()
 
+      // Everything is checked on ONE group object, inside the same waitFor callback. The mock
+      // keeps only the latest render's props in a module variable, so reading it again after the
+      // wait could pick up a different, later render (one whose group has no events) when the run
+      // is slow: seen twice on master CI and once in four runs locally with the CPU busy. The
+      // cause of that later render was not traced.
+      let group: any
       await waitFor(() => {
-        expect(capturedEventDetailViewProps.relatedEventGroups?.[0]?.events).toHaveLength(2)
+        group = capturedEventDetailViewProps.relatedEventGroups?.[0]
+        // No second account-resolving query was ever registered for this flow -- `getEvents`
+        // (the only query the second step fires) never selects account/sourcePosts fields, and
+        // this test's handler list has no separate per-account query the label could come from.
+        expect(group?.events.map((e: any) => e.id).sort()).toEqual(["evt_2", "evt_3"])
       })
 
-      const group = capturedEventDetailViewProps.relatedEventGroups[0]
       expect(group.accountLabel).toBe("EventDetailsPage.relatedEventsGroupLabel")
       expect(group.seeAllHref).toBe("/posts/ig/post/ig-post-1/events")
       expect(group.totalCount).toBe(2)
-
-      // No second account-resolving query was ever registered for this flow -- `getEvents`
-      // (the only query the second step fires) never selects account/sourcePosts fields, and
-      // this test's handler list has no separate per-account query the label could come from.
-      expect(group.events.map((e: any) => e.id).sort()).toEqual(["evt_2", "evt_3"])
     })
 
     it("heads the group with the post title when the source post has one, falling back to the account label otherwise", async () => {
@@ -2408,7 +2596,7 @@ describe("EventDetailWrapper", () => {
     const setSchedules = (...rows: Record<string, unknown>[]) => {
       currentMockEvent.schedules = rows.map((r) => sched(r)) as any
     }
-    const live = () => setSchedules({ eventStartDate: "2026-07-31", eventEndDate: "2026-08-03" })
+    const live = (over: Record<string, unknown> = {}) => setSchedules({ eventStartDate: "2026-07-31", eventEndDate: "2026-08-03", ...over })
     const ended = () => setSchedules({ eventStartDate: "2026-07-01", eventEndDate: "2026-07-02" })
     const upcoming = () => setSchedules({ eventStartDate: "2026-09-01" })
 
@@ -2547,7 +2735,7 @@ describe("EventDetailWrapper", () => {
         expect(back.textContent).toBe("")
       })
 
-      it("page route: the header is a sticky opaque h-14 row on the overlay-sticky tier, and the side card sticks below it", async () => {
+      it("page route: the header is a sticky translucent h-14 row on the overlay-sticky tier, and the side card sticks below it", async () => {
         upcoming()
         renderIn()
         const row = await screen.findByTestId("event-page-header")
@@ -2678,16 +2866,88 @@ describe("EventDetailWrapper", () => {
         }
       })
 
-      it("modal route: no Back, Close stays, and with list context Previous and Next stay", async () => {
+      it("modal route (layout fix L10): Back below md and Close from md up, one of them display none per width; Previous and Next with list context", async () => {
         upcoming()
         mockSearchParams = new URLSearchParams("fromList=favorites&favoriteIds=evt_1,evt_2")
         renderIn({ modal: true })
         await screen.findByRole("heading", { name: "Test Event" })
-        expect(screen.queryByRole("button", { name: /backToList/ })).toBeNull()
-        expect(screen.getByRole("button", { name: "EventDetailsPage.closeModal" })).toBeInTheDocument()
+        const back = screen.getByRole("button", { name: "EventDetailsPage.backToList" })
+        const close = screen.getByRole("button", { name: "EventDetailsPage.closeModal" })
+        // jsdom has no media queries: the breakpoint classes are the contract. Back is hidden from md up, Close below md, never both shown.
+        expect(back).toHaveClass("md:hidden")
+        expect(back).not.toHaveClass("max-md:hidden")
+        expect(close).toHaveClass("max-md:hidden")
+        expect(close).not.toHaveClass("md:hidden")
+        // Back closes the modal: the same call as Close.
+        fireEvent.click(back)
+        expect(mockRouterBack).toHaveBeenCalledTimes(1)
+        fireEvent.click(close)
+        expect(mockRouterBack).toHaveBeenCalledTimes(2)
+        expect(mockRouterPush).not.toHaveBeenCalled()
         expect(await screen.findByRole("button", { name: "EventDetailsPage.previous" })).toBeInTheDocument()
-        // The modal's header is unchanged: not the sticky page row.
+        // The modal's header is its own row, not the page route's row.
         expect(screen.queryByTestId("event-page-header")).toBeNull()
+      })
+
+      it("modal route (layout fix L10): the header row is the page row's look across the dialog, sticky, above the content stack, in the order Back, separator, Previous, Next, kebab, Close", async () => {
+        upcoming()
+        mockSearchParams = new URLSearchParams("fromList=favorites&favoriteIds=evt_1,evt_2")
+        renderIn({ modal: true })
+        const heading = await screen.findByRole("heading", { name: "Test Event" })
+        const row = screen.getByTestId("event-modal-header")
+        for (const c of ["sticky", "top-0", "h-14", "-mx-6", "bg-background/85", "backdrop-blur-md", "border-b", "border-border", "px-4"]) expect(row.className).toContain(c)
+        // The row precedes the content stack and is not inside it (a margin-top above a sticky row would leave a strip).
+        const stack = screen.getByTestId("event-detail-stack")
+        expect(heading.closest("[data-testid='event-detail-stack']")).toBe(stack)
+        expect(stack).not.toBeNull()
+        expect(stack).not.toContainElement(row)
+        expect(row.compareDocumentPosition(stack) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        // 16 px between the row and the first block (AC 19): the stack's own mt-4, with no other margin or padding in between.
+        expect(stack).toHaveClass("mt-4")
+        // Review round 6: no `space-y-*` on the stack, which gave CarouselContent a second 16 px (32 px in all).
+        expect(stack.className).not.toMatch(/space-y/)
+        // The round buttons are on the page row's tokens, not the raw white and gray classes.
+        const names = ["backToList", "previous", "next", "moreActionsButtonLabel", "closeModal"].map((n) => `EventDetailsPage.${n}`)
+        const buttons = names.map((name) => screen.getByRole("button", { name }))
+        for (const b of buttons) {
+          for (const c of ["h-10", "w-10", "rounded-full", "bg-muted", "border-border", "text-muted-foreground", "before:-inset-0.5"]) expect(b.className).toContain(c)
+          expect(b.className).not.toMatch(/bg-white|border-gray|text-gray|dark:bg-gray/)
+        }
+        // Reading and tab order inside the row.
+        const all = Array.from(row.querySelectorAll("button, [aria-hidden='true'].w-px"))
+        const order = all.map((el) => (el.tagName === "SPAN" ? "|" : el.getAttribute("aria-label")?.replace("EventDetailsPage.", "")))
+        expect(order).toEqual(["backToList", "|", "previous", "next", "moreActionsButtonLabel", "closeModal"])
+        // The separator is drawn only below md and is not announced.
+        expect(row.querySelector(".w-px")).toHaveClass("md:hidden")
+        expect(row.querySelector(".w-px")).toHaveAttribute("aria-hidden", "true")
+      })
+
+      it("modal route (layout fix L10): without list context there is no separator, Previous or Next, and Back, kebab and Close remain", async () => {
+        upcoming()
+        mockSearchParams = new URLSearchParams()
+        renderIn({ modal: true })
+        await screen.findByRole("heading", { name: "Test Event" })
+        const row = screen.getByTestId("event-modal-header")
+        expect(row.querySelector(".w-px")).toBeNull()
+        expect(within(row).queryByRole("button", { name: "EventDetailsPage.previous" })).toBeNull()
+        expect(within(row).getByRole("button", { name: "EventDetailsPage.backToList" })).toBeInTheDocument()
+        expect(within(row).getByRole("button", { name: "EventDetailsPage.closeModal" })).toBeInTheDocument()
+      })
+
+      it("page route (layout fix L9, AC 19): the body and the side card start 16 px below the row below lg and 24 px from lg, with no top margin of their own", async () => {
+        live()
+        const { container } = renderIn()
+        await screen.findByRole("heading", { name: "Test Event" })
+        const body = screen.getByRole("heading", { name: "Test Event" }).closest(".mb-6") as HTMLElement
+        expect(body).not.toBeNull()
+        expect(body.className).not.toMatch(/(^|\s)(my-6|mt-6)(\s|$)/)
+        const container6 = body.parentElement!.parentElement as HTMLElement
+        // PageContainer's own p-4 sm:p-8 keeps the sides and the bottom; only its top padding is overridden: 16 px, 16 px from sm, 24 px from lg.
+        for (const c of ["pt-4", "sm:pt-4", "lg:pt-6"]) expect(container6.className).toContain(c)
+        const aside = Array.from(container.querySelectorAll(".lg\\:self-stretch")).find((el) => el.querySelector("[role='region']"))
+        expect(aside).toBeTruthy()
+        expect((aside as HTMLElement).className).not.toMatch(/(^|\s)(my-6|mt-6)(\s|$)/)
+        expect((aside as HTMLElement).className).toContain("mb-6")
       })
     })
 
@@ -2739,18 +2999,40 @@ describe("EventDetailWrapper", () => {
     })
 
     describe("modal footer", () => {
-      it("renders the sticky footer for a live event, last in the dialog content, and not the side card", async () => {
+      it("renders the footer for a live event as the last row of the dialog, a sibling after the scrolling region, and not the side card", async () => {
         live()
         const { container } = renderIn({ modal: true })
         const footer = await waitFor(() => {
-          const f = regions().find((el) => el.className.includes("sticky bottom-0"))
+          const f = regions().find((el) => el.className.includes("h-[calc(4.3125rem"))
           expect(f).toBeTruthy()
           return f!
         })
-        expect(footer.className).toContain("z-overlay-sticky")
-        expect(footer.className).toContain("bg-background")
+        // Layout fix L11 (AC 10): not sticky, no negative margins, opaque, a top border, shrink-0, rounded bottom corners.
+        for (const c of ["shrink-0", "bg-background", "border-t", "border-border", "rounded-b-xl"]) expect(footer.className).toContain(c)
+        expect(footer.className).not.toMatch(/sticky|-mb-6|-mx-6|mt-6|bg-background\//)
         expect(regions().some((el) => el.className.includes("lg:w-[352px]"))).toBe(false)
         expect(container.lastElementChild).toBe(footer)
+        // The scrolling region is the footer's previous sibling and holds the header and the content: the footer is never inside it.
+        const scroll = screen.getByTestId("event-modal-scroll")
+        expect(footer.previousElementSibling).toBe(scroll)
+        expect(scroll).not.toContainElement(footer)
+        expect(scroll).toContainElement(screen.getByTestId("event-modal-header"))
+        for (const c of ["min-h-0", "flex-1", "overflow-y-auto", "px-6", "pb-6"]) expect(scroll.className).toContain(c)
+        expect(scroll.className).not.toMatch(/(^|\s)(pt-\d|p-\d)/)
+      })
+
+      it("the footer skeleton has the footer's place and height: shrink-0, not sticky, the same height class", async () => {
+        server.use(api.query("getEventBySlug", async () => {
+          await delay("infinite")
+          return HttpResponse.json({ data: {} })
+        }))
+        const { container, unmount } = renderIn({ modal: true })
+        const status = await screen.findByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })
+        expect(status.className).toContain("h-[calc(4.3125rem+env(safe-area-inset-bottom))]")
+        for (const c of ["shrink-0", "bg-background", "border-t"]) expect(status.className).toContain(c)
+        expect(status.className).not.toMatch(/sticky|-mb-6|-mx-6/)
+        expect(container.lastElementChild).toBe(status)
+        unmount()
       })
     })
 
@@ -2979,6 +3261,202 @@ describe("EventDetailWrapper", () => {
       await waitFor(() => expect(screen.getByText("EventDetailsPage.eventEndedNotice")).toBeInTheDocument())
       expect(slotOf(container).children).toHaveLength(0)
       expect(tabBar(container)).not.toBeNull()
+    })
+
+    it("layout fix L1: the page route's header row is above the page card, outside the carousel and the page container, with plain Previous and Next", async () => {
+      upcoming()
+      const { container } = renderIn()
+      const row = await screen.findByTestId("event-page-header")
+      expect(row.closest("[class*='rounded-xl']")).toBeNull()
+      expect(row.closest("[class*='max-w-']")).toBeNull()
+      expect(row.closest("[aria-roledescription='carousel']")).toBeNull()
+      expect(container.querySelectorAll("[data-event-page-header]")).toHaveLength(1)
+      expect(row.className).toContain("bg-background/85")
+      expect(within(row).getByRole("button", { name: "EventDetailsPage.backToList" })).toBeInTheDocument()
+    })
+
+    it("layout fix L3: a LIVE event shows the status line above the phone bar's buttons, with and without an end date", async () => {
+      live()
+      renderIn({ shell: true })
+      await waitFor(() => expect(screen.getAllByText(/EventDetailsPage\.liveStatusUntil/).length).toBeGreaterThan(0))
+      const bar = regions().find((el) => el.className.includes("lg:hidden"))!
+      expect(within(bar).getByText(/liveStatusUntil/)).toBeInTheDocument()
+      expect(bar.className).toContain("h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]")
+      // Only the bar carries it.
+      expect(regions().filter((el) => /liveStatus/.test(el.textContent ?? ""))).toHaveLength(1)
+    })
+
+    it("layout fix L3: a LIVE event with no end date shows the line without the until part", async () => {
+      live({ eventStartDate: "2026-08-01", eventEndDate: null })
+      renderIn({ shell: true })
+      await waitFor(() => expect(screen.getAllByText("EventDetailsPage.liveStatusNow").length).toBeGreaterThan(0))
+    })
+
+    it("layout fix L3: upcoming and ended events have no status line and the 64 px bar", async () => {
+      upcoming()
+      renderIn({ shell: true })
+      await screen.findByRole("heading", { name: "Test Event" })
+      await waitFor(() => expect(regions().length).toBeGreaterThan(0))
+      expect(screen.queryByText(/liveStatus/)).toBeNull()
+      const bar = regions().find((el) => el.className.includes("lg:hidden"))!
+      expect(bar.className).toContain("h-[calc(4rem+1px+env(safe-area-inset-bottom))]")
+    })
+
+    it("layout fix L3: an ended event has no status line", async () => {
+      ended()
+      renderIn({ shell: true })
+      await screen.findByText("EventDetailsPage.eventEndedNotice")
+      expect(screen.queryByText(/liveStatus/)).toBeNull()
+    })
+
+    it("layout fix L4: the modal footer of a live event is one row with the trust line inside the Directions link", async () => {
+      live()
+      renderIn({ modal: true })
+      const footer = await waitFor(() => regions()[0])
+      expect(footer.className).toContain("h-[calc(4.3125rem+env(safe-area-inset-bottom))]")
+      const link = within(footer).getByRole("link", { name: /directionsButtonLabel/ })
+      expect(link).toHaveTextContent("EventDetailsPage.directionsTrustLine")
+      expect(footer.querySelector("p")).toBeNull()
+    })
+
+    describe("layout fix L3: the LIVE status line with the real messages", () => {
+      const endDate = (locale: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date("2026-08-03T12:00:00Z"))
+      const regionLabel = (messages: typeof enMessages) => messages.EventDetailsPage.actionRegionLabel
+      // The mock returns the real strings in these tests, so the region is found by its real name.
+      const bar = (messages: typeof enMessages = enMessages) =>
+        screen.getAllByRole("region", { name: regionLabel(messages) }).find((el) => el.className.includes("lg:hidden"))!
+
+      it("English: 'Happening now · until <end date>' with the date formatted in the page locale", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        live()
+        renderIn({ shell: true })
+        const expected = `Happening now · until ${endDate("en")}`
+        await waitFor(() => expect(within(bar()).getByText(expected)).toBeInTheDocument())
+        expect(expected).toMatch(/Aug/)
+        expect(within(bar()).getByText(expected).closest("p")).not.toHaveAttribute("aria-live")
+      })
+
+      it("Indonesian: 'Sedang berlangsung · s/d <end date>' with the date formatted in id", async () => {
+        mockIntlMessages = idMessages as never
+        mockLocale = "id"
+        live()
+        renderIn({ shell: true })
+        const expected = `Sedang berlangsung · s/d ${endDate("id")}`
+        await waitFor(() => expect(within(bar(idMessages as never)).getByText(expected)).toBeInTheDocument())
+        expect(expected).toMatch(/Agu/)
+      })
+
+      it("no end date: the line is just 'Happening now' / 'Sedang berlangsung', through the same live() helper", async () => {
+        for (const [messages, locale, text] of [[enMessages, "en", "Happening now"], [idMessages, "id", "Sedang berlangsung"]] as const) {
+          mockIntlMessages = messages as never
+          mockLocale = locale
+          live({ eventStartDate: "2026-08-01", eventEndDate: null })
+          const { unmount } = renderIn({ shell: true })
+          await waitFor(() => expect(within(bar(messages as never)).getByText(text)).toBeInTheDocument())
+          expect(bar(messages as never).textContent).not.toMatch(/until|s\/d|·/)
+          unmount()
+        }
+      })
+
+      it("the 60 s refresh across the start boundary adds the line and grows the bar from 64 px to 90 px", async () => {
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] })
+        vi.setSystemTime(new Date("2026-08-01T11:59:30Z"))
+        mockIntlMessages = enMessages as never
+        setSchedules({ eventStartDate: "2026-08-01", eventStartTime: "12:00:00", eventEndDate: "2026-08-03", eventEndTime: "20:00:00" })
+        renderIn({ shell: true })
+        await waitFor(() => expect(bar()).toBeTruthy(), { timeout: 3000 })
+        expect(screen.queryByText(/Happening now/)).toBeNull()
+        expect(bar().className).toContain("h-[calc(4rem+1px+env(safe-area-inset-bottom))]")
+        expect(bar().className).not.toContain("h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]")
+        vi.setSystemTime(new Date("2026-08-01T12:00:30Z"))
+        await vi.advanceTimersByTimeAsync(60_000)
+        await waitFor(() => expect(within(bar()).getByText(`Happening now · until ${endDate("en")}`)).toBeInTheDocument())
+        expect(bar().className).toContain("h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]")
+        expect(bar().className).not.toContain("h-[calc(4rem+1px+env(safe-area-inset-bottom))]")
+      })
+    })
+
+    describe("layout fix L1: the page route's Previous and Next are plain buttons outside the carousel", () => {
+      const list = (ids: string, current: { id: string; slug: string; name: string }) => {
+        currentMockEvent.id = current.id
+        currentMockEvent.slug = current.slug
+        currentMockEvent.eventName = current.name
+        mockSearchParams = new URLSearchParams(`fromList=favorites&favoriteIds=${ids}`)
+      }
+
+      it("with list context in the middle of a list: named buttons, no carousel ancestor, and a click on each replaces the route", async () => {
+        upcoming()
+        list("evt_1,evt_2,evt_3", { id: "evt_2", slug: "second-event", name: "Second Event" })
+        renderIn()
+        const header = await screen.findByTestId("event-page-header")
+        const prev = await within(header).findByRole("button", { name: "EventDetailsPage.previous" })
+        const next = await within(header).findByRole("button", { name: "EventDetailsPage.next" })
+        for (const b of [prev, next]) {
+          expect(b).toHaveAttribute("type", "button")
+          expect(b).toBeEnabled()
+          expect(b.closest("[aria-roledescription='carousel']")).toBeNull()
+          expect(b.closest("[class*='max-w-']")).toBeNull()
+        }
+        expect(prev).toHaveAccessibleName("EventDetailsPage.previous")
+        expect(next).toHaveAccessibleName("EventDetailsPage.next")
+        fireEvent.click(prev)
+        expect(mockRouterReplace).toHaveBeenLastCalledWith("/events/test-event?fromList=favorites&favoriteIds=evt_1%2Cevt_2%2Cevt_3")
+        fireEvent.click(next)
+        await waitFor(() => expect(mockRouterReplace).toHaveBeenLastCalledWith("/events/third-event?fromList=favorites&favoriteIds=evt_1%2Cevt_2%2Cevt_3"))
+        expect(mockRouterReplace).toHaveBeenCalledTimes(2)
+      })
+
+      it("first item: Previous is disabled and does nothing; last item: Next is disabled and does nothing", async () => {
+        upcoming()
+        list("evt_1,evt_2", { id: "evt_1", slug: "test-event", name: "Test Event" })
+        const first = renderIn()
+        let header = await screen.findByTestId("event-page-header")
+        let prev = await within(header).findByRole("button", { name: "EventDetailsPage.previous" })
+        expect(prev).toBeDisabled()
+        expect(within(header).getByRole("button", { name: "EventDetailsPage.next" })).toBeEnabled()
+        fireEvent.click(prev)
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+        first.unmount()
+        list("evt_1,evt_2", { id: "evt_2", slug: "second-event", name: "Second Event" })
+        renderIn()
+        header = await screen.findByTestId("event-page-header")
+        const next = await within(header).findByRole("button", { name: "EventDetailsPage.next" })
+        prev = within(header).getByRole("button", { name: "EventDetailsPage.previous" })
+        await waitFor(() => expect(next).toBeDisabled())
+        expect(prev).toBeEnabled()
+        fireEvent.click(next)
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+      })
+
+      it("a loading Next is disabled and shows the spinner (aria-hidden) with the name unchanged; a loading Previous is disabled", async () => {
+        upcoming()
+        list("evt_1,evt_2,evt_3", { id: "evt_2", slug: "second-event", name: "Second Event" })
+        mockNavOverride = { next: { target: null, disabled: true, loading: true }, previous: { target: { id: "evt_1", item: { id: "evt_1", slug: "test-event" } }, disabled: false, loading: true } }
+        renderIn()
+        const header = await screen.findByTestId("event-page-header")
+        const next = await within(header).findByRole("button", { name: "EventDetailsPage.next" })
+        const prev = within(header).getByRole("button", { name: "EventDetailsPage.previous" })
+        expect(next).toBeDisabled()
+        expect(prev).toBeDisabled()
+        const spinner = next.querySelector(".animate-spin")
+        expect(spinner).not.toBeNull()
+        expect(spinner).toHaveAttribute("aria-hidden", "true")
+        expect(next.querySelector("svg")).toBeNull()
+        expect(prev.querySelector(".animate-spin")).toBeNull()
+        fireEvent.click(next)
+        fireEvent.click(prev)
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+      })
+
+      it("without list context there are no Previous and Next buttons, and the page renders with no carousel context error", async () => {
+        upcoming()
+        renderIn()
+        const header = await screen.findByTestId("event-page-header")
+        expect(within(header).queryByRole("button", { name: "EventDetailsPage.previous" })).toBeNull()
+        expect(within(header).queryByRole("button", { name: "EventDetailsPage.next" })).toBeNull()
+        expect(within(header).getAllByRole("button")).toHaveLength(1)
+      })
     })
 
     it("no captured analytics payload carries a url, host or place name", async () => {

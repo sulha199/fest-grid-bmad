@@ -94,6 +94,67 @@ test.describe('signed out', () => {
   describeRoutes('signed out', ['/en', '/en/login', EVENT_ROUTE, '/en/events/past-jazz-night-2025-fixed', '/en/events/upcoming-family-workshop-2027-fixed', '/en/test-swipe', ...(process.env.E2E_FAKE_AUTH === '1' ? ['/en/test-bottom-bar'] : [])]);
 });
 
+// Story 11.25 (PB1 to PB8): the page body is one column. The poster row is closed on load; the "View poster" panel is opened here so the
+// widest block (the embed or the image) is measured at every width too. Never passes by skipping: the button must exist on the fixtures.
+test.describe('event page body (Story 11.25)', () => {
+  for (const route of [EVENT_ROUTE, '/en/events/upcoming-family-workshop-2027-fixed', '/en/events/past-jazz-night-2025-fixed']) {
+    test(`${route}: no overflow at 320 to 1440 px with the Sources row closed and open, and the last block is reachable`, async ({ page }) => {
+      const pageErrors = trackPageErrors(page);
+      await gotoRoute(page, route);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await settleLayout(page);
+      expect(await overflowAtEveryWidth(page, `${route} (closed)`), 'overflowing widths, closed').toEqual([]);
+      const opener = page.getByRole('button', { name: 'View poster' });
+      await expect(opener, 'the primary source row must offer the poster').toBeVisible();
+      await opener.click();
+      await expect(page.getByRole('button', { name: 'Hide poster' })).toHaveAttribute('aria-expanded', 'true');
+      await settleLayout(page);
+      expect(await overflowAtEveryWidth(page, `${route} (open)`), 'overflowing widths, open').toEqual([]);
+      await expectHealthyPage(page, pageErrors);
+      // The last row of the body ends above the bottom bar (below lg) or the page end.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await settleLayout(page);
+      const reachable = await page.evaluate(() => {
+        const last = document.querySelector('main article')?.lastElementChild as HTMLElement | null;
+        if (!last) return null;
+        const slot = document.querySelector('[data-bottom-bar-slot]') as HTMLElement | null;
+        const limit = slot && slot.getBoundingClientRect().height > 0 ? slot.getBoundingClientRect().top : window.innerHeight;
+        return limit - last.getBoundingClientRect().bottom;
+      });
+      expect(reachable, 'the article must have a last block').not.toBeNull();
+      expect(reachable as number).toBeGreaterThanOrEqual(-1);
+    });
+  }
+
+  test('the event modal (opened from a card) has no overflow at 320 to 1440 px with the Sources row open', async ({ page }) => {
+    await gotoRoute(page, '/en');
+    const card = page.locator('article').first();
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    const dialog = page.getByRole('dialog');
+    // The click can land before hydration and open nothing: click again until the dialog is there (the neighbouring card-opening cases do the same).
+    await expect(async () => {
+      if (!(await dialog.isVisible())) await card.click();
+      await expect(dialog).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 40_000 });
+    // The dialog opens before its event has loaded (skeleton first); wait 15 s like the card above, not the 5 s default
+    // (CI 2026-12-17: first attempt timed out here, the retry passed).
+    await expect(dialog.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
+    await dialog.getByRole('button', { name: 'View poster' }).click();
+    const failures = await overflowAtEveryWidth(page, 'event modal with the poster open');
+    expect(failures, 'overflowing widths').toEqual([]);
+    const inner = await dialog.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(inner, 'the dialog content must not be wider than its box').toBeLessThanOrEqual(0);
+    // The dialog and the scroll region clip horizontal overflow (`overflow-hidden`, `overflow-x-hidden`), so the dialog's own scrollWidth
+    // can no longer show it: probe the region too (review round 6; frontend-ui.md "Responsive Containment").
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await settleLayout(page);
+      const regionInner = await dialog.getByTestId('event-modal-scroll').evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(regionInner, `the scroll region's content must not be wider than its box at ${width}px`).toBeLessThanOrEqual(0);
+    }
+  });
+});
+
 // Story 12.5 (AC 10): the action bar never covers content. Scrolled to the end, the last element of the page must end above the slot (below
 // lg the bar is in the slot, in flow after <main>), and the slot must hold the bar (not the tab bar) while the event is not ended.
 test.describe('event action bar clearance', () => {
@@ -157,6 +218,159 @@ test.describe('event page owner fixes (phone bar 64 px, sticky header)', () => {
       expect(overflow).toBeLessThanOrEqual(0);
     });
   }
+});
+
+// Story 12.5 layout fixes L1, L3, L4 (written, not yet run in a browser): the LIVE phone bar is 90 px of content (a status line above the
+// 44 px row; 91 px with the 1 px border, plus the inset, 0 here), the modal footer is one 69 px row (border-box, plus the inset), and the
+// sticky page header row spans the page column above the card. The seeded 'Ongoing Culture Fest 2026-2027' is the live fixture.
+const LAYOUT_WIDTHS = [320, 390, 768, 1023];
+const LIVE_ROUTE = EVENT_ROUTE;
+
+test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky header row)', () => {
+  for (const width of LAYOUT_WIDTHS) {
+    test(`the LIVE bar is 90 px with its status line and clears the last content row at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await page.goto(LIVE_ROUTE);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const bar = page.getByRole('region', { name: 'Event actions' }).and(page.locator('.lg\\:hidden'));
+      await expect(bar).toBeVisible();
+      // 90 px of content (10 + 16 line + 10 + 44 row + 10) + the 1 px top border + the inset (0 in a desktop browser).
+      expect((await bar.boundingBox())!.height, 'LIVE bar: 90 px content + 1 px border + inset (0 here)').toBeCloseTo(91, 0);
+      const line = bar.getByText(/Happening now/);
+      await expect(line).toBeVisible();
+      const lineBox = (await line.boundingBox())!;
+      const directions = bar.getByRole('link', { name: /Directions/ });
+      await expect(directions).toBeVisible();
+      const directionsBox = (await directions.boundingBox())!;
+      expect(lineBox.y + lineBox.height, 'the status line sits above the primary').toBeLessThanOrEqual(directionsBox.y + 1);
+      expect(directionsBox.height).toBeGreaterThanOrEqual(44);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await settleLayout(page);
+      const gap = await page.evaluate(() => {
+        const slot = document.querySelector('[data-bottom-bar-slot]') as HTMLElement | null;
+        const main = document.querySelector('main') as HTMLElement | null;
+        if (!slot || !main) return null;
+        const last = main.querySelector('article')?.lastElementChild ?? main.lastElementChild;
+        if (!last) return null;
+        return slot.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
+      });
+      expect(gap, 'the slot and the last content element must both exist').not.toBeNull();
+      expect(gap as number, 'the 90 px bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+
+    test(`the sticky header row spans the page column above the card and stays at the top at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await page.goto(LIVE_ROUTE);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const row = page.getByRole('main').getByTestId('event-page-header');
+      // The streamed server HTML also holds the hidden loading fallback's header, so the locator is scoped to <main> (the loaded page). The loading fallback has its own heading and header row (`event-page-header-loading`): wait for the loaded row with the same
+      // 15 s the neighbouring cases use, not the 5 s default (CI 2026-12-17: first attempt timed out, retry passed).
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      const rowBox = (await row.boundingBox())!;
+      expect(rowBox.height, 'h-14 row').toBeCloseTo(56, 0);
+      const cardBox = (await page.locator('main article').first().boundingBox())!;
+      expect(rowBox.y + rowBox.height, 'the row is above the card').toBeLessThanOrEqual(cardBox.y + 1);
+      expect(rowBox.x, 'the row is at least as wide as the card').toBeLessThanOrEqual(cardBox.x + 1);
+      expect(rowBox.x + rowBox.width).toBeGreaterThanOrEqual(cardBox.x + cardBox.width - 1);
+      const back = page.getByRole('button', { name: 'Back to Events' });
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await settleLayout(page);
+      const after = (await back.boundingBox())!;
+      expect(after.y, 'the row stays at the top of the viewport').toBeGreaterThanOrEqual(0);
+      expect(after.y).toBeLessThanOrEqual(rowBox.y + 1);
+    });
+
+    test(`the modal footer of a live event is one 69 px row with the trust line inside Directions at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await page.goto('/en');
+      // Event cards are <article> elements with no anchor: found by the seeded event's name; a missing fixture fails the run.
+      const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
+      await expect(card).toBeVisible({ timeout: 15000 });
+      await expect(async () => {
+        if (!(await page.getByRole('dialog').isVisible())) await card.click();
+        await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
+      }).toPass({ timeout: 40000 });
+      const footer = page.getByRole('dialog').getByRole('region', { name: 'Event actions' });
+      await expect(footer).toBeVisible({ timeout: 15000 });
+      // The dialog opens with a 200 ms zoom-in-95 animation, and `boundingBox()` includes the transform, so a
+      // read taken near its end is up to about 0.7 % short (68.49 instead of 69). Wait for the fonts and for the
+      // FINITE animations inside the dialog (never-ending ones, such as a spinner, are skipped: awaiting their
+      // `finished` hangs), capped at 3 s so this wait can never run to the test timeout; then measure until two
+      // reads agree. The 69 px and its tolerance stay as they were.
+      await page.getByRole('dialog').evaluate(async (dialog) => {
+        const cap = new Promise<void>((resolve) => setTimeout(resolve, 3000));
+        const settle = (async () => {
+          await document.fonts.ready;
+          const finite = dialog
+            .getAnimations({ subtree: true })
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+          await Promise.all(finite.map((a) => a.finished.catch(() => undefined)));
+        })();
+        await Promise.race([settle, cap]);
+      });
+      await expect
+        .poll(async () => {
+          const first = (await footer.boundingBox())!.height;
+          await page.waitForTimeout(100);
+          const second = (await footer.boundingBox())!.height;
+          return first === second ? second : -1;
+        }, { message: 'footer height is stable' })
+        .toBeGreaterThan(0);
+      // 12 + 44 + 12 + 1 px border = 69 px, plus the inset (0 here); the same for every primary.
+      expect((await footer.boundingBox())!.height, 'footer: one 69 px row').toBeCloseTo(69, 0);
+      const directions = footer.getByRole('link', { name: /Directions/ });
+      await expect(directions).toBeVisible();
+      await expect(directions.getByText('Opens Google Maps')).toBeVisible();
+      expect((await directions.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await footer.locator('p').count(), 'no separate trust-line row in the footer').toBe(0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
+test.describe('event page kebab in the top header row (layout fix L8; written, not run in a session without a browser)', () => {
+  test('Back, the separator, Previous, Next and the kebab fit one row at 320 px, and the kebab is the right-most control', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: VIEWPORT_HEIGHT });
+    await page.goto(LIVE_ROUTE);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const row = page.getByRole('main').getByTestId('event-page-header');
+    // Wait for the loaded row first (the loading fallback has its own `event-page-header-loading` row), 15 s like the neighbouring cases.
+    await expect(row).toBeVisible({ timeout: 15_000 });
+    const kebab = row.getByRole('button', { name: 'More actions' });
+    await expect(kebab).toBeVisible();
+    const rowBox = (await row.boundingBox())!;
+    const kebabBox = (await kebab.boundingBox())!;
+    expect(kebabBox.width).toBeCloseTo(40, 0);
+    expect(kebabBox.x + kebabBox.width, 'the kebab stays inside the row').toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
+    for (const button of await row.getByRole('button').all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.y, 'one row: every control is on the same line').toBeGreaterThanOrEqual(rowBox.y - 0.5);
+      expect(box.y + box.height).toBeLessThanOrEqual(rowBox.y + rowBox.height + 0.5);
+      expect(box.x + box.width).toBeLessThanOrEqual(kebabBox.x + kebabBox.width + 0.5);
+    }
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test('at 1280 px the open menu is the top element at each of its items, beside the sticky side card', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(LIVE_ROUTE);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.getByRole('main').getByTestId('event-page-header').getByRole('button', { name: 'More actions' }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    for (const item of await menu.getByRole('menuitem').all()) {
+      const box = (await item.boundingBox())!;
+      const onTop = await item.evaluate((el, point) => {
+        const hit = document.elementFromPoint(point.x, point.y);
+        return !!hit && (el === hit || el.contains(hit));
+      }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      expect(onTop, 'no side card or bar paints over a menu item').toBe(true);
+    }
+  });
 });
 
 test.describe('signed in', () => {
@@ -352,4 +566,128 @@ test.describe('PWA install banner', () => {
       expect(failures, 'overflowing widths').toEqual([]);
     });
   });
+});
+
+// Story 12.5, layout fixes L9, L10 and L11 (owner feedback round 2026-12-18). WRITTEN, NOT RUN: the session that wrote them had no browser and
+// no local stack; the proof is the CI end-to-end job. A failure here is a finding, never a reason to loosen a tolerance.
+async function openLiveEventModal(page: Page) {
+  await page.goto('/en');
+  // Event cards are <article> elements with no anchor, so the modal can only be opened by a click on the card: it is found by the seeded
+  // event's name (the same fixture as `LIVE_ROUTE`), and a missing fixture fails the run with this message, not with a layout failure.
+  const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
+  await expect(card, 'the seeded live fixture "Ongoing Culture Fest 2026-2027" must be on the first list page').toBeVisible({ timeout: 15000 });
+  const dialog = page.getByRole('dialog');
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await card.click();
+    await expect(dialog).toBeVisible({ timeout: 5000 });
+  }).toPass({ timeout: 40000 });
+  await expect(dialog.getByRole('region', { name: 'Event actions' })).toBeVisible({ timeout: 15000 });
+  await expect(dialog.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15000 });
+  // The dialog opens with a 200 ms zoom animation: measure after it (the 3 s cap keeps this wait short).
+  await dialog.evaluate(async (el) => {
+    const cap = new Promise<void>((resolve) => setTimeout(resolve, 3000));
+    const settle = Promise.all(el.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+    await Promise.race([settle, cap]);
+  });
+  return dialog;
+}
+
+test.describe('event page and modal layout fixes L9, L10 and L11 (written, not run in a session without a browser)', () => {
+  for (const [width, expected] of [[390, 16], [768, 16], [1280, 24]] as const) {
+    test(`L9: the first block starts ${expected}px below the sticky row at ${width}px, and the side card starts at the same height`, async ({ page }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await page.goto(LIVE_ROUTE);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const row = page.getByRole('main').getByTestId('event-page-header');
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await settleLayout(page);
+      const rowBox = (await row.boundingBox())!;
+      const bodyBox = (await page.locator('main article').first().boundingBox())!;
+      expect(bodyBox.y - (rowBox.y + rowBox.height), 'distance from the row to the body (AC 19)').toBeCloseTo(expected, 0);
+      if (width >= 1024) {
+        const card = page.getByRole('main').getByRole('region', { name: 'Event actions' }).and(page.locator('.lg\\:block'));
+        await expect(card).toBeVisible();
+        expect(Math.abs((await card.boundingBox())!.y - bodyBox.y), 'the card starts where the body starts').toBeLessThanOrEqual(1);
+      }
+    });
+  }
+
+  test('L9: in the modal the first block starts 16px below the header row', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: VIEWPORT_HEIGHT });
+    const dialog = await openLiveEventModal(page);
+    const rowBox = (await dialog.getByTestId('event-modal-header').boundingBox())!;
+    const bodyBox = (await dialog.locator('article').first().boundingBox())!;
+    expect(bodyBox.y - (rowBox.y + rowBox.height)).toBeCloseTo(16, 0);
+  });
+
+  test('L10: below md the modal header is Back, Previous, Next and the kebab with no Close; Back closes the modal', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: VIEWPORT_HEIGHT });
+    const dialog = await openLiveEventModal(page);
+    const row = dialog.getByTestId('event-modal-header');
+    const back = row.getByRole('button', { name: 'Back to Events' });
+    await expect(back).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Close modal' })).toBeHidden();
+    const rowBox = (await row.boundingBox())!;
+    expect(rowBox.height, 'h-14 row').toBeCloseTo(56, 0);
+    expect(Math.abs(rowBox.x - (await dialog.boundingBox())!.x), 'the row spans the dialog').toBeLessThanOrEqual(1);
+    const kebab = row.getByRole('button', { name: 'More actions' });
+    await expect(kebab).toBeVisible();
+    expect((await back.boundingBox())!.x, 'Back is the left-most control').toBeLessThan((await kebab.boundingBox())!.x);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await back.click();
+    await expect(page).toHaveURL(/\/en$/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('L10: from md the modal header has Close and no Back', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: VIEWPORT_HEIGHT });
+    const dialog = await openLiveEventModal(page);
+    const row = dialog.getByTestId('event-modal-header');
+    await expect(row.getByRole('button', { name: 'Close modal' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Back to Events' })).toBeHidden();
+  });
+
+  for (const width of [320, 768, 1280]) {
+    test(`L11: the footer sits on the dialog's bottom edge and nothing of the content shows beneath it at ${width}px, at the top, the middle and the end of the scroll`, async ({ page }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      const dialog = await openLiveEventModal(page);
+      const footer = dialog.getByRole('region', { name: 'Event actions' });
+      const scroll = dialog.getByTestId('event-modal-scroll');
+      const probe = async (label: string) => {
+        const dialogBox = (await dialog.boundingBox())!;
+        const footerBox = (await footer.boundingBox())!;
+        expect(Math.abs(footerBox.y + footerBox.height - (dialogBox.y + dialogBox.height)), `${label}: the footer's bottom edge is the dialog's`).toBeLessThanOrEqual(1);
+        expect(Math.abs(footerBox.x - dialogBox.x), `${label}: the footer spans the dialog`).toBeLessThanOrEqual(1);
+        expect(Math.abs(footerBox.width - dialogBox.width), `${label}: the footer spans the dialog`).toBeLessThanOrEqual(2);
+        // No content pixel inside the footer's box: the element at a few points inside it belongs to the footer. A point outside the
+        // viewport makes `elementFromPoint` return null, so the footer is scrolled into view first and an off-screen footer fails loudly.
+        await footer.scrollIntoViewIfNeeded();
+        const belongs = await footer.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.bottom > window.innerHeight || r.top < 0) return [false];
+          return [r.top + 4, r.top + r.height / 2, r.bottom - 4].flatMap((y) => [r.left + 8, r.left + r.width / 2, r.right - 8].map((x) => {
+            const hit = document.elementFromPoint(x, y);
+            return hit !== null && el.contains(hit);
+          }));
+        });
+        expect(belongs, `${label}: every probe inside the footer hits the footer`).not.toContain(false);
+      };
+      await probe('top');
+      // The middle and end probes only mean something when the content scrolls under the footer; say so when it does not (a very tall viewport).
+      const scrolls = await scroll.evaluate((el) => el.scrollHeight > el.clientHeight);
+      if (!scrolls) test.info().annotations.push({ type: 'not-covered', description: `L11 @ ${width}px: the content fits without scrolling, so the beneath-the-footer case was not exercised` });
+      await scroll.evaluate((el) => { el.scrollTop = Math.floor((el.scrollHeight - el.clientHeight) / 2); });
+      await probe('middle');
+      await scroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      await probe('end');
+      const header = dialog.getByTestId('event-modal-header');
+      // The dialog has a 1 px border (`border` in dialog.tsx), and a sticky row sticks to the scrollport, which is inside the border: the row's
+      // top is the dialog's top plus its border (`clientTop`), measured in the same layout, not the dialog's outer top.
+      const dialogInnerTop = await dialog.evaluate((el) => el.getBoundingClientRect().top + el.clientTop);
+      expect((await header.boundingBox())!.y, 'the sticky header stays at the dialog top, inside its border').toBeCloseTo(dialogInnerTop, 0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
 });
