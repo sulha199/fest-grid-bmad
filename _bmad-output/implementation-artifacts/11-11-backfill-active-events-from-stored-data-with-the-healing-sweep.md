@@ -87,7 +87,7 @@ The ACs are the text of `epics.md` "Story 11.11" (with the absorbed "Story 11.12
   - [x] 8.4 `festgrid-architecture-spine.md`: AD-58 status line (healing step and backfill built by Story 11.11) and AD-60 (code rule built); PRD `Data Backfills (FR142)` heading `[PLANNED ...]` marker: change only that.
   - [x] 8.5 `epics.md` Story 11.11: the "Decided at creation (2026-12-18)" paragraph (written at story creation; the dev agent only checks it is there).
 - [x] **Task 9: Local rehearsal and verification (AC: all)** - run V1 to V7 of the Verification Plan and record counts only in the Dev Agent Record. The rehearsal drives the real runner against the local database with a synthetic writer variable.
-- [ ] **Task 10: Pull request (AC: 4)** - merge `origin/master` before the push, open the pull request, never merge it. The description says that merging deploys (the healing step goes live), lists the owner-run production steps and their order, and names the two grants.
+- [x] **Task 10: Pull request (AC: 4)** - merge `origin/master` before the push, open the pull request, never merge it. The description says that merging deploys (the healing step goes live), lists the owner-run production steps and their order, and names the two grants.
 
 ## Dev Notes
 
@@ -358,7 +358,7 @@ Domain: `tsx --test` under the c8 100% gate (lines, statements, functions, branc
 
 ## Completion Status
 
-Status: review. All twelve ACs are implemented and tested locally (details in the Dev Agent Record). The Pre-Coding Approval Gate was approved by the owner on 2026-12-17. Nothing was run against production, AWS, a writer credential or Gemini; the owner-run production steps and the "Production run record" below stay open until the owner's runs after the merge. Task 10 (the pull request) is the last step of the run: it is recorded there.
+Status: review. All twelve ACs are implemented and tested locally (details in the Dev Agent Record). The Pre-Coding Approval Gate was approved by the owner on 2026-12-17. Nothing was run against production, AWS, a writer credential or Gemini; the owner-run production steps and the "Production run record" below stay open until the owner's runs after the merge. Task 10: pull request #355 opened, not merged.
 
 ### Production run record (the owner's runs, after the merge; counts and ids only, never a URL, label, caption, name or phone)
 
@@ -437,6 +437,7 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-dev-story` in the orchestrated ba
 ### Change Log
 
 - 2026-12-18: story created (create-story, batch p-11-11); four design answers applied (race-pack step as a separate script, derived columns planned in the script, core-name rule fills the name and sets a type only on a cue, conservative price splitter).
+- 2026-12-18: pull request #355 opened (unmerged); `origin/master` merged into the branch before the push.
 - 2026-12-18: implemented (dev-story, batch p-11-11): domain stage extension, core-name rule and price splitter (100% gate); active-events backfill definition; healing step, sweep wiring and read-only drift count; race-pack link script; infra docs, project rules, spine and PRD markers; status `review`.
 
 ### Review Findings
