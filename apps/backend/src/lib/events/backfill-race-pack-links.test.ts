@@ -245,6 +245,11 @@ test('backfill-race-pack-links (local database)', async (t) => {
     assert.strictEqual(await runRacePackBackfill(run.real), EXIT_REFUSED);
     const missing = io(['--restore', path.join(tempDir(), 'none.json')]);
     assert.strictEqual(await runRacePackBackfill(missing.real), EXIT_REFUSED);
+    // Review 2026-12-18: a null entry in the list is skipped, never a crash.
+    const withNull = path.join(tempDir(), 'null.json');
+    fs.writeFileSync(withNull, JSON.stringify({ kind: 'race-pack-links-applied', suggestions: [null, {}] }));
+    const nulls = io(['--restore', withNull]);
+    assert.strictEqual(await runRacePackBackfill(nulls.real), EXIT_OK, nulls.text());
   });
 
   await t.test('all or nothing: a failure on the second pair leaves nothing, and the error is printed as a class and code only', async () => {

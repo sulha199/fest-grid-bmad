@@ -98,10 +98,15 @@ export async function planRacePackLinks(executor: DbExecutor, now: Date, onlyEve
       continue;
     }
     const [post] = await executor.select({ accountId: posts.accountId }).from(posts).where(eq(posts.id, postId)).limit(1);
+    // A post row that is gone (or has no account) is the same as no post: an empty account id must never reach the matcher's uuid comparison.
+    if (!post?.accountId) {
+      plan.noPost += 1;
+      continue;
+    }
     const scheduleRows = await executor.select().from(schedules).where(eq(schedules.eventId, pickup.id)).orderBy(asc(schedules.eventStartDate), asc(schedules.id));
     const newEvent: EventInsertValues = {
       postId,
-      sourceSocialMediaAccountId: post?.accountId ?? '',
+      sourceSocialMediaAccountId: post.accountId,
       eventName: pickup.eventName,
       types: pickup.types ?? [],
       categories: pickup.categories ?? [],
@@ -321,17 +326,25 @@ export async function runRacePackBackfill(io: RacePackIO): Promise<number> {
         JSON.stringify({ version: 1, kind: 'race-pack-links-plan', target: await databaseHash(executor), createdAt: now.toISOString(), fingerprint, planned: plan.pairs.map((p) => ({ pickupId: p.pickupId, mainId: p.mainId, tier: p.tier })) }, null, 2)
       );
       result = await applyRacePackPairs(executor, plan.pairs, args.moderatorId as string);
-    });
+      // Same snapshot as the dry run, so a pickup or main event that changed after the plan was read is not merged on a stale view.
+    }, { isolationLevel: 'repeatable read' });
     if (refused || !result || !plan) {
       io.error(`Refused: ${refused}`);
       return EXIT_REFUSED;
     }
+    // The transaction has COMMITTED. From here a failure must never say "rolled back": the ids go to the console first, then the file.
+    io.log('APPLIED (committed).');
+    io.log(`event_merges journal ids (undoEventMerge): ${result.merges.map((m) => m.mergeId).join(', ') || 'none'}`);
+    io.log(`suggestion row ids: ${result.suggestions.map((s) => s.suggestionId).join(', ') || 'none'}`);
     const appliedFile = planFile.replace(/\.json$/, '.applied.json');
-    await writeFile(appliedFile, JSON.stringify({ version: 1, kind: 'race-pack-links-applied', merges: result.merges, suggestions: result.suggestions }, null, 2));
-    io.log('APPLIED.');
+    try {
+      await writeFile(appliedFile, JSON.stringify({ version: 1, kind: 'race-pack-links-applied', merges: result.merges, suggestions: result.suggestions }, null, 2));
+    } catch (error) {
+      io.error(`The changes are COMMITTED, but the applied-rows file could not be written (${errorCode(error)}). Keep the ids printed above; do not run --apply again.`);
+      return EXIT_FAILURE;
+    }
     printPlan(plan, io.log);
     io.log(`merged: ${result.merges.length}, suggestions inserted: ${result.suggestions.length}`);
-    if (result.merges.length > 0) io.log(`event_merges journal ids (undoEventMerge): ${result.merges.map((m) => m.mergeId).join(', ')}`);
     io.log(`Record file: ${planFile}`);
     io.log(`Applied-rows file: ${appliedFile}`);
     return EXIT_OK;
@@ -355,7 +368,7 @@ async function restore(io: RacePackIO, args: Extract<Parsed, { ok: true }>, writ
     io.error('Refused: the restore file is not an applied-rows file of this script (the .applied.json one).');
     return EXIT_REFUSED;
   }
-  const ids = applied.suggestions.map((s) => s.suggestionId).filter((id): id is string => typeof id === 'string' && UUID.test(id));
+  const ids = applied.suggestions.map((s) => s?.suggestionId).filter((id): id is string => typeof id === 'string' && UUID.test(id));
   const readUrl = io.env[READ_ENV_VAR]?.trim() ? io.env[READ_ENV_VAR] : undefined;
   if (args.apply && !writerUrl) {
     io.error(`Refused: --apply needs ${WRITER_ENV_VAR}.`);

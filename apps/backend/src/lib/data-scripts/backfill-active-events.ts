@@ -22,7 +22,10 @@
  *  - The plan prints a coverage report (counts only) with `console.log`: the harness has no report hook.
  *
  * The harness limit: a guard checks the row's own columns, so a flag computed from a sibling row edited after the plan is not seen; the
- * healing step of the 5-minute sweep repairs that drift.
+ * healing step of the 5-minute sweep repairs that drift for the display flags. A changed row's guard also holds its `ticket_price`
+ * (the tiers and the highlight read it). Still unguarded, and not repaired by the sweep: the tiers and highlight of an event whose OTHER
+ * rows' prices or performers were edited between the plan and the apply (a window of minutes on an owner-run, one-off apply: run the dry
+ * run and the apply back to back).
  *
  * This module imports nothing that opens a database connection (not `db/client.js`): the runner imports the definition before any refusal check.
  */
@@ -54,7 +57,10 @@ export interface BackfillCoverage {
   eventsScanned: number;
   coreNameBefore: number;
   coreNameAfter: number;
+  /** Still empty after the run because the code rule found no name (the event is writable). */
   coreNameLeftEmpty: number;
+  /** Still empty because the event holds a stored jsonb form the guard cannot hold, so it was not filled at all. */
+  coreNameSkippedUnguardable: number;
   activityTypesWritten: Record<string, number>;
   eventsStaged: number;
   eventsTiered: number;
@@ -88,7 +94,7 @@ function bump(counts: Record<string, number>, key: string, by = 1): void {
 export function printCoverage(coverage: BackfillCoverage, log: (line: string) => void = console.log): void {
   const sorted = (counts: Record<string, number>) => Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join(' ') || 'none';
   log(`active events scanned: ${coverage.eventsScanned}`);
-  log(`core_event_name filled: before ${coverage.coreNameBefore}, after ${coverage.coreNameAfter}, left empty ${coverage.coreNameLeftEmpty}`);
+  log(`core_event_name filled: before ${coverage.coreNameBefore}, after ${coverage.coreNameAfter}, left empty ${coverage.coreNameLeftEmpty}, skipped as unguardable ${coverage.coreNameSkippedUnguardable}`);
   log(`activity types written: ${sorted(coverage.activityTypesWritten)}`);
   log(`events staged: ${coverage.eventsStaged}, tiered: ${coverage.eventsTiered}, with changed flags: ${coverage.eventsFlagged}`);
   log(`schedule rows to change by outcome: ${sorted(coverage.scheduleRowsByOutcome)}`);
@@ -106,6 +112,7 @@ export const definition: DataScriptDefinition = {
       coreNameBefore: 0,
       coreNameAfter: 0,
       coreNameLeftEmpty: 0,
+      coreNameSkippedUnguardable: 0,
       activityTypesWritten: {},
       eventsStaged: 0,
       eventsTiered: 0,
@@ -188,12 +195,15 @@ export const definition: DataScriptDefinition = {
         const coreEventName = !unguardable && isBlank(event.coreEventName) ? derived.coreEventName : event.coreEventName;
         const activityType = !unguardable && event.activityType === null ? derived.activityType : event.activityType;
         if (!isBlank(coreEventName)) coverage.coreNameAfter += 1;
+        else if (unguardable) coverage.coreNameSkippedUnguardable += 1;
         else coverage.coreNameLeftEmpty += 1;
 
         // 3. Tiers: only where none are stored, and only when the stored value is a form the harness can guard.
         let plannedTiers: unknown = tiersJson.value;
         let tiersChanged = false;
-        if (!unguardable && readStoredEventTiers(event.eventTiers).length === 0) {
+        // "Empty" means null or an empty array: a stored array of entries `readStoredEventTiers` cannot read is somebody's data, never replaced.
+        const storedTiersEmpty = tiersJson.value === null || (Array.isArray(tiersJson.value) && tiersJson.value.length === 0);
+        if (!unguardable && storedTiersEmpty && readStoredEventTiers(event.eventTiers).length === 0) {
           const tiers = decideBackfillTiers(rows.map((r) => r.ticketPrice));
           if (tiers.length >= 2) {
             plannedTiers = tiers;
@@ -220,7 +230,7 @@ export const definition: DataScriptDefinition = {
           const keys = Object.keys(after);
           if (keys.length === 0) continue;
           const current: Record<string, unknown> = { stage: row.stage, stageSource: row.stageSource, isDisplay: row.isDisplay, isMainSchedule: row.isMainSchedule };
-          const guardable: Record<string, unknown> = { stage: row.stage, stageSource: row.stageSource, title: row.title, eventStartDate: row.eventStartDate, eventEndDate: row.eventEndDate };
+          const guardable: Record<string, unknown> = { stage: row.stage, stageSource: row.stageSource, title: row.title, eventStartDate: row.eventStartDate, eventEndDate: row.eventEndDate, ticketPrice: row.ticketPrice };
           const staged = 'stageSource' in after;
           scheduleUpdates.push({
             update: {

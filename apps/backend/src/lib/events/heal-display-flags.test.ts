@@ -4,7 +4,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { events, schedules } from '@festgrid/database';
 import { db } from '../../db/client.js';
 import { assertLocalDatabase } from '../test-support/assert-local-database.js';
-import { HEAL_DISPLAY_FLAGS_BATCH, HEAL_DISPLAY_FLAGS_BUDGET_MS, HEAL_DISPLAY_FLAGS_MAX_FAILURES, findDisplayFlagDrift, healDisplayFlags } from './heal-display-flags.js';
+import { HEAL_DISPLAY_FLAGS_BATCH, HEAL_DISPLAY_FLAGS_BUDGET_MS, HEAL_DISPLAY_FLAGS_FAILURE_COOLDOWN_MS, HEAL_DISPLAY_FLAGS_MAX_FAILURES, findDisplayFlagDrift, healDisplayFlags, resetHealDisplayFlagsFailures } from './heal-display-flags.js';
 import { refreshEventDerivedFields } from './refresh-event-derived-fields.js';
 
 // Story 11.11 -- the healing step and the one definition of drift. Local database, made-up fixtures (2090 is active at any real "now", 2001 is past).
@@ -108,5 +108,19 @@ test('healDisplayFlags: a failing event is stepped over and never hides a later 
   } finally {
     console.error = original;
   }
+
+  // Review 2026-12-18: the failed event is remembered, so the next run steps over it without spending the failure budget.
+  const first = [idOf('drifted'), idOf('drifted2')].sort()[0];
+  const attempted: string[] = [];
+  const spy = async (executor: Parameters<typeof refreshEventDerivedFields>[0], id: string) => {
+    attempted.push(id);
+    return refreshEventDerivedFields(executor, id);
+  };
+  await healDisplayFlags({ batch: 10_000, maxFailures: 1, repair: spy });
+  assert.ok(!attempted.includes(first), 'an event that failed a moment ago is skipped');
+  // After the cooldown (a clock far ahead) it is tried again.
+  await healDisplayFlags({ batch: 10_000, repair: spy, clock: () => Date.now() + HEAL_DISPLAY_FLAGS_FAILURE_COOLDOWN_MS + 1 });
+  assert.ok(attempted.includes(first), 'after the cooldown it is tried again');
+  resetHealDisplayFlagsFailures();
   await healDisplayFlags({ batch: 10_000 });
 });

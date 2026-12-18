@@ -51,8 +51,18 @@ test('another currency anywhere gives []; a bare small number is not an amount',
 
 test('a comma between digits never splits; duplicate labels collapse to the first, one left gives []', () => {
   assert.deepStrictEqual(splitPriceString('Rp 1,500,000'), []);
-  assert.deepStrictEqual(summary('A Rp 1.000; a Rp 2.000; B Rp 3.000'), [['A', 1000, 'PUBLIC'], ['B', 3000, 'PUBLIC']]);
+  assert.deepStrictEqual(summary('A Rp 1.000; a Rp 1.000; B Rp 3.000'), [['A', 1000, 'PUBLIC'], ['B', 3000, 'PUBLIC']]);
   assert.deepStrictEqual(splitPriceString('A Rp 1.000; a Rp 2.000'), []);
+  // One label at two prices is a conflict: no tiers, never a silently dropped price (review 2026-12-18).
+  assert.deepStrictEqual(splitPriceString('A Rp 1.000; a Rp 2.000; B Rp 3.000'), []);
+});
+
+test('a race distance is not a price; a decimal after grouped thousands stays out of the label (review 2026-12-18)', () => {
+  assert.deepStrictEqual(splitPriceString('10K 150000; 5K 100000'), []);
+  // A bare "50k" next to a long plain number cannot be told from a distance: no tiers (the safe answer); with "Rp" it is a price.
+  assert.deepStrictEqual(splitPriceString('Festival 2026 50k; Biasa 30k'), []);
+  assert.deepStrictEqual(summary('Festival 2026 Rp 50k; Biasa Rp 30k'), [['Festival 2026', 50000, 'PUBLIC'], ['Biasa', 30000, 'PUBLIC']]);
+  assert.deepStrictEqual(summary('Rp 1.000.000,00 VIP; Rp 500.000,00 Reguler'), [['VIP', 1000000, 'PUBLIC'], ['Reguler', 500000, 'PUBLIC']]);
 });
 
 test('an over-long label is cut, and a label of only punctuation is no label', () => {
@@ -69,8 +79,9 @@ test('decideBackfillTiers: the same string on many rows is one set; single price
   assert.deepStrictEqual(decideBackfillTiers([]), []);
 });
 
-test('decideBackfillTiers: strings of different rows are united by label, the first wins', () => {
-  const tiers = decideBackfillTiers(['A Rp 1.000; B Rp 2.000', 'b Rp 9.000; C Rp 3.000']);
+test('decideBackfillTiers: strings of different rows are united by label; one label at two prices gives none', () => {
+  const tiers = decideBackfillTiers(['A Rp 1.000; B Rp 2.000', 'b Rp 2.000; C Rp 3.000']);
   assert.deepStrictEqual(tiers.map((t) => [t.label, t.price]), [['A', 1000], ['B', 2000], ['C', 3000]]);
+  assert.deepStrictEqual(decideBackfillTiers(['A Rp 1.000; B Rp 2.000', 'b Rp 9.000; C Rp 3.000']), []);
   assert.deepStrictEqual(decideBackfillTiers(['A Rp 1.000; a Rp 1.000']), []);
 });

@@ -272,11 +272,9 @@ describe('FavoritesContent', () => {
   it('fetches snapshot ids and paginates locally while preserving frozen id order', async () => {
     renderWithProviders();
 
-    // The first render pulls the whole page tree in cold; under a parallel full run it can
-    // outlast waitFor's 1000ms default, so give the first wait its own budget.
     await waitFor(() => {
       expect(screen.getByText('Event evt-1')).toBeInTheDocument();
-    }, { timeout: 8000 });
+    });
 
     expect(snapshotCalls.length).toBeGreaterThan(0);
     expect(eventsCalls.length).toBeGreaterThan(0);

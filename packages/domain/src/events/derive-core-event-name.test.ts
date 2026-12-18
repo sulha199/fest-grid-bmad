@@ -8,7 +8,6 @@ test('each cue sets its activity type and is removed from the name (made-up name
   const table: Array<[string, string, string]> = [
     ['Zeta Run Race Pack Collection', 'Zeta Run', 'RACE_PACK_COLLECTION'],
     ['Zeta Run Racepack', 'Zeta Run', 'RACE_PACK_COLLECTION'],
-    ['Zeta Run RPC', 'Zeta Run', 'RACE_PACK_COLLECTION'],
     ['Pengambilan Race Pack Zeta Run', 'Zeta Run', 'RACE_PACK_COLLECTION'],
     ['Zeta Run Technical Meeting', 'Zeta Run', 'TECHNICAL_MEETING'],
     ['Zeta Run Awarding', 'Zeta Run', 'AWARDING'],
@@ -16,8 +15,6 @@ test('each cue sets its activity type and is removed from the name (made-up name
     ['Pengumuman Zeta Run', 'Zeta Run', 'ANNOUNCEMENT'],
     ['Zeta Run Registration', 'Zeta Run', 'REGISTRATION'],
     ['Pendaftaran Zeta Run', 'Zeta Run', 'REGISTRATION'],
-    ['Zeta Run Early Bird', 'Zeta Run', 'REGISTRATION'],
-    ['Zeta Run Earlybird', 'Zeta Run', 'REGISTRATION'],
     ['Zeta Run Bib Transfer', 'Zeta Run', 'OTHER'],
   ];
   for (const [name, core, type] of table) {
@@ -41,8 +38,15 @@ test('a name that is only cue words has no core name but keeps the type', () => 
 test('day numbers and one trailing parenthesis are removed and set no type', () => {
   assert.deepStrictEqual(derive('Zeta Fest Day 2'), { coreEventName: 'Zeta Fest', activityType: null });
   assert.deepStrictEqual(derive('Zeta Fest Hari 3'), { coreEventName: 'Zeta Fest', activityType: null });
-  assert.deepStrictEqual(derive('Zeta Fest (Hall B)'), { coreEventName: 'Zeta Fest', activityType: null });
   assert.deepStrictEqual(derive('Race Pack (Day 1)'), { coreEventName: null, activityType: 'RACE_PACK_COLLECTION' });
+  assert.deepStrictEqual(derive('Zeta Fest Day 2 (Hall B)'), { coreEventName: 'Zeta Fest', activityType: null });
+});
+
+test('review 2026-12-18: no cue keeps a trailing parenthesis; bare rpc and early bird are no cues', () => {
+  assert.deepStrictEqual(derive('Zeta Run (5K)'), { coreEventName: 'Zeta Run (5K)', activityType: null });
+  assert.deepStrictEqual(derive('Zeta Run (10K)'), { coreEventName: 'Zeta Run (10K)', activityType: null });
+  assert.deepStrictEqual(derive('RPC Fun Run'), { coreEventName: 'RPC Fun Run', activityType: null });
+  assert.deepStrictEqual(derive('Early Bird Festival'), { coreEventName: 'Early Bird Festival', activityType: null });
 });
 
 test('case-insensitive, whole words only, separators trimmed', () => {

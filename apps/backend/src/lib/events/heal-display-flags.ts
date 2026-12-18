@@ -23,6 +23,17 @@ export const HEAL_DISPLAY_FLAGS_BATCH = 100;
 export const HEAL_DISPLAY_FLAGS_MAX_FAILURES = 20;
 export const HEAL_DISPLAY_FLAGS_BUDGET_MS = 60_000;
 export const HEAL_DISPLAY_FLAGS_PAGE_SIZE = 200;
+/**
+ * An event whose repair failed is left alone for this long (per warm Lambda), so 20 events that always fail cannot spend the failure budget
+ * of every 5-minute run at the lowest ids and starve the rest (code review 2026-12-18). A cold start forgets the list: it costs one run.
+ */
+export const HEAL_DISPLAY_FLAGS_FAILURE_COOLDOWN_MS = 60 * 60_000;
+const recentFailures = new Map<string, number>();
+
+/** Test seam: forget the failures remembered by this process. */
+export function resetHealDisplayFlagsFailures(): void {
+  recentFailures.clear();
+}
 
 export type DisplayFlagDriftKind = 'is_display' | 'is_main_schedule';
 
@@ -146,6 +157,11 @@ export async function healDisplayFlags(options: HealDisplayFlagsOptions = {}): P
     }
     for (const item of drift) {
       if (repaired >= batch || failed >= maxFailures || clock() >= deadline) break outer;
+      const failedAt = recentFailures.get(item.eventId);
+      if (failedAt !== undefined) {
+        if (clock() - failedAt < HEAL_DISPLAY_FLAGS_FAILURE_COOLDOWN_MS) continue;
+        recentFailures.delete(item.eventId);
+      }
       try {
         await db.transaction(async (tx) => {
           await repair(tx, item.eventId);
@@ -154,6 +170,7 @@ export async function healDisplayFlags(options: HealDisplayFlagsOptions = {}): P
         rows += item.rows;
       } catch (error) {
         failed += 1;
+        recentFailures.set(item.eventId, clock());
         console.error(`[job-engine-sweep] display-flag repair failed for event ${item.eventId}; continuing:`, error);
       }
     }

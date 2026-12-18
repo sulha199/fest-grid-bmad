@@ -19,6 +19,8 @@ const CURRENCY_PREFIX_RE = /^(?:rp|idr)/i;
 const GROUPED_TOKEN_RE = /^\d{1,3}(?:[.,]\d{3})+$/;
 const UNIT_SUFFIX_RE = /(?:juta|jt|ribu|rb|k)$/i;
 const FREE_WORD_RE = /^(?:gratis|free)$/i;
+const DECIMAL_AFTER_GROUPED_RE = /(\d{1,3}(?:[.,]\d{3})+),\d{2}(?!\d)/g;
+const LONG_PLAIN_NUMBER_RE = /\d{4,}/;
 const CURRENCY_WORD_RE = /\b(?:rp|idr)\b\.?/gi;
 const EDGE_PUNCTUATION_RE = /^[\s:=\-–—,.()[\]]+|[\s:=\-–—,.()[\]]+$/g;
 
@@ -44,6 +46,7 @@ function audienceOf(label: string): EventTierAudience {
 function segmentToTier(segment: string): EventTier | null {
   const amounts: string[] = [];
   const label = segment
+    .replace(DECIMAL_AFTER_GROUPED_RE, '$1')
     .replace(AMOUNT_TOKEN_RE, (token) => {
       if (!isAmountToken(token)) return token;
       amounts.push(token);
@@ -54,6 +57,9 @@ function segmentToTier(segment: string): EventTier | null {
     .replace(/\s+/g, ' ')
     .replace(EDGE_PUNCTUATION_RE, '');
   if (amounts.length !== 1 || label === '') return null;
+  // A race distance ("10K") is not a price: when the only amount is a bare unit token and a long plain number is left in the label,
+  // the number is the price and the token a distance.
+  if (UNIT_SUFFIX_RE.test(amounts[0]) && !CURRENCY_PREFIX_RE.test(amounts[0]) && LONG_PLAIN_NUMBER_RE.test(label)) return null;
   const price = parseTierAmount(amounts[0]);
   /* c8 ignore next -- an unmistakable token that passed the non-rupiah test always has a number; the null of `parseTierAmount` cannot occur here */
   if (price === null) return null;
@@ -62,20 +68,24 @@ function segmentToTier(segment: string): EventTier | null {
   return { label: cut, kind: 'VARIANT', audience: audienceOf(cut), price, lowConfidence: false };
 }
 
-/** The tiers one stored price string names, or `[]` (see the file header). Labels are unique case-insensitively, the first wins; two or more are needed. */
+/** The tiers one stored price string names, or `[]` (see the file header). Labels are unique case-insensitively (a repeat at the same price collapses, at another price gives `[]`); two or more are needed. */
 export function splitPriceString(text: string | null | undefined): EventTier[] {
   const value = String(text ?? '').trim();
   if (value === '' || NON_RUPIAH_RE.test(value)) return [];
   const segments = value.split(SEGMENT_SPLIT_RE).map((s) => s.trim());
   if (segments.length < 2) return [];
   const tiers: EventTier[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, number | undefined>();
   for (const segment of segments) {
     const tier = segmentToTier(segment);
     if (tier === null) return [];
     const key = tier.label.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
+    if (seen.has(key)) {
+      // The same label twice with another price is a conflict nobody can settle from the string: no tiers.
+      if (seen.get(key) !== tier.price) return [];
+      continue;
+    }
+    seen.set(key, tier.price);
     tiers.push(tier);
   }
   return tiers.length >= 2 ? tiers : [];
@@ -83,12 +93,12 @@ export function splitPriceString(text: string | null | undefined): EventTier[] {
 
 /**
  * The tiers of ONE event from the `ticket_price` of all its rows: every distinct non-empty string is split, the results are united by
- * case-insensitive label (the first wins), and they are returned only when there are two or more. Different single prices on different rows
+ * case-insensitive label (a repeat at the same price collapses; one label at two prices gives `[]`), and they are returned only when there are two or more. Different single prices on different rows
  * are not tiers (each splits to nothing).
  */
 export function decideBackfillTiers(rowPrices: ReadonlyArray<string | null | undefined>): EventTier[] {
   const tiers: EventTier[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, number | undefined>();
   const strings = new Set<string>();
   for (const price of rowPrices) {
     const value = String(price ?? '').trim();
@@ -97,8 +107,12 @@ export function decideBackfillTiers(rowPrices: ReadonlyArray<string | null | und
   for (const value of strings) {
     for (const tier of splitPriceString(value)) {
       const key = tier.label.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (seen.has(key)) {
+        // Rows that name one label at two prices do not agree: the event gets no tiers rather than a half list.
+        if (seen.get(key) !== tier.price) return [];
+        continue;
+      }
+      seen.set(key, tier.price);
       tiers.push(tier);
     }
   }
