@@ -1,0 +1,58 @@
+# Prototype fast path (for `bmad-quick-dev`)
+
+Added 2026-12-18. Loaded by `_bmad/custom/bmad-quick-dev.toml` (`activation_steps_append`) **only** when the intent builds or changes UI from an HTML prototype. It does not shorten QA or QC: lint, build, test, and the adversarial review of `bmad-quick-dev` stay as they are. It replaces the slow part, which is describing the prototype in prose acceptance criteria and then reading the result by eye. The prototype is the contract, and a browser measures the result against it.
+
+## When it applies
+
+All of these:
+- The intent names an HTML prototype (`design-artifacts/**/prototypes/**/*.html`), one of its frames, or says "follow the prototype".
+- The work is UI only: layout, spacing, type, icons, shape, colour of components that already exist, or a new state of one.
+- The component can be mounted alone by the `packages/visual-audit` engine (a client-bundle entry like `manifests/client-entries/event-action-panel-entry.ts`).
+
+It does not apply to a new page, new data, new behaviour or new copy. Those go through the full story ritual.
+
+## The contract
+
+- The prototype frame is the contract for **layout**: box position and size, spacing, type size and leading, icon size. The measurable form is a manifest entry of the `prototype-parity` rule (`packages/visual-audit/manifests/event-action-bar-prototype-parity.ts` is the template; rule semantics are in `_bmad-output/project-rules/testing.md`, "Prototype parity gate").
+- `prototypes/registration-cta/` is **not authoritative for colour or markup** (`EXPERIENCE.md` A-8, and tokens and a11y rules win). Translate its layout, never its classes. Colour, radius, weight, shadow and borders are still compared, but a difference there is recorded as `open`, never fixed silently.
+- The spec file for the run is short: one line per frame (caption, manifest entry name, state), the scope verdict, and the ledger. No prose acceptance criteria that restate the prototype.
+
+## Steps (in this order)
+
+1. **Read the rules** the quick-dev persistent facts already require (`project-context.md`, `frontend-ui.md`, `testing.md`).
+2. **Red first.** For each frame in scope, add (or find) the parity manifest entry. Rebuild the CSS if a prototype or class is new: `pnpm --filter @festgrid/visual-audit build:vendor-parity-tailwind`. Run it:
+   `cd packages/visual-audit && npx playwright test manifests-proof.spec.ts -g "<entry name>"`. The findings are the work list. If it is green already, nothing is left to do.
+3. **Classify the scope before editing a file**: `pnpm --filter @festgrid/visual-audit scope:classify -- <file> ...`, and again with `--diff` before the lint/build/test gate. The tiers are below.
+4. **Implement** tier 1 and tier 2 changes. Narrow a tier 2 change behind the variant or prop the prototype is about (`variant === 'bar' && ...`), so the other variants do not move.
+5. **Close the loop** until the entry reports no unrecorded difference and no stale ledger entry. What cannot or should not be matched goes in the ledger:
+   - `accepted`: cite the owner decision, story AC or A-8 finding that allows it.
+   - `status: 'open'`: undecided, reported on every run. Pin it (`live` / `reference` values) so further drift is a finding.
+   Never widen a tolerance, drop an anchor, or leave an entry unpinned to get green.
+6. **Re-run every manifest the classifier listed** for the touched files (tier 2 reaches other consumers), and the unit tests of those consumers.
+7. **Quick-dev steps 3 and 4 run unchanged**: the lint/build/test gate, then Blind Hunter and Edge Case Hunter. Give the reviewers the parity ledger with the diff.
+8. **Report**: the scope verdict, accepted and open counts with their reasons, what the gate does not cover (below), and any tier 3 or 4 finding you did not change.
+
+## Scope tiers: how far does a style change reach?
+
+The prototype cannot tell you: one frame knows nothing about the other consumers. The tier comes from the file that owns the live value and from who imports it (`src/rules/style-scope.ts`, `scope:classify`).
+
+| Tier | Meaning | Examples | Fast path |
+|---|---|---|---|
+| 1 element-local | class literal in a file used by one caller, or a test | `px-4` in a component imported once | edit |
+| 2 component-wide | a component several callers or variants share (2 to 5 importers) | `EventActionPanel` (bar, aside, footer, row; 4 importers) | edit behind a variant or prop, re-run its manifests |
+| 3 shared primitive | `packages/ui/src/core/ui/**`, a `core/` component with 3+ importers, any file with 6+ importers | `Button` (27 importers, `rounded-md`, `[&_svg]:size-4`), `IconButton`, `PageContainer` | **stop, ask the owner** |
+| 4 token / global | `globals.css`, `tailwind.config.*`, `DESIGN.md`, `*-tokens.ts`, `overlay-z.ts` | `--radius`, colour tokens, z-index tiers | **stop, ask the owner** |
+
+Rules of thumb the classifier cannot see, so you apply them:
+- The tier is the file's maximum reach. A guarded edit in a tier 2 file is allowed, and the manifests prove it stayed local.
+- A value that the prototype repeats on the same element role in every frame, and that DESIGN.md has no token for, is a token candidate: report it, do not create it.
+- If the prototype wants something the primitive does not give (for example `rounded-xl` on a primary that is the shared `Button`), the local override is tier 1 or 2 but **diverges from the primitive**. That is a recorded `open` question for the owner, not a quiet className override. Changing the primitive is tier 3.
+- A prototype value that contradicts a token, a contrast rule or an a11y rule loses (A-8). Record it as `accepted` with the rule as the reason.
+
+## Stopping on tier 3 or 4
+
+Use `AskUserQuestion`. Say how many files import it (the classifier prints them), name the options (local override, change the primitive in its own story, record a deviation) and your recommendation. Nothing in tier 3 or 4 is changed by this path.
+
+## What the gate does not cover (say so in the report)
+
+No pixel or screenshot diff; only the named anchors; one viewport and light mode; no hover, focus or pressed states; frames without a manifest entry; glyph shapes inside icons; copy. The 320 to 1440 px matrices (`responsive-overflow`, `responsive-popups`) still need the local stack and are not replaced by this path.
