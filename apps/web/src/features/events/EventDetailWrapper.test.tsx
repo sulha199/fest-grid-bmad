@@ -57,11 +57,12 @@ import { NuqsTestingAdapter } from "nuqs/adapters/testing"
 const mockRouterPush = vi.fn()
 const mockRouterReplace = vi.fn()
 const mockRouterPrefetch = vi.fn()
+const mockRouterBack = vi.fn()
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({
     push: mockRouterPush,
     replace: mockRouterReplace,
-    back: vi.fn(),
+    back: mockRouterBack,
     prefetch: mockRouterPrefetch,
   }),
   Link: ({ href, children, ...rest }: any) => React.createElement("a", { href, ...rest }, children),
@@ -487,6 +488,7 @@ describe("EventDetailWrapper", () => {
     mockRouterReplace.mockClear()
     mockRouterPush.mockClear()
     mockRouterPrefetch.mockClear()
+    mockRouterBack.mockClear()
   })
 
   afterEach(() => {
@@ -1116,7 +1118,7 @@ describe("EventDetailWrapper", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument()
   })
 
-  it("@modal route: the kebab sits in the modal header on the right, directly before Close, and the modal has no Back", async () => {
+  it("@modal route: the kebab sits in the modal header on the right, directly before Close; Back is the phone-only twin of Close (layout fix L10)", async () => {
     render(
       <NuqsTestingAdapter>
         <QueryClientProvider client={queryClient}>
@@ -1130,7 +1132,9 @@ describe("EventDetailWrapper", () => {
     expect(kebab.parentElement).toBe(close.parentElement)
     expect(kebab.nextElementSibling).toBe(close)
     expect(kebab.closest("article")).toBeNull()
-    expect(screen.queryByRole("button", { name: "EventDetailsPage.backToList" })).not.toBeInTheDocument()
+    // jsdom applies no media query: the two breakpoint variants are both in the tree here and one is `display: none` per width (below).
+    expect(screen.getByRole("button", { name: "EventDetailsPage.backToList" })).toHaveClass("md:hidden")
+    expect(close).toHaveClass("max-md:hidden")
     expect(screen.getAllByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).toHaveLength(1)
     // The kebab and Close share one look: 40 px round, a 44 px hit area and the focus ring.
     for (const b of [kebab, close]) for (const c of ["h-10", "w-10", "rounded-full", "before:-inset-0.5", "focus-visible:ring-2"]) expect(b.className).toContain(c)
@@ -2823,16 +2827,85 @@ describe("EventDetailWrapper", () => {
         }
       })
 
-      it("modal route: no Back, Close stays, and with list context Previous and Next stay", async () => {
+      it("modal route (layout fix L10): Back below md and Close from md up, one of them display none per width; Previous and Next with list context", async () => {
         upcoming()
         mockSearchParams = new URLSearchParams("fromList=favorites&favoriteIds=evt_1,evt_2")
         renderIn({ modal: true })
         await screen.findByRole("heading", { name: "Test Event" })
-        expect(screen.queryByRole("button", { name: /backToList/ })).toBeNull()
-        expect(screen.getByRole("button", { name: "EventDetailsPage.closeModal" })).toBeInTheDocument()
+        const back = screen.getByRole("button", { name: "EventDetailsPage.backToList" })
+        const close = screen.getByRole("button", { name: "EventDetailsPage.closeModal" })
+        // jsdom has no media queries: the breakpoint classes are the contract. Back is hidden from md up, Close below md, never both shown.
+        expect(back).toHaveClass("md:hidden")
+        expect(back).not.toHaveClass("max-md:hidden")
+        expect(close).toHaveClass("max-md:hidden")
+        expect(close).not.toHaveClass("md:hidden")
+        // Back closes the modal: the same call as Close.
+        fireEvent.click(back)
+        expect(mockRouterBack).toHaveBeenCalledTimes(1)
+        fireEvent.click(close)
+        expect(mockRouterBack).toHaveBeenCalledTimes(2)
+        expect(mockRouterPush).not.toHaveBeenCalled()
         expect(await screen.findByRole("button", { name: "EventDetailsPage.previous" })).toBeInTheDocument()
-        // The modal's header is unchanged: not the sticky page row.
+        // The modal's header is its own row, not the page route's row.
         expect(screen.queryByTestId("event-page-header")).toBeNull()
+      })
+
+      it("modal route (layout fix L10): the header row is the page row's look across the dialog, sticky, above the content stack, in the order Back, separator, Previous, Next, kebab, Close", async () => {
+        upcoming()
+        mockSearchParams = new URLSearchParams("fromList=favorites&favoriteIds=evt_1,evt_2")
+        renderIn({ modal: true })
+        const heading = await screen.findByRole("heading", { name: "Test Event" })
+        const row = screen.getByTestId("event-modal-header")
+        for (const c of ["sticky", "top-0", "h-14", "-mx-6", "bg-background/85", "backdrop-blur-md", "border-b", "border-border", "px-4"]) expect(row.className).toContain(c)
+        // The row precedes the content stack and is not inside it (a `space-y-4` margin-top above a sticky row would leave a strip).
+        const stack = heading.closest(".space-y-4") as HTMLElement
+        expect(stack).not.toBeNull()
+        expect(stack).not.toContainElement(row)
+        expect(row.compareDocumentPosition(stack) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        // 16 px between the row and the first block (AC 19): the stack's own mt-4, with no other margin or padding in between.
+        expect(stack).toHaveClass("mt-4")
+        // The round buttons are on the page row's tokens, not the raw white and gray classes.
+        const names = ["backToList", "previous", "next", "moreActionsButtonLabel", "closeModal"].map((n) => `EventDetailsPage.${n}`)
+        const buttons = names.map((name) => screen.getByRole("button", { name }))
+        for (const b of buttons) {
+          for (const c of ["h-10", "w-10", "rounded-full", "bg-muted", "border-border", "text-muted-foreground", "before:-inset-0.5"]) expect(b.className).toContain(c)
+          expect(b.className).not.toMatch(/bg-white|border-gray|text-gray|dark:bg-gray/)
+        }
+        // Reading and tab order inside the row.
+        const all = Array.from(row.querySelectorAll("button, [aria-hidden='true'].w-px"))
+        const order = all.map((el) => (el.tagName === "SPAN" ? "|" : el.getAttribute("aria-label")?.replace("EventDetailsPage.", "")))
+        expect(order).toEqual(["backToList", "|", "previous", "next", "moreActionsButtonLabel", "closeModal"])
+        // The separator is drawn only below md and is not announced.
+        expect(row.querySelector(".w-px")).toHaveClass("md:hidden")
+        expect(row.querySelector(".w-px")).toHaveAttribute("aria-hidden", "true")
+      })
+
+      it("modal route (layout fix L10): without list context there is no separator, Previous or Next, and Back, kebab and Close remain", async () => {
+        upcoming()
+        mockSearchParams = new URLSearchParams()
+        renderIn({ modal: true })
+        await screen.findByRole("heading", { name: "Test Event" })
+        const row = screen.getByTestId("event-modal-header")
+        expect(row.querySelector(".w-px")).toBeNull()
+        expect(within(row).queryByRole("button", { name: "EventDetailsPage.previous" })).toBeNull()
+        expect(within(row).getByRole("button", { name: "EventDetailsPage.backToList" })).toBeInTheDocument()
+        expect(within(row).getByRole("button", { name: "EventDetailsPage.closeModal" })).toBeInTheDocument()
+      })
+
+      it("page route (layout fix L9, AC 19): the body and the side card start 16 px below the row below lg and 24 px from lg, with no top margin of their own", async () => {
+        live()
+        const { container } = renderIn()
+        await screen.findByRole("heading", { name: "Test Event" })
+        const body = screen.getByRole("heading", { name: "Test Event" }).closest(".mb-6") as HTMLElement
+        expect(body).not.toBeNull()
+        expect(body.className).not.toMatch(/(^|\s)(my-6|mt-6)(\s|$)/)
+        const container6 = body.parentElement!.parentElement as HTMLElement
+        // PageContainer's own p-4 sm:p-8 keeps the sides and the bottom; only its top padding is overridden: 16 px, 16 px from sm, 24 px from lg.
+        for (const c of ["pt-4", "sm:pt-4", "lg:pt-6"]) expect(container6.className).toContain(c)
+        const aside = Array.from(container.querySelectorAll(".lg\\:self-stretch")).find((el) => el.querySelector("[role='region']"))
+        expect(aside).toBeTruthy()
+        expect((aside as HTMLElement).className).not.toMatch(/(^|\s)(my-6|mt-6)(\s|$)/)
+        expect((aside as HTMLElement).className).toContain("mb-6")
       })
     })
 
@@ -2884,18 +2957,40 @@ describe("EventDetailWrapper", () => {
     })
 
     describe("modal footer", () => {
-      it("renders the sticky footer for a live event, last in the dialog content, and not the side card", async () => {
+      it("renders the footer for a live event as the last row of the dialog, a sibling after the scrolling region, and not the side card", async () => {
         live()
         const { container } = renderIn({ modal: true })
         const footer = await waitFor(() => {
-          const f = regions().find((el) => el.className.includes("sticky bottom-0"))
+          const f = regions().find((el) => el.className.includes("h-[calc(4.3125rem"))
           expect(f).toBeTruthy()
           return f!
         })
-        expect(footer.className).toContain("z-overlay-sticky")
-        expect(footer.className).toContain("bg-background")
+        // Layout fix L11 (AC 10): not sticky, no negative margins, opaque, a top border, shrink-0, rounded bottom corners.
+        for (const c of ["shrink-0", "bg-background", "border-t", "border-border", "rounded-b-xl"]) expect(footer.className).toContain(c)
+        expect(footer.className).not.toMatch(/sticky|-mb-6|-mx-6|mt-6|bg-background\//)
         expect(regions().some((el) => el.className.includes("lg:w-[352px]"))).toBe(false)
         expect(container.lastElementChild).toBe(footer)
+        // The scrolling region is the footer's previous sibling and holds the header and the content: the footer is never inside it.
+        const scroll = screen.getByTestId("event-modal-scroll")
+        expect(footer.previousElementSibling).toBe(scroll)
+        expect(scroll).not.toContainElement(footer)
+        expect(scroll).toContainElement(screen.getByTestId("event-modal-header"))
+        for (const c of ["min-h-0", "flex-1", "overflow-y-auto", "px-6", "pb-6"]) expect(scroll.className).toContain(c)
+        expect(scroll.className).not.toMatch(/(^|\s)(pt-\d|p-\d)/)
+      })
+
+      it("the footer skeleton has the footer's place and height: shrink-0, not sticky, the same height class", async () => {
+        server.use(api.query("getEventBySlug", async () => {
+          await delay("infinite")
+          return HttpResponse.json({ data: {} })
+        }))
+        const { container, unmount } = renderIn({ modal: true })
+        const status = await screen.findByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })
+        expect(status.className).toContain("h-[calc(4.3125rem+env(safe-area-inset-bottom))]")
+        for (const c of ["shrink-0", "bg-background", "border-t"]) expect(status.className).toContain(c)
+        expect(status.className).not.toMatch(/sticky|-mb-6|-mx-6/)
+        expect(container.lastElementChild).toBe(status)
+        unmount()
       })
     })
 

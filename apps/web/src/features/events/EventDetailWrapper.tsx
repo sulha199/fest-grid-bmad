@@ -19,7 +19,7 @@ import { usePostHog } from "@festgrid/analytics"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { ChevronLeft, ChevronRight, Home, X } from "lucide-react"
-import { EventPageHeader, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS, PAGE_ROUND_BUTTON_CLASS } from "./EventPageHeader"
+import { EventPageHeader, MODAL_LOADING_REGION_CLASS, MODAL_SCROLL_REGION_CLASS, PAGE_BODY_TOP_PADDING_CLASS, PAGE_HEADER_ROW_CLASS, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS, PAGE_ROUND_BUTTON_CLASS } from "./EventPageHeader"
 import { CorrectionDialog } from "./correction-dialog"
 import { ReportDialog } from "./report-dialog"
 import { ModeratorSourcePostsPanel } from "@/features/moderation/moderator-source-posts-panel"
@@ -76,10 +76,6 @@ const NOW_TICK_MS = 60_000
 // The headers are found in the DOM (by `PAGE_HEADER_SELECTOR`), so the state cannot drift from what is mounted.
 let scrollPaddingBeforeHeaders = ""
 const ASIDE_STICKY_OFFSET_CLASS = "lg:top-20"
-// The modal header's round 40 px buttons (the kebab and Close): the look the modal always had, plus the 44 px hit area and the focus ring of the
-// page header's buttons (AC 17, review of 2026-12-17).
-const MODAL_ROUND_BUTTON_CLASS =
-  "relative h-10 w-10 shrink-0 rounded-full border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-100 hover:text-foreground dark:border-gray-800 dark:bg-gray-950 dark:text-gray-300 dark:hover:bg-gray-800 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 const subscribeToNowTick = (onChange: () => void) => {
   const id = setInterval(onChange, NOW_TICK_MS)
   return () => clearInterval(id)
@@ -754,10 +750,13 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     }
   }, [emblaApi])
 
+  // The hidden and not-found cards (below) sit in the modal's scroll region too: the dialog has no padding of its own (layout fix L11).
+  const inModalRegion = (node: React.ReactElement) => (isModal ? <div className={MODAL_LOADING_REGION_CLASS}>{node}</div> : node)
+
   // Hidden After Report / Hidden For Current User view
   const isHidden = (data?.eventBySlug?.isHiddenForCurrentUser === true && !isModerator) || isHiddenAfterReport
   if (!isPending && !error && data?.eventBySlug && isHidden) {
-    return (
+    return inModalRegion(
       <div className="flex flex-col items-center justify-center p-12 text-center bg-background rounded-lg border border-gray-200 dark:border-gray-800 max-w-md mx-auto my-8 space-y-4">
         <h2 className="text-2xl font-bold text-foreground">{t("hiddenAfterReportTitle")}</h2>
         <p className="text-muted-foreground">{t("hiddenAfterReportBody")}</p>
@@ -774,7 +773,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
 
   // Not Found view
   if (!isPending && !error && !data?.eventBySlug) {
-    return (
+    return inModalRegion(
       <div className="flex flex-col items-center justify-center p-12 text-center bg-background rounded-lg border border-gray-200 dark:border-gray-800 max-w-md mx-auto my-8 space-y-4">
         <h2 className="text-2xl font-bold text-foreground">{t("notFoundTitle")}</h2>
         <p className="text-muted-foreground">{t("notFoundBody")}</p>
@@ -1080,9 +1079,9 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       }
     : null
 
-  // Owner fix 5 (G1, approved 2026-12-16): the page route's header is `EventPageHeader`; the modal keeps its own header
-  // (Close, and Previous and Next with list context).
-  const modalNavButtonClass = "static translate-y-0 h-10 w-10 inline-flex items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 shadow-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-200 dark:hover:bg-gray-800"
+  // Owner fix 5 (G1, approved 2026-12-16): the page route's header is `EventPageHeader`; the modal keeps its own header. Layout fix L10
+  // (owner request M-1): the modal's round buttons take the tokens of the page row's buttons (the offsets of the Carousel buttons are reset).
+  const modalNavButtonClass = PAGE_NAV_BUTTON_CLASS
   const previousDisabled = nav.previous.disabled || nav.previous.loading
   const nextDisabled = nav.next.disabled || nav.next.loading
   const previousIcon = <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -1135,26 +1134,38 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     <EventActionsMenu
       items={kebabItems}
       triggerLabel={t("moreActionsButtonLabel")}
-      triggerClassName={MODAL_ROUND_BUTTON_CLASS}
+      triggerClassName={PAGE_ROUND_BUTTON_CLASS}
     />
   ) : null
 
+  // Layout fix L10 (AC 17, owner request M-1): the modal's header row is the page row (sticky h-14, translucent blurred fill, tokens, 44 px hit
+  // areas) across the dialog's width (`-mx-6` cancels the scroll region's side padding). Below `md` it is the prototype's: Back (it closes the
+  // modal, `router.back()`, the same call as Close), a separator, Previous and Next with list context, and the kebab on the right, with no
+  // Close. From `md` up there is no Back: Previous and Next, the kebab and Close. The other variant is `display: none`, so only one is in
+  // the accessibility tree.
   const navigationHeader = isModal ? (
-    <div className="flex justify-between items-center mb-6 pb-3 border-b border-gray-100 dark:border-gray-800">
-      <div className="flex min-w-0 flex-wrap gap-2">
-        {nav.hasListContext && (
-          <>
-            {previousButton}
-            {nextButton}
-          </>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
+    <div data-testid="event-modal-header" className={cn(PAGE_HEADER_ROW_CLASS, "-mx-6")}>
+      <button
+        type="button"
+        onClick={() => router.back()}
+        aria-label={t("backToList") || "Back to Events"}
+        className={cn(PAGE_ROUND_BUTTON_CLASS, "md:hidden")}
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+      </button>
+      {nav.hasListContext && (
+        <>
+          <span aria-hidden="true" className="mx-1 h-4 w-px bg-border md:hidden" />
+          {previousButton}
+          {nextButton}
+        </>
+      )}
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {modalKebab}
         <button
           type="button"
           onClick={() => router.back()}
-          className={cn("inline-flex items-center justify-center", MODAL_ROUND_BUTTON_CLASS)}
+          className={cn(PAGE_ROUND_BUTTON_CLASS, "max-md:hidden")}
           aria-label={t("closeModal")}
         >
           <span className="sr-only">{t("closeModal")}</span>
@@ -1187,12 +1198,14 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
 
   const detailViewContent = (
     <Carousel className="w-full" setApi={setEmblaApi} opts={{ startIndex: currentSlideIndex }}>
-      <div className="space-y-4">
+      {/* Layout fix L10: the modal's sticky row sits above the stack, so the stack's `space-y-4` gives no margin to the row (a margin-top would
+          leave a strip above it); the 16 px under the row is this stack's own `mt-4` (AC 19). */}
+      {isModal ? navigationHeader : null}
+      <div className={cn("space-y-4", isModal && "mt-4")}>
         <div aria-live="polite" className="sr-only">
           {liveMessage}
         </div>
         <SubscriptionCapDialog state={capState} onClose={clearCapRefusal} />
-        {isModal ? navigationHeader : null}
         <CarouselContent>
           {nav.hasListContext && !nav.previous.disabled && (
             <CarouselItem>
@@ -1226,24 +1239,29 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   if (isModal) {
     return (
       <>
-        {detailViewContent}
-        {moderatorSourcePostsPanel}
-        {isCorrectionDialogOpen && data?.eventBySlug && (
-          <CorrectionDialog
-            isOpen={isCorrectionDialogOpen}
-            onClose={() => setIsCorrectionDialogOpen(false)}
-            event={data.eventBySlug as any}
-          />
-        )}
-        {isReportDialogOpen && eventId && (
-          <ReportDialog
-            isOpen={isReportDialogOpen}
-            onClose={() => setIsReportDialogOpen(false)}
-            eventId={eventId}
-            onReported={() => setIsHiddenAfterReport(true)}
-          />
-        )}
-        {/* The footer is the last child of the dialog's own scroll box (sticky bottom-0). An ended event has none at any width. */}
+        {/* Layout fix L11 (AC 10): the dialog (`@modal/layout.tsx`) is a flex column with no padding. The scrolling region and the footer are
+            siblings, so the footer is the last row of the dialog and sits on its bottom edge at every scroll position; the content scrolls
+            above it. The moderator panel and the dialogs stay in the scrolling region. */}
+        <div data-testid="event-modal-scroll" className={MODAL_SCROLL_REGION_CLASS}>
+          {detailViewContent}
+          {moderatorSourcePostsPanel}
+          {isCorrectionDialogOpen && data?.eventBySlug && (
+            <CorrectionDialog
+              isOpen={isCorrectionDialogOpen}
+              onClose={() => setIsCorrectionDialogOpen(false)}
+              event={data.eventBySlug as any}
+            />
+          )}
+          {isReportDialogOpen && eventId && (
+            <ReportDialog
+              isOpen={isReportDialogOpen}
+              onClose={() => setIsReportDialogOpen(false)}
+              eventId={eventId}
+              onReported={() => setIsHiddenAfterReport(true)}
+            />
+          )}
+        </div>
+        {/* The footer is the last child of the dialog, after the scrolling region (not sticky). An ended event has none at any width. */}
         {!error && (panelProps ? (panelProps.actions.stickyBar ? <EventActionPanel variant="footer" {...panelProps} /> : null) : <EventActionPanelSkeleton variant="footer" label={panelLabels.actionBarLoadingLabel} />)}
       </>
     )
@@ -1271,11 +1289,11 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     <>
     {/* Layout fix L1: the sticky row spans the page column, above the page card (AC 17). */}
     {navigationHeader}
-    <PageContainer fullWidth={false} className={showAside ? "max-w-full lg:max-w-6xl mx-auto" : "max-w-full lg:max-w-5xl mx-auto"}>
+    <PageContainer fullWidth={false} className={cn(showAside ? "max-w-full lg:max-w-6xl mx-auto" : "max-w-full lg:max-w-5xl mx-auto", PAGE_BODY_TOP_PADDING_CLASS)}>
       {barNode && <BottomBarSlot>{barNode}</BottomBarSlot>}
       <div className={showAside ? "lg:grid lg:grid-cols-[minmax(0,1fr)_352px] lg:gap-8 lg:items-start" : undefined}>
       {/* Story 11.25 (PB1): no bordered, shadowed page card around the body. */}
-      <div className="my-6 min-w-0">
+      <div className="mb-6 min-w-0">
         {detailViewContent}
         {moderatorSourcePostsPanel}
         {isCorrectionDialogOpen && data?.eventBySlug && (
@@ -1294,7 +1312,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           />
         )}
       </div>
-      {asideNode && <div className="my-6 lg:self-stretch">{asideNode}</div>}
+      {asideNode && <div className="mb-6 lg:self-stretch">{asideNode}</div>}
       </div>
     </PageContainer>
     </>

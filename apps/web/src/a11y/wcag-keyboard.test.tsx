@@ -8,7 +8,7 @@ import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { PageHeaderHarness } from './event-page-header-support';
+import { ModalHeaderHarness, PageHeaderHarness } from './event-page-header-support';
 
 class MockResizeObserver {
   observe() {}
@@ -88,6 +88,22 @@ describe('event page header (keyboard)', () => {
     expect(screen.getByRole('button', { name: 'Back to Events' })).toHaveFocus();
     await user.keyboard('{Enter}');
     await user.keyboard(' ');
+    expect(onBack).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('event modal header (keyboard, layout fix L10)', () => {
+  it('Tab order is Back, Previous, Next, the kebab, then Close; Back and Close both call the close handler on Enter', async () => {
+    const user = userEvent.setup();
+    const onBack = vi.fn();
+    render(<ModalHeaderHarness listContext onBack={onBack} />);
+    for (const name of ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close']) {
+      await user.tab();
+      expect(screen.getByRole('button', { name })).toHaveFocus();
+    }
+    await user.click(screen.getByRole('button', { name: 'Back to Events' }));
+    screen.getByRole('button', { name: 'Back to Events' }).focus();
+    await user.keyboard('{Enter}');
     expect(onBack).toHaveBeenCalledTimes(2);
   });
 });

@@ -20,11 +20,14 @@ const BAR_BASE_CLASS = 'lg:hidden flex flex-col justify-center pt-2.5 pb-[calc(0
 export const BAR_HEIGHT_CLASS = 'h-[calc(4rem+1px+env(safe-area-inset-bottom))]';
 export const BAR_LIVE_HEIGHT_CLASS = 'h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]';
 const BAR_CLASS = `${BAR_BASE_CLASS} ${BAR_HEIGHT_CLASS}`;
-// The footer (layout fix L4): one row, py-3 (1.5 rem) + the 44 px row + the 1 px border = 4.3125 rem plus the inset, for every primary
+// The footer (layout fix L4, L11): one row, py-3 (1.5 rem) + the 44 px row + the 1 px border = 4.3125 rem plus the inset, for every primary
 // (the Directions trust line is the second line inside the primary, as in the bar; the 10 px below it is the footer's own 12 px
-// padding plus the inset). Skeleton: same height.
+// padding plus the inset). Skeleton: same height. Layout fix L11 (AC 10): the footer is the last row of the dialog's flex column, not
+// `sticky` and with no negative margins: the dialog has no padding, so it sits on the dialog's bottom edge at every scroll position,
+// and its rounded bottom corners follow the dialog's (`rounded-b-xl`, the dialog is `rounded-xl`).
 const FOOTER_HEIGHT_CLASS = 'h-[calc(4.3125rem+env(safe-area-inset-bottom))]';
-const FOOTER_CLASS = `sticky bottom-0 z-overlay-sticky -mx-6 -mb-6 mt-6 px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-col justify-center ${FOOTER_HEIGHT_CLASS} bg-background border-t border-border`;
+const FOOTER_BASE_CLASS = `shrink-0 rounded-b-xl ${FOOTER_HEIGHT_CLASS} bg-background border-t border-border`;
+const FOOTER_CLASS = `${FOOTER_BASE_CLASS} px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-col justify-center`;
 const ASIDE_CLASS = 'hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky rounded-2xl border bg-card text-card-foreground p-4 space-y-3';
 
 // The card's skeleton height, border-box: border 2 + p-4 32 + primary 44 + 12 + the 44 px secondary row = 134 px (the common case,
@@ -244,6 +247,6 @@ export function EventActionPanel({
 /** Same height as the real variant (no layout shift), `role="status"`, no text. The bar's skeleton is `lg:hidden` too. */
 export function EventActionPanelSkeleton({ variant, label, className }: EventActionPanelSkeletonProps) {
   const sizeClass =
-    variant === 'bar' ? BAR_CLASS : variant === 'footer' ? `sticky bottom-0 z-overlay-sticky -mx-6 -mb-6 mt-6 ${FOOTER_HEIGHT_CLASS} bg-background border-t border-border` : `hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky ${ASIDE_SKELETON_HEIGHT_CLASS} rounded-2xl border bg-card`;
+    variant === 'bar' ? BAR_CLASS : variant === 'footer' ? FOOTER_BASE_CLASS : `hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky ${ASIDE_SKELETON_HEIGHT_CLASS} rounded-2xl border bg-card`;
   return <div role="status" aria-busy="true" aria-label={label} className={cn('ph-no-capture', sizeClass, className)} />;
 }

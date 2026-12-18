@@ -559,3 +559,117 @@ test.describe('PWA install banner', () => {
     });
   });
 });
+
+// Story 12.5, layout fixes L9, L10 and L11 (owner feedback round 2026-12-18). WRITTEN, NOT RUN: the session that wrote them had no browser and
+// no local stack; the proof is the CI end-to-end job. A failure here is a finding, never a reason to loosen a tolerance.
+async function openLiveEventModal(page: Page) {
+  await page.goto('/en');
+  // Event cards are <article> elements with no anchor: found by the seeded event's name; a missing fixture fails the run.
+  const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
+  await expect(card).toBeVisible({ timeout: 15000 });
+  const dialog = page.getByRole('dialog');
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await card.click();
+    await expect(dialog).toBeVisible({ timeout: 5000 });
+  }).toPass({ timeout: 40000 });
+  await expect(dialog.getByRole('region', { name: 'Event actions' })).toBeVisible({ timeout: 15000 });
+  await expect(dialog.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15000 });
+  // The dialog opens with a 200 ms zoom animation: measure after it (the 3 s cap keeps this wait short).
+  await dialog.evaluate(async (el) => {
+    const cap = new Promise<void>((resolve) => setTimeout(resolve, 3000));
+    const settle = Promise.all(el.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)));
+    await Promise.race([settle, cap]);
+  });
+  return dialog;
+}
+
+test.describe('event page and modal layout fixes L9, L10 and L11 (written, not run in a session without a browser)', () => {
+  for (const [width, expected] of [[390, 16], [768, 16], [1280, 24]] as const) {
+    test(`L9: the first block starts ${expected}px below the sticky row at ${width}px, and the side card starts at the same height`, async ({ page }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await page.goto(LIVE_ROUTE);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const row = page.getByRole('main').getByTestId('event-page-header');
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await settleLayout(page);
+      const rowBox = (await row.boundingBox())!;
+      const bodyBox = (await page.locator('main article').first().boundingBox())!;
+      expect(bodyBox.y - (rowBox.y + rowBox.height), 'distance from the row to the body (AC 19)').toBeCloseTo(expected, 0);
+      if (width >= 1024) {
+        const card = page.getByRole('main').getByRole('region', { name: 'Event actions' }).and(page.locator('.lg\\:block'));
+        await expect(card).toBeVisible();
+        expect(Math.abs((await card.boundingBox())!.y - bodyBox.y), 'the card starts where the body starts').toBeLessThanOrEqual(1);
+      }
+    });
+  }
+
+  test('L9: in the modal the first block starts 16px below the header row', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: VIEWPORT_HEIGHT });
+    const dialog = await openLiveEventModal(page);
+    const rowBox = (await dialog.getByTestId('event-modal-header').boundingBox())!;
+    const bodyBox = (await dialog.locator('article').first().boundingBox())!;
+    expect(bodyBox.y - (rowBox.y + rowBox.height)).toBeCloseTo(16, 0);
+  });
+
+  test('L10: below md the modal header is Back, Previous, Next and the kebab with no Close; Back closes the modal', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: VIEWPORT_HEIGHT });
+    const dialog = await openLiveEventModal(page);
+    const row = dialog.getByTestId('event-modal-header');
+    const back = row.getByRole('button', { name: 'Back to Events' });
+    await expect(back).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Close modal' })).toBeHidden();
+    const rowBox = (await row.boundingBox())!;
+    expect(rowBox.height, 'h-14 row').toBeCloseTo(56, 0);
+    expect(Math.abs(rowBox.x - (await dialog.boundingBox())!.x), 'the row spans the dialog').toBeLessThanOrEqual(1);
+    const kebab = row.getByRole('button', { name: 'More actions' });
+    await expect(kebab).toBeVisible();
+    expect((await back.boundingBox())!.x, 'Back is the left-most control').toBeLessThan((await kebab.boundingBox())!.x);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    await back.click();
+    await expect(page).toHaveURL(/\/en$/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('L10: from md the modal header has Close and no Back', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: VIEWPORT_HEIGHT });
+    const dialog = await openLiveEventModal(page);
+    const row = dialog.getByTestId('event-modal-header');
+    await expect(row.getByRole('button', { name: 'Close modal' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Back to Events' })).toBeHidden();
+  });
+
+  for (const width of [320, 768, 1280]) {
+    test(`L11: the footer sits on the dialog's bottom edge and nothing of the content shows beneath it at ${width}px, at the top, the middle and the end of the scroll`, async ({ page }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      const dialog = await openLiveEventModal(page);
+      const footer = dialog.getByRole('region', { name: 'Event actions' });
+      const scroll = dialog.getByTestId('event-modal-scroll');
+      const probe = async (label: string) => {
+        const dialogBox = (await dialog.boundingBox())!;
+        const footerBox = (await footer.boundingBox())!;
+        expect(Math.abs(footerBox.y + footerBox.height - (dialogBox.y + dialogBox.height)), `${label}: the footer's bottom edge is the dialog's`).toBeLessThanOrEqual(1);
+        expect(Math.abs(footerBox.x - dialogBox.x), `${label}: the footer spans the dialog`).toBeLessThanOrEqual(1);
+        expect(Math.abs(footerBox.width - dialogBox.width), `${label}: the footer spans the dialog`).toBeLessThanOrEqual(2);
+        // No content pixel inside the footer's box: the element at a few points inside it belongs to the footer.
+        const belongs = await footer.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [r.top + 4, r.top + r.height / 2, r.bottom - 4].flatMap((y) => [r.left + 8, r.left + r.width / 2, r.right - 8].map((x) => {
+            const hit = document.elementFromPoint(x, y);
+            return hit !== null && el.contains(hit);
+          }));
+        });
+        expect(belongs, `${label}: every probe inside the footer hits the footer`).not.toContain(false);
+      };
+      await probe('top');
+      await scroll.evaluate((el) => { el.scrollTop = Math.floor((el.scrollHeight - el.clientHeight) / 2); });
+      await probe('middle');
+      await scroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      await probe('end');
+      const header = dialog.getByTestId('event-modal-header');
+      expect((await header.boundingBox())!.y, 'the sticky header stays at the dialog top').toBeCloseTo((await dialog.boundingBox())!.y, 0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+});

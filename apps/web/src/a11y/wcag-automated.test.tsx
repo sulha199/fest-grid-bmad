@@ -15,7 +15,7 @@ import { ReextractPreviewResult } from '../features/moderation/reextract-preview
 import { PostGroupingReason, ReextractionDedupTier, RegistrationOptionType } from '@/generated/graphql';
 import type { ReextractionPreview } from '../features/moderation/use-post-reextraction-preview';
 import { describeViolations, wcagViolations } from './axe-helper';
-import { PageHeaderHarness } from './event-page-header-support';
+import { ModalHeaderHarness, PageHeaderHarness } from './event-page-header-support';
 import LinkUnavailablePage from '../app/[locale]/link-unavailable/page';
 import enMessages from '../../locales/en.json';
 import idMessages from '../../locales/id.json';
@@ -145,6 +145,16 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
     expect(names).toEqual(listContext ? ['Back to Events', 'Previous event', 'Next event'] : ['Back to Events']);
+    for (const svg of Array.from(container.querySelectorAll('svg'))) expect(svg).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  // Layout fix L10: the modal's header row (Back below md, Close from md, kebab, Previous and Next).
+  it.each([true, false])('event modal header, list context %s: zero axe violations, every control named once, decorative icons hidden', async (listContext) => {
+    const { container } = render(<ModalHeaderHarness listContext={listContext} />);
+    const violations = await wcagViolations(container);
+    expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(listContext ? ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close'] : ['Back to Events', 'More actions', 'Close']);
     for (const svg of Array.from(container.querySelectorAll('svg'))) expect(svg).toHaveAttribute('aria-hidden', 'true');
   });
 });

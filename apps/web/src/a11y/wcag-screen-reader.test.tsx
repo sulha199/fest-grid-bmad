@@ -9,7 +9,7 @@ import React from 'react';
 import { render, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { virtual } from '@guidepup/virtual-screen-reader';
-import { PageHeaderHarness } from './event-page-header-support';
+import { ModalHeaderHarness, PageHeaderHarness } from './event-page-header-support';
 
 class MockResizeObserver {
   observe() {}
@@ -79,5 +79,15 @@ describe('event page header (screen reader)', () => {
     const log = await spoken(container);
     expect(log.filter((p) => p.includes('Back to Events'))).toHaveLength(1);
     expect(log.some((p) => p.includes('Previous event') || p.includes('Next event'))).toBe(false);
+  });
+});
+
+describe('event modal header (screen reader, layout fix L10)', () => {
+  it('speaks Back, Previous, Next, the kebab and Close once each, in order, and not the separator', async () => {
+    const { container } = render(<ModalHeaderHarness listContext />);
+    const log = await spoken(container);
+    const buttons = log.filter((p) => p.includes('button'));
+    expect(buttons.map((p) => ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close'].find((n) => p.includes(n)))).toEqual(['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close']);
+    expect(log.some((p) => /separator/i.test(p))).toBe(false);
   });
 });

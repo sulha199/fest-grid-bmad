@@ -13,6 +13,18 @@ export const PAGE_HEADER_SCROLL_PADDING = "3.5rem" // must equal PAGE_HEADER_HEI
 /** A plain attribute (not the test id) drives the scroll-padding save and restore: a build or test tool may strip `data-testid`. */
 export const PAGE_HEADER_ATTRIBUTE = "data-event-page-header"
 export const PAGE_HEADER_SELECTOR = `[${PAGE_HEADER_ATTRIBUTE}]`
+// The row's own look (sticky h-14, translucent blurred fill, token border). The modal's header shares it (layout fix L10), so the two cannot
+// drift; `-mx-6` is added by the modal only, to cancel the padding of its scroll region.
+export const PAGE_HEADER_ROW_CLASS = cn("sticky top-0 z-overlay-sticky flex items-center gap-1.5 border-b border-border bg-background/85 px-4 backdrop-blur-md", PAGE_HEADER_HEIGHT_CLASS)
+// Layout fix L9 (AC 19): the first block and the side card start 16 px below the sticky row below `lg` and 24 px from `lg` up
+// (the prototypes' `p-4` and `py-6`). `PageContainer` pads `p-4 sm:p-8`; only its top padding is overridden here (`pt-*` is emitted after
+// `p-*`, so it wins at every width), the sides and the bottom keep the container's values. One source for the page and its fallback.
+export const PAGE_BODY_TOP_PADDING_CLASS = "pt-4 sm:pt-4 lg:pt-6"
+// The modal's scroll region (layout fix L11): the dialog is a flex column (`@modal/layout.tsx`, no padding), and this region is the
+// scrolling sibling above the footer. Its top padding is 0 because the sticky header row is its first child (AC 10, AC 17, AC 19: 16 px
+// between the row and the first block comes from the content's `space-y-4`). The loading fallback has no header and takes `pt-6`.
+export const MODAL_SCROLL_REGION_CLASS = "min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-6 pb-6"
+export const MODAL_LOADING_REGION_CLASS = cn(MODAL_SCROLL_REGION_CLASS, "pt-6")
 
 export const PAGE_ROUND_BUTTON_CLASS =
   "relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 before:absolute before:-inset-0.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -38,7 +50,7 @@ export function EventPageHeader({ backLabel, onBack, children, actions, tracked 
     <div
       data-testid={tracked ? "event-page-header" : "event-page-header-loading"}
       {...marker}
-      className={cn("sticky top-0 z-overlay-sticky flex items-center gap-1.5 border-b border-border bg-background/85 px-4 backdrop-blur-md", PAGE_HEADER_HEIGHT_CLASS)}
+      className={PAGE_HEADER_ROW_CLASS}
     >
       {/* AC 17: Back is always present on the page route (also with list context, also while loading). */}
       <button type="button" onClick={onBack} aria-label={backLabel} className={PAGE_ROUND_BUTTON_CLASS}>

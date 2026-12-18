@@ -215,6 +215,18 @@ describe('EventActionPanel', () => {
     }
   });
 
+  it('L11: the footer and its skeleton are the last row of a flex column: shrink-0, rounded bottom corners, not sticky, no negative margins', () => {
+    setup({ variant: 'footer', actions: live });
+    const footer = screen.getByRole('region', { name: 'Event actions' });
+    for (const c of ['shrink-0', 'rounded-b-xl', 'bg-background', 'border-t', 'border-border', 'px-6']) expect(footer.className).toContain(c);
+    expect(footer.className).not.toMatch(/sticky|-mb-6|-mx-6|mt-6|bg-background\//);
+    cleanup();
+    render(<EventActionPanelSkeleton variant="footer" label="x" />);
+    const skeleton = screen.getByRole('status');
+    for (const c of ['shrink-0', 'rounded-b-xl', 'bg-background', 'border-t']) expect(skeleton.className).toContain(c);
+    expect(skeleton.className).not.toMatch(/sticky|-mb-6|-mx-6|mt-6/);
+  });
+
   it('L4: the footer is one 69 px row for every primary, with the same height as its skeleton', () => {
     for (const actions of [live, upcoming]) {
       setup({ variant: 'footer', actions });

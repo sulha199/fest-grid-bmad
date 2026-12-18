@@ -20,6 +20,12 @@ describe("EventDetailLoading", () => {
     expect(screen.getByLabelText("EventDetailsPage.loadingText").innerHTML).not.toContain("lg:grid-cols-5")
   })
 
+  it("layout fix L11: without claimBottomBar the skeleton sits in the modal's scroll region (the dialog has no padding of its own)", () => {
+    render(<EventDetailLoading />)
+    const region = screen.getByLabelText("EventDetailsPage.loadingText").parentElement as HTMLElement
+    for (const c of ["min-h-0", "flex-1", "overflow-y-auto", "px-6", "pb-6", "pt-6"]) expect(region.className).toContain(c)
+  })
+
   it("renders the event-detail skeleton with the localized loading label, not the RouteLoader logo", () => {
     const { container } = render(<EventDetailLoading />)
     const skeleton = screen.getByLabelText("EventDetailsPage.loadingText")
@@ -81,8 +87,14 @@ describe("EventDetailLoading", () => {
       expect(grid).not.toContainElement(row)
       expect(card.className).not.toContain("rounded-xl")
       expect(card.className).not.toContain("border")
-      // Same parent as the grid, and before it in document order: the sticky row spans the page column above the card.
-      expect(row.parentElement).toBe(grid.parentElement)
+      // Before the grid in document order and outside the padded container: the sticky row spans the page column above the card.
+      const pageContainer = grid.parentElement as HTMLElement
+      expect(pageContainer).not.toContainElement(row)
+      expect(row.parentElement).toBe(pageContainer.parentElement)
+      // Layout fix L9 (AC 19): the same container and top padding as the loaded page: 16 px, 16 px from sm, 24 px from lg.
+      for (const c of ["pt-4", "sm:pt-4", "lg:pt-6", "lg:max-w-6xl"]) expect(pageContainer.className).toContain(c)
+      expect(card.className).toContain("mb-6")
+      expect(card.className).not.toMatch(/(^|\s)my-6(\s|$)/)
       expect(row.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       for (const c of ["sticky", "top-0", "h-14", "bg-background/85", "backdrop-blur-md", "border-b", "px-4"]) expect(row.className).toContain(c)
       expect(within(row).getAllByRole("button")).toHaveLength(1)
