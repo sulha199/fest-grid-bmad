@@ -3882,3 +3882,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-11-15 (2026-12-18). 3 findings."}
+
+  FIND-261218-ecx:
+    {type: finding, status: backlog, created: 2026-12-18, parent: IDEA-261124-8jo,
+     impact: internal, effort: s,
+     title: "Layer 2 follow-ups round 2: answer files are not tied to event state, --again --limit has no cursor, the private-path check is loose, partial reads are silent",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of story-11-15, round 2 (2026-12-18). 4 findings."}

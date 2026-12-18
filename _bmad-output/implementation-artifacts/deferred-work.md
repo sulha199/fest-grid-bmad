@@ -1239,3 +1239,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Layer 2 answer files carry no model, prompt-version or rules-version stamp, so old answers pass after the extraction prompt or `HIGHLIGHT_RULES_VERSION` changes. (`apps/backend/src/lib/layer2/layer2-answer.ts`)
 - The `layer2-local-only` ratchet does not scan `apps/backend/scripts/` or the CDK entry points, does not assert `child_process` is imported only from `lib/layer2/`, and misses dynamic imports. (`layer2-local-only.ratchet.test.ts`)
 - The source-versus-local database check compares hostname text (`localhost` vs `127.0.0.1`), and the read-only session setting is not verified with `SHOW transaction_read_only` on a pooler URL. (`apps/backend/scripts/layer2-reread.ts`)
+
+## Deferred from: code review of story-11-15, round 2 (2026-12-18)
+
+- Layer 2 answer files are not tied to the event state they were read against: `readAt` is stored and never compared, so an old answer fills empty facts if the name and date still pair. (`apps/backend/src/lib/layer2/layer2-answer.ts`)
+- `layer2-reread.ts --again --limit n` rereads the same first n posts each time (no cursor). (`apps/backend/scripts/layer2-reread.ts`)
+- `answersDirAllowed` / `insideRepository` allow any in-repository path with a `private` component and do not resolve a junction or symlink with `realpath`. (`apps/backend/scripts/layer2-reread.ts`)
+- A multi-event post whose naming or tier call comes back `partial` is saved and skipped on resume, with no per-event marker. (`apps/backend/src/lib/layer2/read-post.ts`)
