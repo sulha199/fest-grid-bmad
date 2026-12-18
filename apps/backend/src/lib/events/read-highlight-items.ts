@@ -58,3 +58,9 @@ export async function readHighlightEntriesForEvents(eventIds: readonly string[])
   }
   return result;
 }
+
+/** The texts only: `Event.highlightItems`. */
+export async function readHighlightItemsForEvents(eventIds: readonly string[]): Promise<Map<string, string[]>> {
+  const entries = await readHighlightEntriesForEvents(eventIds);
+  return new Map([...entries].map(([id, list]) => [id, list.map((entry) => entry.text)]));
+}
