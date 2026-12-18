@@ -55,6 +55,14 @@ describe('EventHighlightCallout (Story 11.25, PB3; icons by kind: Z2 and decisio
     expect(lucide.slice(0, 8)).not.toContain('sparkles');
   });
 
+  it('a kind named like an inherited Object member draws the neutral fallback, never a non-component (review 2026-12-18)', () => {
+    const { container } = render(
+      <EventHighlightCallout highlightEntries={['toString', 'constructor', 'hasOwnProperty', '__proto__'].map((kind) => ({ kind, text: `t-${kind}` }))} regionLabel="Highlights" />,
+    );
+    const lucide = Array.from(container.querySelectorAll('li svg')).map((svg) => /lucide-([a-z-]+)/.exec(svg.getAttribute('class') ?? '')?.[1]);
+    expect(lucide).toEqual(['sparkles', 'sparkles', 'sparkles', 'sparkles']);
+  });
+
   it('icons are decorative and the screen reader reads each text once, with no icon name', () => {
     const { container } = render(<EventHighlightCallout highlightEntries={ENTRIES} regionLabel="Highlights" />);
     for (const svg of Array.from(container.querySelectorAll('svg'))) expect(svg).toHaveAttribute('aria-hidden', 'true');

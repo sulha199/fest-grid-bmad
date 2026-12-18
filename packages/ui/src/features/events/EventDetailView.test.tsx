@@ -153,6 +153,19 @@ describe('EventDetailView', () => {
       expect(onAddToCalendar).toHaveBeenCalledWith(['sched-2']);
     });
 
+    it('with the "Remind me" label wired, the toggle shows the word and its name is "Remind me: Add to Calendar" through the full view (rule A-11)', () => {
+      const onAddToCalendar = vi.fn();
+      const props = { ...fullProps, labels: { ...fullProps.labels, scheduleRemindLabel: 'Remind me' } };
+      render(<EventDetailView {...props} onAddToCalendar={onAddToCalendar} />);
+
+      const buttons = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
+      expect(buttons).toHaveLength(2);
+      buttons.forEach((button) => expect(button).toHaveTextContent('Remind me'));
+      expect(screen.queryByRole('button', { name: 'Add to Calendar' })).not.toBeInTheDocument();
+      fireEvent.click(buttons[0]);
+      expect(onAddToCalendar).toHaveBeenCalledWith(['sched-1']);
+    });
+
     it('sends the FULL intended selection: toggling one schedule on keeps the already-added ones, toggling an added one off removes only it', () => {
       const onAddToCalendar = vi.fn();
       const testProps = {

@@ -37,7 +37,7 @@ const TILE = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg';
 const PRIZE_TILE = `${TILE} bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300`;
 const NEUTRAL_TILE = `${TILE} border bg-background text-foreground`;
 
-const iconOf = (kind?: string | null): LucideIcon => (kind && kind in KIND_ICON ? KIND_ICON[kind as HighlightEntryKind] : Sparkles);
+const iconOf = (kind?: string | null): LucideIcon => (kind && Object.prototype.hasOwnProperty.call(KIND_ICON, kind) ?KIND_ICON[kind as HighlightEntryKind] : Sparkles);
 
 /**
  * Story 11.25 (PB3, owner requests Z2 and decision HA): the highlight callout. One row per entry in an ordered list: an icon tile for the

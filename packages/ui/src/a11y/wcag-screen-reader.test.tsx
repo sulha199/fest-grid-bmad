@@ -228,6 +228,33 @@ describe('screen reader: event detail', () => {
     expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
   });
 
+  it('highlight callout (Story 11.25): every entry text is spoken once, in order, and no icon or kind is named', async () => {
+    const kinds = ['PRIZE', 'PERFORMERS', 'FREE', 'UNKNOWN'];
+    const props = { ...detailProps, onAddToCalendar: undefined, highlightEntries: kinds.map((kind) => ({ kind, text: `Entry ${kind}` })) } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 200);
+    const at = kinds.map((k) => log.findIndex((p) => p.includes(`Entry ${k}`)));
+    at.forEach((i, n) => expect(i, kinds[n]).toBeGreaterThanOrEqual(0));
+    for (let i = 1; i < at.length; i++) expect(at[i]).toBeGreaterThan(at[i - 1]);
+    for (const k of kinds) expect([...new Set(log.filter((p) => p.includes(`Entry ${k}`)))]).toHaveLength(1);
+    expect(log.some((p) => /graphics-document|trophy|sparkles/i.test(p))).toBe(false);
+  });
+
+  it('schedule calendar toggle (rule A-11): spoken as a button named "Remind me: Add to Calendar" with its pressed state', async () => {
+    const props = {
+      ...detailProps,
+      labels: { ...detailLabels, scheduleRemindLabel: 'Remind me' },
+      schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', title: 'Morning Session', isAddedToCalendar: true }],
+    } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 200);
+    const toggle = log.filter((p) => p.startsWith('button, Remind me: Add to Calendar'));
+    expect([...new Set(toggle)]).toHaveLength(1);
+    expect(toggle[0]).toContain('pressed');
+    expect(toggle[0]).not.toContain('not pressed');
+    expect(log.some((p) => p.startsWith('button, Add to Calendar'))).toBe(false);
+  });
+
   it('page body: a following account is spoken as a pressed Following button; the schedule badge and stage are spoken as text', async () => {
     const props = {
       ...detailProps,

@@ -278,6 +278,29 @@ describe('keyboard: event list', () => {
   });
 });
 
+describe('keyboard: schedule calendar toggle (Story 11.25, rule A-11)', () => {
+  it('is reached by Tab with the name "Remind me: Add to Calendar", and Enter and Space each send the full selection with the focus kept', async () => {
+    const user = userEvent.setup();
+    const onAddToCalendar = vi.fn();
+    const props = {
+      ...detailProps,
+      onAddToCalendar,
+      labels: { ...detailLabels, scheduleRemindLabel: 'Remind me' },
+      schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', title: 'Morning Session', isAddedToCalendar: false }],
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    const toggle = screen.getByRole('button', { name: 'Remind me: Add to Calendar' });
+    expect(toggle).toHaveTextContent('Remind me');
+    for (let i = 0; i < 12 && document.activeElement !== toggle; i++) await user.tab();
+    expect(toggle).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onAddToCalendar).toHaveBeenLastCalledWith(['s1']);
+    await user.keyboard(' ');
+    expect(onAddToCalendar).toHaveBeenCalledTimes(2);
+    expect(toggle).toHaveFocus();
+  });
+});
+
 describe('keyboard: event detail', () => {
   // Story 12.5, layout fix L8: the kebab moved out of EventDetailView into EventActionsMenu (the top header row); the same pattern, now on a Radix popover.
   it('More actions menu: Enter opens it, focus lands on the first item, ArrowDown walks the items, Escape closes and returns focus', async () => {
