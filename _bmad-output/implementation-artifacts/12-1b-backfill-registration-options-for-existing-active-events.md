@@ -316,15 +316,19 @@ Status: review. Implemented and verified on the local database on 2026-12-16 (se
 
 ### Production run record (the owner's run, after the merge; counts and ids only, never a URL, label, caption or phone)
 
-**Do not ship Story 12.5a before the apply row below is filled.**
+**Story 12.5a may ship: the apply row below is filled (2026-12-18).**
+
+**Status 2026-12-17: apply ON HOLD (owner).** The dry run found far fewer options than active events, and the owner asked for the registration rule (the host list and label cues of Story 12.1, owner answer Q5) to be reviewed before anything is written. The rule is changed through `bmad-correct-course`, not here. A rule change voids the plan fingerprint below: dry run again, then apply. Nothing was written to production.
 
 | Step | Date | Result (counts, fingerprint, file paths, not contents) |
 |---|---|---|
-| Grants for the writer role | | |
-| Dry run (`DATABASE_URL` = `backup_ro`): events scanned, planned inserts by outcome, would-skip by reason, fingerprint | | |
-| Apply (`--apply --expect-plan <fingerprint>`): planned, applied, skipped | | |
-| Rollback file and applied-rows file kept at (paths) | | |
-| Restore needed? | | |
+| Grants for the writer role | 2026-12-17 | Not run. The owner chose the database credential of the Lambda (the apply is not run yet). |
+| Dry run (`DATABASE_URL` = `backup_ro`): events scanned, planned inserts by outcome, would-skip by reason, fingerprint | 2026-12-17 | `backup_ro`, read-only transaction, 71 s, no error. Planned inserts 53 (all `new-event`, none `topped-up`) in 53 distinct events; would-skip 0; fingerprint `3568581def38`. The dry run prints no "events scanned" (deferred finding FIND-261216-ipd); a read-only diagnostic of the same day gave: active events 1,232; events that already have an option 152; events with a stored link 371 (861 have none); events with a qualifying link 205 (152 already covered, 53 planned); links stored 435, of which 228 do not qualify (214 with a label, 14 without). |
+| Dry run again after Story 12.1c (rule: label, path, platform hints; PR 352 merged), `backup_ro`, master `7fe14bbe` | 2026-12-18 | Read-only, no error. Planned inserts **116** (all `new-event`, none `topped-up`) in 116 distinct events; would-skip 0; fingerprint `db782635b5da`. Estimate before the run was 53 + 58 + about 5. Events with an option after the apply would be 268 of the 399 that have a stored link or a contact (about 67%; 152 today). |
+| Apply (`--apply --expect-plan db782635b5da`), writer credential from the Lambda secret, run from master `7fe14bbe` (checked: no newer commit) | 2026-12-18 | Owner go-ahead given after the SQL, counts and rollback were shown. **planned 116, applied 116, skipped-changed-since-plan 0, applied `new-event` 116.** Exit 0. |
+| Rollback file and applied-rows file kept at (paths) | 2026-12-18 | `C:\Users\shulh\festgrid-data-script-rollback\backfill-registration-options-apply-2026-12-17T234133-063Z.json` and `...-apply-2026-12-17T234133-063Z.applied.json` (outside the repository; contents not recorded). |
+| Second dry run (`backup_ro`) after the apply | 2026-12-18 | **planned 0**, would-skip 0, fingerprint `1b8853d073c6`. |
+| Restore needed? | 2026-12-18 | No. |
 
 ## Dev Agent Record
 

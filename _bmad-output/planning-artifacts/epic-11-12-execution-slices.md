@@ -11,7 +11,7 @@ Backlog `CC-261124-vjh`. Written 2026-11-29. Stories and dependencies: `epics.md
 
 Each slice is one batch and one pull request. A slice starts only when the slices it names are merged into `master`. Every merge to `master` deploys production, so the owner approves each merge.
 
-**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part D). Done before the reslice: C1 (11.9, 11.19, 0.55), C2 (11.1, 11.3, 11.5, 11.22), C5 (12.1, 12.1a, 12.3, 12.4), C8 (0.57, PR #318), C3 (11.13), C4a (11.23: PR #335, 2026-12-16) and L3 (11.4: PRs #327, #329, #330, #333; status PR #334, 2026-12-16; its Task 7.2 is merged, its seven round 3 patches are backlog rows FIND-261216-gc2, -w3z, -y0x, -95x, -df0, -oan, -r9c). Running: C6a (cloud root session `root C6a 2026-12-16` on branch `claude/p-12-5`; PR #313 merged into `master` on 2026-12-16 at 10:13 UTC, but Story 12.5 is still `in-progress`: F4 and F5 are open; the owner answered G1 and G2 and approved the gate on 2026-12-16). Open to start, per `resolve-slice` on 2026-12-16: C4 only after the owner approves the updated grid card prototype (the 11.14 precondition below). They stay in the table and the manifest, marked done, as history and as the slices the tooling tests resolve. The old slices L1 to L5 and C3 to C7 are replaced by the rows below them. Story 12.5a (Show the Register call to action in the action bar, split from 12.5 by PR #313) is its own slice, C6b, with `needs [C6a, L6]` (owner choice, 2026-12-16): it reads the registration options that the 12.1b backfill fills, and Story 12.1b only has to be done before 12.5a ships. C6a keeps `needs []` so Story 12.5 can still be worked on while the backfill is pending.
+**Resliced 2026-12-12** (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`, Part D). Done before the reslice: C1 (11.9, 11.19, 0.55), C2 (11.1, 11.3, 11.5, 11.22), C5 (12.1, 12.1a, 12.3, 12.4), C8 (0.57, PR #318), C3 (11.13), C4a (11.23: PR #335, 2026-12-16) and L3 (11.4: PRs #327, #329, #330, #333; status PR #334, 2026-12-16; its Task 7.2 is merged, its seven round 3 patches are backlog rows FIND-261216-gc2, -w3z, -y0x, -95x, -df0, -oan, -r9c). Running: C6a (cloud root session `root C6a 2026-12-16` on branch `claude/p-12-5`; PR #313 merged into `master` on 2026-12-16 at 10:13 UTC, but Story 12.5 is still `in-progress`: F4 and F5 are open; the owner answered G1 and G2 and approved the gate on 2026-12-16). Open to start, per `resolve-slice` on 2026-12-16: C4 only after the owner approves the updated grid card prototype (the 11.14 precondition below). They stay in the table and the manifest, marked done, as history and as the slices the tooling tests resolve. The old slices L1 to L5 and C3 to C7 are replaced by the rows below them. Story 12.5a (Register call to action, split from 12.5 by PR #313) has its own slice C6c since 2026-12-17 (`sprint-change-proposal-2026-12-17-registration-link-rule.md`, CC-261217-njt): it waits for C6a (12.5), C5b (the registration rule, 12.1c, and the caution mark, 12.3a), C6b (WhatsApp and phone, 12.8 and 12.10) and L6 (the 12.1b backfill, apply after 12.1c). C6a is left as it was, because a running slice's hash must not change.
 
 | Slice | Where | Stories, in order | Needs | Status |
 |---|---|---|---|---|
@@ -22,12 +22,14 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with the extraction slice) | done |
 | L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with the derivations slice) | done (2026-12-16); 7 deferred patches are backlog rows |
 | C6a Action bar and event page | cloud | 12.5, then 11.25 (one package: one batch, one pull request, one screenshot review) | C3 (done) | 12.5 code merged with PR #313 (story in-progress), the layout fixes L1 to L5 and F8 are coded (CI green on `fc4f21c0`, 2026-12-16); the kebab in the top row (L8) and the page body of Story 11.25 (PB1 to PB10) are the approved package of 2026-12-17 and not coded; F4 (manual checks at 320 to 1280 px) is open; the `done` decision is the owner's |
-| L6 Registration backfill | local | 12.1b | nothing | done (12.1b merged on master, PR #340, 2026-12-17); the owner still has to run the backfill with `--apply` before 12.5a ships |
-| C6b Register call to action | cloud | 12.5a | C6a, L6 | waits for C6a (12.5 in-progress and 11.25 not done: the package); L6 is done in code (12.1b merged) |
+| L6 Registration backfill | local | 12.1b | nothing | 12.1b is done at merge (PR #340); its dry run (2026-12-17) planned 53 inserts and the apply is on hold until Story 12.1c changes the rule; the owner repeats the dry run after 12.1c |
+| C5b Registration rule | cloud | 12.1c, 12.3a | nothing | ready (cloud); added 2026-12-17 by CC-261217-njt; 12.3a is two pull requests (API, then web) |
+| C6b WhatsApp and phone | cloud | 12.8, 12.10 | C6a | waits for C6a (12.5 is not done); added 2026-12-17 by CC-261217-njt |
+| C6c Register button | cloud | 12.5a | C6a, C5b, C6b, L6 | waits for C6a, C5b and C6b; the 12.1b apply (after 12.1c) must be done before it ships and the board does not check it; added 2026-12-17 by CC-261217-njt |
 | C4a Tier merge shadow | cloud | 11.23 | L3 | done (PR #335, 2026-12-16); the switch `TIER_MERGE_ENABLED` is off; 4 deferred findings are backlog row FIND-261216-vpd |
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 | ready (local); 11.11 is not built; its race-pack step waits for 11.10 |
 | C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.10 done and merged (2026-12-17, PR #347); 11.14 still waits for the owner to approve the updated grid card prototype |
-| C6 Registration rest | cloud | 12.4a, 12.6, 12.8, 12.10 | C6a, C6b and L3 | waits for C6a (12.5 in-progress, 11.25 backlog) and C6b (12.5a backlog) |
+| C6 Registration rest | cloud | 12.4a, 12.6 | C6a, C6c, L3 | waits for C6a and C6c (12.6 waits for 12.5a); 12.8 and 12.10 moved to C6b on 2026-12-17 |
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | ready (local); owner go-ahead per apply |
 | L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate | ready (local); memory gate is the owner's |
 | E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | waits for L4, duplicate sweep, AD-63 and the readiness check |
@@ -36,7 +38,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 Notes:
 - **Status column:** as of 2026-12-16, for people. The program reads `where`, `needs` and the stories from the manifest and `sprint-status.yaml`, not this column; update it when a slice starts or ends.
 - **Row order = working order** (proposal Part D): done slices first, then the running one, then the next ones in the order they should be started. A row's place is not a dependency; `Needs` is. The manifest below keeps its own order.
-- Slices that need nothing (C6a, L6, L3, C3, L1, L2) can start at once; run cloud slices one at a time anyway: they share `sprint-status.yaml` and `epics.md`.
+- Slices that need nothing (C6a, L6, C5b, L3, C3, L1, L2) can start at once; run cloud slices one at a time anyway: they share `sprint-status.yaml` and `epics.md`.
 - **Process tiers** (owner P1): every story carries Full, Light or Small in `epics.md`; Light or Small escalates to Full on a database write, a GraphQL schema change or auth.
 - **11.14 precondition:** the grid card prototype is updated to the current colour tokens and approved by the owner before `bmad-create-story 11.14`.
 - Stories that add a sweep step or a library (11.13, 11.11, 12.8, 12.2) update `docs/infrastructure/` in the same change.
@@ -88,21 +90,36 @@ slices:
   C6a:
     where: cloud
     needs: [C3]
-    note: PR #313 merged 2026-12-16 with 12.5 (still in-progress) and the done 12.5b; 12.5a (split from 12.5) is the slice C6b; Story 11.25 joined this slice on 2026-12-17 (the owner approved the one package "event page = prototype": one batch, one pull request; the slice C3b is removed)
+    note: PR #313 merged 2026-12-16 with 12.5 (still in-progress) and the done 12.5b; 12.5a (split from 12.5) is the slice C6c; Story 11.25 joined this slice on 2026-12-17 (the owner approved the one package "event page = prototype": one batch, one pull request; the slice C3b is removed)
     steps:
       - { story: "12.5" }
       - { story: "11.25" }
-  C6b:
-    where: cloud
-    needs: [C6a, L6]
-    note: 12.5a reads the registration options that the 12.1b backfill fills; the backfill only has to be done before 12.5a ships (Story 12.1b), owner choice 2026-12-16
-    steps:
-      - { story: "12.5a" }
   L6:
     where: local
     needs: []
+    note: 12.1b is done at merge; the owner repeats the dry run after 12.1c, then applies (approval after the SQL and counts are shown)
     steps:
       - { story: "12.1b" }
+  C5b:
+    where: cloud
+    needs: []
+    note: added 2026-12-17 (CC-261217-njt); 12.3a runs as two batches and pull requests (A API, B web after deploy-infrastructure is green)
+    steps:
+      - { story: "12.1c" }
+      - { story: "12.3a", parts: [A, B] }
+  C6b:
+    where: cloud
+    needs: [C6a]
+    note: added 2026-12-17 (CC-261217-njt); 12.10 needs 12.5 (all of C6a), 12.8 and 0.57 (done); 12.8 updates docs/infrastructure for the retention sweep step
+    steps:
+      - { story: "12.8" }
+      - { story: "12.10" }
+  C6c:
+    where: cloud
+    needs: [C6a, C5b, C6b, L6]
+    note: added 2026-12-17 (CC-261217-njt); L6 is done at merge, so the board does not check the 12.1b apply, which stays the owner's step before this ships
+    steps:
+      - { story: "12.5a" }
   L3:
     where: local
     needs: []
@@ -142,13 +159,11 @@ slices:
       - { story: "11.16" }
   C6:
     where: cloud
-    needs: [C6a, C6b, L3]
-    note: 12.6 needs 12.5a (C6b); 0.57 is done
+    needs: [C6a, C6c, L3]
+    note: 12.6 waits for 12.5a (slice C6c); 12.8 and 12.10 moved to C6b on 2026-12-17
     steps:
       - { story: "12.4a" }
       - { story: "12.6" }
-      - { story: "12.8" }
-      - { story: "12.10" }
   L2:
     where: local
     needs: []

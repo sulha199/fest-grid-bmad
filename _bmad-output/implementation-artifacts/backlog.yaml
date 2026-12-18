@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-13"
+last_updated: "2026-12-17"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -3818,3 +3818,59 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: ## Deferred from: slice review of C4 (Story 11.10) (2026-12-17). 4 findings."}
+
+  # ── 2026-12-17 ───────────────────────────────────────────────────────────
+  CC-261217-njt:
+    {type: proposal, status: promoted, created: 2026-12-17,
+     impact: user-visible, effort: m,
+     title: "Registration-link rule without a host gate (label, path, platform hints), caution mark, WhatsApp before Register",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-17-registration-link-rule.md],
+     stories: [12-1c-pick-registration-links-by-label-path-and-platform-hints,
+               12-3a-mark-a-registration-option-whose-destination-hides-its-target],
+     touches: [pkg:domain, app:backend, web:events, cross:architecture, cross:process],
+     note: "Moderate: new stories 12.1c and 12.3a, Epic 12 order, slices C5b/C6b/C6c; the 12.1b apply waits for 12.1c."}
+
+  IDEA-261217-nf8:
+    {type: idea, status: backlog, created: 2026-12-17, parent: CC-261217-njt,
+     impact: user-visible, effort: s,
+     title: "Backfill registration phones for active events that have only a contact (28 today, 25 look like a phone)",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-17-registration-link-rule.md],
+     touches: [app:backend, pkg:domain],
+     note: "Waits for Story 12.8, which detects phones in new posts only."}
+
+  IDEA-261217-ak4:
+    {type: idea, status: backlog, created: 2026-12-17, parent: CC-261217-njt,
+     impact: user-visible, effort: m,
+     title: "Let the extraction mark registration links so the label, path and platform guess can retire",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-17-registration-link-rule.md],
+     touches: [cross:ai-extraction, pkg:domain],
+     note: "Blocked by Story 11.2 (the prompt gate); needs the replay A/B before it ships."}
+
+  IDEA-261217-5fs:
+    {type: idea, status: backlog, created: 2026-12-17, parent: CC-261217-njt,
+     impact: user-visible, effort: m,
+     title: "861 of 1,232 active events have no stored link: find out whether the links are lost in extraction",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-17-registration-link-rule.md],
+     touches: [cross:ai-extraction, app:backend],
+     note: "No registration rule can help these events; counts from the 2026-12-17 read-only run."}
+
+  IDEA-261217-mi7:
+    {type: idea, status: skipped, created: 2026-12-17, parent: CC-261217-njt,
+     title: "Resolve shortener destinations on the server to show the real host",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-17-registration-link-rule.md],
+     touches: [app:backend],
+     note: "cost: a network call from the API (SSRF review under AD-57) for what the caution mark of Story 12.3a already tells the visitor; reopen if the host lists miss too many."}
+
+  IDEA-261217-75p:
+    {type: idea, status: skipped, created: 2026-12-17, parent: CC-261217-njt,
+     title: "Host-wide platform hints for general shops, portals, clubs, promoters and course sites",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-17-registration-link-rule.md],
+     touches: [pkg:domain],
+     note: "value: a shop or portal link would become a Register button by host alone; their registration links are caught by the label and path signals."}
+
+  IDEA-261217-msz:
+    {type: idea, status: skipped, created: 2026-12-17, parent: CC-261217-njt,
+     title: "Make every stored link a registration option with a kind column",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-17-registration-link-rule.md],
+     touches: [pkg:domain, app:backend],
+     note: "value: about 150 information links (guidebook, website, group chats) would become Register buttons, and it needs a migration and an AC change."}
