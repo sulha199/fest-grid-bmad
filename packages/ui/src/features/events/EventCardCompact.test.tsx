@@ -105,6 +105,13 @@ describe('EventCardCompact (Story 3.6ua)', () => {
       expect(screen.getByText('Summer Music Festival')).toHaveClass('font-normal');
     });
 
+    it('sizes the title text-sm (event_card_compact.title), not the card\'s inherited text-xs', () => {
+      render(<EventCardCompact {...defaultProps} />);
+      const title = screen.getByText('Summer Music Festival');
+      expect(title).toHaveClass('text-sm', 'line-clamp-2');
+      expect(title).not.toHaveClass('text-xs');
+    });
+
     it('renders the date box content passed in by the caller', () => {
       render(<EventCardCompact {...defaultProps} />);
       expect(document.querySelector('[data-event-card-date-box-month]')).toHaveTextContent('AUG');

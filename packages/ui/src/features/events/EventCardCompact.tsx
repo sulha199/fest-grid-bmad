@@ -212,7 +212,10 @@ export function EventCardCompact({
               {/* Story 1.3k (AC7) — outside the title's own `line-clamp-2` span so it is never
                   clipped; before the title text, beside the added-to-calendar icon. */}
               {repeatBadge}
-              <span className={`${weightClass} line-clamp-2 block`}>{eventName}</span>
+              {/* `text-sm`: `event_card_compact.title` in EVENT-CARD-DESIGN.md is `text-sm font-bold line-clamp-2` (revised 2026-09-14, "was text-xs").
+                  The 2-line clamp above was applied by Story 1.i1l, the size was not, so the title inherited the card's `text-xs`.
+                  Found by the prototype-parity triage of 2026-12-19 (`_bmad-output/specs/prototype-parity-triage/`). */}
+              <span className={`${weightClass} text-sm line-clamp-2 block`}>{eventName}</span>
             </span>
             {/* User feedback (2026-09-27): "should show location-name in one line, break-word:
                 all" -- single line (`line-clamp-1`) with mid-word breaking (`break-all`) if a

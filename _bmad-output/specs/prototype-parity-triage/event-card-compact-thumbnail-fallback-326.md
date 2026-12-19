@@ -59,9 +59,15 @@ card box.height (1, from the date box); date-month box.x/y/width/height (4) and 
 |---|---|
 | favorite box.width: 44 px / 80 px | Prototype: `w-20`, "box actively grows". `EXPERIENCE.md` line 243 repeats "the favorite control's own box actively grows", but then defines it as the **icon** scaling (36 px at 326 px, up to 56 px at 655 px), which live implements and which matches the prototype (the icon width and height are not in the 64). The token says `min-w-11`. The live box is 36 px of icon in a 44 px box; the prototype gives it 80 px, which also takes 36 px of width away from the title |
 
+## Done on 2026-12-19
+
+- **Title `text-sm` (B, tier 2): applied** in `EventCardCompact.tsx`, with a regression test (`EventCardCompact.test.tsx`). Re-running the draft entry: 64 -> 58 differences. The title's font-size, line-height and height, and the venue's y are gone, as the triage predicted for the 2 roots and their derived rows. What is left of the title and venue is their x and width (follow from the date box, A, and the favorite width, E) and `display` (C).
+- **Favorite box width (E): not decided here.** It is the owner's call and nobody has made it. My recommendation is to keep the live 44 px box: the spec text (`EXPERIENCE.md` line 243) defines the growth as the icon scaling, which live already does and which matches the prototype (36 px at 326 px), the token says `min-w-11`, and the prototype's 80 px box would take 36 px of width from a two-line title. Until the owner answers, the entry for `favorite.box.width` is `open`, pinned at 44 px against 80 px.
+- **Large favorite count `font-medium` (B, tier 3): still a story**, not done by the fast path.
+
 ## What follows
 
-1. **Fix (fast path, tier 2):** the compact title `text-sm`. This removes 5 differences (2 root, 3 derived).
+1. ~~**Fix (fast path, tier 2):** the compact title `text-sm`.~~ Done, see above.
 2. **Story (tier 3):** `font-medium` on the large favorite count, in `EventCardMediaPrimitives.tsx`.
 3. **Owner:** the favorite box width (E), and confirm bucket A so it can become `accepted`.
 4. **Prototype refresh:** `thumbnail-fallback.html` (and probably `with-thumbnail.html`) lags `EVENT-CARD-DESIGN.md` on the date box, badge padding and sizes; the next `bmad-ux` run should bring them up to date. The compact token's `till_label` comment (`text-[10px]`) is stale too.
