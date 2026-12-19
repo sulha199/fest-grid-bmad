@@ -364,14 +364,14 @@ Status: done (code review 2026-12-18: all patches applied, see Review Findings).
 
 | Step | Date | Result (counts, fingerprint, file paths, not contents) |
 |---|---|---|
-| Grants for the harness writer role | | |
-| Backfill dry run (`DATABASE_URL` = `backup_ro`): active events scanned, rows planned by outcome, would-skip, coverage lines, fingerprint | | |
-| Timing decision against Stories 11.14 and 11.25 | | |
-| Backfill apply (`--apply --expect-plan <fingerprint>`): planned, applied, skipped | | |
-| Rollback file and applied-rows file kept at (paths) | | |
-| Race-pack dry run: pairs by tier, fingerprint | | |
-| Race-pack apply: merges, suggestions | | |
-| Drift count after both steps | | |
+| Grants for the harness writer role | 2026-12-19 | Not needed: the writer is the app's own `postgres` role (BYPASSRLS, owner of the tables). Credential read from the AI processor Lambda environment for this session, never printed or stored. |
+| Backfill dry run (`DATABASE_URL` = `backup_ro`): active events scanned, rows planned by outcome, would-skip, coverage lines, fingerprint | 2026-12-19 (about 30 min over the pooler) | 1233 active events scanned; `core_event_name` filled before 257, after 1233, left empty 0, unguardable 0; activity types written REGISTRATION=1; staged 1233, tiered 43, changed flags 269; schedule rows staged 2441; events facts-filled 976, highlight-only 11; planned 3428, would-skip 0; fingerprint `9168de336bbc`. |
+| Timing decision against Stories 11.14 and 11.25 | 2026-12-19 | Owner: apply now ("Ya, apply sekarang"). Story 11.25 is done; Story 11.14 is still backlog. |
+| Backfill apply (`--apply --expect-plan <fingerprint>`): planned, applied, skipped | 2026-12-19 | Two applies were refused by the fingerprint guard with nothing written (live data moved: 1233 to 1312 to 1311 active events within hours; fingerprints `89b8cbbb1959`, `36692da9a68f`). The owner then approved bounds instead of one fingerprint (events 1300 to 1330, schedule rows 2600 to 2670, events 960 to 1000, would-skip 0, left empty 0). Applied with `36692da9a68f`: 1311 events scanned, planned 3612, applied 3612, skipped-changed-since-plan 0; facts-filled 962, highlight-only 18, staged 2632. Lesson: on a live database a reviewed fingerprint goes stale in minutes; the dry run over the pooler takes about 30 minutes, the re-plan at apply about 20 seconds. |
+| Rollback file and applied-rows file kept at (paths) | 2026-12-19 | Owner's machine, outside the repository: `C:\Users\shulh\festgrid-data-script-rollback\backfill-active-events-apply-2026-12-19T060849-120Z.json` and `...applied.json`. |
+| Race-pack dry run: pairs by tier, fingerprint | 2026-12-19 | Race-pack events scanned 0; by tier high 0, mid 0, low 0; to act on 0; fingerprint `4f53cda18c2b`. Nothing to apply now: no stored activity type is a race pack yet (Story 11.15's layer 2 can fill them); run it again after that. |
+| Race-pack apply: merges, suggestions | 2026-12-19 | Not run (0 to act on). |
+| Drift count after both steps | 2026-12-19 | Active events scanned 1311; drifted events 0, drifted schedule rows 0 (`is_display` 0, `is_main_schedule` 0). |
 
 ## Dev Agent Record
 
