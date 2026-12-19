@@ -22,7 +22,7 @@ A frame whose differences all fall in tier 3 or 4 files stops at the check above
 1. **Read the rules** the quick-dev persistent facts already require (`project-context.md`, `frontend-ui.md`, `testing.md`).
 2. **Red first.** For each frame in scope, add (or find) the parity manifest entry. Rebuild the CSS if a prototype or class is new: `pnpm --filter @festgrid/visual-audit build:vendor-parity-tailwind`. Run it:
    `cd packages/visual-audit && npx playwright test manifests-proof.spec.ts -g "<entry name>"`. The findings are the work list. If it is green already, nothing is left to do.
-   **Stale-prototype check (do it on the first red run, before any edit).** If it reports more than 10 differences, or more than 10 % of the compared values, treat the prototype as possibly stale and **stop**: do not mass-edit the component to match it. A prototype predates every later owner decision and token change (the second use of this path, `event-card-calendar-row/thumbnail-fallback.html` of 2026-09-14, gave 64 differences in 252 values against a card that had been reworked since). Classify the files the differences live in (step 3) and ask the owner with `AskUserQuestion`: update the prototype to the shipped design, change the component to the prototype (a story if tier 3 or 4), or record the differences as `open`. The git history of this clone is squashed, so file dates cannot answer it; the red run does.
+   **Stale-prototype check (do it on the first red run, before any edit).** If it reports more than 10 differences, or more than 10 % of the compared values, treat the prototype as possibly stale and **stop**: do not mass-edit the component to match it. A prototype predates every later owner decision and token change (the second use of this path, `event-card-calendar-row/thumbnail-fallback.html` of 2026-09-14, gave 64 differences in 252 values against a card that had been reworked since). Sort the differences with the **Who wins** table below, classify the files the remaining ones live in (step 3), and ask the owner with `AskUserQuestion` only about the ones the table leaves open: update the prototype to the shipped design, change the component to the prototype (a story if tier 3 or 4), or record them as `open`. The git history of this clone is squashed, so file dates cannot answer it; the red run does.
 3. **Classify the scope before editing a file**: `pnpm --filter @festgrid/visual-audit scope:classify -- <file> ...`, and again with `--diff` before the lint/build/test gate. The tiers are below.
 4. **Implement** tier 1 and tier 2 changes. Narrow a tier 2 change behind the variant or prop the prototype is about (`variant === 'bar' && ...`), so the other variants do not move.
 5. **Close the loop** until the entry reports no unrecorded difference and no stale ledger entry. What cannot or should not be matched goes in the ledger:
@@ -32,6 +32,24 @@ A frame whose differences all fall in tier 3 or 4 files stops at the check above
 6. **Re-run every manifest the classifier listed** for the touched files (tier 2 reaches other consumers), and the unit tests of those consumers.
 7. **Quick-dev steps 3 and 4 run unchanged**: the lint/build/test gate, then Blind Hunter and Edge Case Hunter. Give the reviewers the parity ledger with the diff.
 8. **Report**: the scope verdict, accepted and open counts with their reasons, what the gate does not cover (below), and any tier 3 or 4 finding you did not change.
+
+## Who wins: prototype or released design (per difference)
+
+The default is **the prototype wins**: a difference with no recorded basis on the live side is drift and is fixed toward the prototype. The released design wins a difference only with a basis you can cite. Ask the questions in order, per difference (not per prototype), and stop at the first yes.
+
+| # | Question | If yes | Ledger / action |
+|---|---|---|---|
+| 1 | Does the prototype value break a rule that outranks it (contrast 4.5:1, 44 px target, text-size floor and its A-9/A-11 exceptions, a design token, `EXPERIENCE.md` A-8)? Measure it, do not assume. | Live wins | `accepted`, cite the rule and the number |
+| 2 | Does a dated owner decision, a `DESIGN.md` / `EVENT-CARD-DESIGN.md` token or a story AC **newer than the prototype's last revision** set the live value? | Live wins; the prototype is stale | `accepted`, cite it. Refresh the prototype in the next `bmad-ux` run (do not edit `design-artifacts/` here) |
+| 3 | Does matching the prototype break a named sibling rule or a test that pins the released behaviour (for example "favorite text is never smaller than TILL", the date-box sizing manifests)? | Live wins | `accepted`, cite the rule or test; changing it is a story that changes the pin |
+| 4 | Is the difference only the prototype's own markup or harness (a root without `text-xs`, `block` against `flow-root`, a spacer element, placeholder art, sample copy such as "1.2k" against "1200")? | Not a component difference | Change the anchor or the harness input, do not ledger it |
+| 5 | Does it follow mechanically from another difference (a box moves because its neighbour is wider)? | Not decided separately | Closes with its root cause; list it under that root |
+| 6 | Do the sources disagree (spec prose says one thing, the token another, the prototype a third) and none of 1-3 settles it? | Unclear | `open`, pinned, and ask the owner with `AskUserQuestion` |
+| 7 | None of the above | Prototype wins | Fix toward the prototype. Tier 1-2: the fast path does it. Tier 3-4: stop, it is a story |
+
+What does **not** count as a basis: "it has always been like that", "the shared primitive does it" (the `Button` 16 px icons had no decision behind them), and "the prototype is old". Age is a reason to ask, not a reason to win.
+
+How to weigh two sources that disagree: a dated owner decision beats a design-doc token, which beats a story AC, which beats the prototype (a static snapshot), which beats unreferenced code. A design doc can lag the code and a prototype can lag the doc: check which one cites the later decision before concluding. A worked example with 64 differences is `_bmad-output/specs/prototype-parity-triage/event-card-compact-thumbnail-fallback-326.md`.
 
 ## Scope tiers: how far does a style change reach?
 
