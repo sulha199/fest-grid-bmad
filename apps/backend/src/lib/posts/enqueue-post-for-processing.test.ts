@@ -355,8 +355,8 @@ test("enqueuePostForProcessing integration tests", async (t) => {
     // messages (a stored post, a held post / URL) that are read by the extraction and never enqueued. A new entry here is a review decision.
     assert.deepStrictEqual(
       sitesByForm(FORMS.satisfies),
-      { "lib/ai-processor/reextract-preview-handler.ts": 2 },
-      "ProcessingJobMessage literals written with `satisfies` are limited to the re-extract preview handler's two in-memory messages"
+      { "lib/ai-processor/reextract-preview-handler.ts": 2, "lib/layer2/read-post.ts": 1 },
+      "ProcessingJobMessage literals written with `satisfies` are limited to the re-extract preview handler's two in-memory messages and the local layer 2 reader's one in-memory message (Story 11.15, never enqueued)"
     );
     assert.deepStrictEqual(sitesByForm(FORMS.cast), {}, "no ProcessingJobMessage literal may be written as a cast");
   });

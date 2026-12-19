@@ -67,6 +67,8 @@ extraction-eval-recorded.json
 
 # Data-script rollback files (Story 0.55)
 apps/backend/.data-script-rollback/
+# Story 11.15: answer files of the layer 2 re-read (facts only, local)
+apps/backend/.layer2-answers/
 
 # Local-only working notes and reports (never commit: may hold real post URLs and account names)
 private/
