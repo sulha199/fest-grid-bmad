@@ -9,7 +9,8 @@
  *
  * With --slice <id> (root-consultant-spec.md, section 2) the stories come from the slice manifest of
  * epic-11-12-execution-slices.md, and a step that touches a story outside the slice stops with HOLD:
- * (--accept-held <ids> on the resume lets it commit those rows).
+ * (--accept-held <ids> on the resume lets it commit those rows). A slice run also turns on auto-merge on each story's
+ * early status PR (the STATUS PR line says so); a run with --stories leaves that PR to the owner.
  *
  * Its own log carries only: QUESTION lines, one STEP line per finished step, STOP: <reason>, DONE.
  * Child output stays in the child logs under <mailbox>/logs/.
@@ -193,6 +194,14 @@ export async function contentHash(cwd: string, dirty: string[]): Promise<string>
   const untracked = (await git(cwd, "ls-files", "-o", "--exclude-standard", "-z")).split("\0").filter(Boolean).sort();
   for (const f of untracked) h.update(`${f}\0${await readFile(path.join(cwd, f)).then((b) => createHash("sha1").update(b).digest("hex"), () => "gone")}\0`);
   return h.update(String(dirty.length)).digest("hex");
+}
+
+/**
+ * A slice run (`ritual-run-slice`) always turns on auto-merge on the early status PR of each story, the owner's rule of 2026-12-20:
+ * that PR holds the story file and one sprint-status row, no code. A run with `--stories` leaves the merge to the owner.
+ */
+export function statusPrAutoMerge(a: Pick<Args, "slice">): boolean {
+  return !!a.slice;
 }
 
 /** `overrides.launch` replaces the detached child launch (tests only). */
@@ -499,6 +508,7 @@ export function makeDeps(a: Args, overrides: { launch?: (label: string, childArg
             repo, batch: a.batch, story, title: info.title, key: info.key, status: "in-progress",
             files: [path.relative(a.cwd, path.join(a.artifacts, info.storyFile)).split(path.sep).join("/")],
             headRef: (await git(a.cwd, "rev-parse", "HEAD")).trim(),
+            autoMerge: statusPrAutoMerge(a),
           },
           io,
         );

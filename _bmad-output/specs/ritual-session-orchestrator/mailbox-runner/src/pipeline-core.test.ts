@@ -1737,6 +1737,31 @@ describe("the early in-progress checkpoint and pull master first (CLAUDE.md sect
     assert.deepEqual(w.saved!.statusPrs, { "1.1": { masterStatus: "in-progress" } });
   });
 
+  it("says auto-merge is enabled on the status PR, and no longer asks the owner to merge it", async () => {
+    const { w, deps } = world();
+    withClaim(w, deps, { result: { ...opened, autoMerge: { enabled: true } } });
+    assert.equal((await runPipeline(PUSH, deps)).ok, true);
+    const line = w.logs.find((l) => l.startsWith("STATUS PR "))!;
+    assert.match(line, /in-progress opened as pull request 41 \(branch claude\/b-status-1-1-in-progress\); auto-merge enabled, GitHub merges it when the required checks pass$/);
+    assert.ok(!/merge it so master/.test(line), line);
+  });
+
+  it("a refused auto-merge is reported with its reason and the PR is left to the owner; the run goes on", async () => {
+    const { w, deps } = world();
+    const calls = withClaim(w, deps, { result: { ...opened, autoMerge: { enabled: false, reason: "auto-merge was refused on pull request 41: HTTP 405" } } });
+    const out = await runPipeline(PUSH, deps);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    assert.ok(calls.includes("child:dev"));
+    assert.match(w.logs.find((l) => l.startsWith("STATUS PR "))!, /\); auto-merge NOT enabled \(auto-merge was refused on pull request 41: HTTP 405\); merge it so master shows the story as taken$/);
+  });
+
+  it("a PR for which auto-merge was not asked keeps the old line", async () => {
+    const { w, deps } = world();
+    withClaim(w, deps);
+    await runPipeline(PUSH, deps);
+    assert.match(w.logs.find((l) => l.startsWith("STATUS PR "))!, /\(branch claude\/b-status-1-1-in-progress\); merge it so master shows the story as taken$/);
+  });
+
   it("an open PR is reported as already open", async () => {
     const { w, deps } = world({ "1.1": "in-progress" });
     withClaim(w, deps, { result: { kind: "exists", pr: 40, branch: "claude/b-status-1-1-in-progress" } });
