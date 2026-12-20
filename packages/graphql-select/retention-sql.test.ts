@@ -37,7 +37,7 @@ test('buildEventWithinRetentionCondition', async (t) => {
     assert.ok(!/interval|\+ 1|- 1/i.test(query.sql));
   });
 
-  await t.test('does not test deleted_at (the caller adds activeOnly; 12.9 uses the negation)', () => {
+  await t.test('does not test deleted_at (the caller adds activeOnly; the Story 12.8 sweep uses the negation)', () => {
     assert.ok(!/deleted_at/.test(query.sql));
   });
 

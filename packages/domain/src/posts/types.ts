@@ -126,6 +126,8 @@ export interface ReextractionExtracted {
   groupingReason: string | null;
   postTitle: string | null;
   childrensDataMatch: boolean;
+  /** Story 12.8: events the post yields after the per-post cap and the tier merge, as ingest counts them; absent on a result stored before. */
+  postEventCount?: number;
   /**
    * Story 12.1 -- the registration options computed while the caption still existed, index-aligned with `events` (payload order, before
    * `assignExtractionOrdinals` reorders). Apply writes exactly these; a preview finished before Story 12.1 has none, and Apply then writes

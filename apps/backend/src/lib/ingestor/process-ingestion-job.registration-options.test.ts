@@ -16,7 +16,8 @@ import {
 } from '@festgrid/database';
 import type { ExtractedEventMessage } from '@festgrid/domain';
 import { transformGeminiResponseToEventInfo } from '@festgrid/domain/events';
-import type { RegistrationOptionDraft } from '@festgrid/domain/events';
+import { detectRegistrationPhones } from '@festgrid/domain/contact';
+import type { LinkRegistrationOptionDraft, RegistrationOptionDraft } from '@festgrid/domain/events';
 import { EventType, EventCategory } from '@festgrid/shared-types';
 import { processIngestionJob } from './process-ingestion-job.js';
 import { enrichAndPromoteEvent } from '../events/set-event-primary-post.js';
@@ -25,7 +26,7 @@ import { setSendEventNotificationsSeam, sendEventNotifications } from '../notifi
 // Story 12.1 (AD-55, AC3/AC4) -- a new event gets its options in its own transaction; enrichment unions them; a correction that named
 // `links` protects them; a pre-deploy message (no field) writes none.
 
-const draft = (url: string, over: Partial<RegistrationOptionDraft> = {}): RegistrationOptionDraft => ({
+const draft = (url: string, over: Partial<LinkRegistrationOptionDraft> = {}): RegistrationOptionDraft => ({
   type: 'LINK',
   url,
   label: null,
@@ -201,5 +202,86 @@ test('ingestion and enrichment write registration options', async (t) => {
       registrationOptions: [draft('https://typeform.com/e2')],
     });
     assert.deepStrictEqual((await optionsOf(candidate.id)).map((r) => r.url).sort(), ['https://forms.gle/e0', 'https://tally.so/e1']);
+  });
+
+  // Story 12.8 (AC 2, 3, 4, 5, 6, 9) -- phones end to end: the transform, the message, the ingestor. Every number is fictional (+62 8xx).
+  const REG_NUMBER = '+6281200000011';
+  const phoneEvent = {
+    eventName: 'RO Phone ' + suffix,
+    types: ['OTHER'],
+    categories: ['OTHER'],
+    schedules: [],
+    confidenceScore: 0.9,
+    description: 'Daftar via 0812-0000-0011 sekarang',
+    contactInfo: 'Kantor (021) 555-0100, panitia 0812-0000-0011',
+  };
+  const caption = 'Pendaftaran: 0812-0000-0011';
+
+  await t.test('a single-event post with a registration number stores one phone row (E.164, type, closed label, no URL) and scrubs the text', async () => {
+    const post = await makePost('ph-one');
+    const detected = detectRegistrationPhones(caption);
+    const msg = transformGeminiResponseToEventInfo(
+      { ...phoneEvent, eventName: 'RO Phone One ' + suffix },
+      { postId: post.id, sourceSocialMediaAccountId: profile.accountId, resolvedScheduleLocations: new Map(), sourcePostText: caption, detectedPhones: detected, postEventCount: 1 }
+    );
+    await processIngestionJob(msg);
+    const event = await eventOf(post.id);
+    const rows = await optionsOf(event.id);
+    assert.deepStrictEqual(rows.map((r) => [r.type, r.phoneE164, r.url, r.label, r.source, r.lowConfidence]), [['PHONE', REG_NUMBER, null, 'Register', 'CAPTION', false]]);
+    assert.strictEqual(event.description, 'Daftar via [removed] sekarang');
+    assert.strictEqual(event.contactInfo, 'Kantor (021) 555-0100, panitia [removed]');
+  });
+
+  await t.test('a post with two events stores no phone, and the number is still gone from the text and contactInfo', async () => {
+    const post = await makePost('ph-two');
+    const msg = transformGeminiResponseToEventInfo(
+      { ...phoneEvent, eventName: 'RO Phone Two ' + suffix },
+      { postId: post.id, sourceSocialMediaAccountId: profile.accountId, resolvedScheduleLocations: new Map(), sourcePostText: caption, detectedPhones: detectRegistrationPhones(caption), postEventCount: 2 }
+    );
+    await processIngestionJob(msg);
+    const event = await eventOf(post.id);
+    assert.strictEqual((await optionsOf(event.id)).length, 0);
+    assert.ok(!/0812|\+62/.test(`${event.description} ${event.contactInfo}`));
+  });
+
+  await t.test('a phone draft with no valid number is ignored by the ingestor (mixed-version rollout)', async () => {
+    const post = await makePost('ph-bad');
+    await processIngestionJob(
+      message(post.id, {
+        eventName: 'RO Phone Bad ' + suffix,
+        registrationOptions: [{ type: 'PHONE', url: null, label: 'Register', source: 'CAPTION', lowConfidence: false } as unknown as RegistrationOptionDraft],
+      })
+    );
+    assert.strictEqual((await optionsOf((await eventOf(post.id)).id)).length, 0);
+  });
+
+  await t.test('enrichAndPromoteEvent unions phones: additive does not, a normal enrich does (no second row), a links correction does not block a phone', async () => {
+    const candidatePost = await makePost('ph-enr');
+    await processIngestionJob(message(candidatePost.id, { eventName: 'RO Phone Enrich ' + suffix }));
+    const candidate = await eventOf(candidatePost.id);
+    const newEvent = (postId: string) => ({ postId, sourceSocialMediaAccountId: profile.accountId, eventName: candidate.eventName, types: [], categories: [], location: 'Nowhere', hasPrivateContact: false });
+    const phoneDraft = (e164: string): RegistrationOptionDraft => ({ type: 'PHONE', phoneE164: e164, url: null, label: 'Register', source: 'CAPTION', lowConfidence: false });
+
+    const additivePost = await makePost('ph-enr-a');
+    await enrichAndPromoteEvent(db, candidate, newEvent(additivePost.id), [], additivePost.id, 0, { additive: true, registrationOptions: [phoneDraft(REG_NUMBER)] });
+    assert.strictEqual((await optionsOf(candidate.id)).length, 0, 'a stub repeat unions none');
+
+    await db.insert(corrections).values({
+      eventId: candidate.id,
+      submittedByUserId: user.id,
+      status: 'applied',
+      source: 'manual',
+      proposedData: { eventName: candidate.eventName, types: [], categories: [], location: 'Nowhere', links: [], schedules: [] },
+    });
+    const normalPost = await makePost('ph-enr-n');
+    const draftList = [phoneDraft(REG_NUMBER), draft('https://forms.gle/blocked-by-correction')];
+    await enrichAndPromoteEvent(db, candidate, newEvent(normalPost.id), [], normalPost.id, 0, { registrationOptions: draftList });
+    await enrichAndPromoteEvent(db, candidate, newEvent(normalPost.id), [], normalPost.id, 0, { registrationOptions: draftList });
+    const rows = await optionsOf(candidate.id);
+    assert.deepStrictEqual(rows.map((r) => [r.type, r.phoneE164, r.url]), [['PHONE', REG_NUMBER, null]], 'the links correction blocks the link, not the phone');
+
+    const replacePost = await makePost('ph-enr-r');
+    await enrichAndPromoteEvent(db, candidate, newEvent(replacePost.id), [], replacePost.id, 0, { registrationOptions: [], replaceCaptionPhones: true });
+    assert.strictEqual((await optionsOf(candidate.id)).length, 0, 'replaceCaptionPhones deletes a phone the re-extract no longer found');
   });
 });

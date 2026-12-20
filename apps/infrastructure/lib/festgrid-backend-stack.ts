@@ -124,6 +124,11 @@ export class FestgridBackendStack extends cdk.Stack {
 
     const dataIngestionDlq = new sqs.Queue(this, `DataIngestionQueueDlq-${stageName}`, {
       queueName: `festgrid-data-ingestion-queue-dlq-${stageName}`,
+      // Story 12.8 (AC 6, owner 2026-12-20): a message of this queue can carry a registration phone number (E.164, on
+      // `ExtractedEventMessage.registrationOptions`), which AD-56 allows only in `registration_options.phone_e164`. A failed message must
+      // not keep that copy for the SQS default of 4 days: 1 day. SQS counts the period from the message's ORIGINAL enqueue time, not from
+      // its move to the DLQ.
+      retentionPeriod: cdk.Duration.days(1),
       removalPolicy,
     });
     const dataIngestionQueue = new sqs.Queue(this, `DataIngestionQueue-${stageName}`, {

@@ -98,6 +98,30 @@ test('processManualExtractionJob (Story 4.2b)', async (t) => {
     assert.ok(row.completedAt);
   });
 
+  await t.test('Story 12.8 review round 3: the proposed correction holds no registration number (description, organizer, contact)', async () => {
+    const withNumbers = {
+      isEvent: true,
+      events: [
+        {
+          ...GOOD_PAYLOAD.events[0],
+          description: 'Lomba lari. Daftar lewat 0813-1111-2222 sebelum penuh.',
+          organizerName: 'Panitia 0813-1111-2222',
+          contactInfo: 'Kantor 021-555-0100 atau CP 0812-3456-7890 / 0813-1111-2222',
+        },
+      ],
+    };
+    setCallGeminiForManualExtractionSeam(async () => ({ text: JSON.stringify(withNumbers) }) as any);
+    const id = await insertJob({ message: baseMessage({ content: 'Daftar: 0812-3456-7890' }) });
+    await processManualExtractionJob(id);
+    const row = await readJob(id);
+    assert.strictEqual(row.status, 'SUCCEEDED');
+    const result = row.resultData as any;
+    assert.doesNotMatch(JSON.stringify(result), /0813|0812|81311112222|81234567890/);
+    assert.match(result.description, /\[removed\]/);
+    assert.match(result.organizerName, /\[removed\]/);
+    assert.match(result.contactInfo, /021-555-0100/); // an office landline stays
+  });
+
   await t.test('blur: mode on -> the cover is blurred before Gemini, with no opt-in path (AC5)', async () => {
     mockImageFetch();
     let detectCalls = 0;

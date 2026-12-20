@@ -744,3 +744,49 @@ describe('transformGeminiResponseToEventInfo', () => {
     });
   });
 });
+
+describe('transformGeminiResponseToEventInfo: registration phones and the contact scrub (Story 12.8)', () => {
+  // Fictional: the numbers are in the +62 8xx range and belong to no one.
+  const context = {
+    postId: 'post-123',
+    sourceSocialMediaAccountId: 'account-abc',
+    resolvedScheduleLocations: new Map<number, LocationDetails>()
+  };
+  const detected = [{ e164: '+6281234567890', role: 'reg' as const, source: 'text' as const }];
+  const payload: GeminiEventPayload = {
+    eventName: 'Fun Run',
+    types: ['SPORT'],
+    categories: ['SPORTS'],
+    schedules: [{ isMainSchedule: true, eventStartDate: '2026-11-14' }],
+    description: 'Daftar 0812-3456-7890',
+    contactInfo: 'Kantor (021) 555-0100, panitia 0812-3456-7890',
+    confidenceScore: 0.9
+  };
+
+  it('scrubs free text and removes the detected number from contactInfo even when no option is stored', () => {
+    const result = transformGeminiResponseToEventInfo(payload, { ...context, detectedPhones: detected, postEventCount: 2 });
+    assert.equal(result.description, 'Daftar [removed]');
+    assert.equal(result.contactInfo, 'Kantor (021) 555-0100, panitia [removed]');
+    assert.equal(result.registrationOptions, undefined);
+  });
+
+  it('attaches the phone option when the post yields exactly one event', () => {
+    const result = transformGeminiResponseToEventInfo(payload, { ...context, detectedPhones: detected, postEventCount: 1 });
+    assert.deepEqual(result.registrationOptions, [
+      { type: 'PHONE', phoneE164: '+6281234567890', url: null, label: 'Register', source: 'CAPTION', lowConfidence: false }
+    ]);
+  });
+
+  it('the stepped path (no count) attaches no phone, and an explicit list still wins, including []', () => {
+    assert.equal(transformGeminiResponseToEventInfo(payload, { ...context, detectedPhones: detected }).registrationOptions, undefined);
+    assert.equal(
+      transformGeminiResponseToEventInfo(payload, { ...context, detectedPhones: detected, postEventCount: 1, registrationOptions: [] }).registrationOptions,
+      undefined
+    );
+  });
+
+  it('hasPrivateContact still discards contactInfo entirely', () => {
+    const result = transformGeminiResponseToEventInfo({ ...payload, hasPrivateContact: true }, { ...context, detectedPhones: detected, postEventCount: 1 });
+    assert.equal(result.contactInfo, undefined);
+  });
+});

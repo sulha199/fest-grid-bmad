@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { manualExtractionJobs } from '@festgrid/database';
-import { mapExtractionPayloadToProposedCorrection } from '@festgrid/domain/events';
+import { mapExtractionPayloadToProposedCorrection, scrubExtractedEvent } from '@festgrid/domain/events';
+import { detectRegistrationPhones } from '@festgrid/domain/contact';
 import { db } from '../../db/client.js';
 import { callGemini as defaultCallGemini } from '../ai-gateway/adapter.js';
 import { ExtractionFailure, extractEventsWithGemini, type ExtractionErrorCode } from './extract-events-with-gemini.js';
@@ -95,11 +96,17 @@ export async function processManualExtractionJob(jobId: string, deps?: ProcessMa
       );
     }
 
+    // Story 12.8 (AC 4, AD-56): the proposed correction is model text stored in `result_data` and applicable to an event, so it passes the
+    // same scrub as every other write path: a number leaves the free text, and `contactInfo` loses every mobile number (the detector's
+    // numbers first, from the caption this run still holds in memory; `message.content` is absent for a curator account).
+    const detectedE164 = [...new Set((message.content !== undefined ? detectRegistrationPhones(message.content) : []).map((phone) => phone.e164))];
+    const proposed = mapExtractionPayloadToProposedCorrection(scrubExtractedEvent(payload.events[0], detectedE164));
+
     await db
       .update(manualExtractionJobs)
       .set({
         status: 'SUCCEEDED',
-        resultData: mapExtractionPayloadToProposedCorrection(payload.events[0]),
+        resultData: proposed,
         completedAt: new Date(),
         updatedAt: new Date(),
       })

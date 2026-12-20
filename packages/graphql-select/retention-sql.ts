@@ -7,7 +7,7 @@ import { buildPastCutoffDateSql } from "./past-cutoff-sql.js";
  * Story 12.3 (AD-55 Rule 2, epic-12-readiness G3-3) -- the one SQL definition of "an event is still
  * inside the registration-number retention window": the event's end is its latest schedule end date
  * (else start date) and the event stays inside the window through the whole calendar day after it
- * ("event end + 1 day"). Story 12.9's sweep reuses it (its negation is the set to delete); there
+ * ("event end + 1 day"). Story 12.8's sweep (`deleteExpiredRegistrationPhones`, absorbing old Story 12.9) reuses it (its negation is the set to delete); there
  * must never be a second definition.
  *
  * Judged per schedule in that schedule's own time zone through `buildPastCutoffDateSql` (UTC when

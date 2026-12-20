@@ -192,8 +192,9 @@ export interface ExtractedEventMessage {
   links?: EventLink[];
   /**
    * Story 12.1 (AD-55) -- the registration links picked from `links` by `selectRegistrationOptions`, written to `registration_options`
-   * in the event's own transaction. Absent when there are none, and on a `DataIngestionQueue` message enqueued before the deploy:
-   * ingestion treats absence as "none". Never carries a phone number (Story 12.8).
+   * in the event's own transaction. Story 12.8: also the phone options (`PHONE`/`WHATSAPP`, E.164 in `phoneE164`, only for a post with
+   * exactly one event); the number rides this message to the ingestor, so `DataIngestionQueueDlq` keeps a failed message for 1 day. Absent
+   * when there are none, and on a `DataIngestionQueue` message enqueued before the deploy: ingestion treats absence as "none".
    */
   registrationOptions?: RegistrationOptionDraft[];
   // Story 3.6s (AD-30 Rule 5) — threaded through from GeminiEventPayload.organizerHandle for

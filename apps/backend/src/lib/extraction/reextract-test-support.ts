@@ -25,7 +25,7 @@ import '../scraper/register-adapters.js';
 export type FakeBehaviour = (url: string, ctx: { budgetMs: number }) => Promise<ScrapedPost | null>;
 
 export function createReextractFixtures(prefix: string) {
-  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const userIds: string[] = [];
   const accountIds: string[] = [];
   const postIds: string[] = [];

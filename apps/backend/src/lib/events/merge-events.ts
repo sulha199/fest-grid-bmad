@@ -231,20 +231,26 @@ export async function mergeEvents(
     }
   }
 
-  // Step 6b (Story 12.1, AD-55): registration options -- move the loser's to the winner, except one the winner already has (same type and
-  // normalized URL; phones will compare `phone_e164` in Story 12.8), which stays on the soft-deleted loser, unseen. Only ids are journalled:
-  // never a URL, label or number.
+  // Step 6b (Story 12.1, AD-55; phones Story 12.8): registration options -- move the loser's to the winner, except one the winner already has
+  // (same type and normalized URL; a phone row: same type and `phone_e164`), which stays on the soft-deleted loser, unseen. Only ids are
+  // journalled: never a URL, label or number.
   const repointedRegistrationOptionIds: string[] = [];
   const loserOptions = await executor.select().from(registrationOptions).where(eq(registrationOptions.eventId, loserId));
   if (loserOptions.length > 0) {
     const winnerOptions = await executor.select().from(registrationOptions).where(eq(registrationOptions.eventId, winnerId));
-    const optionKey = (o: { type: string; url: string | null }) => `${o.type}|${o.url === null ? '' : normalizeEventLinkUrl(o.url)}`;
-    const winnerOptionKeys = new Set(winnerOptions.filter((o) => o.url !== null).map(optionKey));
+    // `null` when the row has neither a URL nor a number (a QR or file row): it has no duplicate test and always moves.
+    const optionKey = (o: { type: string; url: string | null; phoneE164: string | null }): string | null => {
+      if (o.url !== null) return `${o.type}|${normalizeEventLinkUrl(o.url)}`;
+      if (o.phoneE164 !== null) return `${o.type}|phone|${o.phoneE164}`;
+      return null;
+    };
+    const winnerOptionKeys = new Set(winnerOptions.map(optionKey).filter((key): key is string => key !== null));
     for (const option of loserOptions) {
-      if (option.url !== null && winnerOptionKeys.has(optionKey(option))) continue;
+      const key = optionKey(option);
+      if (key !== null && winnerOptionKeys.has(key)) continue;
       await executor.update(registrationOptions).set({ eventId: winnerId }).where(eq(registrationOptions.id, option.id));
       repointedRegistrationOptionIds.push(option.id);
-      if (option.url !== null) winnerOptionKeys.add(optionKey(option));
+      if (key !== null) winnerOptionKeys.add(key);
     }
   }
 
