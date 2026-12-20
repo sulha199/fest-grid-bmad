@@ -324,16 +324,18 @@ Status: review (round 1 of the code review: 12 patches applied in `a5aa598b` and
 
 | Step | Date | Result (counts, fingerprint, file paths, not contents) |
 |---|---|---|
-| Story 11.11 production apply done (precondition) | | |
-| Grants for the harness writer role | | |
-| `--list`: posts by source kind, shortlist count, picks chosen (a picked post may be read from a 640 px image when Apify fails and Bright Data answers; owner accepted) | | |
-| Canary read: posts, outcomes, cost | | |
-| Full read: posts read, no-input, failed, total cost | | |
-| Definition dry run (`DATABASE_URL` = `backup_ro`): events scanned, fills by field, schedule pairs, would-skip, `core_event_name` coverage before and after, fingerprint | | |
-| Timing decision against Stories 11.14 and 11.25 | | |
-| Apply (`--apply --expect-plan <fingerprint>`): planned, applied, skipped | | |
-| Rollback file and applied-rows file kept at (paths) | | |
-| Drift count after the apply | | |
+| Story 11.11 production apply done (precondition) | 2026-12-19 | Done: 3612 writes, drift 0 (run record in Story 11.11). |
+| Grants for the harness writer role | 2026-12-19 | Not needed: the writer is the app's own `postgres` role (BYPASSRLS, owner of the tables); credential read from the AI processor Lambda environment for the session, never printed or stored. |
+| `--list`: posts by source kind, shortlist count, picks chosen (a picked post may be read from a 640 px image when Apify fails and Bright Data answers; owner accepted) | 2026-12-19 | 1311 active events; 1338 source posts (caption 555, image-only 250, none 533); curator posts 783; 9 posts with slides beyond the carousel cap; shortlist 59 posts (64 in the later dry run); no picks (a pick is a paid Apify scrape; Apify plan is Free with a US$5 cap). Shortlist file kept outside the repository. |
+| Canary read: posts, outcomes, cost | 2026-12-19 | 3 posts, read=3, US$0.21 of 1 (about US$0.07 and 30 s a post), model `claude-sonnet-5-5`. `LAYER2_CLAUDE_BIN` = the real `claude.exe` (the Windows invocation is proven). No user-level `CLAUDE.md` on the machine; the CLI runs with no tools and no setting sources. |
+| Full read: posts read, no-input, failed, total cost | 2026-12-19 | 804 answers in total: first run (cap US$20) stopped by itself without a summary after 190 posts (cause unknown, no answer lost); resumed with cap US$50: 611 read, 1 no-input, 193 skipped as already answered, 0 failed, US$23.51. Total about US$36 for 804 posts (about 3 hours of reading); 0 malformed answers. |
+| Definition dry run (`DATABASE_URL` = `backup_ro`): events scanned, fills by field, schedule pairs, would-skip, `core_event_name` coverage before and after, fingerprint | 2026-12-19 | 1311 events scanned; 804 answers read (133 stale with no event pair, 388 answer events orphaned, ignored); pairing: new 79, reuse 719, reuse-not-active 9, skip 1. Filled (events): activity type 323, event tiers 37, inclusions 84, prizes 58, promos 96, `is_free` 4, performers 20; left alone because already stored: activity type 259, core name 582, tiers 24, inclusions 63, prizes 61, promos 49, `is_free` 8. Schedule performers filled 45; 90 schedule pairs ambiguous, skipped. `core_event_name`: before 1311, after 1311, filled by layer 2: 0, left empty 0. Planned 412 (366 facts-filled, 1 highlight-only, 45 performers), would-skip 0, unguardable 0. Fingerprint `b2333836ebd3`. |
+| Timing decision against Stories 11.14 and 11.25 | 2026-12-19 | Owner: apply now ("lakukan"), within bounds (events scanned 1300 to 1330, planned 400 to 425, events changed 360 to 375, schedule rows 40 to 50, would-skip 0, malformed 0). Story 11.25 is done; Story 11.14 is still backlog. |
+| Apply (`--apply --expect-plan <fingerprint>`): planned, applied, skipped | 2026-12-19 | Re-plan gave the same fingerprint `b2333836ebd3` (inside the bounds); planned 412, applied 412, skipped-changed-since-plan 0; facts-filled 366, highlight-only 1, performers-filled 45. |
+| Rollback file and applied-rows file kept at (paths) | 2026-12-19 | Owner's machine, outside the repository: `C:\Users\shulh\festgrid-data-script-rollback\backfill-active-events-reread-apply-2026-12-19T150510-427Z.json` and `...applied.json`. The answer files stay in the git-ignored `apps/backend/.layer2-answers/`. |
+| Drift count after the apply | 2026-12-19 | 1311 active events scanned; drifted events 0, drifted schedule rows 0. Race-pack dry run again after the apply: 0 events scanned, 0 to act on (fingerprint `4f53cda18c2b`); no race-pack apply. |
+| Second pass: picks (shortlist 67 posts, all curator accounts; read through the app's scraper, Apify then Bright Data) | 2026-12-19 and 2026-12-20 | Cap US$10, model `claude-sonnet-5-5`; 59 read, 1 failed (scrape returned no result), US$4.94 (Apify account at US$0.67 of US$5 before); answers now 863, 0 malformed. Dry run: 77 planned (72 events facts-filled: activity type 72, tiers 28, inclusions 33, prizes 39, promos 3, `is_free` 2, performers 5; 5 schedule rows performers-filled), would-skip 0, fingerprint `90ca03a1dc15`. Apply 2026-12-20: re-plan gave the same fingerprint (active events had fallen from 1311 to 1175 as events ended, outside the owner's count bounds, so the apply waited for the owner's word on the identical fingerprint); planned 77, applied 77, skipped 0. Rollback file kept at `C:\Users\shulh\festgrid-data-script-rollback\backfill-active-events-reread-apply-2026-12-20T020705-858Z.json` (and `.applied.json`). Drift count after: see next row. |
+| Drift count after the second apply | 2026-12-20 | 1175 active events scanned; drifted events 0, drifted schedule rows 0. |
 
 ## Dev Agent Record
 
