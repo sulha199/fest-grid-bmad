@@ -20,7 +20,7 @@ export function buildDestinationCaution(
   t: Translate,
 ): DestinationCautionProps | null {
   const name = host?.trim();
-  if (kind === 'DIRECT' || !name) return null;
+  if ((kind !== 'SHORTENER' && kind !== 'LINK_HUB') || !name) return null;
   return { kind, label: t('destinationCautionText', { host: name }) };
 }
 

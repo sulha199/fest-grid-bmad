@@ -15,6 +15,10 @@ describe('buildDestinationCaution (Story 12.3a part B)', () => {
     expect(buildDestinationCaution('DIRECT', 'tickets.example.test', fake)).toBeNull();
   });
 
+  it('an unexpected kind value at runtime gets no mark', () => {
+    expect(buildDestinationCaution('SOMETHING_NEW' as never, 'tickets.example.test', fake)).toBeNull();
+  });
+
   it('no host to name gets no mark (null, undefined, empty, blank)', () => {
     for (const host of [null, undefined, '', '   ']) expect(buildDestinationCaution('SHORTENER', host, fake)).toBeNull();
   });

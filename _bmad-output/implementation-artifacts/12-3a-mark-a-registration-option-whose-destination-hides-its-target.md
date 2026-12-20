@@ -4,7 +4,7 @@
 
 - Epic: 12
 - Story ID: 12.3a
-- Status: review (part A merged; part B developed 2026-12-20, `review` travels with part B, `done` after a clean review in the same pull request)
+- Status: done (part A merged; part B developed 2026-12-20, `review` travels with part B, `done` after a clean review in the same pull request)
 - Process tier: Full (GraphQL schema change)
 - Parts: A (API, merged) and B (web, slice C5b part B). **The tasks above cover part A (done); the part B tasks are in the section "Part B (web)" below.**
 
@@ -398,6 +398,15 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), orchestrated slice C5b part A.
 ### Review Findings
 
 Round 1, `bmad-code-review` on part A (commit `ac0f7cf`, full mode against this story file), 2026-12-20, run by the pipeline child `12.3a/bmad-code-review`: **clean**. All three layers ran (Blind Hunter, Edge Case Hunter, Acceptance Auditor); 0 `decision-needed`, 0 `patch`, 0 `defer`; about 20 raw items dismissed as noise or by design (no acceptance criterion violated). The child changed no file because the owner's status rule keeps the story `in-progress`, so the pipeline stopped with "changed nothing"; the owner chose to finish by hand (decisions file, "Relayed answer 2026-12-20 (the owner): review stop"). The review child did not run the tests; the root ran the infrastructure tests again (59 of 59 pass with `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`; the 34 failures named in V2 above were the sandbox proxy certificate, not this change). The end-of-slice review of the script was not run for this batch.
+
+Round 2, `bmad-code-review` on part B (branch diff against `origin/master`, commit `6647a0b`, full mode), 2026-12-20: Blind Hunter, Edge Case Hunter and Acceptance Auditor all ran. 0 `decision-needed`, 2 `patch`, 0 `defer`, 13 dismissed (by design, covered by an owner decision, or out of this story's reach). No acceptance criterion is violated.
+
+- [x] [Review][Patch] The mark's text is `truncate`d, so on a narrow row the host (the last words of the sentence) can be cut off by the ellipsis, which hides the part the caution is about; let the text wrap (`break-words`) instead, and add a case with a long host [packages/ui/src/features/events/DestinationCaution.tsx:21]
+- [x] [Review][Patch] `buildDestinationCaution` returns a mark for any kind except `DIRECT`; allow only `SHORTENER` and `LINK_HUB` explicitly, so an unexpected runtime value gets no mark, and add a case for it [apps/web/src/features/events/destination-caution.ts:22]
+
+Dismissed, with the reason: bidi isolation and host normalisation (the host is the descriptor's bare, lower-case host from `classifyDestinationHost`, never a raw URL); `data-destination-kind` in the DOM (the mark sits inside controls that carry `ph-no-capture`, AD-55 rule 4, and the owner's decision says so); contrast of `text-muted-foreground` (an existing pair, the trust line uses it); `useDestinationCaution` untested and not yet used, the `t as Translate` cast, and the second `DestinationCautionProps` in `apps/web` (no caller exists by the owner's answer "Mark only, no reader"; Stories 12.5a and 12.6 wire and test the hook where they place the mark); the mark inside a `menuitem` or the name "Register Opens another page via host" (placement is 12.5a's and 12.6's, noted in `EXPERIENCE.md`); an empty label (the helper never builds one); allowlist by path only (the ratchet's design); `design-artifacts/` edited (the owner's AC 3 asks for it); the brittle locale test and the word list for "safe" (the story's own pin).
+
+Rules read, this session: `_bmad-output/project-context.md`, `frontend-ui.md`, `testing.md`, `backend-database.md` (first 40 lines), `security.md` (first 40 lines). Blind Hunter and Edge Case Hunter: `frontend-ui.md`, `testing.md`. Acceptance Auditor: `frontend-ui.md`, `testing.md`, `backend-database.md`, `security.md`.
 
 ### Change Log
 

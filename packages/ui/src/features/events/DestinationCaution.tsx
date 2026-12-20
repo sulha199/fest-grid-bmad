@@ -17,9 +17,10 @@ export interface DestinationCautionProps {
  */
 export function DestinationCaution({ kind, label, className }: DestinationCautionProps) {
   return (
-    <span data-destination-kind={kind} className={cn('inline-flex min-w-0 items-center gap-1 text-xs leading-4 text-muted-foreground', className)}>
+    <span data-destination-kind={kind} className={cn('inline-flex min-w-0 items-start gap-1 text-xs leading-4 text-muted-foreground', className)}>
       <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-      <span className="truncate">{label}</span>
+      {/* Wraps, never truncates: the host is the end of the sentence and is what the mark is about. */}
+      <span className="min-w-0 break-words">{label}</span>
     </span>
   );
 }

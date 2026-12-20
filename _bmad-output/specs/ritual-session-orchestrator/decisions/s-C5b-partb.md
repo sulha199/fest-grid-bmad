@@ -49,3 +49,10 @@ finished green, so the API already serves `RegistrationOptionDescriptor.destinat
 - Question: the part B plan is in the story file, no code written; on master nothing in the public web reads registration options (the Register button, Story 12.5a, and the sheet, Story 12.6, are backlog), so the mark has no screen today. Build the mark only, or also a reader?
 - Answer: "Mark only, no reader" (Recommended option). The Pre-Coding Approval Gate of part B is approved by the owner on 2026-12-20: build `DestinationCaution` in `packages/ui`, the text helper and the EN and ID message in `apps/web`, the a11y cases, the `DESIGN.md` and `EXPERIENCE.md` entries and the `ALLOWED_READERS` entries (if any scanned file mentions the field). NO query document and NO reader in the bar: that is Story 12.5a's and 12.6's job. The story file notes that 12.5a and 12.6 must show the mark. Status goes to `review` after dev and `done` after a clean review, in this pull request. Record the approval in the part B gate section of the story file before writing code.
 - Source: owner, 2026-12-20, AskUserQuestion in the root session (request ab4e2803-6b2b-462e-ac68-60e0583469bd).
+
+### Relayed answer 2026-12-20 (delegate: decider)
+
+- Question: Code review of Story 12.3a part B is done: 0 decision-needed, 2 patch, 0 defer, 13 dismissed. Patches: (1) DestinationCaution.tsx truncates its text, so a long destination host can be cut off with an ellipsis; make it wrap and add a long-host case. (2) buildDestinationCaution gives a mark for any kind except DIRECT; allow only SHORTENER and LINK_HUB and add a case. How should I handle them? (No post URLs are involved in this review.)
+- Answer: Apply every patch (Recommended)
+- Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C5b-partb.md#Story 12.3a (Mark a registration option whose destination hides its target)
+- Request: 363b9429-2d86-4181-ad08-dcbc5b4ae18e

@@ -40,6 +40,14 @@ describe('DestinationCaution', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('wraps a long host instead of truncating it', () => {
+    const label = 'Opens another page via a-very-long-subdomain.of-some-hub.example.test';
+    render(<DestinationCaution kind="LINK_HUB" label={label} />);
+    const text = screen.getByText(label);
+    expect(text.className).toContain('break-words');
+    expect(text.className).not.toContain('truncate');
+  });
+
   it('merges a caller class name', () => {
     const { container } = render(<DestinationCaution kind="SHORTENER" label="x" className="mt-1" />);
     expect(container.firstElementChild?.className).toContain('mt-1');
