@@ -19,7 +19,7 @@ const rawEvent = (name: string): GeminiEventPayload => ({
   contactInfo: 'Kantor (021) 555-0100, panitia 0812-0000-0041',
 });
 
-async function preview(events: GeminiEventPayload[]) {
+async function preview(events: GeminiEventPayload[], tierMergeEnabled = false) {
   return buildReextractionPreview({
     executor: db,
     payload: { events, groupingReason: 'single-event' },
@@ -27,6 +27,7 @@ async function preview(events: GeminiEventPayload[]) {
     postStored: false,
     rescraped: false,
     maxEvents: 10,
+    tierMergeEnabled,
     imagesAvailable: 1,
     imagesSent: 1,
   });
@@ -55,4 +56,21 @@ test('a two-event post shows no phone option and still stores scrubbed events', 
   const result = await preview([rawEvent('Preview Phone A'), rawEvent('Preview Phone B')]);
   assert.ok(result.events.every((e) => (e.registrationOptions ?? []).length === 0));
   assert.ok(!/0812|81200000|\+62/.test(JSON.stringify(result.extracted)));
+});
+
+// Review round 1 (Story 12.8, AC 3 vs AC 7): the count is the one ingest uses after the tier merge, so a post the merge joins into one event shows
+// the masked phone the real ingest stores. Two events that merge (same series, one place and date, different distances); the preview's own events stay two.
+const tierEvent = (name: string, mode: string): GeminiEventPayload => ({
+  ...rawEvent(name),
+  participationMode: mode as never,
+  schedules: [{ isMainSchedule: true, stage: 'event', eventStartDate: '2031-03-01', title: 'Day', location: 'Quokka Field Number Seven', ticketPrice: 'Rp 150.000' }],
+});
+
+test('two events a switched-on tier merge joins into one show the phone as ingest stores it; switched off they show none', async () => {
+  const pair = () => [tierEvent('Zebra Festival - 3K Fun Run', 'move'), tierEvent('Zebra Festival - 5K Race', 'compete')];
+  const on = await preview(pair(), true);
+  assert.strictEqual(on.events.length, 2, 'the preview does not merge');
+  assert.ok(on.events.some((e) => (e.registrationOptions ?? []).length === 2), 'one event of the pair carries the masked phones');
+  const off = await preview(pair(), false);
+  assert.ok(off.events.every((e) => (e.registrationOptions ?? []).length === 0));
 });

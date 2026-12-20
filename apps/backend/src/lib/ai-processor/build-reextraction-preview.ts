@@ -13,6 +13,7 @@ import { buildReextractImageReport, type ProcessingJobMessage, type ReextractIma
 import { loadBackendEnv } from '../../env.js';
 import type { DbExecutor } from '../events/set-event-primary-post.js';
 import { evaluateIngestionMatch, type IngestionSourcePost } from '../ingestor/evaluate-ingestion-match.js';
+import { countEventsAfterTierMerge } from './tier-merge-step.js';
 
 // AD-40 -- the moderator re-extract preview. Turns a validated Gemini payload into what ingestion
 // WOULD decide for each event, by calling the same `evaluateIngestionMatch` ingestion calls. It
@@ -33,6 +34,8 @@ export interface BuildReextractionPreviewInput {
   postStored: boolean;
   rescraped: boolean;
   maxEvents: number;
+  /** The tier merge switch (Story 11.23); read from the env when absent. Only decides the event count that gates registration phones. */
+  tierMergeEnabled?: boolean;
   /** BUG-099 -- from the Gemini request builder: images the post lists / images actually sent. */
   imagesAvailable: number;
   imagesSent: number;
@@ -150,6 +153,7 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
   // Story 12.8: the phones of the caption, found now while it exists (the preview shows them masked; its stored copy holds no number).
   const detectedPhones = message.content !== undefined ? detectRegistrationPhones(message.content) : [];
   const detectedE164 = [...new Set(detectedPhones.map((phone) => phone.e164))];
+  const postEventCount = countEventsAfterTierMerge(keptEvents, { sourceText: message.content, tierMergeEnabled: input.tierMergeEnabled });
   const eventMessages = keptEvents.map((event) =>
     transformGeminiResponseToEventInfo(event, {
       postId: message.postId,
@@ -157,10 +161,9 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
       resolvedScheduleLocations: new Map(),
       sourcePostText: message.content,
       detectedPhones,
-      // The count after the per-post cap, as `processAiJob` passes it. The tier merge (Story 11.23, AD-62) runs after that cap on the ingest path
-      // and can lower the count; the preview does not run it, so a post whose events a switched-on merge would join shows the masked phone here
-      // but stores none there. Known gap of this review round (Story 12.8), shown only when the merge is on.
-      postEventCount: keptEvents.length,
+      // The count `processAiJob` passes: after the per-post cap and after the tier merge (Story 11.23, AD-62) when its switch is on. The preview
+      // does not merge (its events stay as extracted); it only counts, so a post a merge would join to one event shows the same phone as ingest.
+      postEventCount,
       stageWritesEnabled,
     })
   );
