@@ -650,7 +650,7 @@ describe('EventDetailView', () => {
     const heading = screen.getByRole('heading', { name: 'Test Event' });
     expect(heading.closest('header')).toContainElement(screen.getByTestId('under'));
     const notice = screen.getByText('This event has ended.');
-    expect(notice.closest('p')).toHaveClass('bg-muted', 'text-muted-foreground', 'ph-no-capture');
+    expect(notice.closest('p')).toHaveClass('bg-muted', 'text-foreground', 'border-ink', 'ph-no-capture');
     expect(notice.closest('p')).not.toHaveAttribute('role');
     expect(notice.closest('p')!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

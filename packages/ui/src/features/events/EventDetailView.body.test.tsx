@@ -182,7 +182,10 @@ describe('EventDetailView page body (Story 11.25)', () => {
     const heading = screen.getByRole('heading', { name: 'About this event' });
     const text = screen.getByText(/Line one\./);
     expect(heading.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(text).toHaveClass('whitespace-pre-wrap', 'text-sm', 'text-muted-foreground', 'leading-relaxed');
+    expect(text).toHaveClass('whitespace-pre-wrap', 'text-sm', 'text-foreground', 'leading-relaxed');
+    // Stage 4: the heading sits inside the neobrutalist card (ink border and shadow) with the text.
+    expect(heading.closest('div')).toHaveClass('rounded-lg', 'border-2', 'border-ink', 'shadow', 'bg-card');
+    expect(heading.closest('div')).toContainElement(text);
     expect(text.textContent).toBe('Line one.\nLine two.');
   });
 

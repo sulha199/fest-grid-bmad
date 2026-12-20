@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronDown, ExternalLink } from 'lucide-react';
+import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 import { detectPlatformFromUrl } from '@festgrid/domain';
 import type {
   EventDetailViewCoauthor,
@@ -181,27 +182,36 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
   const countText = labels.sourcesCountLabel(count);
 
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.sourcesHeading}</h2>
-        {rows.length > 0 && <span className="text-xs text-muted-foreground">{countText}</span>}
+    <section className="flex flex-col gap-3.5 border-t-2 border-ink pt-6">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-foreground">
+          <span aria-hidden="true" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 border-ink bg-highlight">
+            <PlatformIcon platform="instagram" className="h-3 w-3 text-pastel-foreground" />
+          </span>
+          {labels.sourcesHeading}
+        </h2>
+        {rows.length > 0 && (
+          <span className="-rotate-2 rounded-md border-2 border-ink bg-secondary px-2 py-0.5 font-mono text-[11px] font-bold uppercase text-secondary-foreground shadow-sm">
+            {countText}
+          </span>
+        )}
       </div>
       {rows.length > 0 && (
-        <ol className="flex flex-col gap-2">
+        <ol className="flex flex-col gap-3.5">
           {rows.map((row) => {
             const isExpandable = row.isPrimary;
             const showBadge = hasMultiplePosts && row.isPrimary;
             return (
-              <li key={row.key} className="flex flex-col gap-2 rounded-xl border bg-card p-3 text-sm">
+              <li key={row.key} className="flex flex-col gap-2 rounded-lg border-2 border-ink bg-card p-3.5 text-sm shadow">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   {showBadge && (
-                    <span className="rounded border border-border bg-background px-2 py-0.5 text-xs font-semibold text-foreground">
+                    <span className="rounded border border-ink bg-brand px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase text-pastel-foreground">
                       {labels.sourcePostsPrimaryLabel}
                     </span>
                   )}
-                  {row.name && <span className="min-w-0 break-words font-medium text-foreground">{row.name}</span>}
+                  {row.name && <span className="min-w-0 break-words font-bold text-foreground">{row.name}</span>}
                   {row.postedAt && (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="font-mono text-[11px] uppercase text-muted-foreground">
                       <span className="sr-only">{labels.publishedLabel} </span>
                       {formatPosted(row.postedAt)}
                     </span>
@@ -214,10 +224,10 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
                       href={link.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-11 items-center gap-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={`${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center gap-1.5 rounded-md bg-card px-3 text-xs font-bold text-foreground transition-[transform,box-shadow,background-color] hover:bg-highlight hover:text-pastel-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
                     >
                       <span aria-hidden="true" className="inline-flex">
-                        <PlatformIcon platform={row.platform ?? 'instagram'} className="h-3 w-3 text-pink-600 dark:text-pink-400" />
+                        <PlatformIcon platform={row.platform ?? 'instagram'} className="h-3 w-3" />
                       </span>
                       {link.label} <ExternalLink className="h-3 w-3" aria-hidden="true" />
                     </a>
@@ -228,7 +238,7 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
                       aria-expanded={expanded}
                       aria-controls={panelId}
                       onClick={toggle}
-                      className="inline-flex min-h-11 items-center gap-1 rounded-md border bg-background px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={`${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center gap-1.5 rounded-md bg-brand px-3 text-xs font-bold text-pastel-foreground transition-[transform,box-shadow,background-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
                     >
                       {expanded ? labels.hidePosterButton : labels.viewPosterButton}
                       <ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -236,12 +246,12 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
                   )}
                 </div>
                 {isExpandable && (
-                  <div id={panelId} hidden={!expanded} className="min-w-0">
+                  <div id={panelId} hidden={!expanded} className="min-w-0 border-t-2 border-ink pt-3">
                     {expanded &&
                       (media.instagramEmbedPending && !media.instagramEmbedStatus ? (
                         <div role="status" aria-busy="true" data-testid="source-embed-pending" className="flex flex-col gap-2">
                           <span className="sr-only">{labels.embedLoadingLabel}</span>
-                          <div aria-hidden="true" className="aspect-square w-full animate-pulse rounded-xl bg-muted" />
+                          <div aria-hidden="true" className="aspect-square w-full animate-pulse rounded-lg border-2 border-ink bg-muted" />
                         </div>
                       ) : media.instagramEmbedStatus ? (
                         <InstagramEmbed

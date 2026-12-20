@@ -121,7 +121,7 @@ export const InstagramEmbed: React.FC<InstagramEmbedProps> = ({
   if (showEmbed) {
     return (
       <div
-        className="w-full relative bg-gray-100 dark:bg-gray-800 rounded-xl overflow-hidden max-h-[70vh] min-h-[200px]"
+        className="w-full relative bg-gray-100 dark:bg-gray-800 rounded-lg border-2 border-ink overflow-hidden max-h-[70vh] min-h-[200px]"
         role="region"
         aria-label={embedRegionLabel}
         aria-busy={!isReady}
@@ -160,7 +160,7 @@ export const InstagramEmbed: React.FC<InstagramEmbedProps> = ({
   // (AC7's escape-hatch) rather than inventing new iconography.
   return (
     <div
-      className="w-full relative bg-gray-100 dark:bg-gray-800 rounded-xl overflow-hidden max-h-[70vh] min-h-[200px]"
+      className="w-full relative bg-gray-100 dark:bg-gray-800 rounded-lg border-2 border-ink overflow-hidden max-h-[70vh] min-h-[200px]"
       role="region"
       aria-label={embedRegionLabel}
       aria-live="polite"

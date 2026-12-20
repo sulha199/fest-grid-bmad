@@ -132,6 +132,18 @@ describe('EventSourcePosts (Story 11.25, PB8)', () => {
     expect(screen.getByText('Rekan')).toBeInTheDocument();
   });
 
+  it('stage 4: the section, rows and buttons follow the neobrutalist prototype (ink borders, hard shadow, orange icon square, count sticker)', () => {
+    renderSources({ sourcePosts: [post({ postId: 'p1', isPrimary: true }), post({ postId: 'p2' })] });
+    const heading = screen.getByRole('heading', { level: 2, name: 'Sources' });
+    expect(heading.closest('section')).toHaveClass('border-t-2', 'border-ink');
+    expect(heading.querySelector('span[aria-hidden="true"]')).toHaveClass('bg-highlight', 'border-2', 'border-ink');
+    expect(screen.getByText('2 posts')).toHaveClass('bg-secondary', '-rotate-2', 'border-2', 'border-ink');
+    for (const row of screen.getAllByRole('listitem')) expect(row).toHaveClass('rounded-lg', 'border-2', 'border-ink', 'shadow');
+    expect(screen.getByRole('button', { name: 'View poster' })).toHaveClass('bg-brand', 'border-2', 'border-ink', 'min-h-11');
+    expect(screen.getByText('Main post')).toHaveClass('bg-brand', 'font-mono');
+    for (const link of screen.getAllByRole('link', { name: /View original post/ })) expect(link).toHaveClass('border-2', 'border-ink', 'min-h-11');
+  });
+
   it('with no source link but an image the primary row still offers the poster', () => {
     renderSources({});
     expect(screen.getByRole('button', { name: 'View poster' })).toBeInTheDocument();
