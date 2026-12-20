@@ -43,3 +43,9 @@ finished green, so the API already serves `RegistrationOptionDescriptor.destinat
 - Process tier Full. Use fictional fixtures: made-up event names and hosts such as `tickets.example.test`; the real shortener and hub hosts appear only in the domain lists and their tests (part A), and in web tests only where a test needs one of them (`bit.ly` is allowed there).
 - Out of scope: Stories 12.5a, 12.6, 12.8, 12.10, the 12.1b dry run and apply, any change to the Story 12.5 layout beyond the mark.
 - Pre-Coding Approval Gate (part B): NOT approved yet. The owner approves it.
+
+### Relayed answer 2026-12-20 (the owner): Pre-Coding Approval Gate of part B
+
+- Question: the part B plan is in the story file, no code written; on master nothing in the public web reads registration options (the Register button, Story 12.5a, and the sheet, Story 12.6, are backlog), so the mark has no screen today. Build the mark only, or also a reader?
+- Answer: "Mark only, no reader" (Recommended option). The Pre-Coding Approval Gate of part B is approved by the owner on 2026-12-20: build `DestinationCaution` in `packages/ui`, the text helper and the EN and ID message in `apps/web`, the a11y cases, the `DESIGN.md` and `EXPERIENCE.md` entries and the `ALLOWED_READERS` entries (if any scanned file mentions the field). NO query document and NO reader in the bar: that is Story 12.5a's and 12.6's job. The story file notes that 12.5a and 12.6 must show the mark. Status goes to `review` after dev and `done` after a clean review, in this pull request. Record the approval in the part B gate section of the story file before writing code.
+- Source: owner, 2026-12-20, AskUserQuestion in the root session (request ab4e2803-6b2b-462e-ac68-60e0583469bd).
