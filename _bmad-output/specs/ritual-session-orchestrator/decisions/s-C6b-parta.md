@@ -37,3 +37,27 @@ here without asking, and asks about everything else. Continues `decisions/s-C6b.
 - Process tier Full; absorbs old Story 12.11z. (epics.md Story 12.10)
 - Never add a `check:graphql-skew` exception. (owner, slice prompt 2026-12-18)
 - "Also must do" (FIND-261211-23c): adopt `buildTrustedProxyHeaders` in `/go/` and the server-side `graphql-client`; the dev-stage check of `event.requestContext.identity.sourceIp` on the edge-optimized REST API needs AWS, which a cloud session lacks: it is escalated to the owner as a local step; do not guess or fake it. (owner, slice prompt 2026-12-18)
+
+### Relayed answer 2026-12-20 (owner)
+
+- Question: Story 12.10 part A needs a per-IP budget for the phone reveal and for /go/ on WhatsApp and phone options. Many Indonesian mobile users share one carrier IP (CGNAT), so a low limit blocks real visitors. Which budget should the story set? (The limiter takes 1 to 10,000 requests per 1 to 1,440 minutes. I would make both numbers environment settings with these defaults, like the system-error alert budget.)
+- Answer: One shared bucket, 30 per hour (owner: 'misal 30 per jam', default in env settings; every request, including reopening the same option, uses one slot: /go/ and the reveal are never cached) (owner, popups of the root session, 2026-12-20)
+- Request: f4d59346-8812-44cc-b24a-1a143f1db579#1
+
+### Relayed answer 2026-12-20 (owner)
+
+- Question: When a visitor is over the budget, what should the API answer? Today Query.resolveOutboundLink only has REDIRECT and UNAVAILABLE, and UNAVAILABLE never says why. An old web build that gets an outcome it does not know shows the 503 page.
+- Answer: New RATE_LIMITED outcome (owner, popup of the root session, 2026-12-20)
+- Request: f4d59346-8812-44cc-b24a-1a143f1db579#2
+
+### Relayed answer 2026-12-20 (owner)
+
+- Question: The WhatsApp message text is composed on the server (epic text and readiness G1-4: the client never passes text through /go/). The visitor must also see that text in a preview before WhatsApp opens, and the preview must equal what /go/ puts in the wa.me link. How should the language and the preview work?
+- Answer: Closed locale argument, preview on the descriptor (owner, popup of the root session, 2026-12-20)
+- Request: f4d59346-8812-44cc-b24a-1a143f1db579#3
+
+### Relayed answer 2026-12-20 (owner)
+
+- Question: The epic says to adopt buildTrustedProxyHeaders in /go/ and in the server-side graphql-client. /go/ is easy (its server-to-server call gains the two headers). The shared graphql-client is a module-level singleton; to send the visitor's headers on the server it would have to call next/headers headers() per request, which makes every server-rendered page that uses it fully dynamic (it turns off static and ISR caching). No server-side call reaches a budgeted field today. What should part A do?
+- Answer: /go/ now, graphql-client as opt-in helper (owner, popup of the root session, 2026-12-20, after a plain-language comparison with the global middleware)
+- Request: f4d59346-8812-44cc-b24a-1a143f1db579#4
