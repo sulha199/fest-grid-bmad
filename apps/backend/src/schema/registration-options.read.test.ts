@@ -6,7 +6,7 @@ import { createSchema, createYoga } from 'graphql-yoga';
 import { GraphQLObjectType, getNamedType } from 'graphql';
 import { inArray } from 'drizzle-orm';
 import { events, registrationOptions, schedules } from '@festgrid/database';
-import { parseRegistrationOptionPublicId } from '@festgrid/domain/events';
+import { DESTINATION_KINDS, LINK_HUB_HOSTS, LINK_SHORTENER_HOSTS, parseRegistrationOptionPublicId } from '@festgrid/domain/events';
 import { resolvers } from './resolvers.js';
 import { db } from '../db/client.js';
 
@@ -22,7 +22,7 @@ const typeDefs = fs
 const schema = createSchema({ typeDefs: `${typeDefs}\n type Query { health: Boolean }`, resolvers: resolvers as any });
 const yoga = createYoga({ schema, context: () => ({ user: null, clientIp: { address: null, source: 'none' } }) as any });
 
-const QUERY = `query($eventId: ID!) { registrationOptions(eventId: $eventId) { id type label destinationHost maskedPhone lowConfidence } }`;
+const QUERY = `query($eventId: ID!) { registrationOptions(eventId: $eventId) { id type label destinationHost destinationKind maskedPhone lowConfidence } }`;
 const SUFFIX = `${Date.now()}-ro-read`;
 const URL_MARKERS = ['secret-path-marker', 'query-marker', 'https://', 'forms.example.test/'];
 const PHONE_DIGITS = '6280012345678';
@@ -95,13 +95,13 @@ test('Query.registrationOptions', async (t) => {
     createdAt: new Date('2099-01-01T00:00:02Z')
   });
 
-  await t.test('an anonymous caller gets the options of a future event, with exactly the six fields', async () => {
+  await t.test('an anonymous caller gets the options of a future event, with exactly the seven fields', async () => {
     const result = await read(futureId);
     assert.strictEqual(result.errors, undefined);
     const options = result.data!.registrationOptions;
     assert.strictEqual(options.length, 2);
     for (const option of options) {
-      assert.deepStrictEqual(Object.keys(option).sort(), ['destinationHost', 'id', 'label', 'lowConfidence', 'maskedPhone', 'type']);
+      assert.deepStrictEqual(Object.keys(option).sort(), ['destinationHost', 'destinationKind', 'id', 'label', 'lowConfidence', 'maskedPhone', 'type']);
     }
   });
 
@@ -206,9 +206,44 @@ test('Query.registrationOptions', async (t) => {
     assert.ok(!result.raw.includes('raw-marker'));
   });
 
-  await t.test('GraphQL shape: the type has exactly the six fields and the query returns a non-null list', () => {
+  await t.test('destinationKind: a shortener row is SHORTENER, a hub row LINK_HUB, an example host and a PHONE row DIRECT', async () => {
+    const kindsId = await createEvent('kinds');
+    await addOption(kindsId, { type: 'LINK', url: `https://${LINK_SHORTENER_HOSTS[0]}/secret-path-marker`, createdAt: new Date('2099-01-01T00:00:01Z') });
+    await addOption(kindsId, { type: 'LINK', url: `https://${LINK_HUB_HOSTS[0]}/some-name-marker`, createdAt: new Date('2099-01-01T00:00:02Z') });
+    await addOption(kindsId, { type: 'LINK', url: 'https://tickets.example.test/secret-path-marker', createdAt: new Date('2099-01-01T00:00:03Z') });
+    await addOption(kindsId, { type: 'PHONE', phoneE164: `+${PHONE_DIGITS}`, createdAt: new Date('2099-01-01T00:00:04Z') });
+    const result = await read(kindsId);
+    assert.strictEqual(result.errors, undefined);
+    const options = result.data!.registrationOptions;
+    assert.deepStrictEqual(
+      options.map((o) => [o.destinationHost, o.destinationKind]),
+      [
+        [LINK_SHORTENER_HOSTS[0], 'SHORTENER'],
+        [LINK_HUB_HOSTS[0], 'LINK_HUB'],
+        ['tickets.example.test', 'DIRECT'],
+        [null, 'DIRECT']
+      ]
+    );
+    for (const option of options) {
+      assert.ok((DESTINATION_KINDS as readonly string[]).includes(option.destinationKind));
+    }
+    for (const marker of [...URL_MARKERS, PHONE_DIGITS, '80012345678', 'some-name-marker']) {
+      assert.ok(!result.raw.includes(marker), marker);
+    }
+  });
+
+  await t.test('destinationKind is DIRECT for an unparsable stored URL and for a near-miss host', async () => {
+    const nearId = await createEvent('near miss');
+    await addOption(nearId, { type: 'LINK', url: 'not a url raw-marker', createdAt: new Date('2099-01-01T00:00:01Z') });
+    await addOption(nearId, { type: 'LINK', url: `https://not${LINK_SHORTENER_HOSTS[0]}/near-marker`, createdAt: new Date('2099-01-01T00:00:02Z') });
+    const options = (await read(nearId)).data!.registrationOptions;
+    assert.deepStrictEqual(options.map((o) => o.destinationKind), ['DIRECT', 'DIRECT']);
+  });
+
+  await t.test('GraphQL shape: the type has exactly the seven fields and the query returns a non-null list', () => {
     const type = schema.getType('RegistrationOptionDescriptor') as GraphQLObjectType;
-    assert.deepStrictEqual(Object.keys(type.getFields()).sort(), ['destinationHost', 'id', 'label', 'lowConfidence', 'maskedPhone', 'type']);
+    assert.deepStrictEqual(Object.keys(type.getFields()).sort(), ['destinationHost', 'destinationKind', 'id', 'label', 'lowConfidence', 'maskedPhone', 'type']);
+    assert.strictEqual(String(type.getFields().destinationKind.type), 'DestinationKind!');
     const field = (schema.getQueryType() as GraphQLObjectType).getFields().registrationOptions;
     assert.strictEqual(String(field.type), '[RegistrationOptionDescriptor!]!');
     assert.strictEqual(String(field.args[0].type), 'ID!');

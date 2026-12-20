@@ -5,6 +5,7 @@ import * as path from 'path';
 import { createSchema, createYoga } from 'graphql-yoga';
 import { GraphQLEnumType, GraphQLObjectType, type GraphQLNamedType } from 'graphql';
 import { eq } from 'drizzle-orm';
+import { DESTINATION_KINDS } from '@festgrid/domain/events';
 import { REGISTRATION_OPTION_SOURCES, REGISTRATION_OPTION_TYPES } from '@festgrid/shared-types';
 import { registrationOptionSourceEnum, registrationOptionTypeEnum, manualExtractionJobs, users } from '@festgrid/database';
 import type { ManualExtractionRequestPayload, ReextractionPreviewResult } from '@festgrid/domain/posts';
@@ -34,6 +35,17 @@ test('registration options in GraphQL', async (t) => {
     assert.deepStrictEqual(source.getValues().map((v) => v.name), [...REGISTRATION_OPTION_SOURCES]);
     assert.deepStrictEqual([...registrationOptionTypeEnum.enumValues], [...REGISTRATION_OPTION_TYPES]);
     assert.deepStrictEqual([...registrationOptionSourceEnum.enumValues], [...REGISTRATION_OPTION_SOURCES]);
+  });
+
+  await t.test('the DestinationKind enum holds the values of DESTINATION_KINDS, and the descriptor field is non-null (Story 12.3a)', () => {
+    const kind = named('DestinationKind') as GraphQLEnumType;
+    assert.deepStrictEqual(kind.getValues().map((v) => v.name), [...DESTINATION_KINDS]);
+    const descriptor = named('RegistrationOptionDescriptor') as GraphQLObjectType;
+    assert.strictEqual(String(descriptor.getFields().destinationKind.type), 'DestinationKind!');
+    const names = Object.keys(descriptor.getFields());
+    for (const forbidden of ['url', 'phone', 'phoneE164', 'source', 'eventId', 'userId']) {
+      assert.ok(!names.includes(forbidden), forbidden);
+    }
   });
 
   await t.test('the preview option type has no url and no phone field, only a masked phone', () => {

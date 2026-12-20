@@ -1,5 +1,6 @@
 import type { RegistrationOptionType } from '@festgrid/shared-types';
 import { getDestinationHost } from './select-registration-options.js';
+import { classifyDestinationHost, type DestinationKind } from './classify-destination-host.js';
 
 /**
  * What a visitor may read of a registration option (Story 12.3, AD-55 Rule 3, PRD FR131). It has no field that could hold a URL or a
@@ -12,6 +13,11 @@ export interface RegistrationOptionDescriptor {
   /** The stored label, or `null` when it looks like a number or a link (`toSafeRegistrationLabel`). */
   label: string | null;
   destinationHost: string | null;
+  /**
+   * Whether the destination host hides its target (a shortener or a link hub), derived from `destinationHost` at read time (Story 12.3a).
+   * `DIRECT` means "not known to hide its target", never "checked"; a row with no host is `DIRECT`.
+   */
+  destinationKind: DestinationKind;
   /** For example `+62 8** **** 12`; `null` when the row has no (valid) number. */
   maskedPhone: string | null;
   lowConfidence: boolean;
@@ -86,14 +92,17 @@ export function toSafeRegistrationLabel(label: string | null | undefined): strin
   return trimmed;
 }
 
-/** The safe shape of an option row: opaque id, type, safe label, destination host, masked phone and the confidence flag. */
+/** The safe shape of an option row: opaque id, type, safe label, destination host and kind, masked phone and the confidence flag. */
 export function toRegistrationOptionDescriptor(row: RegistrationOptionRow): RegistrationOptionDescriptor {
+  // A URL with no host (`mailto:`, `tel:`, `data:`) parses with an empty hostname: that is no host.
+  const destinationHost = row.url === null ? null : getDestinationHost(row.url) || null;
   return {
     id: toRegistrationOptionPublicId(row.id),
     type: row.type,
     label: toSafeRegistrationLabel(row.label),
-    // A URL with no host (`mailto:`, `tel:`, `data:`) parses with an empty hostname: that is no host.
-    destinationHost: row.url === null ? null : getDestinationHost(row.url) || null,
+    destinationHost,
+    // Derived from the host the descriptor returns, so the host a visitor sees and the kind never disagree.
+    destinationKind: classifyDestinationHost(destinationHost),
     maskedPhone: maskPhoneE164(row.phoneE164),
     lowConfidence: row.lowConfidence
   };
