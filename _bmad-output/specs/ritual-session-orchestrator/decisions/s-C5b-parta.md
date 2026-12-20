@@ -42,3 +42,9 @@ pull request, started only after this part is merged and its `deploy-infrastruct
 - Status after review: in-progress
 - Status rule decided: Story 12.3a stays `in-progress` after the dev and the review of part A; `review` and `done` travel with part B, and the owner decides `done`. Part A's pull request carries no status change beyond what is already on master. (owner, 2026-12-20, answer to the gate question; recommendation accepted)
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-20 (answered "Approve" through the root session's question; request gate-12.3a-1797734652060-1). Record it in the story file's gate section before dev starts.
+
+### Relayed answer 2026-12-20 (the owner): review stop
+
+- Question: the pipeline stopped at the code review of Story 12.3a part A ("bmad-code-review changed nothing, even after a resume"); the review was clean (0 decision-needed, 0 patch, 0 defer) and changed no file because the status rule keeps the story `in-progress`. How to continue?
+- Answer: Finish by hand. The root records the clean review in the story file, runs lint, build and tests through the repo's check tooling against `test-baseline.json`, merges `origin/master`, pushes and opens the part A pull request (no merge). The script's end-of-slice review is skipped and the pull request says so. The script's guards are not edited.
+- Source: owner, 2026-12-20, AskUserQuestion in the root session.

@@ -318,6 +318,11 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), orchestrated slice C5b part A.
 - `_bmad-output/project-rules/backend-database.md` (one sentence)
 - `_bmad-output/implementation-artifacts/12-3a-mark-a-registration-option-whose-destination-hides-its-target.md` (this file)
 
+### Review Findings
+
+Round 1, `bmad-code-review` on part A (commit `ac0f7cf`, full mode against this story file), 2026-12-20, run by the pipeline child `12.3a/bmad-code-review`: **clean**. All three layers ran (Blind Hunter, Edge Case Hunter, Acceptance Auditor); 0 `decision-needed`, 0 `patch`, 0 `defer`; about 20 raw items dismissed as noise or by design (no acceptance criterion violated). The child changed no file because the owner's status rule keeps the story `in-progress`, so the pipeline stopped with "changed nothing"; the owner chose to finish by hand (decisions file, "Relayed answer 2026-12-20 (the owner): review stop"). The review child did not run the tests; the root ran the infrastructure tests again (59 of 59 pass with `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`; the 34 failures named in V2 above were the sandbox proxy certificate, not this change). The end-of-slice review of the script was not run for this batch.
+
 ### Change Log
 
 - 2026-12-20: Story 12.3a part A (API only): `classifyDestinationHost` and the two host lists in `packages/domain`; `destinationKind` on the descriptor and the GraphQL type (enum `DestinationKind`, additive); ratchet `MENTION` extended; both generated files regenerated; tests added; records updated. Status stays `in-progress` (owner's status rule); part B (web) not started.
+- 2026-12-20: Code review of part A: clean (0 decision-needed, 0 patch, 0 defer). Status stays `in-progress` (owner's status rule). Infrastructure tests re-run: 59 of 59 pass with the proxy CA bundle set.
