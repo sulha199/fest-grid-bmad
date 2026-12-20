@@ -111,3 +111,26 @@ test('round 4: a mobile number with a spaced dash or keycap digits is removed, a
     assert.deepEqual(scrubContactData(keep), { text: keep, removed: 0 }, keep);
   }
 });
+
+// Review round 5, patches 1 and 2 (Story 12.8). Fictional numbers.
+test('round 5: a number is removed as written, and the digits after it are never swallowed', () => {
+  assert.deepEqual(scrubContactData('Daftar 0812-3456-789. 2 hari lagi'), { text: 'Daftar [removed]. 2 hari lagi', removed: 1 });
+  assert.deepEqual(scrubContactData('Daftar 0812 3456 7890 - 5K Run'), { text: 'Daftar [removed] - 5K Run', removed: 1 });
+  assert.deepEqual(scrubContactData('WA 0812-3456-789 - 10 Des'), { text: 'WA [removed] - 10 Des', removed: 1 });
+  assert.deepEqual(scrubContactData('Daftar 0812 - 3456 - 7890 - 5K Run'), { text: 'Daftar [removed] - 5K Run', removed: 1 });
+  // The same for another long run (a bank account): a short group after a spaced dash is not part of it.
+  assert.deepEqual(scrubContactData('Rek 1234 5678 9012 - 5K Run'), { text: 'Rek [removed] - 5K Run', removed: 1 });
+  assert.deepEqual(scrubContactData('Rek 1234 - 5678 - 9012. 2 hari'), { text: 'Rek [removed]. 2 hari', removed: 1 });
+  // A spaced-dash run with a short group is not a number: nothing is removed.
+  assert.deepEqual(scrubContactData('Kode 12 - 3456 - 7890 ya'), { text: 'Kode 12 - 3456 - 7890 ya', removed: 0 });
+});
+
+test('round 5: a number glued to a letter, an underscore or a plus is removed', () => {
+  assert.equal(scrubContactData('Daftar WA081234567890').text, 'Daftar WA[removed]');
+  assert.equal(scrubContactData('CP:Budi081234567890').text, 'CP:Budi[removed]');
+  assert.equal(scrubContactData('Daftar_081234567890').text, 'Daftar_[removed]');
+  assert.equal(scrubContactData('Telp+6281234567890').text, 'Telp[removed]');
+  assert.equal(scrubContactData('wa0812-3456-7890').text, 'wa[removed]');
+  assert.equal(scrubContactData('Daftar ke6281234567890').text, 'Daftar ke[removed]');
+  // A digit glued before the number is part of a longer number: PHONE_RE leaves it (the long-run rule removes the run when it has 9 digits).
+});

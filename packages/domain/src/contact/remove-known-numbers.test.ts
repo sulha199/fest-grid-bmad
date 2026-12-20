@@ -56,3 +56,13 @@ test('review round 4: a spaced-dash or keycap mobile number leaves contactInfo t
   assert.equal(removeKnownNumbers('WA 0812 - 3456 - 7890', ['+6281234567890']), 'WA [removed]');
   assert.equal(removeIndonesianMobileNumbers('WA 0️⃣8️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣0️⃣'), 'WA [removed]');
 });
+
+test('review round 5: contactInfo loses a glued number, and the digits after a number stay', () => {
+  assert.equal(removeIndonesianMobileNumbers('WA081234567890'), 'WA[removed]');
+  assert.equal(removeIndonesianMobileNumbers('CP:Budi081234567890, kantor (021) 555-0100'), 'CP:Budi[removed], kantor (021) 555-0100');
+  assert.equal(removeIndonesianMobileNumbers('Telp+6281234567890'), 'Telp[removed]');
+  assert.equal(removeKnownNumbers('Daftar_081234567890', [KNOWN]), 'Daftar_[removed]');
+  assert.equal(removeIndonesianMobileNumbers('WA 0812-3456-789. 2 hari'), 'WA [removed]. 2 hari');
+  assert.equal(removeIndonesianMobileNumbers('WA 0812 3456 7890 - 5K Run'), 'WA [removed] - 5K Run');
+  assert.equal(removeKnownNumbers('WA 0812 3456 7890 - 5K Run', [KNOWN]), 'WA [removed] - 5K Run');
+});

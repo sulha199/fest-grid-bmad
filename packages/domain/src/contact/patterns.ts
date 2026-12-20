@@ -2,11 +2,20 @@
 // Indonesian mobile number or a WhatsApp number link looks like". Global regexes: use them with `matchAll` or `replace` only (both
 // restart at index 0), never with `exec` or `test`.
 
-// Indonesian mobile: (+62 | 62 | 0) 8xx then 6-11 more digits; optional space/dash/dot/paren between digits (a dash or dot may have a space on each side: "0812 - 3456 - 7890"), optionally a space or
-// dash right after the country code ("+62 857-...") and the written-out trunk zero ("+62 (0)812 ..."). A dot before the number is fine
-// ("Telp.0812-..."): the detector, the scrub and the removal of known numbers all use this one shape.
-export const PHONE_RE =
-  /(?<![\p{L}\p{N}_+])(?:\(?\+?[ ]?62\)?[ \-.]?(?:\(0\)[ \-.]?)?|0)8\d(?:(?: ?[-.] ?|[ ()])?\d){6,11}(?!\d)/gu;
+// Indonesian mobile: (+62 | 62 | 0) 8xx then 6-11 more digits, optionally with the written-out trunk zero ("+62 (0)812 ...") and a space or
+// dash right after the country code ("+62 857-..."). A dot before the number is fine ("Telp.0812-..."): the detector, the scrub and the
+// removal of known numbers all use this one shape. Two forms of written number, and no other:
+//   plain  : digits joined by one space, dash, dot or parenthesis between groups ("0812-3456-7890", "0812 3456 7890", "(0812) 3456 7890");
+//   padded : exactly three groups of 3-4 digits (the first with its prefix) with a space-padded dash or dot between EVERY group
+//            ("0812 - 3456 - 7890"). A padded dash or dot never joins digits to a plain number, so the digits after a sentence break,
+//            after "- 5K" or after "- 10 Des" are never taken for a part of the number (review round 5); a mixed or short form is no number.
+// The number may be glued to a letter, an underscore or a plus ("WA0812...", "Daftar_0812...", "Telp+62812..."); only a digit before it
+// means it is part of a longer number.
+const PREFIX = String.raw`(?:\(?(?:\+ ?)?62\)?[ \-.]?(?:\(0\)[ \-.]?)?|0)`;
+export const PHONE_RE = new RegExp(
+  String.raw`(?<!\p{N})(?:${PREFIX}8\d(?:[-. ()]?\d){6,11}(?!\d)|${PREFIX}8\d{1,2}(?: [-.] \d{3,4}){2}(?!\d))`,
+  'gu'
+);
 
 // wa.me/<digits> (also api.whatsapp.com/send?phone=<digits>). Group invites (chat.whatsapp.com) never match.
 export const WA_LINK_RE =

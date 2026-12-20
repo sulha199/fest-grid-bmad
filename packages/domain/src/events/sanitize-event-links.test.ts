@@ -191,3 +191,18 @@ test('sanitizeEventLinks - a path id of a mobile shape is a number and the link 
   assert.equal(sanitizeEventLinks([{ url: 'https://tix.example/event/0850123456789' }]), undefined);
   assert.deepEqual(sanitizeEventLinks([{ url: 'https://tix.example/event/8501234' }]), [{ url: 'https://tix.example/event/8501234' }]);
 });
+
+test('sanitizeEventLinks - a malformed byte between valid escapes, a deeper encoding or a glued prefix does not hide a number (review round 5)', () => {
+  for (const url of [
+    'https://x.example/?p=%FF%2B6281234567890',
+    'https://x.example/?p=%FF%30812-3456-7890',
+    'https://x.example/?p=%C3%28%2B6281234567890',
+    'https://x.example/?p=%25252B6281234567890',
+    'https://x.example/?ref=a%2B6281234567890',
+    'https://x.example/?ref=WA081234567890',
+  ]) {
+    assert.equal(sanitizeEventLinks([{ url }]), undefined, url);
+  }
+  // Without a number the same malformed bytes keep the link, as written.
+  assert.deepEqual(sanitizeEventLinks([{ url: 'https://x.example/?p=%FF%2B12' }]), [{ url: 'https://x.example/?p=%FF%2B12' }]);
+});

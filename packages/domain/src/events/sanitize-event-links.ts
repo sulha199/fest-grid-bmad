@@ -63,7 +63,7 @@ export function sanitizeEventLinks(links: EventLink[] | undefined): EventLink[] 
 
 /**
  * True when the decoded path, query or fragment of a link holds an Indonesian mobile number (any written form `PHONE_RE` knows). The
- * decoding is per escape run and runs twice (`decodeUrlPart`), so one malformed `%zz` or a double-encoded `%252B62...` does not hide a number.
+ * decoding is per ASCII escape and repeats until the text is stable (`decodeUrlPart`), so a malformed byte next to valid escapes, a `%zz` or a double or triple encoded `%252B62...` does not hide a number.
  * A path id of a mobile shape (`/event/0850123456789`) counts as a number: no code can tell it from one, and a number in `events.links`
  * is never swept, so privacy wins over keeping such a link.
  */

@@ -9,16 +9,19 @@ const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
 // cut where it can no longer be a number (`trimWaNumberPart`: "wa.me/62812... 500 peserta" keeps "500 peserta").
 const WA_URL =
   /(?:https?:\/\/)?(?:(wa\.me\/+)([+\d](?:[\d\-+.]| (?=\d{3}))*)(\?[^\s)]*)?|(?:api\.whatsapp\.com|web\.whatsapp\.com|chat\.whatsapp\.com)\/[^\s)]*)/giu;
-// Any other long digit run (bank account, international number): 9+ digits joined by a space, a dash or a spaced dash ("1234 - 5678 - 9012") only. A dot-grouped amount
-// (50.000.000) is never matched because dots are not allowed as joiners here; a run right after a `/` is an id in a URL path, not a number.
-const LONG_DIGITS = /(?<![\p{L}\p{N}_+.,/])\+?\d(?:(?: ?- ?| )?\d){8,}(?![\p{N}])/gu;
+// Any other long digit run (bank account, international number): 9+ digits joined by one space or one dash, or exactly three groups of 3-5
+// digits with a space-padded dash between every group ("1234 - 5678 - 9012"). A padded dash never joins digits to a plain run ("1234 5678
+// 9012 - 5K Run" stops before " - 5K"), as in `PHONE_RE`. A dot-grouped amount (50.000.000) is never matched because dots are not allowed
+// as joiners here; a run right after a `/` is an id in a URL path, not a number. Letters before the run stay a boundary here (a code such
+// as "INV202612200001"): a mobile number glued to a letter is `PHONE_RE`'s, not this pattern's.
+const LONG_DIGITS = /(?<![\p{L}\p{N}_+.,/])(?:\+?\d(?:[ -]?\d){8,}|\d{3,5}(?: - \d{3,5}){2})(?![\p{N}])/gu;
 // A run that is, as a whole, a written date ("20-12-2026 08" before ":00", "2026-11-14 08") is a date and time, not a number to remove.
 // A run that only STARTS like a date ("2026 12 34 5678 90") is not: the whole run must be the date and an hour.
 const DAY = '(?:0?[1-9]|[12]\\d|3[01])';
 const MONTH = '(?:0?[1-9]|1[0-2])';
 const DATE = `(?:${DAY}[-/ ]${MONTH}[-/ ]\\d{4}|\\d{4}[-/ ]${MONTH}[-/ ]${DAY})`;
-// A range of two dates ("20-12-2026 - 21-12-2026") is a date run too: the spaced dash is a joiner of LONG_DIGITS since review round 4.
-const DATE_RUN = new RegExp(`^${DATE}(?: ?- ?${DATE})?(?: (?:[01]?\\d|2[0-3]))?$`, 'u');
+// A range of two dates ("20-12-2026 - 21-12-2026") is never one run: the spaced dash joins nothing in LONG_DIGITS but three padded groups.
+const DATE_RUN = new RegExp(`^${DATE}(?: (?:[01]?\\d|2[0-3]))?$`, 'u');
 const MINUTES_FOLLOW = /^[:.]\d{2}/u;
 // A range of two amounts ("HTM 100000-150000", "75000-100000"): a price, not an account or phone number.
 const AMOUNT = '(?:\\d{4,9}|\\d{1,3}(?: \\d{3})+)';
@@ -62,8 +65,9 @@ export function scrubContactData(input: string): { text: string; removed: number
     const kept = trimWaNumberPart(numberPart);
     return kept.length < numberPart.length ? `${REMOVED}${numberPart.slice(kept.length)}${query ?? ''}` : REMOVED;
   });
-  s = sub(PHONE_RE, s);
+  // A handle that embeds a number goes whole, before the number pattern (which no longer stops at a letter) takes only the digits out of it.
   s = sub(AT_HANDLE_WITH_DIGITS, s);
+  s = sub(PHONE_RE, s);
   s = s.replace(LONG_DIGITS, (match: string, offset: number, whole: string) => {
     if (isDateOrPrice(match, whole, offset)) {
       return match;

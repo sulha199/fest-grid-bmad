@@ -165,7 +165,8 @@ function contextAt(text: string, start: number, end: number, spans: readonly Spa
       prevLines.push(line.slice(0, 120));
     }
   }
-  return { before: stripUrls(text.slice(beforeFrom, start)), after: stripUrls(after), prevLines, prefixLen };
+  // A label glued to the number with an underscore ("Daftar_0812...") is still the label: the underscore is no word character here.
+  return { before: stripUrls(text.slice(beforeFrom, start)).replace(/_+$/u, ' '), after: stripUrls(after), prevLines, prefixLen };
 }
 
 /**

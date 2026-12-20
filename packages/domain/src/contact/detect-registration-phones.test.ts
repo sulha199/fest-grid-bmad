@@ -221,3 +221,35 @@ test('round 4: two weak recap cues are not a recap, a weak and a strong one are'
   // A strong cue alone is not a recap.
   assert.equal(detectRegistrationPhones('Acara telah berlangsung tahun lalu, daftar 081234567890').length, 1);
 });
+
+// Review round 5, patches 1 and 2 (Story 12.8). Fictional captions.
+test('round 5: digits after a sentence break, a dash plus a word or another group never join the number', () => {
+  const only = (caption: string): string[] => detectRegistrationPhones(caption).map((p) => p.e164);
+  // The number is exactly what is written: 0812-3456-789 is +6281234567 89, not the number with the "2" of the next sentence.
+  assert.deepEqual(only('Daftar 0812-3456-789. 2 hari lagi'), ['+628123456789']);
+  assert.deepEqual(only('Daftar 0812 3456 7890 - 5K Run'), [N1]);
+  assert.deepEqual(only('WA 0812-3456-789 - 10 Des'), ['+628123456789']);
+  assert.deepEqual(only('Daftar 0812-3456-7890 - 100 peserta'), [N1]);
+  assert.deepEqual(only('Daftar 0812 - 3456 - 7890 - 5K Run'), [N1]);
+  assert.deepEqual(only('Daftar 0812 - 3456 - 7890. 2 hari lagi'), [N1]);
+  // A padded dash is a joiner only when every gap of the number is padded and the groups have 3 or 4 digits: a mixed or short form is no number.
+  assert.deepEqual(only('Daftar 0812-3456 - 7890'), []);
+  assert.deepEqual(only('Daftar 0812 - 3456 - 78'), []);
+  // The padded forms still work.
+  assert.deepEqual(only('Daftar 0812 - 345 - 6789'), ['+628123456789']);
+  assert.deepEqual(only('Daftar 0812 . 3456 . 7890'), [N1]);
+});
+
+test('round 5: a number glued to a letter, an underscore or a plus is detected', () => {
+  const only = (caption: string): string[] => detectRegistrationPhones(caption).map((p) => p.e164);
+  assert.deepEqual(only('Daftar WA081234567890'), [N1]);
+  assert.deepEqual(only('CP:Budi081234567890'), [N1]);
+  assert.deepEqual(only('Daftar_081234567890'), [N1]);
+  assert.deepEqual(only('Telp+6281234567890'), [N1]);
+  assert.deepEqual(only('Daftar ke6281234567890'), [N1]);
+  assert.deepEqual(only('Daftar wa0812-3456-7890'), [N1]);
+  assert.deepEqual(only('Daftar 081234567890wa'), [N1]);
+  // Digits glued before the number are still no number start, and a payment word glued to the number still drops it.
+  assert.deepEqual(only('Daftar 9081234567890'), []);
+  assert.deepEqual(only('Transfer_081234567890'), []);
+});

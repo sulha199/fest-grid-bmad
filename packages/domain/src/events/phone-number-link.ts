@@ -1,22 +1,37 @@
 const WHATSAPP_NUMBER_HOSTS: readonly string[] = ['wa.me', 'wa.link', 'api.whatsapp.com'];
 
-const PERCENT_RUN = /(?:%[0-9a-fA-F]{2})+/g;
+// One ASCII escape (`%00` to `%7F`) on its own, or a run of high-byte escapes (`%80` to `%FF`, one UTF-8 character or more).
+const PERCENT_ESCAPE = /%[0-7][0-9a-fA-F]|(?:%[89a-fA-F][0-9a-fA-F])+/g;
+// A text is decoded again while it still changes, up to this many passes ("%25252B62..." is three layers); the bound ends any loop.
+const MAX_DECODE_PASSES = 8;
 
 /**
- * Decodes a URL part the way a browser or a chat app would read it, but never gives up on the whole text for one bad escape: each run of
- * `%XX` escapes is decoded on its own (a run that is not valid UTF-8 or a lone `%zz` stays as written), and the pass is repeated once, so
- * a double-encoded `%252B62...` reads as `+62...` too. Pure; the one decoder of `carriesPhoneNumber` and `sanitizeEventLinks`.
+ * Decodes a URL part the way a browser or a chat app would read it, but never lets one bad byte hide the rest: every ASCII escape is
+ * decoded on its own (`%2B`, `%30`), only a run of high-byte escapes is decoded as UTF-8, and a run that is not valid UTF-8 or a lone
+ * `%zz` stays as written. The pass repeats until the text no longer changes (at most 8 passes), so a double or triple encoded `%252B62...`
+ * reads as `+62...` too. Pure; the one decoder of `carriesPhoneNumber` and `sanitizeEventLinks`.
  */
 export function decodeUrlPart(value: string): string {
   const once = (text: string): string =>
-    text.replace(PERCENT_RUN, (run) => {
+    text.replace(PERCENT_ESCAPE, (escape) => {
+      if (escape.charCodeAt(1) < 0x38) {
+        return String.fromCharCode(Number.parseInt(escape.slice(1), 16)); // %00 to %7F: one ASCII character
+      }
       try {
-        return decodeURIComponent(run);
+        return decodeURIComponent(escape);
       } catch {
-        return run; // a malformed escape: this run stays as written, the rest of the text is still decoded
+        return escape; // a malformed high-byte run: it stays as written, the rest of the text is still decoded
       }
     });
-  return once(once(value));
+  let decoded = value;
+  for (let pass = 0; pass < MAX_DECODE_PASSES; pass += 1) {
+    const next = once(decoded);
+    if (next === decoded) {
+      break;
+    }
+    decoded = next;
+  }
+  return decoded;
 }
 
 const lowerDecoded = (value: string): string => decodeUrlPart(value).toLowerCase();
