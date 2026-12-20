@@ -61,3 +61,7 @@ here without asking, and asks about everything else. Continues `decisions/s-C6b.
 - Question: The epic says to adopt buildTrustedProxyHeaders in /go/ and in the server-side graphql-client. /go/ is easy (its server-to-server call gains the two headers). The shared graphql-client is a module-level singleton; to send the visitor's headers on the server it would have to call next/headers headers() per request, which makes every server-rendered page that uses it fully dynamic (it turns off static and ISR caching). No server-side call reaches a budgeted field today. What should part A do?
 - Answer: /go/ now, graphql-client as opt-in helper (owner, popup of the root session, 2026-12-20, after a plain-language comparison with the global middleware)
 - Request: f4d59346-8812-44cc-b24a-1a143f1db579#4
+
+### Gate approval 2026-12-20
+
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-20.
