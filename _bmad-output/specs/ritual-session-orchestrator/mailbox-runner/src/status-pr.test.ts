@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { masterStatusOf, openStatusPr, rank, SPRINT_STATUS_FILE, statusBranch, statusOfKey, statusPrBody, type StatusPrInput, type StatusPrIo } from "./status-pr.js";
+import { foreignFiles, masterStatusOf, openStatusPr, rank, SPRINT_STATUS_FILE, statusBranch, statusOfKey, statusPrBody, type StatusPrInput, type StatusPrIo } from "./status-pr.js";
 
 const exec = promisify(execFile);
 const REAL_TOOL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../../scripts/sprint-status-tool.py");
@@ -40,6 +40,12 @@ describe("statusBranch and statusPrBody", () => {
     assert.match(body, /Story 1\.1 \(A story\): status `in-progress` on `master`/);
     assert.match(body, /Changes only `x\/1-1-a\.md` and the story's row/);
     assert.match(body, /not a statement that the story is finished/);
+    assert.ok(!/merges it itself/.test(body), "no word about the pipeline merging it unless it does");
+  });
+
+  it("says the pipeline merges it once the checks are green, and what to do if it cannot, only when it does", () => {
+    const body = statusPrBody({ batch: "b", story: "1.1", status: "in-progress", files: ["x/1-1-a.md"], mergedByPipeline: true });
+    assert.match(body, /merges it itself once the required checks are green; if it cannot \(a check fails, a conflict, a timeout\), merge it by hand/);
   });
 });
 
@@ -119,6 +125,33 @@ describe("openStatusPr with a fake git", () => {
     const { io, calls } = fake({ open: [40] });
     assert.deepEqual(await openStatusPr(input, io), { kind: "exists", pr: 40, branch: "claude/b-status-1-1-in-progress" });
     assert.ok(!calls.some((c) => c.startsWith("worktree")));
+  });
+
+  it("merges nothing and makes no call but the ones that open the PR (the merge is status-pr-merge.ts)", async () => {
+    const { io, calls } = fake();
+    assert.deepEqual(await openStatusPr(input, io), { kind: "opened", pr: 41, branch: "claude/b-status-1-1-in-progress" });
+    assert.ok(!calls.some((c) => c.includes("merge") && c.startsWith("gh") || c.includes("/files?")), calls.join("\n"));
+  });
+
+  describe("foreignFiles", () => {
+    const ghWith = (rows: Array<{ filename: string; previous_filename?: string }>) => async (args: string[]) => {
+      assert.equal(args[1], "repos/o/r/pulls/7/files?per_page=100");
+      return JSON.stringify(rows);
+    };
+
+    it("is empty when the PR holds the story file and the sprint-status file only", async () => {
+      assert.deepEqual(await foreignFiles(input, 7, { gh: ghWith([{ filename: input.files[0] }, { filename: SPRINT_STATUS_FILE }]) }), []);
+    });
+
+    it("names every other file, and a rename from outside the allowed files", async () => {
+      const gh = ghWith([{ filename: input.files[0] }, { filename: "apps/backend/src/x.ts" }, { filename: SPRINT_STATUS_FILE, previous_filename: "apps/old.ts" }]);
+      assert.deepEqual(await foreignFiles(input, 7, { gh }), ["apps/backend/src/x.ts", "apps/old.ts"]);
+    });
+
+    it("does not hold a story file whose name says auth or login: it is not code", async () => {
+      const authInput = { ...input, files: ["_bmad-output/implementation-artifacts/3-1-auth-login-flow.md"] };
+      assert.deepEqual(await foreignFiles(authInput, 7, { gh: ghWith([{ filename: authInput.files[0] }, { filename: SPRINT_STATUS_FILE }]) }), []);
+    });
   });
 
   it("refuses when the row is not on master", async () => {

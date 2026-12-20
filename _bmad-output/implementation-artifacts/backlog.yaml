@@ -3906,3 +3906,11 @@ items:
      ref: [planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md, _bmad-output/poc/registration-extraction/findings.md],
      touches: [app:backend, app:infrastructure],
      note: "Found by the Epic 12 POC (findings 3.1) and re-checked at the creation of Story 12.8 (2026-12-20): raw captions, and any phone in them, stay in raw_payload; owner chose a backlog row, not a story."}
+
+  FIND-261220-mnl:
+    {type: finding, status: backlog, created: 2026-12-20, parent: CC-261217-njt,
+     impact: internal, effort: s,
+     title: "Caution mark hand-off: 12.5a and 12.6 in epics.md do not say they must show DestinationCaution; its helper hook is unused, untested and cast past next-intl's key check",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: slice review of C5b (Stories 12.1c and 12.3a, 2026-12-20). 2 findings."}

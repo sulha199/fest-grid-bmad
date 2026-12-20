@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
-import { DEFAULT_CONFIG, childCommand, contentHash, findUsageLimit, makeDeps, parseArgs, parsePorcelainZ, permissionModeWarnings } from "./run-pipeline.js";
+import { DEFAULT_CONFIG, childCommand, contentHash, findUsageLimit, makeDeps, parseArgs, parsePorcelainZ, permissionModeWarnings, statusPrMergeWhenGreen } from "./run-pipeline.js";
 
 const git = (cwd: string, ...a: string[]) => execFileSync("git", a, { cwd, encoding: "utf-8" });
 
@@ -52,6 +52,18 @@ describe("parsers", () => {
     const a = parseArgs(["--batch", "x", "--stories", "1.1, 1.2", "--cwd", "/r", "--resume", "--push"]);
     assert.deepEqual([a.stories, a.resume, a.push, a.merge], [["1.1", "1.2"], true, true, false]);
     assert.equal(parseArgs(["--batch", "x", "--stories", "1.1", "--cwd", "/r", "--merge"]).merge, true);
+  });
+  it("a slice run always merges its status PRs itself once their checks are green; a run with --stories does not (the owner's rule of 2026-12-20)", () => {
+    const base = ["--batch", "x", "--cwd", "/r"];
+    assert.equal(statusPrMergeWhenGreen(parseArgs([...base, "--slice", "C5", "--push"])), true);
+    assert.equal(statusPrMergeWhenGreen(parseArgs([...base, "--slice", "C5"])), true, "not tied to another flag");
+    assert.equal(statusPrMergeWhenGreen(parseArgs([...base, "--stories", "11.4", "--push"])), false);
+    assert.equal(statusPrMergeWhenGreen(parseArgs([...base, "--stories", "11.4", "--push", "--merge"])), false, "--merge is the batch PR, not the status PR");
+  });
+  it("makeDeps wires the status PR merge only for a slice run", () => {
+    const base = ["--batch", "x", "--cwd", "/r", "--mailbox", "/r/mb"];
+    assert.equal(typeof makeDeps(parseArgs([...base, "--slice", "C5"])).claim?.mergeWhenGreen, "function");
+    assert.equal(makeDeps(parseArgs([...base, "--stories", "11.4"])).claim?.mergeWhenGreen, undefined);
   });
   it("an argument the command does not know is refused: a mistyped guard flag must not run the pipeline unguarded", () => {
     const base = ["--batch", "x", "--stories", "11.4", "--cwd", "/r"];

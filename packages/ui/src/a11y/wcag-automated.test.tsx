@@ -18,6 +18,7 @@ import { EventListView } from '../features/events/EventListView';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel, EventActionPanelSkeleton } from '../features/events/EventActionPanel';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
+import { DestinationCaution } from '../features/events/DestinationCaution';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { LocationNotSpecifiedLabelProvider } from '../features/events/LocationNotSpecifiedLabel';
 import { SearchBar } from '../features/events/SearchBar';
@@ -405,4 +406,23 @@ describe('WCAG automated ratchet', () => {
       }
     });
   });
+});
+
+describe('axe: destination caution mark (Story 12.3a part B)', () => {
+  afterEach(cleanup);
+  for (const kind of ['SHORTENER', 'LINK_HUB'] as const) {
+    it(`${kind}: no violation alone and inside a link, and the icon is hidden from assistive technology`, async () => {
+      const { container } = render(
+        <a href="/go/opt-1">
+          Register
+          <DestinationCaution kind={kind} label="Opens another page via tickets.example.test" />
+        </a>,
+      );
+      await expectNoViolations(container);
+      expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+      cleanup();
+      const alone = render(<DestinationCaution kind={kind} label="Opens another page via tickets.example.test" />);
+      await expectNoViolations(alone.container);
+    });
+  }
 });

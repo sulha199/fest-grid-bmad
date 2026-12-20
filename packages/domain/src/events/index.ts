@@ -31,6 +31,7 @@ export * from './select-registration-options.js';
 export * from './select-registration-phones.js';
 export * from './scrub-event-payload.js';
 export * from './registration-option-descriptor.js';
+export * from './classify-destination-host.js';
 export * from './outbound-link-policy.js';
 export * from './outbound-link-id.js';
 export * from './stored-event-links.js';

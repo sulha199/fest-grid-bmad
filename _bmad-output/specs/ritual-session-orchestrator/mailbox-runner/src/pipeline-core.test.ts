@@ -18,6 +18,7 @@ import {
   type StoryInfo,
 } from "./pipeline-core.js";
 import type { StatusPrResult } from "./status-pr.js";
+import type { StatusPrMergeOutcome } from "./status-pr-merge.js";
 
 const DECISIONS = `# Decisions for batch b
 
@@ -1632,7 +1633,7 @@ describe("the early in-progress checkpoint and pull master first (CLAUDE.md sect
   const PUSH = { ...OPTS, push: true };
   const opened: StatusPrResult = { kind: "opened", pr: 41, branch: "claude/b-status-1-1-in-progress" };
   /** Wires a fake `claim`; `calls` records the order of everything it and the children did. */
-  function withClaim(w: ReturnType<typeof world>["w"], deps: Deps, o: { master?: string; result?: StatusPrResult; openFails?: boolean } = {}) {
+  function withClaim(w: ReturnType<typeof world>["w"], deps: Deps, o: { master?: string; result?: StatusPrResult; openFails?: boolean; merge?: (pr: number) => Promise<StatusPrMergeOutcome> } = {}) {
     const calls: string[] = [];
     deps.claim = {
       masterStatus: async () => {
@@ -1650,6 +1651,12 @@ describe("the early in-progress checkpoint and pull master first (CLAUDE.md sect
         return o.result ?? opened;
       },
     };
+    if (o.merge) {
+      deps.claim.mergeWhenGreen = async (_story, _info, pr) => {
+        calls.push(`mergeWhenGreen:${pr}`);
+        return o.merge!(pr);
+      };
+    }
     w.onChild = async (s) => void calls.push(`child:${s.step}`);
     return calls;
   }
@@ -1735,6 +1742,119 @@ describe("the early in-progress checkpoint and pull master first (CLAUDE.md sect
     assert.equal(out.ok, true);
     assert.ok(w.logs.some((l) => /master already shows in-progress; no PR needed/.test(l)));
     assert.deepEqual(w.saved!.statusPrs, { "1.1": { masterStatus: "in-progress" } });
+  });
+
+  describe("a slice run merges the status PR itself once its checks are green (claim.mergeWhenGreen)", () => {
+    const merged: StatusPrMergeOutcome = { merged: true, by: "script" };
+    const later = <T,>(v: T, ms = 15) => new Promise<T>((r) => setTimeout(() => r(v), ms));
+
+    it("starts the merge right after the PR is opened, does not wait for it before dev, and says so in the STATUS PR line", async () => {
+      const { w, deps } = world();
+      let release!: (o: StatusPrMergeOutcome) => void;
+      const calls = withClaim(w, deps, { merge: () => new Promise((r) => (release = r)) });
+      w.onChild = async (s) => {
+        calls.push(`child:${s.step}`);
+        if (s.step === "dev") release(merged); // the checks go green while dev runs
+      };
+      const out = await runPipeline(PUSH, deps);
+      assert.equal(out.ok, true, JSON.stringify(out));
+      assert.deepEqual(calls, ["child:create", "masterStatus", "mark", "openPr", "mergeWhenGreen:41", "child:dev", "child:review"]);
+      assert.match(w.logs.find((l) => l.startsWith("STATUS PR Story"))!, /\(branch claude\/b-status-1-1-in-progress\); the script merges it when its required checks are green$/);
+      assert.ok(w.logs.some((l) => /^STATUS PR MERGED Story 1\.1 .*: pull request 41 is in master$/.test(l)), w.logs.join("\n"));
+    });
+
+    it("waits for a merge still running before DONE, and saves that the PR is merged", async () => {
+      const { w, deps } = world();
+      withClaim(w, deps, { merge: () => later(merged) });
+      const out = await runPipeline(PUSH, deps);
+      assert.equal(out.ok, true);
+      const iMerged = w.logs.findIndex((l) => l.startsWith("STATUS PR MERGED"));
+      const iDone = w.logs.findIndex((l) => l.startsWith("DONE"));
+      assert.ok(iMerged >= 0 && iMerged < iDone, w.logs.join("\n"));
+      assert.deepEqual(w.saved!.statusPrs, { "1.1": { pr: 41, merged: true } });
+    });
+
+    it("says when somebody else merged it first", async () => {
+      const { w, deps } = world();
+      withClaim(w, deps, { merge: async () => ({ merged: true, by: "other" }) });
+      await runPipeline(PUSH, deps);
+      assert.ok(w.logs.some((l) => /pull request 41 is in master \(merged by someone else\)$/.test(l)));
+    });
+
+    it("a PR that could not be merged is reported with the reason and left to the owner; the run still finishes", async () => {
+      const { w, deps } = world();
+      withClaim(w, deps, { merge: async () => ({ merged: false, reason: "a check failed (Lint and Build: failure)" }) });
+      const out = await runPipeline(PUSH, deps);
+      assert.equal(out.ok, true, JSON.stringify(out));
+      assert.ok(w.logs.some((l) => /^STATUS PR NOT MERGED Story 1\.1 .*: pull request 41: a check failed \(Lint and Build: failure\); merge it by hand so master shows the story as taken$/.test(l)), w.logs.join("\n"));
+      assert.deepEqual(w.saved!.statusPrs, { "1.1": { pr: 41 } });
+    });
+
+    it("a merge that rejects (a bug in the wiring) is reported the same way and never stops the run", async () => {
+      const { w, deps } = world();
+      withClaim(w, deps, { merge: async () => { throw new Error("boom"); } });
+      const out = await runPipeline(PUSH, deps);
+      assert.equal(out.ok, true, JSON.stringify(out));
+      assert.ok(w.logs.some((l) => /STATUS PR NOT MERGED .*pull request 41: boom;/.test(l)));
+    });
+
+    it("a run that stops does not wait for the merge: a resume starts it again", async () => {
+      const { w, deps } = world();
+      withClaim(w, deps, { merge: () => new Promise<StatusPrMergeOutcome>(() => undefined) }); // never settles
+      w.childResult = (s) => (s.step === "dev" ? { exitCode: 1 } : { exitCode: 0, testsPassed: false });
+      const out = await Promise.race([runPipeline(PUSH, deps), later("hung" as const, 300)]);
+      assert.notEqual(out, "hung", "the stopped run waited for the status PR merge");
+      assert.equal((out as { ok: boolean }).ok, false);
+    });
+
+    it("a resume waits again for a PR opened by the dead run and not yet merged, and opens no second PR", async () => {
+      const { w, deps } = world();
+      const calls = withClaim(w, deps, { merge: () => new Promise<StatusPrMergeOutcome>(() => undefined) });
+      w.childResult = (s) => (s.step === "dev" ? { exitCode: 1 } : { exitCode: 0, testsPassed: false });
+      await runPipeline(PUSH, deps);
+      assert.deepEqual(w.saved!.statusPrs, { "1.1": { pr: 41 } });
+      calls.length = 0;
+      deps.claim!.mergeWhenGreen = async (_s, _i, pr) => {
+        calls.push(`mergeWhenGreen:${pr}`);
+        return merged;
+      };
+      w.childResult = (s) => ({ exitCode: 0, testsPassed: s.step === "dev" });
+      const out = await runPipeline({ ...PUSH, resume: true }, deps);
+      assert.equal(out.ok, true, JSON.stringify(out));
+      assert.ok(!calls.includes("openPr"), calls.join(","));
+      assert.equal(calls.filter((c) => c === "mergeWhenGreen:41").length, 1);
+      assert.deepEqual(w.saved!.statusPrs, { "1.1": { pr: 41, merged: true } });
+    });
+
+    it("a resume does not wait for a PR already recorded as merged, nor for a story that needed no PR", async () => {
+      const { w, deps } = world({ "1.1": "in-progress" });
+      const calls = withClaim(w, deps, { result: { kind: "behind", masterStatus: "in-progress" }, merge: async () => merged });
+      await runPipeline({ ...PUSH, resume: true }, deps);
+      assert.ok(!calls.some((c) => c.startsWith("mergeWhenGreen")), calls.join(","));
+      assert.ok(!w.logs.some((l) => /STATUS PR (NOT )?MERGED/.test(l)));
+    });
+
+    it("an open PR found again is waited for too", async () => {
+      const { w, deps } = world({ "1.1": "in-progress" });
+      const calls = withClaim(w, deps, { result: { kind: "exists", pr: 40, branch: "claude/b-status-1-1-in-progress" }, merge: async () => merged });
+      await runPipeline({ ...PUSH, resume: true }, deps);
+      assert.ok(calls.includes("mergeWhenGreen:40"), calls.join(","));
+    });
+
+    it("without --push there is no PR and nothing to wait for", async () => {
+      const { w, deps } = world();
+      const calls = withClaim(w, deps, { merge: async () => merged });
+      await runPipeline(OPTS, deps);
+      assert.ok(!calls.some((c) => c.startsWith("mergeWhenGreen")));
+    });
+  });
+
+  it("a run that does not merge status PRs (no mergeWhenGreen) keeps the old line and starts nothing", async () => {
+    const { w, deps } = world();
+    withClaim(w, deps);
+    await runPipeline(PUSH, deps);
+    assert.match(w.logs.find((l) => l.startsWith("STATUS PR "))!, /\(branch claude\/b-status-1-1-in-progress\); merge it so master shows the story as taken$/);
+    assert.ok(!w.logs.some((l) => /STATUS PR (NOT )?MERGED/.test(l)));
   });
 
   it("an open PR is reported as already open", async () => {

@@ -6,7 +6,9 @@
  * merges only the story file and the one row, never unfinished code. `review` and `done` ride with the batch's code PR.
  *
  * The PR is built from a fresh `origin/master` in a throwaway worktree, so it holds exactly the story file and the row
- * and merges cleanly whatever the batch branch looks like. Nothing here merges anything.
+ * and merges cleanly whatever the batch branch looks like. This file merges nothing. A slice run (`ritual-run-slice`) has the
+ * PR merged by `status-pr-merge.ts` once its required checks are green (the repo has auto-merge switched off, so the script
+ * waits and merges itself); that is the only PR merged this way, because it carries no code.
  */
 
 import { rank, SPRINT_STATUS_FILE } from "./sync-master.js";
@@ -36,6 +38,8 @@ export interface StatusPrInput {
   files: string[];
   /** The commit of the batch branch the files are read from. */
   headRef: string;
+  /** Only for the PR text: the pipeline merges this PR itself when its checks are green (a slice run). */
+  mergedByPipeline?: boolean;
 }
 
 export type StatusPrResult =
@@ -62,7 +66,7 @@ export async function masterStatusOf(io: Pick<StatusPrIo, "git">, key: string): 
   return statusOfKey(await io.git(["show", `origin/master:${SPRINT_STATUS_FILE}`]), key);
 }
 
-export function statusPrBody(i: Pick<StatusPrInput, "batch" | "story" | "title" | "status" | "files">): string {
+export function statusPrBody(i: Pick<StatusPrInput, "batch" | "story" | "title" | "status" | "files" | "mergedByPipeline">): string {
   return (
     `## What and why\n\n` +
     `Story ${i.story}${i.title ? ` (${i.title})` : ""}: status \`${i.status}\` on \`master\` before the work is merged, ` +
@@ -70,8 +74,19 @@ export function statusPrBody(i: Pick<StatusPrInput, "batch" | "story" | "title" 
     `## Checks\n\n` +
     `- Changes only ${i.files.map((f) => `\`${f}\``).join(", ")} and the story's row in \`sprint-status.yaml\`. No code.\n` +
     `- Built from \`origin/master\` at the time it was opened, so it needs no update.\n` +
-    `- Merge it before the batch's own pull request; it is not a statement that the story is finished.\n`
+    `- Merge it before the batch's own pull request; it is not a statement that the story is finished.\n` +
+    (i.mergedByPipeline ? `- The pipeline merges it itself once the required checks are green; if it cannot (a check fails, a conflict, a timeout), merge it by hand.\n` : "")
   );
+}
+
+/**
+ * The files of the PR that are not the story files or the sprint-status file; empty when the PR holds only what it should.
+ * The held-path and auth-call rules of `merge.ts` are not used for this PR: they guard code, and a story file named `...auth...` is not code.
+ */
+export async function foreignFiles(i: Pick<StatusPrInput, "repo" | "files">, pr: number, io: Pick<StatusPrIo, "gh">): Promise<string[]> {
+  const allowed = new Set([...i.files, SPRINT_STATUS_FILE]);
+  const changed = JSON.parse(await io.gh(["api", `repos/${i.repo}/pulls/${pr}/files?per_page=100`])) as Array<{ filename: string; previous_filename?: string }>;
+  return changed.flatMap((f) => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]).filter((f) => !allowed.has(f));
 }
 
 export async function openStatusPr(i: StatusPrInput, io: StatusPrIo): Promise<StatusPrResult> {
