@@ -337,7 +337,8 @@ export function EventCardFavoriteBadge({
  * (`DESIGN.md` § event_card_date_box.base_default / § event_card_compact.date_box).
  */
 export function EventCardDateBox({ size, month, day, tillLabel, className = '' }: EventCardDateBoxProps) {
-  const paddingClasses = size === 'compact' ? 'px-3 py-2' : 'px-4 py-3';
+  // The TILL tag floats over the box's top-left corner; with it the compact box starts its month pill lower so the tag never covers it.
+  const paddingClasses = size === 'compact' ? (tillLabel ? 'min-w-14 px-2 pt-5 pb-2' : 'min-w-14 px-2 py-2') : 'px-4 py-3';
   // User feedback (2026-09-27): month/day looked pushed toward the right edge once masonry
   // `size='default'`'s box grew much wider (flex-1, matching the thumbnail's own share of the
   // row) -- the flex column's default cross-axis alignment (`align-items: stretch`) stretched
@@ -350,7 +351,7 @@ export function EventCardDateBox({ size, month, day, tillLabel, className = '' }
   // off-center against the day number below it.
   const monthClasses =
     size === 'compact'
-      ? 'text-sm font-bold uppercase tracking-wide text-center'
+      ? 'rounded-[3px] bg-ink px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-center text-background'
       : 'text-lg font-bold uppercase tracking-wide text-center';
   // BUG-047 (Event-Card family consolidation, AC-DATE-1): the day slot is numeric-only by
   // construction now -- both content sources (`computeEventCardDateBoxParts`,
@@ -368,7 +369,7 @@ export function EventCardDateBox({ size, month, day, tillLabel, className = '' }
   // needed the identical invariant.
   const dayClasses =
     size === 'compact'
-      ? 'inline-block text-center tabular-nums min-w-[2ch] text-3xl font-extrabold leading-none'
+      ? 'inline-block text-center tabular-nums min-w-[2ch] font-mono text-2xl font-bold leading-none'
       : 'inline-block text-center tabular-nums min-w-[2ch] text-5xl font-extrabold leading-none';
 
   // AC-DATE-5 (masonry `size='default'` only): empirically confirmed (Playwright, real render)
@@ -391,7 +392,7 @@ export function EventCardDateBox({ size, month, day, tillLabel, className = '' }
   // match instead of keeping its own fixed, content-driven height. `self-start` overrides that
   // stretch, keeping the box's own intrinsic height regardless of how tall its siblings grow.
   const sizingClasses = size === 'default' ? 'w-full h-full' : 'shrink-0 self-start';
-  const roundingClass = size === 'compact' ? 'rounded-md' : '';
+  const roundingClass = size === 'compact' ? 'rounded-lg' : '';
   // User feedback (2026-09-27): `items-center` extended to `size='compact'` too, matching the
   // `text-center` extension above -- centers month/day horizontally within the box.
   const alignClasses = 'items-center';
@@ -404,7 +405,9 @@ export function EventCardDateBox({ size, month, day, tillLabel, className = '' }
       className={[
         'relative flex flex-col justify-center gap-0.5',
         paddingClasses,
-        'bg-slate-800 text-white shadow-sm leading-none',
+        // Owner prototype 2026-12-20 (`neobrutalism/event-detail-timeline.html`, related event): a coral square with an ink outline
+        // and a hard shadow; ink text (6.1:1 on coral, a pair of `token-contrast.test.ts`), the month in a small ink pill.
+        'bg-secondary text-secondary-foreground border-2 border-ink shadow-sm leading-none',
         roundingClass,
         sizingClasses,
         alignClasses,

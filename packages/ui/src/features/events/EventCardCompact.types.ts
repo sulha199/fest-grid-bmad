@@ -98,6 +98,12 @@ export interface EventCardCompactProps {
    */
   loading?: boolean;
 
+  /**
+   * Shows the prototype's yellow arrow square at the right end of the clickable area (a decorative cue that the card opens the
+   * event). Off by default (the calendar row is dense); the event page's related-events list turns it on.
+   */
+  showArrow?: boolean;
+
   /** Extra classes appended to the card root. */
   className?: string;
 }

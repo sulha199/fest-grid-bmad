@@ -541,6 +541,7 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
                     applicableDaysOfWeek={event.applicableDaysOfWeek}
                     locale={locale}
                     timezone={undefined}
+                    showArrow
                     onClick={() => onRelatedEventClick?.(event)}
                   />
                 </li>
