@@ -76,6 +76,12 @@ here without asking, and asks about everything else.
 - Answer: Patch: drop number links (Recommended)
 - Request: 626cef80-b663-4908-99dd-be0c57ac5936
 
+### Relayed answer 2026-12-20 (owner)
+
+- Question: The second review left patch items. Run one extra follow-up round?
+- Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
+- Request: extra-followup-12.8
+
 ## Story 12.10 (Add WhatsApp and phone actions with a message preview, revealed on action, and the /go/ ratchet)
 
 - Process tier Full; absorbs old Story 12.11z. (epics.md Story 12.10)
@@ -108,3 +114,4 @@ here without asking, and asks about everything else.
 - Question: what happens to the 16 open patches?
 - Answer: one more follow-up round (`--extra-followup 12.8`), fixing all 16, then a third review. Chosen by the owner personally in a popup of the root session, 2026-12-20.
 - Mechanics: the pipeline refused `--extra-followup` because review round 2 left the story status `review` with 16 open patches (the flag needs `in-progress` plus open patches). The root set the status line of the story file and its `sprint-status.yaml` row back to `in-progress` (the state a review with open patches should leave) and resumed with `--extra-followup 12.8`. No code or AC text changed by this edit. (root, 2026-12-20, applying the owner's answer above)
+- Extra follow-up round of Story 12.8 stopped: 4 new backend test failures against the baseline (`submitCorrection` links, `submitCorrection resolver integration`, `eventBySlug`...); cause not traced by the root. The owner chose, in a popup of the root session on 2026-12-20: resume, the dev child fixes the tests (fix the new code, never loosen a test).
