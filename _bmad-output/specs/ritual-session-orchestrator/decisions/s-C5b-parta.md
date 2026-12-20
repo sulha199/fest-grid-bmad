@@ -38,4 +38,7 @@ pull request, started only after this part is merged and its `deploy-infrastruct
 - Process tier Full (GraphQL schema change). (epics.md Story 12.3a, Note)
 - Use fictional fixtures: made-up event names and hosts such as `tickets.example.test`; the real shortener and link-hub hosts may appear only in the two lists and their tests.
 - Question for the gate (a question, not a decision): the story ships in two pull requests, but the pipeline expects `review` after dev and `done` after review. Whether Story 12.3a stays `in-progress` after the review of part A (and moves to `done` with part B) is the owner's call, per `pipeline-design.md` "Status rule for a multi-part story". Put it to the owner at the gate with a recommendation; do not set `done` for the story in this batch before the owner says so.
-- Pre-Coding Approval Gate: NOT approved yet. The owner approves it.
+- Status after dev: in-progress
+- Status after review: in-progress
+- Status rule decided: Story 12.3a stays `in-progress` after the dev and the review of part A; `review` and `done` travel with part B, and the owner decides `done`. Part A's pull request carries no status change beyond what is already on master. (owner, 2026-12-20, answer to the gate question; recommendation accepted)
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-20 (answered "Approve" through the root session's question; request gate-12.3a-1797734652060-1). Record it in the story file's gate section before dev starts.
