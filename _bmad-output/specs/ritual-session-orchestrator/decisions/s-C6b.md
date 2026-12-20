@@ -57,6 +57,13 @@ here without asking, and asks about everything else.
 
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-20.
 
+### Relayed answer 2026-12-20 (delegate: decider)
+
+- Question: Story 12.8 review, decision 1 of 1: phones are deleted on a moderator's takedown (restoreEvent DELETE), but two other soft-delete paths keep the phone rows until the sweep (event end + 1 day): the mergeEvents loser, and the cancelled-reports auto soft-delete in resolvers.ts. The docs and the PRD say 'on takedown'. What should happen?
+- Answer: Narrow the wording (Recommended)
+- Source: _bmad-output/planning-artifacts/epics.md#Story 12.8: Detect registration phones deterministically, scrub free text and delete them after the event
+- Request: 2ff3bb72-140e-4315-90ed-e30b79b3fa0e
+
 ## Story 12.10 (Add WhatsApp and phone actions with a message preview, revealed on action, and the /go/ ratchet)
 
 - Process tier Full; absorbs old Story 12.11z. (epics.md Story 12.10)
@@ -69,3 +76,11 @@ here without asking, and asks about everything else.
 ## Holds accepted
 
 - HOLD at Story 12.8 create: the new backlog row Story 12.8a (the 30-day caption blank, split from Story 12.8 by the owner's answer 1 above) is outside slice C6b. The owner allowed `--accept-held 12.8a` personally in a popup of the root session, 2026-12-20. Story 12.8a stays `backlog`; this slice does not build it.
+
+## Review decisions
+
+### Story 12.8, review round 1, decision 1 (phones on the mergeEvents loser and the cancelled-reports auto soft-delete)
+
+- Question: phones are deleted on a moderator's takedown (`restoreEvent` DELETE) only; the `mergeEvents` loser and the cancelled-reports auto soft-delete keep phone rows until the sweep (event end + 1 day). The docs and the PRD say "on takedown". What happens?
+- Answer: "Narrow the wording": keep the code; docs, PRD FR133 and AD-56 say "moderator takedown" only. First answered by the delegated decider (source `epics.md`, Story 12.8), then confirmed by the owner personally in a popup of the root session, 2026-12-20.
+- Open review patches after this round: NO owner answer yet; the root asks after the review result is known.
