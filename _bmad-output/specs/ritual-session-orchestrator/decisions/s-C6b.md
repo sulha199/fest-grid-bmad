@@ -82,6 +82,18 @@ here without asking, and asks about everything else.
 - Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
 - Request: extra-followup-12.8
 
+### Relayed answer 2026-12-20 (owner)
+
+- Question: Story 12.8 round 3, no post URL involved (general rule about stored contact text). AC 5 says only numbers the detector found are removed from `contactInfo`, and office numbers stay. Round 2 changed the code so `contactInfo` loses EVERY Indonesian mobile number (office landlines stay). A public mobile contact that an organizer lists on purpose is now dropped, even when no phone option is stored (multi-event post, stepped path, number past the cap of 5). What should happen?
+- Answer: Amend AC 5 to match the code (owner, popup of the root session, 2026-12-20)
+- Request: 3d8ddda8-1bdf-4b57-8bdc-96fdc50cd94e#1
+
+### Relayed answer 2026-12-20 (owner)
+
+- Question: Story 12.8 round 3: the AI-assisted correction path (`process-manual-extraction-job.ts`, via `mapExtractionPayloadToProposedCorrection`) writes the model's description, organizer and contact text into `manual_extraction_jobs.result_data` without `scrubExtractedEvent`; a user can then apply it to an event. AC 4 says 'before the message is built' (the post pipeline only); AD-56 says every write path that stores free text from a post. Is this path in scope of Story 12.8?
+- Answer: In scope: patch it (listed as an action item) (owner, popup of the root session, 2026-12-20)
+- Request: 3d8ddda8-1bdf-4b57-8bdc-96fdc50cd94e#2
+
 ## Story 12.10 (Add WhatsApp and phone actions with a message preview, revealed on action, and the /go/ ratchet)
 
 - Process tier Full; absorbs old Story 12.11z. (epics.md Story 12.10)
@@ -116,3 +128,9 @@ here without asking, and asks about everything else.
 - Mechanics: the pipeline refused `--extra-followup` because review round 2 left the story status `review` with 16 open patches (the flag needs `in-progress` plus open patches). The root set the status line of the story file and its `sprint-status.yaml` row back to `in-progress` (the state a review with open patches should leave) and resumed with `--extra-followup 12.8`. No code or AC text changed by this edit. (root, 2026-12-20, applying the owner's answer above)
 - Extra follow-up round of Story 12.8 stopped: 4 new backend test failures against the baseline (`submitCorrection` links, `submitCorrection resolver integration`, `eventBySlug`...); cause not traced by the root. The owner chose, in a popup of the root session on 2026-12-20: resume, the dev child fixes the tests (fix the new code, never loosen a test).
 - Extra follow-up round of Story 12.8 stopped a second time: 2 new backend failures against the baseline (`eventBySlug - fetch single event by slug with schedules`: `durableImageUrl` expected null in seed data but a URL was returned; `events resolver integration via Yoga`). The root did not trace the cause (suspected shared-database pollution by a new test, not confirmed). The owner chose, in a popup of the root session on 2026-12-20: resume, the dev child traces the cause (fix new code or new tests; never loosen or skip a test).
+
+### Story 12.8, review round 3 result: 11 open patches, no further round
+
+- Round-3 owner decisions (popups of the root session, 2026-12-20): (1) AC 5 is amended to match the code: every Indonesian mobile number leaves `contactInfo`, office landlines stay; (2) the AI-assisted correction path (`process-manual-extraction-job.ts`) is in scope of Story 12.8: patch it (`scrubExtractedEvent`).
+- The pipeline stopped ("still has open items after its extra follow-up round; there is no further round, the owner decides"). The owner chose, in a popup of the root session, 2026-12-20: one one-off dev child (`run-act-with-checks.ts --skill bmad-dev-story`, label `12.8/followup-3`) that fixes all 11 patches, then one fresh code-review child; the result is reported to the owner before Story 12.10 starts.
+- Open review patches after that review: NO owner answer yet; the root asks after the result is known.
