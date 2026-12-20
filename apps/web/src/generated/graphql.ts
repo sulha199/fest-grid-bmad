@@ -311,6 +311,12 @@ export enum DefaultLocationChangeSource {
   User = 'USER'
 }
 
+export enum DestinationKind {
+  Direct = 'DIRECT',
+  LinkHub = 'LINK_HUB',
+  Shortener = 'SHORTENER'
+}
+
 export type EmbedDomain = {
   __typename?: 'EmbedDomain';
   createdAt: Scalars['String']['output'];
@@ -1802,6 +1808,7 @@ export type RegionVoteBucket = {
 export type RegistrationOptionDescriptor = {
   __typename?: 'RegistrationOptionDescriptor';
   destinationHost?: Maybe<Scalars['String']['output']>;
+  destinationKind: DestinationKind;
   id: Scalars['ID']['output'];
   label?: Maybe<Scalars['String']['output']>;
   lowConfidence: Scalars['Boolean']['output'];

@@ -4,7 +4,7 @@
 
 - Epic: 12
 - Story ID: 12.3a
-- Status: ready-for-dev
+- Status: in-progress (part A developed 2026-12-20; per the owner's status rule the story stays `in-progress` after part A, `review` and `done` travel with part B)
 - Process tier: Full (GraphQL schema change)
 - Parts: A (API, this batch) and B (web, a later batch). **This file's tasks cover part A only.**
 
@@ -31,23 +31,23 @@ The ACs are the text of `epics.md` "Story 12.3a" (Sprint Change Proposal 2026-12
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: The classifier, pure and 100% tested (AC: 1, 5)**
-  - [ ] 1.1 `packages/domain/src/events/classify-destination-host.ts` (new) + `.test.ts`: `DESTINATION_KINDS`, type `DestinationKind`, `LINK_SHORTENER_HOSTS`, `LINK_HUB_HOSTS`, `classifyDestinationHost(host)` (contract in Dev Notes, "The classifier"). Reuse `isHostOrSubdomain` from `select-registration-options.ts`; write no second matcher.
-  - [ ] 1.2 Export it from `packages/domain/src/events/index.ts` (barrel: on a merge conflict keep **both** sides' exports). `src/public-api.test.ts` loads every barrel; change it only if it lists names. Regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` if coverage moves.
-- [ ] **Task 2: The descriptor (AC: 1, 5)**
-  - [ ] 2.1 `registration-option-descriptor.ts`: add `destinationKind: DestinationKind` to `RegistrationOptionDescriptor` and set it in `toRegistrationOptionDescriptor` from the `destinationHost` already computed there. Update `registration-option-descriptor.test.ts` (the exact-object test and the key list).
-- [ ] **Task 3: Schema, resolver types, codegen (AC: 1, 4)**
-  - [ ] 3.1 `apps/backend/src/schema/registration-options.graphql`: `enum DestinationKind { DIRECT SHORTENER LINK_HUB }` and `destinationKind: DestinationKind!` on `RegistrationOptionDescriptor`. `resolvers.ts` needs no edit (the existing resolver maps rows through `toRegistrationOptionDescriptor`); confirm and record it.
-  - [ ] 3.2 Run both codegens; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` only; the web diff is additions only. Run `pnpm --filter web run check:graphql-skew`.
-- [ ] **Task 4: The ratchet (AC: 3)**
-  - [ ] 4.1 `registration-options.read.ratchet.test.ts`: extend `MENTION` to also match `destinationKind` and `DestinationKind`; add detector self-test cases; leave `ALLOWED_READERS` unchanged (Dev Notes, "The ratchet"). Run a repository search first: no scanned non-generated file mentions either name today.
-- [ ] **Task 5: Backend tests (AC: 1, 4, 5)**
-  - [ ] 5.1 `registration-options.read.test.ts`: add `destinationKind` to `QUERY` and to both key-list assertions (the six fields become seven); new cases from Testing Requirements.
-  - [ ] 5.2 `registration-options.graphql.test.ts`: pin the enum `DestinationKind` to `DESTINATION_KINDS`, as the file already pins the two registration enums.
-- [ ] **Task 6: Records (AC: 1)**
-  - [ ] 6.1 Architecture spine AD-55 Status: the sentence "Story 12.3a adds `destinationKind` to the descriptor" becomes built for part A (API, date), the mark stays planned (part B). PRD: one sentence at the FR131 bullet (Section 3.19) and the Section 4.22 line "BUILT (Story 12.3 ...)": the descriptor also carries `destinationKind`; the visitor mark stays planned. `_bmad-output/project-rules/backend-database.md`: one sentence beside the registration-read sentence (the kind is `classifyDestinationHost`, read time, never stored). Say plainly what stays planned.
-  - [ ] 6.2 `docs/infrastructure/*`, `architecture-diagram.md`, `high-level-overview.md`: no service, queue, Lambda, database, host or library is added (CLAUDE.md section 4), so they do not change; record the check.
-- [ ] **Task 7: Verification (AC: all)** — V1 to V7 of the Verification Plan; record the output in the Dev Agent Record.
+- [x] **Task 1: The classifier, pure and 100% tested (AC: 1, 5)**
+  - [x] 1.1 `packages/domain/src/events/classify-destination-host.ts` (new) + `.test.ts`: `DESTINATION_KINDS`, type `DestinationKind`, `LINK_SHORTENER_HOSTS`, `LINK_HUB_HOSTS`, `classifyDestinationHost(host)` (contract in Dev Notes, "The classifier"). Reuse `isHostOrSubdomain` from `select-registration-options.ts`; write no second matcher.
+  - [x] 1.2 Export it from `packages/domain/src/events/index.ts` (barrel: on a merge conflict keep **both** sides' exports). `src/public-api.test.ts` loads every barrel; change it only if it lists names. Regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` if coverage moves.
+- [x] **Task 2: The descriptor (AC: 1, 5)**
+  - [x] 2.1 `registration-option-descriptor.ts`: add `destinationKind: DestinationKind` to `RegistrationOptionDescriptor` and set it in `toRegistrationOptionDescriptor` from the `destinationHost` already computed there. Update `registration-option-descriptor.test.ts` (the exact-object test and the key list).
+- [x] **Task 3: Schema, resolver types, codegen (AC: 1, 4)**
+  - [x] 3.1 `apps/backend/src/schema/registration-options.graphql`: `enum DestinationKind { DIRECT SHORTENER LINK_HUB }` and `destinationKind: DestinationKind!` on `RegistrationOptionDescriptor`. `resolvers.ts` needs no edit (the existing resolver maps rows through `toRegistrationOptionDescriptor`); confirm and record it.
+  - [x] 3.2 Run both codegens; commit `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` only; the web diff is additions only. Run `pnpm --filter web run check:graphql-skew`.
+- [x] **Task 4: The ratchet (AC: 3)**
+  - [x] 4.1 `registration-options.read.ratchet.test.ts`: extend `MENTION` to also match `destinationKind` and `DestinationKind`; add detector self-test cases; leave `ALLOWED_READERS` unchanged (Dev Notes, "The ratchet"). Run a repository search first: no scanned non-generated file mentions either name today.
+- [x] **Task 5: Backend tests (AC: 1, 4, 5)**
+  - [x] 5.1 `registration-options.read.test.ts`: add `destinationKind` to `QUERY` and to both key-list assertions (the six fields become seven); new cases from Testing Requirements.
+  - [x] 5.2 `registration-options.graphql.test.ts`: pin the enum `DestinationKind` to `DESTINATION_KINDS`, as the file already pins the two registration enums.
+- [x] **Task 6: Records (AC: 1)**
+  - [x] 6.1 Architecture spine AD-55 Status: the sentence "Story 12.3a adds `destinationKind` to the descriptor" becomes built for part A (API, date), the mark stays planned (part B). PRD: one sentence at the FR131 bullet (Section 3.19) and the Section 4.22 line "BUILT (Story 12.3 ...)": the descriptor also carries `destinationKind`; the visitor mark stays planned. `_bmad-output/project-rules/backend-database.md`: one sentence beside the registration-read sentence (the kind is `classifyDestinationHost`, read time, never stored). Say plainly what stays planned.
+  - [x] 6.2 `docs/infrastructure/*`, `architecture-diagram.md`, `high-level-overview.md`: no service, queue, Lambda, database, host or library is added (CLAUDE.md section 4), so they do not change; record the check.
+- [x] **Task 7: Verification (AC: all)** — V1 to V7 of the Verification Plan; record the output in the Dev Agent Record.
 
 ## Dev Notes
 
@@ -212,13 +212,13 @@ No library is added or upgraded and no external API is used, so no web research 
 
 ## Pre-Coding Approval Gate
 
-**Approval state: PENDING. NOT approved.** The owner approves this gate; neither the root session nor the decider approves it on its own. When approved, the owner's approval (date and wording) is recorded here before dev starts. The dev agent does not start while any box is open.
+**Approval state: APPROVED by the owner on 2026-12-20** (answered "Approve" through the root session's question, request gate-12.3a-1797734652060-1; recorded from `mailbox/context/12.3a_bmad-dev-story.md`, tracked source `decisions/s-C5b-parta.md`). Neither the root session nor the decider approved it on its own.
 
-- [ ] Scope confirmation: part A only (the enum, the field, `classifyDestinationHost` with the two owner lists, the extended ratchet, the records); no web document, no UI, no mark, no `DESIGN.md` or `EXPERIENCE.md` entry (part B); no migration; no network call
-- [ ] Architecture and boundary confirmation: classifier in `packages/domain/src/events/`, pure; field non-null, `DIRECT` for no URL and unparsable URL; subdomain, case and trailing-dot matching; `MENTION` of the ratchet extended with the new names, `ALLOWED_READERS` unchanged in part A; additive GraphQL; Gate 2 recommendation recorded for part B only
-- [ ] Testing plan confirmation: Testing Requirements and V0 to V7, including the clean-master baseline comparison and the skew check
-- [ ] Explicit human approval state: pending approval
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gate 1 and 3 from the swept Epic 12 readiness report plus the guard, Gate 2 run (single story); no gap found, no prerequisite story
+- [x] Scope confirmation: part A only (the enum, the field, `classifyDestinationHost` with the two owner lists, the extended ratchet, the records); no web document, no UI, no mark, no `DESIGN.md` or `EXPERIENCE.md` entry (part B); no migration; no network call
+- [x] Architecture and boundary confirmation: classifier in `packages/domain/src/events/`, pure; field non-null, `DIRECT` for no URL and unparsable URL; subdomain, case and trailing-dot matching; `MENTION` of the ratchet extended with the new names, `ALLOWED_READERS` unchanged in part A; additive GraphQL; Gate 2 recommendation recorded for part B only
+- [x] Testing plan confirmation: Testing Requirements and V0 to V7, including the clean-master baseline comparison and the skew check
+- [x] Explicit human approval state: approved (owner, 2026-12-20)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gate 1 and 3 from the swept Epic 12 readiness report plus the guard, Gate 2 run (single story); no gap found, no prerequisite story
 
 **Open question for the owner at this gate (a question, not a decision; from the decisions file).** The story ships in two pull requests, but the pipeline expects `review` after dev and `done` after review (`pipeline-design.md`, "Status rule for a multi-part story"). **Should Story 12.3a stay `in-progress` after the dev and the review of part A, and move to `review` and `done` only with part B?**
 - **Recommendation: yes, stay `in-progress`.** Reason: Story 12.5a "Depends on" 12.3a, and a `done` row would tell the board that the caution mark exists when only the field does; `done` for the story belongs to the pull request of the code that completes it (part B), as `CLAUDE.md` section 6 says for `review` and `done`. In-progress is already on `master` through the claim, so part A's pull request carries no status change. For the pipeline this needs the line `Status after dev: in-progress` and `Status after review: in-progress` in the story's section of the decisions file (only the owner or the root, from the owner's answer, writes it); without it the script stops at `review`.
@@ -228,25 +228,25 @@ No library is added or upgraded and no external API is used, so no web research 
 
 Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. Backend: `node:test` with the real local test database as the neighbouring tests; every test removes the rows it creates (row-count ratchet); fixtures far from today. **Fictional data only:** hosts such as `tickets.example.test` with marker paths; the real shortener and hub hosts only in the two lists, their pinned-list test and (through the imported constants, never a literal) in the resolver test.
 
-- [ ] **Domain, classifier (AC 1, 5):** the case list of Dev Notes, "The classifier" (every listed host, pinned lists, subdomain, `www.`, case, trailing dot, whitespace, near misses, null and empty inputs, the constant).
-- [ ] **Domain, descriptor (AC 1, 5):** the cases of Dev Notes, "The descriptor"; the serialized output still holds no URL path, query, scheme or phone digits; the key list has seven keys; the "no `url` or `phone` key" compile-time check stays.
-- [ ] **Resolver through Yoga, no session (AC 1, 5), `registration-options.read.test.ts`:** an event with a `LINK` row on a shortener host (built from `LINK_SHORTENER_HOSTS[0]`) gives `destinationKind: SHORTENER`; a hub row `LINK_HUB`; a row on an example host `DIRECT`; a `PHONE` row `DIRECT` with `destinationHost: null`; the response has seven fields; the host and the kind agree; the serialized body still holds no URL path or query marker and no phone digits.
-- [ ] **GraphQL shape (AC 1, 4), `registration-options.graphql.test.ts`:** the enum `DestinationKind` has exactly the values of `DESTINATION_KINDS`; `RegistrationOptionDescriptor.destinationKind` is `DestinationKind!`; the descriptor still has no `url`, `phone`, `phoneE164`, `source`, `eventId` or user-identifier field; `Event`, `EventConnection` and the preview types still have no field of the descriptor type.
-- [ ] **Ratchet (AC 3), `registration-options.read.ratchet.test.ts`:** the extended detector self-test cases; the whole existing file passes unchanged otherwise (`ALLOWED_READERS` as it is).
-- [ ] **Alignment (AC 4):** both generated files contain the enum and the field; `codegen-consistency.test.ts` and `schema-consistency.test.ts` stay green; `check:graphql-skew` passes.
-- [ ] **Unhappy paths (`testing.md`):** no URL, an unparsable URL, a `mailto:` URL, a near-miss host and an empty host each have their own test.
-- [ ] E2E tests: none (no UI, no user flow changes in part A).
-- [ ] Definition of Done for Testing: a happy and an unhappy path for the new rule; the domain coverage does not drop; the badge is regenerated if it moved.
+- [x] **Domain, classifier (AC 1, 5):** the case list of Dev Notes, "The classifier" (every listed host, pinned lists, subdomain, `www.`, case, trailing dot, whitespace, near misses, null and empty inputs, the constant).
+- [x] **Domain, descriptor (AC 1, 5):** the cases of Dev Notes, "The descriptor"; the serialized output still holds no URL path, query, scheme or phone digits; the key list has seven keys; the "no `url` or `phone` key" compile-time check stays.
+- [x] **Resolver through Yoga, no session (AC 1, 5), `registration-options.read.test.ts`:** an event with a `LINK` row on a shortener host (built from `LINK_SHORTENER_HOSTS[0]`) gives `destinationKind: SHORTENER`; a hub row `LINK_HUB`; a row on an example host `DIRECT`; a `PHONE` row `DIRECT` with `destinationHost: null`; the response has seven fields; the host and the kind agree; the serialized body still holds no URL path or query marker and no phone digits.
+- [x] **GraphQL shape (AC 1, 4), `registration-options.graphql.test.ts`:** the enum `DestinationKind` has exactly the values of `DESTINATION_KINDS`; `RegistrationOptionDescriptor.destinationKind` is `DestinationKind!`; the descriptor still has no `url`, `phone`, `phoneE164`, `source`, `eventId` or user-identifier field; `Event`, `EventConnection` and the preview types still have no field of the descriptor type.
+- [x] **Ratchet (AC 3), `registration-options.read.ratchet.test.ts`:** the extended detector self-test cases; the whole existing file passes unchanged otherwise (`ALLOWED_READERS` as it is).
+- [x] **Alignment (AC 4):** both generated files contain the enum and the field; `codegen-consistency.test.ts` and `schema-consistency.test.ts` stay green; `check:graphql-skew` passes.
+- [x] **Unhappy paths (`testing.md`):** no URL, an unparsable URL, a `mailto:` URL, a near-miss host and an empty host each have their own test.
+- [x] E2E tests: none (no UI, no user flow changes in part A).
+- [x] Definition of Done for Testing: a happy and an unhappy path for the new rule; the domain coverage does not drop; the badge is regenerated if it moved.
 
 ## Deliverables Checklist
 
-- [ ] `classifyDestinationHost`, the two lists and `DESTINATION_KINDS` in `packages/domain`, tested at 100%, exported
-- [ ] `destinationKind` on the domain descriptor and on the GraphQL type (enum `DestinationKind`), additive
-- [ ] Both generated files regenerated and committed (additions only); skew check passed with no exception
-- [ ] Ratchet extended to the new names; `ALLOWED_READERS` unchanged and the reason recorded
-- [ ] Backend and domain tests updated and added; clean-master baseline comparison recorded
-- [ ] Records: AD-55 Status, PRD two sentences, `backend-database.md` sentence
-- [ ] Dev Agent Record with V0 to V7 output
+- [x] `classifyDestinationHost`, the two lists and `DESTINATION_KINDS` in `packages/domain`, tested at 100%, exported
+- [x] `destinationKind` on the domain descriptor and on the GraphQL type (enum `DestinationKind`), additive
+- [x] Both generated files regenerated and committed (additions only); skew check passed with no exception
+- [x] Ratchet extended to the new names; `ALLOWED_READERS` unchanged and the reason recorded
+- [x] Backend and domain tests updated and added; clean-master baseline comparison recorded
+- [x] Records: AD-55 Status, PRD two sentences, `backend-database.md` sentence
+- [x] Dev Agent Record with V0 to V7 output
 - [ ] Pull request opened by the pipeline (no `--merge`, no auto-merge) with a description that states: API only, additive, no migration, merging deploys the API, part B waits for this pull request's `deploy-infrastructure` job
 
 ## Out of Scope
@@ -259,25 +259,65 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. B
 
 ## Definition of Done
 
-- [ ] AC satisfaction (ACs 1 and 3 for the part A scope, 4 and 5; AC 2 and the records of `DESIGN.md` and `EXPERIENCE.md` belong to part B)
-- [ ] Required tests passing (100% domain gate, row-count ratchet, skew check; backend failures compared with `test-baseline.json`)
-- [ ] Lint and type checks passing for touched packages (domain, backend, web build for the generated file)
-- [ ] `git status` shows only the files of the File Change Plan; the only `apps/web` change is `src/generated/graphql.ts`; no migration file; `origin/master` merged before every push
+- [x] AC satisfaction (ACs 1 and 3 for the part A scope, 4 and 5; AC 2 and the records of `DESIGN.md` and `EXPERIENCE.md` belong to part B)
+- [x] Required tests passing (100% domain gate, row-count ratchet, skew check; backend failures compared with `test-baseline.json`)
+- [x] Lint and type checks passing for touched packages (domain, backend, web build for the generated file)
+- [x] `git status` shows only the files of the File Change Plan; the only `apps/web` change is `src/generated/graphql.ts`; no migration file; `origin/master` merged before every push
 - [ ] Pull request opened, not merged; the owner decides about the merge
-- [ ] Accessibility: not applicable to part A (no control, popup, navbar, event list or event detail is touched); part B carries it
+- [x] Accessibility: not applicable to part A (no control, popup, navbar, event list or event detail is touched); part B carries it
 
 ## Completion Status
 
-Status: ready-for-dev. Ultimate context engine analysis completed on 2026-12-20: the epic and its Deploy order, the Sprint Change Proposal (proposal 3), the swept Epic 12 readiness report (G1-1, G1-9, G1-10), the batch decisions, Stories 12.3 and 12.1c (done), AD-55 and AD-57, the PRD sections, the area rules, the UX excerpts (Gate 2) and the code this story builds on (`registration-option-descriptor.ts`, `select-registration-options.ts`, the registration GraphQL file, the resolver, the read test and the ratchet) were read. No question was put to the owner at creation: every choice follows the epic text, the owner's lists or an existing pattern. **One question is left for the Pre-Coding Approval Gate** (status of the story after part A). The Pre-Coding Approval Gate is **pending**; the dev agent may not start until the owner records the approval.
+Status: in-progress after part A (see the owner's status rule). Created as ready-for-dev; ultimate context engine analysis completed on 2026-12-20: the epic and its Deploy order, the Sprint Change Proposal (proposal 3), the swept Epic 12 readiness report (G1-1, G1-9, G1-10), the batch decisions, Stories 12.3 and 12.1c (done), AD-55 and AD-57, the PRD sections, the area rules, the UX excerpts (Gate 2) and the code this story builds on (`registration-option-descriptor.ts`, `select-registration-options.ts`, the registration GraphQL file, the resolver, the read test and the ratchet) were read. No question was put to the owner at creation: every choice follows the epic text, the owner's lists or an existing pattern. **One question is left for the Pre-Coding Approval Gate** (status of the story after part A). The Pre-Coding Approval Gate was approved by the owner on 2026-12-20 (recorded in its section). **Part A dev completed 2026-12-20**; the owner answered the open question: the story stays `in-progress` after part A, `review` and `done` come with part B.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
+Claude Sonnet 5.5 (`claude-sonnet-5-5`), orchestrated slice C5b part A.
+
 ### Debug Log References
+
+- Raw logs in `/tmp` (not committed): `test.log` (full run), `test-be.log`, `test-web.log`, `test-infra.log`, `lint.log`, `build.log`.
+- Cloud sandbox note: outbound HTTPS goes through a proxy with its own CA. `next build` (Google Fonts) and the infrastructure test (`sharp` download from the npm registry) fail with `self-signed certificate in certificate chain` unless `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt` is set. With it, web build passes; the infrastructure test still fails (see V2).
 
 ### Completion Notes List
 
+- **Decision recorded:** Pre-Coding Approval Gate approved by the owner 2026-12-20 (decisions file, request gate-12.3a-1797734652060-1); recorded in the gate section before coding. Status rule (owner, 2026-12-20): the story stays `in-progress` after part A; `sprint-status.yaml` was not changed by this dev pass (row already `in-progress` on master).
+- **Built (part A only):** `classifyDestinationHost`, `DESTINATION_KINDS`, `DestinationKind`, `LINK_SHORTENER_HOSTS` (11) and `LINK_HUB_HOSTS` (7) in `packages/domain/src/events/classify-destination-host.ts`, reusing `isHostOrSubdomain` (no second matcher); exported through the events barrel. `toRegistrationOptionDescriptor` computes the host once and passes that same host to the classifier, so host and kind cannot disagree. Non-null `destinationKind` on the descriptor; `DIRECT` for no URL, unparsable URL and URL with no host. No comment or test says "safe".
+- **GraphQL:** enum `DestinationKind` and `destinationKind: DestinationKind!` in `registration-options.graphql`, additive. `resolvers.ts` was not edited (confirmed: the existing resolver maps rows through `toRegistrationOptionDescriptor`). Both codegens run; the web diff is additions only (the enum and one field); no other `apps/web` file and no `.graphql` document changed.
+- **Ratchet:** `MENTION` extended with `destinationKind|DestinationKind`; self-tests added. A repository search before the edit found no scanned non-generated file naming either, so `ALLOWED_READERS` is unchanged (reason: the only web mention is the generated file, which the scan skips). Part B must list its files.
+- **AC 2 / DESIGN.md / EXPERIENCE.md** belong to part B and were not touched. No AC text was changed. No code/AC differences to record.
+- **Records:** AD-55 Status, PRD (FR131 bullet and the Section 4.22 BUILT line), `project-rules/backend-database.md`: one sentence each, saying the mark stays planned. `docs/infrastructure/*`, `architecture-diagram.md`, `high-level-overview.md`: checked, no service, queue, Lambda, database, host or library added, so not changed (CLAUDE.md section 4). No walkthrough or code comment went stale (the schema comment on the descriptor was updated).
+- **Verification (V0 to V7), commands actually run:**
+  - V0 `scripts/cloud-db-setup.sh`: ran, OK.
+  - V1 domain: tests in the full unfiltered run: 2428 pass, 0 fail (c8 100% gate in the package script; `node scripts/coverage-badge.mjs --check`: "current (100%)", badge file unchanged). Lint and build through the check tool: passed.
+  - V2 rebuilt `packages/domain` and `packages/database` dist; the six backend files singly (`registration-options.read.test.ts` 16 pass, `.graphql.test.ts` 5, `.read.ratchet.test.ts` 20, `auth-surface.ratchet.test.ts` 44, `codegen-consistency.test.ts` 4, `schema-consistency.test.ts` 4, 0 fail); full backend suite through the row-count ratchet (`run-check --kind test --filter backend`, baseline compared): "NO NEW FAILURES (2 baseline failure(s) ignored)": the two are `returns CAPACITY_EXHAUSTED when capacity unavailable` and `trigger-brightdata-for-target`, both listed in `mailbox-runner/test-baseline.json`. Web tests: all passed. **Infrastructure tests: 34 failures, not in the baseline, caused by the sandbox** (`FetchError: request to https://registry.npmjs.org/sharp failed ... self-signed certificate in certificate chain`); this change touches no infrastructure file, and CI (no proxy) is where they are expected to pass. Flagged for the owner, not claimed green.
+  - V3 both codegens; web generated diff additions only; `git status` shows no other `apps/web` file and no `.graphql` document.
+  - V4 `pnpm --filter web run check:graphql-skew`: passed (0 accepted exceptions; none added).
+  - V5 unfiltered lint (includes backend `lint:invariants`) and build via `run-check`: all passed (web build with `NODE_EXTRA_CA_CERTS` for the font fetch); `tsc` for domain, backend and web is part of those builds.
+  - V6 `drizzle-kit generate`: "No schema changes, nothing to migrate"; no migration file.
+  - V7 `git fetch origin master` done; the merge of `origin/master` into the branch and the pull request are the pipeline's step (nothing committed or pushed by this dev pass beyond the commit below). The diff holds only the files of the File Change Plan; the real shortener and hub hosts appear only in the two lists and their tests; no real post URL, caption, account or event name.
+- Domain, descriptor, resolver (through Yoga), GraphQL shape, ratchet and unhappy-path tests exist and pass (list in File List).
+
 ### File List
 
+- `packages/domain/src/events/classify-destination-host.ts` (new)
+- `packages/domain/src/events/classify-destination-host.test.ts` (new)
+- `packages/domain/src/events/registration-option-descriptor.ts`
+- `packages/domain/src/events/registration-option-descriptor.test.ts`
+- `packages/domain/src/events/index.ts`
+- `apps/backend/src/schema/registration-options.graphql`
+- `apps/backend/src/schema/registration-options.read.test.ts`
+- `apps/backend/src/schema/registration-options.graphql.test.ts`
+- `apps/backend/src/schema/registration-options.read.ratchet.test.ts`
+- `apps/backend/src/generated/resolvers-types.ts` (regenerated)
+- `apps/web/src/generated/graphql.ts` (regenerated; the only `apps/web` file)
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (AD-55 Status)
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (two sentences)
+- `_bmad-output/project-rules/backend-database.md` (one sentence)
+- `_bmad-output/implementation-artifacts/12-3a-mark-a-registration-option-whose-destination-hides-its-target.md` (this file)
+
 ### Change Log
+
+- 2026-12-20: Story 12.3a part A (API only): `classifyDestinationHost` and the two host lists in `packages/domain`; `destinationKind` on the descriptor and the GraphQL type (enum `DestinationKind`, additive); ratchet `MENTION` extended; both generated files regenerated; tests added; records updated. Status stays `in-progress` (owner's status rule); part B (web) not started.

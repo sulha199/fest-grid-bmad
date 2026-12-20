@@ -13,7 +13,8 @@ import { resolvers } from './resolvers.js';
 const repoRoot = path.resolve(process.cwd(), '../..');
 const SCANNED_ROOTS = ['apps/web/src', 'packages/ui/src', 'packages/analytics/src'];
 const SKIPPED_DIRS = new Set(['generated', 'node_modules', '.next', 'dist', 'coverage']);
-const MENTION = /registrationOptions|RegistrationOptionDescriptor|RegistrationOptions/;
+// Story 12.3a: the descriptor's kind field and its enum count as mentions too, so a reader of the kind is listed like a reader of the options.
+const MENTION = /registrationOptions|RegistrationOptionDescriptor|RegistrationOptions|destinationKind|DestinationKind/;
 // Never allowed, even when listed: metadata, share and analytics files, and the cached event read.
 const CONCERN_PATH = /(metadata|opengraph|og-image|share|analytics|posthog|seo|json-ld|sitemap|get-event-by-slug-cached)/i;
 
@@ -149,6 +150,22 @@ test('the detector (self-test)', async (t) => {
   await t.test('flags a mention in an ordinary file', () => {
     assert.deepStrictEqual(findMentions({ 'apps/web/src/a.tsx': 'query { registrationOptions(eventId: $id) { id } }' }, []), ['apps/web/src/a.tsx']);
     assert.deepStrictEqual(findMentions({ 'apps/web/src/b.ts': 'type X = RegistrationOptionDescriptor' }, []), ['apps/web/src/b.ts']);
+  });
+
+  await t.test('flags a mention of the kind field or its enum in an ordinary file (Story 12.3a)', () => {
+    assert.deepStrictEqual(findMentions({ 'apps/web/src/a.tsx': 'const kind = option.destinationKind;' }, []), ['apps/web/src/a.tsx']);
+    assert.deepStrictEqual(findMentions({ 'apps/web/src/b.ts': 'import { DestinationKind } from "x"' }, []), ['apps/web/src/b.ts']);
+    assert.deepStrictEqual(findMentions({ 'apps/web/src/c.graphql': 'query { x { destinationKind } }' }, []), ['apps/web/src/c.graphql']);
+  });
+
+  await t.test('lets an allow-listed reader mention the kind field', () => {
+    const files = { 'apps/web/src/features/events/bar.tsx': 'option.destinationKind' };
+    assert.deepStrictEqual(findMentions(files, [{ file: 'apps/web/src/features/events/bar.tsx' }]), []);
+  });
+
+  await t.test('flags a metadata, share or analytics file that mentions the kind even when it is allow-listed', () => {
+    const file = 'apps/web/src/lib/share/payload.ts';
+    assert.deepStrictEqual(findMentions({ [file]: 'destinationKind' }, [{ file }]), [file]);
   });
 
   await t.test('does not flag a file with no mention', () => {
