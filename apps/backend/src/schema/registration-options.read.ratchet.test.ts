@@ -36,6 +36,12 @@ export const ALLOWED_READERS: ReadonlyArray<{ file: string; reason: string; stor
     file: 'apps/web/src/features/moderation/reextract-preview-result.tsx',
     reason: 'reads them from the preview and hands them to the props-only list component in packages/ui',
     story: '12.1a'
+  },
+  {
+    file: 'apps/web/src/features/events/destination-caution.ts',
+    reason:
+      'turns an option\'s kind and host (never a URL or a number) into the text and props of the caution mark; a pure helper that reads no query and sends nothing to analytics, meta tags or share payloads',
+    story: '12.3a'
   }
 ];
 
@@ -100,7 +106,8 @@ test('registration options are excluded from the web, UI and analytics sources',
       ALLOWED_READERS.map(({ file, story }) => ({ file, story })),
       [
         { file: 'apps/web/src/features/moderation/reextract.graphql', story: '12.1a' },
-        { file: 'apps/web/src/features/moderation/reextract-preview-result.tsx', story: '12.1a' }
+        { file: 'apps/web/src/features/moderation/reextract-preview-result.tsx', story: '12.1a' },
+        { file: 'apps/web/src/features/events/destination-caution.ts', story: '12.3a' }
       ]
     );
     for (const entry of ALLOWED_READERS) assert.ok(entry.reason.trim().length > 0, entry.file);

@@ -16,6 +16,7 @@ import { EventCard } from '../features/events/EventCard';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
+import { DestinationCaution } from '../features/events/DestinationCaution';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { EventDetailSkeleton } from '../features/events/EventDetailSkeleton';
 import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
@@ -460,5 +461,16 @@ const correctionLabels = {
     expect(has(log, 'group, Links, Loading current links…, disabled')).toBe(true);
     // The hint is its own polite status, spoken once as text.
     expect(log.filter((p) => p === 'Loading current links…').length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('screen reader: destination caution mark (Story 12.3a part B)', () => {
+  afterEach(cleanup);
+  it('speaks only the text and does not announce the icon as a graphic', async () => {
+    const { container } = render(<DestinationCaution kind="LINK_HUB" label="Opens another page via hub.example.test" />);
+    const log = await spoken(container, 20);
+    // the cursor repeats its last phrase at the end of the content, so compare the distinct phrases: only the text itself
+    expect([...new Set(log)]).toEqual(['Opens another page via hub.example.test']);
+    expect(log.some((p) => p.includes('graphics-document') || p.includes('image'))).toBe(false);
   });
 });
