@@ -1,5 +1,6 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
+import { LINK_HUB_HOSTS, LINK_SHORTENER_HOSTS } from './classify-destination-host.js';
 import {
   maskPhoneE164,
   parseRegistrationOptionPublicId,
@@ -173,6 +174,7 @@ test('toRegistrationOptionDescriptor', async (t) => {
       type: 'LINK',
       label: 'Daftar',
       destinationHost: 'forms.example.test',
+      destinationKind: 'DIRECT',
       maskedPhone: null,
       lowConfidence: false
     });
@@ -201,6 +203,29 @@ test('toRegistrationOptionDescriptor', async (t) => {
     assert.strictEqual(descriptor.type, 'PHONE');
   });
 
+  await t.test('destinationKind: a shortener host is SHORTENER, a hub is LINK_HUB, an ordinary host is DIRECT', () => {
+    const kindOf = (url: string) => toRegistrationOptionDescriptor({ ...base, url }).destinationKind;
+    assert.strictEqual(kindOf(`https://${LINK_SHORTENER_HOSTS[0]}/marker-slug`), 'SHORTENER');
+    assert.strictEqual(kindOf(`https://${LINK_HUB_HOSTS[0]}/marker-name`), 'LINK_HUB');
+    assert.strictEqual(kindOf('https://tickets.example.test/marker-slug'), 'DIRECT');
+  });
+
+  await t.test('destinationKind is derived from the host the descriptor returns (upper case, www.)', () => {
+    const descriptor = toRegistrationOptionDescriptor({ ...base, url: `https://WWW.${LINK_SHORTENER_HOSTS[0].toUpperCase()}/marker-slug` });
+    assert.strictEqual(descriptor.destinationHost, LINK_SHORTENER_HOSTS[0]);
+    assert.strictEqual(descriptor.destinationKind, 'SHORTENER');
+  });
+
+  await t.test('destinationKind is DIRECT with no url, an unparsable url or a url with no host', () => {
+    assert.strictEqual(toRegistrationOptionDescriptor({ ...base, type: 'PHONE', url: null, phoneE164: '+6280012345678' }).destinationKind, 'DIRECT');
+    assert.strictEqual(toRegistrationOptionDescriptor({ ...base, url: 'not a url marker-raw' }).destinationKind, 'DIRECT');
+    assert.strictEqual(toRegistrationOptionDescriptor({ ...base, url: 'mailto:someone@example.test' }).destinationKind, 'DIRECT');
+  });
+
+  await t.test('destinationKind is DIRECT on a near-miss host', () => {
+    assert.strictEqual(toRegistrationOptionDescriptor({ ...base, url: `https://not${LINK_SHORTENER_HOSTS[0]}/marker-slug` }).destinationKind, 'DIRECT');
+  });
+
   await t.test('lowConfidence is passed through', () => {
     assert.strictEqual(toRegistrationOptionDescriptor({ ...base, lowConfidence: true }).lowConfidence, true);
   });
@@ -227,6 +252,7 @@ test('toRegistrationOptionDescriptor', async (t) => {
       'type',
       'label',
       'destinationHost',
+      'destinationKind',
       'maskedPhone',
       'lowConfidence'
     ];

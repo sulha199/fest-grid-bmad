@@ -290,6 +290,11 @@ export type DefaultLocationChangeSource =
   | 'MODERATOR'
   | 'USER';
 
+export type DestinationKind =
+  | 'DIRECT'
+  | 'LINK_HUB'
+  | 'SHORTENER';
+
 export type EmbedDomain = {
   __typename?: 'EmbedDomain';
   createdAt: Scalars['String']['output'];
@@ -1764,6 +1769,7 @@ export type RegionVoteBucket = {
 export type RegistrationOptionDescriptor = {
   __typename?: 'RegistrationOptionDescriptor';
   destinationHost?: Maybe<Scalars['String']['output']>;
+  destinationKind: DestinationKind;
   id: Scalars['ID']['output'];
   label?: Maybe<Scalars['String']['output']>;
   lowConfidence: Scalars['Boolean']['output'];
@@ -2303,6 +2309,7 @@ export type ResolversTypes = ResolversObject<{
   DefaultLocationChangeRequest: ResolverTypeWrapper<Omit<DefaultLocationChangeRequest, 'account' | 'newLocation' | 'previousLocation'> & { account: ResolversTypes['SocialMediaAccountProfile'], newLocation: ResolversTypes['LocationDetails'], previousLocation?: Maybe<ResolversTypes['LocationDetails']> }>;
   DefaultLocationChangeRequestStatus: DefaultLocationChangeRequestStatus;
   DefaultLocationChangeSource: DefaultLocationChangeSource;
+  DestinationKind: DestinationKind;
   EmbedDomain: ResolverTypeWrapper<EmbedDomainParent>;
   Event: ResolverTypeWrapper<EventParent>;
   EventCategory: EventCategory;
@@ -3342,6 +3349,7 @@ export type RegionVoteBucketResolvers<ContextType = GraphQLContext, ParentType e
 
 export type RegistrationOptionDescriptorResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['RegistrationOptionDescriptor'] = ResolversParentTypes['RegistrationOptionDescriptor']> = ResolversObject<{
   destinationHost?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  destinationKind?: Resolver<ResolversTypes['DestinationKind'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   label?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   lowConfidence?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
