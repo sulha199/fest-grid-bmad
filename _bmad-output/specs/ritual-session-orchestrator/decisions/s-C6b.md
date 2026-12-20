@@ -150,3 +150,7 @@ here without asking, and asks about everything else.
 
 - Conflicts: story file of Story 12.8, `backlog.yaml`, `sprint-status.yaml`, the PRD (2 hunks), `festgrid-architecture-spine.md`, `project-rules/backend-database.md`, and the code file `packages/domain/src/events/registration-option-descriptor.ts`. The root aborted the first attempt.
 - Owner's answer (popup of the root session, 2026-12-20): one one-off child (`merge-master-s-C6b`) resolves them, keeping both sides (`sprint-status.yaml` and `backlog.yaml`: later time, higher status per row), runs the related domain and backend tests, and lists each resolution; the root reports the list to the owner before the push.
+
+### Closing of Story 12.8 and the start of Story 12.10 part A
+
+- The pipeline cannot mark Story 12.8 finished (its last review left open patches; a resume would run a review again). The owner chose, in a popup of the root session, 2026-12-20: open a pull request for Story 12.8 now (pull request 371, status `review`, 11 patches open as action items, the last fix round without independent review), and run Story 12.10 part A as a separate batch from a fresh `origin/master` after the owner has merged pull request 371 and its deploy is green (precedent: Story 12.4 parts, slice C5b part A). The manifest is not changed.
