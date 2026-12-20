@@ -1,6 +1,6 @@
 # Triage of the 64 parity differences: `EventCardCompact` against `thumbnail-fallback.html` (326 px frame)
 
-Date: 2026-12-19. Method: the **Who wins** table in `_bmad/custom/prototype-fast-path.md`. Source of the differences: the first red run of the draft entry `packages/visual-audit/manifests/event-card-compact-prototype-parity.ts` (64 of 252 compared values, tolerance 0.25 px). The entry stays unregistered until the owner has answered the questions at the end.
+Date: 2026-12-19. Method: the **Who wins** table in `.claude/skills/prototype-parity/references/protocol.md`. Source of the differences: the first red run of the draft entry `packages/visual-audit/manifests/event-card-compact-prototype-parity.ts` (64 of 252 compared values, tolerance 0.25 px). The entry stays unregistered until the owner has answered the questions at the end.
 
 Prototype: `design-artifacts/UX-festgrid-run-1/prototypes/event-card-calendar-row/thumbnail-fallback.html` (revised 2026-09-14, rounds 1-6). Live: `packages/ui/src/features/events/EventCardCompact.tsx` with `EventCardMediaPrimitives.tsx` and `event-card-media-tokens.ts`.
 

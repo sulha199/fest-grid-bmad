@@ -6,7 +6,7 @@ persistent_facts = [
 ]
 
 activation_steps_append = [
-  "Prototype fast path. If the intent builds or changes UI from an HTML prototype (a path under `design-artifacts/**/prototypes/`, a prototype frame, or the words 'follow the prototype'), use the Read tool on `_bmad/custom/prototype-fast-path.md` now and follow it for this whole run: the prototype is the contract (a `prototype-parity` manifest entry per frame, red first), scope is classified with `pnpm --filter @festgrid/visual-audit scope:classify` before each file is edited, tier 3 and 4 changes stop for the owner, and every remaining difference goes in the ledger pinned to its values. It adds to this workflow and removes nothing: the lint/build/test gate and the adversarial review run as written. If the intent is not UI from a prototype, skip this entry and do not read the file.",
+  "Prototype fast path. If the intent builds or changes UI from an HTML prototype (a path under `design-artifacts/**/prototypes/`, a prototype frame, or the words 'follow the prototype'), use the Read tool on `.claude/skills/prototype-parity/SKILL.md` and `.claude/skills/prototype-parity/references/protocol.md` now and follow it for this whole run: the prototype is the contract (a `prototype-parity` manifest entry per frame, red first), scope is classified with `pnpm --filter @festgrid/visual-audit scope:classify` before each file is edited, tier 3 and 4 changes stop for the owner, and every remaining difference goes in the ledger pinned to its values. It adds to this workflow and removes nothing: the lint/build/test gate and the adversarial review run as written. If the intent is not UI from a prototype, skip this entry and do not read the file.",
 ]
 
 on_complete = """

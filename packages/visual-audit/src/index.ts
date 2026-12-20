@@ -85,6 +85,7 @@ export {
   valuesMatch,
   DEFAULT_PARITY_PROPERTIES,
   LAYOUT_PROPERTIES,
+  ICON_PAINT_PROPERTIES,
   DEFAULT_PARITY_TOLERANCE_PX,
   type AcceptedDeviation,
   type ParityAnchorMeasure,
@@ -95,3 +96,15 @@ export {
 
 export { measureAnchors } from './compare/prototype-parity-measure.js';
 export { getParityCss } from './render.js';
+
+export { composeParityImages, type ParityImages } from './compare/parity-images.js';
+export {
+  assessStaleness,
+  hintRoots,
+  groupByAnchor,
+  renderFindingsMarkdown,
+  STALE_FINDINGS_THRESHOLD,
+  STALE_RATIO_THRESHOLD,
+  type StalenessVerdict,
+  type FindingHints,
+} from './rules/parity-triage.js';

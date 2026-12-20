@@ -20,6 +20,8 @@
     "test:manifests": "playwright test --config=playwright.config.ts",
     "audit:page-overflow": "tsx src/cli/page-overflow-audit.ts",
     "scope:classify": "tsx src/cli/classify-style-scope.ts",
+    "parity:report": "tsx src/cli/parity-report.ts",
+    "parity:new": "tsx src/cli/parity-new.ts",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "build:vendor-tailwind": "tailwindcss -c vendor/tailwind.config.cjs -i vendor/tailwind-input.css -o vendor/tailwind.generated.css --minify",
     "build:vendor-parity-tailwind": "tailwindcss -c ../../apps/web/tailwind.config.ts -i ../../apps/web/src/app/globals.css -o vendor/tailwind.parity.generated.css --content \"../ui/src/features/events/EventActionPanel.tsx,../ui/src/core/ui/button.tsx,../ui/src/core/ui/icon-button.tsx,../ui/src/features/events/EventCardCompact.tsx,../ui/src/features/events/EventCardMediaPrimitives.tsx,../ui/src/features/events/event-card-media-tokens.ts,../ui/src/core/count-badge.tsx,../../design-artifacts/UX-festgrid-run-1/prototypes/registration-cta/event-detail/*.html,../../design-artifacts/UX-festgrid-run-1/prototypes/event-card-calendar-row/*.html\" --minify"

@@ -2,7 +2,7 @@
  * Prototype parity for the mobile calendar row card (`EventCardCompact`, no-image fallback, 326 px frame): the real component
  * against `prototypes/event-card-calendar-row/thumbnail-fallback.html`, narrow frame.
  *
- * This is the SECOND use of the prototype fast path (`_bmad/custom/prototype-fast-path.md`). Unlike the registration-cta
+ * This is the SECOND use of the prototype fast path (`.claude/skills/prototype-parity/references/protocol.md`). Unlike the registration-cta
  * prototypes, this one is validated against a source PNG and was NOT declared non-authoritative for colour (A-8 is about
  * `registration-cta/`), so colour and shape are compared along with layout. It is dated 2026-09-14, and the component has changed
  * since (user feedback of 2026-09-27, tokens in `event-card-media-tokens.ts`): the first run's differences are therefore a mix of
@@ -12,14 +12,14 @@
  * values (25 %), in the date box, the badges and the favorite control. Those live in `EventCardMediaPrimitives.tsx` (16 importers,
  * tier 3) and `event-card-media-tokens.ts` (tier 4), which the prototype fast path may not change by itself, and the prototype
  * (2026-09-14) predates the shipped sizing (12 px badges, `text-3xl` day, `min-w-11` favorite). The owner has to say which wins
- * before this entry gets a ledger and is registered. To run it meanwhile: import `buildCompactParityEntry`, register it in a
- * throwaway spec and call `runManifestEntry` (see `manifests-proof.spec.ts` for the pattern).
+ * before this entry gets a ledger and is registered. To run it meanwhile: `pnpm --filter @festgrid/visual-audit parity:report -- <COMPACT_ENTRY_NAME> --module=manifests/event-card-compact-prototype-parity.ts`.
  *
  * Both renders use `vendor/tailwind.parity.generated.css` (`pnpm --filter @festgrid/visual-audit build:vendor-parity-tailwind`).
  */
 
 import { registerManifestEntry, type ManifestEntry, type PrototypeParityRule } from '../src/manifest.js';
 import { getParityCss } from '../src/render.js';
+import { ICON_PAINT_PROPERTIES } from '../src/rules/prototype-parity.js';
 
 const PROTOTYPE = 'design-artifacts/UX-festgrid-run-1/prototypes/event-card-calendar-row/thumbnail-fallback.html';
 const ENTRY_FILE = 'manifests/client-entries/event-card-compact-entry.ts';
@@ -44,6 +44,8 @@ const PROPS = {
   distanceKm: 4.1,
   nearbyBadgeThreshold: 8,
   favoriteCount: 1200,
+  // The prototype draws the heart filled (a favorited card); the live default is the outline heart.
+  isFavorited: true,
   favoriteToggleLabel: 'Favorite',
   locale: 'en',
   timezone: 'UTC',
@@ -74,7 +76,7 @@ const ANCHORS: PrototypeParityRule['anchors'] = [
   { name: 'status-badge', selector: '[data-event-card-status-badge]', referenceSelector: `${REF_CONTENT} .bg-emerald-600` },
   { name: 'nearby-badge', selector: '[data-event-card-nearby-badge]', referenceSelector: `${REF_CONTENT} .bg-secondary` },
   { name: 'favorite', selector: LIVE_FAV, referenceSelector: REF_FAV },
-  { name: 'favorite-icon', selector: `${LIVE_FAV} svg`, referenceSelector: `${REF_FAV} svg` },
+  { name: 'favorite-icon', selector: `${LIVE_FAV} svg`, referenceSelector: `${REF_FAV} svg`, properties: [...PROPERTIES, ...ICON_PAINT_PROPERTIES] },
   { name: 'favorite-count', selector: `${LIVE_FAV} > span`, referenceSelector: `${REF_FAV} > span` },
 ];
 

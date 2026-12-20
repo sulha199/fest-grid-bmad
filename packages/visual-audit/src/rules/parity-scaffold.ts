@@ -1,0 +1,216 @@
+/**
+ * Text generators for `parity:new` (`src/cli/parity-new.ts`): the two files and the two one-line patches that a new
+ * prototype-parity manifest needs. Pure string work, so it is unit-tested without a file system.
+ *
+ * What is generated is a DRAFT: one root anchor, empty props, no ledger, NOT registered in `manifests/index.ts`. A registered
+ * entry that is red by design would break `test:manifests`; the fast path registers it once the differences are sorted.
+ */
+
+export interface ScaffoldInput {
+  /** kebab-case, becomes the file names: `<name>-prototype-parity.ts`, `client-entries/<name>-entry.ts`. */
+  name: string;
+  /** Exported React component name, e.g. `EventCardCompact`. */
+  component: string;
+  /** Import specifier the browser entry uses, e.g. `@festgrid/ui/event-card-compact`. */
+  importSpecifier: string;
+  /** Repo-root-relative prototype HTML. */
+  prototype: string;
+  /** Exact caption text of the frame in the prototype (it names the state; the root selector is built from it). */
+  caption: string;
+  /** Width of the frame in CSS px when the prototype frames the component in a fixed-width column; omit for a full-width state. */
+  frameWidthPx?: number;
+  /** Viewport of the live render. Default 390 x 300. */
+  viewport?: { width: number; height: number };
+}
+
+const NAME_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+
+export function validateScaffoldInput(input: ScaffoldInput): string[] {
+  const problems: string[] = [];
+  if (!NAME_PATTERN.test(input.name)) problems.push(`name "${input.name}" must be kebab-case (letters, digits, dashes)`);
+  if (!/^[A-Z][A-Za-z0-9]*$/.test(input.component)) problems.push(`component "${input.component}" must be a PascalCase export name`);
+  if (!input.importSpecifier) problems.push('import specifier is empty');
+  if (!/\.html$/.test(input.prototype)) problems.push(`prototype "${input.prototype}" must be an .html file, relative to the repo root`);
+  if (input.caption.trim().length === 0) problems.push('caption is empty');
+  if (input.frameWidthPx !== undefined && !(input.frameWidthPx > 0)) problems.push('frame width must be a positive number');
+  return problems;
+}
+
+export const pascalFromKebab = (name: string): string => name.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join('');
+export const screamingFromKebab = (name: string): string => name.replace(/-/g, '_').toUpperCase();
+
+export function clientEntryFileName(name: string): string {
+  return `manifests/client-entries/${name}-entry.ts`;
+}
+export function manifestFileName(name: string): string {
+  return `manifests/${name}-prototype-parity.ts`;
+}
+
+export function renderClientEntry(input: ScaffoldInput): string {
+  const global = `__${screamingFromKebab(input.name)}__`;
+  return `/**
+ * Browser-side entry for the \`client-bundle\` render of \`${input.name}-prototype-parity.ts\`.
+ * Bundled by esbuild (\`src/render.ts\`), never imported by Node. Mounts the REAL \`${input.component}\`.
+ * The manifest's \`beforeScript\` sets \`window.${global}\` (props that are plain data); callbacks and anything
+ * that must be relative to "now" are made here so the state stays true on every day the check runs.
+ *
+ * TODO(parity:new): add the callbacks and computed props the component needs (see the component's props type).
+ */
+
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { ${input.component} } from '${input.importSpecifier}';
+
+export interface ${input.component}HarnessInput {
+  props: Record<string, unknown>;
+}
+
+declare global {
+  interface Window {
+    ${global}?: ${input.component}HarnessInput;
+  }
+}
+
+const input = window.${global};
+if (!input) {
+  throw new Error('${input.name}-entry: window.${global} was not set by the manifest beforeScript');
+}
+
+const noop = (): void => undefined;
+const props = {
+  ...input.props,
+  // TODO(parity:new): callbacks, e.g. onClick: noop,
+} as unknown as Parameters<typeof ${input.component}>[0];
+void noop;
+
+createRoot(document.getElementById('root') as HTMLElement).render(React.createElement(${input.component}, props));
+
+const flagWhenMounted = (): void => {
+  const root = document.getElementById('root');
+  if (root && root.firstElementChild) {
+    document.body.setAttribute('data-ready', '');
+  } else {
+    requestAnimationFrame(flagWhenMounted);
+  }
+};
+flagWhenMounted();
+`;
+}
+
+export function renderManifest(input: ScaffoldInput): string {
+  const viewport = input.viewport ?? { width: 390, height: 300 };
+  const upper = screamingFromKebab(input.name);
+  const pascal = pascalFromKebab(input.name);
+  const global = `__${upper}__`;
+  const frameWrapperOpen = input.frameWidthPx ? `<div style="width:${input.frameWidthPx}px">` : '<div>';
+  return `/**
+ * Prototype parity for ${input.component}: the real component against \`${input.prototype}\`, frame "${input.caption}".
+ *
+ * STATUS: DRAFT, NOT REGISTERED (not in \`manifests/index.ts\`). Generated by \`pnpm --filter @festgrid/visual-audit parity:new\`.
+ * Protocol: \`.claude/skills/prototype-parity/SKILL.md\`. Next: run
+ *   pnpm --filter @festgrid/visual-audit parity:report -- ${entryName(input, 'draft')} --module=manifests/${input.name}-prototype-parity.ts
+ * then fill PROPS, the anchors and the root selectors until the report compares the right elements, and sort the differences
+ * with the Who-wins table. Register the entry (manifests/index.ts, an \`import\` and an \`export\`) only when it is green or fully recorded.
+ */
+
+import { registerManifestEntry, type ManifestEntry, type PrototypeParityRule } from '../src/manifest.js';
+import { getParityCss } from '../src/render.js';
+
+const PROTOTYPE = ${JSON.stringify(input.prototype)};
+const ENTRY_FILE = ${JSON.stringify(clientEntryFileName(input.name))};
+const FRAME_CAPTION = ${JSON.stringify(input.caption)};
+
+function documentTemplate(bodyHtml: string): string {
+  return \`<!doctype html><html><head><meta charset="utf-8"><style>\${getParityCss()}</style></head>\` +
+    \`<body class="bg-background text-foreground" style="margin:0">${frameWrapperOpen}\${bodyHtml}</div></body></html>\`;
+}
+
+/** What the component shows in the prototype frame (the prototype's own strings, so text never confounds geometry). */
+const PROPS: Record<string, unknown> = {
+  // TODO(parity:new): the props that reproduce the prototype's state.
+};
+
+/** Compared on every anchor besides the box. Narrow it (\`LAYOUT_PROPERTIES\`) for a prototype that is not authoritative for colour and markup (A-8). */
+const PROPERTIES = [
+  'display', 'flex-direction', 'column-gap', 'row-gap',
+  'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+  'border-top-width', 'border-top-left-radius', 'background-color', 'color', 'box-shadow',
+  'font-size', 'font-weight', 'line-height', 'letter-spacing',
+];
+
+const ANCHORS: PrototypeParityRule['anchors'] = [
+  { name: 'root', selector: ':scope', referenceSelector: ':scope' },
+  // TODO(parity:new): one anchor per visible element (text, icon, badge, button): { name, selector (live), referenceSelector (prototype) }.
+  // Icons: compareBox: ['width', 'height'] and properties: [...ICON_PAINT_PROPERTIES] (import it from '../src/rules/prototype-parity.js').
+  // Text: measure: 'text' measures the glyph box, not the wrapper.
+];
+
+export function build${pascal}ParityEntry(id: string, acceptedDeviations: PrototypeParityRule['acceptedDeviations'] = []): ManifestEntry {
+  return {
+    component: ${JSON.stringify(input.component)},
+    variant: \`prototype-parity-\${id}\`,
+    viewport: { width: ${viewport.width}, height: ${viewport.height} },
+    renderScope: 'single-instance',
+    mode: 'rule',
+    render: {
+      kind: 'client-bundle',
+      entryFile: ENTRY_FILE,
+      beforeScript: \`window.${global} = \${JSON.stringify({ props: PROPS })};\`,
+      waitForSelector: 'body[data-ready]',
+      documentTemplate,
+    },
+    rules: [
+      {
+        kind: 'prototype-parity',
+        prototypeHtmlPath: PROTOTYPE,
+        // TODO(parity:new): the ONE element of the prototype that frames this state (it must match exactly one element).
+        referenceRoot: \`div:has(> :text-is(\${JSON.stringify(FRAME_CAPTION)}))\`,
+        // TODO(parity:new): the root of the live render (a data-testid on the component's root).
+        liveRoot: '#root > *',
+        referenceViewport: { width: 900, height: 900 },
+        properties: PROPERTIES,
+        tolerancePx: 0.25,
+        anchors: ANCHORS,
+        acceptedDeviations,
+      },
+    ],
+  };
+}
+
+export const ${upper}_ENTRY_NAME = ${JSON.stringify(entryName(input, 'draft'))};
+// Deliberately not registered: a registered entry that is red by design is a trap for \`test:manifests\`.
+export function register${pascal}ParityDraft(): void {
+  registerManifestEntry(${upper}_ENTRY_NAME, build${pascal}ParityEntry('draft'));
+}
+`;
+}
+
+/** The registry name \`parity:report\` takes: \`<component kebab>:prototype-parity-<id>:<w>x<h>\`. */
+export function entryName(input: ScaffoldInput, id: string): string {
+  const viewport = input.viewport ?? { width: 390, height: 300 };
+  const kebab = input.component.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+  return `${kebab}:prototype-parity-${id}:${viewport.width}x${viewport.height}`;
+}
+
+/** Adds an `exports` entry to a package.json text. Returns the new text, or null when the specifier is already exported. */
+export function addPackageExport(packageJsonText: string, exportKey: string, sourcePath: string): string | null {
+  const json = JSON.parse(packageJsonText) as { exports?: Record<string, unknown> };
+  if (!json.exports) throw new Error('package.json has no "exports"');
+  if (exportKey in json.exports) return null;
+  json.exports[exportKey] = { types: sourcePath, default: sourcePath };
+  return JSON.stringify(json, null, 2) + '\n';
+}
+
+/** Adds paths to the \`--content "..."\` glob list of the \`build:vendor-parity-tailwind\` script. Returns null when nothing is new. */
+export function addContentGlobs(packageJsonText: string, globs: readonly string[]): string | null {
+  const json = JSON.parse(packageJsonText) as { scripts: Record<string, string> };
+  const script = json.scripts['build:vendor-parity-tailwind'];
+  if (!script) throw new Error('package.json has no build:vendor-parity-tailwind script');
+  const match = /--content "([^"]*)"/.exec(script);
+  if (!match) throw new Error('build:vendor-parity-tailwind has no --content "..." list');
+  const existing = match[1].split(',');
+  const missing = globs.filter((g) => !existing.includes(g));
+  if (missing.length === 0) return null;
+  json.scripts['build:vendor-parity-tailwind'] = script.replace(match[0], `--content "${[...existing, ...missing].join(',')}"`);
+  return JSON.stringify(json, null, 2) + '\n';
+}

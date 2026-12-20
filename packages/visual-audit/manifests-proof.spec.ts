@@ -476,6 +476,8 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     ['icon 16px -> 24px on the favorite (the prototype is 20px)', '[role="region"] [aria-label="Simpan ke favorit"] svg{width:24px !important;height:24px !important}', 'favorite-icon', 'box.width', '24px'],
     ['primary background -> red (colour is compared too; the prototype is not authoritative for it, but a change must show)', '[role="region"] a{background-color:rgb(255,0,0) !important}', 'primary', 'background-color', 'rgb(255, 0, 0)'],
     ['status dot colour changes (ledger pinned at rgb(4, 120, 87) vs rgb(11, 131, 91))', '[role="region"] p > span[aria-hidden="true"]{background-color:rgb(255,0,0) !important}', 'status-dot', 'background-color', 'rgb(255, 0, 0)'],
+    ['a favorite icon painted solid (outline heart -> filled heart is a shape change; fill is compared on icons)', '[role="region"] [aria-label="Simpan ke favorit"] svg{fill:rgb(255,0,0) !important}', 'favorite-icon', 'fill', 'rgb(255, 0, 0)'],
+    ['a share icon loses its stroke (an outline icon turned invisible)', '[role="region"] [aria-label="Bagikan"] svg{stroke:none !important}', 'share-icon', 'stroke', 'none'],
         ['a 1px change of the side inset (the old 1px tolerance hid it)', '[role="region"]{padding-left:17px !important}', 'primary', 'box.x', '17px'],
   ] as const) {
     test(`negative canary "drift behind the ledger": ${label}`, async ({ page }) => {

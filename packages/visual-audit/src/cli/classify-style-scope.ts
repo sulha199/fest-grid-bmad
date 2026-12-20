@@ -1,5 +1,5 @@
 /**
- * Style scope of a change, for the prototype fast path (`_bmad/custom/prototype-fast-path.md`).
+ * Style scope of a change, for the prototype fast path (`.claude/skills/prototype-parity/references/protocol.md`).
  *
  *   pnpm --filter @festgrid/visual-audit scope:classify -- <file> [<file> ...]
  *   pnpm --filter @festgrid/visual-audit scope:classify -- --diff[=<base>]   (changed files since <base>, default HEAD; plus untracked)

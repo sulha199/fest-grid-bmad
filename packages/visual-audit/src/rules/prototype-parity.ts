@@ -110,6 +110,14 @@ export const DEFAULT_PARITY_TOLERANCE_PX = 1;
 export const LAYOUT_PROPERTIES: readonly string[] = ['font-size', 'line-height'];
 
 /**
+ * What an SVG icon paints with: `fill` (a filled heart vs an outline heart is `currentcolor`/a colour vs `none`) and `stroke`.
+ * Not in the default list because an HTML element has no use for them; an icon anchor lists them in its own `properties`.
+ * A colour difference found here is a colour difference like any other (record it `open` where the prototype is not
+ * authoritative for colour, `EXPERIENCE.md` A-8); `none` vs a paint is a shape difference.
+ */
+export const ICON_PAINT_PROPERTIES: readonly string[] = ['fill', 'stroke'];
+
+/**
  * The properties a prototype pins down visually. Chosen to catch what a prose description loses:
  * shape (radius), depth (shadow), type (size, weight, leading), colour, spacing and layout.
  */

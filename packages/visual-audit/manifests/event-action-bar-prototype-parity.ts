@@ -20,7 +20,7 @@
  */
 
 import { registerManifestEntry, type ManifestEntry, type PrototypeParityRule } from '../src/manifest.js';
-import { LAYOUT_PROPERTIES } from '../src/rules/prototype-parity.js';
+import { ICON_PAINT_PROPERTIES, LAYOUT_PROPERTIES } from '../src/rules/prototype-parity.js';
 import { getParityCss } from '../src/render.js';
 
 const PROTOTYPE = 'design-artifacts/UX-festgrid-run-1/prototypes/registration-cta/event-detail/bar-states.html';
@@ -90,11 +90,11 @@ const COMMON_ANCHORS: PrototypeParityRule['anchors'] = [
   // The <p> box includes the prototype's wrapper padding (markup), so only its type size is compared; the visible dot below carries the position.
   { name: 'status-line', selector: ':scope > p', referenceSelector: ':scope > p', compareBox: false, properties: [...LAYOUT_PROPERTIES, 'color'] },
   { name: 'primary', selector: PRIMARY_LIVE, referenceSelector: PRIMARY_REF, properties: PRIMARY_PROPERTIES },
-  { name: 'primary-icon', selector: `${PRIMARY_LIVE} svg:first-of-type`, referenceSelector: `${PRIMARY_REF} svg:first-of-type`, compareBox: ICON_SIZE, properties: [] },
+  { name: 'primary-icon', selector: `${PRIMARY_LIVE} svg:first-of-type`, referenceSelector: `${PRIMARY_REF} svg:first-of-type`, compareBox: ICON_SIZE, properties: [...ICON_PAINT_PROPERTIES] },
   { name: 'favorite', selector: '[aria-label="Simpan ke favorit"]', referenceSelector: '[aria-label="Simpan ke favorit"]', properties: ICON_BUTTON_PROPERTIES },
-  { name: 'favorite-icon', selector: '[aria-label="Simpan ke favorit"] svg', referenceSelector: '[aria-label="Simpan ke favorit"] svg', compareBox: ICON_SIZE, properties: [] },
+  { name: 'favorite-icon', selector: '[aria-label="Simpan ke favorit"] svg', referenceSelector: '[aria-label="Simpan ke favorit"] svg', compareBox: ICON_SIZE, properties: [...ICON_PAINT_PROPERTIES] },
   { name: 'share', selector: '[aria-label="Bagikan"]', referenceSelector: '[aria-label="Bagikan"]', properties: ICON_BUTTON_PROPERTIES },
-  { name: 'share-icon', selector: '[aria-label="Bagikan"] svg', referenceSelector: '[aria-label="Bagikan"] svg', compareBox: ICON_SIZE, properties: [] },
+  { name: 'share-icon', selector: '[aria-label="Bagikan"] svg', referenceSelector: '[aria-label="Bagikan"] svg', compareBox: ICON_SIZE, properties: [...ICON_PAINT_PROPERTIES] },
 ];
 
 /**

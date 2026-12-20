@@ -2,7 +2,7 @@
  * Style scope: how far a style change reaches, decided from WHERE the changed file lives and WHO consumes it, never from the
  * prototype (a prototype is one HTML frame and knows nothing about the other consumers of the thing it draws).
  *
- * Used by the prototype fast path (`_bmad/custom/prototype-fast-path.md`): it may edit tier 1 and 2 files by itself, and must
+ * Used by the prototype fast path (`.claude/skills/prototype-parity/references/protocol.md`): it may edit tier 1 and 2 files by itself, and must
  * stop and ask the owner for tier 3 and 4. Pure logic, no file system: the CLI (`src/cli/classify-style-scope.ts`) counts the
  * consumers and passes them in, so every rule here is unit-testable.
  *
