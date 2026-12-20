@@ -150,10 +150,6 @@ const BASIS_G2_OPTION_A =
 const OPEN_SINCE = 'since 2026-12-18 (the gate was tightened and found it)';
 const BASIS_PRIMARY_PADDING =
   `Undecided ${OPEN_SINCE}: the live primary has px-4 (16 px) inside the 44 px control, the prototype px-3 (12 px). It narrows the room the label has before it truncates.`;
-const BASIS_COLOUR =
-  `Undecided ${OPEN_SINCE}: colour is compared but the prototype is not authoritative for it (EXPERIENCE.md A-8: it predates the contrast change, tokens and a11y rules win). ` +
-  'Live bar is a solid background, the prototype is bg-background/95 with backdrop-blur; its favorite and share buttons are filled (bg-background), live ones are transparent; ' +
-  'the live status dot is bg-current (emerald-700), the prototype\'s is the bg-success token.';
 const BASIS_LABEL_DERIVED =
   `Derived from the open differences above (bold label is wider, 20 px vs 16 px icon, the live-only external-link icon in C3), ${OPEN_SINCE}. ` +
   'Not pinned: a glyph box depends on the installed font; the root causes are pinned.';
