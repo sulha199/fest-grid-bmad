@@ -1,6 +1,6 @@
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { normalizeCaption } from './normalize-caption.js';
-import { PHONE_RE, WA_LINK_RE } from './patterns.js';
+import { PHONE_RE, WA_LINK_RE, trimWaNumberPart } from './patterns.js';
 
 /** `reg`: a registration cue decided it; `cp`: a contact cue (a `wa.me` link with no cue around it counts as `cp`). Never `unknown`. */
 export type RegistrationPhoneRole = 'reg' | 'cp';
@@ -30,13 +30,13 @@ const NEG_CUE = word(
   'rek|rekening|bank|bca|bri|bni|bsi|mandiri|cimb|seabank|jago|gopay|ovo|dana|shopeepay|linkaja|qris|payment|pembayaran|transfer|a\\/n|atas nama|saluran|channel|grup|group|donasi|infaq|infak|sedekah|support kegiatan|sponsor|sponsorship|collaborate|kolaborasi|partnership|kerjasama|kerja sama'
 );
 
-// A post-event recap carries at least two DISTINCT recap cues ("dokumentasi" alone is a service an organizer offers).
+// A post-event recap carries at least two DISTINCT recap cues ("dokumentasi" alone is a service an organizer offers). "hari terakhir"
+// (last day) is not one: a registration-deadline post says it too ("Hari terakhir pendaftaran! Kemarin sudah 200 peserta").
 const RECAP_CUES: readonly RegExp[] = [
   /terima kasih (?:kepada|atas)/iu,
   /selamat kepada (?:para )?pemenang/iu,
   /dokumentasi (?:acara|lomba|kegiatan|event)/iu,
   /telah (?:selesai|berlangsung)/iu,
-  /hari terakhir/iu,
   /kemarin/iu
 ];
 const isRecap = (text: string): boolean => RECAP_CUES.filter((cue) => cue.test(text)).length >= 2;
@@ -45,7 +45,7 @@ const URL_LIKE =
   /(?:https?:\/\/\S+|(?<![\w-])(?:wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com|bit\.ly|linktr\.ee|forms\.gle|lynk\.id)\S*|(?<![\w-])[\w-]+\.(?:com|id|co\.id|net|org|ac\.id|sch\.id)\S*)/giu;
 
 function toE164(raw: string): string | null {
-  const digits = raw.replace(/[^\d+]/g, '');
+  const digits = raw.replace(/\(0\)/g, '').replace(/[^\d+]/g, '');
   const candidate = digits.startsWith('+') || digits.startsWith('0') ? digits : `+${digits}`;
   const parsed = parsePhoneNumberFromString(candidate, 'ID');
   if (!parsed || !parsed.isValid()) {
@@ -143,9 +143,10 @@ export function detectRegistrationPhones(caption: string): DetectedRegistrationP
   const waSpans: Array<[number, number]> = [];
   for (const m of text.matchAll(WA_LINK_RE)) {
     const start = m.index;
-    const end = start + m[0].length;
+    const numberPart = trimWaNumberPart(m[1]);
+    const end = start + m[0].length - (m[1].length - numberPart.length);
     waSpans.push([start, end]);
-    const e164 = toE164(m[1]);
+    const e164 = toE164(numberPart);
     if (!e164) {
       continue;
     }

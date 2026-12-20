@@ -40,7 +40,7 @@ import { db } from '../../db/client.js';
 import { eq } from 'drizzle-orm';
 import { socialMediaAccountProfiles, posts } from '@festgrid/database';
 import { assignExtractionOrdinals } from '@festgrid/domain';
-import { stripMalformedLocationKeywords } from '@festgrid/domain/events';
+import { scrubPostText, stripMalformedLocationKeywords } from '@festgrid/domain/events';
 import { runPostExtractionCall } from './post-extraction-call.js';
 import { runTierMergeStep } from './tier-merge-step.js';
 import { writeExtractionAuditLog } from './write-extraction-audit-log.js';
@@ -642,7 +642,7 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
     .set({
       groupingReason: payload.groupingReason ?? null,
       extractedEventCount,
-      title: payload.postTitle?.trim().slice(0, 200) || null,
+      title: scrubPostText(payload.postTitle?.trim().slice(0, 200)) || null,
     })
     .where(eq(posts.id, message.postId));
 

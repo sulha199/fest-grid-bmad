@@ -124,3 +124,24 @@ test('sanitizeEventLinks - drops a link whose URL holds a lone surrogate (a URL 
   assert.deepStrictEqual(result, [{ url: 'https://example.com/ok', label: 'Ok' }]);
   assert.strictEqual(sanitizeEventLinks([{ url: `https://example.com/${HIGH}` }]), undefined);
 });
+
+test('sanitizeEventLinks - drops a link whose URL carries a phone number (Story 12.8)', () => {
+  const result = sanitizeEventLinks([
+    { url: 'https://wa.me/6281234567890', label: 'WA' },
+    { url: 'https://api.whatsapp.com/send?phone=6281234567890' },
+    { url: 'https://www.wa.me/6281234567890' },
+    { url: 'https://chat.whatsapp.com/AbCdEf123', label: 'Grup' },
+    { url: 'https://example.com/daftar' },
+  ]);
+  assert.deepEqual(result, [{ url: 'https://chat.whatsapp.com/AbCdEf123', label: 'Grup' }, { url: 'https://example.com/daftar' }]);
+  assert.equal(sanitizeEventLinks([{ url: 'https://wa.me/6281234567890' }]), undefined);
+});
+
+test('sanitizeEventLinks - scrubs a number out of a label (Story 12.8)', () => {
+  assert.deepEqual(sanitizeEventLinks([{ url: 'https://example.com/daftar', label: 'Hubungi 0812-3456-7890' }]), [
+    { url: 'https://example.com/daftar', label: 'Hubungi [removed]' },
+  ]);
+  assert.deepEqual(sanitizeEventLinks([{ url: 'https://example.com/daftar', label: '0812-3456-7890' }]), [
+    { url: 'https://example.com/daftar', label: '[removed]' },
+  ]);
+});

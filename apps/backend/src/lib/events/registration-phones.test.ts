@@ -3,6 +3,10 @@ import * as assert from 'node:assert';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createSchema, createYoga } from 'graphql-yoga';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
+import * as dbSchema from '@festgrid/database';
+import { loadBackendEnv } from '../../env.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import { eventMerges, eventSlugAliases, events, registrationOptions, schedules, users } from '@festgrid/database';
 import type { PhoneRegistrationOptionDraft } from '@festgrid/domain/events';
@@ -176,8 +180,10 @@ test('registration phones on the database', async (t) => {
     await db.insert(registrationOptions).values({ eventId: linkOnly.id, type: 'LINK', url: 'https://forms.example.test/l', source: 'CAPTION' });
     await db.insert(registrationOptions).values({ eventId: future.id, type: 'PHONE', phoneE164: null, source: 'CAPTION' }); // a rollout leftover
 
-    const deleted = await deleteExpiredRegistrationPhones({ now });
-    assert.ok(deleted >= 8, `deleted ${deleted}`);
+    // Scoped to this test's events: the sweep must not touch phone rows other test files create in the shared database, and the count is exact.
+    const scope = [endsToday, endedTwoDaysAgo, future, noSchedule, softDeletedOld, linkOnly].map((event) => event.id);
+    const deleted = await deleteExpiredRegistrationPhones({ now, eventIds: scope });
+    assert.strictEqual(deleted, 7, 'old (2) + no schedule (2) + soft-deleted past retention (2) + the number-less row (1)');
     assert.strictEqual((await optionsOf(endsToday.id)).length, 2);
     assert.strictEqual((await optionsOf(future.id)).length, 2, 'the number-less row is gone, the real ones stay');
     assert.ok((await optionsOf(future.id)).every((r) => r.phoneE164 !== null));
@@ -185,7 +191,7 @@ test('registration phones on the database', async (t) => {
       assert.strictEqual((await optionsOf(gone.id)).length, 0);
     }
     assert.strictEqual((await optionsOf(linkOnly.id)).length, 1, 'a LINK row is never swept');
-    assert.strictEqual(await deleteExpiredRegistrationPhones({ now }), 0, 'idempotent');
+    assert.strictEqual(await deleteExpiredRegistrationPhones({ now, eventIds: scope }), 0, 'idempotent');
   });
 
   await t.test('sweep uses the schedule\'s own resolved time zone: "ended yesterday" is kept until the end of that zone\'s today; two days ago goes', async () => {
@@ -201,12 +207,57 @@ test('registration phones on the database', async (t) => {
     const laTwoDays = await zoned('Zone LA gone', '2033-03-08', 'America/Los_Angeles');
     const jakartaYesterday = await zoned('Zone JKT kept', '2033-03-10', 'Asia/Jakarta');
     const jakartaTwoDays = await zoned('Zone JKT gone', '2033-03-09', 'Asia/Jakarta');
-    await deleteExpiredRegistrationPhones({ now });
+    const deleted = await deleteExpiredRegistrationPhones({
+      now,
+      eventIds: [laYesterday, laTwoDays, jakartaYesterday, jakartaTwoDays].map((event) => event.id),
+    });
+    assert.strictEqual(deleted, 2);
     assert.strictEqual((await optionsOf(laYesterday.id)).length, 1);
     assert.strictEqual((await optionsOf(jakartaYesterday.id)).length, 1);
     for (const gone of [laTwoDays, jakartaTwoDays]) {
       assert.strictEqual((await optionsOf(gone.id)).length, 0);
     }
+  });
+
+  await t.test('sweep re-checks retention at delete time: a row a merge is repointing to a live event is not deleted (review round 2)', async () => {
+    const now = new Date('2033-03-11T02:00:00.000Z');
+    const expiredLoser = await makeEvent('Race loser', { start: '2033-03-01', end: '2033-03-01' });
+    const liveWinner = await makeEvent('Race winner', { start: '2033-06-01', end: '2033-06-02' });
+    await insertRegistrationOptions(db, expiredLoser.id, [phone(N1)]);
+    const [row] = await optionsOf(expiredLoser.id);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let locked!: () => void;
+    const lockedFlag = new Promise<void>((resolve) => (locked = resolve));
+    // What `mergeEvents` does to a loser row: repoints it to the winner, in a transaction that is still open while the sweep runs.
+    // A second connection: the app's `db` holds one, so its own transaction would just make the sweep wait.
+    const second = postgres(loadBackendEnv().databaseUrl as string, { max: 1, prepare: false });
+    const secondDb = drizzle(second, { schema: dbSchema });
+    const repoint = secondDb.transaction(async (tx) => {
+      await tx.update(registrationOptions).set({ eventId: liveWinner.id }).where(eq(registrationOptions.id, row.id));
+      locked();
+      await gate;
+    });
+    await lockedFlag;
+    const sweep = deleteExpiredRegistrationPhones({ now, eventIds: [expiredLoser.id, liveWinner.id] });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    release();
+    await repoint;
+    await sweep;
+    await second.end();
+    assert.deepStrictEqual((await optionsOf(liveWinner.id)).map((r) => r.id), [row.id], 'the live event keeps its phone');
+  });
+
+  await t.test('replaceCaptionPhones semantics (documented): the delete is per event, not per post, and a union does not cap at 5 (review round 2)', async () => {
+    const event = await makeEvent('Replace');
+    await insertRegistrationOptions(db, event.id, [phone(N1)]); // supplied by the primary post A
+    await unionRegistrationOptions(db, event.id, [phone(N2)]); // a repost B enriched the event
+    await deleteRegistrationPhonesNotListed(db, event.id, [{ type: 'PHONE', phoneE164: N1 }]); // Apply on A: its caption lists N1 only
+    assert.deepStrictEqual((await optionsOf(event.id)).map((r) => r.phoneE164), [N1], 'the number a repost added goes too (AC 8: the event\'s CAPTION phones that are no longer found)');
+
+    const many = Array.from({ length: 7 }, (_, i) => phone(`+628120000010${i}`));
+    await unionRegistrationOptions(db, event.id, many);
+    assert.strictEqual((await optionsOf(event.id)).length, 8, 'the cap of 5 is per post (selectRegistrationPhones); the union across reposts adds no cap');
   });
 
   await t.test('the public read hides a number past retention before the sweep runs, and /go/ never reaches a phone option', async () => {

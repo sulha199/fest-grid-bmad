@@ -1,28 +1,46 @@
 import { normalizeCaption } from './normalize-caption.js';
+import { PHONE_RE, trimWaNumberPart } from './patterns.js';
 
 /** What replaces every removed contact detail. */
 export const REMOVED = '[removed]';
 
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
-// wa.me links may carry spaces or dashes inside the number ("wa.me/+62 812-..."), so the number part is matched first.
+// wa.me links may carry spaces or dashes inside the number ("wa.me/+62 812-..."), so the number part is matched first (group 2) and then
+// cut where it can no longer be a number (`trimWaNumberPart`: "wa.me/62812... 500 peserta" keeps "500 peserta").
 const WA_URL =
-  /(?:https?:\/\/)?(?:wa\.me\/+[+\d](?:[\d\-+.]| (?=\d{3}))*(?:\?[^\s)]*)?|(?:api\.whatsapp\.com|web\.whatsapp\.com|chat\.whatsapp\.com)\/[^\s)]*)/giu;
-// Indonesian mobile, any separator style, with or without +62/62/0.
-const ID_MOBILE = /(?<![\p{L}\p{N}_+.])(?:\(?\+?[ ]?62\)?[ \-.]?|0)8\d(?:[ \-.()]?\d){6,11}(?![\p{N}])/gu;
+  /(?:https?:\/\/)?(?:(wa\.me\/+)([+\d](?:[\d\-+.]| (?=\d{3}))*)(\?[^\s)]*)?|(?:api\.whatsapp\.com|web\.whatsapp\.com|chat\.whatsapp\.com)\/[^\s)]*)/giu;
 // Any other long digit run (bank account, international number): 9+ digits joined by space or dash only. A dot-grouped amount
 // (50.000.000) is never matched because dots are not allowed as joiners here.
 const LONG_DIGITS = /(?<![\p{L}\p{N}_+.,])\+?\d(?:[ -]?\d){8,}(?![\p{N}])/gu;
-// A run that starts as a written date ("20-12-2026 08" before ":00", "2026-11-14 08") is a date and time, not a number to remove.
-const DATE_START = /^(?:\d{1,2}[-/ ]\d{1,2}[-/ ]\d{4}|\d{4}[-/ ]\d{1,2}[-/ ]\d{1,2})(?!\d)/u;
+// A run that is, as a whole, a written date ("20-12-2026 08" before ":00", "2026-11-14 08") is a date and time, not a number to remove.
+// A run that only STARTS like a date ("2026 12 34 5678 90") is not: the whole run must be the date and an hour.
+const DAY = '(?:0?[1-9]|[12]\\d|3[01])';
+const MONTH = '(?:0?[1-9]|1[0-2])';
+const DATE_RUN = new RegExp(`^(?:${DAY}[-/ ]${MONTH}[-/ ]\\d{4}|\\d{4}[-/ ]${MONTH}[-/ ]${DAY})(?: (?:[01]?\\d|2[0-3]))?$`, 'u');
+const MINUTES_FOLLOW = /^[:.]\d{2}/u;
+// A range of two amounts ("HTM 100000-150000", "75000-100000"): a price, not an account or phone number.
+const PRICE_RANGE = /^\d{4,9}-\d{4,9}$/u;
 // A spaced amount after a currency marker ("Rp 150 000 000").
 const CURRENCY_BEFORE = /(?:Rp|IDR|USD|SGD|\$)\.?\s*$/iu;
 // Handles that embed a phone number.
 const AT_HANDLE_WITH_DIGITS = /(?<![\p{L}\p{N}_])@\w*\d{6,}\w*/gu;
 
+function isDateOrPrice(match: string, whole: string, offset: number): boolean {
+  if (PRICE_RANGE.test(match) || CURRENCY_BEFORE.test(whole.slice(0, offset))) {
+    return true;
+  }
+  if (!DATE_RUN.test(match)) {
+    return false;
+  }
+  // "20-12-2026 08" is the date and the hour of "20-12-2026 08:00" only when the minutes follow (or there is no hour at all).
+  return !/ \d{1,2}$/u.test(match) || MINUTES_FOLLOW.test(whole.slice(offset + match.length));
+}
+
 /**
- * Removes contact data from free text: emails, WhatsApp URLs, Indonesian mobile numbers, long digit runs and `@handles` that embed a
- * number. Each hit becomes `[removed]`; dates, times, currency amounts and dot-grouped amounts are never altered, and text with no hit is returned exactly as given (no normalization). Names cannot be found by code and are
- * not scrubbed. Pure, no I/O, never logs.
+ * Removes contact data from free text: emails, WhatsApp URLs, Indonesian mobile numbers (the one `PHONE_RE` shape, also after a dot:
+ * "Telp.0812..."), long digit runs and `@handles` that embed a number. Each hit becomes `[removed]`; dates, times, currency amounts, ranges
+ * of amounts and dot-grouped amounts are never altered, and text with no hit is returned exactly as given (no normalization). Names
+ * cannot be found by code and are not scrubbed. Pure, no I/O, never logs.
  */
 export function scrubContactData(input: string): { text: string; removed: number } {
   let removed = 0;
@@ -33,11 +51,18 @@ export function scrubContactData(input: string): { text: string; removed: number
     });
   let s = normalizeCaption(input);
   s = sub(EMAIL, s);
-  s = sub(WA_URL, s);
-  s = sub(ID_MOBILE, s);
+  s = s.replace(WA_URL, (match: string, _lead: string | undefined, numberPart: string | undefined, query: string | undefined) => {
+    removed += 1;
+    if (numberPart === undefined) {
+      return REMOVED;
+    }
+    const kept = trimWaNumberPart(numberPart);
+    return kept.length < numberPart.length ? `${REMOVED}${numberPart.slice(kept.length)}${query ?? ''}` : REMOVED;
+  });
+  s = sub(PHONE_RE, s);
   s = sub(AT_HANDLE_WITH_DIGITS, s);
   s = s.replace(LONG_DIGITS, (match: string, offset: number, whole: string) => {
-    if (DATE_START.test(match) || CURRENCY_BEFORE.test(whole.slice(0, offset))) {
+    if (isDateOrPrice(match, whole, offset)) {
       return match;
     }
     removed += 1;

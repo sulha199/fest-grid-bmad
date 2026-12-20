@@ -133,7 +133,7 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
   async function makeJob(
     post: { id: string; postUrl: string },
     extractedEvents: unknown[],
-    overrides: { userId?: string; status?: 'SUCCEEDED' | 'FAILED'; completedAt?: Date; postStored?: boolean; withExtracted?: boolean; registrationOptions?: RegistrationOptionDraft[][] } = {}
+    overrides: { userId?: string; status?: 'SUCCEEDED' | 'FAILED'; completedAt?: Date; postStored?: boolean; withExtracted?: boolean; registrationOptions?: RegistrationOptionDraft[][]; postEventCount?: number; postTitle?: string } = {}
   ) {
     const result: ReextractionPreviewResult = {
       groupingReason: 'roundup',
@@ -148,8 +148,9 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
           : {
               events: extractedEvents as never,
               groupingReason: 'roundup',
-              postTitle: 'Weekend roundup',
+              postTitle: overrides.postTitle ?? 'Weekend roundup',
               childrensDataMatch: false,
+              ...(overrides.postEventCount !== undefined ? { postEventCount: overrides.postEventCount } : {}),
               ...(overrides.registrationOptions ? { registrationOptions: overrides.registrationOptions } : {}),
             },
     };
@@ -706,4 +707,31 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
     assert.ok(row.contactInfo !== null && !row.contactInfo.includes('0033') && row.contactInfo.includes('555-0100'), String(row.contactInfo));
   });
 
+  // Review round 2 (Story 12.8): Apply counts events like the preview (after the tier merge), so a post whose two events the preview counted as one
+  // gets its phone on the first event instead of nowhere; a title or contactInfo number a result still holds is scrubbed.
+  await t.test('Story 12.8: Apply uses the preview\'s event count, scrubs the post title, and removes a mobile number the detector did not find', async () => {
+    const OLD = '+6281200000041';
+    const NEW = '+6281200000042';
+    const caption = 'Pendaftaran: 0812-0000-0042';
+    const post = await makePost();
+    await db.update(posts).set({ content: caption }).where(eq(posts.id, post.id));
+    const first = await makeEvent(post, 0, `Merged First ${suffix}`, '2026-09-01');
+    const second = await makeEvent(post, 1, `Merged Second ${suffix}`, '2026-09-02');
+    await db.insert(registrationOptions).values({ eventId: first.id, type: 'PHONE', phoneE164: OLD, label: 'Register', source: 'CAPTION' });
+    const withDropped = { ...rawEvent(first.eventName, '2026-09-01'), contactInfo: 'Dana 0813-1111-2222, kantor (021) 555-0100' };
+    const job = await makeJob(post, [withDropped, rawEvent(second.eventName, '2026-09-02')], {
+      postEventCount: 1,
+      postTitle: 'Lomba, info 0812-0000-0099',
+    });
+    const applied = await applyPostReextraction(moderator.id, job.id);
+    assert.ok('summary' in applied, JSON.stringify(applied));
+    const phonesOf = async (eventId: string) =>
+      (await db.select().from(registrationOptions).where(eq(registrationOptions.eventId, eventId))).map((r) => r.phoneE164).sort();
+    assert.deepStrictEqual(await phonesOf(first.id), [NEW], 'the first event gets the phone and loses the one the caption no longer lists');
+    assert.deepStrictEqual(await phonesOf(second.id), [], 'the second event gets none');
+    const [stored] = await db.select({ title: posts.title }).from(posts).where(eq(posts.id, post.id));
+    assert.strictEqual(stored.title, 'Lomba, info [removed]');
+    const [row] = await db.select({ contactInfo: events.contactInfo }).from(events).where(eq(events.id, first.id));
+    assert.ok(row.contactInfo !== null && !row.contactInfo.includes('1111') && row.contactInfo.includes('555-0100'), String(row.contactInfo));
+  });
 });

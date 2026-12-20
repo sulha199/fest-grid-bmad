@@ -1,14 +1,18 @@
-import { removeKnownNumbers } from '../contact/remove-known-numbers.js';
-import { scrubContactData } from '../contact/scrub-contact-data.js';
+import { removeIndonesianMobileNumbers, removeKnownNumbers } from '../contact/remove-known-numbers.js';
+import { REMOVED, scrubContactData } from '../contact/scrub-contact-data.js';
+import { sanitizeEventLinks } from './sanitize-event-links.js';
 import type { GeminiEventPayload, GeminiSchedulePayload } from './types.js';
 
 /**
  * How a free-text field of an extracted event is treated (Story 12.8 AC 4, 5):
  * - `scrub`: every string in it passes `scrubContactData` (a number, email or WhatsApp URL becomes `[removed]`).
- * - `contact`: `contactInfo` only; official office numbers stay, the numbers the detector found in the same post are removed.
+ * - `contact`: `contactInfo` only; official office numbers (landlines) stay, every Indonesian mobile number is removed (the detector's
+ *   numbers in every written form, and any the detector dropped).
+ * - `links`: `sanitizeEventLinks` (a link whose URL carries a phone number is dropped, labels are scrubbed).
+ * - `handle`: an `@handle` that embeds a number becomes `[removed]` (it is only used to look an account up).
  * - `exempt`: left as it is, with the reason written next to the field.
  */
-export type EventFieldPolicy = 'scrub' | 'contact' | 'exempt' | 'schedules';
+export type EventFieldPolicy = 'scrub' | 'contact' | 'exempt' | 'schedules' | 'links' | 'handle';
 
 /**
  * One entry for every field of `GeminiEventPayload`: a field added to the type without an entry here does not compile (the record is
@@ -27,10 +31,10 @@ export const EVENT_FIELD_POLICY: Readonly<Record<keyof GeminiEventPayload, Event
   hasPrivateContact: 'exempt', // boolean
   description: 'scrub',
   confidenceScore: 'exempt', // number
-  links: 'exempt', // URLs pass `sanitizeEventLinks`; a WhatsApp number link never becomes a `LINK` option
+  links: 'links', // `sanitizeEventLinks` drops a link whose URL carries a phone number and scrubs link labels (Story 12.8, AC 4)
   minScheduleCount: 'exempt', // number
   expectedScheduleNames: 'scrub',
-  organizerHandle: 'exempt', // an @handle used to match the organizer account
+  organizerHandle: 'handle', // an @handle used to match the organizer account; one that embeds a number is removed
   prizes: 'scrub',
   promos: 'scrub',
   inclusions: 'scrub',
@@ -43,7 +47,7 @@ export const EVENT_FIELD_POLICY: Readonly<Record<keyof GeminiEventPayload, Event
 };
 
 /** The same map for one schedule of the payload. */
-export const SCHEDULE_FIELD_POLICY: Readonly<Record<keyof GeminiSchedulePayload, Exclude<EventFieldPolicy, 'contact' | 'schedules'>>> = {
+export const SCHEDULE_FIELD_POLICY: Readonly<Record<keyof GeminiSchedulePayload, Exclude<EventFieldPolicy, 'contact' | 'schedules' | 'links' | 'handle'>>> = {
   isMainSchedule: 'exempt', // boolean
   stage: 'exempt', // enum value
   eventStartDate: 'exempt', // date: never altered
@@ -97,11 +101,28 @@ export function scrubExtractedEvent(event: GeminiEventPayload, detectedE164: rea
       result[key] = scrubValue(value);
     } else if (policy === 'schedules') {
       result[key] = (value as GeminiSchedulePayload[]).map(scrubSchedule);
+    } else if (policy === 'links') {
+      const links = sanitizeEventLinks(value as GeminiEventPayload['links']);
+      if (links !== undefined) {
+        result[key] = links;
+      }
+    } else if (policy === 'handle') {
+      result[key] = typeof value === 'string' && scrubContactData(`@${value.replace(/^@/, '')}`).removed > 0 ? REMOVED : value;
     } else if (policy === 'contact') {
-      result[key] = typeof value === 'string' ? removeKnownNumbers(value, detectedE164) : value;
+      // The detected numbers first (every written form), then any other Indonesian mobile number: one the detector dropped is scrubbed
+      // from the other fields, so it must not stay here. An office landline never matches and stays.
+      result[key] = typeof value === 'string' ? removeIndonesianMobileNumbers(removeKnownNumbers(value, detectedE164)) : value;
     } else {
       result[key] = value;
     }
   }
   return result as unknown as GeminiEventPayload;
+}
+
+/**
+ * Scrubs one model text that sits outside the event fields (the post title, Story 12.8 AC 7, AC 11). Same rule as a `scrub` field; `null`
+ * and `undefined` pass through. The post's `groupingReason` is an enum (the response schema allows only its values), so it needs none.
+ */
+export function scrubPostText<T extends string | null | undefined>(text: T): T {
+  return (typeof text === 'string' ? scrubContactData(text).text : text) as T;
 }

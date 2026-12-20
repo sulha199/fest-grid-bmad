@@ -122,3 +122,21 @@ test('a foreign number is not a registration phone (Indonesian +62 mobile only)'
 test('digits after a wa.me number and a space do not join the number', () => {
   assert.deepEqual(detectRegistrationPhones('Daftar wa.me/6281234567890 12 Desember'), [{ e164: N1, role: 'reg', source: 'wa-link' }]);
 });
+
+// Review round 2 (Story 12.8).
+test('a registration-deadline caption is not a recap ("hari terakhir" is not a recap cue)', () => {
+  assert.deepEqual(
+    detectRegistrationPhones('Hari terakhir pendaftaran! Kemarin sudah 200 peserta, CP 0812-3456-7890'),
+    [{ e164: N1, role: 'reg', source: 'text' }]
+  );
+});
+
+test('a dot-prefixed number and the "+62 (0)812" form are detected', () => {
+  assert.equal(detectRegistrationPhones('Daftar Telp.0812-3456-7890')[0].e164, N1);
+  assert.equal(detectRegistrationPhones('Daftar WA +62 (0)812 3456 7890')[0].e164, N1);
+});
+
+test('a wa.me number does not take a 3 or 4 digit follower', () => {
+  assert.deepEqual(detectRegistrationPhones('Daftar wa.me/628123456789 500 peserta'), [{ e164: '+628123456789', role: 'reg', source: 'wa-link' }]);
+  assert.deepEqual(detectRegistrationPhones('Daftar wa.me/628123456789 2026'), [{ e164: '+628123456789', role: 'reg', source: 'wa-link' }]);
+});

@@ -2,6 +2,10 @@ import type { EventLink, RegistrationOptionSource, RegistrationOptionType } from
 import { sanitizeEventLinks } from './sanitize-event-links.js';
 import { normalizeEventLinkUrl } from './match-scoring.js';
 import { maskPhoneE164 } from './registration-phone-mask.js';
+import { carriesPhoneNumber, isHostOrSubdomain } from './phone-number-link.js';
+
+// Kept exported from here: other modules import them from this file; the definitions live in the leaf module.
+export { carriesPhoneNumber, isHostOrSubdomain };
 
 /**
  * One registration link picked from an event's links (Story 12.1, AD-55 Rule 1). The `QR` source is the decoder's (Story 12.2).
@@ -192,7 +196,6 @@ const PATH_CUE_PATTERN = new RegExp(
  * Hosts whose every link carries a phone number (Story 12.8 stores it as a phone option, never as a `LINK`). Matched as the host or any
  * subdomain of it, so `m.wa.me` is dropped like `wa.me`.
  */
-const WHATSAPP_NUMBER_HOSTS: readonly string[] = ['wa.me', 'wa.link', 'api.whatsapp.com'];
 
 /**
  * The longest URL (in UTF-8 bytes) that becomes an option. The unique index `(event_id, type, url)` has a btree row limit of 2704 bytes;
@@ -211,23 +214,6 @@ export function getDestinationHost(url: string): string | null {
   } catch {
     return null;
   }
-}
-
-/** True when `host` is `candidate` or a subdomain of it, matched on a label boundary (`notwa.me` is not `wa.me`). */
-export function isHostOrSubdomain(host: string, candidate: string): boolean {
-  return host === candidate || host.endsWith(`.${candidate}`);
-}
-
-/**
- * True when a link on this host and path carries a phone number (`wa.me`, `m.wa.me`, `wa.link`, `api.whatsapp.com`, `whatsapp.com/send`).
- * The one matcher: the registration picker (Story 12.1) and the outbound link policy (Story 12.4) both call it; never write a second copy.
- */
-export function carriesPhoneNumber(host: string, pathname: string): boolean {
-  if (WHATSAPP_NUMBER_HOSTS.some((candidate) => isHostOrSubdomain(host, candidate))) {
-    return true;
-  }
-  // `whatsapp.com/send` and `web.whatsapp.com/send`; `chat.whatsapp.com/<code>` (a group invite, no number) is not dropped.
-  return isHostOrSubdomain(host, 'whatsapp.com') && (pathname === '/send' || pathname.startsWith('/send/'));
 }
 
 /**

@@ -75,6 +75,15 @@ test('one event: the production request goes through the reader, the arm S gets 
   assert.equal(JSON.stringify(result.answer).includes('Fictional caption'), false, 'no caption in the answer');
 });
 
+test('the local reader scrubs a number in an event name and in the fields it returns (Story 12.8)', async () => {
+  const reader = new FakeLocalModelReader(answerFor([eventPayload('Zork Fest CP 0812-3456-7890', '2031-03-01', { inclusions: ['Medal', 'WA 0813-1111-2222'] })]));
+  const result = await readPost(baseInput(reader));
+  assert.equal(result.outcome, 'read');
+  assert.equal(result.answer!.events[0].eventName, 'Zork Fest CP [removed]');
+  assert.deepEqual(result.answer!.events[0].inclusions, ['Medal', 'WA [removed]']);
+  assert.ok(!JSON.stringify(result.answer).includes('3456'));
+});
+
 test('an image-only read never writes is_free (no caption, no free cue)', async () => {
   const reader = new FakeLocalModelReader(answerFor([eventPayload('Zork Fest', '2031-03-01', { isFree: true })]));
   const input = baseInput(reader);

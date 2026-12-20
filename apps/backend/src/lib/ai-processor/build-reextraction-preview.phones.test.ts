@@ -19,10 +19,10 @@ const rawEvent = (name: string): GeminiEventPayload => ({
   contactInfo: 'Kantor (021) 555-0100, panitia 0812-0000-0041',
 });
 
-async function preview(events: GeminiEventPayload[], tierMergeEnabled = false) {
+async function preview(events: GeminiEventPayload[], tierMergeEnabled = false, postTitle?: string) {
   return buildReextractionPreview({
     executor: db,
-    payload: { events, groupingReason: 'single-event' },
+    payload: { events, groupingReason: 'single-event', postTitle },
     message: { postId: '00000000-0000-0000-0000-000000000001', accountId: '', content: CAPTION, postUrl: 'https://instagram.com/p/x', publishedAt: '2031-01-01T00:00:00Z' } as never,
     postStored: false,
     rescraped: false,
@@ -73,4 +73,21 @@ test('two events a switched-on tier merge joins into one show the phone as inges
   assert.ok(on.events.some((e) => (e.registrationOptions ?? []).length === 2), 'one event of the pair carries the masked phones');
   const off = await preview(pair(), false);
   assert.ok(off.events.every((e) => (e.registrationOptions ?? []).length === 0));
+});
+
+// Review round 2 (Story 12.8, AC 7, AC 11): model text outside the event fields, and the count Apply reuses.
+test('the stored post title is scrubbed, a link that carries a number is dropped, and the count is stored for Apply', async () => {
+  const event = { ...rawEvent('Preview Phone Title'), organizerHandle: '@panitia08120000043', links: [{ url: 'https://wa.me/6281200000044' }, { url: 'https://example.com/daftar', label: 'CP 0812-0000-0041' }] };
+  const result = await preview([event], false, 'Lomba lari, info 0812-0000-0041');
+  assert.strictEqual(result.extracted?.postTitle, 'Lomba lari, info [removed]');
+  assert.strictEqual(result.extracted?.postEventCount, 1);
+  assert.strictEqual(result.extracted?.events[0].organizerHandle, '[removed]');
+  assert.deepStrictEqual(result.extracted?.events[0].links, [{ url: 'https://example.com/daftar', label: 'CP [removed]' }]);
+  assert.ok(!/0812|81200000/.test(JSON.stringify(result.extracted)));
+});
+
+test('contactInfo of the stored copy loses a mobile number the detector dropped (a payment cue), and keeps the landline', async () => {
+  const dropped = { ...rawEvent('Preview Phone Dropped'), contactInfo: 'Dana 0813-0000-0045, kantor (021) 555-0100' };
+  const result = await preview([dropped]);
+  assert.strictEqual(result.extracted?.events[0].contactInfo, 'Dana [removed], kantor (021) 555-0100');
 });

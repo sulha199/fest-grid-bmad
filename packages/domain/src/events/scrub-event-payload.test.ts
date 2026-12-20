@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GeminiEventPayload } from './types.js';
-import { EVENT_FIELD_POLICY, SCHEDULE_FIELD_POLICY, scrubExtractedEvent } from './scrub-event-payload.js';
+import { EVENT_FIELD_POLICY, SCHEDULE_FIELD_POLICY, scrubExtractedEvent, scrubPostText } from './scrub-event-payload.js';
 
 const REG = '+6281234567890';
 
@@ -89,9 +89,38 @@ describe('scrubExtractedEvent', () => {
   it('every field has a policy, and the exempt ones carry no free text', () => {
     assert.equal(EVENT_FIELD_POLICY.contactInfo, 'contact');
     assert.equal(EVENT_FIELD_POLICY.schedules, 'schedules');
-    assert.equal(EVENT_FIELD_POLICY.links, 'exempt');
+    assert.equal(EVENT_FIELD_POLICY.links, 'links');
+    assert.equal(EVENT_FIELD_POLICY.organizerHandle, 'handle');
     assert.equal(SCHEDULE_FIELD_POLICY.title, 'scrub');
     assert.equal(SCHEDULE_FIELD_POLICY.eventStartDate, 'exempt');
+  });
+});
+
+describe('review round 2 (Story 12.8)', () => {
+  it('links: a number link is dropped and a label is scrubbed; an event with no link left has no links key', () => {
+    const result = scrubExtractedEvent(
+      payload({ links: [{ url: 'https://wa.me/6281234567890' }, { url: 'https://example.com/daftar', label: 'CP 0812-3456-7890' }] }),
+      []
+    );
+    assert.deepEqual(result.links, [{ url: 'https://example.com/daftar', label: 'CP [removed]' }]);
+    assert.equal('links' in scrubExtractedEvent(payload({ links: [{ url: 'https://wa.me/6281234567890' }] }), []), false);
+  });
+
+  it('organizerHandle: a handle that embeds a number is removed, a plain one (with or without @) is kept', () => {
+    assert.equal(scrubExtractedEvent(payload({ organizerHandle: '@panitia08123456789' }), []).organizerHandle, '[removed]');
+    assert.equal(scrubExtractedEvent(payload({ organizerHandle: 'panitia08123456789' }), []).organizerHandle, '[removed]');
+    assert.equal(scrubExtractedEvent(payload({ organizerHandle: '@panitia' }), []).organizerHandle, '@panitia');
+  });
+
+  it('contactInfo also loses a mobile number the detector did not find; the landline stays', () => {
+    const result = scrubExtractedEvent(payload({ contactInfo: 'Kantor (021) 555-0100; Dana 0813-1111-2222' }), []);
+    assert.equal(result.contactInfo, 'Kantor (021) 555-0100; Dana [removed]');
+  });
+
+  it('scrubPostText scrubs a title, and passes null and undefined through', () => {
+    assert.equal(scrubPostText('Lomba lari, info 0812-3456-7890'), 'Lomba lari, info [removed]');
+    assert.equal(scrubPostText(null), null);
+    assert.equal(scrubPostText(undefined), undefined);
   });
 });
 

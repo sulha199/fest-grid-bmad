@@ -46,3 +46,35 @@ test('scrubContactData counts the removed hits and is idempotent', () => {
 test('scrubContactData: digits after a wa.me number and a space stay', () => {
   assert.equal(scrubContactData('daftar wa.me/6281234567890 12 Desember').text, `daftar ${REMOVED} 12 Desember`);
 });
+
+// Review round 2 (Story 12.8).
+test('a dot before the number does not hide it (the one PHONE_RE shape)', () => {
+  assert.equal(scrubContactData('Telp.0812-3456-7890 ya').text, `Telp.${REMOVED} ya`);
+  assert.equal(scrubContactData('CP.081234567890').text, `CP.${REMOVED}`);
+  assert.equal(scrubContactData('No.62 812 3456 7890').text, `No.${REMOVED}`);
+});
+
+test('the written-out trunk zero "+62 (0)812" is removed whole', () => {
+  assert.equal(scrubContactData('WA +62 (0)812 3456 7890 ya').text, `WA ${REMOVED} ya`);
+});
+
+test('a wa.me number stops before a follower that cannot belong to it (3 and 4 digits)', () => {
+  assert.equal(scrubContactData('wa.me/628123456789 500 peserta').text, `${REMOVED} 500 peserta`);
+  assert.equal(scrubContactData('wa.me/628123456789 2026 ini').text, `${REMOVED} 2026 ini`);
+  // A spaced number still goes whole.
+  assert.equal(scrubContactData('wa.me/+62 812 3456 7890 ya').text, `${REMOVED} ya`);
+});
+
+test('a run that only starts like a date is removed; a whole date with an hour is kept', () => {
+  assert.equal(scrubContactData('Bank 2026 12 34 5678 90').text, `Bank ${REMOVED}`);
+  assert.equal(scrubContactData('Bank 2026 12 31 5678 90').text, `Bank ${REMOVED}`);
+  assert.equal(scrubContactData('Mulai 20-12-2026 08:00 WIB').text, 'Mulai 20-12-2026 08:00 WIB');
+  assert.equal(scrubContactData('Mulai 2026-11-14 08.30').text, 'Mulai 2026-11-14 08.30');
+});
+
+test('a range of amounts without a currency marker is a price, not a number', () => {
+  assert.equal(scrubContactData('HTM 100000-150000').text, 'HTM 100000-150000');
+  assert.equal(scrubContactData('ticketPrice 75000-100000').removed, 0);
+  // Three groups stay an account-like number.
+  assert.equal(scrubContactData('Rek 1234-5678-9012').text, `Rek ${REMOVED}`);
+});

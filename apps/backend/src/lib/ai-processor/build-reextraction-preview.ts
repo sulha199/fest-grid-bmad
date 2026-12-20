@@ -6,7 +6,7 @@ import { eventPosts, events, posts, socialMediaAccountProfiles } from '@festgrid
 import { assignExtractionOrdinals } from '@festgrid/domain';
 import type { GeminiEventPayload } from '@festgrid/domain/events';
 import { transformGeminiResponseToEventInfo } from '@festgrid/domain/events';
-import { matchesChildrensDataKeywordFilter, scrubExtractedEvent, toRegistrationOptionPreview } from '@festgrid/domain/events';
+import { matchesChildrensDataKeywordFilter, scrubExtractedEvent, scrubPostText, toRegistrationOptionPreview } from '@festgrid/domain/events';
 import { detectRegistrationPhones } from '@festgrid/domain/contact';
 import { parsePlatformPostIdentity } from '@festgrid/domain/scraper';
 import { buildReextractImageReport, type ProcessingJobMessage, type ReextractImageOutcomes, type ReextractionPreviewResult } from '@festgrid/domain/posts';
@@ -228,8 +228,11 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
           schedules: childrensDataMatch ? event.schedules.map((schedule) => ({ ...schedule, performers: undefined })) : event.schedules,
         })),
         groupingReason: payload.groupingReason ?? null,
-        postTitle: payload.postTitle?.trim().slice(0, 200) || null,
+        // Model text outside the event fields: scrubbed like them (Story 12.8, AC 7). `groupingReason` is an enum.
+        postTitle: scrubPostText(payload.postTitle?.trim().slice(0, 200)) || null,
         childrensDataMatch,
+        // The count the phones were decided with (AC 3); Apply uses the same one.
+        postEventCount,
         // Story 12.1: the drafts computed from the caption NOW (Apply has none), index-aligned with `events` (payload order, before the
         // ordinals reorder `ordered`). Never a phone number (Story 12.8: Apply re-detects from the stored caption, if there is one), never the caption.
         registrationOptions: eventMessages.map((message) => (message.registrationOptions ?? []).filter((draft) => draft.url !== null)),

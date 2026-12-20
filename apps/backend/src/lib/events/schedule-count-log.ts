@@ -13,10 +13,13 @@
 // counts, same convention as logFaceBlurThumbnailOutcome). Only a received/sent/inserted mismatch warns. A logging
 // failure must never affect extraction or ingestion, so every emitter swallows its own errors.
 
+import { scrubContactData } from '@festgrid/domain/contact';
+
 const NAME_MAX_LENGTH = 60;
 
 function cleanName(name: string | undefined | null): string {
-  const flat = (name ?? '').replace(/\s+/g, ' ').trim();
+  // Story 12.8 (AC 11): a number in a model-written name never reaches CloudWatch (the three loggers all go through here).
+  const flat = scrubContactData(name ?? '').text.replace(/\s+/g, ' ').trim();
   const clipped = flat.length > NAME_MAX_LENGTH ? `${flat.slice(0, NAME_MAX_LENGTH)}...` : flat;
   // Quotes would break key=value parsing in a Logs Insights query.
   return clipped.replace(/"/g, "'");

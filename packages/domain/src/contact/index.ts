@@ -4,4 +4,4 @@ export { normalizeCaption } from './normalize-caption.js';
 export { scrubContactData, REMOVED } from './scrub-contact-data.js';
 export { detectRegistrationPhones } from './detect-registration-phones.js';
 export type { DetectedRegistrationPhone, RegistrationPhoneRole } from './detect-registration-phones.js';
-export { removeKnownNumbers } from './remove-known-numbers.js';
+export { removeKnownNumbers, removeIndonesianMobileNumbers } from './remove-known-numbers.js';

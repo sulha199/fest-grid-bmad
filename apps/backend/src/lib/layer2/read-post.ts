@@ -13,6 +13,7 @@ import {
   type PairableExistingEvent,
 } from '@festgrid/domain';
 import type { ProcessingJobMessage } from '@festgrid/domain/posts';
+import { detectRegistrationPhones, scrubContactData } from '@festgrid/domain/contact';
 import { compileValidator } from '../../validation/validate.js';
 import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
 import { buildGeminiExtractionRequest, type BuildGeminiExtractionRequestResult } from '../ai-processor/build-gemini-request.js';
@@ -219,16 +220,20 @@ export async function readPost(input: ReadPostInput): Promise<ReadPostResult> {
 
     // An image-only read cannot be checked against the keyword filter, so it is treated as children's data (no performers kept).
     const childrensData = matchesChildrensDataKeywordFilter(caption) || (caption.trim() === '' && images.length > 0);
+    const detectedPhones = detectRegistrationPhones(caption);
     const events: Layer2AnswerEvent[] = extracted.map((event) => {
       const info = transformGeminiResponseToEventInfo(event, {
         postId: post.id,
         sourceSocialMediaAccountId: '',
         resolvedScheduleLocations: new Map(),
         sourcePostText: caption,
+        // Story 12.8: the same detector output the AI processor passes, so the local reader scrubs and attaches like production.
+        detectedPhones,
+        postEventCount: extracted.length,
         childrensDataMatch: childrensData,
       });
       return {
-        eventName: event.eventName,
+        eventName: scrubContactData(event.eventName).text,
         startDates: startDatesOf(event),
         coreEventName: info.coreEventName ?? null,
         activityType: info.activityType ?? null,

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, not, or } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNull, not, or, sql } from 'drizzle-orm';
 import { buildEventWithinRetentionCondition } from '@festgrid/graphql-select';
 import { events, registrationOptions } from '@festgrid/database';
 import { db } from '../../db/client.js';
@@ -17,31 +17,44 @@ import type { DbExecutor } from './set-event-primary-post.js';
 export const MAX_IDS_PER_STATEMENT = 500;
 export const MAX_BATCHES_PER_RUN = 10;
 
-export async function deleteExpiredRegistrationPhones(options: { executor?: DbExecutor; now?: Date } = {}): Promise<number> {
+export async function deleteExpiredRegistrationPhones(options: { executor?: DbExecutor; now?: Date; eventIds?: readonly string[] } = {}): Promise<number> {
   const executor = options.executor ?? db;
   const nowIso = (options.now ?? new Date()).toISOString();
   let deleted = 0;
   for (let batch = 0; batch < MAX_BATCHES_PER_RUN; batch++) {
-    const rows = await executor
+    // The candidate ids are locked (`FOR UPDATE SKIP LOCKED`): two overlapping sweeps take different rows (no double count), and a row a
+    // `mergeEvents` repoint holds is left for the next tick. The DELETE then re-checks the retention condition against the row's CURRENT
+    // event (a correlated `EXISTS`), so a row repointed from an expired loser to a live winner after the ids were read is not deleted.
+    const candidates = executor
       .select({ id: registrationOptions.id })
       .from(registrationOptions)
       .innerJoin(events, eq(events.id, registrationOptions.eventId))
       .where(
         and(
           inArray(registrationOptions.type, ['PHONE', 'WHATSAPP']),
-          or(isNull(registrationOptions.phoneE164), not(buildEventWithinRetentionCondition(nowIso, events)))
+          or(isNull(registrationOptions.phoneE164), not(buildEventWithinRetentionCondition(nowIso, events))),
+          // `eventIds` limits a run to the rows of those events (tests; the job-engine sweep passes none and covers every event).
+          ...(options.eventIds ? [inArray(registrationOptions.eventId, [...options.eventIds])] : [])
         )
       )
-      .limit(MAX_IDS_PER_STATEMENT);
-    if (rows.length === 0) break;
-    await executor.delete(registrationOptions).where(
-      inArray(
-        registrationOptions.id,
-        rows.map((row) => row.id)
+      .limit(MAX_IDS_PER_STATEMENT)
+      .for('update', { of: registrationOptions, skipLocked: true });
+    const expiredNow = executor
+      .select({ one: sql`1` })
+      .from(events)
+      .where(and(eq(events.id, registrationOptions.eventId), not(buildEventWithinRetentionCondition(nowIso, events))));
+    const removed = await executor
+      .delete(registrationOptions)
+      .where(
+        and(
+          inArray(registrationOptions.id, candidates),
+          inArray(registrationOptions.type, ['PHONE', 'WHATSAPP']),
+          or(isNull(registrationOptions.phoneE164), exists(expiredNow))
+        )
       )
-    );
-    deleted += rows.length;
-    if (rows.length < MAX_IDS_PER_STATEMENT) break;
+      .returning({ id: registrationOptions.id });
+    deleted += removed.length;
+    if (removed.length < MAX_IDS_PER_STATEMENT) break;
   }
   return deleted;
 }

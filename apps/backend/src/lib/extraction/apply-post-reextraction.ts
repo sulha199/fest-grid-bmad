@@ -8,7 +8,7 @@ import {
   type ApplyReextractionSummary,
   type ReextractionPreviewResult,
 } from '@festgrid/domain/posts';
-import { assignApplyOrdinals, assignExtractionOrdinals, buildEventInsertValues, pairPostEventsToItems, selectRegistrationPhones, slugImpliedOrdinal } from '@festgrid/domain/events';
+import { assignApplyOrdinals, assignExtractionOrdinals, buildEventInsertValues, pairPostEventsToItems, scrubPostText, selectRegistrationPhones, slugImpliedOrdinal } from '@festgrid/domain/events';
 import { detectRegistrationPhones } from '@festgrid/domain/contact';
 import type { ExtractedEventMessage } from '@festgrid/domain';
 import { db } from '../../db/client.js';
@@ -90,7 +90,11 @@ export async function applyPostReextraction(userId: string, jobId: string, now: 
     // Story 12.8 (AC 8): phones are re-detected only from a caption the post still stores, and only for a one-event post. Otherwise (a
     // curator account or a pasted URL stores none; several events cannot share one number) the event's phone options stay exactly as they are.
     const storedCaption = typeof post.content === 'string' && post.content.trim() !== '' ? post.content : null;
-    const redetectPhones = storedCaption !== null && extracted.events.length === 1;
+    // The count is the preview's (after the per-post cap and the tier merge, like ingest; a result stored before this round has none and
+    // falls back to the stored events): the preview and Apply agree on whether a post yields one event. When the merge joined two stored
+    // events to one, the phones belong to the first (Apply does not merge, and the number must not end up nowhere).
+    const postEventCount = extracted.postEventCount ?? extracted.events.length;
+    const redetectPhones = storedCaption !== null && postEventCount === 1;
     // Every number found in a stored caption is removed from each event's `contactInfo` (also from a job result stored before this story
     // and from a post of several events); only a one-event post gets phone options, built here and attached to its one event.
     const detectedPhones = storedCaption !== null ? detectRegistrationPhones(storedCaption) : [];
@@ -105,8 +109,8 @@ export async function applyPostReextraction(userId: string, jobId: string, now: 
         isFreeChecked: true,
         // Story 12.1: exactly the options the preview computed from the caption. A preview finished before this story has none, and `[]`
         // wins over the rule: Apply never recomputes them from a caption that is gone, and never labels one `IMAGE`.
-        // `phoneDrafts` is empty unless the post has exactly one event (`redetectPhones`), so it belongs to that event.
-        registrationOptions: [...(extracted.registrationOptions?.[index] ?? []), ...phoneDrafts],
+        // `phoneDrafts` is empty unless the post yields one event (`redetectPhones`); it goes to the first stored event only.
+        registrationOptions: [...(extracted.registrationOptions?.[index] ?? []), ...(index === 0 ? phoneDrafts : [])],
         detectedPhones,
         geocodeSession,
       });
@@ -122,7 +126,7 @@ export async function applyPostReextraction(userId: string, jobId: string, now: 
       const current = await lockPreviewJobResult(tx, previewJob);
       if (current?.applied) return { summary: current.applied, committed: null };
 
-      const summary = await applyInTransaction(tx, post, messages, extracted.groupingReason, extracted.postTitle, redetectPhones);
+      const summary = await applyInTransaction(tx, post, messages, extracted.groupingReason, extracted.postTitle, redetectPhones ? 0 : null);
 
       await writePreviewJobResult(tx, previewJob, {
         ...(current ?? result),
@@ -157,7 +161,8 @@ async function applyInTransaction(
   messages: ExtractedEventMessage[],
   groupingReason: string | null,
   postTitle: string | null,
-  replaceCaptionPhones: boolean
+  /** The apply index of the one event whose caption phones are replaced (AC 8), or `null`: no event's phones are touched. */
+  phoneEventIndex: number | null
 ): Promise<AppliedSummary> {
   // What the post already has: every event linked to it, live or not.
   const links = await tx
@@ -224,7 +229,8 @@ async function applyInTransaction(
     .set({
       groupingReason: groupingReason as PostRow['groupingReason'],
       extractedEventCount: messages.length,
-      title: postTitle,
+      // A result stored before the preview scrubbed its title may still hold a number (Story 12.8, AC 7).
+      title: scrubPostText(postTitle),
       extractionPartial: false,
     })
     .where(eq(posts.id, post.id));
@@ -259,7 +265,7 @@ async function applyInTransaction(
         const { slug: _derivedSlug, ...eventWithoutSlug } = event;
         const enriched = await enrichAndPromoteEvent(tx, existing, eventWithoutSlug, scheduleValues, post.id, ordinal, {
           registrationOptions: message.registrationOptions,
-          replaceCaptionPhones,
+          replaceCaptionPhones: applyIndex === phoneEventIndex,
         });
         reusedRow = enriched.event;
         // A stub means "this roundup post is all there is": demoted only because this post is its

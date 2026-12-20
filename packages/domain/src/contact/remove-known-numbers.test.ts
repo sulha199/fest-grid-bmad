@@ -29,3 +29,24 @@ test('toIndonesianE164Shape: 0, 62 and +62 prefixes agree', () => {
   assert.equal(toIndonesianE164Shape('62 812-3456-7890'), '+6281234567890');
   assert.equal(toIndonesianE164Shape('+62 8123456 7890'), '+6281234567890');
 });
+
+// Review round 2 (Story 12.8).
+import { removeIndonesianMobileNumbers } from './remove-known-numbers.js';
+
+test('a number written with full-width digits or zero-width characters is found on the normalized text', () => {
+  assert.equal(removeKnownNumbers('CP ０８１２３４５６７８９０ ya', [KNOWN]), 'CP [removed] ya');
+  assert.equal(removeKnownNumbers('CP 0812​3456​7890 ya', [KNOWN]), 'CP [removed] ya');
+  // Nothing removed: the original, with its original characters, comes back.
+  const other = 'Kantor ０２１－５５５０１２３';
+  assert.equal(removeKnownNumbers(other, [KNOWN]), other);
+});
+
+test('a trimmed wa.me tail stays as text', () => {
+  assert.equal(removeKnownNumbers('wa.me/628123456789 500 peserta', ['+628123456789']), '[removed] 500 peserta');
+});
+
+test('removeIndonesianMobileNumbers removes every mobile number (also a dropped one) and keeps landlines', () => {
+  assert.equal(removeIndonesianMobileNumbers('Kantor 021-555-0123, WA 0813-1111-2222, wa.me/6281234567890'), 'Kantor 021-555-0123, WA [removed], [removed]');
+  assert.equal(removeIndonesianMobileNumbers('Telp.0812-3456-7890'), 'Telp.[removed]');
+  assert.equal(removeIndonesianMobileNumbers('Kantor 021-555-0123'), 'Kantor 021-555-0123');
+});

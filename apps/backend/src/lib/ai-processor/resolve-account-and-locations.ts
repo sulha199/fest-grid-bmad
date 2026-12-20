@@ -3,6 +3,7 @@ import { socialMediaAccountProfiles } from '@festgrid/database';
 import { eq } from 'drizzle-orm';
 import { Coordinates, LocationDetails, LocationResolution } from '@festgrid/shared-types';
 import { GeminiSchedulePayload } from '@festgrid/domain';
+import { scrubContactData } from '@festgrid/domain/contact';
 import { isOnlineOnlyPlace, normalizeLocationKeywords } from '@festgrid/domain/events';
 import {
   buildFallbackLocationQueries,
@@ -216,7 +217,7 @@ export async function resolveAccountAndLocations(
 
   for (const [address, { indices, error }] of failures) {
     // Best-effort: a failed lookup never fails the post.
-    console.error(`Best-effort resolveLocation failed for schedule index ${indices.join(', ')} with address "${address}":`, error);
+    console.error(`Best-effort resolveLocation failed for schedule index ${indices.join(', ')} with address "${scrubContactData(address).text}":`, error);
   }
 
   return {
