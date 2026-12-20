@@ -110,6 +110,14 @@ describe('EventCardCompact (Story 3.6ua)', () => {
       const title = screen.getByText('Summer Music Festival');
       expect(title).toHaveClass('text-sm', 'line-clamp-2');
       expect(title).not.toHaveClass('text-xs');
+      // `block` would override line-clamp's `-webkit-box` and turn the 2-line clamp off (Rule 6, Story 1.i1l).
+      expect(title).not.toHaveClass('block');
+    });
+
+    it('gives the no-image favorite the prototype box (80 px, 112 px from the 490 px container step) without touching the shared badge default', () => {
+      render(<EventCardCompact {...defaultProps} imageUrl={undefined} favoriteCount={4} onFavoriteToggle={() => undefined} />);
+      const favorite = screen.getByRole('button', { name: /favorite/i });
+      expect(favorite).toHaveClass('w-20', 'shrink-0', '[@container(min-width:490px)]:w-28', 'min-w-11');
     });
 
     it('renders the date box content passed in by the caller', () => {

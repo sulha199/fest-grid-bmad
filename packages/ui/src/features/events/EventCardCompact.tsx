@@ -51,6 +51,15 @@ export const EVENT_CARD_COMPACT_CLASS = "rounded-md shadow-sm p-2 bg-violet-50 b
 export const MULTI_DAY_EVENT_CLASS = "w-full bg-violet-50 border border-violet-200 p-1 relative text-left text-xs transition-colors hover:bg-violet-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:z-10";
 
 /**
+ * The favorite control's own box in the no-image row, following the prototype `event-card-calendar-row/thumbnail-fallback.html`
+ * (owner answer 2026-12-20, "ikut prototype"): 80 px (`w-20`) in the narrow row, 112 px (`w-28`) in the wide one, the same 490 px
+ * container step as the count text (`EVENT_CARD_ROW_FAVORITE_COUNT_TEXT_SIZE_CLASS`), with the prototype's `gap-0.5` -> `gap-1`.
+ * It is a class passed to this row's badge only: the shared `EventCardFavoriteBadge` (masonry, grid item) keeps `min-w-11`.
+ * Kept here, not in `event-card-media-tokens.ts`, because that file is a token source (a change there reaches every card).
+ */
+const EVENT_CARD_ROW_FAVORITE_BOX_CLASS = 'w-20 shrink-0 [@container(min-width:490px)]:w-28 [@container(min-width:490px)]:gap-1';
+
+/**
  * AC3 — loading skeleton matching the real card's layout zones (date-box block, title/
  * location/badge-row block, thumbnail block), per `project-context.md`'s "Keep Skeletons in
  * Sync With Their Real Component" rule.
@@ -214,8 +223,9 @@ export function EventCardCompact({
               {repeatBadge}
               {/* `text-sm`: `event_card_compact.title` in EVENT-CARD-DESIGN.md is `text-sm font-bold line-clamp-2` (revised 2026-09-14, "was text-xs").
                   The 2-line clamp above was applied by Story 1.i1l, the size was not, so the title inherited the card's `text-xs`.
-                  Found by the prototype-parity triage of 2026-12-19 (`_bmad-output/specs/prototype-parity-triage/`). */}
-              <span className={`${weightClass} text-sm line-clamp-2 block`}>{eventName}</span>
+                  Found by the prototype-parity triage of 2026-12-19 (`_bmad-output/specs/prototype-parity-triage/`).
+                  No `block` here: it sets `display: block` after `line-clamp-2`'s `-webkit-box`, which switched the clamp off (a long title ran to 3 or more lines). */}
+              <span className={`${weightClass} text-sm line-clamp-2`}>{eventName}</span>
             </span>
             {/* User feedback (2026-09-27): "should show location-name in one line, break-word:
                 all" -- single line (`line-clamp-1`) with mid-word breaking (`break-all`) if a
@@ -282,6 +292,7 @@ export function EventCardCompact({
             labels={{ favoriteToggle: favoriteToggleLabel }}
             iconSizeStyle={eventCardRowFavoriteIconGrowingStyle()}
             largeTextSizeClassName={EVENT_CARD_ROW_FAVORITE_COUNT_TEXT_SIZE_CLASS}
+            className={EVENT_CARD_ROW_FAVORITE_BOX_CLASS}
           />
         )}
       </div>

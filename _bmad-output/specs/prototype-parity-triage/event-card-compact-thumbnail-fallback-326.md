@@ -9,13 +9,13 @@ Prototype: `design-artifacts/UX-festgrid-run-1/prototypes/event-card-calendar-ro
 | Bucket | Count | Meaning |
 |---|---|---|
 | A. Live wins, with a citable basis | 24 | `accepted` once the owner confirms; the prototype is stale there |
-| B. No basis found, prototype wins | 3 | fix toward the prototype |
-| C. Prototype markup or harness, not a component difference | 8 | change the anchor or harness, no ledger entry |
+| B. No basis found, prototype wins | 4 | fix toward the prototype (corrected 2026-12-20, see below) |
+| C. Prototype markup or harness, not a component difference | 7 | change the anchor or harness, no ledger entry |
 | D. Follows from another difference | 28 | closes with its root cause |
-| E. Sources disagree, owner decides | 1 | `open`, ask |
+| E. Sources disagree, owner decides | 1 | decided 2026-12-20: follow the prototype (done) |
 | **Total** | **64** | |
 
-So 3 differences are real drift to fix, 1 needs a decision, 24 are the prototype lagging behind recorded design, and the remaining 36 are noise or consequences. Only 4 of 64 need the owner or a code change.
+So 4 differences are real drift to fix, 1 needed a decision (made), 24 are the prototype lagging behind recorded design, and the remaining 35 are noise or consequences.
 
 ## A. Live wins (24)
 
@@ -36,6 +36,7 @@ So 3 differences are real drift to fix, 1 needs a decision, 24 are the prototype
 |---|---|---|
 | title font-size 12 px / 14 px | `event_card_compact.title` is `text-sm font-bold line-clamp-2` (revised 2026-09-14, "was text-xs"). Story 1.i1l task 6 applied the 2-line clamp but not the size, so the title inherits the card's `text-xs`. No later decision found | `EventCardCompact.tsx`: add `text-sm` to the title span. Tier 2 (3 importers), local to this card |
 | title line-height 16 px / 20 px | Same cause | Same fix |
+| date-month padding-top 0 / 6 px (**moved here from C on 2026-12-20, my mistake**) | The prototype's `pt-1.5` on the month is not just markup: it keeps the month clear of the TILL tag. The live box has no such room, and the after-image shows the TILL pill (`text-sm`, 24 px tall) covering the top of "OCT". No basis for the overlap | `EventCardDateBox` in `EventCardMediaPrimitives.tsx`, shared by every card: **tier 3**, a story. Not done |
 | favorite-count font-weight 600 / 500 | `event_card_favorite_count_badge_large.base` is `font-medium`. The count span is `font-semibold` for every scale, which is right for the small pill (token says `font-semibold`) | `EventCardMediaPrimitives.tsx`, large scale only. **Tier 3** (16 importers): a story, not the fast path |
 
 ## C. Prototype markup or harness (8)
@@ -44,7 +45,6 @@ So 3 differences are real drift to fix, 1 needs a decision, 24 are the prototype
 |---|---|---|
 | card font-size, line-height (2): 12 px / 16 px | The prototype's card root has no `text-xs`, so it inherits the body's 16 px. Every child sets its own size | Compare the children only, drop these two from the anchor |
 | date-box font-size, line-height (2) | Same cause, on the date box root | Same |
-| date-month padding-top (1): 0 / 6 px | The prototype adds `pt-1.5` to the month as a spacer under the TILL tag; the live box gets that room from `py-2` | Drop this property from the anchor |
 | title display (1): `block` / `flow-root` | `line-clamp-2` implementation detail, same layout | Drop |
 | favorite box.height (1): 72 / 58 px | Live stretches to the row (`items-stretch`); the prototype's `h-full` has no height to resolve against. The icon and count sit centred either way | Compare the icon and count, not the stretch |
 | favorite-count box.width (1): 33 / 26.5 px | The harness shows "1200", the prototype "1.2k". The component prints the number as given | Pass the same string, or record a copy difference |
@@ -62,8 +62,16 @@ card box.height (1, from the date box); date-month box.x/y/width/height (4) and 
 ## Done on 2026-12-19
 
 - **Title `text-sm` (B, tier 2): applied** in `EventCardCompact.tsx`, with a regression test (`EventCardCompact.test.tsx`). Re-running the draft entry: 64 -> 58 differences. The title's font-size, line-height and height, and the venue's y are gone, as the triage predicted for the 2 roots and their derived rows. What is left of the title and venue is their x and width (follow from the date box, A, and the favorite width, E) and `display` (C).
-- **Favorite box width (E): not decided here.** It is the owner's call and nobody has made it. My recommendation is to keep the live 44 px box: the spec text (`EXPERIENCE.md` line 243) defines the growth as the icon scaling, which live already does and which matches the prototype (36 px at 326 px), the token says `min-w-11`, and the prototype's 80 px box would take 36 px of width from a two-line title. Until the owner answers, the entry for `favorite.box.width` is `open`, pinned at 44 px against 80 px.
+- **Favorite box width (E): decided 2026-12-20, "ikut prototype", and applied** (section "Done on 2026-12-20" below). Earlier text, kept for the record: not decided here. It is the owner's call and nobody has made it. My recommendation is to keep the live 44 px box: the spec text (`EXPERIENCE.md` line 243) defines the growth as the icon scaling, which live already does and which matches the prototype (36 px at 326 px), the token says `min-w-11`, and the prototype's 80 px box would take 36 px of width from a two-line title. Until the owner answers, the entry for `favorite.box.width` is `open`, pinned at 44 px against 80 px.
 - **Large favorite count `font-medium` (B, tier 3): still a story**, not done by the fast path.
+
+## Done on 2026-12-20
+
+- **Favorite box follows the prototype (E): applied** in `EventCardCompact.tsx` only, as a class passed to this row's badge: `w-20` (80 px) in the narrow row, `w-28` (112 px) from the 490 px container step, `gap-0.5` -> `gap-1`, as in the prototype's 326 px and 655 px frames. The shared `EventCardFavoriteBadge` is untouched (masonry and grid item keep `min-w-11`). Test added.
+- **Second root cause found while measuring: the title had `block` after `line-clamp-2`**, which set `display: block` over the clamp's `-webkit-box` and switched the 2-line clamp off (Story 1.i1l rule 6). With the 12 px title it went unseen; with `text-sm` and the wider favorite box it showed as 3 lines (5 at 256 px). Removed `block`; the title is now 2 lines at 256, 326 and 655 px (display `flow-root`, as the prototype's). Test added.
+- **Consequence to know:** the live date box is wider than the prototype's (A, design doc) and the favorite box is now the prototype's, so at 326 px the title column is 147 px against the prototype's 165 px. This sample title ("AI Tech Summit 2026: International Edition") no longer fits in 2 lines and ends with an ellipsis ("2026: International..."). The prototype fits it whole.
+- **Found in the after-image: the TILL pill covers the top of the month ("OCT")** in the live date box; see the corrected row in B. Tier 3, not done.
+- The draft entry: 59 differences with the new box width (the favorite's x and width now match; the title and favorite-count rows moved), then the clamp fix changes the title and venue rows again. The entry stays unregistered.
 
 ## What follows
 
