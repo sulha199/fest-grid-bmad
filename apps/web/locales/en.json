@@ -360,6 +360,7 @@
     "highlightsHeading": "Highlights",
     "aboutHeading": "About this event",
     "informationHeading": "Information and files",
+    "schedulePillLabel": "SCHEDULE",
     "scheduleHeading": "Schedule and stages",
     "sourcesHeading": "Sources",
     "sourcesCount": "{count, plural, one {# post} other {# posts}}",

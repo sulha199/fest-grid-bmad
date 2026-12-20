@@ -1,9 +1,10 @@
 import React from 'react';
-import { AlertCircle, CalendarPlus, DollarSign, MapPin, User } from 'lucide-react';
+import { AlertCircle, Calendar, CalendarCheck, CalendarPlus, DollarSign, MapPin, Star, User } from 'lucide-react';
 import { isOnlineOnlyPlace } from '@festgrid/domain/events';
 import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
 import type { EventDetailViewLabels, ScheduleDetail } from './EventDetailView.types';
 import { LocationLink } from '../../core/LocationLink';
+import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 import { getScheduleTimeState, type ScheduleTimeState } from './schedule-time-state';
 
 /**
@@ -73,16 +74,22 @@ function dummyDay(schedule: ScheduleDetail): string | null | undefined {
   return windowStage ? end : start;
 }
 
+// The status badge of the owner prototype (`neobrutalism/event-detail-timeline.html`, 2026-12-20): mono capitals with a 2 px ink border; the
+// running one is a yellow pill tilted -1deg, an upcoming one is a dashed outline, an ended one is muted. Always words, never colour alone.
 const BADGE_CLASS: Record<ScheduleTimeState, string> = {
-  NOW: 'bg-emerald-700 text-white border-transparent',
-  UPCOMING: 'bg-muted text-foreground border-border',
+  NOW: 'bg-brand text-brand-foreground border-ink -rotate-1',
+  UPCOMING: 'bg-background text-foreground border-dashed border-ink',
   ENDED: 'bg-muted text-muted-foreground border-border',
 };
 
 /**
  * Story 11.25 (PB7): "Schedule and stages". A vertical rail; one card per schedule with the time badge (text, not colour alone), the
  * stored stage label, the title, the date line (the full dummy-date sentence when `displayIsDummy`), the existing location, performers,
- * price and timezone-clarification content, and the per-schedule calendar toggle (the visible word "Remind me" at 10 px by rule A-11, name "Remind me: Add to Calendar", `aria-pressed`). The running card has no tint.
+ * price and timezone-clarification content, and the per-schedule calendar toggle (the visible word "Remind me", name "Remind me: Add to Calendar", `aria-pressed`).
+ *
+ * Look (owner prototype `neobrutalism/event-detail-timeline.html`, 2026-12-20, detail page stage 3): a 2 px ink rail with square nodes (the running
+ * one yellow with a pulsing dot, the climax a star on the highlight orange), outlined cards with the hard shadow, the running card tinted yellow
+ * (this replaces the "no tint" of PB7 / Z3), mono date lines, a boxed place chip, and a pressed-in "Remind me" button.
  */
 export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
   schedules,
@@ -117,16 +124,23 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.scheduleHeading}</h2>
+        <h2 className="flex min-w-0 items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
+          {labels.schedulePillLabel && (
+            <span aria-hidden="true" className="shrink-0 -rotate-2 rounded-md border-2 border-ink bg-secondary px-2 py-0.5 font-mono text-[11px] font-bold text-secondary-foreground shadow-sm">
+              {labels.schedulePillLabel}
+            </span>
+          )}
+          <span className="min-w-0">{labels.scheduleHeading}</span>
+        </h2>
         {place ? (
-          <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-            <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="flex min-w-0 items-center gap-1.5 rounded-md border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold text-card-foreground shadow-sm">
+            <MapPin className="h-3 w-3 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
             <span className="truncate">{place}</span>
           </span>
         ) : null}
       </div>
       {schedules.length > 0 ? (
-        <ul className="relative flex flex-col gap-5 ps-6 before:absolute before:bottom-2 before:start-[7px] before:top-2 before:w-0.5 before:bg-border before:content-['']">
+        <ul className="relative flex flex-col gap-4 ps-7 before:absolute before:bottom-3 before:start-2.5 before:top-3 before:w-0.5 before:bg-ink before:content-['']">
           {schedules.map((schedule, idx) => {
             const scheduleAsHeader = !schedule.title && schedules.length === 1;
             const state = getScheduleTimeState(schedule, now, viewerTimezone);
@@ -134,27 +148,44 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
             const dummyDayText = isDummyRow(schedule) ? formatDisplayDay(locale, dummyDay(schedule)) : null;
             const dummySentence = dummyDayText ? (labels.dummyDateSentence?.(schedule.stage as string, dummyDayText) ?? null) : null;
             const dateText = dummySentence ?? formatScheduleDate(schedule);
+            // The climax: the main event of an event that has other stages (registration, submission...), the prototype's star row.
+            const isClimax = schedule.stage === 'event' && hasOtherStages;
+            const emphasis = state === 'NOW' || isClimax;
             return (
               <li
                 key={schedule.id ?? idx}
-                className={`relative flex flex-col gap-3 rounded-xl border p-4 ${
-                  state === 'NOW' ? 'border-primary/30 bg-card' : 'bg-card'
+                className={`relative flex flex-col gap-3 rounded-lg border-2 border-ink p-4 text-card-foreground shadow ${
+                  state === 'NOW' ? 'bg-brand/35 dark:bg-brand/20' : 'bg-card'
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className={`absolute -start-6 top-5 h-4 w-4 rounded-full border-2 ${
-                    state === 'NOW' ? 'border-primary bg-primary' : 'border-border bg-background'
+                  className={`absolute -start-7 top-3.5 flex h-5 w-5 items-center justify-center rounded-md border-2 border-ink ${
+                    isClimax ? 'bg-highlight shadow-sm' : state === 'NOW' ? 'bg-brand shadow-sm' : 'bg-card'
                   }`}
-                />
+                >
+                  {isClimax ? (
+                    <Star className="h-2.5 w-2.5 fill-current text-highlight-foreground" />
+                  ) : state === 'NOW' ? (
+                    <span className="h-2 w-2 rounded-full bg-secondary motion-safe:animate-pulse" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-ink" />
+                  )}
+                </span>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded border px-2 py-0.5 text-xs font-bold uppercase ${BADGE_CLASS[state]}`}>{badgeText[state]}</span>
+                  <span className={`rounded-md border-2 px-2 py-0.5 font-mono text-[11px] font-bold uppercase ${BADGE_CLASS[state]}`}>{badgeText[state]}</span>
                   {stageLabel && (
-                    <span className="rounded border border-border bg-background px-2 py-0.5 text-xs font-semibold text-foreground">{stageLabel}</span>
+                    <span
+                      className={`rounded-md border-2 border-ink px-2 py-0.5 font-mono text-[11px] font-bold uppercase ${
+                        isClimax ? 'rotate-1 bg-highlight text-highlight-foreground' : 'bg-background text-foreground'
+                      }`}
+                    >
+                      {stageLabel}
+                    </span>
                   )}
                 </div>
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="min-w-0 break-words text-sm font-bold text-foreground">
+                  <h3 className="min-w-0 break-words text-base font-bold text-foreground">
                     {scheduleAsHeader ? dateText : schedule.title || `${labels.defaultScheduleTitle} ${idx + 1}`}
                   </h3>
                   {onAddToCalendar && (
@@ -168,16 +199,13 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                           schedule.isAddedToCalendar ? addedIds.filter((id) => id !== schedule.id) : [...addedIds, schedule.id],
                         );
                       }}
-                      className="-my-2 -me-2 inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={`${BUTTON_PRESS_CLASS} -my-1 inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md bg-card px-3 text-xs font-bold text-card-foreground transition-[transform,box-shadow,background-color] hover:bg-brand hover:text-brand-foreground aria-pressed:bg-brand aria-pressed:text-brand-foreground motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
                       aria-label={`${labels.scheduleRemindLabel}: ${labels.addToCalendarButtonLabel}`}
                       aria-pressed={!!schedule.isAddedToCalendar}
                     >
-                      <CalendarPlus
-                        className={`h-5 w-5 ${schedule.isAddedToCalendar ? 'fill-primary text-primary' : 'text-muted-foreground'}`}
-                        aria-hidden="true"
-                      />
-                      {/* Rule A-11 (owner decision 2026-12-18): the one 10 px text, a control label; its words are inside the accessible name (WCAG 2.5.3). */}
-                      <span className="text-[10px] font-medium leading-none text-muted-foreground">{labels.scheduleRemindLabel}</span>
+                      <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+                      {/* The visible word stays at every width (owner decision 2026-12-18; the prototype hides it on phones); it is the start of the accessible name (WCAG 2.5.3). 12 px now, so rule A-11's 10 px exception is not used here any more. */}
+                      <span className="leading-none">{labels.scheduleRemindLabel}</span>
                     </button>
                   )}
                 </div>
@@ -215,10 +243,19 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                 )}
 
                 <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-                  {!scheduleAsHeader && <p className="font-medium text-foreground">{dateText}</p>}
+                  {!scheduleAsHeader && (
+                    <p className={`flex items-center gap-1.5 font-mono text-xs text-foreground ${emphasis ? 'font-semibold' : 'font-medium'}`}>
+                      {emphasis ? (
+                        <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+                      ) : (
+                        <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{dateText}</span>
+                    </p>
+                  )}
 
                   {schedule.location ? (
-                    <address className="not-italic flex items-start gap-2">
+                    <address className="not-italic flex w-fit max-w-full items-start gap-2 rounded-md border border-ink bg-background px-2 py-1 text-[11px] font-semibold text-foreground">
                       <span className="sr-only">{labels.locationLabel}:</span>
                       <LocationLine
                         name={schedule.location}
@@ -227,7 +264,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                       />
                     </address>
                   ) : hasEventLocation ? (
-                    <address className="not-italic flex items-start gap-2">
+                    <address className="not-italic flex w-fit max-w-full items-start gap-2 rounded-md border border-ink bg-background px-2 py-1 text-[11px] font-semibold text-foreground">
                       <span className="sr-only">{labels.locationLabel}:</span>
                       <LocationLine name={location} keywords={locationKeywords} ownKeywords={locationKeywords} />
                     </address>

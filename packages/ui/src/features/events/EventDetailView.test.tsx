@@ -129,11 +129,11 @@ describe('EventDetailView', () => {
   });
 
   // Story 1.6e AC1: schedule title no longer competes visually with the event's own title.
-  it('keeps the schedule title small: a bold text-sm heading, never text-lg (AC1, Story 11.25 PB7)', () => {
+  it('the schedule title is a bold text-base heading, never text-lg (owner prototype 2026-12-20, replaces the text-sm of Story 11.25 PB7)', () => {
     render(<EventDetailView {...fullProps} />);
     const title = screen.getByText('Morning Session').closest('h3')!;
     expect(title).toHaveClass('font-bold');
-    expect(title).toHaveClass('text-sm');
+    expect(title).toHaveClass('text-base');
     expect(title).not.toHaveClass('text-lg');
   });
 

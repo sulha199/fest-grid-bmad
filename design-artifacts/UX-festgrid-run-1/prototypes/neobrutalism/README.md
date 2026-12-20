@@ -68,4 +68,5 @@ Reference only. Next steps (owner's order): (1) apply the theme globally (tier 4
 
 - Stage 1 (2026-12-20): action panel (phone bar, side card, footer, stamp and wiggle).
 - Stage 2 (2026-12-20): floating header card with the scroll shift (both directions, 10 px, 180 ms), `EVENT // year` pill, Share and Favorite in the header on phones, the kebab menu with icons. Not built: the prototype's `fixed` header (the app keeps a sticky in-flow row of the same height), the registration status and "Daftar Sekarang" (Epic 12).
-- Stage 3 (schedule timeline) and stage 4 (source posts, info tiles, related events) are next.
+- Stage 3 (2026-12-20): schedule timeline (rail, nodes, cards, badges, place chips, pressed-in remind button, `JADWAL` pill). Not built: the prototype hides the "Ingatkan" word on phones (kept visible, owner decision 2026-12-18) and the place chip in the heading is not a map link.
+- Stage 4 (source posts, info tiles, related events) are next.
