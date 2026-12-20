@@ -82,3 +82,53 @@ describe('resolveOutboundLinkViaApi (Story 12.4 part B, P2 and P3)', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('resolveOutboundLinkViaApi trust headers (Story 12.10, AC 8)', () => {
+  const originalSecret = process.env.GRAPHQL_PROXY_SECRET;
+  const originalVercel = process.env.VERCEL;
+  const SECRET = 'made-up-proxy-secret-0123456789-abcdefghij';
+  const answer = { data: { resolveOutboundLink: { outcome: 'UNAVAILABLE', url: null } } };
+  afterEach(() => {
+    if (originalSecret === undefined) delete process.env.GRAPHQL_PROXY_SECRET;
+    else process.env.GRAPHQL_PROXY_SECRET = originalSecret;
+    if (originalVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = originalVercel;
+  });
+
+  it('sends the visitor IP and the proxy secret when on Vercel with the secret set', async () => {
+    process.env.VERCEL = '1';
+    process.env.GRAPHQL_PROXY_SECRET = SECRET;
+    const fetchImpl = okFetch(answer);
+    await resolveOutboundLinkViaApi('ro_a', { fetchImpl, backendUrl: BACKEND, incomingHeaders: new Headers({ 'x-vercel-forwarded-for': '192.0.2.9' }) });
+    expect(fetchImpl.mock.calls[0][1]?.headers).toEqual({
+      'Content-Type': 'application/json',
+      'x-festgrid-client-ip': '192.0.2.9',
+      'x-festgrid-proxy-secret': SECRET,
+    });
+  });
+
+  it('sends neither header without VERCEL, without the secret, or without incoming headers', async () => {
+    const only = { 'Content-Type': 'application/json' };
+    delete process.env.VERCEL;
+    process.env.GRAPHQL_PROXY_SECRET = SECRET;
+    const incoming = new Headers({ 'x-vercel-forwarded-for': '192.0.2.9' });
+    let fetchImpl = okFetch(answer);
+    await resolveOutboundLinkViaApi('ro_a', { fetchImpl, backendUrl: BACKEND, incomingHeaders: incoming });
+    expect(fetchImpl.mock.calls[0][1]?.headers).toEqual(only);
+    process.env.VERCEL = '1';
+    delete process.env.GRAPHQL_PROXY_SECRET;
+    fetchImpl = okFetch(answer);
+    await resolveOutboundLinkViaApi('ro_a', { fetchImpl, backendUrl: BACKEND, incomingHeaders: incoming });
+    expect(fetchImpl.mock.calls[0][1]?.headers).toEqual(only);
+    process.env.GRAPHQL_PROXY_SECRET = SECRET;
+    fetchImpl = okFetch(answer);
+    await resolveOutboundLinkViaApi('ro_a', { fetchImpl, backendUrl: BACKEND });
+    expect(fetchImpl.mock.calls[0][1]?.headers).toEqual(only);
+  });
+
+  it('reads RATE_LIMITED (an outcome this build does not know before part B) as a failed check, never a redirect', async () => {
+    const fetchImpl = okFetch({ data: { resolveOutboundLink: { outcome: 'RATE_LIMITED', url: null } } });
+    expect(await resolveOutboundLinkViaApi('ro_a', { fetchImpl, backendUrl: BACKEND })).toEqual({ kind: 'failed', reason: 'shape' });
+  });
+});
+

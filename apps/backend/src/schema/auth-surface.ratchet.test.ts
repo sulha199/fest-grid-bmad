@@ -94,13 +94,18 @@ const PUBLIC_ROOT_FIELDS: Record<string, Exception> = {
   },
   'Query.registrationOptions': {
     reason:
-      'Public event detail: the call-to-action bar reads safe descriptors (opaque id, label, type, destination host, masked phone) without a session. It returns no URL, no number and no user identifier; the number is revealed only by Story 12.10.',
+      'Public event detail: the call-to-action bar reads safe descriptors (opaque id, label, type, destination host, masked phone) without a session. It returns no URL, no number and no user identifier; the number leaves the API only through `Mutation.revealRegistrationContact` and `Query.resolveOutboundLink` (Story 12.10).',
     source: 'Story 12.3; AD-55 Rule 3 and the AD-7 amendment (CC-261124-vjh); PRD FR131; epic-12-readiness G1-9',
   },
   'Query.resolveOutboundLink': {
     reason:
-      'The first-party link endpoint `/go/{id}` reads it without a session. It takes only an opaque id, never a URL; it answers a destination only for an id that passes the scheme allow-list, the host blocklist and the kill switch, never for a destination that carries a phone number (until Story 12.10), and carries no user identifier.',
+      'The first-party link endpoint `/go/{id}` reads it without a session. It takes only an opaque id, never a URL; it answers a destination only for an id that passes the scheme allow-list, the host blocklist and the kill switch, and carries no user identifier. A destination that carries a phone number is answered only after one per-IP budget slot (Story 12.10); over budget it answers RATE_LIMITED with no URL.',
     source: 'Story 12.4; AD-57 Rule 1 and the AD-7 amendment (CC-261124-vjh); PRD FR132; epic-12-readiness G1-3 and G1-9',
+  },
+  'Mutation.revealRegistrationContact': {
+    reason:
+      'Public event detail: a visitor reveals the number of a WHATSAPP or PHONE registration option by an action, without a session. It takes only an opaque option id and no user argument, spends one slot of the per-IP budget shared with `/go/` (over budget it answers RATE_LIMITED), refuses an unknown, expired, killed or wrong-type id with no reason, and returns no user identifier.',
+    source: 'Story 12.10; AD-55 Rule 3 and the AD-7 amendment (CC-261124-vjh); PRD FR133; epic-12-readiness G1-9',
   },
   'Mutation.reportSystemError': {
     reason: 'Client-side error reporting must work for signed-out visitors and for a failed sign-in.',

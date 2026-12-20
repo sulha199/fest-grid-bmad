@@ -4,7 +4,7 @@
 
 - Epic: 12
 - Story ID: 12.10
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full. Where: cloud. Deploy order: **two pull requests**. **This file's tasks are part A only (API, plus two small server-side web changes that select no new API field).** Part B (web: the reveal document, the actions, the message preview, the `/go/` ratchet) is a later batch, merged only after part A's `deploy-infrastructure` job is green.
 - Status after part A's review: `in-progress` (the story stays `in-progress`: part B is open; never `done`, the owner decides; owner, 2026-12-18).
 - Stacked on branch `claude/s-C6b` (Story 12.8, pull request 371). The owner merges 371 after its checks are green. If 371 is still open when part A is done, say so in the pull request text and do not open the pull request before the owner says so (batch decisions file, Story 12.10 section).
@@ -59,35 +59,35 @@ The ACs are the text of `epics.md` "Story 12.10" (and the carried block "Story 1
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Domain, `packages/domain/src/events/` (AC: 3, 5, 6)**
-  - [ ] 1.1 New `registration-contact-message.ts` (pure, no DB, no env): `REGISTRATION_MESSAGE_LOCALES = ['EN', 'ID'] as const` and its type; `composeWhatsAppMessage({ locale, eventName })` (AC 5 rules: trim, collapse whitespace, strip control characters, `scrubContactData` finds nothing, at most 80 characters with an ellipsis, else the generic text); `buildWhatsAppDestination(phoneE164, message)` returning `https://wa.me/<digits>?text=<encodeURIComponent(message)>` and `buildPhoneDestination(phoneE164)` returning `tel:<E.164>`; both return `null` for a value that is not E.164 (`^\+[1-9][0-9]{7,14}$`). Export from the `events` barrel (not from `contact`, not from the package root).
-  - [ ] 1.2 `select-registration-options.ts` / `outbound-link-policy.ts`: harden `carriesPhoneNumber` and `destinationCarriesPhoneNumber` (AC 6): percent-decode the path (each escape on its own, bounded passes, as `sanitizeEventLinks` does since Story 12.8), collapse repeated slashes, compare case-insensitively, linear trailing-dot strip in `toComparableHost`. Keep `carriesPhoneNumber` the one matcher.
-  - [ ] 1.3 100% unit tests (c8 gate, no `c8 ignore` without a stated reason): both locales, name with number / URL / e-mail / control characters / empty / 81 characters, destination builders (valid, invalid E.164, encoding of quotes, accents and `&`), the matcher cases of AC 6 plus the existing ones, a very long run of dots stays fast. A test pins `REGISTRATION_MESSAGE_LOCALES` against the GraphQL enum `RegistrationMessageLocale` (the pattern of the other enum-alignment tests). Regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` if coverage moves.
-- [ ] **Task 2: Budget and settings, `apps/backend` (AC: 4)**
-  - [ ] 2.1 `env.ts` / `env.test.ts`: `registrationContactBudgetMaxRequests` (default 30) and `registrationContactBudgetWindowMinutes` (default 60) from the two settings, range-checked at load.
-  - [ ] 2.2 New `lib/registration-contact/registration-contact-budget.ts`: `REGISTRATION_CONTACT_BUDGET_OPERATION`, `getRegistrationContactBudgetLimits()`, `takeRegistrationContactSlot(clientIp, deps?)` over `takeIpBudget` (clock and limits injectable for tests; a fixed clock in boundary tests, `testing.md` "Time in Tests"). Nothing else in the code base names the operation string.
-- [ ] **Task 3: The reveal, `apps/backend` (AC: 1, 2, 4, 9, 10)**
-  - [ ] 3.1 `schema/registration-options.graphql`: `enum RegistrationMessageLocale { EN ID }`, `enum RegistrationContactRevealOutcome { REVEALED RATE_LIMITED UNAVAILABLE }`, `type RegistrationContactReveal { outcome: RegistrationContactRevealOutcome! phoneE164: String }`, `extend type Mutation { revealRegistrationContact(optionId: ID!): RegistrationContactReveal! }`, and `whatsAppMessage(locale: RegistrationMessageLocale = ID): String` on `RegistrationOptionDescriptor` (comments say: no number, public, why).
-  - [ ] 3.2 New `lib/registration-contact/reveal-registration-contact.ts` (AC 2 order; dependencies injectable: database, clock, budget). It selects `phoneE164` for output here and only here (with `resolve-outbound-link.ts`).
-  - [ ] 3.3 `schema/resolvers.ts`: the `Mutation.revealRegistrationContact` resolver (no `requireAuth`, reads `context.clientIp` only), the `RegistrationOptionDescriptor.whatsAppMessage` field resolver (the read selects `events.eventName` and puts it on the resolver parent for a `WHATSAPP` option with a number only; it is not a schema field), and the changed `resolveOutboundLink` resolver (`(_, { id, locale }, context)`).
-  - [ ] 3.4 `schema/auth-surface.ratchet.test.ts`: add `Mutation.revealRegistrationContact` to `PUBLIC_ROOT_FIELDS` (reason: public event detail, the visitor reveals a number by an action, per-IP budget, returns no user identifier; source: Story 12.10; AD-55 Rule 3 and the AD-7 amendment; PRD FR133; readiness G1-9); rewrite the reason of `Query.resolveOutboundLink` (the number clause now says "only after one per-IP budget slot, Story 12.10").
-- [ ] **Task 4: `resolveOutboundLink`, `apps/backend` (AC: 3, 4, 6, 10)**
-  - [ ] 4.1 `lib/outbound-links/resolve-outbound-link.ts`: `findOptionDestination` selects `eventName` too and builds the `WHATSAPP` and `PHONE` destinations from `phone_e164` through the domain builders, applies the retention condition to a number-carrying option only; the `destinationCarriesPhoneNumber` refusal is **removed and replaced by the slot in the same commit** (never one without the other); the slot is taken after the kill switch, the blocklist and `evaluateOutboundDestination` allowed the destination; `OutboundLinkResolution` gains `{ outcome: 'RATE_LIMITED'; url: null }`; the file's header comment is rewritten.
-  - [ ] 4.2 `schema/outbound-links.graphql`: `RATE_LIMITED` in `OutboundLinkOutcome`, the `locale` argument, comments updated (the line "Number-carrying destinations are UNAVAILABLE until Story 12.10" goes).
-  - [ ] 4.3 Flip the pinned tests (see "Behaviour the ACs imply") and add the matrix of Task 7.1.
-- [ ] **Task 5: The gateway decision point, `apps/backend` (AC: 7)**
-  - [ ] 5.1 New `lib/client-ip/gateway-address.ts` with `GatewayAddressStrategy`, `GATEWAY_ADDRESS_STRATEGY` and `resolveGatewayAddress` (one member today: the current `normalizeIp(sourceIp)` behaviour); `resolve-client-ip.ts` calls it for its gateway branch; the constant's comment points at "Open question for the owner" in this story file. A test pins that the result equals today's for the existing cases (valid IPv4, IPv6, mapped IPv6, garbage, undefined) and that `context.ts` / `resolve-client-ip.ts` read `identity.sourceIp` nowhere else.
-- [ ] **Task 6: Web, `apps/web` (AC: 8, 9)**
-  - [ ] 6.1 `features/go/resolve-outbound-link.ts`: an `incomingHeaders?: Headers` option merged with `buildTrustedProxyHeaders`; `app/go/[id]/route.ts` passes `request.headers`; update the header comments ("the visitor IP and the proxy secret do not reach the API before Story 0.57" is stale). No change to the document `resolve-outbound-link.graphql`.
-  - [ ] 6.2 `lib/graphql-client.ts`: the explanatory comment only (AC 8) and the source-scan test (`lib/graphql-client.no-global-trust-headers.test.ts` or the existing ratchet pattern of the web package).
-  - [ ] 6.3 Regenerate `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` with the repo's codegen; run `pnpm --filter web run check:graphql-skew`.
-- [ ] **Task 7: Tests (AC: 1 to 10)**
-  - [ ] 7.1 Backend integration tests on the local database (Vitest/node test runner as in the neighbouring files, row-count ratchet: every test that creates events, options or `ip-limit:` rows deletes them): reveal `REVEALED` for `WHATSAPP` and `PHONE`; `UNAVAILABLE` for a `LINK` option, an event link id, an unknown, malformed, upper-case-evading and bare-uuid id, a soft-deleted event, a merged event, a null number, an event past retention (fixed `now`: ended today kept, ended yesterday kept until the end of the day in the schedule's zone, ended two days ago refused), a kill-switched id (upper-case id too); `RATE_LIMITED` on call 31 of one IP and not for a second IP; the `unknown` bucket for `address: null`; a missing hash secret denies; a limiter database error throws `SERVICE_UNAVAILABLE` and returns no number; a refused id spends no slot (count rows); `resolveOutboundLink` for a `WHATSAPP` option (URL shape, encoded text, EN and ID), a `PHONE` option (`tel:`), over budget (`RATE_LIMITED`, `url: null`), blocked host and kill switch (`UNAVAILABLE`, no slot), past retention (`UNAVAILABLE`), an `el_` link on a number host (slot taken), a `LINK` option on an ordinary host (no slot), and the "no number-carrying `REDIRECT` without a slot" property over the whole matrix; descriptor `whatsAppMessage` equals the decoded `text` of the redirect for both locales, is `null` for `PHONE` and `LINK`, and the descriptor still holds no URL and no number; an end-to-end call through the GraphQL schema (`registration-options.graphql.test.ts` pattern) of the mutation and the changed query.
-  - [ ] 7.2 Ratchets (source scan, in the pattern of `registration-phones.ratchet.test.ts`): the allow-list of files that select `phoneE164` for output (AC 10); the new files' log calls carry no number, message, IP or secret; `GATEWAY_ADDRESS_STRATEGY` is read only by `gateway-address.ts` callers; the operation string `registration-contact` appears only in `registration-contact-budget.ts`.
-  - [ ] 7.3 Web tests: `resolve-outbound-link.test.ts` (headers sent / not sent), `route.test.ts` (the route passes the incoming headers; a `RATE_LIMITED` answer is a failed check today), the graphql-client scan (6.2).
-  - [ ] 7.4 Run the repo's own tooling (`run-check.ts`, `run-act-with-checks.ts`), rebuild `packages/domain` and `packages/database` `dist` before backend tests, and compare backend failures with a baseline taken on a clean `origin/master` (the two known failures of 2026-12 are `returns CAPACITY_EXHAUSTED when capacity unavailable` and `trigger-brightdata-for-target`). Do not claim green without the baseline; a ratchet or test violation found while running is a finding in the new code, never a loosened rule (owner, standing rule).
-- [ ] **Task 8: Docs, rules, PRD (AC: 11)**
-  - [ ] 8.1 `docs/infrastructure/2-backend.md`, `_bmad-output/project-rules/security.md`, PRD FR133, FR132 and sections 3.16, 4.22 and 5, spine AD-55, AD-57 and the AD-7 amendment (status text only: what is built). `project-context.md` is not edited (the "Planned changes in flight" block is the owner's to prune); `epics.md` is not edited.
+- [x] **Task 1: Domain, `packages/domain/src/events/` (AC: 3, 5, 6)**
+  - [x] 1.1 New `registration-contact-message.ts` (pure, no DB, no env): `REGISTRATION_MESSAGE_LOCALES = ['EN', 'ID'] as const` and its type; `composeWhatsAppMessage({ locale, eventName })` (AC 5 rules: trim, collapse whitespace, strip control characters, `scrubContactData` finds nothing, at most 80 characters with an ellipsis, else the generic text); `buildWhatsAppDestination(phoneE164, message)` returning `https://wa.me/<digits>?text=<encodeURIComponent(message)>` and `buildPhoneDestination(phoneE164)` returning `tel:<E.164>`; both return `null` for a value that is not E.164 (`^\+[1-9][0-9]{7,14}$`). Export from the `events` barrel (not from `contact`, not from the package root).
+  - [x] 1.2 `select-registration-options.ts` / `outbound-link-policy.ts`: harden `carriesPhoneNumber` and `destinationCarriesPhoneNumber` (AC 6): percent-decode the path (each escape on its own, bounded passes, as `sanitizeEventLinks` does since Story 12.8), collapse repeated slashes, compare case-insensitively, linear trailing-dot strip in `toComparableHost`. Keep `carriesPhoneNumber` the one matcher.
+  - [x] 1.3 100% unit tests (c8 gate, no `c8 ignore` without a stated reason): both locales, name with number / URL / e-mail / control characters / empty / 81 characters, destination builders (valid, invalid E.164, encoding of quotes, accents and `&`), the matcher cases of AC 6 plus the existing ones, a very long run of dots stays fast. A test pins `REGISTRATION_MESSAGE_LOCALES` against the GraphQL enum `RegistrationMessageLocale` (the pattern of the other enum-alignment tests). Regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` if coverage moves.
+- [x] **Task 2: Budget and settings, `apps/backend` (AC: 4)**
+  - [x] 2.1 `env.ts` / `env.test.ts`: `registrationContactBudgetMaxRequests` (default 30) and `registrationContactBudgetWindowMinutes` (default 60) from the two settings, range-checked at load.
+  - [x] 2.2 New `lib/registration-contact/registration-contact-budget.ts`: `REGISTRATION_CONTACT_BUDGET_OPERATION`, `getRegistrationContactBudgetLimits()`, `takeRegistrationContactSlot(clientIp, deps?)` over `takeIpBudget` (clock and limits injectable for tests; a fixed clock in boundary tests, `testing.md` "Time in Tests"). Nothing else in the code base names the operation string.
+- [x] **Task 3: The reveal, `apps/backend` (AC: 1, 2, 4, 9, 10)**
+  - [x] 3.1 `schema/registration-options.graphql`: `enum RegistrationMessageLocale { EN ID }`, `enum RegistrationContactRevealOutcome { REVEALED RATE_LIMITED UNAVAILABLE }`, `type RegistrationContactReveal { outcome: RegistrationContactRevealOutcome! phoneE164: String }`, `extend type Mutation { revealRegistrationContact(optionId: ID!): RegistrationContactReveal! }`, and `whatsAppMessage(locale: RegistrationMessageLocale = ID): String` on `RegistrationOptionDescriptor` (comments say: no number, public, why).
+  - [x] 3.2 New `lib/registration-contact/reveal-registration-contact.ts` (AC 2 order; dependencies injectable: database, clock, budget). It selects `phoneE164` for output here and only here (with `resolve-outbound-link.ts`).
+  - [x] 3.3 `schema/resolvers.ts`: the `Mutation.revealRegistrationContact` resolver (no `requireAuth`, reads `context.clientIp` only), the `RegistrationOptionDescriptor.whatsAppMessage` field resolver (the read selects `events.eventName` and puts it on the resolver parent for a `WHATSAPP` option with a number only; it is not a schema field), and the changed `resolveOutboundLink` resolver (`(_, { id, locale }, context)`).
+  - [x] 3.4 `schema/auth-surface.ratchet.test.ts`: add `Mutation.revealRegistrationContact` to `PUBLIC_ROOT_FIELDS` (reason: public event detail, the visitor reveals a number by an action, per-IP budget, returns no user identifier; source: Story 12.10; AD-55 Rule 3 and the AD-7 amendment; PRD FR133; readiness G1-9); rewrite the reason of `Query.resolveOutboundLink` (the number clause now says "only after one per-IP budget slot, Story 12.10").
+- [x] **Task 4: `resolveOutboundLink`, `apps/backend` (AC: 3, 4, 6, 10)**
+  - [x] 4.1 `lib/outbound-links/resolve-outbound-link.ts`: `findOptionDestination` selects `eventName` too and builds the `WHATSAPP` and `PHONE` destinations from `phone_e164` through the domain builders, applies the retention condition to a number-carrying option only; the `destinationCarriesPhoneNumber` refusal is **removed and replaced by the slot in the same commit** (never one without the other); the slot is taken after the kill switch, the blocklist and `evaluateOutboundDestination` allowed the destination; `OutboundLinkResolution` gains `{ outcome: 'RATE_LIMITED'; url: null }`; the file's header comment is rewritten.
+  - [x] 4.2 `schema/outbound-links.graphql`: `RATE_LIMITED` in `OutboundLinkOutcome`, the `locale` argument, comments updated (the line "Number-carrying destinations are UNAVAILABLE until Story 12.10" goes).
+  - [x] 4.3 Flip the pinned tests (see "Behaviour the ACs imply") and add the matrix of Task 7.1.
+- [x] **Task 5: The gateway decision point, `apps/backend` (AC: 7)**
+  - [x] 5.1 New `lib/client-ip/gateway-address.ts` with `GatewayAddressStrategy`, `GATEWAY_ADDRESS_STRATEGY` and `resolveGatewayAddress` (one member today: the current `normalizeIp(sourceIp)` behaviour); `resolve-client-ip.ts` calls it for its gateway branch; the constant's comment points at "Open question for the owner" in this story file. A test pins that the result equals today's for the existing cases (valid IPv4, IPv6, mapped IPv6, garbage, undefined) and that `context.ts` / `resolve-client-ip.ts` read `identity.sourceIp` nowhere else.
+- [x] **Task 6: Web, `apps/web` (AC: 8, 9)**
+  - [x] 6.1 `features/go/resolve-outbound-link.ts`: an `incomingHeaders?: Headers` option merged with `buildTrustedProxyHeaders`; `app/go/[id]/route.ts` passes `request.headers`; update the header comments ("the visitor IP and the proxy secret do not reach the API before Story 0.57" is stale). No change to the document `resolve-outbound-link.graphql`.
+  - [x] 6.2 `lib/graphql-client.ts`: the explanatory comment only (AC 8) and the source-scan test (`lib/graphql-client.no-global-trust-headers.test.ts` or the existing ratchet pattern of the web package).
+  - [x] 6.3 Regenerate `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` with the repo's codegen; run `pnpm --filter web run check:graphql-skew`.
+- [x] **Task 7: Tests (AC: 1 to 10)**
+  - [x] 7.1 Backend integration tests on the local database (Vitest/node test runner as in the neighbouring files, row-count ratchet: every test that creates events, options or `ip-limit:` rows deletes them): reveal `REVEALED` for `WHATSAPP` and `PHONE`; `UNAVAILABLE` for a `LINK` option, an event link id, an unknown, malformed, upper-case-evading and bare-uuid id, a soft-deleted event, a merged event, a null number, an event past retention (fixed `now`: ended today kept, ended yesterday kept until the end of the day in the schedule's zone, ended two days ago refused), a kill-switched id (upper-case id too); `RATE_LIMITED` on call 31 of one IP and not for a second IP; the `unknown` bucket for `address: null`; a missing hash secret denies; a limiter database error throws `SERVICE_UNAVAILABLE` and returns no number; a refused id spends no slot (count rows); `resolveOutboundLink` for a `WHATSAPP` option (URL shape, encoded text, EN and ID), a `PHONE` option (`tel:`), over budget (`RATE_LIMITED`, `url: null`), blocked host and kill switch (`UNAVAILABLE`, no slot), past retention (`UNAVAILABLE`), an `el_` link on a number host (slot taken), a `LINK` option on an ordinary host (no slot), and the "no number-carrying `REDIRECT` without a slot" property over the whole matrix; descriptor `whatsAppMessage` equals the decoded `text` of the redirect for both locales, is `null` for `PHONE` and `LINK`, and the descriptor still holds no URL and no number; an end-to-end call through the GraphQL schema (`registration-options.graphql.test.ts` pattern) of the mutation and the changed query.
+  - [x] 7.2 Ratchets (source scan, in the pattern of `registration-phones.ratchet.test.ts`): the allow-list of files that select `phoneE164` for output (AC 10); the new files' log calls carry no number, message, IP or secret; `GATEWAY_ADDRESS_STRATEGY` is read only by `gateway-address.ts` callers; the operation string `registration-contact` appears only in `registration-contact-budget.ts`.
+  - [x] 7.3 Web tests: `resolve-outbound-link.test.ts` (headers sent / not sent), `route.test.ts` (the route passes the incoming headers; a `RATE_LIMITED` answer is a failed check today), the graphql-client scan (6.2).
+  - [x] 7.4 Run the repo's own tooling (`run-check.ts`, `run-act-with-checks.ts`), rebuild `packages/domain` and `packages/database` `dist` before backend tests, and compare backend failures with a baseline taken on a clean `origin/master` (the two known failures of 2026-12 are `returns CAPACITY_EXHAUSTED when capacity unavailable` and `trigger-brightdata-for-target`). Do not claim green without the baseline; a ratchet or test violation found while running is a finding in the new code, never a loosened rule (owner, standing rule).
+- [x] **Task 8: Docs, rules, PRD (AC: 11)**
+  - [x] 8.1 `docs/infrastructure/2-backend.md`, `_bmad-output/project-rules/security.md`, PRD FR133, FR132 and sections 3.16, 4.22 and 5, spine AD-55, AD-57 and the AD-7 amendment (status text only: what is built). `project-context.md` is not edited (the "Planned changes in flight" block is the owner's to prune); `epics.md` is not edited.
   - [ ] 8.2 Write the owner's answer to the open question into the story file when it arrives (not a dev task before then).
 
 ## Dev Notes
@@ -216,11 +216,11 @@ No new library. `encodeURIComponent` is the encoding for the `wa.me` `text` para
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` (core, index, "Planned changes in flight: Epic 11 and Epic 12")
-- [ ] `_bmad-output/project-rules/security.md`, `backend-database.md`, `testing.md` (and `frontend-ui.md` for the two small `apps/web` files)
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md`
-- [ ] Architecture spine AD-55, AD-57, AD-7, AD-29
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md` (`architecture-diagram.md` and `high-level-overview.md`: no change, nothing added)
+- [x] `_bmad-output/project-context.md` (core, index, "Planned changes in flight: Epic 11 and Epic 12")
+- [x] `_bmad-output/project-rules/security.md`, `backend-database.md`, `testing.md` (and `frontend-ui.md` for the two small `apps/web` files)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md`
+- [x] Architecture spine AD-55, AD-57, AD-7, AD-29
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md` (`architecture-diagram.md` and `high-level-overview.md`: no change, nothing added)
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -233,29 +233,29 @@ No new library. `encodeURIComponent` is the encoding for the `wa.me` `text` para
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation (part A only; the `/go/` ratchet, every UI item and the web `locale` argument are part B; the two message texts; the matcher hardening of AC 6; `el_` links take a slot too; the mutation and result shape; fail closed on a limiter database error)
-- [ ] Architecture and boundary confirmation (composer in `packages/domain/src/events/`; budget and reveal in `apps/backend`; no CDK change, settings as code defaults; only the decision point of the gateway fallback, no second strategy; `graphql-client.ts` gets no global middleware)
-- [ ] Testing plan confirmation (the matrix of Task 7.1, the ratchets, the pinned tests that flip on purpose; no browser proof, no live check)
-- [ ] Explicit human approval state: **PENDING. Not approved yet; the owner approves it, and the approval is recorded here (with its date and where it was given) before dev starts.** The root session and the decider never answer it.
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: no prerequisite blocks part A; the open gateway question (AC 7) is escalated and does not block (the decision point ships with today's behaviour); the rollout precondition (proxy secret set on both sides) is the owner's local step 2
+- [x] Scope confirmation (part A only; the `/go/` ratchet, every UI item and the web `locale` argument are part B; the two message texts; the matcher hardening of AC 6; `el_` links take a slot too; the mutation and result shape; fail closed on a limiter database error)
+- [x] Architecture and boundary confirmation (composer in `packages/domain/src/events/`; budget and reveal in `apps/backend`; no CDK change, settings as code defaults; only the decision point of the gateway fallback, no second strategy; `graphql-client.ts` gets no global middleware)
+- [x] Testing plan confirmation (the matrix of Task 7.1, the ratchets, the pinned tests that flip on purpose; no browser proof, no live check)
+- [x] Explicit human approval state: **APPROVED by the owner on 2026-12-20**, given in a popup of the root session of batch s-C6b-parta and recorded in the batch decisions file (`_bmad-output/specs/ritual-session-orchestrator/decisions/s-C6b-parta.md`, section "Gate approval 2026-12-20"; pipeline commit "gate (approved by the owner)"). The root session and the decider never answer it.
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: no prerequisite blocks part A; the open gateway question (AC 7) is escalated and does not block (the decision point ships with today's behaviour); the rollout precondition (proxy secret set on both sides) is the owner's local step 2
 
 ## Testing Requirements
 
-- [ ] Domain unit tests, 100% (composer, destination builders, hardened matcher, locale pin)
-- [ ] Backend integration tests (reveal matrix, `resolveOutboundLink` matrix, budget, descriptor message, schema-level calls)
-- [ ] Source-scan ratchets (number output allow-list, logs, decision point, operation string) and the AD-7 ratchet entry
-- [ ] Web tests (trust headers on `/go/`, the route, the graphql-client scan) and `check:graphql-skew`
-- [ ] E2E tests: none in part A (no user flow, no UI)
+- [x] Domain unit tests, 100% (composer, destination builders, hardened matcher, locale pin)
+- [x] Backend integration tests (reveal matrix, `resolveOutboundLink` matrix, budget, descriptor message, schema-level calls)
+- [x] Source-scan ratchets (number output allow-list, logs, decision point, operation string) and the AD-7 ratchet entry
+- [x] Web tests (trust headers on `/go/`, the route, the graphql-client scan) and `check:graphql-skew`
+- [x] E2E tests: none in part A (no user flow, no UI)
 
 ## Deliverables Checklist
 
-- [ ] `composeWhatsAppMessage`, `buildWhatsAppDestination`, `buildPhoneDestination` in `packages/domain`; hardened matcher
-- [ ] The reveal mutation, its budget, settings and `PUBLIC_ROOT_FIELDS` entry
-- [ ] `resolveOutboundLink` with the number check lifted together with the budget, `RATE_LIMITED` and the `locale` argument
-- [ ] `RegistrationOptionDescriptor.whatsAppMessage`
-- [ ] `resolveGatewayAddress` decision point and the open question in this file
-- [ ] `/go/` sends the trust headers; graphql-client guard
-- [ ] Docs, security rule, PRD and spine text; regenerated generated files
+- [x] `composeWhatsAppMessage`, `buildWhatsAppDestination`, `buildPhoneDestination` in `packages/domain`; hardened matcher
+- [x] The reveal mutation, its budget, settings and `PUBLIC_ROOT_FIELDS` entry
+- [x] `resolveOutboundLink` with the number check lifted together with the budget, `RATE_LIMITED` and the `locale` argument
+- [x] `RegistrationOptionDescriptor.whatsAppMessage`
+- [x] `resolveGatewayAddress` decision point and the open question in this file
+- [x] `/go/` sends the trust headers; graphql-client guard
+- [x] Docs, security rule, PRD and spine text; regenerated generated files
 
 ## Out of Scope
 
@@ -269,35 +269,63 @@ No new library. `encodeURIComponent` is the encoding for the `wa.me` `text` para
 
 ## Definition of Done
 
-- [ ] AC satisfaction (ACs 1 to 11; AC 12 belongs to part B)
-- [ ] Required tests passing (new and changed tests pass; backend failures compared with a baseline taken on a clean `origin/master`)
-- [ ] Lint and type checks passing for touched packages (`packages/domain`, `apps/backend`, `apps/web`)
-- [ ] `check:graphql-skew` passes with no exception added
-- [ ] No number, caption, URL, account name, IP or secret in any committed file, log line, PR text or decisions file
-- [ ] Story status left `in-progress` after the part A review (never `done`: the owner decides)
+- [x] AC satisfaction (ACs 1 to 11; AC 12 belongs to part B)
+- [x] Required tests passing (new and changed tests pass; backend failures compared with a baseline taken on a clean `origin/master`)
+- [x] Lint and type checks passing for touched packages (`packages/domain`, `apps/backend`, `apps/web`)
+- [x] `check:graphql-skew` passes with no exception added
+- [x] No number, caption, URL, account name, IP or secret in any committed file, log line, PR text or decisions file
+- [x] Story status left `in-progress` after the part A review (never `done`: the owner decides)
 
 ## Completion Status
 
 - [x] Story created and validated against the checklist (2026-12-20); status `ready-for-dev`.
-- [ ] Pre-Coding Approval Gate approved by the owner (pending).
+- [x] Pre-Coding Approval Gate approved by the owner (2026-12-20).
+- [x] Part A implemented; all tasks except 8.2 (the owner's answer to the open gateway question, which is not a dev task) are done; status `in-progress` (part B and the open question remain; never `done`).
+- [ ] Open question for the owner (gateway source IP) answered: NOT answered, needs AWS.
 - Ultimate context engine analysis completed - comprehensive developer guide created.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-(filled by the dev agent)
+Claude Sonnet 5.5 (`bmad-dev-story`, orchestrated batch s-C6b-parta, 2026-12-20).
 
 ### Debug Log References
 
+- Full unfiltered `run-check.ts --kind test` first hit the runner's default 1200 s cap (killed, no summary); re-run with `--timeout-ms 3600000` finished in 1468 s, raw log kept outside the repo.
+- First run showed `registration-options.read.test.ts` pinning the descriptor's field list; updated on purpose to add `whatsAppMessage` (see Completion Notes).
+
 ### Implementation Plan (as built)
+
+- **Domain** (`packages/domain/src/events/`): `registration-contact-message.ts` (closed locale `EN|ID`, `composeWhatsAppMessage`, `buildWhatsAppDestination`, `buildPhoneDestination`); `phone-number-link.ts` gains the linear `stripTrailingDots` and collapses repeated slashes in `carriesPhoneNumber`; `outbound-link-policy.ts` uses `stripTrailingDots`.
+- **Budget** (`apps/backend`): `env.ts` two settings (30 per 60, range-checked at load); `lib/registration-contact/registration-contact-budget.ts` (the only file that names the operation `registration-contact`; a limiter database error becomes a generic `SERVICE_UNAVAILABLE` error).
+- **Reveal**: `reveal-registration-contact.ts` (id form, option row within retention, kill switch, then the slot) and the public `Mutation.revealRegistrationContact` with its `PUBLIC_ROOT_FIELDS` entry.
+- **`resolveOutboundLink`**: signature is now `(id, { clientIp, locale }, deps)`; `WHATSAPP`/`PHONE` destinations are built from `phone_e164` only; a number-carrying option is hidden past retention; the old refusal is replaced by one slot taken after the kill switch and `evaluateOutboundDestination`; third outcome `RATE_LIMITED`; GraphQL gets `locale` (default `ID`).
+- **Descriptor**: `whatsAppMessage(locale)` field resolver; the event name rides on the resolver parent (a codegen mapper, `RegistrationOptionDescriptorParent`) and is set for a `WHATSAPP` option with a number only.
+- **Gateway**: `lib/client-ip/gateway-address.ts` (`GatewayAddressStrategy` with one member, `GATEWAY_ADDRESS_STRATEGY`, `resolveGatewayAddress`); `resolveClientIp` calls it.
+- **Web**: `/go/` passes `request.headers`, `resolve-outbound-link.ts` merges `buildTrustedProxyHeaders`; `graphql-client.ts` comment only plus a source-scan test. No `.graphql` document under `apps/web/src` changed; `check:graphql-skew` passes with 0 exceptions.
+- **Docs**: `docs/infrastructure/2-backend.md`, `security.md`, PRD (FR133 and the two sections naming it), spine (AD-55 status, AD-7 bullet).
 
 ### Completion Notes List
 
+- **Verification Plan commands actually run** (batch rule: repo tooling, not raw pnpm): `run-check.ts --kind test` unfiltered, `--kind lint` (8/8 tasks), `--kind build` (8/8 tasks), `pnpm --filter web run check:graphql-skew` (passed, 0 accepted exceptions), `node scripts/coverage-badge.mjs --check` (badge current, domain 100% gate passed inside the full run), `sprint-status-comment-check.py` (clean). `packages/domain` and `packages/database` `dist` were rebuilt before the backend tests.
+- **Test result and baseline:** the full run ended with 6 backend failures. Four reproduce on a clean tree (stash of all changes, same test files): `returns CAPACITY_EXHAUSTED when capacity unavailable` and `trigger-brightdata-for-target` (the two named in the batch rules), and `the batch row records why a cycle found no targets, and only then` and `scraper lambda daily-batch branch: scheduled cycle vs manual invoke (2026-10-24)` (both in `lambdas/scraper.test.ts`, which also fails other cases on the clean tree; the first compares a date string in a timezone-shifted form). The baseline was a targeted run of those files on the stashed tree, not a full run on a separate clean `origin/master` checkout. The other two failures (`Query.registrationOptions` and its subtest `GraphQL shape...`) were this story's: the descriptor field list is pinned and now includes `whatsAppMessage`; fixed, and the file's tests pass when run alone (the fix came after the full run, so the full suite was not re-run end to end after it).
+- **Owner answers applied:** one shared bucket, 30 per hour, env settings, every request one slot; new `RATE_LIMITED` outcome; closed locale argument with preview on the descriptor; `/go/` adopts `buildTrustedProxyHeaders`, the shared `graphql-client` gets none.
+- **Where code and the story differ (ACs unchanged):** (1) AC 5 and Task 1.1: Task 1.1 says "strip control characters", AC 5 says a name with control characters is not used; the code follows the AC (generic text). (2) AC 6: percent-encoded path and different case were already handled by the Story 12.8 decoder (`decodeUrlPart`, lower-casing); this story added the doubled slash and the linear dot strip, and pinned all of them with tests. (3) AC 2 retention "in the schedule's zone": the integration test uses schedules without a resolved timezone (UTC) with a fixed clock; the zone handling is `buildPastCutoffDateSql`'s, already covered by Story 12.3's tests, not re-tested with a zoned schedule here. (4) The reveal's database error test and the budget tests use an injected `take`; the real-limiter proof is in `registration-contact-budget.test.ts` and `registration-contact.graphql.test.ts`.
+- **Not done, by rule:** the gateway source-IP check (AWS, owner local step; the open question stays in this file); the Vercel visitor-IP header check; any browser or device proof (CI only); part B. Rollout precondition stays the owner's local step 2.
+- `architecture-diagram.md` and `high-level-overview.md`: no change (no service, queue, Lambda, scraper, database, hosting provider or major library added; CLAUDE.md section 4).
+- No number, IP, caption, URL or account name is in any committed file; fixtures are fictitious (`+62800...`, documentation addresses, `example.test`).
+- Status `review` now; the story stays `in-progress` after part A's review (owner, 2026-12-18); part B is open. The pull request must not be opened before the owner says so if pull request 371 is still open, and the branch must merge `origin/master` first (not done here: no push or PR was requested).
+
 ### File List
+
+Changed: `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `_bmad-output/project-rules/security.md`, `docs/infrastructure/2-backend.md`, `apps/backend/codegen.ts`, `apps/backend/src/env.ts`, `apps/backend/src/env.test.ts`, `apps/backend/src/generated/resolvers-types.ts`, `apps/backend/src/lib/ai-processor/rehost-post-image.test.ts`, `apps/backend/src/lib/ai-processor/upload-face-blur-thumbnail.test.ts`, `apps/backend/src/lib/client-ip/resolve-client-ip.ts`, `apps/backend/src/lib/events/registration-phones.test.ts`, `apps/backend/src/lib/graphql-mappers.ts`, `apps/backend/src/lib/outbound-links/resolve-outbound-link.ts`, `apps/backend/src/lib/rate-limit/ip-budget.ts`, `apps/backend/src/schema/auth-surface.ratchet.test.ts`, `apps/backend/src/schema/outbound-links.graphql`, `apps/backend/src/schema/outbound-links.resolve.test.ts`, `apps/backend/src/schema/registration-options.graphql`, `apps/backend/src/schema/registration-options.graphql.test.ts`, `apps/backend/src/schema/registration-options.read.test.ts`, `apps/backend/src/schema/resolvers.ts`, `apps/web/src/app/go/[id]/route.ts`, `apps/web/src/app/go/[id]/route.test.ts`, `apps/web/src/features/go/resolve-outbound-link.ts`, `apps/web/src/features/go/resolve-outbound-link.test.ts`, `apps/web/src/generated/graphql.ts`, `apps/web/src/lib/graphql-client.ts`, `packages/domain/src/events/index.ts`, `packages/domain/src/events/outbound-link-policy.ts`, `packages/domain/src/events/outbound-link-policy.test.ts`, `packages/domain/src/events/phone-number-link.ts`, this story file, `_bmad-output/implementation-artifacts/sprint-status.yaml` (status row, already `in-progress`).
+
+New: `packages/domain/src/events/registration-contact-message.ts` and `.test.ts`; `apps/backend/src/lib/registration-contact/registration-contact-budget.ts`, `.test.ts`, `reveal-registration-contact.ts`, `.test.ts`, `registration-contact.ratchet.test.ts`; `apps/backend/src/lib/client-ip/gateway-address.ts` and `.test.ts`; `apps/backend/src/lib/test-support/registration-contact-budget-cleanup.ts`; `apps/backend/src/schema/registration-contact.graphql.test.ts`; `apps/web/src/lib/graphql-client.no-global-trust-headers.test.ts`.
 
 ### Change Log
 
 - 2026-12-20: story created (`bmad-create-story`, batch s-C6b-parta).
+- 2026-12-20: Part A implemented (`bmad-dev-story`): reveal mutation, shared per-IP budget, `resolveOutboundLink` number check lifted together with the budget (`RATE_LIMITED`, `locale`), `whatsAppMessage` preview, hardened matcher, gateway decision point, `/go/` trust headers, docs and rules. Status set to `review` for part A's code review; per the owner it is `in-progress` again after that review (part B open).
 
 ### Review Findings

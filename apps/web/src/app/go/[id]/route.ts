@@ -11,7 +11,8 @@ import { resolveGoLocale } from '@/features/go/resolve-go-locale';
  * id form, without calling the API), or 503 with the same page when the call fails (network, 15 s timeout, non-2xx, GraphQL errors, bad shape).
  * No retry. Every answer carries `Cache-Control: no-store` and `X-Robots-Tag: noindex`. Only `GET` is exported, so POST, PUT, PATCH and DELETE
  * answer 405 (Next derives HEAD from GET, so a HEAD request resolves the same way).
- * The visitor IP and the proxy secret do not reach the API before Story 0.57; nothing here forwards a cookie or an authorization header.
+ * The visitor IP and the proxy secret reach the API through `buildTrustedProxyHeaders` (Story 12.10: the per-IP budget of a WhatsApp or phone
+ * destination needs the visitor); nothing here forwards a cookie or an authorization header.
  */
 export const dynamic = 'force-dynamic';
 // Seconds. The route may wait 15 s for the API and then 2 s for the unavailable page; declared here so a lower platform or project default cannot
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return buildUnavailableResponse({ status: 404, locale, origin });
   }
 
-  const result = await resolveOutboundLinkViaApi(id);
+  const result = await resolveOutboundLinkViaApi(id, { incomingHeaders: request.headers });
   if (result.kind === 'redirect') {
     return buildRedirectResponse(result.url);
   }

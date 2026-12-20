@@ -275,7 +275,7 @@ test('registration phones on the database', async (t) => {
     assert.strictEqual((await optionsOf(event.id)).length, 8, 'the cap of 5 is per post (selectRegistrationPhones); the union across reposts adds no cap');
   });
 
-  await t.test('the public read hides a number past retention before the sweep runs, and /go/ never reaches a phone option', async () => {
+  await t.test('the public read hides a number past retention before the sweep runs, and /go/ reaches a phone option only after one budget slot (Story 12.10)', async () => {
     const past = await makeEvent('Read past', { start: '2001-06-01', end: '2001-06-02' });
     const upcoming = await makeEvent('Read upcoming', { start: '2099-06-01', end: '2099-06-02' });
     await insertRegistrationOptions(db, past.id, [phone(N1)]);
@@ -288,8 +288,21 @@ test('registration phones on the database', async (t) => {
     assert.ok(upcomingRead.data.registrationOptions.every((o: { maskedPhone: string }) => /^\+62 8\*\* \*{4} \d{2}$/.test(o.maskedPhone)));
     assert.ok(!JSON.stringify(upcomingRead).includes('81200000'), 'no number in the response');
 
+    // Story 12.10 lifted the Story 12.4 refusal together with the budget: a stub slot stands for the limiter here (its own test is real).
+    let slotsTaken = 0;
+    const take = async () => {
+      slotsTaken += 1;
+      return { allowed: true };
+    };
     for (const row of await optionsOf(upcoming.id)) {
-      assert.deepStrictEqual(await resolveOutboundLink(toRegistrationOptionPublicId(row.id)), { outcome: 'UNAVAILABLE', url: null });
+      const resolved = await resolveOutboundLink(toRegistrationOptionPublicId(row.id), { clientIp: { address: '192.0.2.11', source: 'proxy' } }, { take });
+      assert.strictEqual(resolved.outcome, 'REDIRECT');
     }
+    assert.strictEqual(slotsTaken, 2, 'every number-carrying redirect took one slot');
+    // The past event's number is hidden by retention for /go/ too, with no slot.
+    for (const row of await optionsOf(past.id)) {
+      assert.deepStrictEqual(await resolveOutboundLink(toRegistrationOptionPublicId(row.id), { clientIp: { address: null, source: 'none' } }, { take }), { outcome: 'UNAVAILABLE', url: null });
+    }
+    assert.strictEqual(slotsTaken, 2);
   });
 });

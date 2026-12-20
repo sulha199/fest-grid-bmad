@@ -19,6 +19,7 @@ const config: CodegenConfig = {
           Subscription: '../lib/graphql-mappers.js#SubscriptionParent',
           Event: '../lib/graphql-mappers.js#EventParent',
           EventLinkDescriptor: '../lib/graphql-mappers.js#EventLinkDescriptorParent',
+          RegistrationOptionDescriptor: '../lib/graphql-mappers.js#RegistrationOptionDescriptorParent',
           Report: '../lib/graphql-mappers.js#ReportParent',
           Widget: '../lib/graphql-mappers.js#WidgetParent',
           PublicWidget: '../lib/graphql-mappers.js#PublicWidgetParent',

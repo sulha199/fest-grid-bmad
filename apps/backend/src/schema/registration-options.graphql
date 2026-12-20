@@ -24,6 +24,25 @@ enum DestinationKind {
   LINK_HUB
 }
 
+# Story 12.10 -- the closed language of the server-composed WhatsApp message (REGISTRATION_MESSAGE_LOCALES in @festgrid/domain; a test pins it).
+enum RegistrationMessageLocale {
+  EN
+  ID
+}
+
+enum RegistrationContactRevealOutcome {
+  REVEALED
+  RATE_LIMITED
+  UNAVAILABLE
+}
+
+# Story 12.10 (AD-55 Rule 3, PRD FR133) -- the number of a WHATSAPP or PHONE option, revealed by an action. Public, no user identifier.
+# phoneE164 (E.164, for example +62812...) is set only for REVEALED; RATE_LIMITED and UNAVAILABLE carry none and never say why.
+type RegistrationContactReveal {
+  outcome: RegistrationContactRevealOutcome!
+  phoneE164: String
+}
+
 # Story 12.3 (AD-55 Rule 3, PRD FR131) -- what a visitor may read of an event's registration options: an opaque id, the type, a safe label,
 # the destination HOST (and, from Story 12.3a, its kind) and a masked phone. Never the full URL, a number, the source, the event id or a user
 # identifier. A separate uncached root query: never a field of Event and never part of Query.events or the cached event read. Unknown,
@@ -36,8 +55,15 @@ type RegistrationOptionDescriptor {
   destinationKind: DestinationKind!
   maskedPhone: String
   lowConfidence: Boolean!
+  # Story 12.10: the message /go/ puts in the wa.me link, for the preview. Only for a WHATSAPP option that carries a number; it holds no number.
+  whatsAppMessage(locale: RegistrationMessageLocale = ID): String
 }
 
 extend type Query {
   registrationOptions(eventId: ID!): [RegistrationOptionDescriptor!]!
+}
+
+extend type Mutation {
+  # Story 12.10 (AD-7 amendment, PRD FR133): public, one slot of the per-IP budget shared with /go/ per call. Takes no user argument.
+  revealRegistrationContact(optionId: ID!): RegistrationContactReveal!
 }

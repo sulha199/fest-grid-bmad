@@ -240,9 +240,9 @@ test('Query.registrationOptions', async (t) => {
     assert.deepStrictEqual(options.map((o) => o.destinationKind), ['DIRECT', 'DIRECT']);
   });
 
-  await t.test('GraphQL shape: the type has exactly the seven fields and the query returns a non-null list', () => {
+  await t.test('GraphQL shape: the type has exactly the seven fields plus the number-free whatsAppMessage (Story 12.10) and the query returns a non-null list', () => {
     const type = schema.getType('RegistrationOptionDescriptor') as GraphQLObjectType;
-    assert.deepStrictEqual(Object.keys(type.getFields()).sort(), ['destinationHost', 'destinationKind', 'id', 'label', 'lowConfidence', 'maskedPhone', 'type']);
+    assert.deepStrictEqual(Object.keys(type.getFields()).sort(), ['destinationHost', 'destinationKind', 'id', 'label', 'lowConfidence', 'maskedPhone', 'type', 'whatsAppMessage']);
     assert.strictEqual(String(type.getFields().destinationKind.type), 'DestinationKind!');
     const field = (schema.getQueryType() as GraphQLObjectType).getFields().registrationOptions;
     assert.strictEqual(String(field.type), '[RegistrationOptionDescriptor!]!');

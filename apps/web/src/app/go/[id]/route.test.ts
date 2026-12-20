@@ -160,4 +160,23 @@ describe('GET /go/[id]', () => {
     expect(route.maxDuration).toBe(30);
     expect(route.maxDuration * 1000).toBeGreaterThan(GO_API_TIMEOUT_MS + SELF_FETCH_TIMEOUT_MS);
   });
+
+  it('passes the incoming request headers on, so the API sees the visitor IP (Story 12.10), and a RATE_LIMITED answer is a failed check today', async () => {
+    const originalSecret = process.env.GRAPHQL_PROXY_SECRET;
+    const originalVercel = process.env.VERCEL;
+    process.env.VERCEL = '1';
+    process.env.GRAPHQL_PROXY_SECRET = 'made-up-proxy-secret-0123456789-abcdefghij';
+    try {
+      apiAnswer = () => HttpResponse.json({ data: { resolveOutboundLink: { outcome: 'RATE_LIMITED', url: null } } });
+      const response = await get(OPTION_ID, { 'x-vercel-forwarded-for': '192.0.2.77' });
+      expect(apiCalls[0].headers.get('x-festgrid-client-ip')).toBe('192.0.2.77');
+      expect(apiCalls[0].headers.get('x-festgrid-proxy-secret')).toBe('made-up-proxy-secret-0123456789-abcdefghij');
+      expect(response.status).toBe(503);
+    } finally {
+      if (originalSecret === undefined) delete process.env.GRAPHQL_PROXY_SECRET;
+      else process.env.GRAPHQL_PROXY_SECRET = originalSecret;
+      if (originalVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = originalVercel;
+    }
+  });
 });
