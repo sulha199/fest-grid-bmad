@@ -620,6 +620,14 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
     expect(bodyBox.y - (rowBox.y + rowBox.height)).toBeCloseTo(16, 0);
   });
 
+  // The dialog has a 2 px ink border (the neobrutalist theme, `border-2` in dialog.tsx). Its row and footer fill the PADDING box, inside the
+  // border, so every "spans the dialog" check measures the inner box (`clientLeft`/`clientTop`/`clientWidth`/`clientHeight`), not the outer one.
+  const innerBox = (dialog: import('@playwright/test').Locator) =>
+    dialog.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + el.clientLeft, y: r.top + el.clientTop, width: el.clientWidth, height: el.clientHeight };
+    });
+
   test('L10: below md the modal header is Back, Previous, Next and the kebab with no Close; Back closes the modal', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: VIEWPORT_HEIGHT });
     const dialog = await openLiveEventModal(page);
@@ -629,7 +637,7 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
     await expect(row.getByRole('button', { name: 'Close modal' })).toBeHidden();
     const rowBox = (await row.boundingBox())!;
     expect(rowBox.height, 'h-14 row').toBeCloseTo(56, 0);
-    expect(Math.abs(rowBox.x - (await dialog.boundingBox())!.x), 'the row spans the dialog').toBeLessThanOrEqual(1);
+    expect(Math.abs(rowBox.x - (await innerBox(dialog)).x), 'the row spans the dialog').toBeLessThanOrEqual(1);
     const kebab = row.getByRole('button', { name: 'More actions' });
     await expect(kebab).toBeVisible();
     expect((await back.boundingBox())!.x, 'Back is the left-most control').toBeLessThan((await kebab.boundingBox())!.x);
@@ -655,7 +663,7 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
       const footer = dialog.getByRole('region', { name: 'Event actions' });
       const scroll = dialog.getByTestId('event-modal-scroll');
       const probe = async (label: string) => {
-        const dialogBox = (await dialog.boundingBox())!;
+        const dialogBox = await innerBox(dialog);
         const footerBox = (await footer.boundingBox())!;
         expect(Math.abs(footerBox.y + footerBox.height - (dialogBox.y + dialogBox.height)), `${label}: the footer's bottom edge is the dialog's`).toBeLessThanOrEqual(1);
         expect(Math.abs(footerBox.x - dialogBox.x), `${label}: the footer spans the dialog`).toBeLessThanOrEqual(1);
@@ -682,7 +690,7 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
       await scroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
       await probe('end');
       const header = dialog.getByTestId('event-modal-header');
-      // The dialog has a 1 px border (`border` in dialog.tsx), and a sticky row sticks to the scrollport, which is inside the border: the row's
+      // The dialog has a border (`border-2` in dialog.tsx), and a sticky row sticks to the scrollport, which is inside the border: the row's
       // top is the dialog's top plus its border (`clientTop`), measured in the same layout, not the dialog's outer top.
       const dialogInnerTop = await dialog.evaluate((el) => el.getBoundingClientRect().top + el.clientTop);
       expect((await header.boundingBox())!.y, 'the sticky header stays at the dialog top, inside its border').toBeCloseTo(dialogInnerTop, 0);
