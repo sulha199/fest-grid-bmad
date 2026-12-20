@@ -128,14 +128,14 @@ export interface PipelineState {
 /**
  * The early status checkpoint (pipeline-design.md, "Status PRs and master sync"): before a story's first dev step its row
  * goes to `in-progress` in a commit of its own and a small PR carries story file and row to master, so no other session
- * starts it. Needs `--push`; nothing merges the PR.
+ * starts it. Needs `--push`. The PR is merged by hand, unless `openPr` turns on auto-merge (a slice run does: ritual-run-slice).
  */
 export interface ClaimDeps {
   /** The story's row on origin/master after a fetch; undefined when the row is not there. */
   masterStatus(story: string, info: StoryInfo): Promise<string | undefined>;
   /** Sets the row to `in-progress` in the working tree (expects `ready-for-dev`); the engine commits it. */
   mark(story: string, info: StoryInfo): Promise<void>;
-  /** Opens, or finds, the PR from origin/master that holds the story file and the row. */
+  /** Opens, or finds, the PR from origin/master that holds the story file and the row, and turns on auto-merge on it when the run asks for that. */
   openPr(story: string, info: StoryInfo): Promise<StatusPrResult>;
 }
 
@@ -585,7 +585,10 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     deps.log(
       r.kind === "behind"
         ? `STATUS ${titled(story, info)}: master already shows ${r.masterStatus}; no PR needed`
-        : `STATUS PR ${titled(story, info)}: in-progress ${r.kind === "opened" ? "opened" : "already open"} as pull request ${r.pr} (branch ${r.branch}); merge it so master shows the story as taken`,
+        : `STATUS PR ${titled(story, info)}: in-progress ${r.kind === "opened" ? "opened" : "already open"} as pull request ${r.pr} (branch ${r.branch}); ` +
+          (r.autoMerge?.enabled
+            ? "auto-merge enabled, GitHub merges it when the required checks pass"
+            : `${r.autoMerge ? `auto-merge NOT enabled (${r.autoMerge.reason}); ` : ""}merge it so master shows the story as taken`),
     );
   };
 
