@@ -1,0 +1,41 @@
+# Decisions for slice C6b (Story 12.8, then Story 12.10 part A; Story 12.10 part B is a later batch)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else.
+
+## For every story in this batch
+
+- Never merge by hand; a merge to master deploys production. The owner merges every pull request. Never pass `--merge`. (owner, standing rule)
+- No production database, no AWS, no writer credential, no paid scrape, no Gemini run. (owner, standing rule)
+- The repository is public: no real captions, post URLs, account or event names, phone numbers, keys, tokens or database URLs in any committed file, PR text or decisions file. Fictional fixtures only; phones in fixtures are fictional too. Phone numbers are personal data (`_bmad-output/project-rules/security.md`). Stage named files only, never a directory. (owner, standing rule)
+- Use the repo's own check tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm. Rebuild `packages/domain` and `packages/database` dist before backend tests. Two backend tests (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) failed on a clean Linux master in 2026-12: compare against a baseline taken on a clean `origin/master`; do not claim green without it. (owner, standing rule)
+- A violation reported by the first real axe or e2e run is a finding in new code, never a loosened rule, allowance, tolerance, retry, skip or raised baseline. Browser proof comes from CI only. Manual visual checks stay "NOT done" unless someone really ran them. (owner, standing rule)
+- Merge `origin/master` into the branch (merge, never rebase) before every push; check that the merge succeeded. A `sprint-status.yaml` conflict on `last_updated` or neighbouring rows: later time, higher status per row; any other conflict goes to the owner. (owner, standing rule)
+- Story status in `sprint-status.yaml`: never set `done`; the owner decides. (owner, standing rule)
+- Out of scope, never touch: Story 12.5a "Read the registration options and show the register call to action in the bar" (slice C6c), Story 12.4a, Story 12.6, any local slice (L1, L2, L3, L4, L6, L7), extraction code, `design-artifacts/`. (owner, slice prompt 2026-12-18)
+- Questions to the owner: the root session has AskUserQuestion and puts each question to the owner in a popup, one at a time. The Pre-Coding Approval Gate is never answered by the root or the decider: the owner approves it, and the approval is recorded in the story file before dev starts. (owner, standing rule)
+- Open review patches: NO owner answer exists yet for this batch. After each review round the root asks the owner what happens to the open patches (fix them, or leave as action items) and records the answer here under the story, with its provenance. The decider must not reuse an answer from another batch (slice C6a lesson: "apply every patch" was reused wrongly). (owner, slice prompt 2026-12-18)
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/epics.md`, "Story 12.8: Detect registration phones deterministically, scrub free text and delete them after the event", "Story 12.9 (merged into Story 12.8): Delete registration phones after the event ends (retention sweep)", "Story 12.10: Add WhatsApp and phone actions with a message preview, revealed on action, and the `/go/` ratchet", "Story 12.11z (merged into Story 12.10): Ratchet: the event detail renders organizer or scraped destinations only as `/go/` links"
+- `_bmad-output/planning-artifacts/epic-readiness/epic-12-readiness.md` and `epic-11-readiness.md` (carry their corrections into each story)
+- PRD `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`: FR133 (privacy amendment, PLANNED), FR131 to FR134, sections 3.16, 3.19, 4.22, 4.23, 5 Security (grep, relevant sections only)
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`: AD-55, AD-56, AD-57, AD-7, AD-8, AD-29
+- `_bmad-output/project-context.md`, block "Planned changes in flight: Epic 11 and Epic 12 (CC-261124-vjh)", and the area rules in `_bmad-output/project-rules/` (security.md, backend-database.md, testing.md; frontend-ui.md for 12.10)
+- `packages/graphql-select/retention-sql.ts` (`buildEventWithinRetentionCondition`: the sweep uses its negation, never a second definition), `apps/web/src/lib/trusted-proxy-headers.ts`, `apps/backend/src/schema/outbound-links.graphql`
+
+## Story 12.8 (Detect registration phones deterministically, scrub free text and delete them after the event)
+
+- Process tier Full; absorbs the retention sweep (old Story 12.9). (epics.md Story 12.8)
+- Update `docs/infrastructure/architecture-diagram.md` and `docs/infrastructure/high-level-overview.md` for the new retention sweep step and the infra docs of the 5-minute job-engine sweep, in the same change (CLAUDE.md section 4). (owner, slice prompt 2026-12-18)
+- Pre-Coding Approval Gate: not approved yet; the owner approves it.
+
+## Story 12.10 (Add WhatsApp and phone actions with a message preview, revealed on action, and the /go/ ratchet)
+
+- Process tier Full; absorbs old Story 12.11z. (epics.md Story 12.10)
+- This batch (`s-C6b`) runs Story 12.10 **part A only** (API: public reveal mutation plus the per-IP budget for WhatsApp and phone options, lifting the `Query.resolveOutboundLink` UNAVAILABLE check together with the budget, in no other order). Part B (web: reveal document and actions) runs as a separate batch `s-C6b-partb` after the owner merges part A and its `deploy-infrastructure` job is green (precedent: Story 12.4 part B). The manifest is not changed. (owner, in a popup of the root session, 2026-12-18)
+- Status after review: in-progress (the story stays `in-progress` after part A; never `done`, because part B is open). (owner, in a popup of the root session, 2026-12-18; rule format: pipeline-design.md, "Status rule for a multi-part story")
+- Never add a `check:graphql-skew` exception. (owner, slice prompt 2026-12-18)
+- "Also must do" (FIND-261211-23c): adopt `buildTrustedProxyHeaders` in `/go/` and the server-side `graphql-client`; the dev-stage check of `event.requestContext.identity.sourceIp` on the edge-optimized REST API needs AWS, which a cloud session lacks: it is escalated to the owner as a local step; do not guess or fake it. (owner, slice prompt 2026-12-18)
+- Pre-Coding Approval Gate: not approved yet; the owner approves it.
