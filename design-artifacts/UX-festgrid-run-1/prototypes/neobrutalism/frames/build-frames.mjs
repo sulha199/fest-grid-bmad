@@ -7,6 +7,7 @@
 //   3. an inert dark-mode override block (active only under html.dark; DERIVED, not user-supplied, mapped from the
 //      dark tokens in apps/web/src/app/globals.css),
 //   4. a small preset script that puts the page into the frame's state (columns, drawer, category, menu, poster, dark).
+// Check the result with `node compare-frames.mjs` (every frame must equal its source prototype in the same state).
 // Every frame also honours ?theme=dark so any light frame can be viewed dark without a second file.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -126,7 +127,7 @@ const header = (frame) => `<!-- FRAME: ${frame.name}
      Shows: ${frame.what}
      Derived from: neobrutalism/${frame.src === 'grid' ? 'event-grid-2-col.html' : 'event-detail-timeline.html'} (markup, classes, colours and behaviour unchanged).
      Added by the frame build (frames/build-frames.mjs): this comment, box-shadow colours via --frame-ink (light value identical), an inert dark override block (html.dark / ?theme=dark; DERIVED, not user-supplied), a preset script, a hidden toast.
-     Documentation only: not validated, no parity manifest yet. Rules outrank it where they conflict (text floor, 44 px targets, contrast): see ../README.md. -->
+     Documentation only: no parity manifest yet. Checked against the source prototype (pixels and geometry) by frames/compare-frames.mjs. Rules outrank it where they conflict (text floor, 44 px targets, contrast): see ../README.md. -->
 `;
 
 for (const frame of FRAMES) {
