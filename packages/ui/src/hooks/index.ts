@@ -21,3 +21,4 @@ export * from './useMasonryLayout';
 export * from './useMasonryLayout.types';
 export * from './useHoverFocusTooltip';
 export * from './useHoverFocusTooltip.types';
+export * from './useScrollNudge';

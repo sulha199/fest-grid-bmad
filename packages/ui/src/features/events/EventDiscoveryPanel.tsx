@@ -8,6 +8,7 @@ import { FilterHub } from './FilterHub';
 import { TemporalFilterDropdown } from './TemporalFilterDropdown';
 import { EventDiscoveryPanelProps } from './EventDiscoveryPanel.types';
 import { LogoMark } from '../../core/app-shell/LogoMark';
+import { useScrollNudge } from '../../hooks/useScrollNudge';
 import { GridColumnsProvider, type GridColumns } from './GridColumnsContext';
 
 export function EventDiscoveryPanel({
@@ -59,6 +60,9 @@ export function EventDiscoveryPanel({
   const columns: GridColumns = columnsParam === '1' ? 1 : 2;
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const drawerId = React.useId();
+  const headerRef = React.useRef<HTMLDivElement>(null);
+  // Owner prototype: the header shifts up a little while scrolling down and settles when scrolling stops (never while the drawer is open).
+  useScrollNudge(headerRef, drawerOpen);
   const columnToggleShown = !!(headerLabels?.columnsSwitchToOne && headerLabels?.columnsSwitchToTwo);
 
   // Neobrutalist header (owner prototype 2026-12-20, frames `grid-mobile-2col` / `grid-filter-drawer-open`): one outlined card
@@ -78,7 +82,11 @@ export function EventDiscoveryPanel({
 
   return (
     <div className={`space-y-8 [overflow-anchor:none] [&_*]:[overflow-anchor:none] ${className}`}>
-      <div className="sticky top-2 z-10 -mt-2 rounded-lg border-2 border-ink bg-card shadow overflow-hidden">
+      <div
+        ref={headerRef}
+        data-testid="discovery-header"
+        className="sticky top-2 z-10 -mt-2 rounded-lg border-2 border-ink bg-card shadow overflow-hidden will-change-transform motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:data-[nudged=true]:-translate-y-7"
+      >
         <div className="grid grid-cols-[1fr_auto]">
           <div className="col-start-1 row-start-1 flex items-center gap-2.5 px-3.5 py-2.5 md:hidden">
             <LogoMark />
