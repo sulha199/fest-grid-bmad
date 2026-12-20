@@ -9,6 +9,31 @@ Two complete, interactive prototypes supplied by the owner (Tailwind CDN, Space 
 
 Names of real events, Instagram accounts and performers were replaced with fictional ones before storing (the repo is public; `CLAUDE.md` section 5). Place names are kept. Everything else (markup, classes, colours, hover, scroll and animation code) is as supplied.
 
+## Frames (one file per screen type and state)
+
+`frames/` holds one self-contained file per frame, the way `registration-cta/` does. They are copies of the two files above, built by `node frames/build-frames.mjs` (do not hand-edit; rerun the script). Markup, classes, colours and behaviour are the owner's; the script only adds a header comment (frame name, viewport width, what it shows), box-shadow colours through `--frame-ink` (identical value in light), an inert dark override block, a preset script that puts the page in the frame's state, and a hidden toast. A frame file cannot force its own width: open it at the width in its header comment (parity manifests set the viewport).
+
+| Frame | Width | State |
+|---|---|---|
+| `grid-mobile-2col` | 390 | default, two columns, drawer closed |
+| `grid-mobile-1col` | 390 | one column (column toggle on) |
+| `grid-tablet-2col` | 768 | `sm:` styles, two columns |
+| `grid-desktop-3col` | 1280 | `lg:grid-cols-3` |
+| `grid-filter-drawer-open` | 390 | filter and search drawer open |
+| `grid-filter-category-active` | 390 | drawer open, Musik chip: counter, reset button, active badge |
+| `grid-empty-state` | 390 | search without result |
+| `grid-favorit-tab` | 390 | bottom navigation Favorit tab |
+| `detail-mobile` | 390 | event page, header, timeline, bottom registration bar |
+| `detail-tablet` | 768 | `EVENT // 2026` pill visible |
+| `detail-desktop` | 1280 | centred `max-w-3xl` column |
+| `detail-more-menu-open` | 390 | kebab dropdown open |
+| `detail-poster-expanded` | 390 | first source post expanded (scroll to it; the source markup of that block is malformed, see below) |
+| `grid-mobile-2col-dark`, `grid-desktop-3col-dark`, `detail-mobile-dark`, `detail-desktop-dark` | 390 / 1280 | **derived** dark twins |
+
+**Dark is derived, not supplied.** The owner's files have no dark mode. The dark override maps the prototype's hex values to the dark tokens of `apps/web/src/app/globals.css` (page `#121212`, card `#1c1c1c`, text `#f6f4e0`, outline and hard shadow `#edebd4`, muted `#b8b8b8`; yellow, coral and pastel surfaces keep their colour and ink text). Any frame also opens dark with `?theme=dark`. Treat the dark frames as the mapping the owner approved in words ("dark mode ikut dipetakan"), to be confirmed visually by the owner.
+
+**Behaviour that a still frame cannot show** (read the source file): button and card hover lifts, press, header slide-up while scrolling down, the `ctaStamp` loop and the `ctaWiggle` when scrolling stops on the detail page, image zoom on card hover, the live status dot pulse, the toast.
+
 ## Theme, as extracted (for the token work)
 
 - Page `#fdfcf0` with a 16 px dot grid (`#11111122`), text `#111111`. Ink for every border and hard shadow: `#111111` / `#000000`.
@@ -37,4 +62,4 @@ Use the second copy of each embed as the intended design and ignore the malforme
 
 ## Status
 
-Reference only. Next steps (owner's order): (1) apply the theme globally (tier 4: `globals.css`, `tailwind.config.ts`, `DESIGN.md`, with the contrast ratchet and the dark mapping decided), (2) implement the two prototypes on the real components, (3) then register `prototype-parity` entries per frame. A cleaned, validated copy (defects fixed, real-size checks) is written in a `bmad-ux` run and logged in `../validation-log.md`.
+Reference only. Next steps (owner's order): (1) apply the theme globally (tier 4: `globals.css`, `tailwind.config.ts`, `DESIGN.md`, with the contrast ratchet and the dark mapping decided), (2) implement the two prototypes on the real components, (3) then register `prototype-parity` entries per frame. A cleaned, validated copy (defects fixed, real-size checks) is written in a `bmad-ux` run and logged in `../validation-log.md`. The per-frame copies in `frames/` keep the supplied markup (defects included) and were only state-checked in a browser (state, width, dark switch, hover).

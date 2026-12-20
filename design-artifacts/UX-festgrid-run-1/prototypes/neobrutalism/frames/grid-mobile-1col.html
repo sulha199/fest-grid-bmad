@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<!-- Source: user-supplied neobrutalism prototype (2026-12-20), neobrutalism / event-grid-2-col. Stored as documentation; see neobrutalism/README.md.
+     Names of real events, accounts and performers were replaced with fictional ones (repo is public); layout, classes, colours, hover/scroll/animation code are unchanged. -->
+
+<!-- FRAME: grid-mobile-1col
+     Viewport: 390 px wide (open in a window or device frame of this width; the file itself does not force it).
+     Shows: Grid, phone, one column (column toggle on).
+     Derived from: neobrutalism/event-grid-2-col.html (markup, classes, colours and behaviour unchanged).
+     Added by the frame build (frames/build-frames.mjs): this comment, box-shadow colours via --frame-ink (light value identical), an inert dark override block (html.dark / ?theme=dark; DERIVED, not user-supplied), a preset script, a hidden toast.
+     Documentation only: not validated, no parity manifest yet. Rules outrank it where they conflict (text floor, 44 px targets, contrast): see ../README.md. -->
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agenda Jogja - Neobrutalism Event Grid (2-Col v2) [frame: grid-mobile-1col]</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Space Grotesk & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: #fdfcf0;
+            background-image: radial-gradient(#11111122 1px, transparent 1px);
+            background-size: 16px 16px;
+            color: #111111;
+        }
+        .font-mono-brutal {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Neobrutalism Hard Shadows & Interactive States */
+        .brutal-shadow {
+            box-shadow: 4px 4px 0px 0px var(--frame-ink);
+        }
+        .brutal-shadow-sm {
+            box-shadow: 2px 2px 0px 0px var(--frame-ink);
+        }
+        .brutal-btn {
+            transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+        }
+        .brutal-btn:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px 0px var(--frame-ink);
+        }
+        .brutal-btn:active {
+            transform: translate(1px, 1px);
+            box-shadow: 1px 1px 0px 0px var(--frame-ink);
+        }
+        .brutal-card {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .brutal-card:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0px 0px var(--frame-ink);
+        }
+        /* Hide horizontal scrollbar on category chips */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+
+    <style id="frame-base">
+        /* frames freeze state: the transient toast is never shown */
+        #toastBox { display: none !important; }
+    </style>
+    <style id="frame-dark">
+        /* DERIVED dark mapping (not user-supplied). Values = dark tokens of apps/web/src/app/globals.css:
+           page #121212, card #1c1c1c, text cream #f6f4e0, outline/shadow --ink #edebd4, muted #b8b8b8.
+           Yellow, coral and pastel surfaces keep their colour and ink text. */
+        :root { --frame-ink: #111111; }
+        html.dark { color-scheme: dark; --frame-ink: #edebd4; }
+        .dark body { background-color: #121212; color: #f6f4e0;
+            background-image: radial-gradient(#edebd422 1px, transparent 1px); }
+        .dark [class~="bg-white"] { background-color: #1c1c1c; }
+        .dark [class~="bg-white/95"] { background-color: rgba(28, 28, 28, 0.95); }
+        .dark [class~="bg-[#fdfcf0]"] { background-color: #121212; }
+        .dark [class~="text-[#111111]"] { color: #f6f4e0; }
+        .dark [class~="text-[#111111]/80"] { color: rgba(246, 244, 224, 0.8); }
+        .dark [class*="text-neutral-"] { color: #b8b8b8; }
+        .dark [class~="border-[#111111]"], .dark [class~="border-[#000000]"] { border-color: #edebd4; }
+        .dark [class~="border-[#111111]/15"] { border-color: rgba(237, 235, 212, 0.15); }
+        .dark [class~="border-neutral-200"] { border-color: #3d3d3d; }
+        .dark [class~="bg-[#111111]/25"] { background-color: rgba(237, 235, 212, 0.25); }
+        .dark [class~="ring-[#000000]"] { --tw-ring-color: #edebd4; }
+        .dark [class~="bg-[#ffde59]/35"] { background-color: rgba(255, 222, 89, 0.22); }
+        .dark nav > div { background-color: #1c1c1c; }
+        .dark [class~="bg-[#ffde59]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#ffd42a]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#ff8a5c]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#ff5a43]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#e04a3f]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#ff9ec7]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#cbb6ff]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#ffbe5c]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#5ce1a6]"]:not([class*="text-white"]) { color: #111111; }
+        .dark [class~="bg-[#ffde59]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#ffd42a]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#ff8a5c]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#ff5a43]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#e04a3f]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#ff9ec7]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#cbb6ff]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#ffbe5c]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#5ce1a6]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#ffde59]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#ffd42a]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#ff8a5c]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#ff5a43]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#e04a3f]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#ff9ec7]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#cbb6ff]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#ffbe5c]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#5ce1a6]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#ffde59]"] [class~="text-[#111111]/80"] { color: #111111; }
+        .dark .chip-btn[class~="bg-[#111111]"] { background-color: #121212; color: #ffde59; }
+    </style>
+    <script>
+        /* Frame dark switch: this file is light by default; ?theme=dark / ?theme=light overrides. */
+        (function () {
+            var q = new URLSearchParams(location.search).get('theme');
+            var dark = q ? q === 'dark' : false;
+            if (dark) document.documentElement.classList.add('dark');
+        })();
+    </script>
+</head>
+<body class="min-h-screen pb-28 antialiased selection:bg-[#ffde59] selection:text-[#111111]">
+
+    <!-- Top Floating Header (Two-tier Neobrutalism style matching reference) -->
+    <header id="topFloatingHeader" class="fixed top-3 inset-x-0 z-40 px-3 sm:px-4 transition-transform duration-300 ease-out will-change-transform">
+        <div class="max-w-5xl mx-auto rounded-lg bg-white border-2 border-[#000000] brutal-shadow overflow-hidden">
+            <!-- Tier 1: App Logo, Title & Column Toggle -->
+            <div class="px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2.5 bg-white">
+                <a href="#" onclick="resetFilters(); return false;" class="flex items-center gap-2.5 group min-w-0">
+                    <div class="w-10 h-10 rounded-md bg-[#ff5a43] border-2 border-[#000000] brutal-shadow-sm flex items-center justify-center text-white font-bold group-hover:bg-[#ffde59] group-hover:text-[#111111] transition-colors flex-shrink-0">
+                        <i class="fa-regular fa-compass text-lg"></i>
+                    </div>
+                    <div class="truncate">
+                        <span class="block text-base sm:text-lg font-bold leading-none tracking-tight text-[#111111] truncate">AGENDA JOGJA</span>
+                        <span class="font-mono-brutal text-[9px] sm:text-[10px] font-bold text-neutral-700 flex items-center gap-1 mt-1 truncate">
+                            <i class="fa-solid fa-location-dot text-[#e04a3f]"></i> YOGYAKARTA // 2026
+                        </span>
+                    </div>
+                </a>
+
+                <!-- Column Switcher Icon Button -->
+                <button id="colToggleBtn" onclick="toggleGridColumns()" aria-label="Ganti Tata Letak Kolom" title="Mode 2 Kolom (Klik untuk 1 Kolom)"
+                    class="w-10 h-10 rounded-md bg-white hover:bg-[#ffde59] border-2 border-[#000000] brutal-shadow-sm brutal-btn text-sm font-bold flex items-center justify-center text-[#111111] transition-all duration-200 active:scale-90 flex-shrink-0">
+                    <i id="colToggleIcon" class="fa-solid fa-table-cells-large transition-transform duration-200"></i>
+                </button>
+            </div>
+
+            <!-- Tier 2: Full-width Yellow Filter Bar -->
+            <button id="filterToggleBtn" onclick="toggleFilterDrawer()" aria-expanded="false"
+                class="w-full px-3.5 sm:px-4 py-2 bg-[#ffde59] hover:bg-[#ffd42a] border-t-2 border-[#000000] flex items-center justify-between gap-2 text-left transition-colors">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i class="fa-solid fa-sliders text-xs text-[#111111]"></i>
+                    <span class="text-xs font-bold text-[#111111]">Filter</span>
+                    <span class="text-[11px] font-medium text-[#111111]/80 truncate">Kategori, tanggal, jarak</span>
+                    <!-- Active Filter Indicator Badge -->
+                    <span id="filterActiveIndicator" class="hidden items-center justify-center px-1.5 py-0.2 rounded bg-[#e04a3f] text-white border border-[#000000] font-mono-brutal text-[10px] font-bold leading-tight">
+                        1
+                    </span>
+                </div>
+                <i id="filterChevron" class="fa-solid fa-chevron-down text-xs text-[#111111] transition-transform duration-200 flex-shrink-0"></i>
+            </button>
+
+            <!-- Expandable Filter & Search Drawer (Hidden by Default) -->
+            <div id="filterDrawer" class="hidden border-t-2 border-[#000000] bg-white px-3.5 sm:px-4 py-3.5 space-y-3">
+                <!-- Search Input + Reset -->
+                <div class="flex items-center gap-2">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass text-xs text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="searchInput" oninput="filterEvents()" placeholder="Cari acara, venue, hadiah, atau penampil..."
+                            class="w-full pl-8 pr-3 py-2 rounded-lg bg-[#fdfcf0] border-2 border-[#000000] text-xs font-semibold focus:outline-none focus:bg-[#ffde59]/25">
+                    </div>
+                    <button id="resetFilterBtn" onclick="resetFilters()" class="hidden px-3 py-2 rounded-lg bg-[#e04a3f] text-white border-2 border-[#000000] brutal-shadow-sm brutal-btn font-mono-brutal text-[11px] font-bold uppercase whitespace-nowrap">
+                        Reset
+                    </button>
+                </div>
+
+                <!-- Category Chips -->
+                <div>
+                    <span class="block font-mono-brutal text-[10px] font-bold uppercase text-neutral-500 mb-1.5">Kategori Acara</span>
+                    <div id="categoryChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                        <button onclick="setCategory('all', this)" class="chip-btn active px-3 py-1 rounded-lg bg-[#111111] text-[#ffde59] border-2 border-[#111111] brutal-shadow-sm font-mono-brutal text-xs font-bold whitespace-nowrap">
+                            Semua
+                        </button>
+                        <button onclick="setCategory('Budaya', this)" class="chip-btn px-3 py-1 rounded-lg bg-[#ff9ec7] hover:brightness-95 text-[#111111] border-2 border-[#111111] brutal-shadow-sm brutal-btn font-mono-brutal text-xs font-bold whitespace-nowrap">
+                            Seni & Budaya
+                        </button>
+                        <button onclick="setCategory('Musik', this)" class="chip-btn px-3 py-1 rounded-lg bg-[#cbb6ff] hover:brightness-95 text-[#111111] border-2 border-[#111111] brutal-shadow-sm brutal-btn font-mono-brutal text-xs font-bold whitespace-nowrap">
+                            Musik & Konser
+                        </button>
+                        <button onclick="setCategory('Kompetisi', this)" class="chip-btn px-3 py-1 rounded-lg bg-[#ffbe5c] hover:brightness-95 text-[#111111] border-2 border-[#111111] brutal-shadow-sm brutal-btn font-mono-brutal text-xs font-bold whitespace-nowrap">
+                            Kompetisi
+                        </button>
+                        <button onclick="setCategory('Pameran', this)" class="chip-btn px-3 py-1 rounded-lg bg-[#5ce1a6] hover:brightness-95 text-[#111111] border-2 border-[#111111] brutal-shadow-sm brutal-btn font-mono-brutal text-xs font-bold whitespace-nowrap">
+                            Pameran & Kuliner
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-5xl mx-auto px-3 sm:px-4 pt-32 sm:pt-36">
+
+        <!-- Minimalist Section Header with Tilted Coral Counter Pill -->
+        <div class="flex items-center justify-between gap-2 mb-4 sm:mb-5">
+            <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-[#111111] flex items-center gap-2.5">
+                Temukan Acara
+                <span id="eventCounter" class="font-mono-brutal text-xs font-bold bg-[#ff5a43] text-[#111111] border-2 border-[#111111] brutal-shadow-sm px-2 py-0.5 rounded-md -rotate-3 inline-block">6</span>
+            </h1>
+            <span id="activeFilterSummary" class="font-mono-brutal text-[10px] sm:text-[11px] font-bold text-neutral-600 uppercase">Semua Kategori</span>
+        </div>
+
+        <!-- 2-Column / 1-Column Switchable Neobrutalism Event Grid -->
+        <div id="eventGrid" class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5 transition-all duration-300 ease-out">
+            <!-- Cards rendered cleanly via JavaScript -->
+        </div>
+
+        <!-- Empty Search State -->
+        <div id="emptyState" class="hidden bg-white rounded-2xl border-2 border-[#111111] brutal-shadow p-8 text-center my-8">
+            <div class="w-12 h-12 rounded-xl bg-[#ffde59] border-2 border-[#111111] mx-auto flex items-center justify-center mb-3">
+                <i class="fa-regular fa-face-meh text-xl"></i>
+            </div>
+            <h2 class="text-base font-bold text-[#111111]">Acara Tidak Ditemukan</h2>
+            <p class="text-xs text-neutral-600 mt-1 mb-4">Coba kata kunci lain atau atur ulang kategori filter.</p>
+            <button onclick="resetFilters()" class="px-4 py-2 rounded-lg bg-[#e04a3f] text-white border-2 border-[#111111] brutal-shadow-sm brutal-btn text-xs font-bold uppercase">
+                Reset Filter
+            </button>
+        </div>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (Dark Neobrutalism bar matching reference) -->
+    <nav class="fixed bottom-3 inset-x-0 z-40 px-3 sm:px-4">
+        <div class="max-w-xl mx-auto rounded-lg bg-[#111111] text-white border-2 border-[#000000] px-2 py-2 flex items-center justify-between gap-1">
+            <button onclick="setNavTab(this, 'Jelajah')" aria-label="Jelajah" title="Jelajah"
+                class="nav-tab flex-1 flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md bg-[#ffde59] text-[#111111] border-2 border-[#000000] font-bold text-[10px] leading-none transition-colors">
+                <i class="fa-regular fa-compass text-base"></i>
+                <span>Jelajah</span>
+            </button>
+
+            <button onclick="setNavTab(this, 'Lokasi')" aria-label="Lokasi" title="Lokasi"
+                class="nav-tab flex-1 flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md text-white/90 hover:text-white font-bold text-[10px] leading-none transition-colors">
+                <i class="fa-solid fa-location-crosshairs text-base"></i>
+                <span>Lokasi</span>
+            </button>
+
+            <button onclick="setNavTab(this, 'Kalender')" aria-label="Kalender" title="Kalender"
+                class="nav-tab flex-1 flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md text-white/90 hover:text-white font-bold text-[10px] leading-none transition-colors">
+                <i class="fa-regular fa-calendar text-base"></i>
+                <span>Kalender</span>
+            </button>
+
+            <button onclick="setNavTab(this, 'Favorit')" aria-label="Favorit" title="Favorit"
+                class="nav-tab relative flex-1 flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md text-white/90 hover:text-white font-bold text-[10px] leading-none transition-colors">
+                <div class="relative inline-flex">
+                    <i class="fa-regular fa-heart text-base"></i>
+                    <span id="savedBadge" class="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 flex items-center justify-center bg-[#ff5a43] text-white border border-[#000000] rounded-full font-mono-brutal text-[9px] font-bold">1</span>
+                </div>
+                <span>Favorit</span>
+            </button>
+
+            <button onclick="setNavTab(this, 'Profil')" aria-label="Profil" title="Profil"
+                class="nav-tab flex-1 flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md text-white/90 hover:text-white font-bold text-[10px] leading-none transition-colors">
+                <i class="fa-regular fa-user text-base"></i>
+                <span>Profil</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Custom Non-blocking Toast Notification (Replaces alert()) -->
+    <div id="toastBox" class="fixed top-28 right-4 z-50 hidden transform transition-all duration-200">
+        <div class="bg-[#111111] text-white border-2 border-[#000000] brutal-shadow-sm rounded-xl px-4 py-2.5 flex items-center gap-2.5 text-xs font-bold">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#ffde59]"></span>
+            <span id="toastMessage">Notifikasi</span>
+        </div>
+    </div>
+
+    <script>
+        // Clean, deduplicated event dataset with specific event highlights
+        const eventsData = [
+            {
+                id: 1,
+                title: "Festival Komedi Nusantara 2026 - Kategori Anak",
+                category: "Budaya",
+                status: "Berlangsung",
+                statusType: "live",
+                highlighted: true,
+                highlightIcon: "fa-trophy",
+                highlightText: "Total Hadiah Rp 15 Juta",
+                dateRange: "s.d. 11 Nov",
+                distance: "2.4 km",
+                venue: "Ramayana Ballet Purawisata",
+                image: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=700&auto=format&fit=crop&q=80",
+                liked: true
+            },
+            {
+                id: 2,
+                title: "Pasar Kangen & Kuliner Tradisional Yogyakarta",
+                category: "Pameran",
+                status: "Berlangsung",
+                statusType: "live",
+                highlighted: true,
+                highlightIcon: "fa-utensils",
+                highlightText: "120+ Tenant • Gratis",
+                dateRange: "s.d. 18 Des",
+                distance: "3.1 km",
+                venue: "Taman Budaya Yogyakarta",
+                image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=700&auto=format&fit=crop&q=80",
+                liked: false
+            },
+            {
+                id: 3,
+                title: "Indie Soundwave: Malam Akustik Taman",
+                category: "Musik",
+                status: "Akhir Pekan",
+                statusType: "upcoming",
+                highlighted: true,
+                highlightIcon: "fa-microphone-lines",
+                highlightText: "Band A, Band B, Band C",
+                dateRange: "20 Des 2026",
+                distance: "4.8 km",
+                venue: "Stadion Kridosono",
+                image: "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=700&auto=format&fit=crop&q=80",
+                liked: false
+            },
+            {
+                id: 4,
+                title: "Kompetisi Mural & Seni Jalanan Nusantara",
+                category: "Kompetisi",
+                status: "Pendaftaran",
+                statusType: "accent",
+                highlighted: true,
+                highlightIcon: "fa-trophy",
+                highlightText: "Total Hadiah Rp 25 Juta",
+                dateRange: "s.d. 24 Des",
+                distance: "1.9 km",
+                venue: "Titik Nol Kilometer",
+                image: "https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=700&auto=format&fit=crop&q=80",
+                liked: false
+            },
+            {
+                id: 5,
+                title: "Pameran Arsip & Fotografi Klasik Mataram",
+                category: "Pameran",
+                status: "Berlangsung",
+                statusType: "live",
+                highlighted: false,
+                highlightIcon: "fa-ticket",
+                highlightText: "HTM Rp 10.000",
+                dateRange: "s.d. 30 Des",
+                distance: "3.5 km",
+                venue: "Museum Sonobudoyo",
+                image: "https://images.unsplash.com/photo-1518998053901-5348d3961a04?w=700&auto=format&fit=crop&q=80",
+                liked: false
+            },
+            {
+                id: 6,
+                title: "Gelar Tari Kontemporer & Wayang Milenial",
+                category: "Budaya",
+                status: "Segera",
+                statusType: "upcoming",
+                highlighted: true,
+                highlightIcon: "fa-masks-theater",
+                highlightText: "Penampil tamu",
+                dateRange: "31 Des 2026",
+                distance: "5.2 km",
+                venue: "Panggung Terbuka Prambanan",
+                image: "https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?w=700&auto=format&fit=crop&q=80",
+                liked: false
+            }
+        ];
+
+        // Category pill pastel colors inspired by the reference image
+        const categoryBadgeMap = {
+            Budaya: 'bg-[#ff9ec7] text-[#111111]',
+            Pameran: 'bg-[#5ce1a6] text-[#111111]',
+            Musik: 'bg-[#cbb6ff] text-[#111111]',
+            Kompetisi: 'bg-[#ffbe5c] text-[#111111]'
+        };
+
+        let activeCategory = 'all';
+        let onlySaved = false;
+        let sortByNearest = false;
+        let isSingleColumn = false;
+
+        // Switch Grid Layout between 2 Columns and 1 Column with Tailwind transitions
+        function toggleGridColumns() {
+            isSingleColumn = !isSingleColumn;
+            const grid = document.getElementById('eventGrid');
+            const btn = document.getElementById('colToggleBtn');
+            const icon = document.getElementById('colToggleIcon');
+
+            grid.classList.add('opacity-60', 'scale-[0.98]');
+
+            setTimeout(() => {
+                if (isSingleColumn) {
+                    grid.classList.remove('grid-cols-2', 'lg:grid-cols-3');
+                    grid.classList.add('grid-cols-1', 'max-w-xl', 'mx-auto');
+                    icon.classList.remove('fa-table-cells-large');
+                    icon.classList.add('fa-list');
+                    btn.classList.remove('bg-white');
+                    btn.classList.add('bg-[#ffde59]');
+                    btn.setAttribute('title', 'Mode 1 Kolom (Klik untuk 2 Kolom)');
+                    showToast('Tampilan 1 Kolom');
+                } else {
+                    grid.classList.remove('grid-cols-1', 'max-w-xl', 'mx-auto');
+                    grid.classList.add('grid-cols-2', 'lg:grid-cols-3');
+                    icon.classList.remove('fa-list');
+                    icon.classList.add('fa-table-cells-large');
+                    btn.classList.remove('bg-[#ffde59]');
+                    btn.classList.add('bg-white');
+                    btn.setAttribute('title', 'Mode 2 Kolom (Klik untuk 1 Kolom)');
+                    showToast('Tampilan 2 Kolom');
+                }
+
+                renderGrid();
+                grid.classList.remove('opacity-60', 'scale-[0.98]');
+                grid.classList.add('opacity-100', 'scale-100');
+            }, 110);
+        }
+
+        // Toggle Expandable Filter Drawer
+        function toggleFilterDrawer() {
+            const drawer = document.getElementById('filterDrawer');
+            const chevron = document.getElementById('filterChevron');
+            const btn = document.getElementById('filterToggleBtn');
+            const isHidden = drawer.classList.contains('hidden');
+
+            if (isHidden) {
+                drawer.classList.remove('hidden');
+                chevron.classList.add('rotate-180');
+                btn.setAttribute('aria-expanded', 'true');
+            } else {
+                drawer.classList.add('hidden');
+                chevron.classList.remove('rotate-180');
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        }
+
+        // Update Filter Active Indicator Badge
+        function updateFilterIndicator() {
+            const query = (document.getElementById('searchInput')?.value || '').trim();
+            const indicator = document.getElementById('filterActiveIndicator');
+            const resetBtn = document.getElementById('resetFilterBtn');
+            const summary = document.getElementById('activeFilterSummary');
+
+            let activeCount = 0;
+            if (activeCategory !== 'all') activeCount++;
+            if (query.length > 0) activeCount++;
+
+            if (activeCount > 0) {
+                indicator.textContent = activeCount;
+                indicator.classList.remove('hidden');
+                indicator.classList.add('inline-flex');
+                resetBtn.classList.remove('hidden');
+                summary.textContent = `${activeCategory !== 'all' ? activeCategory : 'Pencarian'} Aktif`;
+            } else {
+                indicator.classList.add('hidden');
+                indicator.classList.remove('inline-flex');
+                resetBtn.classList.add('hidden');
+                summary.textContent = onlySaved ? 'Acara Favorit' : 'Semua Kategori';
+            }
+        }
+
+        // Render Cards into Grid (Card structure preserved, only pill/badge styles updated)
+        function renderGrid() {
+            const grid = document.getElementById('eventGrid');
+            const emptyState = document.getElementById('emptyState');
+            const counter = document.getElementById('eventCounter');
+            const query = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
+
+            updateFilterIndicator();
+
+            let filtered = eventsData.filter(item => {
+                const matchCat = activeCategory === 'all' || item.category === activeCategory;
+                const matchSaved = !onlySaved || item.liked;
+                const matchQuery = !query || 
+                    item.title.toLowerCase().includes(query) || 
+                    item.venue.toLowerCase().includes(query) ||
+                    item.category.toLowerCase().includes(query) ||
+                    (item.highlightText && item.highlightText.toLowerCase().includes(query));
+                return matchCat && matchSaved && matchQuery;
+            });
+
+            if (sortByNearest) {
+                filtered = [...filtered].sort((a, b) => parseFloat(a.distance) - parseFloat(b.distance));
+            }
+
+            counter.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = filtered.map(ev => {
+                const catBadgeColor = categoryBadgeMap[ev.category] || 'bg-white text-[#111111]';
+
+                // Status Pill styling matching reference (tilted, bold border, shadow, dashed for Akhir Pekan)
+                let statusBadgeStyle = 'bg-white text-[#111111] border-2 border-dashed border-[#111111] -rotate-1';
+                let dotHtml = '';
+                if (ev.statusType === 'live') {
+                    statusBadgeStyle = 'bg-[#ffde59] text-[#111111] border-2 border-[#111111] brutal-shadow-sm -rotate-1';
+                    dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-[#e04a3f] animate-pulse"></span>';
+                } else if (ev.statusType === 'accent') {
+                    statusBadgeStyle = 'bg-[#ff8a5c] text-[#111111] border-2 border-[#111111] brutal-shadow-sm rotate-1';
+                }
+
+                return `
+                <article class="bg-white rounded-lg border-2 border-[#111111] brutal-shadow brutal-card overflow-hidden flex flex-col justify-between group transition-all duration-300 ease-out">
+                    <div>
+                        <!-- Image Container -->
+                        <div class="relative ${isSingleColumn ? 'aspect-[16/10]' : 'aspect-[4/3] sm:aspect-[16/10]'} bg-[#111111] border-b-2 border-[#111111] overflow-hidden transition-all duration-300">
+                            <img src="${ev.image}" alt="${ev.title}" loading="lazy"
+                                onerror="this.src='https://placehold.co/600x375/fdfcf0/111111?text=Agenda+2026'"
+                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                            
+                            <!-- Top Left Tilted Pastel Category Badge -->
+                            <span class="absolute top-2 left-2 sm:top-3 sm:left-3 px-2 sm:px-2.5 py-0.5 rounded ${catBadgeColor} border-2 border-[#111111] brutal-shadow-sm -rotate-2 font-mono-brutal text-[9px] sm:text-[10px] font-bold uppercase tracking-wide">
+                                ${ev.category}
+                            </span>
+
+                            <!-- Top Right Minimalist Bookmark/Like Button -->
+                            <button onclick="toggleLike(${ev.id}, event)" aria-label="Simpan Acara"
+                                class="absolute top-2 right-2 sm:top-3 sm:right-3 w-7 h-7 sm:w-8 sm:h-8 rounded-md ${ev.liked ? 'bg-[#ff5a43] text-white' : 'bg-white/95 hover:bg-[#ffde59] text-[#111111]'} border-2 border-[#111111] brutal-shadow-sm brutal-btn flex items-center justify-center">
+                                <i class="${ev.liked ? 'fa-solid' : 'fa-regular'} fa-heart text-[10px] sm:text-xs"></i>
+                            </button>
+                        </div>
+
+                        <!-- Unified Micro-Info Row with Tilted Status Pill -->
+                        <div class="px-2.5 sm:px-4 pt-2.5 sm:pt-3.5 pb-1 flex flex-wrap items-center justify-between gap-1.5 text-[9px] sm:text-[11px] font-mono-brutal font-bold">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md ${statusBadgeStyle}">
+                                ${dotHtml} ${ev.status}
+                            </span>
+                            <span class="text-neutral-700 truncate">
+                                ${ev.dateRange} • ${ev.distance}
+                            </span>
+                        </div>
+
+                        <!-- Event Title -->
+                        <div class="px-2.5 sm:px-4 pb-1">
+                            <h2 class="${isSingleColumn ? 'text-base' : 'text-xs sm:text-base'} font-bold text-[#111111] leading-snug line-clamp-2 group-hover:underline decoration-2 decoration-[#e04a3f]">
+                                ${ev.title}
+                            </h2>
+                        </div>
+
+                        <!-- Venue Location in Main Area -->
+                        <div class="px-2.5 sm:px-4 pb-2.5 sm:pb-3.5 flex items-center gap-1 sm:gap-1.5 ${isSingleColumn ? 'text-xs' : 'text-[10px] sm:text-xs'} font-semibold text-neutral-700">
+                            <i class="fa-solid fa-location-dot text-[#e04a3f] flex-shrink-0"></i>
+                            <span class="truncate">${ev.venue}</span>
+                        </div>
+                    </div>
+
+                    <!-- Card Footer: Event Highlight & Action Arrow -->
+                    <div class="px-2.5 sm:px-4 py-2 sm:py-2.5 ${ev.highlighted ? 'bg-[#ffde59]' : 'bg-[#fdfcf0]'} border-t-2 border-[#111111] flex items-center justify-between gap-1.5 sm:gap-2">
+                        <div class="flex items-center gap-1.5 min-w-0 ${isSingleColumn ? 'text-xs' : 'text-[10px] sm:text-xs'} font-bold text-[#111111]">
+                            <i class="fa-solid ${ev.highlightIcon} text-[#e04a3f] flex-shrink-0"></i>
+                            <span class="truncate">${ev.highlightText || 'Info Lengkap'}</span>
+                        </div>
+                        <button onclick="openDetail('${ev.title.replace(/'/g, "\\'")}')" class="w-6 h-6 sm:w-7 sm:h-7 rounded-md bg-[#111111] text-white group-hover:bg-[#e04a3f] border border-[#111111] flex items-center justify-center flex-shrink-0 transition-colors" title="Lihat Detail">
+                            <i class="fa-solid fa-arrow-right text-[10px] sm:text-[11px]"></i>
+                        </button>
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            updateSavedCount();
+        }
+
+        // Category Filter Handler
+        function setCategory(cat, btnEl) {
+            activeCategory = cat;
+            document.querySelectorAll('.chip-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-[#000000]', 'scale-105');
+            });
+            btnEl.classList.add('ring-2', 'ring-[#000000]', 'scale-105');
+            renderGrid();
+        }
+
+        // Like Toggle Handler
+        function toggleLike(id, e) {
+            e.stopPropagation();
+            const item = eventsData.find(x => x.id === id);
+            if (item) {
+                item.liked = !item.liked;
+                showToast(item.liked ? 'Disimpan ke daftar favorit' : 'Dihapus dari favorit');
+                renderGrid();
+            }
+        }
+
+        function updateSavedCount() {
+            const count = eventsData.filter(x => x.liked).length;
+            document.getElementById('savedBadge').textContent = count;
+        }
+
+        // Bottom Navigation Tab Switcher
+        function setNavTab(btnEl, label) {
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.classList.remove('bg-[#ffde59]', 'text-[#111111]', 'border-2', 'border-[#000000]');
+                tab.classList.add('text-white/90');
+            });
+            btnEl.classList.add('bg-[#ffde59]', 'text-[#111111]', 'border-2', 'border-[#000000]');
+            btnEl.classList.remove('text-white/90');
+
+            onlySaved = (label === 'Favorit');
+            sortByNearest = (label === 'Lokasi');
+
+            if (label === 'Lokasi') {
+                showToast('Diurutkan dari lokasi terdekat Anda');
+            } else if (label === 'Kalender') {
+                showToast('Menampilkan jadwal acara 2026');
+            } else if (label === 'Profil') {
+                showToast('Menu Profil Pengguna');
+            }
+            renderGrid();
+        }
+
+        function filterEvents() {
+            renderGrid();
+        }
+
+        function resetFilters() {
+            activeCategory = 'all';
+            onlySaved = false;
+            sortByNearest = false;
+            document.getElementById('searchInput').value = '';
+            const firstChip = document.querySelector('.chip-btn');
+            if (firstChip) setCategory('all', firstChip);
+            else renderGrid();
+        }
+
+        function openDetail(title) {
+            showToast(`Membuka detail: ${title}`);
+        }
+
+        // Non-blocking Toast Feedback
+        let toastTimer;
+        function showToast(msg) {
+            const box = document.getElementById('toastBox');
+            const message = document.getElementById('toastMessage');
+            if (!box || !message) return;
+            message.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 2200);
+        }
+
+        // Floating Top Header Scroll Behavior (Only shifts up on scroll down)
+        let scrollStopTimer;
+        let lastScrollY = window.scrollY;
+        window.addEventListener('scroll', function() {
+            const header = document.getElementById('topFloatingHeader');
+            const currentScrollY = window.scrollY;
+            const isScrollingDown = currentScrollY > lastScrollY;
+
+            if (header) {
+                if (isScrollingDown && currentScrollY > 12) {
+                    header.classList.add('-translate-y-7');
+                } else {
+                    header.classList.remove('-translate-y-7');
+                }
+            }
+
+            lastScrollY = currentScrollY;
+            clearTimeout(scrollStopTimer);
+            scrollStopTimer = setTimeout(() => {
+                if (header) header.classList.remove('-translate-y-7');
+            }, 180);
+        }, { passive: true });
+
+        // Initial Render
+        renderGrid();
+    </script>
+
+    <script id="frame-preset">
+        /* Frame preset: puts the page into the state named in the header comment. */
+        (function () {
+            var preset = {"cols":1};
+            window.addEventListener('load', function () {
+                if (preset.cols === 1 && typeof toggleGridColumns === 'function') toggleGridColumns();
+                if (preset.drawer && typeof toggleFilterDrawer === 'function') toggleFilterDrawer();
+                if (preset.category && typeof setCategory === 'function') {
+                    var chip = Array.prototype.find.call(document.querySelectorAll('.chip-btn'), function (b) {
+                        return (b.getAttribute('onclick') || '').indexOf("'" + preset.category + "'") !== -1;
+                    });
+                    if (chip) setCategory(preset.category, chip);
+                }
+                if (preset.search && typeof filterEvents === 'function') {
+                    document.getElementById('searchInput').value = preset.search;
+                    filterEvents();
+                }
+                if (preset.navTab) {
+                    var tab = Array.prototype.find.call(document.querySelectorAll('.nav-tab'), function (b) {
+                        return b.getAttribute('title') === preset.navTab;
+                    });
+                    if (tab) setNavTab(tab, preset.navTab);
+                }
+                if (preset.menu && typeof toggleDropdown === 'function') toggleDropdown();
+                if (preset.poster && typeof toggleIgEmbed === 'function') {
+                    var btn = document.querySelector('button[onclick*="toggleIgEmbed(\'ig-embed-1\'"]');
+                    if (btn) toggleIgEmbed('ig-embed-1', btn);
+                }
+                var toast = document.getElementById('toastBox');
+                if (toast) toast.classList.add('hidden');
+            });
+        })();
+    </script>
+</body>
+</html>
