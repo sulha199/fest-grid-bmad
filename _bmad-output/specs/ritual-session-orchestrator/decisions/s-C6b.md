@@ -90,3 +90,9 @@ here without asking, and asks about everything else.
 - Question: phones are deleted on a moderator's takedown (`restoreEvent` DELETE) only; the `mergeEvents` loser and the cancelled-reports auto soft-delete keep phone rows until the sweep (event end + 1 day). The docs and the PRD say "on takedown". What happens?
 - Answer: "Narrow the wording": keep the code; docs, PRD FR133 and AD-56 say "moderator takedown" only. First answered by the delegated decider (source `epics.md`, Story 12.8), then confirmed by the owner personally in a popup of the root session, 2026-12-20.
 - Open review patches after this round: NO owner answer yet; the root asks after the review result is known.
+
+### Story 12.8, review round 2, decision (model-extracted links that carry a number)
+
+- Question: a model-extracted link such as `wa.me/62...` (or a link label with a number) is stored in `events.links`, so a number lives outside `registration_options.phone_e164` and no sweep deletes it (AC 4 lists `links` as exempt). How is it handled?
+- Answer: Patch: `sanitizeEventLinks` drops any link that carries a phone number and scrubs link labels; the AC 4 wording for `links` is narrowed to say so. Chosen by the owner personally in a popup of the root session, 2026-12-20 (the delegated decider had escalated it).
+- Open review patches after this round: NO owner answer yet; the root asks after the round-2 result is known.
