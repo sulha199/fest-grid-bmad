@@ -3003,12 +3003,12 @@ describe("EventDetailWrapper", () => {
         live()
         const { container } = renderIn({ modal: true })
         const footer = await waitFor(() => {
-          const f = regions().find((el) => el.className.includes("h-[calc(4.3125rem"))
+          const f = regions().find((el) => el.className.includes("h-[calc(4.375rem"))
           expect(f).toBeTruthy()
           return f!
         })
         // Layout fix L11 (AC 10): not sticky, no negative margins, opaque, a top border, shrink-0, rounded bottom corners.
-        for (const c of ["shrink-0", "bg-background", "border-t", "border-border", "rounded-b-xl"]) expect(footer.className).toContain(c)
+        for (const c of ["shrink-0", "bg-background", "border-t-2", "border-ink", "rounded-b-xl"]) expect(footer.className).toContain(c)
         expect(footer.className).not.toMatch(/sticky|-mb-6|-mx-6|mt-6|bg-background\//)
         expect(regions().some((el) => el.className.includes("lg:w-[352px]"))).toBe(false)
         expect(container.lastElementChild).toBe(footer)
@@ -3028,7 +3028,7 @@ describe("EventDetailWrapper", () => {
         }))
         const { container, unmount } = renderIn({ modal: true })
         const status = await screen.findByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })
-        expect(status.className).toContain("h-[calc(4.3125rem+env(safe-area-inset-bottom))]")
+        expect(status.className).toContain("h-[calc(4.375rem+env(safe-area-inset-bottom))]")
         for (const c of ["shrink-0", "bg-background", "border-t"]) expect(status.className).toContain(c)
         expect(status.className).not.toMatch(/sticky|-mb-6|-mx-6/)
         expect(container.lastElementChild).toBe(status)
@@ -3281,7 +3281,7 @@ describe("EventDetailWrapper", () => {
       await waitFor(() => expect(screen.getAllByText(/EventDetailsPage\.liveStatusUntil/).length).toBeGreaterThan(0))
       const bar = regions().find((el) => el.className.includes("lg:hidden"))!
       expect(within(bar).getByText(/liveStatusUntil/)).toBeInTheDocument()
-      expect(bar.className).toContain("h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]")
+      expect(bar.className).toContain("h-[calc(5.625rem+2px+env(safe-area-inset-bottom))]")
       // Only the bar carries it.
       expect(regions().filter((el) => /liveStatus/.test(el.textContent ?? ""))).toHaveLength(1)
     })
@@ -3299,7 +3299,7 @@ describe("EventDetailWrapper", () => {
       await waitFor(() => expect(regions().length).toBeGreaterThan(0))
       expect(screen.queryByText(/liveStatus/)).toBeNull()
       const bar = regions().find((el) => el.className.includes("lg:hidden"))!
-      expect(bar.className).toContain("h-[calc(4rem+1px+env(safe-area-inset-bottom))]")
+      expect(bar.className).toContain("h-[calc(4rem+2px+env(safe-area-inset-bottom))]")
     })
 
     it("layout fix L3: an ended event has no status line", async () => {
@@ -3313,7 +3313,7 @@ describe("EventDetailWrapper", () => {
       live()
       renderIn({ modal: true })
       const footer = await waitFor(() => regions()[0])
-      expect(footer.className).toContain("h-[calc(4.3125rem+env(safe-area-inset-bottom))]")
+      expect(footer.className).toContain("h-[calc(4.375rem+env(safe-area-inset-bottom))]")
       const link = within(footer).getByRole("link", { name: /directionsButtonLabel/ })
       expect(link).toHaveTextContent("EventDetailsPage.directionsTrustLine")
       expect(footer.querySelector("p")).toBeNull()
@@ -3367,13 +3367,13 @@ describe("EventDetailWrapper", () => {
         renderIn({ shell: true })
         await waitFor(() => expect(bar()).toBeTruthy(), { timeout: 3000 })
         expect(screen.queryByText(/Happening now/)).toBeNull()
-        expect(bar().className).toContain("h-[calc(4rem+1px+env(safe-area-inset-bottom))]")
-        expect(bar().className).not.toContain("h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]")
+        expect(bar().className).toContain("h-[calc(4rem+2px+env(safe-area-inset-bottom))]")
+        expect(bar().className).not.toContain("h-[calc(5.625rem+2px+env(safe-area-inset-bottom))]")
         vi.setSystemTime(new Date("2026-08-01T12:00:30Z"))
         await vi.advanceTimersByTimeAsync(60_000)
         await waitFor(() => expect(within(bar()).getByText(`Happening now · until ${endDate("en")}`)).toBeInTheDocument())
-        expect(bar().className).toContain("h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]")
-        expect(bar().className).not.toContain("h-[calc(4rem+1px+env(safe-area-inset-bottom))]")
+        expect(bar().className).toContain("h-[calc(5.625rem+2px+env(safe-area-inset-bottom))]")
+        expect(bar().className).not.toContain("h-[calc(4rem+2px+env(safe-area-inset-bottom))]")
       })
     })
 

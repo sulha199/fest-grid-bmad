@@ -56,6 +56,10 @@ const config = {
           DEFAULT: "hsl(var(--highlight))",
           foreground: "hsl(var(--highlight-foreground))",
         },
+        "cta-bar": {
+          DEFAULT: "hsl(var(--cta-bar))",
+          foreground: "hsl(var(--cta-bar-foreground))",
+        },
         pastel: {
           pink: "hsl(var(--pastel-pink))",
           violet: "hsl(var(--pastel-violet))",
@@ -120,11 +124,26 @@ const config = {
           "0%, 100%": { transform: "scale(1)" },
           "50%": { transform: "scale(1.15)" },
         },
+        // Owner prototype 2026-12-20 (event detail): the call-to-action presses itself like a stamp every few seconds, and wiggles once when scrolling stops.
+        "cta-stamp": {
+          "0%, 100%": { transform: "translate(0, 0)", boxShadow: "4px 4px 0 0 hsl(var(--ink))" },
+          "6%": { transform: "translate(-2px, -2px)", boxShadow: "6px 6px 0 0 hsl(var(--ink))" },
+          "12%": { transform: "translate(1px, 1px)", boxShadow: "1px 1px 0 0 hsl(var(--ink))" },
+          "18%": { transform: "translate(0, 0)", boxShadow: "4px 4px 0 0 hsl(var(--ink))" },
+        },
+        "cta-wiggle": {
+          "0%, 100%": { transform: "rotate(0deg) scale(1)" },
+          "25%": { transform: "rotate(-2.5deg) scale(1.03)" },
+          "50%": { transform: "rotate(2.5deg) scale(1.03)" },
+          "75%": { transform: "rotate(-1.5deg) scale(1.01)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         "heartbeat": "heartbeat 1.2s ease-in-out infinite",
+        "cta-stamp": "cta-stamp 4.2s ease-in-out infinite",
+        "cta-wiggle": "cta-wiggle 0.38s ease-in-out",
       },
     },
   },

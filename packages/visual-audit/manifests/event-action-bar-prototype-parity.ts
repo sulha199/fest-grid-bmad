@@ -164,6 +164,21 @@ const BASIS_THEME =
   'It is newer than this registration-cta prototype (A-8: not authoritative for colour or markup), so the themed Button wins: yellow brand fill with ink text, ' +
   'rounded-md, semibold, 2px ink border and a hard 2px offset shadow.';
 
+/** Accepted: the owner asked for the phone bar to take the style and layout of the neobrutalism event-detail prototype (2026-12-20). */
+const BASIS_NEO_BAR =
+  'Owner decision 2026-12-20 ("terapkan style dan layout", detail page stage 1): the action bar takes the style of prototypes/neobrutalism/event-detail-timeline.html, ' +
+  'which is newer than this registration-cta prototype (A-8: not authoritative for colour or markup): dark coral bar (--cta-bar) with a 2px ink top border, ' +
+  'white icon buttons with a 2px ink border, a mono uppercase white status line with a yellow 8px dot.';
+const BASIS_NEO_BORDER_SHIFT =
+  `${BASIS_NEO_BAR} The 2px top border (the prototype's was 1px) moves everything below it, and grows the bar, by 1px.`;
+const BASIS_NEO_LINE_AND_BORDER =
+  `${BASIS_LIVE_LINE_ONLY} Together with the 2px neobrutalist top border (the prototype's was 1px, Owner decision 2026-12-20): 26px line minus 1px = 25px.`;
+const BASIS_NEO_G2_AND_BORDER =
+  `${BASIS_G2_OPTION_A} Together with the 2px neobrutalist top border (Owner decision 2026-12-20): 6px, minus the 1px border = 5px.`;
+const BASIS_NEO_LABEL =
+  'Owner decision 2026-12-20: the primary label is bold uppercase with letter spacing and its icon is 20px (prototypes/neobrutalism/event-detail-timeline.html), so the label box is wider and starts elsewhere. ' +
+  'Not pinned: a glyph box depends on the installed font; the root causes (weight, case, icon size) are pinned.';
+
 /** An undecided difference, pinned to the values it was found at: a further change of either value is a finding again. */
 function open(anchor: string, property: string, live: string, reference: string, reason: string): NonNullable<FrameSpec['acceptedDeviations']>[number] {
   return { anchor, property, status: 'open', live, reference, reason };
@@ -174,7 +189,6 @@ const SHADOW_PROTOTYPE = 'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px
 
 /** The undecided differences both frames share (the same buttons in both). Each frame adds its derived label entries. */
 const THEME_DECIDED: NonNullable<FrameSpec['acceptedDeviations']> = [
-  { anchor: 'primary', property: 'font-weight', live: '600', reference: '700', reason: BASIS_THEME },
   { anchor: 'primary', property: 'border-top-left-radius', live: '6px', reference: '12px', reason: BASIS_THEME },
   { anchor: 'primary', property: 'box-shadow', live: SHADOW_LIVE, reference: SHADOW_PROTOTYPE, reason: BASIS_THEME },
   { anchor: 'primary', property: 'color', live: 'rgb(17, 17, 17)', reference: 'rgb(253, 252, 240)', reason: BASIS_THEME },
@@ -183,13 +197,24 @@ const THEME_DECIDED: NonNullable<FrameSpec['acceptedDeviations']> = [
   { anchor: 'favorite', property: 'border-top-left-radius', live: '6px', reference: '12px', reason: BASIS_THEME },
   { anchor: 'share', property: 'border-top-left-radius', live: '6px', reference: '12px', reason: BASIS_THEME },
 ];
+const INK = 'rgb(17, 17, 17)';
+const PROTOTYPE_BORDER = 'rgb(211, 210, 197)';
+/** The bar's neobrutalist look, shared by both frames (Owner decision 2026-12-20). */
+const BAR_THEME_DECIDED: NonNullable<FrameSpec['acceptedDeviations']> = [
+  { anchor: 'bar', property: 'border-top-width', live: '2px', reference: '1px', reason: BASIS_NEO_BAR },
+  { anchor: 'bar', property: 'border-top-color', live: INK, reference: PROTOTYPE_BORDER, reason: BASIS_NEO_BAR },
+  { anchor: 'bar', property: 'background-color', live: 'rgb(144, 34, 24)', reference: 'rgba(253, 252, 240, 0.95)', reason: BASIS_NEO_BAR },
+  ...(['favorite', 'share'] as const).flatMap((anchor) => [
+    { anchor, property: 'border-top-width', live: '2px', reference: '1px', reason: BASIS_NEO_BAR },
+    { anchor, property: 'border-top-color', live: INK, reference: PROTOTYPE_BORDER, reason: BASIS_NEO_BAR },
+    { anchor, property: 'background-color', live: 'rgb(255, 255, 255)', reference: 'rgb(253, 252, 240)', reason: BASIS_NEO_BAR },
+  ]),
+];
 const OPEN_BOTH_FRAMES: NonNullable<FrameSpec['acceptedDeviations']> = [
   ...THEME_DECIDED,
   open('primary', 'padding-left', '16px', '12px', BASIS_PRIMARY_PADDING),
   open('primary', 'padding-right', '16px', '12px', BASIS_PRIMARY_PADDING),
-  open('bar', 'background-color', 'rgb(253, 252, 240)', 'rgba(253, 252, 240, 0.95)', BASIS_COLOUR),
-  open('favorite', 'background-color', 'rgba(0, 0, 0, 0)', 'rgb(253, 252, 240)', BASIS_COLOUR),
-  open('share', 'background-color', 'rgba(0, 0, 0, 0)', 'rgb(253, 252, 240)', BASIS_COLOUR),
+  ...BAR_THEME_DECIDED,
 ];
 
 export const C1_CAPTION = 'C1. Registration closed, event upcoming: calendar is primary';
@@ -204,11 +229,13 @@ export const C1_FRAME: FrameSpec = {
   acceptedDeviations: [
     // The prototype frame carries a "Pendaftaran ditutup" line the shipped bar does not: it pushes everything below it down 26 px.
     { anchor: 'status-line', property: '(element)', live: 'missing', reference: 'present', reason: BASIS_LIVE_LINE_ONLY },
-    { anchor: 'bar', property: 'box.height', live: '65px', reference: '91px', reason: BASIS_LIVE_LINE_ONLY },
-    { anchor: 'primary', property: 'box.y', live: '11px', reference: '37px', reason: BASIS_LIVE_LINE_ONLY },
-    { anchor: 'favorite', property: 'box.y', live: '11px', reference: '37px', reason: BASIS_LIVE_LINE_ONLY },
-    { anchor: 'share', property: 'box.y', live: '11px', reference: '37px', reason: BASIS_LIVE_LINE_ONLY },
-    { anchor: 'primary-label', property: 'box.y', live: '25px', reference: '51px', reason: BASIS_LIVE_LINE_ONLY },
+    { anchor: 'bar', property: 'box.height', live: '66px', reference: '91px', reason: BASIS_NEO_LINE_AND_BORDER },
+    { anchor: 'primary', property: 'box.y', live: '12px', reference: '37px', reason: BASIS_NEO_LINE_AND_BORDER },
+    { anchor: 'favorite', property: 'box.y', live: '12px', reference: '37px', reason: BASIS_NEO_LINE_AND_BORDER },
+    { anchor: 'share', property: 'box.y', live: '12px', reference: '37px', reason: BASIS_NEO_LINE_AND_BORDER },
+    { anchor: 'primary-label', property: 'box.y', live: '26px', reference: '51px', reason: BASIS_NEO_LINE_AND_BORDER },
+    { anchor: 'primary-label', property: 'box.x', reason: BASIS_NEO_LABEL },
+    { anchor: 'primary-label', property: 'box.width', reason: BASIS_NEO_LABEL },
     ...OPEN_BOTH_FRAMES,
   ],
 };
@@ -220,8 +247,19 @@ export const C3_FRAME: FrameSpec = {
   // The live dot is the one visible element of the status line whose box is not markup padding.
   acceptedDeviations: [
     { anchor: 'primary', property: 'line-height', live: '16px', reference: '20px', reason: BASIS_G2_OPTION_A },
-    open('status-dot', 'background-color', 'rgb(4, 120, 87)', 'rgb(11, 131, 91)', BASIS_COLOUR),
-    { anchor: 'primary-label', property: 'box.y', live: '43px', reference: '49px', reason: BASIS_G2_OPTION_A },
+    { anchor: 'bar', property: 'box.height', live: '92px', reference: '91px', reason: BASIS_NEO_BORDER_SHIFT },
+    { anchor: 'primary', property: 'box.y', live: '38px', reference: '37px', reason: BASIS_NEO_BORDER_SHIFT },
+    { anchor: 'favorite', property: 'box.y', live: '38px', reference: '37px', reason: BASIS_NEO_BORDER_SHIFT },
+    { anchor: 'share', property: 'box.y', live: '38px', reference: '37px', reason: BASIS_NEO_BORDER_SHIFT },
+    { anchor: 'status-line', property: 'color', live: 'rgb(255, 255, 255)', reference: 'rgb(4, 120, 87)', reason: BASIS_NEO_BAR },
+    { anchor: 'status-dot', property: 'box.width', live: '8px', reference: '6px', reason: BASIS_NEO_BAR },
+    { anchor: 'status-dot', property: 'box.height', live: '8px', reference: '6px', reason: BASIS_NEO_BAR },
+    { anchor: 'status-dot', property: 'background-color', live: 'rgb(255, 222, 89)', reference: 'rgb(11, 131, 91)', reason: BASIS_NEO_BAR },
+    { anchor: 'status-text', property: 'box.x', live: '30px', reference: '28px', reason: BASIS_NEO_BAR },
+    { anchor: 'status-text', property: 'box.y', live: '13px', reference: '12px', reason: BASIS_NEO_BAR },
+    { anchor: 'status-text', property: 'box.width', reason: BASIS_NEO_LABEL },
+    { anchor: 'primary-label', property: 'box.y', live: '44px', reference: '49px', reason: BASIS_NEO_G2_AND_BORDER },
+    { anchor: 'primary-label', property: 'box.width', reason: BASIS_NEO_LABEL },
     { anchor: 'primary-label', property: 'box.height', live: '16px', reference: '20px', reason: BASIS_G2_OPTION_A },
     ...OPEN_BOTH_FRAMES,
     // The live-only external-link icon beside the label moves it left; a glyph box depends on the installed font, so not pinned.

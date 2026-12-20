@@ -29,6 +29,9 @@
     --highlight: 17 100% 68%; /* #FF8A5C orange: hover of a brand fill, star and climax pills */
     --highlight-foreground: 0 0% 6.7%; /* 8.1:1 */
 
+    --cta-bar: 5 71% 33%; /* #8F261E dark coral: the event action bar (phone) behind the yellow call-to-action; the same in both themes */
+    --cta-bar-foreground: 0 0% 100%; /* white on it 9.6:1 */
+
     --secondary: 7 100% 63.1%; /* #FF5A43 coral */
     --secondary-foreground: 0 0% 6.7%; /* ink on coral 6.1:1 (white was 2.9:1) */
 
@@ -82,6 +85,9 @@
 
     --highlight: 17 100% 68%;
     --highlight-foreground: 0 0% 6.7%;
+
+    --cta-bar: 5 71% 33%;
+    --cta-bar-foreground: 0 0% 100%;
 
     --secondary: 7 100% 63.1%;
     --secondary-foreground: 0 0% 6.7%;

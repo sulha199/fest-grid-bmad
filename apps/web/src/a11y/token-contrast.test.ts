@@ -43,6 +43,7 @@ const PAIRS: Pair[] = [
   // Neobrutalist theme (2026-12-20): the yellow call-to-action, its hover, and the pastel category pills all carry ink text.
   { fg: 'brand-foreground', bg: 'brand', min: TEXT, what: 'Button default (yellow) text' },
   { fg: 'highlight-foreground', bg: 'highlight', min: TEXT, what: 'hover of the yellow button, star and climax pills' },
+  { fg: 'cta-bar-foreground', bg: 'cta-bar', min: TEXT, what: 'text on the event action bar (phone, detail page)' },
   { fg: 'pastel-foreground', bg: 'pastel-pink', min: TEXT, what: 'category pill on pink' },
   { fg: 'pastel-foreground', bg: 'pastel-violet', min: TEXT, what: 'category pill on violet' },
   { fg: 'pastel-foreground', bg: 'pastel-amber', min: TEXT, what: 'category pill on amber' },

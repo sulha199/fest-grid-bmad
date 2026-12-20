@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resolveEventActions } from '@festgrid/domain/events';
 import { BAR_HEIGHT_CLASS, BAR_LIVE_HEIGHT_CLASS, EventActionPanel, EventActionPanelSkeleton } from './EventActionPanel';
@@ -187,15 +187,15 @@ describe('EventActionPanel', () => {
     setup({ variant: 'bar', statusLine: 'Happening now · until 12 Dec' });
     const region = screen.getByRole('region', { name: 'Event actions' });
     const line = within(region).getByText('Happening now · until 12 Dec');
-    expect(line.closest('p')!.className).toContain('text-emerald-700');
-    expect(line.closest('p')!.className).toContain('dark:text-emerald-400');
+    expect(line.closest('p')!.className).toContain('text-cta-bar-foreground');
+    expect(line.closest('p')!.className).toContain('uppercase'); // the same on both themes: it sits on the dark coral bar
     expect(line.closest('p')!.className).not.toContain('animate-pulse');
     expect(line.closest('[aria-live]')).toBeNull();
     // Reading order: the line, then the primary.
     expect(line.compareDocumentPosition(screen.getByRole('link', { name: /Directions/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(region.className).toContain(BAR_LIVE_HEIGHT_CLASS);
     expect(region.className).not.toContain(BAR_HEIGHT_CLASS);
-    expect(BAR_LIVE_HEIGHT_CLASS).toBe('h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]');
+    expect(BAR_LIVE_HEIGHT_CLASS).toBe('h-[calc(5.625rem+2px+env(safe-area-inset-bottom))]');
     cleanup();
     // The skeleton keeps the 64 px class: the owner-accepted AC 11 deviation, pinned.
     render(<EventActionPanelSkeleton variant="bar" label="x" />);
@@ -218,7 +218,7 @@ describe('EventActionPanel', () => {
   it('L11: the footer and its skeleton are the last row of a flex column: shrink-0, rounded bottom corners, not sticky, no negative margins', () => {
     setup({ variant: 'footer', actions: live });
     const footer = screen.getByRole('region', { name: 'Event actions' });
-    for (const c of ['shrink-0', 'rounded-b-xl', 'bg-background', 'border-t', 'border-border', 'px-6']) expect(footer.className).toContain(c);
+    for (const c of ['shrink-0', 'rounded-b-xl', 'bg-background', 'border-t-2', 'border-ink', 'px-6']) expect(footer.className).toContain(c);
     expect(footer.className).not.toMatch(/sticky|-mb-6|-mx-6|mt-6|bg-background\//);
     cleanup();
     render(<EventActionPanelSkeleton variant="footer" label="x" />);
@@ -227,17 +227,17 @@ describe('EventActionPanel', () => {
     expect(skeleton.className).not.toMatch(/sticky|-mb-6|-mx-6|mt-6/);
   });
 
-  it('L4: the footer is one 69 px row for every primary, with the same height as its skeleton', () => {
+  it('L4: the footer is one 70 px row for every primary, with the same height as its skeleton', () => {
     for (const actions of [live, upcoming]) {
       setup({ variant: 'footer', actions });
       const footer = screen.getByRole('region', { name: 'Event actions' });
-      expect(footer.className).toContain('h-[calc(4.3125rem+env(safe-area-inset-bottom))]');
+      expect(footer.className).toContain('h-[calc(4.375rem+env(safe-area-inset-bottom))]');
       expect(footer.querySelector('p')).toBeNull();
       cleanup();
       render(<EventActionPanelSkeleton variant="footer" label="x" />);
       const skeleton = screen.getByRole('status');
-      expect(skeleton.className).toContain('h-[calc(4.3125rem+env(safe-area-inset-bottom))]');
-      expect(skeleton.className).toContain(footer.className.match(/h-\[calc\(4\.3125rem[^\]]*\]/)![0]);
+      expect(skeleton.className).toContain('h-[calc(4.375rem+env(safe-area-inset-bottom))]');
+      expect(skeleton.className).toContain(footer.className.match(/h-\[calc\(4\.375rem[^\]]*\]/)![0]);
       cleanup();
     }
   });
@@ -291,7 +291,7 @@ describe('EventActionPanel', () => {
     const { container, unmount } = render(<EventActionPanelSkeleton variant="bar" label="Loading event actions" />);
     const sk = screen.getByRole('status', { name: 'Loading event actions' });
     expect(sk).toHaveAttribute('aria-busy', 'true');
-    expect(sk.className).toContain('h-[calc(4rem+1px+env(safe-area-inset-bottom))]');
+    expect(sk.className).toContain('h-[calc(4rem+2px+env(safe-area-inset-bottom))]');
     expect(sk.className).toContain('lg:hidden');
     unmount();
     expect(container).toBeEmptyDOMElement();
@@ -335,9 +335,9 @@ describe('EventActionPanel', () => {
     expect(screen.getByRole('status').className).toContain('lg:w-[352px]');
   });
 
-  it('the aside skeleton has the common-case card height (calendar primary, 134 px)', () => {
+  it('the aside skeleton has the common-case card height (calendar primary, 136 px)', () => {
     render(<EventActionPanelSkeleton variant="aside" label="x" />);
-    expect(screen.getByRole('status').className).toContain('h-[8.375rem]');
+    expect(screen.getByRole('status').className).toContain('h-[8.5rem]');
   });
 
   it('source: uses the z-overlay-sticky token and no raw tier, no fixed/bottom/ms offsets', () => {
@@ -345,6 +345,50 @@ describe('EventActionPanel', () => {
     expect(src).toContain('z-overlay-sticky');
     expect(src).not.toMatch(/z-(40|45|50)\b/);
     expect(BAR_SRC(src)).not.toMatch(/\bfixed\b|\bms-|bottom-\d|\bm[bt]?-\d/);
+  });
+  describe('neobrutalist look (owner prototype event-detail-timeline, 2026-12-20)', () => {
+    it('the phone bar is the dark coral bar with a 2px ink top border', () => {
+      setup({ variant: 'bar' });
+      const region = screen.getByRole('region', { name: 'Event actions' });
+      for (const c of ['bg-cta-bar', 'text-cta-bar-foreground', 'border-t-2', 'border-ink']) expect(region.className).toContain(c);
+    });
+
+    it('the desktop side card is an outlined card with a hard shadow', () => {
+      setup({ variant: 'aside' });
+      const region = screen.getByRole('region', { name: 'Event actions' });
+      for (const c of ['rounded-lg', 'border-2', 'border-ink', 'shadow', 'bg-card']) expect(region.className).toContain(c);
+    });
+
+    it.each(['bar', 'aside', 'footer'] as const)('the %s primary is a bold capital call-to-action that stamps, and wiggles when scrolling stops', (variant) => {
+      setup({ variant, actions: upcoming, directionsHref: undefined });
+      const primary = screen.getByRole('button', { name: /add to calendar/i });
+      for (const c of ['uppercase', 'font-bold', 'motion-safe:animate-cta-stamp', 'hover:animate-none', 'motion-safe:data-[wiggle=true]:animate-cta-wiggle']) {
+        expect(primary.className).toContain(c);
+      }
+    });
+
+    it('the primary gets data-wiggle when the page stops scrolling', () => {
+      vi.useFakeTimers();
+      try {
+        setup({ variant: 'bar', actions: upcoming, directionsHref: undefined });
+        const primary = screen.getByRole('button', { name: /add to calendar/i });
+        act(() => {
+          Object.defineProperty(window, 'scrollY', { value: 300, writable: true, configurable: true });
+          window.dispatchEvent(new Event('scroll'));
+          vi.advanceTimersByTime(200);
+        });
+        expect(primary).toHaveAttribute('data-wiggle', 'true');
+      } finally {
+        vi.useRealTimers();
+        Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true });
+      }
+    });
+
+    it('the bar icon buttons are ink-outlined squares on the dark bar', () => {
+      setup({ variant: 'bar' });
+      const share = screen.getByRole('button', { name: 'Share' });
+      for (const c of ['border-2', 'border-ink', 'bg-card']) expect(share.className).toContain(c);
+    });
   });
 });
 
