@@ -194,8 +194,8 @@ test.describe('event page owner fixes (phone bar 64 px, sticky header)', () => {
       const bar = page.getByRole('region', { name: 'Event actions' });
       await expect(bar).toBeVisible();
       const box = await bar.boundingBox();
-      // 64 px of content + the 1 px top border (border-box) + the safe-area inset (0 in a desktop browser; a device with an inset is taller).
-      expect(box?.height, 'bar: 64 px content + 1 px border + inset (0 here)').toBeCloseTo(65, 0);
+      // 64 px of content + the 2 px ink top border (border-box, neobrutalist look 2026-12-20) + the safe-area inset (0 in a desktop browser; a device with an inset is taller).
+      expect(box?.height, 'bar: 64 px content + 2 px border + inset (0 here)').toBeCloseTo(66, 0);
       const directions = bar.getByRole('link', { name: /Directions/ });
       if (await directions.count()) {
         const d = await directions.boundingBox();
@@ -234,8 +234,8 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const bar = page.getByRole('region', { name: 'Event actions' }).and(page.locator('.lg\\:hidden'));
       await expect(bar).toBeVisible();
-      // 90 px of content (10 + 16 line + 10 + 44 row + 10) + the 1 px top border + the inset (0 in a desktop browser).
-      expect((await bar.boundingBox())!.height, 'LIVE bar: 90 px content + 1 px border + inset (0 here)').toBeCloseTo(91, 0);
+      // 90 px of content (10 + 16 line + 10 + 44 row + 10) + the 2 px top border (2026-12-20) + the inset (0 in a desktop browser).
+      expect((await bar.boundingBox())!.height, 'LIVE bar: 90 px content + 2 px border + inset (0 here)').toBeCloseTo(92, 0);
       const line = bar.getByText(/Happening now/);
       await expect(line).toBeVisible();
       const lineBox = (await line.boundingBox())!;
@@ -295,10 +295,10 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
       const footer = page.getByRole('dialog').getByRole('region', { name: 'Event actions' });
       await expect(footer).toBeVisible({ timeout: 15000 });
       // The dialog opens with a 200 ms zoom-in-95 animation, and `boundingBox()` includes the transform, so a
-      // read taken near its end is up to about 0.7 % short (68.49 instead of 69). Wait for the fonts and for the
+      // read taken near its end is up to about 0.7 % short (about 0.7 % short). Wait for the fonts and for the
       // FINITE animations inside the dialog (never-ending ones, such as a spinner, are skipped: awaiting their
       // `finished` hangs), capped at 3 s so this wait can never run to the test timeout; then measure until two
-      // reads agree. The 69 px and its tolerance stay as they were.
+      // reads agree. The 70 px (69 before the 2 px border of 2026-12-20) and its tolerance stay as they were.
       await page.getByRole('dialog').evaluate(async (dialog) => {
         const cap = new Promise<void>((resolve) => setTimeout(resolve, 3000));
         const settle = (async () => {
@@ -318,8 +318,8 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
           return first === second ? second : -1;
         }, { message: 'footer height is stable' })
         .toBeGreaterThan(0);
-      // 12 + 44 + 12 + 1 px border = 69 px, plus the inset (0 here); the same for every primary.
-      expect((await footer.boundingBox())!.height, 'footer: one 69 px row').toBeCloseTo(69, 0);
+      // 12 + 44 + 12 + 2 px border = 70 px (2026-12-20: the border is 2 px), plus the inset (0 here); the same for every primary.
+      expect((await footer.boundingBox())!.height, 'footer: one 70 px row').toBeCloseTo(70, 0);
       const directions = footer.getByRole('link', { name: /Directions/ });
       await expect(directions).toBeVisible();
       await expect(directions.getByText('Opens Google Maps')).toBeVisible();
