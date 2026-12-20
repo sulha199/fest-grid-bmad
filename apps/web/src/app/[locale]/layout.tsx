@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { JetBrains_Mono, Space_Grotesk } from 'next/font/google';
+import localFont from 'next/font/local';
 import '../globals.css';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { QueryProvider } from '@/components/providers/query-provider';
@@ -15,9 +15,21 @@ import { AppShellWrapper } from '@/components/layout/AppShellWrapper';
 import { buildPageMetadata } from '@/lib/metadata';
 import { JobAnnouncerProvider } from '@/features/jobs/job-announcer-provider';
 
-// Neobrutalist theme fonts (tailwind.config.ts: `font-sans` and `font-mono`). Space Grotesk has no 400 weight; 500 is the body weight.
-const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-space-grotesk' });
-const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], weight: ['500', '700'], variable: '--font-jetbrains-mono' });
+// Neobrutalist theme fonts (tailwind.config.ts: `font-sans` and `font-mono`). Self-hosted variable fonts (SIL OFL, Latin subset,
+// weights 500-700) instead of `next/font/google`: CI's `next build` failed in the Google font loader when Google served
+// extension-less font URLs to the runner ("Cannot read properties of null (reading '1')"), and a build must not depend on a font CDN.
+const spaceGrotesk = localFont({
+  src: './../fonts/SpaceGrotesk-latin-variable.woff2',
+  weight: '500 700',
+  display: 'swap',
+  variable: '--font-space-grotesk',
+});
+const jetbrainsMono = localFont({
+  src: './../fonts/JetBrainsMono-latin-variable.woff2',
+  weight: '500 700',
+  display: 'swap',
+  variable: '--font-jetbrains-mono',
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }>; children?: ReactNode; modal?: ReactNode }) {
   const resolvedParams = await params;
