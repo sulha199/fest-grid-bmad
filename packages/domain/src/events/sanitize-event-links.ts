@@ -2,7 +2,7 @@ import { EventLink } from '@festgrid/shared-types';
 import { PHONE_RE } from '../contact/patterns.js';
 import { REMOVED, scrubContactData } from '../contact/scrub-contact-data.js';
 import { stripLoneSurrogates } from './cut-text.js';
-import { carriesPhoneNumber } from './phone-number-link.js';
+import { carriesPhoneNumber, decodeUrlPart } from './phone-number-link.js';
 
 const MAX_LINKS = 10;
 
@@ -61,16 +61,14 @@ export function sanitizeEventLinks(links: EventLink[] | undefined): EventLink[] 
   return sanitized.length > 0 ? sanitized : undefined;
 }
 
-/** True when the decoded path, query or fragment of a link holds an Indonesian mobile number (any written form `PHONE_RE` knows). */
+/**
+ * True when the decoded path, query or fragment of a link holds an Indonesian mobile number (any written form `PHONE_RE` knows). The
+ * decoding is per escape run and runs twice (`decodeUrlPart`), so one malformed `%zz` or a double-encoded `%252B62...` does not hide a number.
+ * A path id of a mobile shape (`/event/0850123456789`) counts as a number: no code can tell it from one, and a number in `events.links`
+ * is never swept, so privacy wins over keeping such a link.
+ */
 function hasNumberInTail(parsed: URL): boolean {
-  const tail = `${parsed.pathname} ${parsed.search} ${parsed.hash}`;
-  let decoded = tail;
-  try {
-    decoded = decodeURIComponent(tail);
-  } catch {
-    // a malformed escape: judge the text as written
-  }
-  return decoded.match(PHONE_RE) !== null;
+  return decodeUrlPart(`${parsed.pathname} ${parsed.search} ${parsed.hash}`).match(PHONE_RE) !== null;
 }
 
 export function isAllowedHttpUrl(url: string | undefined | null): url is string {

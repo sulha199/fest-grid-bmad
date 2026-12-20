@@ -9,17 +9,20 @@ const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
 // cut where it can no longer be a number (`trimWaNumberPart`: "wa.me/62812... 500 peserta" keeps "500 peserta").
 const WA_URL =
   /(?:https?:\/\/)?(?:(wa\.me\/+)([+\d](?:[\d\-+.]| (?=\d{3}))*)(\?[^\s)]*)?|(?:api\.whatsapp\.com|web\.whatsapp\.com|chat\.whatsapp\.com)\/[^\s)]*)/giu;
-// Any other long digit run (bank account, international number): 9+ digits joined by space or dash only. A dot-grouped amount
+// Any other long digit run (bank account, international number): 9+ digits joined by a space, a dash or a spaced dash ("1234 - 5678 - 9012") only. A dot-grouped amount
 // (50.000.000) is never matched because dots are not allowed as joiners here; a run right after a `/` is an id in a URL path, not a number.
-const LONG_DIGITS = /(?<![\p{L}\p{N}_+.,/])\+?\d(?:[ -]?\d){8,}(?![\p{N}])/gu;
+const LONG_DIGITS = /(?<![\p{L}\p{N}_+.,/])\+?\d(?:(?: ?- ?| )?\d){8,}(?![\p{N}])/gu;
 // A run that is, as a whole, a written date ("20-12-2026 08" before ":00", "2026-11-14 08") is a date and time, not a number to remove.
 // A run that only STARTS like a date ("2026 12 34 5678 90") is not: the whole run must be the date and an hour.
 const DAY = '(?:0?[1-9]|[12]\\d|3[01])';
 const MONTH = '(?:0?[1-9]|1[0-2])';
-const DATE_RUN = new RegExp(`^(?:${DAY}[-/ ]${MONTH}[-/ ]\\d{4}|\\d{4}[-/ ]${MONTH}[-/ ]${DAY})(?: (?:[01]?\\d|2[0-3]))?$`, 'u');
+const DATE = `(?:${DAY}[-/ ]${MONTH}[-/ ]\\d{4}|\\d{4}[-/ ]${MONTH}[-/ ]${DAY})`;
+// A range of two dates ("20-12-2026 - 21-12-2026") is a date run too: the spaced dash is a joiner of LONG_DIGITS since review round 4.
+const DATE_RUN = new RegExp(`^${DATE}(?: ?- ?${DATE})?(?: (?:[01]?\\d|2[0-3]))?$`, 'u');
 const MINUTES_FOLLOW = /^[:.]\d{2}/u;
 // A range of two amounts ("HTM 100000-150000", "75000-100000"): a price, not an account or phone number.
-const PRICE_RANGE = /^\d{4,9}-\d{4,9}$/u;
+const AMOUNT = '(?:\\d{4,9}|\\d{1,3}(?: \\d{3})+)';
+const PRICE_RANGE = new RegExp(`^${AMOUNT} ?- ?${AMOUNT}$`, 'u');
 // A spaced amount after a currency marker or a price word ("Rp 150 000 000", "Harga: 150 000 000", "HTM 1 500 000").
 const CURRENCY_BEFORE = /(?:(?<![\p{L}])(?:Rp|IDR|USD|SGD|harga|htm|tiket|ticket)|\$)[.:]?\s*$/iu;
 // Handles that embed a phone number: a mobile-number shape inside the handle, not any digit run ("@fest20261220" is a date suffix).

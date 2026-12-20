@@ -2,7 +2,7 @@ import type { EventLink, RegistrationOptionSource, RegistrationOptionType } from
 import { sanitizeEventLinks } from './sanitize-event-links.js';
 import { normalizeEventLinkUrl } from './match-scoring.js';
 import { maskPhoneE164 } from './registration-phone-mask.js';
-import { carriesPhoneNumber, isHostOrSubdomain } from './phone-number-link.js';
+import { carriesPhoneNumber, decodeUrlPart, isHostOrSubdomain } from './phone-number-link.js';
 
 // Kept exported from here: other modules import them from this file; the definitions live in the leaf module.
 export { carriesPhoneNumber, isHostOrSubdomain };
@@ -211,23 +211,9 @@ export function getDestinationHost(url: string): string | null {
   }
 }
 
-/**
- * Decodes percent-escapes run by run; a run that cannot be decoded (`%E0%A4%A`) is kept as written, and a stray `%` or `%zz` is not a
- * run at all, so one malformed escape never stops a valid one elsewhere in the text from being decoded.
- */
-function safeDecode(text: string): string {
-  return text.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
-    try {
-      return decodeURIComponent(run);
-    } catch {
-      return run;
-    }
-  });
-}
-
 /** Signal 2: a registration word in the path or the query of the URL (never the host, never the fragment). */
 function hasPathCue(parsed: URL): boolean {
-  return PATH_CUE_PATTERN.test(safeDecode(parsed.pathname)) || PATH_CUE_PATTERN.test(safeDecode(parsed.search));
+  return PATH_CUE_PATTERN.test(decodeUrlPart(parsed.pathname)) || PATH_CUE_PATTERN.test(decodeUrlPart(parsed.search));
 }
 
 /** Signal 3: the host is on the platform hints list, or its host and path match an entry of the host-and-path list. */

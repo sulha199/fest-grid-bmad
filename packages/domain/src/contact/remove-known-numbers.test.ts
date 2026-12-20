@@ -50,3 +50,9 @@ test('removeIndonesianMobileNumbers removes every mobile number (also a dropped 
   assert.equal(removeIndonesianMobileNumbers('Telp.0812-3456-7890'), 'Telp.[removed]');
   assert.equal(removeIndonesianMobileNumbers('Kantor 021-555-0123'), 'Kantor 021-555-0123');
 });
+
+test('review round 4: a spaced-dash or keycap mobile number leaves contactInfo too, an office landline stays', () => {
+  assert.equal(removeIndonesianMobileNumbers('WA 0812 - 3456 - 7890, kantor (021) 555-0100'), 'WA [removed], kantor (021) 555-0100');
+  assert.equal(removeKnownNumbers('WA 0812 - 3456 - 7890', ['+6281234567890']), 'WA [removed]');
+  assert.equal(removeIndonesianMobileNumbers('WA 0️⃣8️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣0️⃣'), 'WA [removed]');
+});

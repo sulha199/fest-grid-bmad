@@ -1,12 +1,25 @@
 const WHATSAPP_NUMBER_HOSTS: readonly string[] = ['wa.me', 'wa.link', 'api.whatsapp.com'];
 
-function lowerDecoded(value: string): string {
-  try {
-    return decodeURIComponent(value).toLowerCase();
-  } catch {
-    return value.toLowerCase(); // a malformed escape: judge the text as written
-  }
+const PERCENT_RUN = /(?:%[0-9a-fA-F]{2})+/g;
+
+/**
+ * Decodes a URL part the way a browser or a chat app would read it, but never gives up on the whole text for one bad escape: each run of
+ * `%XX` escapes is decoded on its own (a run that is not valid UTF-8 or a lone `%zz` stays as written), and the pass is repeated once, so
+ * a double-encoded `%252B62...` reads as `+62...` too. Pure; the one decoder of `carriesPhoneNumber` and `sanitizeEventLinks`.
+ */
+export function decodeUrlPart(value: string): string {
+  const once = (text: string): string =>
+    text.replace(PERCENT_RUN, (run) => {
+      try {
+        return decodeURIComponent(run);
+      } catch {
+        return run; // a malformed escape: this run stays as written, the rest of the text is still decoded
+      }
+    });
+  return once(once(value));
 }
+
+const lowerDecoded = (value: string): string => decodeUrlPart(value).toLowerCase();
 
 /** True when `host` is `candidate` or a subdomain of it, matched on a label boundary (`notwa.me` is not `wa.me`). */
 export function isHostOrSubdomain(host: string, candidate: string): boolean {

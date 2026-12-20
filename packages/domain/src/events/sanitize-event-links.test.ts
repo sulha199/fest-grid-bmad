@@ -175,3 +175,19 @@ test('sanitizeEventLinks - a label that scrubs to nothing but [removed] is no la
     { url: 'https://other.example/a', label: 'Daftar [removed]' },
   ]);
 });
+
+test('sanitizeEventLinks - one malformed percent escape or a double-encoded number does not hide a number (review round 4)', () => {
+  assert.equal(sanitizeEventLinks([{ url: 'https://x.example/r?u=%zz&p=%2B6281234567890' }]), undefined);
+  assert.equal(sanitizeEventLinks([{ url: 'https://x.example/r?p=%252B6281234567890' }]), undefined);
+  assert.equal(sanitizeEventLinks([{ url: 'https://x.example/r?u=%E0%A4%A&p=0812-3456-7890' }]), undefined);
+  // The path of a number host is read the same way: a bad escape elsewhere in it does not turn `/%53end` into something else.
+  assert.equal(sanitizeEventLinks([{ url: 'https://api.whatsapp.com/%53end%zz?x=1' }]), undefined);
+  assert.equal(sanitizeEventLinks([{ url: 'https://api.whatsapp.com/%2553end?x=1' }]), undefined);
+  // Without a number the same escapes keep the link, as written.
+  assert.deepEqual(sanitizeEventLinks([{ url: 'https://x.example/r?u=%zz&p=%2B12' }]), [{ url: 'https://x.example/r?u=%zz&p=%2B12' }]);
+});
+
+test('sanitizeEventLinks - a path id of a mobile shape is a number and the link is dropped (decided in review round 4: privacy over recall)', () => {
+  assert.equal(sanitizeEventLinks([{ url: 'https://tix.example/event/0850123456789' }]), undefined);
+  assert.deepEqual(sanitizeEventLinks([{ url: 'https://tix.example/event/8501234' }]), [{ url: 'https://tix.example/event/8501234' }]);
+});

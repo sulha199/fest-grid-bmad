@@ -162,8 +162,9 @@ async function applyInTransaction(
   postTitle: string | null,
   /**
    * The phone drafts of a one-event post whose caption is stored (AC 8), or `null`: no event's phones are touched. They go to the FIRST
-   * KEPT message (an event paired as `skip`, for instance a soft-deleted one, is not kept, and the phones must not go nowhere), and that
-   * event's caption phones are replaced by them.
+   * KEPT message that Apply really writes (not an event paired as `skip`, for instance a soft-deleted one, and not a reused event whose
+   * primary post is another post, which stays as it is), and that event's caption phones are replaced by them. When no kept message is
+   * written, the phones are dropped and nothing changes.
    */
   phones: RegistrationOptionDraft[] | null
 ): Promise<AppliedSummary> {
@@ -214,9 +215,21 @@ async function applyInTransaction(
   const kept = assignExtractionOrdinals(
     messages.map((message, index) => ({ ...message, applyIndex: index })).filter((m) => pairing.items[m.applyIndex].kind !== 'skip')
   );
-  const phoneApplyIndex = phones !== null && kept.length > 0 ? kept[0].applyIndex : null;
-  if (phones !== null && kept.length > 0) {
-    kept[0] = { ...kept[0], registrationOptions: [...(kept[0].registrationOptions ?? []), ...phones] };
+  // The phones go to the first kept message that Apply will really write: a new item (ingestion writes it), or a reused event whose primary
+  // post is THIS post (it takes the fresh extraction). A reused event whose primary post is another post is left exactly as it is, so a phone
+  // given to it would be dropped; it is skipped here. When no kept message is written (every one is skipped or left alone) no phone is stored
+  // and no event's phone options change (round 4).
+  const primaryPostOf = new Map(links.map((l) => [l.eventId, l.primaryPostId]));
+  const phoneTarget =
+    phones === null
+      ? undefined
+      : kept.findIndex((m) => {
+          const reusedId = reusedByIndex.get(m.applyIndex);
+          return reusedId === undefined || primaryPostOf.get(reusedId) === post.id;
+        });
+  const phoneApplyIndex = phoneTarget !== undefined && phoneTarget >= 0 ? kept[phoneTarget].applyIndex : null;
+  if (phones !== null && phoneTarget !== undefined && phoneTarget >= 0) {
+    kept[phoneTarget] = { ...kept[phoneTarget], registrationOptions: [...(kept[phoneTarget].registrationOptions ?? []), ...phones] };
   }
   const movingEventIds = new Set(reusedByIndex.values());
   const slugOrdinalOf = new Map(links.map((l) => [l.eventId, slugImpliedOrdinal(l.slug)]));

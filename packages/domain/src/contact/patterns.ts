@@ -2,11 +2,11 @@
 // Indonesian mobile number or a WhatsApp number link looks like". Global regexes: use them with `matchAll` or `replace` only (both
 // restart at index 0), never with `exec` or `test`.
 
-// Indonesian mobile: (+62 | 62 | 0) 8xx then 6-11 more digits; optional space/dash/dot/paren between digits, optionally a space or
+// Indonesian mobile: (+62 | 62 | 0) 8xx then 6-11 more digits; optional space/dash/dot/paren between digits (a dash or dot may have a space on each side: "0812 - 3456 - 7890"), optionally a space or
 // dash right after the country code ("+62 857-...") and the written-out trunk zero ("+62 (0)812 ..."). A dot before the number is fine
 // ("Telp.0812-..."): the detector, the scrub and the removal of known numbers all use this one shape.
 export const PHONE_RE =
-  /(?<![\p{L}\p{N}_+])(?:\(?\+?[ ]?62\)?[ \-.]?(?:\(0\)[ \-.]?)?|0)8\d(?:[ \-.()]?\d){6,11}(?!\d)/gu;
+  /(?<![\p{L}\p{N}_+])(?:\(?\+?[ ]?62\)?[ \-.]?(?:\(0\)[ \-.]?)?|0)8\d(?:(?: ?[-.] ?|[ ()])?\d){6,11}(?!\d)/gu;
 
 // wa.me/<digits> (also api.whatsapp.com/send?phone=<digits>). Group invites (chat.whatsapp.com) never match.
 export const WA_LINK_RE =

@@ -99,3 +99,15 @@ test('review round 3: a spaced price after "harga", "htm" or "tiket" is kept; th
   assert.equal(scrubContactData('Norek 150 000 000').removed, 1);
   assert.equal(scrubContactData('rek 150 000 000').removed, 1);
 });
+
+// Review round 4 (Story 12.8): spaced dashes and keycap digits. Fictional numbers.
+test('round 4: a mobile number with a spaced dash or keycap digits is removed, and a range of amounts or dates is not', () => {
+  assert.deepEqual(scrubContactData('Daftar WA 0812 - 3456 - 7890 ya'), { text: 'Daftar WA [removed] ya', removed: 1 });
+  assert.equal(scrubContactData('WA 0️⃣8️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣0️⃣').text, 'WA [removed]');
+  // Another long run with spaced dashes (a bank account) is removed too.
+  assert.equal(scrubContactData('Rek 1234 - 5678 - 9012').text, 'Rek [removed]');
+  // Ranges are not touched: two dates, two amounts, spaced thousands.
+  for (const keep of ['Tanggal 20-12-2026 - 21-12-2026 di Bandung', 'Tiket 100000 - 150000 saja', 'Mulai 50 000 - 100 000 rupiah', 'Dibuka 20-12-2026 - 21-12-2026 19:00']) {
+    assert.deepEqual(scrubContactData(keep), { text: keep, removed: 0 }, keep);
+  }
+});

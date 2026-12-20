@@ -752,4 +752,39 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
     assert.deepStrictEqual(await phonesOf(kept.id), [NEW], 'the kept event gets the detected phone and loses the one no longer found');
     assert.deepStrictEqual(await phonesOf(gone.id), []);
   });
+
+  // Review round 4 (Story 12.8): a reused event whose primary post is ANOTHER post is left as it is and takes no phone; the phones go to the
+  // first kept message Apply really writes. Without the fix they went to the untouched event and were dropped.
+  await t.test('Story 12.8: a reused event of another post takes no phone; the phones go to the next written item, or nowhere', async () => {
+    const OTHER = '+6281200000061';
+    const NEW = '+6281200000062';
+    const phonesOf = async (eventId: string) =>
+      (await db.select().from(registrationOptions).where(eq(registrationOptions.eventId, eventId))).map((r) => r.phoneE164).sort();
+
+    const earlier = await makePost('2026-09-01T00:00:00Z');
+    const post = await makePost('2026-10-01T00:00:00Z');
+    await db.update(posts).set({ content: 'Pendaftaran: 0812-0000-0062' }).where(eq(posts.id, post.id));
+    const sharedName = `Other Primary ${suffix}`;
+    const shared = await makeEvent(earlier, 0, sharedName, '2026-09-15');
+    await db.insert(eventPosts).values({ eventId: shared.id, postId: post.id, extractionOrdinal: 0 });
+    await db.insert(registrationOptions).values({ eventId: shared.id, type: 'PHONE', phoneE164: OTHER, label: 'Register', source: 'CAPTION' });
+    const newName = `Brand New Item ${suffix}`;
+    const job = await makeJob(post, [rawEvent(sharedName, '2026-09-15'), rawEvent(newName, '2026-09-20')], { postEventCount: 1 });
+    const applied = await applyPostReextraction(moderator.id, job.id);
+    assert.ok('summary' in applied, JSON.stringify(applied));
+    assert.deepStrictEqual(await phonesOf(shared.id), [OTHER], 'the event of another post keeps exactly its own options');
+    const [created] = await db.select({ id: events.id }).from(events).where(eq(events.eventName, newName));
+    assert.deepStrictEqual(await phonesOf(created.id), [NEW], 'the phone went to the item Apply wrote');
+
+    // One event only, reused from another post: nothing is written, the event's options stay.
+    const lonePost = await makePost('2026-10-02T00:00:00Z');
+    await db.update(posts).set({ content: 'Pendaftaran: 0812-0000-0062' }).where(eq(posts.id, lonePost.id));
+    const loneName = `Lone Other Primary ${suffix}`;
+    const lone = await makeEvent(earlier, 1, loneName, '2026-09-16');
+    await db.insert(eventPosts).values({ eventId: lone.id, postId: lonePost.id, extractionOrdinal: 0 });
+    await db.insert(registrationOptions).values({ eventId: lone.id, type: 'PHONE', phoneE164: OTHER, label: 'Register', source: 'CAPTION' });
+    const loneApplied = await applyPostReextraction(moderator.id, (await makeJob(lonePost, [rawEvent(loneName, '2026-09-16')])).id);
+    assert.ok('summary' in loneApplied, JSON.stringify(loneApplied));
+    assert.deepStrictEqual(await phonesOf(lone.id), [OTHER]);
+  });
 });

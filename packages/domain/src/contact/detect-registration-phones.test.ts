@@ -172,3 +172,52 @@ test('review round 3: a cue after the number counts, and the nearest one decides
   assert.equal(detectRegistrationPhones('Daftar 0812-3456-7890 (donasi lewat rekening)')[0].role, 'reg');
   assert.equal(detectRegistrationPhones('Donasi? daftar dulu 0812-3456-7890')[0].role, 'reg');
 });
+
+// Review round 4 (Story 12.8). Fictional captions.
+test('round 4: a number with a spaced dash, or written with keycap digits, is detected', () => {
+  assert.deepEqual(detectRegistrationPhones('Daftar WA 0812 - 3456 - 7890'), [{ e164: N1, role: 'reg', source: 'text' }]);
+  assert.deepEqual(detectRegistrationPhones('CP: +62 812 - 3456 - 7890').map((p) => p.e164), [N1]);
+  const keycaps = (digits: string): string => [...digits].map((d) => `${d}️⃣`).join('');
+  assert.deepEqual(detectRegistrationPhones(`Daftar ${keycaps('081234567890')}`).map((p) => p.e164), [N1]);
+  assert.deepEqual(detectRegistrationPhones(`Daftar ${[...'081234567890'].map((d) => `${d}⃣`).join(' ')}`).map((p) => p.e164), [N1]);
+  // Not a number: a spaced dash between short groups that are not a mobile number, and a keycap run that is too short.
+  assert.deepEqual(detectRegistrationPhones('Daftar 0812 - 345'), []);
+  assert.deepEqual(detectRegistrationPhones(`Daftar ${keycaps('08123')}`), []);
+});
+
+test('round 4: a cue after the number that starts the next item does not drop the number', () => {
+  assert.deepEqual(detectRegistrationPhones('CP: Budi 0812 3456 7890 Sponsor: PT Maju'), [{ e164: N1, role: 'cp', source: 'text' }]);
+  assert.deepEqual(detectRegistrationPhones('Hubungi kami 0812 3456 7890 untuk kerjasama sponsor'), [{ e164: N1, role: 'cp', source: 'text' }]);
+  // A cue right behind the number still describes it, and one before it always did.
+  assert.deepEqual(detectRegistrationPhones('Hubungi 0812 3456 7890 (DANA)'), []);
+  assert.deepEqual(detectRegistrationPhones('Hubungi 0812 3456 7890 sponsor'), []);
+  assert.deepEqual(detectRegistrationPhones('Sponsor CP 0812 3456 7890'), []);
+  // With no registration or contact cue at all, a later payment word is the only evidence, as before.
+  assert.deepEqual(detectRegistrationPhones('0812 3456 7890 sedekah'), []);
+});
+
+test('round 4: dana, jago and rek are payment cues only in a payment context', () => {
+  assert.deepEqual(detectRegistrationPhones('Pendaftaran: Dana 081234567890'), [{ e164: N1, role: 'reg', source: 'text' }]);
+  assert.deepEqual(detectRegistrationPhones('Kontak: Jago 081234567890').map((p) => p.e164), [N1]);
+  assert.deepEqual(detectRegistrationPhones('Daftar: Rek 081234567890').map((p) => p.e164), [N1]);
+  // In a payment context they drop the number.
+  assert.deepEqual(detectRegistrationPhones('Daftar: bayar ke Dana 081234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar lewat jago 081234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar info\nDANA: 081234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar info\nDana 081234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar (Dana) 081234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar no rek 081234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar 081234567890 Dana: Budi'), [{ e164: N1, role: 'reg', source: 'text' }]);
+});
+
+test('round 4: two weak recap cues are not a recap, a weak and a strong one are', () => {
+  assert.deepEqual(
+    detectRegistrationPhones('Terima kasih atas antusiasmenya! Kemarin sudah 200 pendaftar. Yuk daftar: 0812 3456 7890'),
+    [{ e164: N1, role: 'reg', source: 'text' }]
+  );
+  assert.deepEqual(detectRegistrationPhones('Kemarin acara telah berlangsung. Info 081234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Dokumentasi acara kemarin sudah tersedia. Info 081234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Selamat kepada para pemenang. Terima kasih kepada semua. Info 081234567890'), []);
+  // A strong cue alone is not a recap.
+  assert.equal(detectRegistrationPhones('Acara telah berlangsung tahun lalu, daftar 081234567890').length, 1);
+});

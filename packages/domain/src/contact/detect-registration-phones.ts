@@ -27,20 +27,28 @@ const REG_CUE = word(
 const CP_CUE = word(
   'cp|c\\.p|contact|kontak|narahubung|hubungi|admin|info|informasi|information|konfirmasi|wa|whatsapp|watsap|wassap|telp|tlp|telepon|call|hotline|customer care|chat'
 );
+// Payment, bank, donation, channel and sponsor words that mean the same wherever they stand.
 const NEG_CUE = word(
-  'rek|rekening|bank|bca|bri|bni|bsi|mandiri|cimb|seabank|jago|gopay|ovo|dana|shopeepay|linkaja|qris|payment|pembayaran|transfer|a\\/n|atas nama|saluran|channel|grup|group|donasi|infaq|infak|sedekah|support kegiatan|sponsor|sponsorship|collaborate|kolaborasi|partnership|kerjasama|kerja sama'
+  'rekening|bank|bca|bri|bni|bsi|mandiri|cimb|seabank|gopay|ovo|shopeepay|linkaja|qris|payment|pembayaran|transfer|a\\/n|atas nama|saluran|channel|grup|group|donasi|infaq|infak|sedekah|support kegiatan|sponsor|sponsorship|collaborate|kolaborasi|partnership|kerjasama|kerja sama'
 );
+// Words that are also a first name or a plain word ("Dana" is a wallet and a person; "rek" and "jago" are everyday words): a payment cue
+// only in a payment context (see `isPaymentContext`), so "Pendaftaran: Dana 0812..." keeps its number.
+const AMBIGUOUS_NEG_CUE = word('dana|jago|rek');
+const PAYMENT_LEAD = /(?:ke|via|lewat|melalui|pakai|pake|transfer|tf|bayar|pembayaran|payment|e-?wallet|dompet digital|no|nomor)[ .:-]*$/iu;
 
-// A post-event recap carries at least two DISTINCT recap cues ("dokumentasi" alone is a service an organizer offers). "hari terakhir"
-// (last day) is not one: a registration-deadline post says it too ("Hari terakhir pendaftaran! Kemarin sudah 200 peserta").
-const RECAP_CUES: readonly RegExp[] = [
-  /terima kasih (?:kepada|atas)/iu,
+// A post-event recap needs two DISTINCT recap cues, at least one of them STRONG. "hari terakhir" (last day) is no cue, and the two weak
+// cues ("terima kasih", "kemarin") are everyday words of a registration-deadline post too ("Terima kasih atas antusiasmenya! Kemarin sudah
+// 200 pendaftar"), so they never make a recap on their own. "dokumentasi" alone is a service an organizer offers.
+const STRONG_RECAP_CUES: readonly RegExp[] = [
   /selamat kepada (?:para )?pemenang/iu,
   /dokumentasi (?:acara|lomba|kegiatan|event)/iu,
-  /telah (?:selesai|berlangsung)/iu,
-  /kemarin/iu
+  /telah (?:selesai|berlangsung)/iu
 ];
-const isRecap = (text: string): boolean => RECAP_CUES.filter((cue) => cue.test(text)).length >= 2;
+const WEAK_RECAP_CUES: readonly RegExp[] = [/terima kasih (?:kepada|atas)/iu, /kemarin/iu];
+const isRecap = (text: string): boolean => {
+  const strong = STRONG_RECAP_CUES.filter((cue) => cue.test(text)).length;
+  return strong >= 1 && strong + WEAK_RECAP_CUES.filter((cue) => cue.test(text)).length >= 2;
+};
 
 const URL_LIKE =
   /(?:https?:\/\/\S+|(?<![\w-])(?:wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com|bit\.ly|linktr\.ee|forms\.gle|lynk\.id)\S*|(?<![\w-])[\w-]+\.(?:com|id|co\.id|net|org|ac\.id|sch\.id)\S*)/giu;
@@ -77,20 +85,38 @@ interface Cues {
   neg: number;
 }
 
-/** Distance of the nearest match of `re` to the number: from the end of a match in `before`, from the start of a match in `after`. */
-function nearest(re: RegExp, before: string, after: string): number {
-  let best = Infinity;
-  for (const m of before.matchAll(re)) {
-    best = Math.min(best, before.length - (m.index + m[0].length));
-  }
-  for (const m of after.matchAll(re)) {
-    best = Math.min(best, m.index);
-  }
-  return best;
+interface Hit {
+  index: number;
+  end: number;
 }
 
+const hitsOf = (re: RegExp, text: string): Hit[] => [...text.matchAll(re)].map((m) => ({ index: m.index, end: m.index + m[0].length }));
+
+/** Whether an ambiguous word is used as a payment cue: after a payment word, as a label ("DANA:", "(DANA)") or at a line start. */
+function isPaymentContext(text: string, hit: Hit): boolean {
+  const lead = text.slice(0, hit.index);
+  return PAYMENT_LEAD.test(lead.slice(-25)) || /(?:^|\n|\()\s*$/u.test(lead) || /^\s*[:)]/u.test(text.slice(hit.end, hit.end + 3));
+}
+
+const negHitsOf = (text: string): Hit[] => [...hitsOf(NEG_CUE, text), ...hitsOf(AMBIGUOUS_NEG_CUE, text).filter((hit) => isPaymentContext(text, hit))];
+
+/** Distance of the nearest hit to the number: from the end of a hit in `before`, from the start of a hit in `after`. */
+const nearestOf = (beforeHits: Hit[], afterHits: Hit[], beforeLength: number): number =>
+  Math.min(Infinity, ...beforeHits.map((h) => beforeLength - h.end), ...afterHits.map((h) => h.index));
+
+/** A cue right behind the number ("0812 ... (DANA)") describes it; farther away it counts only when it is nearer than every positive cue. */
+const ADJACENT_AFTER = 3;
+
 function readCues(before: string, after: string): Cues {
-  return { reg: nearest(REG_CUE, before, after), cp: nearest(CP_CUE, before, after), neg: nearest(NEG_CUE, before, after) };
+  const both = (re: RegExp): number => nearestOf(hitsOf(re, before), hitsOf(re, after), before.length);
+  const reg = both(REG_CUE);
+  const cp = both(CP_CUE);
+  const negBefore = nearestOf(negHitsOf(before), [], before.length);
+  // After the number a payment cue that is followed by a colon is the label of the NEXT item ("CP: Budi 0812 ... Sponsor: PT Maju"), and one
+  // that is not adjacent and not nearer than a registration or contact cue is the next sentence ("Hubungi kami 0812 ... untuk kerjasama sponsor").
+  const negAfter = nearestOf([], negHitsOf(after).filter((h) => !/^\s*:/u.test(after.slice(h.end))), before.length);
+  const positive = Math.min(reg, cp);
+  return { reg, cp, neg: Math.min(negBefore, negAfter <= ADJACENT_AFTER || negAfter < positive ? negAfter : Infinity) };
 }
 
 const hasAnyCue = (cues: Cues): boolean => cues.reg !== Infinity || cues.cp !== Infinity || cues.neg !== Infinity;
