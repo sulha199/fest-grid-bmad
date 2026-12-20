@@ -94,3 +94,13 @@ describe('scrubExtractedEvent', () => {
     assert.equal(SCHEDULE_FIELD_POLICY.eventStartDate, 'exempt');
   });
 });
+
+describe('fail closed on unknown keys', () => {
+  it('scrubs a key the policy does not name, on the event and on a schedule', () => {
+    const event = payload({ schedules: [{ isMainSchedule: true, eventStartDate: '2026-11-14', surprise: 'WA 0812-3456-7890' } as never] });
+    const result = scrubExtractedEvent({ ...event, surprise: 'WA 0812-3456-7890' } as never, []) as unknown as Record<string, unknown>;
+    assert.equal(result.surprise, 'WA [removed]');
+    const [schedule] = result.schedules as Array<Record<string, unknown>>;
+    assert.equal(schedule.surprise, 'WA [removed]');
+  });
+});

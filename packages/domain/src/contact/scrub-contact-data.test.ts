@@ -18,6 +18,11 @@ const cases: Array<[string, string, string]> = [
   ['amount with k is kept', 'Daftar mulai 25K / team', 'Daftar mulai 25K / team'],
   ['date is kept', 'Tanggal 2026-11-14, 08.30-12.00 WIB', 'Tanggal 2026-11-14, 08.30-12.00 WIB'],
   ['year range is kept', 'Pendaftaran 10 September - 29 Oktober 2026', 'Pendaftaran 10 September - 29 Oktober 2026'],
+  ['date and time is kept', 'Mulai 20-12-2026 08:00 WIB', 'Mulai 20-12-2026 08:00 WIB'],
+  ['year-first date and time is kept', 'Mulai 2026-12-20 08:00 WIB', 'Mulai 2026-12-20 08:00 WIB'],
+  ['spaced amount after Rp is kept', 'Hadiah Rp 150 000 000 total', 'Hadiah Rp 150 000 000 total'],
+  ['spaced amount after IDR is kept', 'Hadiah IDR 150 000 000', 'Hadiah IDR 150 000 000'],
+  ['text with no hit keeps its characters', 'Fun Run™ … 5K – 10K', 'Fun Run™ … 5K – 10K'],
   ['handle with digits', 'DM @promo081234567890', `DM ${REMOVED}`],
   ['math-bold digits and letters', '𝗪𝗔: 𝟬𝟴𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵𝟬', `WA: ${REMOVED}`],
   ['zero-width inside number', '0812​3456​7890', REMOVED],
@@ -36,4 +41,8 @@ test('scrubContactData counts the removed hits and is idempotent', () => {
   const first = scrubContactData('0812-3456-7890 / panitia@example.com');
   assert.equal(first.removed, 2);
   assert.deepEqual(scrubContactData(first.text), { text: first.text, removed: 0 });
+});
+
+test('scrubContactData: digits after a wa.me number and a space stay', () => {
+  assert.equal(scrubContactData('daftar wa.me/6281234567890 12 Desember').text, `daftar ${REMOVED} 12 Desember`);
 });

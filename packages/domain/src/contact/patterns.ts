@@ -8,7 +8,7 @@ export const PHONE_RE = /(?<![\p{L}\p{N}_+])(?:\(?\+?[ ]?62\)?[ \-.]?|0)8\d(?:[ 
 
 // wa.me/<digits> (also api.whatsapp.com/send?phone=<digits>). Group invites (chat.whatsapp.com) never match.
 export const WA_LINK_RE =
-  /(?:https?:\/\/)?(?:wa\.me|api\.whatsapp\.com\/send\/?\?phone=|web\.whatsapp\.com\/send\?phone=)[/]*([+\d][\d \-.+]{6,22})/giu;
+  /(?:https?:\/\/)?(?:wa\.me|api\.whatsapp\.com\/send\/?\?phone=|web\.whatsapp\.com\/send\?phone=)[/]*([+\d](?=[\d \-.+]{6})(?:[\d\-.+]| (?=\d{3}))*)/giu;
 
 /**
  * The E.164 form of a written Indonesian number by shape alone (no library): `0812...` and `62812...` and `+62 812...` all give

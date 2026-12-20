@@ -91,9 +91,10 @@ export async function applyPostReextraction(userId: string, jobId: string, now: 
     // curator account or a pasted URL stores none; several events cannot share one number) the event's phone options stay exactly as they are.
     const storedCaption = typeof post.content === 'string' && post.content.trim() !== '' ? post.content : null;
     const redetectPhones = storedCaption !== null && extracted.events.length === 1;
-    const phoneDrafts = redetectPhones
-      ? selectRegistrationPhones(detectRegistrationPhones(storedCaption), { postEventCount: 1 }).drafts
-      : [];
+    // Every number found in a stored caption is removed from each event's `contactInfo` (also from a job result stored before this story
+    // and from a post of several events); only a one-event post gets phone options, built here and attached to its one event.
+    const detectedPhones = storedCaption !== null ? detectRegistrationPhones(storedCaption) : [];
+    const phoneDrafts = redetectPhones ? selectRegistrationPhones(detectedPhones, { postEventCount: 1 }).drafts : [];
     for (const [index, event] of extracted.events.entries()) {
       const { eventMessage } = await buildExtractedEventMessage(event, {
         postId: post.id,
@@ -104,7 +105,9 @@ export async function applyPostReextraction(userId: string, jobId: string, now: 
         isFreeChecked: true,
         // Story 12.1: exactly the options the preview computed from the caption. A preview finished before this story has none, and `[]`
         // wins over the rule: Apply never recomputes them from a caption that is gone, and never labels one `IMAGE`.
-        registrationOptions: [...(extracted.registrationOptions?.[index] ?? []), ...(index === 0 ? phoneDrafts : [])],
+        // `phoneDrafts` is empty unless the post has exactly one event (`redetectPhones`), so it belongs to that event.
+        registrationOptions: [...(extracted.registrationOptions?.[index] ?? []), ...phoneDrafts],
+        detectedPhones,
         geocodeSession,
       });
       messages.push(eventMessage);

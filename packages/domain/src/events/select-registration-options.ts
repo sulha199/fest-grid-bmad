@@ -1,7 +1,7 @@
 import type { EventLink, RegistrationOptionSource, RegistrationOptionType } from '@festgrid/shared-types';
 import { sanitizeEventLinks } from './sanitize-event-links.js';
 import { normalizeEventLinkUrl } from './match-scoring.js';
-import { maskPhoneE164 } from './registration-option-descriptor.js';
+import { maskPhoneE164 } from './registration-phone-mask.js';
 
 /**
  * One registration link picked from an event's links (Story 12.1, AD-55 Rule 1). The `QR` source is the decoder's (Story 12.2).

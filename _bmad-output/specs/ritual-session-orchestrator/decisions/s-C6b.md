@@ -64,6 +64,12 @@ here without asking, and asks about everything else.
 - Source: _bmad-output/planning-artifacts/epics.md#Story 12.8: Detect registration phones deterministically, scrub free text and delete them after the event
 - Request: 2ff3bb72-140e-4315-90ed-e30b79b3fa0e
 
+### Relayed answer 2026-12-20 (owner)
+
+- Question: Story 12.8 review: 13 patch findings are written to the story file (1 high: LONG_DIGITS removes dates like '20-12-2026 08:00' and prices like 'Rp 150 000 000'; 6 medium; 6 low; the takedown wording change is one of them). No decision-needed or deferred items remain, 11 were dismissed as noise. How should the patches be handled?
+- Answer: Apply every patch
+- Request: 3e4f0335-25fc-4db9-9ca9-f2e85325bce8
+
 ## Story 12.10 (Add WhatsApp and phone actions with a message preview, revealed on action, and the /go/ ratchet)
 
 - Process tier Full; absorbs old Story 12.11z. (epics.md Story 12.10)

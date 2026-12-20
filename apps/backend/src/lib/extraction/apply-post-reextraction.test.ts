@@ -692,4 +692,18 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
     assert.strictEqual(stored.content, caption, 'Apply never writes posts.content');
   });
 
+  // Story 12.8 review: a job result stored before this story still holds the number in `contactInfo`; Apply removes the numbers it finds in the
+  // stored caption (also for a post of several events), and leaves another number (an office landline) alone.
+  await t.test('Story 12.8: Apply removes the caption phones from contactInfo of a job result stored before the scrub', async () => {
+    const caption = 'Pendaftaran: 0812-0000-0033';
+    const post = await makePost();
+    await db.update(posts).set({ content: caption }).where(eq(posts.id, post.id));
+    const event = await makeEvent(post, 0, `Phone Contact ${suffix}`, '2026-09-01');
+    const legacy = { ...rawEvent(event.eventName, '2026-09-01'), contactInfo: 'WA 0812-0000-0033 atau kantor (021) 555-0100' };
+    const applied = await applyPostReextraction(moderator.id, (await makeJob(post, [legacy])).id);
+    assert.ok('summary' in applied, JSON.stringify(applied));
+    const [row] = await db.select({ contactInfo: events.contactInfo }).from(events).where(eq(events.id, event.id));
+    assert.ok(row.contactInfo !== null && !row.contactInfo.includes('0033') && row.contactInfo.includes('555-0100'), String(row.contactInfo));
+  });
+
 });

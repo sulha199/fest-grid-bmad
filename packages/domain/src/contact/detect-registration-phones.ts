@@ -51,8 +51,9 @@ function toE164(raw: string): string | null {
   if (!parsed || !parsed.isValid()) {
     return null;
   }
-  // Mobile only: no landline, premium or toll-free number is a registration contact.
-  return parsed.getType() === 'MOBILE' ? parsed.number : null;
+  // Indonesian mobile only (+62): no landline, premium or toll-free number, and no foreign number (the removal from free text knows only the
+  // Indonesian shapes, so a stored foreign number would stay in `contactInfo` as well).
+  return parsed.countryCallingCode === '62' && parsed.getType() === 'MOBILE' ? parsed.number : null;
 }
 
 const stripUrls = (line: string): string => line.replace(URL_LIKE, ' ');

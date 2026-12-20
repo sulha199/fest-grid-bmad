@@ -76,7 +76,9 @@ function scrubValue<T>(value: T): T {
 function scrubSchedule(schedule: GeminiSchedulePayload): GeminiSchedulePayload {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(schedule)) {
-    result[key] = SCHEDULE_FIELD_POLICY[key as keyof GeminiSchedulePayload] === 'scrub' ? scrubValue(value) : value;
+    // Fail closed: a key the policy does not name (the model may return one the types do not know) is scrubbed, never copied as is.
+    const policy = SCHEDULE_FIELD_POLICY[key as keyof GeminiSchedulePayload] ?? 'scrub';
+    result[key] = policy === 'scrub' ? scrubValue(value) : value;
   }
   return result as unknown as GeminiSchedulePayload;
 }
@@ -89,7 +91,8 @@ function scrubSchedule(schedule: GeminiSchedulePayload): GeminiSchedulePayload {
 export function scrubExtractedEvent(event: GeminiEventPayload, detectedE164: readonly string[]): GeminiEventPayload {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(event)) {
-    const policy = EVENT_FIELD_POLICY[key as keyof GeminiEventPayload];
+    // Fail closed: a key the policy does not name is scrubbed, never copied as is.
+    const policy = EVENT_FIELD_POLICY[key as keyof GeminiEventPayload] ?? 'scrub';
     if (policy === 'scrub') {
       result[key] = scrubValue(value);
     } else if (policy === 'schedules') {

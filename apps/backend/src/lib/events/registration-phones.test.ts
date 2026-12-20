@@ -188,6 +188,27 @@ test('registration phones on the database', async (t) => {
     assert.strictEqual(await deleteExpiredRegistrationPhones({ now }), 0, 'idempotent');
   });
 
+  await t.test('sweep uses the schedule\'s own resolved time zone: "ended yesterday" is kept until the end of that zone\'s today; two days ago goes', async () => {
+    // now = 2033-03-11T02:00Z is 2033-03-10 18:00 in Los Angeles (cutoff 03-09) and 2033-03-11 09:00 in Jakarta (cutoff 03-10).
+    const now = new Date('2033-03-11T02:00:00.000Z');
+    const zoned = async (name: string, end: string, timezone: string) => {
+      const event = await makeEvent(name);
+      await db.insert(schedules).values({ eventId: event.id, isMainSchedule: true, eventStartDate: end, eventEndDate: end, timezone, timezoneStatus: 'RESOLVED' });
+      await insertRegistrationOptions(db, event.id, [phone(N1)]);
+      return event;
+    };
+    const laYesterday = await zoned('Zone LA kept', '2033-03-09', 'America/Los_Angeles');
+    const laTwoDays = await zoned('Zone LA gone', '2033-03-08', 'America/Los_Angeles');
+    const jakartaYesterday = await zoned('Zone JKT kept', '2033-03-10', 'Asia/Jakarta');
+    const jakartaTwoDays = await zoned('Zone JKT gone', '2033-03-09', 'Asia/Jakarta');
+    await deleteExpiredRegistrationPhones({ now });
+    assert.strictEqual((await optionsOf(laYesterday.id)).length, 1);
+    assert.strictEqual((await optionsOf(jakartaYesterday.id)).length, 1);
+    for (const gone of [laTwoDays, jakartaTwoDays]) {
+      assert.strictEqual((await optionsOf(gone.id)).length, 0);
+    }
+  });
+
   await t.test('the public read hides a number past retention before the sweep runs, and /go/ never reaches a phone option', async () => {
     const past = await makeEvent('Read past', { start: '2001-06-01', end: '2001-06-02' });
     const upcoming = await makeEvent('Read upcoming', { start: '2099-06-01', end: '2099-06-02' });

@@ -1,6 +1,10 @@
 import type { RegistrationOptionType } from '@festgrid/shared-types';
 import { scrubContactData } from '../contact/scrub-contact-data.js';
 import { getDestinationHost } from './select-registration-options.js';
+import { maskPhoneE164 } from './registration-phone-mask.js';
+
+// The mask lives in a leaf module so `select-registration-options.ts` can use it without an import cycle; re-exported for the public API.
+export { maskPhoneE164 };
 
 /**
  * What a visitor may read of a registration option (Story 12.3, AD-55 Rule 3, PRD FR131). It has no field that could hold a URL or a
@@ -30,7 +34,6 @@ export interface RegistrationOptionRow {
 
 const PUBLIC_ID_PREFIX = 'ro_';
 const PUBLIC_ID_PATTERN = /^ro_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
-const E164_PATTERN = /^\+[1-9]\d{7,14}$/;
 const URL_LIKE_PATTERN = /https?:\/\/|www\.|[\p{L}\p{N}-]+\.[a-z]{2,}/iu;
 // Any decimal digit of any script (fullwidth digits become ASCII under NFKC; Arabic-Indic and others stay), so a number cannot hide in them.
 const LONG_DIGIT_RUN_PATTERN = /\p{Nd}{6,}/u;
@@ -50,20 +53,6 @@ export function toRegistrationOptionPublicId(uuid: string): string {
 export function parseRegistrationOptionPublicId(id: string): string | null {
   const match = PUBLIC_ID_PATTERN.exec(id);
   return match ? match[1] : null;
-}
-
-/**
- * Masks a stored E.164 number: `+` and the first two digits, the third digit, then stars, then the last two digits
- * (`+6280012345678` gives `+62 8** **** 78`). At most five digits show and the middle ones never do. The shape assumes a two-digit country
- * code, as the owner's example does. Not valid E.164 (or no number) gives `null`. Story 12.8 may swap in a library-aware mask behind the
- * same contract.
- */
-export function maskPhoneE164(e164: string | null | undefined): string | null {
-  if (e164 === null || e164 === undefined || !E164_PATTERN.test(e164)) {
-    return null;
-  }
-  const digits = e164.slice(1);
-  return `+${digits.slice(0, 2)} ${digits.charAt(2)}** **** ${digits.slice(-2)}`;
 }
 
 /**

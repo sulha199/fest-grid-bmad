@@ -68,7 +68,7 @@ Data scripts (Story 0.55, `apps/backend/src/lib/data-scripts/`) run through one 
 
 ## Registration options: unique indexes (Stories 12.1, 12.8)
 
-`registration_options` has two unique indexes: `registration_options_event_type_url_unq` on `(event_id, type, url)` (Story 12.1, links) and `registration_options_event_type_phone_unq` on `(event_id, type, phone_e164)` (migration 0111, Story 12.8), so one number is never stored twice for one event and type. NULLs are distinct in Postgres, so a `LINK` row (`phone_e164` NULL) and a number-less row never collide; there is no partial index (drizzle-kit drops the WHERE). A phone row is hard-deleted by the retention sweep, a takedown or the cascade of a permanent delete; it is never soft-deleted. The migration is additive and needs no backfill and no new grant (the dedup-review apply role still only moves rows).
+`registration_options` has two unique indexes: `registration_options_event_type_url_unq` on `(event_id, type, url)` (Story 12.1, links) and `registration_options_event_type_phone_unq` on `(event_id, type, phone_e164)` (migration 0111, Story 12.8), so one number is never stored twice for one event and type. NULLs are distinct in Postgres, so a `LINK` row (`phone_e164` NULL) and a number-less row never collide; there is no partial index (drizzle-kit drops the WHERE). A phone row is hard-deleted by the retention sweep, a moderator takedown (`restoreEvent` DELETE) or the cascade of a permanent delete (a merge or an automatic soft-delete leaves the rows to the sweep); it is never soft-deleted. The migration is additive and needs no backfill and no new grant (the dedup-review apply role still only moves rows).
 
 ## Backups
 

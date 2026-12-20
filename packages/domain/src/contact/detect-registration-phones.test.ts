@@ -113,3 +113,12 @@ test('a digit run the library does not accept as a valid number is dropped', () 
   assert.deepEqual(detectRegistrationPhones('Daftar 08123456789012'), []);
   assert.deepEqual(detectRegistrationPhones('Daftar 0800000000'), []);
 });
+
+test('a foreign number is not a registration phone (Indonesian +62 mobile only)', () => {
+  assert.deepEqual(detectRegistrationPhones('Pendaftaran: +60 12-345 6789'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar https://wa.me/60123456789'), []);
+});
+
+test('digits after a wa.me number and a space do not join the number', () => {
+  assert.deepEqual(detectRegistrationPhones('Daftar wa.me/6281234567890 12 Desember'), [{ e164: N1, role: 'reg', source: 'wa-link' }]);
+});

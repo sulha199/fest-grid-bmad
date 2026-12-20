@@ -157,6 +157,9 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
       resolvedScheduleLocations: new Map(),
       sourcePostText: message.content,
       detectedPhones,
+      // The count after the per-post cap, as `processAiJob` passes it. The tier merge (Story 11.23, AD-62) runs after that cap on the ingest path
+      // and can lower the count; the preview does not run it, so a post whose events a switched-on merge would join shows the masked phone here
+      // but stores none there. Known gap of this review round (Story 12.8), shown only when the merge is on.
       postEventCount: keptEvents.length,
       stageWritesEnabled,
     })
