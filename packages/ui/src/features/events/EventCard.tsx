@@ -7,13 +7,12 @@
 // file's JSX default to Playwright's own internal `playwright/jsx-runtime` instead of React's.
 // Same fix as `count-badge.tsx`/`EventCardMediaPrimitives.tsx`; see either file's header for the
 // direct repro this is based on.
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { Heart } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { MapPin } from 'lucide-react';
 import { useScopedLocale, useEventTimezone, useHoverFocusTooltip } from '../../hooks';
 import { useLocationDisplayText } from './LocationNotSpecifiedLabel';
 import type { EventCardProps } from './EventCard.types';
 import {
-  computeEventCardDateBoxParts,
   formatEventCardDateBoxLine,
   formatEventStatus,
   combineDateTime,
@@ -21,21 +20,14 @@ import {
   getCalendarDayDifference,
 } from './format-event-date';
 import {
-  eventCardBadgeIconSizeStyle,
-  eventCardBadgeIconSizeStyleForRatio,
-  EVENT_CARD_BADGE_MIN_TOUCH_REM,
-  EVENT_CARD_BADGE_ICON_SCALE_MASONRY_NO_IMAGE,
-} from './event-card-media-tokens';
-import {
-  EventCardDateBox,
-  EventCardMediaSlot,
   EventCardFavoriteBadge,
   EventCardStatusBadge,
-  EventCardNearbyBadge,
   EventCardRepeatBadge,
+  EventCardCategoryPill,
+  EventCardHighlightFooter,
   formatNearbyBadgeDistance,
-  EVENT_CARD_BADGE_TEXT_SIZE_CLASS,
   EVENT_CARD_CONTAINER_CLASS,
+  EVENT_CARD_SMALL_TEXT_SIZE_CLASS,
   EVENT_CARD_TITLE_TEXT_SIZE_CLASS,
 } from './EventCardMediaPrimitives';
 
@@ -86,9 +78,9 @@ export function EventCard({
   statusBadge,
   endDate,
   endTime,
-  prominentPoster = false,
   distanceKm,
-  nearbyBadgeThreshold = 8,
+  categories,
+  highlight,
   applicableDaysOfWeek,
 }: EventCardProps) {
   const defaultLabels = {
@@ -159,51 +151,6 @@ export function EventCard({
   // read here -- masonry is the only remaining variant, so every branch that used to be
   // gated on `isMasonry` is now unconditional.
 
-  // Story 1.i1e — masonry `prominentPoster=false` ("masonry default") composition.
-  const isMasonryDefault = !prominentPoster;
-
-  // Task 2.2 — whether the default-state thumbnail currently has a valid image, so
-  // the RootTag-external favorite badge knows its scale ('default' vs 'large').
-  // Seeded from the imageUrl prop and kept current via EventCardMediaSlot's
-  // onImagePresenceChange. Local component state only — not Server/URL/Global.
-  const [defaultThumbnailImagePresent, setDefaultThumbnailImagePresent] = useState<boolean>(() => !!imageUrl);
-
-  // Task 2.3 — sibling favorite badge (large / image-absent case) centering: measured
-  // from the date box's own box so the badge centers within just the thumbnail, not the
-  // whole row (jsdom yields 0×0, so tests assert the mechanism, not exact pixels — confirm
-  // the final visual against the reference screenshot). Kept live via ResizeObserver, not
-  // just a one-shot mount measurement — see that effect's own comment for why.
-  const dateBoxRef = useRef<HTMLDivElement | null>(null);
-  const [dateBoxSize, setDateBoxSize] = useState({ w: 0, h: 0 });
-  // User feedback (2026-09-27): at some viewport widths (e.g. 1381px), the no-image-mode
-  // favorite badge floated outside/got clipped by the card edge on the first couple of cards in
-  // a masonry grid. Root cause: this used to be a one-shot `useLayoutEffect` (`[]` deps) that
-  // measured the date-box's width/height exactly once at mount -- but the grid's own column
-  // count/card width can still be settling at that exact moment (many cards mounting
-  // simultaneously, CSS Grid/responsive classes not fully resolved on the very first layout
-  // pass), so the earliest-mounting cards could capture a size wider than the box's real,
-  // final flex-1-resolved width. A stale, too-wide `dateBoxSize.w` pushes the badge's `left`
-  // offset (below) past the thumbnail's actual right edge, where the card's `overflow-hidden`
-  // clips it. A `ResizeObserver` re-measures whenever the box's real size actually changes
-  // (grid reflow, window resize, font load, etc.), not just once at mount.
-  useLayoutEffect(() => {
-    const el = dateBoxRef.current;
-    if (!el) return;
-    setDateBoxSize({ w: el.offsetWidth, h: el.offsetHeight });
-    if (typeof ResizeObserver === 'undefined') return;
-    // Deliberately re-reads `offsetWidth`/`offsetHeight` from the element rather than using the
-    // callback's own `entry.contentRect` -- `contentRect` excludes padding/border while
-    // `offsetWidth`/`offsetHeight` (used for the initial measurement above) include them; mixing
-    // the two would make the badge jump between the first paint and the first observed resize.
-    const observer = new ResizeObserver(() => {
-      const width = el.offsetWidth;
-      const height = el.offsetHeight;
-      setDateBoxSize((prev) => (prev.w === width && prev.h === height ? prev : { w: width, h: height }));
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
   const displayLocationText = useLocationDisplayText();
   const locationText = displayLocationText(locationName);
   const contextLocale = useScopedLocale();
@@ -226,13 +173,15 @@ export function EventCard({
       <article
         aria-busy="true"
         aria-label={defaultLabels.loading}
-        className={`w-full rounded-xl overflow-hidden shadow-sm border border-border bg-card animate-pulse ${isGreyedOut ? 'opacity-50 grayscale' : ''}`}
+        className={`w-full rounded-lg overflow-hidden border-2 border-ink bg-card shadow motion-safe:animate-pulse ${isGreyedOut ? 'opacity-50 grayscale' : ''}`}
       >
-        <div className="aspect-[3/4] bg-gray-200 w-full" />
-        <div className="p-3 flex flex-col gap-2">
-          <div className="h-6 bg-gray-200 rounded w-3/4" />
-          <div className="h-4 bg-gray-200 rounded w-5/6" />
+        <div className="aspect-[4/3] w-full border-b-2 border-ink bg-muted" />
+        <div className="p-2.5 flex flex-col gap-2">
+          <div className="h-5 bg-muted rounded w-1/2" />
+          <div className="h-5 bg-muted rounded w-3/4" />
+          <div className="h-4 bg-muted rounded w-5/6" />
         </div>
+        <div className="h-9 border-t-2 border-ink bg-background" />
       </article>
     );
   }
@@ -270,11 +219,8 @@ export function EventCard({
   // contradiction), otherwise the start date. `dateBoxParts` (month/day split) feeds VM2's
   // two-tier `EventCardDateBox`; `dateBoxLine` below (same resolution, one combined string)
   // feeds VM1's single-line inline overlay.
-  const dateBoxParts = dateIsValid
-    ? computeEventCardDateBoxParts(activeLocale, activeTimezone, now, dateObj, endDateTime, endTime)
-    : { month: '', day: '' };
-  // VM1 (prominentPoster=true) one-line text — same shared resolution, locale-correct combined
-  // format instead of VM2's two separate month/day slots (see the function's own doc comment).
+  // The card's one-line date text (the end date once the event has started and not yet ended, else the start date),
+  // locale-correct (BUG-047 resolution shared with the date box of the compact and grid-item cards).
   const dateBoxLine = dateIsValid
     ? formatEventCardDateBoxLine(activeLocale, activeTimezone, now, dateObj, endDateTime, endTime)
     : '';
@@ -327,254 +273,95 @@ export function EventCard({
       ? { onClick, type: 'button' as const }
       : {};
 
+  const categoryList = (categories ?? []).filter(Boolean);
+  const primaryCategory = categoryList[0];
+  const primaryCategoryLabel = primaryCategory ? (labels.categoryLabels?.[primaryCategory] ?? primaryCategory) : undefined;
+  const distanceKnown = distanceKm != null && Number.isFinite(distanceKm) && distanceKm >= 0;
+  const dateLine = [tillBadgeText, dateBoxLine].filter(Boolean).join(' ');
+  const metaLine = [dateLine, distanceKnown ? defaultLabels.nearbyBadge(distanceKm as number) : ''].filter(Boolean).join(' • ');
+
+  // Neobrutalist grid card (owner prototype 2026-12-20, `prototypes/neobrutalism/frames/grid-mobile-2col.html`;
+  // supersedes the date-box layout of Stories 1.3b/1.i1k, see EVENT-CARD-DESIGN.md). One layout for every card: the
+  // `prominentPoster` split no longer changes the structure. The favorite control and the card link are siblings,
+  // never nested (axe `nested-interactive`); the footer arrow is decoration inside the link.
   return (
     <article
-      className={`w-full ${EVENT_CARD_CONTAINER_CLASS} rounded-xl overflow-hidden shadow-sm border border-border bg-card transition-all hover:shadow-md relative group flex flex-col ${
+      className={`w-full ${EVENT_CARD_CONTAINER_CLASS} rounded-lg overflow-hidden border-2 border-ink bg-card shadow motion-safe:transition-[transform,box-shadow] motion-safe:hover:-translate-x-0.5 motion-safe:hover:-translate-y-0.5 hover:shadow-lg relative group flex flex-col ${
         pendingRemoval ? 'opacity-50 grayscale' : ''
       }`}
       // Not aria-disabled: the article role does not support it, so it announced nothing. Tests and CSS hook on this.
       data-pending-removal={pendingRemoval ? 'true' : undefined}
     >
-      {onFavoriteToggle && !isMasonryDefault && posterImagePresent && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onFavoriteToggle(e);
-          }}
-          // The visible count is part of the name (WCAG 2.5.3, label in name): "Toggle favorite 4".
-          aria-label={favoriteCount !== undefined ? `${defaultLabels.favoriteToggle} ${favoriteCount}` : defaultLabels.favoriteToggle}
-          aria-pressed={!!isFavorited}
-          // Rule 4 (`DESIGN.md` § event_card_date_box.base): `top-2` by default, `top-5` when a
-          // TILL tag is present -- gives the TILL tag (rendered as its own floating sibling
-          // above the date pill, not nested inside it) clearance against the poster's own
-          // `overflow-hidden` edge. User feedback (2026-09-28): a same-day attempt to remove
-          // this shift (moving the pill/fav-icon UP to a flat `top-2`) is REVERTED -- that made
-          // the TILL tag cover MORE of the date pill, not less ("rather than moving till-box
-          // down, you moved the datebox and fav-icon up"). The fix belongs entirely on the TILL
-          // tag's own position (see below), not here.
-          className={`absolute top-2 right-2 z-30 rounded-full bg-background/80 backdrop-blur-sm shadow-sm hover:bg-background transition-colors flex items-center justify-center ${EVENT_CARD_BADGE_TEXT_SIZE_CLASS} ${favoriteCount !== undefined ? 'px-1.5 py-1 gap-1.5' : 'p-2'}`}
-        >
-          <Heart
-            // lucide's own `size` prop would be silently overridden by this `style` --
-            // don't add one here without removing/reconciling this instead.
-            style={eventCardBadgeIconSizeStyle('default')}
-            className={isFavorited ? 'fill-red-600 text-red-600' : 'text-black'}
-            fill={isFavorited ? 'currentColor' : 'none'}
-          />
-          {favoriteCount !== undefined && (
-            <span className="font-semibold text-black pr-0.5 select-none">
-              {favoriteCount}
-            </span>
-          )}
-        </button>
-      )}
-
-      {/* Story 1.i1e — masonry-default (prominentPoster=false) favorite control.
-          The single live favorite control is an EventCardFavoriteBadge composed as a
-          DOM sibling of RootTag (never nested inside its <a>/<button>), at the same
-          position today's outer button occupies — which is what keeps AC5's tab order
-          (favorite BEFORE the navigate root) with no new logic. Scale follows the
-          thumbnail's image presence: 'default' corner pill over the image, or 'large'
-          centered control in the reserved-blank fallback. */}
-      {onFavoriteToggle && !isMasonryDefault && !posterImagePresent && (
-        // AC-IMG-3: no poster to show, so the large favorite control takes the poster area. It overlays the same square
-        // the poster wrapper below occupies (full card width, aspect-square, at the top), as a SIBLING of RootTag.
-        <div
-          className="absolute inset-x-0 top-0 z-30 aspect-square flex items-center justify-center pointer-events-none"
-          style={{ minHeight: `${EVENT_CARD_BADGE_MIN_TOUCH_REM}rem` }}
-        >
-          <div className="pointer-events-auto">
-            <EventCardFavoriteBadge
-              scale="large"
-              isFavorited={isFavorited}
-              favoriteCount={favoriteCount}
-              onFavoriteToggle={onFavoriteToggle}
-              labels={{ favoriteToggle: defaultLabels.favoriteToggle }}
-            />
-          </div>
-        </div>
-      )}
-      {isMasonryDefault && onFavoriteToggle && (
-        <div
-          className={
-            defaultThumbnailImagePresent
-              // Pixel-perfect pass (2026-09-27, masonry-default prototype round 4): the
-              // <article> is back to `overflow-hidden` (anything outside the card must not be
-              // visible), so this pill sits just INSIDE the thumbnail's corner (`top-1.5
-              // right-1.5`, positive offset) mirroring EventCardDateBox's TILL tag on the
-              // opposite corner (`top-1.5 left-1.5` via eventCardTillLabelClass), not floating
-              // past the true edge.
-              //
-              // User feedback (2026-09-27, later same-day: "the favorite icon should be
-              // clickable to toggle favorite"): z-index bumped to z-30 in both branches --
-              // previously z-20/z-10, tied or losing against the row's own `statusBadge` overlay
-              // (`top-2 right-2 z-10`, rendered from a DEEPER, later DOM position inside RootTag)
-              // in the no-thumbnail case specifically, which spans the exact same top-right
-              // region this control's large centered button occupies. z-30 unambiguously wins
-              // regardless of DOM order in both branches.
-              ? 'absolute top-1.5 right-1.5 z-30'
-              : 'absolute z-30 flex items-center justify-center'
-          }
-          style={
-            !defaultThumbnailImagePresent
-              ? {
-                  // Pixel-perfect pass (2026-09-27): the row below no longer carries any
-                  // padding/gap, so this overlay -- a sibling of RootTag positioned relative to
-                  // the <article>'s own edge, not the row's -- now aligns flush (no added inset)
-                  // with the date box (left) and the reserved-blank thumbnail area (top/right)
-                  // it sits on top of.
-                  left: `${dateBoxSize.w}px`,
-                  top: '0',
-                  right: '0',
-                  height: dateBoxSize.h ? `${dateBoxSize.h}px` : undefined,
-                  // CSS min-height (not a JS Math.max on a px literal) so this never drops
-                  // below the favorite badge's own min-h-11 touch target, and stays correct
-                  // under browser zoom / root font-size changes -- a fixed box shorter than
-                  // the badge's minimum forced it to overflow and get clipped by the
-                  // article's overflow-hidden (only the heart's bottom point showed).
-                  minHeight: `${EVENT_CARD_BADGE_MIN_TOUCH_REM}rem`,
-                }
-              : // Pixel-perfect pass (2026-09-27, user feedback): a same-dated earlier revision
-                // of this pass tried inheriting masonry `size='default'`'s larger
-                // `--event-card-badge-font-size` (1.125rem basis, a ~30px icon) here -- reverted
-                // per follow-up user feedback ("fav-icon on small-thumbnail mode is too big, use
-                // the previous size"), back to this badge's own standalone 0.75rem fallback
-                // (`eventCardBadgeIconSizeStyle`'s default ratio, a 20px icon) by declaring no
-                // override at all.
-                undefined
-          }
-        >
+      {onFavoriteToggle && (
+        <div className="absolute top-2 right-2 z-30">
           <EventCardFavoriteBadge
-            scale={defaultThumbnailImagePresent ? 'default' : 'large'}
+            scale="default"
             isFavorited={isFavorited}
             favoriteCount={favoriteCount}
             onFavoriteToggle={onFavoriteToggle}
             labels={{ favoriteToggle: defaultLabels.favoriteToggle }}
-            // Pixel-perfect pass (2026-09-27, user feedback): no-thumbnail mode's fallback icon
-            // is bumped to a bespoke 4x ratio (EVENT_CARD_BADGE_ICON_SCALE_MASONRY_NO_IMAGE) via
-            // this override, instead of the shared EVENT_CARD_BADGE_ICON_SCALE_LARGE (2x) every
-            // other `scale="large"` consumer still uses -- see that constant's own comment for
-            // why this stays masonry-only rather than a global bump.
-            iconSizeStyle={
-              defaultThumbnailImagePresent
-                ? undefined
-                : eventCardBadgeIconSizeStyleForRatio(EVENT_CARD_BADGE_ICON_SCALE_MASONRY_NO_IMAGE)
-            }
           />
         </div>
       )}
 
       <RootTag
         {...interactiveProps}
-        className="flex-1 flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex-1 flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         onPointerEnter={repeatBadgeTooltipHandlers.onPointerEnter}
         onPointerLeave={repeatBadgeTooltipHandlers.onPointerLeave}
         onFocus={repeatBadgeTooltipHandlers.onFocus}
         onBlur={repeatBadgeTooltipHandlers.onBlur}
         onKeyDown={repeatBadgeTooltipHandlers.onKeyDown}
       >
-        {isMasonryDefault ? (
-          // Pixel-perfect pass (2026-09-27, masonry-default prototype round 2-4): no padding/gap
-          // -- the date-box and thumbnail stick flush to the card's own edges and to each other
-          // (BUG-041's `p-2`/`gap-2` are superseded). The TILL/favorite corner tags (round 4) now
-          // sit just INSIDE the card's edge (positive offset) rather than floating past it, so the
-          // <article>'s `overflow-hidden` (unchanged) clips nothing that should stay visible.
-          <div className="relative flex items-stretch">
-            <div ref={dateBoxRef} className="flex-1 min-w-0">
-              <EventCardDateBox
-                size="default"
-                month={dateBoxParts.month}
-                day={dateBoxParts.day}
-                tillLabel={tillBadgeText || undefined}
-              />
-            </div>
-            <EventCardMediaSlot
-              layout="flex-fill"
-              size="default"
-              imageUrl={imageUrl}
-              imageFallbackUrl={imageFallbackUrl}
-              imageAlt={finalImageAlt}
-              onImagePresenceChange={setDefaultThumbnailImagePresent}
+        <div
+          data-event-card-media=""
+          className="relative aspect-[4/3] [@container(min-width:300px)]:aspect-[16/10] w-full overflow-hidden border-b-2 border-ink bg-muted"
+        >
+          {posterImagePresent && (
+            <img
+              src={posterImgSrc}
+              alt={finalImageAlt}
+              onError={handlePosterImageError}
+              className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
             />
-            {statusBadge && (
-              <div className="absolute top-2 right-2 z-10">{statusBadge}</div>
-            )}
-          </div>
-        ) : (
-          <div
-            className="relative aspect-square w-full bg-muted overflow-hidden flex items-center justify-center"
-          >
-            {statusBadge && (
-              <div className="absolute top-2 right-2 z-10">{statusBadge}</div>
-            )}
-            {/* User feedback (2026-10-03): the date and TILL tag are one two-coloured inline pill
-                (TILL segment amber, date segment the existing translucent chip), replacing the
-                former separately-floating date chip + TILL tag. No clock icon. */}
-            <div
-              className={`absolute top-2 left-2 z-10 inline-flex items-stretch overflow-hidden rounded-full shadow-sm ${EVENT_CARD_BADGE_TEXT_SIZE_CLASS} font-semibold leading-none`}
-            >
-              {tillBadgeText && (
-                <span className="flex items-center px-1.5 py-1 bg-amber-700 text-white whitespace-nowrap">
-                  {tillBadgeText}
-                </span>
-              )}
-              <span className="flex items-center px-1.5 py-1 bg-background/80 backdrop-blur-sm text-foreground whitespace-nowrap">
-                {dateBoxLine}
-              </span>
-            </div>
-            {posterImagePresent ? (
-              <img
-                src={posterImgSrc}
-                alt={finalImageAlt}
-                onError={handlePosterImageError}
-                className="object-cover w-full h-full"
-              />
-            ) : (
-              // AC-IMG-3: both imageUrl and imageFallbackUrl missing/erroring — the poster area
-              // is replaced by the same scale="large" (vertical icon+count) favorite control
-              // every sibling variant (VM2/VM6/VM7) already shows in its own reserved-blank
-              // fallback, only when a favorite toggle is supplied; otherwise a plain reserved-
-              // blank area (no control, no icon — this div's own bg-muted background).
-              // The favorite control for this state is rendered as a sibling of the card's own link or button (below,
-              // after the corner button), never inside it: a button inside a button is invalid HTML and axe
-              // reports it as nested-interactive.
-              null
-            )}
-          </div>
-        )}
+          )}
+          {primaryCategory && primaryCategoryLabel && (
+            <EventCardCategoryPill category={primaryCategory} label={primaryCategoryLabel} />
+          )}
+          {statusBadge && <div className="absolute bottom-2 right-2 z-10">{statusBadge}</div>}
+        </div>
 
-        <div className="p-3 flex-1 flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 pt-2.5 pb-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <EventCardStatusBadge text={statusText} variant={statusVariant} />
-            {/* Story 1.3k (AC6) — order: status → repeat → nearby. */}
+            {/* Story 1.3k (AC6) — order: status, then repeat. */}
             <EventCardRepeatBadge
               daysOfWeek={applicableDaysOfWeek}
               dayOfWeekLabels={labels.dayOfWeekLabels}
               repeatBadgeAriaLabel={labels.repeatBadgeAriaLabel}
               tooltipVisible={repeatBadgeTooltipVisible}
             />
-            <EventCardNearbyBadge
-              distanceKm={distanceKm}
-              thresholdKm={nearbyBadgeThreshold}
-              labels={{ nearbyBadge: defaultLabels.nearbyBadge }}
-            />
           </div>
-          <h3 className={`${EVENT_CARD_TITLE_TEXT_SIZE_CLASS} font-semibold leading-tight tracking-tight text-card-foreground line-clamp-2`}>
-            {eventName}
-          </h3>
-          {locationText && (
-            // Pixel-perfect pass (2026-09-27, masonry-default prototype, later extended to VM1
-            // prominentPoster=true per user feedback): both masonry states drop the MapPin icon,
-            // center the text, and stay a single line (`line-clamp-1`) while still breaking
-            // mid-word if needed (`break-all`) instead of truncating with an ellipsis. VM1 and
-            // VM2 were briefly divergent here (VM1 kept its icon + left-aligned treatment) --
-            // unified to the same rule since the user asked for the identical fix on VM1 too.
-            <div className="text-sm text-muted-foreground text-center break-all line-clamp-1">
-              {locationText}
-            </div>
+          {metaLine && (
+            <span data-event-card-meta="" className={`min-w-0 truncate font-mono font-bold text-muted-foreground ${EVENT_CARD_SMALL_TEXT_SIZE_CLASS}`}>
+              {metaLine}
+            </span>
           )}
+        </div>
+
+        <h3 className={`${EVENT_CARD_TITLE_TEXT_SIZE_CLASS} px-2.5 pb-1 font-bold leading-snug text-card-foreground line-clamp-2 group-hover:underline decoration-2 decoration-secondary`}>
+          {eventName}
+        </h3>
+
+        {locationText && (
+          <div className={`flex items-center gap-1 px-2.5 pb-2.5 font-semibold text-muted-foreground ${EVENT_CARD_SMALL_TEXT_SIZE_CLASS}`}>
+            <MapPin aria-hidden="true" className="size-3 shrink-0 text-destructive" />
+            <span className="truncate">{locationText}</span>
+          </div>
+        )}
+
+        <div className="mt-auto">
+          <EventCardHighlightFooter highlight={highlight} />
         </div>
       </RootTag>
     </article>

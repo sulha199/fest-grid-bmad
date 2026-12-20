@@ -533,7 +533,7 @@ describe('HomeContent - Story 1.i1o (EventCard label i18n)', () => {
     });
 
     // id.json EventCard.tillLabel / statusHappeningNow -- not the English "till"/"Now" default.
-    expect(screen.getByText('s.d.')).toBeInTheDocument();
+    expect(screen.getByText(/^s\.d\./)).toBeInTheDocument();
     expect(screen.getByText('Hari ini')).toBeInTheDocument();
   });
 
@@ -606,7 +606,7 @@ describe('HomeContent - Story 1.i1o (EventCard label i18n)', () => {
     });
 
     // Indonesian comma-decimal separator (vs English's "0.0 km", asserted in nearby.test.tsx).
-    expect(screen.getByText('0,0 km')).toBeInTheDocument();
+    expect(screen.getByText(/0,0 km/)).toBeInTheDocument();
   });
 });
 

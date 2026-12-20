@@ -531,32 +531,30 @@ describe('EventCardStatusBadge - AC1/AC6 (two DESIGN.md shapes, non-interactive)
     const badge = container.querySelector('[data-event-card-status-badge]') as HTMLElement;
     expect(badge).not.toBeNull();
     expect(badge).toHaveTextContent(text);
-    expect(badge).toHaveClass('bg-muted');
-    expect(badge).toHaveClass('text-muted-foreground');
-    expect(badge).not.toHaveClass('bg-emerald-700');
-    expect(badge).not.toHaveClass('text-white');
+    expect(badge).toHaveClass('bg-card', 'text-card-foreground', 'border-dashed', 'border-2', 'border-ink');
+    expect(badge).not.toHaveClass('bg-brand');
   });
 
-  it('renders happeningNow with the emerald DESIGN.md exception instead of the neutral base', () => {
+  it('renders happeningNow as the brand-yellow pill with a decorative pulsing dot instead of the neutral base (neobrutalist theme, replaces the emerald exception)', () => {
     const { container } = render(<EventCardStatusBadge text="Happening Now" variant="happeningNow" />);
     const badge = container.querySelector('[data-event-card-status-badge]') as HTMLElement;
     expect(badge).toHaveTextContent('Happening Now');
-    expect(badge).toHaveClass('bg-emerald-700');
-    expect(badge).toHaveClass('text-white');
-    expect(badge).not.toHaveClass('bg-muted');
-    expect(badge).not.toHaveClass('text-muted-foreground');
+    expect(badge).toHaveClass('bg-brand');
+    expect(badge).toHaveClass('text-brand-foreground');
+    expect(badge).not.toHaveClass('bg-card');
+    expect(badge.querySelector('[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('defaults variant to "default", so the neutral base needs no explicit prop', () => {
     const { container } = render(<EventCardStatusBadge text="Upcoming" />);
     const badge = container.querySelector('[data-event-card-status-badge]') as HTMLElement;
-    expect(badge).toHaveClass('bg-muted');
+    expect(badge).toHaveClass('bg-card');
   });
 
   it('keeps one shared geometry across both variants (only color differs per state)', () => {
     // Strips only the four color utilities that distinguish the two DESIGN.md shapes, so any
     // geometry drift between the neutral and emerald variants fails here.
-    const COLOR_CLASSES = ['bg-muted', 'text-muted-foreground', 'bg-emerald-700', 'text-white'];
+    const COLOR_CLASSES = ['bg-card', 'text-card-foreground', 'border-dashed', 'bg-brand', 'text-brand-foreground'];
     const shapeOf = (className: string) => className.split(' ').filter((c) => !COLOR_CLASSES.includes(c));
 
     const { container, rerender } = render(<EventCardStatusBadge text="Upcoming" />);

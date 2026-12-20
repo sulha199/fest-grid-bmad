@@ -91,6 +91,8 @@ export function EventListView<TEvent extends EventListViewItem>({
               imageFallbackUrl: event.durableImageUrl ?? undefined,
               locationName: event.location ?? undefined,
               categories: event.categories ?? [],
+              // Owner decision 2026-12-20 (neobrutalist grid card): the stored card highlight, shown in the card footer.
+              highlight: event.highlight ?? undefined,
               types: event.types ?? [],
               priceFrom:
                 displaySchedule?.ticketPrice ??

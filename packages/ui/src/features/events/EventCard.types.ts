@@ -93,9 +93,11 @@ export interface EventCardProps {
   /** Optional location name to display */
   locationName?: string;
 
-  /** Accepted for backward compatibility, currently unused: FIND-053 removed `variant='standard'`
-   * (its only renderer) without removing the prop itself -- see the deferred-work entry. */
+  /** The event's category enum members. The grid card shows the first one as a tilted pastel pill on the image (neobrutalist redesign, owner decision 2026-12-20, reversing FIND-053); the label comes from `labels.categoryLabels`. */
   categories?: string[];
+
+  /** The stored card highlight (`events.highlight`, Story 11.13), shown whole in the card footer with an ellipsis when it does not fit. Absent: the footer shows only the arrow. */
+  highlight?: string | null;
 
   /** Accepted for backward compatibility, currently unused: FIND-053 removed `variant='standard'`
    * (its only renderer) without removing the prop itself -- see the deferred-work entry. */
@@ -137,13 +139,13 @@ export interface EventCardProps {
   /** Optional end time of the primary schedule */
   endTime?: string | null;
 
-  /** When true (masonry variant only), renders the enlarged/prominent poster treatment per PRD §3.16. Caller derives this from `durableImageUrl != null` — EventCard does not know about the opt-in concept itself. */
+  /** Accepted for callers, no longer changes the card: the neobrutalist redesign (2026-12-20) has one layout for every card. Was the enlarged-poster treatment of PRD §3.16. */
   prominentPoster?: boolean;
 
-  /** Caller-computed distance in kilometers from the viewer to this event (client-side geolocation math — EventCard performs no location/distance logic itself). A "Nearby" badge renders only when this is non-null and < nearbyBadgeThreshold. Omit/null when the viewer has not granted location permission. */
+  /** Caller-computed distance in kilometers from the viewer to this event (client-side geolocation math — EventCard performs no location/distance logic itself). The grid card shows it as text in the date row ("4.8 km") whenever it is a known, non-negative number. Omit/null when the viewer has not granted location permission. */
   distanceKm?: number | null;
 
-  /** Distance threshold (km) below which the "Nearby" badge renders. Default: 8. Caller-supplied — EventCard reads no env vars itself (framework-agnostic package). */
+  /** Accepted for callers, currently unused: the grid card no longer has a separate Nearby badge (the distance is plain text in the date row). */
   nearbyBadgeThreshold?: number;
 
   /**

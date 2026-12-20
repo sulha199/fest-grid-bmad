@@ -195,7 +195,7 @@ describe('EventListView', () => {
       expect(distinctColumnIndices.size).toBeGreaterThan(0);
 
       const cardTitle = screen.getByText('Summer Fest');
-      const cardContainer = cardTitle.closest('.p-3');
+      const cardContainer = cardTitle.closest('article');
       expect(cardContainer).toBeInTheDocument();
     });
 
@@ -216,7 +216,7 @@ describe('EventListView', () => {
       expect(grid).toBeInTheDocument();
       expect(grid?.className).not.toContain('grid-cols');
 
-      const skeletonImages = container.querySelectorAll('.aspect-\\[3\\/4\\]');
+      const skeletonImages = container.querySelectorAll('.aspect-\\[4\\/3\\]');
       expect(skeletonImages.length).toBe(6);
     });
   });
@@ -354,10 +354,8 @@ describe('EventListView', () => {
 
       // The fallback branch must display the earliest-start schedule (A: Jan 5),
       // never Schedule B (Feb 10) — proving the real selection reached the card.
-      // Story 1.i1k: month/day now render as separate elements (the two-tier date box),
-      // so assert each part rather than a single concatenated "Jan 5" text node.
-      expect(screen.getByText('Jan')).toBeInTheDocument();
-      expect(screen.getByText('5')).toBeInTheDocument();
+      // The neobrutalist card shows the date as one line (e.g. "Jan 5").
+      expect(screen.getByText(/Jan\s+5\b|5\s+Jan\b/)).toBeInTheDocument();
       expect(screen.queryByText('Feb')).not.toBeInTheDocument();
       expect(screen.queryByText('10')).not.toBeInTheDocument();
       expect(screen.getByText('All End Dates Passed')).toBeInTheDocument();
@@ -421,16 +419,12 @@ describe('EventListView', () => {
       const durableCard = screen.getByText('Durable Poster').closest('article');
       const notDurableCard = screen.getByText('Not Durable').closest('article');
 
-      // Story 1.i1l rule 2: the prominent poster's crop is `aspect-square`, not `aspect-[2/3]`.
-      expect(durableCard?.querySelector('.aspect-square')).toBeInTheDocument();
-      expect(durableCard?.querySelector('.aspect-\\[2\\/3\\]')).not.toBeInTheDocument();
-      expect(durableCard?.querySelector('.aspect-\\[3\\/4\\]')).not.toBeInTheDocument();
-
-      // prominentPoster=false now uses the top_row_default flex-fill thumbnail slot,
-      // not an aspect-ratio poster wrapper (Story 1.i1e AC1/AC2).
-      expect(notDurableCard?.querySelector('[data-event-card-media-slot]')).toBeInTheDocument();
-      expect(notDurableCard?.querySelector('.aspect-\\[3\\/4\\]')).not.toBeInTheDocument();
-      expect(notDurableCard?.querySelector('.aspect-\\[2\\/3\\]')).not.toBeInTheDocument();
+      // The neobrutalist card (2026-12-20) has one layout: a durable copy no longer makes the image square.
+      expect(durableCard?.querySelector('.aspect-\\[4\\/3\\]')).toBeInTheDocument();
+      expect(durableCard?.querySelector('.aspect-square')).not.toBeInTheDocument();
+      expect(notDurableCard?.querySelector('[data-event-card-media]')).toBeInTheDocument();
+      expect(notDurableCard?.querySelector('.aspect-\\[4\\/3\\]')).toBeInTheDocument();
+      expect(notDurableCard?.querySelector('.aspect-square')).not.toBeInTheDocument();
 
       // No skeleton-state equivalent is expected -- skeleton cards render no real event data.
       expect(container).toBeInTheDocument();
@@ -467,11 +461,11 @@ describe('EventListView', () => {
       const neitherCard = screen.getByText('Neither Poster').closest('article');
 
       // Story 1.i1l rule 2: the prominent poster's crop is `aspect-square`.
-      expect(thumbnailCard?.querySelector('.aspect-square')).toBeInTheDocument();
+      expect(thumbnailCard?.querySelector('.aspect-\\[4\\/3\\]')).toBeInTheDocument();
 
       // Neither durableImageUrl nor durableThumbnailUrl present -> not prominent (top_row_default
       // flex-fill thumbnail slot, Story 1.i1e AC1/AC2), confirming neither field alone is required.
-      expect(neitherCard?.querySelector('[data-event-card-media-slot]')).toBeInTheDocument();
+      expect(neitherCard?.querySelector('[data-event-card-media]')).toBeInTheDocument();
       expect(neitherCard?.querySelector('.aspect-square')).not.toBeInTheDocument();
     });
 
@@ -488,7 +482,7 @@ describe('EventListView', () => {
         />
       );
 
-      expect(screen.getByText('3 km')).toBeInTheDocument();
+      expect(screen.getByText(/3 km/)).toBeInTheDocument();
     });
 
     it('does not render a Nearby badge when getCardProps omits distanceKm', () => {

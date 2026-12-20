@@ -35,7 +35,8 @@
  * @see EventCardMediaPrimitives.types.ts — exported prop interfaces
  */
 import React, { useState, useEffect } from 'react';
-import { Heart, Navigation, Repeat } from 'lucide-react';
+import { ArrowRight, Heart, Navigation, Repeat } from 'lucide-react';
+import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 import {
   eventCardBadgeIconSizeStyle,
   badgeFontSizeStyleFor,
@@ -305,9 +306,9 @@ export function EventCardFavoriteBadge({
       className={
         isLarge
           ? `flex flex-col items-center justify-center gap-0.5 min-h-11 min-w-11 ${largeTextSizeClassName} font-medium text-foreground ${className}`
-          : `flex items-center justify-center rounded-full bg-background/80 backdrop-blur-sm shadow-sm hover:bg-background transition-colors ${EVENT_CARD_BADGE_TEXT_SIZE_CLASS} ${
-              favoriteCount !== undefined ? 'px-1.5 py-1 gap-1.5' : 'p-2'
-            } ${className}`
+          : `flex items-center justify-center rounded-md text-foreground ${BUTTON_PRESS_CLASS} ${
+              isFavorited ? 'bg-secondary text-secondary-foreground' : 'bg-card hover:bg-accent hover:text-accent-foreground'
+            } ${EVENT_CARD_BADGE_TEXT_SIZE_CLASS} ${favoriteCount !== undefined ? 'px-1.5 py-1 gap-1.5' : 'p-2'} ${className}`
       }
     >
       <Heart
@@ -317,14 +318,12 @@ export function EventCardFavoriteBadge({
         className={
           isLarge
             ? 'text-rose-500'
-            : isFavorited
-              ? 'fill-red-600 text-red-600'
-              : 'text-black'
+            : undefined
         }
         fill={isFavorited ? 'currentColor' : 'none'}
       />
       {favoriteCount !== undefined && (
-        <span className="font-semibold select-none">{favoriteCount}</span>
+        <span className="font-mono font-bold select-none">{favoriteCount}</span>
       )}
     </button>
   );
@@ -442,15 +441,16 @@ const EVENT_CARD_STATUS_BADGE_VARIANT_CLASS: Record<
   NonNullable<EventCardStatusBadgeProps['variant']>,
   string
 > = {
-  default: 'bg-muted text-muted-foreground',
-  happeningNow: 'bg-emerald-700 text-white',
-  // "Ending soon" (statusEndsAt/statusEndsToday) — reuses the masonry TILL tag's own amber-700
-  // (verified ~5.03:1 contrast on white, DESIGN.md's event_card_till_badge note), so amber reads
-  // as one consistent "end-time" color across the card family.
-  endingSoon: 'bg-amber-700 text-white',
-  // "Starting soon" (statusInHours) — distinct from amber (ending) and emerald (live now);
-  // sky rather than indigo/violet since the calendar card's own chrome already uses violet-50/200.
-  startingSoon: 'bg-sky-700 text-white',
+  // Neobrutalist pills (owner prototype 2026-12-20, `prototypes/neobrutalism/`): every state is an opaque
+  // pill with a 2 px ink outline, so the text pair is a token pair listed in `token-contrast.test.ts`
+  // (ink on brand 14:1, ink on highlight, ink on a pastel, card on card).
+  default: 'border-dashed bg-card text-card-foreground',
+  // Live now: the brand yellow with a pulsing red dot (the dot is decoration, the text says "Now").
+  happeningNow: 'bg-brand text-brand-foreground',
+  // "Ending soon" (statusEndsAt/statusEndsToday): the orange hover tone.
+  endingSoon: 'bg-highlight text-highlight-foreground',
+  // "Starting soon" (statusInHours).
+  startingSoon: 'bg-pastel-mint text-pastel-foreground',
 };
 
 export function EventCardStatusBadge({
@@ -461,8 +461,11 @@ export function EventCardStatusBadge({
   return (
     <span
       data-event-card-status-badge=""
-      className={`inline-flex items-center text-xs px-2 py-0.5 rounded font-medium shrink-0 ${EVENT_CARD_STATUS_BADGE_VARIANT_CLASS[variant]} ${className}`}
+      className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md border-2 border-ink shadow-sm font-mono font-bold shrink-0 -rotate-1 ${EVENT_CARD_STATUS_BADGE_VARIANT_CLASS[variant]} ${className}`}
     >
+      {variant === 'happeningNow' && (
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-secondary motion-safe:animate-pulse" />
+      )}
       {text}
     </span>
   );
@@ -611,5 +614,76 @@ export function EventCardNearbyBadge({
       <Navigation className="w-3 h-3" />
       {defaultLabels.nearbyBadge(distanceKm)}
     </span>
+  );
+}
+
+
+/**
+ * The text size of the grid card's small text (category pill, date row, footer): 10 px on a card narrower than 145 px,
+ * 12 px from 145 px up (rule A-9, owner decision 2026-11-28, the one exception to the 11 px badge floor). A card
+ * declares no container of its own query here: `EVENT_CARD_CONTAINER_CLASS` on the card root is the container.
+ */
+export const EVENT_CARD_SMALL_TEXT_SIZE_CLASS = 'text-[10px] [@container(min-width:145px)]:text-xs';
+
+const CATEGORY_PASTEL_CLASSES = ['bg-pastel-pink', 'bg-pastel-violet', 'bg-pastel-amber', 'bg-pastel-mint'] as const;
+const CATEGORY_PASTEL_BY_ENUM: Record<string, (typeof CATEGORY_PASTEL_CLASSES)[number]> = {
+  ARTS_AND_CULTURE: 'bg-pastel-pink',
+  MUSIC: 'bg-pastel-violet',
+  SPORTS_AND_FITNESS: 'bg-pastel-amber',
+  FOOD_AND_DRINK: 'bg-pastel-mint',
+};
+
+/** One of the four pastel fills for a category: the named ones above, else a stable pick from the enum name so a category never changes colour between renders. */
+export function eventCardCategoryPastelClass(category: string): string {
+  const named = CATEGORY_PASTEL_BY_ENUM[category];
+  if (named) return named;
+  let sum = 0;
+  for (let i = 0; i < category.length; i++) sum += category.charCodeAt(i);
+  return CATEGORY_PASTEL_CLASSES[sum % CATEGORY_PASTEL_CLASSES.length];
+}
+
+/**
+ * The tilted pastel category pill in the top-left corner of the grid card's image (owner prototype 2026-12-20,
+ * `prototypes/neobrutalism/frames/grid-mobile-2col.html`). Decoration with text: ink on a pastel fill
+ * (`token-contrast.test.ts`). `label` is the translated name (the caller resolves the enum through `categoryLabels`).
+ */
+export function EventCardCategoryPill({ category, label, className = '' }: { category: string; label: string; className?: string }) {
+  return (
+    <span
+      data-event-card-category-pill=""
+      className={`absolute top-2 left-2 z-10 max-w-[60%] truncate rounded border-2 border-ink px-2 py-0.5 shadow-sm -rotate-2 font-mono font-bold uppercase tracking-wide text-pastel-foreground ${eventCardCategoryPastelClass(category)} ${EVENT_CARD_SMALL_TEXT_SIZE_CLASS} ${className}`}
+    >
+      {label}
+    </span>
+  );
+}
+
+/**
+ * The grid card's footer: the stored card highlight on the brand yellow with a trailing arrow chip, or, when the event has
+ * no highlight, an empty cream strip with only the arrow. The arrow is decoration inside the card's own link, never a
+ * second control (axe `nested-interactive`). The text is shown as stored, ellipsis when it does not fit (Story 11.14 rule:
+ * no length limit in the component, no count appended).
+ */
+export function EventCardHighlightFooter({ highlight }: { highlight?: string | null }) {
+  const text = highlight?.trim();
+  return (
+    <div
+      data-event-card-footer=""
+      className={`flex items-center justify-between gap-2 border-t-2 border-ink px-2.5 py-2 ${text ? 'bg-brand text-brand-foreground' : 'bg-background text-foreground'}`}
+    >
+      {text ? (
+        <span data-event-card-highlight="" className={`min-w-0 flex-1 truncate font-bold ${EVENT_CARD_SMALL_TEXT_SIZE_CLASS}`}>
+          {text}
+        </span>
+      ) : (
+        <span className="flex-1" />
+      )}
+      <span
+        aria-hidden="true"
+        className="flex size-6 shrink-0 items-center justify-center rounded-md border border-ink bg-ink text-background transition-colors group-hover:bg-secondary group-hover:text-secondary-foreground"
+      >
+        <ArrowRight className="size-3" />
+      </span>
+    </div>
   );
 }

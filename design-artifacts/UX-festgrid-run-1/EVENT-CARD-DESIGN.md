@@ -691,6 +691,33 @@ components:
 
 ---
 
+## Neobrutalist grid card (owner decision 2026-12-20) [BUILT; supersedes the date box and badge row of `event_card_masonry`]
+
+The owner supplied the neobrutalism prototypes (`prototypes/neobrutalism/`, frames `grid-mobile-2col`, `grid-tablet-2col`,
+`grid-desktop-3col`, `grid-mobile-1col`, dark twins) and chose the full card structure including the category pill. `EventCard`
+(`packages/ui/src/features/events/EventCard.tsx`) now renders one layout for every card (the `prominentPoster` split no longer
+changes it; the prop is accepted and ignored):
+
+- **Outline:** `rounded-lg border-2 border-ink bg-card shadow`, hover lift `-translate-x-0.5 -translate-y-0.5` with `shadow-lg`
+  (`motion-safe:` only). Container-query root (`EVENT_CARD_CONTAINER_CLASS`).
+- **Image:** `aspect-[4/3]`, `aspect-[16/10]` from a 300 px card, `border-b-2 border-ink`, `bg-muted` when there is no image
+  (no large favorite control any more). **Category pill** top left (`EventCardCategoryPill`): the first category, translated
+  through `categoryLabels`, tilted `-rotate-2`, one of the four pastel fills (named for MUSIC, ARTS_AND_CULTURE, FOOD_AND_DRINK,
+  SPORTS_AND_FITNESS, a stable pick from the enum name for the rest), ink text. This reverses FIND-053 for the card only.
+- **Favorite:** `EventCardFavoriteBadge`, top right, a bordered square (`rounded-md border-2 border-ink shadow-sm`), `bg-card`;
+  favorited `bg-secondary text-secondary-foreground`. Still a sibling of the card link (never nested), `aria-pressed`.
+- **Info row:** the status pill (`EventCardStatusBadge`: tilted `-rotate-1`, 2 px ink outline, hard shadow, mono bold;
+  `happeningNow` = `bg-brand` with a decorative pulsing red dot, `endingSoon` = `bg-highlight`, `startingSoon` = `bg-pastel-mint`,
+  the rest dashed on `bg-card`), then the repeat icon, then one mono line `{till} {date} • {distance}`
+  (`[data-event-card-meta]`). The distance shows for any known non-negative `distanceKm`; the separate Nearby badge and its
+  `nearbyBadgeThreshold` gate are gone from this card (the prop is accepted and ignored).
+- **Title** `font-bold`, two lines, underline on hover (`decoration-secondary`). **Venue:** pin icon + one truncated line.
+- **Footer** (`EventCardHighlightFooter`): the stored `events.highlight` whole on `bg-brand`, ellipsis by CSS, with a trailing arrow chip
+  (decoration inside the card link). Without a highlight, a cream strip with only the arrow (no text, so no new copy).
+- **Text size:** category pill, info line, venue and footer use `text-[10px]` below a 145 px card and `text-xs` from there (A-9).
+- The date box, the TILL tag, the footer left/right slots and the dummy-date label of the plan below are **not built**: they stay
+  Story 11.14 scope, to be reconciled with this layout when the story is created.
+
 ## Planned: grid card redesign (Epic 11, Story 11.14) [PLANNED; NOT YET BUILT]
 
 *Added 2026-11-27 by a headless `bmad-ux` update from `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` (backlog CC-261124-vjh, approved by the owner 2026-11-27), section 4.4. Nothing in this section exists in the code
