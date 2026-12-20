@@ -274,6 +274,12 @@ no token for them is in the frontmatter yet; their tokens are written by the Epi
 - **Price tiers and "from" price** sit beside the buttons, never inside them (Story 12.7).
 - **Trust line:** the destination host in muted small text next to each action.
 - **Low-confidence mark** on an option or tier read from an image, with a link to the original post.
+- **Destination caution mark (Story 12.3a part B; component built, no screen shows it yet):** `DestinationCaution`
+  in `packages/ui/src/features/events/`, purely presentational (no state, no handler, not a control). A lucide
+  `TriangleAlert` icon (decorative, `aria-hidden`) before a short line of text, `text-xs text-muted-foreground`, tokens
+  only. The text is the accessible name, so the mark is never colour alone. It is shown for a `SHORTENER` or
+  `LINK_HUB` option, next to the destination host wherever that host is shown (the trust line, the kebab rows, the
+  sheet); a `DIRECT` option shows nothing extra. The text is built in `apps/web` (`EventDetailsPage.destinationCautionText`).
 - **Card and detail highlight, dummy-date labels:** see `EVENT-CARD-DESIGN.md`, "Planned: grid card redesign"
   (Epic 11, Story 11.14).
 - **Accessibility and colour (added 2026-11-27, headless `bmad-ux`):** colours only from the semantic tokens as

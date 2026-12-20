@@ -21,6 +21,7 @@ import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
+import { DestinationCaution } from '../features/events/DestinationCaution';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
@@ -684,5 +685,32 @@ describe('keyboard: event action panel (Story 12.5)', () => {
     expect(screen.getByRole('button', { name: 'Favorite' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Share' })).toHaveFocus();
+  });
+});
+
+describe('keyboard: destination caution mark (Story 12.3a part B)', () => {
+  afterEach(cleanup);
+  it('adds no tab stop, and Enter on the control around it still activates that control', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <div>
+        <button type="button">Before</button>
+        <button type="button" onClick={onClick}>
+          Register
+          <DestinationCaution kind="SHORTENER" label="Opens another page via tickets.example.test" />
+        </button>
+        <button type="button">After</button>
+      </div>,
+    );
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+    await user.tab();
+    const register = screen.getByRole('button', { name: /Register/ });
+    expect(register).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onClick).toHaveBeenCalledTimes(1);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
   });
 });

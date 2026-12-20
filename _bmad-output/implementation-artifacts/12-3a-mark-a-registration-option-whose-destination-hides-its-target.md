@@ -4,9 +4,9 @@
 
 - Epic: 12
 - Story ID: 12.3a
-- Status: in-progress (part A developed 2026-12-20; per the owner's status rule the story stays `in-progress` after part A, `review` and `done` travel with part B)
+- Status: done (part A merged; part B developed 2026-12-20, `review` travels with part B, `done` after a clean review in the same pull request)
 - Process tier: Full (GraphQL schema change)
-- Parts: A (API, this batch) and B (web, a later batch). **This file's tasks cover part A only.**
+- Parts: A (API, merged) and B (web, slice C5b part B). **The tasks above cover part A (done); the part B tasks are in the section "Part B (web)" below.**
 
 <!-- Created 2026-12-20 by bmad-create-story in the orchestrated slice C5b, part A (API only). Decisions applied from `mailbox/context/12.3a_bmad-create-story.md` (tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C5b-parta.md`). Nothing in this story merges, touches production, AWS, a secret, a paid scrape or Gemini. The Pre-Coding Approval Gate is NOT approved: the owner approves it. -->
 
@@ -224,6 +224,55 @@ No library is added or upgraded and no external API is used, so no web research 
 - **Recommendation: yes, stay `in-progress`.** Reason: Story 12.5a "Depends on" 12.3a, and a `done` row would tell the board that the caution mark exists when only the field does; `done` for the story belongs to the pull request of the code that completes it (part B), as `CLAUDE.md` section 6 says for `review` and `done`. In-progress is already on `master` through the claim, so part A's pull request carries no status change. For the pipeline this needs the line `Status after dev: in-progress` and `Status after review: in-progress` in the story's section of the decisions file (only the owner or the root, from the owner's answer, writes it); without it the script stops at `review`.
 - The alternative (`done` at part A) is cheaper for the script and wrong for the board. This batch does not set `done` for the story before the owner answers.
 
+## Part B (web): tasks, plan and gate
+
+<!-- Added 2026-12-20 by bmad-dev-story (slice C5b part B) from `mailbox/context/12.3a_bmad-dev-story.md` (tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C5b-partb.md`). No code was written for part B. The part B gate below is PENDING. -->
+
+**Scope (owner, 2026-12-20, slice prompt):** AC 2 (the caution mark) and the part B half of AC 3. No API change: no `.graphql` schema file, no resolver, no migration, no change to `classifyDestinationHost` or its lists; `pnpm --filter web run check:graphql-skew` passes with no added exception (stop and ask if it does not). The mark never blocks or delays the click; `/go/` is unchanged; a `DIRECT` option looks as before; never colour alone (icon with an accessible name plus text, EN and ID); `DIRECT` is never described as "safe". Story 12.6 (the sheet) is not built here: **12.6 must show the mark when it is built** (recorded here for its creation).
+
+### Finding that needs the owner (recorded before any code)
+
+AC 2 says "wherever the destination host is shown (the bar's trust line, the kebab rows, the sheet)". Read on 2026-12-20, in the code on `master`:
+
+- The bar's trust line in Story 12.5 (`directionsTrustLine` in `apps/web/src/features/events/mapper.ts`, `EventActionPanel.tsx`) is the **Directions** trust line. It does not show a registration destination host.
+- There are no kebab rows and no Register action: the registration reader is Story 12.5a (`backlog`) and the sheet is Story 12.6 (`backlog`). No public web file reads `Query.registrationOptions` today.
+- The one web place that shows a registration option's host is the moderator re-extract preview (`reextract-preview-result.tsx`, `optionHost`). It reads `ReextractionPreviewRegistrationOption`, which has no kind (part A left it out on purpose: adding it is an API change).
+- The event detail links (`EventDetailView.tsx`, Story 0.37 and 12.4) show a host too, but they are `event.links`, not registration options, and carry no kind.
+
+So today there is **no public surface that shows a registration option's destination host and has the kind**. The decisions file says to add the mark "where the destination host is shown today (the bar's trust line and kebab rows)"; those places do not show it yet. The question is put to the owner together with the gate (below). Recommendation: build and test the component and its records now, wire it where the reader will exist (12.5a, 12.6) and say so.
+
+### Part B tasks
+
+- [x] **Task B1: `DestinationCaution`, presentational (AC 2)**
+  - [x] B1.1 `packages/ui/src/features/events/DestinationCaution.tsx` (+ `.test.tsx`): props `kind: 'SHORTENER' | 'LINK_HUB'`, `label` (the text, built in `apps/web`), optional `className`; a decorative icon (`aria-hidden`) beside the visible text, which is the accessible name; tokens only; no hook, no state, not a button or a tooltip trigger, no click handler. Exported from the package barrel like its neighbours. Test: renders the text and the icon; `DIRECT` is not a possible value (type); does not render a link or a button.
+  - [x] B1.2 Cases in `packages/ui/src/a11y/` (axe, keyboard: not focusable and does not capture the click of its parent control; screen reader: the text is read once) and `pnpm run test:a11y` in the package.
+- [x] **Task B2: The text in `apps/web` (AC 2)**
+  - [x] B2.1 One ICU message in `apps/web/locales/en.json` and `id.json`: `Opens another page via {host}` / `Membuka halaman lain lewat {host}`. Key inside the namespace of Story 12.5's action bar (the namespace that holds `directionsTrustLine`; the exact key path is read and listed here when B2 starts). A small helper in `apps/web` builds the text from the option's host and kind, and returns nothing for `DIRECT`; the web locale tests (parity of EN and ID keys) stay green.
+- [x] **Task B3: The place of the mark (AC 2), owner's answer: mark only, no reader**
+  - [x] B3.1 Owner's answer "Mark only, no reader": the component, helper and records are ready; no query document and no reader were added. **Story 12.5a (Register action in the bar) and Story 12.6 (the sheet) must show the mark where they show the destination host.**
+- [x] **Task B4: Ratchet (AC 3)**
+  - [x] B4.1 Done: `apps/web/src/features/events/destination-caution.ts` (the only non-generated, non-test file that names `DestinationKind`) is listed with reason and `12.3a`, and the first `deepStrictEqual` has the third entry. Original plan: every web file that mentions `destinationKind` or `DestinationKind` joins `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts` with its reason and `12.3a`, and the first `deepStrictEqual` of the list is updated. If no web file mentions the field (component and helper take a prop named for the text, not the field), the list stays and the reason is recorded here.
+- [x] **Task B5: Records (AC 3)**
+  - [x] B5.1 `design-artifacts/UX-festgrid-run-1/DESIGN.md` ("Planned components"): one entry for `DestinationCaution`. `EXPERIENCE.md` ("Planned: Event Registration and Call to Action"): one entry for the mark (text, never colour alone, never blocks the click, `DIRECT` unchanged, 12.6 must show it).
+  - [x] B5.2 Update the part A records that say "the mark stays planned" (AD-55 Status, PRD FR131 and Section 4.22, `backend-database.md` sentence) to say what part B built and what stays planned (the placement in 12.5a and 12.6, if so decided).
+- [x] **Task B6: Verification (AC: all)** V-B1 to V-B7 below; record the output in the Dev Agent Record. A keyboard-only pass is done, or "not done" is said in the pull request.
+
+### Part B implementation plan
+
+- **File Change Plan** (stage by name, never a directory): `packages/ui/src/features/events/DestinationCaution.tsx` and `.test.tsx` (new) and the package barrel; `packages/ui/src/a11y/` cases (new or updated); `apps/web/locales/en.json`, `id.json` (key `EventDetailsPage.destinationCautionText`; parity; shared with parallel work, merge `origin/master` before every push); a small helper in `apps/web/src/features/events/` (new) with its test; `registration-options.read.ratchet.test.ts` (UPDATE, only if a web file mentions the field); `DESIGN.md`, `EXPERIENCE.md`; the three part A records; this story file; `sprint-status.yaml` (`review` after dev, `done` after a clean review, per the owner's status rule). **Not touched:** any `.graphql` file, `resolvers.ts`, `classify-destination-host.ts` and its lists, `packages/database`, `/go/`, `evaluateOutboundDestination`, the Story 12.5 layout beyond the mark, `apps/infrastructure`, `.github/workflows`, `epics.md`, the Story 12.1b backfill script.
+- **Rule mapping:** tokens only, EN and ID copy, `IconButton` only for icon-only controls (the mark is not a control) → `frontend-ui.md`; options and kinds stay out of analytics, meta tags and share payloads, the mark sits inside controls that already carry `ph-no-capture` → AD-55 rule 4; no claim of "WCAG compliant" in any text; one presentational component reused by every place (Gate 2) → `packages/ui`; text built in `apps/web`, passed as a prop (AD-6).
+- **Verification Plan (part B; repo check tooling, not raw `pnpm`):** **V-B0** `scripts/cloud-db-setup.sh` once; `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt` for the web build and the infrastructure tests. **V-B1** `packages/ui` tests and `pnpm run test:a11y`. **V-B2** web tests (locale parity). **V-B3** backend ratchet file singly, then the suite compared with `mailbox-runner/test-baseline.json`; rebuild `packages/domain` and `packages/database` dist first. **V-B4** `pnpm --filter web run check:graphql-skew`, no exception ever added. **V-B5** unfiltered lint and build through `run-check.ts`. **V-B6** `git fetch origin master` and merge into the branch before every push; `git diff --stat` shows only the plan's files; no real post URL, caption or name in the diff. **V-B7** keyboard-only pass done, or "not done" said in the pull request.
+
+## Pre-Coding Approval Gate (part B)
+
+**Approval state: APPROVED by the owner on 2026-12-20** (answer "Mark only, no reader", the recommended option; relayed through the root session; recorded from `mailbox/context/12.3a_bmad-dev-story.md`, tracked source `decisions/s-C5b-parta.md`/`s-C5b-partb.md`, "Relayed answer 2026-12-20 (the owner): Pre-Coding Approval Gate of part B"). Neither the root session nor the decider approved it on its own. **Resolution of the finding:** build `DestinationCaution`, the text helper, the EN and ID message, the a11y cases, the `DESIGN.md` and `EXPERIENCE.md` entries and the `ALLOWED_READERS` entries (if any scanned file mentions the field). **No query document and no reader in the bar**: Story 12.5a (Register action) and Story 12.6 (the sheet) must show the mark when they are built. Status goes to `review` after dev and `done` after a clean review, in this pull request.
+
+- [x] Scope confirmation: part B only (the component, the text, the records, the ratchet entries); no API, no `.graphql`, no sheet (12.6), no Register action (12.5a), no reader
+- [x] Architecture and boundary confirmation: `DestinationCaution` in `packages/ui` (presentational), text built in `apps/web`, `{host}` in one ICU message in the action bar's namespace
+- [x] Decision on the finding: mark only, no reader; placement is 12.5a's and 12.6's job
+- [x] Testing plan confirmation: V-B0 to V-B7
+- [x] Explicit human approval state: approved (owner, 2026-12-20)
+
 ## Testing Requirements
 
 Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. Backend: `node:test` with the real local test database as the neighbouring tests; every test removes the rows it creates (row-count ratchet); fixtures far from today. **Fictional data only:** hosts such as `tickets.example.test` with marker paths; the real shortener and hub hosts only in the two lists, their pinned-list test and (through the imported constants, never a literal) in the resolver test.
@@ -251,7 +300,7 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. B
 
 ## Out of Scope
 
-- **Part B (the next batch, only after part A is merged and its `deploy-infrastructure` job is green):** the query document that reads `registrationOptions`, `DestinationCaution` and its wiring in the trust line, kebab rows and sheet, the EN and ID text and exact locale key, the accessible name, the a11y suite cases (`packages/ui/src/a11y/`: axe, keyboard, screen reader), the `DESIGN.md` ("Planned components") and `EXPERIENCE.md` entries, the files it adds to `ALLOWED_READERS`. Part B's tasks are written when it is created (its Definition of Done includes the Accessibility line of the template). It cannot start before the readers it decorates exist (the bar's Register action is Story 12.5a, the sheet is Story 12.6): the mark's place in each is part B's question.
+- **Stale after part B (2026-12-20), kept as the record:** part B built `DestinationCaution`, the text, the a11y cases, the records and the ratchet entry; by the owner's answer ("Mark only, no reader") the query document and the wiring in the trust line, kebab rows and sheet stay out of this story and belong to Stories 12.5a and 12.6. The original list was: the query document that reads `registrationOptions`, `DestinationCaution` and its wiring in the trust line, kebab rows and sheet, the EN and ID text and exact locale key, the accessible name, the a11y suite cases (`packages/ui/src/a11y/`: axe, keyboard, screen reader), the `DESIGN.md` ("Planned components") and `EXPERIENCE.md` entries, the files it adds to `ALLOWED_READERS`. Part B's tasks are written when it is created (its Definition of Done includes the Accessibility line of the template). It cannot start before the readers it decorates exist (the bar's Register action is Story 12.5a, the sheet is Story 12.6): the mark's place in each is part B's question.
 - The moderator re-extract preview (`ReextractionPreviewRegistrationOption` has no kind; not asked for).
 - Resolving a shortener on the server to show the real host (backlog `IDEA-261217-mi7`, skipped: a network call and an SSRF review under AD-57); any change to the lists beyond the owner's 18 hosts; any block, delay or rewrite of a click; `/go/`, `evaluateOutboundDestination`, the blocklist, the kill switch.
 - Phones, WhatsApp and the reveal (Stories 12.8, 12.10), the Register button (12.5a), prices, QR.
@@ -268,7 +317,7 @@ Domain: `tsx --test` under c8, 100% lines, statements, functions and branches. B
 
 ## Completion Status
 
-Status: in-progress after part A (see the owner's status rule). Created as ready-for-dev; ultimate context engine analysis completed on 2026-12-20: the epic and its Deploy order, the Sprint Change Proposal (proposal 3), the swept Epic 12 readiness report (G1-1, G1-9, G1-10), the batch decisions, Stories 12.3 and 12.1c (done), AD-55 and AD-57, the PRD sections, the area rules, the UX excerpts (Gate 2) and the code this story builds on (`registration-option-descriptor.ts`, `select-registration-options.ts`, the registration GraphQL file, the resolver, the read test and the ratchet) were read. No question was put to the owner at creation: every choice follows the epic text, the owner's lists or an existing pattern. **One question is left for the Pre-Coding Approval Gate** (status of the story after part A). The Pre-Coding Approval Gate was approved by the owner on 2026-12-20 (recorded in its section). **Part A dev completed 2026-12-20**; the owner answered the open question: the story stays `in-progress` after part A, `review` and `done` come with part B.
+Status: in-progress after part A (see the owner's status rule). Created as ready-for-dev; ultimate context engine analysis completed on 2026-12-20: the epic and its Deploy order, the Sprint Change Proposal (proposal 3), the swept Epic 12 readiness report (G1-1, G1-9, G1-10), the batch decisions, Stories 12.3 and 12.1c (done), AD-55 and AD-57, the PRD sections, the area rules, the UX excerpts (Gate 2) and the code this story builds on (`registration-option-descriptor.ts`, `select-registration-options.ts`, the registration GraphQL file, the resolver, the read test and the ratchet) were read. No question was put to the owner at creation: every choice follows the epic text, the owner's lists or an existing pattern. **One question is left for the Pre-Coding Approval Gate** (status of the story after part A). The Pre-Coding Approval Gate was approved by the owner on 2026-12-20 (recorded in its section). **Part A dev completed 2026-12-20**; the owner answered the open question: the story stays `in-progress` after part A, `review` and `done` come with part B. **Part B dev completed 2026-12-20** (gate approved by the owner, "Mark only, no reader"): status `review`; `done` follows a clean review in the same pull request.
 
 ## Dev Agent Record
 
@@ -302,6 +351,24 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), orchestrated slice C5b part A.
 
 ### File List
 
+**Part B (web):**
+
+- `packages/ui/src/features/events/DestinationCaution.tsx` (new)
+- `packages/ui/src/features/events/DestinationCaution.test.tsx` (new)
+- `packages/ui/src/features/events/index.ts`
+- `packages/ui/src/a11y/wcag-automated.test.tsx`
+- `packages/ui/src/a11y/wcag-keyboard.test.tsx`
+- `packages/ui/src/a11y/wcag-screen-reader.test.tsx`
+- `apps/web/src/features/events/destination-caution.ts` (new)
+- `apps/web/src/features/events/destination-caution.test.ts` (new)
+- `apps/web/locales/en.json`, `apps/web/locales/id.json`
+- `apps/backend/src/schema/registration-options.read.ratchet.test.ts`
+- `design-artifacts/UX-festgrid-run-1/DESIGN.md`, `design-artifacts/UX-festgrid-run-1/EXPERIENCE.md`
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `_bmad-output/project-rules/backend-database.md` (the part A "mark planned" sentences)
+- `_bmad-output/implementation-artifacts/12-3a-mark-a-registration-option-whose-destination-hides-its-target.md` (this file), `_bmad-output/implementation-artifacts/sprint-status.yaml` (status `review`)
+
+**Part A:**
+
 - `packages/domain/src/events/classify-destination-host.ts` (new)
 - `packages/domain/src/events/classify-destination-host.test.ts` (new)
 - `packages/domain/src/events/registration-option-descriptor.ts`
@@ -318,11 +385,32 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`), orchestrated slice C5b part A.
 - `_bmad-output/project-rules/backend-database.md` (one sentence)
 - `_bmad-output/implementation-artifacts/12-3a-mark-a-registration-option-whose-destination-hides-its-target.md` (this file)
 
+### Dev Agent Record, part B (web, 2026-12-20)
+
+- **Gate:** approved by the owner on 2026-12-20, "Mark only, no reader" (recorded in the part B gate section before any code). Model: Claude Sonnet 5.5, orchestrated slice C5b part B.
+- **Built:** `DestinationCaution` (`packages/ui/src/features/events/`, exported through the events barrel): a `TriangleAlert` icon (`aria-hidden`) and the visible text, `text-xs text-muted-foreground`, no state, hook, handler or tabindex, so it never blocks the click of its parent. `buildDestinationCaution` and `useDestinationCaution` (`apps/web/src/features/events/destination-caution.ts`): `DIRECT`, a null, empty or blank host give `null` (no mark). Message `EventDetailsPage.destinationCautionText` in `en.json` and `id.json`, one ICU `{host}` argument, inside the namespace that holds `directionsTrustLine`. No claim of "safe" or "WCAG compliant" anywhere.
+- **Not built, by the owner's answer:** no query document, no reader, no placement. **Finding recorded:** on master no public surface shows a registration option's destination host with its kind (the bar's trust line is the Directions line; 12.5a and 12.6 are backlog). **12.5a and 12.6 must show the mark where they show the host.** The helper is not yet imported by any component.
+- **Ratchet:** `destination-caution.ts` joined `ALLOWED_READERS` (reason, `12.3a`); first `deepStrictEqual` updated. No other scanned file names the field.
+- **No API change:** no `.graphql`, resolver, migration or change to `classifyDestinationHost`.
+- **Verification (V-B0 to V-B7), commands actually run:** V-B0 `cloud-db-setup` ran at session start; `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt` set for build and tests. V-B1 `packages/ui` `vitest run`: 2140 pass (new: 5 component cases, axe 2, keyboard 1, screen reader 1); eslint on touched ui files clean. V-B2 web helper test 5 pass (EN and ID message, no "safe"/"aman" as a word). V-B3 ratchet file singly 20 pass; full unfiltered `run-check --kind test` (log `/tmp/test-partb.log`): only `returns CAPACITY_EXHAUSTED when capacity unavailable` and `trigger-brightdata-for-target` fail, both in `mailbox-runner/test-baseline.json`; no new failure. A first backend-only run hit the 20-minute run-check cap without a summary and was repeated with a longer timeout. V-B4 `pnpm --filter web run check:graphql-skew`: exit 0, no exception added. V-B5 unfiltered `--kind lint`: 8 of 8 pass; `--kind build`: 8 of 8 pass. V-B6 diff holds only the plan's files; fixtures are fictional (`tickets.example.test`, `hub.example.test`).
+- **V-B7 keyboard-only pass: NOT DONE** by a person. Only the automated jsdom keyboard case ran (no tab stop, Enter on the parent still fires); the pull request says so. Colour contrast of `text-muted-foreground` was not measured here; it is the token the trust line already uses.
+
 ### Review Findings
 
 Round 1, `bmad-code-review` on part A (commit `ac0f7cf`, full mode against this story file), 2026-12-20, run by the pipeline child `12.3a/bmad-code-review`: **clean**. All three layers ran (Blind Hunter, Edge Case Hunter, Acceptance Auditor); 0 `decision-needed`, 0 `patch`, 0 `defer`; about 20 raw items dismissed as noise or by design (no acceptance criterion violated). The child changed no file because the owner's status rule keeps the story `in-progress`, so the pipeline stopped with "changed nothing"; the owner chose to finish by hand (decisions file, "Relayed answer 2026-12-20 (the owner): review stop"). The review child did not run the tests; the root ran the infrastructure tests again (59 of 59 pass with `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`; the 34 failures named in V2 above were the sandbox proxy certificate, not this change). The end-of-slice review of the script was not run for this batch.
+
+Round 2, `bmad-code-review` on part B (branch diff against `origin/master`, commit `6647a0b`, full mode), 2026-12-20: Blind Hunter, Edge Case Hunter and Acceptance Auditor all ran. 0 `decision-needed`, 2 `patch`, 0 `defer`, 13 dismissed (by design, covered by an owner decision, or out of this story's reach). No acceptance criterion is violated.
+
+- [x] [Review][Patch] The mark's text is `truncate`d, so on a narrow row the host (the last words of the sentence) can be cut off by the ellipsis, which hides the part the caution is about; let the text wrap (`break-words`) instead, and add a case with a long host [packages/ui/src/features/events/DestinationCaution.tsx:21]
+- [x] [Review][Patch] `buildDestinationCaution` returns a mark for any kind except `DIRECT`; allow only `SHORTENER` and `LINK_HUB` explicitly, so an unexpected runtime value gets no mark, and add a case for it [apps/web/src/features/events/destination-caution.ts:22]
+
+Dismissed, with the reason: bidi isolation and host normalisation (the host is the descriptor's bare, lower-case host from `classifyDestinationHost`, never a raw URL); `data-destination-kind` in the DOM (the mark sits inside controls that carry `ph-no-capture`, AD-55 rule 4, and the owner's decision says so); contrast of `text-muted-foreground` (an existing pair, the trust line uses it); `useDestinationCaution` untested and not yet used, the `t as Translate` cast, and the second `DestinationCautionProps` in `apps/web` (no caller exists by the owner's answer "Mark only, no reader"; Stories 12.5a and 12.6 wire and test the hook where they place the mark); the mark inside a `menuitem` or the name "Register Opens another page via host" (placement is 12.5a's and 12.6's, noted in `EXPERIENCE.md`); an empty label (the helper never builds one); allowlist by path only (the ratchet's design); `design-artifacts/` edited (the owner's AC 3 asks for it); the brittle locale test and the word list for "safe" (the story's own pin).
+
+Rules read, this session: `_bmad-output/project-context.md`, `frontend-ui.md`, `testing.md`, `backend-database.md` (first 40 lines), `security.md` (first 40 lines). Blind Hunter and Edge Case Hunter: `frontend-ui.md`, `testing.md`. Acceptance Auditor: `frontend-ui.md`, `testing.md`, `backend-database.md`, `security.md`.
 
 ### Change Log
 
 - 2026-12-20: Story 12.3a part A (API only): `classifyDestinationHost` and the two host lists in `packages/domain`; `destinationKind` on the descriptor and the GraphQL type (enum `DestinationKind`, additive); ratchet `MENTION` extended; both generated files regenerated; tests added; records updated. Status stays `in-progress` (owner's status rule); part B (web) not started.
 - 2026-12-20: Code review of part A: clean (0 decision-needed, 0 patch, 0 defer). Status stays `in-progress` (owner's status rule). Infrastructure tests re-run: 59 of 59 pass with the proxy CA bundle set.
+- 2026-12-20: Part B (web) planned by bmad-dev-story: tasks B1 to B6, plan, verification plan and a Pre-Coding Approval Gate (part B) added, state PENDING. No part B code written. Finding recorded: no public surface shows a registration option's destination host with its kind yet (12.5a and 12.6 are backlog); put to the owner with the gate.
+- 2026-12-20: Part B (web) developed after the owner approved the gate ("Mark only, no reader"): `DestinationCaution`, the text helper and EN and ID message, a11y cases, ratchet entry, `DESIGN.md` and `EXPERIENCE.md` entries, records updated. No reader or placement: Stories 12.5a and 12.6 must show the mark. All checks green against the baseline; keyboard-only pass by a person not done. Status `review`.

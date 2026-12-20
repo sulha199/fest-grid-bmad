@@ -1257,3 +1257,8 @@ Not implemented here per this investigation's explicit scope (investigation only
 - The CLI reader's timeout path calls `child.kill()` only: on Windows a child tree or a `.cmd` shim can keep running and billing after the kill, and stdout is collected with no size cap. (`apps/backend/src/lib/layer2/local-model-reader.ts`)
 - The Windows command-line length estimate counts an astral character (emoji) as 1 where Windows counts 2; the 767-character margin absorbs it unless the system text holds hundreds of them. (`apps/backend/src/lib/layer2/local-model-reader.ts`)
 - A pick file saved as UTF-16 by Windows PowerShell makes every id miss the shortlist, so the run is refused with a confusing message. (`apps/backend/scripts/layer2-reread.ts`)
+
+## Deferred from: slice review of C5b (Stories 12.1c and 12.3a, 2026-12-20)
+
+- The hand-off of the caution mark to Stories 12.5a and 12.6 is recorded only in the 12.3a story file and `EXPERIENCE.md`; the `epics.md` text of 12.5a and 12.6 never says they must show `DestinationCaution`, so a story written from `epics.md` alone can miss AC 2 of 12.3a ("wherever the destination host is shown"). (`_bmad-output/planning-artifacts/epics.md`, Stories 12.5a and 12.6)
+- `useDestinationCaution` has no caller and no test, and casts `t as Translate`, so next-intl's key check does not cover `destinationCautionText`; the `DestinationCautionProps` interface is declared twice (web helper and `packages/ui` component). Settle both when 12.5a first uses the helper. (`apps/web/src/features/events/destination-caution.ts`, `packages/ui/src/features/events/DestinationCaution.tsx`)
