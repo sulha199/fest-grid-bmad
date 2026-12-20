@@ -307,6 +307,7 @@
     "actionBarLoadingLabel": "Memuat aksi acara",
     "directionsButtonLabel": "Petunjuk arah",
     "directionsTrustLine": "Membuka Google Maps",
+    "destinationCautionText": "Membuka halaman lain lewat {host}",
     "shareCopiedAnnouncement": "Tautan disalin",
     "shareErrorAnnouncement": "Tidak dapat membagikan acara ini",
     "eventEndedNotice": "Acara ini telah berakhir.",

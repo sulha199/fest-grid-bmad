@@ -488,6 +488,12 @@ notes: `DESIGN.md`, "Planned components". Prototypes to translate, not copy: `pr
 - **WhatsApp and phone (Story 12.10):** a WhatsApp icon and a phone icon; a message preview before WhatsApp opens; the
   number is fetched only when the user acts; `tel:` only on touch devices, "Salin nomor" / "Copy number" on desktop.
 - **Trust line:** the destination host stays visible next to every action and every event link.
+- **Destination caution (Story 12.3a):** an option whose destination is a link shortener or a link hub also shows a
+  caution icon with text, beside the host: "Opens another page via {host}" / "Membuka halaman lain lewat {host}". Never
+  colour alone; the icon is decorative and the text is the name. It never blocks or delays the click and `/go/` is
+  unchanged. A `DIRECT` option looks as before, and nothing calls a link "safe": `DIRECT` only means not known to hide its
+  target. The component and its text exist; Story 12.5a (the Register action) and Story 12.6 (the sheet) must show it
+  where they show the host.
 - **Links go through `/go/` (Story 12.4):** every action and every event link of Story 0.37 is a first-party
   `/go/{id}` link opened in a new tab; the event links keep their list on the detail page with the label and the
   host visible. An unknown, expired or blocked link lands on a first-party page that says the link is no longer
