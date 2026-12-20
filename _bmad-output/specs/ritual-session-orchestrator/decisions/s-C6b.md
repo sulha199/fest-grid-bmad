@@ -70,6 +70,12 @@ here without asking, and asks about everything else.
 - Answer: Apply every patch
 - Request: 3e4f0335-25fc-4db9-9ca9-f2e85325bce8
 
+### Relayed answer 2026-12-20 (owner)
+
+- Question: Story 12.8 review round 2: AC 4 lists `links` as exempt from the contact scrub, but a model-extracted link such as a `wa.me/62...` URL (or a link label holding a number) is still stored in `events.links`. That puts a phone number somewhere other than `registration_options.phone_e164`, and no sweep ever deletes it. This goes against AC 2 and AD-56. How should this be handled? (No post URL is involved: this is a general rule about stored links.)
+- Answer: Patch: drop number links (Recommended)
+- Request: 626cef80-b663-4908-99dd-be0c57ac5936
+
 ## Story 12.10 (Add WhatsApp and phone actions with a message preview, revealed on action, and the /go/ ratchet)
 
 - Process tier Full; absorbs old Story 12.11z. (epics.md Story 12.10)
@@ -96,3 +102,8 @@ here without asking, and asks about everything else.
 - Question: a model-extracted link such as `wa.me/62...` (or a link label with a number) is stored in `events.links`, so a number lives outside `registration_options.phone_e164` and no sweep deletes it (AC 4 lists `links` as exempt). How is it handled?
 - Answer: Patch: `sanitizeEventLinks` drops any link that carries a phone number and scrubs link labels; the AC 4 wording for `links` is narrowed to say so. Chosen by the owner personally in a popup of the root session, 2026-12-20 (the delegated decider had escalated it).
 - Open review patches after this round: NO owner answer yet; the root asks after the round-2 result is known.
+
+### Story 12.8, review round 2 result: 16 open patches, pipeline stopped ("still has open items after its follow-up round")
+
+- Question: what happens to the 16 open patches?
+- Answer: one more follow-up round (`--extra-followup 12.8`), fixing all 16, then a third review. Chosen by the owner personally in a popup of the root session, 2026-12-20.
