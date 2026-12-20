@@ -53,6 +53,10 @@ here without asking, and asks about everything else.
 - Answer: Leave them untouched (owner, popup of the root session, 2026-12-20)
 - Request: 75bfbbb7-05a6-481c-a999-184bcd47cfcd#3
 
+### Gate approval 2026-12-20
+
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-20.
+
 ## Story 12.10 (Add WhatsApp and phone actions with a message preview, revealed on action, and the /go/ ratchet)
 
 - Process tier Full; absorbs old Story 12.11z. (epics.md Story 12.10)
