@@ -18,6 +18,10 @@
       "types": "./dist/events/index.d.ts",
       "default": "./dist/events/index.js"
     },
+    "./contact": {
+      "types": "./dist/contact/index.d.ts",
+      "default": "./dist/contact/index.js"
+    },
     "./geolocation": {
       "types": "./dist/geolocation/index.d.ts",
       "default": "./dist/geolocation/index.js"
@@ -84,6 +88,7 @@
   },
   "dependencies": {
     "@festgrid/shared-types": "workspace:*",
+    "libphonenumber-js": "^1.13.17",
     "zod": "^4.4.3"
   },
   "devDependencies": {

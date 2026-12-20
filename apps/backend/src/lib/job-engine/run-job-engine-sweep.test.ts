@@ -4,7 +4,7 @@ import { defaultSteps, retainManualExtractionAndPruneIpBudgets, runJobEngineSwee
 
 // Story 10.1a Task 4 + Story 10.3 Task 6 -- the 5-minute sweep runs every step in order, each in its own try/catch.
 
-const ORDER = ['expire', 'expireQueued', 'settleFollowers', 'readmit', 'promote', 'reinvoke', 'lateResults', 'healDisplayFlags', 'recomputeHighlights', 'retention', 'announce'];
+const ORDER = ['expire', 'expireQueued', 'settleFollowers', 'readmit', 'promote', 'reinvoke', 'lateResults', 'deleteRegistrationPhones', 'healDisplayFlags', 'recomputeHighlights', 'retention', 'announce'];
 
 function steps(calls: string[], fail: string[] = [], counts: number = 0): JobEngineSweepSteps {
   const counted = (name: string) => async () => {
@@ -20,6 +20,7 @@ function steps(calls: string[], fail: string[] = [], counts: number = 0): JobEng
     promoteQueuedJobs: counted('promote'),
     reinvokeStranded: counted('reinvoke'),
     collectLateResults: counted('lateResults'),
+    deleteExpiredRegistrationPhones: counted('deleteRegistrationPhones'),
     healDisplayFlags: counted('healDisplayFlags'),
     recomputeHighlights: counted('recomputeHighlights'),
     retention: async () => {
@@ -65,9 +66,11 @@ test('the default steps include the highlight recompute, and the real sweep runs
   // The order is read from what `runJobEngineSweep` actually calls, not from the test's own list.
   const calls: string[] = [];
   await runJobEngineSweep(steps(calls));
-  assert.equal(calls.indexOf('healDisplayFlags'), calls.indexOf('lateResults') + 1);
+  assert.equal(calls.indexOf('deleteRegistrationPhones'), calls.indexOf('lateResults') + 1);
+  assert.equal(calls.indexOf('healDisplayFlags'), calls.indexOf('deleteRegistrationPhones') + 1);
   assert.equal(calls.indexOf('recomputeHighlights'), calls.indexOf('healDisplayFlags') + 1);
   assert.equal(typeof defaultSteps.healDisplayFlags, 'function');
+  assert.equal(typeof defaultSteps.deleteExpiredRegistrationPhones, 'function');
   assert.ok(calls.indexOf('recomputeHighlights') < calls.indexOf('retention'));
   assert.ok(calls.indexOf('retention') < calls.indexOf('announce'));
 });

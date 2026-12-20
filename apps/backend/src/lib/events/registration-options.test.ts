@@ -3,13 +3,13 @@ import * as assert from 'node:assert';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { eventMerges, eventSlugAliases, events, registrationOptions, users } from '@festgrid/database';
-import type { RegistrationOptionDraft } from '@festgrid/domain/events';
+import type { LinkRegistrationOptionDraft, RegistrationOptionDraft } from '@festgrid/domain/events';
 import { insertRegistrationOptions, removeLinkOptionsNotListed, unionRegistrationOptions } from './registration-options.js';
 import { mergeEvents, undoEventMerge } from './merge-events.js';
 
 // Story 12.1 (AD-55) -- real-database tests of the registration_options helpers, the merge journal and the cascade. No network, no clock.
 
-const draft = (url: string, over: Partial<RegistrationOptionDraft> = {}): RegistrationOptionDraft => ({
+const draft = (url: string, over: Partial<LinkRegistrationOptionDraft> = {}): RegistrationOptionDraft => ({
   type: 'LINK',
   url,
   label: null,
@@ -130,7 +130,7 @@ test('registration_options helpers, merge/undo and deletion', async (t) => {
     await insertRegistrationOptions(db, kept.id, [draft('https://forms.gle/k')]);
 
     await db.update(events).set({ deletedAt: new Date() }).where(eq(events.id, kept.id));
-    assert.strictEqual((await optionsOf(kept.id)).length, 1, 'a soft delete is Story 12.9\'s: options stay');
+    assert.strictEqual((await optionsOf(kept.id)).length, 1, 'a soft delete alone leaves link options (only a takedown through restoreEvent deletes the phones, Story 12.8)');
     await db.update(events).set({ deletedAt: null }).where(eq(events.id, kept.id));
 
     await db.delete(events).where(eq(events.id, gone.id)); // what deleteEventPermanently does

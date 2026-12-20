@@ -1,0 +1,58 @@
+import test from 'node:test';
+import * as assert from 'node:assert';
+import { db } from '../../db/client.js';
+import type { GeminiEventPayload } from '@festgrid/domain/events';
+import { buildReextractionPreview } from './build-reextraction-preview.js';
+
+// Story 12.8 (AC 7, AD-40) -- the re-extract preview shows a registration phone masked, and what it stores for Apply holds no number.
+// Fictional number (+62 8xx).
+
+const CAPTION = 'Pendaftaran: 0812-0000-0041 atau https://wa.me/6281200000042';
+
+const rawEvent = (name: string): GeminiEventPayload => ({
+  eventName: name,
+  types: ['OTHER'],
+  categories: ['OTHER'],
+  schedules: [{ isMainSchedule: true, eventStartDate: '2031-03-01', title: 'Day, info 0812-0000-0041' }],
+  confidenceScore: 0.9,
+  description: 'Daftar lewat 0812-0000-0041',
+  contactInfo: 'Kantor (021) 555-0100, panitia 0812-0000-0041',
+});
+
+async function preview(events: GeminiEventPayload[]) {
+  return buildReextractionPreview({
+    executor: db,
+    payload: { events, groupingReason: 'single-event' },
+    message: { postId: '00000000-0000-0000-0000-000000000001', accountId: '', content: CAPTION, postUrl: 'https://instagram.com/p/x', publishedAt: '2031-01-01T00:00:00Z' } as never,
+    postStored: false,
+    rescraped: false,
+    maxEvents: 10,
+    imagesAvailable: 1,
+    imagesSent: 1,
+  });
+}
+
+test('the preview of a one-event post shows masked phones; its stored copy holds no number', async () => {
+  const result = await preview([rawEvent('Preview Phone One')]);
+  const [event] = result.events;
+  assert.deepStrictEqual(
+    (event.registrationOptions ?? []).map((o) => [o.type, o.label, o.destinationHost, o.maskedPhone]).sort(),
+    [
+      ['PHONE', 'Register', null, '+62 8** **** 41'],
+      ['WHATSAPP', 'Register', null, '+62 8** **** 42'],
+    ]
+  );
+  const stored = JSON.stringify(result.extracted);
+  assert.ok(!/0812|81200000|\+62|wa\.me/.test(stored), 'no number in the stored result');
+  assert.deepStrictEqual(result.extracted?.registrationOptions, [[]], 'the stored drafts are the non-phone ones only');
+  assert.strictEqual(result.extracted?.events[0].description, 'Daftar lewat [removed]');
+  assert.strictEqual(result.extracted?.events[0].contactInfo, 'Kantor (021) 555-0100, panitia [removed]');
+  assert.strictEqual(result.extracted?.events[0].schedules[0].title, 'Day, info [removed]');
+  assert.ok(!/0812|81200000/.test(JSON.stringify(result.events.map((e) => e.registrationOptions))), 'no number in the shown options');
+});
+
+test('a two-event post shows no phone option and still stores scrubbed events', async () => {
+  const result = await preview([rawEvent('Preview Phone A'), rawEvent('Preview Phone B')]);
+  assert.ok(result.events.every((e) => (e.registrationOptions ?? []).length === 0));
+  assert.ok(!/0812|81200000|\+62/.test(JSON.stringify(result.extracted)));
+});

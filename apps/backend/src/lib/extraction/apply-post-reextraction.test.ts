@@ -20,13 +20,14 @@ import { applyPostReextraction, APPLY_GEOCODE_BUDGET } from './apply-post-reextr
 import { findEventsInconsistentWithEventPosts, insertEventWithPrimaryPost } from '../events/set-event-primary-post.js';
 import { resolveLocationSeam, setResolveLocationSeam } from '../ai-processor/resolve-account-and-locations.js';
 import { registrationOptions } from '@festgrid/database';
-import type { RegistrationOptionDraft } from '@festgrid/domain/events';
+import type { LinkRegistrationOptionDraft, RegistrationOptionDraft } from '@festgrid/domain/events';
 
 // AD-40 (Apply) -- real-DB tests. The extraction is handed to Apply the way a finished preview job
 // stores it, so nothing here calls Gemini; geocoding is stubbed to a failure (best-effort, ignored).
 
 test('applyPostReextraction (AD-40 Apply)', async (t) => {
-  const suffix = Date.now();
+  // Base 36, not decimal digits: the extraction scrubs a run of 9+ digits out of an event name (Story 12.8), and a timestamp is one.
+  const suffix = Date.now().toString(36);
   const originalResolve = resolveLocationSeam;
   setResolveLocationSeam(async () => {
     throw new Error('geocoder disabled in test');
@@ -605,7 +606,7 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
   });
   // Story 12.1 (AD-55, AC4/AC6) -- Apply writes exactly the options the preview computed from the caption, and none when the preview has none.
   await t.test('Story 12.1: Apply writes the stored options for new items, unions them for a reused event, and writes none for a preview without them', async () => {
-    const draft = (url: string, over: Partial<RegistrationOptionDraft> = {}): RegistrationOptionDraft => ({
+    const draft = (url: string, over: Partial<LinkRegistrationOptionDraft> = {}): RegistrationOptionDraft => ({
       type: 'LINK',
       url,
       label: null,
@@ -649,6 +650,46 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
     assert.ok('summary' in olderResult, JSON.stringify(olderResult));
     assert.strictEqual((await linkRows(olderPost.id)).length, 1);
     assert.deepStrictEqual(await optionsOfPost(olderPost.id), []);
+  });
+
+  // Story 12.8 (AC 8) -- Apply re-detects phones only from a STORED caption of a one-event post; otherwise the event's phone options stay as
+  // they are. Every number is fictional (+62 8xx).
+  await t.test('Story 12.8: Apply replaces the CAPTION phones from a stored caption (one event), and leaves them alone without a caption or with several events', async () => {
+    const OLD = '+6281200000031';
+    const NEW = '+6281200000032';
+    const caption = 'Pendaftaran: 0812-0000-0032';
+    const phonesOf = async (eventId: string) =>
+      (await db.select().from(registrationOptions).where(eq(registrationOptions.eventId, eventId))).map((r) => r.phoneE164).sort();
+    const seed = async (name: string, content: string | null) => {
+      const post = await makePost();
+      await db.update(posts).set({ content }).where(eq(posts.id, post.id));
+      const event = await makeEvent(post, 0, name, '2026-09-01');
+      await db.insert(registrationOptions).values({ eventId: event.id, type: 'PHONE', phoneE164: OLD, label: 'Register', source: 'CAPTION' });
+      return { post, event };
+    };
+
+    // 1. Stored caption, one event: the old number is gone ("a re-extract no longer finds it"), the new one is stored.
+    const withCaption = await seed(`Phone Replace ${suffix}`, caption);
+    const first = await applyPostReextraction(moderator.id, (await makeJob(withCaption.post, [rawEvent(withCaption.event.eventName, '2026-09-01')])).id);
+    assert.ok('summary' in first, JSON.stringify(first));
+    assert.deepStrictEqual(await phonesOf(withCaption.event.id), [NEW]);
+
+    // 2. No stored caption (a curator account or a pasted URL): the event's phone options are exactly as they were.
+    const noCaption = await seed(`Phone Keep ${suffix}`, null);
+    const second = await applyPostReextraction(moderator.id, (await makeJob(noCaption.post, [rawEvent(noCaption.event.eventName, '2026-09-01')])).id);
+    assert.ok('summary' in second, JSON.stringify(second));
+    assert.deepStrictEqual(await phonesOf(noCaption.event.id), [OLD]);
+
+    // 3. A stored caption but two events: no phone can be told apart, so the options are left alone as well.
+    const twoEvents = await seed(`Phone Multi ${suffix}`, caption);
+    const third = await applyPostReextraction(
+      moderator.id,
+      (await makeJob(twoEvents.post, [rawEvent(twoEvents.event.eventName, '2026-09-01'), rawEvent(`Phone Multi Other ${suffix}`, '2026-09-02')])).id
+    );
+    assert.ok('summary' in third, JSON.stringify(third));
+    assert.deepStrictEqual(await phonesOf(twoEvents.event.id), [OLD]);
+    const [stored] = await db.select().from(posts).where(eq(posts.id, twoEvents.post.id));
+    assert.strictEqual(stored.content, caption, 'Apply never writes posts.content');
   });
 
 });

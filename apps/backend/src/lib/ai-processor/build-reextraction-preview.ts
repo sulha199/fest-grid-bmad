@@ -6,7 +6,8 @@ import { eventPosts, events, posts, socialMediaAccountProfiles } from '@festgrid
 import { assignExtractionOrdinals } from '@festgrid/domain';
 import type { GeminiEventPayload } from '@festgrid/domain/events';
 import { transformGeminiResponseToEventInfo } from '@festgrid/domain/events';
-import { matchesChildrensDataKeywordFilter, toRegistrationOptionPreview } from '@festgrid/domain/events';
+import { matchesChildrensDataKeywordFilter, scrubExtractedEvent, toRegistrationOptionPreview } from '@festgrid/domain/events';
+import { detectRegistrationPhones } from '@festgrid/domain/contact';
 import { parsePlatformPostIdentity } from '@festgrid/domain/scraper';
 import { buildReextractImageReport, type ProcessingJobMessage, type ReextractImageOutcomes, type ReextractionPreviewResult } from '@festgrid/domain/posts';
 import { loadBackendEnv } from '../../env.js';
@@ -146,12 +147,17 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
     sourceSocialMediaAccountId = profile?.accountId ?? '';
   }
 
+  // Story 12.8: the phones of the caption, found now while it exists (the preview shows them masked; its stored copy holds no number).
+  const detectedPhones = message.content !== undefined ? detectRegistrationPhones(message.content) : [];
+  const detectedE164 = [...new Set(detectedPhones.map((phone) => phone.e164))];
   const eventMessages = keptEvents.map((event) =>
     transformGeminiResponseToEventInfo(event, {
       postId: message.postId,
       sourceSocialMediaAccountId,
       resolvedScheduleLocations: new Map(),
       sourcePostText: message.content,
+      detectedPhones,
+      postEventCount: keptEvents.length,
       stageWritesEnabled,
     })
   );
@@ -183,7 +189,7 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
       alreadyRepresentedBySlug,
       isStub: evaluation.isStub,
       links: (evaluation.event.links ?? []).map((link) => ({ url: link.url, label: link.label ?? null })),
-      // Story 12.1 (AD-40, write-free): what the extraction would store, as host only, never a URL or a number.
+      // Story 12.1 (AD-40, write-free): what the extraction would store, as host only, never a URL; a phone is shown masked (Story 12.8).
       registrationOptions: (eventMessage.registrationOptions ?? []).map(toRegistrationOptionPreview),
       ...previewDerivedFields(evaluation.event.types, evaluation.scheduleValues, evaluation.event),
       dedup: match
@@ -208,7 +214,9 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
         // Stored for Apply, so it gets the same discard-at-classification the event builder applies
         // (transformGeminiResponseToEventInfo): a raw private contact or a child performer's name
         // must not sit in a job row, applied or not. Apply's transform repeats both rules.
-        events: keptEvents.map((event) => ({
+        // Story 12.8 (AC 7): the events are scrubbed as the transform scrubs them (free text, and the detected numbers out of `contactInfo`),
+        // so no number sits in `jobs.result_data`.
+        events: keptEvents.map((rawEvent) => scrubExtractedEvent(rawEvent, detectedE164)).map((event) => ({
           ...event,
           contactInfo: event.hasPrivateContact === true ? undefined : event.contactInfo,
           schedules: childrensDataMatch ? event.schedules.map((schedule) => ({ ...schedule, performers: undefined })) : event.schedules,
@@ -217,8 +225,8 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
         postTitle: payload.postTitle?.trim().slice(0, 200) || null,
         childrensDataMatch,
         // Story 12.1: the drafts computed from the caption NOW (Apply has none), index-aligned with `events` (payload order, before the
-        // ordinals reorder `ordered`). Never a phone, never the caption.
-        registrationOptions: eventMessages.map((message) => message.registrationOptions ?? []),
+        // ordinals reorder `ordered`). Never a phone number (Story 12.8: Apply re-detects from the stored caption, if there is one), never the caption.
+        registrationOptions: eventMessages.map((message) => (message.registrationOptions ?? []).filter((draft) => draft.url !== null)),
       };
     })(),
   };

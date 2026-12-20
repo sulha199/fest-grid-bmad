@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { removeKnownNumbers } from './remove-known-numbers.js';
+import { toIndonesianE164Shape } from './patterns.js';
+
+const KNOWN = '+6281234567890';
+
+test('removeKnownNumbers: no known numbers leaves the text alone', () => {
+  assert.equal(removeKnownNumbers('CP 0812-3456-7890', []), 'CP 0812-3456-7890');
+});
+
+test('removeKnownNumbers: every written form of a known number is removed', () => {
+  for (const written of ['081234567890', '0812-3456-7890', '+62 812-3456-7890', '6281234567890', '0812.3456.7890']) {
+    assert.equal(removeKnownNumbers(`CP ${written} ya`, [KNOWN]), 'CP [removed] ya', written);
+  }
+});
+
+test('removeKnownNumbers: a known number inside a wa.me link is removed with the link', () => {
+  assert.equal(removeKnownNumbers('chat https://wa.me/6281234567890?text=hi', [KNOWN]), 'chat [removed]');
+});
+
+test('removeKnownNumbers: another number and a wa.me link to another number stay', () => {
+  const text = 'Kantor (021) 555-0100, CP 0813-1111-2222, https://wa.me/6281311112222';
+  assert.equal(removeKnownNumbers(text, [KNOWN]), text);
+});
+
+test('toIndonesianE164Shape: 0, 62 and +62 prefixes agree', () => {
+  assert.equal(toIndonesianE164Shape('0812 3456 7890'), '+6281234567890');
+  assert.equal(toIndonesianE164Shape('62 812-3456-7890'), '+6281234567890');
+  assert.equal(toIndonesianE164Shape('+62 8123456 7890'), '+6281234567890');
+});

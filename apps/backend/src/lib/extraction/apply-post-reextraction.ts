@@ -8,7 +8,8 @@ import {
   type ApplyReextractionSummary,
   type ReextractionPreviewResult,
 } from '@festgrid/domain/posts';
-import { assignApplyOrdinals, assignExtractionOrdinals, buildEventInsertValues, pairPostEventsToItems, slugImpliedOrdinal } from '@festgrid/domain/events';
+import { assignApplyOrdinals, assignExtractionOrdinals, buildEventInsertValues, pairPostEventsToItems, selectRegistrationPhones, slugImpliedOrdinal } from '@festgrid/domain/events';
+import { detectRegistrationPhones } from '@festgrid/domain/contact';
 import type { ExtractedEventMessage } from '@festgrid/domain';
 import { db } from '../../db/client.js';
 import { buildExtractedEventMessage } from '../ai-processor/build-extracted-event-message.js';
@@ -86,6 +87,13 @@ export async function applyPostReextraction(userId: string, jobId: string, now: 
     // One geocode session for the whole Apply: the same place across events is looked up once, and the budget keeps the request
     // inside the API Lambda's 28 s (schedules left over are recorded as `skipped`; a second Apply reuses everything cached).
     const geocodeSession = createGeocodeSession({ budget: APPLY_GEOCODE_BUDGET });
+    // Story 12.8 (AC 8): phones are re-detected only from a caption the post still stores, and only for a one-event post. Otherwise (a
+    // curator account or a pasted URL stores none; several events cannot share one number) the event's phone options stay exactly as they are.
+    const storedCaption = typeof post.content === 'string' && post.content.trim() !== '' ? post.content : null;
+    const redetectPhones = storedCaption !== null && extracted.events.length === 1;
+    const phoneDrafts = redetectPhones
+      ? selectRegistrationPhones(detectRegistrationPhones(storedCaption), { postEventCount: 1 }).drafts
+      : [];
     for (const [index, event] of extracted.events.entries()) {
       const { eventMessage } = await buildExtractedEventMessage(event, {
         postId: post.id,
@@ -96,7 +104,7 @@ export async function applyPostReextraction(userId: string, jobId: string, now: 
         isFreeChecked: true,
         // Story 12.1: exactly the options the preview computed from the caption. A preview finished before this story has none, and `[]`
         // wins over the rule: Apply never recomputes them from a caption that is gone, and never labels one `IMAGE`.
-        registrationOptions: extracted.registrationOptions?.[index] ?? [],
+        registrationOptions: [...(extracted.registrationOptions?.[index] ?? []), ...(index === 0 ? phoneDrafts : [])],
         geocodeSession,
       });
       messages.push(eventMessage);
@@ -111,7 +119,7 @@ export async function applyPostReextraction(userId: string, jobId: string, now: 
       const current = await lockPreviewJobResult(tx, previewJob);
       if (current?.applied) return { summary: current.applied, committed: null };
 
-      const summary = await applyInTransaction(tx, post, messages, extracted.groupingReason, extracted.postTitle);
+      const summary = await applyInTransaction(tx, post, messages, extracted.groupingReason, extracted.postTitle, redetectPhones);
 
       await writePreviewJobResult(tx, previewJob, {
         ...(current ?? result),
@@ -145,7 +153,8 @@ async function applyInTransaction(
   post: PostRow,
   messages: ExtractedEventMessage[],
   groupingReason: string | null,
-  postTitle: string | null
+  postTitle: string | null,
+  replaceCaptionPhones: boolean
 ): Promise<AppliedSummary> {
   // What the post already has: every event linked to it, live or not.
   const links = await tx
@@ -247,6 +256,7 @@ async function applyInTransaction(
         const { slug: _derivedSlug, ...eventWithoutSlug } = event;
         const enriched = await enrichAndPromoteEvent(tx, existing, eventWithoutSlug, scheduleValues, post.id, ordinal, {
           registrationOptions: message.registrationOptions,
+          replaceCaptionPhones,
         });
         reusedRow = enriched.event;
         // A stub means "this roundup post is all there is": demoted only because this post is its

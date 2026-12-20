@@ -44,6 +44,7 @@ import { stripMalformedLocationKeywords } from '@festgrid/domain/events';
 import { runPostExtractionCall } from './post-extraction-call.js';
 import { runTierMergeStep } from './tier-merge-step.js';
 import { writeExtractionAuditLog } from './write-extraction-audit-log.js';
+import { scrubContactData } from '@festgrid/domain/contact';
 import type { ExtractionAuditEventCompleteness } from '@festgrid/domain/events';
 import { logExtractionScheduleCounts, logEnqueueScheduleCounts, logEnqueueTotals } from '../events/schedule-count-log.js';
 // 2026-10-04 prod incident -- these stay a STATIC import, deliberately, unlike the edges cut in
@@ -541,6 +542,8 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
       accountId: message.accountId,
       subscriberUserIds,
       sourcePostText: message.content,
+      // Story 12.8 (D4): the count after the per-post cap; one event only gets its registration phones.
+      postEventCount: events.length,
       geocodeSession,
     });
     eventMessages.push(eventMessage);
@@ -561,7 +564,7 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
       console.warn(
         `[processAiJob] Incomplete extraction for post ${message.postId}, event ${i}: ` +
           `minScheduleCount=${event.minScheduleCount}, actual schedules=${event.schedules.length}, ` +
-          `expectedScheduleNames=${JSON.stringify(event.expectedScheduleNames ?? [])}`
+          `expectedScheduleNames=${JSON.stringify((event.expectedScheduleNames ?? []).map((name) => scrubContactData(name).text))}`
       );
     }
 

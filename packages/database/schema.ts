@@ -631,6 +631,9 @@ export const registrationOptions = pgTable('registration_options', {
 }, (t) => ({
   eventIdIdx: index('idx_registration_options_event_id').on(t.eventId),
   eventTypeUrlUnq: uniqueIndex('registration_options_event_type_url_unq').on(t.eventId, t.type, t.url),
+  // Story 12.8: the same number is never stored twice for one event and type. NULLs are distinct, so `LINK` rows (phone_e164 NULL) are
+  // unaffected; no partial index (drizzle-kit drops the WHERE).
+  eventTypePhoneUnq: uniqueIndex('registration_options_event_type_phone_unq').on(t.eventId, t.type, t.phoneE164),
 }));
 
 // Story 12.4 / AD-57 Rule 1 -- the host blocklist and the per-link kill switch of `/go/`, one soft-delete table (AD-8, no exception).

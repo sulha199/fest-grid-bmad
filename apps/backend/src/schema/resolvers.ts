@@ -8,7 +8,7 @@ import { events, schedules, posts, users, favorites, calendarAdditions, userLoca
 import { buildOptimizedDrizzleSelect, buildDrizzleWhere, activeOnly, getRequestedFieldNames, buildPastCutoffDateSql, buildEventWithinRetentionCondition } from '@festgrid/graphql-select';
 import { requireAuth, requireModerator, type GraphQLContext } from '../lib/auth/context.js';
 import { buildEventAccountMatchCondition } from '../lib/events/event-account-match.js';
-import { removeLinkOptionsNotListed } from '../lib/events/registration-options.js';
+import { deleteRegistrationPhonesOfEvent, removeLinkOptionsNotListed } from '../lib/events/registration-options.js';
 import { eq, ne, count, sql, asc, and, exists, desc, inArray, notInArray, or, lt, gte, lte, isNull, isNotNull, ilike, type SQL } from 'drizzle-orm';
 import { parse as parseTld } from 'tldts';
 import { QueryCondition, resolveWithinRadiusConditions, UnknownLocationPreferenceError } from '@festgrid/domain/query';
@@ -2105,9 +2105,14 @@ export const resolvers: Resolvers = {
         if (existing.deletedAt !== null) {
           throw new GraphQLError('Event is already deleted', { extensions: { code: 'INVALID_STATE_TRANSITION' } });
         }
-        await db.update(events)
-          .set({ deletedAt: new Date(), updatedAt: new Date() })
-          .where(eq(events.id, id));
+        // Story 12.8 (AC 10): a takedown also hard-deletes the event's registration phones, in the same transaction; a later restore does
+        // not bring them back (AD-55 Rule 2: the structured phone lives no longer than the event is visible).
+        await db.transaction(async (tx) => {
+          await tx.update(events)
+            .set({ deletedAt: new Date(), updatedAt: new Date() })
+            .where(eq(events.id, id));
+          await deleteRegistrationPhonesOfEvent(tx, id);
+        });
       } else if (action === 'RESTORE') {
         if (existing.deletedAt === null) {
           throw new GraphQLError('Event is already active', { extensions: { code: 'INVALID_STATE_TRANSITION' } });

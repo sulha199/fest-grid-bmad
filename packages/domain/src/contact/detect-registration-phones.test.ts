@@ -1,0 +1,115 @@
+// Fictional fixtures only: captions, accounts and numbers are invented; numbers are in the +62 8xx range and belong to no one.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { detectRegistrationPhones } from './detect-registration-phones.js';
+import { normalizeCaption } from './normalize-caption.js';
+
+const N1 = '+6281234567890';
+const N2 = '+6281311112222';
+
+test('registration cue gives role reg, source text', () => {
+  assert.deepEqual(detectRegistrationPhones('Pendaftaran: 0812-3456-7890'), [{ e164: N1, role: 'reg', source: 'text' }]);
+});
+
+test('contact cue gives role cp', () => {
+  assert.deepEqual(detectRegistrationPhones('CP: 0812-3456-7890'), [{ e164: N1, role: 'cp', source: 'text' }]);
+});
+
+test('registration cue wins over a contact cue in the same window', () => {
+  assert.equal(detectRegistrationPhones('Daftar & info WA 081234567890')[0].role, 'reg');
+});
+
+test('a number with no cue is dropped, and the result exposes no name or window', () => {
+  assert.deepEqual(detectRegistrationPhones('Lomba lari seru. 081234567890. Sampai jumpa!'), []);
+  const [found] = detectRegistrationPhones('CP: 0812-3456-7890 (Budi)');
+  assert.deepEqual(Object.keys(found).sort(), ['e164', 'role', 'source']);
+});
+
+test('a cue on the line above a number that starts its own line decides the role', () => {
+  assert.equal(detectRegistrationPhones('Contact Person:\n0812-3456-7890')[0].role, 'cp');
+});
+
+test('a payment, bank, donation, channel or sponsor cue drops the number', () => {
+  assert.deepEqual(detectRegistrationPhones('Transfer ke rekening BCA 081234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Donasi via OVO 081234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Join saluran WhatsApp 081234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Sponsor: 081234567890'), []);
+});
+
+test('a negative heading above a number that starts its own line drops it, unless a registration cue is there too', () => {
+  assert.deepEqual(detectRegistrationPhones('Konfirmasi Donasi\n081234567890'), []);
+  assert.equal(detectRegistrationPhones('Daftar & Donasi\n081234567890')[0].role, 'reg');
+});
+
+test('a recap caption (two distinct recap cues) yields nothing; one cue does not', () => {
+  assert.deepEqual(detectRegistrationPhones('Terima kasih atas dukungan. Acara telah selesai. Info 081234567890'), []);
+  assert.equal(detectRegistrationPhones('Terima kasih atas dukungan. Daftar 081234567890').length, 1);
+});
+
+test('landline, premium and non-Indonesian numbers are dropped (mobile only)', () => {
+  assert.deepEqual(detectRegistrationPhones('Daftar telp 021-555-0100'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar telp 0800 123 4567'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar 0812 345'), []);
+});
+
+test('two numbers give two entries; the same number twice gives one with the higher role', () => {
+  const two = detectRegistrationPhones('Daftar 081234567890\nInfo 081311112222');
+  assert.deepEqual(two.map((p) => p.e164), [N1, N2]);
+  const same = detectRegistrationPhones('Info 081234567890\n\nDaftar lewat 081234567890');
+  assert.deepEqual(same, [{ e164: N1, role: 'reg', source: 'text' }]);
+  const lowerSecond = detectRegistrationPhones('Daftar 081234567890\n\n\n\n\n\n\n\nInfo 081234567890');
+  assert.equal(lowerSecond[0].role, 'reg');
+});
+
+test('prefix forms: 62, +62, +62 with spaces and 0 all give the same E.164', () => {
+  for (const written of ['6281234567890', '+6281234567890', '+62 812-3456-7890', '081234567890', '(+62) 812 3456 7890']) {
+    assert.deepEqual(detectRegistrationPhones(`Daftar ${written}`).map((p) => p.e164), [N1], written);
+  }
+});
+
+test('wa.me link forms give source wa-link and at least cp, even with no cue', () => {
+  for (const link of [
+    'https://wa.me/6281234567890',
+    'wa.me//6281234567890',
+    'https://wa.me/+62 812-3456-7890',
+    'https://api.whatsapp.com/send?phone=6281234567890&text=hi',
+    'https://web.whatsapp.com/send?phone=6281234567890'
+  ]) {
+    assert.deepEqual(detectRegistrationPhones(`Klik ${link}`).map((p) => [p.e164, p.source]), [[N1, 'wa-link']], link);
+  }
+  assert.equal(detectRegistrationPhones('https://wa.me/6281234567890')[0].role, 'cp');
+  assert.equal(detectRegistrationPhones('Daftar https://wa.me/6281234567890')[0].role, 'reg');
+});
+
+test('a wa.me link next to a payment cue is dropped; a link with a landline or a group invite gives nothing', () => {
+  assert.deepEqual(detectRegistrationPhones('Donasi https://wa.me/6281234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar https://wa.me/62215550100'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar https://chat.whatsapp.com/AbCdEf123'), []);
+});
+
+test('a number found both as a link and as text gives two entries, one per source', () => {
+  const found = detectRegistrationPhones('Daftar 081234567890\nChat https://wa.me/6281234567890');
+  assert.deepEqual(found.map((p) => p.source).sort(), ['text', 'wa-link']);
+});
+
+test('a number inside a wa.me link is not read twice as text', () => {
+  assert.equal(detectRegistrationPhones('Daftar https://wa.me/081234567890').length, 1);
+});
+
+test('NFKC and zero-width input is normalised before matching', () => {
+  assert.deepEqual(detectRegistrationPhones('𝗗𝗮𝗳𝘁𝗮𝗿: 𝟬𝟴𝟭𝟮​𝟯𝟰𝟱𝟲​𝟳𝟴𝟵𝟬').map((p) => p.e164), [N1]);
+  assert.equal(normalizeCaption('a–b­c'), 'a-bc');
+});
+
+test('a cue inside a URL on the same line is ignored', () => {
+  assert.deepEqual(detectRegistrationPhones('https://example.com/daftar 081234567890'), []);
+});
+
+test('a number embedded in a longer digit run or word is not read', () => {
+  assert.deepEqual(detectRegistrationPhones('Daftar kode A0812345678901234'), []);
+});
+
+test('a digit run the library does not accept as a valid number is dropped', () => {
+  assert.deepEqual(detectRegistrationPhones('Daftar 08123456789012'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar 0800000000'), []);
+});

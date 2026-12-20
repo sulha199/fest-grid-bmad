@@ -3,6 +3,9 @@ import { GeminiEventPayload, ExtractedEventMessage, ExtractedScheduleMessage, Sc
 import { matchesChildrensDataKeywordFilter } from './matches-childrens-data-keyword-filter.js';
 import { sanitizeEventLinks } from './sanitize-event-links.js';
 import { selectRegistrationOptions, type RegistrationOptionDraft } from './select-registration-options.js';
+import { selectRegistrationPhones } from './select-registration-phones.js';
+import { scrubExtractedEvent } from './scrub-event-payload.js';
+import type { DetectedRegistrationPhone } from '../contact/detect-registration-phones.js';
 import { normalizeLocationKeywords } from './normalize-location-keywords.js';
 import {
   guardScheduleStages,
@@ -23,7 +26,7 @@ import { readStoredEventTiers } from './event-tiers.js';
 // AC4's "per event" guard requirement (timezone/private-contact/performer-leakage) hold -- this
 // function's own logic is otherwise unchanged (see Task 6.2's no-shared-mutable-state test).
 export function transformGeminiResponseToEventInfo(
-  payload: GeminiEventPayload,
+  rawPayload: GeminiEventPayload,
   context: {
     postId: string;
     sourceSocialMediaAccountId: string;
@@ -61,8 +64,23 @@ export function transformGeminiResponseToEventInfo(
      * value the preview already checked against the caption. Every other caller leaves it unset, so a missing caption is no free cue.
      */
     isFreeChecked?: boolean;
+    /**
+     * Story 12.8: the numbers `detectRegistrationPhones` found in the post caption (the caller runs the detector once per post, so this
+     * file never loads the phone library, which stays backend-only). Absent means "none found / no caption". They are removed from
+     * `contactInfo` and, under D4, become phone options.
+     */
+    detectedPhones?: readonly DetectedRegistrationPhone[];
+    /**
+     * Story 12.8 (D4): how many events the post yields after the per-post cap. Phone options are attached only when it is exactly 1;
+     * absent (the stepped extraction path, which cannot know the final count) attaches none.
+     */
+    postEventCount?: number;
   }
 ): ExtractedEventMessage {
+  // 0. Story 12.8: every free-text field passes the contact scrub before the message is built; `contactInfo` keeps office numbers and
+  // loses the registration numbers found in the same post (they live only in their option, FR133).
+  const phones = selectRegistrationPhones(context.detectedPhones ?? [], { postEventCount: context.postEventCount });
+  const payload = scrubExtractedEvent(rawPayload, phones.detectedE164);
   // 1. Filter valid types and categories, fallback to OTHER if empty
   const validTypes = payload.types.filter((t): t is EventType =>
     Object.values(EventType).includes(t as EventType)
@@ -147,7 +165,8 @@ export function transformGeminiResponseToEventInfo(
 
   // 6. Registration options (Story 12.1, AD-55): picked by the one domain rule from every sanitized link; the caption decides `source`.
   // Present only when there is at least one (absent-not-empty, so an old-shape message stays identical).
-  const registrationOptions = context.registrationOptions ?? selectRegistrationOptions(links, context.sourcePostText);
+  const registrationOptions: RegistrationOptionDraft[] =
+    context.registrationOptions ?? [...selectRegistrationOptions(links, context.sourcePostText), ...phones.drafts];
 
   // Story 11.4: typed facts and the post-extraction call's results; absent-not-empty, so an old-shape message stays identical.
   const { prizes, promos, inclusions } = boundExtractedFacts({

@@ -27,6 +27,9 @@ export * from './matches-childrens-data-keyword-filter.js';
 export * from './build-correction-classification-text.js';
 export * from './sanitize-event-links.js';
 export * from './select-registration-options.js';
+// Story 12.8: these two import only the regex-based contact helpers, never `libphonenumber-js` (that is `@festgrid/domain/contact`).
+export * from './select-registration-phones.js';
+export * from './scrub-event-payload.js';
 export * from './registration-option-descriptor.js';
 export * from './outbound-link-policy.js';
 export * from './outbound-link-id.js';

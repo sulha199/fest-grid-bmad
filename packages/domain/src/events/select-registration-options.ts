@@ -1,12 +1,13 @@
 import type { EventLink, RegistrationOptionSource, RegistrationOptionType } from '@festgrid/shared-types';
 import { sanitizeEventLinks } from './sanitize-event-links.js';
 import { normalizeEventLinkUrl } from './match-scoring.js';
+import { maskPhoneE164 } from './registration-option-descriptor.js';
 
 /**
- * One registration link picked from an event's links (Story 12.1, AD-55 Rule 1). Story 12.1 only ever produces `LINK`; the phone,
- * WhatsApp, file and contact types are later stories', and the `QR` source is the decoder's (Story 12.2). There is no phone field at all.
+ * One registration link picked from an event's links (Story 12.1, AD-55 Rule 1). The `QR` source is the decoder's (Story 12.2).
+ * It has no phone field: a number is a `PhoneRegistrationOptionDraft` (Story 12.8).
  */
-export interface RegistrationOptionDraft {
+export interface LinkRegistrationOptionDraft {
   type: Extract<RegistrationOptionType, 'LINK'>;
   /** A sanitized http(s) URL, as stored in `events.links`. */
   url: string;
@@ -16,7 +17,25 @@ export interface RegistrationOptionDraft {
   lowConfidence: boolean;
 }
 
-/** What a moderator preview shows of an option: the host only (never the URL) and a masked phone (always `null` until Story 12.8). */
+/**
+ * One registration phone found by `detectRegistrationPhones` (Story 12.8, AD-55 Rule 2). The number is E.164 and lives only in
+ * `registration_options.phone_e164`; there is never a URL (a `wa.me` URL is not stored), and the label comes from a closed list, never
+ * from the post. A caption is the only source (a number on an image is not read).
+ */
+export interface PhoneRegistrationOptionDraft {
+  /** `WHATSAPP` when found in a `wa.me` or `api.whatsapp.com/send?phone=` link, `PHONE` when found as written text. */
+  type: Extract<RegistrationOptionType, 'PHONE' | 'WHATSAPP'>;
+  phoneE164: string;
+  url: null;
+  label: 'Register' | 'Contact';
+  source: Extract<RegistrationOptionSource, 'CAPTION'>;
+  lowConfidence: false;
+}
+
+/** A registration option as decided by the extraction, before it is written to `registration_options`. */
+export type RegistrationOptionDraft = LinkRegistrationOptionDraft | PhoneRegistrationOptionDraft;
+
+/** What a moderator preview shows of an option: the host only (never the URL) and a masked phone (never the number). */
 export interface RegistrationOptionPreview {
   type: RegistrationOptionType;
   label: string | null;
@@ -273,14 +292,14 @@ function toCaptionSearchForm(url: string): string {
 export function selectRegistrationOptions(
   links: EventLink[] | undefined,
   captionText: string | undefined
-): RegistrationOptionDraft[] {
+): LinkRegistrationOptionDraft[] {
   const sanitized = sanitizeEventLinks(links);
   if (!sanitized) {
     return [];
   }
 
   const caption = captionText === undefined ? undefined : captionText.toLowerCase();
-  const byKey = new Map<string, RegistrationOptionDraft>();
+  const byKey = new Map<string, LinkRegistrationOptionDraft>();
 
   for (const link of sanitized) {
     const parsed = new URL(link.url);
@@ -315,13 +334,13 @@ export function selectRegistrationOptions(
   return Array.from(byKey.values());
 }
 
-/** The shape a moderator preview shows of an option: host only, no URL, no phone (AD-40, Story 12.1 AC6). */
+/** The shape a moderator preview shows of an option: host only, no URL, and a masked phone, never the number (AD-40, Story 12.1 AC6, Story 12.8 AC 7). */
 export function toRegistrationOptionPreview(draft: RegistrationOptionDraft): RegistrationOptionPreview {
   return {
     type: draft.type,
     label: draft.label,
-    destinationHost: getDestinationHost(draft.url),
-    maskedPhone: null,
+    destinationHost: draft.url === null ? null : getDestinationHost(draft.url),
+    maskedPhone: draft.url === null ? maskPhoneE164(draft.phoneE164) : null,
     source: draft.source,
     lowConfidence: draft.lowConfidence
   };

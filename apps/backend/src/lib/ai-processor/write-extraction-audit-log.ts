@@ -1,5 +1,6 @@
 import { db } from '../../db/client.js';
 import { extractionAuditLogs } from '@festgrid/database';
+import { scrubContactData } from '@festgrid/domain/contact';
 import type { ExtractionAuditEventCompleteness } from '@festgrid/domain/events';
 import type { PostGroupingReason, AiImageInput } from '@festgrid/domain/posts';
 
@@ -31,6 +32,12 @@ export interface WriteExtractionAuditLogParams {
 // actualFaceDetectionCount/faceDetectionSkippedReason backfills without a second query --
 // this story itself never writes either of those two columns.
 export async function writeExtractionAuditLog(params: WriteExtractionAuditLogParams): Promise<{ id: string }> {
-  const [row] = await db.insert(extractionAuditLogs).values(params).returning({ id: extractionAuditLogs.id });
+  // Story 12.8 (AC 11, AD-29): the audit log holds no phone number. `expectedScheduleNames` is the only free text the model fills in it, so it
+  // passes the contact scrub on the way in (the other fields are counts and ids).
+  const eventsCompleteness = params.eventsCompleteness.map((entry) => ({
+    ...entry,
+    expectedScheduleNames: entry.expectedScheduleNames?.map((name) => scrubContactData(name).text) ?? null,
+  }));
+  const [row] = await db.insert(extractionAuditLogs).values({ ...params, eventsCompleteness }).returning({ id: extractionAuditLogs.id });
   return row;
 }

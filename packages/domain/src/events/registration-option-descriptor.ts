@@ -1,4 +1,5 @@
 import type { RegistrationOptionType } from '@festgrid/shared-types';
+import { scrubContactData } from '../contact/scrub-contact-data.js';
 import { getDestinationHost } from './select-registration-options.js';
 
 /**
@@ -68,16 +69,16 @@ export function maskPhoneE164(e164: string | null | undefined): string | null {
 /**
  * The label a visitor may see: the stored label trimmed, or `null` when it is empty, contains a URL-like token (a scheme, `www.` or a
  * domain-like word) or holds a run of six or more digits (any script, NFKC-normalised) once spaces and the separators `. - ( ) + / , _ * :`
- * are ignored. Conservative on
- * purpose: a price or a date can become `null` and the client falls back to the type and the host. It is not a phone detector (AD-56's
- * detector is Story 12.8's, which this rule should then call).
+ * are ignored, or when `scrubContactData` (Story 12.8, the one contact detector, regexes only: it does not load the phone library) finds a
+ * number, email or WhatsApp URL in it. Conservative on purpose: a price or a date can become `null` and the client falls back to the type
+ * and the host.
  */
 export function toSafeRegistrationLabel(label: string | null | undefined): string | null {
   if (label === null || label === undefined) {
     return null;
   }
   const trimmed = label.trim();
-  if (trimmed === '' || URL_LIKE_PATTERN.test(trimmed)) {
+  if (trimmed === '' || URL_LIKE_PATTERN.test(trimmed) || scrubContactData(trimmed).removed > 0) {
     return null;
   }
   if (LONG_DIGIT_RUN_PATTERN.test(trimmed.normalize('NFKC').replace(DIGIT_SEPARATORS, ''))) {

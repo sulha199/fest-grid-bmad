@@ -6,9 +6,9 @@ import type { EventInsertValues, ScheduleInsertValues, ProposedEventCorrection }
 import { isOrganizerAuthoredPost } from '../posts/is-organizer-authored-post.js';
 import { activeOnly } from '@festgrid/graphql-select';
 import { findScheduleByStartDate } from './schedule-date-match.js';
-import { unionRegistrationOptions } from './registration-options.js';
+import { deleteRegistrationPhonesNotListed, unionRegistrationOptions } from './registration-options.js';
 import { refreshEventDerivedFields } from './refresh-event-derived-fields.js';
-import type { RegistrationOptionDraft } from '@festgrid/domain/events';
+import type { PhoneRegistrationOptionDraft, RegistrationOptionDraft } from '@festgrid/domain/events';
 
 /**
  * AD-30 Rule 2's "drift guard" -- a single backend module owns every write to `events.postId`.
@@ -261,6 +261,12 @@ export interface EnrichOptions {
    * never overwriting a better one), unless an applied correction named `links` (the same protection `links` has). Absent = none.
    */
   registrationOptions?: RegistrationOptionDraft[];
+  /**
+   * Story 12.8 (AC 8): set only by the moderator re-extract Apply when it re-detected the event's phones from a stored caption: the event's
+   * `CAPTION` phone options that `registrationOptions` no longer lists are hard-deleted ("a re-extract no longer finds it"). Never set
+   * without a stored caption or for a multi-event post: those leave the phone options exactly as they are.
+   */
+  replaceCaptionPhones?: boolean;
   /**
    * Story 11.10 (owner answer 2026-12-16): the new post is a race-pack pickup linked to its main event. The write is additive (fills empty
    * fields only, never overwrites, never deletes a schedule), NEVER promotes the new post to primary (no re-slug, no alias; the post is only
@@ -624,8 +630,19 @@ export async function enrichAndPromoteEvent(
   // `links` has) and on an additive enrich (a stub repeat): that path leaves `events.links` alone by design, so it must not put a link from a
   // thin repost into the future call-to-action bar either (PR review of Story 12.1, the Q3b reasoning).
   // A race-pack link is additive too but still unions them (owner answer 2026-12-16): the pickup's options only ever add.
-  if ((!additive || racePackLink) && !protectedFields.event.has('links')) {
-    await unionRegistrationOptions(executor, candidateEvent.id, options.registrationOptions);
+  // Story 12.8: a phone draft follows the same additive rule but NOT the `links` protection (a correction names no phone); the link drafts
+  // keep both. `replaceCaptionPhones` (the moderator re-extract Apply only, AC 8) then deletes the CAPTION phone options this run no longer found.
+  const phoneDrafts = (options.registrationOptions ?? []).filter((draft): draft is PhoneRegistrationOptionDraft => draft.url === null);
+  const linkDrafts = (options.registrationOptions ?? []).filter((draft) => draft.url !== null);
+  if (!additive || racePackLink) {
+    await unionRegistrationOptions(executor, candidateEvent.id, protectedFields.event.has('links') ? phoneDrafts : [...linkDrafts, ...phoneDrafts]);
+  }
+  if (options.replaceCaptionPhones) {
+    await deleteRegistrationPhonesNotListed(
+      executor,
+      candidateEvent.id,
+      phoneDrafts.map((draft) => ({ type: draft.type, phoneE164: draft.phoneE164 }))
+    );
   }
 
   // Schedule merge (AC4), using the pre-enrichment snapshot fetched above.
