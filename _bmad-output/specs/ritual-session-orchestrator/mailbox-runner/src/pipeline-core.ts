@@ -23,6 +23,7 @@ import type { MailboxAnswer, PendingRequest } from "./mailbox.js";
 import { addLedgerEntry, ledgerEntry, ledgerPath, type FileChange } from "./slice-ledger.js";
 import { devPrompt, followupPrompt, secondReviewPrompt } from "./story-followup.js";
 import { rank, type StatusPrResult } from "./status-pr.js";
+import type { StatusPrMergeOutcome } from "./status-pr-merge.js";
 import { isReviewFile, parseSliceResult, reviewMayTouch, reviewPath, sliceFixPrompt, sliceReviewPrompt, type PromptStory } from "./slice-review.js";
 
 /** `followup` and `review2` are the follow-up round after a review that left patches (root-consultant-spec.md, 11.1); `followup2` and `review3` are the one extra round the owner approves with `--extra-followup`. */
@@ -120,23 +121,28 @@ export interface PipelineState {
   heads?: Record<string, { start: string; beforeDev?: string }>;
   /** The end-of-slice review: phases finished, the phase whose child is running, and the dirty paths when it started. */
   sliceReview?: { done: string[]; running?: string; dirtyBefore?: string[]; /** The running child finished and a HOLD stopped the phase before its commit. */ held?: boolean };
-  /** Stories whose early `in-progress` PR was opened or found (or was not needed), with the PR number when there is one. */
-  statusPrs?: Record<string, { pr?: number; masterStatus?: string }>;
+  /** Stories whose early `in-progress` PR was opened or found (or was not needed), with the PR number when there is one; `merged` once it is in master. */
+  statusPrs?: Record<string, { pr?: number; masterStatus?: string; merged?: boolean }>;
   startedAt: string;
 }
 
 /**
  * The early status checkpoint (pipeline-design.md, "Status PRs and master sync"): before a story's first dev step its row
  * goes to `in-progress` in a commit of its own and a small PR carries story file and row to master, so no other session
- * starts it. Needs `--push`. The PR is merged by hand, unless `openPr` turns on auto-merge (a slice run does: ritual-run-slice).
+ * starts it. Needs `--push`. The PR is merged by hand, unless `mergeWhenGreen` is wired (a slice run does: ritual-run-slice).
  */
 export interface ClaimDeps {
   /** The story's row on origin/master after a fetch; undefined when the row is not there. */
   masterStatus(story: string, info: StoryInfo): Promise<string | undefined>;
   /** Sets the row to `in-progress` in the working tree (expects `ready-for-dev`); the engine commits it. */
   mark(story: string, info: StoryInfo): Promise<void>;
-  /** Opens, or finds, the PR from origin/master that holds the story file and the row, and turns on auto-merge on it when the run asks for that. */
+  /** Opens, or finds, the PR from origin/master that holds the story file and the row. */
   openPr(story: string, info: StoryInfo): Promise<StatusPrResult>;
+  /**
+   * Slice runs: waits until the PR's required checks are green and merges it; resolves with the outcome and never rejects. The engine starts it
+   * without waiting (dev goes on meanwhile), starts it again on a resume for a PR not yet merged, and waits for it before `DONE`.
+   */
+  mergeWhenGreen?(story: string, info: StoryInfo, pr: number): Promise<StatusPrMergeOutcome>;
 }
 
 export interface Deps {
@@ -275,6 +281,8 @@ export function outsideTouched(slice: string[], baseline: Record<string, string>
 
 export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
   const finished: string[] = [];
+  /** Status PR merges in flight (`claim.mergeWhenGreen`); each promise resolves once its outcome is logged. */
+  const merges: Promise<void>[] = [];
   let skippedDone = false;
   let setupDone = false;
   let state: PipelineState = {
@@ -586,9 +594,27 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
       r.kind === "behind"
         ? `STATUS ${titled(story, info)}: master already shows ${r.masterStatus}; no PR needed`
         : `STATUS PR ${titled(story, info)}: in-progress ${r.kind === "opened" ? "opened" : "already open"} as pull request ${r.pr} (branch ${r.branch}); ` +
-          (r.autoMerge?.enabled
-            ? "auto-merge enabled, GitHub merges it when the required checks pass"
-            : `${r.autoMerge ? `auto-merge NOT enabled (${r.autoMerge.reason}); ` : ""}merge it so master shows the story as taken`),
+          (claim.mergeWhenGreen ? "the script merges it when its required checks are green" : "merge it so master shows the story as taken"),
+    );
+    if (r.kind !== "behind") watchMerge(story, info, r.pr);
+  };
+
+  /** Starts the merge of a status PR in the background; its outcome is one log line, and a refusal never stops the run. */
+  const watchMerge = (story: string, info: StoryInfo, pr: number) => {
+    const watch = deps.claim?.mergeWhenGreen;
+    if (!watch) return;
+    merges.push(
+      watch(story, info, pr)
+        .catch((err): StatusPrMergeOutcome => ({ merged: false, reason: err instanceof Error ? err.message : String(err) }))
+        .then((o) => {
+          if (o.merged) {
+            const rec = state.statusPrs?.[story];
+            if (rec) rec.merged = true; // saved with the next state write; a resume that misses it finds the PR merged and says so
+            deps.log(`STATUS PR MERGED ${titled(story, info)}: pull request ${pr} is in master${o.by === "other" ? " (merged by someone else)" : ""}`);
+          } else {
+            deps.log(`STATUS PR NOT MERGED ${titled(story, info)}: pull request ${pr}: ${o.reason}; merge it by hand so master shows the story as taken`);
+          }
+        }),
     );
   };
 
@@ -610,6 +636,14 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     state.relayed.push(id);
     await save();
   };
+
+  // A resume: a status PR opened by the dead run and not yet merged is waited for again (the claim step is skipped for it).
+  if (opts.push && deps.claim?.mergeWhenGreen) {
+    for (const story of opts.stories) {
+      const rec = state.statusPrs?.[story];
+      if (rec?.pr && !rec.merged) watchMerge(story, await deps.readStory(story), rec.pr);
+    }
+  }
 
   for (const story of opts.stories) {
     let info = await deps.readStory(story);
@@ -869,6 +903,12 @@ export async function runPipeline(opts: Options, deps: Deps): Promise<Outcome> {
     } catch (err) {
       return stopped(err instanceof Error ? err.message : String(err), finished, deps);
     }
+  }
+
+  // The status PRs of the slice are merged by now in the usual run (dev takes longer than their checks); wait for any that is not.
+  if (merges.length) {
+    await Promise.all(merges);
+    await save();
   }
 
   await reportAnswers(state, deps);
