@@ -41,6 +41,16 @@ test('schedule-count-log', async (t) => {
     assert.deepStrictEqual(warns, []);
   });
 
+  await t.test('a number in a model-written name never reaches the log (Story 12.8, AC 11); a date or a price in it stays', () => {
+    logExtractionScheduleCounts({ postId: 'p1', eventIndex: 0, eventName: 'Fun Run CP 0812-3456-7890', modelSchedules: 1, messageSchedules: 1 });
+    logEnqueueScheduleCounts({ postId: 'p1', ordinal: 0, eventName: 'Fun Run wa.me/6281234567890', schedules: 1, bodyBytes: 10 });
+    assert.match(infos[0], /name="Fun Run CP \[removed\]"/);
+    assert.match(infos[1], /name="Fun Run \[removed\]"/);
+    assert.ok(!infos.join('\n').includes('3456'));
+    logExtractionScheduleCounts({ postId: 'p1', eventIndex: 1, eventName: 'Run 20-12-2026 08:00 Rp 150.000', modelSchedules: 1, messageSchedules: 1 });
+    assert.match(infos[2], /name="Run 20-12-2026 08:00 Rp 150.000"/);
+  });
+
   await t.test('names are collapsed, clipped to 60 characters and stripped of double quotes', () => {
     logEnqueueScheduleCounts({ postId: 'p1', ordinal: 0, eventName: `  A   "quoted"\nname ${'x'.repeat(80)}`, schedules: 3, bodyBytes: 1234 });
     const line = infos[0];

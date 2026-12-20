@@ -7212,7 +7212,35 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **And** `contactInfo` is not exempt from the scrub (owner answer Q4, 2026-12-01): official office numbers (Story 3.6i) stay there, and a number detected as a registration phone is removed from it, because FR133 stores it only in its registration option; a test covers both.
 *   **And** every other private contact is still discarded (Story 3.6i); the audit log stores no number (AD-29); the PRD privacy amendment (FR133) is in force before this ships.
 
+*   **And** the retention sweep of old Story 12.9 is part of this story (the acceptance criteria of the block "Story 12.9" below, **without its caption clause**): a step of the 5-minute job-engine sweep hard-deletes a registration phone at event end + 1 day, using the negation of `buildEventWithinRetentionCondition`; a phone is also deleted on takedown (a moderator's soft delete of the event), on permanent delete (the foreign key cascade, built by Story 12.1) and when a re-extract that ran on a caption no longer finds it; the read predicate already hides it once past retention; the infra docs are updated for the new sweep step and `libphonenumber-js` (CLAUDE.md section 4).
+
+*   **Amended 2026-12-20 (owner, popup of the root session at the creation of Story 12.8):**
+    *   The 30-day blanking of raw captions is **not** part of this story and is **not** an existing rule: the code blanks `posts.content` only for `CURATOR_GUIDE` accounts, right after extraction. The clause "raw captions are blanked 30 days after expiry (existing rule kept)" is removed from this story and carried by the new Story 12.8a (backlog). Until 12.8a ships, a number the organizer wrote in a caption stays in `posts.content` of a non-curator post, which the PRD privacy text (FR133) must say; the structured phone is still deleted at event end + 1 day. The `unprocessed_scraper_payloads` purge (the `UNPROCESSED_PAYLOAD_RETENTION_DAYS` setting is defined and never read) is a backlog row (`BUG-261220-zhp`), not a story of Epic 12.
+    *   A detected phone travels from the AI processor to the ingestor on the ingestion message (the caption can be gone by then); this story sets the retention of the `DataIngestionQueue` dead-letter queue to 1 day so the copy a failed message leaves there is short-lived.
+    *   A re-extract Apply re-detects phones only from a caption that is stored on the post; for a post with no stored caption it leaves the event's phone options as they are (it neither adds nor deletes one).
+
 **Depends on:** AD-56, Story 12.1.
+
+### Story 12.8a: Blank post captions 30 days after their events end
+
+**Added 2026-12-20** (owner, popup of the root session at the creation of Story 12.8; Gate 1 finding of that story: the rule "raw captions are blanked 30 days after expiry" was written as "existing rule kept" and does not exist). **Process tier:** Full. **Where:** cloud.
+
+**As a** person whose number was written in a caption,
+**I want** the stored caption blanked soon after the event is over,
+**So that** FestDaily does not keep a phone in a post text long after the structured phone is deleted.
+
+**Acceptance Criteria:**
+
+*   **Given** a stored post (any account type), **then** a step of the 5-minute job-engine sweep sets `posts.content` to `null` once **every** event linked to the post (through `event_posts`, live or soft-deleted) is past its end by 30 days; a post with any event still inside that window, or with no linked event, is untouched (a post feeds several events, AD-30). The "event end" is the same definition as `buildEventWithinRetentionCondition` with a grace of 30 days, built next to it in `packages/graphql-select/retention-sql.ts`, never a second hand-written date rule.
+*   **And** the curator rule stays as it is (`CURATOR_GUIDE` captions are cleared at extraction); a blank caption is `null`, never `''` (an empty caption is a valid stored caption, `null` means cleared, `project-rules/backend-database.md`).
+*   **And** the moderator re-extract preview of a blanked post takes the existing path of a post whose caption is not stored (rescrape, caption held on the job only between the two phases); this is stated in the infra docs and in the PRD (AD-40 Rule 9).
+*   **And** the step is capped per run and logs a count only (never a caption); the infra docs are updated in the same change.
+
+**Depends on:** Story 12.8 (the retention builder pattern and the sweep step). Not a dependency of Story 12.10.
+
+**Deploy order:** API only, no migration.
+
+**Note:** Surfaced by Gate 1 of Story 12.8 (`bmad-create-story`, 2026-12-20): the epic text said "existing rule kept", the code only clears curator captions. Numbered as a lettered suffix off Story 12.8 (single-story split). The never-purged `unprocessed_scraper_payloads` rows are the backlog row `BUG-261220-zhp`.
 
 ### Story 12.9 (merged into Story 12.8): Delete registration phones after the event ends (retention sweep)
 
@@ -7225,7 +7253,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** a registration phone, **then** a step of the 5-minute job-engine sweep (AD-55, AD-58 host, decided 2026-11-27) hard-deletes it at event end + 1 day; it is also deleted on takedown, on permanent delete and when a re-extract no longer finds it; the read predicate hides it once past retention even before the sweep runs.
-*   **And** raw captions are blanked 30 days after expiry (existing rule kept); the infra docs are updated for the new sweep step.
+*   **And** ~~raw captions are blanked 30 days after expiry (existing rule kept)~~ (**amended 2026-12-20: that rule does not exist for non-curator posts; it moves to Story 12.8a, and Story 12.8 does not build it**); the infra docs are updated for the new sweep step.
 *   **And** (owner answer, 2026-12-02, at the creation of Story 12.3) the "event end + 1 day" predicate already exists: Story 12.3 builds `buildEventWithinRetentionCondition` (`packages/graphql-select/retention-sql.ts`). The sweep uses its negation and never writes a second definition.
 
 **Depends on:** Story 12.8.

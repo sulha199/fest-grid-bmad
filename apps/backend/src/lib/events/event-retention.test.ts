@@ -163,7 +163,7 @@ test('buildEventWithinRetentionCondition on the database', async (t) => {
     assert.ok(!insideT2.has('no end started 03-09'));
   });
 
-  await t.test('the negation selects exactly the outside set (the Story 12.9 use)', async () => {
+  await t.test('the negation selects exactly the outside set (the Story 12.8 sweep use)', async () => {
     for (const [instant, inside] of [
       [T1, insideT1],
       [T2, insideT2]

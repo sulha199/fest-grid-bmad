@@ -20,13 +20,14 @@ import { applyPostReextraction, APPLY_GEOCODE_BUDGET } from './apply-post-reextr
 import { findEventsInconsistentWithEventPosts, insertEventWithPrimaryPost } from '../events/set-event-primary-post.js';
 import { resolveLocationSeam, setResolveLocationSeam } from '../ai-processor/resolve-account-and-locations.js';
 import { registrationOptions } from '@festgrid/database';
-import type { RegistrationOptionDraft } from '@festgrid/domain/events';
+import type { LinkRegistrationOptionDraft, RegistrationOptionDraft } from '@festgrid/domain/events';
 
 // AD-40 (Apply) -- real-DB tests. The extraction is handed to Apply the way a finished preview job
 // stores it, so nothing here calls Gemini; geocoding is stubbed to a failure (best-effort, ignored).
 
 test('applyPostReextraction (AD-40 Apply)', async (t) => {
-  const suffix = Date.now();
+  // Base 36, not decimal digits: the extraction scrubs a run of 9+ digits out of an event name (Story 12.8), and a timestamp is one.
+  const suffix = Date.now().toString(36);
   const originalResolve = resolveLocationSeam;
   setResolveLocationSeam(async () => {
     throw new Error('geocoder disabled in test');
@@ -132,7 +133,7 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
   async function makeJob(
     post: { id: string; postUrl: string },
     extractedEvents: unknown[],
-    overrides: { userId?: string; status?: 'SUCCEEDED' | 'FAILED'; completedAt?: Date; postStored?: boolean; withExtracted?: boolean; registrationOptions?: RegistrationOptionDraft[][] } = {}
+    overrides: { userId?: string; status?: 'SUCCEEDED' | 'FAILED'; completedAt?: Date; postStored?: boolean; withExtracted?: boolean; registrationOptions?: RegistrationOptionDraft[][]; postEventCount?: number; postTitle?: string } = {}
   ) {
     const result: ReextractionPreviewResult = {
       groupingReason: 'roundup',
@@ -147,8 +148,9 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
           : {
               events: extractedEvents as never,
               groupingReason: 'roundup',
-              postTitle: 'Weekend roundup',
+              postTitle: overrides.postTitle ?? 'Weekend roundup',
               childrensDataMatch: false,
+              ...(overrides.postEventCount !== undefined ? { postEventCount: overrides.postEventCount } : {}),
               ...(overrides.registrationOptions ? { registrationOptions: overrides.registrationOptions } : {}),
             },
     };
@@ -605,7 +607,7 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
   });
   // Story 12.1 (AD-55, AC4/AC6) -- Apply writes exactly the options the preview computed from the caption, and none when the preview has none.
   await t.test('Story 12.1: Apply writes the stored options for new items, unions them for a reused event, and writes none for a preview without them', async () => {
-    const draft = (url: string, over: Partial<RegistrationOptionDraft> = {}): RegistrationOptionDraft => ({
+    const draft = (url: string, over: Partial<LinkRegistrationOptionDraft> = {}): RegistrationOptionDraft => ({
       type: 'LINK',
       url,
       label: null,
@@ -651,4 +653,138 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
     assert.deepStrictEqual(await optionsOfPost(olderPost.id), []);
   });
 
+  // Story 12.8 (AC 8) -- Apply re-detects phones only from a STORED caption of a one-event post; otherwise the event's phone options stay as
+  // they are. Every number is fictional (+62 8xx).
+  await t.test('Story 12.8: Apply replaces the CAPTION phones from a stored caption (one event), and leaves them alone without a caption or with several events', async () => {
+    const OLD = '+6281200000031';
+    const NEW = '+6281200000032';
+    const caption = 'Pendaftaran: 0812-0000-0032';
+    const phonesOf = async (eventId: string) =>
+      (await db.select().from(registrationOptions).where(eq(registrationOptions.eventId, eventId))).map((r) => r.phoneE164).sort();
+    const seed = async (name: string, content: string | null) => {
+      const post = await makePost();
+      await db.update(posts).set({ content }).where(eq(posts.id, post.id));
+      const event = await makeEvent(post, 0, name, '2026-09-01');
+      await db.insert(registrationOptions).values({ eventId: event.id, type: 'PHONE', phoneE164: OLD, label: 'Register', source: 'CAPTION' });
+      return { post, event };
+    };
+
+    // 1. Stored caption, one event: the old number is gone ("a re-extract no longer finds it"), the new one is stored.
+    const withCaption = await seed(`Phone Replace ${suffix}`, caption);
+    const first = await applyPostReextraction(moderator.id, (await makeJob(withCaption.post, [rawEvent(withCaption.event.eventName, '2026-09-01')])).id);
+    assert.ok('summary' in first, JSON.stringify(first));
+    assert.deepStrictEqual(await phonesOf(withCaption.event.id), [NEW]);
+
+    // 2. No stored caption (a curator account or a pasted URL): the event's phone options are exactly as they were.
+    const noCaption = await seed(`Phone Keep ${suffix}`, null);
+    const second = await applyPostReextraction(moderator.id, (await makeJob(noCaption.post, [rawEvent(noCaption.event.eventName, '2026-09-01')])).id);
+    assert.ok('summary' in second, JSON.stringify(second));
+    assert.deepStrictEqual(await phonesOf(noCaption.event.id), [OLD]);
+
+    // 3. A stored caption but two events: no phone can be told apart, so the options are left alone as well.
+    const twoEvents = await seed(`Phone Multi ${suffix}`, caption);
+    const third = await applyPostReextraction(
+      moderator.id,
+      (await makeJob(twoEvents.post, [rawEvent(twoEvents.event.eventName, '2026-09-01'), rawEvent(`Phone Multi Other ${suffix}`, '2026-09-02')])).id
+    );
+    assert.ok('summary' in third, JSON.stringify(third));
+    assert.deepStrictEqual(await phonesOf(twoEvents.event.id), [OLD]);
+    const [stored] = await db.select().from(posts).where(eq(posts.id, twoEvents.post.id));
+    assert.strictEqual(stored.content, caption, 'Apply never writes posts.content');
+  });
+
+  // Story 12.8 review: a job result stored before this story still holds the number in `contactInfo`; Apply removes the numbers it finds in the
+  // stored caption (also for a post of several events), and leaves another number (an office landline) alone.
+  await t.test('Story 12.8: Apply removes the caption phones from contactInfo of a job result stored before the scrub', async () => {
+    const caption = 'Pendaftaran: 0812-0000-0033';
+    const post = await makePost();
+    await db.update(posts).set({ content: caption }).where(eq(posts.id, post.id));
+    const event = await makeEvent(post, 0, `Phone Contact ${suffix}`, '2026-09-01');
+    const legacy = { ...rawEvent(event.eventName, '2026-09-01'), contactInfo: 'WA 0812-0000-0033 atau kantor (021) 555-0100' };
+    const applied = await applyPostReextraction(moderator.id, (await makeJob(post, [legacy])).id);
+    assert.ok('summary' in applied, JSON.stringify(applied));
+    const [row] = await db.select({ contactInfo: events.contactInfo }).from(events).where(eq(events.id, event.id));
+    assert.ok(row.contactInfo !== null && !row.contactInfo.includes('0033') && row.contactInfo.includes('555-0100'), String(row.contactInfo));
+  });
+
+  // Review round 2 (Story 12.8): Apply counts events like the preview (after the tier merge), so a post whose two events the preview counted as one
+  // gets its phone on the first event instead of nowhere; a title or contactInfo number a result still holds is scrubbed.
+  await t.test('Story 12.8: Apply uses the preview\'s event count, scrubs the post title, and removes a mobile number the detector did not find', async () => {
+    const OLD = '+6281200000041';
+    const NEW = '+6281200000042';
+    const caption = 'Pendaftaran: 0812-0000-0042';
+    const post = await makePost();
+    await db.update(posts).set({ content: caption }).where(eq(posts.id, post.id));
+    const first = await makeEvent(post, 0, `Merged First ${suffix}`, '2026-09-01');
+    const second = await makeEvent(post, 1, `Merged Second ${suffix}`, '2026-09-02');
+    await db.insert(registrationOptions).values({ eventId: first.id, type: 'PHONE', phoneE164: OLD, label: 'Register', source: 'CAPTION' });
+    const withDropped = { ...rawEvent(first.eventName, '2026-09-01'), contactInfo: 'Dana 0813-1111-2222, kantor (021) 555-0100' };
+    const job = await makeJob(post, [withDropped, rawEvent(second.eventName, '2026-09-02')], {
+      postEventCount: 1,
+      postTitle: 'Lomba, info 0812-0000-0099',
+    });
+    const applied = await applyPostReextraction(moderator.id, job.id);
+    assert.ok('summary' in applied, JSON.stringify(applied));
+    const phonesOf = async (eventId: string) =>
+      (await db.select().from(registrationOptions).where(eq(registrationOptions.eventId, eventId))).map((r) => r.phoneE164).sort();
+    assert.deepStrictEqual(await phonesOf(first.id), [NEW], 'the first event gets the phone and loses the one the caption no longer lists');
+    assert.deepStrictEqual(await phonesOf(second.id), [], 'the second event gets none');
+    const [stored] = await db.select({ title: posts.title }).from(posts).where(eq(posts.id, post.id));
+    assert.strictEqual(stored.title, 'Lomba, info [removed]');
+    const [row] = await db.select({ contactInfo: events.contactInfo }).from(events).where(eq(events.id, first.id));
+    assert.ok(row.contactInfo !== null && !row.contactInfo.includes('1111') && row.contactInfo.includes('555-0100'), String(row.contactInfo));
+  });
+  // Review round 3 (Story 12.8): the phones go to the first KEPT event, not to apply index 0 (which may be paired as `skip`).
+  await t.test('Story 12.8: when the first previewed event is skipped (soft-deleted), the phones and the replace go to the first kept event', async () => {
+    const OLD = '+6281200000051';
+    const NEW = '+6281200000052';
+    const post = await makePost();
+    await db.update(posts).set({ content: 'Pendaftaran: 0812-0000-0052' }).where(eq(posts.id, post.id));
+    const gone = await makeEvent(post, 0, `Skipped First ${suffix}`, '2026-09-01');
+    const kept = await makeEvent(post, 1, `Kept Second ${suffix}`, '2026-09-02');
+    await db.update(events).set({ deletedAt: new Date() }).where(eq(events.id, gone.id));
+    await db.insert(registrationOptions).values({ eventId: kept.id, type: 'PHONE', phoneE164: OLD, label: 'Register', source: 'CAPTION' });
+    const job = await makeJob(post, [rawEvent(gone.eventName, '2026-09-01'), rawEvent(kept.eventName, '2026-09-02')], { postEventCount: 1 });
+    const applied = await applyPostReextraction(moderator.id, job.id);
+    assert.ok('summary' in applied, JSON.stringify(applied));
+    const phonesOf = async (eventId: string) =>
+      (await db.select().from(registrationOptions).where(eq(registrationOptions.eventId, eventId))).map((r) => r.phoneE164).sort();
+    assert.deepStrictEqual(await phonesOf(kept.id), [NEW], 'the kept event gets the detected phone and loses the one no longer found');
+    assert.deepStrictEqual(await phonesOf(gone.id), []);
+  });
+
+  // Review round 4 (Story 12.8): a reused event whose primary post is ANOTHER post is left as it is and takes no phone; the phones go to the
+  // first kept message Apply really writes. Without the fix they went to the untouched event and were dropped.
+  await t.test('Story 12.8: a reused event of another post takes no phone; the phones go to the next written item, or nowhere', async () => {
+    const OTHER = '+6281200000061';
+    const NEW = '+6281200000062';
+    const phonesOf = async (eventId: string) =>
+      (await db.select().from(registrationOptions).where(eq(registrationOptions.eventId, eventId))).map((r) => r.phoneE164).sort();
+
+    const earlier = await makePost('2026-09-01T00:00:00Z');
+    const post = await makePost('2026-10-01T00:00:00Z');
+    await db.update(posts).set({ content: 'Pendaftaran: 0812-0000-0062' }).where(eq(posts.id, post.id));
+    const sharedName = `Other Primary ${suffix}`;
+    const shared = await makeEvent(earlier, 0, sharedName, '2026-09-15');
+    await db.insert(eventPosts).values({ eventId: shared.id, postId: post.id, extractionOrdinal: 0 });
+    await db.insert(registrationOptions).values({ eventId: shared.id, type: 'PHONE', phoneE164: OTHER, label: 'Register', source: 'CAPTION' });
+    const newName = `Brand New Item ${suffix}`;
+    const job = await makeJob(post, [rawEvent(sharedName, '2026-09-15'), rawEvent(newName, '2026-09-20')], { postEventCount: 1 });
+    const applied = await applyPostReextraction(moderator.id, job.id);
+    assert.ok('summary' in applied, JSON.stringify(applied));
+    assert.deepStrictEqual(await phonesOf(shared.id), [OTHER], 'the event of another post keeps exactly its own options');
+    const [created] = await db.select({ id: events.id }).from(events).where(eq(events.eventName, newName));
+    assert.deepStrictEqual(await phonesOf(created.id), [NEW], 'the phone went to the item Apply wrote');
+
+    // One event only, reused from another post: nothing is written, the event's options stay.
+    const lonePost = await makePost('2026-10-02T00:00:00Z');
+    await db.update(posts).set({ content: 'Pendaftaran: 0812-0000-0062' }).where(eq(posts.id, lonePost.id));
+    const loneName = `Lone Other Primary ${suffix}`;
+    const lone = await makeEvent(earlier, 1, loneName, '2026-09-16');
+    await db.insert(eventPosts).values({ eventId: lone.id, postId: lonePost.id, extractionOrdinal: 0 });
+    await db.insert(registrationOptions).values({ eventId: lone.id, type: 'PHONE', phoneE164: OTHER, label: 'Register', source: 'CAPTION' });
+    const loneApplied = await applyPostReextraction(moderator.id, (await makeJob(lonePost, [rawEvent(loneName, '2026-09-16')])).id);
+    assert.ok('summary' in loneApplied, JSON.stringify(loneApplied));
+    assert.deepStrictEqual(await phonesOf(lone.id), [OTHER]);
+  });
 });

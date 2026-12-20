@@ -1,12 +1,17 @@
 import type { EventLink, RegistrationOptionSource, RegistrationOptionType } from '@festgrid/shared-types';
 import { sanitizeEventLinks } from './sanitize-event-links.js';
 import { normalizeEventLinkUrl } from './match-scoring.js';
+import { maskPhoneE164 } from './registration-phone-mask.js';
+import { carriesPhoneNumber, decodeUrlPart, isHostOrSubdomain } from './phone-number-link.js';
+
+// Kept exported from here: other modules import them from this file; the definitions live in the leaf module.
+export { carriesPhoneNumber, isHostOrSubdomain };
 
 /**
- * One registration link picked from an event's links (Story 12.1, AD-55 Rule 1). Story 12.1 only ever produces `LINK`; the phone,
- * WhatsApp, file and contact types are later stories', and the `QR` source is the decoder's (Story 12.2). There is no phone field at all.
+ * One registration link picked from an event's links (Story 12.1, AD-55 Rule 1). The `QR` source is the decoder's (Story 12.2).
+ * It has no phone field: a number is a `PhoneRegistrationOptionDraft` (Story 12.8).
  */
-export interface RegistrationOptionDraft {
+export interface LinkRegistrationOptionDraft {
   type: Extract<RegistrationOptionType, 'LINK'>;
   /** A sanitized http(s) URL, as stored in `events.links`. */
   url: string;
@@ -16,7 +21,25 @@ export interface RegistrationOptionDraft {
   lowConfidence: boolean;
 }
 
-/** What a moderator preview shows of an option: the host only (never the URL) and a masked phone (always `null` until Story 12.8). */
+/**
+ * One registration phone found by `detectRegistrationPhones` (Story 12.8, AD-55 Rule 2). The number is E.164 and lives only in
+ * `registration_options.phone_e164`; there is never a URL (a `wa.me` URL is not stored), and the label comes from a closed list, never
+ * from the post. A caption is the only source (a number on an image is not read).
+ */
+export interface PhoneRegistrationOptionDraft {
+  /** `WHATSAPP` when found in a `wa.me` or `api.whatsapp.com/send?phone=` link, `PHONE` when found as written text. */
+  type: Extract<RegistrationOptionType, 'PHONE' | 'WHATSAPP'>;
+  phoneE164: string;
+  url: null;
+  label: 'Register' | 'Contact';
+  source: Extract<RegistrationOptionSource, 'CAPTION'>;
+  lowConfidence: false;
+}
+
+/** A registration option as decided by the extraction, before it is written to `registration_options`. */
+export type RegistrationOptionDraft = LinkRegistrationOptionDraft | PhoneRegistrationOptionDraft;
+
+/** What a moderator preview shows of an option: the host only (never the URL) and a masked phone (never the number). */
 export interface RegistrationOptionPreview {
   type: RegistrationOptionType;
   label: string | null;
@@ -170,12 +193,6 @@ const PATH_CUE_PATTERN = new RegExp(
 );
 
 /**
- * Hosts whose every link carries a phone number (Story 12.8 stores it as a phone option, never as a `LINK`). Matched as the host or any
- * subdomain of it, so `m.wa.me` is dropped like `wa.me`.
- */
-const WHATSAPP_NUMBER_HOSTS: readonly string[] = ['wa.me', 'wa.link', 'api.whatsapp.com'];
-
-/**
  * The longest URL (in UTF-8 bytes) that becomes an option. The unique index `(event_id, type, url)` has a btree row limit of 2704 bytes;
  * a longer URL would fail the insert and roll back the whole ingestion transaction, so such a link stays in `events.links` only.
  */
@@ -194,40 +211,9 @@ export function getDestinationHost(url: string): string | null {
   }
 }
 
-/** True when `host` is `candidate` or a subdomain of it, matched on a label boundary (`notwa.me` is not `wa.me`). */
-export function isHostOrSubdomain(host: string, candidate: string): boolean {
-  return host === candidate || host.endsWith(`.${candidate}`);
-}
-
-/**
- * True when a link on this host and path carries a phone number (`wa.me`, `m.wa.me`, `wa.link`, `api.whatsapp.com`, `whatsapp.com/send`).
- * The one matcher: the registration picker (Story 12.1) and the outbound link policy (Story 12.4) both call it; never write a second copy.
- */
-export function carriesPhoneNumber(host: string, pathname: string): boolean {
-  if (WHATSAPP_NUMBER_HOSTS.some((candidate) => isHostOrSubdomain(host, candidate))) {
-    return true;
-  }
-  // `whatsapp.com/send` and `web.whatsapp.com/send`; `chat.whatsapp.com/<code>` (a group invite, no number) is not dropped.
-  return isHostOrSubdomain(host, 'whatsapp.com') && (pathname === '/send' || pathname.startsWith('/send/'));
-}
-
-/**
- * Decodes percent-escapes run by run; a run that cannot be decoded (`%E0%A4%A`) is kept as written, and a stray `%` or `%zz` is not a
- * run at all, so one malformed escape never stops a valid one elsewhere in the text from being decoded.
- */
-function safeDecode(text: string): string {
-  return text.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
-    try {
-      return decodeURIComponent(run);
-    } catch {
-      return run;
-    }
-  });
-}
-
 /** Signal 2: a registration word in the path or the query of the URL (never the host, never the fragment). */
 function hasPathCue(parsed: URL): boolean {
-  return PATH_CUE_PATTERN.test(safeDecode(parsed.pathname)) || PATH_CUE_PATTERN.test(safeDecode(parsed.search));
+  return PATH_CUE_PATTERN.test(decodeUrlPart(parsed.pathname)) || PATH_CUE_PATTERN.test(decodeUrlPart(parsed.search));
 }
 
 /** Signal 3: the host is on the platform hints list, or its host and path match an entry of the host-and-path list. */
@@ -273,14 +259,14 @@ function toCaptionSearchForm(url: string): string {
 export function selectRegistrationOptions(
   links: EventLink[] | undefined,
   captionText: string | undefined
-): RegistrationOptionDraft[] {
+): LinkRegistrationOptionDraft[] {
   const sanitized = sanitizeEventLinks(links);
   if (!sanitized) {
     return [];
   }
 
   const caption = captionText === undefined ? undefined : captionText.toLowerCase();
-  const byKey = new Map<string, RegistrationOptionDraft>();
+  const byKey = new Map<string, LinkRegistrationOptionDraft>();
 
   for (const link of sanitized) {
     const parsed = new URL(link.url);
@@ -315,13 +301,13 @@ export function selectRegistrationOptions(
   return Array.from(byKey.values());
 }
 
-/** The shape a moderator preview shows of an option: host only, no URL, no phone (AD-40, Story 12.1 AC6). */
+/** The shape a moderator preview shows of an option: host only, no URL, and a masked phone, never the number (AD-40, Story 12.1 AC6, Story 12.8 AC 7). */
 export function toRegistrationOptionPreview(draft: RegistrationOptionDraft): RegistrationOptionPreview {
   return {
     type: draft.type,
     label: draft.label,
-    destinationHost: getDestinationHost(draft.url),
-    maskedPhone: null,
+    destinationHost: draft.url === null ? null : getDestinationHost(draft.url),
+    maskedPhone: draft.url === null ? maskPhoneE164(draft.phoneE164) : null,
     source: draft.source,
     lowConfidence: draft.lowConfidence
   };

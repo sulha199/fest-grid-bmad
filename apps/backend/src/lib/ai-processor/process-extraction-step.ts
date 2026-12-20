@@ -273,6 +273,8 @@ export async function processExtractionStep(message: ProcessingJobMessage, deps:
         accountId: post.accountId,
         subscriberUserIds,
         sourcePostText: caption,
+        // Story 12.8 AC 3: no `postEventCount` on the stepped path (it builds events one step at a time and cannot know the final count),
+        // so no phone option is attached; the number is still removed from the free text and from `contactInfo`.
         geocodeSession,
       });
       builtMessages.push(eventMessage);

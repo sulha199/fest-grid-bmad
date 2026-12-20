@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX IF NOT EXISTS "registration_options_event_type_phone_unq" ON "registration_options" ("event_id","type","phone_e164");

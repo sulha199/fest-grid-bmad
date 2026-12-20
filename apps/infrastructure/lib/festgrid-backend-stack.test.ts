@@ -24,6 +24,16 @@ test('FestgridBackendStack provisions correct resources', () => {
   // 2. Assert exactly 6 SQS queues exist (3 main + 3 DLQs)
   template.resourceCountIs('AWS::SQS::Queue', 6);
 
+  // 2b. Story 12.8 (AC 6): the data-ingestion DLQ keeps a failed message (which may carry a registration phone number) for 1 day, not the
+  // SQS default of 4; the other queues keep the default (no MessageRetentionPeriod set).
+  template.hasResourceProperties('AWS::SQS::Queue', {
+    QueueName: 'festgrid-data-ingestion-queue-dlq-dev',
+    MessageRetentionPeriod: 86400,
+  });
+  const queues = template.findResources('AWS::SQS::Queue');
+  const withRetention = Object.values(queues).filter((q) => (q as { Properties: Record<string, unknown> }).Properties.MessageRetentionPeriod !== undefined);
+  assert.strictEqual(withRetention.length, 1, 'only the data-ingestion DLQ sets a retention period');
+
   // 3. Assert exactly 1 KMS Key exists with key rotation enabled
   template.resourceCountIs('AWS::KMS::Key', 1);
   template.hasResourceProperties('AWS::KMS::Key', {

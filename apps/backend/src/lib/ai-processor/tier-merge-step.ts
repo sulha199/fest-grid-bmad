@@ -4,7 +4,8 @@ import { loadBackendEnv } from '../../env.js';
 
 /*
  * Story 11.23 (AD-62, PRD 3.7 round 4) -- the tier merge step of the AI-processor path. It runs right after the post-extraction call, on the
- * events of a NEW extraction only (never on the stepped path, the moderator preview or Apply, or any backfill; existing events are never merged).
+ * events of a NEW extraction only (never on the stepped path, the moderator preview or Apply, or any backfill; existing events are never merged;
+ * the preview only counts what the merge would leave, `countEventsAfterTierMerge`).
  * The rule is the pure `decideTierMerge` / `applyTierMerge` in `packages/domain`; this file holds only the switch, the log and the call.
  *
  * Switch off (the default, `TIER_MERGE_ENABLED`): the decision is made and logged, and the events are returned UNCHANGED (the same array).
@@ -22,6 +23,23 @@ export interface TierMergeStepContext {
   sourceText?: string | null;
   /** The switch, read once per run by the caller (`loadBackendEnv().tierMergeEnabled`); read here when absent. */
   tierMergeEnabled?: boolean;
+}
+
+/**
+ * Story 12.8 (review round 1): how many events the ingest path would hold after this step, for the moderator preview, which never merges and
+ * only needs the count to decide whether a post is a one-event post (registration phones). Same decision and switch as `runTierMergeStep`,
+ * no log line, never throws (an error counts the events as they are).
+ */
+export function countEventsAfterTierMerge(events: GeminiEventPayload[], context: { sourceText?: string | null; tierMergeEnabled?: boolean }): number {
+  if (events.length < 2) return events.length;
+  try {
+    const enabled = context.tierMergeEnabled ?? loadBackendEnv().tierMergeEnabled;
+    if (!enabled) return events.length;
+    const decision = decideTierMerge(events, { caption: context.sourceText });
+    return decision.outcome === 'merge' ? applyTierMerge(events, decision, { caption: context.sourceText }).length : events.length;
+  } catch {
+    return events.length;
+  }
 }
 
 function failureReason(error: unknown): string {
