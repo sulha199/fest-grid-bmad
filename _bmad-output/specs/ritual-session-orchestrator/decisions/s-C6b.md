@@ -29,6 +29,10 @@ here without asking, and asks about everything else.
 
 - Process tier Full; absorbs the retention sweep (old Story 12.9). (epics.md Story 12.8)
 - Update `docs/infrastructure/architecture-diagram.md` and `docs/infrastructure/high-level-overview.md` for the new retention sweep step and the infra docs of the 5-minute job-engine sweep, in the same change (CLAUDE.md section 4). (owner, slice prompt 2026-12-18)
+- Decided, do not re-ask (the owner answered these three questions personally in popups of the root session, 2026-12-20; the first child that asked them was killed by a worker restart):
+  1. Raw caption blank after 30 days: the owner chose "split to a prerequisite story, but the caption blank is NOT done now". Story 12.8 only deletes phones (event end + 1 day, hard delete from `registration_options`). Amend Story 12.8's acceptance criteria in `epics.md` to say the 30-day caption blank is not built by this story. Record the caption blank as a new lettered story in Epic 12 (section in `epics.md`, `backlog` key in `sprint-status.yaml`) and the never-purged `unprocessed_scraper_payloads` table as a backlog row; do not build either.
+  2. Phone transit: the E.164 number travels on the DataIngestionQueue message; this story sets the retention of `DataIngestionQueueDlq` to 1 day in CDK (the infra test pins it), documents the residual copy in the infra docs, and logs only a count, never a number.
+  3. Moderator re-extract Apply on a post that stores no caption (curator account or pasted URL): leave the event's phone options untouched. The delete-when-not-found rule runs only when detection actually ran on a caption.
 - Pre-Coding Approval Gate: not approved yet; the owner approves it.
 
 ## Story 12.10 (Add WhatsApp and phone actions with a message preview, revealed on action, and the /go/ ratchet)
