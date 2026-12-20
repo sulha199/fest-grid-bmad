@@ -128,7 +128,9 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     const pill = screen.getByText('SCHEDULE');
     expect(pill).toHaveAttribute('aria-hidden', 'true');
     expect(pill).toHaveClass('bg-secondary', 'border-ink', '-rotate-2');
-    expect(screen.getByRole('heading', { level: 2, name: 'Schedule and stages' })).toBeInTheDocument();
+    const heading = screen.getByRole('heading', { level: 2, name: 'Schedule and stages' });
+    expect(heading.textContent).toBe('Schedule and stages');
+    expect(heading).not.toContainElement(pill);
     expect(screen.getByText('Gedung Contoh').parentElement).toHaveClass('border-2', 'border-ink', 'shadow-sm');
   });
 

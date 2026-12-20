@@ -124,14 +124,15 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex min-w-0 items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
+        <div className="flex min-w-0 items-center gap-2">
+          {/* Outside the heading: its text stays exactly the heading label (a heading's name is its text, and tests and tools read it). */}
           {labels.schedulePillLabel && (
             <span aria-hidden="true" className="shrink-0 -rotate-2 rounded-md border-2 border-ink bg-secondary px-2 py-0.5 font-mono text-[11px] font-bold text-secondary-foreground shadow-sm">
               {labels.schedulePillLabel}
             </span>
           )}
-          <span className="min-w-0">{labels.scheduleHeading}</span>
-        </h2>
+          <h2 className="min-w-0 text-sm font-bold uppercase tracking-wider text-foreground">{labels.scheduleHeading}</h2>
+        </div>
         {place ? (
           <span className="flex min-w-0 items-center gap-1.5 rounded-md border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold text-card-foreground shadow-sm">
             <MapPin className="h-3 w-3 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />

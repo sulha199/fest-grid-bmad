@@ -249,7 +249,7 @@ describe('EventDetailView page body (Story 11.25)', () => {
         dummyDateSentence: (_stage, date) => `Registration until ${date}`,
       },
     });
-    const [reg, show] = within(screen.getByRole('heading', { name: 'Schedule and stages' }).parentElement!.parentElement as HTMLElement).getAllByRole('listitem');
+    const [reg, show] = within(screen.getByRole('heading', { name: 'Schedule and stages' }).closest('section') as HTMLElement).getAllByRole('listitem');
     expect(reg).toHaveTextContent('Ended');
     expect(reg).toHaveTextContent('Registration until December 5, 2026');
     expect(show).toHaveTextContent('Upcoming');
