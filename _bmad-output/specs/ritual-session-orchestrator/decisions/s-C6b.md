@@ -35,6 +35,24 @@ here without asking, and asks about everything else.
   3. Moderator re-extract Apply on a post that stores no caption (curator account or pasted URL): leave the event's phone options untouched. The delete-when-not-found rule runs only when detection actually ran on a caption.
 - Pre-Coding Approval Gate: not approved yet; the owner approves it.
 
+### Relayed answer 2026-12-20 (owner)
+
+- Question: Story 12.8 (absorbing old 12.9) says "raw captions are blanked 30 days after expiry (existing rule kept)". I checked the code: no such rule exists. Only CURATOR_GUIDE accounts get `posts.content` nulled, right after extraction. Every other caption (and any phone in it) is kept forever, and `unprocessed_scraper_payloads` is never purged either. Who builds the 30-day blank?
+- Answer: Split to a prerequisite story. The owner's words: option B, but the caption blank is NOT done now. 12.8 only deletes phones; amend its AC and record the caption blank as a new lettered Epic 12 story (backlog), plus the unprocessed_scraper_payloads purge as a backlog row; build neither. (owner, popup of the root session, 2026-12-20; also in decisions/s-C6b.md)
+- Request: 75bfbbb7-05a6-481c-a999-184bcd47cfcd#1
+
+### Relayed answer 2026-12-20 (owner)
+
+- Question: Detection must run in the AI processor while the caption exists (curator captions are blanked), but the event row is created later by the ingestor. So the number has to travel on the DataIngestionQueue message. CDK sets no retention on that queue's DLQ, so after 3 failed receives a copy of the E.164 number sits in the DLQ for the 4-day SQS default, outside the delete path (AD-56 says the phone column is the only place a number lives). How should it travel?
+- Answer: On the message, DLQ retention set (owner, popup of the root session, 2026-12-20)
+- Request: 75bfbbb7-05a6-481c-a999-184bcd47cfcd#2
+
+### Relayed answer 2026-12-20 (owner)
+
+- Question: The moderator re-extract Apply runs after the preview job's caption is blanked. Phones are re-detected from `posts.content` only when the post stores its caption. For a post that does not (curator account, or a pasted URL), what should Apply do with the event's existing phone options? (The preview stores masked phones only; "a re-extract no longer finds it" is a deletion trigger.)
+- Answer: Leave them untouched (owner, popup of the root session, 2026-12-20)
+- Request: 75bfbbb7-05a6-481c-a999-184bcd47cfcd#3
+
 ## Story 12.10 (Add WhatsApp and phone actions with a message preview, revealed on action, and the /go/ ratchet)
 
 - Process tier Full; absorbs old Story 12.11z. (epics.md Story 12.10)
@@ -43,3 +61,7 @@ here without asking, and asks about everything else.
 - Never add a `check:graphql-skew` exception. (owner, slice prompt 2026-12-18)
 - "Also must do" (FIND-261211-23c): adopt `buildTrustedProxyHeaders` in `/go/` and the server-side `graphql-client`; the dev-stage check of `event.requestContext.identity.sourceIp` on the edge-optimized REST API needs AWS, which a cloud session lacks: it is escalated to the owner as a local step; do not guess or fake it. (owner, slice prompt 2026-12-18)
 - Pre-Coding Approval Gate: not approved yet; the owner approves it.
+
+## Holds accepted
+
+- HOLD at Story 12.8 create: the new backlog row Story 12.8a (the 30-day caption blank, split from Story 12.8 by the owner's answer 1 above) is outside slice C6b. The owner allowed `--accept-held 12.8a` personally in a popup of the root session, 2026-12-20. Story 12.8a stays `backlog`; this slice does not build it.
