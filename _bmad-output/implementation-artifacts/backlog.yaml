@@ -3898,3 +3898,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of story-11-15, round 3 (2026-12-18). 3 findings."}
+
+  FIND-261220-mnl:
+    {type: finding, status: backlog, created: 2026-12-20, parent: CC-261217-njt,
+     impact: internal, effort: s,
+     title: "Caution mark hand-off: 12.5a and 12.6 in epics.md do not say they must show DestinationCaution; its helper hook is unused, untested and cast past next-intl's key check",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: slice review of C5b (Stories 12.1c and 12.3a, 2026-12-20). 2 findings."}
