@@ -585,6 +585,11 @@
     "gatedAwaitingApprovalDescription": "This account is pending moderation review.",
     "nulledContentPlaceholder": "[Caption cleared for privacy compliance]"
   },
+  "DiscoveryHeader": {
+    "filterBarSummary": "Search and filters",
+    "columnsSwitchToOne": "Switch to 1 column",
+    "columnsSwitchToTwo": "Switch to 2 columns"
+  },
   "DiscoveryPage": {
     "title": "Discover Events",
     "errorState": "Failed to load events. Please try again later.",

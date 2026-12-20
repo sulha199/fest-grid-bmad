@@ -2,12 +2,13 @@
 
 import * as React from 'react';
 import { useQueryState, parseAsString } from 'nuqs';
-import { SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, LayoutGrid, List, SlidersHorizontal } from 'lucide-react';
 import { SearchBar } from './SearchBar';
 import { FilterHub } from './FilterHub';
 import { TemporalFilterDropdown } from './TemporalFilterDropdown';
 import { EventDiscoveryPanelProps } from './EventDiscoveryPanel.types';
-import { useCollapseHeaderOnScroll } from '../../hooks';
+import { LogoMark } from '../../core/app-shell/LogoMark';
+import { GridColumnsProvider, type GridColumns } from './GridColumnsContext';
 
 export function EventDiscoveryPanel({
   query,
@@ -39,6 +40,7 @@ export function EventDiscoveryPanel({
   onAIClear,
   onAIExpand,
   showFiltersLabel,
+  headerLabels,
   temporalFilter,
   onTemporalFilterChange,
   temporalFilterLabels,
@@ -53,39 +55,65 @@ export function EventDiscoveryPanel({
   const currentViewId = viewExists ? activeView : (views[0]?.id || '');
   const activeContent = views.find((v) => v.id === currentViewId)?.content ?? null;
 
-  const headerContainerRef = React.useRef<HTMLDivElement>(null);
-  const { isCollapsed, isFloatingOpen, toggleFloating } = useCollapseHeaderOnScroll(80, headerContainerRef);
-  const headerContentId = React.useId();
+  const [columnsParam, setColumnsParam] = useQueryState('cols', parseAsString.withDefault('2'));
+  const columns: GridColumns = columnsParam === '1' ? 1 : 2;
+  const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const drawerId = React.useId();
+  const columnToggleShown = !!(headerLabels?.columnsSwitchToOne && headerLabels?.columnsSwitchToTwo);
+
+  // Neobrutalist header (owner prototype 2026-12-20, frames `grid-mobile-2col` / `grid-filter-drawer-open`): one outlined card
+  // with, on a phone only, a logo row; the yellow filter bar that opens the drawer (search box and filters); the column toggle.
+  // One grid places the toggle on the logo row below `md` and at the end of the bar from `md` up, so there is one toggle in the DOM.
+  const columnToggle = columnToggleShown ? (
+    <button
+      type="button"
+      onClick={() => setColumnsParam(columns === 1 ? null : '1')}
+      aria-label={columns === 1 ? headerLabels!.columnsSwitchToTwo : headerLabels!.columnsSwitchToOne}
+      title={columns === 1 ? headerLabels!.columnsSwitchToTwo : headerLabels!.columnsSwitchToOne}
+      className={`col-start-2 row-start-1 flex min-h-11 min-w-11 items-center justify-center self-center justify-self-end m-1.5 rounded-md border-2 border-ink text-foreground ${columns === 1 ? 'bg-brand text-brand-foreground' : 'bg-card'} shadow-sm transition-[transform,box-shadow,background-color] motion-reduce:transition-none hover:bg-accent hover:text-accent-foreground active:shadow-pressed motion-safe:active:translate-x-px motion-safe:active:translate-y-px md:m-0 md:min-h-full md:self-stretch md:justify-self-stretch md:rounded-none md:border-0 md:border-s-2 md:shadow-none`}
+    >
+      {columns === 1 ? <List aria-hidden="true" className="size-4" /> : <LayoutGrid aria-hidden="true" className="size-4" />}
+    </button>
+  ) : null;
 
   return (
     <div className={`space-y-8 [overflow-anchor:none] [&_*]:[overflow-anchor:none] ${className}`}>
-      <div
-        ref={headerContainerRef}
-        className={`sticky top-0 z-10 ${isCollapsed ? 'bg-background' : 'bg-background/95'} backdrop-blur-sm border-b border-gray-200 dark:border-gray-800 pt-4 pb-2 -mt-4`}
-      >
-        {/* Both states stay mounted (toggled via `hidden`, not conditional
-            rendering) so `aria-controls` always references a real element
-            and neither branch's internal state/effects churn on toggle. */}
-        <div hidden={!isCollapsed} className="flex justify-center py-2">
+      <div className="sticky top-2 z-10 -mt-2 rounded-lg border-2 border-ink bg-card shadow overflow-hidden">
+        <div className="grid grid-cols-[1fr_auto]">
+          <div className="col-start-1 row-start-1 flex items-center gap-2.5 px-3.5 py-2.5 md:hidden">
+            <LogoMark />
+            <span className="text-lg font-bold leading-none tracking-tight">
+              Fest<span className="font-light">Daily</span>
+            </span>
+          </div>
+          {columnToggle}
           <button
             type="button"
-            onClick={toggleFloating}
-            aria-expanded={isFloatingOpen}
-            aria-controls={headerContentId}
-            className="flex items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"
+            onClick={() => setDrawerOpen((open) => !open)}
+            aria-expanded={drawerOpen}
+            aria-controls={drawerId}
+            data-testid="filter-drawer-toggle"
+            className={`col-span-2 row-start-2 flex min-h-11 w-full items-center justify-between gap-2 border-t-2 border-ink bg-brand px-3.5 py-2 text-start text-brand-foreground transition-colors hover:bg-highlight hover:text-highlight-foreground motion-reduce:transition-none ${
+              columnToggleShown ? 'md:col-span-1 md:col-start-1 md:row-start-1 md:border-t-0' : 'md:border-t-0'
+            }`}
           >
-            <SlidersHorizontal className="h-4 w-4" />
-            <span>{showFiltersLabel || 'Show filters'}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />
+              <span className="text-sm font-bold">{showFiltersLabel || 'Show filters'}</span>
+              {headerLabels?.filterBarSummary && (
+                <span className="truncate text-xs font-medium opacity-90">{headerLabels.filterBarSummary}</span>
+              )}
+            </span>
+            <ChevronDown aria-hidden="true" className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${drawerOpen ? 'rotate-180' : ''}`} />
           </button>
         </div>
+
+        {/* The drawer stays mounted (toggled with `hidden`) so `aria-controls` always names a real element and the
+            search and filter state never resets when it closes. */}
         <div
-          id={headerContentId}
-          hidden={isCollapsed && !isFloatingOpen}
-          className={
-            isCollapsed
-              ? 'absolute inset-x-0 top-full max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-b-xl border border-t-0 border-gray-200 bg-background px-4 pb-4 pt-3 shadow-lg dark:border-gray-800'
-              : undefined
-          }
+          id={drawerId}
+          hidden={!drawerOpen}
+          className="max-h-[calc(100dvh-9rem)] overflow-y-auto border-t-2 border-ink bg-card px-3.5 py-3.5"
         >
           <div className="flex flex-col gap-6">
             <SearchBar
@@ -130,35 +158,33 @@ export function EventDiscoveryPanel({
               onAIExpand={onAIExpand}
             />
           </div>
-
-          {views.length > 1 && (
-            <div className="flex border-b border-gray-200 dark:border-gray-800 mt-6" role="tablist">
-              {views.map((v) => {
-                const isActive = v.id === currentViewId;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setActiveView(v.id)}
-                    className={`flex items-center gap-2 px-4 py-2 border-b-2 font-medium text-sm transition-all -mb-px ${
-                      isActive
-                        ? 'border-blue-600 text-blue-600 dark:border-blue-500 dark:text-blue-500'
-                        : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
-                    }`}
-                  >
-                    {v.icon && <span className="w-4 h-4 flex items-center justify-center">{v.icon}</span>}
-                    <span>{v.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </div>
+
+        {views.length > 1 && (
+          <div className="flex border-t-2 border-ink bg-card" role="tablist">
+            {views.map((v) => {
+              const isActive = v.id === currentViewId;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveView(v.id)}
+                  className={`flex min-h-11 flex-1 items-center justify-center gap-2 px-4 py-2 text-sm font-bold transition-colors motion-reduce:transition-none ${
+                    isActive ? 'bg-ink text-background' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                  }`}
+                >
+                  {v.icon && <span className="w-4 h-4 flex items-center justify-center">{v.icon}</span>}
+                  <span>{v.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {activeContent}
+      <GridColumnsProvider value={columns}>{activeContent}</GridColumnsProvider>
     </div>
   );
 }

@@ -33,7 +33,16 @@ export interface EventDiscoveryPanelProps extends Omit<FilterHubProps, 'labels' 
   // View content
   views: EventDiscoveryPanelView[];
   className?: string;
+  /** The text of the yellow filter bar ("Show filters"); it opens and closes the drawer with the search box and the filters. */
   showFiltersLabel?: string;
+  /** Neobrutalist header (owner prototype 2026-12-20): the grey line after the bar's label, and the names of the column toggle. All optional; the toggle is shown only when both of its names are given. */
+  headerLabels?: {
+    filterBarSummary?: string;
+    /** Name of the toggle while two columns are shown (it switches to one). */
+    columnsSwitchToOne?: string;
+    /** Name of the toggle while one column is shown (it switches to two). */
+    columnsSwitchToTwo?: string;
+  };
   // Temporal filter (Story 0.i5d, AC6) -- card view only. Optional: this story wires it into
   // Discovery's card view, Feed, Favorites and the account page pass these (Story 11.22, through
   // `useTemporalFilter`); widget embeds do not, so the dropdown simply doesn't render for those

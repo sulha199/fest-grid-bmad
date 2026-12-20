@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 
+import { openFilterDrawer } from './helpers/filters';
 test.describe('Filter Hub', () => {
   test('should allow selecting type and category, update URL, and clear filters', async ({ page }) => {
     // Navigate to the main page
@@ -8,6 +9,7 @@ test.describe('Filter Hub', () => {
     // Wait for the page to load
     await expect(page.getByRole('heading', { level: 1, name: 'Discover Events' })).toBeVisible();
 
+    await openFilterDrawer(page);
     // Open the Type facet and select Festival from its popover.
     await page.getByRole('button', { name: 'Type', exact: true }).click();
     const festivalButton = page.getByRole('button', { name: 'Festival', exact: true });

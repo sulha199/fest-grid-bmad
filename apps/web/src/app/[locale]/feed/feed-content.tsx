@@ -42,6 +42,7 @@ export function FeedContent() {
   const tFilterHub = useTranslations("FilterHub");
   const tNearby = useTranslations("NearbyFilter");
   const tEventCard = useTranslations("EventCard");
+  const tHeader = useTranslations("DiscoveryHeader");
   const locale = useLocale();
   const posthog = usePostHog();
   const router = useRouter();
@@ -291,6 +292,11 @@ export function FeedContent() {
         searchPlaceholder={t("searchPlaceholder")}
         searchClearLabel={t("searchClearLabel")}
         showFiltersLabel={t("showFiltersLabel")}
+        headerLabels={{
+          filterBarSummary: tHeader("filterBarSummary"),
+          columnsSwitchToOne: tHeader("columnsSwitchToOne"),
+          columnsSwitchToTwo: tHeader("columnsSwitchToTwo"),
+        }}
         filterLabels={filterLabels}
         types={typesOptions}
         categories={categoriesOptions}

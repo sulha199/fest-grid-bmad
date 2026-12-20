@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { openFilterDrawer } from './helpers/filters';
 /**
  * Accessibility ratchet in a real browser (project-context.md "Accessibility", rule 8): axe-core with the WCAG 2.0,
  * 2.1 and 2.2 A and AA rules, run on the pages the commitment covers (the event list, the event detail, the navbar and
@@ -170,6 +171,7 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await useTheme(page, theme);
         await page.goto('/en');
         await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
+        await openFilterDrawer(page);
         await page.getByRole('button', { name: 'Anytime', exact: true }).click();
         await expect(page.getByRole('radiogroup', { name: 'Filter events by time' })).toBeVisible();
         await expect(page.getByRole('radio', { name: 'Next 7 days' })).toBeVisible();
@@ -204,6 +206,7 @@ test.describe('popups (desktop, light)', () => {
   test('a filter dropdown, opened', async ({ page }) => {
     await page.goto('/en');
     await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
+    await openFilterDrawer(page);
     await page.getByRole('button', { name: 'Type', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Festival', exact: true })).toBeVisible();
     await audit(page, 'filter dropdown open desktop light');

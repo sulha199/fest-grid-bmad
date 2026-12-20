@@ -5,6 +5,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { EventListView } from './EventListView';
 import { EventListViewItem } from './EventListView.types';
 import { ScopedLocaleProvider } from '../../hooks/useScopedLocale';
+import { GridColumnsProvider } from './GridColumnsContext';
 
 const mockEvents: EventListViewItem[] = [
   {
@@ -166,6 +167,48 @@ describe('EventListView', () => {
   });
 
   describe('masonry and variant behaviors', () => {
+    it('renders one narrow centered column when the header switches to 1 column', () => {
+      const props = {
+        status: 'success' as const,
+        events: mockEvents,
+        emptyState: <div>Empty</div>,
+        getCardProps: () => ({}),
+        sentinelRef: vi.fn(),
+        isFetchingNextPage: false,
+        loadingMoreLabel: 'Loading more...',
+      };
+      const { container } = render(
+        <GridColumnsProvider value={1}>
+          <EventListView {...props} />
+        </GridColumnsProvider>
+      );
+      const grid = container.querySelector('[data-grid-container-layout="masonry"]') as HTMLElement;
+      expect(grid.className).toContain('max-w-xl');
+      expect(grid.className).toContain('mx-auto');
+      const columns = new Set(
+        Array.from(container.querySelectorAll('[data-grid-container-column-index]')).map((el) =>
+          el.getAttribute('data-grid-container-column-index')
+        )
+      );
+      expect(columns.size).toBe(1);
+    });
+
+    it('keeps the two-column grid (no narrow wrapper) by default', () => {
+      const { container } = render(
+        <EventListView
+          status="success"
+          events={mockEvents}
+          emptyState={<div>Empty</div>}
+          getCardProps={() => ({})}
+          sentinelRef={vi.fn()}
+          isFetchingNextPage={false}
+          loadingMoreLabel="Loading more..."
+        />
+      );
+      const grid = container.querySelector('[data-grid-container-layout="masonry"]') as HTMLElement;
+      expect(grid.className).not.toContain('max-w-xl');
+    });
+
     it('renders masonry unconditionally with baseCols=2 and variant="masonry" for Success state', () => {
       const { container } = render(
         <EventListView

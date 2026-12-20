@@ -11,6 +11,7 @@ import { HomeContent as Home } from './home-content';
 import { useNearbyFilter } from './use-nearby-filter';
 import enMessages from '../../../locales/en.json';
 
+import { openFilterDrawer } from '@/test-utils/filter-drawer';
 // Mock next-intl/server
 vi.mock('next-intl/server', () => ({
   getTranslations: async ({ locale, namespace }: any) => {
@@ -329,6 +330,7 @@ describe('Nearby Filter Integration', () => {
     expect(nearbyCondition).toBeUndefined();
 
     // Open the FilterHub popover
+    openFilterDrawer();
     const triggers = await screen.findAllByRole('button', { name: /Nearby|km$/ });
     const trigger = triggers.find((btn) => btn.getAttribute('aria-haspopup') === 'dialog');
     expect(trigger).toBeDefined();
@@ -345,6 +347,7 @@ describe('Nearby Filter Integration', () => {
   it('applies nearby filter upon manual selection', async () => {
     renderWithProviders(<Home />);
 
+    openFilterDrawer();
     const triggers = await screen.findAllByRole('button', { name: /Nearby|km$/ });
     const trigger = triggers.find((btn) => btn.getAttribute('aria-haspopup') === 'dialog');
     expect(trigger).toBeDefined();
@@ -407,6 +410,7 @@ describe('Nearby Filter Integration', () => {
 
 describe('Masonry distance-badge wiring (Story 1.i1f AC5-9, Task 5.4)', () => {
   async function selectSavedLocationFilter() {
+    openFilterDrawer();
     const triggers = await screen.findAllByRole('button', { name: /Nearby|km$/ });
     const trigger = triggers.find((btn) => btn.getAttribute('aria-haspopup') === 'dialog');
     fireEvent.click(trigger!);

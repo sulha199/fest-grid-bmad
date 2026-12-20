@@ -1,6 +1,7 @@
 import { EventCard } from './EventCard';
 import { EventListViewItem, EventListViewProps } from './EventListView.types';
 import { GridContainer } from '../../core/grid-container';
+import { useGridColumns } from './GridColumnsContext';
 import { selectDisplaySchedule, resolveScheduleTimezone } from '@festgrid/domain/events';
 
 export function EventListView<TEvent extends EventListViewItem>({
@@ -18,9 +19,15 @@ export function EventListView<TEvent extends EventListViewItem>({
   skeletonCount = 6,
   className,
 }: EventListViewProps<TEvent>) {
+  // The header's column toggle (owner prototype 2026-12-20): one wide column is `max-w-xl` and centred at every width.
+  const columns = useGridColumns();
+  const gridProps =
+    columns === 1
+      ? { baseCols: 1, colsStep: 0, className: `max-w-xl mx-auto ${className ?? ''}`.trim() }
+      : { baseCols: 2, colsStep: 1, className };
   if (status === 'loading') {
     return (
-      <GridContainer baseCols={2} colsStep={1} gap="gap-x-2 gap-y-6" layout="masonry" className={className}>
+      <GridContainer {...gridProps} gap="gap-x-2 gap-y-6" layout="masonry">
         {Array.from({ length: skeletonCount }).map((_, i) => (
           <EventCard
             key={i}
@@ -61,7 +68,7 @@ export function EventListView<TEvent extends EventListViewItem>({
       // This is stronger than excluding the sentinel alone: without it, the browser can anchor
       // to whichever card sits nearest the bottom of the viewport, not just the sentinel.
       <div className="contents [overflow-anchor:none]">
-        <GridContainer baseCols={2} colsStep={1} gap="gap-x-2 gap-y-6" layout="masonry" className={className}>
+        <GridContainer {...gridProps} gap="gap-x-2 gap-y-6" layout="masonry">
           {events.map((event) => {
             // Story 2.7 — prefer the next-upcoming schedule for display (falling
             // back to the main schedule, then the first schedule), instead of

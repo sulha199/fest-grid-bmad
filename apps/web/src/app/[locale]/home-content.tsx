@@ -150,6 +150,7 @@ export function HomeContent() {
   const tDayOfWeek = useTranslations('DayOfWeek')
   const tFilterHub = useTranslations('FilterHub')
   const tEventCard = useTranslations('EventCard')
+  const tHeader = useTranslations('DiscoveryHeader')
   const locale = useLocale()
 
   const categoryLabels = useMemo(
@@ -296,6 +297,11 @@ export function HomeContent() {
         searchPlaceholder={t('searchPlaceholder')}
         searchClearLabel={t('searchClearLabel')}
         showFiltersLabel={t('showFiltersLabel')}
+        headerLabels={{
+          filterBarSummary: tHeader('filterBarSummary'),
+          columnsSwitchToOne: tHeader('columnsSwitchToOne'),
+          columnsSwitchToTwo: tHeader('columnsSwitchToTwo'),
+        }}
         filterLabels={filterLabels}
         types={typesOptions}
         categories={categoriesOptions}

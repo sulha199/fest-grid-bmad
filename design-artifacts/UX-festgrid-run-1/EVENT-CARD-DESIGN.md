@@ -691,6 +691,10 @@ components:
 
 ---
 
+## Neobrutalist discovery header (owner decision 2026-12-20) [BUILT]
+
+Owner choice "A + logo di HP saja": the discovery header follows the two owner prototypes. One outlined sticky card with a phone-only logo row (from `md` the app shell rail keeps the logo), a yellow filter bar that opens a drawer with the search box and the filters, and a 1/2-column toggle that drives the grid (`GridColumnsContext`). Not built: the active-filter count badge in the bar, the header slide-up nudge on scroll, and the city/year subtitle (replaced by the neutral "Search and filters" summary). Rules: `_bmad-output/project-rules/frontend-ui.md` ("Discovery header").
+
 ## Neobrutalist grid card (owner decision 2026-12-20) [BUILT; supersedes the date box and badge row of `event_card_masonry`]
 
 The owner supplied the neobrutalism prototypes (`prototypes/neobrutalism/`, frames `grid-mobile-2col`, `grid-tablet-2col`,

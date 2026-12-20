@@ -10,6 +10,7 @@ import enMessages from '../../../locales/en.json';
 import idMessages from '../../../locales/id.json';
 import { HomeContent, parseNearbyBadgeThreshold } from './home-content';
 
+import { openFilterDrawer } from '@/test-utils/filter-drawer';
 const mockRouterPush = vi.fn();
 const mockPosthogCapture = vi.fn();
 
@@ -404,6 +405,7 @@ describe('HomeContent - Story 0.i5d (temporal filter)', () => {
     });
 
     const choose = async (triggerName: string, optionName: string) => {
+      openFilterDrawer();
       await act(async () => {
         screen.getByRole('button', { name: triggerName }).click();
       });

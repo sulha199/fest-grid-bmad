@@ -11,6 +11,7 @@ import enMessages from '../../../../locales/en.json';
 import { FavoritesContent } from './favorites-content';
 import { graphqlClient } from '@/lib/graphql-client';
 
+import { openFilterDrawer } from '@/test-utils/filter-drawer';
 const mockRouterPush = vi.fn();
 const mockPosthogCapture = vi.fn();
 
@@ -282,6 +283,7 @@ describe('FavoritesContent', () => {
     // AC#4/#5 wiring: the nearby-location popover trigger and the AI filter trigger now
     // render in the authenticated favorites page (no longer permanently absent as before 1.3l).
     expect(screen.getByText(/Nearby/)).toBeInTheDocument();
+    openFilterDrawer();
     expect(screen.getByRole('button', { name: 'Filter with AI' })).toBeInTheDocument();
 
     const firstBatchTitleNodes = screen.getAllByRole('heading', { level: 3 });
@@ -326,6 +328,7 @@ describe('FavoritesContent', () => {
       expect(snapshotCalls.length).toBeGreaterThan(0);
     });
 
+    openFilterDrawer();
     fireEvent.click(screen.getByRole('button', { name: 'Type' }));
 
     const festivalOption = await screen.findByRole('button', { name: 'Festival' });
@@ -482,6 +485,7 @@ describe('FavoritesContent - Story 0.i5e (pagination controller)', () => {
 
     expect(scrollToSpy).not.toHaveBeenCalled();
 
+    openFilterDrawer();
     fireEvent.click(screen.getByRole('button', { name: 'Type' }));
     const festivalOption = await screen.findByRole('button', { name: 'Festival' });
     fireEvent.click(festivalOption);
@@ -506,6 +510,7 @@ describe('FavoritesContent - Story 0.i5e (pagination controller)', () => {
 
     eventsCalls.length = 0;
 
+    openFilterDrawer();
     fireEvent.click(screen.getByRole('button', { name: 'Type' }));
     const festivalOption = await screen.findByRole('button', { name: 'Festival' });
     fireEvent.click(festivalOption);
@@ -540,6 +545,7 @@ describe('FavoritesContent - Story 0.i5e (pagination controller)', () => {
     // A filter-driven reset finalizes the pending removal immediately (AC3 -- user-confirmed
     // via AskUserQuestion during story creation) rather than blocking/deferring the reset until
     // the undo toast window closes.
+    openFilterDrawer();
     fireEvent.click(screen.getByRole('button', { name: 'Type' }));
     const festivalOption = await screen.findByRole('button', { name: 'Festival' });
     fireEvent.click(festivalOption);

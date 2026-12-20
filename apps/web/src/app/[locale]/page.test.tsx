@@ -11,6 +11,7 @@ import { HomeContent as Home } from './home-content';
 import { generateMetadata } from './page';
 import enMessages from '../../../locales/en.json';
 
+import { openFilterDrawer } from '@/test-utils/filter-drawer';
 // Mock next-intl/server for testing generateMetadata
 vi.mock('next-intl/server', () => ({
   getTranslations: async ({ locale, namespace }: any) => {
@@ -393,6 +394,7 @@ test('search integration: submits DSL payload and renders search empty state', a
   // Clear search using the "clear" button and expect base query without filters
   // We expect the UI to immediately revert to the default list (Test Event 1) 
   // because react-query has it cached under q=""
+  openFilterDrawer();
   const clearButton = screen.getByRole('button', { name: 'Clear search' });
   fireEvent.click(clearButton);
 
@@ -409,6 +411,7 @@ test('filter integration: single-facet, single-value selection produces correct 
   });
 
   // Open the Type facet popover, then select 'Festival' type
+  openFilterDrawer();
   fireEvent.click(screen.getByRole('button', { name: 'Type' }));
   const festivalButton = screen.getAllByRole('button', { name: 'Festival' })[0];
   fireEvent.click(festivalButton);
@@ -430,6 +433,7 @@ test('filter integration: single-facet, multi-value selection produces one in co
     expect(screen.getByText('Test Event 1')).toBeInTheDocument();
   });
 
+  openFilterDrawer();
   fireEvent.click(screen.getByRole('button', { name: 'Type' }));
   const festivalButton = screen.getAllByRole('button', { name: 'Festival' })[0];
   fireEvent.click(festivalButton);
@@ -458,6 +462,7 @@ test('filter integration: selections across both facets plus active search combi
   fireEvent.change(searchInput, { target: { value: 'Rock' } });
   fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
 
+  openFilterDrawer();
   fireEvent.click(screen.getByRole('button', { name: 'Type' }));
   const festivalButton = screen.getAllByRole('button', { name: 'Festival' })[0];
   fireEvent.click(festivalButton);
@@ -492,6 +497,7 @@ test('filter integration: clearing filters restores default query', async () => 
     expect(screen.getByText('Test Event 1')).toBeInTheDocument();
   });
 
+  openFilterDrawer();
   fireEvent.click(screen.getByRole('button', { name: 'Type' }));
   const festivalButton = screen.getAllByRole('button', { name: 'Festival' })[0];
   fireEvent.click(festivalButton);

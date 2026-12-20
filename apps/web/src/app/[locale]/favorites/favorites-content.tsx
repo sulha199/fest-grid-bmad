@@ -99,6 +99,7 @@ export function FavoritesContent() {
   const tFilterHub = useTranslations("FilterHub")
   const tNearby = useTranslations("NearbyFilter")
   const tEventCard = useTranslations("EventCard")
+  const tHeader = useTranslations("DiscoveryHeader")
   const locale = useLocale()
   const [q, setQ] = useQueryState("q", parseAsString.withDefault(""))
   const [types] = useQueryState("types", parseAsArrayOf(parseAsString).withDefault([]))
@@ -372,6 +373,11 @@ export function FavoritesContent() {
         searchPlaceholder={t("searchPlaceholder")}
         searchClearLabel={t("searchClearLabel")}
         showFiltersLabel={t("showFiltersLabel")}
+        headerLabels={{
+          filterBarSummary: tHeader("filterBarSummary"),
+          columnsSwitchToOne: tHeader("columnsSwitchToOne"),
+          columnsSwitchToTwo: tHeader("columnsSwitchToTwo"),
+        }}
         filterLabels={filterLabels}
         types={typesOptions}
         categories={categoriesOptions}

@@ -3,6 +3,7 @@ import { checkPopupContainment, measurePopup, settleLayout } from '@festgrid/vis
 import { FIXTURE_JOB_IDS } from '../../../packages/database/seed';
 import { blockReextractWrites } from './reextract-guard';
 
+import { openFilterDrawer } from './helpers/filters';
 /**
  * Popups, dropdowns, dialogs and sheets must stay usable on small screens: the opened box fits the
  * viewport, and once scrolled to its end the last option is visible. (A popover taller than a phone
@@ -75,6 +76,7 @@ const scenarios: PopupScenario[] = [
     name: 'discovery: time dropdown popover',
     route: '/en',
     open: async (page) => {
+      await openFilterDrawer(page);
       await page.getByRole('button', { name: 'Anytime', exact: true }).click();
       // The last option must be reachable inside the viewport-capped popover.
       await page.getByRole('radio', { name: 'Today' }).scrollIntoViewIfNeeded();
@@ -85,6 +87,7 @@ const scenarios: PopupScenario[] = [
     name: 'discovery: Type filter popover',
     route: '/en',
     open: async (page) => {
+      await openFilterDrawer(page);
       await page.getByRole('button', { name: 'Type', exact: true }).click();
       return page.locator(POPOVER);
     },
@@ -93,6 +96,7 @@ const scenarios: PopupScenario[] = [
     name: 'discovery: Category filter popover',
     route: '/en',
     open: async (page) => {
+      await openFilterDrawer(page);
       await page.getByRole('button', { name: 'Category', exact: true }).click();
       return page.locator(POPOVER);
     },
@@ -102,6 +106,7 @@ const scenarios: PopupScenario[] = [
     route: '/en',
     session: 'user', // the AI filter is only offered to signed-in viewers
     open: async (page) => {
+      await openFilterDrawer(page);
       await page.getByRole('button', { name: 'Filter with AI' }).click();
       return page.locator(DIALOG).last();
     },
