@@ -1,0 +1,40 @@
+# Neobrutalism prototypes (reference, 2026-12-20)
+
+Two complete, interactive prototypes supplied by the owner (Tailwind CDN, Space Grotesk and JetBrains Mono, FontAwesome). They are stored as **documentation of the intended look**: a neobrutalist theme applied globally, then the event grid and the event detail built on it. They are not yet validated against a source PNG and not yet a parity contract (see "Status").
+
+| File | What it shows |
+|---|---|
+| `event-grid-2-col.html` | Event list: two-tier floating header (logo + column toggle, yellow filter bar with an expandable drawer and category chips), 2/3-column card grid with 1-column toggle, status and category pills, highlight footer, bottom tab bar, toast, empty state, header that slides up while scrolling down |
+| `event-detail-timeline.html` | Event page: floating top bar with a kebab menu, title and tag pills, description box, resource tiles, **schedule timeline** (running, upcoming, climax), source posts with an expandable poster, related event, full-width bottom registration bar whose CTA stamps on a 4.2 s loop and wiggles when scrolling stops |
+
+Names of real events, Instagram accounts and performers were replaced with fictional ones before storing (the repo is public; `CLAUDE.md` section 5). Place names are kept. Everything else (markup, classes, colours, hover, scroll and animation code) is as supplied.
+
+## Theme, as extracted (for the token work)
+
+- Page `#fdfcf0` with a 16 px dot grid (`#11111122`), text `#111111`. Ink for every border and hard shadow: `#111111` / `#000000`.
+- Accents: yellow `#ffde59` (primary, hover on buttons), coral `#ff5a43`, red `#e04a3f` (icons, dots), orange `#ff8a5c`, pink `#ff9ec7`, violet `#cbb6ff`, amber `#ffbe5c`, mint `#5ce1a6`, dark coral bar `#8f261e`.
+- Shape: 2 px solid ink borders, `rounded-lg` cards and `rounded-md` controls, hard offset shadows (`4px 4px 0` cards, `2px 2px 0` small controls, `6px 6px 0` card hover, `1px 1px 0` pressed), pills tilted -1 to 2 degrees.
+- Motion: buttons lift `translate(-1px,-1px)` on hover and press `translate(1px,1px)`; cards lift 2 px; CTA `ctaStamp` (loop) and `ctaWiggle` (when scrolling stops); header translates up 28 px while scrolling down.
+- Fonts: Space Grotesk (UI), JetBrains Mono (badges, dates, counters).
+
+## Known conflicts with the project rules (to settle before this becomes a contract)
+
+Per `_bmad-output/project-rules/frontend-ui.md` and the "Who wins" table of the prototype-parity protocol, these are rules that outrank a prototype, so the shipped value will differ and each difference needs an `accepted` record:
+
+1. **Text size floor** (11 px badges, 12 px other small text; A-9 and A-11 are the only 10 px exceptions): the prototypes use `text-[9px]` and `text-[10px]` in many places (status pills in the grid at `<sm`, the IG badge, nav labels, header subtitle).
+2. **Touch targets** (44 px for touch controls, 24 px minimum): header icon buttons are `w-9 h-9` (36 px), card arrows `w-6 h-6`/`w-7 h-7`, favorite on the card `w-7 h-7`/`w-8 h-8`.
+3. **Contrast** (4.5:1 text, 3:1 UI; tokens are checked by `apps/web/src/a11y/token-contrast.test.ts`): `text-neutral-500` on cream, white text on `#ff5a43`/`#e04a3f` pills, `text-white/75` on the dark coral bar need measuring; the hard-coded hex values must become tokens.
+4. **Dark theme**: the prototypes have none; the app has one (`.dark` in `globals.css`, 72 files with `dark:`). A global theme needs a dark mapping or an explicit decision to drop it.
+5. **Tokens and z-index**: hard-coded hex everywhere and raw `z-40`/`z-50` (the ratchet forbids them; use `z-chrome`, `z-overlay-sticky`, `z-overlay-modal`).
+6. **Structure**: the detail's bottom bar is `fixed bottom-0` (the app uses `BottomBarSlot`), and its header is a floating card (the app has `PageHeader` row and `EventPageHeader`); the grid bypasses `PageContainer`/`GridContainer`; strings are hard-coded Indonesian (next-intl required); `-rotate-*`/`animate-pulse`/the CTA loop need a `prefers-reduced-motion` path.
+
+## Defects in the supplied files (kept as supplied, so the original can be compared)
+
+- `event-detail-timeline.html`, source post 1: the expandable container is written **twice** with the same `id="ig-embed-1"` (lines ~398-468): the first copy is malformed (a stray header and the two action buttons repeated inside it), the second is the intended embed. `toggleIgEmbed` toggles whichever `getElementById` finds first (the malformed one).
+- Source post 2 (lines ~506-513): an unclosed `<div class="max-w-sm ...">` followed by a second `id="ig-embed-2"` container; the intended embed is the second copy.
+
+Use the second copy of each embed as the intended design and ignore the malformed first copy; the clean version belongs in the validated prototype that the implementation story cites.
+
+## Status
+
+Reference only. Next steps (owner's order): (1) apply the theme globally (tier 4: `globals.css`, `tailwind.config.ts`, `DESIGN.md`, with the contrast ratchet and the dark mapping decided), (2) implement the two prototypes on the real components, (3) then register `prototype-parity` entries per frame. A cleaned, validated copy (defects fixed, real-size checks) is written in a `bmad-ux` run and logged in `../validation-log.md`.
