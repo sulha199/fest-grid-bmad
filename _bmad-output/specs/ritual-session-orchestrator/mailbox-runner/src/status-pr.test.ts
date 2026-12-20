@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { masterStatusOf, openStatusPr, rank, SPRINT_STATUS_FILE, statusBranch, statusOfKey, statusPrBody, type StatusPrInput, type StatusPrIo } from "./status-pr.js";
+import { enableStatusPrAutoMerge, masterStatusOf, openStatusPr, rank, SPRINT_STATUS_FILE, statusBranch, statusOfKey, statusPrBody, type StatusPrInput, type StatusPrIo } from "./status-pr.js";
 
 const exec = promisify(execFile);
 const REAL_TOOL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../../scripts/sprint-status-tool.py");
@@ -40,6 +40,12 @@ describe("statusBranch and statusPrBody", () => {
     assert.match(body, /Story 1\.1 \(A story\): status `in-progress` on `master`/);
     assert.match(body, /Changes only `x\/1-1-a\.md` and the story's row/);
     assert.match(body, /not a statement that the story is finished/);
+    assert.ok(!/auto-merge/.test(body), "no word about auto-merge unless it was asked for");
+  });
+
+  it("says the pipeline turns on auto-merge, and what to do if it was refused, only when it was asked for", () => {
+    const body = statusPrBody({ batch: "b", story: "1.1", status: "in-progress", files: ["x/1-1-a.md"], autoMerge: true });
+    assert.match(body, /turns on auto-merge for it, so GitHub merges it when the required checks pass; if that was refused, merge it by hand/);
   });
 });
 
@@ -50,7 +56,7 @@ describe("rank is the one from sync-master", () => {
 describe("openStatusPr with a fake git", () => {
   const input: StatusPrInput = { repo: "o/r", batch: "b", story: "1.1", title: "A story", key: "1-1-a-story", status: "in-progress", files: ["_bmad-output/implementation-artifacts/1-1-a-story.md"], headRef: "abc123" };
 
-  function fake(o: { master?: string; open?: number[]; failOn?: string } = {}) {
+  function fake(o: { master?: string; open?: number[]; failOn?: string; prFiles?: string[]; putFails?: string } = {}) {
     const calls: string[] = [];
     const writes: Record<string, string> = {};
     let removed: string | undefined;
@@ -66,6 +72,11 @@ describe("openStatusPr with a fake git", () => {
       gh: async (args) => {
         calls.push(`gh ${args.map((a) => (a.startsWith("body=") ? "body=<text>" : a)).join(" ")}`);
         if (args[1].includes("/pulls?head=")) return JSON.stringify((o.open ?? []).map((number) => ({ number })));
+        if (args[1].includes("/files?")) return JSON.stringify((o.prFiles ?? [input.files[0], SPRINT_STATUS_FILE]).map((filename) => ({ filename })));
+        if (args[1] === "-X") {
+          if (o.putFails) throw new Error(o.putFails);
+          return "";
+        }
         return JSON.stringify({ number: 41 });
       },
       tool: async (cwd, args) => {
@@ -119,6 +130,64 @@ describe("openStatusPr with a fake git", () => {
     const { io, calls } = fake({ open: [40] });
     assert.deepEqual(await openStatusPr(input, io), { kind: "exists", pr: 40, branch: "claude/b-status-1-1-in-progress" });
     assert.ok(!calls.some((c) => c.startsWith("worktree")));
+  });
+
+  describe("with autoMerge (a slice run)", () => {
+    const auto: StatusPrInput = { ...input, autoMerge: true };
+    const PUT = "gh api -X PUT repos/o/r/pulls/41/ccr/auto_merge -f merge_method=merge";
+
+    it("turns on auto-merge on the PR it just opened, after checking that the PR holds the story file and the row only", async () => {
+      const { io, calls } = fake();
+      assert.deepEqual(await openStatusPr(auto, io), { kind: "opened", pr: 41, branch: "claude/b-status-1-1-in-progress", autoMerge: { enabled: true } });
+      const tail = calls.slice(calls.findIndex((c) => c.startsWith("gh api repos/o/r/pulls -f title=")));
+      assert.deepEqual(tail.slice(1), ["gh api repos/o/r/pulls/41/files?per_page=100", PUT, "worktree remove --force /tmp/wt"]);
+    });
+
+    it("turns it on for an open PR it finds again (a resume), and opens no second one", async () => {
+      const { io, calls } = fake({ open: [40] });
+      assert.deepEqual(await openStatusPr(auto, io), { kind: "exists", pr: 40, branch: "claude/b-status-1-1-in-progress", autoMerge: { enabled: true } });
+      assert.ok(calls.includes("gh api -X PUT repos/o/r/pulls/40/ccr/auto_merge -f merge_method=merge"), calls.join("\n"));
+      assert.ok(!calls.some((c) => c.startsWith("worktree")));
+    });
+
+    it("does nothing at all when master already shows the status: there is no PR to merge", async () => {
+      const { io, calls } = fake({ master: "in-progress" });
+      assert.deepEqual(await openStatusPr(auto, io), { kind: "behind", masterStatus: "in-progress" });
+      assert.ok(!calls.some((c) => c.startsWith("gh")), calls.join("\n"));
+    });
+
+    it("does not enable auto-merge when the PR changes anything beyond the story file and the row, and says which file", async () => {
+      const { io, calls } = fake({ prFiles: [input.files[0], SPRINT_STATUS_FILE, "apps/backend/src/x.ts"] });
+      const r = await openStatusPr(auto, io);
+      assert.equal(r.kind, "opened");
+      assert.deepEqual((r as { autoMerge?: unknown }).autoMerge, { enabled: false, reason: "pull request 41 changes more than the story file and its row (apps/backend/src/x.ts)" });
+      assert.ok(!calls.some((c) => c.includes("auto_merge")), calls.join("\n"));
+    });
+
+    it("a refusal from GitHub is reported, never thrown: the PR was opened and stays open for the owner", async () => {
+      const { io } = fake({ putFails: "HTTP 405: Pull request is not\nin the right state" });
+      const r = await openStatusPr(auto, io);
+      assert.equal(r.kind, "opened");
+      assert.deepEqual((r as { autoMerge?: unknown }).autoMerge, { enabled: false, reason: "auto-merge was refused on pull request 41: HTTP 405: Pull request is not in the right state" });
+    });
+
+    it("a story file whose name says auth or login is not held: it is not code", async () => {
+      const authInput: StatusPrInput = { ...auto, files: ["_bmad-output/implementation-artifacts/3-1-auth-login-flow.md"] };
+      const { io } = fake({ prFiles: [authInput.files[0], SPRINT_STATUS_FILE] });
+      assert.deepEqual((await openStatusPr(authInput, io) as { autoMerge?: unknown }).autoMerge, { enabled: true });
+    });
+
+    it("enableStatusPrAutoMerge refuses a rename from outside the allowed files", async () => {
+      const gh = async (args: string[]) => (args[1].includes("/files?") ? JSON.stringify([{ filename: input.files[0], previous_filename: "apps/old.ts" }]) : "");
+      const r = await enableStatusPrAutoMerge(input, 7, { gh });
+      assert.deepEqual(r, { enabled: false, reason: "pull request 7 changes more than the story file and its row (apps/old.ts)" });
+    });
+  });
+
+  it("without autoMerge it makes no call about auto-merge or the PR's files (any run but a slice run)", async () => {
+    const { io, calls } = fake();
+    assert.deepEqual(await openStatusPr(input, io), { kind: "opened", pr: 41, branch: "claude/b-status-1-1-in-progress" });
+    assert.ok(!calls.some((c) => c.includes("auto_merge") || c.includes("/files?")), calls.join("\n"));
   });
 
   it("refuses when the row is not on master", async () => {
