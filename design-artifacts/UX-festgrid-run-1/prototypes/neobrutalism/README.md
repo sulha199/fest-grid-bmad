@@ -63,3 +63,9 @@ Use the second copy of each embed as the intended design and ignore the malforme
 ## Status
 
 Reference only. Next steps (owner's order): (1) apply the theme globally (tier 4: `globals.css`, `tailwind.config.ts`, `DESIGN.md`, with the contrast ratchet and the dark mapping decided), (2) implement the two prototypes on the real components, (3) then register `prototype-parity` entries per frame. A cleaned, validated copy (defects fixed, real-size checks) is written in a `bmad-ux` run and logged in `../validation-log.md`. The per-frame copies in `frames/` keep the supplied markup (defects included). `frames/compare-frames.mjs` opens the source prototype and each frame in the same state and width in Chromium and compares a full-page screenshot and the geometry of every element (the dark twins must equal the source when forced light, and keep its geometry when dark): run it after every `build-frames.mjs`. `frames/check-motion.mjs` does the same for hover and scroll motion (card lift 2 px and shadow 4 to 6 px, image zoom 1.05, toggle and CTA hover, header shift 28 px while scrolling down, CTA wiggle after the scrolling stops): source and frame move identically. Last run 2026-12-20: 17/17 identical (at most 0.007 % of pixels differ, image/antialias noise).
+
+## Implementation status (detail page)
+
+- Stage 1 (2026-12-20): action panel (phone bar, side card, footer, stamp and wiggle).
+- Stage 2 (2026-12-20): floating header card with the scroll shift (both directions, 10 px, 180 ms), `EVENT // year` pill, Share and Favorite in the header on phones, the kebab menu with icons. Not built: the prototype's `fixed` header (the app keeps a sticky in-flow row of the same height), the registration status and "Daftar Sekarang" (Epic 12).
+- Stage 3 (schedule timeline) and stage 4 (source posts, info tiles, related events) are next.

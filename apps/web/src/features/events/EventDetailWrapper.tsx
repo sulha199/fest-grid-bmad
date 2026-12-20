@@ -5,7 +5,7 @@ import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagra
 import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
-import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
+import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
 import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, ResolvedInstagramEmbed } from "./mapper"
 import { buildEventSharePayload, shareEvent } from "./share-event"
 import { useViewerTimezoneState } from "./use-viewer-timezone"
@@ -18,7 +18,7 @@ import { useTranslations, useLocale } from "next-intl"
 import { usePostHog } from "@festgrid/analytics"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import { ChevronLeft, ChevronRight, Home, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Flag, Home, PencilLine, X } from "lucide-react"
 import { EventPageHeader, MODAL_LOADING_REGION_CLASS, MODAL_SCROLL_REGION_CLASS, PAGE_BODY_TOP_PADDING_CLASS, PAGE_HEADER_ROW_CLASS, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS, PAGE_ROUND_BUTTON_CLASS } from "./EventPageHeader"
 import { CorrectionDialog } from "./correction-dialog"
 import { ReportDialog } from "./report-dialog"
@@ -1139,11 +1139,20 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     open()
   }
   const kebabItems = [
-    { label: t("correctDataMenuItemLabel"), onClick: openAfterSignIn(() => setIsCorrectionDialogOpen(true)) },
-    { label: t("reportMenuItemLabel"), onClick: openAfterSignIn(() => setIsReportDialogOpen(true)) },
+    { label: t("correctDataMenuItemLabel"), onClick: openAfterSignIn(() => setIsCorrectionDialogOpen(true)), icon: <PencilLine aria-hidden="true" /> },
+    { label: t("reportMenuItemLabel"), onClick: openAfterSignIn(() => setIsReportDialogOpen(true)), icon: <Flag aria-hidden="true" />, destructive: true },
   ]
   const showKebab = !isPending && !error && !!mappedProps
   const pageKebab = showKebab ? <EventActionsMenu items={kebabItems} triggerLabel={t("moreActionsButtonLabel")} triggerClassName={PAGE_ROUND_BUTTON_CLASS} /> : null
+  // Owner prototype 2026-12-20: on phones Share and Favorite sit in the floating header (the bar is status + CTA); from `lg` the side card has them.
+  const pageHeaderActions = (
+    <>
+      {panelProps && <EventHeaderActions favorite={panelProps.favorite} onShare={panelProps.onShare} labels={panelLabels} buttonClassName={PAGE_ROUND_BUTTON_CLASS} />}
+      {pageKebab}
+    </>
+  )
+  const headerYear = mappedProps?.schedules?.[0]?.eventStartDate?.slice(0, 4)
+  const headerBadge = headerYear && /^\d{4}$/.test(headerYear) ? t("headerBadge", { year: headerYear }) : undefined
   const modalKebab = showKebab ? (
     <EventActionsMenu
       items={kebabItems}
@@ -1188,7 +1197,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       </div>
     </div>
   ) : (
-    <EventPageHeader backLabel={t("backToList")} onBack={() => router.push("/")} actions={pageKebab}>
+    <EventPageHeader backLabel={t("backToList")} onBack={() => router.push("/")} actions={pageHeaderActions} badge={headerBadge} className={showAside ? "lg:max-w-[68rem]" : "lg:max-w-[60rem]"}>
       {nav.hasListContext && (
         <>
           {previousButton}

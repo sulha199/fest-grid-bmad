@@ -75,4 +75,19 @@ describe('useScrollNudge', () => {
     scrollTo(100);
     expect(el.getAttribute('data-nudged')).toBe('false');
   });
+
+  it("direction 'any' (the detail header) nudges on the way up too, after 10 px", () => {
+    renderHook(() => useScrollNudge({ current: el }, false, { direction: 'any', after: 10 }));
+    scrollTo(300);
+    expect(el.getAttribute('data-nudged')).toBe('true');
+    act(() => { vi.advanceTimersByTime(181); });
+    scrollTo(200);
+    expect(el.getAttribute('data-nudged')).toBe('true');
+    act(() => { vi.advanceTimersByTime(181); });
+    expect(el.getAttribute('data-nudged')).toBe('false');
+    scrollTo(8);
+    expect(el.getAttribute('data-nudged')).toBe('false');
+    scrollTo(11);
+    expect(el.getAttribute('data-nudged')).toBe('true');
+  });
 });

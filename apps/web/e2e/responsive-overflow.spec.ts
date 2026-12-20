@@ -210,6 +210,8 @@ test.describe('event page owner fixes (phone bar 64 px, sticky header)', () => {
       const before = await back.boundingBox();
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await settleLayout(page);
+      // The header slides up while the page scrolls (prototype 2026-12-20) and settles 180 ms after the last scroll event: measure after it.
+      await expect(page.getByRole('main').getByTestId('event-page-header')).toHaveAttribute('data-nudged', 'false');
       const after = await back.boundingBox();
       expect(after!.y, 'the sticky header row stays at the top of the viewport').toBeLessThanOrEqual(before!.y + 1);
       expect(after!.y).toBeGreaterThanOrEqual(0);
@@ -277,6 +279,7 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
       const back = page.getByRole('button', { name: 'Back to Events' });
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await settleLayout(page);
+      await expect(row).toHaveAttribute('data-nudged', 'false');
       const after = (await back.boundingBox())!;
       expect(after.y, 'the row stays at the top of the viewport').toBeGreaterThanOrEqual(0);
       expect(after.y).toBeLessThanOrEqual(rowBox.y + 1);

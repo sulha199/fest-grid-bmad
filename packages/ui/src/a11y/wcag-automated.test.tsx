@@ -17,6 +17,7 @@ import { EventCardCompact } from '../features/events/EventCardCompact';
 import { EventListView } from '../features/events/EventListView';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel, EventActionPanelSkeleton } from '../features/events/EventActionPanel';
+import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
@@ -385,11 +386,18 @@ describe('WCAG automated ratchet', () => {
     });
     it('F7: the visible count is not text in the favorite button, so its name matches its visible text (label in name, WCAG 2.5.3)', () => {
       // The browser rule is axe label-content-name-mismatch (apps/web/e2e/a11y.spec.ts); jsdom cannot compute it, so pin the cause.
-      for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
+      for (const variant of ['aside', 'footer', 'row'] as const) {
         const { unmount } = render(<EventActionPanel {...base} variant={variant} actions={actionsFor.live} />);
         const fav = screen.getByRole('button', { name: 'Favorite' });
         expect(fav.textContent).not.toMatch(/\d/);
         expect(fav.querySelector('[data-count]')).toHaveAttribute('aria-hidden', 'true');
+        unmount();
+      }
+    });
+    it('the floating header actions (Share and Favorite on phones) have no axe violations, pressed and with a count', async () => {
+      for (const favorite of [{ isFavorited: false, count: 3, onToggle: vi.fn() }, { isFavorited: true, count: 0, onToggle: vi.fn() }, { isFavorited: false, onToggle: vi.fn() }]) {
+        const { container, unmount } = render(<EventHeaderActions favorite={favorite} onShare={vi.fn()} labels={base.labels} buttonClassName="h-10 w-10 border-2 border-ink" />);
+        await expectNoViolations(container);
         unmount();
       }
     });

@@ -518,7 +518,7 @@ describe("EventDetailWrapper", () => {
     // Wait for data to load
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
     
-    const favBtn = await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
+    const favBtn = (await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0]
     expect(favBtn).toHaveAttribute("aria-pressed", "false")
 
     // Click to favorite
@@ -728,7 +728,7 @@ describe("EventDetailWrapper", () => {
 
     renderComponent()
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
-    const favBtn = await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
+    const favBtn = (await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0]
 
     fireEvent.click(favBtn)
 
@@ -763,8 +763,9 @@ describe("EventDetailWrapper", () => {
     renderComponent()
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
 
-    const favBtn = await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
-    expect(await screen.findByText("3")).toBeInTheDocument()
+    const favBtn = (await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0]
+    // The figure is drawn twice (the header's Favorite and the side card's), each read once from a hidden element.
+    expect((await screen.findAllByText("3")).length).toBeGreaterThan(0)
 
     fireEvent.click(favBtn)
 
@@ -773,9 +774,9 @@ describe("EventDetailWrapper", () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByText("42")).toBeInTheDocument()
+      expect(screen.getAllByText("42").length).toBeGreaterThan(0)
     })
-    expect(screen.queryByText("4")).not.toBeInTheDocument()
+    expect(screen.queryAllByText("4")).toHaveLength(0)
   })
 
   it("redirects unauthenticated users to /login and does not fire mutation", async () => {
@@ -785,7 +786,7 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
     
-    const favBtn = await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
+    const favBtn = (await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0]
     fireEvent.click(favBtn)
 
     // Verify router pushed to login
@@ -803,7 +804,7 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
     
-    const favBtn = await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
+    const favBtn = (await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0]
     
     // Click to favorite
     fireEvent.click(favBtn)
@@ -821,7 +822,7 @@ describe("EventDetailWrapper", () => {
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
 
-    const favBtn = await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
+    const favBtn = (await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0]
     fireEvent.click(favBtn)
 
     // Optimistic flip is rolled back and the error path is surfaced, exactly like a
@@ -1134,8 +1135,8 @@ describe("EventDetailWrapper", () => {
     expect(kebab.parentElement).toHaveClass("ml-auto")
     expect(row.lastElementChild).toBe(kebab.parentElement)
     // The round 40 px button of the row, with the 44 px hit area.
-    expect(kebab).toHaveClass("h-10", "w-10", "rounded-full", "bg-muted", "border-border", "text-muted-foreground")
-    expect(kebab.className).toContain("before:-inset-0.5")
+    expect(kebab).toHaveClass("h-10", "w-10", "rounded-md", "bg-card", "border-ink", "text-card-foreground")
+    expect(kebab.className).toContain("before:-inset-1")
     // Exactly one kebab in the document.
     expect(screen.getAllByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).toHaveLength(1)
   })
@@ -1172,7 +1173,7 @@ describe("EventDetailWrapper", () => {
     expect(close).toHaveClass("max-md:hidden")
     expect(screen.getAllByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" })).toHaveLength(1)
     // The kebab and Close share one look: 40 px round, a 44 px hit area and the focus ring.
-    for (const b of [kebab, close]) for (const c of ["h-10", "w-10", "rounded-full", "before:-inset-0.5", "focus-visible:ring-2"]) expect(b.className).toContain(c)
+    for (const b of [kebab, close]) for (const c of ["h-10", "w-10", "rounded-md", "before:-inset-1", "focus-visible:ring-2"]) expect(b.className).toContain(c)
     expect(kebab.parentElement).toHaveClass("shrink-0")
     fireEvent.click(kebab)
     expect(screen.getAllByRole("menuitem")).toHaveLength(2)
@@ -2729,8 +2730,8 @@ describe("EventDetailWrapper", () => {
         // Owner fix 5: a round 40 px icon button (no visible text) with a 44 px hit area (a pseudo-element), named for the destination.
         expect(back.className).toContain("h-10")
         expect(back.className).toContain("w-10")
-        expect(back.className).toContain("rounded-full")
-        expect(back.className).toContain("before:-inset-0.5")
+        expect(back.className).toContain("rounded-md")
+        expect(back.className).toContain("before:-inset-1")
         expect(back).toHaveAttribute("aria-label", "EventDetailsPage.backToList")
         expect(back.textContent).toBe("")
       })
@@ -2739,7 +2740,7 @@ describe("EventDetailWrapper", () => {
         upcoming()
         renderIn()
         const row = await screen.findByTestId("event-page-header")
-        for (const c of ["sticky", "top-0", "h-14", "bg-background", "z-overlay-sticky"]) expect(row.className).toContain(c)
+        for (const c of ["sticky", "top-3", "h-14", "bg-card", "border-2", "border-ink", "z-overlay-sticky"]) expect(row.className).toContain(c)
         const aside = await waitFor(() => {
           const a = regions().find((el) => el.className.includes("lg:w-[352px]"))
           expect(a).toBeTruthy()
@@ -2754,7 +2755,7 @@ describe("EventDetailWrapper", () => {
         try {
           const { unmount } = renderIn()
           await screen.findByTestId("event-page-header")
-          expect(document.documentElement.style.scrollPaddingTop).toBe("3.5rem")
+          expect(document.documentElement.style.scrollPaddingTop).toBe("4.5rem")
           unmount()
           expect(document.documentElement.style.scrollPaddingTop).toBe("7px")
         } finally {
@@ -2771,7 +2772,7 @@ describe("EventDetailWrapper", () => {
           const second = renderIn()
           await waitFor(() => expect(screen.getAllByTestId("event-page-header")).toHaveLength(2))
           first.unmount()
-          expect(document.documentElement.style.scrollPaddingTop).toBe("3.5rem")
+          expect(document.documentElement.style.scrollPaddingTop).toBe("4.5rem")
           second.unmount()
           expect(document.documentElement.style.scrollPaddingTop).toBe("7px")
         } finally {
@@ -2804,7 +2805,7 @@ describe("EventDetailWrapper", () => {
         renderIn()
         for (const name of ["EventDetailsPage.previous", "EventDetailsPage.next"]) {
           const b = await screen.findByRole("button", { name })
-          for (const c of ["h-10", "w-10", "rounded-full", "before:-inset-0.5"]) expect(b.className).toContain(c)
+          for (const c of ["h-10", "w-10", "rounded-md", "before:-inset-1"]) expect(b.className).toContain(c)
         }
       })
 
@@ -2895,7 +2896,7 @@ describe("EventDetailWrapper", () => {
         renderIn({ modal: true })
         const heading = await screen.findByRole("heading", { name: "Test Event" })
         const row = screen.getByTestId("event-modal-header")
-        for (const c of ["sticky", "top-0", "h-14", "-mx-6", "bg-background/85", "backdrop-blur-md", "border-b", "border-border", "px-4"]) expect(row.className).toContain(c)
+        for (const c of ["sticky", "top-0", "h-14", "-mx-6", "bg-card", "border-b-2", "border-ink", "px-4"]) expect(row.className).toContain(c)
         // The row precedes the content stack and is not inside it (a margin-top above a sticky row would leave a strip).
         const stack = screen.getByTestId("event-detail-stack")
         expect(heading.closest("[data-testid='event-detail-stack']")).toBe(stack)
@@ -2910,7 +2911,7 @@ describe("EventDetailWrapper", () => {
         const names = ["backToList", "previous", "next", "moreActionsButtonLabel", "closeModal"].map((n) => `EventDetailsPage.${n}`)
         const buttons = names.map((name) => screen.getByRole("button", { name }))
         for (const b of buttons) {
-          for (const c of ["h-10", "w-10", "rounded-full", "bg-muted", "border-border", "text-muted-foreground", "before:-inset-0.5"]) expect(b.className).toContain(c)
+          for (const c of ["h-10", "w-10", "rounded-md", "bg-card", "border-ink", "text-card-foreground", "before:-inset-1"]) expect(b.className).toContain(c)
           expect(b.className).not.toMatch(/bg-white|border-gray|text-gray|dark:bg-gray/)
         }
         // Reading and tab order inside the row.
@@ -3047,7 +3048,7 @@ describe("EventDetailWrapper", () => {
         Object.defineProperty(navigator, "share", { value: share, configurable: true, writable: true })
         Object.defineProperty(navigator, "clipboard", { value: writeText ? { writeText } : undefined, configurable: true, writable: true })
       }
-      const clickShare = async () => fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.actionShareLabel" }))
+      const clickShare = async () => fireEvent.click((await screen.findAllByRole("button", { name: "EventDetailsPage.actionShareLabel" }))[0])
 
       it("uses the native sheet with the title and the own page url only, and captures method native", async () => {
         const share = vi.fn().mockResolvedValue(undefined)
@@ -3123,7 +3124,8 @@ describe("EventDetailWrapper", () => {
         const bar = within(slotOf(container)).getByRole("region", { name: "EventDetailsPage.actionRegionLabel" })
         expect(bar.className).toContain("lg:hidden")
         expect(bar.className).not.toMatch(/\bfixed\b|\bms-|bottom-\d/)
-        expect(within(bar).getByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })).toBeInTheDocument()
+        // The phone bar has no Favorite or Share any more (they are in the floating header).
+        expect(within(bar).queryByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })).toBeNull()
       })
 
       it("re-suspending (Next and Previous) swaps the bar for the fallback's skeleton and back, and the tab bar never returns", async () => {
@@ -3268,10 +3270,10 @@ describe("EventDetailWrapper", () => {
       const { container } = renderIn()
       const row = await screen.findByTestId("event-page-header")
       expect(row.closest("[class*='rounded-xl']")).toBeNull()
-      expect(row.closest("[class*='max-w-']")).toBeNull()
+      expect(row.parentElement!.closest("[class*='max-w-']")).toBeNull()
       expect(row.closest("[aria-roledescription='carousel']")).toBeNull()
       expect(container.querySelectorAll("[data-event-page-header]")).toHaveLength(1)
-      expect(row.className).toContain("bg-background/85")
+      expect(row.className).toContain("bg-card")
       expect(within(row).getByRole("button", { name: "EventDetailsPage.backToList" })).toBeInTheDocument()
     })
 
@@ -3396,7 +3398,8 @@ describe("EventDetailWrapper", () => {
           expect(b).toHaveAttribute("type", "button")
           expect(b).toBeEnabled()
           expect(b.closest("[aria-roledescription='carousel']")).toBeNull()
-          expect(b.closest("[class*='max-w-']")).toBeNull()
+          // Outside the page container (the header card itself carries its own `lg:max-w-*` width).
+          expect(header.parentElement!.closest("[class*='max-w-']")).toBeNull()
         }
         expect(prev).toHaveAccessibleName("EventDetailsPage.previous")
         expect(next).toHaveAccessibleName("EventDetailsPage.next")
@@ -3462,7 +3465,7 @@ describe("EventDetailWrapper", () => {
     it("no captured analytics payload carries a url, host or place name", async () => {
       live()
       renderIn()
-      fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))
+      fireEvent.click((await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0])
       await waitFor(() => expect(mockPosthogCapture).toHaveBeenCalled())
       for (const [, payload] of mockPosthogCapture.mock.calls) {
         expect(JSON.stringify(payload)).not.toMatch(/https?:|Stage 1|Test Location/)

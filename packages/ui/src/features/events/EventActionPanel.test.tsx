@@ -97,24 +97,24 @@ describe('EventActionPanel', () => {
   });
 
   it('icon variants carry the same names', () => {
-    setup({ variant: 'bar' });
+    setup({ variant: 'footer' });
     for (const name of ['Favorite', 'Calendar', 'Share']) {
       expect(screen.getByRole('button', { name }).className).toContain('min-h-11');
     }
   });
 
   it('favorite has a fixed name and aria-pressed that flips; the count is aria-hidden and described once', () => {
-    const { rerender, props } = setup({ variant: 'bar' });
+    const { rerender, props } = setup({ variant: 'footer' });
     const btn = screen.getByRole('button', { name: 'Favorite' });
     expect(btn).toHaveAttribute('aria-pressed', 'false');
     expect(btn).toHaveAccessibleDescription('3');
     expect(btn.querySelector('[data-count]')).toHaveAttribute('data-count', '3');
-    rerender(<EventActionPanel {...props} variant="bar" favorite={{ ...props.favorite, isFavorited: true }} />);
+    rerender(<EventActionPanel {...props} variant="footer" favorite={{ ...props.favorite, isFavorited: true }} />);
     expect(screen.getByRole('button', { name: 'Favorite' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('favorite and share handlers fire on every variant', async () => {
-    for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
+  it('favorite and share handlers fire on every variant that carries them (the phone bar has neither: they are in the header)', async () => {
+    for (const variant of ['aside', 'footer', 'row'] as const) {
       const { props, unmount } = setup({ variant });
       await userEvent.click(screen.getByRole('button', { name: 'Favorite' }));
       await userEvent.click(screen.getByRole('button', { name: 'Share' }));
@@ -124,7 +124,7 @@ describe('EventActionPanel', () => {
     }
   });
 
-  for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
+  for (const variant of ['aside', 'footer', 'row'] as const) {
     it(`${variant}: the favorite count is drawn inside the button from a data attribute, not as text (F7)`, () => {
       setup({ variant });
       const btn = screen.getByRole('button', { name: 'Favorite' });
@@ -151,7 +151,7 @@ describe('EventActionPanel', () => {
     const card = screen.getByRole('button', { name: 'Favorite' });
     expect(card.textContent?.trim()).toBe('Favorite');
     expect(card.lastElementChild).toHaveAttribute('data-count', '3');
-    for (const variant of ['bar', 'footer', 'row'] as const) {
+    for (const variant of ['footer', 'row'] as const) {
       cleanup();
       setup({ variant, actions: variant === 'row' ? ended : live });
       const btn = screen.getByRole('button', { name: 'Favorite' });
@@ -172,7 +172,7 @@ describe('EventActionPanel', () => {
   });
 
   it('L2: a count of 0 is a real count: drawn beside the heart and described as 0, never as text in the button', () => {
-    for (const variant of ['bar', 'footer', 'row'] as const) {
+    for (const variant of ['footer', 'row'] as const) {
       setup({ variant, actions: variant === 'row' ? ended : live, favorite: { isFavorited: false, count: 0, onToggle: vi.fn() } });
       const btn = screen.getByRole('button', { name: 'Favorite' });
       expect(btn.querySelector('[data-count]')).toHaveAttribute('data-count', '0');
@@ -271,7 +271,7 @@ describe('EventActionPanel', () => {
   });
 
   it('no primary and no calendar handler: only favorite and share', () => {
-    setup({ variant: 'bar', actions: resolveEventActions({ timeState: 'UPCOMING', hasPlace: false, canAddToCalendar: false }), onAddToCalendar: undefined });
+    setup({ variant: 'footer', actions: resolveEventActions({ timeState: 'UPCOMING', hasPlace: false, canAddToCalendar: false }), onAddToCalendar: undefined });
     expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Favorite', 'Share']);
   });
 
@@ -384,10 +384,16 @@ describe('EventActionPanel', () => {
       }
     });
 
-    it('the bar icon buttons are ink-outlined squares on the dark bar', () => {
-      setup({ variant: 'bar' });
-      const share = screen.getByRole('button', { name: 'Share' });
-      for (const c of ['border-2', 'border-ink', 'bg-card']) expect(share.className).toContain(c);
+    it('the bar icon button (Calendar, when it is not the primary) is an ink-outlined square on the dark bar', () => {
+      setup({ variant: 'bar', actions: live });
+      const calendar = screen.getByRole('button', { name: 'Calendar' });
+      for (const c of ['border-2', 'border-ink', 'bg-card']) expect(calendar.className).toContain(c);
+    });
+
+    it('the phone bar has neither Favorite nor Share: they live in the floating header (EventHeaderActions)', () => {
+      setup({ variant: 'bar', actions: live });
+      expect(screen.queryByRole('button', { name: 'Favorite' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
     });
   });
 });

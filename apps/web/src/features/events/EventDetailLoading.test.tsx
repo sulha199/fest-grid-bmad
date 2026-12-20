@@ -83,7 +83,7 @@ describe("EventDetailLoading", () => {
       expect(mockRouterPush).toHaveBeenCalledWith("/")
       // The same sticky h-14 row as the loaded page; it is not tracked by the scroll-padding effect (no data-event-page-header).
       const row = screen.getByTestId("event-page-header-loading")
-      for (const c of ["sticky", "top-0", "h-14", "bg-background", "z-overlay-sticky"]) expect(row.className).toContain(c)
+      for (const c of ["sticky", "top-3", "h-14", "bg-card", "z-overlay-sticky"]) expect(row.className).toContain(c)
       expect(row).not.toHaveAttribute("data-event-page-header")
     })
 
@@ -108,7 +108,7 @@ describe("EventDetailLoading", () => {
       expect(card.className).toContain("mb-6")
       expect(card.className).not.toMatch(/(^|\s)my-6(\s|$)/)
       expect(row.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      for (const c of ["sticky", "top-0", "h-14", "bg-background/85", "backdrop-blur-md", "border-b", "px-4"]) expect(row.className).toContain(c)
+      for (const c of ["sticky", "top-3", "h-14", "bg-card", "border-2", "border-ink", "px-3.5"]) expect(row.className).toContain(c)
       expect(within(row).getAllByRole("button")).toHaveLength(1)
       // The separator is only drawn beside Previous and Next, so none here.
       expect(row.querySelector("span[aria-hidden='true']")).toBeNull()

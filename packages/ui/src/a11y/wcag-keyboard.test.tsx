@@ -20,6 +20,7 @@ import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
+import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
@@ -605,23 +606,35 @@ const correctionLabels = {
 
 describe('keyboard: event action panel (Story 12.5)', () => {
   const base = { directionsHref: 'https://www.google.com/maps/search/?api=1&query=Hall', onShare: vi.fn(), onAddToCalendar: vi.fn(), labels: panelLabels };
-  it('Tab order is the primary, then favorite, calendar, share; Enter and Space activate', async () => {
+  it('bar: Tab order is the primary, then Calendar (Share and Favorite are in the header); Enter and Space activate', async () => {
+    const user = userEvent.setup();
+    const onAddToCalendar = vi.fn();
+    render(<EventActionPanel {...base} onAddToCalendar={onAddToCalendar} variant="bar" actions={actionsFor.live} favorite={{ isFavorited: false, onToggle: vi.fn() }} />);
+    expect(screen.queryByRole('button', { name: 'Favorite' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+    await user.tab();
+    expect(screen.getByRole('link', { name: /Directions/ })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Calendar' })).toHaveFocus();
+    await user.keyboard(' ');
+    expect(onAddToCalendar).toHaveBeenCalledTimes(1);
+  });
+
+  it('header actions: Tab order is Favorite, then Share; Enter and Space activate, the count adds no tab stop', async () => {
     const user = userEvent.setup();
     const onToggle = vi.fn();
     const onShare = vi.fn();
-    render(<EventActionPanel {...base} onShare={onShare} variant="bar" actions={actionsFor.live} favorite={{ isFavorited: false, onToggle }} />);
-    await user.tab();
-    expect(screen.getByRole('link', { name: /Directions/ })).toHaveFocus();
+    render(<EventHeaderActions favorite={{ isFavorited: false, count: 3, onToggle }} onShare={onShare} labels={panelLabels} buttonClassName="h-10 w-10" />);
     await user.tab();
     expect(screen.getByRole('button', { name: 'Favorite' })).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(onToggle).toHaveBeenCalledTimes(1);
     await user.tab();
-    expect(screen.getByRole('button', { name: 'Calendar' })).toHaveFocus();
-    await user.tab();
     expect(screen.getByRole('button', { name: 'Share' })).toHaveFocus();
     await user.keyboard(' ');
     expect(onShare).toHaveBeenCalledTimes(1);
+    await user.tab();
+    expect(document.body).toHaveFocus();
   });
 
   for (const variant of ['aside', 'footer'] as const) {
@@ -651,7 +664,7 @@ describe('keyboard: event action panel (Story 12.5)', () => {
     });
   }
 
-  it.each(['bar', 'footer', 'row'] as const)('%s: a favorite with a count keeps the same Tab order, and the count adds no tab stop (L2, F7)', async (variant) => {
+  it.each(['footer', 'row'] as const)('%s: a favorite with a count keeps the same Tab order, and the count adds no tab stop (L2, F7)', async (variant) => {
     const user = userEvent.setup();
     const onToggle = vi.fn();
     const actions = variant === 'row' ? actionsFor.ended : actionsFor.live;

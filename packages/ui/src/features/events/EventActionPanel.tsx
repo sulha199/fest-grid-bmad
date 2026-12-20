@@ -248,19 +248,24 @@ export function EventActionPanel({
       <div className={cn('flex h-11 items-center', variant === 'bar' ? 'gap-2' : 'gap-1')}>
         {primary && <div className="min-w-0 flex-1">{primary}</div>}
         <div className={cn('flex items-center', variant === 'bar' ? 'gap-2' : 'gap-1', !primary && 'flex-1 justify-end')}>
-          <ToggleIconButton
-            label={labels.actionFavoriteLabel}
-            icon={heartWithCount}
-            className={cn(favoriteButtonClass, barIconButton)}
-            pressed={favorite.isFavorited}
-            onPressedChange={favorite.onToggle}
-            aria-describedby={describedBy}
-          />
-          {countDescription}
+          {/* The phone bar has no Favorite and no Share (owner prototype 2026-12-20): they sit in the floating header (`EventHeaderActions`). */}
+          {variant === 'footer' && (
+            <>
+              <ToggleIconButton
+                label={labels.actionFavoriteLabel}
+                icon={heartWithCount}
+                className={favoriteButtonClass}
+                pressed={favorite.isFavorited}
+                onPressedChange={favorite.onToggle}
+                aria-describedby={describedBy}
+              />
+              {countDescription}
+            </>
+          )}
           {showCalendarControl && (
             <IconButton label={labels.actionCalendarLabel} icon={<CalendarPlus className="h-5 w-5" />} className={barIconButton} onClick={(e) => onAddToCalendar(e.currentTarget)} />
           )}
-          <IconButton label={labels.actionShareLabel} icon={<Share2 className="h-5 w-5" />} className={barIconButton} onClick={onShare} />
+          {variant === 'footer' && <IconButton label={labels.actionShareLabel} icon={<Share2 className="h-5 w-5" />} onClick={onShare} />}
         </div>
       </div>
     </div>

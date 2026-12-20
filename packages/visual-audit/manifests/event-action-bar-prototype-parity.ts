@@ -175,6 +175,13 @@ const BASIS_NEO_LABEL =
   'Owner decision 2026-12-20: the primary label is bold uppercase with letter spacing and its icon is 20px (prototypes/neobrutalism/event-detail-timeline.html), so the label box is wider and starts elsewhere. ' +
   'Not pinned: a glyph box depends on the installed font; the root causes (weight, case, icon size) are pinned.';
 
+/** Accepted: the owner moved Share and Favorite out of the phone bar into the floating detail header (neobrutalism prototype, 2026-12-20, stage 2). */
+const BASIS_HEADER_MOVE =
+  'Owner decision 2026-12-20 ("terapkan style dan layout", detail page stage 2): in prototypes/neobrutalism/event-detail-timeline.html the phone bar is status + CTA and Share and Favorite ' +
+  'sit in the floating header, so the shipped bar has neither (EventHeaderActions in the header, phone only; the side card has them from lg). This registration-cta prototype is older (A-8).';
+const BASIS_HEADER_MOVE_WIDTH =
+  `${BASIS_HEADER_MOVE} The primary therefore takes the width of the two buttons: 342px (390 minus 2 x 16px) instead of 246px.`;
+
 /** An undecided difference, pinned to the values it was found at: a further change of either value is a finding again. */
 function open(anchor: string, property: string, live: string, reference: string, reason: string): NonNullable<FrameSpec['acceptedDeviations']>[number] {
   return { anchor, property, status: 'open', live, reference, reason };
@@ -190,8 +197,6 @@ const THEME_DECIDED: NonNullable<FrameSpec['acceptedDeviations']> = [
   { anchor: 'primary', property: 'color', live: 'rgb(17, 17, 17)', reference: 'rgb(253, 252, 240)', reason: BASIS_THEME },
   { anchor: 'primary', property: 'background-color', live: 'rgb(255, 222, 89)', reference: 'rgb(17, 17, 17)', reason: BASIS_THEME },
   { anchor: 'primary-icon', property: 'stroke', live: 'rgb(17, 17, 17)', reference: 'rgb(253, 252, 240)', reason: BASIS_THEME },
-  { anchor: 'favorite', property: 'border-top-left-radius', live: '6px', reference: '12px', reason: BASIS_THEME },
-  { anchor: 'share', property: 'border-top-left-radius', live: '6px', reference: '12px', reason: BASIS_THEME },
 ];
 const INK = 'rgb(17, 17, 17)';
 const PROTOTYPE_BORDER = 'rgb(211, 210, 197)';
@@ -200,17 +205,17 @@ const BAR_THEME_DECIDED: NonNullable<FrameSpec['acceptedDeviations']> = [
   { anchor: 'bar', property: 'border-top-width', live: '2px', reference: '1px', reason: BASIS_NEO_BAR },
   { anchor: 'bar', property: 'border-top-color', live: INK, reference: PROTOTYPE_BORDER, reason: BASIS_NEO_BAR },
   { anchor: 'bar', property: 'background-color', live: 'rgb(144, 34, 24)', reference: 'rgba(253, 252, 240, 0.95)', reason: BASIS_NEO_BAR },
-  ...(['favorite', 'share'] as const).flatMap((anchor) => [
-    { anchor, property: 'border-top-width', live: '2px', reference: '1px', reason: BASIS_NEO_BAR },
-    { anchor, property: 'border-top-color', live: INK, reference: PROTOTYPE_BORDER, reason: BASIS_NEO_BAR },
-    { anchor, property: 'background-color', live: 'rgb(255, 255, 255)', reference: 'rgb(253, 252, 240)', reason: BASIS_NEO_BAR },
-  ]),
+];
+const HEADER_MOVED: NonNullable<FrameSpec['acceptedDeviations']> = [
+  ...(['favorite', 'favorite-icon', 'share', 'share-icon'] as const).map((anchor) => ({ anchor, property: '(element)', live: 'missing', reference: 'present', reason: BASIS_HEADER_MOVE })),
+  { anchor: 'primary', property: 'box.width', live: '342px', reference: '246px', reason: BASIS_HEADER_MOVE_WIDTH },
 ];
 const OPEN_BOTH_FRAMES: NonNullable<FrameSpec['acceptedDeviations']> = [
   ...THEME_DECIDED,
   open('primary', 'padding-left', '16px', '12px', BASIS_PRIMARY_PADDING),
   open('primary', 'padding-right', '16px', '12px', BASIS_PRIMARY_PADDING),
   ...BAR_THEME_DECIDED,
+  ...HEADER_MOVED,
 ];
 
 export const C1_CAPTION = 'C1. Registration closed, event upcoming: calendar is primary';
@@ -227,8 +232,6 @@ export const C1_FRAME: FrameSpec = {
     { anchor: 'status-line', property: '(element)', live: 'missing', reference: 'present', reason: BASIS_LIVE_LINE_ONLY },
     { anchor: 'bar', property: 'box.height', live: '66px', reference: '91px', reason: BASIS_NEO_LINE_AND_BORDER },
     { anchor: 'primary', property: 'box.y', live: '12px', reference: '37px', reason: BASIS_NEO_LINE_AND_BORDER },
-    { anchor: 'favorite', property: 'box.y', live: '12px', reference: '37px', reason: BASIS_NEO_LINE_AND_BORDER },
-    { anchor: 'share', property: 'box.y', live: '12px', reference: '37px', reason: BASIS_NEO_LINE_AND_BORDER },
     { anchor: 'primary-label', property: 'box.y', live: '26px', reference: '51px', reason: BASIS_NEO_LINE_AND_BORDER },
     { anchor: 'primary-label', property: 'box.x', reason: BASIS_NEO_LABEL },
     { anchor: 'primary-label', property: 'box.width', reason: BASIS_NEO_LABEL },
@@ -245,8 +248,6 @@ export const C3_FRAME: FrameSpec = {
     { anchor: 'primary', property: 'line-height', live: '16px', reference: '20px', reason: BASIS_G2_OPTION_A },
     { anchor: 'bar', property: 'box.height', live: '92px', reference: '91px', reason: BASIS_NEO_BORDER_SHIFT },
     { anchor: 'primary', property: 'box.y', live: '38px', reference: '37px', reason: BASIS_NEO_BORDER_SHIFT },
-    { anchor: 'favorite', property: 'box.y', live: '38px', reference: '37px', reason: BASIS_NEO_BORDER_SHIFT },
-    { anchor: 'share', property: 'box.y', live: '38px', reference: '37px', reason: BASIS_NEO_BORDER_SHIFT },
     { anchor: 'status-line', property: 'color', live: 'rgb(255, 255, 255)', reference: 'rgb(4, 120, 87)', reason: BASIS_NEO_BAR },
     { anchor: 'status-dot', property: 'box.width', live: '8px', reference: '6px', reason: BASIS_NEO_BAR },
     { anchor: 'status-dot', property: 'box.height', live: '8px', reference: '6px', reason: BASIS_NEO_BAR },

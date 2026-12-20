@@ -15,6 +15,7 @@ import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { EventCard } from '../features/events/EventCard';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
+import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
@@ -341,7 +342,7 @@ describe('screen reader: event detail', () => {
   describe('event action panel (Story 12.5)', () => {
     const base = { directionsHref: 'https://www.google.com/maps/search/?api=1&query=Hall', onAddToCalendar: vi.fn(), onShare: vi.fn(), labels: panelLabels };
     it('speaks the region, a fixed-name favorite with its state and the count once, calendar and share', async () => {
-      const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.live} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);
+      const { container } = render(<EventActionPanel {...base} variant="footer" actions={actionsFor.live} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);
       const log = await spoken(container, 80);
       expect(log.some((p) => p.includes('region') && p.includes('Event actions'))).toBe(true);
       expect(log.some((p) => p.startsWith('link, Directions'))).toBe(true);
@@ -355,6 +356,23 @@ describe('screen reader: event detail', () => {
       expect(log.join(' | ')).not.toContain('graphics-document');
       // The count is a description, so it is spoken once, not inside the name.
       expect(fav[0].match(/3/g)).toHaveLength(1);
+    });
+    it('bar: speaks the region, the primary and Calendar; Favorite and Share are in the header', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.live} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);
+      const log = await spoken(container, 80);
+      expect(log.some((p) => p.startsWith('link, Directions'))).toBe(true);
+      expect(has(log, 'button, Calendar')).toBe(true);
+      expect(has(log, 'button, Favorite')).toBe(false);
+      expect(has(log, 'button, Share')).toBe(false);
+    });
+    it('header actions: Favorite is spoken once, pressed, with the count as its description; then Share', async () => {
+      const { container } = render(<EventHeaderActions favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} onShare={vi.fn()} labels={panelLabels} buttonClassName="h-10 w-10" />);
+      const log = await spoken(container, 40);
+      const fav = [...new Set(log.filter((p) => p.startsWith('button, Favorite')))];
+      expect(fav).toHaveLength(1);
+      expect(fav[0]).toContain('pressed');
+      expect(fav[0].match(/3/g)).toHaveLength(1);
+      expect(has(log, 'button, Share')).toBe(true);
     });
     it('L3: the live status line is spoken once, before the Directions link', async () => {
       const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.live} statusLine="Happening now · until 12 Dec" favorite={{ isFavorited: false, onToggle: vi.fn() }} />);
@@ -386,7 +404,7 @@ describe('screen reader: event detail', () => {
       expect(pass.filter((p) => p.startsWith('end of link'))).toHaveLength(1);
       expect(log.join(' | ')).not.toContain('graphics-document');
     });
-    it.each(['bar', 'footer', 'row'] as const)('%s: the favorite beside the heart is spoken once with the count as description and the figure is not read as text (L2)', async (variant) => {
+    it.each(['footer', 'row'] as const)('%s: the favorite beside the heart is spoken once with the count as description and the figure is not read as text (L2)', async (variant) => {
       const actions = variant === 'row' ? actionsFor.ended : actionsFor.live;
       const { container } = render(<EventActionPanel {...base} variant={variant} actions={actions} favorite={{ isFavorited: false, count: 7, onToggle: vi.fn() }} />);
       const log = await spoken(container, 80);

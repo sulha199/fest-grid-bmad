@@ -2,7 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { act, cleanup, render, screen, within } from "@testing-library/react"
 import { EventDetailLoading } from "./EventDetailLoading"
 import { EventPageHeader, PAGE_HEADER_HEIGHT_CLASS, PAGE_HEADER_SCROLL_PADDING, PAGE_ROUND_BUTTON_CLASS } from "./EventPageHeader"
 
@@ -14,9 +14,9 @@ vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 const TAILWIND_SPACING_REM: Record<string, number> = { "h-14": 3.5, "lg:top-20": 5 }
 
 describe("EventPageHeader sizes that must agree", () => {
-  it("the scroll padding equals the row height class", () => {
+  it("the scroll padding equals the card's 0.75 rem top offset (top-3) + the row height class + 0.25 rem of air", () => {
     expect(TAILWIND_SPACING_REM[PAGE_HEADER_HEIGHT_CLASS]).toBeDefined()
-    expect(`${TAILWIND_SPACING_REM[PAGE_HEADER_HEIGHT_CLASS]}rem`).toBe(PAGE_HEADER_SCROLL_PADDING)
+    expect(`${0.75 + TAILWIND_SPACING_REM[PAGE_HEADER_HEIGHT_CLASS] + 0.25}rem`).toBe(PAGE_HEADER_SCROLL_PADDING)
   })
 
   it("the side card's sticky offset sits 1.5 rem below the row", () => {
@@ -38,19 +38,29 @@ describe("EventPageHeader markup (layout fix L1)", () => {
     return screen.getByTestId("event-page-header")
   }
 
-  it("is a sticky, h-14, translucent blurred row with a token border and no raw gray or white", () => {
+  it("is a sticky, h-14 floating card (2 px ink border, hard shadow, 12 px from the top) with square buttons, no raw gray or white", () => {
     const row = render_()
-    for (const c of ["sticky", "top-0", "h-14", "bg-background/85", "backdrop-blur-md", "border-b", "border-border", "z-overlay-sticky"]) {
+    for (const c of ["sticky", "top-3", "h-14", "bg-card", "border-2", "border-ink", "rounded-lg", "shadow", "z-overlay-sticky", "data-[nudged=true]:-translate-y-7"]) {
       expect(row.className).toContain(c)
     }
     expect(row.className).not.toMatch(/gray-|white|\bmb-6\b/)
-    expect(PAGE_ROUND_BUTTON_CLASS).toContain("bg-muted")
-    expect(PAGE_ROUND_BUTTON_CLASS).toContain("text-muted-foreground")
-    expect(PAGE_ROUND_BUTTON_CLASS).toContain("border-border")
-    expect(PAGE_ROUND_BUTTON_CLASS).not.toMatch(/gray-|white|shadow|dark:/)
-    // 40 px circle, 44 px hit area.
+    for (const c of ["bg-card", "text-card-foreground", "border-2", "border-ink", "shadow-sm", "rounded-md"]) expect(PAGE_ROUND_BUTTON_CLASS).toContain(c)
+    expect(PAGE_ROUND_BUTTON_CLASS).not.toMatch(/gray-|white|dark:|rounded-full/)
+    // 40 px square, 44 px hit area.
     expect(PAGE_ROUND_BUTTON_CLASS).toContain("h-10 w-10")
-    expect(PAGE_ROUND_BUTTON_CLASS).toContain("before:-inset-0.5")
+    expect(PAGE_ROUND_BUTTON_CLASS).toContain("before:-inset-1")
+    cleanup()
+  })
+
+  it("the EVENT // year pill is decorative: hidden from assistive technology and drawn from sm only", () => {
+    render(<EventPageHeader backLabel="Back to Events" onBack={() => {}} badge="EVENT // 2027" />)
+    const badge = screen.getByTestId("event-page-header-badge")
+    expect(badge).toHaveAttribute("aria-hidden", "true")
+    expect(badge).toHaveTextContent("EVENT // 2027")
+    for (const c of ["hidden", "sm:inline-block", "bg-secondary", "text-secondary-foreground", "border-ink", "-rotate-1"]) expect(badge.className).toContain(c)
+    cleanup()
+    render(<EventPageHeader backLabel="Back to Events" onBack={() => {}} />)
+    expect(screen.queryByTestId("event-page-header-badge")).toBeNull()
     cleanup()
   })
 
@@ -62,6 +72,34 @@ describe("EventPageHeader markup (layout fix L1)", () => {
     const sep = row.querySelector("span[aria-hidden='true']")
     expect(sep?.className).toContain("w-px")
     cleanup()
+  })
+})
+
+describe("EventPageHeader scroll shift (owner prototype 2026-12-20)", () => {
+  it("slides up while the page scrolls in either direction and settles 180 ms after the last scroll event; the loading fallback never shifts", () => {
+    vi.useFakeTimers()
+    Object.defineProperty(window, "scrollY", { value: 0, writable: true, configurable: true })
+    const scrollTo = (y: number) =>
+      act(() => {
+        Object.defineProperty(window, "scrollY", { value: y, writable: true, configurable: true })
+        window.dispatchEvent(new Event("scroll"))
+      })
+    render(<EventPageHeader backLabel="Back to Events" onBack={() => {}} />)
+    const row = screen.getByTestId("event-page-header")
+    expect(row.className).toContain("motion-safe:data-[nudged=true]:-translate-y-7")
+    expect(row).toHaveAttribute("data-nudged", "false")
+    scrollTo(300)
+    expect(row).toHaveAttribute("data-nudged", "true")
+    act(() => void vi.advanceTimersByTime(181))
+    expect(row).toHaveAttribute("data-nudged", "false")
+    scrollTo(200) // upwards: it shifts too (the grid header does not)
+    expect(row).toHaveAttribute("data-nudged", "true")
+    cleanup()
+    render(<EventPageHeader backLabel="Back to Events" onBack={() => {}} tracked={false} />)
+    scrollTo(500)
+    expect(screen.getByTestId("event-page-header-loading")).toHaveAttribute("data-nudged", "false")
+    cleanup()
+    vi.useRealTimers()
   })
 })
 

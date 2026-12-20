@@ -14,10 +14,18 @@ const SETTLE_MS = 180;
  *
  * It only sets `data-nudged="true|false"` on the element (no state, so scrolling never re-renders); the
  * caller draws the shift with a variant such as `motion-safe:data-[nudged=true]:-translate-y-7`, which also
- * keeps it off for `prefers-reduced-motion`. It never nudges while focus is inside the element or `disabled`
+ * keeps it off for `prefers-reduced-motion`. The detail page's header nudges in both directions (`direction: 'any'`, prototype 2026-12-20). It never nudges while focus is inside the element or `disabled`
  * is true (an open drawer), so a control the user is using never moves away from them.
  */
-export function useScrollNudge(ref: RefObject<HTMLElement | null>, disabled = false): void {
+export interface ScrollNudgeOptions {
+  /** `down` (default, the grid header): only while scrolling down. `any` (the detail header): in both directions. */
+  direction?: 'down' | 'any';
+  /** The page must be scrolled further than this (px) before the first nudge. Default 12 (grid); the detail prototype uses 10. */
+  after?: number;
+}
+
+export function useScrollNudge(ref: RefObject<HTMLElement | null>, disabled = false, options: ScrollNudgeOptions = {}): void {
+  const { direction = 'down', after = NUDGE_AFTER_SCROLL_PX } = options;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -30,7 +38,7 @@ export function useScrollNudge(ref: RefObject<HTMLElement | null>, disabled = fa
     const onScroll = () => {
       const y = window.scrollY;
       // A scroll event without movement (smooth scrolling fires them) keeps the current state; only its settle timer restarts.
-      if (y !== lastY) set(y > lastY && y > NUDGE_AFTER_SCROLL_PX && !el.contains(document.activeElement));
+      if (y !== lastY) set((direction === 'any' || y > lastY) && y > after && !el.contains(document.activeElement));
       lastY = y;
       clearTimeout(timer);
       timer = setTimeout(() => set(false), SETTLE_MS);
@@ -41,5 +49,5 @@ export function useScrollNudge(ref: RefObject<HTMLElement | null>, disabled = fa
       clearTimeout(timer);
       set(false);
     };
-  }, [ref, disabled]);
+  }, [ref, disabled, direction, after]);
 }

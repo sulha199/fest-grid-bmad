@@ -41,6 +41,7 @@ export * from './EventActionPanel';
 export * from './EventActionPanel.types';
 export * from './DestinationCaution';
 export * from './EventActionsMenu';
+export * from './EventHeaderActions';
 export * from './event-action-time-state';
 export * from './EventTitleBlock';
 export * from './EventHighlightCallout';

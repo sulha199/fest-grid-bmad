@@ -333,6 +333,7 @@
     "unknownAccountLabel": "Akun tidak dikenal",
     "unsubscribeSuccessAnnouncement": "Berhenti berlangganan dari akun",
     "unsubscribeErrorAnnouncement": "Terjadi kesalahan. Silakan coba lagi.",
+    "headerBadge": "EVENT // {year}",
     "moreActionsButtonLabel": "Tindakan lainnya",
     "correctDataMenuItemLabel": "Koreksi Data",
     "reportMenuItemLabel": "Laporkan",

@@ -333,6 +333,7 @@
     "unknownAccountLabel": "Unknown account",
     "unsubscribeSuccessAnnouncement": "Unsubscribed from account",
     "unsubscribeErrorAnnouncement": "Something went wrong. Please try again.",
+    "headerBadge": "EVENT // {year}",
     "moreActionsButtonLabel": "More actions",
     "correctDataMenuItemLabel": "Correct Data",
     "reportMenuItemLabel": "Report",
