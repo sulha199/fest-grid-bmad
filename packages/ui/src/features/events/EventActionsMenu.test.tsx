@@ -67,7 +67,7 @@ describe('EventActionsMenu', () => {
     expect(screen.getByTestId('row')).not.toContainElement(menu);
     expect(menu.className).toMatch(/z-overlay-modal/);
     expect(menu.className).not.toMatch(/z-overlay-sticky/);
-    expect(menu).toHaveClass('w-56', 'bg-popover', 'text-popover-foreground', 'rounded-xl', 'border', 'shadow-lg');
+    expect(menu).toHaveClass('w-56', 'bg-popover', 'text-popover-foreground', 'rounded-xl', 'border-2', 'border-ink', 'shadow-lg');
     expect(menu.className).not.toMatch(/bg-white|gray-/);
   });
 

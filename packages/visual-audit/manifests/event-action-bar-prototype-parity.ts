@@ -148,9 +148,6 @@ const BASIS_G2_OPTION_A =
   'inside the 44 px primary, so the primary text is 16 px leading, not the prototype\'s single 20 px line.';
 
 const OPEN_SINCE = 'since 2026-12-18 (the gate was tightened and found it)';
-const BASIS_PRIMITIVE_LOOK =
-  `Undecided ${OPEN_SINCE}: the primary is the shared shadcn Button (tier 3: shape, weight and shadow come from the primitive and from tokens), the prototype draws a ` +
-  'rounded-xl bold button with shadow-md. EXPERIENCE.md A-8 says translate layout, not classes; whether radius/weight/shadow are layout is the owner\'s call.';
 const BASIS_PRIMARY_PADDING =
   `Undecided ${OPEN_SINCE}: the live primary has px-4 (16 px) inside the 44 px control, the prototype px-3 (12 px). It narrows the room the label has before it truncates.`;
 const BASIS_COLOUR =
@@ -161,25 +158,38 @@ const BASIS_LABEL_DERIVED =
   `Derived from the open differences above (bold label is wider, 20 px vs 16 px icon, the live-only external-link icon in C3), ${OPEN_SINCE}. ` +
   'Not pinned: a glyph box depends on the installed font; the root causes are pinned.';
 
+/** Accepted: the global neobrutalist theme (owner, 2026-12-20) is newer than this registration-cta prototype, so the shipped value wins (Who-wins table, rule 2). */
+const BASIS_THEME =
+  'Owner decision 2026-12-20: the neobrutalist theme is applied globally (prototypes/neobrutalism/, tokens in apps/web globals.css, Button primitive). ' +
+  'It is newer than this registration-cta prototype (A-8: not authoritative for colour or markup), so the themed Button wins: yellow brand fill with ink text, ' +
+  'rounded-md, semibold, 2px ink border and a hard 2px offset shadow.';
+
 /** An undecided difference, pinned to the values it was found at: a further change of either value is a finding again. */
 function open(anchor: string, property: string, live: string, reference: string, reason: string): NonNullable<FrameSpec['acceptedDeviations']>[number] {
   return { anchor, property, status: 'open', live, reference, reason };
 }
-const SHADOW_PROTOTYPE =
-  'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 4px 6px -1px, rgba(0, 0, 0, 0.1) 0px 2px 4px -2px';
+// Tailwind's `shadow-sm` / `shadow-md` are the theme's hard offset shadows now (tailwind.config.ts), on both sides.
+const SHADOW_LIVE = 'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px';
+const SHADOW_PROTOTYPE = 'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 4px 4px 0px 0px';
 
-/** The open differences both frames share (the same buttons in both). Each frame adds its derived label entries. */
+/** The undecided differences both frames share (the same buttons in both). Each frame adds its derived label entries. */
+const THEME_DECIDED: NonNullable<FrameSpec['acceptedDeviations']> = [
+  { anchor: 'primary', property: 'font-weight', live: '600', reference: '700', reason: BASIS_THEME },
+  { anchor: 'primary', property: 'border-top-left-radius', live: '6px', reference: '12px', reason: BASIS_THEME },
+  { anchor: 'primary', property: 'box-shadow', live: SHADOW_LIVE, reference: SHADOW_PROTOTYPE, reason: BASIS_THEME },
+  { anchor: 'primary', property: 'color', live: 'rgb(17, 17, 17)', reference: 'rgb(253, 252, 240)', reason: BASIS_THEME },
+  { anchor: 'primary', property: 'background-color', live: 'rgb(255, 222, 89)', reference: 'rgb(17, 17, 17)', reason: BASIS_THEME },
+  { anchor: 'primary-icon', property: 'stroke', live: 'rgb(17, 17, 17)', reference: 'rgb(253, 252, 240)', reason: BASIS_THEME },
+  { anchor: 'favorite', property: 'border-top-left-radius', live: '6px', reference: '12px', reason: BASIS_THEME },
+  { anchor: 'share', property: 'border-top-left-radius', live: '6px', reference: '12px', reason: BASIS_THEME },
+];
 const OPEN_BOTH_FRAMES: NonNullable<FrameSpec['acceptedDeviations']> = [
-  open('primary', 'font-weight', '500', '700', BASIS_PRIMITIVE_LOOK),
-  open('primary', 'border-top-left-radius', '6px', '12px', BASIS_PRIMITIVE_LOOK),
-  open('primary', 'box-shadow', 'none', SHADOW_PROTOTYPE, BASIS_PRIMITIVE_LOOK),
+  ...THEME_DECIDED,
   open('primary', 'padding-left', '16px', '12px', BASIS_PRIMARY_PADDING),
   open('primary', 'padding-right', '16px', '12px', BASIS_PRIMARY_PADDING),
-  open('favorite', 'border-top-left-radius', '6px', '12px', BASIS_PRIMITIVE_LOOK),
-  open('share', 'border-top-left-radius', '6px', '12px', BASIS_PRIMITIVE_LOOK),
-  open('bar', 'background-color', 'rgb(249, 250, 251)', 'rgba(249, 250, 251, 0.95)', BASIS_COLOUR),
-  open('favorite', 'background-color', 'rgba(0, 0, 0, 0)', 'rgb(249, 250, 251)', BASIS_COLOUR),
-  open('share', 'background-color', 'rgba(0, 0, 0, 0)', 'rgb(249, 250, 251)', BASIS_COLOUR),
+  open('bar', 'background-color', 'rgb(253, 252, 240)', 'rgba(253, 252, 240, 0.95)', BASIS_COLOUR),
+  open('favorite', 'background-color', 'rgba(0, 0, 0, 0)', 'rgb(253, 252, 240)', BASIS_COLOUR),
+  open('share', 'background-color', 'rgba(0, 0, 0, 0)', 'rgb(253, 252, 240)', BASIS_COLOUR),
 ];
 
 export const C1_CAPTION = 'C1. Registration closed, event upcoming: calendar is primary';
@@ -198,10 +208,8 @@ export const C1_FRAME: FrameSpec = {
     { anchor: 'primary', property: 'box.y', live: '11px', reference: '37px', reason: BASIS_LIVE_LINE_ONLY },
     { anchor: 'favorite', property: 'box.y', live: '11px', reference: '37px', reason: BASIS_LIVE_LINE_ONLY },
     { anchor: 'share', property: 'box.y', live: '11px', reference: '37px', reason: BASIS_LIVE_LINE_ONLY },
-    { anchor: 'primary-label', property: 'box.y', live: '24px', reference: '50px', reason: BASIS_LIVE_LINE_ONLY },
+    { anchor: 'primary-label', property: 'box.y', live: '25px', reference: '51px', reason: BASIS_LIVE_LINE_ONLY },
     ...OPEN_BOTH_FRAMES,
-    { anchor: 'primary-label', property: 'box.x', status: 'open', reason: BASIS_LABEL_DERIVED },
-    { anchor: 'primary-label', property: 'box.width', status: 'open', reason: BASIS_LABEL_DERIVED },
   ],
 };
 
@@ -216,8 +224,8 @@ export const C3_FRAME: FrameSpec = {
     { anchor: 'primary-label', property: 'box.y', live: '43px', reference: '49px', reason: BASIS_G2_OPTION_A },
     { anchor: 'primary-label', property: 'box.height', live: '16px', reference: '20px', reason: BASIS_G2_OPTION_A },
     ...OPEN_BOTH_FRAMES,
+    // The live-only external-link icon beside the label moves it left; a glyph box depends on the installed font, so not pinned.
     { anchor: 'primary-label', property: 'box.x', status: 'open', reason: BASIS_LABEL_DERIVED },
-    { anchor: 'primary-label', property: 'box.width', status: 'open', reason: BASIS_LABEL_DERIVED },
   ],
   anchors: [
     { name: 'status-dot', selector: ':scope > p > span[aria-hidden="true"]', referenceSelector: ':scope > p > span.rounded-full', properties: ['background-color'] },

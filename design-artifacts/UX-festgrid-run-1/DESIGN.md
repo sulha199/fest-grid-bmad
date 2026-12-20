@@ -2,7 +2,7 @@
 title: "DESIGN.md: festgrid"
 status: "draft"
 created: "2026-07-13T22:33:00Z"
-updated: "2026-11-27T00:00:00Z"
+updated: "2026-12-20T00:00:00Z"
 sources:
   - "_bmad-output/planning-artifacts/prfaq-festgrid.md"
   - "_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md"
@@ -12,15 +12,26 @@ sources:
 # file's component tokens below (e.g. sheet_mobile, profile_menu, profile_sheet) predate AD-33 and
 # migrate to the named tokens as part of IDEA-060's follow-up story — not yet updated here.
 colors:
-  primary: "#1E293B"
-  secondary: "#6366F1"
-  accent: "#FF5A5F"
-  neutral: "#FAFAFC"
+  # NEOBRUTALIST THEME (owner decision 2026-12-20, applied globally; reference prototypes in prototypes/neobrutalism/).
+  # The values below are the light theme; the dark mapping is in apps/web/src/app/globals.css (`.dark`) and in "Neobrutalist theme" at the end of this file.
+  primary: "#111111" # ink: text, links, dark buttons (was #1E293B)
+  brand: "#FFDE59" # yellow call-to-action fill (Button default), ink text 14.3:1
+  highlight: "#FF8A5C" # orange: hover of the brand fill, star/climax pills, ink text 8.1:1
+  secondary: "#FF5A43" # coral, ink text 6.1:1 (was #6366F1 indigo)
+  accent: "#FFDE59" # yellow hover surface of menu items, ghost and outline controls (was #FF5A5F coral)
+  neutral: "#FDFCF0" # cream page (was #FAFAFC)
+  card: "#FFFFFF"
+  ink: "#111111" # strong outline and hard shadow colour (light cream, #F6F4E0-ish, on the dark theme)
+  pastel_pink: "#FF9EC7"
+  pastel_violet: "#CBB6FF"
+  pastel_amber: "#FFBE5C"
+  pastel_mint: "#5CE1A6" # category pills, ink text 9.9:1 or more
   success: "#10B981"
-  error: "#EF4444"
+  error: "#EF4444" # the token is #D81313 (white text 4.5:1); the prototype's #E04A3F gives 4.0:1 with white, so it is an icon colour only
   nav_active_indicator: "#E04347" # darker than base accent; ~3.98:1 vs neutral, meets WCAG 1.4.11 non-text contrast (base accent measures ~2.93:1, fails)
 typography:
-  font_family_base: "Inter, sans-serif"
+  font_family_base: "Space Grotesk, sans-serif" # next/font in apps/web/src/app/[locale]/layout.tsx (was Inter)
+  font_family_mono: "JetBrains Mono, monospace" # badges, dates, counters (`font-mono`)
   font_size_base: "16px"
 rounded:
   corner_radius_base: "0.5rem"
@@ -273,4 +284,15 @@ no token for them is in the frontmatter yet; their tokens are written by the Epi
   an EN and ID name; nothing interactive sits inside another control. The prototypes under
   `prototypes/registration-cta/` are not authoritative for colour or markup. Full rules: `EXPERIENCE.md`,
   Accessibility Floor, "Planned: Epic 11 and Epic 12 surfaces".
+
+## Neobrutalist theme (owner decision 2026-12-20)
+
+Source: `prototypes/neobrutalism/` (event grid, event detail; README there lists the conflicts with the rules below). Applied globally through tokens and the shared primitives, not per screen.
+
+- **Surfaces and outlines.** Cream page with a 16 px ink dot grid (`body`), white cards and popovers, 2 px ink outlines on controls and cards (`border-2 border-ink`), and **hard offset shadows in ink** (`shadow-sm` 2 px, `shadow`/`shadow-md` 4 px, `shadow-lg` 6 px, `shadow-pressed` 1 px; Tailwind's soft shadows are replaced in `tailwind.config.ts`). Plain `border` stays 1 px and uses the soft `--border` (dividers).
+- **Colour roles.** `primary` stays ink (text, links, `bg-primary/10` tints, dark buttons). The call-to-action is `brand` (yellow, ink text); its hover and the star/climax pills are `highlight` (orange). `secondary` is coral, `accent` is the yellow hover surface. Category pills use the four `pastel-*` fills with `pastel-foreground` (ink). `destructive` keeps its accessible red.
+- **Dark mapping.** Page `#121212`, cards `#1C1C1C`, text and `ink` cream (`#F6F4E0` / `55 40% 88%`), so outlines and hard shadows turn light; yellow, coral and the pastels are unchanged with ink text; `primary` is cream with dark text; the focus ring is yellow. Every pair is held in both themes by `apps/web/src/a11y/token-contrast.test.ts`.
+- **Controls.** The shared `Button` (default, secondary, outline, destructive) carries the press effect (`BUTTON_PRESS_CLASS`: lifts 1 px with a larger shadow on hover, presses 1 px and shrinks the shadow on active; the movement is `motion-safe` only). Ghost and link stay flat. `Badge` is `rounded-md`, 2 px ink outline, `font-mono`. `Card`, `Popover`, `Dialog`, `Select`, `Sheet` and `Textarea` take the 2 px ink outline.
+- **Not changed by the theme (still rules, they outrank a prototype):** the 11 px / 12 px text floor (A-9, A-11 are the only 10 px exceptions), 44 px touch targets, 4.5:1 text and 3:1 component contrast, `z-chrome` / `z-overlay-*` tiers, `BottomBarSlot`, `PageContainer` / `GridContainer` / `PageHeader`, next-intl strings, and a `prefers-reduced-motion` path for every animation.
+- **Still to do (separate work):** the two prototypes' own components (floating two-tier header, filter bar and drawer, grid card with highlight footer, schedule timeline, bottom bar CTA stamp), tilted pills, JetBrains Mono on dates and counters, and the hard-coded `dark:bg-gray-*` classes of older screens.
 

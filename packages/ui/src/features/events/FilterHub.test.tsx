@@ -102,7 +102,7 @@ describe('FilterHub', () => {
     // Verify nearby filter trigger renders and is outline variant
     const trigger = screen.getByRole('button', { name: 'Nearby' });
     expect(trigger).toBeInTheDocument();
-    expect(trigger).toHaveClass('border-input'); // outline variant
+    expect(trigger).toHaveClass('bg-card'); // outline variant
 
     // Popover is closed initially, so content is not in the document
     expect(screen.queryByLabelText('Nearby')).not.toBeInTheDocument();
@@ -230,7 +230,7 @@ describe('FilterHub', () => {
     // Active summary for 'current'
     const currentTrigger = screen.getByRole('button', { name: 'Current location · 10 km' });
     expect(currentTrigger).toBeInTheDocument();
-    expect(currentTrigger).toHaveClass('bg-primary'); // default variant when active
+    expect(currentTrigger).toHaveClass('bg-brand'); // default variant when active
 
     // Rerender with a saved location selected
     rerender(
@@ -254,7 +254,7 @@ describe('FilterHub', () => {
     // Active summary for saved location 'loc-1' ("Home")
     const locationTrigger = screen.getByRole('button', { name: 'Home · 25 km' });
     expect(locationTrigger).toBeInTheDocument();
-    expect(locationTrigger).toHaveClass('bg-primary'); // default variant when active
+    expect(locationTrigger).toHaveClass('bg-brand'); // default variant when active
   });
   it('renders the AI trigger button when showAITrigger is true and handles click', () => {
     const onAITriggerClick = vi.fn();

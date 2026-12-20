@@ -33,10 +33,10 @@ describe('TemporalFilterDropdown', () => {
   it('uses the outline variant for Anytime and the filled variant for an active choice', () => {
     cleanup();
     const { trigger: anytime } = setup(null);
-    expect(anytime).toHaveClass('border-input');
+    expect(anytime).toHaveClass('bg-card');
     cleanup();
     const { trigger: today } = setup('TODAY');
-    expect(today).toHaveClass('bg-primary');
+    expect(today).toHaveClass('bg-brand');
     expect(today).toHaveClass('min-h-11');
   });
 
@@ -132,8 +132,8 @@ describe('TemporalFilterDropdown', () => {
     const onChange = vi.fn();
     render(<TemporalFilterDropdown value={'UPCOMING' as unknown as TemporalFilterValue} onChange={onChange} labels={labels} />);
     const trigger = screen.getByRole('button', { name: 'Anytime' });
-    expect(trigger).toHaveClass('border-input');
-    expect(trigger).not.toHaveClass('bg-primary');
+    expect(trigger).toHaveClass('bg-card');
+    expect(trigger).not.toHaveClass('bg-brand');
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('radio', { name: 'Anytime' }));
     expect(onChange).not.toHaveBeenCalled();

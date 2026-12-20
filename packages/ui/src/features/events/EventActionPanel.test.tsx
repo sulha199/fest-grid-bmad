@@ -63,7 +63,7 @@ describe('EventActionPanel', () => {
         expect(link).toContainElement(trust);
         expect(link).toHaveAccessibleName(/Directions.*Opens Google Maps/);
         expect(link.className).toContain('h-11');
-        expect(link.className).toContain('text-primary-foreground');
+        expect(link.className).toContain('text-brand-foreground');
         expect(trust.className).not.toContain('text-muted-foreground');
       } else {
         // The card keeps the line below the primary, muted.

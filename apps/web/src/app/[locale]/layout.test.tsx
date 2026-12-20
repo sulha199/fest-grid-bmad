@@ -7,8 +7,13 @@ process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'dummy-key';
 import { generateMetadata } from './layout';
 
 vi.mock('next/font/google', () => ({
-  Inter: () => ({
-    style: { fontFamily: 'Inter' },
+  Space_Grotesk: () => ({
+    style: { fontFamily: 'Space Grotesk' },
+    className: 'className',
+    variable: 'variable',
+  }),
+  JetBrains_Mono: () => ({
+    style: { fontFamily: 'JetBrains Mono' },
     className: 'className',
     variable: 'variable',
   }),

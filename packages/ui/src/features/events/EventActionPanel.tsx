@@ -4,7 +4,7 @@ import * as React from 'react';
 import { CalendarPlus, ExternalLink, Heart, Navigation, Share2 } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
-import { Button } from '../../core/ui/button';
+import { BUTTON_PRESS_CLASS, Button } from '../../core/ui/button';
 import { IconButton, ToggleIconButton } from '../../core/ui/icon-button';
 import type { EventActionPanelProps, EventActionPanelSkeletonProps } from './EventActionPanel.types';
 
@@ -95,7 +95,8 @@ export function EventActionPanel({
             rel="noopener noreferrer"
             onClick={onDirectionsOpen}
             className={cn(
-              'inline-flex h-11 flex-col items-center justify-center rounded-md bg-primary px-4 text-sm font-medium leading-4 text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              'inline-flex h-11 flex-col items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold leading-4 text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none',
+              BUTTON_PRESS_CLASS,
               PRIMARY_CLASS,
             )}
           >
@@ -116,7 +117,8 @@ export function EventActionPanel({
           rel="noopener noreferrer"
           onClick={onDirectionsOpen}
           className={cn(
-            'inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+            'inline-flex items-center justify-center gap-2 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none',
+            BUTTON_PRESS_CLASS,
             PRIMARY_CLASS,
           )}
         >

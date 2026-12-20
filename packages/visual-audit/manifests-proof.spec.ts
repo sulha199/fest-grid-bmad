@@ -445,8 +445,10 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
       // Open (undecided) differences are a ratchet: it only goes down (the owner decides, then the entry is fixed or becomes accepted).
       // A new one needs an owner question, not a bigger number here. Found when the gate was tightened on 2026-12-18: 15 pinned root causes
       // + 2 derived label entries + 3 colour entries (C3: +1, the status dot); the 8 icon-size and icon-button-border entries went away the same day
-      // when the bar followed the prototype (owner: "samakan ikon dan border").
-      const budget = name === C3_ENTRY_NAME ? 13 : 12;
+      // when the bar followed the prototype (owner: "samakan ikon dan border"). Lowered 2026-12-20: the owner's global neobrutalist theme
+      // decided the primary's colour, weight, radius and shadow (now `accepted`, pinned); what is left is the primary padding, the bar and
+      // icon-button fills, and (C3) the status dot and the label's x.
+      const budget = name === C3_ENTRY_NAME ? 7 : 5;
       expect(parity.open.length, 'undecided differences only shrink').toBeLessThanOrEqual(budget);
       // Every accepted deviation names its basis (a record, not a shrug).
       for (const a of parity.accepted) {

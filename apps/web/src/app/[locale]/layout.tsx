@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { Inter } from 'next/font/google';
+import { JetBrains_Mono, Space_Grotesk } from 'next/font/google';
 import '../globals.css';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { QueryProvider } from '@/components/providers/query-provider';
@@ -15,7 +15,9 @@ import { AppShellWrapper } from '@/components/layout/AppShellWrapper';
 import { buildPageMetadata } from '@/lib/metadata';
 import { JobAnnouncerProvider } from '@/features/jobs/job-announcer-provider';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+// Neobrutalist theme fonts (tailwind.config.ts: `font-sans` and `font-mono`). Space Grotesk has no 400 weight; 500 is the body weight.
+const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-space-grotesk' });
+const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], weight: ['500', '700'], variable: '--font-jetbrains-mono' });
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }>; children?: ReactNode; modal?: ReactNode }) {
   const resolvedParams = await params;
@@ -83,7 +85,7 @@ export default async function RootLayout({
 
   return (
     <html lang={locale} dir={dir} suppressHydrationWarning>
-      <body className={`${inter.variable} font-sans antialiased bg-background text-foreground`}>
+      <body className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} font-sans antialiased bg-background text-foreground`}>
         <NextIntlClientProvider messages={messages} locale={locale}>
           <PostHogProvider>
             <ThemeProvider

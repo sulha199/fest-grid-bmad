@@ -29,13 +29,40 @@ const config = {
         'overlay-modal': '50',
         'overlay-blocking': '60',
       },
+      // Neobrutalist theme: Space Grotesk for the UI, JetBrains Mono for badges, dates and counters (`font-mono`).
       fontFamily: {
-        sans: ['var(--font-inter)'],
+        sans: ['var(--font-space-grotesk)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-jetbrains-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
+      // Hard offset shadows in the ink colour (`--ink`, light on the dark theme). They replace Tailwind's soft shadows
+      // everywhere (`shadow-sm` 2px, `shadow`/`shadow-md` 4px, `shadow-lg` 6px), so every card, popover and menu follows the theme.
+      boxShadow: {
+        sm: '2px 2px 0 0 hsl(var(--ink))',
+        DEFAULT: '4px 4px 0 0 hsl(var(--ink))',
+        md: '4px 4px 0 0 hsl(var(--ink))',
+        lg: '6px 6px 0 0 hsl(var(--ink))',
+        pressed: '1px 1px 0 0 hsl(var(--ink))',
       },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         "field-border": "hsl(var(--field-border))",
+        ink: "hsl(var(--ink))",
+        brand: {
+          DEFAULT: "hsl(var(--brand))",
+          foreground: "hsl(var(--brand-foreground))",
+        },
+        highlight: {
+          DEFAULT: "hsl(var(--highlight))",
+          foreground: "hsl(var(--highlight-foreground))",
+        },
+        pastel: {
+          pink: "hsl(var(--pastel-pink))",
+          violet: "hsl(var(--pastel-violet))",
+          amber: "hsl(var(--pastel-amber))",
+          mint: "hsl(var(--pastel-mint))",
+          foreground: "hsl(var(--pastel-foreground))",
+        },
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
