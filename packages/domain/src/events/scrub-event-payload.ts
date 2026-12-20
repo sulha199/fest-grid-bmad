@@ -81,7 +81,7 @@ function scrubSchedule(schedule: GeminiSchedulePayload): GeminiSchedulePayload {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(schedule)) {
     // Fail closed: a key the policy does not name (the model may return one the types do not know) is scrubbed, never copied as is.
-    const policy = SCHEDULE_FIELD_POLICY[key as keyof GeminiSchedulePayload] ?? 'scrub';
+    const policy = Object.hasOwn(SCHEDULE_FIELD_POLICY, key) ? SCHEDULE_FIELD_POLICY[key as keyof GeminiSchedulePayload] : 'scrub';
     result[key] = policy === 'scrub' ? scrubValue(value) : value;
   }
   return result as unknown as GeminiSchedulePayload;
@@ -96,11 +96,14 @@ export function scrubExtractedEvent(event: GeminiEventPayload, detectedE164: rea
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(event)) {
     // Fail closed: a key the policy does not name is scrubbed, never copied as is.
-    const policy = EVENT_FIELD_POLICY[key as keyof GeminiEventPayload] ?? 'scrub';
+    // `Object.hasOwn`: a key such as `constructor` or `toString` must not find a function inherited from `Object.prototype`.
+    const policy = Object.hasOwn(EVENT_FIELD_POLICY, key) ? EVENT_FIELD_POLICY[key as keyof GeminiEventPayload] : 'scrub';
     if (policy === 'scrub') {
       result[key] = scrubValue(value);
     } else if (policy === 'schedules') {
-      result[key] = (value as GeminiSchedulePayload[]).map(scrubSchedule);
+      // A `schedules` that is not an array (the model may return `null` or an object) is scrubbed as free text, never copied and never
+      // thrown on: the job must not abort on a malformed field.
+      result[key] = Array.isArray(value) ? value.map(scrubSchedule) : scrubValue(value);
     } else if (policy === 'links') {
       const links = sanitizeEventLinks(value as GeminiEventPayload['links']);
       if (links !== undefined) {
@@ -111,7 +114,8 @@ export function scrubExtractedEvent(event: GeminiEventPayload, detectedE164: rea
     } else if (policy === 'contact') {
       // The detected numbers first (every written form), then any other Indonesian mobile number: one the detector dropped is scrubbed
       // from the other fields, so it must not stay here. An office landline never matches and stays.
-      result[key] = typeof value === 'string' ? removeIndonesianMobileNumbers(removeKnownNumbers(value, detectedE164)) : value;
+      // Not a string (a malformed model value): scrubbed like any other free text, never copied as is.
+      result[key] = typeof value === 'string' ? removeIndonesianMobileNumbers(removeKnownNumbers(value, detectedE164)) : scrubValue(value);
     } else {
       result[key] = value;
     }

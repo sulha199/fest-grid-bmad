@@ -11,8 +11,8 @@ import type { DbExecutor } from './set-event-primary-post.js';
  * no soft-delete guard on purpose, so a soft-deleted event's phones are reached too. A phone row with no number (a mixed-version rollout
  * leftover) is deleted as well. A `LINK`, `QR` or file row is never touched.
  *
- * Bounded: at most `MAX_IDS_PER_STATEMENT` ids per statement and `MAX_BATCHES_PER_RUN` statements per run; the next 5-minute tick takes
- * the rest. Database only (no vendor call). It logs a count, never a number.
+ * Bounded: at most `MAX_IDS_PER_STATEMENT` ids per statement and `MAX_BATCHES_PER_RUN` statements per run (a run ends early when a statement
+ * removes nothing); the next 5-minute tick takes the rest. Database only (no vendor call). It logs a count, never a number.
  */
 export const MAX_IDS_PER_STATEMENT = 500;
 export const MAX_BATCHES_PER_RUN = 10;
@@ -20,6 +20,8 @@ export const MAX_BATCHES_PER_RUN = 10;
 export async function deleteExpiredRegistrationPhones(options: { executor?: DbExecutor; now?: Date; eventIds?: readonly string[] } = {}): Promise<number> {
   const executor = options.executor ?? db;
   const nowIso = (options.now ?? new Date()).toISOString();
+  // An empty `eventIds` means "these events: none" (a test option), never "every event": `inArray` with no values is an error.
+  if (options.eventIds?.length === 0) return 0;
   let deleted = 0;
   for (let batch = 0; batch < MAX_BATCHES_PER_RUN; batch++) {
     // The candidate ids are locked (`FOR UPDATE SKIP LOCKED`): two overlapping sweeps take different rows (no double count), and a row a
@@ -54,7 +56,9 @@ export async function deleteExpiredRegistrationPhones(options: { executor?: DbEx
       )
       .returning({ id: registrationOptions.id });
     deleted += removed.length;
-    if (removed.length < MAX_IDS_PER_STATEMENT) break;
+    // Stop only when a statement removed nothing: a full batch of candidates can lose rows to a lock or to the retention re-check, so a
+    // short result does not mean the backlog is drained.
+    if (removed.length === 0) break;
   }
   return deleted;
 }

@@ -229,7 +229,7 @@ export async function buildReextractionPreview(input: BuildReextractionPreviewIn
         })),
         groupingReason: payload.groupingReason ?? null,
         // Model text outside the event fields: scrubbed like them (Story 12.8, AC 7). `groupingReason` is an enum.
-        postTitle: scrubPostText(payload.postTitle?.trim().slice(0, 200)) || null,
+        postTitle: scrubPostText(payload.postTitle?.trim())?.slice(0, 200) || null, // scrub first, then cut: a number cut in half would survive as a prefix
         childrensDataMatch,
         // The count the phones were decided with (AC 3); Apply uses the same one.
         postEventCount,

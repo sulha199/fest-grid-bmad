@@ -15,7 +15,7 @@ import { db } from '../../db/client.js';
 import { resolvers } from '../../schema/resolvers.js';
 import { resolveOutboundLink } from '../outbound-links/resolve-outbound-link.js';
 import { assertLocalDatabase } from '../test-support/assert-local-database.js';
-import { deleteExpiredRegistrationPhones } from './delete-expired-registration-phones.js';
+import { MAX_IDS_PER_STATEMENT, deleteExpiredRegistrationPhones } from './delete-expired-registration-phones.js';
 import { mergeEvents, undoEventMerge } from './merge-events.js';
 import {
   deleteRegistrationPhonesNotListed,
@@ -192,6 +192,21 @@ test('registration phones on the database', async (t) => {
     }
     assert.strictEqual((await optionsOf(linkOnly.id)).length, 1, 'a LINK row is never swept');
     assert.strictEqual(await deleteExpiredRegistrationPhones({ now, eventIds: scope }), 0, 'idempotent');
+  });
+
+  await t.test('sweep: an empty eventIds list sweeps nothing and does not throw; a backlog above one batch drains in one run (review round 3)', async () => {
+    const now = new Date('2033-03-11T02:00:00.000Z');
+    assert.strictEqual(await deleteExpiredRegistrationPhones({ now, eventIds: [] }), 0);
+    const backlog = await makeEvent('Sweep backlog', { start: '2033-03-01', end: '2033-03-01' });
+    const rows = Array.from({ length: MAX_IDS_PER_STATEMENT + 1 }, (_, i) => ({
+      eventId: backlog.id,
+      type: 'PHONE' as const,
+      phoneE164: `+62812${String(i).padStart(8, '0')}`,
+      source: 'CAPTION' as const,
+    }));
+    await db.insert(registrationOptions).values(rows);
+    assert.strictEqual(await deleteExpiredRegistrationPhones({ now, eventIds: [backlog.id] }), MAX_IDS_PER_STATEMENT + 1);
+    assert.strictEqual((await optionsOf(backlog.id)).length, 0);
   });
 
   await t.test('sweep uses the schedule\'s own resolved time zone: "ended yesterday" is kept until the end of that zone\'s today; two days ago goes', async () => {

@@ -141,7 +141,37 @@ test('sanitizeEventLinks - scrubs a number out of a label (Story 12.8)', () => {
   assert.deepEqual(sanitizeEventLinks([{ url: 'https://example.com/daftar', label: 'Hubungi 0812-3456-7890' }]), [
     { url: 'https://example.com/daftar', label: 'Hubungi [removed]' },
   ]);
-  assert.deepEqual(sanitizeEventLinks([{ url: 'https://example.com/daftar', label: '0812-3456-7890' }]), [
-    { url: 'https://example.com/daftar', label: '[removed]' },
+  // A label that is nothing but the placeholder is no label (review round 3).
+  assert.deepEqual(sanitizeEventLinks([{ url: 'https://example.com/daftar', label: '0812-3456-7890' }]), [{ url: 'https://example.com/daftar' }]);
+});
+
+test('sanitizeEventLinks - drops a link whose path, query or fragment carries a number, whatever the host (review round 3)', () => {
+  const result = sanitizeEventLinks([
+    { url: 'https://other.example/?phone=6281234567890', label: 'Daftar' },
+    { url: 'https://other.example/chat/0812-3456-7890' },
+    { url: 'https://other.example/a#wa=081234567890' },
+    { url: 'https://other.example/%36281234567890/x' },
+    { url: 'https://other.example/events/123456789012', label: 'Event page' },
+    { url: 'https://other.example/tickets?id=4521' },
+  ]);
+  assert.deepEqual(result, [
+    { url: 'https://other.example/events/123456789012', label: 'Event page' },
+    { url: 'https://other.example/tickets?id=4521' },
+  ]);
+});
+
+test('sanitizeEventLinks - a trailing-dot host, another case and a percent-encoded path are the same link (review round 3)', () => {
+  assert.equal(sanitizeEventLinks([{ url: 'https://wa.me./6281234567890' }, { url: 'https://WA.ME/6281234567890' }]), undefined);
+  assert.equal(sanitizeEventLinks([{ url: 'https://api.whatsapp.com./SEND?phone=6281234567890' }]), undefined);
+  assert.equal(sanitizeEventLinks([{ url: 'https://api.whatsapp.com/%53end?x=1' }]), undefined);
+  // A malformed escape is judged as written, not thrown.
+  assert.deepEqual(sanitizeEventLinks([{ url: 'https://other.example/a%E0%A4%A' }]), [{ url: 'https://other.example/a%E0%A4%A' }]);
+  assert.deepEqual(sanitizeEventLinks([{ url: 'https://chat.whatsapp.com/invitecode' }]), [{ url: 'https://chat.whatsapp.com/invitecode' }]);
+});
+
+test('sanitizeEventLinks - a label that scrubs to nothing but [removed] is no label (review round 3)', () => {
+  assert.deepEqual(sanitizeEventLinks([{ url: 'https://other.example/a', label: '0812-3456-7890' }]), [{ url: 'https://other.example/a' }]);
+  assert.deepEqual(sanitizeEventLinks([{ url: 'https://other.example/a', label: 'Daftar 0812-3456-7890' }]), [
+    { url: 'https://other.example/a', label: 'Daftar [removed]' },
   ]);
 });

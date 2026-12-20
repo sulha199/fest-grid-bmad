@@ -78,3 +78,24 @@ test('a range of amounts without a currency marker is a price, not a number', ()
   // Three groups stay an account-like number.
   assert.equal(scrubContactData('Rek 1234-5678-9012').text, `Rek ${REMOVED}`);
 });
+
+test('review round 3: a handle with a date or year suffix is kept; one with a mobile number is removed', () => {
+  assert.equal(scrubContactData('@festival20261220').text, '@festival20261220');
+  assert.equal(scrubContactData('@run_2026_1220').removed, 0);
+  assert.equal(scrubContactData('@promo6281234567890').text, REMOVED);
+  assert.equal(scrubContactData('DM @promo081234567890 ya').text, `DM ${REMOVED} ya`);
+});
+
+test('review round 3: an id after a slash in a URL is not a number, a plain run still is', () => {
+  assert.equal(scrubContactData('https://other.example/events/123456789012').removed, 0);
+  assert.equal(scrubContactData('rek 123456789012').text, `rek ${REMOVED}`);
+});
+
+test('review round 3: a spaced price after "harga", "htm" or "tiket" is kept; the same run elsewhere is removed', () => {
+  assert.equal(scrubContactData('Harga: 150 000 000').removed, 0);
+  assert.equal(scrubContactData('HTM 1 500 000 000').removed, 0);
+  assert.equal(scrubContactData('Tiket 150 000 000').removed, 0);
+  assert.equal(scrubContactData('Ticket: 150 000 000').removed, 0);
+  assert.equal(scrubContactData('Norek 150 000 000').removed, 1);
+  assert.equal(scrubContactData('rek 150 000 000').removed, 1);
+});

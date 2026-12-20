@@ -193,11 +193,6 @@ const PATH_CUE_PATTERN = new RegExp(
 );
 
 /**
- * Hosts whose every link carries a phone number (Story 12.8 stores it as a phone option, never as a `LINK`). Matched as the host or any
- * subdomain of it, so `m.wa.me` is dropped like `wa.me`.
- */
-
-/**
  * The longest URL (in UTF-8 bytes) that becomes an option. The unique index `(event_id, type, url)` has a btree row limit of 2704 bytes;
  * a longer URL would fail the insert and roll back the whole ingestion transaction, so such a link stays in `events.links` only.
  */

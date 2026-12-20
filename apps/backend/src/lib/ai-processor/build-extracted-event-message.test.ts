@@ -219,3 +219,39 @@ test('buildExtractedEventMessage: stages are written only with the stage switch 
   const { schedules: values } = buildEventInsertValues(on.eventMessage, null);
   assert.deepStrictEqual(values.map((s) => [s.stage, s.stageSource]), [['event', 'model'], ['registration', 'model'], ['announcement', 'rule_v2']]);
 });
+
+// Story 12.8, review round 3 (AC 4, AD-56): a number inside a model-written address never reaches the geocoder (an external vendor) or the
+// geolocation cache key; the message itself carries the scrubbed address as well.
+test('buildExtractedEventMessage sends the geocoder a scrubbed address (Story 12.8)', async (t) => {
+  const original = resolveLocationSeam;
+  const queries: string[] = [];
+  setResolveLocationSeam(async (query) => {
+    queries.push(JSON.stringify(query));
+    return { coordinates: { latitude: -7.8, longitude: 110.37 }, formattedAddress: 'Test Road 1', placeName: 'Test Hall' } as LocationDetails;
+  });
+  const [profile] = await db
+    .insert(socialMediaAccountProfiles)
+    .values({
+      accountId: 'platform-acc-geo-' + Math.random().toString(36).slice(2),
+      platform: 'instagram',
+      displayName: 'Geo Account',
+      username: 'geo_acc_' + Math.random().toString(36).slice(2),
+    })
+    .returning();
+  t.after(async () => {
+    setResolveLocationSeam(original);
+    await db.delete(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, profile.id));
+  });
+  const event = {
+    eventName: 'Fun Run Alamat',
+    types: ['OTHER'],
+    categories: ['OTHER'],
+    location: 'Lapangan Merdeka, info 0812-0000-0077',
+    schedules: [{ isMainSchedule: true, eventStartDate: '2026-11-15', location: 'Lapangan Merdeka, CP 0812-0000-0077' }],
+    confidenceScore: 0.9,
+  } as GeminiEventPayload;
+  const { eventMessage } = await buildExtractedEventMessage(event, { postId: randomUUID(), accountId: profile.id, subscriberUserIds: [] });
+  assert.ok(queries.length > 0, 'the geocoder was reached');
+  assert.ok(queries.every((q) => !/0812|81200000077|0000-0077/.test(q)), queries.join(' | '));
+  assert.ok(!JSON.stringify(eventMessage).match(/0812|81200000077/));
+});

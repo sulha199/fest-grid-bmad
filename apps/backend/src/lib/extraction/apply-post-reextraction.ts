@@ -10,7 +10,7 @@ import {
 } from '@festgrid/domain/posts';
 import { assignApplyOrdinals, assignExtractionOrdinals, buildEventInsertValues, pairPostEventsToItems, scrubPostText, selectRegistrationPhones, slugImpliedOrdinal } from '@festgrid/domain/events';
 import { detectRegistrationPhones } from '@festgrid/domain/contact';
-import type { ExtractedEventMessage } from '@festgrid/domain';
+import type { ExtractedEventMessage, RegistrationOptionDraft } from '@festgrid/domain';
 import { db } from '../../db/client.js';
 import { buildExtractedEventMessage } from '../ai-processor/build-extracted-event-message.js';
 import { loadSourcePost } from '../ai-processor/build-reextraction-preview.js';
@@ -109,8 +109,7 @@ export async function applyPostReextraction(userId: string, jobId: string, now: 
         isFreeChecked: true,
         // Story 12.1: exactly the options the preview computed from the caption. A preview finished before this story has none, and `[]`
         // wins over the rule: Apply never recomputes them from a caption that is gone, and never labels one `IMAGE`.
-        // `phoneDrafts` is empty unless the post yields one event (`redetectPhones`); it goes to the first stored event only.
-        registrationOptions: [...(extracted.registrationOptions?.[index] ?? []), ...(index === 0 ? phoneDrafts : [])],
+        registrationOptions: extracted.registrationOptions?.[index] ?? [],
         detectedPhones,
         geocodeSession,
       });
@@ -126,7 +125,7 @@ export async function applyPostReextraction(userId: string, jobId: string, now: 
       const current = await lockPreviewJobResult(tx, previewJob);
       if (current?.applied) return { summary: current.applied, committed: null };
 
-      const summary = await applyInTransaction(tx, post, messages, extracted.groupingReason, extracted.postTitle, redetectPhones ? 0 : null);
+      const summary = await applyInTransaction(tx, post, messages, extracted.groupingReason, extracted.postTitle, redetectPhones ? phoneDrafts : null);
 
       await writePreviewJobResult(tx, previewJob, {
         ...(current ?? result),
@@ -161,8 +160,12 @@ async function applyInTransaction(
   messages: ExtractedEventMessage[],
   groupingReason: string | null,
   postTitle: string | null,
-  /** The apply index of the one event whose caption phones are replaced (AC 8), or `null`: no event's phones are touched. */
-  phoneEventIndex: number | null
+  /**
+   * The phone drafts of a one-event post whose caption is stored (AC 8), or `null`: no event's phones are touched. They go to the FIRST
+   * KEPT message (an event paired as `skip`, for instance a soft-deleted one, is not kept, and the phones must not go nowhere), and that
+   * event's caption phones are replaced by them.
+   */
+  phones: RegistrationOptionDraft[] | null
 ): Promise<AppliedSummary> {
   // What the post already has: every event linked to it, live or not.
   const links = await tx
@@ -211,6 +214,10 @@ async function applyInTransaction(
   const kept = assignExtractionOrdinals(
     messages.map((message, index) => ({ ...message, applyIndex: index })).filter((m) => pairing.items[m.applyIndex].kind !== 'skip')
   );
+  const phoneApplyIndex = phones !== null && kept.length > 0 ? kept[0].applyIndex : null;
+  if (phones !== null && kept.length > 0) {
+    kept[0] = { ...kept[0], registrationOptions: [...(kept[0].registrationOptions ?? []), ...phones] };
+  }
   const movingEventIds = new Set(reusedByIndex.values());
   const slugOrdinalOf = new Map(links.map((l) => [l.eventId, slugImpliedOrdinal(l.slug)]));
   const staying = links.filter((l) => !movingEventIds.has(l.eventId));
@@ -265,7 +272,7 @@ async function applyInTransaction(
         const { slug: _derivedSlug, ...eventWithoutSlug } = event;
         const enriched = await enrichAndPromoteEvent(tx, existing, eventWithoutSlug, scheduleValues, post.id, ordinal, {
           registrationOptions: message.registrationOptions,
-          replaceCaptionPhones: applyIndex === phoneEventIndex,
+          replaceCaptionPhones: applyIndex === phoneApplyIndex,
         });
         reusedRow = enriched.event;
         // A stub means "this roundup post is all there is": demoted only because this post is its

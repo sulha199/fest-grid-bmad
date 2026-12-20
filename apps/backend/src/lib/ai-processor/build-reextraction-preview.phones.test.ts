@@ -91,3 +91,12 @@ test('contactInfo of the stored copy loses a mobile number the detector dropped 
   const result = await preview([dropped]);
   assert.strictEqual(result.extracted?.events[0].contactInfo, 'Dana [removed], kantor (021) 555-0100');
 });
+
+// Review round 3: the title is scrubbed first and cut afterwards, so a number that straddles the 200-character cut is not left as a prefix.
+test('a number that straddles the 200-character title cut is removed, not cut in half', async () => {
+  const title = `${'x'.repeat(192)} 0812-0000-0041 end`;
+  const result = await preview([rawEvent('Preview Phone Cut')], false, title);
+  const stored = result.extracted?.postTitle ?? '';
+  assert.ok(stored.length <= 200);
+  assert.ok(!/0812|0000|-00/.test(stored), stored);
+});

@@ -140,3 +140,35 @@ test('a wa.me number does not take a 3 or 4 digit follower', () => {
   assert.deepEqual(detectRegistrationPhones('Daftar wa.me/628123456789 500 peserta'), [{ e164: '+628123456789', role: 'reg', source: 'wa-link' }]);
   assert.deepEqual(detectRegistrationPhones('Daftar wa.me/628123456789 2026'), [{ e164: '+628123456789', role: 'reg', source: 'wa-link' }]);
 });
+
+test('review round 3: the nearest cue decides, so a payee number on a registration line is not a Register phone', () => {
+  assert.deepEqual(detectRegistrationPhones('Pendaftaran: transfer ke DANA 081234567890'), []);
+  assert.deepEqual(detectRegistrationPhones('Daftar lewat form. Biaya via transfer DANA 081234567890'), []);
+  // A registration cue nearer than the payment cue still wins.
+  assert.equal(detectRegistrationPhones('Transfer DANA lalu daftar 081234567890')[0].role, 'reg');
+  assert.equal(detectRegistrationPhones('Daftar: 081234567890 (bayar nanti)')[0].role, 'reg');
+});
+
+test('review round 3: two numbers on one line each keep their own label', () => {
+  assert.deepEqual(detectRegistrationPhones('Daftar: 0812-3456-7890 | Donasi: 0813-1111-2222'), [{ e164: N1, role: 'reg', source: 'text' }]);
+  assert.deepEqual(detectRegistrationPhones('Daftar: 0812-3456-7890 Donasi: 0813-1111-2222'), [{ e164: N1, role: 'reg', source: 'text' }]);
+  assert.deepEqual(detectRegistrationPhones('Donasi: 0813-1111-2222 | Daftar: 0812-3456-7890'), [{ e164: N1, role: 'reg', source: 'text' }]);
+  // Two numbers that share one label ("CP: A / B") both keep it.
+  assert.deepEqual(
+    detectRegistrationPhones('CP: 0812-3456-7890 / 0813-1111-2222').map((p) => [p.e164, p.role]),
+    [
+      [N1, 'cp'],
+      [N2, 'cp']
+    ]
+  );
+  // The same holds for a wa.me link next to a donation number.
+  assert.deepEqual(detectRegistrationPhones('Daftar: wa.me/6281234567890 | Donasi: 0813-1111-2222').map((p) => [p.e164, p.source]), [[N1, 'wa-link']]);
+});
+
+test('review round 3: a cue after the number counts, and the nearest one decides', () => {
+  assert.equal(detectRegistrationPhones('0812-3456-7890 untuk daftar')[0].role, 'reg');
+  assert.equal(detectRegistrationPhones('0812-3456-7890 (admin)')[0].role, 'cp');
+  assert.deepEqual(detectRegistrationPhones('0812-3456-7890 (donasi)'), []);
+  assert.equal(detectRegistrationPhones('Daftar 0812-3456-7890 (donasi lewat rekening)')[0].role, 'reg');
+  assert.equal(detectRegistrationPhones('Donasi? daftar dulu 0812-3456-7890')[0].role, 'reg');
+});

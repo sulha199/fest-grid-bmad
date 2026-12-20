@@ -1,6 +1,6 @@
 import type { ExtractedEventMessage, GeminiEventPayload, RegistrationOptionDraft } from '@festgrid/domain';
 import { countNonEventModelStages, transformGeminiResponseToEventInfo } from '@festgrid/domain/events';
-import { detectRegistrationPhones, type DetectedRegistrationPhone } from '@festgrid/domain/contact';
+import { detectRegistrationPhones, scrubContactData, type DetectedRegistrationPhone } from '@festgrid/domain/contact';
 import { loadBackendEnv } from '../../env.js';
 import type { LocationDetails } from '@festgrid/shared-types';
 import { resolveAccountAndLocations } from './resolve-account-and-locations.js';
@@ -53,12 +53,17 @@ export async function buildExtractedEventMessage(
   context: BuildExtractedEventMessageContext
 ): Promise<{ eventMessage: ExtractedEventMessage; defaultLocation: LocationDetails | undefined; discardedStages: number }> {
   const stageWritesEnabled = context.stageWritesEnabled ?? loadBackendEnv().stageWritesEnabled;
+  // Story 12.8 (AC 4, AD-56): the text sent to the geocoder (an external vendor) and used in `geolocation_cache` keys is scrubbed first, so
+  // a number inside a model-written address never leaves for the vendor or lands in the cache. Schedule indexes are kept (the results are
+  // keyed by index); the transform below still receives the raw event and scrubs it itself.
+  const scrubText = (text: string | undefined): string | undefined => (text === undefined ? text : scrubContactData(text).text);
+  const scrubList = (list: string[] | undefined): string[] | undefined => list?.map((item) => scrubContactData(item).text);
   const { sourceSocialMediaAccountId, defaultLocation, inheritedDefaultLocation, resolvedScheduleLocations, resolvedScheduleResolutions } = await resolveAccountAndLocations(
     context.accountId,
-    event.schedules,
-    event.location,
+    event.schedules.map((schedule) => ({ ...schedule, location: scrubText(schedule.location), locationKeywords: scrubList(schedule.locationKeywords) })),
+    scrubText(event.location),
     {
-      event: { locationKeywords: event.locationKeywords, locationCountryCode: event.locationCountryCode },
+      event: { locationKeywords: scrubList(event.locationKeywords), locationCountryCode: event.locationCountryCode },
       session: context.geocodeSession,
       postId: context.postId,
     }

@@ -642,7 +642,7 @@ async function processAiJobUnbracketed(message: ProcessingJobMessage, deps?: Pro
     .set({
       groupingReason: payload.groupingReason ?? null,
       extractedEventCount,
-      title: scrubPostText(payload.postTitle?.trim().slice(0, 200)) || null,
+      title: scrubPostText(payload.postTitle?.trim())?.slice(0, 200) || null, // scrub first, then cut (a number cut in half would survive)
     })
     .where(eq(posts.id, message.postId));
 

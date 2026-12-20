@@ -133,3 +133,30 @@ describe('fail closed on unknown keys', () => {
     assert.equal(schedule.surprise, 'WA [removed]');
   });
 });
+
+describe('scrubExtractedEvent: fail closed on malformed model values (review round 3)', () => {
+  it('scrubs a key that only exists on Object.prototype instead of copying it raw', () => {
+    const event = JSON.parse('{"eventName":"Run","constructor":"Hubungi 0812-3456-7890","toString":"0813-1111-2222"}') as GeminiEventPayload;
+    const out = scrubExtractedEvent(event, []) as unknown as Record<string, unknown>;
+    assert.equal(Object.getOwnPropertyDescriptor(out, 'constructor')?.value, 'Hubungi [removed]');
+    assert.equal(Object.getOwnPropertyDescriptor(out, 'toString')?.value, '[removed]');
+    const schedule = JSON.parse('{"hasOwnProperty":"0812-3456-7890","title":"x"}');
+    const scheduled = scrubExtractedEvent(payload({ schedules: [schedule] }), [])
+      .schedules[0] as unknown as Record<string, unknown>;
+    assert.equal(Object.getOwnPropertyDescriptor(scheduled, 'hasOwnProperty')?.value, '[removed]');
+  });
+
+  it('does not throw on schedules that are not an array, and scrubs what it finds', () => {
+    assert.equal(scrubExtractedEvent(payload({ schedules: null as never }), []).schedules, null);
+    const odd = scrubExtractedEvent(payload({ schedules: { title: 'CP 0812-3456-7890' } as never }), []).schedules as unknown as {
+      title: string;
+    };
+    assert.equal(odd.title, 'CP [removed]');
+  });
+
+  it('scrubs a contactInfo that is not a string', () => {
+    const out = scrubExtractedEvent(payload({ contactInfo: ['CP 0812-3456-7890'] as never }), []);
+    assert.deepEqual(out.contactInfo, ['CP [removed]']);
+    assert.equal(scrubExtractedEvent(payload({ contactInfo: undefined }), []).contactInfo, undefined);
+  });
+});

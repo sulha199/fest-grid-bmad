@@ -10,8 +10,8 @@ const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
 const WA_URL =
   /(?:https?:\/\/)?(?:(wa\.me\/+)([+\d](?:[\d\-+.]| (?=\d{3}))*)(\?[^\s)]*)?|(?:api\.whatsapp\.com|web\.whatsapp\.com|chat\.whatsapp\.com)\/[^\s)]*)/giu;
 // Any other long digit run (bank account, international number): 9+ digits joined by space or dash only. A dot-grouped amount
-// (50.000.000) is never matched because dots are not allowed as joiners here.
-const LONG_DIGITS = /(?<![\p{L}\p{N}_+.,])\+?\d(?:[ -]?\d){8,}(?![\p{N}])/gu;
+// (50.000.000) is never matched because dots are not allowed as joiners here; a run right after a `/` is an id in a URL path, not a number.
+const LONG_DIGITS = /(?<![\p{L}\p{N}_+.,/])\+?\d(?:[ -]?\d){8,}(?![\p{N}])/gu;
 // A run that is, as a whole, a written date ("20-12-2026 08" before ":00", "2026-11-14 08") is a date and time, not a number to remove.
 // A run that only STARTS like a date ("2026 12 34 5678 90") is not: the whole run must be the date and an hour.
 const DAY = '(?:0?[1-9]|[12]\\d|3[01])';
@@ -20,10 +20,10 @@ const DATE_RUN = new RegExp(`^(?:${DAY}[-/ ]${MONTH}[-/ ]\\d{4}|\\d{4}[-/ ]${MON
 const MINUTES_FOLLOW = /^[:.]\d{2}/u;
 // A range of two amounts ("HTM 100000-150000", "75000-100000"): a price, not an account or phone number.
 const PRICE_RANGE = /^\d{4,9}-\d{4,9}$/u;
-// A spaced amount after a currency marker ("Rp 150 000 000").
-const CURRENCY_BEFORE = /(?:Rp|IDR|USD|SGD|\$)\.?\s*$/iu;
-// Handles that embed a phone number.
-const AT_HANDLE_WITH_DIGITS = /(?<![\p{L}\p{N}_])@\w*\d{6,}\w*/gu;
+// A spaced amount after a currency marker or a price word ("Rp 150 000 000", "Harga: 150 000 000", "HTM 1 500 000").
+const CURRENCY_BEFORE = /(?:(?<![\p{L}])(?:Rp|IDR|USD|SGD|harga|htm|tiket|ticket)|\$)[.:]?\s*$/iu;
+// Handles that embed a phone number: a mobile-number shape inside the handle, not any digit run ("@fest20261220" is a date suffix).
+const AT_HANDLE_WITH_DIGITS = /(?<![\p{L}\p{N}_])@\w*?(?:62|0)8\d{7,12}\w*/gu;
 
 function isDateOrPrice(match: string, whole: string, offset: number): boolean {
   if (PRICE_RANGE.test(match) || CURRENCY_BEFORE.test(whole.slice(0, offset))) {

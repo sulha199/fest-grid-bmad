@@ -734,4 +734,22 @@ test('applyPostReextraction (AD-40 Apply)', async (t) => {
     const [row] = await db.select({ contactInfo: events.contactInfo }).from(events).where(eq(events.id, first.id));
     assert.ok(row.contactInfo !== null && !row.contactInfo.includes('1111') && row.contactInfo.includes('555-0100'), String(row.contactInfo));
   });
+  // Review round 3 (Story 12.8): the phones go to the first KEPT event, not to apply index 0 (which may be paired as `skip`).
+  await t.test('Story 12.8: when the first previewed event is skipped (soft-deleted), the phones and the replace go to the first kept event', async () => {
+    const OLD = '+6281200000051';
+    const NEW = '+6281200000052';
+    const post = await makePost();
+    await db.update(posts).set({ content: 'Pendaftaran: 0812-0000-0052' }).where(eq(posts.id, post.id));
+    const gone = await makeEvent(post, 0, `Skipped First ${suffix}`, '2026-09-01');
+    const kept = await makeEvent(post, 1, `Kept Second ${suffix}`, '2026-09-02');
+    await db.update(events).set({ deletedAt: new Date() }).where(eq(events.id, gone.id));
+    await db.insert(registrationOptions).values({ eventId: kept.id, type: 'PHONE', phoneE164: OLD, label: 'Register', source: 'CAPTION' });
+    const job = await makeJob(post, [rawEvent(gone.eventName, '2026-09-01'), rawEvent(kept.eventName, '2026-09-02')], { postEventCount: 1 });
+    const applied = await applyPostReextraction(moderator.id, job.id);
+    assert.ok('summary' in applied, JSON.stringify(applied));
+    const phonesOf = async (eventId: string) =>
+      (await db.select().from(registrationOptions).where(eq(registrationOptions.eventId, eventId))).map((r) => r.phoneE164).sort();
+    assert.deepStrictEqual(await phonesOf(kept.id), [NEW], 'the kept event gets the detected phone and loses the one no longer found');
+    assert.deepStrictEqual(await phonesOf(gone.id), []);
+  });
 });

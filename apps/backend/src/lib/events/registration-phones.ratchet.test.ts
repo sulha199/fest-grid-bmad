@@ -61,18 +61,58 @@ test('phone_e164 is written only by registration-options.ts and the data-script 
   assert.deepStrictEqual(writers, []);
 });
 
-test('no log call of the phone code carries a number, a caption or a URL', () => {
-  const phoneCode = [
-    'apps/backend/src/lib/events/registration-options.ts',
-    'apps/backend/src/lib/events/delete-expired-registration-phones.ts',
-    'packages/domain/src/events/select-registration-phones.ts',
-    'packages/domain/src/events/scrub-event-payload.ts',
-  ];
-  for (const file of phoneCode) {
+/** The argument text of every `console.*(...)` call in a source, found by balancing the parentheses (a template string may hold one). */
+export function logCallArguments(source: string): string[] {
+  const out: string[] = [];
+  for (const match of source.matchAll(/console\.\w+\(/g)) {
+    let depth = 1;
+    let i = match.index + match[0].length;
+    const start = i;
+    while (depth > 0 && i < source.length) {
+      if (source[i] === '(') depth++;
+      else if (source[i] === ')') depth--;
+      i++;
+    }
+    out.push(source.slice(start, i - 1));
+  }
+  return out;
+}
+
+// What a log call must not carry: a number, or text a model or a caption wrote. Counts, ids, enums and flags are fine; model text is allowed
+// only through the scrub (`scrubContactData`, or `cleanName` of schedule-count-log.ts, which calls it).
+const MODEL_TEXT = /\b(?:e164|phoneE164|phone|eventName|organizerName|organizerHandle|contactInfo|description|caption|postTitle|sourceText|rawPayload|url)\b|\.(?:location|title|content)\b/i;
+const SCRUBBED = /scrubContactData|cleanName\(/;
+
+// Every non-test file of `apps/backend/src` that this story's diff touches (`git diff --name-only <base>..HEAD`), plus the pure phone code.
+// `schema/resolvers.ts` is left out on purpose: the diff adds no log call there (only the takedown transaction); its other log lines predate
+// the story, and the one that names a URL is the manual scrape of a pasted link, which is the moderator's own input.
+const LOGGING_FILES = [
+  'apps/backend/src/lib/ai-processor/build-extracted-event-message.ts',
+  'apps/backend/src/lib/ai-processor/build-reextraction-preview.ts',
+  'apps/backend/src/lib/ai-processor/process-ai-job.ts',
+  'apps/backend/src/lib/ai-processor/process-extraction-step.ts',
+  'apps/backend/src/lib/ai-processor/process-manual-extraction-job.ts',
+  'apps/backend/src/lib/ai-processor/resolve-account-and-locations.ts',
+  'apps/backend/src/lib/ai-processor/tier-merge-step.ts',
+  'apps/backend/src/lib/ai-processor/write-extraction-audit-log.ts',
+  'apps/backend/src/lib/events/delete-expired-registration-phones.ts',
+  'apps/backend/src/lib/events/merge-events.ts',
+  'apps/backend/src/lib/events/registration-options.ts',
+  'apps/backend/src/lib/events/schedule-count-log.ts',
+  'apps/backend/src/lib/events/set-event-primary-post.ts',
+  'apps/backend/src/lib/extraction/apply-post-reextraction.ts',
+  'apps/backend/src/lib/job-engine/run-job-engine-sweep.ts',
+  'apps/backend/src/lib/layer2/read-post.ts',
+  'packages/domain/src/events/select-registration-phones.ts',
+  'packages/domain/src/events/scrub-event-payload.ts',
+];
+
+test('no log call of a file this story touches carries a number or unscrubbed model text', () => {
+  for (const file of LOGGING_FILES) {
     const source = fs.readFileSync(path.join(repoRoot, file), 'utf8');
-    const calls = [...source.matchAll(/console\.\w+\(([^;]*)\)/g)].map((m) => m[1]);
-    for (const call of calls) {
-      assert.ok(!/e164|phone|caption|url|number|content/i.test(call), `${file}: a log call names a number, caption or URL: ${call.slice(0, 80)}`);
+    for (const call of logCallArguments(source)) {
+      if (SCRUBBED.test(call)) continue;
+      assert.ok(!MODEL_TEXT.test(call), `${file}: a log call names a number or model text without the scrub: ${call.replace(/\s+/g, ' ').slice(0, 100)}`);
     }
   }
   // The pure contact folder never logs at all.
@@ -83,6 +123,15 @@ test('no log call of the phone code carries a number, a caption or a URL', () =>
   // The sweep logs through the job-engine's counted step only (a count), never itself.
   const sweep = fs.readFileSync(path.join(repoRoot, 'apps/backend/src/lib/events/delete-expired-registration-phones.ts'), 'utf8');
   assert.ok(!/console\./.test(sweep));
+});
+
+test('the log scan reads balanced calls and flags model text, a number or a URL, but not a scrubbed name or a count', () => {
+  const calls = logCallArguments('console.info(`a ${f(x)} name="${input.eventName}"`);\nconsole.warn("n=" + count, err);');
+  assert.strictEqual(calls.length, 2);
+  assert.ok(MODEL_TEXT.test(calls[0]) && !MODEL_TEXT.test(calls[1]));
+  assert.ok(MODEL_TEXT.test('failed for ${phoneE164}') && MODEL_TEXT.test('${url}') && MODEL_TEXT.test('x ${event.location}'));
+  assert.ok(SCRUBBED.test('name="${cleanName(input.eventName)}"') && SCRUBBED.test('${scrubContactData(address).text}'));
+  assert.ok(!MODEL_TEXT.test('post=${message.postId} count=${removed.length} locationIndex=${i}'));
 });
 
 test('findImporters recognises the import forms it scans for', () => {
