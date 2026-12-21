@@ -269,13 +269,16 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     expect(final).toHaveTextContent('Main event');
   });
 
-  it('keeps the title and the date beside the remind button and the pills on their own line above', () => {
+  it('stacks the pills beside the remind button and gives the title and the date line the full card width below', () => {
     renderTimeline([run({ stage: 'registration' })], { onAddToCalendar: vi.fn() });
     const card = screen.getByRole('listitem');
-    const row = screen.getByRole('heading', { level: 3 }).closest('div.flex.items-start') as HTMLElement;
+    const row = screen.getByText('Now').parentElement!.parentElement as HTMLElement;
+    expect(row).toContainElement(screen.getByText('Registration'));
     expect(row).toContainElement(screen.getByRole('button', { name: /Remind me/ }));
-    expect(row).not.toContainElement(screen.getByText('Now'));
-    expect(card).toContainElement(row);
+    expect(row).not.toContainElement(screen.getByRole('heading', { level: 3 }));
+    expect(card).toContainElement(screen.getByRole('heading', { level: 3 }));
+    // The pills are one column (the state pill above the stage pill), not a line that wraps.
+    expect(screen.getByText('Now').parentElement).toHaveClass('flex-col');
   });
 
   it('shows the no-schedules text without rows', () => {

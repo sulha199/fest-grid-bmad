@@ -173,36 +173,21 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                     <span className="h-1.5 w-1.5 rounded-full bg-ink" />
                   )}
                 </span>
-                {/* Compact like the prototype: the state/stage pills take the full card width (one line), the title and date sit beside the remind button, the place chip and the other details take the full width below. */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {/* The climax row of a not yet started stage shows only its "Main event" pill (the prototype's star row); a running or ended one keeps its state. */}
-                  {!(isClimax && stageLabel && state === 'UPCOMING') && (
-                    <span className={`rounded-md border-2 px-1.5 py-px font-mono text-[11px] font-bold uppercase leading-4 ${BADGE_CLASS[state]}`}>{badgeText[state]}</span>
-                  )}
-                  {stageLabel && (
-                    <span
-                      className={`rounded-md border-2 border-ink px-1.5 py-px font-mono text-[11px] font-bold uppercase leading-4 ${
-                        isClimax ? 'rotate-1 bg-highlight text-highlight-foreground' : 'bg-background text-foreground'
-                      }`}
-                    >
-                      {stageLabel}
-                    </span>
-                  )}
-                </div>
+                {/* Compact like the owner's markup: the state and stage pills stack in a column beside the remind button; the title, the date line and the place chip then use the full card width below. */}
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <h3 className="min-w-0 break-words text-base font-bold leading-snug text-foreground">
-                      {scheduleAsHeader ? dateText : schedule.title || `${labels.defaultScheduleTitle} ${idx + 1}`}
-                    </h3>
-                    {!scheduleAsHeader && (
-                      <p className={`flex items-center gap-1.5 font-mono text-xs text-foreground ${emphasis ? 'font-semibold' : 'font-medium'}`}>
-                        {emphasis ? (
-                          <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
-                        ) : (
-                          <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        )}
-                        <span>{dateText}</span>
-                      </p>
+                  <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+                    {/* The climax row of a not yet started stage shows only its "Main event" pill (the prototype's star row); a running or ended one keeps its state. */}
+                    {!(isClimax && stageLabel && state === 'UPCOMING') && (
+                      <span className={`rounded-md border-2 px-1.5 py-px font-mono text-[11px] font-bold uppercase leading-4 ${BADGE_CLASS[state]}`}>{badgeText[state]}</span>
+                    )}
+                    {stageLabel && (
+                      <span
+                        className={`rounded-md border-2 border-ink px-1.5 py-px font-mono text-[11px] font-bold uppercase leading-4 ${
+                          isClimax ? 'rotate-1 bg-highlight text-highlight-foreground' : 'bg-background text-foreground'
+                        }`}
+                      >
+                        {stageLabel}
+                      </span>
                     )}
                   </div>
                   {onAddToCalendar && (
@@ -224,6 +209,21 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                       {/* The visible word stays at every width (owner decision 2026-12-18; the prototype hides it on phones); it is the start of the accessible name (WCAG 2.5.3). 12 px now, so rule A-11's 10 px exception is not used here any more. */}
                       <span className="leading-none">{labels.scheduleRemindLabel}</span>
                     </button>
+                  )}
+                </div>
+                <div className="flex flex-col gap-1">
+                  <h3 className="min-w-0 break-words text-base font-bold leading-snug text-foreground">
+                    {scheduleAsHeader ? dateText : schedule.title || `${labels.defaultScheduleTitle} ${idx + 1}`}
+                  </h3>
+                  {!scheduleAsHeader && (
+                    <p className={`flex items-center gap-1.5 font-mono text-xs text-foreground ${emphasis ? 'font-semibold' : 'font-medium'}`}>
+                      {emphasis ? (
+                        <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+                      ) : (
+                        <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{dateText}</span>
+                    </p>
                   )}
                 </div>
                 {(schedule.location && schedule.location !== location) || schedule.performers || schedule.ticketPrice ? (
