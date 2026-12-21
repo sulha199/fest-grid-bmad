@@ -15,6 +15,11 @@ import { MIN_PROXY_SECRET_LENGTH } from '@/lib/trusted-proxy-headers';
 
 export const GO_CALL_HEADER = 'x-festgrid-go-call';
 export const GO_CALL_TOKEN_TTL_SECONDS = 30;
+/**
+ * The marker the call page renders (an attribute on its own wrapper, no number in it) ONLY after the token verified. The route serves the page body
+ * in place only when it finds this text; otherwise (the page answered its "unavailable" content with status 200) it answers 503 (review round 3).
+ */
+export const GO_CALL_READY_MARKER = 'data-go-call-ready="true"';
 const PURPOSE = 'go-call-page-v1';
 
 function deriveKey(secret: string): Buffer {

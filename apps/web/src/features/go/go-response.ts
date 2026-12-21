@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { createTranslator } from 'next-intl';
 import enMessages from '../../../locales/en.json';
 import idMessages from '../../../locales/id.json';
-import { GO_CALL_HEADER } from './go-call-token';
+import { GO_CALL_HEADER, GO_CALL_READY_MARKER } from './go-call-token';
 import { splitSeconds } from './split-seconds';
 import type { GoLocale } from './resolve-go-locale';
 
@@ -206,7 +206,10 @@ export interface CallResponseOptions {
 export async function buildCallResponse(options: CallResponseOptions): Promise<Response> {
   const page = await fetchFirstPartyPage(CALL_PAGE_PATH, options, { [GO_CALL_HEADER]: options.token }, CALL_PAGE_FETCH_TIMEOUT_MS);
   const headers = withGoHeaders(new Headers({ 'Content-Type': 'text/html; charset=utf-8' }));
-  if (page === null) {
+  // A page that answered 200 but rejected the token renders its "unavailable" content, also with status 200: only a page that carries the ready
+  // marker is the call page. Anything else is a 503 with the built-in document, and one log line says why (the reason only, never the number).
+  if (page === null || !page.includes(GO_CALL_READY_MARKER)) {
+    console.error('go_resolve_failed', { reason: options.origin === null ? 'call_no_origin' : page === null ? 'call_page_failed' : 'call_page_rejected' });
     return new Response(buildFallbackDocument(options.locale), { status: 503, headers });
   }
   return new Response(page, { status: 200, headers });

@@ -99,7 +99,19 @@ test.describe("Registration contact (Story 12.10 part B)", () => {
     expect(new URL(page.url()).pathname).toBe(goPath)
     const timer = page.getByRole("timer")
     await expect(timer).toBeVisible()
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 15000 })
+    // Hydration: the visible time changes by itself, so the client component is running; the address must STILL be `/go/{id}` (a router that
+    // rewrote it to the page's own path would show here). Written, NOT run by the author: CI only.
+    const first = (await timer.textContent()) ?? ""
+    await expect.poll(async () => (await timer.textContent()) ?? "", { timeout: 10000 }).not.toBe(first)
+    expect(new URL(page.url()).pathname).toBe(goPath)
+    // After zero: "Try again" is inserted and the address is unchanged.
+    const tryAgain = page.getByRole("button", { name: "Try again" })
+    await expect(tryAgain).toBeVisible({ timeout: 15000 })
+    expect(new URL(page.url()).pathname).toBe(goPath)
+    // After the click: the same address is reloaded (the mocked route answers the same 429 page again), never the first-party page's own path.
+    await Promise.all([page.waitForURL((url) => url.pathname === goPath), tryAgain.click()])
+    await expect(page.getByRole("timer")).toBeVisible()
+    expect(new URL(page.url()).pathname).toBe(goPath)
     await expect(page.locator("main")).not.toContainText(/error|failed|blocked/i)
   })
 })

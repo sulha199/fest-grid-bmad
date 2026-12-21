@@ -11,7 +11,7 @@ import { UnavailableContent } from '@/features/go/UnavailableContent';
  * the `/go/{id}` address for a `tel:` answer (no redirect, no second API call: that request already spent its slot). It has no id and no number in its
  * path and reads ONE input: the signed, 30-second token in the internal header `x-festgrid-go-call` that the route sets on its own fetch (made and
  * checked by `go-call-token.ts` with a key derived from `GRAPHQL_PROXY_SECRET`). Nothing from the visitor's request (query, cookie, other headers)
- * is read, so a client cannot fake or leak it; a missing, expired, malformed or forged token renders the unavailable content. The number is never
+ * is read, so a client cannot fake or leak it; a missing, expired, malformed or forged token renders the unavailable content (without the `data-go-call-ready` marker, so the route answers 503 and not a quiet 200). The number is never
  * in the title, a meta tag, a heading or an `aria-label`; the page is `noindex`.
  */
 
@@ -37,7 +37,7 @@ export default async function LinkCallPage({ params }: { params: Promise<{ local
 
   return (
     <PageContainer fullWidth={false}>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4" data-go-call-ready="true">
         <PageHeader title={t('title')} description={t('body')} />
         <CallNumberBlock
           phoneE164={phoneE164}

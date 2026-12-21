@@ -103,6 +103,7 @@ This document defines the core architectural invariants for the FestDaily applic
     1.  **Event taxonomy:** Tracked events use a consistent `noun_verb` naming convention (e.g., `event_favorited`, `search_submitted`, `filter_applied`), defined and reused via a shared analytics helper in `@festgrid/analytics` — features must not call the PostHog SDK directly.
     2.  **Automatic capture:** Page views and basic interactions are captured automatically by the provider; features only need to instrument feature-specific business events (favoriting, searching, filtering, reporting, etc.).
     3.  **New tracked events:** Any story that introduces user-trackable interactions must explicitly list the new event name(s) and payload shape it adds to the taxonomy.
+        *   `registration_contact_revealed` (Story 12.10 part B): payload `{ optionType: 'WHATSAPP' | 'PHONE' }` and nothing else (never the number, an id or a message), sent on a `REVEALED` answer only.
 
 ---
 

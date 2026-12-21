@@ -113,7 +113,11 @@ describe('buildFallbackDocument', () => {
 // Story 12.10 part B: the 429 page, the call page served in place, the warning redirect.
 import { buildRateLimitedResponse, buildCallResponse, buildWarningRedirectResponse, buildRateLimitedFallbackDocument, GO_RETRY_AFTER_HEADER, CALL_PAGE_FETCH_TIMEOUT_MS, SELF_FETCH_TIMEOUT_MS } from './go-response';
 import { splitSeconds } from './split-seconds';
-import { GO_CALL_HEADER } from './go-call-token';
+import { GO_CALL_HEADER, GO_CALL_READY_MARKER } from './go-call-token';
+
+// The call page body only counts as the call page when it carries the ready marker (review round 3).
+const CALL_HTML = `<!DOCTYPE html><html lang="en"><body><div ${GO_CALL_READY_MARKER}><h1>Real page</h1></div></body></html>`;
+const callPage = () => new Response(CALL_HTML, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 import enMessages from '../../../locales/en.json';
 import idMessages from '../../../locales/id.json';
 
@@ -165,18 +169,50 @@ describe('buildRateLimitedResponse (B7, B2.3)', () => {
 
 describe('buildCallResponse (owner answer 17)', () => {
   it('serves the page body in place with status 200, no Location, no cookie, and sends the token only as the internal request header', async () => {
-    const fetchImpl = vi.fn<typeof fetch>(async () => htmlPage());
+    const fetchImpl = vi.fn<typeof fetch>(async () => callPage());
     const response = await buildCallResponse({ locale: 'en', origin: ORIGIN, token: 'v1.token', fetchImpl });
     expect(response.status).toBe(200);
     expect(response.headers.has('Location')).toBe(false);
     expect(response.headers.has('Set-Cookie')).toBe(false);
     expectHeaders(response);
-    expect(await response.text()).toBe(PAGE_HTML);
+    expect(await response.text()).toBe(CALL_HTML);
     const [url, init] = fetchImpl.mock.calls[0];
     expect(String(url)).toBe(`${ORIGIN}/en/link-call`);
     expect(init?.headers).toEqual({ [GO_CALL_HEADER]: 'v1.token' });
     expect(init?.redirect).toBe('manual');
     expect([...response.headers.values()].join(' ')).not.toContain('v1.token');
+  });
+
+  it('answers 503 with the built-in document and a reason-only log when the page answered 200 but without the ready marker (a rejected token)', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const fetchImpl = vi.fn<typeof fetch>(async () => htmlPage());
+      const response = await buildCallResponse({ locale: 'en', origin: ORIGIN, token: 'v1.62800000001.1.aa', fetchImpl });
+      expect(response.status).toBe(503);
+      expectHeaders(response);
+      const text = await response.text();
+      expect(text).toContain(enMessages.GoUnavailable.title);
+      expect(text).not.toContain('Real page');
+      expect(errorSpy).toHaveBeenCalledWith('go_resolve_failed', { reason: 'call_page_rejected' });
+      expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('62800000001');
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('logs the reason call_page_failed for a failed fetch and call_no_origin when no origin is configured (no fetch is made)', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await buildCallResponse({ locale: 'en', origin: ORIGIN, token: 'v1.token', fetchImpl: async () => new Response('x', { status: 500 }) });
+      expect(errorSpy).toHaveBeenLastCalledWith('go_resolve_failed', { reason: 'call_page_failed' });
+      const fetchImpl = vi.fn<typeof fetch>(async () => callPage());
+      const response = await buildCallResponse({ locale: 'en', origin: null, token: 'v1.token', fetchImpl });
+      expect(response.status).toBe(503);
+      expect(fetchImpl).not.toHaveBeenCalled();
+      expect(errorSpy).toHaveBeenLastCalledWith('go_resolve_failed', { reason: 'call_no_origin' });
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it('answers the unavailable document (503) when the page cannot be fetched, never a document with a number', async () => {
@@ -194,7 +230,7 @@ describe('buildCallResponse timeout (review patch: the API already spent a slot)
     vi.fn<typeof fetch>(
       (_url, init) =>
         new Promise<Response>((resolve, reject) => {
-          const timer = setTimeout(() => resolve(htmlPage()), delayMs);
+          const timer = setTimeout(() => resolve(callPage()), delayMs);
           init?.signal?.addEventListener('abort', () => {
             clearTimeout(timer);
             reject(new Error('aborted'));

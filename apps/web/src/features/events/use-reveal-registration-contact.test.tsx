@@ -149,15 +149,15 @@ describe("mapRevealAnswer / toRetryAfterSeconds", () => {
     expect(mapRevealAnswer({ outcome: RegistrationContactRevealOutcome.Revealed, phoneE164: "+62800000001" })).toEqual({ outcome: "REVEALED", phoneE164: "+62800000001" });
   });
   it.each([
-    [0, null],
-    [-5, null],
-    [1.5, null],
-    [86_401, null],
+    [0, 1],
+    [-5, 1],
+    [1.5, 2],
+    [86_401, 86_400],
     [1, 1],
     [86_400, 86_400],
     [null, null],
     [undefined, null],
-  ])("keeps only an integer from 1 to 86 400: %s -> %s", (input, expected) => {
+  ])("clamps to 1 to 86 400 (a fraction rounds up), only a non-number is unknown: %s -> %s", (input, expected) => {
     expect(toRetryAfterSeconds(input as number | null | undefined)).toBe(expected);
   });
 });

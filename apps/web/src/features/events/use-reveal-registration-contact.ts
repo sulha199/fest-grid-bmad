@@ -1,3 +1,4 @@
+import { clampRetryAfterSeconds } from "@/lib/clamp-retry-after"
 import { useCallback } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { capturePostHogEvent } from "@festgrid/analytics";
@@ -24,8 +25,9 @@ export const REGISTRATION_CONTACT_REVEALED_EVENT = "registration_contact_reveale
  */
 export const REVEAL_TIMEOUT_MS = 15_000;
 
+/** Clamped to 1 to 86 400 by the one shared helper (B7); only a non-number means unknown. */
 export function toRetryAfterSeconds(value: number | null | undefined): number | null {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 86_400 ? value : null;
+  return clampRetryAfterSeconds(value);
 }
 
 export function mapRevealAnswer(answer: RevealRegistrationContactMutation["revealRegistrationContact"]): RevealResult {

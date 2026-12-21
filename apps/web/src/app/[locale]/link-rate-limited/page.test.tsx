@@ -58,14 +58,23 @@ describe('link-rate-limited page', () => {
     expect(container.textContent?.toLowerCase()).not.toMatch(/error|failed|blocked|el_|ro_/);
   });
 
-  it('shows no timer and a Try again button when the wait is unknown, and ignores an out-of-range header', async () => {
-    for (const value of [null, '0', '999999', 'abc']) {
+  it('shows no timer and a Try again button when the wait is unknown (no header or not plain digits)', async () => {
+    for (const value of [null, 'abc', '-3', '1.5']) {
       cleanup();
       internalHeader = value;
       await renderPage('en');
       expect(screen.queryByRole('timer')).toBeNull();
       expect(screen.getByText('Please try again in a while.')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    }
+  });
+
+  it('clamps an out-of-range header to 1 to 86 400 (B7) instead of treating it as unknown', async () => {
+    for (const [value, shown] of [['0', '1 second'], ['999999', '24 hours']] as const) {
+      cleanup();
+      internalHeader = value;
+      await renderPage('en');
+      expect(screen.getByRole('timer')).toHaveTextContent(shown);
     }
   });
 

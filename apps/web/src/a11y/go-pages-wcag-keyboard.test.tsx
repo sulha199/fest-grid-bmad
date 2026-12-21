@@ -23,7 +23,7 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 vi.mock('../features/go/resolve-outbound-link', async () => ({
-  resolveOutboundLinkViaApi: async () => ({ kind: 'redirect', url: (await import('./go-pages-support')).GO_TEST_URL }),
+  resolveOutboundLinkViaApi: async () => (await import('./go-pages-support')).goApi.result,
 }));
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -95,5 +95,41 @@ describe('first-party /go/ pages: keyboard (Story 12.10 part B)', () => {
     expect(document.activeElement).toBe(document.body);
     await user.tab({ shift: true });
     expect(cont).toHaveFocus();
+  });
+
+  describe.each([
+    ['rate-limited page', 'rate-limited', '2'],
+    ['warning page, rate-limited second check', 'warning-rate-limited', '2'],
+    ['warning page, failed second check', 'check-failed', null],
+  ] as const)('%s: "Try again" is a tab stop only once it is inserted and Enter and Space both press it', (_name, kind, seconds) => {
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', ' '],
+    ])('%s', async (_key, keys) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      if (seconds !== null) goHeaders.retryAfter = seconds;
+      const reload = vi.fn();
+      const original = window.location;
+      Object.defineProperty(window, 'location', { configurable: true, value: { ...original, reload } });
+      try {
+        await renderGoPage(kind, 'en');
+        // The warning page's rate-limited content shows the API's wait (754 s); the check-failed content waits a fixed 10 s.
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        await user.tab();
+        expect(screen.getByRole('link', { name: 'Back to events' })).toHaveFocus();
+        await user.tab();
+        expect(document.activeElement).toBe(document.body);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(kind === 'check-failed' ? 10_500 : 760_000);
+        });
+        await user.tab();
+        const tryAgain = screen.getByRole('button', { name: 'Try again' });
+        expect(tryAgain).toHaveFocus();
+        await user.keyboard(keys);
+        expect(reload).toHaveBeenCalledTimes(1);
+      } finally {
+        Object.defineProperty(window, 'location', { configurable: true, value: original });
+      }
+    });
   });
 });

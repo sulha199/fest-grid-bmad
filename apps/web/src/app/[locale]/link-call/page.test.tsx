@@ -3,7 +3,7 @@ import { render, screen, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import enMessages from '../../../../locales/en.json';
 import idMessages from '../../../../locales/id.json';
-import { signGoCallToken } from '@/features/go/go-call-token';
+import { GO_CALL_READY_MARKER, signGoCallToken } from '@/features/go/go-call-token';
 import Page, { generateMetadata } from './page';
 
 // Story 12.10 part B (B9, U6): the call page shows the number only for a valid signed token.
@@ -56,6 +56,10 @@ describe('link-call page', () => {
     expect(screen.getByRole('link', { name: locale === 'en' ? 'Call' : 'Telepon' })).toHaveAttribute('href', `tel:${PHONE}`);
     expect(screen.getByRole('link', { name: back })).toHaveAttribute('href', `/${locale}`);
     expect(container.querySelector('.ph-no-capture')).not.toBeNull();
+    // The ready marker the route looks for: present for a verified token, and it carries no number.
+    const ready = container.querySelector(`[${GO_CALL_READY_MARKER.replace('="true"', '')}]`);
+    expect(ready).not.toBeNull();
+    expect(ready?.getAttribute('data-go-call-ready')).toBe('true');
     // The number is in no heading, aria-label or title.
     expect(screen.getByRole('heading', { level: 1 }).textContent).not.toContain('62800000001');
     expect(container.querySelector('[aria-label*="62800000001"], [title*="62800000001"]')).toBeNull();
@@ -73,6 +77,8 @@ describe('link-call page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'This link is no longer available' })).toBeInTheDocument();
     expect(container.textContent).not.toContain('62800000001');
     expect(screen.queryByRole('group')).toBeNull();
+    // No ready marker: the route turns this 200 page into a 503.
+    expect(container.querySelector('[data-go-call-ready]')).toBeNull();
   });
 
   it('fails closed when the server secret is not set', async () => {

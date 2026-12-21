@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ContactSectionHarness, phoneOption, whatsAppOption } from '../../a11y/registration-contact-support';
 import type { RegistrationContactOption } from './RegistrationContactTile.types';
@@ -102,5 +102,75 @@ describe('RegistrationContactSection: review round 2, last tile gone', () => {
     const { rerender } = render(<ContactSectionHarness options={[phoneOption]} />);
     rerender(<ContactSectionHarness options={[]} />);
     expect(screen.queryByText('This contact is no longer available.')).toBeNull();
+  });
+});
+
+describe('RegistrationContactSection: review round 3, focus from the preview dialog', () => {
+  it('UNAVAILABLE from the preview dialog of a non-last tile: the dialog and tile go, focus lands on the next tile first control, never <body>', async () => {
+    const user = userEvent.setup();
+    render(<Wrapper initial={[whatsAppOption, phoneOption]} />);
+    await user.click(screen.getAllByRole('button', { name: 'Message on WhatsApp' })[0]);
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+    await user.click(within(dialog).getByRole('button', { name: 'Show number' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const list = screen.getByRole('list');
+    const remaining = within(list).getAllByRole('listitem');
+    expect(remaining).toHaveLength(1);
+    await waitFor(() => expect(remaining[0].contains(document.activeElement)).toBe(true));
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('UNAVAILABLE from the preview dialog of the LAST tile: the heading takes focus and the notice stays', async () => {
+    const user = userEvent.setup();
+    render(<Wrapper initial={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+    await user.click(within(dialog).getByRole('button', { name: 'Show number' }));
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Contact the organizer' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.getByRole('status')).toHaveTextContent('This contact is no longer available.');
+  });
+
+  it('the removed tile position picks the control: removing the SECOND of three focuses the new second tile, not the first', async () => {
+    const user = userEvent.setup();
+    function Three() {
+      const [options, setOptions] = React.useState([phoneOption, { ...phoneOption, id: 'ro_second' }, { ...phoneOption, id: 'ro_third' }]);
+      return (
+        <ContactSectionHarness
+          options={options}
+          reveal={async () => ({ outcome: 'UNAVAILABLE' })}
+          onUnavailable={() => setOptions((current) => current.filter((option) => option.id !== 'ro_second'))}
+        />
+      );
+    }
+    render(<Three />);
+    await user.click(screen.getAllByRole('button', { name: 'Show number' })[1]);
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
+    const items = screen.getAllByRole('listitem');
+    await waitFor(() => expect(items[1].contains(document.activeElement)).toBe(true));
+  });
+
+  it('a refetch that settles WITHOUT removing the tile clears the flags: a later empty list for another reason shows no false notice', async () => {
+    const user = userEvent.setup();
+    function Probe() {
+      const [options, setOptions] = React.useState([phoneOption]);
+      return (
+        <div>
+          <button type="button" onClick={() => setOptions([{ ...phoneOption }])}>
+            refetch same
+          </button>
+          <button type="button" onClick={() => setOptions([])}>
+            empty
+          </button>
+          <ContactSectionHarness options={options} reveal={async () => ({ outcome: 'UNAVAILABLE' })} />
+        </div>
+      );
+    }
+    render(<Probe />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await user.click(screen.getByRole('button', { name: 'refetch same' }));
+    await user.click(screen.getByRole('button', { name: 'empty' }));
+    expect(screen.queryByText('This contact is no longer available.')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
   });
 });

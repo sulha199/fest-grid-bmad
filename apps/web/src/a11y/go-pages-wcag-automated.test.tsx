@@ -23,7 +23,7 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 vi.mock('../features/go/resolve-outbound-link', async () => ({
-  resolveOutboundLinkViaApi: async () => ({ kind: 'redirect', url: (await import('./go-pages-support')).GO_TEST_URL }),
+  resolveOutboundLinkViaApi: async () => (await import('./go-pages-support')).goApi.result,
 }));
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -62,6 +62,20 @@ describe('first-party /go/ pages: axe (Story 12.10 part B)', () => {
     const { container } = await renderGoPage('warning', locale);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(GO_TEST_ID).toMatch(/^ro_/);
+    const violations = await wcagViolations(container);
+    expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+  });
+
+  it.each(['en', 'id'] as const)('warning page, rate-limited second check (calm wait content), %s', async (locale) => {
+    const { container } = await renderGoPage('warning-rate-limited', locale);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const violations = await wcagViolations(container);
+    expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+  });
+
+  it.each(['en', 'id'] as const)('warning page, failed second check ("could not check this link" content), %s', async (locale) => {
+    const { container } = await renderGoPage('check-failed', locale);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const violations = await wcagViolations(container);
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
   });

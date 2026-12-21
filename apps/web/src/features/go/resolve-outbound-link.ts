@@ -1,3 +1,4 @@
+import { clampRetryAfterSeconds } from '@/lib/clamp-retry-after';
 import { isE164Phone } from '@festgrid/domain/events';
 import { ResolveOutboundLinkDocument } from '@/generated/graphql';
 import { buildTrustedProxyHeaders } from '@/lib/trusted-proxy-headers';
@@ -38,7 +39,6 @@ export interface ResolveOutboundLinkOptions {
 function telNumber(value: unknown): string | null {
   return typeof value === 'string' && value.startsWith('tel:') && isE164Phone(value.slice(4)) ? value.slice(4) : null;
 }
-const MAX_RETRY_AFTER_SECONDS = 86400;
 
 /**
  * 15 s (5 s until 2026-12-04, B-AC3 amendment): slow API requests in production made valid links answer 503. A change here must stay, together
@@ -61,10 +61,6 @@ function isHttpsUrl(value: unknown): value is string {
 /** An absolute `https:` URL, or a `tel:` URL that matches the strict E.164 pattern as a whole. Nothing else is ever followed. */
 export function isAllowedRedirect(value: unknown): value is string {
   return isHttpsUrl(value) || telNumber(value) !== null;
-}
-
-function toRetryAfterSeconds(value: unknown): number | null {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_RETRY_AFTER_SECONDS ? value : null;
 }
 
 export async function resolveOutboundLinkViaApi(id: string, options: ResolveOutboundLinkOptions = {}): Promise<ResolveOutboundLinkResult> {
@@ -115,7 +111,7 @@ export async function resolveOutboundLinkViaApi(id: string, options: ResolveOutb
     }
     if (resolution.outcome === 'RATE_LIMITED') {
       // A `url` on a RATE_LIMITED answer is ignored. A check that could not be made (the failures above) is never read as a limit.
-      return { kind: 'rate-limited', retryAfterSeconds: toRetryAfterSeconds(resolution.retryAfterSeconds) };
+      return { kind: 'rate-limited', retryAfterSeconds: clampRetryAfterSeconds(resolution.retryAfterSeconds) };
     }
     if (resolution.outcome === 'REDIRECT' && isAllowedRedirect(resolution.url)) {
       const tel = telNumber(resolution.url);

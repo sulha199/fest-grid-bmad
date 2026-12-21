@@ -23,7 +23,7 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 vi.mock('../features/go/resolve-outbound-link', async () => ({
-  resolveOutboundLinkViaApi: async () => ({ kind: 'redirect', url: (await import('./go-pages-support')).GO_TEST_URL }),
+  resolveOutboundLinkViaApi: async () => (await import('./go-pages-support')).goApi.result,
 }));
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -86,6 +86,34 @@ describe('first-party /go/ pages: screen reader (Story 12.10 part B)', () => {
     expect(has(log, address)).toBe(true);
     expect(has(log, 'example.test')).toBe(true);
     expect(has(log, cont)).toBe(true);
+    expect(log.some((p) => /graphics-document/.test(p))).toBe(false);
+  });
+
+  it.each([
+    ['en', 'We could not check this link', 'Try again in', '10 seconds', 'Back to events'],
+    ['id', 'Tautan ini belum bisa diperiksa', 'Coba lagi dalam', '10 detik', 'Kembali ke acara'],
+  ] as const)('warning page with a failed second check reads the heading, the wait and the way back, no alert, no graphic, %s', async (locale, title, label, time, back) => {
+    const { container } = await renderGoPage('check-failed', locale);
+    const log = await spoken(container);
+    expect(has(log, title)).toBe(true);
+    expect(has(log, label)).toBe(true);
+    expect(has(log, time)).toBe(true);
+    expect(has(log, back)).toBe(true);
+    expect(log.some((p) => /alert/i.test(p))).toBe(false);
+    expect(log.some((p) => /graphics-document/.test(p))).toBe(false);
+  });
+
+  it.each([
+    ['en', 'Please wait a little', 'Try again in', '12 minutes 34 seconds', 'Back to events'],
+    ['id', 'Mohon tunggu sebentar', 'Coba lagi dalam', '12 menit 34 detik', 'Kembali ke acara'],
+  ] as const)('warning page with a rate-limited second check reads the calm wait content, no alert, no graphic, %s', async (locale, title, label, time, back) => {
+    const { container } = await renderGoPage('warning-rate-limited', locale);
+    const log = await spoken(container);
+    expect(has(log, title)).toBe(true);
+    expect(has(log, label)).toBe(true);
+    expect(has(log, time)).toBe(true);
+    expect(has(log, back)).toBe(true);
+    expect(log.some((p) => /alert/i.test(p))).toBe(false);
     expect(log.some((p) => /graphics-document/.test(p))).toBe(false);
   });
 });

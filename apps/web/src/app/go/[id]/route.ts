@@ -32,7 +32,7 @@ import { toRegistrationMessageLocale } from '@/features/go/to-registration-messa
  * destination that carries a phone number are the 302 as before. No log line carries an id, a URL, a host or a number.
  */
 export const dynamic = 'force-dynamic';
-// Seconds. The route may wait 15 s for the API and then 2 s for the unavailable page; declared here so a lower platform or project default cannot
+// Seconds. The route may wait 15 s for the API and then 2 s for the unavailable page, or 10 s for the call page fetch; declared here so a lower platform or project default cannot
 // cut it off first. Next.js reads it only as a literal.
 export const maxDuration = 30;
 

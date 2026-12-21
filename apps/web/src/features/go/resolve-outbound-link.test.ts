@@ -144,8 +144,8 @@ describe('resolveOutboundLinkViaApi: locale, RATE_LIMITED and tel: (Story 12.10 
     }
   });
 
-  it('RATE_LIMITED is rate-limited and keeps retryAfterSeconds only as an integer from 1 to 86400', async () => {
-    const cases: Array<[unknown, number | null]> = [[754, 754], [1, 1], [86400, 86400], [0, null], [86401, null], [1.5, null], ['12', null], [null, null]];
+  it('RATE_LIMITED is rate-limited and clamps retryAfterSeconds to 1 to 86400 (a non-number is unknown)', async () => {
+    const cases: Array<[unknown, number | null]> = [[754, 754], [1, 1], [86400, 86400], [0, 1], [86401, 86400], [1.5, 2], ['12', null], [null, null]];
     for (const [value, expected] of cases) {
       const fetchImpl = okFetch({ data: { resolveOutboundLink: { outcome: 'RATE_LIMITED', url: null, retryAfterSeconds: value } } });
       expect(await resolveOutboundLinkViaApi('ro_a', { fetchImpl, backendUrl: BACKEND })).toEqual({ kind: 'rate-limited', retryAfterSeconds: expected });

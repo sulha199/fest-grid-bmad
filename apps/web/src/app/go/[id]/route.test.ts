@@ -17,7 +17,7 @@ const PAGE_HTML = '<!DOCTYPE html><html lang="en"><body><h1>Real unavailable pag
 let apiCalls: Array<{ headers: Headers; body: { query: string; variables: Record<string, unknown> } }> = [];
 let apiAnswer: () => Response | Promise<Response> = () => HttpResponse.json({ data: { resolveOutboundLink: { outcome: 'UNAVAILABLE', url: null } } });
 const RATE_PAGE_HTML = '<!DOCTYPE html><html lang="en"><body><h1>Real rate limited page</h1></body></html>';
-const CALL_PAGE_HTML = '<!DOCTYPE html><html lang="en"><body><h1>Real call page</h1></body></html>';
+const CALL_PAGE_HTML = '<!DOCTYPE html><html lang="en"><body><div data-go-call-ready="true"><h1>Real call page</h1></div></body></html>';
 const rateLimitedHeaders: Headers[] = [];
 const callHeaders: Headers[] = [];
 const pageRequests: Request[] = [];
@@ -299,6 +299,26 @@ describe('GET /go/[id]: locale, rate limit, tel: and the warning step (Story 12.
       expect(await response.text()).toBe(PAGE_HTML);
     } finally {
       if (originalSecret !== undefined) process.env.GRAPHQL_PROXY_SECRET = originalSecret;
+    }
+  });
+
+  it('a call page that rejected the token (status 200, no ready marker) is a 503 with the built-in document, never a quiet 200, and logs a reason only', async () => {
+    const originalSecret = process.env.GRAPHQL_PROXY_SECRET;
+    process.env.GRAPHQL_PROXY_SECRET = 'made-up-proxy-secret-0123456789-abcdefghij';
+    server.use(
+      http.get(`${ORIGIN}/:locale/link-call`, () => new HttpResponse(PAGE_HTML, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }))
+    );
+    try {
+      apiAnswer = () => HttpResponse.json({ data: { resolveOutboundLink: { outcome: 'REDIRECT', url: `tel:${PHONE}` } } });
+      const response = await get(OPTION_ID);
+      expect(response.status).toBe(503);
+      expectNoStoreNoindex(response);
+      expect(await response.text()).not.toContain('Real unavailable page');
+      expect(vi.mocked(console.error)).toHaveBeenCalledWith('go_resolve_failed', { reason: 'call_page_rejected' });
+      expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('62800000001');
+    } finally {
+      if (originalSecret === undefined) delete process.env.GRAPHQL_PROXY_SECRET;
+      else process.env.GRAPHQL_PROXY_SECRET = originalSecret;
     }
   });
 

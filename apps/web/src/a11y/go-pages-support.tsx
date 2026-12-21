@@ -19,6 +19,9 @@ export const GO_TEST_PHONE = '+62800000001';
 export const GO_TEST_ID = 'ro_123e4567-e89b-42d3-a456-426614174000';
 export const GO_TEST_URL = `https://example.test/${'a-very-long-path-segment-'.repeat(12)}?ref=sample`;
 
+/** What the mocked `resolveOutboundLinkViaApi` answers; `renderGoPage` sets it from the page kind. */
+export const goApi: { result: unknown } = { result: { kind: 'redirect', url: GO_TEST_URL } };
+
 export const goHeaders: { retryAfter: string | null; call: string | null } = { retryAfter: '754', call: null };
 
 export function goHeadersObject(): Headers {
@@ -33,9 +36,16 @@ export function serverTranslations({ locale, namespace }: { locale: 'en' | 'id';
   return (key: string, values?: Record<string, string>) => (values ? messages[key].replace('{host}', values.host) : messages[key]);
 }
 
-export type GoPageKind = 'rate-limited' | 'call' | 'warning';
+/** `warning-rate-limited`: the warning page's second resolve was refused by the budget; `check-failed`: that second resolve failed. */
+export type GoPageKind = 'rate-limited' | 'call' | 'warning' | 'warning-rate-limited' | 'check-failed';
 
 export async function renderGoPage(kind: GoPageKind, locale: 'en' | 'id'): Promise<RenderResult> {
+  goApi.result =
+    kind === 'warning-rate-limited'
+      ? { kind: 'rate-limited', retryAfterSeconds: 754 }
+      : kind === 'check-failed'
+        ? { kind: 'failed', reason: 'network' }
+        : { kind: 'redirect', url: GO_TEST_URL };
   if (kind === 'call') {
     process.env.GRAPHQL_PROXY_SECRET = GO_TEST_SECRET;
     goHeaders.call = signGoCallToken(GO_TEST_PHONE, GO_TEST_SECRET, Date.now());

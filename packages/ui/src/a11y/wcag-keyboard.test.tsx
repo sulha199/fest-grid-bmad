@@ -799,4 +799,60 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     expect(document.body).not.toHaveFocus();
   });
+  it('Cancel closes the preview dialog with Enter and with Space and returns focus to the trigger; "Open WhatsApp" is a focusable anchor to /go/ (its activation opens a new tab and is not simulated)', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    const trigger = screen.getByRole('button', { name: 'Message on WhatsApp' });
+    for (const key of ['{Enter}', ' ']) {
+      await user.click(trigger);
+      const cancel = await screen.findByRole('button', { name: 'Cancel' });
+      cancel.focus();
+      await user.keyboard(key);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(trigger).toHaveFocus();
+    }
+    await user.click(trigger);
+    const dialog = await screen.findByRole('dialog');
+    const open = within(dialog).getByRole('link', { name: /Open WhatsApp/ });
+    expect(open).toHaveAttribute('href', expect.stringMatching(/^\/go\/ro_/));
+    open.focus();
+    expect(open).toHaveFocus();
+  });
+  it('coarse pointer, revealed: Tab reaches the "Call" link (a tel: anchor) and "Hide number", Enter on Hide returns focus to "Show number"', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[phoneOption]} isCoarsePointer />);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const group = await screen.findByRole('group', { name: 'Phone number' });
+    await waitFor(() => expect(group).toHaveFocus());
+    await user.tab();
+    const call = screen.getByRole('link', { name: 'Call' });
+    expect(call).toHaveFocus();
+    expect(call.getAttribute('href')).toMatch(/^tel:\+\d+$/);
+    expect(screen.queryByRole('button', { name: 'Copy number' })).toBeNull();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Hide number' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show number' })).toHaveFocus());
+  });
+  it('UNAVAILABLE from the keyboard inside the open preview dialog: focus is never <body> (next tile control, or the heading when it was the last)', async () => {
+    const user = userEvent.setup();
+    const Harness = () => {
+      const [options, setOptions] = React.useState([whatsAppOption, phoneOption]);
+      return <ContactSectionHarness options={options} reveal={async () => ({ outcome: 'UNAVAILABLE' })} onUnavailable={() => setOptions((current) => current.slice(1))} />;
+    };
+    render(<Harness />);
+    await user.click(screen.getAllByRole('button', { name: 'Message on WhatsApp' })[0]);
+    const dialog = await screen.findByRole('dialog');
+    const show = within(dialog).getByRole('button', { name: 'Show number' });
+    show.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [remaining] = screen.getAllByRole('listitem');
+    await waitFor(() => expect(remaining.contains(document.activeElement)).toBe(true));
+    expect(document.body).not.toHaveFocus();
+    await user.keyboard('{Enter}');
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Contact the organizer' });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
 });
