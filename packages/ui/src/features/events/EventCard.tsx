@@ -306,7 +306,7 @@ export function EventCard({
 
       <RootTag
         {...interactiveProps}
-        className="flex-1 flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="flex-1 flex flex-col text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         onPointerEnter={repeatBadgeTooltipHandlers.onPointerEnter}
         onPointerLeave={repeatBadgeTooltipHandlers.onPointerLeave}
         onFocus={repeatBadgeTooltipHandlers.onFocus}
