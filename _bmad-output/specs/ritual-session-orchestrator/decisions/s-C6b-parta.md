@@ -77,3 +77,7 @@ here without asking, and asks about everything else. Continues `decisions/s-C6b.
 - Question: Story 12.10 part A code review is done: 8 open patches (all in the story file under Review Findings, none touch post data): (1) /go/ answers HEAD and prefetch without an API call (your choice); (2) reveal also honours a HOST block on wa.me; (3) /go/ retention gate keyed on whether the destination carries a number, not on phone_e164 IS NULL; (4) reveal checks E.164 before returning a number; (5) event-name sanitizer also rejects bidi/format characters; (6) sanitizer collapses whitespace before the control-character test; (7) property test uses destinationCarriesPhoneNumber; (8) remove a vacuous assertion in the budget test. Also 7 items deferred (backlog FIND-261220-x9l) and 8 dismissed. What happens to the open patches?
 - Answer: Apply every patch (owner, popup of the root session, 2026-12-21; this review round only)
 - Request: d88d604f-ca84-48fe-aff9-abffb352af8c
+
+### Closing of Story 12.10 part A
+
+- Pull request 373 was opened on the owner's word ("Buka PR part A", popup of the root session, 2026-12-21). Part B runs as batch `s-C6b-partb` only after the owner has merged pull request 373 and its `deploy-infrastructure` job is green. Status pull request 372 (the early `in-progress` claim) was still open and conflicting when 373 was opened: the owner handles it.
