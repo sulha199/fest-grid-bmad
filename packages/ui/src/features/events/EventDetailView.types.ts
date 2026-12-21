@@ -321,6 +321,8 @@ export interface EventDetailViewProps {
   // Render options
   locale?: string;
   labels: EventDetailViewLabels;
+  /** Story 12.10 part B: the "Contact the organizer" section, rendered after "Information and files". No hook inside the view. */
+  registrationContacts?: ReactNode;
 
   // Handlers (AC11)
   isAddedToCalendar?: boolean;

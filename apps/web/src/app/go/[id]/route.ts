@@ -1,8 +1,17 @@
 import type { NextRequest } from 'next/server';
-import { parseOutboundLinkId } from '@festgrid/domain/events';
+import { classifyOutboundHost, parseOutboundLinkId } from '@festgrid/domain/events';
 import { resolveOutboundLinkViaApi } from '@/features/go/resolve-outbound-link';
-import { buildRedirectResponse, buildUnavailableResponse } from '@/features/go/go-response';
+import {
+  buildCallResponse,
+  buildRateLimitedResponse,
+  buildRedirectResponse,
+  buildUnavailableResponse,
+  buildWarningRedirectResponse,
+} from '@/features/go/go-response';
+import { signGoCallToken } from '@/features/go/go-call-token';
+import { resolveGoSelfOrigin } from '@/features/go/self-origin';
 import { resolveGoLocale } from '@/features/go/resolve-go-locale';
+import { toRegistrationMessageLocale } from '@/features/go/to-registration-message-locale';
 
 /**
  * `GET /go/{id}`: the first-party outbound link route (Story 12.4 part B, AD-57 Rule 1, PRD FR132). It lives outside the locale segment and takes
@@ -14,9 +23,16 @@ import { resolveGoLocale } from '@/features/go/resolve-go-locale';
  * so a link previewer, a chat unfurl or a browser prefetch never spends a slot of the per-IP budget (owner, 2026-12-21); only a real GET does.
  * The visitor IP and the proxy secret reach the API through `buildTrustedProxyHeaders` (Story 12.10: the per-IP budget of a WhatsApp or phone
  * destination needs the visitor); nothing here forwards a cookie or an authorization header.
+ *
+ * Story 12.10 part B: the language of the WhatsApp message is the closed `?lang=en|id` (exactly one value; preferred over the cookie and
+ * `Accept-Language`), mapped to the API enum and sent only as a variable. `RATE_LIMITED` answers 429 with the first-party page and `Retry-After`
+ * (only when the API named the wait). A `tel:` answer is NEVER a redirect and never a second API call: the one slot already spent is enough, the
+ * route serves the call page in place with the number in a signed internal header (no signing secret means the unavailable page). An `https:`
+ * answer on a host that is not on the allow list is a 302 to the first-party warning page (the id only in the address); a listed host and a
+ * destination that carries a phone number are the 302 as before. No log line carries an id, a URL, a host or a number.
  */
 export const dynamic = 'force-dynamic';
-// Seconds. The route may wait 15 s for the API and then 2 s for the unavailable page; declared here so a lower platform or project default cannot
+// Seconds. The route may wait 15 s for the API and then 2 s for the unavailable page, or 10 s for the call page fetch; declared here so a lower platform or project default cannot
 // cut it off first. Next.js reads it only as a literal.
 export const maxDuration = 30;
 
@@ -36,16 +52,30 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
   }
   const { id } = await params;
-  const locale = resolveGoLocale(request.headers.get('cookie'), request.headers.get('accept-language'));
-  const origin = request.nextUrl.origin;
+  const langValues = request.nextUrl.searchParams.getAll('lang');
+  const locale = resolveGoLocale(request.headers.get('cookie'), request.headers.get('accept-language'), langValues.length === 1 ? langValues[0] : null);
+  // Never `request.nextUrl.origin` or any Host header: see `self-origin.ts` (review round 2).
+  const origin = resolveGoSelfOrigin();
 
   if (parseOutboundLinkId(id) === null) {
     return buildUnavailableResponse({ status: 404, locale, origin });
   }
 
-  const result = await resolveOutboundLinkViaApi(id, { incomingHeaders: request.headers });
+  const result = await resolveOutboundLinkViaApi(id, { incomingHeaders: request.headers, locale: toRegistrationMessageLocale(locale) });
   if (result.kind === 'redirect') {
-    return buildRedirectResponse(result.url);
+    return classifyOutboundHost(result.url) === 'UNLISTED' ? buildWarningRedirectResponse({ locale, id }) : buildRedirectResponse(result.url);
+  }
+  if (result.kind === 'rate-limited') {
+    return buildRateLimitedResponse({ locale, origin, retryAfterSeconds: result.retryAfterSeconds });
+  }
+  if (result.kind === 'call') {
+    const token = signGoCallToken(result.phoneE164, process.env.GRAPHQL_PROXY_SECRET, Date.now());
+    if (token === null) {
+      // Fail closed: without the server secret the number is never handed over unsigned.
+      console.error('go_resolve_failed', { reason: 'call_unsigned' });
+      return buildUnavailableResponse({ status: 503, locale, origin });
+    }
+    return buildCallResponse({ locale, origin, token });
   }
   if (result.kind === 'unavailable') {
     return buildUnavailableResponse({ status: 404, locale, origin });

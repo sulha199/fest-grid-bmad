@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import { checkPopupContainment, measurePopup, settleLayout } from '@festgrid/visual-audit/page-overflow';
 import { FIXTURE_JOB_IDS } from '../../../packages/database/seed';
 import { blockReextractWrites } from './reextract-guard';
+import { CONTACT_EVENT_PATH, mockContactApi } from './registration-contact-mock';
 
 /**
  * Popups, dropdowns, dialogs and sheets must stay usable on small screens: the opened box fits the
@@ -257,6 +258,17 @@ const scenarios: PopupScenario[] = [
       const dialog = page.getByTestId('job-progress-dialog');
       await expect(dialog.getByTestId('reextract-images-warning')).toBeVisible({ timeout: 30_000 });
       return dialog;
+    },
+  },
+  {
+    // Story 12.10 part B (B7.5): the WhatsApp message preview dialog with a long fictional message; it must fit the viewport and scroll inside itself.
+    name: 'event page: the WhatsApp preview dialog (long message)',
+    route: CONTACT_EVENT_PATH,
+    open: async (page) => {
+      await mockContactApi(page, { longLabel: true });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: 'Message on WhatsApp' }).click();
+      return page.getByRole('dialog', { name: 'Preview your message' });
     },
   },
   {

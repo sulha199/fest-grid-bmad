@@ -30,6 +30,8 @@ content = content.replace(/export type ScheduleStage =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type HighlightKind =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type PostEventsCompleteness =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type ReextractionDedupTier =[\s\S]*?;\r?\n/g, '');
+content = content.replace(/export type RegistrationMessageLocale =[\s\S]*?;\r?\n/g, '');
+content = content.replace(/export type RegistrationContactRevealOutcome =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type SubscriptionActivityState =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type EventQueryConditionInput = \{[\s\S]*?\};\r?\n/g, '');
 content = "export type EventQueryConditionInput = { conditions?: InputMaybe<Array<EventQueryConditionInput>>; field?: InputMaybe<Scalars['String']['input']>; operator?: InputMaybe<Scalars['String']['input']>; value?: InputMaybe<Scalars['JSON']['input']>; };\n" + content;

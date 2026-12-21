@@ -24,9 +24,15 @@ function readCookie(cookieHeader: string | null): string | null {
 /**
  * The language of the first-party "link no longer available" page (Story 12.4 part B, owner decision P2). The route handler sits outside the
  * locale segment, so it picks the locale itself: the `NEXT_LOCALE` cookie when it is one of the routing locales, else the best `Accept-Language`
- * match among the routing locales (by q-value; a regional tag counts as its language), else the default locale. Pure.
+ * match among the routing locales (by q-value; a regional tag counts as its language), else the default locale. Since Story 12.10 the optional
+ * `lang` argument (the raw `?lang=` value, exactly `en` or `id`) is preferred over both. Pure.
  */
-export function resolveGoLocale(cookieHeader: string | null, acceptLanguage: string | null): GoLocale {
+export function resolveGoLocale(cookieHeader: string | null, acceptLanguage: string | null, lang: string | null = null): GoLocale {
+  // Story 12.10 part B (owner answer 6): the closed `?lang=` parameter of the preview anchor wins, so the previewed and the sent text cannot
+  // differ. Exactly the two lower-case values; anything else is ignored.
+  if (lang === 'en' || lang === 'id') {
+    return lang;
+  }
   const fromCookie = readCookie(cookieHeader);
   if (fromCookie && isRoutingLocale(fromCookie)) {
     return fromCookie;

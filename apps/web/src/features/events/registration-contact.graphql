@@ -1,0 +1,21 @@
+# Story 12.10 part B: the WhatsApp and phone contact options of an event, and the one reveal call. Both fields are public (AD-7).
+# The descriptor read carries no number: only the mask and the server-composed message (`whatsAppMessage`, never composed by the web).
+# The reveal answer carries the number for REVEALED only: it is shown by one component and is never stored, logged, cached or sent to analytics.
+# `retryAfterSeconds` is set only for RATE_LIMITED (Part A2, owner decision at the gate: the tile shows a static "try again in N seconds/minutes/hours").
+query GetRegistrationContactOptions($eventId: ID!, $locale: RegistrationMessageLocale = ID) {
+  registrationOptions(eventId: $eventId) {
+    id
+    type
+    label
+    maskedPhone
+    whatsAppMessage(locale: $locale)
+  }
+}
+
+mutation RevealRegistrationContact($optionId: ID!) {
+  revealRegistrationContact(optionId: $optionId) {
+    outcome
+    phoneE164
+    retryAfterSeconds
+  }
+}

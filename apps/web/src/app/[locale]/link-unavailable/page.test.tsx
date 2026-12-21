@@ -40,7 +40,7 @@ describe('link-unavailable page', () => {
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
     expect(screen.getByText(body)).toBeInTheDocument();
     const link = screen.getByRole('link', { name: back });
-    expect(link).toHaveAttribute('href', '/');
+    expect(link).toHaveAttribute('href', `/${locale}`);
     link.focus();
     expect(link).toHaveFocus();
   });

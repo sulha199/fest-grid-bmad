@@ -85,6 +85,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   error = null,
   locale = 'en-US',
   labels,
+  registrationContacts,
   onAddToCalendar,
   addToCalendarDialog,
   endedNotice,
@@ -318,6 +319,9 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           </ul>
         </section>
       )}
+
+      {/* Contact the organizer (Story 12.10 part B, owner answer 1): a slot filled by the web wiring; renders nothing until options arrive. */}
+      {registrationContacts}
 
       {/* Schedule and stages (PB7) */}
       <EventScheduleTimeline

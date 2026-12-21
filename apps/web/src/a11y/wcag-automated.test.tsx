@@ -17,9 +17,29 @@ import { PostGroupingReason, ReextractionDedupTier, RegistrationOptionType } fro
 import type { ReextractionPreview } from '../features/moderation/use-post-reextraction-preview';
 import { describeViolations, wcagViolations } from './axe-helper';
 import { ModalHeaderHarness, PageHeaderHarness } from './event-page-header-support';
+import { RegistrationContacts } from '../features/events/RegistrationContacts';
 import LinkUnavailablePage from '../app/[locale]/link-unavailable/page';
 import enMessages from '../../locales/en.json';
 import idMessages from '../../locales/id.json';
+
+// Story 12.10 part B (B7.2, review round 2): the page-level mount of the contact section (the web wrapper with its labels), options mocked at the
+// hook, a fictional number at the reveal hook.
+vi.mock('../features/events/use-registration-contact-options', () => ({
+  registrationContactOptionsKey: () => ['registrationContactOptions'],
+  useRegistrationContactOptions: () => ({
+    data: [
+      { id: 'ro_00000000-0000-4000-8000-000000000001', type: 'WHATSAPP', label: 'Register', maskedPhone: '+62 8** **** 01', whatsAppMessage: 'Hello, I would like to register. Thank you.' },
+      { id: 'ro_00000000-0000-4000-8000-000000000002', type: 'PHONE', label: 'Contact', maskedPhone: '+62 8** **** 02', whatsAppMessage: null },
+    ],
+  }),
+}));
+vi.mock('../features/events/use-reveal-registration-contact', () => ({
+  useRevealRegistrationContact: () => ({
+    reveal: async () => ({ outcome: 'REVEALED', phoneE164: '+62800000001' }),
+    onRevealed: vi.fn(),
+  }),
+}));
+vi.mock('@festgrid/ui', async (importOriginal) => ({ ...(await importOriginal<typeof import('@festgrid/ui')>()), useCoarsePointer: () => false }));
 
 class MockResizeObserver {
   observe() {}
@@ -48,6 +68,7 @@ vi.mock('next-intl/server', () => ({
 // Stand-in text (`Namespace.key`) unless a case sets `realMessagesLocale`: then the real EN or ID wording, with the two ICU shapes the page body uses.
 let realMessagesLocale: 'en' | 'id' | null = null;
 vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
   useTranslations: (namespace: string) => (key: string, values?: Record<string, string | number>) => {
     if (!realMessagesLocale) return `${namespace}.${key}`;
     const messages = ({ en: enMessages, id: idMessages } as const)[realMessagesLocale] as unknown as Record<string, Record<string, string>>;
@@ -223,5 +244,23 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
     expect(names).toEqual(listContext ? ['Back to Events', 'Previous event', 'Next event', 'More actions', 'Close modal'] : ['Back to Events', 'More actions', 'Close modal']);
     for (const svg of Array.from(container.querySelectorAll('svg'))) expect(svg).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('contact section (web wrapper): idle, number revealed, preview dialog open', async () => {
+    realMessagesLocale = 'en';
+    const queryClient = new QueryClient();
+    const { container } = render(
+      <QueryClientProvider client={queryClient}>
+        <RegistrationContacts eventId="e1" />
+      </QueryClientProvider>
+    );
+    expect(describeViolations(await wcagViolations(container))).toBe('');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show number' })[0]);
+    await screen.findAllByRole('group', { name: /phone number/i });
+    expect(describeViolations(await wcagViolations(container))).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(describeViolations(await wcagViolations(dialog))).toBe('');
+    realMessagesLocale = null;
   });
 });

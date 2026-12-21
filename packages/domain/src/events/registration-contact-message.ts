@@ -47,14 +47,22 @@ export function composeWhatsAppMessage(input: { locale: RegistrationMessageLocal
   return name === null ? WITHOUT_NAME[input.locale] : WITH_NAME[input.locale](name);
 }
 
-const E164_PATTERN = /^\+[1-9][0-9]{7,14}$/;
+/**
+ * The ONE definition of a strict E.164 number (`+`, 8 to 15 digits, no leading zero). The reveal path (API destinations, the web reveal hook,
+ * the `/go/` re-check, the signed call token, the revealed block) all use this, never a copy (Story 12.10 review patch).
+ */
+export const E164_PHONE_PATTERN = /^\+[1-9][0-9]{7,14}$/;
+
+export function isE164Phone(value: unknown): value is string {
+  return typeof value === 'string' && E164_PHONE_PATTERN.test(value);
+}
 
 /** `https://wa.me/<digits>?text=<encoded message>`, or `null` when the value is not an E.164 number. */
 export function buildWhatsAppDestination(phoneE164: string, message: string): string | null {
-  return E164_PATTERN.test(phoneE164) ? `https://wa.me/${phoneE164.slice(1)}?text=${encodeURIComponent(message)}` : null;
+  return isE164Phone(phoneE164) ? `https://wa.me/${phoneE164.slice(1)}?text=${encodeURIComponent(message)}` : null;
 }
 
 /** `tel:<E.164>`, or `null` when the value is not an E.164 number. */
 export function buildPhoneDestination(phoneE164: string): string | null {
-  return E164_PATTERN.test(phoneE164) ? `tel:${phoneE164}` : null;
+  return isE164Phone(phoneE164) ? `tel:${phoneE164}` : null;
 }

@@ -24,6 +24,9 @@ import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { ScopedLocaleProvider } from '../hooks/useScopedLocale';
 import { describeViolations, wcagViolations } from './axe-helper';
+import { ContactSectionHarness, FIXTURE_NUMBER, phoneOption, whatsAppOption } from './registration-contact-support';
+import { RevealedNumberBlock } from '../features/events/RevealedNumberBlock';
+import { RetryCountdown } from '../core/retry-countdown';
 
 vi.mock('nuqs', async () => {
   const ReactMock = await vi.importActual<typeof import('react')>('react');
@@ -238,6 +241,43 @@ describe('WCAG automated ratchet, shared components', () => {
         />,
       );
       await expectNoViolations(container);
+    });
+  });
+
+  // Story 12.10 part B (B7.2, review patch): states and shared pieces the first suite did not cover.
+  describe('contact the organizer: more states and shared pieces (Story 12.10 part B)', () => {
+    it('a WhatsApp option without a message (plain reveal) and the section left after UNAVAILABLE took the last tile', async () => {
+      const first = render(<ContactSectionHarness options={[{ ...whatsAppOption, whatsAppMessage: null }]} />);
+      await expectNoViolations(first.container);
+      first.unmount();
+      const Harness = () => {
+        const [options, setOptions] = React.useState([phoneOption]);
+        return <ContactSectionHarness options={options} reveal={async () => ({ outcome: 'UNAVAILABLE' })} onUnavailable={() => setOptions([])} />;
+      };
+      const { container } = render(<Harness />);
+      fireEvent.click(screen.getByRole('button', { name: 'Show number' }));
+      await screen.findByText('This contact is no longer available.');
+      await expectNoViolations(container);
+    });
+
+    it('the revealed block as the call page shows it (Call always, no Hide), valid and invalid number', async () => {
+      const labels = {
+        phoneNumberLabel: 'Phone number', copyNumber: 'Copy number', copied: 'Number copied', copyFailed: 'Could not copy.', callAction: 'Call', hideNumber: 'Hide number', invalidNumber: 'Could not load the number. Try again.',
+      };
+      const valid = render(<RevealedNumberBlock phoneE164={FIXTURE_NUMBER} isCoarsePointer={false} alwaysShowCall labels={labels} />);
+      await expectNoViolations(valid.container);
+      valid.unmount();
+      const invalid = render(<RevealedNumberBlock phoneE164="not a number" isCoarsePointer={false} labels={labels} />);
+      await expectNoViolations(invalid.container);
+    });
+
+    it('the rate-limited countdown: with a wait, with an unknown wait and at zero', async () => {
+      const labels = { countdownLabel: 'Try again in', unknownWait: 'Please try again in a while.', ready: 'You can try again now.', oneMinuteLeft: 'One minute left.', tryAgain: 'Try again' };
+      for (const seconds of [90, null, 0]) {
+        const { container, unmount } = render(<RetryCountdown seconds={seconds} formatTime={(s) => `${s} seconds`} labels={labels} onTryAgain={() => undefined} />);
+        await expectNoViolations(container);
+        unmount();
+      }
     });
   });
 });
