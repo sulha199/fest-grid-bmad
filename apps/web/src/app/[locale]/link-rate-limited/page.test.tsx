@@ -52,7 +52,7 @@ describe('link-rate-limited page', () => {
     expect(screen.getByText(body)).toBeInTheDocument();
     expect(screen.getByRole('timer')).toHaveTextContent(time);
     expect(screen.getByRole('timer')).toHaveAccessibleName(label);
-    expect(screen.getByRole('link', { name: back })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: back })).toHaveAttribute('href', `/${locale}`);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(container.innerHTML).not.toMatch(/destructive|red-/);
     expect(container.textContent?.toLowerCase()).not.toMatch(/error|failed|blocked|el_|ro_/);

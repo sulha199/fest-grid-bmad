@@ -1,7 +1,7 @@
 import React from "react";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from "vitest";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { graphql, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
@@ -10,6 +10,7 @@ vi.mock("@festgrid/analytics", () => ({ capturePostHogEvent: capture }));
 
 import {
   REGISTRATION_CONTACT_REVEALED_EVENT,
+  REVEAL_TIMEOUT_MS,
   captureRegistrationContactRevealed,
   mapRevealAnswer,
   toRetryAfterSeconds,
@@ -44,6 +45,38 @@ describe("useRevealRegistrationContact", () => {
   afterEach(() => {
     calls = [];
     answer = () => HttpResponse.json({ data: { revealRegistrationContact: { outcome: "REVEALED", phoneE164: NUMBER, retryAfterSeconds: null } } });
+  });
+
+  it("does not pause offline: the press runs at once (networkMode always) and a failure ends as ERROR, never a pending promise", async () => {
+    onlineManager.setOnline(false);
+    try {
+      answer = () => HttpResponse.error();
+      const { result } = renderHook(() => useRevealRegistrationContact(), { wrapper: wrapper(client()) });
+      let out;
+      await act(async () => {
+        out = await result.current.reveal(OPTION_ID);
+      });
+      expect(out).toEqual({ outcome: "ERROR" });
+      expect(calls).toHaveLength(1);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it("aborts after the bounded time and maps a request that never answers to ERROR", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      answer = () => new Promise<Response>(() => undefined);
+      const { result } = renderHook(() => useRevealRegistrationContact(), { wrapper: wrapper(client()) });
+      let pending: Promise<unknown> | undefined;
+      act(() => {
+        pending = result.current.reveal(OPTION_ID);
+      });
+      await vi.advanceTimersByTimeAsync(REVEAL_TIMEOUT_MS + 10);
+      await expect(pending).resolves.toEqual({ outcome: "ERROR" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sends the option id only, one request per call, and maps REVEALED", async () => {

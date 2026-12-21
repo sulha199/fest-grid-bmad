@@ -238,11 +238,25 @@ describe('buildCallResponse timeout (review patch: the API already spent a slot)
   });
 });
 
+describe('a null origin (no configured site origin)', () => {
+  it('makes no fetch and serves the built-in documents', async () => {
+    const fetchImpl = vi.fn();
+    const unavailable = await buildUnavailableResponse({ status: 404, locale: 'en', origin: null, fetchImpl });
+    const limited = await buildRateLimitedResponse({ locale: 'en', origin: null, retryAfterSeconds: 60, fetchImpl });
+    const call = await buildCallResponse({ locale: 'en', origin: null, token: 'v1.62800000001.1.aa', fetchImpl });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(unavailable.status).toBe(404);
+    expect(limited.status).toBe(429);
+    expect(call.status).toBe(503);
+    expect(await call.text()).not.toContain('62800000001');
+  });
+});
+
 describe('buildWarningRedirectResponse (B15)', () => {
   it('is a 302 to the warning page with the id only in the address', () => {
-    const response = buildWarningRedirectResponse({ locale: 'id', origin: ORIGIN, id: 'ro_123e4567-e89b-42d3-a456-426614174000' });
+    const response = buildWarningRedirectResponse({ locale: 'id', id: 'ro_123e4567-e89b-42d3-a456-426614174000' });
     expect(response.status).toBe(302);
-    expect(response.headers.get('Location')).toBe(`${ORIGIN}/id/link-warning/ro_123e4567-e89b-42d3-a456-426614174000`);
+    expect(response.headers.get('Location')).toBe(`/id/link-warning/ro_123e4567-e89b-42d3-a456-426614174000`);
     expect(response.headers.get('Location')).not.toContain('?');
     expectHeaders(response);
   });

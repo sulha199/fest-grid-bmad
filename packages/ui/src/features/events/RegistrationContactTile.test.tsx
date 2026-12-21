@@ -314,7 +314,7 @@ describe('RegistrationContactTile: review patches', () => {
     await waitFor(() => expect(block).toHaveFocus());
   });
 
-  it('a WhatsApp option without a message offers the plain reveal on a fine pointer and nothing to open on a coarse one', async () => {
+  it('a WhatsApp option without a message offers the plain reveal on any pointer, so no tile is left without a control', async () => {
     const user = userEvent.setup();
     const noMessage = { ...whatsAppOption, whatsAppMessage: null };
     const { unmount } = render(<ContactSectionHarness options={[noMessage]} />);
@@ -323,7 +323,7 @@ describe('RegistrationContactTile: review patches', () => {
     expect(await screen.findByText(FIXTURE_NUMBER)).toBeInTheDocument();
     unmount();
     render(<ContactSectionHarness options={[noMessage]} isCoarsePointer />);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show number' })).toBeInTheDocument();
   });
 
   it('an onRevealed that throws neither hides the number nor rejects', async () => {
@@ -357,5 +357,81 @@ describe('RegistrationContactTile: review patches', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onRevealed).not.toHaveBeenCalled();
     expect(document.body.innerHTML).not.toContain('62800000001');
+  });
+});
+
+// Story 12.10 part B, review round 2, patch 5 (focus, where the control is rendered, pointer flip).
+describe('RegistrationContactTile: review round 2 state holes', () => {
+  it('does not steal focus when the visitor moved on while the reveal ran (REVEALED and ERROR)', async () => {
+    const user = userEvent.setup();
+    for (const outcome of [{ outcome: 'REVEALED', phoneE164: FIXTURE_NUMBER }, { outcome: 'ERROR' }] as RevealResult[]) {
+      const d = deferred();
+      const { unmount } = render(
+        <div>
+          <input aria-label="elsewhere" />
+          <ContactSectionHarness options={[phoneOption]} reveal={() => d.promise} />
+        </div>
+      );
+      await user.click(screen.getByRole('button', { name: 'Show number' }));
+      await user.click(screen.getByRole('textbox', { name: 'elsewhere' }));
+      d.resolve(outcome);
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Show number' }) === null || outcome.outcome === 'ERROR').toBe(true));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(screen.getByRole('textbox', { name: 'elsewhere' })).toHaveFocus();
+      unmount();
+    }
+  });
+
+  it('marks the dialog\'s own Show number busy when the dialog opened after a secondary press', async () => {
+    const user = userEvent.setup();
+    const d = deferred();
+    render(<ContactSectionHarness options={[whatsAppOption]} reveal={() => d.promise} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+    expect(within(dialog).getByRole('button', { name: 'Show number' })).toHaveAttribute('aria-busy', 'true');
+    d.resolve({ outcome: 'REVEALED', phoneE164: FIXTURE_NUMBER });
+    const block = await within(dialog).findByRole('group', { name: 'Phone number' });
+    await waitFor(() => expect(block).toHaveFocus());
+  });
+
+  it('clears a held number when the pointer flips to coarse and the control that hosts it is gone', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await screen.findByText(FIXTURE_NUMBER);
+    rerender(<ContactSectionHarness options={[whatsAppOption]} isCoarsePointer />);
+    await waitFor(() => expect(screen.queryByText(FIXTURE_NUMBER)).toBeNull());
+    rerender(<ContactSectionHarness options={[whatsAppOption]} />);
+    expect(screen.queryByText(FIXTURE_NUMBER)).toBeNull();
+  });
+});
+
+describe('RegistrationContactTile: review round 2, small items', () => {
+  it('keeps ONE empty status region mounted before the press and fills that same node afterwards', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[phoneOption]} reveal={async () => ({ outcome: 'RATE_LIMITED', retryAfterSeconds: null })} />);
+    const region = screen.getAllByRole('status').find((el) => el.textContent === '' && !el.className.includes('sr-only'));
+    expect(region).toBeDefined();
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await waitFor(() => expect(region).toHaveTextContent(contactLabelsEn.rateLimited));
+    expect(region?.isConnected).toBe(true);
+  });
+
+  it('a blank WhatsApp message offers no preview, only the plain reveal', () => {
+    render(<ContactSectionHarness options={[{ ...whatsAppOption, whatsAppMessage: '   ' }]} />);
+    expect(screen.queryByRole('button', { name: 'Message on WhatsApp' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show number' })).toBeInTheDocument();
+  });
+
+  it('the preview dialog groups the message under its label with no aria-labelledby on the paragraph', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+    const paragraph = within(dialog).getByText(FIXTURE_MESSAGE);
+    expect(paragraph.tagName).toBe('P');
+    expect(paragraph).not.toHaveAttribute('aria-labelledby');
+    expect(within(dialog).getByRole('group', { name: contactLabelsEn.previewMessageLabel })).toContainElement(paragraph);
   });
 });

@@ -1,6 +1,5 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Button, PageContainer, PageHeader } from '@festgrid/ui';
-import { Link } from '@/i18n/navigation';
 import { buildPageMetadata } from '@/lib/metadata';
 
 /**
@@ -27,7 +26,7 @@ export default async function LinkUnavailablePage({ params }: { params: Promise<
     <PageContainer fullWidth={false}>
       <PageHeader title={t('title')} description={t('body')} />
       <Button asChild>
-        <Link href="/">{t('backToEvents')}</Link>
+        <a href={`/${locale}`}>{t('backToEvents')}</a>
       </Button>
     </PageContainer>
   );

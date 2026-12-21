@@ -89,17 +89,20 @@ export interface UnavailableResponseOptions {
   /** 404 when the API answered UNAVAILABLE (or the id is malformed), 503 when the call failed. */
   status: 404 | 503;
   locale: GoLocale;
-  /** The origin of the request, where the page is fetched from. */
-  origin: string;
+  /** The configured site origin (`resolveGoSelfOrigin`), NEVER a request value; null means no fetch is made and the built-in document is served. */
+  origin: string | null;
   fetchImpl?: typeof fetch;
 }
 
 async function fetchFirstPartyPage(
   path: string,
-  { locale, origin, fetchImpl = fetch }: { locale: GoLocale; origin: string; fetchImpl?: typeof fetch },
+  { locale, origin, fetchImpl = fetch }: { locale: GoLocale; origin: string | null; fetchImpl?: typeof fetch },
   headers?: Record<string, string>,
   timeoutMs: number = SELF_FETCH_TIMEOUT_MS
 ): Promise<string | null> {
+  if (origin === null) {
+    return null;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -169,7 +172,7 @@ export function buildRateLimitedFallbackDocument(locale: GoLocale, retryAfterSec
 
 export interface RateLimitedResponseOptions {
   locale: GoLocale;
-  origin: string;
+  origin: string | null;
   /** An integer from 1 to 86 400, or null when the API could not name the wait (then no `Retry-After` is sent: a time is never invented). */
   retryAfterSeconds: number | null;
   fetchImpl?: typeof fetch;
@@ -189,7 +192,7 @@ export async function buildRateLimitedResponse(options: RateLimitedResponseOptio
 
 export interface CallResponseOptions {
   locale: GoLocale;
-  origin: string;
+  origin: string | null;
   /** The signed token of `go-call-token.ts`, sent only in the header of the route's own internal fetch. */
   token: string;
   fetchImpl?: typeof fetch;
@@ -211,14 +214,13 @@ export async function buildCallResponse(options: CallResponseOptions): Promise<R
 
 export interface WarningRedirectOptions {
   locale: GoLocale;
-  origin: string;
   /** The opaque id (`ro_` or `el_` form, already checked): the ONLY thing in the address. The destination is never in a query string. */
   id: string;
 }
 
-/** A 302 to the first-party warning page `/{locale}/link-warning/{id}` (an unlisted `https:` host, B15). */
-export function buildWarningRedirectResponse({ locale, origin, id }: WarningRedirectOptions): Response {
-  const response = NextResponse.redirect(`${origin}/${locale}/${WARNING_PAGE_PATH}/${encodeURIComponent(id)}`, 302);
-  withGoHeaders(response.headers);
-  return response;
+/** A 302 to the first-party warning page `/{locale}/link-warning/{id}` (an unlisted `https:` host, B15), with a relative `Location`. */
+export function buildWarningRedirectResponse({ locale, id }: WarningRedirectOptions): Response {
+  // A relative `Location` (RFC 9110): no origin, so a forged Host cannot steer the redirect.
+  const headers = withGoHeaders(new Headers({ Location: `/${locale}/${WARNING_PAGE_PATH}/${encodeURIComponent(id)}` }));
+  return new Response(null, { status: 302, headers });
 }

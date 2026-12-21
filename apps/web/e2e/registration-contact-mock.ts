@@ -14,6 +14,8 @@ export interface ContactMockOptions {
   reveal?: 'REVEALED' | 'RATE_LIMITED';
   /** Delays the descriptor answer, so the section appears late (layout check). */
   delayMs?: number;
+  /** Delays the reveal answer, so the busy state can be observed. */
+  revealDelayMs?: number;
   /** A long fictional label and message (overflow check). The closed labels `Register` and `Contact` are the normal case. */
   longLabel?: boolean;
 }
@@ -52,6 +54,7 @@ export async function mockContactApi(page: Page, opts: ContactMockOptions = {}):
       });
     }
     if (/RevealRegistrationContact/.test(body)) {
+      if (opts.revealDelayMs) await new Promise((r) => setTimeout(r, opts.revealDelayMs));
       return route.fulfill({
         json: {
           data: {

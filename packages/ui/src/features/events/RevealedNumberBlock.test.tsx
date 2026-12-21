@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { RevealedNumberBlock } from './RevealedNumberBlock';
 import { contactLabelsEn, FIXTURE_NUMBER } from '../../a11y/registration-contact-support';
 
@@ -32,5 +32,42 @@ describe('RevealedNumberBlock', () => {
   it.each(['+0800000001', 'tel:+62800000001', '+62 800000001', '+6280000000123456'])('builds no anchor for %s', (value) => {
     const { container } = render(<RevealedNumberBlock phoneE164={value} isCoarsePointer alwaysShowCall labels={contactLabelsEn} />);
     expect(container.querySelector('a')).toBeNull();
+  });
+});
+
+describe('RevealedNumberBlock (review round 2)', () => {
+  it('shows the number left-to-right and isolated from the surrounding text direction', () => {
+    render(<RevealedNumberBlock phoneE164={FIXTURE_NUMBER} isCoarsePointer={false} labels={contactLabelsEn} />);
+    const number = screen.getByText(FIXTURE_NUMBER);
+    expect(number.tagName).toBe('BDI');
+    expect(number).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('a second Copy press while the first clipboard call runs does not leave an orphaned timer that cuts the status short', async () => {
+    vi.useFakeTimers();
+    try {
+      const resolvers: Array<() => void> = [];
+      Object.assign(navigator, { clipboard: { writeText: vi.fn(() => new Promise<void>((r) => resolvers.push(r))) } });
+      render(<RevealedNumberBlock phoneE164={FIXTURE_NUMBER} isCoarsePointer={false} labels={contactLabelsEn} />);
+      const copy = screen.getByRole('button', { name: 'Copy number' });
+      await act(async () => {
+        copy.click();
+        copy.click();
+      });
+      await act(async () => {
+        resolvers[0]();
+        await vi.advanceTimersByTimeAsync(2000);
+        resolvers[1]();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByRole('status')).toHaveTextContent(contactLabelsEn.copied);
+      // 3 s after the SECOND answer (5 s after the first): the first timer would have fired at 4 s.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(screen.getByRole('status')).toHaveTextContent(contactLabelsEn.copied);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

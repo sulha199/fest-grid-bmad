@@ -1,6 +1,5 @@
 import { getTranslations } from 'next-intl/server';
 import { Button, PageContainer, PageHeader } from '@festgrid/ui';
-import { Link } from '@/i18n/navigation';
 import { RateLimitedCountdown } from './RateLimitedCountdown';
 
 /**
@@ -17,7 +16,7 @@ export async function RateLimitedContent({ locale, seconds }: { locale: string; 
         seconds={seconds}
         actions={
           <Button asChild size="lg">
-            <Link href="/">{t('backToEvents')}</Link>
+            <a href={`/${locale}`}>{t('backToEvents')}</a>
           </Button>
         }
       />

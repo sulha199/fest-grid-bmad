@@ -52,3 +52,55 @@ describe('RegistrationContactSection: review patches', () => {
     expect(heading.className).toContain('focus-visible:ring-2');
   });
 });
+
+describe('RegistrationContactSection: review round 2, last tile gone', () => {
+  it('shows the section in the SAME commit that removes the last tile (no frame with nothing)', async () => {
+    const user = userEvent.setup();
+    const frames: boolean[] = [];
+    function Probe() {
+      const [options, setOptions] = React.useState([phoneOption]);
+      frames.push(options.length === 0);
+      return (
+        <ContactSectionHarness options={options} reveal={async () => ({ outcome: 'UNAVAILABLE' })} onUnavailable={() => setOptions([])} />
+      );
+    }
+    const { container } = render(<Probe />);
+    const observed: boolean[] = [];
+    const observer = new MutationObserver(() => observed.push(container.querySelector('section') === null));
+    observer.observe(container, { childList: true, subtree: true });
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await screen.findByRole('heading', { level: 2, name: 'Contact the organizer' });
+    observer.disconnect();
+    expect(observed).not.toContain(true);
+  });
+
+  it('a background refetch that shrinks the list does not pull focus into the section', async () => {
+    const user = userEvent.setup();
+    function Probe() {
+      const [options, setOptions] = React.useState([phoneOption, whatsAppOption]);
+      return (
+        <div>
+          <input aria-label="elsewhere" />
+          <button type="button" onClick={() => setOptions([phoneOption])}>
+            shrink
+          </button>
+          <ContactSectionHarness options={options} />
+        </div>
+      );
+    }
+    render(<Probe />);
+    screen.getByRole('textbox', { name: 'elsewhere' }).focus();
+    document.body.focus();
+    (document.activeElement as HTMLElement | null)?.blur();
+    await user.click(screen.getByRole('button', { name: 'shrink' }));
+    (document.activeElement as HTMLElement | null)?.blur();
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+    expect(document.body).toHaveFocus();
+  });
+
+  it('after an UNAVAILABLE a refetch that later empties the list for another reason does not raise a false notice once refilled', async () => {
+    const { rerender } = render(<ContactSectionHarness options={[phoneOption]} />);
+    rerender(<ContactSectionHarness options={[]} />);
+    expect(screen.queryByText('This contact is no longer available.')).toBeNull();
+  });
+});

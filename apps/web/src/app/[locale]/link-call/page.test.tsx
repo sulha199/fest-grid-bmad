@@ -54,7 +54,7 @@ describe('link-call page', () => {
     expect(screen.getByRole('group', { name: group })).toBeInTheDocument();
     expect(screen.getByText(PHONE)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: locale === 'en' ? 'Call' : 'Telepon' })).toHaveAttribute('href', `tel:${PHONE}`);
-    expect(screen.getByRole('link', { name: back })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: back })).toHaveAttribute('href', `/${locale}`);
     expect(container.querySelector('.ph-no-capture')).not.toBeNull();
     // The number is in no heading, aria-label or title.
     expect(screen.getByRole('heading', { level: 1 }).textContent).not.toContain('62800000001');

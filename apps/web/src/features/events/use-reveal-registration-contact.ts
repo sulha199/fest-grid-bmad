@@ -18,6 +18,12 @@ import {
  */
 export const REGISTRATION_CONTACT_REVEALED_EVENT = "registration_contact_revealed";
 
+/**
+ * The longest a press waits for the answer (review round 2): after it the request is aborted and the press ends as `ERROR` ("Try again"), so the
+ * button never stays busy for ever and `inFlight` never blocks every later press.
+ */
+export const REVEAL_TIMEOUT_MS = 15_000;
+
 export function toRetryAfterSeconds(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 86_400 ? value : null;
 }
@@ -40,13 +46,24 @@ export function captureRegistrationContactRevealed(optionType: RegistrationConta
 
 export function useRevealRegistrationContact() {
   const mutation = useMutation<RevealRegistrationContactMutation, Error, RevealRegistrationContactMutationVariables>({
-    mutationFn: (variables) =>
-      graphqlClient.request<RevealRegistrationContactMutation>({
-        document: RevealRegistrationContactDocument.toString(),
-        variables,
-      }),
+    mutationFn: async (variables) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), REVEAL_TIMEOUT_MS);
+      try {
+        return await graphqlClient.request<RevealRegistrationContactMutation>({
+          document: RevealRegistrationContactDocument.toString(),
+          variables,
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+    },
     retry: false,
     gcTime: 0,
+    // `online` (the default) PAUSES a mutation while the browser is offline and fires it by itself on reconnect: a stale press would then spend a
+    // budget slot and reveal a number nobody waits for. `always` runs it now, so an offline press fails at once as ERROR.
+    networkMode: "always",
   });
   const { mutateAsync, reset } = mutation;
 

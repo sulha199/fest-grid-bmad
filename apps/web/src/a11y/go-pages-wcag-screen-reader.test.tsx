@@ -81,7 +81,7 @@ describe('first-party /go/ pages: screen reader (Story 12.10 part B)', () => {
     const { container } = await renderGoPage('warning', locale);
     const log = await spoken(container, 80);
     expect(has(log, title)).toBe(true);
-    expect(has(log, 'not on FestGrid') || has(log, 'tidak ada dalam daftar')).toBe(true);
+    expect(has(log, 'not on FestDaily') || has(log, 'tidak ada dalam daftar')).toBe(true);
     expect(has(log, site)).toBe(true);
     expect(has(log, address)).toBe(true);
     expect(has(log, 'example.test')).toBe(true);

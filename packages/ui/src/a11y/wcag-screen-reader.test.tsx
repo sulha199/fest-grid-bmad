@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { ContactSectionHarness, contactLabelsEn, contactLabelsId, phoneOption, whatsAppOption, FIXTURE_NUMBER } from './registration-contact-support';
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { virtual } from '@guidepup/virtual-screen-reader';
 import { AppShell } from '../core/app-shell/AppShell';
@@ -499,8 +499,8 @@ describe('screen reader: contact the organizer (Story 12.10 part B)', () => {
   it('announces notices through status and alert roles', async () => {
     const limited = render(<ContactSectionHarness options={[phoneOption]} reveal={async () => ({ outcome: 'RATE_LIMITED', retryAfterSeconds: null })} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show number' }));
-    expect(await screen.findByRole('status', { name: '' })).toBeDefined();
-    expect((await screen.findAllByRole('status')).some((s) => s.textContent === contactLabelsEn.rateLimited)).toBe(true);
+    // The permanent empty status cannot satisfy this: the text must be IN a status region after the press.
+    await waitFor(() => expect(screen.getAllByRole('status').some((s) => s.textContent === contactLabelsEn.rateLimited)).toBe(true));
     limited.unmount();
     render(<ContactSectionHarness options={[phoneOption]} reveal={async () => ({ outcome: 'ERROR' })} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show number' }));

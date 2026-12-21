@@ -44,6 +44,7 @@ const server = setupServer(
 
 beforeAll(() => {
   process.env.BACKEND_GRAPHQL_URL = BACKEND;
+  process.env.GO_SELF_ORIGIN = ORIGIN;
   server.listen({ onUnhandledRequest: 'error' });
 });
 afterAll(() => server.close());
@@ -72,10 +73,10 @@ function expectNoStoreNoindex(response: Response) {
 
 describe('GET /go/[id]', () => {
   it('REDIRECT to a listed host answers 302 (not 307) with the API url as Location and both headers', async () => {
-    apiAnswer = () => HttpResponse.json({ data: { resolveOutboundLink: { outcome: 'REDIRECT', url: 'https://eventbrite.com/e/sample?q=1' } } });
+    apiAnswer = () => HttpResponse.json({ data: { resolveOutboundLink: { outcome: 'REDIRECT', url: 'https://loket.com/e/sample?q=1' } } });
     const response = await get(EVENT_LINK_ID);
     expect(response.status).toBe(302);
-    expect(response.headers.get('Location')).toBe('https://eventbrite.com/e/sample?q=1');
+    expect(response.headers.get('Location')).toBe('https://loket.com/e/sample?q=1');
     expectNoStoreNoindex(response);
     expect(pageRequests).toHaveLength(0);
   });
@@ -305,7 +306,7 @@ describe('GET /go/[id]: locale, rate limit, tel: and the warning step (Story 12.
     apiAnswer = () => HttpResponse.json({ data: { resolveOutboundLink: { outcome: 'REDIRECT', url: 'https://dest.example.test/path?q=1' } } });
     const response = await get(OPTION_ID);
     expect(response.status).toBe(302);
-    expect(response.headers.get('Location')).toBe(`${ORIGIN}/en/link-warning/${OPTION_ID}`);
+    expect(response.headers.get('Location')).toBe(`/en/link-warning/${OPTION_ID}`);
     expect(response.headers.get('Location')).not.toContain('example.test/path');
     expectNoStoreNoindex(response);
   });
@@ -320,5 +321,67 @@ describe('GET /go/[id]: locale, rate limit, tel: and the warning step (Story 12.
   it('a failed call stays the 503 page, never a limit', async () => {
     apiAnswer = () => new HttpResponse('bad', { status: 502 });
     expect((await get(OPTION_ID)).status).toBe(503);
+  });
+});
+
+describe('the self-fetch origin is configured, never taken from the request (review round 2)', () => {
+  const EVIL = 'https://evil.example.test';
+  const evilRequests: Request[] = [];
+
+  beforeEach(() => {
+    evilRequests.length = 0;
+    server.use(
+      http.get(`${EVIL}/*`, ({ request }) => {
+        evilRequests.push(request);
+        return new HttpResponse('<html><body>attacker page</body></html>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+      })
+    );
+  });
+
+  it('a forged Host / request URL never receives the signed call header and its HTML is never served', async () => {
+    const original = process.env.GRAPHQL_PROXY_SECRET;
+    process.env.GRAPHQL_PROXY_SECRET = 'x'.repeat(40);
+    apiAnswer = () => HttpResponse.json({ data: { resolveOutboundLink: { outcome: 'REDIRECT', url: 'tel:+62800000001' } } });
+    callHeaders.length = 0;
+    try {
+      const request = new NextRequest(`${EVIL}/go/${OPTION_ID}`, { headers: { host: 'evil.example.test', 'x-forwarded-host': 'evil.example.test' } });
+      const response = await route.GET(request, { params: Promise.resolve({ id: OPTION_ID }) });
+      expect(evilRequests).toHaveLength(0);
+      expect(callHeaders).toHaveLength(1);
+      expect(await response.text()).toContain('Real call page');
+    } finally {
+      if (original === undefined) delete process.env.GRAPHQL_PROXY_SECRET;
+      else process.env.GRAPHQL_PROXY_SECRET = original;
+    }
+  });
+
+  it('the unavailable and rate-limited pages are fetched from the configured origin too', async () => {
+    const request = new NextRequest(`${EVIL}/go/${OPTION_ID}`, { headers: { host: 'evil.example.test' } });
+    const response = await route.GET(request, { params: Promise.resolve({ id: 'not-an-id' }) });
+    expect(evilRequests).toHaveLength(0);
+    expect(await response.text()).toContain('Real unavailable page');
+  });
+
+  it('the warning redirect carries a relative Location, so a forged Host cannot steer it', async () => {
+    apiAnswer = () => HttpResponse.json({ data: { resolveOutboundLink: { outcome: 'REDIRECT', url: 'https://unlisted.example.test/x' } } });
+    const request = new NextRequest(`${EVIL}/go/${OPTION_ID}`, { headers: { host: 'evil.example.test' } });
+    const response = await route.GET(request, { params: Promise.resolve({ id: OPTION_ID }) });
+    expect(response.headers.get('Location')).toBe(`/en/link-warning/${OPTION_ID}`);
+  });
+
+  it('without any configured origin nothing is fetched and the built-in document is served', async () => {
+    const saved = { ...process.env };
+    delete process.env.GO_SELF_ORIGIN;
+    delete process.env.VERCEL_URL;
+    delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    process.env.NODE_ENV = 'production';
+    try {
+      pageRequests.length = 0;
+      const response = await get('not-an-id');
+      expect(pageRequests).toHaveLength(0);
+      expect(response.status).toBe(404);
+    } finally {
+      process.env = saved;
+    }
   });
 });

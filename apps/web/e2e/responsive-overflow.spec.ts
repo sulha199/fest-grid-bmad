@@ -113,6 +113,20 @@ test.describe('event page contact section (Story 12.10 part B)', () => {
   });
 });
 
+// Story 12.10 part B (B7.7, review round 2): the first-party /go/ pages that can be rendered without server secrets must not overflow at any width.
+test.describe('first-party /go/ pages (Story 12.10 part B)', () => {
+  for (const route of ['/en/link-rate-limited', '/id/link-rate-limited', '/en/link-unavailable', '/en/link-call', '/en/link-warning/ro_00000000-0000-4000-8000-000000000009']) {
+    test(`${route}: no overflow at 320 to 1440 px`, async ({ page }) => {
+      const pageErrors = trackPageErrors(page);
+      await gotoRoute(page, route);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await settleLayout(page);
+      expect(await overflowAtEveryWidth(page, route), 'overflowing widths').toEqual([]);
+      await expectHealthyPage(page, pageErrors);
+    });
+  }
+});
+
 // Story 11.25 (PB1 to PB8): the page body is one column. The poster row is closed on load; the "View poster" panel is opened here so the
 // widest block (the embed or the image) is measured at every width too. Never passes by skipping: the button must exist on the fixtures.
 test.describe('event page body (Story 11.25)', () => {

@@ -1,7 +1,6 @@
 import { headers } from 'next/headers';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Button, PageContainer, PageHeader } from '@festgrid/ui';
-import { Link } from '@/i18n/navigation';
 import { buildPageMetadata } from '@/lib/metadata';
 import { GO_CALL_HEADER, verifyGoCallToken } from '@/features/go/go-call-token';
 import { CallNumberBlock } from '@/features/go/CallNumberBlock';
@@ -54,7 +53,7 @@ export default async function LinkCallPage({ params }: { params: Promise<{ local
         />
         <div>
           <Button asChild variant="outline" size="lg">
-            <Link href="/">{t('backToEvents')}</Link>
+            <a href={`/${locale}`}>{t('backToEvents')}</a>
           </Button>
         </div>
       </div>

@@ -70,3 +70,10 @@ describe('useCountdown', () => {
     expect(removeWin).toHaveBeenCalledWith('pageshow', expect.any(Function));
   });
 });
+
+describe('useCountdown with a non-finite wait (review round 2)', () => {
+  it.each([NaN, Infinity, -Infinity])('treats %s as unknown (null), never "NaN" and never an endless timer', (value) => {
+    const { result } = renderHook(() => useCountdown(value));
+    expect(result.current).toBeNull();
+  });
+});

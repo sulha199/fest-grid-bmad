@@ -87,3 +87,10 @@ describe("pure helpers", () => {
     expect(Object.keys(out[0]).sort()).toEqual(["id", "label", "maskedPhone", "type", "whatsAppMessage"]);
   });
 });
+
+describe("review round 2", () => {
+  it("selectContactOptions drops a WhatsApp option whose message is blank", () => {
+    const out = selectContactOptions([{ id: "x", type: RegistrationOptionType.Whatsapp, label: null, maskedPhone: "+62 8** 01", whatsAppMessage: "  " }]);
+    expect(out).toEqual([]);
+  });
+});

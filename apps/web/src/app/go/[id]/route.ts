@@ -9,6 +9,7 @@ import {
   buildWarningRedirectResponse,
 } from '@/features/go/go-response';
 import { signGoCallToken } from '@/features/go/go-call-token';
+import { resolveGoSelfOrigin } from '@/features/go/self-origin';
 import { resolveGoLocale } from '@/features/go/resolve-go-locale';
 import { toRegistrationMessageLocale } from '@/features/go/to-registration-message-locale';
 
@@ -53,7 +54,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params;
   const langValues = request.nextUrl.searchParams.getAll('lang');
   const locale = resolveGoLocale(request.headers.get('cookie'), request.headers.get('accept-language'), langValues.length === 1 ? langValues[0] : null);
-  const origin = request.nextUrl.origin;
+  // Never `request.nextUrl.origin` or any Host header: see `self-origin.ts` (review round 2).
+  const origin = resolveGoSelfOrigin();
 
   if (parseOutboundLinkId(id) === null) {
     return buildUnavailableResponse({ status: 404, locale, origin });
@@ -61,7 +63,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const result = await resolveOutboundLinkViaApi(id, { incomingHeaders: request.headers, locale: toRegistrationMessageLocale(locale) });
   if (result.kind === 'redirect') {
-    return classifyOutboundHost(result.url) === 'UNLISTED' ? buildWarningRedirectResponse({ locale, origin, id }) : buildRedirectResponse(result.url);
+    return classifyOutboundHost(result.url) === 'UNLISTED' ? buildWarningRedirectResponse({ locale, id }) : buildRedirectResponse(result.url);
   }
   if (result.kind === 'rate-limited') {
     return buildRateLimitedResponse({ locale, origin, retryAfterSeconds: result.retryAfterSeconds });

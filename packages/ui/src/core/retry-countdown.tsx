@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Button } from './ui/button';
 import { cn } from '../lib/utils';
-import { useCountdown } from '../hooks/useCountdown';
+import { toFiniteSeconds, useCountdown } from '../hooks/useCountdown';
 import type { RetryCountdownProps } from './retry-countdown.types';
 
 /**
@@ -16,7 +16,8 @@ import type { RetryCountdownProps } from './retry-countdown.types';
  * zero "Try again" is INSERTED (never a disabled control in the tab order). With `seconds === null` there is no timer and "Try again" is present
  * from the start. Not styled as an error: neutral tokens only.
  */
-export function RetryCountdown({ seconds, formatTime, labels, onTryAgain, actions, className }: RetryCountdownProps) {
+export function RetryCountdown({ seconds: rawSeconds, formatTime, labels, onTryAgain, actions, className }: RetryCountdownProps) {
+  const seconds = toFiniteSeconds(rawSeconds);
   const remaining = useCountdown(seconds);
   const labelId = React.useId();
   const known = seconds !== null && remaining !== null;

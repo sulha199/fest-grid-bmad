@@ -91,7 +91,7 @@ export default async function LinkWarningPage({ params }: { params: Promise<{ lo
         </p>
         <dl className="flex flex-col gap-2">
           <dt className="text-sm text-muted-foreground">{t('siteLabel')}</dt>
-          <dd dir="ltr" className="font-semibold">
+          <dd dir="ltr" className="break-all font-semibold">
             {host}
           </dd>
           <dt className="text-sm text-muted-foreground">{t('addressLabel')}</dt>

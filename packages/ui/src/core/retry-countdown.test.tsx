@@ -83,3 +83,13 @@ describe('RetryCountdown (Story 12.10 part B, U5)', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });
+
+describe('RetryCountdown with a non-finite wait (review round 2)', () => {
+  it.each([NaN, Infinity])('%s shows the unknown wait and "Try again" at once, no timer and no NaN', (value) => {
+    renderIt(value);
+    expect(screen.getByText('Please try again in a while.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByRole('timer')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
+  });
+});

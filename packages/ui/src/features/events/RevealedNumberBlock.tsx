@@ -46,6 +46,8 @@ export function RevealedNumberBlock({ phoneE164, isCoarsePointer, alwaysShowCall
     // The block can be hidden or unmounted while the clipboard call ran: set no state and start no timer then.
     if (!mounted.current) return;
     setCopyStatus(outcome);
+    // A second press while the first clipboard call ran: clear the timer the first one set AFTER its await, or it is orphaned and cuts this status short.
+    if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setCopyStatus('idle'), COPIED_STATUS_MS);
   };
 
@@ -62,9 +64,10 @@ export function RevealedNumberBlock({ phoneE164, isCoarsePointer, alwaysShowCall
         {labels.phoneNumberLabel}
       </span>
       <div className="ph-no-capture flex flex-wrap items-center gap-2">
-        <span id={numberId} className="ph-no-capture min-w-0 select-all break-all text-base font-normal tabular-nums">
+        {/* A number is a left-to-right string inside right-to-left text: `dir="ltr"` plus a bidi isolate keeps "+" and the digits in order. */}
+        <bdi id={numberId} dir="ltr" className="ph-no-capture min-w-0 select-all break-all text-base font-normal tabular-nums">
           {phoneE164}
-        </span>
+        </bdi>
         <div className="ph-no-capture ms-auto flex flex-wrap items-center gap-2">
           {showCopy && (
             <Button type="button" variant="outline" className="ph-no-capture min-h-11" onClick={copy}>

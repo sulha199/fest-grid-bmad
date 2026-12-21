@@ -1,6 +1,5 @@
 import { getTranslations } from 'next-intl/server';
 import { Button, PageContainer, PageHeader } from '@festgrid/ui';
-import { Link } from '@/i18n/navigation';
 
 /**
  * The "link no longer available" content (the same words as the `link-unavailable` page, namespace `GoUnavailable`) for the first-party pages of
@@ -12,7 +11,7 @@ export async function UnavailableContent({ locale }: { locale: string }) {
     <PageContainer fullWidth={false}>
       <PageHeader title={t('title')} description={t('body')} />
       <Button asChild size="lg">
-        <Link href="/">{t('backToEvents')}</Link>
+        <a href={`/${locale}`}>{t('backToEvents')}</a>
       </Button>
     </PageContainer>
   );

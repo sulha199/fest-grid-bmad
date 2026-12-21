@@ -34,7 +34,6 @@ export function RegistrationContactTile({
   const [busy, setBusy] = React.useState(false);
   const [notice, setNotice] = React.useState<Notice>(null);
   const [dialogOpen, setDialogOpen] = React.useState(false);
-  const [originState, setOriginState] = React.useState<Origin>('primary');
   const inFlight = React.useRef(false);
   const origin = React.useRef<Origin>('primary');
   const rootRef = React.useRef<HTMLLIElement>(null);
@@ -43,14 +42,22 @@ export function RegistrationContactTile({
   const focusTarget = React.useRef<null | 'block' | 'origin-button'>(null);
   const lineId = React.useId();
   const isWhatsApp = option.type === 'WHATSAPP';
-  const hasMessage = isWhatsApp && option.whatsAppMessage !== null;
+  const hasMessage = isWhatsApp && option.whatsAppMessage !== null && option.whatsAppMessage.trim() !== '';
   const roleWord =
     option.label === 'Register' ? labels.labelRegister : option.label === 'Contact' ? labels.labelContact : isWhatsApp ? labels.typeWhatsApp : labels.typePhone;
   const typeName = isWhatsApp ? labels.typeWhatsApp : labels.typePhone;
   const Icon = isWhatsApp ? MessageCircle : Phone;
-  // A WhatsApp tile whose message is missing cannot offer the preview: it falls back to the plain reveal control (number only) on a fine pointer.
+  // A WhatsApp tile whose message is missing cannot offer the preview: it falls back to the plain reveal control (number only) on ANY pointer,
+  // so no tile is ever left without a control. At most one reveal control is rendered at a time (primary XOR secondary/dialog).
   const showSecondary = isWhatsApp && hasMessage && !isCoarsePointer;
-  const showMainReveal = !isWhatsApp || (!hasMessage && !isCoarsePointer);
+  const showMainReveal = !isWhatsApp || !hasMessage;
+  const hostsReveal = showSecondary || showMainReveal;
+
+  // The pointer type can flip while a number is held (a mouse is attached): when the control that hosts the block is gone, the number is cleared
+  // instead of staying in state with no way to hide it.
+  React.useEffect(() => {
+    if (!hostsReveal && number !== null) setNumber(null);
+  }, [hostsReveal, number]);
 
   React.useEffect(() => {
     mounted.current = true;
@@ -64,13 +71,14 @@ export function RegistrationContactTile({
     const target = focusTarget.current;
     if (!target || !rootRef.current) return;
     focusTarget.current = null;
-    // The preview dialog is found by its own ref (a `[role="dialog"]` query would match the event modal, an ancestor in the modal route).
-    const scope: ParentNode = dialogOpen && origin.current === 'dialog' ? (dialogContentRef.current ?? rootRef.current) : rootRef.current;
+    // The preview dialog is found by its own ref (a `[role="dialog"]` query would match the event modal, an ancestor in the modal route). The scope
+    // follows where the control is rendered NOW (the dialog may have opened or closed since the press), not where it was pressed.
+    const scope: ParentNode = dialogOpen ? (dialogContentRef.current ?? rootRef.current) : rootRef.current;
     if (target === 'block') {
       scope.querySelector<HTMLElement>('[data-revealed-number-block]')?.focus();
     } else {
       // Never lose focus to <body>: fall back to the first control of the scope when the origin button is not rendered.
-      (scope.querySelector<HTMLElement>(`[data-reveal-origin="${origin.current}"]`) ?? scope.querySelector<HTMLElement>('button, a[href]'))?.focus();
+      (scope.querySelector<HTMLElement>('[data-reveal-origin]') ?? scope.querySelector<HTMLElement>('button, a[href]'))?.focus();
     }
   });
 
@@ -78,7 +86,6 @@ export function RegistrationContactTile({
     if (inFlight.current) return;
     inFlight.current = true;
     origin.current = from;
-    setOriginState(from);
     setBusy(true);
     setNotice(null);
     let result;
@@ -91,8 +98,11 @@ export function RegistrationContactTile({
     // The tile can be gone (Next, Previous, the modal closed) while the request ran: set nothing, show nothing.
     if (!mounted.current) return;
     setBusy(false);
+    // Do not steal focus (frontend-ui rule 5): it moves only while it is still on the pressed control or has fallen to <body>.
+    const active = document.activeElement;
+    const focusIsFree = active === null || active === document.body || active.closest('[data-reveal-origin]') !== null;
     if (result.outcome === 'REVEALED') {
-      focusTarget.current = 'block';
+      focusTarget.current = focusIsFree ? 'block' : null;
       setNumber(result.phoneE164);
       try {
         onRevealed(option.type);
@@ -105,7 +115,7 @@ export function RegistrationContactTile({
       setNotice({ kind: 'unavailable' });
       onUnavailable();
     } else {
-      focusTarget.current = 'origin-button';
+      focusTarget.current = focusIsFree ? 'origin-button' : null;
       setNotice({ kind: 'error' });
     }
   };
@@ -113,9 +123,7 @@ export function RegistrationContactTile({
   const hide = () => {
     // The control that revealed the number may not exist any more (the dialog was closed or opened since): focus goes to the control that is
     // rendered for the dialog state NOW.
-    const next: Origin = dialogOpen ? 'dialog' : showMainReveal ? 'primary' : 'secondary';
-    origin.current = next;
-    setOriginState(next);
+    origin.current = dialogOpen ? 'dialog' : showMainReveal ? 'primary' : 'secondary';
     focusTarget.current = 'origin-button';
     setNumber(null);
     setNotice(null);
@@ -125,31 +133,38 @@ export function RegistrationContactTile({
     <Button
       type="button"
       variant={variant}
-      aria-busy={busy && originState === from}
+      aria-busy={busy}
       aria-describedby={lineId}
       data-reveal-origin={from}
       className="min-h-11"
       onClick={() => void press(from)}
     >
-      {busy && originState === from && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}
-      {notice?.kind === 'error' && originState === from ? labels.retry : labels.showNumber}
+      {busy && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}
+      {notice?.kind === 'error' ? labels.retry : labels.showNumber}
     </Button>
   );
 
-  const noticeLine =
-    notice?.kind === 'rateLimited' ? (
-      <p role="status" className="text-xs font-normal text-muted-foreground">
-        {notice.retryAfterSeconds !== null ? labels.rateLimitedIn(notice.retryAfterSeconds) : labels.rateLimited}
+  // ONE status region stays mounted (empty) and is filled later: a live region that is inserted already filled is not reliably announced.
+  const statusText =
+    notice?.kind === 'rateLimited'
+      ? notice.retryAfterSeconds !== null
+        ? labels.rateLimitedIn(notice.retryAfterSeconds)
+        : labels.rateLimited
+      : notice?.kind === 'unavailable'
+        ? labels.unavailable
+        : null;
+  const noticeLine = (
+    <>
+      <p role="status" className="text-xs font-normal text-muted-foreground empty:hidden">
+        {statusText}
       </p>
-    ) : notice?.kind === 'unavailable' ? (
-      <p role="status" className="text-xs font-normal text-muted-foreground">
-        {labels.unavailable}
-      </p>
-    ) : notice?.kind === 'error' ? (
-      <p role="alert" className="text-xs font-semibold text-destructive dark:text-red-400">
-        {labels.revealError}
-      </p>
-    ) : null;
+      {notice?.kind === 'error' && (
+        <p role="alert" className="text-xs font-semibold text-destructive dark:text-red-400">
+          {labels.revealError}
+        </p>
+      )}
+    </>
+  );
 
   const block = number !== null && (
     <RevealedNumberBlock phoneE164={number} isCoarsePointer={isCoarsePointer} onHide={hide} labels={labels} />

@@ -10,6 +10,8 @@ import type { RegistrationContactSectionProps } from './RegistrationContactSecti
  *
  * When `UNAVAILABLE` removes the LAST tile, the section stays as the heading and one status line ("This contact is no longer available.") and
  * focus moves to the heading: the tile that held the notice and the focus is gone, and neither may vanish with it (U3 focus table, B6).
+ * The "emptied by UNAVAILABLE" state is derived in the render that removes the last tile (state set in the same batch as `onUnavailable`), and
+ * focus is rescued only when the removed tile held it at the moment the answer arrived (review round 2).
  */
 export function RegistrationContactSection({ options, labels, onUnavailable, ...tileProps }: RegistrationContactSectionProps) {
   const headingId = React.useId();
@@ -17,27 +19,22 @@ export function RegistrationContactSection({ options, labels, onUnavailable, ...
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   const sectionRef = React.useRef<HTMLElement>(null);
   const previousCount = React.useRef(options.length);
-  const unavailableSeen = React.useRef(false);
-  const [emptiedByUnavailable, setEmptiedByUnavailable] = React.useState(false);
+  const rescueFocus = React.useRef(false);
+  const [unavailableSeen, setUnavailableSeen] = React.useState(false);
+  const emptiedByUnavailable = unavailableSeen && options.length === 0;
 
-  // A tile removed after UNAVAILABLE must not drop focus to <body> (U3 focus table).
   React.useEffect(() => {
-    const lostFocus = options.length < previousCount.current && document.activeElement === document.body;
-    if (options.length > 0) {
-      setEmptiedByUnavailable(false);
-      if (lostFocus) {
-        const next = sectionRef.current?.querySelector<HTMLElement>('button, a[href]');
-        (next ?? headingRef.current)?.focus();
-      }
-    } else if (previousCount.current > 0 && unavailableSeen.current) {
-      setEmptiedByUnavailable(true);
-    }
+    const shrank = options.length < previousCount.current;
+    const refilled = options.length > 0 && previousCount.current === 0;
     previousCount.current = options.length;
+    if (refilled) setUnavailableSeen(false);
+    // A tile removed after UNAVAILABLE must not drop focus to <body> (U3 focus table).
+    if (shrank && rescueFocus.current && document.activeElement === document.body) {
+      const next = options.length > 0 ? sectionRef.current?.querySelector<HTMLElement>('button, a[href]') : null;
+      (next ?? headingRef.current)?.focus();
+    }
+    if (shrank) rescueFocus.current = false;
   }, [options.length]);
-
-  React.useEffect(() => {
-    if (emptiedByUnavailable) headingRef.current?.focus();
-  }, [emptiedByUnavailable]);
 
   if (options.length === 0 && !emptiedByUnavailable) return null;
   return (
@@ -51,7 +48,7 @@ export function RegistrationContactSection({ options, labels, onUnavailable, ...
       >
         {labels.sectionHeading}
       </h2>
-      {emptiedByUnavailable && options.length === 0 ? (
+      {emptiedByUnavailable ? (
         <p id={noticeId} role="status" className="text-xs font-normal text-muted-foreground">
           {labels.unavailable}
         </p>
@@ -63,7 +60,8 @@ export function RegistrationContactSection({ options, labels, onUnavailable, ...
               option={option}
               labels={labels}
               onUnavailable={() => {
-                unavailableSeen.current = true;
+                rescueFocus.current = sectionRef.current?.contains(document.activeElement) ?? false;
+                setUnavailableSeen(true);
                 onUnavailable();
               }}
               {...tileProps}

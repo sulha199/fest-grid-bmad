@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isE164Phone } from '@festgrid/domain/events';
+import { MIN_PROXY_SECRET_LENGTH } from '@/lib/trusted-proxy-headers';
 
 /**
  * The signed, short-lived handover of a phone number from the `/go/[id]` route to the first-party call page (Story 12.10 part B, owner answer
@@ -24,9 +25,14 @@ function sign(key: Buffer, payload: string): string {
   return createHmac('sha256', key).update(payload).digest('hex');
 }
 
-/** `null` when the secret is empty or the number is not strict E.164: nothing is signed then (fail closed). */
+/** A secret shorter than the API minimum is treated as unset (`security.md`): a short key would make the token forgeable. */
+function isUsableSecret(secret: string | undefined): secret is string {
+  return typeof secret === 'string' && secret.length >= MIN_PROXY_SECRET_LENGTH;
+}
+
+/** `null` when the secret is unset or too short or the number is not strict E.164: nothing is signed then (fail closed). */
 export function signGoCallToken(phoneE164: string, secret: string | undefined, nowMs: number): string | null {
-  if (!secret || !isE164Phone(phoneE164)) {
+  if (!isUsableSecret(secret) || !isE164Phone(phoneE164)) {
     return null;
   }
   const expiry = Math.floor(nowMs / 1000) + GO_CALL_TOKEN_TTL_SECONDS;
@@ -36,7 +42,7 @@ export function signGoCallToken(phoneE164: string, secret: string | undefined, n
 
 /** The verified E.164 number, or `null` for a missing, malformed, expired or wrongly signed token. Constant-time signature compare. */
 export function verifyGoCallToken(token: string | null | undefined, secret: string | undefined, nowMs: number): string | null {
-  if (!token || !secret) {
+  if (!token || !isUsableSecret(secret)) {
     return null;
   }
   const parts = token.split('.');

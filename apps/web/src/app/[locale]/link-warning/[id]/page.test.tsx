@@ -87,7 +87,7 @@ describe('link-warning page', () => {
   });
 
   it.each([
-    ['a listed host', { kind: 'redirect', url: 'https://eventbrite.com/e/x' }],
+    ['a listed host', { kind: 'redirect', url: 'https://loket.com/e/x' }],
     ['a number-carrying host', { kind: 'redirect', url: 'https://wa.me/62800000001?text=hi' }],
     ['a call answer', { kind: 'call', phoneE164: '+62800000001' }],
     ['unavailable', { kind: 'unavailable' }],
@@ -96,7 +96,7 @@ describe('link-warning page', () => {
     const { container } = await renderPage('en');
     expect(screen.getByRole('heading', { level: 1, name: 'This link is no longer available' })).toBeInTheDocument();
     expect(screen.queryByText(/Continue to/)).toBeNull();
-    expect(container.textContent).not.toMatch(/https?:|62800000001|eventbrite|wa\.me/);
+    expect(container.textContent).not.toMatch(/https?:|62800000001|loket|wa\.me/);
   });
 
   it('a rate-limited second resolve shows the calm wait content with the seconds, not the unavailable content', async () => {
@@ -122,7 +122,8 @@ describe('link-warning page', () => {
     const { container } = await renderPage(locale);
     const title = locale === 'en' ? 'We could not check this link' : 'Tautan ini belum bisa diperiksa';
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
-    expect(screen.getByTestId('countdown')).toHaveAttribute('data-seconds', 'null');
+    // Its own short fixed wait (10 s), not the rate-limit "try again in a while" (review round 2).
+    expect(screen.getByTestId('countdown')).toHaveAttribute('data-seconds', '10');
     expect(screen.queryByText(/no longer available|tidak tersedia/i)).toBeNull();
     expect(container.textContent).not.toMatch(/https?:|example/);
   });

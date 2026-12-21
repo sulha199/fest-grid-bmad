@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import * as fs from "node:fs"
 import * as path from "node:path"
+import { stripComments } from "@/test-support/ratchet-ast"
 
 /**
  * Story 12.10 part B, Task B5.3 and B10.2 (AD-55 Rule 4, readiness G1-10): where the revealed number may be named, and what the part B files may
@@ -26,12 +27,11 @@ const PHONE_FILES: ReadonlyArray<{ file: string; reason: string }> = [
   { file: "apps/web/src/app/[locale]/link-call/page.tsx", reason: "the call page: shows the verified number inside ph-no-capture" },
 ]
 
+/** What marks a file as handling a number: the shared E.164 check, the call token, a `tel:` string, or the name itself. */
+const HANDLES_A_NUMBER = /isE164Phone|signGoCallToken|verifyGoCallToken|["'`]tel:|phoneE164/
+
 /** The files of the contact tile, its hooks and wiring: they never log, store or capture anything but the event of B14. */
 const CONTACT_FILE = /(RegistrationContact[^/]*|RevealedNumberBlock[^/]*|use-registration-contact-options|use-reveal-registration-contact|RegistrationContacts)\.(tsx?|ts)$/
-
-function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1")
-}
 
 function isTestFile(file: string) {
   return /\.(test|spec)\.[cm]?[jt]sx?$/.test(file) || file.includes("__tests__")
@@ -45,7 +45,7 @@ function collect(dir: string, out: Record<string, string>) {
     if (entry.isDirectory()) collect(full, out)
     else {
       const key = path.relative(repoRoot, full).split(path.sep).join("/")
-      if (/\.(tsx?|jsx?)$/.test(entry.name) && !isTestFile(key)) out[key] = stripComments(fs.readFileSync(full, "utf8"))
+      if (/\.(tsx?|jsx?)$/.test(entry.name) && !isTestFile(key)) out[key] = stripComments(key, fs.readFileSync(full, "utf8"))
     }
   }
 }
@@ -66,6 +66,13 @@ describe("the revealed number and the contact files (Story 12.10 part B)", () =>
     expect(contactFiles.length).toBeGreaterThanOrEqual(8)
   })
 
+  it("only the listed files handle the number, by any name (a rename to `number` or `digits` does not slip through)", () => {
+    // The files that sign, verify, validate, render or link a number are the ones in the list, whatever the variable is called.
+    expect(filesNaming(sources, HANDLES_A_NUMBER, PHONE_FILES.map((f) => f.file))).toEqual([])
+    // A digit string that looks like a number never sits in a source file (fixtures live in tests only).
+    expect(filesNaming(sources, /\b\d{7,14}\b/, [])).toEqual([])
+  })
+
   it("only the listed files name phoneE164", () => {
     expect(filesNaming(sources, /phoneE164/, PHONE_FILES.map((f) => f.file))).toEqual([])
     for (const { file, reason } of PHONE_FILES) {
@@ -80,6 +87,18 @@ describe("the revealed number and the contact files (Story 12.10 part B)", () =>
       expect(source, file).not.toMatch(/\blocalStorage\b|\bsessionStorage\b|\bdocument\.cookie\b/)
       expect(source, file).not.toMatch(/\bposthog\.|\bcaptureEvent\(/)
     }
+  })
+
+  it("the files that handle the number (the whole PHONE_FILES list) never store or capture it, and log only the reason-only line of /go/", () => {
+    for (const { file } of PHONE_FILES) {
+      const source = sources[file]
+      expect(source, file).toBeDefined()
+      const withoutAllowedLog = source.replace(/console\.error\(\s*'go_resolve_failed',\s*\{\s*reason:\s*[^,}]+\}\s*\)/g, "")
+      expect(withoutAllowedLog, file).not.toMatch(/\bconsole\./)
+      expect(source, file).not.toMatch(/\blocalStorage\b|\bsessionStorage\b|\bdocument\.cookie\b|\bposthog\.|\bcaptureEvent\(/)
+    }
+    // The ONE allowed console line carries a reason and nothing else (no id, URL or number).
+    expect(sources["apps/web/src/app/go/[id]/route.ts"].match(/console\./g)?.length).toBe(2)
   })
 
   it("the only capture call is the reveal event with the option type and nothing else (B14)", () => {
@@ -100,7 +119,12 @@ describe("the revealed number and the contact files (Story 12.10 part B)", () =>
   it("the scan fails when a file names the number outside the list (fixture)", () => {
     const fixture = { "apps/web/src/x/Leak.tsx": "console.log(phoneE164)" }
     expect(filesNaming(fixture, /phoneE164/, PHONE_FILES.map((f) => f.file))).toEqual(["apps/web/src/x/Leak.tsx"])
-    expect(stripComments("// phoneE164\nconst a = 1 /* phoneE164 */")).not.toContain("phoneE164")
+    expect(stripComments("x.ts", "// phoneE164\nconst a = 1 /* phoneE164 */")).not.toContain("phoneE164")
+    // A comment marker inside a string hides nothing (the earlier regular expression dropped the rest of the line).
+    expect(stripComments("x.ts", 'const u = "http://x"; log(phoneE164); const g = "/*"; log(phoneE164)')).toMatch(/log\(phoneE164\);.*log\(phoneE164\)/)
+    // A renamed variable is still caught by what it does.
+    expect(filesNaming({ "apps/web/src/x/Leak.ts": "const digits = 1; if (isE164Phone(digits)) send(digits)" }, HANDLES_A_NUMBER, [])).toEqual(["apps/web/src/x/Leak.ts"])
+    expect(filesNaming({ "apps/web/src/x/Num.ts": "const n = 62800000001" }, /\b\d{7,14}\b/, [])).toEqual(["apps/web/src/x/Num.ts"])
   })
 })
 

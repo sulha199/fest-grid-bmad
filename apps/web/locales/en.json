@@ -1495,12 +1495,15 @@
   },
   "GoWarning": {
     "title": "Check this link before you continue",
-    "body": "This link goes to a site that is not on FestGrid's list of known sites. FestGrid has not checked it. Only continue if you trust it.",
+    "body": "This link goes to a site that is not on FestDaily's list of known sites. FestDaily has not checked it. Only continue if you trust it.",
     "siteLabel": "Site",
     "addressLabel": "Full address",
     "continue": "Continue to {host}",
     "backToEvents": "Back to events",
     "checkFailedTitle": "We could not check this link",
-    "checkFailedBody": "We could not check this link right now. Please try again."
+    "checkFailedBody": "We could not check this link right now. Please try again.",
+    "checkFailedRetryLabel": "Try again in",
+    "checkFailedReady": "You can check this link again now.",
+    "checkFailedUnknown": "Please try the check again in a moment."
   }
 }

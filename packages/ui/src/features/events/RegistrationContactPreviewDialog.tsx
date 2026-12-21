@@ -28,6 +28,8 @@ export function RegistrationContactPreviewDialog({
   children,
 }: RegistrationContactPreviewDialogProps) {
   const messageId = React.useId();
+  // An empty message has nothing to preview: no dialog is offered (the tile also treats a blank message as missing).
+  if (message.trim() === '') return null;
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
@@ -40,13 +42,12 @@ export function RegistrationContactPreviewDialog({
           <div className="flex min-h-0 flex-col gap-3 overflow-y-auto p-6">
             <Dialog.Title className="text-lg font-semibold">{title}</Dialog.Title>
             <Dialog.Description className="text-sm text-muted-foreground">{description}</Dialog.Description>
-            <div className="flex flex-col gap-1">
+            <div role="group" aria-labelledby={messageId} className="flex flex-col gap-1">
               <span id={messageId} className="text-xs font-semibold text-muted-foreground">
                 {messageLabel}
               </span>
               <p
                 lang={messageLang}
-                aria-labelledby={messageId}
                 className="whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-sm font-normal text-foreground"
               >
                 {message}

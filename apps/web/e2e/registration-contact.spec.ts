@@ -45,10 +45,34 @@ test.describe("Registration contact (Story 12.10 part B)", () => {
     await page.goto(EVENT_PATH)
     const h1 = page.getByRole("heading", { level: 1 })
     await expect(h1).toBeVisible()
-    const before = await h1.boundingBox()
+    // Every visible heading, button and link of the page body, with its top edge, before the section exists (review round 2: not the h1 only).
+    const snapshot = () =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll("main h1, main h2, main h3, main button, main a[href]"))
+          .filter((el) => !el.closest('section[aria-labelledby]') || !/Contact the organizer/.test(el.closest("section")?.textContent ?? ""))
+          .map((el) => ({ key: `${el.tagName}:${(el.textContent ?? "").trim().slice(0, 40)}`, y: Math.round(el.getBoundingClientRect().top + window.scrollY) }))
+      )
+    const before = await snapshot()
     await expect(page.getByRole("region", { name: "Contact the organizer" })).toBeVisible()
-    const after = await h1.boundingBox()
-    expect(after?.y).toBe(before?.y)
+    const sectionTop = await page.getByRole("region", { name: "Contact the organizer" }).evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY))
+    const after = await snapshot()
+    const above = before.filter((b) => b.y < sectionTop)
+    expect(above.length).toBeGreaterThan(0)
+    for (const b of above) {
+      expect(after.find((a) => a.key === b.key && a.y === b.y), `${b.key} moved`).toBeTruthy()
+    }
+  })
+
+  test("the busy spinner does not spin under prefers-reduced-motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await mockApi(page, { reveal: "REVEALED", revealDelayMs: 1500 })
+    await page.goto(EVENT_PATH)
+    const section = page.getByRole("region", { name: "Contact the organizer" })
+    const button = section.getByRole("button", { name: "Show number" }).last()
+    await button.click()
+    await expect(button).toHaveAttribute("aria-busy", "true")
+    const animation = await button.locator("svg").first().evaluate((el) => getComputedStyle(el).animationName)
+    expect(animation).toBe("none")
   })
 
   test("the preview dialog of a WhatsApp tile opens, shows the mocked message and closes on Escape", async ({ page }) => {

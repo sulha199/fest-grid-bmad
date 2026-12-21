@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { signGoCallToken, verifyGoCallToken, GO_CALL_TOKEN_TTL_SECONDS } from './go-call-token';
 
-const SECRET = 'test-secret-not-real';
+const SECRET = 'test-secret-not-real-0123456789-abcdef';
 const NOW = 1_800_000_000_000;
 const PHONE = '+62800000001';
 
@@ -19,7 +19,7 @@ describe('go-call-token', () => {
 
   it('rejects the wrong key, a tampered number, a tampered expiry and a tampered signature', () => {
     const token = signGoCallToken(PHONE, SECRET, NOW)!;
-    expect(verifyGoCallToken(token, 'another-secret', NOW)).toBeNull();
+    expect(verifyGoCallToken(token, 'another-secret-0123456789-abcdefghijklmn', NOW)).toBeNull();
     const [v, , exp, sig] = token.split('.');
     expect(verifyGoCallToken([v, '62800000002', exp, sig].join('.'), SECRET, NOW)).toBeNull();
     expect(verifyGoCallToken([v, '62800000001', String(Number(exp) + 1000), sig].join('.'), SECRET, NOW)).toBeNull();
@@ -40,5 +40,15 @@ describe('go-call-token', () => {
 
   it('the token holds the digits only inside itself (it is a handover, never put in a visitor response)', () => {
     expect(signGoCallToken(PHONE, SECRET, NOW)).toMatch(/^v1\.62800000001\.\d+\.[0-9a-f]{64}$/);
+  });
+});
+
+describe('minimum secret length (review round 2)', () => {
+  it('treats a secret shorter than 32 characters as unset, for signing and for verifying', () => {
+    const short = 'a'.repeat(31);
+    expect(signGoCallToken(PHONE, short, NOW)).toBeNull();
+    const token = signGoCallToken(PHONE, SECRET, NOW)!;
+    expect(verifyGoCallToken(token, short, NOW)).toBeNull();
+    expect(signGoCallToken(PHONE, 'a'.repeat(32), NOW)).not.toBeNull();
   });
 });

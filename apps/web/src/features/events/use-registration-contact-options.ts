@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { graphqlClient } from "@/lib/graphql-client";
 import {
   GetRegistrationContactOptionsDocument,
@@ -25,7 +25,7 @@ export function selectContactOptions(options: GetRegistrationContactOptionsQuery
   for (const option of options) {
     if (!option.maskedPhone) continue;
     if (option.type === RegistrationOptionType.Whatsapp) {
-      if (option.whatsAppMessage == null) continue;
+      if (option.whatsAppMessage == null || option.whatsAppMessage.trim() === "") continue;
       result.push({ id: option.id, type: "WHATSAPP", label: option.label ?? null, maskedPhone: option.maskedPhone, whatsAppMessage: option.whatsAppMessage });
     } else if (option.type === RegistrationOptionType.Phone) {
       result.push({ id: option.id, type: "PHONE", label: option.label ?? null, maskedPhone: option.maskedPhone, whatsAppMessage: null });
@@ -62,6 +62,8 @@ export function useRegistrationContactOptions(eventId: string | null | undefined
     retry: 1,
     retryDelay: 300,
     staleTime: 0,
+    // A locale switch changes the key: keep the previous options on screen (a held number stays) until the new ones arrive.
+    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
     // An error is treated as "no options": the page works without the section.
     throwOnError: false,
