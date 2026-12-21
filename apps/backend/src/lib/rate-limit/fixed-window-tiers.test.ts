@@ -70,7 +70,7 @@ test('takeIpBudgetTiers (real Postgres)', async (t) => {
   await t.test('only the hourly tier is full: the 5 minute tier does not trip; every allowed call raises every tier by one; a refusal changes no row', async () => {
     const operation = nextOperation();
     const address = ip('192.0.2.11');
-    // 30 calls, 5 per 5-minute window (spaced 60 s inside a window, windows 5 minutes apart would overlap the hour: 6 windows of 5 calls).
+    // 30 calls: 6 windows of 5 calls, the calls of a window 10 s apart and the windows 300 s apart, so the 5 minute tier never exceeds 5.
     for (let i = 0; i < 30; i += 1) {
       const seconds = Math.floor(i / 5) * 300 + (i % 5) * 10;
       assert.deepEqual(await takeIpBudgetTiers({ operation, clientIp: address, tiers: TIERS, clock: at(seconds) }), { allowed: true }, `call ${i + 1}`);
@@ -147,16 +147,18 @@ test('takeIpBudgetTiers (real Postgres)', async (t) => {
     const results = await Promise.all(
       Array.from({ length: 10 }, () => takeIpBudgetTiers({ operation, clientIp: ip('192.0.2.17'), tiers, clock: at(0) }))
     );
-    assert.equal(results.filter((result) => result.allowed).length, 3);
+    // Owner answer 23 accepts a rare extra slot under parallel calls (a retry re-writes an earlier tier), so fewer than 3 may be admitted; never more.
+    const admitted = results.filter((result) => result.allowed).length;
+    assert.ok(admitted >= 1 && admitted <= 3, `admitted ${admitted}`);
   });
 
-  await t.test('a burst of first inserts from one IP admits exactly one slot of a one-slot tier and refuses the rest with a wait or null', async () => {
+  await t.test('a burst of first inserts from one IP admits exactly one slot of a one-slot tier and refuses the rest with the wait of the window', async () => {
     const operation = nextOperation();
     const tiers = [{ maxRequests: 1, windowMinutes: 5 }];
     const results = await Promise.all(Array.from({ length: 6 }, () => takeIpBudgetTiers({ operation, clientIp: ip('192.0.2.18'), tiers, clock: at(0) })));
     assert.equal(results.filter((result) => result.allowed).length, 1);
     for (const result of results.filter((entry) => !entry.allowed)) {
-      assert.ok(result.allowed === false && (result.retryAfterSeconds === 300 || result.retryAfterSeconds === null));
+      assert.deepEqual(result, { allowed: false, retryAfterSeconds: 300 });
     }
     assert.equal((await rowsOf(operation)).length, 1);
   });
@@ -222,14 +224,32 @@ test('takeIpBudgetTiers (real Postgres)', async (t) => {
   await t.test('takeFixedWindowSlots orders its writes shortest window first whatever the order given', async () => {
     const operation = nextOperation();
     const keys = [`${IP_LIMIT_KEY_PREFIX}${operation}-60m:order`, `${IP_LIMIT_KEY_PREFIX}${operation}-5m:order`];
-    const result = await takeFixedWindowSlots(
-      [
-        { key: keys[0]!, limits: { maxRequests: 5, windowMinutes: 60 } },
-        { key: keys[1]!, limits: { maxRequests: 2, windowMinutes: 5 } }
-      ],
-      at(0)
-    );
+    const originalInsert = db.insert;
+    const written: string[] = [];
+    // Records the key of every first insert, then delegates to the real insert.
+    (db as unknown as { insert: unknown }).insert = (table: unknown) => {
+      const builder = (originalInsert as unknown as (t: unknown) => { values: (v: { key: string }) => unknown }).call(db, table);
+      const realValues = builder.values.bind(builder);
+      builder.values = (values: { key: string }) => {
+        written.push(values.key);
+        return realValues(values);
+      };
+      return builder;
+    };
+    let result;
+    try {
+      result = await takeFixedWindowSlots(
+        [
+          { key: keys[0]!, limits: { maxRequests: 5, windowMinutes: 60 } },
+          { key: keys[1]!, limits: { maxRequests: 2, windowMinutes: 5 } }
+        ],
+        at(0)
+      );
+    } finally {
+      (db as unknown as { insert: unknown }).insert = originalInsert;
+    }
     assert.deepEqual(result, { allowed: true });
+    assert.deepEqual(written, [keys[1], keys[0]], 'the 5 minute tier is written before the 60 minute tier');
     assert.equal((await rowsOf(operation)).length, 2);
   });
 });

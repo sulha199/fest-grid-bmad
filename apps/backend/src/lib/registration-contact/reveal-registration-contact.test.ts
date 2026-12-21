@@ -15,9 +15,10 @@ const NOW = new Date('2099-06-03T12:00:00Z');
 const CLIENT_IP: ClientIp = { address: '192.0.2.20', source: 'proxy' };
 let slots = 0;
 let slotAllowed = true;
+let retryAfterSeconds: number | null = 42;
 const take = async () => {
   slots += 1;
-  return slotAllowed ? ({ allowed: true } as const) : ({ allowed: false, retryAfterSeconds: 42 } as const);
+  return slotAllowed ? ({ allowed: true } as const) : ({ allowed: false, retryAfterSeconds } as const);
 };
 let numberCounter = 0;
 const fictitiousNumber = () => `+62800${String(2000000 + numberCounter++).padStart(7, '0')}`;
@@ -86,6 +87,20 @@ test('revealRegistrationContact', async (t) => {
       phoneE164: null,
       retryAfterSeconds: 42
     });
+  });
+
+  await t.test('over budget with no wait the limiter can name: RATE_LIMITED carries a null retryAfterSeconds, never an invented value', async () => {
+    slotAllowed = false;
+    retryAfterSeconds = null;
+    try {
+      assert.deepStrictEqual(await reveal(await addOption(liveId, { type: 'PHONE', phoneE164: fictitiousNumber() })), {
+        outcome: 'RATE_LIMITED',
+        phoneE164: null,
+        retryAfterSeconds: null
+      });
+    } finally {
+      retryAfterSeconds = 42;
+    }
   });
 
   await t.test('a LINK option, an event link id, an unknown, a malformed, a bare uuid, an upper-case and a URL id are UNAVAILABLE with no slot', async () => {

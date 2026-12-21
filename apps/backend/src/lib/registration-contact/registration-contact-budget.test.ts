@@ -60,7 +60,7 @@ test('registration-contact budget (real Postgres)', async (t) => {
       assert.deepStrictEqual(await takeRegistrationContactSlot(address, { tiers, clock: () => at }), { allowed: true }, `call ${i + 1}`);
     }
     const at = new Date(NOW.getTime() + 25 * 60_000);
-    // The window of the hourly tier opened at NOW; at 25 minutes 35 minutes (2100 s) remain. The 5 minute tier (window opened at 25 minutes) has room.
+    // The window of the hourly tier opened at NOW; at 25 minutes 35 minutes (2100 s) remain. The last 5 minute window opened at 20 minutes and ends exactly at 25, so that tier has reset and has room.
     assert.deepStrictEqual(await takeRegistrationContactSlot(address, { tiers, clock: () => at }), { allowed: false, retryAfterSeconds: 2100 });
     assert.deepStrictEqual(await takeRegistrationContactSlot(ip('192.0.2.32'), { tiers, clock: () => NOW }), { allowed: true });
     const keys = (await keysOf()).filter((key) => /-(5|60)m:/.test(key));

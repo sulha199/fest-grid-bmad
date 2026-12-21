@@ -77,6 +77,8 @@ export type FixedWindowTiersResult = { allowed: true } | { allowed: false; retry
  * writes nothing in any tier. The writes are the insert-or-compare-and-swap of `takeFixedWindowSlot`, shortest window first; a lost write
  * means another call advanced a row, so the whole round is re-read. An earlier tier of that round was already written and is written again
  * by the retry: a rare extra slot in the strict direction (never more requests allowed than the maxima; owner answer 23, 2026-12-21).
+ * The one exception to "a refusal writes nothing": the re-read sees this call's own earlier write, so the retry can refuse (a false
+ * `RATE_LIMITED` when a shorter tier was near its cap) or run out of rounds (`retryAfterSeconds: null`) with that slot already spent.
  *
  * A refusal returns the seconds until the caller's own limit frees: the longest wait of the tiers that tripped (waiting that long frees
  * every tripped tier). Exhausting the bounded rounds, which is never expected, fails closed with `retryAfterSeconds: null`. A database

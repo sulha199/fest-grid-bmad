@@ -3963,3 +3963,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, web:events, pkg:domain],
      note: "Deferred from: code review of story-12.10 part A (2026-12-20). 7 findings."}
+
+  FIND-261221-9fn:
+    {type: finding, status: backlog, created: 2026-12-21,
+     impact: internal, effort: s,
+     title: "Story 12.10 part A2 review deferrals: unbounded-ish retry rounds of the tiered limiter, malformed-IP deny wording, global prune in a test",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Deferred from: code review of 12-10 part A2 (2026-12-21). 3 findings."}

@@ -24,12 +24,13 @@ const noSecret = () => null;
 const CLIENT_IP: ClientIp = { address: '192.0.2.10', source: 'proxy' };
 let slots = 0;
 let slotAllowed = true;
+let retryAfterSeconds: number | null = 42;
 let numberCounter = 0;
 // A fresh fictitious number per call: a registration option is unique per event, type and number.
 const fictitiousNumber = () => `+62800${String(1000000 + numberCounter++).padStart(7, '0')}`;
 const take = async () => {
   slots += 1;
-  return slotAllowed ? ({ allowed: true } as const) : ({ allowed: false, retryAfterSeconds: 42 } as const);
+  return slotAllowed ? ({ allowed: true } as const) : ({ allowed: false, retryAfterSeconds } as const);
 };
 
 const schemaDir = path.resolve(process.cwd(), 'src/schema');
@@ -165,6 +166,17 @@ test('resolveOutboundLink', async (t) => {
     assert.deepStrictEqual(await resolve(await addOption(futureId, { type: 'PHONE', phoneE164: fictitiousNumber() })), { outcome: 'RATE_LIMITED', url: null, retryAfterSeconds: 42 });
     // An ordinary link is never rate limited by this budget.
     assert.strictEqual((await resolve(await addOption(futureId, { type: 'LINK', url: 'https://forms.example.test/free' }))).outcome, 'REDIRECT');
+  });
+
+  await t.test('over budget with no wait the limiter can name: RATE_LIMITED carries a null retryAfterSeconds, never an invented value', async () => {
+    slotAllowed = false;
+    retryAfterSeconds = null;
+    try {
+      const wa = await addOption(futureId, { type: 'WHATSAPP', phoneE164: fictitiousNumber() });
+      assert.deepStrictEqual(await resolve(wa), { outcome: 'RATE_LIMITED', url: null, retryAfterSeconds: null });
+    } finally {
+      retryAfterSeconds = 42;
+    }
   });
 
   await t.test('the locale picks the message language; the default is ID', async () => {
