@@ -60,3 +60,16 @@ test('the operation string registration-contact appears only in registration-con
     .map((file) => rel(file.path));
   assert.deepStrictEqual(users, ['lib/registration-contact/registration-contact-budget.ts']);
 });
+
+test('the one-window settings and limit function of part A are gone (part A2: one tier table, read in one place)', () => {
+  const stale = backendSources
+    .filter((file) => /REGISTRATION_CONTACT_BUDGET_(MAX_REQUESTS|WINDOW_MINUTES)|getRegistrationContactBudgetLimits|registrationContactBudget(MaxRequests|WindowMinutes)/.test(file.content))
+    .filter((file) => !file.path.endsWith('registration-contact.ratchet.test.ts') && !file.path.endsWith('env.test.ts'))
+    .map((file) => rel(file.path));
+  assert.deepStrictEqual(stale, []);
+  const tierReaders = backendSources
+    .filter((file) => !/\.test\.ts$/.test(file.path) && /registrationContactBudgetTiers/.test(file.content))
+    .map((file) => rel(file.path))
+    .sort();
+  assert.deepStrictEqual(tierReaders, ['env.ts', 'lib/registration-contact/registration-contact-budget.ts']);
+});

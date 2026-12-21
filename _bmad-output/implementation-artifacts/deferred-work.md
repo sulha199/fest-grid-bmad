@@ -1272,3 +1272,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Circular import `gateway-address.ts` and `resolve-client-ip.ts`; may trip when the second gateway strategy is added.
 - `REGISTRATION_CONTACT_BUDGET_*` env reads carry `eslint-disable turbo/no-undeclared-env-vars`; check `turbo.json` declares them (not verified).
 - `phone-number-link.ts` decodes once (`%252Fsend` may escape) and does not match short-link hubs (`wa.link`, `bit.ly`); needs confirmation.
+
+## Deferred from: code review of 12-10 part A2 (2026-12-21)
+
+- Retry bound of `takeFixedWindowSlots` is `max(maxRequests) + 2` rounds (202 by default, 10 002 at the cap), each round one read and up to four sequential writes on a 28 s Lambda, no round or time cap; the bound is what AC A2.3(c) prescribes. A smaller cap with jitter is a spec change for the owner if contention is ever seen.
+- `takeIpBudgetTiers` (like `takeIpBudget`) denies a non-null address the hash rejects with a null wait, while the file header says a malformed gateway value shares the `unknown` bucket. Pre-existing wording and behaviour.
+- The prune test in `fixed-window-tiers.test.ts` calls `pruneIpRateLimitRows()`, which deletes every `ip-limit:` row older than 2 days, not only the test's rows. Harmless on CI.

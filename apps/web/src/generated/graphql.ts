@@ -1313,6 +1313,7 @@ export enum OutboundLinkOutcome {
 export type OutboundLinkResolution = {
   __typename?: 'OutboundLinkResolution';
   outcome: OutboundLinkOutcome;
+  retryAfterSeconds?: Maybe<Scalars['Int']['output']>;
   url?: Maybe<Scalars['String']['output']>;
 };
 
@@ -1817,6 +1818,7 @@ export type RegistrationContactReveal = {
   __typename?: 'RegistrationContactReveal';
   outcome: RegistrationContactRevealOutcome;
   phoneE164?: Maybe<Scalars['String']['output']>;
+  retryAfterSeconds?: Maybe<Scalars['Int']['output']>;
 };
 
 export enum RegistrationContactRevealOutcome {
