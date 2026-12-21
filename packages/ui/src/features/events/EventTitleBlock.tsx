@@ -16,8 +16,8 @@ export interface EventTitleBlockProps {
 }
 
 /** Neobrutalist pills (stage 4, prototype `event-detail-timeline`): ink border, mono 11 px caps; categories pink, types white. */
-const TILE = 'rounded-md border-2 border-ink px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wide';
-const CATEGORY_TILE = `${TILE} bg-pastel-pink text-pastel-foreground shadow-sm`;
+const TILE = 'rounded-md border-2 border-ink px-2.5 py-1 font-mono text-[11px] font-bold uppercase';
+const CATEGORY_TILE = `${TILE} rotate-1 bg-pastel-pink text-pastel-foreground shadow-sm`;
 const TYPE_TILE = `${TILE} bg-card text-foreground`;
 /** A filter button keeps its look and gets a 44 px hit area from a transparent pseudo-element (WCAG 2.5.8 and the project's 44 px standard). */
 const TILE_BUTTON = `relative inline-block transition-[transform,box-shadow,background-color] hover:bg-brand hover:text-pastel-foreground motion-safe:hover:-translate-y-px after:absolute after:-inset-x-1 after:-inset-y-[9px] after:content-['']`;

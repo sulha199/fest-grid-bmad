@@ -12,6 +12,7 @@ import './event-action-bar-prototype-parity.js';
 import './event-card-compact-prototype-parity.js';
 import './event-schedule-timeline-prototype-parity.js';
 import './event-source-posts-prototype-parity.js';
+import './event-title-block-prototype-parity.js';
 
 export { entry as eventCardMasonryThumbnailFallback } from './event-card-masonry-thumbnail-fallback.js';
 export { entry as masonryColumnWidthInvariant } from './masonry-column-width-invariant.js';
@@ -29,3 +30,4 @@ export { c1Entry as eventActionBarParityC1, c3Entry as eventActionBarParityC3 } 
 export { compactRelatedEntry as eventCardCompactParityRelated } from './event-card-compact-prototype-parity.js';
 export { timelineEntry as eventScheduleTimelineParity } from './event-schedule-timeline-prototype-parity.js';
 export { sourcePostsEntry as eventSourcePostsParity } from './event-source-posts-prototype-parity.js';
+export { titleBlockEntry as eventTitleBlockParity } from './event-title-block-prototype-parity.js';

@@ -66,7 +66,7 @@ describe('EventTitleBlock (Story 11.25, PB2)', () => {
     expect(onTypeClick).toHaveBeenCalledWith('FESTIVAL');
     // 26 px tile + 2 x 9 px of the pseudo-element = 44 px.
     expect(music.className).toContain("after:-inset-y-[9px]");
-    expect(music).toHaveClass('rounded-md', 'border-2', 'border-ink', 'bg-pastel-pink', 'font-mono');
+    expect(music).toHaveClass('rounded-md', 'border-2', 'border-ink', 'bg-pastel-pink', 'rotate-1', 'font-mono');
   });
 
   it('renders the under-title slot between the title and the tiles', () => {

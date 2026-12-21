@@ -40,6 +40,10 @@
     "./event-source-posts": {
       "types": "./src/features/events/EventSourcePosts.tsx",
       "default": "./src/features/events/EventSourcePosts.tsx"
+    },
+    "./event-title-block": {
+      "types": "./src/features/events/EventTitleBlock.tsx",
+      "default": "./src/features/events/EventTitleBlock.tsx"
     }
   },
   "dependencies": {
