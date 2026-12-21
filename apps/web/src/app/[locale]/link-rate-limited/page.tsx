@@ -1,11 +1,9 @@
 import { headers } from 'next/headers';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { Button, PageContainer, PageHeader } from '@festgrid/ui';
-import { Link } from '@/i18n/navigation';
 import { buildPageMetadata } from '@/lib/metadata';
 import { GO_RETRY_AFTER_HEADER } from '@/features/go/go-response';
 import { parseRetryAfterHeader } from '@/features/go/parse-retry-after-header';
-import { RateLimitedCountdown } from '@/features/go/RateLimitedCountdown';
+import { RateLimitedContent } from '@/features/go/RateLimitedContent';
 
 /**
  * The first-party "please wait a little" page (Story 12.10 part B, B7, U5). The `/go/[id]` route answers 429 with this page's HTML, fetched from
@@ -26,20 +24,6 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function LinkRateLimitedPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations({ locale, namespace: 'GoRateLimited' });
   const seconds = parseRetryAfterHeader((await headers()).get(GO_RETRY_AFTER_HEADER));
-
-  return (
-    <PageContainer fullWidth={false}>
-      <PageHeader title={t('title')} description={t('body')} />
-      <RateLimitedCountdown
-        seconds={seconds}
-        actions={
-          <Button asChild size="lg">
-            <Link href="/">{t('backToEvents')}</Link>
-          </Button>
-        }
-      />
-    </PageContainer>
-  );
+  return await RateLimitedContent({ locale, seconds });
 }

@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { CONTACT_EVENT_PATH, CONTACT_NUMBER, mockContactApi } from './registration-contact-mock';
 
 /**
  * Accessibility ratchet in a real browser (project-context.md "Accessibility", rule 8): axe-core with the WCAG 2.0,
@@ -155,6 +156,66 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await page.getByRole('dialog').getByRole('button', { name: 'View poster' }).click();
         await expect(page.getByRole('dialog').getByRole('button', { name: 'Hide poster' })).toBeVisible();
         await audit(page, `detail modal body sources open ${vpName} ${theme}`);
+      });
+
+      // Story 12.10 part B (B7.5): the contact tile idle, revealed and with the preview dialog open, on the page and in the modal (API mocked at
+      // the network layer, fictional number). Written for CI; never run by the agent that wrote it.
+      test('event detail page (contact section: idle, revealed, preview dialog)', async ({ page }) => {
+        await useTheme(page, theme);
+        await mockContactApi(page);
+        await page.goto(CONTACT_EVENT_PATH);
+        const section = page.getByRole('region', { name: 'Contact the organizer' });
+        await expect(section).toBeVisible({ timeout: 15000 });
+        await audit(page, `contact section idle page ${vpName} ${theme}`);
+        await section.getByRole('button', { name: 'Show number' }).last().click();
+        await expect(section.getByText(CONTACT_NUMBER)).toBeVisible();
+        await audit(page, `contact section revealed page ${vpName} ${theme}`);
+        await section.getByRole('button', { name: 'Message on WhatsApp' }).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await audit(page, `contact preview dialog page ${vpName} ${theme}`);
+      });
+
+      test('event detail modal (contact section: idle, revealed, preview dialog)', async ({ page }) => {
+        await useTheme(page, theme);
+        await mockContactApi(page);
+        await page.goto('/en');
+        const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
+        await expect(card).toBeVisible({ timeout: 15000 });
+        await expect(async () => {
+          if (!(await page.getByRole('dialog').isVisible())) await card.click();
+          await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
+        }).toPass({ timeout: 40000 });
+        const section = page.getByRole('dialog').getByRole('region', { name: 'Contact the organizer' });
+        await expect(section).toBeVisible({ timeout: 15000 });
+        await audit(page, `contact section idle modal ${vpName} ${theme}`);
+        await section.getByRole('button', { name: 'Show number' }).last().click();
+        await expect(section.getByText(CONTACT_NUMBER)).toBeVisible();
+        await audit(page, `contact section revealed modal ${vpName} ${theme}`);
+        await section.getByRole('button', { name: 'Message on WhatsApp' }).click();
+        await expect(page.getByRole('dialog', { name: 'Preview your message' })).toBeVisible();
+        await audit(page, `contact preview dialog modal ${vpName} ${theme}`);
+      });
+
+      // The three first-party `/go/` pages. The rate-limited page takes its wait from the internal header the `/go/` route sets; the call and
+      // warning pages need a signed token or a real id, so only their content for a missing token / an unknown id (the unavailable content that
+      // every refused request gets) is reachable without server secrets.
+      test('/go/ pages: rate-limited (with and without a wait), call and warning (unavailable content)', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.setExtraHTTPHeaders({ 'x-festgrid-go-retry-after': '120' });
+        await page.goto('/en/link-rate-limited');
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(page.getByRole('timer')).toBeVisible();
+        await audit(page, `rate-limited page with countdown ${vpName} ${theme}`);
+        await page.setExtraHTTPHeaders({});
+        await page.goto('/en/link-rate-limited');
+        await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+        await audit(page, `rate-limited page unknown wait ${vpName} ${theme}`);
+        await page.goto('/en/link-call');
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await audit(page, `call page without token ${vpName} ${theme}`);
+        await page.goto('/en/link-warning/ro_00000000-0000-4000-8000-000000000009');
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await audit(page, `warning page unknown id ${vpName} ${theme}`);
       });
     });
   }

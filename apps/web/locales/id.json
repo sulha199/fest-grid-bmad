@@ -1499,6 +1499,8 @@
     "siteLabel": "Situs",
     "addressLabel": "Alamat lengkap",
     "continue": "Lanjut ke {host}",
-    "backToEvents": "Kembali ke acara"
+    "backToEvents": "Kembali ke acara",
+    "checkFailedTitle": "Tautan ini belum bisa diperiksa",
+    "checkFailedBody": "Tautan ini belum bisa diperiksa saat ini. Silakan coba lagi."
   }
 }

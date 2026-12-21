@@ -106,6 +106,15 @@ describe("mapRevealAnswer / toRetryAfterSeconds", () => {
   it("REVEALED without a number is an error, never an empty reveal", () => {
     expect(mapRevealAnswer({ outcome: RegistrationContactRevealOutcome.Revealed, phoneE164: null })).toEqual({ outcome: "ERROR" });
   });
+  it.each(["not a number", "62800000001", "+0800000001", "+62 800000001", "+62800000001;ext=1", "tel:+62800000001", "javascript:alert(1)"])(
+    "REVEALED with a value that is not strict E.164 (%s) is an error, never shown or linked",
+    (phoneE164) => {
+      expect(mapRevealAnswer({ outcome: RegistrationContactRevealOutcome.Revealed, phoneE164 })).toEqual({ outcome: "ERROR" });
+    }
+  );
+  it("REVEALED with a strict E.164 number passes it on", () => {
+    expect(mapRevealAnswer({ outcome: RegistrationContactRevealOutcome.Revealed, phoneE164: "+62800000001" })).toEqual({ outcome: "REVEALED", phoneE164: "+62800000001" });
+  });
   it.each([
     [0, null],
     [-5, null],

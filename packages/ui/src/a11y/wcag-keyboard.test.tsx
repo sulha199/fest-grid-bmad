@@ -775,4 +775,28 @@ describe('contact the organizer (Story 12.10 part B): keyboard', () => {
     const retry = await screen.findByRole('button', { name: 'Try again' });
     await waitFor(() => expect(retry).toHaveFocus());
   });
+  it('when UNAVAILABLE removes the LAST tile the heading takes focus and the notice stays (never <body>)', async () => {
+    const user = userEvent.setup();
+    const Harness = () => {
+      const [options, setOptions] = React.useState([phoneOption]);
+      return <ContactSectionHarness options={options} reveal={async () => ({ outcome: 'UNAVAILABLE' })} onUnavailable={() => setOptions([])} />;
+    };
+    render(<Harness />);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Contact the organizer' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.getByRole('status')).toHaveTextContent('This contact is no longer available.');
+  });
+  it('after Hide in the preview dialog opened later, focus stays inside the dialog (never <body>)', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await screen.findByRole('button', { name: 'Hide number' });
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Hide number' }));
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(document.body).not.toHaveFocus();
+  });
 });

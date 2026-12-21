@@ -38,6 +38,8 @@ export function RegistrationContactTile({
   const inFlight = React.useRef(false);
   const origin = React.useRef<Origin>('primary');
   const rootRef = React.useRef<HTMLLIElement>(null);
+  const dialogContentRef = React.useRef<HTMLDivElement>(null);
+  const mounted = React.useRef(true);
   const focusTarget = React.useRef<null | 'block' | 'origin-button'>(null);
   const lineId = React.useId();
   const isWhatsApp = option.type === 'WHATSAPP';
@@ -46,20 +48,29 @@ export function RegistrationContactTile({
     option.label === 'Register' ? labels.labelRegister : option.label === 'Contact' ? labels.labelContact : isWhatsApp ? labels.typeWhatsApp : labels.typePhone;
   const typeName = isWhatsApp ? labels.typeWhatsApp : labels.typePhone;
   const Icon = isWhatsApp ? MessageCircle : Phone;
-  // A WhatsApp tile whose message is missing cannot offer the preview: it falls back to the number only on a fine pointer.
+  // A WhatsApp tile whose message is missing cannot offer the preview: it falls back to the plain reveal control (number only) on a fine pointer.
   const showSecondary = isWhatsApp && hasMessage && !isCoarsePointer;
-  const showMainReveal = !isWhatsApp;
+  const showMainReveal = !isWhatsApp || (!hasMessage && !isCoarsePointer);
+
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   // Focus after a state change that removed the pressed control (U3 focus table).
   React.useEffect(() => {
     const target = focusTarget.current;
     if (!target || !rootRef.current) return;
     focusTarget.current = null;
-    const scope: ParentNode = dialogOpen && origin.current === 'dialog' ? (document.querySelector('[role="dialog"]') ?? rootRef.current) : rootRef.current;
+    // The preview dialog is found by its own ref (a `[role="dialog"]` query would match the event modal, an ancestor in the modal route).
+    const scope: ParentNode = dialogOpen && origin.current === 'dialog' ? (dialogContentRef.current ?? rootRef.current) : rootRef.current;
     if (target === 'block') {
       scope.querySelector<HTMLElement>('[data-revealed-number-block]')?.focus();
     } else {
-      scope.querySelector<HTMLElement>(`[data-reveal-origin="${origin.current}"]`)?.focus();
+      // Never lose focus to <body>: fall back to the first control of the scope when the origin button is not rendered.
+      (scope.querySelector<HTMLElement>(`[data-reveal-origin="${origin.current}"]`) ?? scope.querySelector<HTMLElement>('button, a[href]'))?.focus();
     }
   });
 
@@ -77,11 +88,17 @@ export function RegistrationContactTile({
       result = { outcome: 'ERROR' as const };
     }
     inFlight.current = false;
+    // The tile can be gone (Next, Previous, the modal closed) while the request ran: set nothing, show nothing.
+    if (!mounted.current) return;
     setBusy(false);
     if (result.outcome === 'REVEALED') {
       focusTarget.current = 'block';
       setNumber(result.phoneE164);
-      onRevealed(option.type);
+      try {
+        onRevealed(option.type);
+      } catch {
+        // The number is already shown: a failing analytics callback must not turn into an unhandled rejection.
+      }
     } else if (result.outcome === 'RATE_LIMITED') {
       setNotice({ kind: 'rateLimited', retryAfterSeconds: result.retryAfterSeconds });
     } else if (result.outcome === 'UNAVAILABLE') {
@@ -94,6 +111,11 @@ export function RegistrationContactTile({
   };
 
   const hide = () => {
+    // The control that revealed the number may not exist any more (the dialog was closed or opened since): focus goes to the control that is
+    // rendered for the dialog state NOW.
+    const next: Origin = dialogOpen ? 'dialog' : showMainReveal ? 'primary' : 'secondary';
+    origin.current = next;
+    setOriginState(next);
     focusTarget.current = 'origin-button';
     setNumber(null);
     setNotice(null);
@@ -173,6 +195,7 @@ export function RegistrationContactTile({
           )}
           {isWhatsApp && hasMessage && (
             <RegistrationContactPreviewDialog
+              contentRef={dialogContentRef}
               open={dialogOpen}
               onOpenChange={setDialogOpen}
               trigger={

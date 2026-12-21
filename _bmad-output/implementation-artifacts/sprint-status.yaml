@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-21T13:33:42Z
+last_updated: 2026-12-21T14:10:18Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2630,7 +2630,7 @@ development_status:
   12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event: review
   # Added 2026-12-20 (owner, Gate 1 of Story 12.8): the 30-day caption blank, which the epic called existing.
   12-8a-blank-post-captions-30-days-after-their-events-end: backlog
-  12-10-add-whatsapp-and-phone-actions-with-a-message-preview-revealed-on-action-and-the-go-ratchet: in-progress
+  12-10-add-whatsapp-and-phone-actions-with-a-message-preview-revealed-on-action-and-the-go-ratchet: review
   epic-12-retrospective: optional
   # Added 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md, Part C): Event Groups.
   epic-13: backlog

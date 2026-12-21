@@ -68,7 +68,8 @@ export function RegistrationContacts({ eventId }: { eventId: string }) {
     [t]
   )
 
-  if (!data || data.length === 0) return null
+  // An empty list reaches the section too: it renders nothing for it, except after UNAVAILABLE removed the last tile (heading and status line stay).
+  if (!data) return null
   return (
     <RegistrationContactSection
       options={data}

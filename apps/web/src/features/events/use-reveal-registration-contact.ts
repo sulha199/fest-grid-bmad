@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { capturePostHogEvent } from "@festgrid/analytics";
+import { isE164Phone } from "@festgrid/domain/events";
 import type { RegistrationContactOptionType, RevealResult } from "@festgrid/ui";
 import { graphqlClient } from "@/lib/graphql-client";
 import {
@@ -23,7 +24,7 @@ export function toRetryAfterSeconds(value: number | null | undefined): number | 
 
 export function mapRevealAnswer(answer: RevealRegistrationContactMutation["revealRegistrationContact"]): RevealResult {
   if (answer.outcome === RegistrationContactRevealOutcome.Revealed) {
-    return typeof answer.phoneE164 === "string" && answer.phoneE164 !== "" ? { outcome: "REVEALED", phoneE164: answer.phoneE164 } : { outcome: "ERROR" };
+    return isE164Phone(answer.phoneE164) ? { outcome: "REVEALED", phoneE164: answer.phoneE164 } : { outcome: "ERROR" };
   }
   if (answer.outcome === RegistrationContactRevealOutcome.RateLimited) {
     return { outcome: "RATE_LIMITED", retryAfterSeconds: toRetryAfterSeconds(answer.retryAfterSeconds) };

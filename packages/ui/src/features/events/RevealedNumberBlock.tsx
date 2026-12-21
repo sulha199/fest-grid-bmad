@@ -2,13 +2,12 @@
 
 import * as React from 'react';
 import { Copy, EyeOff } from 'lucide-react';
+import { isE164Phone } from '@festgrid/domain/events';
 import { Button } from '../../core/ui/button';
 import { IconButton } from '../../core/ui/icon-button';
 import { cn } from '../../lib/utils';
 import type { RevealedNumberBlockProps } from './RevealedNumberBlock.types';
 
-/** The strict shape of a number this block will put in a `tel:` link (story 12.10 B4). */
-const E164_PATTERN = /^\+[1-9][0-9]{7,14}$/;
 const COPIED_STATUS_MS = 4000;
 
 /**
@@ -22,25 +21,31 @@ export function RevealedNumberBlock({ phoneE164, isCoarsePointer, alwaysShowCall
   const numberId = React.useId();
   const [copyStatus, setCopyStatus] = React.useState<'idle' | 'copied' | 'failed'>('idle');
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const valid = E164_PATTERN.test(phoneE164);
+  const valid = isE164Phone(phoneE164);
   const showCall = valid && (isCoarsePointer || alwaysShowCall);
   const showCopy = valid && !isCoarsePointer;
 
-  React.useEffect(
-    () => () => {
+  const mounted = React.useRef(true);
+
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (timerRef.current) clearTimeout(timerRef.current);
-    },
-    []
-  );
+    };
+  }, []);
 
   const copy = async () => {
     if (timerRef.current) clearTimeout(timerRef.current);
+    let outcome: 'copied' | 'failed' = 'copied';
     try {
       await navigator.clipboard.writeText(phoneE164);
-      setCopyStatus('copied');
     } catch {
-      setCopyStatus('failed');
+      outcome = 'failed';
     }
+    // The block can be hidden or unmounted while the clipboard call ran: set no state and start no timer then.
+    if (!mounted.current) return;
+    setCopyStatus(outcome);
     timerRef.current = setTimeout(() => setCopyStatus('idle'), COPIED_STATUS_MS);
   };
 

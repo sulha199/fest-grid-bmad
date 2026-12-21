@@ -12,6 +12,7 @@ import type { RegistrationContactPreviewDialogProps } from './RegistrationContac
  * first-party `/go/{id}` address (never next/link, never `wa.me`, no text in the address).
  */
 export function RegistrationContactPreviewDialog({
+  contentRef,
   open,
   onOpenChange,
   trigger,
@@ -33,6 +34,7 @@ export function RegistrationContactPreviewDialog({
       <Dialog.Portal>
         <Dialog.Overlay className={`fixed inset-0 ${OVERLAY_MODAL_Z} bg-black bg-opacity-50`} />
         <Dialog.Content
+          ref={contentRef}
           className={`fixed start-1/2 top-1/2 ${OVERLAY_MODAL_Z} grid max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] rounded-lg bg-card text-foreground shadow-xl rtl:translate-x-1/2`}
         >
           <div className="flex min-h-0 flex-col gap-3 overflow-y-auto p-6">

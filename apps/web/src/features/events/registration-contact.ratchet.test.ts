@@ -103,3 +103,28 @@ describe("the revealed number and the contact files (Story 12.10 part B)", () =>
     expect(stripComments("// phoneE164\nconst a = 1 /* phoneE164 */")).not.toContain("phoneE164")
   })
 })
+
+// Review patch (round 1): ONE definition of "strict E.164". The reveal path imports `isE164Phone` from `@festgrid/domain/events`; a local copy
+// of the pattern drifts (the revealed block, the call token, the /go/ re-check and the reveal hook each had one).
+describe("one E.164 definition (Story 12.10 part B, review patch)", () => {
+  const E164_COPY = /\[1-9\]\[0-9\]\{7,14\}/
+
+  it("no web or ui source carries its own copy of the E.164 pattern", () => {
+    expect(filesNaming(sources, E164_COPY, [])).toEqual([])
+  })
+
+  it("the scan finds a copy (fixture)", () => {
+    expect(filesNaming({ "apps/web/src/x/Copy.ts": "const P = /^\\+[1-9][0-9]{7,14}$/;" }, E164_COPY, [])).toEqual(["apps/web/src/x/Copy.ts"])
+  })
+
+  it("the reveal path files use the shared check", () => {
+    for (const file of [
+      "apps/web/src/features/events/use-reveal-registration-contact.ts",
+      "apps/web/src/features/go/resolve-outbound-link.ts",
+      "apps/web/src/features/go/go-call-token.ts",
+      "packages/ui/src/features/events/RevealedNumberBlock.tsx",
+    ]) {
+      expect(sources[file], file).toMatch(/isE164Phone/)
+    }
+  })
+})

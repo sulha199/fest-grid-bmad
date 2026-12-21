@@ -111,7 +111,7 @@ describe('buildFallbackDocument', () => {
 });
 
 // Story 12.10 part B: the 429 page, the call page served in place, the warning redirect.
-import { buildRateLimitedResponse, buildCallResponse, buildWarningRedirectResponse, buildRateLimitedFallbackDocument, GO_RETRY_AFTER_HEADER } from './go-response';
+import { buildRateLimitedResponse, buildCallResponse, buildWarningRedirectResponse, buildRateLimitedFallbackDocument, GO_RETRY_AFTER_HEADER, CALL_PAGE_FETCH_TIMEOUT_MS, SELF_FETCH_TIMEOUT_MS } from './go-response';
 import { splitSeconds } from './split-seconds';
 import { GO_CALL_HEADER } from './go-call-token';
 import enMessages from '../../../locales/en.json';
@@ -186,6 +186,55 @@ describe('buildCallResponse (owner answer 17)', () => {
     const text = await response.text();
     expect(text).toContain(enMessages.GoUnavailable.title);
     expect(text).not.toContain('62800000001');
+  });
+});
+
+describe('buildCallResponse timeout (review patch: the API already spent a slot)', () => {
+  const slowPage = (delayMs: number) =>
+    vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise<Response>((resolve, reject) => {
+          const timer = setTimeout(() => resolve(htmlPage()), delayMs);
+          init?.signal?.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new Error('aborted'));
+          });
+        })
+    );
+
+  it('waits longer than the 2 s of the pages that have a fallback document', async () => {
+    vi.useFakeTimers();
+    try {
+      const pending = buildCallResponse({ locale: 'en', origin: ORIGIN, token: 'v1.token', fetchImpl: slowPage(5000) });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect((await pending).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('still gives up with the unavailable document after CALL_PAGE_FETCH_TIMEOUT_MS', async () => {
+    vi.useFakeTimers();
+    try {
+      const pending = buildCallResponse({ locale: 'en', origin: ORIGIN, token: 'v1.token', fetchImpl: slowPage(60_000) });
+      await vi.advanceTimersByTimeAsync(CALL_PAGE_FETCH_TIMEOUT_MS + 1);
+      expect((await pending).status).toBe(503);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the short timeout for the rate-limited page, which has a fallback document', async () => {
+    vi.useFakeTimers();
+    try {
+      const pending = buildRateLimitedResponse({ locale: 'en', origin: ORIGIN, retryAfterSeconds: 30, fetchImpl: slowPage(5000) });
+      await vi.advanceTimersByTimeAsync(SELF_FETCH_TIMEOUT_MS + 1);
+      const response = await pending;
+      expect(response.status).toBe(429);
+      expect(await response.text()).not.toBe(PAGE_HTML);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

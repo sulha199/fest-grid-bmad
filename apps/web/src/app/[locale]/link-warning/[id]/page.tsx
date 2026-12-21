@@ -2,12 +2,14 @@ import { headers } from 'next/headers';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { TriangleAlert } from 'lucide-react';
 import { classifyOutboundHost, parseOutboundLinkId } from '@festgrid/domain/events';
-import { Button, PageContainer } from '@festgrid/ui';
+import { Button, PageContainer, PageHeader } from '@festgrid/ui';
 import { Link } from '@/i18n/navigation';
 import { buildPageMetadata } from '@/lib/metadata';
 import { resolveOutboundLinkViaApi } from '@/features/go/resolve-outbound-link';
 import { toRegistrationMessageLocale } from '@/features/go/to-registration-message-locale';
 import { UnavailableContent } from '@/features/go/UnavailableContent';
+import { RateLimitedContent } from '@/features/go/RateLimitedContent';
+import { CheckFailedContent } from '@/features/go/CheckFailedContent';
 import type { GoLocale } from '@/features/go/resolve-go-locale';
 
 /**
@@ -28,31 +30,49 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   };
 }
 
-/** The `https:` URL to warn about, or null when this page must show the unavailable content. */
-async function resolveWarningUrl(id: string, locale: string): Promise<string | null> {
+type WarningState = { kind: 'warn'; href: string } | { kind: 'unavailable' } | { kind: 'rate-limited'; seconds: number | null } | { kind: 'check-failed' };
+
+/**
+ * What this page shows. A `rate-limited` second resolve shows the calm wait content and a `failed` one the "could not check" content (a check that
+ * could not be made is neither "no longer available" nor a limit to hide); everything else that is not an UNLISTED `https:` answer is unavailable.
+ */
+async function resolveWarningState(id: string, locale: string): Promise<WarningState> {
   if (parseOutboundLinkId(id) === null) {
-    return null;
+    return { kind: 'unavailable' };
   }
   const incomingHeaders = (await headers()) as unknown as Headers;
   const result = await resolveOutboundLinkViaApi(id, { incomingHeaders, locale: toRegistrationMessageLocale(locale as GoLocale) });
+  if (result.kind === 'rate-limited') {
+    return { kind: 'rate-limited', seconds: result.retryAfterSeconds };
+  }
+  if (result.kind === 'failed') {
+    return { kind: 'check-failed' };
+  }
   if (result.kind !== 'redirect' || classifyOutboundHost(result.url) !== 'UNLISTED') {
-    return null;
+    return { kind: 'unavailable' };
   }
   try {
     const parsed = new URL(result.url);
-    return parsed.protocol === 'https:' ? parsed.href : null;
+    return parsed.protocol === 'https:' ? { kind: 'warn', href: parsed.href } : { kind: 'unavailable' };
   } catch {
-    return null;
+    return { kind: 'unavailable' };
   }
 }
 
 export default async function LinkWarningPage({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale, id } = await params;
   setRequestLocale(locale);
-  const href = await resolveWarningUrl(id, locale);
-  if (href === null) {
+  const state = await resolveWarningState(id, locale);
+  if (state.kind === 'rate-limited') {
+    return await RateLimitedContent({ locale, seconds: state.seconds });
+  }
+  if (state.kind === 'check-failed') {
+    return await CheckFailedContent({ locale });
+  }
+  if (state.kind !== 'warn') {
     return await UnavailableContent({ locale });
   }
+  const { href } = state;
   const host = new URL(href).hostname;
   const t = await getTranslations({ locale, namespace: 'GoWarning' });
   const bodyId = 'link-warning-body';
@@ -62,10 +82,10 @@ export default async function LinkWarningPage({ params }: { params: Promise<{ lo
   return (
     <PageContainer fullWidth={false}>
       <div className="flex flex-col gap-4">
-        <h1 className="flex items-center gap-2 text-3xl font-bold">
-          <TriangleAlert aria-hidden="true" className="size-7 shrink-0 text-muted-foreground" />
-          {t('title')}
-        </h1>
+        <div className="flex items-start gap-3">
+          <TriangleAlert aria-hidden="true" className="mt-1 size-7 shrink-0 text-muted-foreground" />
+          <PageHeader title={t('title')} />
+        </div>
         <p id={bodyId} className="text-foreground">
           {t('body')}
         </p>

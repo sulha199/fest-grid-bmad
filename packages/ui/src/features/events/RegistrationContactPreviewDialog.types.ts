@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 export type RegistrationContactPreviewDialogProps = {
+  /** Ref to the dialog's own content element (the tile scopes its focus moves to it, never to a `[role="dialog"]` query). */
+  contentRef?: Ref<HTMLDivElement>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The "Message on WhatsApp" button (rendered as the Radix trigger so focus returns to it). */

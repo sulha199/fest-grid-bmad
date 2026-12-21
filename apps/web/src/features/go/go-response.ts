@@ -26,6 +26,12 @@ export const RATE_LIMITED_PAGE_PATH = 'link-rate-limited';
 export const CALL_PAGE_PATH = 'link-call';
 export const WARNING_PAGE_PATH = 'link-warning';
 export const SELF_FETCH_TIMEOUT_MS = 2000;
+/**
+ * The call page has no fallback document (it must never be hand-built with the number), and by then the API has already spent a budget slot
+ * for this visitor: a timeout here would 503 a request that was already paid for. So its fetch waits longer. With `GO_API_TIMEOUT_MS` (15 s)
+ * it stays inside the route's `maxDuration` (30 s).
+ */
+export const CALL_PAGE_FETCH_TIMEOUT_MS = 10000;
 /** The seconds of `retryAfterSeconds`, set by the route on its own fetch to the rate-limited page (it carries nothing secret). */
 export const GO_RETRY_AFTER_HEADER = 'x-festgrid-go-retry-after';
 
@@ -91,10 +97,11 @@ export interface UnavailableResponseOptions {
 async function fetchFirstPartyPage(
   path: string,
   { locale, origin, fetchImpl = fetch }: { locale: GoLocale; origin: string; fetchImpl?: typeof fetch },
-  headers?: Record<string, string>
+  headers?: Record<string, string>,
+  timeoutMs: number = SELF_FETCH_TIMEOUT_MS
 ): Promise<string | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SELF_FETCH_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetchImpl(`${origin}/${locale}/${path}`, {
       redirect: 'manual',
@@ -194,7 +201,7 @@ export interface CallResponseOptions {
  * page: a fallback must not contain the number.
  */
 export async function buildCallResponse(options: CallResponseOptions): Promise<Response> {
-  const page = await fetchFirstPartyPage(CALL_PAGE_PATH, options, { [GO_CALL_HEADER]: options.token });
+  const page = await fetchFirstPartyPage(CALL_PAGE_PATH, options, { [GO_CALL_HEADER]: options.token }, CALL_PAGE_FETCH_TIMEOUT_MS);
   const headers = withGoHeaders(new Headers({ 'Content-Type': 'text/html; charset=utf-8' }));
   if (page === null) {
     return new Response(buildFallbackDocument(options.locale), { status: 503, headers });

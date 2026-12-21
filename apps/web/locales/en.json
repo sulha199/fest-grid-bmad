@@ -1499,6 +1499,8 @@
     "siteLabel": "Site",
     "addressLabel": "Full address",
     "continue": "Continue to {host}",
-    "backToEvents": "Back to events"
+    "backToEvents": "Back to events",
+    "checkFailedTitle": "We could not check this link",
+    "checkFailedBody": "We could not check this link right now. Please try again."
   }
 }

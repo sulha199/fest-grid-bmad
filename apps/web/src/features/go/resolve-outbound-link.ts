@@ -1,3 +1,4 @@
+import { isE164Phone } from '@festgrid/domain/events';
 import { ResolveOutboundLinkDocument } from '@/generated/graphql';
 import { buildTrustedProxyHeaders } from '@/lib/trusted-proxy-headers';
 import type { GoMessageLocale } from './to-registration-message-locale';
@@ -34,12 +35,14 @@ export interface ResolveOutboundLinkOptions {
 }
 
 /** The strict `tel:` form the API builds from a stored E.164 number; anything else (space, `;ext`, `%` escape, second number) is refused. */
-const TEL_URL_PATTERN = /^tel:(\+[1-9][0-9]{7,14})$/;
+function telNumber(value: unknown): string | null {
+  return typeof value === 'string' && value.startsWith('tel:') && isE164Phone(value.slice(4)) ? value.slice(4) : null;
+}
 const MAX_RETRY_AFTER_SECONDS = 86400;
 
 /**
  * 15 s (5 s until 2026-12-04, B-AC3 amendment): slow API requests in production made valid links answer 503. A change here must stay, together
- * with `SELF_FETCH_TIMEOUT_MS`, inside the route's `maxDuration`.
+ * with `SELF_FETCH_TIMEOUT_MS` and `CALL_PAGE_FETCH_TIMEOUT_MS`, inside the route's `maxDuration`.
  */
 export const GO_API_TIMEOUT_MS = 15000;
 const DEFAULT_BACKEND_URL = 'http://localhost:4001/graphql';
@@ -57,7 +60,7 @@ function isHttpsUrl(value: unknown): value is string {
 
 /** An absolute `https:` URL, or a `tel:` URL that matches the strict E.164 pattern as a whole. Nothing else is ever followed. */
 export function isAllowedRedirect(value: unknown): value is string {
-  return isHttpsUrl(value) || (typeof value === 'string' && TEL_URL_PATTERN.test(value));
+  return isHttpsUrl(value) || telNumber(value) !== null;
 }
 
 function toRetryAfterSeconds(value: unknown): number | null {
@@ -115,8 +118,8 @@ export async function resolveOutboundLinkViaApi(id: string, options: ResolveOutb
       return { kind: 'rate-limited', retryAfterSeconds: toRetryAfterSeconds(resolution.retryAfterSeconds) };
     }
     if (resolution.outcome === 'REDIRECT' && isAllowedRedirect(resolution.url)) {
-      const tel = TEL_URL_PATTERN.exec(resolution.url);
-      return tel ? { kind: 'call', phoneE164: tel[1] } : { kind: 'redirect', url: resolution.url };
+      const tel = telNumber(resolution.url);
+      return tel ? { kind: 'call', phoneE164: tel } : { kind: 'redirect', url: resolution.url };
     }
     return { kind: 'failed', reason: 'shape' };
   } finally {

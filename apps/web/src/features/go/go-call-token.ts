@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { isE164Phone } from '@festgrid/domain/events';
 
 /**
  * The signed, short-lived handover of a phone number from the `/go/[id]` route to the first-party call page (Story 12.10 part B, owner answer
@@ -14,8 +15,6 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 export const GO_CALL_HEADER = 'x-festgrid-go-call';
 export const GO_CALL_TOKEN_TTL_SECONDS = 30;
 const PURPOSE = 'go-call-page-v1';
-const E164_DIGITS = /^[1-9][0-9]{7,14}$/;
-const E164 = /^\+[1-9][0-9]{7,14}$/;
 
 function deriveKey(secret: string): Buffer {
   return createHmac('sha256', secret).update(PURPOSE).digest();
@@ -27,7 +26,7 @@ function sign(key: Buffer, payload: string): string {
 
 /** `null` when the secret is empty or the number is not strict E.164: nothing is signed then (fail closed). */
 export function signGoCallToken(phoneE164: string, secret: string | undefined, nowMs: number): string | null {
-  if (!secret || !E164.test(phoneE164)) {
+  if (!secret || !isE164Phone(phoneE164)) {
     return null;
   }
   const expiry = Math.floor(nowMs / 1000) + GO_CALL_TOKEN_TTL_SECONDS;
@@ -45,7 +44,7 @@ export function verifyGoCallToken(token: string | null | undefined, secret: stri
     return null;
   }
   const [version, digits, expiryText, signature] = parts;
-  if (!E164_DIGITS.test(digits) || !/^[0-9]{1,12}$/.test(expiryText) || !/^[0-9a-f]{64}$/.test(signature)) {
+  if (!isE164Phone(`+${digits}`) || !/^[0-9]{1,12}$/.test(expiryText) || !/^[0-9a-f]{64}$/.test(signature)) {
     return null;
   }
   const expected = Buffer.from(sign(deriveKey(secret), `${version}.${digits}.${expiryText}`), 'hex');
@@ -57,5 +56,5 @@ export function verifyGoCallToken(token: string | null | undefined, secret: stri
     return null;
   }
   const phone = `+${digits}`;
-  return E164.test(phone) ? phone : null;
+  return isE164Phone(phone) ? phone : null;
 }

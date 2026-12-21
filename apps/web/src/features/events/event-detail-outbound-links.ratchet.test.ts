@@ -217,7 +217,7 @@ describe("the event detail renders organizer destinations only as /go/ links (St
     expect(telFiles).toEqual(["packages/ui/src/features/events/RevealedNumberBlock.tsx"])
     const src = sources["packages/ui/src/features/events/RevealedNumberBlock.tsx"]
     expect(src).toContain("href={`tel:${phoneE164}`}")
-    expect(src).toMatch(/E164_PATTERN\.test\(phoneE164\)/)
+    expect(src).toMatch(/isE164Phone\(phoneE164\)/)
     expect(src.match(/tel:/g)?.length).toBeGreaterThanOrEqual(1)
   })
 

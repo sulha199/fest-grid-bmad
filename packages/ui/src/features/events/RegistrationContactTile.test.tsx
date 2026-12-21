@@ -272,3 +272,90 @@ describe('RegistrationContactSection / Tile', () => {
     });
   });
 });
+
+// Story 12.10 part B, review round 1 patches (focus, scoping, no-message fallback, guards).
+describe('RegistrationContactTile: review patches', () => {
+  it('Hide after the number was revealed in the dialog and the dialog was closed: focus goes to the secondary control, not <body>', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+    await user.click(within(dialog).getByRole('button', { name: 'Show number' }));
+    await within(dialog).findByText(FIXTURE_NUMBER);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(await screen.findByRole('button', { name: 'Hide number' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show number' })).toHaveFocus());
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('Hide inside the dialog after revealing with the secondary control: focus goes to the dialog\'s own Show number', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await screen.findByText(FIXTURE_NUMBER);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Hide number' }));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Show number' })).toHaveFocus());
+  });
+
+  it('inside an ancestor role="dialog" (the event modal) the focus after a reveal in the preview dialog goes to the preview dialog\'s block', async () => {
+    const user = userEvent.setup();
+    render(
+      <div role="dialog" aria-label="Event modal">
+        <ContactSectionHarness options={[whatsAppOption]} />
+      </div>
+    );
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const preview = await screen.findByRole('dialog', { name: 'Preview your message' });
+    await user.click(within(preview).getByRole('button', { name: 'Show number' }));
+    const block = await within(preview).findByRole('group', { name: 'Phone number' });
+    await waitFor(() => expect(block).toHaveFocus());
+  });
+
+  it('a WhatsApp option without a message offers the plain reveal on a fine pointer and nothing to open on a coarse one', async () => {
+    const user = userEvent.setup();
+    const noMessage = { ...whatsAppOption, whatsAppMessage: null };
+    const { unmount } = render(<ContactSectionHarness options={[noMessage]} />);
+    expect(screen.queryByRole('button', { name: 'Message on WhatsApp' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    expect(await screen.findByText(FIXTURE_NUMBER)).toBeInTheDocument();
+    unmount();
+    render(<ContactSectionHarness options={[noMessage]} isCoarsePointer />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('an onRevealed that throws neither hides the number nor rejects', async () => {
+    const user = userEvent.setup();
+    const rejections: unknown[] = [];
+    const onRejection = (event: PromiseRejectionEvent | Event) => rejections.push(event);
+    window.addEventListener('unhandledrejection', onRejection);
+    render(
+      <ContactSectionHarness
+        options={[phoneOption]}
+        onRevealed={() => {
+          throw new Error('analytics down');
+        }}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    expect(await screen.findByText(FIXTURE_NUMBER)).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    window.removeEventListener('unhandledrejection', onRejection);
+    expect(rejections).toEqual([]);
+  });
+
+  it('a reveal that answers after the tile is gone shows nothing and calls onRevealed no more', async () => {
+    const user = userEvent.setup();
+    const pending = deferred();
+    const onRevealed = vi.fn();
+    const { unmount } = render(<ContactSectionHarness options={[phoneOption]} reveal={() => pending.promise} onRevealed={onRevealed} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    unmount();
+    pending.resolve({ outcome: 'REVEALED', phoneE164: FIXTURE_NUMBER });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onRevealed).not.toHaveBeenCalled();
+    expect(document.body.innerHTML).not.toContain('62800000001');
+  });
+});

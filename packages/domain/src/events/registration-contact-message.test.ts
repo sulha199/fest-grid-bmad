@@ -3,6 +3,7 @@ import * as assert from 'node:assert';
 import {
   REGISTRATION_MESSAGE_LOCALES,
   buildPhoneDestination,
+  isE164Phone,
   buildWhatsAppDestination,
   composeWhatsAppMessage
 } from './registration-contact-message.js';
@@ -98,6 +99,20 @@ test('destination builders', async (t) => {
     for (const value of ['', '6280012345678', '+0123456789', '+62 800', '+6280012', '+1234567890123456', 'tel:+6280012345678']) {
       assert.strictEqual(buildWhatsAppDestination(value, 'x'), null, value);
       assert.strictEqual(buildPhoneDestination(value), null, value);
+    }
+  });
+});
+
+test('isE164Phone is the one strict E.164 check', async (t) => {
+  await t.test('accepts 8 to 15 digits after the plus', () => {
+    assert.strictEqual(isE164Phone('+62800000001'), true);
+    assert.strictEqual(isE164Phone('+12345678'), true);
+    assert.strictEqual(isE164Phone('+123456789012345'), true);
+  });
+
+  await t.test('refuses a non-string and every malformed string', () => {
+    for (const value of [undefined, null, 62800000001, '', '+', '62800000001', '+0800000001', '+1234567', '+1234567890123456', '+62 800000001', '+62800000001;ext=1', ' +62800000001', '+62800000001\n']) {
+      assert.strictEqual(isE164Phone(value), false, String(value));
     }
   });
 });

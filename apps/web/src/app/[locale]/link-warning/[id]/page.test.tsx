@@ -21,6 +21,13 @@ vi.mock('next-intl/server', () => ({
   },
   setRequestLocale: vi.fn(),
 }));
+vi.mock('@/features/go/RateLimitedCountdown', () => ({
+  RateLimitedCountdown: ({ seconds, actions }: { seconds: number | null; actions?: React.ReactNode }) => (
+    <div data-testid="countdown" data-seconds={seconds === null ? 'null' : String(seconds)}>
+      {actions}
+    </div>
+  ),
+}));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -48,6 +55,8 @@ describe('link-warning page', () => {
     await renderPage(locale);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    // The shared PageHeader renders the title (frontend-ui.md "Page Headers"), not a hand-rolled h1.
+    expect(screen.getByRole('heading', { level: 1 }).parentElement?.parentElement).toHaveClass('justify-between', 'items-center');
     expect(screen.getByText(site)).toBeInTheDocument();
     expect(screen.getByText(address)).toBeInTheDocument();
     expect(screen.getByText('example.test')).toHaveAttribute('dir', 'ltr');
@@ -82,14 +91,40 @@ describe('link-warning page', () => {
     ['a number-carrying host', { kind: 'redirect', url: 'https://wa.me/62800000001?text=hi' }],
     ['a call answer', { kind: 'call', phoneE164: '+62800000001' }],
     ['unavailable', { kind: 'unavailable' }],
-    ['rate-limited', { kind: 'rate-limited', retryAfterSeconds: 5 }],
-    ['a failed call', { kind: 'failed', reason: 'network' }],
   ] as Array<[string, ResolveOutboundLinkResult]>)('%s renders the unavailable content: no Continue link, no URL', async (_name, value) => {
     answer = value;
     const { container } = await renderPage('en');
     expect(screen.getByRole('heading', { level: 1, name: 'This link is no longer available' })).toBeInTheDocument();
     expect(screen.queryByText(/Continue to/)).toBeNull();
     expect(container.textContent).not.toMatch(/https?:|62800000001|eventbrite|wa\.me/);
+  });
+
+  it('a rate-limited second resolve shows the calm wait content with the seconds, not the unavailable content', async () => {
+    answer = { kind: 'rate-limited', retryAfterSeconds: 90 };
+    const { container } = await renderPage('en');
+    expect(screen.getByRole('heading', { level: 1, name: 'Please wait a little' })).toBeInTheDocument();
+    expect(screen.getByTestId('countdown')).toHaveAttribute('data-seconds', '90');
+    expect(screen.queryByRole('heading', { name: 'This link is no longer available' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/Continue to/)).toBeNull();
+    expect(container.textContent).not.toMatch(/https?:|example/);
+  });
+
+  it('a rate-limited second resolve with an unknown wait shows no seconds', async () => {
+    answer = { kind: 'rate-limited', retryAfterSeconds: null };
+    await renderPage('id');
+    expect(screen.getByTestId('countdown')).toHaveAttribute('data-seconds', 'null');
+    expect(screen.getByRole('heading', { level: 1, name: 'Mohon tunggu sebentar' })).toBeInTheDocument();
+  });
+
+  it.each(['en', 'id'] as const)('a failed second resolve says the check could not be made, offers a retry and is not "no longer available" (%s)', async (locale) => {
+    answer = { kind: 'failed', reason: 'network' };
+    const { container } = await renderPage(locale);
+    const title = locale === 'en' ? 'We could not check this link' : 'Tautan ini belum bisa diperiksa';
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    expect(screen.getByTestId('countdown')).toHaveAttribute('data-seconds', 'null');
+    expect(screen.queryByText(/no longer available|tidak tersedia/i)).toBeNull();
+    expect(container.textContent).not.toMatch(/https?:|example/);
   });
 
   it('a malformed id renders the unavailable content and never calls the API', async () => {
