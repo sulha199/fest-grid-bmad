@@ -116,6 +116,21 @@ test('loadBackendEnv defaults the alert-email budget to 10 per 10 minutes and re
   assert.strictEqual(withRateLimitEnv('SYSTEM_ERROR_ALERT_WINDOW_MINUTES', '30', () => loadBackendEnv().systemErrorAlertWindowMinutes), 30);
 });
 
+// Story 12.10 (AC 4): the registration-contact budget, 30 per 60 minutes by default, range-checked when the environment loads.
+test('loadBackendEnv defaults the registration-contact budget to 30 per 60 minutes, reads overrides and rejects a value outside the limiter range', () => {
+  const max = 'REGISTRATION_CONTACT_BUDGET_MAX_REQUESTS';
+  const window = 'REGISTRATION_CONTACT_BUDGET_WINDOW_MINUTES';
+  assert.strictEqual(withRateLimitEnv(max, undefined, () => loadBackendEnv().registrationContactBudgetMaxRequests), 30);
+  assert.strictEqual(withRateLimitEnv(window, undefined, () => loadBackendEnv().registrationContactBudgetWindowMinutes), 60);
+  assert.strictEqual(withRateLimitEnv(max, ' 10000 ', () => loadBackendEnv().registrationContactBudgetMaxRequests), 10_000);
+  assert.strictEqual(withRateLimitEnv(window, '1440', () => loadBackendEnv().registrationContactBudgetWindowMinutes), 1_440);
+  for (const [name, bad] of [[max, '0'], [max, '1e3'], [max, '10abc'], [window, '-3'], [window, '1.5']] as const) {
+    assert.throws(() => withRateLimitEnv(name, bad, () => loadBackendEnv()), new RegExp(`${name} must be a positive integer`), `${name}=${bad}`);
+  }
+  assert.throws(() => withRateLimitEnv(max, '10001', () => loadBackendEnv()), new RegExp(`${max} must be at most 10000`));
+  assert.throws(() => withRateLimitEnv(window, '1441', () => loadBackendEnv()), new RegExp(`${window} must be at most 1440`));
+});
+
 test('loadBackendEnv defaults the moderator-notification cooldown to 60 minutes, reads an override and rejects a bad value (Story 0.i1a)', () => {
   assert.strictEqual(withRateLimitEnv('MODERATOR_NOTIFY_COOLDOWN_MINUTES', undefined, () => loadBackendEnv().moderatorNotifyCooldownMinutes), 60);
   assert.strictEqual(withRateLimitEnv('MODERATOR_NOTIFY_COOLDOWN_MINUTES', ' 15 ', () => loadBackendEnv().moderatorNotifyCooldownMinutes), 15);

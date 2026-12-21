@@ -944,6 +944,7 @@ export type Mutation = {
   resolveSuggestedEventMatch: SuggestedEventMatchResolution;
   restoreEvent: Event;
   retryJob: RetryJobResult;
+  revealRegistrationContact: RegistrationContactReveal;
   saveAIEventFilter: AiEventFilter;
   selectPostsForExtraction: Array<Post>;
   setAccountDefaultLocation: SocialMediaAccountProfile;
@@ -1177,6 +1178,11 @@ export type MutationRetryJobArgs = {
 };
 
 
+export type MutationRevealRegistrationContactArgs = {
+  optionId: Scalars['ID']['input'];
+};
+
+
 export type MutationSaveAiEventFilterArgs = {
   expression?: InputMaybe<FilterNodeInput>;
   prompt: Scalars['String']['input'];
@@ -1299,6 +1305,7 @@ export enum OutboundLinkBlockKind {
 }
 
 export enum OutboundLinkOutcome {
+  RateLimited = 'RATE_LIMITED',
   Redirect = 'REDIRECT',
   Unavailable = 'UNAVAILABLE'
 }
@@ -1709,6 +1716,7 @@ export type QueryReportedEventsArgs = {
 
 export type QueryResolveOutboundLinkArgs = {
   id: Scalars['ID']['input'];
+  locale?: InputMaybe<RegistrationMessageLocale>;
 };
 
 
@@ -1805,6 +1813,23 @@ export type RegionVoteBucket = {
   voterCount: Scalars['Int']['output'];
 };
 
+export type RegistrationContactReveal = {
+  __typename?: 'RegistrationContactReveal';
+  outcome: RegistrationContactRevealOutcome;
+  phoneE164?: Maybe<Scalars['String']['output']>;
+};
+
+export enum RegistrationContactRevealOutcome {
+  RateLimited = 'RATE_LIMITED',
+  Revealed = 'REVEALED',
+  Unavailable = 'UNAVAILABLE'
+}
+
+export enum RegistrationMessageLocale {
+  En = 'EN',
+  Id = 'ID'
+}
+
 export type RegistrationOptionDescriptor = {
   __typename?: 'RegistrationOptionDescriptor';
   destinationHost?: Maybe<Scalars['String']['output']>;
@@ -1814,6 +1839,12 @@ export type RegistrationOptionDescriptor = {
   lowConfidence: Scalars['Boolean']['output'];
   maskedPhone?: Maybe<Scalars['String']['output']>;
   type: RegistrationOptionType;
+  whatsAppMessage?: Maybe<Scalars['String']['output']>;
+};
+
+
+export type RegistrationOptionDescriptorWhatsAppMessageArgs = {
+  locale?: InputMaybe<RegistrationMessageLocale>;
 };
 
 export enum RegistrationOptionSource {

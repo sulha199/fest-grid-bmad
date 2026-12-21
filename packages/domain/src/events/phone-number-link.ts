@@ -36,6 +36,18 @@ export function decodeUrlPart(value: string): string {
 
 const lowerDecoded = (value: string): string => decodeUrlPart(value).toLowerCase();
 
+/**
+ * Strips trailing dots in one linear pass (a regex such as `/\.+$/` retries from every dot of a long run and is quadratic). Story 12.10:
+ * the one implementation, shared by `carriesPhoneNumber` and the outbound link policy's host comparison.
+ */
+export function stripTrailingDots(host: string): string {
+  let end = host.length;
+  while (end > 0 && host.charCodeAt(end - 1) === 0x2e) {
+    end -= 1;
+  }
+  return end === host.length ? host : host.slice(0, end);
+}
+
 /** True when `host` is `candidate` or a subdomain of it, matched on a label boundary (`notwa.me` is not `wa.me`). */
 export function isHostOrSubdomain(host: string, candidate: string): boolean {
   return host === candidate || host.endsWith(`.${candidate}`);
@@ -48,8 +60,9 @@ export function isHostOrSubdomain(host: string, candidate: string): boolean {
  */
 export function carriesPhoneNumber(rawHost: string, rawPathname: string): boolean {
   // A DNS name may end in a dot (`wa.me.`), and a path may be written in another case or percent-encoded (`/%53end`): the same link.
-  const host = rawHost.toLowerCase().replace(/\.+$/, '');
-  const pathname = lowerDecoded(rawPathname);
+  const host = stripTrailingDots(rawHost.toLowerCase());
+  // Repeated slashes collapse (`//send` is `/send` to a server), after decoding so that `%2F` cannot hide one.
+  const pathname = lowerDecoded(rawPathname).replace(/\/{2,}/g, '/');
   if (WHATSAPP_NUMBER_HOSTS.some((candidate) => isHostOrSubdomain(host, candidate))) {
     return true;
   }

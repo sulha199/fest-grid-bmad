@@ -46,8 +46,9 @@ import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 
 // FCM registration tokens are about 160 characters; this cap only stops junk or huge strings becoming primary keys.
 const MAX_FCM_TOKEN_LENGTH = 4096;
-import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, classifyStage, DedupDecisionClueError, toRegistrationOptionDescriptor, readStoredEventLinks, toEventLinkPublicId, toSafeRegistrationLabel, getDestinationHost } from '@festgrid/domain/events';
+import { buildEventsQueryCondition, resolveTodayISO, buildDefaultEventVisibilityConditions, DEFAULT_HIDE_PAST_EVENTS_AFTER_DAYS, validateCorrectionConsistency, ProposedEventCorrection, getCancelledReportWindowCutoff, shouldSoftDeleteFromCancelledReports, DEFAULT_CANCELLED_REPORT_THRESHOLD, DEFAULT_CANCELLED_REPORT_WINDOW_DAYS, resolveServedImageUrl, resolveInstagramEmbedResult, parsePlatformPrefixedEventSlug, sanitizeEventLinks, classifyStage, DedupDecisionClueError, toRegistrationOptionDescriptor, composeWhatsAppMessage, type RegistrationMessageLocale, readStoredEventLinks, toEventLinkPublicId, toSafeRegistrationLabel, getDestinationHost } from '@festgrid/domain/events';
 import { resolveOutboundLink } from '../lib/outbound-links/resolve-outbound-link.js';
+import { revealRegistrationContact } from '../lib/registration-contact/reveal-registration-contact.js';
 import { addOutboundLinkBlock, listOutboundLinkBlocks, setOutboundLinkBlockDeleted, type OutboundLinkBlockRow } from '../lib/outbound-links/outbound-link-blocks.js';
 import { deriveEventLinkHash, getLinkIdSecret } from '../lib/outbound-links/event-link-hash.js';
 import { transformGeminiResponseToFilterExpression, dropUnsupportedVenueTypes, validateFilterNode, compileFilterNodeToQueryCondition, resolveStoredFilter, flatFilterFromExpression, expressionFromFlatFilter, isFilterGroupNode } from '@festgrid/domain/ai-event-filters';
@@ -461,6 +462,10 @@ export const resolvers: Resolvers = {
     },
   },
   Mutation: {
+    // Story 12.10 (AD-7 amendment, AD-55 Rule 3, PRD FR133) -- public, no `requireAuth`: a visitor reveals a number by an action. It reads
+    // `context.clientIp` only (the per-IP budget), takes no user argument and returns no user identifier. Never log the result.
+    revealRegistrationContact: async (_, { optionId }: { optionId: string }, context) =>
+      revealRegistrationContact(optionId, context.clientIp),
     // Story 12.4 (AD-57 Rule 1, owner decision B1) -- moderator only; the creator is the caller, never an argument.
     addOutboundLinkBlock: async (_, { input }, context) => {
       const moderator = requireModerator(context);
@@ -3019,8 +3024,10 @@ export const resolvers: Resolvers = {
   },
   Query: {
     // Story 12.4 (AD-57 Rule 1, PRD FR132) -- public: the first-party `/go/` route reads it without a session. Takes only an opaque id, never
-    // a URL; never says why an id is unavailable; refuses number-carrying destinations until Story 12.10; carries no user identifier.
-    resolveOutboundLink: async (_, { id }) => resolveOutboundLink(id),
+    // a URL; never says why an id is unavailable; carries no user identifier. Story 12.10: a destination that carries a phone number takes one
+    // slot of the per-IP budget (`context.clientIp`) after every other check, and over budget gives RATE_LIMITED; `locale` is a closed value.
+    resolveOutboundLink: async (_, { id, locale }: { id: string; locale?: RegistrationMessageLocale }, context) =>
+      resolveOutboundLink(id, { clientIp: context.clientIp, locale }),
     // Story 12.4 (readiness G1-2, owner decision G4) -- the raw stored links for the correction dialog, any signed-in user. No existence oracle.
     eventLinksForCorrection: async (_, { eventId }, context) => {
       requireAuth(context);
@@ -4681,6 +4688,7 @@ export const resolvers: Resolvers = {
           url: registrationOptions.url,
           phoneE164: registrationOptions.phoneE164,
           lowConfidence: registrationOptions.lowConfidence,
+          eventName: events.eventName,
         })
         .from(registrationOptions)
         .innerJoin(events, eq(events.id, registrationOptions.eventId))
@@ -4692,7 +4700,12 @@ export const resolvers: Resolvers = {
         ))
         .orderBy(asc(registrationOptions.createdAt), asc(registrationOptions.id))
         .limit(REGISTRATION_OPTIONS_READ_LIMIT);
-      return rows.map(toRegistrationOptionDescriptor);
+      // Story 12.10: the event name rides on the parent of the descriptor for the `whatsAppMessage` field only (it is not a schema field), and
+      // only for a WHATSAPP option that carries a number; the field never carries the number.
+      return rows.map((row) => ({
+        ...toRegistrationOptionDescriptor(row),
+        whatsAppEventName: row.type === 'WHATSAPP' && row.phoneE164 !== null ? row.eventName : null,
+      }));
     },
     // Story 3.6u (AC3, AD-30 Rule 11) — a standalone, index-driven read of `event_posts`
     // self-joined on `post_id`, excluding the subject event itself and any soft-deleted/merged
@@ -5188,6 +5201,13 @@ export const resolvers: Resolvers = {
     }
   },
   // Story 12.4 (AD-57 Rule 3) -- the id is derived lazily, so an old document that asks only `links { url label }` never needs the secret.
+  RegistrationOptionDescriptor: {
+    // Story 12.10 (readiness G1-4): the preview text equals the `text` parameter `/go/` puts in the wa.me link (one domain function).
+    whatsAppMessage: (parent: { whatsAppEventName?: string | null }, { locale }: { locale?: RegistrationMessageLocale }) =>
+      typeof parent.whatsAppEventName === 'string'
+        ? composeWhatsAppMessage({ locale: locale ?? 'ID', eventName: parent.whatsAppEventName })
+        : null,
+  },
   EventLinkDescriptor: {
     id: (parent) => {
       const secret = getLinkIdSecret();

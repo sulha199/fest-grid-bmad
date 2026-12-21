@@ -3149,7 +3149,7 @@ items:
      impact: user-visible, effort: l,
      title: "Registration options, CTA bar, composed highlight, honest dates and the extraction update",
      ref: [planning-artifacts/registration-extraction-correct-course-input-2026-11-24.md, planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
-     stories: [11-9-skip-geocoding-for-online-only-locations, 11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it, 0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps, 11-1-add-a-prompt-seam-to-the-extraction-request-builder, 11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package, 11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns, 12-1-store-registration-links-in-their-own-table, 12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only, 12-1a-show-registration-options-in-the-moderator-re-extract-preview, 12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it, 11-13-derive-display-flags-and-the-highlight-on-every-write-path-expose-them-and-ratchet-them, 11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet, 11-23-tier-merge-in-shadow-mode, 11-10-match-new-race-pack-posts-into-the-main-event-through-the-dedup-scoring, 12-1b-backfill-registration-options-for-existing-active-events, 11-11-backfill-active-events-from-stored-data-with-the-healing-sweep, 11-15-backfill-active-events-by-re-reading-captions-in-a-local-session-layer-2, 12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event],
+     stories: [11-9-skip-geocoding-for-online-only-locations, 11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it, 0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps, 11-1-add-a-prompt-seam-to-the-extraction-request-builder, 11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package, 11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns, 12-1-store-registration-links-in-their-own-table, 12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only, 12-1a-show-registration-options-in-the-moderator-re-extract-preview, 12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it, 11-13-derive-display-flags-and-the-highlight-on-every-write-path-expose-them-and-ratchet-them, 11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet, 11-23-tier-merge-in-shadow-mode, 11-10-match-new-race-pack-posts-into-the-main-event-through-the-dedup-scoring, 12-1b-backfill-registration-options-for-existing-active-events, 11-11-backfill-active-events-from-stored-data-with-the-healing-sweep, 11-15-backfill-active-events-by-re-reading-captions-in-a-local-session-layer-2, 12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event, 12-10-add-whatsapp-and-phone-actions-with-a-message-preview-revealed-on-action-and-the-go-ratchet],
      touches: [cross:ai-extraction, cross:prd, cross:architecture, web:events, pkg:domain, pkg:database, pkg:ui, app:backend],
      note: "Approved 2026-11-27; PRD, UX, spine (AD-55..AD-61), epics.md and sprint-status keys applied; Epics 11 and 12 (32 stories) in sprint-status. Story files are created one by one, `stories:` lists those created so far (11.9 first, 2026-11-28; then 11.19); the rest are tracked in sprint-status."}
 
@@ -3612,12 +3612,53 @@ items:
      note: "Found by the Story 0.57 spike. Expected cutoff 2000-01-01T00:00Z, code gives 1999-12-31T23:00Z. Baselined in the pipeline's test-baseline.json."}
 
   FIND-261211-23c:
-    {type: finding, status: backlog, created: 2026-12-11,
+    {type: finding, status: promoted, created: 2026-12-11,
      impact: latent, effort: s,
      title: "Per-IP limiter follow-ups for Story 12.10: server-side callers without trust headers, second CAS loop, alert not keyed by reason, /48 prefixes",
      ref: [implementation-artifacts/deferred-work.md],
+     stories: [12-10-add-whatsapp-and-phone-actions-with-a-message-preview-revealed-on-action-and-the-go-ratchet],
      touches: [app:backend, web:events],
      note: "Deferred from: slice review of C8 (story 0.57), 2026-12-11. 7 findings."}
+
+  FIND-261220-87t:
+    {type: finding, status: backlog, created: 2026-12-20, parent: FIND-261211-23c,
+     impact: latent, effort: s,
+     title: "The compare-and-swap loop of the prompt-filter rate limit is a second copy of takeFixedWindowSlot and can drift",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Carved out at the creation of Story 12.10 (2026-12-20) from FIND-261211-23c: not part of Story 12.10. Also: the web helper visitorIpFrom and the API normalizeIp validate an IP by two rules."}
+
+  FIND-261220-3l6:
+    {type: finding, status: backlog, created: 2026-12-20, parent: FIND-261211-23c,
+     impact: latent, effort: s,
+     title: "The proxy trust alert and its in-process throttle are not keyed by reason, so a forged secret_missing delays a real secret_wrong",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Carved out at the creation of Story 12.10 (2026-12-20) from FIND-261211-23c: not part of Story 12.10."}
+
+  FIND-261220-dj0:
+    {type: finding, status: backlog, created: 2026-12-20, parent: FIND-261211-23c,
+     impact: latent, effort: m,
+     title: "An IPv6 caller holding a /48 or larger mints unlimited per-IP buckets (buckets are keyed by /64)",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Carved out at the creation of Story 12.10 (2026-12-20) from FIND-261211-23c: owner-gated (Story 0.57 Decision 4); same row-growth concern as FIND-261206-5pp."}
+
+  FIND-261220-r6g:
+    {type: finding, status: backlog, created: 2026-12-20, parent: FIND-261211-23c,
+     impact: latent, effort: s,
+     title: "takeFixedWindowSlot retries up to maxRequests + 2 sequential select-and-update rounds under contention; a single-statement atomic upsert would bound it",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend],
+     note: "Carved out at the creation of Story 12.10 (2026-12-20) from FIND-261211-23c: with the 30-per-hour default the bound is small; revisit if the limit is raised. ROUNDS_BEYOND_MAX_SENDS keeps its 'sends' name."}
+
+  FIND-261220-qq8:
+    {type: finding, status: backlog, created: 2026-12-20, parent: FIND-261211-23c,
+     impact: latent, effort: s,
+     title: "graphql_proxy_secret_unset logs at error level wherever the secret is legitimately unset and stays silent when the secret is set but VERCEL is not",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events],
+     note: "Carved out at the creation of Story 12.10 (2026-12-20) from FIND-261211-23c: not part of Story 12.10."}
 
   FIND-261211-5vh:
     {type: finding, status: backlog, created: 2026-12-11,
@@ -3914,3 +3955,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events, pkg:ui],
      note: "Deferred from: slice review of C5b (Stories 12.1c and 12.3a, 2026-12-20). 2 findings."}
+
+  FIND-261220-x9l:
+    {type: finding, status: backlog, created: 2026-12-20,
+     impact: internal, effort: s,
+     title: "Story 12.10 part A review deferrals: locale and RATE_LIMITED on /go/ for part B, shared null-IP bucket, ratchet hardening, circular import, turbo env, single decode",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, web:events, pkg:domain],
+     note: "Deferred from: code review of story-12.10 part A (2026-12-20). 7 findings."}

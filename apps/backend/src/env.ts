@@ -39,6 +39,10 @@ export interface BackendEnv {
   promptFilterRateLimitWindowMinutes: number;
   systemErrorAlertMaxEmails: number;
   systemErrorAlertWindowMinutes: number;
+  // Story 12.10 (AD-55 Rule 3): the one per-IP budget shared by `Mutation.revealRegistrationContact` and `/go/` for a destination that
+  // carries a phone number. Default 30 requests per 60 minutes per IP (owner, 2026-12-20). The limiter's ranges are checked at load.
+  registrationContactBudgetMaxRequests: number;
+  registrationContactBudgetWindowMinutes: number;
   // Story 0.i1a (AD-54): the cooldown of one moderator notification per template and entity, in minutes.
   moderatorNotifyCooldownMinutes: number;
   webAppBaseUrl: string;
@@ -379,6 +383,22 @@ export function loadBackendEnv(): BackendEnv {
       process.env.SYSTEM_ERROR_ALERT_WINDOW_MINUTES,
       'SYSTEM_ERROR_ALERT_WINDOW_MINUTES',
       10
+    ),
+    // Story 12.10: the registration-contact per-IP budget (`takeIpBudget` accepts 1 to 10 000 requests per 1 to 1 440 minutes, so a value
+    // outside that range fails here, when the environment loads, and never at call time).
+    registrationContactBudgetMaxRequests: parsePositiveInt(
+      // eslint-disable-next-line turbo/no-undeclared-env-vars
+      process.env.REGISTRATION_CONTACT_BUDGET_MAX_REQUESTS,
+      'REGISTRATION_CONTACT_BUDGET_MAX_REQUESTS',
+      30,
+      10_000
+    ),
+    registrationContactBudgetWindowMinutes: parsePositiveInt(
+      // eslint-disable-next-line turbo/no-undeclared-env-vars
+      process.env.REGISTRATION_CONTACT_BUDGET_WINDOW_MINUTES,
+      'REGISTRATION_CONTACT_BUDGET_WINDOW_MINUTES',
+      60,
+      1_440
     ),
     // Story 0.i1a (AD-54): one moderator notification per template and entity per this many minutes
     // (a fixed window in `alert_email_rate_limits`, see notify-all-moderators.ts). Default 60.
