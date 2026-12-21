@@ -40,6 +40,21 @@ describe('EventDetailSkeleton', () => {
     expect(placeLine.className).not.toContain('rounded-md');
   });
 
+  it('stage 5: the blocks carry the real cards\' outline and radius (softened ink, no hard shadow), and no block uses the old gray palette', () => {
+    const { container } = render(<EventDetailSkeleton label="Loading event details..." />);
+    expect(container.innerHTML).not.toContain('bg-gray-');
+    expect(container.innerHTML).not.toContain('rounded-xl');
+    const blocks = Array.from(container.querySelectorAll('.border-2')) as HTMLElement[];
+    expect(blocks.length).toBeGreaterThanOrEqual(8);
+    for (const block of blocks.filter((el) => el.className.includes('border-ink/25') && el.className.includes('bg-muted'))) {
+      expect(block.className).not.toContain('shadow');
+      expect(block.className).toMatch(/rounded-(md|lg)/);
+    }
+    // The schedule block has its rail, and the sources block its top rule.
+    expect(container.querySelector('.bg-ink\\/25')).not.toBeNull();
+    expect(container.querySelector('.border-t-2.border-ink\\/25')).not.toBeNull();
+  });
+
   it('is a status region with no spinner', () => {
     const { container } = render(<EventDetailSkeleton label="Loading event details..." />);
     expect(screen.getByRole('status', { name: 'Loading event details...' })).toBeInTheDocument();
