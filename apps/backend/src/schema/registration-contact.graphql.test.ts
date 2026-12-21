@@ -38,9 +38,9 @@ const gql = async (query: string, variables: Record<string, unknown> = {}) =>
 
 test('registration contact through GraphQL', async (t) => {
   const before = await snapshotRegistrationContactBudgetKeys();
-  const saved = ['CLIENT_IP_HMAC_SECRET', 'REGISTRATION_CONTACT_BUDGET_MAX_REQUESTS'].map((name) => [name, process.env[name]] as const);
+  const saved = ['CLIENT_IP_HMAC_SECRET', 'REGISTRATION_CONTACT_BUDGET_TIERS'].map((name) => [name, process.env[name]] as const);
   process.env.CLIENT_IP_HMAC_SECRET = SECRET;
-  process.env.REGISTRATION_CONTACT_BUDGET_MAX_REQUESTS = '3';
+  process.env.REGISTRATION_CONTACT_BUDGET_TIERS = '3/60';
   resetClientIpSecretLogForTests();
   const [event] = await db.insert(events).values({ eventName: "Fun Run Contoh", location: 'Test City' }).returning();
   await db.insert(schedules).values({ eventId: event.id, isMainSchedule: true, eventStartDate: '2099-06-01', eventEndDate: '2099-06-02' });
@@ -86,16 +86,31 @@ test('registration contact through GraphQL', async (t) => {
 
   await t.test('the reveal and /go/ share one bucket: 3 slots, then RATE_LIMITED for both; another IP is unaffected', async () => {
     address = '192.0.2.51';
-    const reveal = async (id: string) => (await gql('mutation($id: ID!){ revealRegistrationContact(optionId: $id){ outcome phoneE164 } }', { id })).data.revealRegistrationContact;
-    assert.deepStrictEqual(await reveal(waId), { outcome: 'REVEALED', phoneE164: NUMBER });
-    assert.deepStrictEqual(await reveal(phoneId), { outcome: 'REVEALED', phoneE164: '+62800998866' });
+    const reveal = async (id: string) => (await gql('mutation($id: ID!){ revealRegistrationContact(optionId: $id){ outcome phoneE164 retryAfterSeconds } }', { id })).data.revealRegistrationContact;
+    assert.deepStrictEqual(await reveal(waId), { outcome: 'REVEALED', phoneE164: NUMBER, retryAfterSeconds: null });
+    assert.deepStrictEqual(await reveal(phoneId), { outcome: 'REVEALED', phoneE164: '+62800998866', retryAfterSeconds: null });
     assert.strictEqual((await gql('query($id: ID!){ resolveOutboundLink(id: $id){ outcome } }', { id: phoneId })).data.resolveOutboundLink.outcome, 'REDIRECT');
-    assert.deepStrictEqual(await reveal(waId), { outcome: 'RATE_LIMITED', phoneE164: null });
-    assert.deepStrictEqual((await gql('query($id: ID!){ resolveOutboundLink(id: $id){ outcome url } }', { id: waId })).data.resolveOutboundLink, { outcome: 'RATE_LIMITED', url: null });
+    // The window opened a moment ago (real clock): the wait is the hour minus that moment; a window of an hour cannot move by minutes here.
+    const limited = await reveal(waId);
+    assert.deepStrictEqual({ ...limited, retryAfterSeconds: null }, { outcome: 'RATE_LIMITED', phoneE164: null, retryAfterSeconds: null });
+    assert.ok(limited.retryAfterSeconds >= 3500 && limited.retryAfterSeconds <= 3600, String(limited.retryAfterSeconds));
+    const limitedLink = (await gql('query($id: ID!){ resolveOutboundLink(id: $id){ outcome url retryAfterSeconds } }', { id: waId })).data.resolveOutboundLink;
+    assert.deepStrictEqual({ ...limitedLink, retryAfterSeconds: null }, { outcome: 'RATE_LIMITED', url: null, retryAfterSeconds: null });
+    assert.ok(limitedLink.retryAfterSeconds >= 3500 && limitedLink.retryAfterSeconds <= 3600, String(limitedLink.retryAfterSeconds));
     // A LINK option is not number-carrying: no slot, no limit.
     assert.strictEqual((await gql('query($id: ID!){ resolveOutboundLink(id: $id){ outcome } }', { id: toRegistrationOptionPublicId(link.id) })).data.resolveOutboundLink.outcome, 'REDIRECT');
     address = '192.0.2.52';
     assert.strictEqual((await reveal(waId)).outcome, 'REVEALED');
+  });
+
+  await t.test('REDIRECT and UNAVAILABLE carry a null retryAfterSeconds', async () => {
+    address = '192.0.2.53';
+    const read = async (id: string) =>
+      (await gql('query($id: ID!){ resolveOutboundLink(id: $id){ outcome retryAfterSeconds } }', { id })).data.resolveOutboundLink;
+    assert.deepStrictEqual(await read(toRegistrationOptionPublicId(link.id)), { outcome: 'REDIRECT', retryAfterSeconds: null });
+    assert.deepStrictEqual(await read('not-an-id'), { outcome: 'UNAVAILABLE', retryAfterSeconds: null });
+    const unknown = (await gql('mutation($id: ID!){ revealRegistrationContact(optionId: $id){ outcome phoneE164 retryAfterSeconds } }', { id: 'not-an-id' })).data.revealRegistrationContact;
+    assert.deepStrictEqual(unknown, { outcome: 'UNAVAILABLE', phoneE164: null, retryAfterSeconds: null });
   });
 
   await t.test('the mutation takes only the option id, and its result has no user identifier', () => {

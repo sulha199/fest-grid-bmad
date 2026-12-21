@@ -43,7 +43,7 @@ test('registration options in GraphQL', async (t) => {
     const outcome = named('RegistrationContactRevealOutcome') as GraphQLEnumType;
     assert.deepStrictEqual(outcome.getValues().map((v) => v.name), ['REVEALED', 'RATE_LIMITED', 'UNAVAILABLE']);
     const reveal = named('RegistrationContactReveal') as GraphQLObjectType;
-    assert.deepStrictEqual(Object.keys(reveal.getFields()).sort(), ['outcome', 'phoneE164']);
+    assert.deepStrictEqual(Object.keys(reveal.getFields()).sort(), ['outcome', 'phoneE164', 'retryAfterSeconds']);
     assert.strictEqual(String(reveal.getFields().outcome.type), 'RegistrationContactRevealOutcome!');
   });
 

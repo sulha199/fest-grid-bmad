@@ -15,9 +15,10 @@ const NOW = new Date('2099-06-03T12:00:00Z');
 const CLIENT_IP: ClientIp = { address: '192.0.2.20', source: 'proxy' };
 let slots = 0;
 let slotAllowed = true;
+let retryAfterSeconds: number | null = 42;
 const take = async () => {
   slots += 1;
-  return { allowed: slotAllowed };
+  return slotAllowed ? ({ allowed: true } as const) : ({ allowed: false, retryAfterSeconds } as const);
 };
 let numberCounter = 0;
 const fictitiousNumber = () => `+62800${String(2000000 + numberCounter++).padStart(7, '0')}`;
@@ -48,7 +49,7 @@ test('revealRegistrationContact', async (t) => {
   const reveal = (id: string, clientIp: ClientIp = CLIENT_IP) => revealRegistrationContact(id, clientIp, { take, clock: () => NOW });
   const assertUnavailable = async (id: string) => {
     slots = 0;
-    assert.deepStrictEqual(await reveal(id), { outcome: 'UNAVAILABLE', phoneE164: null }, id);
+    assert.deepStrictEqual(await reveal(id), { outcome: 'UNAVAILABLE', phoneE164: null, retryAfterSeconds: null }, id);
     assert.strictEqual(slots, 0, `no slot for ${id}`);
   };
 
@@ -67,8 +68,8 @@ test('revealRegistrationContact', async (t) => {
   await t.test('a WHATSAPP and a PHONE option are REVEALED with the stored E.164 number, one slot each', async () => {
     const wa = fictitiousNumber();
     const phone = fictitiousNumber();
-    assert.deepStrictEqual(await reveal(await addOption(liveId, { type: 'WHATSAPP', phoneE164: wa })), { outcome: 'REVEALED', phoneE164: wa });
-    assert.deepStrictEqual(await reveal(await addOption(liveId, { type: 'PHONE', phoneE164: phone })), { outcome: 'REVEALED', phoneE164: phone });
+    assert.deepStrictEqual(await reveal(await addOption(liveId, { type: 'WHATSAPP', phoneE164: wa })), { outcome: 'REVEALED', phoneE164: wa, retryAfterSeconds: null });
+    assert.deepStrictEqual(await reveal(await addOption(liveId, { type: 'PHONE', phoneE164: phone })), { outcome: 'REVEALED', phoneE164: phone, retryAfterSeconds: null });
     assert.strictEqual(slots, 2);
   });
 
@@ -83,8 +84,23 @@ test('revealRegistrationContact', async (t) => {
     slotAllowed = false;
     assert.deepStrictEqual(await reveal(await addOption(liveId, { type: 'WHATSAPP', phoneE164: fictitiousNumber() })), {
       outcome: 'RATE_LIMITED',
-      phoneE164: null
+      phoneE164: null,
+      retryAfterSeconds: 42
     });
+  });
+
+  await t.test('over budget with no wait the limiter can name: RATE_LIMITED carries a null retryAfterSeconds, never an invented value', async () => {
+    slotAllowed = false;
+    retryAfterSeconds = null;
+    try {
+      assert.deepStrictEqual(await reveal(await addOption(liveId, { type: 'PHONE', phoneE164: fictitiousNumber() })), {
+        outcome: 'RATE_LIMITED',
+        phoneE164: null,
+        retryAfterSeconds: null
+      });
+    } finally {
+      retryAfterSeconds = 42;
+    }
   });
 
   await t.test('a LINK option, an event link id, an unknown, a malformed, a bare uuid, an upper-case and a URL id are UNAVAILABLE with no slot', async () => {

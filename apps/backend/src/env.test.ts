@@ -1,4 +1,7 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { REPO_ROOT } from './lib/test-support/source-scan.js';
 import * as assert from 'node:assert';
 import { loadBackendEnv, parseBooleanDefaultOn } from './env.js';
 
@@ -116,19 +119,57 @@ test('loadBackendEnv defaults the alert-email budget to 10 per 10 minutes and re
   assert.strictEqual(withRateLimitEnv('SYSTEM_ERROR_ALERT_WINDOW_MINUTES', '30', () => loadBackendEnv().systemErrorAlertWindowMinutes), 30);
 });
 
-// Story 12.10 (AC 4): the registration-contact budget, 30 per 60 minutes by default, range-checked when the environment loads.
-test('loadBackendEnv defaults the registration-contact budget to 30 per 60 minutes, reads overrides and rejects a value outside the limiter range', () => {
-  const max = 'REGISTRATION_CONTACT_BUDGET_MAX_REQUESTS';
-  const window = 'REGISTRATION_CONTACT_BUDGET_WINDOW_MINUTES';
-  assert.strictEqual(withRateLimitEnv(max, undefined, () => loadBackendEnv().registrationContactBudgetMaxRequests), 30);
-  assert.strictEqual(withRateLimitEnv(window, undefined, () => loadBackendEnv().registrationContactBudgetWindowMinutes), 60);
-  assert.strictEqual(withRateLimitEnv(max, ' 10000 ', () => loadBackendEnv().registrationContactBudgetMaxRequests), 10_000);
-  assert.strictEqual(withRateLimitEnv(window, '1440', () => loadBackendEnv().registrationContactBudgetWindowMinutes), 1_440);
-  for (const [name, bad] of [[max, '0'], [max, '1e3'], [max, '10abc'], [window, '-3'], [window, '1.5']] as const) {
-    assert.throws(() => withRateLimitEnv(name, bad, () => loadBackendEnv()), new RegExp(`${name} must be a positive integer`), `${name}=${bad}`);
+// Story 12.10 part A2 (A2.2): the registration-contact budget is four tiers, parsed and range-checked when the environment loads.
+test('loadBackendEnv defaults the registration-contact budget to four tiers and reads an override', () => {
+  const name = 'REGISTRATION_CONTACT_BUDGET_TIERS';
+  const defaults = [
+    { maxRequests: 10, windowMinutes: 5 },
+    { maxRequests: 30, windowMinutes: 60 },
+    { maxRequests: 120, windowMinutes: 720 },
+    { maxRequests: 200, windowMinutes: 1440 }
+  ];
+  assert.deepStrictEqual(withRateLimitEnv(name, undefined, () => loadBackendEnv().registrationContactBudgetTiers), defaults);
+  assert.deepStrictEqual(withRateLimitEnv(name, '   ', () => loadBackendEnv().registrationContactBudgetTiers), defaults);
+  assert.deepStrictEqual(withRateLimitEnv(name, ' 5 / 1 , 20/60 ', () => loadBackendEnv().registrationContactBudgetTiers), [
+    { maxRequests: 5, windowMinutes: 1 },
+    { maxRequests: 20, windowMinutes: 60 }
+  ]);
+  assert.deepStrictEqual(withRateLimitEnv(name, '10000/1440', () => loadBackendEnv().registrationContactBudgetTiers), [
+    { maxRequests: 10_000, windowMinutes: 1_440 }
+  ]);
+  assert.strictEqual((withRateLimitEnv(name, '1/1,2/2,3/3,4/4,5/5,6/6', () => loadBackendEnv().registrationContactBudgetTiers) as unknown[]).length, 6);
+});
+
+test('loadBackendEnv rejects a malformed or out-of-range registration-contact tier table when the environment loads', () => {
+  const name = 'REGISTRATION_CONTACT_BUDGET_TIERS';
+  const bad: Array<[string, RegExp]> = [
+    ['10', /<maxRequests>\/<windowMinutes>/],
+    ['10/5,', /<maxRequests>\/<windowMinutes>/],
+    ['10/5,,30/60', /<maxRequests>\/<windowMinutes>/],
+    ['a/5', /<maxRequests>\/<windowMinutes>/],
+    ['1e3/5', /<maxRequests>\/<windowMinutes>/],
+    ['-1/5', /<maxRequests>\/<windowMinutes>/],
+    ['1.5/5', /<maxRequests>\/<windowMinutes>/],
+    ['1/2/3', /<maxRequests>\/<windowMinutes>/],
+    ['1/1,2/2,3/3,4/4,5/5,6/6,7/7', /1 to 6 tiers/],
+    ['0/5', /maxRequests must be an integer from 1 to 10000/],
+    ['10001/5', /maxRequests must be an integer from 1 to 10000/],
+    ['10/0', /windowMinutes must be an integer from 1 to 1440/],
+    ['10/1441', /windowMinutes must be an integer from 1 to 1440/],
+    ['10/5,30/5', /windows must be strictly increasing/],
+    ['10/60,30/5', /windows must be strictly increasing/],
+    ['10/5,10/60', /maximum requests must be strictly increasing/],
+    ['10/5,5/60', /maximum requests must be strictly increasing/]
+  ];
+  for (const [value, message] of bad) {
+    assert.throws(() => withRateLimitEnv(name, value, () => loadBackendEnv()), message, JSON.stringify(value));
   }
-  assert.throws(() => withRateLimitEnv(max, '10001', () => loadBackendEnv()), new RegExp(`${max} must be at most 10000`));
-  assert.throws(() => withRateLimitEnv(window, '1441', () => loadBackendEnv()), new RegExp(`${window} must be at most 1440`));
+});
+
+test('the two single-window registration-contact settings of part A are gone', () => {
+  const source = readFileSync(join(REPO_ROOT, 'apps/backend/src/env.ts'), 'utf8');
+  assert.ok(!source.includes('REGISTRATION_CONTACT_BUDGET_MAX_REQUESTS'));
+  assert.ok(!source.includes('REGISTRATION_CONTACT_BUDGET_WINDOW_MINUTES'));
 });
 
 test('loadBackendEnv defaults the moderator-notification cooldown to 60 minutes, reads an override and rejects a bad value (Story 0.i1a)', () => {
