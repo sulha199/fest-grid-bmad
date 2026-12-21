@@ -1334,7 +1334,7 @@ describe('EventDetailView', () => {
       );
 
       // The existing single-post Attributions link is present (fullProps' own originalPostUrl).
-      expect(screen.getByText('View original post')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'View original post' })).toBeInTheDocument();
       // The flat coauthors list renders, not a per-post structure.
       const list = screen.getByRole('list', { name: 'Co-authors' });
       expect(within(list).getAllByTestId('subscribe-toggle')).toHaveLength(1);

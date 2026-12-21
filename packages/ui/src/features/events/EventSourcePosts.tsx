@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown, ExternalLink } from 'lucide-react';
+import { ChevronDown, ExternalLink, Image as ImageIcon } from 'lucide-react';
 import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 import { detectPlatformFromUrl } from '@festgrid/domain';
 import type {
@@ -19,6 +19,8 @@ interface SourceRow {
   name: string | null;
   postedAt: string | null;
   platform: string | null;
+  /** The account's profile picture (the avatar tile), when the post carries one. */
+  avatarUrl?: string | null;
   links: { href: string; label: string }[];
   coauthors: EventDetailViewCoauthor[];
 }
@@ -54,6 +56,12 @@ export interface EventSourcePostsProps {
   onExpandPrimarySource?: () => void;
   labels: EventDetailViewLabels;
   locale: string;
+}
+
+/** The two-letter tag on the avatar tile. */
+function platformTag(platform?: string | null): string {
+  const p = (platform ?? 'instagram').toLowerCase();
+  return p === 'instagram' ? 'IG' : p.slice(0, 2).toUpperCase();
 }
 
 /** `@username` (or the display name) of a post's account. */
@@ -98,6 +106,7 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
           name: accountLabel(post.account?.displayName, post.account?.username),
           postedAt: post.postedAt ?? null,
           platform: post.account?.platform || detectPlatformFromUrl(href || '') || 'instagram',
+          avatarUrl: post.account?.profileImageUrl ?? null,
           links: href ? [{ href, label: post.originalPostUrl ? labels.viewOriginalPostLabel : labels.viewSourceLabel }] : [],
           coauthors: post.coauthors,
         };
@@ -203,47 +212,68 @@ export const EventSourcePosts: React.FC<EventSourcePostsProps> = ({
             const showBadge = hasMultiplePosts && row.isPrimary;
             return (
               <li key={row.key} className="flex flex-col gap-2 rounded-lg border-2 border-ink bg-card p-3.5 text-sm shadow">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  {showBadge && (
-                    <span className="rounded border border-ink bg-brand px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase text-pastel-foreground">
-                      {labels.sourcePostsPrimaryLabel}
-                    </span>
-                  )}
-                  {row.name && <span className="min-w-0 break-words font-bold text-foreground">{row.name}</span>}
-                  {row.postedAt && (
-                    <span className="font-mono text-[11px] uppercase text-muted-foreground">
-                      <span className="sr-only">{labels.publishedLabel} </span>
-                      {formatPosted(row.postedAt)}
-                    </span>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  {row.links.map((link, linkIndex) => (
-                    <a
-                      key={`${linkIndex}-${link.href}`}
-                      href={link.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center gap-1.5 rounded-md bg-card px-3 text-xs font-bold text-foreground transition-[transform,box-shadow,background-color] hover:bg-highlight hover:text-pastel-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                {/* One compact row like the owner prototype: avatar tile, name and badge, date; the poster button and the link squares at the right (they drop under the text when the row is too narrow). */}
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <div className="flex min-w-40 flex-1 items-center gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-ink bg-ink text-background"
                     >
-                      <span aria-hidden="true" className="inline-flex">
-                        <PlatformIcon platform={row.platform ?? 'instagram'} className="h-3 w-3" />
+                      {row.avatarUrl ? (
+                        <img src={row.avatarUrl} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <PlatformIcon platform={row.platform ?? 'instagram'} className="h-5 w-5" />
+                      )}
+                      <span className="absolute bottom-0 end-0 bg-red-700 px-1 font-mono text-[11px] font-bold leading-4 text-white">
+                        {platformTag(row.platform)}
                       </span>
-                      {link.label} <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    </a>
-                  ))}
-                  {isExpandable && (
-                    <button
-                      type="button"
-                      aria-expanded={expanded}
-                      aria-controls={panelId}
-                      onClick={toggle}
-                      className={`${BUTTON_PRESS_CLASS} inline-flex min-h-11 items-center gap-1.5 rounded-md bg-brand px-3 text-xs font-bold text-pastel-foreground transition-[transform,box-shadow,background-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
-                    >
-                      {expanded ? labels.hidePosterButton : labels.viewPosterButton}
-                      <ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
-                    </button>
-                  )}
+                    </span>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {row.name && <span className="min-w-0 break-words text-xs font-bold text-foreground sm:text-sm">{row.name}</span>}
+                        {showBadge && (
+                          <span className="rounded border border-ink bg-brand px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase leading-4 text-pastel-foreground">
+                            {labels.sourcePostsPrimaryLabel}
+                          </span>
+                        )}
+                      </div>
+                      {row.postedAt && (
+                        <span className="font-mono text-[11px] uppercase leading-4 text-muted-foreground">
+                          <span className="sr-only">{labels.publishedLabel} </span>
+                          {formatPosted(row.postedAt)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {isExpandable && (
+                      <button
+                        type="button"
+                        aria-expanded={expanded}
+                        aria-controls={panelId}
+                        onClick={toggle}
+                        className={`${BUTTON_PRESS_CLASS} inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md bg-brand px-3 text-xs font-bold text-pastel-foreground transition-[transform,box-shadow,background-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                      >
+                        <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                        {/* Phones show the icons only, as the owner prototype does; the word stays the accessible name. */}
+                        <span className="sr-only sm:not-sr-only">{expanded ? labels.hidePosterButton : labels.viewPosterButton}</span>
+                        <ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+                      </button>
+                    )}
+                    {row.links.map((link, linkIndex) => (
+                      <a
+                        key={`${linkIndex}-${link.href}`}
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={link.label}
+                        title={link.label}
+                        className={`${BUTTON_PRESS_CLASS} inline-flex h-11 w-11 items-center justify-center rounded-md bg-card text-foreground transition-[transform,box-shadow,background-color] hover:bg-highlight hover:text-pastel-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+                      >
+                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                      </a>
+                    ))}
+                  </div>
                 </div>
                 {isExpandable && (
                   <div id={panelId} hidden={!expanded} className="min-w-0 border-t-2 border-ink pt-3">

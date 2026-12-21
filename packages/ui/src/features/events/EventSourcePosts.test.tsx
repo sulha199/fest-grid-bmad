@@ -111,7 +111,7 @@ describe('EventSourcePosts (Story 11.25, PB8)', () => {
     expect(screen.getAllByRole('button', { name: /poster/ })).toHaveLength(1);
   });
 
-  it('every external link opens safely and is at least 44 px high; co-authors keep showing', () => {
+  it('every external link opens safely and is a 44 px square; co-authors keep showing', () => {
     renderSources({
       sourcePosts: [
         post({
@@ -126,7 +126,7 @@ describe('EventSourcePosts (Story 11.25, PB8)', () => {
     for (const link of screen.getAllByRole('link', { name: /View original post/ })) {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-      expect(link).toHaveClass('min-h-11');
+      expect(link).toHaveClass('h-11', 'w-11');
     }
     expect(screen.getByRole('list', { name: 'Co-authors' })).toBeInTheDocument();
     expect(screen.getByText('Rekan')).toBeInTheDocument();
@@ -141,7 +141,24 @@ describe('EventSourcePosts (Story 11.25, PB8)', () => {
     for (const row of screen.getAllByRole('listitem')) expect(row).toHaveClass('rounded-lg', 'border-2', 'border-ink', 'shadow');
     expect(screen.getByRole('button', { name: 'View poster' })).toHaveClass('bg-brand', 'border-2', 'border-ink', 'min-h-11');
     expect(screen.getByText('Main post')).toHaveClass('bg-brand', 'font-mono');
-    for (const link of screen.getAllByRole('link', { name: /View original post/ })) expect(link).toHaveClass('border-2', 'border-ink', 'min-h-11');
+    for (const link of screen.getAllByRole('link', { name: /View original post/ })) expect(link).toHaveClass('border-2', 'border-ink', 'h-11', 'w-11');
+  });
+
+  it('the avatar tile shows the account profile picture (else the platform icon) with the platform tag; the link square is named by aria-label', () => {
+    renderSources({
+      sourcePosts: [
+        post({ postId: 'p1', isPrimary: true, account: { accountId: 'a1', username: 'a', displayName: 'A', platform: 'instagram', profileImageUrl: 'https://example.com/a.jpg' } }),
+        post({ postId: 'p2' }),
+      ],
+    });
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(first.querySelector('img')).toHaveAttribute('src', 'https://example.com/a.jpg');
+    expect(second.querySelector('img')).toBeNull();
+    for (const row of [first, second]) expect(within(row).getByText('IG')).toBeInTheDocument();
+    expect(within(second).getByRole('link', { name: 'View original post' })).toHaveAttribute('title', 'View original post');
+    // The poster button's word stays its accessible name when it is hidden on phones.
+    expect(within(first).getByRole('button', { name: 'View poster' })).toBeInTheDocument();
+    expect(within(second).queryByRole('button')).toBeNull();
   });
 
   it('with no source link but an image the primary row still offers the poster', () => {

@@ -469,7 +469,7 @@ describe('keyboard: event detail', () => {
     expect(screen.getByRole('button', { name: 'View poster' })).toHaveFocus();
   });
 
-  it('page body: Tab visits the follow button, then the source link and the poster button, and no control sits outside the reading order', async () => {
+  it('page body: Tab visits the follow button, then the poster button and the source link, and no control sits outside the reading order', async () => {
     const user = userEvent.setup();
     const props = {
       ...detailProps,
@@ -485,14 +485,15 @@ describe('keyboard: event detail', () => {
       await user.tab();
       const el = document.activeElement as HTMLElement | null;
       if (!el || el === document.body) break;
-      seen.push(el.getAttribute('data-testid') === 'subscribe-toggle' ? 'follow' : (el.textContent ?? '').trim());
+      seen.push(el.getAttribute('data-testid') === 'subscribe-toggle' ? 'follow' : (el.getAttribute('aria-label') ?? el.textContent ?? '').trim());
     }
     const followAt = seen.indexOf('follow');
     const linkAt = seen.findIndex((t) => t.includes('View original post'));
     const posterAt = seen.findIndex((t) => t.includes('View poster'));
     expect(followAt).toBeGreaterThanOrEqual(0);
-    expect(linkAt).toBeGreaterThan(followAt);
-    expect(posterAt).toBeGreaterThan(linkAt);
+    // One compact row: the poster button comes first, then the icon-only source link (its name is its aria-label).
+    expect(posterAt).toBeGreaterThan(followAt);
+    expect(linkAt).toBeGreaterThan(posterAt);
   });
 
   it('an online-only location is not a tab stop', async () => {

@@ -24,6 +24,7 @@ import { PHASE2_ENTRY_NAME, buildPhase2CanaryEntry } from './manifests/grid-cont
 import { C1_ENTRY_NAME, C3_ENTRY_NAME, C3_FRAME, buildActionBarParityEntry } from './manifests/event-action-bar-prototype-parity.js';
 import { COMPACT_ENTRY_NAME } from './manifests/event-card-compact-prototype-parity.js';
 import { TIMELINE_ENTRY_NAME } from './manifests/event-schedule-timeline-prototype-parity.js';
+import { EVENT_SOURCE_POSTS_ENTRY_NAME } from './manifests/event-source-posts-prototype-parity.js';
 import type { ParityCheckResult } from './src/rules/prototype-parity.js';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -482,6 +483,20 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     expect(parity.findings, 'no unrecorded difference').toEqual([]);
     expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
     expect(parity.comparedCount).toBeGreaterThan(300);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+    for (const a of parity.accepted) {
+      expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+    }
+  });
+
+  // Detail page, the source posts (neobrutalism frame `detail-mobile`, 2026-12-21): `EventSourcePosts`, two rows (the primary one and a link-only one).
+  test(`${EVENT_SOURCE_POSTS_ENTRY_NAME}: the source posts match the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+    const result = await runManifestEntry(page, EVENT_SOURCE_POSTS_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.comparedCount).toBeGreaterThan(250);
     expect(parity.open.length, 'undecided differences only shrink').toBe(0);
     for (const a of parity.accepted) {
       expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);

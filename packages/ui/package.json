@@ -36,6 +36,10 @@
     "./event-schedule-timeline": {
       "types": "./src/features/events/EventScheduleTimeline.tsx",
       "default": "./src/features/events/EventScheduleTimeline.tsx"
+    },
+    "./event-source-posts": {
+      "types": "./src/features/events/EventSourcePosts.tsx",
+      "default": "./src/features/events/EventSourcePosts.tsx"
     }
   },
   "dependencies": {
