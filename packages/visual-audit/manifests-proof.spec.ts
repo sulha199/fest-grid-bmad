@@ -534,7 +534,7 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     }
   });
 
-  // Grid card (neobrutalism frame `grid-mobile-2col`, 2026-12-21): `EventCard`, the first card at 177 px. Two owner questions stay open (title size, favorite size).
+  // Grid card (neobrutalism frame `grid-mobile-2col`, 2026-12-21): `EventCard`, the first card at 177 px. The owner chose the prototype's 12 px title and 28 px favorite square on 2026-12-21.
   test(`${EVENT_CARD_GRID_ENTRY_NAME}: the grid card matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
     const result = await runManifestEntry(page, EVENT_CARD_GRID_ENTRY_NAME, { repoRoot: REPO_ROOT });
     const parity = parityOf(result);
@@ -542,8 +542,7 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     expect(parity.findings, 'no unrecorded difference').toEqual([]);
     expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
     expect(parity.comparedCount).toBeGreaterThan(150);
-    // Open: the title size (2 entries) and the favorite square's size (2). The budget only shrinks.
-    expect(parity.open.length, 'undecided differences only shrink').toBeLessThanOrEqual(4);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
     for (const a of parity.accepted) {
       expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
     }

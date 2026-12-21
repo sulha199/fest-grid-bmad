@@ -294,8 +294,11 @@ export function EventCard({
     >
       {onFavoriteToggle && (
         <div className="absolute top-2 right-2 z-30">
+          {/* A 28 px square with a 12 px heart, as the owner prototype (decision 2026-12-21, over the 44 px standard); the invisible `after:` square keeps a 44 px hit area. */}
           <EventCardFavoriteBadge
             scale="default"
+            iconSizeStyle={{ width: 12, height: 12 }}
+            className="relative !p-1.5 after:absolute after:-inset-2 after:content-['']"
             isFavorited={isFavorited}
             favoriteCount={favoriteCount}
             onFavoriteToggle={onFavoriteToggle}

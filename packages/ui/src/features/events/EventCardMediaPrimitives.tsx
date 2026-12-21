@@ -87,14 +87,14 @@ export const EVENT_CARD_BADGE_TEXT_SIZE_CLASS =
  * slot) — so, unlike the removed fixed cap, the title now has real headroom to grow at wider
  * columns instead of staying pinned at its narrowest-slot size.
  *
- * `text-sm` (14px, today's shipped value) below 200px, stepping to `text-base` (16px) at/above
+ * `text-xs` (12px, the owner prototype's size, owner decision 2026-12-21; it was `text-sm` / 14px before) below 200px, stepping to `text-base` (16px) at/above
  * it — the same 200px threshold `EVENT_CARD_BADGE_TEXT_SIZE_CLASS` already uses (there is no
  * DESIGN.md token for this pairing to derive a different threshold from; reusing the established
  * one keeps every masonry-card container-query step consistent rather than inventing a second
  * breakpoint).
  */
 export const EVENT_CARD_TITLE_TEXT_SIZE_CLASS =
-  'text-sm [@container(min-width:200px)]:text-base';
+  'text-xs [@container(min-width:200px)]:text-base';
 
 /**
  * Marks an element as the query container the badge font-size steps against.

@@ -3,11 +3,6 @@ import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import { EventCard } from './EventCard';
-import {
-  EVENT_CARD_BADGE_FONT_SIZE_VAR,
-  EVENT_CARD_BADGE_FONT_SIZE,
-  EVENT_CARD_BADGE_ICON_SCALE_DEFAULT,
-} from './event-card-media-tokens';
 import { ScopedLocaleProvider } from '../../hooks/useScopedLocale';
 import type { ComponentProps } from 'react';
 
@@ -553,7 +548,7 @@ describe('EventCard', () => {
       expect(screen.queryByText('42')).not.toBeInTheDocument();
     });
 
-    it('sizes the heart icon by the shared badge-scale token, not hardcoded w-5 h-5', () => {
+    it('sizes the heart icon 12 px (the owner prototype\'s 28 px favorite square, decision 2026-12-21) as an inline style, not a Tailwind class', () => {
       // FIND-053 removed `variant='standard'` (dead code), which was the only default-state
       // path rendering this raw corner button. `prominentPoster` is the sole surviving masonry
       // state that still uses it (masonry-default renders its own EventCardFavoriteBadge
@@ -576,14 +571,11 @@ describe('EventCard', () => {
       const btn = screen.getByLabelText(/favorite/i);
       const heart = btn.querySelector('svg');
       expect(heart).not.toBeNull();
-      // The size is applied as an inline style (not a Tailwind class -- a class built via
-      // runtime string interpolation is invisible to Tailwind's static content scanner and
-      // generates no CSS, which is the bug this token was rewritten to avoid). Built
-      // independently from the raw exported constants here, rather than calling
-      // eventCardBadgeIconSizeStyle itself, so a wrong formula inside that function
-      // would actually fail this assertion instead of matching it by construction.
-      const expectedWidth = `calc(var(${EVENT_CARD_BADGE_FONT_SIZE_VAR},${EVENT_CARD_BADGE_FONT_SIZE})*${EVENT_CARD_BADGE_ICON_SCALE_DEFAULT})`;
-      expect(heart?.style.width).toBe(expectedWidth);
+      // Inline style (a class built by runtime interpolation is invisible to Tailwind's content scanner). The square is 28 px: 12 px heart,
+      // 6 px padding and the 2 px border; the `after:` square keeps a 44 px hit area.
+      expect(heart?.style.width).toBe('12px');
+      expect(heart?.style.height).toBe('12px');
+      expect(btn).toHaveClass('!p-1.5');
     });
 
   });
@@ -873,7 +865,7 @@ describe('EventCard', () => {
         <EventCard {...defaultProps} variant="masonry" locale="en-US" />
       );
       const title = screen.getByText(defaultProps.eventName).closest('h3') as HTMLElement;
-      expect(title).toHaveClass('text-sm');
+      expect(title).toHaveClass('text-xs');
       expect(title).toHaveClass('[@container(min-width:200px)]:text-base');
       // No viewport-breakpoint (sm:/md:/…) font-size class — the card's own rendered width
       // drives this, not the viewport (AC8's explicit constraint).
@@ -1092,7 +1084,7 @@ describe('EventCard', () => {
     // dated revision of this pass tried inheriting masonry `size='default'`'s larger 1.125rem
     // basis here, but follow-up user feedback ("fav-icon on small-thumbnail mode is too big, use
     // the previous size") reverted it back to this default.
-    it('does not override the with-thumbnail favorite badge\'s icon size, keeping its original standalone 20px sizing', () => {
+    it('the grid card passes its own 12 px heart size (prototype 28 px square) to the favorite badge, leaving the badge\'s font-size variable unset', () => {
       render(
         <EventCard
           {...defaultProps}
@@ -1106,7 +1098,7 @@ describe('EventCard', () => {
       expect(favWrapper.style.getPropertyValue('--event-card-badge-font-size')).toBe('');
 
       const heart = favButton.querySelector('svg');
-      expect(heart?.style.width).toBe('calc(var(--event-card-badge-font-size,0.75rem)*1.6666666666666667)');
+      expect(heart?.style.width).toBe('12px');
     });
 
   });
