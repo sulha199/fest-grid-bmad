@@ -980,25 +980,43 @@ describe('EventCard', () => {
       expect(onButton).toHaveAttribute('aria-pressed', 'true');
     });
 
-    it('shows the venue with the prototype\'s solid location-dot: a filled pin, 0.75em x 1em, in the destructive token', () => {
+    it('shows the venue with the prototype\'s solid location-dot: a filled svg, 0.75em x 1em, in the destructive token', () => {
       const { container } = render(<EventCard {...base} locationName="Place" />);
-      const pin = container.querySelector('[data-event-card-venue-icon]') as SVGElement;
+      const pin = container.querySelector('[data-event-card-venue-icon]') as unknown as HTMLElement;
       expect(pin).toHaveAttribute('aria-hidden', 'true');
-      expect(pin).toHaveClass('fill-current', 'text-destructive', 'h-[1em]', 'w-[0.75em]');
+      expect(pin).toHaveAttribute('fill', 'currentColor');
+      expect(pin).toHaveClass('text-destructive');
+      expect(pin.style.width).toBe('0.75em');
+      expect(pin.style.height).toBe('1em');
     });
 
-    it('puts a kind icon before the footer highlight (neutral sparkle without a kind, trophy for a prize) and a white arrow on the ink square', () => {
+    it('puts a solid (filled, not outline) kind icon before the footer highlight and a white arrow on the ink square', () => {
+      const pathOf = (container: HTMLElement) => {
+        const icon = container.querySelector('[data-event-card-highlight-icon]') as SVGElement;
+        expect(icon.tagName.toLowerCase()).toBe('svg');
+        expect(icon).toHaveAttribute('aria-hidden', 'true');
+        expect(icon).toHaveAttribute('fill', 'currentColor');
+        expect(icon).not.toHaveAttribute('stroke');
+        expect(icon).toHaveClass('text-destructive');
+        expect((icon as unknown as HTMLElement).style.height).toBe('1em');
+        return icon.querySelector('path')?.getAttribute('d');
+      };
       const none = render(<EventCard {...base} highlight="Total Hadiah Rp 15 Juta" />);
-      const neutral = none.container.querySelector('[data-event-card-highlight-icon]') as SVGElement;
-      expect(neutral).toHaveAttribute('aria-hidden', 'true');
-      expect(neutral).toHaveClass('text-destructive', 'h-[1em]', 'w-[1.125em]');
-      expect(neutral.getAttribute('class')).toContain('lucide-sparkles');
+      const neutral = pathOf(none.container);
       const arrow = none.container.querySelector('[data-event-card-footer] > span[aria-hidden]') as HTMLElement;
       expect(arrow).toHaveClass('bg-ink', 'text-white', 'dark:text-background');
       none.unmount();
       const prize = render(<EventCard {...base} highlight="Total Hadiah Rp 15 Juta" highlightKind="PRIZE" />);
-      expect((prize.container.querySelector('[data-event-card-highlight-icon]') as SVGElement).getAttribute('class')).toContain('lucide-trophy');
+      const trophy = pathOf(prize.container);
+      expect((prize.container.querySelector('[data-event-card-highlight-icon]') as unknown as HTMLElement).style.width).toBe('1.125em');
+      expect(trophy).not.toBe(neutral);
       prize.unmount();
+      const free = render(<EventCard {...base} highlight="Gratis" highlightKind="FREE" />);
+      expect(pathOf(free.container)).not.toBe(trophy);
+      free.unmount();
+      const unknown = render(<EventCard {...base} highlight="x" highlightKind="SOMETHING_NEW" />);
+      expect(pathOf(unknown.container)).toBe(neutral);
+      unknown.unmount();
       const noText = render(<EventCard {...base} />);
       expect(noText.container.querySelector('[data-event-card-highlight-icon]')).toBeNull();
     });

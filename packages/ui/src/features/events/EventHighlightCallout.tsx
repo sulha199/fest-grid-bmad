@@ -37,7 +37,7 @@ const TILE = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg';
 const PRIZE_TILE = `${TILE} bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300`;
 const NEUTRAL_TILE = `${TILE} border bg-background text-foreground`;
 
-/** The icon of a highlight kind (the neutral sparkle for an unknown or missing kind); the grid card footer uses the same one. */
+/** The outline icon of a highlight kind (the neutral sparkle for an unknown or missing kind). The grid card footer has its own solid set, `SolidIcon.tsx`, with the same kind pairing. */
 export const highlightKindIcon = (kind?: string | null): LucideIcon => (kind && Object.prototype.hasOwnProperty.call(KIND_ICON, kind) ?KIND_ICON[kind as HighlightEntryKind] : Sparkles);
 
 /**

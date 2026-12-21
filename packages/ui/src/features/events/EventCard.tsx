@@ -8,7 +8,7 @@
 // Same fix as `count-badge.tsx`/`EventCardMediaPrimitives.tsx`; see either file's header for the
 // direct repro this is based on.
 import React, { useState, useEffect } from 'react';
-import { MapPin } from 'lucide-react';
+import { SolidIcon, LOCATION_DOT_ICON } from './SolidIcon';
 import { useScopedLocale, useEventTimezone, useHoverFocusTooltip } from '../../hooks';
 import { useLocationDisplayText } from './LocationNotSpecifiedLabel';
 import type { EventCardProps } from './EventCard.types';
@@ -362,14 +362,8 @@ export function EventCard({
 
         {locationText && (
           <div className={`flex items-center gap-1 px-2.5 pb-2.5 font-semibold text-muted-foreground ${EVENT_CARD_SMALL_TEXT_SIZE_CLASS}`}>
-            {/* The prototype's solid location-dot: a filled pin whose inner circle is cut out in the card colour; cropped to the pin (viewBox) and sized from the text, 0.75em x 1em, like the prototype's font icon. */}
-            <MapPin
-              aria-hidden="true"
-              data-event-card-venue-icon=""
-              viewBox="4 2 16 20"
-              strokeWidth={0.75}
-              className="h-[1em] w-[0.75em] overflow-visible shrink-0 fill-current text-destructive [&_circle]:fill-card [&_circle]:stroke-card"
-            />
+            {/* The prototype's solid location-dot (Font Awesome Free, see SolidIcon.tsx), 0.75em x 1em like its font icon. */}
+            <SolidIcon icon={LOCATION_DOT_ICON} data-event-card-venue-icon="" className="shrink-0 text-destructive" />
             <span className="truncate">{locationText}</span>
           </div>
         )}

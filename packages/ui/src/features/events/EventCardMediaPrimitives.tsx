@@ -37,7 +37,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, Heart, Navigation, Repeat } from 'lucide-react';
 import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
-import { highlightKindIcon } from './EventHighlightCallout';
+import { SolidIcon, highlightKindSolidIcon } from './SolidIcon';
 import {
   eventCardBadgeIconSizeStyle,
   badgeFontSizeStyleFor,
@@ -679,17 +679,15 @@ export function EventCardCategoryPill({ category, label, className = '' }: { cat
  */
 export function EventCardHighlightFooter({ highlight, highlightKind }: { highlight?: string | null; highlightKind?: string | null }) {
   const text = highlight?.trim();
-  const KindIcon = highlightKindIcon(highlightKind);
   return (
     <div
       data-event-card-footer=""
       className={`flex items-center justify-between gap-2 border-t-2 border-ink px-2.5 py-2 ${text ? 'bg-brand text-brand-foreground' : 'bg-background text-foreground'}`}
     >
       {text ? (
-        // The icon follows the text size (1.125em wide, the width of the prototype trophy, 1em tall) and sits 6 px before the text, as the prototype's footer.
+        // A solid icon (not outline), 1em tall and as wide as its glyph (the trophy is 1.125em, like the prototype's), 6 px before the text, as the prototype's footer.
         <div className={`flex min-w-0 flex-1 items-center gap-1.5 ${EVENT_CARD_SMALL_TEXT_SIZE_CLASS}`}>
-          <KindIcon aria-hidden="true" data-event-card-highlight-icon="" strokeWidth={1.5}
-            className="h-[1em] w-[1.125em] shrink-0 fill-current text-destructive" />
+          <SolidIcon icon={highlightKindSolidIcon(highlightKind)} data-event-card-highlight-icon="" className="shrink-0 text-destructive" />
           <span data-event-card-highlight="" className="min-w-0 truncate font-bold">
             {text}
           </span>
