@@ -29,7 +29,7 @@ let numberCounter = 0;
 const fictitiousNumber = () => `+62800${String(1000000 + numberCounter++).padStart(7, '0')}`;
 const take = async () => {
   slots += 1;
-  return { allowed: slotAllowed };
+  return slotAllowed ? ({ allowed: true } as const) : ({ allowed: false, retryAfterSeconds: 42 } as const);
 };
 
 const schemaDir = path.resolve(process.cwd(), 'src/schema');
@@ -96,7 +96,7 @@ test('resolveOutboundLink', async (t) => {
   const resolve = (id: string, secret = getSecret, locale?: 'EN' | 'ID') =>
     resolveOutboundLink(id, { clientIp: CLIENT_IP, locale }, { getSecret: secret, take });
   const assertUnavailable = async (id: string, secret = getSecret) =>
-    assert.deepStrictEqual(await resolve(id, secret), { outcome: 'UNAVAILABLE', url: null }, id);
+    assert.deepStrictEqual(await resolve(id, secret), { outcome: 'UNAVAILABLE', url: null, retryAfterSeconds: null }, id);
 
   t.beforeEach(() => {
     slots = 0;
@@ -114,12 +114,12 @@ test('resolveOutboundLink', async (t) => {
 
   await t.test('an option of a past event resolves (no retention rule)', async () => {
     const id = await addOption(pastId, { type: 'LINK', url: 'https://forms.example.test/past-marker' });
-    assert.deepStrictEqual(await resolve(id), { outcome: 'REDIRECT', url: 'https://forms.example.test/past-marker' });
+    assert.deepStrictEqual(await resolve(id), { outcome: 'REDIRECT', url: 'https://forms.example.test/past-marker', retryAfterSeconds: null });
   });
 
   await t.test('a stored http option redirects to https (scheme only)', async () => {
     const id = await addOption(futureId, { type: 'LINK', url: 'http://forms.example.test:80/a/b?x=1#f' });
-    assert.deepStrictEqual(await resolve(id), { outcome: 'REDIRECT', url: 'https://forms.example.test/a/b?x=1#f' });
+    assert.deepStrictEqual(await resolve(id), { outcome: 'REDIRECT', url: 'https://forms.example.test/a/b?x=1#f', retryAfterSeconds: null });
   });
 
   await t.test('options of a soft-deleted and of a merged event are UNAVAILABLE', async () => {
@@ -137,7 +137,7 @@ test('resolveOutboundLink', async (t) => {
     assert.ok(!waResult.url?.includes('evil.example.test'), 'a stored url is never used for a number-carrying option');
     assert.strictEqual(slots, 1);
     const phone = await addOption(futureId, { type: 'PHONE', phoneE164: '+6280012345679' });
-    assert.deepStrictEqual(await resolve(phone), { outcome: 'REDIRECT', url: 'tel:+6280012345679' });
+    assert.deepStrictEqual(await resolve(phone), { outcome: 'REDIRECT', url: 'tel:+6280012345679', retryAfterSeconds: null });
     assert.strictEqual(slots, 2);
   });
 
@@ -161,8 +161,8 @@ test('resolveOutboundLink', async (t) => {
   await t.test('over budget a number-carrying destination answers RATE_LIMITED with no url', async () => {
     slotAllowed = false;
     const wa = await addOption(futureId, { type: 'WHATSAPP', phoneE164: fictitiousNumber() });
-    assert.deepStrictEqual(await resolve(wa), { outcome: 'RATE_LIMITED', url: null });
-    assert.deepStrictEqual(await resolve(await addOption(futureId, { type: 'PHONE', phoneE164: fictitiousNumber() })), { outcome: 'RATE_LIMITED', url: null });
+    assert.deepStrictEqual(await resolve(wa), { outcome: 'RATE_LIMITED', url: null, retryAfterSeconds: 42 });
+    assert.deepStrictEqual(await resolve(await addOption(futureId, { type: 'PHONE', phoneE164: fictitiousNumber() })), { outcome: 'RATE_LIMITED', url: null, retryAfterSeconds: 42 });
     // An ordinary link is never rate limited by this budget.
     assert.strictEqual((await resolve(await addOption(futureId, { type: 'LINK', url: 'https://forms.example.test/free' }))).outcome, 'REDIRECT');
   });
@@ -223,7 +223,7 @@ test('resolveOutboundLink', async (t) => {
       await assertUnavailable(await addOption(pastId, { type: 'LINK', url: stored }));
       assert.strictEqual(slots, 0, `${url} past retention`);
       slotAllowed = false;
-      assert.deepStrictEqual(await resolve(id), { outcome: 'RATE_LIMITED', url: null }, url);
+      assert.deepStrictEqual(await resolve(id), { outcome: 'RATE_LIMITED', url: null, retryAfterSeconds: 42 }, url);
       slotAllowed = true;
     }
   });
@@ -233,14 +233,14 @@ test('resolveOutboundLink', async (t) => {
     const eventId = await createEvent('past link', { past: true, links: [{ url, label: 'Daftar' }] });
     const id = toEventLinkPublicId(eventId, deriveEventLinkHash(SECRET, eventId, url));
     const before = await counts();
-    assert.deepStrictEqual(await resolve(id), { outcome: 'REDIRECT', url });
+    assert.deepStrictEqual(await resolve(id), { outcome: 'REDIRECT', url, retryAfterSeconds: null });
     assert.deepStrictEqual(await counts(), before);
   });
 
   await t.test('an event link over 2000 bytes still resolves (it is not an option)', async () => {
     const url = `https://form.example.test/${'a'.repeat(2100)}`;
     const eventId = await createEvent('long link', { links: [{ url }] });
-    assert.deepStrictEqual(await resolve(toEventLinkPublicId(eventId, deriveEventLinkHash(SECRET, eventId, url))), { outcome: 'REDIRECT', url });
+    assert.deepStrictEqual(await resolve(toEventLinkPublicId(eventId, deriveEventLinkHash(SECRET, eventId, url))), { outcome: 'REDIRECT', url, retryAfterSeconds: null });
   });
 
   await t.test('a double-encoded events.links row (BUG-063) resolves and gives the same id as the array form', async () => {
@@ -249,7 +249,7 @@ test('resolveOutboundLink', async (t) => {
     await db.execute(sql`update events set links = to_jsonb(${JSON.stringify([{ url }])}::text) where id = ${eventId}`);
     const raw = await db.execute(sql`select jsonb_typeof(links) as t from events where id = ${eventId}`);
     assert.strictEqual((raw as any)[0].t, 'string');
-    assert.deepStrictEqual(await resolve(toEventLinkPublicId(eventId, deriveEventLinkHash(SECRET, eventId, url))), { outcome: 'REDIRECT', url });
+    assert.deepStrictEqual(await resolve(toEventLinkPublicId(eventId, deriveEventLinkHash(SECRET, eventId, url))), { outcome: 'REDIRECT', url, retryAfterSeconds: null });
   });
 
   await t.test('an event link on a number host takes one slot; a stored http event link redirects to https and keeps its stored-url id', async () => {
@@ -261,7 +261,8 @@ test('resolveOutboundLink', async (t) => {
     slots = 0;
     assert.deepStrictEqual(await resolve(toEventLinkPublicId(eventId, deriveEventLinkHash(SECRET, eventId, http))), {
       outcome: 'REDIRECT',
-      url: 'https://form.example.test/h'
+      url: 'https://form.example.test/h',
+      retryAfterSeconds: null
     });
     assert.strictEqual(slots, 0);
     // The id is derived from the stored (http) URL, not the upgraded one.
@@ -383,20 +384,20 @@ test('resolveOutboundLink', async (t) => {
     }
   });
 
-  await t.test('through GraphQL with no session: the field takes the id and a closed locale, and the type has exactly outcome and url', async () => {
+  await t.test('through GraphQL with no session: the field takes the id and a closed locale, and the type has exactly outcome, url and retryAfterSeconds', async () => {
     const field = (schema.getQueryType() as GraphQLObjectType).getFields().resolveOutboundLink;
     assert.deepStrictEqual(field.args.map((a) => a.name), ['id', 'locale']);
     assert.strictEqual(String(field.args[0].type), 'ID!');
     assert.strictEqual(String(field.args[1].type), 'RegistrationMessageLocale');
-    assert.deepStrictEqual(Object.keys((schema.getType('OutboundLinkResolution') as GraphQLObjectType).getFields()).sort(), ['outcome', 'url']);
+    assert.deepStrictEqual(Object.keys((schema.getType('OutboundLinkResolution') as GraphQLObjectType).getFields()).sort(), ['outcome', 'retryAfterSeconds', 'url']);
     const optionId = await addOption(futureId, { type: 'LINK', url: 'https://forms.example.test/gql' });
     const call = async (id: string) =>
       (await yoga.fetch('http://localhost/graphql', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ query: 'query($id: ID!){ resolveOutboundLink(id: $id){ outcome url } }', variables: { id } })
+        body: JSON.stringify({ query: 'query($id: ID!){ resolveOutboundLink(id: $id){ outcome url retryAfterSeconds } }', variables: { id } })
       })).json();
-    assert.deepStrictEqual((await call(optionId)).data.resolveOutboundLink, { outcome: 'REDIRECT', url: 'https://forms.example.test/gql' });
-    assert.deepStrictEqual((await call('https://example.test/x')).data.resolveOutboundLink, { outcome: 'UNAVAILABLE', url: null });
+    assert.deepStrictEqual((await call(optionId)).data.resolveOutboundLink, { outcome: 'REDIRECT', url: 'https://forms.example.test/gql', retryAfterSeconds: null });
+    assert.deepStrictEqual((await call('https://example.test/x')).data.resolveOutboundLink, { outcome: 'UNAVAILABLE', url: null, retryAfterSeconds: null });
   });
 });

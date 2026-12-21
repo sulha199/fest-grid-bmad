@@ -17,7 +17,7 @@ let slots = 0;
 let slotAllowed = true;
 const take = async () => {
   slots += 1;
-  return { allowed: slotAllowed };
+  return slotAllowed ? ({ allowed: true } as const) : ({ allowed: false, retryAfterSeconds: 42 } as const);
 };
 let numberCounter = 0;
 const fictitiousNumber = () => `+62800${String(2000000 + numberCounter++).padStart(7, '0')}`;
@@ -48,7 +48,7 @@ test('revealRegistrationContact', async (t) => {
   const reveal = (id: string, clientIp: ClientIp = CLIENT_IP) => revealRegistrationContact(id, clientIp, { take, clock: () => NOW });
   const assertUnavailable = async (id: string) => {
     slots = 0;
-    assert.deepStrictEqual(await reveal(id), { outcome: 'UNAVAILABLE', phoneE164: null }, id);
+    assert.deepStrictEqual(await reveal(id), { outcome: 'UNAVAILABLE', phoneE164: null, retryAfterSeconds: null }, id);
     assert.strictEqual(slots, 0, `no slot for ${id}`);
   };
 
@@ -67,8 +67,8 @@ test('revealRegistrationContact', async (t) => {
   await t.test('a WHATSAPP and a PHONE option are REVEALED with the stored E.164 number, one slot each', async () => {
     const wa = fictitiousNumber();
     const phone = fictitiousNumber();
-    assert.deepStrictEqual(await reveal(await addOption(liveId, { type: 'WHATSAPP', phoneE164: wa })), { outcome: 'REVEALED', phoneE164: wa });
-    assert.deepStrictEqual(await reveal(await addOption(liveId, { type: 'PHONE', phoneE164: phone })), { outcome: 'REVEALED', phoneE164: phone });
+    assert.deepStrictEqual(await reveal(await addOption(liveId, { type: 'WHATSAPP', phoneE164: wa })), { outcome: 'REVEALED', phoneE164: wa, retryAfterSeconds: null });
+    assert.deepStrictEqual(await reveal(await addOption(liveId, { type: 'PHONE', phoneE164: phone })), { outcome: 'REVEALED', phoneE164: phone, retryAfterSeconds: null });
     assert.strictEqual(slots, 2);
   });
 
@@ -83,7 +83,8 @@ test('revealRegistrationContact', async (t) => {
     slotAllowed = false;
     assert.deepStrictEqual(await reveal(await addOption(liveId, { type: 'WHATSAPP', phoneE164: fictitiousNumber() })), {
       outcome: 'RATE_LIMITED',
-      phoneE164: null
+      phoneE164: null,
+      retryAfterSeconds: 42
     });
   });
 

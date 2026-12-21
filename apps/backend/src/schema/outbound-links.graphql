@@ -9,9 +9,12 @@ enum OutboundLinkOutcome {
 
 # `url` is set only for REDIRECT. UNAVAILABLE never says why (unknown, malformed, expired, blocked, killed or a disallowed scheme look alike).
 # RATE_LIMITED carries no URL and is returned only for an id that would otherwise have been served.
+# retryAfterSeconds (Story 12.10 part A2): set only for RATE_LIMITED, the seconds until the caller's own limit frees; null when it cannot be
+# named. It never says which limit tripped or why.
 type OutboundLinkResolution {
   outcome: OutboundLinkOutcome!
   url: String
+  retryAfterSeconds: Int
 }
 
 enum OutboundLinkBlockKind {

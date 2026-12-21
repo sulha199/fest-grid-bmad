@@ -292,7 +292,7 @@ test('registration phones on the database', async (t) => {
     let slotsTaken = 0;
     const take = async () => {
       slotsTaken += 1;
-      return { allowed: true };
+      return { allowed: true } as const;
     };
     for (const row of await optionsOf(upcoming.id)) {
       const resolved = await resolveOutboundLink(toRegistrationOptionPublicId(row.id), { clientIp: { address: '192.0.2.11', source: 'proxy' } }, { take });
@@ -301,7 +301,7 @@ test('registration phones on the database', async (t) => {
     assert.strictEqual(slotsTaken, 2, 'every number-carrying redirect took one slot');
     // The past event's number is hidden by retention for /go/ too, with no slot.
     for (const row of await optionsOf(past.id)) {
-      assert.deepStrictEqual(await resolveOutboundLink(toRegistrationOptionPublicId(row.id), { clientIp: { address: null, source: 'none' } }, { take }), { outcome: 'UNAVAILABLE', url: null });
+      assert.deepStrictEqual(await resolveOutboundLink(toRegistrationOptionPublicId(row.id), { clientIp: { address: null, source: 'none' } }, { take }), { outcome: 'UNAVAILABLE', url: null, retryAfterSeconds: null });
     }
     assert.strictEqual(slotsTaken, 2);
   });

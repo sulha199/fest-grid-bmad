@@ -22,17 +22,20 @@ import { findEventLinkByHash, getLinkIdSecret } from './event-link-hash.js';
  * built from `phone_e164` only, never from a stored URL; a `LINK` option's own URL; an event link recomputed from its keyed hash), the
  * retention of a number-carrying option, the kill switch, the scheme allow-list and the host blocklist. A destination that carries a phone
  * number (`destinationCarriesPhoneNumber`) then takes ONE slot of the shared per-IP budget, after every other check has allowed it and
- * before it is returned: over budget gives RATE_LIMITED with no URL. A refused id spends no slot. A database error in the budget throws a
+ * before it is returned: over budget gives RATE_LIMITED with no URL and `retryAfterSeconds`. A refused id spends no slot. A database error in the budget throws a
  * generic `SERVICE_UNAVAILABLE` error (a check that could not be made is not a limit). It writes nothing except the budget row. A `LINK` or
  * event-link destination serves past events by design (FR132); a number-carrying option does not (event end + 1 day).
  */
 export type OutboundLinkResolution =
-  | { outcome: 'REDIRECT'; url: string }
-  | { outcome: 'RATE_LIMITED'; url: null }
-  | { outcome: 'UNAVAILABLE'; url: null };
+  | { outcome: 'REDIRECT'; url: string; retryAfterSeconds: null }
+  | { outcome: 'RATE_LIMITED'; url: null; retryAfterSeconds: number | null }
+  | { outcome: 'UNAVAILABLE'; url: null; retryAfterSeconds: null };
 
-const UNAVAILABLE: OutboundLinkResolution = { outcome: 'UNAVAILABLE', url: null };
-const RATE_LIMITED: OutboundLinkResolution = { outcome: 'RATE_LIMITED', url: null };
+const UNAVAILABLE: OutboundLinkResolution = { outcome: 'UNAVAILABLE', url: null, retryAfterSeconds: null };
+/** `retryAfterSeconds` (Story 12.10 part A2): the wait until the caller's own limit frees, `null` when it cannot be named. Set only here. */
+function rateLimited(retryAfterSeconds: number | null): OutboundLinkResolution {
+  return { outcome: 'RATE_LIMITED', url: null, retryAfterSeconds };
+}
 
 export interface ResolveOutboundLinkContext {
   clientIp: ClientIp;
@@ -156,9 +159,10 @@ export async function resolveOutboundLink(
 
   // The number check and the budget are one rule: a destination that carries a number is returned only after a slot was taken (Story 12.10).
   if (destinationCarriesPhoneNumber(destination) || destinationCarriesPhoneNumber(verdict.url)) {
-    if (!(await takeRegistrationContactSlot(context.clientIp, deps))) {
-      return RATE_LIMITED;
+    const slot = await takeRegistrationContactSlot(context.clientIp, deps);
+    if (!slot.allowed) {
+      return rateLimited(slot.retryAfterSeconds);
     }
   }
-  return { outcome: 'REDIRECT', url: verdict.url };
+  return { outcome: 'REDIRECT', url: verdict.url, retryAfterSeconds: null };
 }

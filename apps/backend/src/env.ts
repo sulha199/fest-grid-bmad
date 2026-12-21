@@ -40,9 +40,9 @@ export interface BackendEnv {
   systemErrorAlertMaxEmails: number;
   systemErrorAlertWindowMinutes: number;
   // Story 12.10 (AD-55 Rule 3): the one per-IP budget shared by `Mutation.revealRegistrationContact` and `/go/` for a destination that
-  // carries a phone number. Default 30 requests per 60 minutes per IP (owner, 2026-12-20). The limiter's ranges are checked at load.
-  registrationContactBudgetMaxRequests: number;
-  registrationContactBudgetWindowMinutes: number;
+  // carries a phone number. FOUR TIERS per IP (owner answer 18, 2026-12-21; part A2): default `10/5,30/60,120/720,200/1440`, that is 10 requests
+  // per 5 minutes, 30 per hour, 120 per 12 hours and 200 per day. Setting `REGISTRATION_CONTACT_BUDGET_TIERS` (see `parseBudgetTiers`).
+  registrationContactBudgetTiers: ReadonlyArray<BudgetTier>;
   // Story 0.i1a (AD-54): the cooldown of one moderator notification per template and entity, in minutes.
   moderatorNotifyCooldownMinutes: number;
   webAppBaseUrl: string;
@@ -248,6 +248,57 @@ function parsePositiveInt(value: string | undefined, name: string, defaultValue:
   return parsed;
 }
 
+export interface BudgetTier {
+  maxRequests: number;
+  windowMinutes: number;
+}
+
+/** Default of `REGISTRATION_CONTACT_BUDGET_TIERS`: 10 per 5 minutes, 30 per hour, 120 per 12 hours, 200 per day (owner, 2026-12-21). */
+export const DEFAULT_REGISTRATION_CONTACT_BUDGET_TIERS = '10/5,30/60,120/720,200/1440';
+const BUDGET_TIERS_MAX_COUNT = 6;
+
+/**
+ * Parses a tier table: comma-separated `<maxRequests>/<windowMinutes>` items (spaces allowed around an item). Unset or blank gives the
+ * default. Rejected (it throws, so the environment fails to load): a malformed or empty item, fewer than 1 or more than 6 tiers, a
+ * `maxRequests` outside 1 to 10 000, a `windowMinutes` outside 1 to 1 440 (the limiter's own range; the 24 h cap keeps the 2-day prune safe),
+ * windows that are not strictly increasing, or maxima that are not strictly increasing (a longer window with a cap that is not higher would
+ * be a dead tier).
+ */
+export function parseBudgetTiers(value: string | undefined, name: string, defaultValue: string): ReadonlyArray<BudgetTier> {
+  const text = value === undefined || value.trim() === '' ? defaultValue : value;
+  const items = text.split(',').map((item) => item.trim());
+  if (items.length < 1 || items.length > BUDGET_TIERS_MAX_COUNT) {
+    throw new Error(`${name} must hold 1 to ${BUDGET_TIERS_MAX_COUNT} tiers.`);
+  }
+  const tiers = items.map((item): BudgetTier => {
+    const match = /^(\d+)\s*\/\s*(\d+)$/.exec(item);
+    if (match === null) {
+      throw new Error(`${name} must be comma-separated <maxRequests>/<windowMinutes> items.`);
+    }
+    const maxRequests = Number.parseInt(match[1] ?? '', 10);
+    const windowMinutes = Number.parseInt(match[2] ?? '', 10);
+    if (!Number.isSafeInteger(maxRequests) || maxRequests < 1 || maxRequests > 10_000) {
+      throw new Error(`${name}: maxRequests must be an integer from 1 to 10000.`);
+    }
+    if (!Number.isSafeInteger(windowMinutes) || windowMinutes < 1 || windowMinutes > 1_440) {
+      throw new Error(`${name}: windowMinutes must be an integer from 1 to 1440.`);
+    }
+    return { maxRequests, windowMinutes };
+  });
+  for (let index = 1; index < tiers.length; index += 1) {
+    const previous = tiers[index - 1];
+    const current = tiers[index];
+    if (previous === undefined || current === undefined) continue;
+    if (current.windowMinutes <= previous.windowMinutes) {
+      throw new Error(`${name}: the windows must be strictly increasing.`);
+    }
+    if (current.maxRequests <= previous.maxRequests) {
+      throw new Error(`${name}: the maximum requests must be strictly increasing.`);
+    }
+  }
+  return tiers;
+}
+
 /** An ISO-2 country code: unset -> the default, set but empty -> null (no assumption), anything else that is not two letters fails loudly. */
 function parseCountryCode(value: string | undefined, defaultValue: string): string | null {
   if (value === undefined) return defaultValue;
@@ -384,21 +435,13 @@ export function loadBackendEnv(): BackendEnv {
       'SYSTEM_ERROR_ALERT_WINDOW_MINUTES',
       10
     ),
-    // Story 12.10: the registration-contact per-IP budget (`takeIpBudget` accepts 1 to 10 000 requests per 1 to 1 440 minutes, so a value
-    // outside that range fails here, when the environment loads, and never at call time).
-    registrationContactBudgetMaxRequests: parsePositiveInt(
+    // Story 12.10 part A2: the registration-contact per-IP budget, four tiers. The ranges are checked here, when the environment loads, and
+    // never at call time. Not wired in the CDK stack (code default); overriding it in production is a separate infrastructure change.
+    registrationContactBudgetTiers: parseBudgetTiers(
       // eslint-disable-next-line turbo/no-undeclared-env-vars
-      process.env.REGISTRATION_CONTACT_BUDGET_MAX_REQUESTS,
-      'REGISTRATION_CONTACT_BUDGET_MAX_REQUESTS',
-      30,
-      10_000
-    ),
-    registrationContactBudgetWindowMinutes: parsePositiveInt(
-      // eslint-disable-next-line turbo/no-undeclared-env-vars
-      process.env.REGISTRATION_CONTACT_BUDGET_WINDOW_MINUTES,
-      'REGISTRATION_CONTACT_BUDGET_WINDOW_MINUTES',
-      60,
-      1_440
+      process.env.REGISTRATION_CONTACT_BUDGET_TIERS,
+      'REGISTRATION_CONTACT_BUDGET_TIERS',
+      DEFAULT_REGISTRATION_CONTACT_BUDGET_TIERS
     ),
     // Story 0.i1a (AD-54): one moderator notification per template and entity per this many minutes
     // (a fixed window in `alert_email_rate_limits`, see notify-all-moderators.ts). Default 60.

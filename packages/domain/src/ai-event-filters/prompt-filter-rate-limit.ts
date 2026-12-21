@@ -48,3 +48,14 @@ export function evaluatePromptFilterRateLimit(
   }
   return { allowed: true, nextState: { requestCount: state.requestCount + 1, windowStartAt: state.windowStartAt } };
 }
+
+/**
+ * Story 12.10 part A2: whole seconds, rounded UP, from `now` until the fixed window that opened at `state.windowStartAt` ends (all of its
+ * slots free together at that moment). Never less than 1 and never more than `windowMinutes x 60` (a window start in the future is
+ * clamped). Pure: no database, no environment.
+ */
+export function secondsUntilRateLimitWindowEnds(state: PromptFilterRateLimitState, windowMinutes: number, now: Date): number {
+  const windowMs = Math.max(1, windowMinutes) * 60 * 1000;
+  const remainingMs = new Date(state.windowStartAt).getTime() + windowMs - now.getTime();
+  return Math.min(Math.max(1, Math.ceil(remainingMs / 1000)), Math.max(1, windowMinutes) * 60);
+}
