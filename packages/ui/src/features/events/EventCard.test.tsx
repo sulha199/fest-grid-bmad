@@ -987,6 +987,22 @@ describe('EventCard', () => {
       expect(pin).toHaveClass('fill-current', 'text-destructive', 'h-[1em]', 'w-[0.75em]');
     });
 
+    it('puts a kind icon before the footer highlight (neutral sparkle without a kind, trophy for a prize) and a white arrow on the ink square', () => {
+      const none = render(<EventCard {...base} highlight="Total Hadiah Rp 15 Juta" />);
+      const neutral = none.container.querySelector('[data-event-card-highlight-icon]') as SVGElement;
+      expect(neutral).toHaveAttribute('aria-hidden', 'true');
+      expect(neutral).toHaveClass('text-destructive', 'h-[1em]', 'w-[1.125em]');
+      expect(neutral.getAttribute('class')).toContain('lucide-sparkles');
+      const arrow = none.container.querySelector('[data-event-card-footer] > span[aria-hidden]') as HTMLElement;
+      expect(arrow).toHaveClass('bg-ink', 'text-white', 'dark:text-background');
+      none.unmount();
+      const prize = render(<EventCard {...base} highlight="Total Hadiah Rp 15 Juta" highlightKind="PRIZE" />);
+      expect((prize.container.querySelector('[data-event-card-highlight-icon]') as SVGElement).getAttribute('class')).toContain('lucide-trophy');
+      prize.unmount();
+      const noText = render(<EventCard {...base} />);
+      expect(noText.container.querySelector('[data-event-card-highlight-icon]')).toBeNull();
+    });
+
     it('uses the 4:3 image area, 16:10 from a 300 px card, and one layout whether or not prominentPoster is set', () => {
       const a = render(<EventCard {...base} imageUrl="http://example.com/a.jpg" prominentPoster />);
       const media = a.container.querySelector('[data-event-card-media]') as HTMLElement;
@@ -1008,7 +1024,9 @@ describe('EventCard', () => {
       step('[data-event-card-category-pill]', 'text-[9px]', 'text-[10px]');
       step('[data-event-card-status-badge]', 'text-[9px]', 'text-[11px]');
       step('[data-event-card-meta]', 'text-[9px]', 'text-[11px]');
-      step('[data-event-card-highlight]', 'text-[10px]', 'text-xs');
+      const row = (container.querySelector('[data-event-card-highlight]') as HTMLElement).parentElement as HTMLElement;
+      expect(row.className).toContain('text-[10px]');
+      expect(row.className).toContain('[@container(min-width:200px)]:text-xs');
       const venue = screen.getByText('Place');
       expect(venue.parentElement?.className).toContain('text-[10px]');
       expect(venue.parentElement?.className).toContain('[@container(min-width:200px)]:text-xs');

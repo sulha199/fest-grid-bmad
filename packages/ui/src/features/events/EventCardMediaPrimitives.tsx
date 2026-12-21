@@ -37,6 +37,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, Heart, Navigation, Repeat } from 'lucide-react';
 import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
+import { highlightKindIcon } from './EventHighlightCallout';
 import {
   eventCardBadgeIconSizeStyle,
   badgeFontSizeStyleFor,
@@ -676,25 +677,31 @@ export function EventCardCategoryPill({ category, label, className = '' }: { cat
  * second control (axe `nested-interactive`). The text is shown as stored, ellipsis when it does not fit (Story 11.14 rule:
  * no length limit in the component, no count appended).
  */
-export function EventCardHighlightFooter({ highlight }: { highlight?: string | null }) {
+export function EventCardHighlightFooter({ highlight, highlightKind }: { highlight?: string | null; highlightKind?: string | null }) {
   const text = highlight?.trim();
+  const KindIcon = highlightKindIcon(highlightKind);
   return (
     <div
       data-event-card-footer=""
       className={`flex items-center justify-between gap-2 border-t-2 border-ink px-2.5 py-2 ${text ? 'bg-brand text-brand-foreground' : 'bg-background text-foreground'}`}
     >
       {text ? (
-        <span data-event-card-highlight="" className={`min-w-0 flex-1 truncate font-bold ${EVENT_CARD_SMALL_TEXT_SIZE_CLASS}`}>
-          {text}
-        </span>
+        // The icon follows the text size (1.125em wide, the width of the prototype trophy, 1em tall) and sits 6 px before the text, as the prototype's footer.
+        <div className={`flex min-w-0 flex-1 items-center gap-1.5 ${EVENT_CARD_SMALL_TEXT_SIZE_CLASS}`}>
+          <KindIcon aria-hidden="true" data-event-card-highlight-icon="" strokeWidth={1.5}
+            className="h-[1em] w-[1.125em] shrink-0 fill-current text-destructive" />
+          <span data-event-card-highlight="" className="min-w-0 truncate font-bold">
+            {text}
+          </span>
+        </div>
       ) : (
         <span className="flex-1" />
       )}
       <span
         aria-hidden="true"
-        className="flex size-6 shrink-0 items-center justify-center rounded-md border border-ink bg-ink text-background transition-colors group-hover:bg-secondary group-hover:text-secondary-foreground"
+        className="flex size-6 shrink-0 items-center justify-center rounded-md border border-ink bg-ink text-white transition-colors group-hover:bg-secondary group-hover:text-secondary-foreground dark:text-background"
       >
-        <ArrowRight className="size-3" />
+        <ArrowRight className="size-3" strokeWidth={3} />
       </span>
     </div>
   );

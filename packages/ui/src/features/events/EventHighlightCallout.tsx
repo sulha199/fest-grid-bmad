@@ -37,7 +37,8 @@ const TILE = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg';
 const PRIZE_TILE = `${TILE} bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300`;
 const NEUTRAL_TILE = `${TILE} border bg-background text-foreground`;
 
-const iconOf = (kind?: string | null): LucideIcon => (kind && Object.prototype.hasOwnProperty.call(KIND_ICON, kind) ?KIND_ICON[kind as HighlightEntryKind] : Sparkles);
+/** The icon of a highlight kind (the neutral sparkle for an unknown or missing kind); the grid card footer uses the same one. */
+export const highlightKindIcon = (kind?: string | null): LucideIcon => (kind && Object.prototype.hasOwnProperty.call(KIND_ICON, kind) ?KIND_ICON[kind as HighlightEntryKind] : Sparkles);
 
 /**
  * Story 11.25 (PB3, owner requests Z2 and decision HA): the highlight callout. One row per entry in an ordered list: an icon tile for the
@@ -55,7 +56,7 @@ export const EventHighlightCallout: React.FC<EventHighlightCalloutProps> = ({ hi
     <section aria-label={regionLabel} className="rounded-xl bg-muted p-3.5 text-foreground">
       <ol className="flex flex-col gap-2.5">
         {rows.map((row, idx) => {
-          const Icon = iconOf(row.kind);
+          const Icon = highlightKindIcon(row.kind);
           return (
             <li key={`${idx}-${row.text}`} className="flex items-start gap-3">
               <span className={row.kind === 'PRIZE' ? PRIZE_TILE : NEUTRAL_TILE} data-kind={row.kind ?? undefined}>

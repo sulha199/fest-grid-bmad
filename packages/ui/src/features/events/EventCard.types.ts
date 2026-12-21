@@ -98,6 +98,12 @@ export interface EventCardProps {
 
   /** The stored card highlight (`events.highlight`, Story 11.13), shown whole in the card footer with an ellipsis when it does not fit. Absent: the footer shows only the arrow. */
   highlight?: string | null;
+  /**
+   * The kind of the stored highlight (`HighlightKind`: `PRIZE`, `PROMO`, `FREE`, ...), which picks the icon before the footer text like the owner prototype's
+   * per-event icon (a trophy for a prize, a ticket for a free entry, a microphone for performers). Absent or unknown: the neutral sparkle. The list
+   * documents do not request the kind yet (it needs a stored column), so until they do every card shows the neutral icon.
+   */
+  highlightKind?: string | null;
 
   /** Accepted for backward compatibility, currently unused: FIND-053 removed `variant='standard'`
    * (its only renderer) without removing the prop itself -- see the deferred-work entry. */

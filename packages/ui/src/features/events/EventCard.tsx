@@ -82,6 +82,7 @@ export function EventCard({
   distanceKm,
   categories,
   highlight,
+  highlightKind,
   applicableDaysOfWeek,
 }: EventCardProps) {
   const defaultLabels = {
@@ -366,14 +367,15 @@ export function EventCard({
               aria-hidden="true"
               data-event-card-venue-icon=""
               viewBox="4 2 16 20"
-              className="h-[1em] w-[0.75em] shrink-0 fill-current text-destructive [&_circle]:fill-card [&_circle]:stroke-card"
+              strokeWidth={0.75}
+              className="h-[1em] w-[0.75em] overflow-visible shrink-0 fill-current text-destructive [&_circle]:fill-card [&_circle]:stroke-card"
             />
             <span className="truncate">{locationText}</span>
           </div>
         )}
 
         <div className="mt-auto">
-          <EventCardHighlightFooter highlight={highlight} />
+          <EventCardHighlightFooter highlight={highlight} highlightKind={highlightKind} />
         </div>
       </RootTag>
     </article>

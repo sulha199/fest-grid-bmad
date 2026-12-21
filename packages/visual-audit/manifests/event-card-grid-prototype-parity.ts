@@ -27,6 +27,7 @@ const PROPS: Record<string, unknown> = {
   locationName: 'Ramayana Ballet Purawisata',
   categories: ['ARTS_AND_CULTURE'],
   highlight: 'Total Hadiah Rp 15 Juta',
+  highlightKind: 'PRIZE',
   distanceKm: 2.4,
   isFavorited: true,
   labels: { statusHappeningNow: 'Berlangsung', tillLabel: 's.d.', favoriteToggle: 'Simpan Acara', categoryLabels: { ARTS_AND_CULTURE: 'Budaya' } },
@@ -57,6 +58,7 @@ const ANCHORS: PrototypeParityRule['anchors'] = [
   { name: 'venue', selector: ':scope h3 + div', referenceSelector: `${REF_BODY} > div:nth-child(4)` },
   { name: 'venue-icon', selector: ':scope [data-event-card-venue-icon]', referenceSelector: `${REF_BODY} > div:nth-child(4) > i`, properties: ['color'] },
   { name: 'footer', selector: ':scope [data-event-card-footer]', referenceSelector: ':scope > div:last-child', properties: [...CONTAINER_PROPERTIES, 'border-top-width'] },
+  { name: 'highlight-icon', selector: ':scope [data-event-card-highlight-icon]', referenceSelector: ':scope > div:last-child > div > i', properties: ['color'] },
   { name: 'highlight', selector: ':scope [data-event-card-highlight]', referenceSelector: ':scope > div:last-child > div > span', measure: 'text' },
   { name: 'arrow', selector: ':scope [data-event-card-footer] > span[aria-hidden]', referenceSelector: ':scope > div:last-child > button', properties: [...CONTAINER_PROPERTIES, 'color'] },
 ];
@@ -71,14 +73,9 @@ const NOIMAGE =
 const TITLEPAD =
   "Markup: the live `<h3>` carries the 10 px side padding and 4 px bottom padding itself, the prototype puts them on a wrapper div around its `<h2>`. Same visible inset (rule 4).";
 const PINCOLOR =
-  "Token: the venue pin is `text-destructive` (#D81313); the prototype's #E04A3F is kept as an icon colour only and never a per-screen hex (frontend-ui.md, theme tokens). Same hue family, the shape is now the prototype's solid location-dot.";
+  "Token: the venue pin and the footer icon are `text-destructive` (#D81313); the prototype's #E04A3F is kept as an icon colour only and never a per-screen hex (frontend-ui.md, theme tokens). Same hue family, the shape is now the prototype's solid location-dot.";
 const FAVPAD =
   "Markup: the live square gets its 28 px from 6 px padding and a 2 px border around the 12 px heart (owner decision 2026-12-21: the prototype's 28 px, over the 44 px standard; an invisible `after:` square keeps a 44 px hit area); the prototype's box is a 28 px flex box without padding (rule 4).";
-const ARROWTOKEN =
-  "Token: the footer arrow is `text-background` (cream, rgb 253,252,240) on the ink chip; the prototype's is pure white. Contrast stays above 15:1 (rule 4, token).";
-
-const HIGHLIGHTICON =
-  "Owner question: the prototype's footer puts a coral topic icon (one icon per event, 11 px wide plus a 6 px gap) before the highlight text, so its text starts 17.25 px further right. The live footer shows the text only. Not built yet: the icon needs a choice of which icon each highlight gets (prize, tenant, ticket, guest) that the event data does not carry.";
 
 const LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
   { anchor: "favorite", property: "padding-top", live: "6px", reference: "0px", reason: FAVPAD },
@@ -95,9 +92,8 @@ const LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
   { anchor: "title", property: "padding-right", live: "10px", reference: "0px", reason: TITLEPAD },
   { anchor: "title", property: "padding-bottom", live: "4px", reference: "0px", reason: TITLEPAD },
   { anchor: "title", property: "padding-left", live: "10px", reference: "0px", reason: TITLEPAD },
-  { anchor: "highlight", property: "box.x", status: 'open', live: "12px", reference: "29.25px", reason: HIGHLIGHTICON },
+  { anchor: "highlight-icon", property: "color", live: "rgb(216, 19, 19)", reference: "rgb(224, 74, 63)", reason: PINCOLOR },
   { anchor: "venue-icon", property: "color", live: "rgb(216, 19, 19)", reference: "rgb(224, 74, 63)", reason: PINCOLOR },
-  { anchor: "arrow", property: "color", live: "rgb(253, 252, 240)", reference: "rgb(255, 255, 255)", reason: ARROWTOKEN },
 ];
 
 export function buildEventCardGridParityEntry(id: string, acceptedDeviations: PrototypeParityRule['acceptedDeviations'] = LEDGER): ManifestEntry {
