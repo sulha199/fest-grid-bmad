@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-17"
+last_updated: "2026-12-21"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -3971,3 +3971,49 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend],
      note: "Deferred from: code review of 12-10 part A2 (2026-12-21). 3 findings."}
+
+  CC-261221-kjd:
+    {type: proposal, status: triaged, created: 2026-12-21,
+     impact: user-visible, effort: m,
+     title: "ACTIVITY type, PARENTING and NATURE_AND_ADVENTURE categories, gated, with a targeted backfill",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md],
+     touches: [pkg:shared-types, pkg:domain, app:backend, web:events, cross:ai-extraction, cross:i18n, cross:prd, cross:architecture],
+     note: "Moderate: stories 11.27 (slice L8, after L2), 11.28 (C9), 11.29 (L9); no migration (the event_type Postgres type backs no column)."}
+
+  IDEA-261221-sqm:
+    {type: idea, status: backlog, created: 2026-12-21, parent: CC-261221-kjd,
+     impact: cosmetic, effort: s,
+     title: "Revisit FilterHub category chip grouping: 25 categories pass AD-44 Rule 9's 24",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md],
+     touches: [web:events, pkg:ui, cross:ux-tokens],
+     note: "Story 11.28 only checks that the chips fit; grouping is a UX decision for the owner."}
+
+  IDEA-261221-4o1:
+    {type: idea, status: backlog, created: 2026-12-21, parent: CC-261221-kjd,
+     impact: latent, effort: xs,
+     title: "Retire the unused event_type Postgres type (DROP TYPE IF EXISTS, no CASCADE)",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md],
+     touches: [pkg:database],
+     note: "No column uses it (events.types is text[]); Story 11.27 leaves it unextended with a comment, so it no longer lists every type."}
+
+  IDEA-261221-85h:
+    {type: idea, status: backlog, created: 2026-12-21, parent: CC-261221-kjd,
+     impact: user-visible, effort: s,
+     title: "Wider taxonomy re-read beyond the three target groups of Story 11.29",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md],
+     touches: [app:backend, cross:ai-extraction],
+     note: "For example fun runs typed GATHERING or OTHER and hikes under sport or travel; decide after Story 11.29's counts; same reader and harness."}
+
+  IDEA-261221-u2y:
+    {type: idea, status: skipped, created: 2026-12-21, parent: CC-261221-kjd,
+     title: "A narrow PARTICIPATORY_SPORT event type",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md],
+     touches: [pkg:shared-types],
+     note: "value: the owner chose the broad ACTIVITY (2026-12-21) so hiking and camping fit without a second type."}
+
+  IDEA-261221-3vp:
+    {type: idea, status: skipped, created: 2026-12-21, parent: CC-261221-kjd,
+     title: "Split ACTIVITY into indoor and outdoor types",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md],
+     touches: [pkg:shared-types],
+     note: "value: the owner decided indoor or outdoor is a venue attribute, not an event type (2026-12-21)."}
