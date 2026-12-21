@@ -2,13 +2,13 @@
 import React from 'react';
 
 /**
- * Solid (filled) icons for the grid card, drawn from Font Awesome Free 6.7.2 (solid style), the icon set of the owner prototype.
+ * Solid (filled) icons for the grid card and the discovery header, drawn from Font Awesome Free 6.7.2 (solid style), the icon set of the owner prototype.
  * Icons: Font Awesome Free by Fonticons, Inc., https://fontawesome.com, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
  * Only the path data of the icons listed here is copied; no package is added. lucide has no filled style, so its outline icons cannot match
  * the prototype's solid trophy, ticket and location-dot (owner request 2026-12-21: highlight icons are fill, not outline).
  * Every icon is 512 units tall; `width` is the icon's own width in those units, so at `1em` tall its box is `width / 512` em wide, the box FA draws.
  */
-interface SolidIconData {
+export interface SolidIconData {
   width: number;
   path: string;
 }
@@ -48,6 +48,19 @@ export function SolidIcon({ icon, style, ...rest }: SolidIconProps) {
 }
 
 export const LOCATION_DOT_ICON = LOCATION;
+
+/** Font Awesome `TableCellsLarge` (solid), used by the discovery header. */
+export const TABLE_CELLS_LARGE_ICON: SolidIconData = { width: 512, path: 'M448 96l0 128-160 0 0-128 160 0zm0 192l0 128-160 0 0-128 160 0zM224 224L64 224 64 96l160 0 0 128zM64 288l160 0 0 128L64 416l0-128zM64 32C28.7 32 0 60.7 0 96L0 416c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-320c0-35.3-28.7-64-64-64L64 32z' };
+
+/** Font Awesome `List` (solid), used by the discovery header. */
+export const LIST_ICON: SolidIconData = { width: 512, path: 'M40 48C26.7 48 16 58.7 16 72l0 48c0 13.3 10.7 24 24 24l48 0c13.3 0 24-10.7 24-24l0-48c0-13.3-10.7-24-24-24L40 48zM192 64c-17.7 0-32 14.3-32 32s14.3 32 32 32l288 0c17.7 0 32-14.3 32-32s-14.3-32-32-32L192 64zm0 160c-17.7 0-32 14.3-32 32s14.3 32 32 32l288 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-288 0zm0 160c-17.7 0-32 14.3-32 32s14.3 32 32 32l288 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-288 0zM16 232l0 48c0 13.3 10.7 24 24 24l48 0c13.3 0 24-10.7 24-24l0-48c0-13.3-10.7-24-24-24l-48 0c-13.3 0-24 10.7-24 24zM40 368c-13.3 0-24 10.7-24 24l0 48c0 13.3 10.7 24 24 24l48 0c13.3 0 24-10.7 24-24l0-48c0-13.3-10.7-24-24-24l-48 0z' };
+
+/** Font Awesome `Sliders` (solid), used by the discovery header. */
+export const SLIDERS_ICON: SolidIconData = { width: 512, path: 'M0 416c0 17.7 14.3 32 32 32l54.7 0c12.3 28.3 40.5 48 73.3 48s61-19.7 73.3-48L480 448c17.7 0 32-14.3 32-32s-14.3-32-32-32l-246.7 0c-12.3-28.3-40.5-48-73.3-48s-61 19.7-73.3 48L32 384c-17.7 0-32 14.3-32 32zm128 0a32 32 0 1 1 64 0 32 32 0 1 1 -64 0zM320 256a32 32 0 1 1 64 0 32 32 0 1 1 -64 0zm32-80c-32.8 0-61 19.7-73.3 48L32 224c-17.7 0-32 14.3-32 32s14.3 32 32 32l246.7 0c12.3 28.3 40.5 48 73.3 48s61-19.7 73.3-48l54.7 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-54.7 0c-12.3-28.3-40.5-48-73.3-48zM192 128a32 32 0 1 1 0-64 32 32 0 1 1 0 64zm73.3-64C253 35.7 224.8 16 192 16s-61 19.7-73.3 48L32 64C14.3 64 0 78.3 0 96s14.3 32 32 32l86.7 0c12.3 28.3 40.5 48 73.3 48s61-19.7 73.3-48L480 128c17.7 0 32-14.3 32-32s-14.3-32-32-32L265.3 64z' };
+
+/** Font Awesome `ChevronDown` (solid), used by the discovery header. */
+export const CHEVRON_DOWN_ICON: SolidIconData = { width: 512, path: 'M233.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 338.7 86.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z' };
+
 
 /** The solid icon of a highlight kind (the neutral star for an unknown or missing kind). */
 export const highlightKindSolidIcon = (kind?: string | null): SolidIconData =>

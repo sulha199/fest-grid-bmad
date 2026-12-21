@@ -291,6 +291,21 @@ describe('EventDiscoveryPanel', () => {
     });
   });
 
+  describe('prototype sizes (owner decision 2026-12-21)', () => {
+    it('draws the logo in a coral 40 px tile and the filter bar at its own height with a 44 px hit area, both with solid icons', () => {
+      const { container } = render(<EventDiscoveryPanel {...defaultProps} />);
+      const tile = container.querySelector('[data-testid="discovery-header"] span.bg-secondary') as HTMLElement;
+      expect(tile).toHaveClass('size-10', 'border-2', 'border-ink', 'shadow-sm');
+      const bar = screen.getByTestId('filter-drawer-toggle');
+      expect(bar.className.split(' ')).not.toContain('min-h-11');
+      expect(bar.className).toContain("after:h-11");
+      expect(bar.className).toContain('md:min-h-11');
+      const icons = bar.querySelectorAll('svg');
+      expect(icons).toHaveLength(2);
+      icons.forEach((icon) => expect(icon).toHaveAttribute('fill', 'currentColor'));
+    });
+  });
+
   describe('column toggle', () => {
     const labels = { columnsSwitchToOne: 'Switch to 1 column', columnsSwitchToTwo: 'Switch to 2 columns' };
 
@@ -314,8 +329,13 @@ describe('EventDiscoveryPanel', () => {
       expect(screen.getByTestId('columns-probe')).toHaveTextContent('2');
       const toggle = screen.getByRole('button', { name: 'Switch to 1 column' });
       expect(toggle).not.toHaveAttribute('aria-pressed');
-      expect(toggle.className).toContain('min-h-11');
-      expect(toggle.className).toContain('min-w-11');
+      // A 40 px square like the owner prototype (decision 2026-12-21), with an invisible `after:` square that keeps the 44 px hit area.
+      expect(toggle.className).toContain('size-10');
+      expect(toggle.className).toContain("after:-inset-0.5");
+      expect(toggle.className).toContain('md:min-w-11');
+      // A solid icon (not outline): the 2-column glyph, then the list glyph in 1-column mode.
+      const icon = toggle.querySelector('svg') as SVGElement;
+      expect(icon).toHaveAttribute('fill', 'currentColor');
 
       fireEvent.click(toggle);
       expect(screen.getByTestId('columns-probe')).toHaveTextContent('1');

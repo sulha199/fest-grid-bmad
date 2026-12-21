@@ -48,6 +48,10 @@
     "./event-detail-view": {
       "types": "./src/features/events/EventDetailView.tsx",
       "default": "./src/features/events/EventDetailView.tsx"
+    },
+    "./event-discovery-panel": {
+      "types": "./src/features/events/EventDiscoveryPanel.tsx",
+      "default": "./src/features/events/EventDiscoveryPanel.tsx"
     }
   },
   "dependencies": {

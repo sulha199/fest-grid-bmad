@@ -2,12 +2,12 @@
 
 import * as React from 'react';
 import { useQueryState, parseAsString } from 'nuqs';
-import { ChevronDown, LayoutGrid, List, SlidersHorizontal } from 'lucide-react';
 import { SearchBar } from './SearchBar';
 import { FilterHub } from './FilterHub';
 import { TemporalFilterDropdown } from './TemporalFilterDropdown';
 import { EventDiscoveryPanelProps } from './EventDiscoveryPanel.types';
 import { LogoMark } from '../../core/app-shell/LogoMark';
+import { SolidIcon, TABLE_CELLS_LARGE_ICON, LIST_ICON, SLIDERS_ICON, CHEVRON_DOWN_ICON } from './SolidIcon';
 import { useScrollNudge } from '../../hooks/useScrollNudge';
 import { GridColumnsProvider, type GridColumns } from './GridColumnsContext';
 
@@ -74,9 +74,10 @@ export function EventDiscoveryPanel({
       onClick={() => setColumnsParam(columns === 1 ? null : '1')}
       aria-label={columns === 1 ? headerLabels!.columnsSwitchToTwo : headerLabels!.columnsSwitchToOne}
       title={columns === 1 ? headerLabels!.columnsSwitchToTwo : headerLabels!.columnsSwitchToOne}
-      className={`col-start-2 row-start-1 flex min-h-11 min-w-11 items-center justify-center self-center justify-self-end m-1.5 rounded-md border-2 border-ink text-foreground ${columns === 1 ? 'bg-brand text-brand-foreground' : 'bg-card'} shadow-sm transition-[transform,box-shadow,background-color] motion-reduce:transition-none hover:bg-accent hover:text-accent-foreground active:shadow-pressed motion-safe:active:translate-x-px motion-safe:active:translate-y-px md:m-0 md:min-h-full md:self-stretch md:justify-self-stretch md:rounded-none md:border-0 md:border-s-2 md:shadow-none`}
+      // 40 px square like the prototype (owner decision 2026-12-21); the invisible `after:` square keeps a 44 px hit area. From `md` it is the end segment of the bar.
+      className={`relative col-start-2 row-start-1 mr-3.5 flex size-10 items-center justify-center self-center justify-self-end rounded-md border-2 border-ink text-sm text-foreground after:absolute after:-inset-0.5 after:content-[''] ${columns === 1 ? 'bg-brand text-brand-foreground' : 'bg-card'} shadow-sm transition-[transform,box-shadow,background-color] motion-reduce:transition-none hover:bg-accent hover:text-accent-foreground active:shadow-pressed motion-safe:active:translate-x-px motion-safe:active:translate-y-px md:m-0 md:size-auto md:min-h-full md:min-w-11 md:self-stretch md:justify-self-stretch md:rounded-none md:border-0 md:border-s-2 md:shadow-none md:after:hidden`}
     >
-      {columns === 1 ? <List aria-hidden="true" className="size-4" /> : <LayoutGrid aria-hidden="true" className="size-4" />}
+      <SolidIcon aria-hidden="true" icon={columns === 1 ? LIST_ICON : TABLE_CELLS_LARGE_ICON} />
     </button>
   ) : null;
 
@@ -89,8 +90,11 @@ export function EventDiscoveryPanel({
       >
         <div className="grid grid-cols-[1fr_auto]">
           <div className="col-start-1 row-start-1 flex items-center gap-2.5 px-3.5 py-2.5 md:hidden">
-            <LogoMark />
-            <span className="text-lg font-bold leading-none tracking-tight">
+            {/* The prototype's coral tile (40 px, ink border, hard shadow) around the mark (owner decision 2026-12-21). */}
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-md border-2 border-ink bg-secondary shadow-sm">
+              <LogoMark className="size-5" />
+            </span>
+            <span className="text-base font-bold leading-none tracking-tight sm:text-lg">
               Fest<span className="font-light">Daily</span>
             </span>
           </div>
@@ -101,18 +105,18 @@ export function EventDiscoveryPanel({
             aria-expanded={drawerOpen}
             aria-controls={drawerId}
             data-testid="filter-drawer-toggle"
-            className={`col-span-2 row-start-2 flex min-h-11 w-full items-center justify-between gap-2 border-t-2 border-ink bg-brand px-3.5 py-2 text-start text-brand-foreground transition-colors hover:bg-highlight hover:text-highlight-foreground motion-reduce:transition-none ${
+            className={`relative col-span-2 row-start-2 flex w-full items-center justify-between gap-2 border-t-2 border-ink bg-brand px-3.5 py-2 text-start text-brand-foreground transition-colors hover:bg-highlight hover:text-highlight-foreground motion-reduce:transition-none after:absolute after:inset-x-0 after:bottom-0 after:h-11 after:content-[''] md:min-h-11 md:after:hidden ${
               columnToggleShown ? 'md:col-span-1 md:col-start-1 md:row-start-1 md:border-t-0' : 'md:border-t-0'
             }`}
           >
             <span className="flex min-w-0 items-center gap-2">
-              <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />
-              <span className="text-sm font-bold">{showFiltersLabel || 'Show filters'}</span>
+              <SolidIcon aria-hidden="true" icon={SLIDERS_ICON} className="shrink-0 text-xs" />
+              <span className="text-xs font-bold">{showFiltersLabel || 'Show filters'}</span>
               {headerLabels?.filterBarSummary && (
-                <span className="truncate text-xs font-medium opacity-90">{headerLabels.filterBarSummary}</span>
+                <span className="truncate text-xs font-medium text-brand-foreground/80">{headerLabels.filterBarSummary}</span>
               )}
             </span>
-            <ChevronDown aria-hidden="true" className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${drawerOpen ? 'rotate-180' : ''}`} />
+            <SolidIcon aria-hidden="true" icon={CHEVRON_DOWN_ICON} className={`shrink-0 text-xs transition-transform motion-reduce:transition-none ${drawerOpen ? 'rotate-180' : ''}`} />
           </button>
         </div>
 

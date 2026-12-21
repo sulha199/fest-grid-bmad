@@ -24,13 +24,13 @@
     "parity:new": "tsx src/cli/parity-new.ts",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "build:vendor-tailwind": "tailwindcss -c vendor/tailwind.config.cjs -i vendor/tailwind-input.css -o vendor/tailwind.generated.css --minify",
-    "build:vendor-parity-tailwind": "tailwindcss -c ../../apps/web/tailwind.config.ts -i ../../apps/web/src/app/globals.css -o vendor/tailwind.parity.generated.css --content \"../ui/src/features/events/EventActionPanel.tsx,../ui/src/core/ui/button.tsx,../ui/src/core/ui/icon-button.tsx,../ui/src/features/events/EventCardCompact.tsx,../ui/src/features/events/EventCardMediaPrimitives.tsx,../ui/src/features/events/event-card-media-tokens.ts,../ui/src/core/count-badge.tsx,../../design-artifacts/UX-festgrid-run-1/prototypes/registration-cta/event-detail/*.html,../../design-artifacts/UX-festgrid-run-1/prototypes/event-card-calendar-row/*.html,../../design-artifacts/UX-festgrid-run-1/prototypes/neobrutalism/frames/*.html,../ui/src/features/events/EventScheduleTimeline.tsx,../ui/src/features/events/EventSourcePosts.tsx,../ui/src/features/events/EventTitleBlock.tsx,../ui/src/features/events/EventDetailView.tsx,../ui/src/features/events/EventCard.tsx\" --minify"
+    "build:vendor-parity-tailwind": "tailwindcss -c ../../apps/web/tailwind.config.ts -i ../../apps/web/src/app/globals.css -o vendor/tailwind.parity.generated.css --content \"../ui/src/features/events/EventActionPanel.tsx,../ui/src/core/ui/button.tsx,../ui/src/core/ui/icon-button.tsx,../ui/src/features/events/EventCardCompact.tsx,../ui/src/features/events/EventCardMediaPrimitives.tsx,../ui/src/features/events/event-card-media-tokens.ts,../ui/src/core/count-badge.tsx,../../design-artifacts/UX-festgrid-run-1/prototypes/registration-cta/event-detail/*.html,../../design-artifacts/UX-festgrid-run-1/prototypes/event-card-calendar-row/*.html,../../design-artifacts/UX-festgrid-run-1/prototypes/neobrutalism/frames/*.html,../ui/src/features/events/EventScheduleTimeline.tsx,../ui/src/features/events/EventSourcePosts.tsx,../ui/src/features/events/EventTitleBlock.tsx,../ui/src/features/events/EventDetailView.tsx,../ui/src/features/events/EventCard.tsx,../ui/src/features/events/EventDiscoveryPanel.tsx,../ui/src/core/app-shell/LogoMark.tsx\" --minify"
   },
   "dependencies": {
-    "ts-morph": "^24.0.0",
-    "sharp": "0.34.5",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "sharp": "0.34.5",
+    "ts-morph": "^24.0.0"
   },
   "devDependencies": {
     "@festgrid/domain": "workspace:*",
@@ -38,11 +38,12 @@
     "@festgrid/typescript-config": "workspace:*",
     "@festgrid/ui": "workspace:*",
     "@playwright/test": "1.62.0",
-    "lucide-react": "^0.473.0",
-    "tailwindcss": "3.4.1",
     "@types/node": "^20.14.10",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
+    "lucide-react": "^0.473.0",
+    "nuqs": "^2.9.0",
+    "tailwindcss": "3.4.1",
     "tsx": "^4.16.2",
     "typescript": "^5.4.5"
   }
