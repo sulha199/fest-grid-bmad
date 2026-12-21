@@ -78,8 +78,9 @@ async function main(): Promise<number> {
 
   const browser = await chromium.launch(args.chromiumPath ? { executablePath: args.chromiumPath, args: ['--no-sandbox'] } : {});
   try {
-    // 2x so the picture is sharp when a person looks at it; the measurements are CSS px and do not depend on it.
-    const context = await browser.newContext({ deviceScaleFactor: 2 });
+    // 1x, like the proof run (`manifests-proof.spec.ts`, CI): fractional line boxes snap to device pixels, so a 2x run can measure a prototype 1 CSS px taller
+    // than the proof does and a ledger pinned to it would fail there. The picture is therefore 1x too.
+    const context = await browser.newContext({ deviceScaleFactor: 1 });
     const page = await context.newPage();
     // A component that throws while mounting never sets the ready flag; the page errors say why, the timeout does not.
     const pageErrors: string[] = [];

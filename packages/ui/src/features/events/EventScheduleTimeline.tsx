@@ -123,7 +123,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           {/* Outside the heading: its text stays exactly the heading label (a heading's name is its text, and tests and tools read it). */}
           {labels.schedulePillLabel && (
@@ -212,11 +212,11 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                   )}
                 </div>
                 <div className="flex flex-col gap-1">
-                  <h3 className="min-w-0 break-words text-base font-bold leading-snug text-foreground">
+                  <h3 className="min-w-0 break-words text-base font-bold leading-6 text-foreground">
                     {scheduleAsHeader ? dateText : schedule.title || `${labels.defaultScheduleTitle} ${idx + 1}`}
                   </h3>
                   {!scheduleAsHeader && (
-                    <p className={`flex items-center gap-1.5 font-mono text-xs text-foreground ${emphasis ? 'font-semibold' : 'font-medium'}`}>
+                    <p className={`flex items-center gap-1.5 font-mono text-xs text-foreground ${emphasis ? 'font-semibold' : 'font-normal'}`}>
                       {emphasis ? (
                         <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
                       ) : (
@@ -230,7 +230,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                   <div className="flex flex-col gap-2 text-sm text-muted-foreground">
                     {/* A place chip only when the stage is somewhere else: the event's own place is already in the heading row (prototype), repeating it on every card says nothing. On its own row, as wide as its text and never wider than the card. */}
                     {schedule.location && schedule.location !== location ? (
-                      <address className="not-italic flex w-fit max-w-full items-start gap-2 rounded-md border border-ink bg-background px-2 py-1 text-[11px] font-semibold text-foreground">
+                      <address className="not-italic flex w-fit max-w-full items-start gap-1.5 rounded-md border border-ink bg-background px-2 py-0.5 text-[11px] font-semibold leading-normal text-foreground">
                         <span className="sr-only">{labels.locationLabel}:</span>
                         <LocationLine
                           name={schedule.location}

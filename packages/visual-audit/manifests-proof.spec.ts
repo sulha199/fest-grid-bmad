@@ -23,6 +23,7 @@ import { checkPlacementOrder } from './src/rules/placement-order.js';
 import { PHASE2_ENTRY_NAME, buildPhase2CanaryEntry } from './manifests/grid-container-masonry-phase2.js';
 import { C1_ENTRY_NAME, C3_ENTRY_NAME, C3_FRAME, buildActionBarParityEntry } from './manifests/event-action-bar-prototype-parity.js';
 import { COMPACT_ENTRY_NAME } from './manifests/event-card-compact-prototype-parity.js';
+import { TIMELINE_ENTRY_NAME } from './manifests/event-schedule-timeline-prototype-parity.js';
 import type { ParityCheckResult } from './src/rules/prototype-parity.js';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -468,6 +469,20 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     expect(parity.comparedCount).toBeGreaterThan(50);
     // Two open: the status badge row (owner question) and the arrow's y that follows from it. The budget only shrinks.
     expect(parity.open.length, 'undecided differences only shrink').toBeLessThanOrEqual(2);
+    for (const a of parity.accepted) {
+      expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+    }
+  });
+
+  // Detail page, the schedule timeline (neobrutalism frame `detail-mobile`, 2026-12-21): `EventScheduleTimeline`, a running, an upcoming (with its own place) and a climax card.
+  test(`${TIMELINE_ENTRY_NAME}: the schedule timeline matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+    const result = await runManifestEntry(page, TIMELINE_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.comparedCount).toBeGreaterThan(300);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
     for (const a of parity.accepted) {
       expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
     }
