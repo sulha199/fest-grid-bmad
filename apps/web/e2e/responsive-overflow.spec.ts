@@ -223,30 +223,30 @@ test.describe('event page owner fixes (phone bar 64 px, sticky header)', () => {
   }
 });
 
-// Story 12.5 layout fixes L1, L3, L4 (written, not yet run in a browser): the LIVE phone bar is 90 px of content (a status line above the
-// 44 px row; 91 px with the 1 px border, plus the inset, 0 here), the modal footer is one 69 px row (border-box, plus the inset), and the
+// Story 12.5 layout fixes L1, L3, L4 (written, not yet run in a browser): the LIVE phone bar is one 70 px row since 2026-12-21 (status left, call to action right; border-box, plus the inset, 0 here), the modal footer is one 69 px row (border-box, plus the inset), and the
 // sticky page header row spans the page column above the card. The seeded 'Ongoing Culture Fest 2026-2027' is the live fixture.
 const LAYOUT_WIDTHS = [320, 390, 768, 1023];
 const LIVE_ROUTE = EVENT_ROUTE;
 
-test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky header row)', () => {
+test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky header row)', () => {
   for (const width of LAYOUT_WIDTHS) {
-    test(`the LIVE bar is 90 px with its status line and clears the last content row at ${width}px`, async ({ page }) => {
+    test(`the LIVE bar is one 70 px row with its status line and clears the last content row at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       await page.goto(LIVE_ROUTE);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const bar = page.getByRole('region', { name: 'Event actions' }).and(page.locator('.lg\\:hidden'));
       await expect(bar).toBeVisible();
-      // 90 px of content (10 + 16 line + 10 + 44 row + 10) + the 2 px top border (2026-12-20) + the inset (0 in a desktop browser).
-      expect((await bar.boundingBox())!.height, 'LIVE bar: 90 px content + 2 px border + inset (0 here)').toBeCloseTo(92, 0);
+      // One row (14 + 42 + 14, the 2 px top border inside the 70 px box) + the inset (0 in a desktop browser).
+      expect((await bar.boundingBox())!.height, 'LIVE bar: one 70 px row + inset (0 here)').toBeCloseTo(70, 0);
       const line = bar.getByText(/Happening now/);
       await expect(line).toBeVisible();
       const lineBox = (await line.boundingBox())!;
       const directions = bar.getByRole('link', { name: /Directions/ });
       await expect(directions).toBeVisible();
       const directionsBox = (await directions.boundingBox())!;
-      expect(lineBox.y + lineBox.height, 'the status line sits above the primary').toBeLessThanOrEqual(directionsBox.y + 1);
-      expect(directionsBox.height).toBeGreaterThanOrEqual(44);
+      expect(lineBox.x + lineBox.width, 'the status line sits left of the primary (one row)').toBeLessThanOrEqual(directionsBox.x + 1);
+      // The prototype's 40 px button (an invisible ::after makes the touch target 48 px).
+      expect(directionsBox.height).toBeGreaterThanOrEqual(36);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await settleLayout(page);
       const gap = await page.evaluate(() => {
@@ -258,7 +258,7 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
         return slot.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
       });
       expect(gap, 'the slot and the last content element must both exist').not.toBeNull();
-      expect(gap as number, 'the 90 px bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
+      expect(gap as number, 'the 70 px bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
