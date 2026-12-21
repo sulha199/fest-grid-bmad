@@ -126,6 +126,25 @@ test('revealRegistrationContact', async (t) => {
     assert.strictEqual((await reveal(id)).outcome, 'REVEALED');
   });
 
+  await t.test('a host block on wa.me refuses a WHATSAPP option (as /go/ does) with no slot, and leaves a PHONE option alone', async () => {
+    const wa = await addOption(liveId, { type: 'WHATSAPP', phoneE164: fictitiousNumber() });
+    const phone = await addOption(liveId, { type: 'PHONE', phoneE164: fictitiousNumber() });
+    const [row] = await db.insert(outboundLinkBlocks).values({ kind: 'HOST', host: 'wa.me', reason: 'test', createdByUserId: moderator.id }).returning();
+    blockIds.push(row.id);
+    try {
+      await assertUnavailable(wa);
+      assert.strictEqual((await reveal(phone)).outcome, 'REVEALED');
+    } finally {
+      await db.delete(outboundLinkBlocks).where(inArray(outboundLinkBlocks.id, [row.id]));
+    }
+    assert.strictEqual((await reveal(wa)).outcome, 'REVEALED');
+  });
+
+  await t.test('a stored value that is not an E.164 number is UNAVAILABLE with no slot, as /go/ refuses it', async () => {
+    await assertUnavailable(await addOption(liveId, { type: 'PHONE', phoneE164: '0812-malformed' }));
+    await assertUnavailable(await addOption(liveId, { type: 'WHATSAPP', phoneE164: '+0123' }));
+  });
+
   await t.test('every refusal looks alike (no oracle)', async () => {
     const killed = await addOption(liveId, { type: 'LINK', url: 'https://forms.example.test/y' });
     assert.deepStrictEqual(await reveal(killed), await reveal('ro_22222222-2222-4222-8222-222222222222'));

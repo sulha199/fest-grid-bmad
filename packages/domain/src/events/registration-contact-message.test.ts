@@ -36,12 +36,19 @@ test('composeWhatsAppMessage', async (t) => {
     );
   });
 
-  await t.test('uses the generic text for a name that is empty, blank or holds control characters', () => {
+  await t.test('uses the generic text for a name that is empty, blank or holds control or format characters', () => {
     for (const locale of REGISTRATION_MESSAGE_LOCALES) {
-      for (const eventName of ['', '   ', 'Fun\u0000Run', 'Fun\nRun', 'Fun\tRun']) {
+      for (const eventName of ['', '   ', 'Fun\u0000Run', 'Fun\u202ERun', 'Fun\u200BRun', 'Fun\u2066Run']) {
         assert.strictEqual(composeWhatsAppMessage({ locale, eventName }), GENERIC[locale], JSON.stringify(eventName));
       }
     }
+  });
+
+  await t.test('collapses a line break or a tab to one space instead of dropping the name', () => {
+    assert.strictEqual(
+      composeWhatsAppMessage({ locale: 'EN', eventName: 'Fun\nRun\tSeries' }),
+      'Hello, I would like to register for "Fun Run Series". Could you share the details? Thank you.'
+    );
   });
 
   await t.test('uses the generic text for a name that carries a number, a URL or an e-mail', () => {

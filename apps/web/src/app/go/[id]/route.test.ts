@@ -148,12 +148,27 @@ describe('GET /go/[id]', () => {
     expectNoStoreNoindex(response);
   });
 
-  // Proves only the exports: Next answers 405 for POST, PUT, PATCH and DELETE when no handler is exported. It also derives HEAD from GET, so a
-  // HEAD request runs the same resolution (harmless: the answer is the same 302 or page); that part is Next's behaviour and is not tested here.
-  it('exports only GET (no handler for the other methods) and is dynamic', async () => {
+  // Proves only the exports: Next answers 405 for POST, PUT, PATCH and DELETE when no handler is exported. HEAD has its own handler so it
+  // never reaches the API (it would spend a budget slot).
+  it('exports only GET and HEAD (no handler for the other methods) and is dynamic', async () => {
     const handlers = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].filter((m) => m in route);
-    expect(handlers).toEqual(['GET']);
+    expect(handlers).toEqual(['GET', 'HEAD']);
     expect(route.dynamic).toBe('force-dynamic');
+  });
+
+  it('HEAD and prefetch requests answer 204 without calling the API (no budget slot), a plain GET still does', async () => {
+    const head = route.HEAD();
+    expect(head.status).toBe(204);
+    expectNoStoreNoindex(head);
+    const prefetchHeaders: Array<Record<string, string>> = [{ 'sec-purpose': 'prefetch' }, { purpose: 'prefetch' }, { 'x-moz': 'prefetch' }, { 'sec-purpose': 'prefetch;anonymous-client-ip' }];
+    for (const headers of prefetchHeaders) {
+      const response = await get(OPTION_ID, headers);
+      expect(response.status).toBe(204);
+      expectNoStoreNoindex(response);
+    }
+    expect(apiCalls).toHaveLength(0);
+    await get(OPTION_ID);
+    expect(apiCalls).toHaveLength(1);
   });
 
   it('allows itself more time than the API timeout plus the page self-fetch', () => {

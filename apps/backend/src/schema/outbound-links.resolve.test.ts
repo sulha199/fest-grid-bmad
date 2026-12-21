@@ -6,7 +6,7 @@ import { createSchema, createYoga } from 'graphql-yoga';
 import { GraphQLObjectType } from 'graphql';
 import { inArray, sql } from 'drizzle-orm';
 import { events, outboundLinkBlocks, registrationOptions, schedules, users } from '@festgrid/database';
-import { toEventLinkPublicId, toRegistrationOptionPublicId } from '@festgrid/domain/events';
+import { destinationCarriesPhoneNumber, toEventLinkPublicId, toRegistrationOptionPublicId } from '@festgrid/domain/events';
 import { resolvers } from './resolvers.js';
 import { db } from '../db/client.js';
 import { deriveEventLinkHash } from '../lib/outbound-links/event-link-hash.js';
@@ -147,7 +147,7 @@ test('resolveOutboundLink', async (t) => {
     assert.strictEqual(slots, 0);
   });
 
-  await t.test('a number-carrying option past retention is UNAVAILABLE and spends no slot; a LINK option past retention still resolves', async () => {
+  await t.test('a number-carrying option past retention is UNAVAILABLE and spends no slot (an ordinary LINK option past retention still resolves, see above)', async () => {
     await assertUnavailable(await addOption(pastId, { type: 'WHATSAPP', phoneE164: fictitiousNumber() }));
     await assertUnavailable(await addOption(pastId, { type: 'PHONE', phoneE164: fictitiousNumber() }));
     assert.strictEqual(slots, 0);
@@ -214,9 +214,14 @@ test('resolveOutboundLink', async (t) => {
   await t.test('a LINK option whose own url is on a number host takes one slot first (the same rule as every number-carrying destination)', async () => {
     for (const [i, url] of ['https://wa.me/6280012345678', 'https://m.wa.me/6280012345678', 'https://api.whatsapp.com/send?phone=6280012345678', 'https://whatsapp.com//send?phone=6280012345678', 'tel:+6280012345678'].entries()) {
       slots = 0;
-      const id = await addOption(pastId, { type: 'LINK', url: `${url}${url.startsWith('tel') ? '' : `#n${i}`}` });
+      const stored = `${url}${url.startsWith('tel') ? '' : `#n${i}`}`;
+      const id = await addOption(futureId, { type: 'LINK', url: stored });
       assert.strictEqual((await resolve(id)).outcome, 'REDIRECT', url);
       assert.strictEqual(slots, 1, url);
+      // Past retention the same number-carrying LINK option is gated on its destination, not on phone_e164 (review of Story 12.10 part A).
+      slots = 0;
+      await assertUnavailable(await addOption(pastId, { type: 'LINK', url: stored }));
+      assert.strictEqual(slots, 0, `${url} past retention`);
       slotAllowed = false;
       assert.deepStrictEqual(await resolve(id), { outcome: 'RATE_LIMITED', url: null }, url);
       slotAllowed = true;
@@ -369,10 +374,11 @@ test('resolveOutboundLink', async (t) => {
       for (const id of ids) {
         slots = 0;
         const result = await resolve(id);
-        if (result.outcome === 'REDIRECT' && /^(tel:|https:\/\/(wa\.me|api\.whatsapp\.com|whatsapp\.com))/.test(result.url)) {
+        const url = String((result as { url: string | null }).url);
+        if (result.outcome === 'REDIRECT' && destinationCarriesPhoneNumber(result.url)) {
           assert.ok(allowed && slots === 1, `${id} redirected to a number without a slot`);
         }
-        if (!allowed && /^(tel:|https:\/\/(wa\.me|api\.whatsapp\.com|whatsapp\.com))/.test(String((result as { url: string | null }).url))) assert.fail(`${id} leaked a number over budget`);
+        if (!allowed && destinationCarriesPhoneNumber(url)) assert.fail(`${id} leaked a number over budget`);
       }
     }
   });

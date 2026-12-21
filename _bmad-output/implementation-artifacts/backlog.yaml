@@ -3955,3 +3955,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events, pkg:ui],
      note: "Deferred from: slice review of C5b (Stories 12.1c and 12.3a, 2026-12-20). 2 findings."}
+
+  FIND-261220-x9l:
+    {type: finding, status: backlog, created: 2026-12-20,
+     impact: internal, effort: s,
+     title: "Story 12.10 part A review deferrals: locale and RATE_LIMITED on /go/ for part B, shared null-IP bucket, ratchet hardening, circular import, turbo env, single decode",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, web:events, pkg:domain],
+     note: "Deferred from: code review of story-12.10 part A (2026-12-20). 7 findings."}

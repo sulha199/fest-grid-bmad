@@ -70,11 +70,12 @@ test('registration-contact budget (real Postgres)', async (t) => {
 
   await t.test('an unknown address uses the shared strict bucket, and a missing secret denies a call that has an address', async () => {
     const limits = { maxRequests: 1, windowMinutes: 60 };
-    const clock = () => new Date(NOW.getTime() + 24 * 3_600_000);
+    // A window no other test of this file uses, so the first call meets an empty bucket (the rows are deleted at the end).
+    const clock = () => new Date('2099-07-01T00:00:00Z');
     const first = await takeRegistrationContactSlot(ip(null), { limits, clock });
     const second = await takeRegistrationContactSlot(ip(null), { limits, clock });
+    assert.strictEqual(first, true, 'the first null-address call takes the only slot of an empty bucket');
     assert.strictEqual(second, false, 'the second null-address call shares the bucket');
-    assert.ok(first === true || first === false);
     delete process.env.CLIENT_IP_HMAC_SECRET;
     resetClientIpSecretLogForTests();
     const originalError = console.error;

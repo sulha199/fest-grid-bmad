@@ -22,17 +22,17 @@ const WITHOUT_NAME: Record<RegistrationMessageLocale, string> = {
   EN: 'Hello, I would like to register for this event. Could you share the details? Thank you.'
 };
 
-const CONTROL_CHARACTER = /\p{Cc}/u;
+// Control (Cc) and format (Cf: bidi overrides, zero-width, isolates) characters: an invisible or spoofed name must not enter the message.
+const CONTROL_CHARACTER = /[\p{Cc}\p{Cf}]/u;
+const WHITESPACE_RUN = /[\s\u0085]+/gu;
 // A URL or a bare domain in a name: `scrubContactData` finds e-mails, numbers and WhatsApp URLs, not an ordinary link.
 const URL_LIKE = /(?:https?:\/\/|www\.)\S|[\p{L}\p{N}-]\.(?:com|net|org|id|me|link|co|io|app|xyz|site|online|ly|gl)(?![\p{L}\p{N}])/iu;
 
 /** The event name as it may stand inside the message, or `null` when the generic text must be used. */
 function toSafeName(eventName: string): string | null {
-  if (CONTROL_CHARACTER.test(eventName)) {
-    return null;
-  }
-  const collapsed = eventName.replace(/\s+/gu, ' ').trim();
-  if (collapsed === '' || URL_LIKE.test(collapsed) || scrubContactData(collapsed).removed > 0) {
+  // Line breaks and tabs are ordinary whitespace in a scraped name: collapse them first, then refuse what is still a control character.
+  const collapsed = eventName.replace(WHITESPACE_RUN, ' ').trim();
+  if (CONTROL_CHARACTER.test(collapsed) || collapsed === '' || URL_LIKE.test(collapsed) || scrubContactData(collapsed).removed > 0) {
     return null;
   }
   const quoted = collapsed.replace(/"/g, "'");

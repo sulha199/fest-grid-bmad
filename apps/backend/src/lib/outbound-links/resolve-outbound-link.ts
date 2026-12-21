@@ -1,4 +1,4 @@
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { activeOnly, buildEventWithinRetentionCondition } from '@festgrid/graphql-select';
 import { events, outboundLinkBlocks, registrationOptions } from '@festgrid/database';
 import {
@@ -56,7 +56,8 @@ async function findOptionDestination(
       type: registrationOptions.type,
       url: registrationOptions.url,
       phoneE164: registrationOptions.phoneE164,
-      eventName: events.eventName
+      eventName: events.eventName,
+      withinRetention: sql<boolean>`(${buildEventWithinRetentionCondition(nowIso, events)})`
     })
     .from(registrationOptions)
     .innerJoin(events, eq(events.id, registrationOptions.eventId))
@@ -64,25 +65,32 @@ async function findOptionDestination(
       and(
         eq(registrationOptions.id, optionId),
         activeOnly(events),
-        isNull(events.mergedIntoEventId),
-        // A number-carrying option is hidden past event end + 1 day (the sweep may be late); a row with no number is not.
-        or(isNull(registrationOptions.phoneE164), buildEventWithinRetentionCondition(nowIso, events))
+        isNull(events.mergedIntoEventId)
       )
     )
     .limit(1);
   if (!row) {
     return null;
   }
+  let destination: string | null;
   if (row.type === 'WHATSAPP' || row.type === 'PHONE') {
     // Built only from the stored number, never from a stored url.
     if (row.phoneE164 === null) {
       return null;
     }
-    return row.type === 'WHATSAPP'
-      ? buildWhatsAppDestination(row.phoneE164, composeWhatsAppMessage({ locale, eventName: row.eventName }))
-      : buildPhoneDestination(row.phoneE164);
+    destination =
+      row.type === 'WHATSAPP'
+        ? buildWhatsAppDestination(row.phoneE164, composeWhatsAppMessage({ locale, eventName: row.eventName }))
+        : buildPhoneDestination(row.phoneE164);
+  } else {
+    destination = row.url;
   }
-  return row.url;
+  // A destination that carries a number (a stored number, or a `LINK` url on a number host) is hidden past event end + 1 day (the sweep may be
+  // late); decided on the destination, not on whether `phone_e164` is set, so a `wa.me` link option is gated too.
+  if (destination !== null && !row.withinRetention && (row.phoneE164 !== null || destinationCarriesPhoneNumber(destination))) {
+    return null;
+  }
+  return destination;
 }
 
 async function findEventLinkDestination(

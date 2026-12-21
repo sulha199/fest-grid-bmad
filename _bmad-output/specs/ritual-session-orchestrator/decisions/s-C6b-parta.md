@@ -65,3 +65,15 @@ here without asking, and asks about everything else. Continues `decisions/s-C6b.
 ### Gate approval 2026-12-20
 
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-20.
+
+### Relayed answer 2026-12-21 (owner)
+
+- Question: Story 12.10 part A review: the /go/ route (apps/web/src/app/go/[id]/route.ts) takes one slot of the shared 30-per-hour per-IP budget for every request to a WhatsApp or phone link, as you decided. Next derives HEAD from GET, and link previewers, chat unfurls and browser prefetches also call it, so a bot or preview can use up a real visitor's slots before they click. What should /go/ do with HEAD and prefetch requests? (No post or event URLs are involved in this finding.)
+- Answer: Skip the API for HEAD/prefetch (Recommended) (owner, popup of the root session, 2026-12-21)
+- Request: a4f1847a-7c72-4288-adc7-6334fd168c46
+
+### Relayed answer 2026-12-21 (owner)
+
+- Question: Story 12.10 part A code review is done: 8 open patches (all in the story file under Review Findings, none touch post data): (1) /go/ answers HEAD and prefetch without an API call (your choice); (2) reveal also honours a HOST block on wa.me; (3) /go/ retention gate keyed on whether the destination carries a number, not on phone_e164 IS NULL; (4) reveal checks E.164 before returning a number; (5) event-name sanitizer also rejects bidi/format characters; (6) sanitizer collapses whitespace before the control-character test; (7) property test uses destinationCarriesPhoneNumber; (8) remove a vacuous assertion in the budget test. Also 7 items deferred (backlog FIND-261220-x9l) and 8 dismissed. What happens to the open patches?
+- Answer: Apply every patch (owner, popup of the root session, 2026-12-21; this review round only)
+- Request: d88d604f-ca84-48fe-aff9-abffb352af8c

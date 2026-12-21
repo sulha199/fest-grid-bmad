@@ -1,7 +1,12 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { activeOnly, buildEventWithinRetentionCondition } from '@festgrid/graphql-select';
 import { events, outboundLinkBlocks, registrationOptions } from '@festgrid/database';
-import { parseRegistrationOptionPublicId } from '@festgrid/domain/events';
+import {
+  buildPhoneDestination,
+  buildWhatsAppDestination,
+  evaluateOutboundDestination,
+  parseRegistrationOptionPublicId
+} from '@festgrid/domain/events';
 import { db } from '../../db/client.js';
 import type { ClientIp } from '../client-ip/resolve-client-ip.js';
 import { takeRegistrationContactSlot, type RegistrationContactBudgetDeps } from './registration-contact-budget.js';
@@ -38,7 +43,7 @@ export async function revealRegistrationContact(
 
   const nowIso = (deps.clock ?? (() => new Date()))().toISOString();
   const [row] = await database
-    .select({ phoneE164: registrationOptions.phoneE164 })
+    .select({ type: registrationOptions.type, phoneE164: registrationOptions.phoneE164 })
     .from(registrationOptions)
     .innerJoin(events, eq(events.id, registrationOptions.eventId))
     .where(
@@ -55,12 +60,29 @@ export async function revealRegistrationContact(
     return UNAVAILABLE;
   }
 
+  // The same destination `/go/` would build, so a malformed stored number is refused here too and the host blocklist (for example a block
+  // on `wa.me`) and the kill switch mean the same thing on both paths. The text of the message does not matter for the host check.
+  const destination = row.type === 'WHATSAPP' ? buildWhatsAppDestination(row.phoneE164, '') : buildPhoneDestination(row.phoneE164);
+  if (destination === null) {
+    return UNAVAILABLE;
+  }
   const blocks = await database
-    .select({ id: outboundLinkBlocks.id })
+    .select({ kind: outboundLinkBlocks.kind, host: outboundLinkBlocks.host })
     .from(outboundLinkBlocks)
-    .where(and(activeOnly(outboundLinkBlocks), eq(outboundLinkBlocks.kind, 'LINK'), eq(outboundLinkBlocks.targetId, id)))
-    .limit(1);
-  if (blocks.length > 0) {
+    .where(
+      and(
+        activeOnly(outboundLinkBlocks),
+        or(eq(outboundLinkBlocks.kind, 'HOST'), and(eq(outboundLinkBlocks.kind, 'LINK'), eq(outboundLinkBlocks.targetId, id)))
+      )
+    );
+  if (blocks.some((block) => block.kind === 'LINK')) {
+    return UNAVAILABLE;
+  }
+  const verdict = evaluateOutboundDestination(
+    destination,
+    blocks.flatMap((block) => (block.host === null ? [] : [block.host]))
+  );
+  if (!verdict.allowed) {
     return UNAVAILABLE;
   }
 
