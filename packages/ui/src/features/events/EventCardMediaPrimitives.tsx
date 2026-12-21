@@ -460,11 +460,12 @@ export function EventCardStatusBadge({
   text,
   variant = 'default',
   className = '',
+  textSizeClassName = 'text-xs',
 }: EventCardStatusBadgeProps) {
   return (
     <span
       data-event-card-status-badge=""
-      className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-md border-2 border-ink shadow-sm font-mono font-bold shrink-0 -rotate-1 ${EVENT_CARD_STATUS_BADGE_VARIANT_CLASS[variant]} ${className}`}
+      className={`inline-flex items-center gap-1 ${textSizeClassName} px-2 py-0.5 rounded-md border-2 border-ink shadow-sm font-mono font-bold shrink-0 -rotate-1 ${EVENT_CARD_STATUS_BADGE_VARIANT_CLASS[variant]} ${className}`}
     >
       {variant === 'happeningNow' && (
         <span aria-hidden="true" className="size-1.5 rounded-full bg-secondary motion-safe:animate-pulse" />
@@ -626,7 +627,14 @@ export function EventCardNearbyBadge({
  * 12 px from 145 px up (rule A-9, owner decision 2026-11-28, the one exception to the 11 px badge floor). A card
  * declares no container of its own query here: `EVENT_CARD_CONTAINER_CLASS` on the card root is the container.
  */
-export const EVENT_CARD_SMALL_TEXT_SIZE_CLASS = 'text-[10px] [@container(min-width:145px)]:text-xs';
+export const EVENT_CARD_SMALL_TEXT_SIZE_CLASS = 'text-[10px] [@container(min-width:200px)]:text-xs';
+/**
+ * The grid card's pill and meta text, sized like the owner prototype (owner decision 2026-12-21, "koreksi font size setiap item di kartu grid agar sesuai prototype",
+ * which replaces the 145 px step of A-9): the category pill is 9 px below a 200 px card and 10 px from there, the status pill and the date and distance line 9 px
+ * and 11 px. The prototype steps at the `sm:` viewport breakpoint; the card steps on its own width, the same 200 px as the title.
+ */
+export const EVENT_CARD_PILL_TEXT_SIZE_CLASS = 'text-[9px] [@container(min-width:200px)]:text-[10px]';
+export const EVENT_CARD_META_TEXT_SIZE_CLASS = 'text-[9px] [@container(min-width:200px)]:text-[11px]';
 
 const CATEGORY_PASTEL_CLASSES = ['bg-pastel-pink', 'bg-pastel-violet', 'bg-pastel-amber', 'bg-pastel-mint'] as const;
 const CATEGORY_PASTEL_BY_ENUM: Record<string, (typeof CATEGORY_PASTEL_CLASSES)[number]> = {
@@ -654,7 +662,7 @@ export function EventCardCategoryPill({ category, label, className = '' }: { cat
   return (
     <span
       data-event-card-category-pill=""
-      className={`absolute top-2 left-2 z-10 max-w-[60%] truncate rounded border-2 border-ink px-2 py-0.5 shadow-sm -rotate-2 font-mono font-bold uppercase tracking-wide text-pastel-foreground ${eventCardCategoryPastelClass(category)} ${EVENT_CARD_SMALL_TEXT_SIZE_CLASS} ${className}`}
+      className={`absolute top-2 left-2 z-10 max-w-[60%] truncate rounded border-2 border-ink px-2 py-0.5 shadow-sm -rotate-2 font-mono font-bold uppercase tracking-wide text-pastel-foreground ${eventCardCategoryPastelClass(category)} ${EVENT_CARD_PILL_TEXT_SIZE_CLASS} ${className}`}
     >
       {label}
     </span>

@@ -174,6 +174,8 @@ export interface EventCardStatusBadgeProps {
   variant?: 'default' | 'happeningNow' | 'endingSoon' | 'startingSoon';
   /** Extra classes appended to the badge root. */
   className?: string;
+  /** The font-size class; defaults to `text-xs`. The grid card passes the prototype's 9 / 11 px step. */
+  textSizeClassName?: string;
 }
 
 /** Label overrides for `EventCardNearbyBadge` (AC3 — matches `EventCardLabels.nearbyBadge`). */

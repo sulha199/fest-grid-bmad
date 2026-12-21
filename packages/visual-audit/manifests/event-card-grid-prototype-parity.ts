@@ -12,8 +12,8 @@ const ENTRY_FILE = "manifests/client-entries/event-card-grid-entry.ts";
 
 function documentTemplate(bodyHtml: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><style>${getParityCss()}</style>` +
-    // No webfonts in either render: the live side gets the same fallbacks as the prototype (see event-card-compact-prototype-parity.ts).
-    `<style>:root{--font-space-grotesk:sans-serif;--font-jetbrains-mono:monospace}</style></head>` +
+    // No webfonts in either render: the live side gets the same fallback chain as the prototype (`'JetBrains Mono', monospace`; a bare `monospace` makes Chrome pick another face, 2 px taller text boxes). See event-card-compact-prototype-parity.ts.
+    `<style>:root{--font-space-grotesk:sans-serif;--font-jetbrains-mono:'JetBrains Mono',monospace}</style></head>` +
     `<body class="bg-background text-foreground font-sans" style="margin:0"><div style="width:177px">${bodyHtml}</div></body></html>`;
 }
 
@@ -67,8 +67,6 @@ const TOKEN =
   "One unit of one channel: the app's pastel / `secondary` token colour against the prototype's hand-written hex (Who-wins rule 4, token rounding).";
 const NOIMAGE =
   "Harness: neither render loads a photo (the prototype's are remote, the live card has no poster here). Behind a missing image the live card shows its cream `bg-muted` placeholder, the prototype its ink backdrop; with a real poster both are covered (rule 4).";
-const SMALLTEXT =
-  "Rule A-9 (frontend-ui.md, owner decision 2026-11-28): small text of a grid card is 10 px below 145 px and 12 px from there; this card is 177 px wide, so 12 px. The prototype's 9 and 10 px are under the 11 / 12 px floor. Boxes follow from the text size (rule 1, then rule 5).";
 const TITLEPAD =
   "Markup: the live `<h3>` carries the 10 px side padding and 4 px bottom padding itself, the prototype puts them on a wrapper div around its `<h2>`. Same visible inset (rule 4).";
 const FAVINK =
@@ -77,52 +75,27 @@ const FAVPAD =
   "Markup: the live square gets its 28 px from 6 px padding and a 2 px border around the 12 px heart (owner decision 2026-12-21: the prototype's 28 px, over the 44 px standard; an invisible `after:` square keeps a 44 px hit area); the prototype's box is a 28 px flex box without padding (rule 4).";
 const ARROWTOKEN =
   "Token: the footer arrow is `text-background` (cream, rgb 253,252,240) on the ink chip; the prototype's is pure white. Contrast stays above 15:1 (rule 4, token).";
-const DERIVED =
-  "Derived: everything below the image moves with the 12 px small text recorded above (the status pill is 2.9 px and the meta line 2 px taller than the prototype's 9 px versions), which adds up to the 6 px of card height; the title block itself is the same 12 px text with the same padding on both sides (rule 5).";
+
+const HIGHLIGHTICON =
+  "Owner question: the prototype's footer puts a coral topic icon (one icon per event, 11 px wide plus a 6 px gap) before the highlight text, so its text starts 17.25 px further right. The live footer shows the text only. Not built yet: the icon needs a choice of which icon each highlight gets (prize, tenant, ticket, guest) that the event data does not carry.";
 
 const LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
-  { anchor: "card", property: "box.height", live: "298.75px", reference: "292.75px", reason: DERIVED },
   { anchor: "favorite", property: "padding-top", live: "6px", reference: "0px", reason: FAVPAD },
   { anchor: "favorite", property: "padding-right", live: "6px", reference: "0px", reason: FAVPAD },
   { anchor: "favorite", property: "padding-bottom", live: "6px", reference: "0px", reason: FAVPAD },
   { anchor: "favorite", property: "padding-left", live: "6px", reference: "0px", reason: FAVPAD },
-  { anchor: "venue", property: "box.y", live: "228.75px", reference: "223.75px", reason: DERIVED },
-  { anchor: "footer", property: "box.y", live: "254.75px", reference: "248.75px", reason: DERIVED },
-  { anchor: "highlight", property: "box.y", live: "269.75px", reference: "265.25px", reason: DERIVED },
-  { anchor: "arrow", property: "box.y", live: "264.75px", reference: "258.75px", reason: DERIVED },
   { anchor: "card", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 4px 4px 0px 0px", reference: "rgb(17, 17, 17) 4px 4px 0px 0px", reason: SHADOW },
   { anchor: "media", property: "background-color", live: "rgb(243, 241, 226)", reference: "rgb(17, 17, 17)", reason: NOIMAGE },
-  { anchor: "category", property: "box.width", live: "65.95px", reference: "54.48px", reason: SMALLTEXT },
-  { anchor: "category", property: "box.height", live: "26.26px", reference: "23.36px", reason: SMALLTEXT },
   { anchor: "category", property: "background-color", live: "rgb(255, 158, 198)", reference: "rgb(255, 158, 199)", reason: TOKEN },
   { anchor: "category", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: SHADOW },
-  { anchor: "category", property: "font-size", live: "12px", reference: "9px", reason: SMALLTEXT },
-  { anchor: "category", property: "line-height", live: "16px", reference: "13.5px", reason: SMALLTEXT },
   { anchor: "favorite", property: "background-color", live: "rgb(255, 89, 67)", reference: "rgb(255, 90, 67)", reason: TOKEN },
   { anchor: "favorite", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: SHADOW },
   { anchor: "favorite", property: "color", live: "rgb(17, 17, 17)", reference: "rgb(255, 255, 255)", reason: FAVINK },
-  { anchor: "status", property: "box.width", live: "109.89px", reference: "89.77px", reason: SMALLTEXT },
-  { anchor: "status", property: "box.height", live: "25.91px", reference: "23.06px", reason: SMALLTEXT },
   { anchor: "status", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: SHADOW },
-  { anchor: "status", property: "font-size", live: "12px", reference: "9px", reason: SMALLTEXT },
-  { anchor: "status", property: "line-height", live: "16px", reference: "13.5px", reason: SMALLTEXT },
-  { anchor: "meta", property: "box.y", live: "172.75px", reference: "169.25px", reason: DERIVED },
-  { anchor: "meta", property: "box.width", live: "144.5px", reference: "108.02px", reason: SMALLTEXT },
-  { anchor: "meta", property: "box.height", live: "14px", reference: "12px", reason: SMALLTEXT },
-  { anchor: "meta", property: "font-size", live: "12px", reference: "9px", reason: SMALLTEXT },
-  { anchor: "meta", property: "line-height", live: "16px", reference: "13.5px", reason: SMALLTEXT },
-  { anchor: "title", property: "box.y", live: "192.75px", reference: "187.75px", reason: DERIVED },
   { anchor: "title", property: "padding-right", live: "10px", reference: "0px", reason: TITLEPAD },
   { anchor: "title", property: "padding-bottom", live: "4px", reference: "0px", reason: TITLEPAD },
   { anchor: "title", property: "padding-left", live: "10px", reference: "0px", reason: TITLEPAD },
-  { anchor: "venue", property: "box.height", live: "26px", reference: "25px", reason: SMALLTEXT },
-  { anchor: "venue", property: "font-size", live: "12px", reference: "10px", reason: SMALLTEXT },
-  { anchor: "venue", property: "line-height", live: "16px", reference: "15px", reason: SMALLTEXT },
-  { anchor: "highlight", property: "box.x", live: "12px", reference: "29.25px", reason: DERIVED },
-  { anchor: "highlight", property: "box.width", live: "135.14px", reference: "112.63px", reason: SMALLTEXT },
-  { anchor: "highlight", property: "box.height", live: "14px", reference: "11px", reason: SMALLTEXT },
-  { anchor: "highlight", property: "font-size", live: "12px", reference: "10px", reason: SMALLTEXT },
-  { anchor: "highlight", property: "line-height", live: "16px", reference: "15px", reason: SMALLTEXT },
+  { anchor: "highlight", property: "box.x", status: 'open', live: "12px", reference: "29.25px", reason: HIGHLIGHTICON },
   { anchor: "arrow", property: "color", live: "rgb(253, 252, 240)", reference: "rgb(255, 255, 255)", reason: ARROWTOKEN },
 ];
 

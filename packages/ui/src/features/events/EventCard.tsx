@@ -28,6 +28,7 @@ import {
   formatNearbyBadgeDistance,
   EVENT_CARD_CONTAINER_CLASS,
   EVENT_CARD_SMALL_TEXT_SIZE_CLASS,
+  EVENT_CARD_META_TEXT_SIZE_CLASS,
   EVENT_CARD_TITLE_TEXT_SIZE_CLASS,
 } from './EventCardMediaPrimitives';
 
@@ -336,7 +337,7 @@ export function EventCard({
 
         <div className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 pt-2.5 pb-1">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <EventCardStatusBadge text={statusText} variant={statusVariant} />
+            <EventCardStatusBadge text={statusText} variant={statusVariant} textSizeClassName={EVENT_CARD_META_TEXT_SIZE_CLASS} />
             {/* Story 1.3k (AC6) — order: status, then repeat. */}
             <EventCardRepeatBadge
               daysOfWeek={applicableDaysOfWeek}
@@ -346,7 +347,7 @@ export function EventCard({
             />
           </div>
           {metaLine && (
-            <span data-event-card-meta="" className={`min-w-0 truncate font-mono font-bold text-muted-foreground ${EVENT_CARD_SMALL_TEXT_SIZE_CLASS}`}>
+            <span data-event-card-meta="" className={`min-w-0 truncate font-mono font-bold text-muted-foreground ${EVENT_CARD_META_TEXT_SIZE_CLASS}`}>
               {metaLine}
             </span>
           )}

@@ -990,13 +990,20 @@ describe('EventCard', () => {
       expect(b.container.innerHTML).toBe(markupA);
     });
 
-    it('keeps the 10 px small text only below a 145 px card and 12 px from there on (rule A-9)', () => {
+    it('sizes every item of the card like the owner prototype, stepping on the card width at 200 px (owner decision 2026-12-21, replaces the 145 px step of A-9)', () => {
       const { container } = render(<EventCard {...base} categories={['MUSIC']} highlight="x" locationName="Place" />);
-      for (const selector of ['[data-event-card-category-pill]', '[data-event-card-meta]', '[data-event-card-highlight]']) {
+      const step = (selector: string, small: string, large: string) => {
         const el = container.querySelector(selector) as HTMLElement;
-        expect(el.className).toContain('text-[10px]');
-        expect(el.className).toContain('[@container(min-width:145px)]:text-xs');
-      }
+        expect(el.className, selector).toContain(small);
+        expect(el.className, selector).toContain(`[@container(min-width:200px)]:${large}`);
+      };
+      step('[data-event-card-category-pill]', 'text-[9px]', 'text-[10px]');
+      step('[data-event-card-status-badge]', 'text-[9px]', 'text-[11px]');
+      step('[data-event-card-meta]', 'text-[9px]', 'text-[11px]');
+      step('[data-event-card-highlight]', 'text-[10px]', 'text-xs');
+      const venue = screen.getByText('Place');
+      expect(venue.parentElement?.className).toContain('text-[10px]');
+      expect(venue.parentElement?.className).toContain('[@container(min-width:200px)]:text-xs');
     });
 
     it('shows the venue with a decorative pin and truncates it', () => {
