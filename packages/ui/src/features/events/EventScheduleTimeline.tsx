@@ -173,9 +173,9 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                     <span className="h-1.5 w-1.5 rounded-full bg-ink" />
                   )}
                 </span>
-                {/* Compact like the owner's markup: the state and stage pills stack in a column beside the remind button; the title, the date line and the place chip then use the full card width below. */}
+                {/* Compact like the owner's markup: the state and stage pills sit on one line beside the remind button and only wrap onto a second line when they do not fit; the title, the date line and the place chip then use the full card width below. */}
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-start gap-1.5">
                     {/* The climax row of a not yet started stage shows only its "Main event" pill (the prototype's star row); a running or ended one keeps its state. */}
                     {!(isClimax && stageLabel && state === 'UPCOMING') && (
                       <span className={`rounded-md border-2 px-1.5 py-px font-mono text-[11px] font-bold uppercase leading-4 ${BADGE_CLASS[state]}`}>{badgeText[state]}</span>
