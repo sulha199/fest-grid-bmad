@@ -140,6 +140,9 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
           await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
           await page.getByRole('button', { name: 'View poster' }).click();
           await expect(page.getByRole('button', { name: 'Hide poster' })).toHaveAttribute('aria-expanded', 'true');
+          // Opening the row scrolls a short page to its end, where the sticky page header (a fixed overlay) covers whatever control sits at the top of
+          // the viewport, and axe reports a covered target as undersized. Audit from the top, where the header covers nothing of the body.
+          await page.evaluate(() => window.scrollTo(0, 0));
           await audit(page, `detail page body ${label} sources open ${vpName} ${theme}`);
         });
       }
