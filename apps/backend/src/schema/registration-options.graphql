@@ -38,9 +38,12 @@ enum RegistrationContactRevealOutcome {
 
 # Story 12.10 (AD-55 Rule 3, PRD FR133) -- the number of a WHATSAPP or PHONE option, revealed by an action. Public, no user identifier.
 # phoneE164 (E.164, for example +62812...) is set only for REVEALED; RATE_LIMITED and UNAVAILABLE carry none and never say why.
+# retryAfterSeconds (part A2): set only for RATE_LIMITED, the seconds until the caller's own limit frees; null when it cannot be named. A lower
+# bound, not a guarantee that the retry passes. It does not name the limit or say why (the wait itself can hint at the window).
 type RegistrationContactReveal {
   outcome: RegistrationContactRevealOutcome!
   phoneE164: String
+  retryAfterSeconds: Int
 }
 
 # Story 12.3 (AD-55 Rule 3, PRD FR131) -- what a visitor may read of an event's registration options: an opaque id, the type, a safe label,

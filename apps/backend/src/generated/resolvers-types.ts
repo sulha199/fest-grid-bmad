@@ -1278,6 +1278,7 @@ export type OutboundLinkOutcome =
 export type OutboundLinkResolution = {
   __typename?: 'OutboundLinkResolution';
   outcome: OutboundLinkOutcome;
+  retryAfterSeconds?: Maybe<Scalars['Int']['output']>;
   url?: Maybe<Scalars['String']['output']>;
 };
 
@@ -1778,6 +1779,7 @@ export type RegistrationContactReveal = {
   __typename?: 'RegistrationContactReveal';
   outcome: RegistrationContactRevealOutcome;
   phoneE164?: Maybe<Scalars['String']['output']>;
+  retryAfterSeconds?: Maybe<Scalars['Int']['output']>;
 };
 
 export type RegistrationContactRevealOutcome =
@@ -3162,6 +3164,7 @@ export type OutboundLinkBlockResolvers<ContextType = GraphQLContext, ParentType 
 
 export type OutboundLinkResolutionResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['OutboundLinkResolution'] = ResolversParentTypes['OutboundLinkResolution']> = ResolversObject<{
   outcome?: Resolver<ResolversTypes['OutboundLinkOutcome'], ParentType, ContextType>;
+  retryAfterSeconds?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   url?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -3384,6 +3387,7 @@ export type RegionVoteBucketResolvers<ContextType = GraphQLContext, ParentType e
 export type RegistrationContactRevealResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['RegistrationContactReveal'] = ResolversParentTypes['RegistrationContactReveal']> = ResolversObject<{
   outcome?: Resolver<ResolversTypes['RegistrationContactRevealOutcome'], ParentType, ContextType>;
   phoneE164?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  retryAfterSeconds?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 

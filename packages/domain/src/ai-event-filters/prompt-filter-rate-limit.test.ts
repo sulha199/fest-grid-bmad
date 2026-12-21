@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { isRateLimitWindowElapsed, evaluatePromptFilterRateLimit } from './prompt-filter-rate-limit.js';
+import { isRateLimitWindowElapsed, evaluatePromptFilterRateLimit, secondsUntilRateLimitWindowEnds } from './prompt-filter-rate-limit.js';
 
 test('prompt-filter-rate-limit - isRateLimitWindowElapsed boundary conditions', () => {
   const windowMinutes = 10;
@@ -78,4 +78,24 @@ test('Epic 9 review P12: a window of 0 minutes does not disable the limit', () =
   const now = new Date('2026-10-23T00:00:00Z');
   const decision = evaluatePromptFilterRateLimit({ requestCount: 5, windowStartAt: now.toISOString() }, 5, 0, now);
   assert.strictEqual(decision.allowed, false);
+});
+
+test('prompt-filter-rate-limit - secondsUntilRateLimitWindowEnds: full window, rounding up, clamps', () => {
+  const start = new Date('2026-08-01T00:00:00Z');
+  const state = { requestCount: 3, windowStartAt: start.toISOString() };
+  // A fresh window gives the whole window.
+  assert.equal(secondsUntilRateLimitWindowEnds(state, 5, start), 300);
+  // One millisecond before the end is 1 second (rounded up).
+  assert.equal(secondsUntilRateLimitWindowEnds(state, 5, new Date(start.getTime() + 300_000 - 1)), 1);
+  // A fraction of a second rounds up.
+  assert.equal(secondsUntilRateLimitWindowEnds(state, 5, new Date(start.getTime() + 1_500)), 299);
+  // Exactly at the end (no longer a window in force) and past it: never below 1.
+  assert.equal(secondsUntilRateLimitWindowEnds(state, 5, new Date(start.getTime() + 300_000)), 1);
+  assert.equal(secondsUntilRateLimitWindowEnds(state, 5, new Date(start.getTime() + 900_000)), 1);
+  // A window start in the future is clamped to the window length.
+  assert.equal(secondsUntilRateLimitWindowEnds(state, 5, new Date(start.getTime() - 60_000)), 300);
+  // A window shorter than a minute is clamped like `isRateLimitWindowElapsed`.
+  assert.equal(secondsUntilRateLimitWindowEnds(state, 0, start), 60);
+  // The day tier.
+  assert.equal(secondsUntilRateLimitWindowEnds(state, 1440, new Date(start.getTime() + 3_600_000)), 82_800);
 });

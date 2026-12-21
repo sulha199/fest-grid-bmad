@@ -14,17 +14,20 @@ import { takeRegistrationContactSlot, type RegistrationContactBudgetDeps } from 
 /**
  * `Mutation.revealRegistrationContact` (Story 12.10, AD-55 Rule 3, PRD FR133): a visitor reveals the number of a `WHATSAPP` or `PHONE`
  * registration option by an action. Public, takes no user argument, returns no user identifier. Order (AC 2): the id form, the option row
- * (type, number, active, not merged, within retention), the kill switch, and only then one budget slot. Every refusal before the slot is
+ * (type, number, active, not merged, within retention), the kill switch, and only then one budget slot (in every tier of the budget). Every refusal before the slot is
  * `UNAVAILABLE` with no reason and spends nothing. The number is read here and in `resolve-outbound-link.ts` only; it is never logged
  * or stored.
  */
 export type RegistrationContactReveal =
-  | { outcome: 'REVEALED'; phoneE164: string }
-  | { outcome: 'RATE_LIMITED'; phoneE164: null }
-  | { outcome: 'UNAVAILABLE'; phoneE164: null };
+  | { outcome: 'REVEALED'; phoneE164: string; retryAfterSeconds: null }
+  | { outcome: 'RATE_LIMITED'; phoneE164: null; retryAfterSeconds: number | null }
+  | { outcome: 'UNAVAILABLE'; phoneE164: null; retryAfterSeconds: null };
 
-const UNAVAILABLE: RegistrationContactReveal = { outcome: 'UNAVAILABLE', phoneE164: null };
-const RATE_LIMITED: RegistrationContactReveal = { outcome: 'RATE_LIMITED', phoneE164: null };
+const UNAVAILABLE: RegistrationContactReveal = { outcome: 'UNAVAILABLE', phoneE164: null, retryAfterSeconds: null };
+/** `retryAfterSeconds` (Story 12.10 part A2): the wait until the caller's own limit frees, `null` when it cannot be named. Set only here. */
+function rateLimited(retryAfterSeconds: number | null): RegistrationContactReveal {
+  return { outcome: 'RATE_LIMITED', phoneE164: null, retryAfterSeconds };
+}
 
 export interface RevealRegistrationContactDeps extends RegistrationContactBudgetDeps {
   database?: typeof db;
@@ -86,8 +89,9 @@ export async function revealRegistrationContact(
     return UNAVAILABLE;
   }
 
-  if (!(await takeRegistrationContactSlot(clientIp, deps))) {
-    return RATE_LIMITED;
+  const slot = await takeRegistrationContactSlot(clientIp, deps);
+  if (!slot.allowed) {
+    return rateLimited(slot.retryAfterSeconds);
   }
-  return { outcome: 'REVEALED', phoneE164: row.phoneE164 };
+  return { outcome: 'REVEALED', phoneE164: row.phoneE164, retryAfterSeconds: null };
 }
