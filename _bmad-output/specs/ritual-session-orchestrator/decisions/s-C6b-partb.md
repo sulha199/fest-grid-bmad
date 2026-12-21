@@ -109,3 +109,9 @@ here without asking, and asks about everything else. Continues `decisions/s-C6b-
 - Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
 - Request: extra-followup-12.10
 - Ratchet ceiling raised (owner, popup 2026-12-21, extra follow-up round of review 2, patch 10): the owner's earlier approval of 8 exemptions (review round 1) is changed to a ceiling of 10. The scan now reads the code as TypeScript and finds two destinations the 8 do not cover: the related-event card `href` property in `EventCard` (set by the web) and `accountHref` in `SubscribedAccountCard` (the web passes none today). Answer: "Batas 10: tambah 2 (Recommended)" = two reasoned entries are added, the ceiling is 10 and can only shrink. More occurrences of already-approved values (`directionsHref`, the source-post links) are covered by occurrence counts inside the existing entries, no new entry. (owner)
+
+### Relayed answer 2026-12-21 (owner)
+
+- Question: Story 12.10, review round 2, patch 10 (ratchet gaps). When the event-detail scan reads the code as TypeScript (not line regex), it sees 2 destinations that none of the 8 reasoned exemptions you approved covers: (1) packages/ui EventCard.tsx line 325, an `{ href }` object property (the related-event card link, a prop set by the web); (2) packages/ui subscriptions/SubscribedAccountCard.tsx line 94, `href={accountHref}` (the organizer row; the web wrapper passes no accountHref today). It also sees more occurrences of already-approved values: directionsHref twice in EventActionPanel, and the source-post links (href, originalPostUrl, sourcePostUrl) in EventSourcePosts. I can cover the second group by occurrence counts inside the existing entries. For the 2 new ones, which do you choose?
+- Answer: Ceiling 10: add the 2 (Recommended)
+- Request: 281c3081-da31-4f3d-9bb9-bfc075311487
