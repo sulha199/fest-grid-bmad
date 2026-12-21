@@ -2983,6 +2983,19 @@ This document defines the core architectural invariants for the FestDaily applic
         stored events to re-extract). "Innovation" is an alias, deliberately **not** in the label:
         every startup pitch claims it and it would become a catch-all. `TECHNOLOGY` keeps its name,
         label and definition. Not a sensitive category under AD-42 Rule 8.
+        **Sixth and seventh additions, `[ADOPTED, owner-directed 2026-12-21; PLANNED: Story 11.27]`**
+        (`sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`, CC-261221-kjd):
+        `PARENTING` (EN "Parenting", ID "Parenting") and `NATURE_AND_ADVENTURE` (EN "Nature & Adventure",
+        ID "Alam & Petualangan"), after `SCIENCE_AND_ENGINEERING` and before `OTHER`, taking the set from
+        23 to 25. `PARENTING` is content *for* parents (parenting seminars, pregnancy and baby classes,
+        MPASI, tumbuh kembang, motherhood communities); it is a subject, not an audience (Rule 1), and
+        events for children themselves stay `FAMILY_AND_KIDS`, whose definition loses "parenting
+        workshops". `NATURE_AND_ADVENTURE` is hiking, camping, caving, bird watching, nature walks,
+        stargazing and nature or environment education, which had no home and landed in
+        `SCIENCE_AND_ENGINEERING`, `SPORTS_AND_FITNESS` or `OTHER`. Both are adopted ahead of the Rule 6
+        evidence, as the earlier additions were; neither is a sensitive category under AD-42 Rule 8.
+        Unlike the earlier additions they arrive after production has stored events, so active events
+        are re-tagged by a targeted re-read (Rule 7 exception, Story 11.29).
     4.  **One definitions source, one renderer.** `packages/shared-types/src/event-category-definitions.ts`
         (relative imports inside shared-types are **extensionless**: it is consumed as raw TypeScript by
         Next's webpack, which cannot resolve a `.js` specifier; ratchet Check E enforces it)
@@ -3050,7 +3063,16 @@ This document defines the core architectural invariants for the FestDaily applic
         hackathons stay `TECHNOLOGY`, a science olympiad or school or university science competition
         carries both `EDUCATION` (an academic contest) and `SCIENCE_AND_ENGINEERING` (its subject is
         science) `[AMENDED 2026-10-25, owner-directed]` while non-science academic contests stay
-        `EDUCATION` only, and machinery sold to factories stays `BUSINESS_AND_NETWORKING`.
+        `EDUCATION` only, and machinery sold to factories stays `BUSINESS_AND_NETWORKING`;
+        `[PLANNED: Story 11.27, owner-directed 2026-12-21]` content for parents or parents-to-be →
+        `PARENTING`, events for children themselves stay `FAMILY_AND_KIDS`, a family event with a talk
+        for parents may carry both; hiking, camping, caving, bird watching, nature walks, stargazing and
+        nature or environment education → `NATURE_AND_ADVENTURE`, while a competitive or scheduled sport
+        (trail run race, MTB race) keeps `SPORTS_AND_FITNESS` as the headline with `NATURE_AND_ADVENTURE`
+        a valid co-tag, a commercial tour stays `TRAVEL_AND_TOURISM`, and a clean-up held as a cause may
+        add `CHARITY_AND_CAUSES`; a research seminar, conference or science expo stays
+        `SCIENCE_AND_ENGINEERING` even on ecology or astronomy, and a public nature walk, stargazing
+        night or environment class is `NATURE_AND_ADVENTURE`, not `SCIENCE_AND_ENGINEERING`.
     6.  **Adding a value touches this closed source register in one change,** and the tests fail if
         any machine-checkable item is missing: the `EventCategory` enum; the definitions record and
         boundary table; the SDL enum; the committed web and backend codegen outputs (checked by
@@ -3078,7 +3100,13 @@ This document defines the core architectural invariants for the FestDaily applic
         Whichever deploy actually ships Story 0.53's code (API, AI processor and ingestor Lambdas) to production
         must record the real deploy date here, in place. No Rule 6 evidence query has a valid window, and none
         may run, until that date is recorded. No mass
-        re-extraction and no backfill; existing events keep their tags. The moderator re-extraction
+        re-extraction and no backfill; existing events keep their tags. **Exception
+        `[PLANNED: Story 11.29, owner-directed 2026-12-21]`:** for `ACTIVITY` (Rule 11), `PARENTING` and
+        `NATURE_AND_ADVENTURE`, the active events of three narrow target groups (`COMPETITION` with a
+        participatory cue, `FAMILY_AND_KIDS` with a parenting cue, `SCIENCE_AND_ENGINEERING` with a nature
+        cue) are re-read locally after the change is deployed, through the Story 0.55 harness with the
+        owner's go-ahead per apply; a stored value is removed only when the re-read both drops it and
+        carries the new value. The moderator re-extraction
         preview and manual extraction will adopt the new definitions as they are used; that is
         expected. The Archive page keeps old events visible, so the facet is sparse for older events;
         accepted.
@@ -3096,6 +3124,8 @@ This document defines the core architectural invariants for the FestDaily applic
     9.  **Finer subjects are not categories.** Tools, gadgets, property, plants and the like are
         reached by keyword search today and by AD-42's interest tags (which may name a parent
         category) if that is adopted. Revisit grouping the FilterHub chips if the set passes 24.
+        *(2026-12-21: Story 11.27 takes the set to 25; the revisit is backlog row IDEA-261221-sqm, not
+        done with the addition; Story 11.28 checks only that the chips fit.)*
     10. **Tagging quality is measurable.** The extraction path logs one structured line per event when
         the category list was empty (fallback to `OTHER`) and when the model returned `OTHER`
         deliberately, so the `OTHER` share and the Rule 6 evidence can be computed without a schema
@@ -3103,6 +3133,23 @@ This document defines the core architectural invariants for the FestDaily applic
         `reviews/review-adversarial-pair.md` §2, each with `expected` and `mustNotInclude` categories)
         is committed as fixtures; running it against live Gemini is a manual or nightly step reported
         in the story, never a CI gate, and re-run whenever a definition or boundary line changes.
+    11. **`EventType` is the closed form taxonomy; `ACTIVITY` is added `[ADOPTED, owner-directed
+        2026-12-21; PLANNED: Story 11.27]`.** The form of an event (Rule 1) is `EventType`; an event may
+        carry several types. `ACTIVITY` (EN "Activity", ID "Aktivitas"): participants take part in the
+        activity itself and no winners are ranked (fun run, fun bike, mass workout or senam, hiking,
+        camping, clean-up). A race or contest with ranked results, prizes for winners or race categories
+        stays `COMPETITION`; an event with both may carry both. It is deliberately broad (not a sport-only
+        type) and has no indoor or outdoor split (a venue attribute). Its definition and its boundary with
+        `COMPETITION` live in one export beside the category definitions, `EVENT_TYPE_BOUNDARIES`, rendered
+        into the types line of both prompts (never into the category glossary) and scanned by ratchet
+        Check B. Adding a type touches the Rule 6 register (shared enum, SDL, codegen, locales, PRD block)
+        plus a `TYPE_RULES` row and a precedence position in the highlight composer (AD-59) and the AI-filter
+        schema size check (the `types` leaf is an `enum` unrolled into 7 copies; the 345-value ceiling is
+        never raised). The `event_type` Postgres type backs no column (`events.types` is `text[]`): it is
+        neither extended nor the source of truth (retirement: backlog row IDEA-261221-4o1). Because both
+        enums reach the main extraction prompt and schema by derivation, adding any value is a prompt
+        change and passes the AD-61 gate with a new main fingerprint; the web offers a new value as an
+        input only after the API deploy (Story 11.28).
 *   **Alternatives considered:** a `GADGET_AND_LIFESTYLE` category (unbounded name; overlaps
     `TECHNOLOGY`); a bare `TOOL` or `TOOLS_AND_HARDWARE` now (ambiguous, no demand evidence in the
     seed data); `SHOPPING_AND_RETAIL` (form, not subject); a separate `PROPERTY` category (property is an

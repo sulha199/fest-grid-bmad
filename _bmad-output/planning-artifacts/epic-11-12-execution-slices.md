@@ -34,6 +34,9 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate | ready (local); memory gate is the owner's |
 | E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | waits for L4, duplicate sweep, AD-63 and the readiness check |
 | L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions | waits for a sample of 10 would-merge decisions (C4a is done) |
+| L8 Taxonomy release | local | 11.27 | L2 | waits for L2 (the replay gate); one pull request with the gate report; the web keeps the new values out of its inputs; added 2026-12-21 by CC-261221-kjd |
+| C9 Taxonomy in the web | cloud | 11.28 | L8, after its deploy-infrastructure job is green | waits for L8 and its deploy (the board checks the merge, not the deploy); added 2026-12-21 by CC-261221-kjd |
+| L9 Taxonomy backfill | local | 11.29 | L8, merged and deployed | waits for L8 and its deploy (not checked by the board); owner go-ahead per apply; added 2026-12-21 by CC-261221-kjd |
 
 Notes:
 - **Status column:** as of 2026-12-16, for people. The program reads `where`, `needs` and the stories from the manifest and `sprint-status.yaml`, not this column; update it when a slice starts or ends.
@@ -43,6 +46,7 @@ Notes:
 - **11.14 precondition:** the grid card prototype is updated to the current colour tokens and approved by the owner before `bmad-create-story 11.14`.
 - Stories that add a sweep step or a library (11.13, 11.11, 12.8, 12.2) update `docs/infrastructure/` in the same change.
 - 12.4 derives link ids with a keyed hash. Its secret is a CDK-created placeholder like the existing seven (owner decision, 2026-12-02): no local step and nobody creates it by hand first.
+- **Taxonomy change (2026-12-21, `sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`, CC-261221-kjd):** slices L8, C9 and L9 add the `ACTIVITY` type and the `PARENTING` and `NATURE_AND_ADVENTURE` categories. L8 waits for L2 because adding an enum value changes the main prompt and schema (the gate rule); C9 and L9 wait for L8's deploy, which the board cannot check.
 - 11.5 and 11.7 port POC rules. The hand-labelled sets are not in the repository, so cloud tests use made-up fixtures. A re-check on the real labels is a local step in L2.
 
 ## Slice manifest (read by a program)
@@ -187,6 +191,24 @@ slices:
       - { story: "13.3" }
       - { story: "13.4" }
       - { story: "13.5" }
+  L8:
+    where: local
+    needs: [L2]
+    note: added 2026-12-21 (CC-261221-kjd); the three new enum values change the main prompt by derivation, so the register change, the replay gate run, the new main fingerprint and the request-lock fixtures ship in one pull request; the web input hold is lifted by C9
+    steps:
+      - { story: "11.27" }
+  C9:
+    where: cloud
+    needs: [L8]
+    note: added 2026-12-21 (CC-261221-kjd); starts only after L8's deploy-infrastructure job on master is green (the web deploys before the API); the board checks the merge only
+    steps:
+      - { story: "11.28" }
+  L9:
+    where: local
+    needs: [L8]
+    note: added 2026-12-21 (CC-261221-kjd); starts only after L8 is deployed (the reader builds the production request); each apply needs the owner's go-ahead after the counts and the fingerprint are shown
+    steps:
+      - { story: "11.29" }
 ```
 
 ## Running a cloud slice
