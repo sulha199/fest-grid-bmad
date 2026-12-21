@@ -183,19 +183,29 @@ describe('EventActionPanel', () => {
     }
   });
 
-  it('L3: the LIVE status line sits above the buttons inside the bar region, plain text, two pinned heights', () => {
+  it('L3: the LIVE status line is the left of one row with the call to action (owner prototype 2026-12-21), plain text, two pinned heights', () => {
     setup({ variant: 'bar', statusLine: 'Happening now · until 12 Dec' });
     const region = screen.getByRole('region', { name: 'Event actions' });
     const line = within(region).getByText('Happening now · until 12 Dec');
     expect(line.closest('p')!.className).toContain('text-cta-bar-foreground');
-    expect(line.closest('p')!.className).toContain('uppercase'); // the same on both themes: it sits on the dark coral bar
+    expect(line.closest('p')!.className).toContain('font-bold'); // as the prototype: bold sentence case, not uppercase mono
+    expect(line.closest('p')!.className).not.toContain('uppercase');
     expect(line.closest('p')!.className).not.toContain('animate-pulse');
     expect(line.closest('[aria-live]')).toBeNull();
+    // One row: the line first, then the call to action, at the width of its content (it does not fill the bar).
+    expect(region.className).toContain('justify-between');
+    const link = screen.getByRole('link', { name: /Directions/ });
+    expect(link.className).toContain('shrink-0');
+    // The 40 px button keeps a 48 px touch target through an invisible ::after (the owner chose the prototype size, 2026-12-21).
+    expect(link.className).toContain('after:-inset-y-1');
+    expect(link.className).not.toContain('w-full');
+    expect(link).toHaveAccessibleName(/Opens Google Maps/); // the trust line is read, not shown, in the row
+    expect(link.className).not.toContain('h-11'); // 40 px: px-5 py-2.5 around a 16 px line and the 2 px borders
     // Reading order: the line, then the primary.
     expect(line.compareDocumentPosition(screen.getByRole('link', { name: /Directions/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(region.className).toContain(BAR_LIVE_HEIGHT_CLASS);
     expect(region.className).not.toContain(BAR_HEIGHT_CLASS);
-    expect(BAR_LIVE_HEIGHT_CLASS).toBe('h-[calc(5.625rem+2px+env(safe-area-inset-bottom))]');
+    expect(BAR_LIVE_HEIGHT_CLASS).toBe('h-[calc(4.375rem+env(safe-area-inset-bottom))]');
     cleanup();
     // The skeleton keeps the 64 px class: the owner-accepted AC 11 deviation, pinned.
     render(<EventActionPanelSkeleton variant="bar" label="x" />);

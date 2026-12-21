@@ -2,7 +2,7 @@
 import React from 'react';
 
 /**
- * Solid (filled) icons for the grid card and the discovery header, drawn from Font Awesome Free 6.7.2 (solid style), the icon set of the owner prototype.
+ * Solid (filled) icons for the grid card, the discovery header and the phone action bar, drawn from Font Awesome Free 6.7.2 (solid style), the icon set of the owner prototype.
  * Icons: Font Awesome Free by Fonticons, Inc., https://fontawesome.com, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
  * Only the path data of the icons listed here is copied; no package is added. lucide has no filled style, so its outline icons cannot match
  * the prototype's solid trophy, ticket and location-dot (owner request 2026-12-21: highlight icons are fill, not outline).
@@ -65,3 +65,9 @@ export const CHEVRON_DOWN_ICON: SolidIconData = { width: 512, path: 'M233.4 406.
 /** The solid icon of a highlight kind (the neutral star for an unknown or missing kind). */
 export const highlightKindSolidIcon = (kind?: string | null): SolidIconData =>
   kind && Object.prototype.hasOwnProperty.call(KIND_SOLID_ICON, kind) ? KIND_SOLID_ICON[kind] : NEUTRAL;
+
+/** Font Awesome `ArrowUpRightFromSquare` (solid), used by the call to action of the phone action bar. */
+export const EXTERNAL_LINK_ICON: SolidIconData = { width: 512, path: 'M320 0c-17.7 0-32 14.3-32 32s14.3 32 32 32l82.7 0L201.4 265.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L448 109.3l0 82.7c0 17.7 14.3 32 32 32s32-14.3 32-32l0-160c0-17.7-14.3-32-32-32L320 0zM80 32C35.8 32 0 67.8 0 112L0 432c0 44.2 35.8 80 80 80l320 0c44.2 0 80-35.8 80-80l0-112c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 112c0 8.8-7.2 16-16 16L80 448c-8.8 0-16-7.2-16-16l0-320c0-8.8 7.2-16 16-16l112 0c17.7 0 32-14.3 32-32s-14.3-32-32-32L80 32z' };
+
+/** Font Awesome `CalendarPlus` (solid), used by the call to action of the phone action bar. */
+export const CALENDAR_PLUS_ICON: SolidIconData = { width: 448, path: 'M96 32l0 32L48 64C21.5 64 0 85.5 0 112l0 48 448 0 0-48c0-26.5-21.5-48-48-48l-48 0 0-32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 32L160 64l0-32c0-17.7-14.3-32-32-32S96 14.3 96 32zM448 192L0 192 0 464c0 26.5 21.5 48 48 48l352 0c26.5 0 48-21.5 48-48l0-272zM224 248c13.3 0 24 10.7 24 24l0 56 56 0c13.3 0 24 10.7 24 24s-10.7 24-24 24l-56 0 0 56c0 13.3-10.7 24-24 24s-24-10.7-24-24l0-56-56 0c-13.3 0-24-10.7-24-24s10.7-24 24-24l56 0 0-56c0-13.3 10.7-24 24-24z' };

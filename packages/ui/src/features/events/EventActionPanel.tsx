@@ -7,6 +7,7 @@ import { cn } from '../../lib/utils';
 import { BUTTON_PRESS_CLASS, Button } from '../../core/ui/button';
 import { IconButton, ToggleIconButton } from '../../core/ui/icon-button';
 import { useScrollEndWiggle } from '../../hooks/useScrollEndWiggle';
+import { SolidIcon, EXTERNAL_LINK_ICON, CALENDAR_PLUS_ICON } from './SolidIcon';
 import type { EventActionPanelProps, EventActionPanelSkeletonProps } from './EventActionPanel.types';
 
 // The bar's filler (owner fix 4, 2026-12-16, G2 option A): 10 px + a 44 px control + 10 px = 64 px of content plus the 1 px top border
@@ -17,11 +18,14 @@ import type { EventActionPanelProps, EventActionPanelSkeletonProps } from './Eve
 // Side inset 16 px and 8 px between the primary and the icon buttons (owner answer, 2026-12-18: follow the prototype `bar-states.html`, `px-4` / `gap-2`;
 // `prototype-parity` in packages/visual-audit pins it). The modal footer keeps its own 24 px inset and 4 px gap.
 const BAR_BASE_CLASS = 'lg:hidden flex flex-col justify-center pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] bg-cta-bar text-cta-bar-foreground border-t-2 border-ink px-4';
-// The two heights (layout fix L3, owner-accepted deviation from AC 11, phone bar only): 64 px of content without the live status line,
-// 90 px = 10 + 16 + 10 + 44 + 10 with it, each plus the 1 px border and the inset. The skeleton keeps the 64 px class, so a LIVE bar
-// grows by 26 px when it replaces the skeleton; a test pins both classes.
+// The two heights (phone bar only): 64 px of content (+ the 2 px top border and the inset) without a status line, one row of 70 px
+// (14 + a 40 px control + 14, the owner prototype's bar, decision 2026-12-21) with it. The skeleton keeps the 64 px class, so a bar with a
+// status line grows by 4 px when it replaces the skeleton; a test pins both classes.
 export const BAR_HEIGHT_CLASS = 'h-[calc(4rem+2px+env(safe-area-inset-bottom))]';
-export const BAR_LIVE_HEIGHT_CLASS = 'h-[calc(5.625rem+2px+env(safe-area-inset-bottom))]';
+export const BAR_LIVE_HEIGHT_CLASS = 'h-[calc(4.375rem+env(safe-area-inset-bottom))]';
+// With a status line the bar is ONE row, as the owner prototype (`detail-mobile`, decision 2026-12-21): the status on the left, the call to action on
+// the right at the width of its content. Without one the call to action stays full width.
+const BAR_ROW_CLASS = `lg:hidden flex items-center justify-between gap-4 bg-cta-bar text-cta-bar-foreground border-t-2 border-ink px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] ${BAR_LIVE_HEIGHT_CLASS}`;
 const BAR_CLASS = `${BAR_BASE_CLASS} ${BAR_HEIGHT_CLASS}`;
 // The footer (layout fix L4, L11): one row, py-3 (1.5 rem) + the 44 px row + the 1 px border = 4.3125 rem plus the inset, for every primary
 // (the Directions trust line is the second line inside the primary, as in the bar; the 10 px below it is the footer's own 12 px
@@ -70,6 +74,8 @@ export function EventActionPanel({
   // pins it): 20 px icons and a 1 px border on the icon buttons. The shared Button forces every icon to 16 px with `[&_svg]:size-4`, which beats an
   // `h-5 w-5` on the svg itself, so the bar overrides it on the button (a local override, the primitive stays as it is). Other variants are unchanged.
   const isBar = variant === 'bar';
+  // A bar with a status line is one row: the status, then the call to action at the width of its content (owner decision 2026-12-21).
+  const rowMode = isBar && !!statusLine;
   const barIconSize = isBar ? 'h-5 w-5' : 'h-4 w-4';
   const barIconButton = isBar ? `${BUTTON_PRESS_CLASS} bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground [&_svg]:size-5` : undefined;
   const ended = !actions.stickyBar;
@@ -96,6 +102,29 @@ export function EventActionPanel({
   const primary = (() => {
     if (actions.primary === 'DIRECTIONS' && directionsHref) {
       // G2 option A (bar) and layout fix L4 (footer): the trust line is the second line inside the 44 px primary (primary text colour, full opacity).
+      if (rowMode) {
+        // The prototype's call to action: label and a 12 px icon, px-5 py-2.5, 40 px tall. The trust line of the two-line button is read, not shown, in this row.
+        return (
+          <a
+            ref={setPrimaryRef}
+            href={directionsHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onDirectionsOpen}
+            className={cn(
+              CTA_MOTION_CLASS,
+              "relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
+              'inline-flex shrink-0 items-center gap-2 rounded-md bg-brand px-5 py-2.5 text-xs leading-4 text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none',
+              BUTTON_PRESS_CLASS,
+              'shadow',
+            )}
+          >
+            <span>{labels.directionsButtonLabel}</span>
+            <span className="sr-only"> {labels.directionsTrustLine} {labels.linkOpensNewTabLabel}</span>
+            <SolidIcon icon={EXTERNAL_LINK_ICON} className="shrink-0 text-xs" />
+          </a>
+        );
+      }
       if (variant === 'bar' || variant === 'footer') {
         return (
           <a
@@ -143,6 +172,19 @@ export function EventActionPanel({
       );
     }
     if (actions.primary === 'ADD_TO_CALENDAR' && onAddToCalendar) {
+      if (rowMode) {
+        return (
+          <Button
+            ref={setPrimaryRef}
+            type="button"
+            onClick={(e) => onAddToCalendar(e.currentTarget)}
+            className={cn(CTA_MOTION_CLASS, "relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']", 'h-auto w-auto shrink-0 gap-2 px-5 py-2.5 text-xs leading-4 shadow [&_svg]:size-auto')}
+          >
+            {labels.addToCalendarButtonLabel}
+            <SolidIcon icon={CALENDAR_PLUS_ICON} className="shrink-0 text-xs" />
+          </Button>
+        );
+      }
       return (
         <Button ref={setPrimaryRef} type="button" onClick={(e) => onAddToCalendar(e.currentTarget)} className={cn(CTA_MOTION_CLASS, PRIMARY_CLASS, isBar && '[&_svg]:size-5')}>
           <CalendarPlus className={barIconSize} aria-hidden="true" />
@@ -231,20 +273,31 @@ export function EventActionPanel({
     );
   }
 
+  if (rowMode) {
+    return (
+      <div role="region" aria-label={labels.actionRegionLabel} className={cn('ph-no-capture', BAR_ROW_CLASS, className)}>
+        {/* Plain text before the call to action, in reading order; not a live region. The prototype's small caption above it ("Registration status") belongs to the registration status story (12.5a). */}
+        <p className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-cta-bar-foreground">
+          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full border border-ink bg-brand motion-safe:animate-pulse" />
+          <span className="min-w-0 truncate">{statusLine}</span>
+        </p>
+        <div className="flex shrink-0 items-center gap-2">
+          {primary}
+          {showCalendarControl && (
+            <IconButton label={labels.actionCalendarLabel} icon={<CalendarPlus className="h-5 w-5" />} className={barIconButton} onClick={(e) => onAddToCalendar(e.currentTarget)} />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   // bar | footer: the primary full width, the icon buttons after it.
   return (
     <div
       role="region"
       aria-label={labels.actionRegionLabel}
-      className={cn('ph-no-capture', variant === 'bar' ? (statusLine ? `${BAR_BASE_CLASS} ${BAR_LIVE_HEIGHT_CLASS}` : BAR_CLASS) : FOOTER_CLASS, className)}
+      className={cn('ph-no-capture', variant === 'bar' ? BAR_CLASS : FOOTER_CLASS, className)}
     >
-      {/* Layout fix L3 (AC 18): plain text above the buttons, LIVE only, in reading order before the primary; not a live region. */}
-      {variant === 'bar' && statusLine && (
-        <p className="mb-2.5 flex h-4 items-center gap-1.5 font-mono text-xs font-bold uppercase leading-4 tracking-wide text-cta-bar-foreground">
-          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full border border-ink bg-brand motion-safe:animate-pulse" />
-          <span className="min-w-0 truncate">{statusLine}</span>
-        </p>
-      )}
       <div className={cn('flex h-11 items-center', variant === 'bar' ? 'gap-2' : 'gap-1')}>
         {primary && <div className="min-w-0 flex-1">{primary}</div>}
         <div className={cn('flex items-center', variant === 'bar' ? 'gap-2' : 'gap-1', !primary && 'flex-1 justify-end')}>

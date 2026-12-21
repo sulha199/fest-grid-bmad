@@ -21,7 +21,8 @@ import { defaultRegistry, registerManifestEntry, type ManifestEntry } from './sr
 import { MOBILE_PANEL_HTML } from './manifests/event-card-masonry-thumbnail-fallback.js';
 import { checkPlacementOrder } from './src/rules/placement-order.js';
 import { PHASE2_ENTRY_NAME, buildPhase2CanaryEntry } from './manifests/grid-container-masonry-phase2.js';
-import { C1_ENTRY_NAME, C3_ENTRY_NAME, C3_FRAME, buildActionBarParityEntry } from './manifests/event-action-bar-prototype-parity.js';
+import { C1_ENTRY_NAME } from './manifests/event-action-bar-prototype-parity.js';
+import { ACTION_BAR_NEO_LEDGER, EVENT_ACTION_BAR_NEO_ENTRY_NAME, buildActionBarNeobrutalismParityEntry } from './manifests/event-action-bar-neobrutalism-prototype-parity.js';
 import { COMPACT_ENTRY_NAME } from './manifests/event-card-compact-prototype-parity.js';
 import { TIMELINE_ENTRY_NAME } from './manifests/event-schedule-timeline-prototype-parity.js';
 import { EVENT_SOURCE_POSTS_ENTRY_NAME } from './manifests/event-source-posts-prototype-parity.js';
@@ -440,7 +441,7 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     return rule?.details as ParityCheckResult;
   };
 
-  for (const name of [C1_ENTRY_NAME, C3_ENTRY_NAME]) {
+  for (const name of [C1_ENTRY_NAME]) {
     test(`${name}: the real component matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
       const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
       const parity = parityOf(result);
@@ -454,8 +455,8 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
       // + 2 derived label entries + 3 colour entries (C3: +1, the status dot); the 8 icon-size and icon-button-border entries went away the same day
       // when the bar followed the prototype (owner: "samakan ikon dan border"). Lowered 2026-12-20: the owner's global neobrutalist theme
       // decided the primary's colour, weight, radius and shadow (now `accepted`, pinned); what is left is the primary padding, the bar and
-      // icon-button fills, and (C3) the status dot and the label's x.
-      const budget = name === C3_ENTRY_NAME ? 7 : 5;
+      // icon-button fills. (C3 moved to the neobrutalism entry below on 2026-12-21.)
+      const budget = 5;
       expect(parity.open.length, 'undecided differences only shrink').toBeLessThanOrEqual(budget);
       // Every accepted deviation names its basis (a record, not a shrug).
       for (const a of parity.accepted) {
@@ -463,6 +464,20 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
       }
     });
   }
+
+  // Detail page, the action bar (neobrutalism frame `detail-mobile`, 2026-12-21): one row, status left, Directions CTA right.
+  test(`${EVENT_ACTION_BAR_NEO_ENTRY_NAME}: the real bar matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+    const result = await runManifestEntry(page, EVENT_ACTION_BAR_NEO_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.comparedCount).toBeGreaterThan(40);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+    for (const a of parity.accepted) {
+      expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+    }
+  });
 
   // Detail page, the related-event card (neobrutalism frame `detail-mobile`, 2026-12-21): `EventCardCompact` with `showArrow`.
   test(`${COMPACT_ENTRY_NAME}: the related-event card matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
@@ -564,7 +579,7 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
   });
 
   test('negative canary "drift": a primary 12px taller than the prototype fails and names primary.box.height', async ({ page }) => {
-    const entry = buildActionBarParityEntry({ ...C3_FRAME, id: 'canary-drift' });
+    const entry = buildActionBarNeobrutalismParityEntry('canary-drift');
     if (entry.render.kind !== 'client-bundle') throw new Error('expected a client-bundle render');
     const original = entry.render.documentTemplate;
     if (!original) throw new Error('expected a documentTemplate');
@@ -579,18 +594,16 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
 
   // The tightening of 2026-12-18: an open or accepted entry is pinned to its values, so drift BEHIND the ledger is a finding again.
   for (const [label, css, anchor, property, live] of [
-    ['radius 6px -> 20px on the primary (ledger pinned at 6px vs 12px)', '[role="region"] a{border-radius:20px !important}', 'primary', 'border-top-left-radius', '20px'],
-    ['inner padding 16px -> 24px on the primary (ledger pinned at 16px vs 12px)', '[role="region"] a{padding-left:24px !important}', 'primary', 'padding-left', '24px'],
-    ['icon 20px -> 24px on the primary (the prototype is 20px)', '[role="region"] a svg:first-of-type, [role="region"] button svg:first-of-type{width:24px !important;height:24px !important}', 'primary-icon', 'box.width', '24px'],
-    ['primary background -> red (colour is compared too; the prototype is not authoritative for it, but a change must show)', '[role="region"] a{background-color:rgb(255,0,0) !important}', 'primary', 'background-color', 'rgb(255, 0, 0)'],
-    ['status dot colour changes (ledger pinned at rgb(4, 120, 87) vs rgb(11, 131, 91))', '[role="region"] p > span[aria-hidden="true"]{background-color:rgb(255,0,0) !important}', 'status-dot', 'background-color', 'rgb(255, 0, 0)'],
-    ['the primary icon painted solid (an outline icon -> a filled one is a shape change; fill is compared on icons)', '[role="region"] a svg:first-of-type, [role="region"] button svg:first-of-type{fill:rgb(255,0,0) !important}', 'primary-icon', 'fill', 'rgb(255, 0, 0)'],
-    ['the primary icon loses its stroke (an outline icon turned invisible)', '[role="region"] a svg:first-of-type, [role="region"] button svg:first-of-type{stroke:none !important}', 'primary-icon', 'stroke', 'none'],
-        ['a 1px change of the side inset (the old 1px tolerance hid it)', '[role="region"]{padding-left:17px !important}', 'primary', 'box.x', '17px'],
+    ['radius 6px -> 20px on the primary (a themed value, but a change must show)', '[role="region"] a{border-radius:20px !important}', 'primary', 'border-top-left-radius', '20px'],
+    ['inner padding 20px -> 32px on the primary', '[role="region"] a{padding-left:32px !important}', 'primary', 'padding-left', '32px'],
+    ['icon 12px -> 24px on the primary', '[role="region"] a > svg{width:24px !important;height:24px !important}', 'primary-icon', 'box.width', '24px'],
+    ['primary background -> red (colour is compared too; a change must show)', '[role="region"] a{background-color:rgb(255,0,0) !important}', 'primary', 'background-color', 'rgb(255, 0, 0)'],
+    ['status dot colour changes (the prototype dot is yellow)', '[role="region"] p > span[aria-hidden="true"]{background-color:rgb(255,0,0) !important}', 'status-dot', 'background-color', 'rgb(255, 0, 0)'],
+    ['a 1px change of the right inset (ledger pinned at 203.86px)', '[role="region"]{padding-right:17px !important}', 'primary', 'box.x', '202.86px'],
   ] as const) {
     test(`negative canary "drift behind the ledger": ${label}`, async ({ page }) => {
       const id = `canary-pinned-${anchor}-${property}`.replace(/[^a-z0-9-]/gi, '-');
-      const entry = buildActionBarParityEntry({ ...C3_FRAME, id });
+      const entry = buildActionBarNeobrutalismParityEntry(id);
       if (entry.render.kind !== 'client-bundle') throw new Error('expected a client-bundle render');
       const original = entry.render.documentTemplate;
       if (!original) throw new Error('expected a documentTemplate');
@@ -607,11 +620,10 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
   }
 
   test('negative canary "stale ledger": an accepted deviation that no longer differs fails the check', async ({ page }) => {
-    const entry = buildActionBarParityEntry({
-      ...C3_FRAME,
-      id: 'canary-stale',
-      acceptedDeviations: [...(C3_FRAME.acceptedDeviations ?? []), { anchor: 'bar', property: 'box.width', reason: 'A difference that was fixed long ago but is still listed as accepted.' }],
-    });
+    const entry = buildActionBarNeobrutalismParityEntry('canary-stale', [
+      ...ACTION_BAR_NEO_LEDGER,
+      { anchor: 'bar', property: 'box.width', reason: 'A difference that was fixed long ago but is still listed as accepted.' },
+    ]);
     const name = 'event-action-panel:bar-prototype-parity-canary-stale:390x300';
     if (!defaultRegistry.has(name)) registerManifestEntry(name, entry);
     const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
@@ -622,11 +634,9 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
   });
 
   test('negative canary "typo": an anchor selector that matches nothing on either side fails instead of passing vacuously', async ({ page }) => {
-    const entry = buildActionBarParityEntry({
-      ...C3_FRAME,
-      id: 'canary-typo',
-      anchors: [{ name: 'typo', selector: '.does-not-exist', referenceSelector: '.does-not-exist', properties: [] }],
-    });
+    const entry = buildActionBarNeobrutalismParityEntry('canary-typo', ACTION_BAR_NEO_LEDGER, [
+      { name: 'typo', selector: '.does-not-exist', referenceSelector: '.does-not-exist', properties: [] },
+    ]);
     const name = 'event-action-panel:bar-prototype-parity-canary-typo:390x300';
     if (!defaultRegistry.has(name)) registerManifestEntry(name, entry);
     const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });

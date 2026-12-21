@@ -5,7 +5,8 @@
  *
  * What is covered: the frames whose states the shipped component implements today
  *   - C1 "Registration closed, event upcoming: calendar is primary"  -> `ADD_TO_CALENDAR` primary
- *   - C3 "Live now with a location: directions is primary"           -> `DIRECTIONS` primary + status line
+ *   (C3 "Live now with a location" left on 2026-12-21: the bar is one row now (owner: "Satu baris seperti prototype"), covered by
+ *   `event-action-bar-neobrutalism-prototype-parity.ts` against the neobrutalism frame `detail-mobile`.)
  * What is NOT covered, on purpose: A1-A6 and B1-B4 (registration / contact primaries, Story 12.5a, not built),
  * C2 (registration not open yet, same), C4 (join online, deferred), C5 (ended: no bar renders, covered by
  * `EventActionPanel.test.tsx`). Add a manifest entry here when the component grows that state.
@@ -143,16 +144,10 @@ export function buildActionBarParityEntry(frame: FrameSpec): ManifestEntry {
 const BASIS_LIVE_LINE_ONLY =
   'Story 12.5 AC 18 (owner answer Q2 "LIVE line only", 2026-12-16): the phone bar has a status line for a LIVE event only; ' +
   'the registration-closed / closing-date line of this frame is Story 12.5a (listed under "Stays out" in the story).';
-const BASIS_G2_OPTION_A =
-  'Owner answer G2 = option A (2026-12-16, decisions/p-12-5.md, "Answers G1 and G2"): the Directions trust line is the second line ' +
-  'inside the 44 px primary, so the primary text is 16 px leading, not the prototype\'s single 20 px line.';
 
 const OPEN_SINCE = 'since 2026-12-18 (the gate was tightened and found it)';
 const BASIS_PRIMARY_PADDING =
   `Undecided ${OPEN_SINCE}: the live primary has px-4 (16 px) inside the 44 px control, the prototype px-3 (12 px). It narrows the room the label has before it truncates.`;
-const BASIS_LABEL_DERIVED =
-  `Derived from the open differences above (bold label is wider, 20 px vs 16 px icon, the live-only external-link icon in C3), ${OPEN_SINCE}. ` +
-  'Not pinned: a glyph box depends on the installed font; the root causes are pinned.';
 
 /** Accepted: the global neobrutalist theme (owner, 2026-12-20) is newer than this registration-cta prototype, so the shipped value wins (Who-wins table, rule 2). */
 const BASIS_THEME =
@@ -165,12 +160,8 @@ const BASIS_NEO_BAR =
   'Owner decision 2026-12-20 ("terapkan style dan layout", detail page stage 1): the action bar takes the style of prototypes/neobrutalism/event-detail-timeline.html, ' +
   'which is newer than this registration-cta prototype (A-8: not authoritative for colour or markup): dark coral bar (--cta-bar) with a 2px ink top border, ' +
   'white icon buttons with a 2px ink border, a mono uppercase white status line with a yellow 8px dot.';
-const BASIS_NEO_BORDER_SHIFT =
-  `${BASIS_NEO_BAR} The 2px top border (the prototype's was 1px) moves everything below it, and grows the bar, by 1px.`;
 const BASIS_NEO_LINE_AND_BORDER =
   `${BASIS_LIVE_LINE_ONLY} Together with the 2px neobrutalist top border (the prototype's was 1px, Owner decision 2026-12-20): 26px line minus 1px = 25px.`;
-const BASIS_NEO_G2_AND_BORDER =
-  `${BASIS_G2_OPTION_A} Together with the 2px neobrutalist top border (Owner decision 2026-12-20): 6px, minus the 1px border = 5px.`;
 const BASIS_NEO_LABEL =
   'Owner decision 2026-12-20: the primary label is bold uppercase with letter spacing and its icon is 20px (prototypes/neobrutalism/event-detail-timeline.html), so the label box is wider and starts elsewhere. ' +
   'Not pinned: a glyph box depends on the installed font; the root causes (weight, case, icon size) are pinned.';
@@ -219,7 +210,6 @@ const OPEN_BOTH_FRAMES: NonNullable<FrameSpec['acceptedDeviations']> = [
 ];
 
 export const C1_CAPTION = 'C1. Registration closed, event upcoming: calendar is primary';
-export const C3_CAPTION = 'C3. Live now with a location: directions is primary';
 
 export const C1_FRAME: FrameSpec = {
   id: 'c1-calendar-primary',
@@ -239,42 +229,8 @@ export const C1_FRAME: FrameSpec = {
   ],
 };
 
-export const C3_FRAME: FrameSpec = {
-  id: 'c3-directions-primary-live',
-  caption: C3_CAPTION,
-  panel: { timeState: 'LIVE', hasPlace: true, canAddToCalendar: false, statusLine: 'Sedang berlangsung · s/d 12 Des' },
-  // The live dot is the one visible element of the status line whose box is not markup padding.
-  acceptedDeviations: [
-    { anchor: 'primary', property: 'line-height', live: '16px', reference: '20px', reason: BASIS_G2_OPTION_A },
-    { anchor: 'bar', property: 'box.height', live: '92px', reference: '91px', reason: BASIS_NEO_BORDER_SHIFT },
-    { anchor: 'primary', property: 'box.y', live: '38px', reference: '37px', reason: BASIS_NEO_BORDER_SHIFT },
-    { anchor: 'status-line', property: 'color', live: 'rgb(255, 255, 255)', reference: 'rgb(4, 120, 87)', reason: BASIS_NEO_BAR },
-    { anchor: 'status-dot', property: 'box.width', live: '8px', reference: '6px', reason: BASIS_NEO_BAR },
-    { anchor: 'status-dot', property: 'box.height', live: '8px', reference: '6px', reason: BASIS_NEO_BAR },
-    { anchor: 'status-dot', property: 'background-color', live: 'rgb(255, 222, 89)', reference: 'rgb(11, 131, 91)', reason: BASIS_NEO_BAR },
-    { anchor: 'status-text', property: 'box.x', live: '30px', reference: '28px', reason: BASIS_NEO_BAR },
-    { anchor: 'status-text', property: 'box.y', live: '13px', reference: '12px', reason: BASIS_NEO_BAR },
-    { anchor: 'status-text', property: 'box.width', reason: BASIS_NEO_LABEL },
-    { anchor: 'primary-label', property: 'box.y', live: '44px', reference: '49px', reason: BASIS_NEO_G2_AND_BORDER },
-    { anchor: 'primary-label', property: 'box.width', reason: BASIS_NEO_LABEL },
-    { anchor: 'primary-label', property: 'box.height', live: '16px', reference: '20px', reason: BASIS_G2_OPTION_A },
-    ...OPEN_BOTH_FRAMES,
-    // The live-only external-link icon beside the label moves it left; a glyph box depends on the installed font, so not pinned.
-    { anchor: 'primary-label', property: 'box.x', status: 'open', reason: BASIS_LABEL_DERIVED },
-  ],
-  anchors: [
-    { name: 'status-dot', selector: ':scope > p > span[aria-hidden="true"]', referenceSelector: ':scope > p > span.rounded-full', properties: ['background-color'] },
-    // Bare text on the prototype side, a span on the live side: compare where the glyphs sit.
-    { name: 'status-text', selector: ':scope > p', referenceSelector: ':scope > p', measure: 'text', properties: [] },
-    { name: 'primary-label', selector: `${PRIMARY_LIVE} span.min-w-0.truncate`, referenceSelector: `${PRIMARY_REF} span.truncate`, properties: [] },
-  ],
-};
-
 export const c1Entry: ManifestEntry = buildActionBarParityEntry(C1_FRAME);
-export const c3Entry: ManifestEntry = buildActionBarParityEntry(C3_FRAME);
 
 export const C1_ENTRY_NAME = 'event-action-panel:bar-prototype-parity-c1-calendar-primary:390x300';
-export const C3_ENTRY_NAME = 'event-action-panel:bar-prototype-parity-c3-directions-primary-live:390x300';
 
 registerManifestEntry(C1_ENTRY_NAME, c1Entry);
-registerManifestEntry(C3_ENTRY_NAME, c3Entry);

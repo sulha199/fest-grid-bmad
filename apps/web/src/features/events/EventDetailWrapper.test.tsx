@@ -3277,13 +3277,13 @@ describe("EventDetailWrapper", () => {
       expect(within(row).getByRole("button", { name: "EventDetailsPage.backToList" })).toBeInTheDocument()
     })
 
-    it("layout fix L3: a LIVE event shows the status line above the phone bar's buttons, with and without an end date", async () => {
+    it("layout fix L3: a LIVE event shows the status line left of the phone bar's button (one row), with and without an end date", async () => {
       live()
       renderIn({ shell: true })
       await waitFor(() => expect(screen.getAllByText(/EventDetailsPage\.liveStatusUntil/).length).toBeGreaterThan(0))
       const bar = regions().find((el) => el.className.includes("lg:hidden"))!
       expect(within(bar).getByText(/liveStatusUntil/)).toBeInTheDocument()
-      expect(bar.className).toContain("h-[calc(5.625rem+2px+env(safe-area-inset-bottom))]")
+      expect(bar.className).toContain("h-[calc(4.375rem+env(safe-area-inset-bottom))]")
       // Only the bar carries it.
       expect(regions().filter((el) => /liveStatus/.test(el.textContent ?? ""))).toHaveLength(1)
     })
@@ -3361,7 +3361,7 @@ describe("EventDetailWrapper", () => {
         }
       })
 
-      it("the 60 s refresh across the start boundary adds the line and grows the bar from 64 px to 90 px", async () => {
+      it("the 60 s refresh across the start boundary adds the line and grows the bar from 64 px to 70 px", async () => {
         vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] })
         vi.setSystemTime(new Date("2026-08-01T11:59:30Z"))
         mockIntlMessages = enMessages as never
@@ -3370,11 +3370,11 @@ describe("EventDetailWrapper", () => {
         await waitFor(() => expect(bar()).toBeTruthy(), { timeout: 3000 })
         expect(screen.queryByText(/Happening now/)).toBeNull()
         expect(bar().className).toContain("h-[calc(4rem+2px+env(safe-area-inset-bottom))]")
-        expect(bar().className).not.toContain("h-[calc(5.625rem+2px+env(safe-area-inset-bottom))]")
+        expect(bar().className).not.toContain("h-[calc(4.375rem+env(safe-area-inset-bottom))]")
         vi.setSystemTime(new Date("2026-08-01T12:00:30Z"))
         await vi.advanceTimersByTimeAsync(60_000)
         await waitFor(() => expect(within(bar()).getByText(`Happening now · until ${endDate("en")}`)).toBeInTheDocument())
-        expect(bar().className).toContain("h-[calc(5.625rem+2px+env(safe-area-inset-bottom))]")
+        expect(bar().className).toContain("h-[calc(4.375rem+env(safe-area-inset-bottom))]")
         expect(bar().className).not.toContain("h-[calc(4rem+2px+env(safe-area-inset-bottom))]")
       })
     })

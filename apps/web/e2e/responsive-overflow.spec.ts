@@ -199,8 +199,9 @@ test.describe('event page owner fixes (phone bar 64 px, sticky header)', () => {
       const directions = bar.getByRole('link', { name: /Directions/ });
       if (await directions.count()) {
         const d = await directions.boundingBox();
-        expect(d!.height).toBeGreaterThanOrEqual(44);
-        await expect(directions.getByText('Opens Google Maps')).toBeVisible();
+        // The one-row bar (a status line is shown) draws a 40 px button with an invisible 48 px hit area and reads the trust line instead of showing it.
+        expect(d!.height).toBeGreaterThanOrEqual(36);
+        await expect(directions).toHaveAccessibleName(/Opens Google Maps/);
       } else {
         // This fixture is an upcoming event, so its primary is Add to Calendar: the Directions-in-the-primary layout (G2) is NOT proven
         // here. Say so in the report instead of passing silently (a fixture that starts within 24 hours with a place would prove it).
