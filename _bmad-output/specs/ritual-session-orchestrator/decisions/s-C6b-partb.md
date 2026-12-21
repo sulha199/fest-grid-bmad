@@ -75,3 +75,15 @@ here without asking, and asks about everything else. Continues `decisions/s-C6b-
 - Answer: Whole branch diff, one pass (Recommended)
 - Request: bcdb145c-dda9-474d-a4e4-fbc7abb60e0a
 - Review round 1 of part B (code review of the whole 90-file diff: 2 decisions, 12 patches, 15 dismissed), owner answers (popups, 2026-12-21, root asked each one itself): (1) Browser tests (tasks B7.5, B7.7, B2.8 ticked but the Playwright cases are missing): "Tulis di story ini (Recommended)" = the follow-up dev round writes the missing cases; proof from CI only, manual checks stay NOT done. (2) Ratchet exemptions (8 non-`/go/` destinations by name, B12 names four): "Setujui 8 sebagai batas atas (Recommended)" = keep the 8 reasoned exemptions as the ceiling, the list can only shrink; the dev records the owner's approval in the story file (consistent with answer 21: moving other links onto `/go/` is a separate decision outside part B). (3) What happens to the 12 open patches of round 1: "Perbaiki semua di putaran lanjutan (Recommended)" = the follow-up round fixes all 12 and writes the missing browser cases, then review 2. This answer applies to round 1 only; the root asks again after review 2. (owner)
+
+### Relayed answer 2026-12-21 (owner)
+
+- Question: Code review of Story 12.10 part B (branch claude/s-C6b-partb, 90 files): 2 decisions, 12 patches, 15 dismissed. Decision 1: the story ticks tasks B7.5, B7.7 and B2.8 as done, but the browser tests are not written. Missing: additions to a11y.spec.ts, a preview-dialog case in responsive-popups.spec.ts, a long-label case in responsive-overflow.spec.ts, a Playwright countdown case at the /go/{id} address and an e2e for the 429 Retry-After. Only 3 cases exist in registration-contact.spec.ts. What should happen?
+- Answer: Write them in this story
+- Request: d14b8b52-aca7-4858-a592-a49703fbb894#1
+
+### Relayed answer 2026-12-21 (owner)
+
+- Question: Decision 2: event-detail-outbound-links.ratchet.test.ts exempts 8 non-/go/ destinations by name, but the story's B12 names only four (calendar, share, map link, the tel: anchor) and says none is added without you. The extra four are openHref, privateContactLinkUrl, seeAllHref, EventSourcePosts link.href, EventImage targetLink and CalendarView url (existing hrefs the dev listed as reasoned exemptions). What should happen?
+- Answer: Approve the 8 as the ceiling
+- Request: d14b8b52-aca7-4858-a592-a49703fbb894#2
