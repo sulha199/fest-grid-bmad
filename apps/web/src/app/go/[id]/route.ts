@@ -10,15 +10,31 @@ import { resolveGoLocale } from '@/features/go/resolve-go-locale';
  * 302 with the destination, 404 with the first-party "link no longer available" page when the API says UNAVAILABLE (or the id is not of an
  * id form, without calling the API), or 503 with the same page when the call fails (network, 15 s timeout, non-2xx, GraphQL errors, bad shape).
  * No retry. Every answer carries `Cache-Control: no-store` and `X-Robots-Tag: noindex`. Only `GET` is exported, so POST, PUT, PATCH and DELETE
- * answer 405 (Next derives HEAD from GET, so a HEAD request resolves the same way).
- * The visitor IP and the proxy secret do not reach the API before Story 0.57; nothing here forwards a cookie or an authorization header.
+ * answer 405. HEAD and prefetch requests (`Sec-Purpose`, `Purpose` or `X-Moz` saying `prefetch`) are answered 204 here without calling the API,
+ * so a link previewer, a chat unfurl or a browser prefetch never spends a slot of the per-IP budget (owner, 2026-12-21); only a real GET does.
+ * The visitor IP and the proxy secret reach the API through `buildTrustedProxyHeaders` (Story 12.10: the per-IP budget of a WhatsApp or phone
+ * destination needs the visitor); nothing here forwards a cookie or an authorization header.
  */
 export const dynamic = 'force-dynamic';
 // Seconds. The route may wait 15 s for the API and then 2 s for the unavailable page; declared here so a lower platform or project default cannot
 // cut it off first. Next.js reads it only as a literal.
 export const maxDuration = 30;
 
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } as const;
+
+function isPrefetch(headers: Headers): boolean {
+  return ['sec-purpose', 'purpose', 'x-moz'].some((name) => /prefetch/i.test(headers.get(name) ?? ''));
+}
+
+/** A HEAD request is answered without the API: it never carries a destination and must not spend a budget slot. */
+export function HEAD(): Response {
+  return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
+}
+
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
+  if (isPrefetch(request.headers)) {
+    return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
+  }
   const { id } = await params;
   const locale = resolveGoLocale(request.headers.get('cookie'), request.headers.get('accept-language'));
   const origin = request.nextUrl.origin;
@@ -27,7 +43,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return buildUnavailableResponse({ status: 404, locale, origin });
   }
 
-  const result = await resolveOutboundLinkViaApi(id);
+  const result = await resolveOutboundLinkViaApi(id, { incomingHeaders: request.headers });
   if (result.kind === 'redirect') {
     return buildRedirectResponse(result.url);
   }

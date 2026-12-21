@@ -3,9 +3,12 @@
 enum OutboundLinkOutcome {
   REDIRECT
   UNAVAILABLE
+  # Story 12.10: a destination that carries a phone number takes one slot of the per-IP budget shared with the reveal; over budget gives this outcome.
+  RATE_LIMITED
 }
 
-# `url` is set only for REDIRECT. UNAVAILABLE never says why (unknown, malformed, expired, blocked, killed, a number or a disallowed scheme look alike).
+# `url` is set only for REDIRECT. UNAVAILABLE never says why (unknown, malformed, expired, blocked, killed or a disallowed scheme look alike).
+# RATE_LIMITED carries no URL and is returned only for an id that would otherwise have been served.
 type OutboundLinkResolution {
   outcome: OutboundLinkOutcome!
   url: String
@@ -38,8 +41,9 @@ input AddOutboundLinkBlockInput {
 }
 
 extend type Query {
-  # Public: takes only an opaque id, never a URL. Number-carrying destinations are UNAVAILABLE until Story 12.10.
-  resolveOutboundLink(id: ID!): OutboundLinkResolution!
+  # Public: takes only an opaque id, never a URL. A destination that carries a phone number (WhatsApp, phone) takes one per-IP budget slot
+  # first (Story 12.10); `locale` picks the language of the server-composed WhatsApp message (a closed value, never client text).
+  resolveOutboundLink(id: ID!, locale: RegistrationMessageLocale = ID): OutboundLinkResolution!
   # Any signed-in user (as submitCorrection): the raw stored links of one event for the correction dialog. Unknown, deleted and merged events give [].
   eventLinksForCorrection(eventId: ID!): [EventLink!]!
   # Moderator only, newest first, at most 500.

@@ -45,6 +45,7 @@ export * from './unfilled.js';
 export * from './classify-stage.js';
 export * from './compute-display-flags.js';
 export * from './registration-audience-label.js';
+export * from './registration-contact-message.js';
 export * from './highlight-facts.js';
 export * from './event-tiers.js';
 export * from './extraction-facts.js';

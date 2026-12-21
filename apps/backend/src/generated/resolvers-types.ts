@@ -1,6 +1,6 @@
 /* eslint-disable */
 import { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
-import { SocialMediaAccountProfileParent, SubscriptionParent, EventParent, EventLinkDescriptorParent, ReportParent, WidgetParent, PublicWidgetParent, AIEventFilterParent, AccountVoteParent, EmbedDomainParent, RankedAccountVoteParent, CoordinatesParent, ScheduleParent, UnprocessedScraperPayloadParent, PayloadContextParent } from '../lib/graphql-mappers.js';
+import { SocialMediaAccountProfileParent, SubscriptionParent, EventParent, EventLinkDescriptorParent, RegistrationOptionDescriptorParent, ReportParent, WidgetParent, PublicWidgetParent, AIEventFilterParent, AccountVoteParent, EmbedDomainParent, RankedAccountVoteParent, CoordinatesParent, ScheduleParent, UnprocessedScraperPayloadParent, PayloadContextParent } from '../lib/graphql-mappers.js';
 import { GraphQLContext } from '../lib/auth/context.js';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
@@ -911,6 +911,7 @@ export type Mutation = {
   resolveSuggestedEventMatch: SuggestedEventMatchResolution;
   restoreEvent: Event;
   retryJob: RetryJobResult;
+  revealRegistrationContact: RegistrationContactReveal;
   saveAIEventFilter: AiEventFilter;
   selectPostsForExtraction: Array<Post>;
   setAccountDefaultLocation: SocialMediaAccountProfile;
@@ -1144,6 +1145,11 @@ export type MutationRetryJobArgs = {
 };
 
 
+export type MutationRevealRegistrationContactArgs = {
+  optionId: Scalars['ID']['input'];
+};
+
+
 export type MutationSaveAiEventFilterArgs = {
   expression?: InputMaybe<FilterNodeInput>;
   prompt: Scalars['String']['input'];
@@ -1265,6 +1271,7 @@ export type OutboundLinkBlockKind =
   | 'LINK';
 
 export type OutboundLinkOutcome =
+  | 'RATE_LIMITED'
   | 'REDIRECT'
   | 'UNAVAILABLE';
 
@@ -1671,6 +1678,7 @@ export type QueryReportedEventsArgs = {
 
 export type QueryResolveOutboundLinkArgs = {
   id: Scalars['ID']['input'];
+  locale?: InputMaybe<RegistrationMessageLocale>;
 };
 
 
@@ -1766,6 +1774,21 @@ export type RegionVoteBucket = {
   voterCount: Scalars['Int']['output'];
 };
 
+export type RegistrationContactReveal = {
+  __typename?: 'RegistrationContactReveal';
+  outcome: RegistrationContactRevealOutcome;
+  phoneE164?: Maybe<Scalars['String']['output']>;
+};
+
+export type RegistrationContactRevealOutcome =
+  | 'RATE_LIMITED'
+  | 'REVEALED'
+  | 'UNAVAILABLE';
+
+export type RegistrationMessageLocale =
+  | 'EN'
+  | 'ID';
+
 export type RegistrationOptionDescriptor = {
   __typename?: 'RegistrationOptionDescriptor';
   destinationHost?: Maybe<Scalars['String']['output']>;
@@ -1775,6 +1798,12 @@ export type RegistrationOptionDescriptor = {
   lowConfidence: Scalars['Boolean']['output'];
   maskedPhone?: Maybe<Scalars['String']['output']>;
   type: RegistrationOptionType;
+  whatsAppMessage?: Maybe<Scalars['String']['output']>;
+};
+
+
+export type RegistrationOptionDescriptorWhatsAppMessageArgs = {
+  locale?: InputMaybe<RegistrationMessageLocale>;
 };
 
 export type RegistrationOptionSource =
@@ -2405,7 +2434,10 @@ export type ResolversTypes = ResolversObject<{
   ReextractionPreviewRegistrationOption: ResolverTypeWrapper<ReextractionPreviewRegistrationOption>;
   ReextractionPreviewSchedule: ResolverTypeWrapper<ReextractionPreviewSchedule>;
   RegionVoteBucket: ResolverTypeWrapper<RegionVoteBucket>;
-  RegistrationOptionDescriptor: ResolverTypeWrapper<RegistrationOptionDescriptor>;
+  RegistrationContactReveal: ResolverTypeWrapper<RegistrationContactReveal>;
+  RegistrationContactRevealOutcome: RegistrationContactRevealOutcome;
+  RegistrationMessageLocale: RegistrationMessageLocale;
+  RegistrationOptionDescriptor: ResolverTypeWrapper<RegistrationOptionDescriptorParent>;
   RegistrationOptionSource: RegistrationOptionSource;
   RegistrationOptionType: RegistrationOptionType;
   RelatedEventGroup: ResolverTypeWrapper<RelatedEventGroup>;
@@ -2555,7 +2587,8 @@ export type ResolversParentTypes = ResolversObject<{
   ReextractionPreviewRegistrationOption: ReextractionPreviewRegistrationOption;
   ReextractionPreviewSchedule: ReextractionPreviewSchedule;
   RegionVoteBucket: RegionVoteBucket;
-  RegistrationOptionDescriptor: RegistrationOptionDescriptor;
+  RegistrationContactReveal: RegistrationContactReveal;
+  RegistrationOptionDescriptor: RegistrationOptionDescriptorParent;
   RelatedEventGroup: RelatedEventGroup;
   ReplayActorRunResult: ReplayActorRunResult;
   Report: ReportParent;
@@ -3094,6 +3127,7 @@ export type MutationResolvers<ContextType = GraphQLContext, ParentType extends R
   resolveSuggestedEventMatch?: Resolver<ResolversTypes['SuggestedEventMatchResolution'], ParentType, ContextType, RequireFields<MutationResolveSuggestedEventMatchArgs, 'action' | 'id'>>;
   restoreEvent?: Resolver<ResolversTypes['Event'], ParentType, ContextType, RequireFields<MutationRestoreEventArgs, 'action' | 'id'>>;
   retryJob?: Resolver<ResolversTypes['RetryJobResult'], ParentType, ContextType, RequireFields<MutationRetryJobArgs, 'jobId'>>;
+  revealRegistrationContact?: Resolver<ResolversTypes['RegistrationContactReveal'], ParentType, ContextType, RequireFields<MutationRevealRegistrationContactArgs, 'optionId'>>;
   saveAIEventFilter?: Resolver<ResolversTypes['AIEventFilter'], ParentType, ContextType, RequireFields<MutationSaveAiEventFilterArgs, 'prompt'>>;
   selectPostsForExtraction?: Resolver<Array<ResolversTypes['Post']>, ParentType, ContextType, RequireFields<MutationSelectPostsForExtractionArgs, 'postIds'>>;
   setAccountDefaultLocation?: Resolver<ResolversTypes['SocialMediaAccountProfile'], ParentType, ContextType, RequireFields<MutationSetAccountDefaultLocationArgs, 'accountId' | 'input'>>;
@@ -3279,7 +3313,7 @@ export type QueryResolvers<ContextType = GraphQLContext, ParentType extends Reso
   registrationOptions?: Resolver<Array<ResolversTypes['RegistrationOptionDescriptor']>, ParentType, ContextType, RequireFields<QueryRegistrationOptionsArgs, 'eventId'>>;
   relatedEventIds?: Resolver<Array<ResolversTypes['RelatedEventGroup']>, ParentType, ContextType, Partial<QueryRelatedEventIdsArgs>>;
   reportedEvents?: Resolver<Array<ResolversTypes['Report']>, ParentType, ContextType, Partial<QueryReportedEventsArgs>>;
-  resolveOutboundLink?: Resolver<ResolversTypes['OutboundLinkResolution'], ParentType, ContextType, RequireFields<QueryResolveOutboundLinkArgs, 'id'>>;
+  resolveOutboundLink?: Resolver<ResolversTypes['OutboundLinkResolution'], ParentType, ContextType, RequireFields<QueryResolveOutboundLinkArgs, 'id' | 'locale'>>;
   socialMediaAccountProfileByUsername?: Resolver<Maybe<ResolversTypes['SocialMediaAccountProfile']>, ParentType, ContextType, RequireFields<QuerySocialMediaAccountProfileByUsernameArgs, 'platform' | 'username'>>;
   suggestedEventMatches?: Resolver<ResolversTypes['SuggestedEventMatchConnection'], ParentType, ContextType, Partial<QuerySuggestedEventMatchesArgs>>;
   voteRegionBreakdown?: Resolver<Array<ResolversTypes['RegionVoteBucket']>, ParentType, ContextType, RequireFields<QueryVoteRegionBreakdownArgs, 'accountId'>>;
@@ -3347,6 +3381,12 @@ export type RegionVoteBucketResolvers<ContextType = GraphQLContext, ParentType e
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type RegistrationContactRevealResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['RegistrationContactReveal'] = ResolversParentTypes['RegistrationContactReveal']> = ResolversObject<{
+  outcome?: Resolver<ResolversTypes['RegistrationContactRevealOutcome'], ParentType, ContextType>;
+  phoneE164?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type RegistrationOptionDescriptorResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['RegistrationOptionDescriptor'] = ResolversParentTypes['RegistrationOptionDescriptor']> = ResolversObject<{
   destinationHost?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   destinationKind?: Resolver<ResolversTypes['DestinationKind'], ParentType, ContextType>;
@@ -3355,6 +3395,7 @@ export type RegistrationOptionDescriptorResolvers<ContextType = GraphQLContext, 
   lowConfidence?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   maskedPhone?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   type?: Resolver<ResolversTypes['RegistrationOptionType'], ParentType, ContextType>;
+  whatsAppMessage?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType, RequireFields<RegistrationOptionDescriptorWhatsAppMessageArgs, 'locale'>>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -3713,6 +3754,7 @@ export type Resolvers<ContextType = GraphQLContext> = ResolversObject<{
   ReextractionPreviewRegistrationOption?: ReextractionPreviewRegistrationOptionResolvers<ContextType>;
   ReextractionPreviewSchedule?: ReextractionPreviewScheduleResolvers<ContextType>;
   RegionVoteBucket?: RegionVoteBucketResolvers<ContextType>;
+  RegistrationContactReveal?: RegistrationContactRevealResolvers<ContextType>;
   RegistrationOptionDescriptor?: RegistrationOptionDescriptorResolvers<ContextType>;
   RelatedEventGroup?: RelatedEventGroupResolvers<ContextType>;
   ReplayActorRunResult?: ReplayActorRunResultResolvers<ContextType>;

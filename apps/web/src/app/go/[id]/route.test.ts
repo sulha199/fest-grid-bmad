@@ -148,16 +148,50 @@ describe('GET /go/[id]', () => {
     expectNoStoreNoindex(response);
   });
 
-  // Proves only the exports: Next answers 405 for POST, PUT, PATCH and DELETE when no handler is exported. It also derives HEAD from GET, so a
-  // HEAD request runs the same resolution (harmless: the answer is the same 302 or page); that part is Next's behaviour and is not tested here.
-  it('exports only GET (no handler for the other methods) and is dynamic', async () => {
+  // Proves only the exports: Next answers 405 for POST, PUT, PATCH and DELETE when no handler is exported. HEAD has its own handler so it
+  // never reaches the API (it would spend a budget slot).
+  it('exports only GET and HEAD (no handler for the other methods) and is dynamic', async () => {
     const handlers = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'].filter((m) => m in route);
-    expect(handlers).toEqual(['GET']);
+    expect(handlers).toEqual(['GET', 'HEAD']);
     expect(route.dynamic).toBe('force-dynamic');
+  });
+
+  it('HEAD and prefetch requests answer 204 without calling the API (no budget slot), a plain GET still does', async () => {
+    const head = route.HEAD();
+    expect(head.status).toBe(204);
+    expectNoStoreNoindex(head);
+    const prefetchHeaders: Array<Record<string, string>> = [{ 'sec-purpose': 'prefetch' }, { purpose: 'prefetch' }, { 'x-moz': 'prefetch' }, { 'sec-purpose': 'prefetch;anonymous-client-ip' }];
+    for (const headers of prefetchHeaders) {
+      const response = await get(OPTION_ID, headers);
+      expect(response.status).toBe(204);
+      expectNoStoreNoindex(response);
+    }
+    expect(apiCalls).toHaveLength(0);
+    await get(OPTION_ID);
+    expect(apiCalls).toHaveLength(1);
   });
 
   it('allows itself more time than the API timeout plus the page self-fetch', () => {
     expect(route.maxDuration).toBe(30);
     expect(route.maxDuration * 1000).toBeGreaterThan(GO_API_TIMEOUT_MS + SELF_FETCH_TIMEOUT_MS);
+  });
+
+  it('passes the incoming request headers on, so the API sees the visitor IP (Story 12.10), and a RATE_LIMITED answer is a failed check today', async () => {
+    const originalSecret = process.env.GRAPHQL_PROXY_SECRET;
+    const originalVercel = process.env.VERCEL;
+    process.env.VERCEL = '1';
+    process.env.GRAPHQL_PROXY_SECRET = 'made-up-proxy-secret-0123456789-abcdefghij';
+    try {
+      apiAnswer = () => HttpResponse.json({ data: { resolveOutboundLink: { outcome: 'RATE_LIMITED', url: null } } });
+      const response = await get(OPTION_ID, { 'x-vercel-forwarded-for': '192.0.2.77' });
+      expect(apiCalls[0].headers.get('x-festgrid-client-ip')).toBe('192.0.2.77');
+      expect(apiCalls[0].headers.get('x-festgrid-proxy-secret')).toBe('made-up-proxy-secret-0123456789-abcdefghij');
+      expect(response.status).toBe(503);
+    } finally {
+      if (originalSecret === undefined) delete process.env.GRAPHQL_PROXY_SECRET;
+      else process.env.GRAPHQL_PROXY_SECRET = originalSecret;
+      if (originalVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = originalVercel;
+    }
   });
 });

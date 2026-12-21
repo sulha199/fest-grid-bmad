@@ -3,8 +3,8 @@ import { deriveClientIpHash, getClientIpHmacSecret } from '../client-ip/client-i
 import { takeFixedWindowSlot } from './fixed-window-budget.js';
 
 /**
- * A per-IP fixed-window budget for public operations (Story 0.57, AD-7). The caller owns the limits; this story adds no consumer (Story 12.10
- * is the first). The stored key is `ip-limit:<operation>:<hash>`: the IP is never stored raw. `ClientIp.address === null` (local development,
+ * A per-IP fixed-window budget for public operations (Story 0.57, AD-7). The caller owns the limits; the first consumer is Story 12.10's
+ * registration-contact budget (`registration-contact-budget.ts`). The stored key is `ip-limit:<operation>:<hash>`: the IP is never stored raw. `ClientIp.address === null` (local development,
  * a malformed gateway value) shares one `unknown` bucket, the strict choice.
  */
 export const IP_LIMIT_KEY_PREFIX = 'ip-limit:';

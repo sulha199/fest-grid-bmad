@@ -1262,3 +1262,13 @@ Not implemented here per this investigation's explicit scope (investigation only
 
 - The hand-off of the caution mark to Stories 12.5a and 12.6 is recorded only in the 12.3a story file and `EXPERIENCE.md`; the `epics.md` text of 12.5a and 12.6 never says they must show `DestinationCaution`, so a story written from `epics.md` alone can miss AC 2 of 12.3a ("wherever the destination host is shown"). (`_bmad-output/planning-artifacts/epics.md`, Stories 12.5a and 12.6)
 - `useDestinationCaution` has no caller and no test, and casts `t as Translate`, so next-intl's key check does not cover `destinationCautionText`; the `DestinationCautionProps` interface is declared twice (web helper and `packages/ui` component). Settle both when 12.5a first uses the helper. (`apps/web/src/features/events/destination-caution.ts`, `packages/ui/src/features/events/DestinationCaution.tsx`)
+
+## Deferred from: code review of story-12.10 part A (2026-12-20)
+
+- `/go/` always sends the default locale `ID`: an English visitor previews English and sends Indonesian until Story 12.10 part B passes `locale` (part A may not change the web document).
+- The web client maps `RATE_LIMITED` to the 503 shape failure, so a rate-limited visitor sees the outage page; pinned on purpose by `route.test.ts`, part B.
+- A `null` or gateway client IP shares one bucket; waits for the owner's local check of `event.requestContext.identity.sourceIp` (open question in the story file).
+- `registration-contact.ratchet.test.ts`: the `phoneE164` allow-list has four files (AC 10 names three) and matches one literal select form; the log scans stop at the first `;` or `)` and match only `error.message` and `String(error)`.
+- Circular import `gateway-address.ts` and `resolve-client-ip.ts`; may trip when the second gateway strategy is added.
+- `REGISTRATION_CONTACT_BUDGET_*` env reads carry `eslint-disable turbo/no-undeclared-env-vars`; check `turbo.json` declares them (not verified).
+- `phone-number-link.ts` decodes once (`%252Fsend` may escape) and does not match short-link hubs (`wa.link`, `bit.ly`); needs confirmation.

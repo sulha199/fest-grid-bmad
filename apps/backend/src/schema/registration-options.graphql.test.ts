@@ -5,7 +5,7 @@ import * as path from 'path';
 import { createSchema, createYoga } from 'graphql-yoga';
 import { GraphQLEnumType, GraphQLObjectType, type GraphQLNamedType } from 'graphql';
 import { eq } from 'drizzle-orm';
-import { DESTINATION_KINDS } from '@festgrid/domain/events';
+import { DESTINATION_KINDS, REGISTRATION_MESSAGE_LOCALES } from '@festgrid/domain/events';
 import { REGISTRATION_OPTION_SOURCES, REGISTRATION_OPTION_TYPES } from '@festgrid/shared-types';
 import { registrationOptionSourceEnum, registrationOptionTypeEnum, manualExtractionJobs, users } from '@festgrid/database';
 import type { ManualExtractionRequestPayload, ReextractionPreviewResult } from '@festgrid/domain/posts';
@@ -37,12 +37,23 @@ test('registration options in GraphQL', async (t) => {
     assert.deepStrictEqual([...registrationOptionSourceEnum.enumValues], [...REGISTRATION_OPTION_SOURCES]);
   });
 
+  await t.test('the RegistrationMessageLocale enum holds the values of REGISTRATION_MESSAGE_LOCALES, and the reveal enum is closed (Story 12.10)', () => {
+    const locale = named('RegistrationMessageLocale') as GraphQLEnumType;
+    assert.deepStrictEqual(locale.getValues().map((v) => v.name), [...REGISTRATION_MESSAGE_LOCALES]);
+    const outcome = named('RegistrationContactRevealOutcome') as GraphQLEnumType;
+    assert.deepStrictEqual(outcome.getValues().map((v) => v.name), ['REVEALED', 'RATE_LIMITED', 'UNAVAILABLE']);
+    const reveal = named('RegistrationContactReveal') as GraphQLObjectType;
+    assert.deepStrictEqual(Object.keys(reveal.getFields()).sort(), ['outcome', 'phoneE164']);
+    assert.strictEqual(String(reveal.getFields().outcome.type), 'RegistrationContactRevealOutcome!');
+  });
+
   await t.test('the DestinationKind enum holds the values of DESTINATION_KINDS, and the descriptor field is non-null (Story 12.3a)', () => {
     const kind = named('DestinationKind') as GraphQLEnumType;
     assert.deepStrictEqual(kind.getValues().map((v) => v.name), [...DESTINATION_KINDS]);
     const descriptor = named('RegistrationOptionDescriptor') as GraphQLObjectType;
     assert.strictEqual(String(descriptor.getFields().destinationKind.type), 'DestinationKind!');
     const names = Object.keys(descriptor.getFields());
+    assert.strictEqual(String(descriptor.getFields().whatsAppMessage.type), 'String');
     for (const forbidden of ['url', 'phone', 'phoneE164', 'source', 'eventId', 'userId']) {
       assert.ok(!names.includes(forbidden), forbidden);
     }

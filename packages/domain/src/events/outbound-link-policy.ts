@@ -1,3 +1,4 @@
+import { stripTrailingDots } from './phone-number-link.js';
 import { carriesPhoneNumber, isHostOrSubdomain } from './select-registration-options.js';
 
 /**
@@ -15,7 +16,7 @@ const SCHEME_PREFIX_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i;
 
 /** A host in the form blocklist entries are compared in: lower case (the URL parser does that), no trailing dot, no leading `www.`. */
 function toComparableHost(hostname: string): string {
-  const withoutDot = hostname.replace(/\.+$/, '');
+  const withoutDot = stripTrailingDots(hostname);
   return withoutDot.startsWith('www.') ? withoutDot.slice(4) : withoutDot;
 }
 
@@ -58,7 +59,7 @@ export function normalizeBlockedHost(input: string): string | null {
 
 /**
  * Whether a stored destination URL is on a host that carries a phone number (`wa.me` and its variants, by the one matcher of Story 12.1).
- * A `tel:` URL is a number by definition. A URL that does not parse carries none. Story 12.10 lifts the refusal that uses this together with the per-IP budget.
+ * A `tel:` URL is a number by definition. A URL that does not parse carries none. `resolveOutboundLink` takes one per-IP budget slot for a destination this matches (Story 12.10).
  */
 export function destinationCarriesPhoneNumber(url: string): boolean {
   try {
@@ -75,7 +76,7 @@ export function destinationCarriesPhoneNumber(url: string): boolean {
 /**
  * Decides one stored destination (AD-57 Rule 1, owner decision B2). Only `https` passes; a stored `http` URL is rewritten to `https` (the
  * scheme only: host, path, query and fragment are unchanged, the default port `:80` disappears with the parse, nothing is probed) and then
- * meets the same blocklist. `tel:` passes the allow-list only (the resolver still refuses a number until Story 12.10). Userinfo, every
+ * meets the same blocklist. `tel:` passes the allow-list; the resolver takes a budget slot for it (Story 12.10). Userinfo, every
  * other scheme, an empty host and an unparsable URL are refused.
  */
 export function evaluateOutboundDestination(url: string, blockedHosts: readonly string[]): OutboundDestinationVerdict {

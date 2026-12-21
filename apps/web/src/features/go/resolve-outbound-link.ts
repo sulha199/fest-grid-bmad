@@ -1,9 +1,12 @@
 import { ResolveOutboundLinkDocument } from '@/generated/graphql';
+import { buildTrustedProxyHeaders } from '@/lib/trusted-proxy-headers';
 
 /**
  * The server-to-server call of the `/go/[id]` route handler (Story 12.4 part B, owner decision P3). It posts the public field
- * `resolveOutboundLink` to the backend with only a `Content-Type` header: no authorization, no cookie, no proxy secret and no visitor IP
- * (none of them reaches the API before Story 0.57). The id goes only as a GraphQL variable. The answer is validated and the redirect target is
+ * `resolveOutboundLink` to the backend with a `Content-Type` header and, from Story 12.10, the trust headers of `buildTrustedProxyHeaders`
+ * built from the visitor's incoming request (the visitor IP and the proxy secret, both or neither), so the per-IP budget on a WhatsApp or
+ * phone destination sees the visitor and not one Vercel address. No authorization and no cookie are forwarded. The id goes only as a GraphQL
+ * variable. The answer is validated and the redirect target is
  * checked again as an absolute `https:` URL instead of trusting the API. No retry. Pure apart from the injected `fetch`.
  */
 
@@ -18,6 +21,8 @@ export interface ResolveOutboundLinkOptions {
   fetchImpl?: typeof fetch;
   backendUrl?: string;
   timeoutMs?: number;
+  /** The visitor's incoming request headers, read only for the visitor IP (`buildTrustedProxyHeaders`); no header means the call is as before. */
+  incomingHeaders?: Headers;
 }
 
 /**
@@ -55,7 +60,7 @@ export async function resolveOutboundLinkViaApi(id: string, options: ResolveOutb
     try {
       response = await fetchImpl(backendUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(options.incomingHeaders ? buildTrustedProxyHeaders(options.incomingHeaders) : {}) },
         body: JSON.stringify({ query: ResolveOutboundLinkDocument.toString(), variables: { id } }),
         cache: 'no-store',
         signal: controller.signal,
@@ -80,6 +85,8 @@ export async function resolveOutboundLinkViaApi(id: string, options: ResolveOutb
     if (!resolution) {
       return { kind: 'failed', reason: 'shape' };
     }
+    // `RATE_LIMITED` (Story 12.10) is not read before the part B web change: nothing links to a WHATSAPP or PHONE option through `/go/` yet, and an
+    // outcome this build does not know is a failed check (the 503 page), never a redirect.
     if (resolution.outcome === 'UNAVAILABLE') {
       return { kind: 'unavailable' };
     }

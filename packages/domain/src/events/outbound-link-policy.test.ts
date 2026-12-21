@@ -7,6 +7,7 @@ import {
   isHostBlocked,
   normalizeBlockedHost
 } from './outbound-link-policy.js';
+import { carriesPhoneNumber } from './select-registration-options.js';
 
 const BLOCK = ['example.test'];
 
@@ -270,5 +271,30 @@ test('destinationCarriesPhoneNumber uses the one matcher of Story 12.1 (AC 5)', 
 
   await t.test('an unparsable URL carries no number', () => {
     assert.strictEqual(destinationCarriesPhoneNumber('not a url'), false);
+  });
+
+  await t.test('hardened matcher (Story 12.10): encoded path, doubled slash, other case and a trailing dot', () => {
+    for (const url of [
+      'https://api.whatsapp.com/%73end?phone=6280012345678',
+      'https://api.whatsapp.com/%53END?phone=6280012345678',
+      'https://whatsapp.com//send?phone=6280012345678',
+      'https://whatsapp.com///send/?phone=6280012345678',
+      'https://whatsapp.com/%2Fsend?phone=6280012345678',
+      'https://whatsapp.com/Send?phone=6280012345678',
+      'https://WhatsApp.com/SEND?phone=6280012345678',
+      'https://wa.me./6280012345678'
+    ]) {
+      assert.strictEqual(destinationCarriesPhoneNumber(url), true, url);
+    }
+    assert.strictEqual(destinationCarriesPhoneNumber('https://whatsapp.com//sender'), false);
+  });
+
+  await t.test('a very long run of trailing dots stays fast (linear strip)', () => {
+    const started = Date.now();
+    const host = `example.test${'.'.repeat(200_000)}`;
+    assert.strictEqual(isHostBlocked(host, ['example.test']), true);
+    assert.strictEqual(carriesPhoneNumber(`wa.me${'.'.repeat(200_000)}`, '/1'), true);
+    assert.strictEqual(carriesPhoneNumber('.'.repeat(200_000), '/1'), false);
+    assert.ok(Date.now() - started < 1000);
   });
 });

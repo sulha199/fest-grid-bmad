@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { timingSafeEqual } from 'node:crypto';
+import { GATEWAY_ADDRESS_STRATEGY, resolveGatewayAddress } from './gateway-address.js';
 
 /**
  * The visitor IP of a request, resolved once in `createContext` (Story 0.57, AD-7). The web proxy forwards the IP it saw plus a shared
@@ -86,7 +87,7 @@ export function resolveClientIp(input: {
   sourceIp: string | null | undefined;
   proxySecret: string | undefined;
 }): ResolvedClientIp {
-  const gatewayAddress = normalizeIp(input.sourceIp);
+  const gatewayAddress = resolveGatewayAddress({ strategy: GATEWAY_ADDRESS_STRATEGY, sourceIp: input.sourceIp });
   const gateway: ClientIp = { address: gatewayAddress, source: gatewayAddress ? 'gateway' : 'none' };
   const forwardedIp = input.headers.get(CLIENT_IP_HEADER);
   const givenSecret = input.headers.get(PROXY_SECRET_HEADER);
