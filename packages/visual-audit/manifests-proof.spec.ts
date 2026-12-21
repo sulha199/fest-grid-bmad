@@ -504,7 +504,7 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     }
   });
 
-  // Detail page, the title block (neobrutalism frame `detail-mobile`, 2026-12-21): `EventTitleBlock`; two owner questions (place chip, tile order) are recorded as open.
+  // Detail page, the title block (neobrutalism frame `detail-mobile`, 2026-12-21): `EventTitleBlock`; the owner decided on 2026-12-21 to follow the prototype (badge row above the title).
   test(`${EVENT_TITLE_BLOCK_ENTRY_NAME}: the title block matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
     const result = await runManifestEntry(page, EVENT_TITLE_BLOCK_ENTRY_NAME, { repoRoot: REPO_ROOT });
     const parity = parityOf(result);
@@ -512,8 +512,7 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     expect(parity.findings, 'no unrecorded difference').toEqual([]);
     expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
     expect(parity.comparedCount).toBeGreaterThan(60);
-    // Two owner questions: the place chip and the tile order. The budget only shrinks.
-    expect(parity.open.length, 'undecided differences only shrink').toBeLessThanOrEqual(15);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
     for (const a of parity.accepted) {
       expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
     }

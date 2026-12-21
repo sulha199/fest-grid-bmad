@@ -27,17 +27,17 @@ describe('EventDetailSkeleton', () => {
     expect(container.innerHTML).not.toContain('lg:grid-cols-5');
     expect(container.innerHTML).not.toContain('lg:col-span');
     expect(container.innerHTML).not.toContain('aspect-video');
-    // place line + title + tiles, organizer row, About, information tiles, schedule, sources
+    // badge row + title, organizer row, About, information tiles, schedule, sources
     expect((container.firstChild as HTMLElement).children).toHaveLength(6);
   });
 
-  it('draws the place as a 16 px text line, not a 24 px pill (Task 8, Z7): the swap to the real title block does not shift the layout', () => {
+  it('draws the badge row (28 px tiles and the place chip) above the title, as the real title block does', () => {
     const { container } = render(<EventDetailSkeleton label="Loading event details..." />);
     const titleBlock = (container.firstChild as HTMLElement).firstElementChild as HTMLElement;
-    const placeLine = titleBlock.firstElementChild as HTMLElement;
-    expect(placeLine.className).toContain('h-4');
-    expect(placeLine.className).not.toContain('h-6');
-    expect(placeLine.className).not.toContain('rounded-md');
+    const row = titleBlock.firstElementChild as HTMLElement;
+    expect(row.children).toHaveLength(3);
+    for (const chip of Array.from(row.children)) expect(chip.className).toContain('h-7');
+    expect((titleBlock.lastElementChild as HTMLElement).className).toContain('h-8');
   });
 
   it('stage 5: the blocks carry the real cards\' outline and radius (softened ink, no hard shadow), and no block uses the old gray palette', () => {

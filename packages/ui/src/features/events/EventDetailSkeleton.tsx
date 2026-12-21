@@ -11,7 +11,7 @@ const BAR = 'rounded bg-muted';
 const BLOCK = 'border-2 border-ink/25 bg-muted';
 
 /**
- * Skeleton for the event-detail view: one column in the order of the real page (Story 11.25, PB1): place line (a one-line text, 16 px, no pill), title, tag tiles, organizer
+ * Skeleton for the event-detail view: one column in the order of the real page (Story 11.25, PB1): badge row (tiles and place chip, 28 px), title, organizer
  * row, "About" card, "Information and files" tiles, the schedule (heading and one timeline card with its rail), one "Sources" row. The blocks that depend on data (highlight,
  * ended notice) are not drawn.
  *
@@ -25,14 +25,14 @@ const BLOCK = 'border-2 border-ink/25 bg-muted';
  */
 export const EventDetailSkeleton: React.FC<EventDetailSkeletonProps> = ({ label }) => (
   <div className="animate-pulse flex flex-col gap-6" role="status" aria-busy="true" aria-label={label}>
-    {/* Title block: place line (text height, not a pill: Z7), title, tag tiles */}
+    {/* Title block (owner decision 2026-12-21, follows the prototype): the badge row (category and type tiles, then the place chip, all 28 px) above the title */}
     <div className="flex flex-col gap-3">
-      <div className={`h-4 w-28 ${BAR}`}></div>
-      <div className={`h-8 w-3/4 ${BAR}`}></div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <div className={`h-7 w-28 rounded-md ${BLOCK}`}></div>
         <div className={`h-7 w-20 rounded-md ${BLOCK}`}></div>
+        <div className={`h-7 w-24 rounded-md ${BLOCK}`}></div>
       </div>
+      <div className={`h-8 w-3/4 ${BAR}`}></div>
     </div>
     {/* Organizer row */}
     <div className="flex items-center gap-3 border-b pb-5">

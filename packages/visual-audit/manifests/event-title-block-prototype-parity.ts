@@ -1,7 +1,7 @@
 /**
  * Prototype parity for EventTitleBlock: the real component against `design-artifacts/UX-festgrid-run-1/prototypes/neobrutalism/frames/detail-mobile.html`, the title block (badge row, `<h1>`).
  *
- * Registered 2026-12-21 with 2 owner questions still OPEN (15 entries): the place as a chip (prototype) or plain text (rule Z7), and the category tile above (prototype) or under the title (Story 11.25 order).
+ * Registered 2026-12-21. Owner decision of the same day ("Ikuti prototype penuh"): the badge row (category and type tiles, then the place as a white ink-bordered chip) sits above the title; rule Z7 (plain-text place) is withdrawn for the detail page.
  * The category tile took the prototype's tilt (`rotate-1`) and its letter-spacing; the hashtag row and the registration status chip are not part of this component.
  * Protocol: `.claude/skills/prototype-parity/SKILL.md`.
  */
@@ -56,35 +56,24 @@ const SUBPX =
   "Sub-pixel (0.36 px) on the rotated bounding box of a tile with identical classes, text and fallback font; the rotation (rotate-1, as the prototype) widens the measured box and the two roots lay the text out at a different x (rule 4).";
 const ROOTH =
   "Markup: the prototype's frame includes the hashtag row under the title; in the app that row belongs to the page body (EventDetailView), not to EventTitleBlock. Hashtags are compared in their own frame; the status chip row (Epic 12) is not built (rule 5).";
-const TITLEY =
-  "Derived from the place and the category tile sitting above the title in the prototype and elsewhere live (see the open place and tile-position entries) (rule 5).";
-const PLACE =
-  "OPEN, owner decision needed: the place is a white ink-bordered chip with a pin in the prototype (owner prototype 2026-12-20); the page rule (frontend-ui.md, owner request Z7 of 2026-12-17) says plain text with a pin icon, never a pill or tile. Which one wins is the owner's call.";
-const TILEPOS =
-  "OPEN, owner decision needed: the prototype puts the category tile in a badge row above the title, beside the place chip and the (not built, Epic 12) registration status chip; the live block puts the tiles under the title (frontend-ui.md, Story 11.25 PB2 order). Which order wins is the owner's call.";
+const PLACEMARK =
+  "Markup: the live place chip is an `inline-flex` paragraph with a 4 px gap and an SVG pin; the prototype's is a block span with an inline FontAwesome icon (not loaded in the harness). Same visible chip (rule 4).";
+const STATUSROW =
+  "Derived: the prototype's badge row starts with the registration status chip (Epic 12, not built), which pushes the place chip to a second row and moves the category tile right; without it the tile and the place chip share the first row, so the title starts higher (rule 5).";
 
 const LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
-  { anchor: "root", property: "box.height", live: "132.5px", reference: "211.5px", reason: ROOTH },
-  { anchor: "place", property: "box.y", status: 'open', live: "0px", reference: "36.5px", reason: PLACE },
-  { anchor: "place", property: "box.width", status: 'open', live: "366px", reference: "103.94px", reason: PLACE },
-  { anchor: "place", property: "box.height", status: 'open', live: "16px", reference: "28px", reason: PLACE },
-  { anchor: "place", property: "display", status: 'open', live: "flex", reference: "block", reason: PLACE },
-  { anchor: "place", property: "column-gap", status: 'open', live: "4px", reference: "normal", reason: PLACE },
-  { anchor: "place", property: "row-gap", status: 'open', live: "4px", reference: "normal", reason: PLACE },
-  { anchor: "place", property: "padding-top", status: 'open', live: "0px", reference: "4px", reason: PLACE },
-  { anchor: "place", property: "padding-right", status: 'open', live: "0px", reference: "10px", reason: PLACE },
-  { anchor: "place", property: "padding-bottom", status: 'open', live: "0px", reference: "4px", reason: PLACE },
-  { anchor: "place", property: "padding-left", status: 'open', live: "0px", reference: "10px", reason: PLACE },
-  { anchor: "place", property: "border-top-width", status: 'open', live: "0px", reference: "2px", reason: PLACE },
-  { anchor: "place", property: "border-top-left-radius", status: 'open', live: "0px", reference: "6px", reason: PLACE },
-  { anchor: "place", property: "background-color", status: 'open', live: "rgba(0, 0, 0, 0)", reference: "rgb(255, 255, 255)", reason: PLACE },
-  { anchor: "title", property: "box.y", live: "26px", reference: "76.5px", reason: TITLEY },
-  { anchor: "category", property: "box.x", status: 'open', live: "-0.24px", reference: "169.51px", reason: TILEPOS },
-  { anchor: "category", property: "box.y", status: 'open', live: "102.87px", reference: "-1.13px", reason: TILEPOS },
+  { anchor: "root", property: "box.height", live: "106.5px", reference: "211.5px", reason: ROOTH },
+  { anchor: "place", property: "box.x", live: "137.97px", reference: "0px", reason: STATUSROW },
+  { anchor: "title", property: "box.y", live: "40.5px", reference: "76.5px", reason: STATUSROW },
   { anchor: "category", property: "box.width", live: "130.45px", reference: "130.09px", reason: SUBPX },
   { anchor: "category", property: "display", live: "inline-block", reference: "block", reason: BLOCKIFY },
   { anchor: "category", property: "background-color", live: "rgb(255, 158, 198)", reference: "rgb(255, 158, 199)", reason: TOKEN },
   { anchor: "category", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: SHADOW },
+  { anchor: "place", property: "box.y", live: "0.25px", reference: "36.5px", reason: STATUSROW },
+  { anchor: "place", property: "display", live: "flex", reference: "block", reason: PLACEMARK },
+  { anchor: "place", property: "column-gap", live: "4px", reference: "normal", reason: PLACEMARK },
+  { anchor: "place", property: "row-gap", live: "4px", reference: "normal", reason: PLACEMARK },
+  { anchor: "category", property: "box.x", live: "-0.24px", reference: "169.51px", reason: STATUSROW },
 ];
 
 export function buildEventTitleBlockParityEntry(id: string, acceptedDeviations: PrototypeParityRule['acceptedDeviations'] = LEDGER): ManifestEntry {
