@@ -83,7 +83,7 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
   });
 
   it('neobrutalist look (owner prototype 2026-12-20): ink-outlined cards with the hard shadow, the running one tinted yellow, details muted like the others', () => {
-    renderTimeline([run(), run({ id: 's2', title: 'Later', eventStartDate: '2026-12-20', eventEndDate: '2026-12-21' })]);
+    renderTimeline([run({ performers: 'Band A' }), run({ id: 's2', title: 'Later', eventStartDate: '2026-12-20', eventEndDate: '2026-12-21', performers: 'Band B' })]);
     const [running, later] = screen.getAllByRole('listitem');
     for (const card of [running, later]) for (const c of ['rounded-lg', 'border-2', 'border-ink', 'shadow']) expect(card).toHaveClass(c);
     expect(running).toHaveClass('bg-brand/35');
@@ -117,8 +117,11 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     renderTimeline([
       run({ id: 'r', stage: 'registration', title: 'Registration' }),
       run({ id: 'f', stage: 'event', title: 'Final', eventStartDate: '2026-12-20', eventEndDate: '2026-12-21' }),
+      run({ id: 'u', stage: 'submission', title: 'Submit', eventStartDate: '2026-12-22', eventEndDate: '2026-12-23' }),
     ]);
     expect(screen.getByText('Now')).toHaveClass('bg-brand', 'border-ink', 'font-mono', 'uppercase');
+    // One "Upcoming" badge only: the climax row of a not yet started stage shows just its orange pill (the prototype's star row).
+    expect(screen.getAllByText('Upcoming')).toHaveLength(1);
     expect(screen.getByText('Upcoming')).toHaveClass('border-dashed');
     expect(screen.getByText('Main event')).toHaveClass('bg-highlight', 'border-ink');
   });
@@ -242,6 +245,37 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'Asia/Jakarta' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onResolve).toHaveBeenCalledWith('s1', 'Asia/Jakarta');
+  });
+
+  it('shows a place chip on a card only when the stage is somewhere else than the event, and then on its own row, as wide as its text', () => {
+    const { container } = renderTimeline(
+      [run({ id: 'same', location: 'Gedung Contoh' }), run({ id: 'none' }), run({ id: 'other', location: 'Taman Budaya' })],
+      { place: 'Gedung Contoh', location: 'Gedung Contoh', hasEventLocation: true },
+    );
+    const addresses = container.querySelectorAll('address');
+    expect(addresses).toHaveLength(1);
+    expect(addresses[0]).toHaveTextContent('Taman Budaya');
+    expect(addresses[0]).toHaveClass('w-fit', 'max-w-full');
+    expect(addresses[0].closest('li')).toBe(screen.getAllByRole('listitem')[2]);
+  });
+
+  it('the climax row of a started or ended stage keeps its state badge next to the orange pill; only an upcoming one drops it', () => {
+    renderTimeline([
+      run({ id: 'r', stage: 'registration', title: 'Registration' }),
+      run({ id: 'f', stage: 'event', title: 'Final', eventStartDate: '2026-12-09', eventEndDate: '2026-12-12' }),
+    ]);
+    const [, final] = screen.getAllByRole('listitem');
+    expect(final).toHaveTextContent('Now');
+    expect(final).toHaveTextContent('Main event');
+  });
+
+  it('keeps the title and the date beside the remind button and the pills on their own line above', () => {
+    renderTimeline([run({ stage: 'registration' })], { onAddToCalendar: vi.fn() });
+    const card = screen.getByRole('listitem');
+    const row = screen.getByRole('heading', { level: 3 }).closest('div.flex.items-start') as HTMLElement;
+    expect(row).toContainElement(screen.getByRole('button', { name: /Remind me/ }));
+    expect(row).not.toContainElement(screen.getByText('Now'));
+    expect(card).toContainElement(row);
   });
 
   it('shows the no-schedules text without rows', () => {

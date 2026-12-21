@@ -497,7 +497,7 @@ describe('keyboard: event detail', () => {
 
   it('an online-only location is not a tab stop', async () => {
     const user = userEvent.setup();
-    const props = { ...detailProps, location: 'Online', schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z' }] } as unknown as DetailProps;
+    const props = { ...detailProps, schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', location: 'Online' }] } as unknown as DetailProps;
     const { container } = render(<EventDetailView {...props} />);
     const address = container.querySelector('address') as HTMLElement;
     expect(address).toHaveTextContent('Online');

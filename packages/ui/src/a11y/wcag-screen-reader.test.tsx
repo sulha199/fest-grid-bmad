@@ -283,7 +283,7 @@ describe('screen reader: event detail', () => {
       onAddToCalendar: undefined,
       accountId: '123', accountUsername: 'festorganizer', accountPlatform: 'instagram',
       isSubscribedToAccount: true, onUnsubscribeFromAccount: vi.fn(),
-      schedules: [{ id: 's1', title: 'Sign-up', eventStartDate: '2026-08-01', eventEndDate: '2026-08-05', stage: 'registration' }, { id: 's2', title: 'Show', eventStartDate: '2026-09-01', stage: 'event' }],
+      schedules: [{ id: 's1', title: 'Sign-up', eventStartDate: '2026-08-01', eventEndDate: '2026-08-05', stage: 'registration' }, { id: 's2', title: 'Show', eventStartDate: '2026-09-01', stage: 'event' }, { id: 's3', title: 'Submit', eventStartDate: '2026-08-20', stage: 'submission' }],
       now: new Date('2026-08-10T00:00:00Z'),
       viewerTimezone: 'UTC',
       labels: { ...detailLabels, stageLabels: { registration: 'Registration', event: 'Main event' }, scheduleStatusEnded: 'Ended', scheduleStatusUpcoming: 'Upcoming' },

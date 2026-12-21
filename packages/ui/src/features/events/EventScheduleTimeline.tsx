@@ -95,7 +95,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
   schedules,
   labels,
   place,
-  hasEventLocation,
+
   location,
   locationKeywords,
   now,
@@ -155,7 +155,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
             return (
               <li
                 key={schedule.id ?? idx}
-                className={`relative flex flex-col gap-3 rounded-lg border-2 border-ink p-4 text-card-foreground shadow ${
+                className={`relative flex flex-col gap-2.5 rounded-lg border-2 border-ink p-4 text-card-foreground shadow ${
                   state === 'NOW' ? 'bg-brand/35 dark:bg-brand/20' : 'bg-card'
                 }`}
               >
@@ -173,11 +173,15 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                     <span className="h-1.5 w-1.5 rounded-full bg-ink" />
                   )}
                 </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded-md border-2 px-2 py-0.5 font-mono text-[11px] font-bold uppercase ${BADGE_CLASS[state]}`}>{badgeText[state]}</span>
+                {/* Compact like the prototype: the state/stage pills take the full card width (one line), the title and date sit beside the remind button, the place chip and the other details take the full width below. */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {/* The climax row of a not yet started stage shows only its "Main event" pill (the prototype's star row); a running or ended one keeps its state. */}
+                  {!(isClimax && stageLabel && state === 'UPCOMING') && (
+                    <span className={`rounded-md border-2 px-1.5 py-px font-mono text-[11px] font-bold uppercase leading-4 ${BADGE_CLASS[state]}`}>{badgeText[state]}</span>
+                  )}
                   {stageLabel && (
                     <span
-                      className={`rounded-md border-2 border-ink px-2 py-0.5 font-mono text-[11px] font-bold uppercase ${
+                      className={`rounded-md border-2 border-ink px-1.5 py-px font-mono text-[11px] font-bold uppercase leading-4 ${
                         isClimax ? 'rotate-1 bg-highlight text-highlight-foreground' : 'bg-background text-foreground'
                       }`}
                     >
@@ -185,10 +189,22 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                     </span>
                   )}
                 </div>
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="min-w-0 break-words text-base font-bold text-foreground">
-                    {scheduleAsHeader ? dateText : schedule.title || `${labels.defaultScheduleTitle} ${idx + 1}`}
-                  </h3>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <h3 className="min-w-0 break-words text-base font-bold leading-snug text-foreground">
+                      {scheduleAsHeader ? dateText : schedule.title || `${labels.defaultScheduleTitle} ${idx + 1}`}
+                    </h3>
+                    {!scheduleAsHeader && (
+                      <p className={`flex items-center gap-1.5 font-mono text-xs text-foreground ${emphasis ? 'font-semibold' : 'font-medium'}`}>
+                        {emphasis ? (
+                          <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+                        ) : (
+                          <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>{dateText}</span>
+                      </p>
+                    )}
+                  </div>
                   {onAddToCalendar && (
                     <button
                       type="button"
@@ -210,7 +226,41 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                     </button>
                   )}
                 </div>
+                {(schedule.location && schedule.location !== location) || schedule.performers || schedule.ticketPrice ? (
+                  <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+                    {/* A place chip only when the stage is somewhere else: the event's own place is already in the heading row (prototype), repeating it on every card says nothing. On its own row, as wide as its text and never wider than the card. */}
+                    {schedule.location && schedule.location !== location ? (
+                      <address className="not-italic flex w-fit max-w-full items-start gap-2 rounded-md border border-ink bg-background px-2 py-1 text-[11px] font-semibold text-foreground">
+                        <span className="sr-only">{labels.locationLabel}:</span>
+                        <LocationLine
+                          name={schedule.location}
+                          keywords={schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords}
+                          ownKeywords={schedule.locationKeywords}
+                        />
+                      </address>
+                    ) : null}
 
+                    {schedule.performers && (
+                      <div className="flex items-start gap-2">
+                        <User className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <div>
+                          <span className="sr-only">{labels.performersLabel}:</span>
+                          <span>{schedule.performers}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {schedule.ticketPrice && (
+                      <div className="flex items-start gap-2">
+                        <DollarSign className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <div>
+                          <span className="sr-only">{labels.ticketPriceLabel}:</span>
+                          <span>{schedule.ticketPrice}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
                 {schedule.timezoneStatus === 'NEEDS_CLARIFICATION' && onResolveScheduleTimezone && (
                   <div className="flex items-start gap-2 rounded border border-yellow-200 bg-yellow-50 p-3 dark:border-yellow-800 dark:bg-yellow-900/20">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-yellow-600 dark:text-yellow-500" />
@@ -243,54 +293,6 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                   </div>
                 )}
 
-                <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-                  {!scheduleAsHeader && (
-                    <p className={`flex items-center gap-1.5 font-mono text-xs text-foreground ${emphasis ? 'font-semibold' : 'font-medium'}`}>
-                      {emphasis ? (
-                        <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
-                      ) : (
-                        <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      )}
-                      <span>{dateText}</span>
-                    </p>
-                  )}
-
-                  {schedule.location ? (
-                    <address className="not-italic flex w-fit max-w-full items-start gap-2 rounded-md border border-ink bg-background px-2 py-1 text-[11px] font-semibold text-foreground">
-                      <span className="sr-only">{labels.locationLabel}:</span>
-                      <LocationLine
-                        name={schedule.location}
-                        keywords={schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords}
-                        ownKeywords={schedule.locationKeywords}
-                      />
-                    </address>
-                  ) : hasEventLocation ? (
-                    <address className="not-italic flex w-fit max-w-full items-start gap-2 rounded-md border border-ink bg-background px-2 py-1 text-[11px] font-semibold text-foreground">
-                      <span className="sr-only">{labels.locationLabel}:</span>
-                      <LocationLine name={location} keywords={locationKeywords} ownKeywords={locationKeywords} />
-                    </address>
-                  ) : null}
-
-                  {schedule.performers && (
-                    <div className="flex items-start gap-2">
-                      <User className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                      <div>
-                        <span className="sr-only">{labels.performersLabel}:</span>
-                        <span>{schedule.performers}</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {schedule.ticketPrice && (
-                    <div className="flex items-start gap-2">
-                      <DollarSign className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                      <div>
-                        <span className="sr-only">{labels.ticketPriceLabel}:</span>
-                        <span>{schedule.ticketPrice}</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
               </li>
             );
           })}

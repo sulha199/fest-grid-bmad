@@ -255,7 +255,8 @@ describe('EventDetailView page body (Story 11.25)', () => {
     const [reg, show] = within(screen.getByRole('heading', { name: 'Schedule and stages' }).closest('section') as HTMLElement).getAllByRole('listitem');
     expect(reg).toHaveTextContent('Ended');
     expect(reg).toHaveTextContent('Registration until December 5, 2026');
-    expect(show).toHaveTextContent('Upcoming');
+    // The climax row of a not yet started stage shows only its "Main event" pill (the prototype's star row), no state badge.
+    expect(show).not.toHaveTextContent('Upcoming');
     expect(show).toHaveTextContent('Main event');
   });
 
