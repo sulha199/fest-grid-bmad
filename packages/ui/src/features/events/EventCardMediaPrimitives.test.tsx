@@ -442,21 +442,21 @@ describe('EventCardDateBox (Story 1.i1k two-tier month/day chrome)', () => {
     const { container } = render(<EventCardDateBox size="compact" month="Oct" day="12" />);
     const box = container.querySelector('[data-event-card-date-box]') as HTMLElement;
     // Owner prototype 2026-12-20: coral square with an ink outline, the month in a small ink pill, the day in mono.
-    expect(box.className).toContain('px-2 py-2');
+    expect(box.className).toContain('h-14 w-14 p-0');
     expect(box.className).toContain('bg-secondary');
     expect(box.className).toContain('text-secondary-foreground');
     expect(box.className).toContain('border-2 border-ink');
     expect(box.className).toContain('rounded-lg');
     const month = container.querySelector('[data-event-card-date-box-month]') as HTMLElement;
     for (const c of ['bg-ink', 'text-background', 'font-mono', 'text-[11px]', 'font-bold', 'uppercase']) expect(month).toHaveClass(c);
-    expect(container.querySelector('[data-event-card-date-box-day]')?.className).toContain('font-mono text-2xl font-bold leading-none');
+    expect(container.querySelector('[data-event-card-date-box-day]')?.className).toContain('font-mono text-lg font-bold leading-none');
   });
 
   it('compact box with a TILL tag starts the month lower so the tag does not cover it', () => {
     const { container } = render(<EventCardDateBox size="compact" month="Oct" day="12" tillLabel="till" />);
     const box = container.querySelector('[data-event-card-date-box]') as HTMLElement;
-    expect(box).toHaveClass('pt-5', 'pb-2');
-    expect(box).not.toHaveClass('py-2');
+    expect(box).toHaveClass('pt-5', 'pb-1', 'min-h-14');
+    expect(box).not.toHaveClass('h-14');
   });
 
   it('renders the amber tillLabel corner tag when provided', () => {
@@ -514,7 +514,7 @@ describe('EventCardDateBox (Story 1.i1k two-tier month/day chrome)', () => {
     it('size="compact" (calendar list row) now gets the same width-fix classes as size="default"', () => {
       const { container } = render(<EventCardDateBox size="compact" month="Oct" day="12" />);
       expect(container.querySelector('[data-event-card-date-box-day]')?.className).toBe(
-        'inline-block text-center tabular-nums min-w-[2ch] font-mono text-2xl font-bold leading-none'
+        'inline-block text-center tabular-nums min-w-[2ch] font-mono text-lg font-bold leading-none mt-0.5'
       );
     });
   });

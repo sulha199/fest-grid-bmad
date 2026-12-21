@@ -46,7 +46,7 @@ import {
 import type { EventCardCompactProps } from './EventCardCompact.types';
 
 /** Moved out of `WeeklyCalendarView.tsx` (Task 2a) — its only other usage there was this same list-variant branch. */
-export const EVENT_CARD_COMPACT_CLASS = "rounded-lg border-2 border-ink bg-card shadow p-3 text-left text-xs transition-all hover:bg-brand/20 motion-safe:hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:z-10";
+export const EVENT_CARD_COMPACT_CLASS = "rounded-lg border-2 border-ink bg-card shadow p-3.5 text-left text-xs transition-all hover:bg-brand/20 motion-safe:hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:z-10";
 /** Moved out of `WeeklyCalendarView.tsx` (Task 2a) — its only other usage there was this same list-variant branch. */
 export const MULTI_DAY_EVENT_CLASS = "w-full rounded-lg border-2 border-ink bg-card p-1 relative text-left text-xs transition-colors hover:bg-brand/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:z-10";
 
@@ -190,7 +190,7 @@ export function EventCardCompact({
         <button
           type="button"
           tabIndex={0}
-          className="group min-w-0 flex-1 flex items-stretch gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:z-10 rounded-md"
+          className="group min-w-0 flex-1 flex items-stretch gap-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:z-10 rounded-md"
           onClick={onClick}
           onKeyDown={tooltipHandlers.onKeyDown}
           onFocus={tooltipHandlers.onFocus}

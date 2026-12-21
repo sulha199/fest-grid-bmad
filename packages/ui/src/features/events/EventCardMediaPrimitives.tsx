@@ -338,7 +338,7 @@ export function EventCardFavoriteBadge({
  */
 export function EventCardDateBox({ size, month, day, tillLabel, className = '' }: EventCardDateBoxProps) {
   // The TILL tag floats over the box's top-left corner; with it the compact box starts its month pill lower so the tag never covers it.
-  const paddingClasses = size === 'compact' ? (tillLabel ? 'min-w-14 px-2 pt-5 pb-2' : 'min-w-14 px-2 py-2') : 'px-4 py-3';
+  const paddingClasses = size === 'compact' ? (tillLabel ? 'min-h-14 w-14 px-1 pt-5 pb-1' : 'h-14 w-14 p-0') : 'px-4 py-3';
   // User feedback (2026-09-27): month/day looked pushed toward the right edge once masonry
   // `size='default'`'s box grew much wider (flex-1, matching the thumbnail's own share of the
   // row) -- the flex column's default cross-axis alignment (`align-items: stretch`) stretched
@@ -369,7 +369,7 @@ export function EventCardDateBox({ size, month, day, tillLabel, className = '' }
   // needed the identical invariant.
   const dayClasses =
     size === 'compact'
-      ? 'inline-block text-center tabular-nums min-w-[2ch] font-mono text-2xl font-bold leading-none'
+      ? 'inline-block text-center tabular-nums min-w-[2ch] font-mono text-lg font-bold leading-none mt-0.5'
       : 'inline-block text-center tabular-nums min-w-[2ch] text-5xl font-extrabold leading-none';
 
   // AC-DATE-5 (masonry `size='default'` only): empirically confirmed (Playwright, real render)

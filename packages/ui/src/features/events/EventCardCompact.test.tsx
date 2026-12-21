@@ -194,14 +194,14 @@ describe('EventCardCompact (Story 3.6ua)', () => {
       expect(chrome).toHaveClass('rounded-lg', 'border-2', 'border-ink');
       // Differentiating tokens unique to MULTI_DAY_EVENT_CLASS vs. EVENT_CARD_COMPACT_CLASS.
       expect(chrome).toHaveClass('p-1', 'transition-colors');
-      expect(chrome).not.toHaveClass('p-3', 'shadow', 'transition-all');
+      expect(chrome).not.toHaveClass('p-3.5', 'shadow', 'transition-all');
     });
 
     it('applies EVENT_CARD_COMPACT_CLASS (single-day chrome) when isMultiDayRun is false/omitted', () => {
       render(<EventCardCompact {...defaultProps} />);
       const chrome = screen.getByTestId('event-card-compact');
       // Owner prototype 2026-12-20 (related-event card): white card, 2 px ink outline, hard shadow.
-      expect(chrome).toHaveClass('rounded-lg', 'border-2', 'border-ink', 'bg-card', 'p-3', 'shadow', 'transition-all');
+      expect(chrome).toHaveClass('rounded-lg', 'border-2', 'border-ink', 'bg-card', 'p-3.5', 'shadow', 'transition-all');
       expect(chrome).not.toHaveClass('p-1', 'transition-colors');
     });
 

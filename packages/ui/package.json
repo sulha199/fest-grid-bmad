@@ -32,6 +32,10 @@
     "./grid-container": {
       "types": "./src/core/grid-container.tsx",
       "default": "./src/core/grid-container.tsx"
+    },
+    "./event-schedule-timeline": {
+      "types": "./src/features/events/EventScheduleTimeline.tsx",
+      "default": "./src/features/events/EventScheduleTimeline.tsx"
     }
   },
   "dependencies": {

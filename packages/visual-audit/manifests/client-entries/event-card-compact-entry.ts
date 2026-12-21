@@ -14,6 +14,8 @@ export interface EventCardCompactHarnessInput {
   props: Record<string, unknown>;
   /** Make the schedule run from yesterday to tomorrow (UTC) so the status badge is "happening now". */
   happeningNow?: boolean;
+  /** Pass a favorite-toggle callback (the calendar row has one; the related-events card does not). */
+  withFavoriteToggle?: boolean;
 }
 
 declare global {
@@ -33,7 +35,8 @@ const props = {
   ...(input.happeningNow ? { eventStartDate: day(-1), eventEndDate: day(1) } : {}),
   ...input.props,
   onClick: noop,
-  onFavoriteToggle: noop,
+  // The favorite control only when the frame has one (the related-events list passes none, so the card shows no heart).
+  ...(input.withFavoriteToggle ? { onFavoriteToggle: noop } : {}),
   nearbyBadgeLabel: (km: number) => `${km.toFixed(1)} km`,
 } as unknown as Parameters<typeof EventCardCompact>[0];
 
