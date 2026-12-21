@@ -47,7 +47,7 @@ const PROPERTIES = [
   'display', 'flex-direction', 'column-gap', 'row-gap',
   'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
   'border-top-width', 'border-top-left-radius', 'background-color', 'color', 'box-shadow',
-  'font-size', 'font-weight', 'line-height', 'letter-spacing',
+  'font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing',
 ];
 
 const REF_ROW = ':scope > div.flex';
@@ -97,7 +97,15 @@ const STATUS_ROW =
 const NO_ICON_IN_PROTOTYPE =
   'Harness: FontAwesome is not loaded in the prototype render, so its pin `<i>` has no box and the text starts at the gap; the live pin is a 12 px SVG (Who-wins rule 4). The place text is 3 px further right here only.';
 
+const FONT_STACK =
+  'Same typeface on both sides: the app\'s Space Grotesk / JetBrains Mono come from `next/font` variables and the prototype\'s from Google Fonts; neither webfont loads in this harness, so both render the generic fallback ' +
+  '(`sans-serif` / `monospace`). Only the written stack differs: the app\'s ends with `ui-sans-serif, system-ui` / `ui-monospace, SFMono-Regular` (apps/web/tailwind.config.ts), the prototype\'s with the bare generic family.';
+
 const LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
+  { anchor: 'date-month', property: 'font-family', live: 'monospace, ui-monospace, SFMono-Regular, monospace', reference: '"JetBrains Mono", monospace', reason: FONT_STACK },
+  { anchor: 'date-day', property: 'font-family', live: 'monospace, ui-monospace, SFMono-Regular, monospace', reference: '"JetBrains Mono", monospace', reason: FONT_STACK },
+  { anchor: 'title', property: 'font-family', live: 'sans-serif, ui-sans-serif, system-ui, sans-serif', reference: '"Space Grotesk", sans-serif', reason: FONT_STACK },
+  { anchor: 'place', property: 'font-family', live: 'monospace, ui-monospace, SFMono-Regular, monospace', reference: '"JetBrains Mono", monospace', reason: FONT_STACK },
   { anchor: 'card', property: 'box.height', status: 'open', live: '116.5px', reference: '90.5px', reason: STATUS_ROW },
   { anchor: 'arrow', property: 'box.y', status: 'open', live: '36.25px', reference: '23.25px', reason: STATUS_ROW },
   { anchor: 'date-box', property: 'box.y', live: '16px', reference: '17.25px', reason: DATE_BOX_TOP },
