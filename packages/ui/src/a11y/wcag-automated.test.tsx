@@ -8,7 +8,8 @@
  * the DOM", not "WCAG compliant".
  */
 import React from 'react';
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
+import { ContactSectionHarness, contactLabelsId, phoneOption, whatsAppOption, FIXTURE_NUMBER } from './registration-contact-support';
+import { render, screen, cleanup, fireEvent, within, waitFor } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { AppShell } from '../core/app-shell/AppShell';
 import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
@@ -425,4 +426,48 @@ describe('axe: destination caution mark (Story 12.3a part B)', () => {
       await expectNoViolations(alone.container);
     });
   }
+});
+
+describe('contact the organizer (Story 12.10 part B): axe, every state', () => {
+  afterEach(cleanup);
+  it('idle, both option types, both locales', async () => {
+    const en = render(<ContactSectionHarness />);
+    await expectNoViolations(en.container);
+    en.unmount();
+    const id = render(<ContactSectionHarness labels={contactLabelsId} messageLang="id" />);
+    await expectNoViolations(id.container);
+  });
+  it('idle on a coarse pointer', async () => {
+    const { container } = render(<ContactSectionHarness isCoarsePointer />);
+    await expectNoViolations(container);
+  });
+  it.each([
+    ['revealed on a fine pointer', false],
+    ['revealed on a coarse pointer', true],
+  ])('%s', async (_name, coarse) => {
+    const { container } = render(<ContactSectionHarness options={[phoneOption]} isCoarsePointer={coarse} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show number' }));
+    await screen.findByText(FIXTURE_NUMBER);
+    await expectNoViolations(container);
+  });
+  it.each([
+    ['rate limited with a wait', { outcome: 'RATE_LIMITED', retryAfterSeconds: 30 }],
+    ['rate limited, unknown wait', { outcome: 'RATE_LIMITED', retryAfterSeconds: null }],
+    ['unavailable', { outcome: 'UNAVAILABLE' }],
+    ['error with Try again', { outcome: 'ERROR' }],
+  ] as const)('%s notice', async (_name, result) => {
+    const { container } = render(<ContactSectionHarness options={[phoneOption]} reveal={async () => result} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show number' }));
+    await waitFor(() => expect(container.querySelector('[role="status"]:not(:empty), [role="alert"]')).not.toBeNull());
+    await expectNoViolations(container);
+  });
+  it('the open preview dialog, with and without the revealed number', async () => {
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog');
+    await expectNoViolations(dialog);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Show number' }));
+    await within(dialog).findByText(FIXTURE_NUMBER);
+    await expectNoViolations(dialog);
+  });
 });

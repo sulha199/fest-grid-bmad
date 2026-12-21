@@ -109,3 +109,92 @@ describe('buildFallbackDocument', () => {
     expect(doc).toContain('&lt;script&gt;x&lt;/script&gt;&amp;&quot;&#39;');
   });
 });
+
+// Story 12.10 part B: the 429 page, the call page served in place, the warning redirect.
+import { buildRateLimitedResponse, buildCallResponse, buildWarningRedirectResponse, buildRateLimitedFallbackDocument, GO_RETRY_AFTER_HEADER } from './go-response';
+import { splitSeconds } from './split-seconds';
+import { GO_CALL_HEADER } from './go-call-token';
+import enMessages from '../../../locales/en.json';
+import idMessages from '../../../locales/id.json';
+
+describe('buildRateLimitedResponse (B7, B2.3)', () => {
+  it('answers 429 with Retry-After equal to the seconds, both hardening headers, and the page body', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => htmlPage());
+    const response = await buildRateLimitedResponse({ locale: 'en', origin: ORIGIN, retryAfterSeconds: 754, fetchImpl });
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('754');
+    expectHeaders(response);
+    expect(await response.text()).toBe(PAGE_HTML);
+  });
+
+  it('sends no Retry-After for an unknown wait and no internal header either', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => htmlPage());
+    const response = await buildRateLimitedResponse({ locale: 'id', origin: ORIGIN, retryAfterSeconds: null, fetchImpl });
+    expect(response.status).toBe(429);
+    expect(response.headers.has('Retry-After')).toBe(false);
+    const init = fetchImpl.mock.calls[0][1];
+    expect(JSON.stringify(init?.headers ?? {})).not.toContain(GO_RETRY_AFTER_HEADER);
+  });
+
+  it('fetches the page from its own origin with headers built from scratch (only the internal seconds header), no redirect following', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => htmlPage());
+    await buildRateLimitedResponse({ locale: 'id', origin: ORIGIN, retryAfterSeconds: 60, fetchImpl });
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(String(url)).toBe(`${ORIGIN}/id/link-rate-limited`);
+    expect(init?.redirect).toBe('manual');
+    expect(init?.headers).toEqual({ [GO_RETRY_AFTER_HEADER]: '60' });
+  });
+
+  it('uses the static fallback in both languages (escaped, no script) when the page cannot be fetched', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response('x', { status: 500 }));
+    const en = await (await buildRateLimitedResponse({ locale: 'en', origin: ORIGIN, retryAfterSeconds: 754, fetchImpl })).text();
+    expect(en).toContain(enMessages.GoRateLimited.title);
+    expect(en).toContain('12 minutes 34 seconds');
+    expect(en).not.toContain('<script');
+    const id = buildRateLimitedFallbackDocument('id', 754);
+    expect(id).toContain(idMessages.GoRateLimited.title);
+    expect(id).toContain('12 menit 34 detik');
+    expect(buildRateLimitedFallbackDocument('en', null)).toContain(enMessages.GoRateLimited.unknownWait);
+  });
+
+  it('splits seconds into hours, minutes and seconds', () => {
+    expect(splitSeconds(3661)).toEqual({ hours: 1, minutes: 1, seconds: 1 });
+    expect(splitSeconds(-5)).toEqual({ hours: 0, minutes: 0, seconds: 0 });
+  });
+});
+
+describe('buildCallResponse (owner answer 17)', () => {
+  it('serves the page body in place with status 200, no Location, no cookie, and sends the token only as the internal request header', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => htmlPage());
+    const response = await buildCallResponse({ locale: 'en', origin: ORIGIN, token: 'v1.token', fetchImpl });
+    expect(response.status).toBe(200);
+    expect(response.headers.has('Location')).toBe(false);
+    expect(response.headers.has('Set-Cookie')).toBe(false);
+    expectHeaders(response);
+    expect(await response.text()).toBe(PAGE_HTML);
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(String(url)).toBe(`${ORIGIN}/en/link-call`);
+    expect(init?.headers).toEqual({ [GO_CALL_HEADER]: 'v1.token' });
+    expect(init?.redirect).toBe('manual');
+    expect([...response.headers.values()].join(' ')).not.toContain('v1.token');
+  });
+
+  it('answers the unavailable document (503) when the page cannot be fetched, never a document with a number', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response('x', { status: 500 }));
+    const response = await buildCallResponse({ locale: 'en', origin: ORIGIN, token: 'v1.62800000001.1.aa', fetchImpl });
+    expect(response.status).toBe(503);
+    const text = await response.text();
+    expect(text).toContain(enMessages.GoUnavailable.title);
+    expect(text).not.toContain('62800000001');
+  });
+});
+
+describe('buildWarningRedirectResponse (B15)', () => {
+  it('is a 302 to the warning page with the id only in the address', () => {
+    const response = buildWarningRedirectResponse({ locale: 'id', origin: ORIGIN, id: 'ro_123e4567-e89b-42d3-a456-426614174000' });
+    expect(response.status).toBe(302);
+    expect(response.headers.get('Location')).toBe(`${ORIGIN}/id/link-warning/ro_123e4567-e89b-42d3-a456-426614174000`);
+    expect(response.headers.get('Location')).not.toContain('?');
+    expectHeaders(response);
+  });
+});

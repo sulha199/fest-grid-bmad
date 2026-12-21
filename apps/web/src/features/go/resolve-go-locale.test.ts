@@ -35,3 +35,18 @@ describe('resolveGoLocale', () => {
     expect(resolveGoLocale(null, 'id;q=abc')).toBe('id');
   });
 });
+
+// Story 12.10 part B (owner answer 6): the closed `?lang=` parameter of the preview anchor wins over the cookie and Accept-Language.
+describe('resolveGoLocale with ?lang=', () => {
+  it('exactly en or id wins over the cookie and Accept-Language', () => {
+    expect(resolveGoLocale('NEXT_LOCALE=id', 'id-ID,id', 'en')).toBe('en');
+    expect(resolveGoLocale('NEXT_LOCALE=en', 'en', 'id')).toBe('id');
+  });
+
+  it('anything else is ignored (upper case, unknown language, empty, null)', () => {
+    expect(resolveGoLocale('NEXT_LOCALE=id', null, 'EN')).toBe('id');
+    expect(resolveGoLocale('NEXT_LOCALE=id', null, 'fr')).toBe('id');
+    expect(resolveGoLocale('NEXT_LOCALE=id', null, '')).toBe('id');
+    expect(resolveGoLocale(null, 'id', null)).toBe('id');
+  });
+});

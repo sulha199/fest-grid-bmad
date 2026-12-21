@@ -14,8 +14,8 @@ export type OutboundDestinationVerdict =
 
 const SCHEME_PREFIX_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i;
 
-/** A host in the form blocklist entries are compared in: lower case (the URL parser does that), no trailing dot, no leading `www.`. */
-function toComparableHost(hostname: string): string {
+/** (Exported for the allow list of Story 12.10, one copy only.) A host in the form blocklist entries are compared in: lower case (the URL parser does that), no trailing dot, no leading `www.`. */
+export function toComparableHost(hostname: string): string {
   const withoutDot = stripTrailingDots(hostname);
   return withoutDot.startsWith('www.') ? withoutDot.slice(4) : withoutDot;
 }

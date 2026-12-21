@@ -60,7 +60,13 @@
     "jobDetailTitle": "Job details | FestDaily",
     "jobDetailDescription": "See the progress and result of one job.",
     "goUnavailableTitle": "Link unavailable | FestDaily",
-    "goUnavailableDescription": "This link is no longer available."
+    "goUnavailableDescription": "This link is no longer available.",
+    "goRateLimitedTitle": "Please wait a little | FestDaily",
+    "goRateLimitedDescription": "Contact links are limited for a short while.",
+    "goCallTitle": "Call the organizer | FestDaily",
+    "goCallDescription": "A phone number for an event.",
+    "goWarningTitle": "Check this link | FestDaily",
+    "goWarningDescription": "This page asks you to check a link before you continue."
   },
   "ModeratorToolsPage": {
     "actorRunsTabLabel": "Actor Runs",
@@ -1436,9 +1442,63 @@
     "restoreFailedToast": "Could not restore the account. You have reached your limit of {cap}.",
     "announce": "Limit reached. {body}"
   },
+  "RegistrationContact": {
+    "sectionHeading": "Contact the organizer",
+    "labelRegister": "Register",
+    "labelContact": "Contact",
+    "typeWhatsApp": "WhatsApp",
+    "typePhone": "Phone",
+    "numberHidden": "Number hidden",
+    "whatsAppAction": "Message on WhatsApp",
+    "showNumber": "Show number",
+    "revealing": "Loading number...",
+    "phoneNumberLabel": "Phone number",
+    "copyNumber": "Copy number",
+    "copied": "Number copied",
+    "copyFailed": "Could not copy. Select the number and copy it by hand.",
+    "callAction": "Call",
+    "hideNumber": "Hide number",
+    "rateLimited": "Too many requests. Please try again in a while.",
+    "rateLimitedSeconds": "Too many requests. Please try again in {count, plural, one {# second} other {# seconds}}.",
+    "rateLimitedMinutes": "Too many requests. Please try again in {count, plural, one {# minute} other {# minutes}}.",
+    "rateLimitedHours": "Too many requests. Please try again in {count, plural, one {# hour} other {# hours}}.",
+    "unavailable": "This contact is no longer available.",
+    "revealError": "Could not load the number. Try again.",
+    "retry": "Try again",
+    "previewTitle": "Preview your message",
+    "previewDescription": "WhatsApp opens with this message already typed. You can change it before you send it.",
+    "previewMessageLabel": "Message",
+    "openWhatsApp": "Open WhatsApp",
+    "opensInNewTab": "Opens in a new tab",
+    "cancel": "Cancel"
+  },
   "GoUnavailable": {
     "title": "This link is no longer available",
     "body": "It may have expired, been removed or been blocked.",
+    "backToEvents": "Back to events"
+  },
+  "GoRateLimited": {
+    "title": "Please wait a little",
+    "body": "You have opened many contact links in a short time.",
+    "countdownLabel": "Try again in",
+    "countdown": "{hours, plural, =0 {} one {# hour } other {# hours }}{hours, plural, =0 {{minutes, plural, =0 {} one {# minute } other {# minutes }}} other {{minutes, plural, one {# minute } other {# minutes }}}}{seconds, plural, one {# second} other {# seconds}}",
+    "unknownWait": "Please try again in a while.",
+    "oneMinuteLeft": "One minute left.",
+    "ready": "You can try again now.",
+    "tryAgain": "Try again",
+    "backToEvents": "Back to events"
+  },
+  "GoCall": {
+    "title": "Call the organizer",
+    "body": "Press Call to open your phone app. On a computer, copy the number and dial it on your phone.",
+    "backToEvents": "Back to events"
+  },
+  "GoWarning": {
+    "title": "Check this link before you continue",
+    "body": "This link goes to a site that is not on FestGrid's list of known sites. FestGrid has not checked it. Only continue if you trust it.",
+    "siteLabel": "Site",
+    "addressLabel": "Full address",
+    "continue": "Continue to {host}",
     "backToEvents": "Back to events"
   }
 }

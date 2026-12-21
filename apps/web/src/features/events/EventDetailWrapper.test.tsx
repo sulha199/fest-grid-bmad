@@ -2587,6 +2587,36 @@ describe("EventDetailWrapper", () => {
   // Story 12.5 -- the action panel (bar, side card, modal footer, ended-event row), Share, Back, the bottom-bar slot.
   // The clock is fixed at 2026-08-01T00:00Z in beforeEach; the fixture's schedules are in UTC (RESOLVED).
   // ---------------------------------------------------------------------------------------------------------------------------
+  describe("Story 12.10 part B: Contact the organizer section", () => {
+    const contactOptions = (options: unknown[]) =>
+      server.use(api.query("GetRegistrationContactOptions", () => HttpResponse.json({ data: { registrationOptions: options } })))
+    const phone = { id: "ro_00000000-0000-4000-8000-000000000001", type: "PHONE", label: "Register", maskedPhone: "+62 8** **** 01", whatsAppMessage: null }
+    const renderPage = (isModal: boolean) =>
+      render(
+        <NuqsTestingAdapter>
+          <QueryClientProvider client={queryClient}>
+            <EventDetailWrapper slug="test-event" isModal={isModal} />
+          </QueryClientProvider>
+        </NuqsTestingAdapter>,
+      )
+
+    it.each([false, true])("is mounted (modal=%s) with the keys of the RegistrationContact namespace and no number in the DOM", async (isModal) => {
+      contactOptions([phone])
+      const { container } = renderPage(isModal)
+      expect(await screen.findByRole("heading", { level: 2, name: "RegistrationContact.sectionHeading" })).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "RegistrationContact.showNumber" })).toBeInTheDocument()
+      expect(container.innerHTML).not.toContain("62800000001")
+    })
+
+    it("renders no section (no heading, no placeholder) when there are no options or the read fails", async () => {
+      contactOptions([])
+      renderPage(false)
+      await screen.findByRole("heading", { name: "Test Event" })
+      await new Promise((r) => setTimeout(r, 50))
+      expect(screen.queryByRole("heading", { name: "RegistrationContact.sectionHeading" })).toBeNull()
+    })
+  })
+
   describe("Story 12.5 action panel", () => {
     const sched = (over: Record<string, unknown>) => ({
       id: "sched_x", isMainSchedule: true, eventStartDate: "2026-08-10", eventEndDate: null, eventStartTime: null, eventEndTime: null,

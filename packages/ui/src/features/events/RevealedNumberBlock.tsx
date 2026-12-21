@@ -1,0 +1,90 @@
+'use client';
+
+import * as React from 'react';
+import { Copy, EyeOff } from 'lucide-react';
+import { Button } from '../../core/ui/button';
+import { IconButton } from '../../core/ui/icon-button';
+import { cn } from '../../lib/utils';
+import type { RevealedNumberBlockProps } from './RevealedNumberBlock.types';
+
+/** The strict shape of a number this block will put in a `tel:` link (story 12.10 B4). */
+const E164_PATTERN = /^\+[1-9][0-9]{7,14}$/;
+const COPIED_STATUS_MS = 4000;
+
+/**
+ * The revealed number with its actions (Story 12.10 part B, B3.2, B10). It is the ONE component that renders a `tel:` anchor in the event
+ * detail (exempt by name in the `/go/` ratchet): the href is built only from `phoneE164` after the E.164 check, never from any other
+ * value. The wrapper, the number, the Call anchor and the Copy control all carry `ph-no-capture` (autocapture and session replay).
+ * The number is in no attribute, `aria-label`, title or data-* (the group is described by the number's own text).
+ */
+export function RevealedNumberBlock({ phoneE164, isCoarsePointer, alwaysShowCall = false, onHide, labels, className }: RevealedNumberBlockProps) {
+  const labelId = React.useId();
+  const numberId = React.useId();
+  const [copyStatus, setCopyStatus] = React.useState<'idle' | 'copied' | 'failed'>('idle');
+  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const valid = E164_PATTERN.test(phoneE164);
+  const showCall = valid && (isCoarsePointer || alwaysShowCall);
+  const showCopy = valid && !isCoarsePointer;
+
+  React.useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    []
+  );
+
+  const copy = async () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    try {
+      await navigator.clipboard.writeText(phoneE164);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('failed');
+    }
+    timerRef.current = setTimeout(() => setCopyStatus('idle'), COPIED_STATUS_MS);
+  };
+
+  return (
+    <div
+      role="group"
+      tabIndex={-1}
+      aria-labelledby={labelId}
+      aria-describedby={numberId}
+      data-revealed-number-block
+      className={cn('ph-no-capture rounded-lg border bg-muted p-2 text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring', className)}
+    >
+      <span id={labelId} className="sr-only">
+        {labels.phoneNumberLabel}
+      </span>
+      <div className="ph-no-capture flex flex-wrap items-center gap-2">
+        <span id={numberId} className="ph-no-capture min-w-0 select-all break-all text-base font-normal tabular-nums">
+          {phoneE164}
+        </span>
+        <div className="ph-no-capture ms-auto flex flex-wrap items-center gap-2">
+          {showCopy && (
+            <Button type="button" variant="outline" className="ph-no-capture min-h-11" onClick={copy}>
+              <Copy aria-hidden="true" />
+              {labels.copyNumber}
+            </Button>
+          )}
+          {showCall && (
+            <Button asChild className="min-h-11">
+              <a className="ph-no-capture" href={`tel:${phoneE164}`}>
+                {labels.callAction}
+              </a>
+            </Button>
+          )}
+          {onHide && <IconButton label={labels.hideNumber} icon={<EyeOff />} onClick={onHide} />}
+        </div>
+      </div>
+      {!valid && (
+        <p role="alert" className="mt-1 text-xs font-semibold text-destructive dark:text-red-400">
+          {labels.invalidNumber}
+        </p>
+      )}
+      <p role="status" className="mt-1 text-xs font-normal text-muted-foreground empty:hidden">
+        {copyStatus === 'copied' ? labels.copied : copyStatus === 'failed' ? labels.copyFailed : null}
+      </p>
+    </div>
+  );
+}

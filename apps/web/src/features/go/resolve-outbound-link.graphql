@@ -1,8 +1,11 @@
-# Read by the `/go/[id]` route handler (Story 12.4 part B, AD-57 Rule 1). The id is an opaque public id and goes only as a variable;
-# the field is public, so the handler sends no authorization header.
-query ResolveOutboundLink($id: ID!) {
-  resolveOutboundLink(id: $id) {
+# Read by the `/go/[id]` route handler and the link-warning page (Story 12.4 part B, AD-57 Rule 1; Story 12.10 part B). The id is an opaque
+# public id and goes only as a variable; `locale` is a closed enum variable (EN | ID) that the route maps from its own locale and never from
+# visitor text. The field is public, so the handler sends no authorization header. `retryAfterSeconds` (Part A2) is set only for
+# RATE_LIMITED and may be null.
+query ResolveOutboundLink($id: ID!, $locale: RegistrationMessageLocale = ID) {
+  resolveOutboundLink(id: $id, locale: $locale) {
     outcome
     url
+    retryAfterSeconds
   }
 }

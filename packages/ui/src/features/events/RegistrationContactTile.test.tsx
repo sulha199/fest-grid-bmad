@@ -1,0 +1,274 @@
+import * as React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  ContactSectionHarness,
+  FIXTURE_MESSAGE,
+  FIXTURE_NUMBER,
+  contactLabelsEn,
+  contactLabelsId,
+  phoneOption,
+  whatsAppOption,
+} from '../../a11y/registration-contact-support';
+import type { RevealResult } from './RegistrationContactTile.types';
+
+afterEach(cleanup);
+
+const deferred = () => {
+  let resolve!: (r: RevealResult) => void;
+  const promise = new Promise<RevealResult>((res) => (resolve = res));
+  return { promise, resolve };
+};
+
+describe('RegistrationContactSection / Tile', () => {
+  it('renders nothing for an empty list', () => {
+    const { container } = render(<ContactSectionHarness options={[]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows the mask and no number before the reveal (text, attributes, names)', () => {
+    const { container } = render(<ContactSectionHarness />);
+    expect(container.innerHTML).not.toContain(FIXTURE_NUMBER);
+    expect(container.innerHTML).not.toContain('62800000001');
+    expect(screen.getAllByText('+62 8** **** 01')[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getAllByText('Number hidden').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { level: 2, name: 'Contact the organizer' })).toBeInTheDocument();
+  });
+
+  it('maps closed labels to localized words and unknown labels to the type name', () => {
+    const { rerender } = render(<ContactSectionHarness labels={contactLabelsId} options={[phoneOption]} />);
+    expect(screen.getByText('Daftar')).toBeInTheDocument();
+    rerender(<ContactSectionHarness options={[{ ...phoneOption, label: 'Something else' }]} />);
+    expect(screen.queryByText('Something else')).toBeNull();
+    expect(screen.getAllByText('Phone', { exact: false }).length).toBeGreaterThan(0);
+  });
+
+  it('reveals a phone number once per press, focuses the block, and calls onRevealed with the type only', async () => {
+    const user = userEvent.setup();
+    const reveal = vi.fn(async (): Promise<RevealResult> => ({ outcome: 'REVEALED', phoneE164: FIXTURE_NUMBER }));
+    const onRevealed = vi.fn();
+    render(<ContactSectionHarness options={[phoneOption]} reveal={reveal} onRevealed={onRevealed} />);
+    const button = screen.getByRole('button', { name: 'Show number' });
+    await user.dblClick(button);
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Phone number' })).toHaveFocus());
+    expect(reveal).toHaveBeenCalledTimes(1);
+    expect(reveal).toHaveBeenCalledWith(phoneOption.id);
+    expect(onRevealed).toHaveBeenCalledTimes(1);
+    expect(onRevealed).toHaveBeenCalledWith('PHONE');
+    expect(screen.getByText(FIXTURE_NUMBER)).toBeInTheDocument();
+  });
+
+  it('ignores a second press while busy and marks the control aria-busy', async () => {
+    const user = userEvent.setup();
+    const d = deferred();
+    const reveal = vi.fn(() => d.promise);
+    render(<ContactSectionHarness options={[phoneOption]} reveal={reveal} />);
+    const button = screen.getByRole('button', { name: 'Show number' });
+    await user.click(button);
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(reveal).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Loading number...')).toBeInTheDocument();
+    d.resolve({ outcome: 'REVEALED', phoneE164: FIXTURE_NUMBER });
+    await waitFor(() => expect(screen.getByText(FIXTURE_NUMBER)).toBeInTheDocument());
+  });
+
+  it('keeps the number only inside the ph-no-capture block', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ContactSectionHarness options={[phoneOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    const group = await screen.findByRole('group', { name: 'Phone number' });
+    expect(group.className).toContain('ph-no-capture');
+    expect(screen.getByText(FIXTURE_NUMBER).className).toContain('ph-no-capture');
+    const holders = Array.from(container.querySelectorAll('*')).filter((el) => el.children.length === 0 && el.textContent?.includes(FIXTURE_NUMBER));
+    expect(holders).toHaveLength(1);
+    expect(holders[0].closest('.ph-no-capture')).not.toBeNull();
+    const attrs = Array.from(container.querySelectorAll('*')).flatMap((el) => Array.from(el.attributes).map((a) => a.value));
+    expect(attrs.some((v) => v.includes('62800000001') && !v.startsWith('tel:'))).toBe(false);
+  });
+
+  it('offers Copy number on a fine pointer, writes the exact number and announces without it', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<ContactSectionHarness options={[phoneOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await user.click(await screen.findByRole('button', { name: 'Copy number' }));
+    expect(writeText).toHaveBeenCalledWith(FIXTURE_NUMBER);
+    const status = await screen.findByText('Number copied');
+    expect(status).toHaveAttribute('role', 'status');
+    expect(status.textContent).not.toContain('628');
+    expect(screen.queryByRole('link', { name: 'Call' })).toBeNull();
+  });
+
+  it('shows a failure line when the clipboard rejects, number stays selectable', async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(async () => Promise.reject(new Error('no'))) }, configurable: true });
+    render(<ContactSectionHarness options={[phoneOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await user.click(await screen.findByRole('button', { name: 'Copy number' }));
+    expect(await screen.findByText(contactLabelsEn.copyFailed)).toBeInTheDocument();
+    expect(screen.getByText(FIXTURE_NUMBER).className).toContain('select-all');
+  });
+
+  it('offers Call (a tel: anchor, only after the reveal) and no Copy on a coarse pointer', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ContactSectionHarness options={[phoneOption]} isCoarsePointer />);
+    expect(container.querySelector('a[href^="tel:"]')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    const call = await screen.findByRole('link', { name: 'Call' });
+    expect(call).toHaveAttribute('href', `tel:${FIXTURE_NUMBER}`);
+    expect(screen.queryByRole('button', { name: 'Copy number' })).toBeNull();
+  });
+
+  it('builds no tel: anchor for a malformed number', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ContactSectionHarness options={[phoneOption]} isCoarsePointer reveal={async () => ({ outcome: 'REVEALED', phoneE164: 'javascript:alert(1)' })} />
+    );
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await screen.findByRole('alert');
+    expect(container.querySelector('a')).toBeNull();
+  });
+
+  it('Hide clears the number and returns focus to the control that revealed it', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ContactSectionHarness options={[phoneOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await user.click(await screen.findByRole('button', { name: 'Hide number' }));
+    expect(container.innerHTML).not.toContain('62800000001');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show number' })).toHaveFocus());
+  });
+
+  it('removes the number from the DOM on unmount', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<ContactSectionHarness options={[phoneOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await screen.findByText(FIXTURE_NUMBER);
+    unmount();
+    expect(document.body.innerHTML).not.toContain('62800000001');
+  });
+
+  it('RATE_LIMITED: a status line, with a static wait when seconds are given, and the control stays usable', async () => {
+    const user = userEvent.setup();
+    const reveal = vi.fn(async (): Promise<RevealResult> => ({ outcome: 'RATE_LIMITED', retryAfterSeconds: 42 }));
+    render(<ContactSectionHarness options={[phoneOption]} reveal={reveal} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    const line = await screen.findByText('Too many requests. Please try again in 42 seconds.');
+    expect(line).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    expect(reveal).toHaveBeenCalledTimes(2);
+  });
+
+  it('RATE_LIMITED with an unknown wait shows the generic line', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[phoneOption]} reveal={async () => ({ outcome: 'RATE_LIMITED', retryAfterSeconds: null })} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    expect(await screen.findByText(contactLabelsEn.rateLimited)).toBeInTheDocument();
+  });
+
+  it('UNAVAILABLE: shows the line and calls onUnavailable', async () => {
+    const user = userEvent.setup();
+    const onUnavailable = vi.fn();
+    render(<ContactSectionHarness options={[phoneOption]} reveal={async () => ({ outcome: 'UNAVAILABLE' })} onUnavailable={onUnavailable} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    expect(await screen.findByText(contactLabelsEn.unavailable)).toBeInTheDocument();
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+  });
+
+  it('ERROR: an alert line and a Try again control that sends one more request', async () => {
+    const user = userEvent.setup();
+    const reveal = vi
+      .fn<(id: string) => Promise<RevealResult>>()
+      .mockResolvedValueOnce({ outcome: 'ERROR' })
+      .mockResolvedValueOnce({ outcome: 'REVEALED', phoneE164: FIXTURE_NUMBER });
+    render(<ContactSectionHarness options={[phoneOption]} reveal={reveal} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(contactLabelsEn.revealError);
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    await waitFor(() => expect(retry).toHaveFocus());
+    await user.click(retry);
+    expect(await screen.findByText(FIXTURE_NUMBER)).toBeInTheDocument();
+    expect(reveal).toHaveBeenCalledTimes(2);
+  });
+
+  it('a rejecting reveal is read as ERROR', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[phoneOption]} reveal={() => Promise.reject(new Error('boom'))} />);
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  describe('WhatsApp', () => {
+    it('opens the preview with the message byte for byte and a plain /go/ anchor', async () => {
+      const user = userEvent.setup();
+      render(<ContactSectionHarness options={[whatsAppOption]} />);
+      const trigger = screen.getByRole('button', { name: 'Message on WhatsApp' });
+      await user.click(trigger);
+      const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+      expect(within(dialog).getByText(FIXTURE_MESSAGE)).toBeInTheDocument();
+      expect(within(dialog).getByText(FIXTURE_MESSAGE)).toHaveAttribute('lang', 'en');
+      const open = within(dialog).getByRole('link', { name: /Open WhatsApp/ });
+      expect(open).toHaveAttribute('href', `/go/${whatsAppOption.id}?lang=en`);
+      expect(open).toHaveAttribute('target', '_blank');
+      expect(open).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(open.getAttribute('href')).not.toMatch(/wa\.me|text=/);
+    });
+
+    it('Cancel and Escape close the dialog and return focus to the trigger; Open WhatsApp closes it', async () => {
+      const user = userEvent.setup();
+      render(<ContactSectionHarness options={[whatsAppOption]} />);
+      const trigger = screen.getByRole('button', { name: 'Message on WhatsApp' });
+      await user.click(trigger);
+      await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(trigger).toHaveFocus());
+      await user.click(trigger);
+      await screen.findByRole('dialog');
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(trigger).toHaveFocus();
+      await user.click(trigger);
+      const dialog = await screen.findByRole('dialog');
+      dialog.querySelector('a')?.addEventListener('click', (e) => e.preventDefault());
+      await user.click(within(dialog).getByRole('link', { name: /Open WhatsApp/ }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('a secondary Show number exists on a fine pointer (tile and dialog), not on a coarse pointer', async () => {
+      const user = userEvent.setup();
+      const { unmount } = render(<ContactSectionHarness options={[whatsAppOption]} />);
+      expect(screen.getByRole('button', { name: 'Show number' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Show number' }));
+      expect(await within(dialog).findByText(FIXTURE_NUMBER)).toBeInTheDocument();
+      unmount();
+      render(<ContactSectionHarness options={[whatsAppOption]} isCoarsePointer />);
+      expect(screen.queryByRole('button', { name: 'Show number' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+      const dialog2 = await screen.findByRole('dialog');
+      expect(within(dialog2).queryByRole('button', { name: 'Show number' })).toBeNull();
+    });
+
+    it('shows the message in the Indonesian UI with lang id and the ?lang=id anchor', async () => {
+      const user = userEvent.setup();
+      render(
+        <ContactSectionHarness
+          options={[{ ...whatsAppOption, whatsAppMessage: 'Halo, saya ingin mendaftar untuk acara "Sample Night Market".' }]}
+          labels={contactLabelsId}
+          messageLang="id"
+        />
+      );
+      await user.click(screen.getByRole('button', { name: 'Kirim pesan WhatsApp' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Pratinjau pesanmu' });
+      expect(within(dialog).getByRole('link', { name: /Buka WhatsApp/ })).toHaveAttribute('href', `/go/${whatsAppOption.id}?lang=id`);
+    });
+
+    it('does not offer the preview when the message is missing', () => {
+      render(<ContactSectionHarness options={[{ ...whatsAppOption, whatsAppMessage: null }]} />);
+      expect(screen.queryByRole('button', { name: 'Message on WhatsApp' })).toBeNull();
+    });
+  });
+});

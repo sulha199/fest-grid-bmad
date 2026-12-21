@@ -1,0 +1,206 @@
+'use client';
+
+import * as React from 'react';
+import { Loader2, MessageCircle, Phone } from 'lucide-react';
+import { Button } from '../../core/ui/button';
+import { cn } from '../../lib/utils';
+import { RevealedNumberBlock } from './RevealedNumberBlock';
+import { RegistrationContactPreviewDialog } from './RegistrationContactPreviewDialog';
+import type { RegistrationContactTileProps } from './RegistrationContactTile.types';
+
+type Notice = null | { kind: 'rateLimited'; retryAfterSeconds: number | null } | { kind: 'unavailable' } | { kind: 'error' };
+type Origin = 'primary' | 'secondary' | 'dialog';
+
+const TILE =
+  'min-h-11 min-w-0 rounded-xl border bg-card p-3 text-xs font-semibold text-foreground flex flex-col gap-2';
+
+/**
+ * One WhatsApp or phone option (Story 12.10 part B, B3.1, U3). The number lives only in this component's `useState`: it is cleared by
+ * "Hide number" and on unmount, and it is never stored, logged, cached or put in analytics (`onRevealed` gets the option TYPE only).
+ * One press sends one request: a ref guard ignores a second press while one runs (the control is `aria-busy`, not `disabled`, so focus stays).
+ */
+export function RegistrationContactTile({
+  option,
+  labels,
+  reveal,
+  onRevealed,
+  goHref,
+  isCoarsePointer,
+  onUnavailable,
+  messageLang,
+  className,
+}: RegistrationContactTileProps) {
+  const [number, setNumber] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [notice, setNotice] = React.useState<Notice>(null);
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [originState, setOriginState] = React.useState<Origin>('primary');
+  const inFlight = React.useRef(false);
+  const origin = React.useRef<Origin>('primary');
+  const rootRef = React.useRef<HTMLLIElement>(null);
+  const focusTarget = React.useRef<null | 'block' | 'origin-button'>(null);
+  const lineId = React.useId();
+  const isWhatsApp = option.type === 'WHATSAPP';
+  const hasMessage = isWhatsApp && option.whatsAppMessage !== null;
+  const roleWord =
+    option.label === 'Register' ? labels.labelRegister : option.label === 'Contact' ? labels.labelContact : isWhatsApp ? labels.typeWhatsApp : labels.typePhone;
+  const typeName = isWhatsApp ? labels.typeWhatsApp : labels.typePhone;
+  const Icon = isWhatsApp ? MessageCircle : Phone;
+  // A WhatsApp tile whose message is missing cannot offer the preview: it falls back to the number only on a fine pointer.
+  const showSecondary = isWhatsApp && hasMessage && !isCoarsePointer;
+  const showMainReveal = !isWhatsApp;
+
+  // Focus after a state change that removed the pressed control (U3 focus table).
+  React.useEffect(() => {
+    const target = focusTarget.current;
+    if (!target || !rootRef.current) return;
+    focusTarget.current = null;
+    const scope: ParentNode = dialogOpen && origin.current === 'dialog' ? (document.querySelector('[role="dialog"]') ?? rootRef.current) : rootRef.current;
+    if (target === 'block') {
+      scope.querySelector<HTMLElement>('[data-revealed-number-block]')?.focus();
+    } else {
+      scope.querySelector<HTMLElement>(`[data-reveal-origin="${origin.current}"]`)?.focus();
+    }
+  });
+
+  const press = async (from: Origin) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    origin.current = from;
+    setOriginState(from);
+    setBusy(true);
+    setNotice(null);
+    let result;
+    try {
+      result = await reveal(option.id);
+    } catch {
+      result = { outcome: 'ERROR' as const };
+    }
+    inFlight.current = false;
+    setBusy(false);
+    if (result.outcome === 'REVEALED') {
+      focusTarget.current = 'block';
+      setNumber(result.phoneE164);
+      onRevealed(option.type);
+    } else if (result.outcome === 'RATE_LIMITED') {
+      setNotice({ kind: 'rateLimited', retryAfterSeconds: result.retryAfterSeconds });
+    } else if (result.outcome === 'UNAVAILABLE') {
+      setNotice({ kind: 'unavailable' });
+      onUnavailable();
+    } else {
+      focusTarget.current = 'origin-button';
+      setNotice({ kind: 'error' });
+    }
+  };
+
+  const hide = () => {
+    focusTarget.current = 'origin-button';
+    setNumber(null);
+    setNotice(null);
+  };
+
+  const revealButton = (from: Origin, variant: 'default' | 'outline') => (
+    <Button
+      type="button"
+      variant={variant}
+      aria-busy={busy && originState === from}
+      aria-describedby={lineId}
+      data-reveal-origin={from}
+      className="min-h-11"
+      onClick={() => void press(from)}
+    >
+      {busy && originState === from && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}
+      {notice?.kind === 'error' && originState === from ? labels.retry : labels.showNumber}
+    </Button>
+  );
+
+  const noticeLine =
+    notice?.kind === 'rateLimited' ? (
+      <p role="status" className="text-xs font-normal text-muted-foreground">
+        {notice.retryAfterSeconds !== null ? labels.rateLimitedIn(notice.retryAfterSeconds) : labels.rateLimited}
+      </p>
+    ) : notice?.kind === 'unavailable' ? (
+      <p role="status" className="text-xs font-normal text-muted-foreground">
+        {labels.unavailable}
+      </p>
+    ) : notice?.kind === 'error' ? (
+      <p role="alert" className="text-xs font-semibold text-destructive dark:text-red-400">
+        {labels.revealError}
+      </p>
+    ) : null;
+
+  const block = number !== null && (
+    <RevealedNumberBlock phoneE164={number} isCoarsePointer={isCoarsePointer} onHide={hide} labels={labels} />
+  );
+  const loadingStatus = (
+    <p role="status" className="sr-only">
+      {busy ? labels.revealing : null}
+    </p>
+  );
+
+  const revealControls = (from: Origin, variant: 'default' | 'outline') => (
+    <>
+      {number === null && revealButton(from, variant)}
+      {block}
+      {noticeLine}
+    </>
+  );
+
+  return (
+    <li ref={rootRef} className={cn('min-w-0', className)}>
+      <div role="group" aria-labelledby={`${lineId}-role`} className={TILE}>
+        <div className="flex items-start gap-3">
+          <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div id={lineId} className="min-w-0 flex-1">
+            <p id={`${lineId}-role`} className="break-words">
+              {roleWord}
+            </p>
+            <p className="break-words font-normal text-muted-foreground">
+              {typeName}
+              {number === null && (
+                <>
+                  {' '}
+                  <span aria-hidden="true">{option.maskedPhone}</span>
+                  <span className="sr-only">{labels.numberHidden}</span>
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start">
+          {showMainReveal && (
+            <div className="flex min-w-0 flex-1 flex-col gap-2">{revealControls('primary', 'default')}</div>
+          )}
+          {isWhatsApp && hasMessage && (
+            <RegistrationContactPreviewDialog
+              open={dialogOpen}
+              onOpenChange={setDialogOpen}
+              trigger={
+                <Button type="button" className="min-h-11" aria-describedby={lineId}>
+                  {labels.whatsAppAction}
+                </Button>
+              }
+              message={option.whatsAppMessage as string}
+              messageLang={messageLang}
+              openHref={goHref(option.id)}
+              title={labels.previewTitle}
+              description={labels.previewDescription}
+              messageLabel={labels.previewMessageLabel}
+              openWhatsAppLabel={labels.openWhatsApp}
+              opensInNewTabLabel={labels.opensInNewTab}
+              cancelLabel={labels.cancel}
+            >
+              {showSecondary && dialogOpen && (
+                <div className="flex flex-col gap-2">{revealControls('dialog', 'outline')}</div>
+              )}
+            </RegistrationContactPreviewDialog>
+          )}
+          {showSecondary && (
+            <div className="flex min-w-0 flex-col gap-2">{!dialogOpen && revealControls('secondary', 'outline')}</div>
+          )}
+        </div>
+        {loadingStatus}
+      </div>
+    </li>
+  );
+}

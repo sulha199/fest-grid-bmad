@@ -7,6 +7,7 @@
  * project-context.md "Accessibility" is still required before any conformance statement.
  */
 import React from 'react';
+import { ContactSectionHarness, contactLabelsEn, contactLabelsId, phoneOption, whatsAppOption, FIXTURE_NUMBER } from './registration-contact-support';
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { virtual } from '@guidepup/virtual-screen-reader';
@@ -472,5 +473,50 @@ describe('screen reader: destination caution mark (Story 12.3a part B)', () => {
     // the cursor repeats its last phrase at the end of the content, so compare the distinct phrases: only the text itself
     expect([...new Set(log)]).toEqual(['Opens another page via hub.example.test']);
     expect(log.some((p) => p.includes('graphics-document') || p.includes('image'))).toBe(false);
+  });
+});
+
+describe('screen reader: contact the organizer (Story 12.10 part B)', () => {
+  it('reads the section heading, the tile name and the hidden number in EN without the mask characters', async () => {
+    const { container } = render(<ContactSectionHarness options={[phoneOption]} />);
+    const log = await spoken(container);
+    expect(has(log, 'Contact the organizer')).toBe(true);
+    expect(has(log, 'Show number')).toBe(true);
+    expect(has(log, 'Number hidden')).toBe(true);
+    expect(log.some((p) => p.includes('**'))).toBe(false);
+    expect(log.some((p) => p.includes('62800000001'))).toBe(false);
+  });
+  it('reads the revealed group as "Phone number" with the number from the DOM text, and Hide by its label', async () => {
+    render(<ContactSectionHarness options={[phoneOption]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show number' }));
+    const group = await screen.findByRole('group', { name: 'Phone number' });
+    const log = await spoken(group.parentElement as HTMLElement);
+    expect(has(log, 'Phone number')).toBe(true);
+    expect(has(log, FIXTURE_NUMBER)).toBe(true);
+    expect(has(log, 'Hide number')).toBe(true);
+    expect(log.some((p) => /graphics-document/.test(p))).toBe(false);
+  });
+  it('announces notices through status and alert roles', async () => {
+    const limited = render(<ContactSectionHarness options={[phoneOption]} reveal={async () => ({ outcome: 'RATE_LIMITED', retryAfterSeconds: null })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show number' }));
+    expect(await screen.findByRole('status', { name: '' })).toBeDefined();
+    expect((await screen.findAllByRole('status')).some((s) => s.textContent === contactLabelsEn.rateLimited)).toBe(true);
+    limited.unmount();
+    render(<ContactSectionHarness options={[phoneOption]} reveal={async () => ({ outcome: 'ERROR' })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show number' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(contactLabelsEn.revealError);
+  });
+  it('announces the dialog with its title and description and reads the message as text (EN and ID)', async () => {
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
+    expect(dialog).toHaveAccessibleDescription(contactLabelsEn.previewDescription);
+    const log = await spoken(dialog);
+    expect(has(log, whatsAppOption.whatsAppMessage as string)).toBe(true);
+    expect(has(log, 'Open WhatsApp')).toBe(true);
+    cleanup();
+    render(<ContactSectionHarness options={[whatsAppOption]} labels={contactLabelsId} messageLang="id" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim pesan WhatsApp' }));
+    expect(await screen.findByRole('dialog', { name: 'Pratinjau pesanmu' })).toBeInTheDocument();
   });
 });

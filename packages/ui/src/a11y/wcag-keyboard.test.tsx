@@ -6,7 +6,8 @@
  * keyboard pass in project-context.md "Accessibility").
  */
 import React from 'react';
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { ContactSectionHarness, phoneOption, whatsAppOption } from './registration-contact-support';
+import { render, screen, cleanup, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { describe, it, expect, afterEach, vi } from 'vitest';
@@ -712,5 +713,66 @@ describe('keyboard: destination caution mark (Story 12.3a part B)', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
     await user.tab();
     expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+  });
+});
+
+describe('contact the organizer (Story 12.10 part B): keyboard', () => {
+  afterEach(cleanup);
+  it('Tab order of an idle WhatsApp tile: the preview control, then Show number', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Message on WhatsApp' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Show number' })).toHaveFocus();
+  });
+  it('Enter and Space press Show number; focus lands on the revealed block, then Copy, then Hide; Hide returns focus', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[phoneOption]} />);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const group = await screen.findByRole('group', { name: 'Phone number' });
+    await waitFor(() => expect(group).toHaveFocus());
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Copy number' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Hide number' })).toHaveFocus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show number' })).toHaveFocus());
+  });
+  it('the preview dialog takes focus, keeps Tab inside, Escape closes and returns focus to the trigger', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    const trigger = screen.getByRole('button', { name: 'Message on WhatsApp' });
+    await user.click(trigger);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    for (let i = 0; i < 6; i++) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    const open = within(dialog).getByRole('link', { name: /Open WhatsApp/ });
+    open.focus();
+    expect(open).toHaveFocus();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(trigger).toHaveFocus();
+  });
+  it('Cancel is operable with Enter and Space', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[whatsAppOption]} />);
+    await user.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
+    const cancel = await screen.findByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+  it('after a refused reveal the focus is never lost to <body>', async () => {
+    const user = userEvent.setup();
+    render(<ContactSectionHarness options={[phoneOption]} reveal={async () => ({ outcome: 'ERROR' })} />);
+    await user.tab();
+    await user.keyboard('{Enter}');
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    await waitFor(() => expect(retry).toHaveFocus());
   });
 });

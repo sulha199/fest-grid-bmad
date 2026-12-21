@@ -25,6 +25,7 @@ import { ReportDialog } from "./report-dialog"
 import { ModeratorSourcePostsPanel } from "@/features/moderation/moderator-source-posts-panel"
 import { Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext, type CarouselApi } from "@/components/ui/carousel"
 import { EventPreviewCard } from "./event-preview-card"
+import { RegistrationContacts } from "./RegistrationContacts"
 import { getPlatformSlug } from "@festgrid/domain/scraper"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { ClientError } from "graphql-request"
@@ -1205,7 +1206,11 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       ) : error ? (
         <EventDetailView error={{ message: (error as Error).message || "Unknown error" }} labels={labels} eventName="" location="" schedules={[]} />
       ) : mappedProps ? (
-        <EventDetailView key={slug} {...mappedProps} />
+        <EventDetailView
+          key={slug}
+          {...mappedProps}
+          registrationContacts={data?.eventBySlug?.id ? <RegistrationContacts key={data.eventBySlug.id} eventId={data.eventBySlug.id} /> : undefined}
+        />
       ) : null}
     </CarouselItem>
   )
