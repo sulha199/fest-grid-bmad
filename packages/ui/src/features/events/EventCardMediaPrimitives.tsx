@@ -273,6 +273,7 @@ export function EventCardFavoriteBadge({
   onFavoriteToggle,
   labels = {},
   className = '',
+  favoritedClassName = 'bg-secondary text-secondary-foreground',
   iconSizeStyle: iconSizeStyleOverride,
   largeTextSizeClassName = 'text-sm',
 }: EventCardFavoriteBadgeProps) {
@@ -306,8 +307,8 @@ export function EventCardFavoriteBadge({
       className={
         isLarge
           ? `flex flex-col items-center justify-center gap-0.5 min-h-11 min-w-11 ${largeTextSizeClassName} font-medium text-foreground ${className}`
-          : `flex items-center justify-center rounded-md text-foreground ${BUTTON_PRESS_CLASS} ${
-              isFavorited ? 'bg-secondary text-secondary-foreground' : 'bg-card hover:bg-accent hover:text-accent-foreground'
+          : `flex items-center justify-center rounded-md ${BUTTON_PRESS_CLASS} ${
+              isFavorited ? favoritedClassName : 'bg-card text-foreground hover:bg-accent hover:text-accent-foreground'
             } ${EVENT_CARD_BADGE_TEXT_SIZE_CLASS} ${favoriteCount !== undefined ? 'px-1.5 py-1 gap-1.5' : 'p-2'} ${className}`
       }
     >

@@ -967,16 +967,24 @@ describe('EventCard', () => {
       expect(screen.getAllByRole('button')).toHaveLength(1);
     });
 
-    it('draws the favorite as a bordered square: card fill when off, coral when on', () => {
+    it('draws the favorite as a bordered square: ink heart on the card fill when off, white heart on coral when on (the prototype)', () => {
       const off = render(<EventCard {...base} onFavoriteToggle={vi.fn()} />);
       const offButton = screen.getByRole('button', { name: /^Toggle favorite/ });
-      expect(offButton).toHaveClass('rounded-md', 'border-2', 'border-ink', 'bg-card');
+      expect(offButton).toHaveClass('rounded-md', 'border-2', 'border-ink', 'bg-card', 'text-foreground');
       expect(offButton).toHaveAttribute('aria-pressed', 'false');
       off.unmount();
       render(<EventCard {...base} isFavorited onFavoriteToggle={vi.fn()} />);
       const onButton = screen.getByRole('button', { name: /^Toggle favorite/ });
-      expect(onButton).toHaveClass('bg-secondary', 'text-secondary-foreground');
+      expect(onButton).toHaveClass('bg-secondary', 'text-white');
+      expect(onButton).not.toHaveClass('text-foreground', 'text-secondary-foreground');
       expect(onButton).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('shows the venue with the prototype\'s solid location-dot: a filled pin, 0.75em x 1em, in the destructive token', () => {
+      const { container } = render(<EventCard {...base} locationName="Place" />);
+      const pin = container.querySelector('[data-event-card-venue-icon]') as SVGElement;
+      expect(pin).toHaveAttribute('aria-hidden', 'true');
+      expect(pin).toHaveClass('fill-current', 'text-destructive', 'h-[1em]', 'w-[0.75em]');
     });
 
     it('uses the 4:3 image area, 16:10 from a 300 px card, and one layout whether or not prominentPoster is set', () => {

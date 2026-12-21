@@ -300,6 +300,8 @@ export function EventCard({
             scale="default"
             iconSizeStyle={{ width: 12, height: 12 }}
             className="relative !p-1.5 after:absolute after:-inset-2 after:content-['']"
+            // The prototype's saved heart is white on coral (owner decision 2026-12-21); 3.1:1 is above the 3:1 of WCAG 1.4.11 for an icon, under the 4.5:1 of text.
+            favoritedClassName="bg-secondary text-white"
             isFavorited={isFavorited}
             favoriteCount={favoriteCount}
             onFavoriteToggle={onFavoriteToggle}
@@ -359,7 +361,13 @@ export function EventCard({
 
         {locationText && (
           <div className={`flex items-center gap-1 px-2.5 pb-2.5 font-semibold text-muted-foreground ${EVENT_CARD_SMALL_TEXT_SIZE_CLASS}`}>
-            <MapPin aria-hidden="true" className="size-3 shrink-0 text-destructive" />
+            {/* The prototype's solid location-dot: a filled pin whose inner circle is cut out in the card colour; cropped to the pin (viewBox) and sized from the text, 0.75em x 1em, like the prototype's font icon. */}
+            <MapPin
+              aria-hidden="true"
+              data-event-card-venue-icon=""
+              viewBox="4 2 16 20"
+              className="h-[1em] w-[0.75em] shrink-0 fill-current text-destructive [&_circle]:fill-card [&_circle]:stroke-card"
+            />
             <span className="truncate">{locationText}</span>
           </div>
         )}

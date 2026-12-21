@@ -55,6 +55,7 @@ const ANCHORS: PrototypeParityRule['anchors'] = [
   { name: 'meta', selector: ':scope [data-event-card-meta]', referenceSelector: `${REF_BODY} > div:nth-child(2) > span.truncate`, measure: 'text' },
   { name: 'title', selector: ':scope h3', referenceSelector: ':scope h2', measure: 'text' },
   { name: 'venue', selector: ':scope h3 + div', referenceSelector: `${REF_BODY} > div:nth-child(4)` },
+  { name: 'venue-icon', selector: ':scope [data-event-card-venue-icon]', referenceSelector: `${REF_BODY} > div:nth-child(4) > i`, properties: ['color'] },
   { name: 'footer', selector: ':scope [data-event-card-footer]', referenceSelector: ':scope > div:last-child', properties: [...CONTAINER_PROPERTIES, 'border-top-width'] },
   { name: 'highlight', selector: ':scope [data-event-card-highlight]', referenceSelector: ':scope > div:last-child > div > span', measure: 'text' },
   { name: 'arrow', selector: ':scope [data-event-card-footer] > span[aria-hidden]', referenceSelector: ':scope > div:last-child > button', properties: [...CONTAINER_PROPERTIES, 'color'] },
@@ -69,8 +70,8 @@ const NOIMAGE =
   "Harness: neither render loads a photo (the prototype's are remote, the live card has no poster here). Behind a missing image the live card shows its cream `bg-muted` placeholder, the prototype its ink backdrop; with a real poster both are covered (rule 4).";
 const TITLEPAD =
   "Markup: the live `<h3>` carries the 10 px side padding and 4 px bottom padding itself, the prototype puts them on a wrapper div around its `<h2>`. Same visible inset (rule 4).";
-const FAVINK =
-  "Rule: contrast. The saved heart is ink on the coral fill (11:1, token-contrast.test.ts); the prototype's white on #ff5a43 is 3.2:1, under 4.5:1 (Who-wins rule 1).";
+const PINCOLOR =
+  "Token: the venue pin is `text-destructive` (#D81313); the prototype's #E04A3F is kept as an icon colour only and never a per-screen hex (frontend-ui.md, theme tokens). Same hue family, the shape is now the prototype's solid location-dot.";
 const FAVPAD =
   "Markup: the live square gets its 28 px from 6 px padding and a 2 px border around the 12 px heart (owner decision 2026-12-21: the prototype's 28 px, over the 44 px standard; an invisible `after:` square keeps a 44 px hit area); the prototype's box is a 28 px flex box without padding (rule 4).";
 const ARROWTOKEN =
@@ -90,12 +91,12 @@ const LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
   { anchor: "category", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: SHADOW },
   { anchor: "favorite", property: "background-color", live: "rgb(255, 89, 67)", reference: "rgb(255, 90, 67)", reason: TOKEN },
   { anchor: "favorite", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: SHADOW },
-  { anchor: "favorite", property: "color", live: "rgb(17, 17, 17)", reference: "rgb(255, 255, 255)", reason: FAVINK },
   { anchor: "status", property: "box-shadow", live: "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px", reference: "rgb(17, 17, 17) 2px 2px 0px 0px", reason: SHADOW },
   { anchor: "title", property: "padding-right", live: "10px", reference: "0px", reason: TITLEPAD },
   { anchor: "title", property: "padding-bottom", live: "4px", reference: "0px", reason: TITLEPAD },
   { anchor: "title", property: "padding-left", live: "10px", reference: "0px", reason: TITLEPAD },
   { anchor: "highlight", property: "box.x", status: 'open', live: "12px", reference: "29.25px", reason: HIGHLIGHTICON },
+  { anchor: "venue-icon", property: "color", live: "rgb(216, 19, 19)", reference: "rgb(224, 74, 63)", reason: PINCOLOR },
   { anchor: "arrow", property: "color", live: "rgb(253, 252, 240)", reference: "rgb(255, 255, 255)", reason: ARROWTOKEN },
 ];
 
