@@ -176,16 +176,40 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         </p>
       )}
 
-      <EventTitleBlock
-        eventName={eventName}
-        place={place}
-        categories={categories}
-        types={types}
-        onCategoryClick={onCategoryClick}
-        onTypeClick={onTypeClick}
-        underTitle={underTitle}
-        categoriesAndTypesAriaLabel={labels.categoriesAndTypesAriaLabel}
-      />
+      {/* Title block and hashtags (owner decision 2026-12-21, follows the prototype): the hashtag row sits directly under the title block, before the highlight and the About card. */}
+      <div className="flex flex-col gap-3.5">
+        <EventTitleBlock
+          eventName={eventName}
+          place={place}
+          categories={categories}
+          types={types}
+          onCategoryClick={onCategoryClick}
+          onTypeClick={onTypeClick}
+          underTitle={underTitle}
+          categoriesAndTypesAriaLabel={labels.categoriesAndTypesAriaLabel}
+        />
+        {hasHashtags && (
+          <ul className="flex flex-wrap gap-x-1.5 gap-y-3" aria-label={labels.hashtagsListAriaLabel}>
+            {hashtags!.map((tag, idx) => (
+              <li key={`hashtag-${idx}`}>
+                {onHashtagClick ? (
+                  <button
+                    type="button"
+                    onClick={() => onHashtagClick(tag)}
+                    className="relative rounded-md border-2 border-ink bg-card px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground transition-[transform,background-color] hover:bg-brand hover:text-pastel-foreground motion-safe:hover:-translate-y-px after:absolute after:-inset-x-1 after:-inset-y-[11px] after:content-['']"
+                  >
+                    #{tag}
+                  </button>
+                ) : (
+                  <span className="inline-block rounded-md border-2 border-ink bg-card px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground">
+                    #{tag}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <EventHighlightCallout highlightEntries={highlightEntries} highlight={highlight} highlightItems={highlightItems} regionLabel={labels.highlightsHeading} />
 
@@ -234,29 +258,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         </section>
       )}
 
-      {/* Hashtags (Story 1.6g) -- the linked post's extracted hashtags, directly under the About block. */}
-      {hasHashtags && (
-        <ul className="flex flex-wrap gap-x-1.5 gap-y-3" aria-label={labels.hashtagsListAriaLabel}>
-          {hashtags!.map((tag, idx) => (
-            <li key={`hashtag-${idx}`}>
-              {onHashtagClick ? (
-                <button
-                  type="button"
-                  onClick={() => onHashtagClick(tag)}
-                  className="relative rounded-md border-2 border-ink bg-card px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground transition-[transform,background-color] hover:bg-brand hover:text-pastel-foreground motion-safe:hover:-translate-y-px after:absolute after:-inset-x-1 after:-inset-y-[11px] after:content-['']"
-                >
-                  #{tag}
-                </button>
-              ) : (
-                <span className="inline-block rounded-md border-2 border-ink bg-card px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground">
-                  #{tag}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
       {/* Information and files (PB6). The contact line (Story 3.6i: the private-contact fallback message takes precedence over a stored
           contactInfo value) is the first tile. Event links (Story 12.4 part B, AD-57): every link is a plain anchor to the first-party
           `/go/{id}` route (never next/link, which would prefetch it). The text is the label, or the host when there is no label (shown
@@ -268,7 +269,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
             <span aria-hidden="true" className="inline-block h-2 w-2 border border-ink bg-secondary" />
             {labels.informationHeading}
           </h2>
-          <ul className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
+          <ul className="grid grid-cols-2 gap-2.5">
             {(hasPrivateContact || contactInfo) && (
               <li className="min-w-0">
                 {hasPrivateContact ? (

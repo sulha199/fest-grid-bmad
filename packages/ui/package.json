@@ -44,6 +44,10 @@
     "./event-title-block": {
       "types": "./src/features/events/EventTitleBlock.tsx",
       "default": "./src/features/events/EventTitleBlock.tsx"
+    },
+    "./event-detail-view": {
+      "types": "./src/features/events/EventDetailView.tsx",
+      "default": "./src/features/events/EventDetailView.tsx"
     }
   },
   "dependencies": {

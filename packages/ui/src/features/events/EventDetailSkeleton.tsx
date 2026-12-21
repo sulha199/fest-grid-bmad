@@ -48,7 +48,7 @@ export const EventDetailSkeleton: React.FC<EventDetailSkeletonProps> = ({ label 
     {/* Information tiles */}
     <div className="flex flex-col gap-3">
       <div className={`h-3 w-36 ${BAR}`}></div>
-      <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2.5">
         <div className={`h-14 rounded-lg ${BLOCK}`}></div>
         <div className={`h-14 rounded-lg ${BLOCK}`}></div>
       </div>
