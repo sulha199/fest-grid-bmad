@@ -4,7 +4,7 @@
 
 - Epic: 12
 - Story ID: 12.10
-- Status: review
+- Status: in-progress
 - Process tier: Full. Where: cloud. Deploy order: **three pull requests, in this order: part A (MERGED on master: pull request 373, merge commit 9dcbf74, 2026-12-21), part A2 (API only: the tiered reveal budget and `retryAfterSeconds`, owner answer 18), part B (web)**. **Tasks 1 to 8 are part A (API, plus two small server-side web changes that select no new API field; done and merged).** Part A2 and part B below have their own task lists. **Part A2 is merged and deployed BEFORE part B**; part B (web: the reveal document, the actions, the message preview, the warning step, the `/go/` ratchet) is merged only after part A2's `deploy-infrastructure` job is green.
 - Status after part A's review: `in-progress` (the story stays `in-progress`: part B is open; never `done`, the owner decides; owner, 2026-12-18).
 - (History of part A; part A is now MERGED on master through pull request 373 on 2026-12-21, so nothing in this file waits for 371 or 373 any more.) Part A was stacked on branch `claude/s-C6b` (Story 12.8, pull request 371). The owner merges 371 after its checks are green. If 371 is still open when part A is done, say so in the pull request text and do not open the pull request before the owner says so (batch decisions file, Story 12.10 section).
