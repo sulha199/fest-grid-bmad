@@ -10,6 +10,8 @@ import {
 } from './taxonomy-recording-score.js';
 
 // Everything here is fictional: made-up post ids, no caption, no URL.
+// The set is the recorded posts, unless a test passes its own.
+const score = (c: readonly TaxonomyCell[], l: TaxonomyLabels, set: readonly string[] = [...new Set(c.map((x) => x.postId))]) => scoreTaxonomy(c, l, set);
 const ans = (types: string[], categories: string[]): string => JSON.stringify({ isEvent: true, events: [{ eventName: 'x', types, categories }] });
 const cell = (postId: string, arm: 'A' | 'B', runIndex: number, text: string | undefined, outcome = 'answered'): TaxonomyCell => ({ postId, arm, runIndex, outcome, text });
 
@@ -50,8 +52,8 @@ const cells: TaxonomyCell[] = [
 ];
 
 test('scoreTaxonomy counts the new values per arm (hand-calculated)', () => {
-  const r = scoreTaxonomy(cells, labels);
-  assert.strictEqual(r.postsInRecording, 6);
+  const r = score(cells, labels);
+  assert.strictEqual(r.postsInSet, 6);
   assert.strictEqual(r.postsLabelled, 5);
   assert.deepStrictEqual(r.postsWithoutLabels, [6]);
 
@@ -76,7 +78,7 @@ test('scoreTaxonomy counts the new values per arm (hand-calculated)', () => {
 });
 
 test('scoreTaxonomy counts false moves away from the watched values, only on posts with no new value', () => {
-  const r = scoreTaxonomy(cells, labels);
+  const r = score(cells, labels);
   const [competition, family, science] = r.watched;
   assert.strictEqual(competition!.value, 'COMPETITION');
   assert.deepStrictEqual(competition!.posts, [3]);
@@ -101,9 +103,9 @@ test('a lost run that carries no new value is a loss but not a move to a new val
     cell('p-g', 'A', 1, ans([], [])),
   ];
   const l: TaxonomyLabels = { 'p-c': labels['p-c']!, 'p-g': label('none', { expectedTypes: ['COMPETITION'] }) };
-  const competition = scoreTaxonomy(only, l).watched[0]!;
+  const competition = score(only, l).watched[0]!;
   assert.deepStrictEqual(competition.A, { answeredRuns: 4, lostRuns: 4, lostToNewValueRuns: 0, postsWithLosses: [1, 2] });
-  const placed = scoreTaxonomy([cell('p-g', 'A', 0, ans([], [])), cell('p-g', 'A', 1, ans([], [])), cell('p-a', 'A', 0, ans([], [])), cell('p-a', 'A', 1, ans([], []))], labels).newValues[0]!;
+  const placed = score([cell('p-g', 'A', 0, ans([], [])), cell('p-g', 'A', 1, ans([], [])), cell('p-a', 'A', 0, ans([], [])), cell('p-a', 'A', 1, ans([], []))], labels).newValues[0]!;
   assert.deepStrictEqual(placed.A.postsWithMisses, [1]);
 });
 
@@ -112,10 +114,10 @@ test('post misses are sorted by post number', () => {
     'p-1': label('a', { expectedCategories: ['PARENTING'] }),
     'p-2': label('a', { expectedCategories: ['PARENTING'] }),
   };
-  const out = scoreTaxonomy([cell('p-2', 'A', 0, ans([], [])), cell('p-1', 'A', 0, ans([], []))], l);
+  const out = score([cell('p-2', 'A', 0, ans([], [])), cell('p-1', 'A', 0, ans([], []))], l);
   assert.deepStrictEqual(out.newValues[1]!.A.postsWithMisses, [1, 2]);
   const w: TaxonomyLabels = { 'p-1': label('a', { expectedCategories: ['FAMILY_AND_KIDS'] }), 'p-2': label('a', { expectedCategories: ['FAMILY_AND_KIDS'] }) };
-  const out2 = scoreTaxonomy([cell('p-2', 'A', 0, ans([], [])), cell('p-1', 'A', 0, ans([], []))], w);
+  const out2 = score([cell('p-2', 'A', 0, ans([], [])), cell('p-1', 'A', 0, ans([], []))], w);
   assert.deepStrictEqual(out2.watched[1]!.A.postsWithLosses, [1, 2]);
 });
 
@@ -131,7 +133,7 @@ test('readTaxonomyEvents reads tolerantly and returns null for anything that is 
 });
 
 test('parseTaxonomyLabels validates and defaults the lists', () => {
-  assert.deepStrictEqual(parseTaxonomyLabels({ x: { kind: 'hike', expectedCategories: ['NATURE_AND_ADVENTURE'] } }, 'f'), {
+  assert.deepStrictEqual({ ...parseTaxonomyLabels({ x: { kind: 'hike', expectedCategories: ['NATURE_AND_ADVENTURE'] } }, 'f') }, {
     x: { kind: 'hike', expectedTypes: [], mustNotTypes: [], expectedCategories: ['NATURE_AND_ADVENTURE'], mustNotCategories: [] },
   });
   assert.throws(() => parseTaxonomyLabels([], 'f'), /f: taxonomy labels must be a JSON object/);
@@ -141,15 +143,47 @@ test('parseTaxonomyLabels validates and defaults the lists', () => {
 });
 
 test('formatTaxonomyReport prints counts and #n only', () => {
-  const text = formatTaxonomyReport(scoreTaxonomy(cells, labels)).join('\n');
-  assert.match(text, /Posts in the recording: 6; labelled: 5; without labels \(not scored\): #6\./);
+  const text = formatTaxonomyReport(score(cells, labels)).join('\n');
+  assert.match(text, /Posts in the set: 6; labelled: 5; without labels \(not scored\): #6\./);
   assert.match(text, /### ACTIVITY\nLabelled posts: 1 \(#1\); kinds: fun-run 1\./);
   assert.match(text, /- Arm A: runs 2, carry it 1, misses 1 \(posts #1\); on posts that forbid it 1; on other posts 1\./);
   assert.match(text, /### COMPETITION\nPosts: 1 \(#3\)\./);
   assert.match(text, /- Arm A: runs 2, lost it 1 \(of which to a new value 1; posts #3\)\./);
   assert.match(text, /### FAMILY_AND_KIDS\nPosts: 0 \(none\)\./);
   for (const id of ['p-a', 'p-b', 'p-c', 'p-d', 'p-e', 'p-f']) assert.ok(!text.includes(id), `${id} must not appear`);
-  const bare = formatTaxonomyReport(scoreTaxonomy([], {})).join('\n');
-  assert.match(bare, /Posts in the recording: 0; labelled: 0; without labels \(not scored\): none\./);
+  const bare = formatTaxonomyReport(score([], {})).join('\n');
+  assert.match(bare, /Posts in the set: 0; labelled: 0; without labels \(not scored\): none\./);
   assert.match(bare, /Labelled posts: 0 \(none\)\./);
+});
+
+test('unreadable answered runs are counted per arm, with their post numbers, and in no figure', () => {
+  const r = score(cells, labels);
+  assert.deepStrictEqual(r.unreadable, { A: { runs: 0, posts: [] }, B: { runs: 1, posts: [3] } });
+  const two = score([cell('p-b', 'A', 0, 'x'), cell('p-a', 'A', 0, undefined), cell('p-a', 'A', 1, 'x')], labels);
+  assert.deepStrictEqual(two.unreadable.A, { runs: 3, posts: [1, 2] });
+  assert.match(formatTaxonomyReport(two).join('\n'), /Arm A: unreadable answered runs \(counted nowhere below\): 3 \(posts #1, #2\)\./);
+});
+
+test('label entries that match no post of the set are reported by position, never by id', () => {
+  const l: TaxonomyLabels = { 'p-a': labels['p-a']!, 'p-typo': label('none') };
+  const r = score([cell('p-a', 'A', 0, ans([], []))], l);
+  assert.deepStrictEqual(r.unmatchedLabelEntries, [2]);
+  const text = formatTaxonomyReport(r).join('\n');
+  assert.match(text, /match no post of the set: 1 \(entries 2 of the labels file\)\./);
+  assert.ok(!text.includes('p-typo'));
+});
+
+test('posts are numbered over the frozen set, so a post with no cell does not shift the others', () => {
+  const r = score([cell('p-c', 'A', 0, ans([], []))], labels, ['p-c', 'p-a', 'p-b']);
+  assert.strictEqual(r.postsInSet, 3);
+  assert.deepStrictEqual(r.watched[0]!.posts, [3]);
+  assert.throws(() => score([cell('p-z', 'A', 0, ans([], []))], labels, ['p-a']), /not in the frozen set/);
+});
+
+test('a post id that names an object member is an ordinary id', () => {
+  const l = parseTaxonomyLabels(JSON.parse('{"__proto__":{"kind":"none","expectedTypes":["COMPETITION"]}}'), 'f');
+  const r = score([cell('__proto__', 'A', 0, ans([], [])), cell('constructor', 'A', 0, ans([], []))], l);
+  assert.deepStrictEqual(r.postsWithoutLabels, [2]);
+  assert.deepStrictEqual(r.watched[0]!.posts, [1]);
+  assert.deepStrictEqual(score([cell('constructor', 'A', 0, ans([], []))], {}).postsWithoutLabels, [1]);
 });

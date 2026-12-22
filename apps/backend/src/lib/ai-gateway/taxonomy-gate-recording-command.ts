@@ -5,9 +5,10 @@
  * network call and names no post, URL, caption or event name. Library code: no gateway client (gate-library-no-gateway.test.ts).
  */
 import { existsSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { formatTaxonomyReport, parseGateRecording, parseTaxonomyLabels, scoreTaxonomy, type TaxonomyCell } from '@festgrid/domain/extraction-eval';
 import { readJsonFile } from './extraction-eval-run.js';
-import { refuseInsideCheckout } from './gate-files.js';
+import { loadFrozen, refuseInsideCheckout } from './gate-files.js';
 
 export class TaxonomyRefusal extends Error {}
 
@@ -24,6 +25,7 @@ export function parseTaxonomyArgs(argv: readonly string[]): TaxonomyArgs {
     if ((flag !== '--recording' && flag !== '--labels') || value === undefined || value.startsWith('--')) {
       throw new TaxonomyRefusal(`usage: score-taxonomy-from-gate-recording.ts --recording <gate-recording.json> --labels <taxonomy-labels.json> (both outside the git checkout); unexpected argument: ${flag ?? ''}`);
     }
+    if (values[flag.slice(2)] !== undefined) throw new TaxonomyRefusal(`${flag} is given twice`);
     values[flag.slice(2)] = value;
   }
   if (values.recording === undefined || values.labels === undefined) {
@@ -41,7 +43,11 @@ export function runTaxonomyReport(args: TaxonomyArgs): string[] {
   }
   const recording = parseGateRecording(readJsonFile(args.recording), args.recording);
   const labels = parseTaxonomyLabels(readJsonFile(args.labels), args.labels);
+  // `frozen.json` sits in the set folder beside the labels: it gives the gate's own post list and numbering.
+  const frozen = loadFrozen(dirname(args.labels));
+  if (!frozen) throw new TaxonomyRefusal('no frozen.json beside the taxonomy labels file: keep the labels file in the frozen set folder');
+  if (frozen.freezeId !== recording.freezeId) throw new TaxonomyRefusal('the recording was made against another frozen set (its freeze id differs)');
   const cells: TaxonomyCell[] = recording.cells.map((c) => ({ postId: c.postId, arm: c.arm, runIndex: c.runIndex, outcome: c.outcome, ...(c.text === undefined ? {} : { text: c.text }) }));
   const header = recording.rehearsal ? ['> REHEARSAL recording, not a gate. These figures are not a release result.', ''] : [];
-  return [...header, ...formatTaxonomyReport(scoreTaxonomy(cells, labels))];
+  return [...header, ...formatTaxonomyReport(scoreTaxonomy(cells, labels, Object.keys(frozen.posts)))];
 }

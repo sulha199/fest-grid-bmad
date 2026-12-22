@@ -1,4 +1,4 @@
-import { EventType } from '@festgrid/shared-types';
+import { EventType, HELD_INPUT_ENUM_VALUES, withoutHeldInputValues } from '@festgrid/shared-types';
 import { DateAnchor, DateOffsetUnit, DayOfWeek, AI_TEMPORAL_FILTER_VALUES } from '@festgrid/domain/events';
 import { FILTER_NODE_MAX_DEPTH, FILTER_NODE_MAX_NODES } from '@festgrid/domain/ai-event-filters';
 import { renderEventCategoryGlossary } from '../ai-gateway/render-event-category-glossary.js';
@@ -12,14 +12,17 @@ import { renderEventTypeBoundaries } from '../ai-gateway/render-event-type-bound
  * English and one Indonesian few-shot example demonstrating AND/OR/NOT precedence and grouping.
  */
 export function buildFilterExtractionSystemInstruction(): string {
+  // Story 11.27 (owner, 2026-12-23): the held values are not offered to a filter prompt either, because no stored event carries them
+  // yet. Story 11.28 empties the constant and they appear here with it. The type-boundary sentence is about ACTIVITY, so it waits too.
+  const typeBoundaries = HELD_INPUT_ENUM_VALUES.includes(EventType.ACTIVITY) ? '' : `. ${renderEventTypeBoundaries()}`;
   return `You are an AI assistant that parses a free-text prompt from Indonesia (mainly Yogyakarta/Sleman) into a structured, tree-shaped event filter expression.
 
 Each node in the tree is either a GROUP (has "op": "AND" or "OR" plus "children": an array of nodes), a NEGATION (has "op": "NOT" plus "child": a single node), or a LEAF (no "op" -- one or more of the fields below, populated directly on the node object):
 
 - accountId: optional string -- the social media account the user named, exactly as written (an @handle, username or display name). NEVER invent a UUID; if no account is named, omit it.
-- types: optional array of EventType strings: ${Object.values(EventType).join(', ')}. ${renderEventTypeBoundaries()}
+- types: optional array of EventType strings: ${withoutHeldInputValues(Object.values(EventType)).join(', ')}${typeBoundaries}
 - categories: optional array of EventCategory strings, each given as \`NAME -- definition\`:
-${renderEventCategoryGlossary()}
+${renderEventCategoryGlossary(HELD_INPUT_ENUM_VALUES)}
 - keyword: optional free-text search phrase string.
 - dateRange: optional object -- { anchor: one of ${Object.values(DateAnchor).join(', ')}, offsetAmount: integer (positive or negative), offsetUnit: one of ${Object.values(DateOffsetUnit).join(', ')}, spanAmount: optional positive integer widening the window (e.g. "next 7 days"), spanUnit: optional, same allowed values as offsetUnit, required together with spanAmount }.
 - dayOfWeek: optional array of one or more weekday strings: ${Object.values(DayOfWeek).join(', ')} (e.g. "weekends" -> ["SAT", "SUN"]).
@@ -78,7 +81,7 @@ function buildLeafProperties(): Record<string, object> {
     accountId: { type: 'STRING' },
     types: {
       type: 'ARRAY',
-      items: { type: 'STRING', enum: Object.values(EventType) },
+      items: { type: 'STRING', enum: withoutHeldInputValues(Object.values(EventType)) },
     },
     // Deliberately NOT an `enum`: this leaf is unrolled into 7 node copies, and adding the 5 new
     // categories of Story 0.52-0.54 (18 -> 23 values, 380 enum values in all) made Gemini answer

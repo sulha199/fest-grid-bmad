@@ -23,6 +23,7 @@ function fixtureFolder(): string {
   };
   writeFileSync(join(dir, 'gate-recording.json'), JSON.stringify(recording));
   writeFileSync(join(dir, 'rehearsal-recording.json'), JSON.stringify({ ...recording, rehearsal: true }));
+  writeFileSync(join(dir, 'frozen.json'), JSON.stringify({ version: 1, freezeId: 'f', frozenAt: '2026-12-21T00:00:00Z', postCount: 2, posts: { 'p-one': 'h', 'p-two': 'h' } }));
   writeFileSync(join(dir, 'taxonomy-labels.json'), JSON.stringify({ 'p-one': { kind: 'fun-run', expectedTypes: ['ACTIVITY'] }, 'p-two': { kind: 'parenting', expectedCategories: ['PARENTING'] } }));
   return dir;
 }
@@ -34,6 +35,7 @@ test('parseTaxonomyArgs needs both paths and refuses anything else', () => {
   assert.throws(() => parseTaxonomyArgs(['--recording', 'a.json', '--labels']), TaxonomyRefusal);
   assert.throws(() => parseTaxonomyArgs(['--recording', '--labels', 'b.json']), TaxonomyRefusal);
   assert.throws(() => parseTaxonomyArgs(['--set', 'x']), /unexpected argument: --set/);
+  assert.throws(() => parseTaxonomyArgs(['--recording', 'a.json', '--recording', 'c.json', '--labels', 'b.json']), /--recording is given twice/);
 });
 
 test('runTaxonomyReport prints counts and #n only, and writes nothing', () => {
@@ -62,6 +64,19 @@ test('runTaxonomyReport refuses a path inside the checkout and a missing file', 
     assert.throws(() => runTaxonomyReport({ recording: join(dir, 'gate-recording.json'), labels: inside }), /must be outside the git checkout/);
     assert.throws(() => runTaxonomyReport({ recording: join(dir, 'nope.json'), labels: join(dir, 'taxonomy-labels.json') }), /the gate recording does not exist/);
     assert.throws(() => runTaxonomyReport({ recording: join(dir, 'gate-recording.json'), labels: join(dir, 'nope.json') }), /the taxonomy labels file does not exist/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('runTaxonomyReport needs the frozen set beside the labels, and the recording must belong to it', () => {
+  const dir = fixtureFolder();
+  try {
+    const args = { recording: join(dir, 'gate-recording.json'), labels: join(dir, 'taxonomy-labels.json') };
+    writeFileSync(join(dir, 'frozen.json'), JSON.stringify({ version: 1, freezeId: 'other', frozenAt: '2026-12-21T00:00:00Z', postCount: 2, posts: { 'p-one': 'h', 'p-two': 'h' } }));
+    assert.throws(() => runTaxonomyReport(args), /another frozen set/);
+    rmSync(join(dir, 'frozen.json'));
+    assert.throws(() => runTaxonomyReport(args), /no frozen.json beside/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

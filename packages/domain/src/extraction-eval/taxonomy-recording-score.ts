@@ -4,7 +4,7 @@
  * the "reported, not gated" figures of the release (how the new values land on the new-kind posts, and false moves away from
  * COMPETITION, FAMILY_AND_KIDS and SCIENCE_AND_ENGINEERING) are counted here. Pure: no file, no network; the script in
  * apps/backend/scripts reads the files. Counts only: a post is its number `#n` (the same numbering as the gate's public report: the
- * post folders sorted), never an id, caption, URL or event name.
+ * frozen set's post ids sorted), never an id, caption, URL or event name.
  */
 
 export type TaxonomyArm = 'A' | 'B';
@@ -42,7 +42,8 @@ const stringList = (v: unknown): string[] | undefined => (v === undefined ? [] :
 /** Validates the labels file; names the source and the field, never quotes a value. */
 export function parseTaxonomyLabels(raw: unknown, source: string): TaxonomyLabels {
   if (!isObject(raw)) throw new Error(`${source}: taxonomy labels must be a JSON object keyed by post id`);
-  const out: TaxonomyLabels = {};
+  // No prototype: a post id such as `constructor` or `__proto__` is an ordinary key.
+  const out = Object.create(null) as TaxonomyLabels;
   const problems: string[] = [];
   Object.entries(raw).forEach(([postId, entry], i) => {
     if (!isObject(entry) || typeof entry.kind !== 'string') {
@@ -141,11 +142,20 @@ export interface WatchedValueReport {
   B: WatchedArmCounts;
 }
 
+export interface UnreadableCounts {
+  /** Answered runs whose text is not a readable event answer: counted in no figure. */
+  runs: number;
+  posts: number[];
+}
+
 export interface TaxonomyReport {
-  postsInRecording: number;
+  postsInSet: number;
   postsLabelled: number;
-  /** Post numbers recorded but absent from the labels file (not scored). */
+  /** Post numbers of the set that are absent from the labels file (not scored). */
   postsWithoutLabels: number[];
+  /** Positions (1-based, file order) of label entries whose post id is not in the set. Positions only: never an id. */
+  unmatchedLabelEntries: number[];
+  unreadable: Record<TaxonomyArm, UnreadableCounts>;
   newValues: NewValueReport[];
   watched: WatchedValueReport[];
 }
@@ -154,22 +164,32 @@ const emptyNew = (): NewValueArmCounts => ({ answeredRuns: 0, hitRuns: 0, missRu
 const emptyWatched = (): WatchedArmCounts => ({ answeredRuns: 0, lostRuns: 0, lostToNewValueRuns: 0, postsWithLosses: [] });
 
 /**
- * Counts the taxonomy figures of one recording. Posts are numbered `#1..#n` by sorted post id over the recording's own posts (the gate
- * sorts its folders the same way). Only `answered` cells with a readable events list count as runs.
+ * Counts the taxonomy figures of one recording. `setPostIds` is the frozen gate set: posts are numbered `#1..#n` over it, sorted, as the
+ * gate numbers them, so a post with no recorded cell does not shift the others. Only `answered` cells with a readable events list count
+ * as runs; the unreadable ones are counted apart.
  */
-export function scoreTaxonomy(cells: readonly TaxonomyCell[], labels: TaxonomyLabels): TaxonomyReport {
-  const postIds = [...new Set(cells.map((c) => c.postId))].sort();
+export function scoreTaxonomy(cells: readonly TaxonomyCell[], labels: TaxonomyLabels, setPostIds: readonly string[]): TaxonomyReport {
+  const postIds = [...setPostIds].sort();
   const numberOf = new Map(postIds.map((id, i) => [id, i + 1]));
+  const labelOf = (id: string): TaxonomyLabel | undefined => (Object.hasOwn(labels, id) ? labels[id] : undefined);
+  const unreadable: Record<TaxonomyArm, UnreadableCounts> = { A: { runs: 0, posts: [] }, B: { runs: 0, posts: [] } };
   const answered = cells.flatMap((cell) => {
+    const postNumber = numberOf.get(cell.postId);
+    if (postNumber === undefined) throw new Error('the recording holds a post that is not in the frozen set');
     if (cell.outcome !== 'answered') return [];
     const events = readTaxonomyEvents(cell.text);
-    return events === null ? [] : [{ postNumber: numberOf.get(cell.postId)!, arm: cell.arm, events, label: labels[cell.postId] }];
+    if (events === null) {
+      unreadable[cell.arm].runs += 1;
+      if (!unreadable[cell.arm].posts.includes(postNumber)) unreadable[cell.arm].posts.push(postNumber);
+      return [];
+    }
+    return [{ postNumber, arm: cell.arm, events, label: labelOf(cell.postId) }];
   });
 
   const newValues: NewValueReport[] = NEW_TAXONOMY_VALUES.map(({ value, axis }) => {
     const report: NewValueReport = { value, labelledPosts: [], kindCounts: {}, A: emptyNew(), B: emptyNew() };
     for (const id of postIds) {
-      const label = labels[id];
+      const label = labelOf(id);
       if (label !== undefined && expects(label, value, axis)) {
         report.labelledPosts.push(numberOf.get(id)!);
         report.kindCounts[label.kind] = (report.kindCounts[label.kind] ?? 0) + 1;
@@ -198,7 +218,7 @@ export function scoreTaxonomy(cells: readonly TaxonomyCell[], labels: TaxonomyLa
     const report: WatchedValueReport = { value, posts: [], A: emptyWatched(), B: emptyWatched() };
     const qualifies = (label: TaxonomyLabel | undefined): label is TaxonomyLabel =>
       label !== undefined && expects(label, value, axis) && !NEW_TAXONOMY_VALUES.some((n) => expects(label, n.value, n.axis));
-    for (const id of postIds) if (qualifies(labels[id])) report.posts.push(numberOf.get(id)!);
+    for (const id of postIds) if (qualifies(labelOf(id))) report.posts.push(numberOf.get(id)!);
     for (const run of answered) {
       if (!qualifies(run.label)) continue;
       const counts = report[run.arm];
@@ -212,7 +232,7 @@ export function scoreTaxonomy(cells: readonly TaxonomyCell[], labels: TaxonomyLa
     return report;
   });
 
-  const withoutLabels = postIds.filter((id) => labels[id] === undefined).map((id) => numberOf.get(id)!);
+  const withoutLabels = postIds.filter((id) => labelOf(id) === undefined).map((id) => numberOf.get(id)!);
   for (const report of [...newValues, ...watched]) {
     for (const arm of TAXONOMY_ARMS) {
       const counts = report[arm];
@@ -220,7 +240,9 @@ export function scoreTaxonomy(cells: readonly TaxonomyCell[], labels: TaxonomyLa
       else counts.postsWithLosses.sort((a, b) => a - b);
     }
   }
-  return { postsInRecording: postIds.length, postsLabelled: postIds.length - withoutLabels.length, postsWithoutLabels: withoutLabels, newValues, watched };
+  for (const arm of TAXONOMY_ARMS) unreadable[arm].posts.sort((a, b) => a - b);
+  const unmatchedLabelEntries = Object.keys(labels).flatMap((id, i) => (numberOf.has(id) ? [] : [i + 1]));
+  return { postsInSet: postIds.length, postsLabelled: postIds.length - withoutLabels.length, postsWithoutLabels: withoutLabels, unmatchedLabelEntries, unreadable, newValues, watched };
 }
 
 /** The report as plain text lines: counts and `#n` only. */
@@ -229,7 +251,9 @@ export function formatTaxonomyReport(report: TaxonomyReport): string[] {
   const lines = [
     '# Taxonomy figures of the gate run (reported, not gated)',
     '',
-    `Posts in the recording: ${report.postsInRecording}; labelled: ${report.postsLabelled}; without labels (not scored): ${list(report.postsWithoutLabels)}.`,
+    `Posts in the set: ${report.postsInSet}; labelled: ${report.postsLabelled}; without labels (not scored): ${list(report.postsWithoutLabels)}.`,
+    `Label entries that match no post of the set: ${report.unmatchedLabelEntries.length === 0 ? 'none' : `${report.unmatchedLabelEntries.length} (entries ${report.unmatchedLabelEntries.join(', ')} of the labels file)`}.`,
+    ...TAXONOMY_ARMS.map((arm) => `Arm ${arm}: unreadable answered runs (counted nowhere below): ${report.unreadable[arm].runs} (posts ${list(report.unreadable[arm].posts)}).`),
     '',
     '## New values on the labelled posts',
   ];
