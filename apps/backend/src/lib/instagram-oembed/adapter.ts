@@ -1,5 +1,6 @@
 import { getCachedEmbed, setCachedEmbed } from './cache-store.js';
 import { InstagramOEmbedAdapterResult } from './types.js';
+import { trackExternalCall } from '../observability/request-tracker.js';
 
 // Chosen because oEmbed content for a given Instagram post is effectively static day-to-day
 // and even a single request per event-detail view stays trivially under Meta's ~1,000
@@ -7,6 +8,7 @@ import { InstagramOEmbedAdapterResult } from './types.js';
 export const INSTAGRAM_OEMBED_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const INSTAGRAM_OEMBED_ENDPOINT = 'https://graph.facebook.com/v25.0/instagram_oembed';
+export const INSTAGRAM_OEMBED_TIMEOUT_MS = 8000;
 
 /**
  * Resolves a post URL to its Instagram oEmbed HTML via Meta's tokenless oEmbed endpoint
@@ -14,6 +16,8 @@ const INSTAGRAM_OEMBED_ENDPOINT = 'https://graph.facebook.com/v25.0/instagram_oe
  * any non-2xx response, malformed JSON, missing/empty `html`, network error, or thrown
  * exception resolves to `{ status: 'UNAVAILABLE' }` rather than propagating -- mirroring
  * rehostPostImage's failure-handling pattern (log via console.error, never throw).
+ *
+ * What Meta answered is cached; a timeout or a network error is not an answer, so it is returned without being cached.
  */
 export async function resolveInstagramOEmbed(postUrl: string): Promise<InstagramOEmbedAdapterResult> {
   const cached = await getCachedEmbed(postUrl);
@@ -29,23 +33,28 @@ export async function resolveInstagramOEmbed(postUrl: string): Promise<Instagram
     // script would be redundant — and omitting it keeps the cached payload and the GraphQL
     // wire smaller. No behavior change: the embed still renders via the separately-loaded script.
     const url = `${INSTAGRAM_OEMBED_ENDPOINT}?url=${encodeURIComponent(postUrl)}&omitscript=true`;
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      result = { status: 'UNAVAILABLE' };
-    } else {
-      const body = await response.json();
-      const html = body?.html;
-      result = typeof html === 'string' && html.length > 0
-        ? { status: 'AVAILABLE', html }
-        : { status: 'UNAVAILABLE' };
-    }
+    result = await trackExternalCall('oembed', fetchOEmbed(url));
   } catch (error) {
     console.error(`Instagram oEmbed resolution failed for post URL ${postUrl}:`, error);
     result = { status: 'UNAVAILABLE' };
+    // A SyntaxError is a response that arrived and is not JSON; anything else thrown here means no complete response arrived.
+    if (!(error instanceof SyntaxError)) {
+      return result;
+    }
   }
 
   await setCachedEmbed(postUrl, result, INSTAGRAM_OEMBED_CACHE_TTL_MS);
 
   return result;
+}
+
+async function fetchOEmbed(url: string): Promise<InstagramOEmbedAdapterResult> {
+  // The signal also covers reading the body.
+  const response = await fetch(url, { signal: AbortSignal.timeout(INSTAGRAM_OEMBED_TIMEOUT_MS) });
+  if (!response.ok) {
+    return { status: 'UNAVAILABLE' };
+  }
+  const body = await response.json();
+  const html = body?.html;
+  return typeof html === 'string' && html.length > 0 ? { status: 'AVAILABLE', html } : { status: 'UNAVAILABLE' };
 }

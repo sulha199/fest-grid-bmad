@@ -135,4 +135,58 @@ test('instagram-oembed adapter resolveInstagramOEmbed', async (t) => {
     assert.equal(unavailableRows[0].status, 'UNAVAILABLE');
     assert.equal(unavailableRows[0].html, null);
   });
+
+  const cachedRows = (postUrl: string) =>
+    db.select().from(instagramOembedCache).where(eq(instagramOembedCache.postUrl, postUrl));
+
+  await t.test('a fetch that never answers ends UNAVAILABLE at the time limit and is not cached', async () => {
+    const postUrl = 'https://www.instagram.com/p/never-answers/';
+    const controller = new AbortController();
+    const timeoutMock = mock.method(AbortSignal, 'timeout', () => controller.signal);
+    fetchMock.mock.mockImplementation((async (_input: unknown, init?: { signal?: AbortSignal }) => {
+      assert.equal(init?.signal, controller.signal);
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+        queueMicrotask(() => controller.abort(new DOMException('timed out', 'TimeoutError')));
+      });
+    }) as never);
+
+    const result = await resolveInstagramOEmbed(postUrl);
+    timeoutMock.mock.restore();
+
+    assert.deepEqual(result, { status: 'UNAVAILABLE' });
+    assert.equal(timeoutMock.mock.calls[0].arguments[0], 8000);
+    assert.equal((await cachedRows(postUrl)).length, 0);
+  });
+
+  await t.test('a network error, also while reading the body, is not cached', async () => {
+    const failures: Array<() => Promise<never>> = [
+      async () => {
+        throw new TypeError('fetch failed');
+      },
+      async () => ({ ok: true, json: async () => { throw new TypeError('terminated'); } }) as never,
+    ];
+    for (const [index, failure] of failures.entries()) {
+      const postUrl = `https://www.instagram.com/p/network-${index}/`;
+      fetchMock.mock.mockImplementation(failure as never);
+
+      assert.deepEqual(await resolveInstagramOEmbed(postUrl), { status: 'UNAVAILABLE' });
+      assert.equal((await cachedRows(postUrl)).length, 0);
+    }
+  });
+
+  await t.test('an answer that is not JSON, and a 4xx or 5xx answer, are cached', async () => {
+    const answers = [
+      { ok: true, json: async () => JSON.parse('<html>') },
+      { ok: false, status: 404, json: async () => ({}) },
+      { ok: false, status: 503, json: async () => ({}) },
+    ];
+    for (const [index, answer] of answers.entries()) {
+      const postUrl = `https://www.instagram.com/p/answered-${index}/`;
+      fetchMock.mock.mockImplementation((async () => answer) as never);
+
+      assert.deepEqual(await resolveInstagramOEmbed(postUrl), { status: 'UNAVAILABLE' });
+      assert.equal((await cachedRows(postUrl))[0]?.status, 'UNAVAILABLE');
+    }
+  });
 });
