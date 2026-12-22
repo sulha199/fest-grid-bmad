@@ -7,7 +7,7 @@
 - Status: ready-for-dev
 - Process tier: Full. Where: cloud. Deploy order: **API only** (no migration, no GraphQL schema change, no `.graphql` document, no UI, no locale key). If the work turns out to need one of those, the dev agent stops and the story is re-tiered to Full+ by the owner; it never absorbs them.
 
-<!-- Created 2026-12-22 by bmad-create-story in an orchestrated batch (slice C6d, decisions file `mailbox/context/12.8a_bmad-create-story.md`, tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C6d.md`). One design question was put to the owner at creation and answered the same day (section "Owner answer at creation"). The Pre-Coding Approval Gate is NOT approved: the owner approves it, and the approval is recorded below before dev starts. -->
+<!-- Created 2026-12-22 by bmad-create-story in an orchestrated batch (slice C6d, decisions file `mailbox/context/12.8a_bmad-create-story.md`, tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C6d.md`). One design question was put to the owner at creation and answered the same day (section "Owner answer at creation"). The owner approved the Pre-Coding Approval Gate on 2026-12-22 (recorded below). -->
 
 ## Story
 
@@ -195,11 +195,11 @@ No library is added or upgraded, so no web research was needed. The only platfor
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation (blank `posts.content` to `null`, any account type, 30 days after the last linked event, live or soft-deleted; `BUG-261220-zhp` and the 12.8 detector patches are **not** built here; the two guards of AC 7 and the 500 x 10 caps are accepted)
-- [ ] Architecture and boundary confirmation (sweep step in the existing 5-minute job engine; builder extension in `packages/graphql-select`, nothing in `packages/domain`; API only, no migration, no GraphQL change, no UI; the no-schedule answer of AC 6)
-- [ ] Testing plan confirmation (Tasks 3.1 to 3.6, no E2E, no live check, no production read)
-- [ ] Explicit human approval state: **PENDING** (the owner approves; the approval is recorded here, with its provenance, before dev starts)
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: no prerequisite blocks this story (swept report cited, guard found no gap; the one design question was answered by the owner 2026-12-22)
+- [x] Scope confirmation (blank `posts.content` to `null`, any account type, 30 days after the last linked event, live or soft-deleted; `BUG-261220-zhp` and the 12.8 detector patches are **not** built here; the two guards of AC 7 and the 500 x 10 caps are accepted)
+- [x] Architecture and boundary confirmation (sweep step in the existing 5-minute job engine; builder extension in `packages/graphql-select`, nothing in `packages/domain`; API only, no migration, no GraphQL change, no UI; the no-schedule answer of AC 6)
+- [x] Testing plan confirmation (Tasks 3.1 to 3.6, no E2E, no live check, no production read)
+- [x] Explicit human approval state: **APPROVED** (owner, popup of the root session of slice C6d, 2026-12-22: "Approve"; includes the two guards of AC 7 and the 500 x 10 cap)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: no prerequisite blocks this story (swept report cited, guard found no gap; the one design question was answered by the owner 2026-12-22)
 
 ## Testing Requirements
 
@@ -239,7 +239,7 @@ No library is added or upgraded, so no web research was needed. The only platfor
 ## Completion Status
 
 - [x] Story file created (2026-12-22, `bmad-create-story`, batch slice C6d). Status `ready-for-dev`. Ultimate context engine analysis completed - comprehensive developer guide created.
-- [ ] Pre-Coding Approval Gate approved by the owner (pending)
+- [x] Pre-Coding Approval Gate approved by the owner (2026-12-22)
 
 ## Dev Agent Record
 
