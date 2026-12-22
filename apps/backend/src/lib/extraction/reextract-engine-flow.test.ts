@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eq, inArray } from 'drizzle-orm';
-import { apiKeys, eventPosts, jobAttempts, jobs, posts } from '@festgrid/database';
+import { apiKeys, eventPosts, events, jobAttempts, jobs, posts, registrationOptions, schedules } from '@festgrid/database';
+import { blankExpiredPostCaptions } from '../posts/blank-expired-post-captions.js';
 import { REEXTRACT_POST_JOB_TYPE, readHeldPost } from '@festgrid/domain/jobs';
 import type { ReextractionPreviewResult } from '@festgrid/domain/posts';
 import { db } from '../../db/client.js';
@@ -326,6 +327,38 @@ test('a stored post with NO stored caption goes through the engine too: the capt
   await assertCaptionNowhere(started.jobId, printed);
   const applied = await applyPostReextraction(moderatorId, started.jobId);
   assert.ok('summary' in applied, JSON.stringify(applied));
+});
+
+test('Story 12.8a: a post the caption sweep blanked is re-extracted like a post whose caption is not stored; the preview neither crashes nor writes posts.content, and Apply leaves the phone options as they are', async () => {
+  const eventName = `Blanked Run ${fx.suffix}`;
+  const post = await fx.makePost(accountId, { isExtracted: true, imageUrl: fx.expiredUrl('bl2-c'), additionalImageUrls: [fx.expiredUrl('bl2-s')], groupingReason: 'single-event' });
+  const [event] = await db.insert(events).values({ eventName, location: 'Flow Hall' }).returning();
+  await db.insert(schedules).values({ eventId: event.id, isMainSchedule: true, eventStartDate: '2033-02-01', eventEndDate: '2033-02-01' });
+  await db.insert(eventPosts).values({ eventId: event.id, postId: post.id, extractionOrdinal: 0 });
+  await db.insert(registrationOptions).values({ eventId: event.id, type: 'PHONE', phoneE164: '+6281200000009', source: 'CAPTION' });
+  // The event ended more than 30 days before this fixed `now`: the sweep really blanks the stored caption.
+  assert.equal(await blankExpiredPostCaptions({ now: new Date('2033-03-11T02:00:00.000Z'), postIds: [post.id] }), 1);
+  assert.equal((await fx.readPost(post.id)).content, null);
+
+  fx.fakeAdapter('apify', async (url) => ({ content: `${CAPTION} Hubungi +6281200000008`, postUrl: url, publishedAt: '2026-10-01T00:00:00.000Z', imageUrl: fx.freshUrl('bl2-c2'), additionalImageUrls: [fx.freshUrl('bl2-s2')] }));
+  fakeGemini([rawEvent(eventName, '2033-02-01')]);
+  fakeImages();
+  const started = await startPostReextractionPreview(moderatorId, { postId: post.id });
+  assert.ok('jobId' in started, JSON.stringify(started));
+  const { printed } = await recordingLogs(() => drain());
+
+  assert.equal((await fx.readJob(started.jobId)).status, 'SUCCEEDED');
+  assert.ok(fx.calls.length > 0, 'a blanked post is rescraped: its caption is not stored');
+  assert.ok(JSON.stringify(geminiRequests[0].contents[0]).includes('weekend roundup'), 'the held caption was what the model read');
+  assert.equal((await fx.readPost(post.id)).content, null, 'the preview never writes the caption back');
+  await assertCaptionNowhere(started.jobId, printed);
+  const applied = await applyPostReextraction(moderatorId, started.jobId);
+  assert.ok('summary' in applied, JSON.stringify(applied));
+  assert.equal((await fx.readPost(post.id)).content, null, 'Apply never writes posts.content either');
+  const options = await db.select().from(registrationOptions).where(eq(registrationOptions.eventId, event.id));
+  assert.deepEqual(options.map((o) => [o.type, o.phoneE164]), [['PHONE', '+6281200000009']], 'no stored caption: the event\'s phone options are left as they are, the number in the held caption is never detected');
+  const sameName = await db.select({ id: events.id }).from(events).where(eq(events.eventName, eventName));
+  assert.deepEqual(sameName.map((e) => e.id), [event.id], 'Apply reused the seeded event (no new event was created)');
 });
 
 test('a URL that is not in the database is an engine job: fetched, previewed with postStored false, nothing saved to posts, the caption blanked', async () => {

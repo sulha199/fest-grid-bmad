@@ -926,6 +926,34 @@ test('manual post selection & extraction integration tests', async (t) => {
     assert.ok(result.data.postsByAccount.nextCursor);
   });
 
+  await t.test('postsByAccount returns content: null for a post whose caption was blanked (Story 12.8a), without an error', async () => {
+    mockUser = { userId: testUser.id, role: testUser.role };
+    const [blankedPost] = await db.insert(posts).values({
+      accountId: testProfile.id,
+      platform: 'instagram',
+      content: null,
+      postUrl: `https://instagram.com/p/blanked-${Date.now()}-${Math.random()}`,
+      publishedAt: new Date(Date.now() - 36 * 24 * 60 * 60 * 1000),
+    }).returning();
+    try {
+      const response = await yoga.fetch('http://yoga/graphql', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: `query($accountId: ID!) { postsByAccount(accountId: $accountId, limit: 50) { items { id content } } }`,
+          variables: { accountId: testProfile.id },
+        }),
+      });
+      const result = await response.json();
+      assert.ok(!result.errors, JSON.stringify(result.errors));
+      const item = result.data.postsByAccount.items.find((i: { id: string }) => i.id === blankedPost.id);
+      assert.ok(item, 'the blanked post is listed');
+      assert.strictEqual(item.content, null);
+    } finally {
+      await db.delete(posts).where(eq(posts.id, blankedPost.id));
+    }
+  });
+
   await t.test('postsByAccount onlyUnextracted hides extracted posts and keeps pagination full', async () => {
     mockUser = { userId: testUser.id, role: testUser.role };
     const query = `
