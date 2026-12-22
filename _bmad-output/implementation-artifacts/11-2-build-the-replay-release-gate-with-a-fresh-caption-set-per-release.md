@@ -8,7 +8,7 @@ baseline_commit: b29f308ba8e4281d6244a108fc0f30a9e2cd4619
 
 - Epic: 11
 - Story ID: 11.2
-- Status: review
+- Status: done
 - Process tier: Full
 - Where: local (the live replay needs the owner's Gemini key; nothing in this story is run live until the owner says so)
 - Slice: L2 (this story only; Story 12.2 moved to slice L2b on 2026-12-22 and is not touched here). Branch `claude/p-11-2`. The owner merges; no agent merges (a merge to master deploys production).
