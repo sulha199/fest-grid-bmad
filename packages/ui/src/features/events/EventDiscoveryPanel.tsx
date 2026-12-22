@@ -9,6 +9,7 @@ import { EventDiscoveryPanelProps } from './EventDiscoveryPanel.types';
 import { LogoMark } from '../../core/app-shell/LogoMark';
 import { SolidIcon, TABLE_CELLS_LARGE_ICON, LIST_ICON, SLIDERS_ICON, CHEVRON_DOWN_ICON } from './SolidIcon';
 import { useScrollNudge } from '../../hooks/useScrollNudge';
+import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
 import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 import { GridColumnsProvider, type GridColumns } from './GridColumnsContext';
 
@@ -249,7 +250,7 @@ export function EventDiscoveryPanel({
       </div>
 
       {/* The toast sits outside the header card: that card has `will-change-transform`, which would make a `fixed` child relative to it. */}
-      <div role="status" aria-live="polite" className="pointer-events-none fixed right-4 top-28 z-50">
+      <div role="status" aria-live="polite" className={`pointer-events-none fixed right-4 top-28 ${OVERLAY_MODAL_Z}`}>
         {toast && (
           <div
             key={toast.id}
