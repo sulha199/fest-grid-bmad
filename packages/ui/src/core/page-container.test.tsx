@@ -29,7 +29,7 @@ describe('PageContainer', () => {
     const baseClasses = [
       'w-full',
       'min-w-[320px]',
-      'sm:min-w-[640px]',
+      'sm:min-w-[min(640px,100%)]',
       'md:min-w-[min(768px,100%)]',
       'lg:min-w-[min(1024px,100%)]',
       'xl:min-w-[min(1280px,100%)]',

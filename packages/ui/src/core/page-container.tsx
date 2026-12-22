@@ -7,7 +7,7 @@ import { PageContainerProps } from './page-container.types';
  * It enforces a full-width viewport style with a breakpoint-paired responsive min-width floor,
  * or handles a contained settings/table/form style when fullWidth is false.
  *
- * Fix (BUG-045, 2026-09-26): the `md`/`lg`/`xl` `fullWidth` min-width floors are capped via CSS
+ * Fix (BUG-045, 2026-09-26): the `sm`/`md`/`lg`/`xl` `fullWidth` min-width floors are capped via CSS
  * `min(Npx,100%)` rather than a bare `min-w-[Npx]`. `PageContainer` renders inside `<main>`, which
  * reserves `md:ps-64` for `AppShell`'s fixed nav rail -- at/above each of those breakpoint
  * edges, a bare pixel floor exceeds `<main>`'s real available width (viewport minus that inset) and
@@ -24,7 +24,7 @@ import { PageContainerProps } from './page-container.types';
  */
 export function PageContainer({ children, className, fullWidth = true }: PageContainerProps) {
   const baseClassName = fullWidth
-    ? "w-full min-w-[320px] sm:min-w-[640px] md:min-w-[min(768px,100%)] lg:min-w-[min(1024px,100%)] xl:min-w-[min(1280px,100%)] p-4 sm:p-8 space-y-8"
+    ? "w-full min-w-[320px] sm:min-w-[min(640px,100%)] md:min-w-[min(768px,100%)] lg:min-w-[min(1024px,100%)] xl:min-w-[min(1280px,100%)] p-4 sm:p-8 space-y-8"
     : "w-full max-w-5xl mx-auto lg:min-w-[768px] p-4 sm:p-8 space-y-8";
 
   return (
