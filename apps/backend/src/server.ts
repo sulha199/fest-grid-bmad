@@ -11,6 +11,7 @@ import { createContext, GraphQLContext } from './lib/auth/context.js';
 // adding a second import to lambdas/api.ts, guarantees every current and future buildServer()
 // caller gets it instead of relying on each caller to remember to import it separately.
 import './lib/scraper/register-adapters.js';
+import { useRequestLog } from './lib/observability/request-log-plugin.js';
 
 import { join } from 'path';
 import { readdirSync } from 'fs';
@@ -38,7 +39,8 @@ export function buildServer() {
     schema,
     context: createContext,
     plugins: [
-      ...armor.protect().plugins
+      ...armor.protect().plugins,
+      useRequestLog(),
     ],
   });
 }
