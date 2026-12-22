@@ -8,7 +8,7 @@ baseline_commit: b74a3da149ff7d512c1aa22a491d32e579fd9ddc
 
 - Epic: 11
 - Story ID: 11.27
-- Status: ready-for-dev
+- Status: in-progress
 - Process tier: Full (GraphQL schema change; extraction prompt and schema change)
 - Where: local (the replay gate runs real posts with images on the owner's key; the dev agent never makes a live call and never asks for a key)
 - Slice: L8 (this story only; it needs Story 11.2, which is `done`). Branch `claude/p-11-27`. The owner merges; no agent merges (a merge to master deploys production).
@@ -66,33 +66,33 @@ so that the Competition, Family & Kids and Science & Engineering filters show wh
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Types, definitions and boundaries (AC: 1, 2, 3, 4)
-  - [ ] 1.1 `packages/shared-types/src/index.ts`: add `ACTIVITY` before `OTHER` in `EventType`; `PARENTING` and `NATURE_AND_ADVENTURE` before `OTHER` in `EventCategory` (relative imports stay extensionless).
-  - [ ] 1.2 `event-category-definitions.ts`: the two entries, the new `FAMILY_AND_KIDS` definition, three boundaries, `EVENT_TYPE_BOUNDARIES`, header comment. Copy the proposal text byte for byte (single line, no smart quotes).
-  - [ ] 1.3 Add the one renderer for the type sentence beside `renderEventCategoryGlossary()` in `apps/backend/src/lib/ai-gateway/` (see Dev Notes, design decision D7); unit test it.
-- [ ] Task 2: The register (AC: 5, 6, 7)
-  - [ ] 2.1 `events.graphql` (both enums), then `pnpm codegen` in `apps/backend`, then `apps/web`; commit both generated files; confirm `apps/web/fix-codegen.js` still runs clean.
-  - [ ] 2.2 `en.json` and `id.json` keys; run `locales.test.ts`, `schema-consistency.test.ts`, `codegen-consistency.test.ts` unmodified.
-  - [ ] 2.3 `packages/database/schema.ts`: the two comments only; confirm no drizzle-kit output (`pnpm --filter @festgrid/database run generate` must report "No schema changes"; delete nothing it does not emit, commit nothing it emits).
-- [ ] Task 3: Readers of the type (AC: 9, 10, 11)
-  - [ ] 3.1 `compose-highlight.ts` row and precedence; tests (every existing type pinned, four new cases); 100% coverage gate.
-  - [ ] 3.2 `compute-display-flags.test.ts`: the pin tests of AC 10 (no change to the function).
-  - [ ] 3.3 `build-filter-extraction-request.ts` types line through the renderer; record the measured enum count in the Dev Agent Record; if over 345, move `types` out of the `enum` as `categories` was.
-- [ ] Task 4: The main prompt through the variant (AC: 12)
-  - [ ] 4.1 `production-extraction-variant.ts` item 2 only; update the header comment text **except** the fingerprint (that waits for the gate, Task 9).
-  - [ ] 4.2 Regenerate the request-lock fixtures (see Dev Notes: LF line endings, there is no update switch) so that the diff shows only item 2, the glossary lines (two new, one reworded, three boundaries) and the two enum arrays of `response-schema.json`. Confirm `request-L*.json` do not move (or say which and why).
-  - [ ] 4.3 `pnpm --filter backend exec tsx scripts/run-extraction-replay-gate.ts plan --set <empty or synthetic set>`: proves arm A is the last gate's prompt at `origin/master` and prints arm B's hash (the offline rehearsal of the pre-flight; no key, no call). Record the candidate hashes in the Dev Agent Record **as not yet recorded in `extraction-fingerprints.ts`**.
-- [ ] Task 5: Golden corpus and definitions ratchet (AC: 4, 15)
-  - [ ] 5.1 Five fictional fixtures and the header; positive-confirmation test for both new names; Check B scan of `EVENT_TYPE_BOUNDARIES` with its negative control; Checks A, C, D, E run unmodified at 25 values.
-- [ ] Task 6: The input hold (AC: 16, 17)
-  - [ ] 6.1 `HELD_INPUT_ENUM_VALUES` (and the small predicate, if used) in `packages/shared-types`; every offering list reads it (list in AC 16); `correction-dialog.tsx` per the decision of Pre-Coding Gate item e.
-  - [ ] 6.2 The ratchet test in `apps/web` (scan of `apps/web/src` and `packages/ui/src` non-test sources; negative controls: a list with an unfiltered `Object.values(EventType)` feeding options is flagged, a labels-only use is not, a file that reads the constant is not); component tests: the home filter list and the correction dialog's options do not contain the three values, but a value already selected on the event stays visible and submittable (item e).
-  - [ ] 6.3 `pnpm --filter web build`.
-- [ ] Task 7: Taxonomy report of the gate run (AC: 18)
-  - [ ] 7.1 Pure scorer in `packages/domain/src/extraction-eval/` + barrel line + tests with a fictional recording (hand-calculated numbers, 100% coverage).
-  - [ ] 7.2 The script, argument errors, path refusals, counts-only output; tests on the fictional recording written to a temp folder outside the checkout.
-- [ ] Task 8: Documents (AC: 8, 17)
-  - [ ] 8.1 PRD marks, `backend-database.md` note, AD-44 marks, `project-context.md` sentence; AD-61 sentence waits for Task 9.
+- [x] Task 1: Types, definitions and boundaries (AC: 1, 2, 3, 4)
+  - [x] 1.1 `packages/shared-types/src/index.ts`: add `ACTIVITY` before `OTHER` in `EventType`; `PARENTING` and `NATURE_AND_ADVENTURE` before `OTHER` in `EventCategory` (relative imports stay extensionless).
+  - [x] 1.2 `event-category-definitions.ts`: the two entries, the new `FAMILY_AND_KIDS` definition, three boundaries, `EVENT_TYPE_BOUNDARIES`, header comment. Copy the proposal text byte for byte (single line, no smart quotes).
+  - [x] 1.3 Add the one renderer for the type sentence beside `renderEventCategoryGlossary()` in `apps/backend/src/lib/ai-gateway/` (see Dev Notes, design decision D7); unit test it.
+- [x] Task 2: The register (AC: 5, 6, 7)
+  - [x] 2.1 `events.graphql` (both enums), then `pnpm codegen` in `apps/backend`, then `apps/web`; commit both generated files; confirm `apps/web/fix-codegen.js` still runs clean.
+  - [x] 2.2 `en.json` and `id.json` keys; run `locales.test.ts`, `schema-consistency.test.ts`, `codegen-consistency.test.ts` unmodified.
+  - [x] 2.3 `packages/database/schema.ts`: the two comments only; confirm no drizzle-kit output (`pnpm --filter @festgrid/database run generate` must report "No schema changes"; delete nothing it does not emit, commit nothing it emits).
+- [x] Task 3: Readers of the type (AC: 9, 10, 11)
+  - [x] 3.1 `compose-highlight.ts` row and precedence; tests (every existing type pinned, four new cases); 100% coverage gate.
+  - [x] 3.2 `compute-display-flags.test.ts`: the pin tests of AC 10 (no change to the function).
+  - [x] 3.3 `build-filter-extraction-request.ts` types line through the renderer; record the measured enum count in the Dev Agent Record; if over 345, move `types` out of the `enum` as `categories` was.
+- [x] Task 4: The main prompt through the variant (AC: 12)
+  - [x] 4.1 `production-extraction-variant.ts` item 2 only; update the header comment text **except** the fingerprint (that waits for the gate, Task 9).
+  - [x] 4.2 Regenerate the request-lock fixtures (see Dev Notes: LF line endings, there is no update switch) so that the diff shows only item 2, the glossary lines (two new, one reworded, three boundaries) and the two enum arrays of `response-schema.json`. Confirm `request-L*.json` do not move (or say which and why).
+  - [x] 4.3 `pnpm --filter backend exec tsx scripts/run-extraction-replay-gate.ts plan --set <empty or synthetic set>`: proves arm A is the last gate's prompt at `origin/master` and prints arm B's hash (the offline rehearsal of the pre-flight; no key, no call). Record the candidate hashes in the Dev Agent Record **as not yet recorded in `extraction-fingerprints.ts`**.
+- [x] Task 5: Golden corpus and definitions ratchet (AC: 4, 15)
+  - [x] 5.1 Five fictional fixtures and the header; positive-confirmation test for both new names; Check B scan of `EVENT_TYPE_BOUNDARIES` with its negative control; Checks A, C, D, E run unmodified at 25 values.
+- [x] Task 6: The input hold (AC: 16, 17)
+  - [x] 6.1 `HELD_INPUT_ENUM_VALUES` (and the small predicate, if used) in `packages/shared-types`; every offering list reads it (list in AC 16); `correction-dialog.tsx` per the decision of Pre-Coding Gate item e.
+  - [x] 6.2 The ratchet test in `apps/web` (scan of `apps/web/src` and `packages/ui/src` non-test sources; negative controls: a list with an unfiltered `Object.values(EventType)` feeding options is flagged, a labels-only use is not, a file that reads the constant is not); component tests: the home filter list and the correction dialog's options do not contain the three values, but a value already selected on the event stays visible and submittable (item e).
+  - [x] 6.3 `pnpm --filter web build`.
+- [x] Task 7: Taxonomy report of the gate run (AC: 18)
+  - [x] 7.1 Pure scorer in `packages/domain/src/extraction-eval/` + barrel line + tests with a fictional recording (hand-calculated numbers, 100% coverage).
+  - [x] 7.2 The script, argument errors, path refusals, counts-only output; tests on the fictional recording written to a temp folder outside the checkout.
+- [x] Task 8: Documents (AC: 8, 17)
+  - [x] 8.1 PRD marks, `backend-database.md` note, AD-44 marks, `project-context.md` sentence (done 2026-12-22). The AD-61 sentence waits for Task 9.3 (AC 8: after the gate passes) and is NOT written yet.
 - [ ] Task 9: Gate run and record (AC: 13, 14, 19), **owner-run, dev agent waits**
   - [ ] 9.1 The dev agent finishes Tasks 1 to 8, opens the pull request as a **draft** (the fingerprint ratchet is expected red on the main fingerprint only until 9.4) and hands the owner the steps of "The gate run".
   - [ ] 9.2 The owner runs the gate and the report script. A `FAIL` stops the story and goes back to the owner (fallback in AC 14).
@@ -261,18 +261,18 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 
 **Not delegated: the owner answers this gate themselves, one question at a time, each question carrying its own table or context** (decisions file, 2026-12-22). The dev agent starts only after the owner's answers are recorded here, with their source.
 
-- [ ] Scope confirmation (the 20 acceptance criteria; one pull request; the gate and the golden-corpus live run are the owner's; the dev agent makes no live call)
-- [ ] Architecture and boundary confirmation (no migration and no `eventTypeEnum` edit; the gate tool untouched; the pure scorer in `packages/domain`, the script in `apps/backend/scripts`; the held-input constant in `packages/shared-types`; the fingerprint recorded only after a gate `PASS`)
-- [ ] Testing plan confirmation (the Verification Plan above; the draft pull request carries one expected red check, the main fingerprint, until the gate passes)
-- [ ] **Assumptions of the proposal's section 9 not yet confirmed, each as its own question:**
-  - [ ] **(a) Assumption 4, the web hold.** Table to show: the alternative is no hold, accepting a window of about 3 minutes (the web deploys first) in which a visitor who picks a new chip gets one error, and `check:graphql-skew` cannot catch it (it checks documents, not enum values in variables). Approve the hold (`HELD_INPUT_ENUM_VALUES`, lifted by Story 11.28)? State: PENDING
-  - [ ] **(b) Assumption 6, no `HIGHLIGHT_RULES_VERSION` bump.** No stored event carries `ACTIVITY` before the deploy, so no stored highlight is stale; a bump would make the 5-minute sweep rewrite the version of every active event for no visible change. Story 11.29's backfill composes the new highlight for the events it retypes. Approve no bump? State: PENDING
-  - [ ] **(c) Assumption 8, where the type sentence lives.** `EVENT_TYPE_BOUNDARIES` in the definitions file, rendered into the `types` line of both prompts through one renderer, not into the category glossary (so the model does not read a type rule among categories). Approve? State: PENDING
-  - [ ] **(d) Assumption 12, category order.** `PARENTING` then `NATURE_AND_ADVENTURE`, appended before `OTHER` (declaration order is facet order, so this is the order of the filter chips). Approve? State: PENDING
-- [ ] **(e) Held values already on an event, in the correction dialog (raised at story creation).** Table to show: today `MultiSelect` draws one button per **option**; a held value that is selected on the event but not among the options has no button, stays in the form state and is submitted unchanged, so a moderator cannot see or remove it. Options: (1, recommended) include a held value in the options only when the event already carries it; (2) hide it and accept the invisible value until Story 11.28. State: PENDING
-- [ ] Decision recorded at story creation, for the owner's information: the taxonomy figures of the gate run come from a new read-only script (AC 18), owner answer of 2026-12-22 in the create-story session; the gate tool is not edited. State: ANSWERED (owner, 2026-12-22)
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted (no prerequisite story: Gates 1 and 3 by the epic-11 sweep and the guard above, Gate 2 run inline, no gap; Story 11.2 is `done`, Story 11.4 is `done`)
-- [ ] Explicit human approval state: **PENDING APPROVAL**
+- [x] Scope confirmation (the 20 acceptance criteria; one pull request; the gate and the golden-corpus live run are the owner's; the dev agent makes no live call)
+- [x] Architecture and boundary confirmation (no migration and no `eventTypeEnum` edit; the gate tool untouched; the pure scorer in `packages/domain`, the script in `apps/backend/scripts`; the held-input constant in `packages/shared-types`; the fingerprint recorded only after a gate `PASS`)
+- [x] Testing plan confirmation (the Verification Plan above; the draft pull request carries one expected red check, the main fingerprint, until the gate passes)
+- [x] **Assumptions of the proposal's section 9 not yet confirmed, each as its own question:**
+  - [x] **(a) Assumption 4, the web hold.** Table to show: the alternative is no hold, accepting a window of about 3 minutes (the web deploys first) in which a visitor who picks a new chip gets one error, and `check:graphql-skew` cannot catch it (it checks documents, not enum values in variables). Approve the hold (`HELD_INPUT_ENUM_VALUES`, lifted by Story 11.28)? State: APPROVED (owner, 2026-12-22, gate answers in decisions file p-11-27.md)
+  - [x] **(b) Assumption 6, no `HIGHLIGHT_RULES_VERSION` bump.** No stored event carries `ACTIVITY` before the deploy, so no stored highlight is stale; a bump would make the 5-minute sweep rewrite the version of every active event for no visible change. Story 11.29's backfill composes the new highlight for the events it retypes. Approve no bump? State: APPROVED (owner, 2026-12-22, gate answers in decisions file p-11-27.md)
+  - [x] **(c) Assumption 8, where the type sentence lives.** `EVENT_TYPE_BOUNDARIES` in the definitions file, rendered into the `types` line of both prompts through one renderer, not into the category glossary (so the model does not read a type rule among categories). Approve? State: APPROVED (owner, 2026-12-22, gate answers in decisions file p-11-27.md)
+  - [x] **(d) Assumption 12, category order.** `PARENTING` then `NATURE_AND_ADVENTURE`, appended before `OTHER` (declaration order is facet order, so this is the order of the filter chips). Approve? State: APPROVED (owner, 2026-12-22, gate answers in decisions file p-11-27.md)
+- [x] **(e) Held values already on an event, in the correction dialog (raised at story creation).** Table to show: today `MultiSelect` draws one button per **option**; a held value that is selected on the event but not among the options has no button, stays in the form state and is submitted unchanged, so a moderator cannot see or remove it. Options: (1, recommended) include a held value in the options only when the event already carries it; (2) hide it and accept the invisible value until Story 11.28. State: APPROVED, Option 1 (owner, 2026-12-22, decisions file p-11-27.md)
+- [x] Decision recorded at story creation, for the owner's information: the taxonomy figures of the gate run come from a new read-only script (AC 18), owner answer of 2026-12-22 in the create-story session; the gate tool is not edited. State: ANSWERED (owner, 2026-12-22)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted (no prerequisite story: Gates 1 and 3 by the epic-11 sweep and the guard above, Gate 2 run inline, no gap; Story 11.2 is `done`, Story 11.4 is `done`)
+- [x] Explicit human approval state: **APPROVED** (owner, 2026-12-22, decisions file `p-11-27.md`, "Pre-Coding Approval Gate answers"; item c: the owner first clicked "Put it in the glossary", then confirmed "Keep EVENT_TYPE_BOUNDARIES" on a follow-up; the story stands as written)
 
 ## Testing Requirements
 
@@ -316,27 +316,77 @@ Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/ru
 ## Completion Status
 
 - [x] Story file created, status `ready-for-dev` (2026-12-22); Pre-Coding Approval Gate pending (the owner answers it themselves)
-- [ ] Implemented and tested offline; draft pull request open; gate run by the owner; fingerprints recorded; status `review`
+- [x] Implemented and tested offline (Tasks 1 to 8, 2026-12-22); status stays `in-progress`: Tasks 9 and 10 wait for the owner's gate run (the story's own rule: `review` only after a gate `PASS`, AC 14)
+- [ ] Draft pull request open; gate run by the owner; fingerprints recorded; AD-61 sentence; status `review`
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-claude-sonnet-5-5 (story creation)
+claude-sonnet-5-5 (story creation); claude-sonnet-5-5 (development, 2026-12-22)
 
 ### Debug Log References
+
+- Two slips of mine while writing tests, both caught by the first run: a literal newline inside a string in `event-category-definitions.ratchet.test.ts` (esbuild "Unterminated string literal") and an untyped `prizes` literal in `compose-highlight.test.ts` (`tsc` error TS2345 in `packages/domain`). Both fixed before any check below.
+- `apps/web/public/maplibre-gl-shared.mjs` and `maplibre-gl-worker.mjs` were rewritten by `pnpm build`; reverted with `git checkout` (not part of this story).
+- `apps/backend/src/lib/ai-processor/production-extraction-variant.ts` is a CRLF file: the first scripted edit left a lone LF in it, normalised back to CRLF (the template string is LF either way, so the prompt text is unaffected).
 
 ### Gate run record (owner-run; counts only, no post, URL, caption or name)
 
 - Set size, runs, requests per Pacific day, model:
 - Verdict, per-arm lost runs, cap hits, rejections:
-- New main fingerprint and gate reference line (as printed by `release`):
+- New main fingerprint and gate reference line (as printed by `release`): NOT YET (owner-run). Offline candidate hashes from `plan` and from the ratchet, **not recorded in `extraction-fingerprints.ts`**: system text `13b57b1774ae53a0`, response schema `1a2ceed215b21360` (ratchet form); `plan` prints arm A `fba4d606c7a7` (the last gate's prompt, proven at `origin/master`) and arm B `4bc7aa14706d` (12-character prompt hash). S, X and tier fingerprints unchanged.
 - Taxonomy figures (AC 18): per new value hits and misses; false moves per arm:
-- Measured filter enum count (ceiling 345):
+- Measured filter enum count (ceiling 345): 226 (measured offline 2026-12-22 by `measureGeminiSchemaComplexity`; 219 before `ACTIVITY`; pinned in `build-filter-extraction-request.test.ts`). Not a gate figure.
 - Golden-corpus live run (owner):
 
 ### Implementation Plan
 
+- Definitions, boundaries and `EVENT_TYPE_BOUNDARIES` (a one-rule `CategoryBoundaryRule[]`, exact section 4.1 text) in `event-category-definitions.ts`; one renderer `renderEventTypeBoundaries()` beside the glossary renderer, called by `production-extraction-variant.ts` (item 2 only) and by the AI-filter `types` line.
+- Register: three enum members in `shared-types`, SDL, both codegens (backend then web), locales, two comments in `schema.ts`. `drizzle-kit generate` reports "No schema changes"; no file under `migrations/`.
+- Highlight: `TYPE_RULES.ACTIVITY` and precedence exactly as the story gives; `compute-display-flags.ts` and `HIGHLIGHT_RULES_VERSION` untouched (gate items b).
+- Hold: `HELD_INPUT_ENUM_VALUES` and `withoutHeldInputValues(values, keep)` in `shared-types/src/index.ts` (beside the enums, because the definitions file imports `EventCategory` as a type only). Five lists read it; the correction dialog passes the event's own types and categories as `keep` (gate item e, Option 1). A source-scan ratchet checks every `Object.values(EventType|EventCategory)` is the argument of `buildEnumLabels(` or `withoutHeldInputValues(` (stricter than "the file reads the constant").
+- Report: pure scorer `taxonomy-recording-score.ts` (domain, barrel line), library `taxonomy-gate-recording-command.ts` (ai-gateway, no gateway client) and the thin script. Counts and `#n` only; `#n` is the sorted post ids of the recording, like the gate's report; refuses paths inside the checkout; writes nothing.
+- Request lock fixtures regenerated by a throwaway script from the candidate's own build (no hand edit); only `instruction-default.txt`, `instruction-L2.txt` and `response-schema.json` moved, no `request-L*.json`.
+
 ### Completion Notes List
 
+- Tasks 1 to 8 done offline (2026-12-22). **Tasks 9 and 10.1 are not done and the status stays `in-progress`:** the story forbids `review` before the owner's gate `PASS` (AC 14), and the dev agent never runs the gate, never asks for a key and treats a rehearsal as no gate. Open: AD-61 sentence (AC 8), the fingerprint, gate reference, ratchet literal and variant header values (AC 14), `gate-report.md` in the pull request, the owner's golden-corpus live run, and the AC 18 figures.
+- **Expected red check:** `extraction-fingerprint.ratchet.test.ts` fails on the main call only (system text and schema), as the story says; S, X and tier assertions are green. The candidate hash was never typed into `extraction-fingerprints.ts`.
+- Offline pre-flight (Task 4.3): `plan` on a copy of the in-repo synthetic set (outside the checkout, no key, no call): arm A proven to be the last gate's prompt, second and tier calls match the record, schema size 74 enum values (+46 against arm A, "size not proven by a live call", flagged, never refused).
+- Checks run through `run-check.ts` (cwd `mailbox-runner`, `DATABASE_URL` on the throwaway cluster): lint exit 0 (8 of 8 tasks), build exit 0 (8 of 8, `pnpm --filter web build` included), test exit 1 with 42 failures, none in this story's files: the fingerprint ratchet's two main-call tests (expected, see above); infrastructure `ci-wiring` (9) and backend dedup-review workflow text tests and RLS tests (about 26), all in files this change does not touch (`.github` and `apps/infrastructure` are identical to `origin/master`; `ci-wiring` says `ci.yml has no job "ci"`); web `reextract-images-banner` cooldown formatter, `fake-geoapify` `NODE_OPTIONS` and two `favorites-content` timing tests (the latter pass when run alone, 38 of 39 in the isolated run with only the banner test failing). None is in `test-baseline.json` (its four are different, backend, and did not show); I did not run `origin/master` to compare, so these are recorded as "unrelated by file, not proven on master": the owner or the review session should compare against master.
+- Verification Plan commands run: `pnpm --filter web build` (inside `run-check --kind build`), `drizzle-kit generate` ("No schema changes"), targeted `tsx --test` of the ratchet, renderer, filter, lock and corpus-adjacent files, `vitest` of the ratchet, dialog, home and favorites files, domain tests with the rebuilt dist. Not run separately: `check:graphql-skew`, `lint:invariants` (both part of `pnpm lint`, which passed), the e2e filter spec (needs a local stack).
+- AC 11 measured enum count: 226 of 345 (ceiling unchanged, `types` stays an `enum`).
+- AC 9 pin: every pre-existing type's output on one rich fictional fact set is pinned (12 types, card and detail), generated from the unchanged rows and checked against the diff (rows untouched).
+- AC 15: five fictional fixtures `17` to `21` (the plan's one fixture per kind). The live run is the owner's.
+- Documents: PRD marks dropped, AD-44 marks `BUILT`, `backend-database.md` note, `project-context.md` sentence ("changed the main prompt through the gate"; true once the gate passes: the pull request merges only after that). AD-61 sentence: waits.
+- Decisions applied from `p-11-27.md`: web hold (a), no `HIGHLIGHT_RULES_VERSION` bump (b), type sentence in `EVENT_TYPE_BOUNDARIES` (c), category order (d), dialog Option 1 (e), AC 18 as a new read-only script. `docs/infrastructure` and the gate tool untouched.
+- Discrepancy recorded, no AC meaning changed: AC 16 says a list must "go through the constant"; the ratchet checks the stricter per-occurrence form and exposes the constant through the helper `withoutHeldInputValues`, which reads `HELD_INPUT_ENUM_VALUES`.
+
 ### File List
+
+New:
+- `apps/backend/scripts/score-taxonomy-from-gate-recording.ts`
+- `apps/backend/src/lib/ai-gateway/render-event-type-boundaries.ts`, `render-event-type-boundaries.test.ts`
+- `apps/backend/src/lib/ai-gateway/taxonomy-gate-recording-command.ts`, `taxonomy-gate-recording-command.test.ts`
+- `apps/web/src/features/events/held-input-enum-values.ratchet.test.ts`, `correction-dialog.held-input.test.tsx`
+- `packages/domain/src/extraction-eval/taxonomy-recording-score.ts`, `taxonomy-recording-score.test.ts`
+
+Modified:
+- `packages/shared-types/src/index.ts`, `packages/shared-types/src/event-category-definitions.ts`
+- `apps/backend/src/schema/events.graphql`, `apps/backend/src/generated/resolvers-types.ts`, `apps/web/src/generated/graphql.ts`
+- `apps/web/locales/en.json`, `apps/web/locales/id.json`
+- `packages/database/schema.ts` (two comments)
+- `packages/domain/src/events/compose-highlight.ts`, `compose-highlight.test.ts`, `compute-display-flags.test.ts`; `packages/domain/src/extraction-eval/index.ts` (barrel line)
+- `apps/backend/src/lib/ai-processor/production-extraction-variant.ts` (import, item 2, header comment); `__fixtures__/extraction-request-lock/instruction-default.txt`, `instruction-L2.txt`, `response-schema.json`
+- `apps/backend/src/lib/ai-event-filters/build-filter-extraction-request.ts`, `build-filter-extraction-request.test.ts`
+- `apps/backend/src/lib/ai-gateway/event-category-definitions.ratchet.test.ts`; `apps/backend/src/lib/ai-processor/event-category-golden-corpus.fixtures.ts`
+- `apps/web/src/app/[locale]/home-content.tsx`, `home-content.test.tsx`, `feed/feed-content.tsx`, `favorites/favorites-content.tsx`, `[platformSlug]/[username]/account-content.tsx`, `apps/web/src/features/events/correction-dialog.tsx`
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, `_bmad-output/project-rules/backend-database.md`, `_bmad-output/project-context.md`
+- this story file
+
+Not yet: `extraction-fingerprints.ts`, `extraction-fingerprint.ratchet.test.ts` (after the gate), the AD-61 sentence.
+
+## Change Log
+
+- 2026-12-22: Tasks 1 to 8 implemented offline (types, definitions, register, composer row, filter prompt, variant item 2, lock fixtures, corpus, input hold, taxonomy report, documents); gate answers recorded. Status stays `in-progress` until the owner's gate run.

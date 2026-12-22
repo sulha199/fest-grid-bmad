@@ -26,6 +26,7 @@ export enum EventType {
   PROMOTION = 'PROMOTION',          // Product launches, sales events
   FUNDRAISER = 'FUNDRAISER',         // Charity events, galas, auctions (New)
   CIVIC = 'CIVIC',              // Town halls, public forums (New)
+  ACTIVITY = 'ACTIVITY',          // Fun runs, mass workouts, hikes: take part, no ranked winners (Story 11.27)
   OTHER = 'OTHER'
 }
 
@@ -55,7 +56,29 @@ export enum EventCategory {
   FINANCE_AND_INVESTMENT = 'FINANCE_AND_INVESTMENT',
   GADGETS_AND_DEVICES = 'GADGETS_AND_DEVICES',
   SCIENCE_AND_ENGINEERING = 'SCIENCE_AND_ENGINEERING',
+  PARENTING = 'PARENTING',
+  NATURE_AND_ADVENTURE = 'NATURE_AND_ADVENTURE',
   OTHER = 'OTHER'
+}
+
+// Story 11.27 (deploy order): the web deploys 2.5 to 3 minutes BEFORE the API, so a new enum value must not be OFFERED as
+// an input (filter chip, correction option) until the API accepts it. Labels and display are never held. Every list in
+// apps/web and packages/ui that offers EventType or EventCategory values as an input reads this ONE constant through
+// `withoutHeldInputValues` (a source-scan ratchet in apps/web fails otherwise). Story 11.28 lifts the hold (empties or removes
+// it) after Story 11.27's `deploy-infrastructure` job on master is green; it keeps the ratchet.
+export const HELD_INPUT_ENUM_VALUES: readonly string[] = [
+  EventType.ACTIVITY,
+  EventCategory.PARENTING,
+  EventCategory.NATURE_AND_ADVENTURE
+];
+
+/**
+ * The values a list may offer as an input: `values` without the held ones, except any value in `keep` (a held value the
+ * edited event already carries, so a moderator can see and remove it). Compares by string value: the generated GraphQL enums
+ * and these enums hold the same strings.
+ */
+export function withoutHeldInputValues<T extends string>(values: readonly T[], keep: readonly string[] = []): T[] {
+  return values.filter((value) => !HELD_INPUT_ENUM_VALUES.includes(value) || keep.includes(value));
 }
 
 export interface Coordinates {

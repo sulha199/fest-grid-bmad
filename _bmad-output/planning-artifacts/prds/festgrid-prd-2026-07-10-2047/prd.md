@@ -460,7 +460,7 @@ enum EventType {
   PROMOTION,          // Product launches, sales events
   FUNDRAISER,         // Charity events, galas, auctions (New)
   CIVIC,              // Town halls, public forums (New)
-  ACTIVITY,           // [PLANNED: Story 11.27] Participants take part, no ranking of winners: fun runs, fun bikes, mass workouts, hiking, camping, clean-ups
+  ACTIVITY,           // Participants take part, no ranking of winners: fun runs, fun bikes, mass workouts, hiking, camping, clean-ups
   OTHER
 }
 
@@ -490,8 +490,8 @@ enum EventCategory {
   FINANCE_AND_INVESTMENT,
   GADGETS_AND_DEVICES,
   SCIENCE_AND_ENGINEERING,
-  PARENTING,              // [PLANNED: Story 11.27]
-  NATURE_AND_ADVENTURE,   // [PLANNED: Story 11.27]
+  PARENTING,
+  NATURE_AND_ADVENTURE,
   OTHER
 }
 

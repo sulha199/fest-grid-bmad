@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { EventCategory } from '@festgrid/shared-types';
 import { buildFilterExtractionResponseSchema, buildFilterExtractionSystemInstruction } from './build-filter-extraction-request.js';
 import { measureGeminiSchemaComplexity } from '../ai-gateway/gemini-schema-complexity.js';
+import { renderEventTypeBoundaries } from '../ai-gateway/render-event-type-boundaries.js';
 
 // The largest filter schema Gemini is known to have accepted: nightly eval run 11 (2026-10-24, 18
 // EventCategory values, 7 unrolled node copies) = 345 enum values. From run 12 on, 380 values (23
@@ -95,4 +96,12 @@ test('the prompt and the response schema offer only TODAY and UPCOMING as tempor
   visit(buildFilterExtractionResponseSchema());
   assert.ok(temporalEnums.length > 0, 'the schema must still declare temporalFilter');
   for (const e of temporalEnums) assert.deepEqual(e, ['TODAY', 'UPCOMING']);
+});
+
+// Story 11.27: the `types` line carries the one rendered ACTIVITY / COMPETITION sentence (same renderer as the main prompt).
+// Measured enum count after adding ACTIVITY: 226 of the 345 ceiling (types is an enum unrolled into 7 copies; 219 before).
+test('the types line renders the type boundaries through the one renderer, and the ceiling is unchanged', () => {
+  assert.ok(buildFilterExtractionSystemInstruction().includes(renderEventTypeBoundaries()));
+  assert.strictEqual(measureGeminiSchemaComplexity(buildFilterExtractionResponseSchema()).enumValues, 226);
+  assert.strictEqual(KNOWN_ACCEPTED_ENUM_VALUES, 345);
 });

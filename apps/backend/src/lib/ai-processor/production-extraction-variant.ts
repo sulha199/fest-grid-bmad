@@ -8,12 +8,18 @@
  * and a request-level `maxOutputTokens` of 8192. They are the production prompt plus ONE block of new instructions at the end
  * (WHAT MAKES THIS EVENT WORTH ATTENDING, SCHEDULE STAGE, SPEAKER NAMES). NEVER edit them: `extraction-fingerprint.ratchet.test.ts`
  * pins their fingerprint (`85f1129049f7bb5d+7df66da1030dea3f`) and fails on any change; a new field never goes into the main call.
+ *
+ * Story 11.27 (AD-44, AD-61): the candidate adds the `ACTIVITY` type and the `PARENTING` and `NATURE_AND_ADVENTURE` categories. The text changes in
+ * exactly three places, all by derivation: the `types` line (item 2) gains the rendered `EVENT_TYPE_BOUNDARIES` sentence, the category glossary gains two
+ * entries, one reworded entry and three boundaries (`event-category-definitions.ts`), and the two enum arrays of the response schema gain the values.
+ * The fingerprint above is the last PASSED gate's; it moves only after the owner's Story 11.2 gate run on this candidate (never by hand).
  */
 import { EventType, EventCategory, SCHEDULE_STAGES } from '@festgrid/shared-types';
 import { POST_GROUPING_REASONS, POST_PLAN_SLIDE_ROLES } from '@festgrid/domain/posts';
 import { DayOfWeek, PRIZE_KINDS, PROMO_KINDS } from '@festgrid/domain/events';
 import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
 import type { ExtractionPromptContext, ExtractionVariant } from './extraction-variant.js';
+import { renderEventTypeBoundaries } from '../ai-gateway/render-event-type-boundaries.js';
 
 // Story 3.6s — per-event object nested under the post-level `events` array. Everything that
 // used to be flat on the response schema (pre-3.6s) now lives here, plus the new
@@ -242,7 +248,7 @@ ROUNDUP HANDLING: when the post is a roundup/aggregator listing (groupingReason:
 
 For EACH identified event in the events array, extract:
 1. eventName (required).
-2. types: select appropriate values from this allowed list: ${allowedTypes}.
+2. types: select appropriate values from this allowed list: ${allowedTypes}. ${renderEventTypeBoundaries()}
 3. categories: select every value that fits, using only the values below, each given as \`NAME -- definition\`. Name every category whose subject the post states for THIS event, headline subject first -- never collapse a multi-subject post into OTHER just to save tags. If the post actually lists several distinct events (different dates, venues, or independent registration pipelines -- see the GROUPING DECISION in section 0 above), extract each as its own event with its own categories, rather than stacking every subject onto a single event entry:
 ${categoryGlossary}
 4. schedules: for each schedule, isMainSchedule (boolean) and eventStartDate (YYYY-MM-DD) are required. Extract title, eventEndDate (YYYY-MM-DD), eventStartTime (HH:MM:SS), eventEndTime (HH:MM:SS), performers (array), location, ticketPrice, and applicableDaysOfWeek if available.

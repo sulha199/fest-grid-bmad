@@ -2984,7 +2984,7 @@ This document defines the core architectural invariants for the FestDaily applic
         stored events to re-extract). "Innovation" is an alias, deliberately **not** in the label:
         every startup pitch claims it and it would become a catch-all. `TECHNOLOGY` keeps its name,
         label and definition. Not a sensitive category under AD-42 Rule 8.
-        **Sixth and seventh additions, `[ADOPTED, owner-directed 2026-12-21; PLANNED: Story 11.27]`**
+        **Sixth and seventh additions, `[ADOPTED, owner-directed 2026-12-21; BUILT: Story 11.27]`**
         (`sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`, CC-261221-kjd):
         `PARENTING` (EN "Parenting", ID "Parenting") and `NATURE_AND_ADVENTURE` (EN "Nature & Adventure",
         ID "Alam & Petualangan"), after `SCIENCE_AND_ENGINEERING` and before `OTHER`, taking the set from
@@ -3065,7 +3065,7 @@ This document defines the core architectural invariants for the FestDaily applic
         carries both `EDUCATION` (an academic contest) and `SCIENCE_AND_ENGINEERING` (its subject is
         science) `[AMENDED 2026-10-25, owner-directed]` while non-science academic contests stay
         `EDUCATION` only, and machinery sold to factories stays `BUSINESS_AND_NETWORKING`;
-        `[PLANNED: Story 11.27, owner-directed 2026-12-21]` content for parents or parents-to-be →
+        `[BUILT: Story 11.27, owner-directed 2026-12-21]` content for parents or parents-to-be →
         `PARENTING`, events for children themselves stay `FAMILY_AND_KIDS`, a family event with a talk
         for parents may carry both; hiking, camping, caving, bird watching, nature walks, stargazing and
         nature or environment education → `NATURE_AND_ADVENTURE`, while a competitive or scheduled sport
@@ -3135,7 +3135,7 @@ This document defines the core architectural invariants for the FestDaily applic
         is committed as fixtures; running it against live Gemini is a manual or nightly step reported
         in the story, never a CI gate, and re-run whenever a definition or boundary line changes.
     11. **`EventType` is the closed form taxonomy; `ACTIVITY` is added `[ADOPTED, owner-directed
-        2026-12-21; PLANNED: Story 11.27]`.** The form of an event (Rule 1) is `EventType`; an event may
+        2026-12-21; BUILT: Story 11.27]`.** The form of an event (Rule 1) is `EventType`; an event may
         carry several types. `ACTIVITY` (EN "Activity", ID "Aktivitas"): participants take part in the
         activity itself and no winners are ranked (fun run, fun bike, mass workout or senam, hiking,
         camping, clean-up). A race or contest with ranked results, prizes for winners or race categories

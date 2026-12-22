@@ -2,6 +2,7 @@ import { EventType } from '@festgrid/shared-types';
 import { DateAnchor, DateOffsetUnit, DayOfWeek, AI_TEMPORAL_FILTER_VALUES } from '@festgrid/domain/events';
 import { FILTER_NODE_MAX_DEPTH, FILTER_NODE_MAX_NODES } from '@festgrid/domain/ai-event-filters';
 import { renderEventCategoryGlossary } from '../ai-gateway/render-event-category-glossary.js';
+import { renderEventTypeBoundaries } from '../ai-gateway/render-event-type-boundaries.js';
 
 /**
  * Story 9.4 AC1: the full system instruction sent to Gemini for `resolvePromptToEventFilter`.
@@ -16,7 +17,7 @@ export function buildFilterExtractionSystemInstruction(): string {
 Each node in the tree is either a GROUP (has "op": "AND" or "OR" plus "children": an array of nodes), a NEGATION (has "op": "NOT" plus "child": a single node), or a LEAF (no "op" -- one or more of the fields below, populated directly on the node object):
 
 - accountId: optional string -- the social media account the user named, exactly as written (an @handle, username or display name). NEVER invent a UUID; if no account is named, omit it.
-- types: optional array of EventType strings: ${Object.values(EventType).join(', ')}.
+- types: optional array of EventType strings: ${Object.values(EventType).join(', ')}. ${renderEventTypeBoundaries()}
 - categories: optional array of EventCategory strings, each given as \`NAME -- definition\`:
 ${renderEventCategoryGlossary()}
 - keyword: optional free-text search phrase string.

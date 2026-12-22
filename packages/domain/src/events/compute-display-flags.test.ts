@@ -133,3 +133,19 @@ test('isVendorRegistrationTitle: whole words, any case, per word', () => {
   assert.strictEqual(isVendorRegistrationTitle(null), false);
   assert.strictEqual(isVendorRegistrationTitle(''), false);
 });
+
+// Story 11.27 (AD-58): the ACTIVITY type has no rule of its own; compute-display-flags.ts is unchanged.
+test('Story 11.27: an ACTIVITY event follows the default rule, with and without a race-pack row', () => {
+  const rows = [row('a', 'registration', '2027-03-01', 'Pendaftaran'), row('b', 'announcement', '2027-03-20')];
+  assert.deepStrictEqual(flagged({ rows, types: ['ACTIVITY'] }), flagged({ rows }));
+  assert.deepStrictEqual(flagged({ rows, types: ['ACTIVITY'] }), ['a', 'b']);
+  const withPickup = [row('a', 'registration', '2027-03-01', 'Pendaftaran'), row('b', 'preparation', '2027-03-05')];
+  assert.deepStrictEqual(flagged({ rows: withPickup, types: ['ACTIVITY'] }), flagged({ rows: withPickup }));
+  assert.deepStrictEqual(flagged({ rows: withPickup, types: ['ACTIVITY'], activityType: 'RACE_PACK_COLLECTION' }), flagged({ rows: withPickup, activityType: 'RACE_PACK_COLLECTION' }));
+});
+
+test('Story 11.27: an event typed ACTIVITY and COMPETITION follows the competition rule', () => {
+  const rows = [row('a', 'registration', '2027-03-01', 'Pendaftaran Lomba'), row('b', 'submission', '2027-03-05'), row('c', 'announcement', '2027-03-20')];
+  assert.deepStrictEqual(flagged({ rows, types: ['ACTIVITY', 'COMPETITION'] }), ['b']);
+  assert.deepStrictEqual(flagged({ rows, types: ['ACTIVITY', 'COMPETITION'] }), flagged({ rows, types: ['COMPETITION'] }));
+});
