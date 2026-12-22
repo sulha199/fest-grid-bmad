@@ -45,6 +45,9 @@ export interface AppShellProps {
   resolveHref?: (entry: import('./profile-menu-entries').ProfileMenuEntry) => string;
 }
 
+/** The banner sticks only on a screen at least this tall (keep in step with the `[@media(min-height:600px)]:` classes on its wrapper). */
+const AMBIENT_BANNER_STICKY_QUERY = '(min-height: 600px)';
+
 export function AppShell({
   children,
   ambientBanner,
@@ -137,14 +140,19 @@ export function AppShell({
     const root = document.documentElement;
     const el = bannerRef.current;
     if (!hasAmbientBanner || !el) return undefined;
-    const apply = () => root.style.setProperty('--ambient-banner-h', `${Math.round(el.getBoundingClientRect().height)}px`);
+    // On a short screen (a phone in landscape, an old small phone) the banner, the discovery header and the tab bar pinned together would leave
+    // almost no room for the page (they also covered the cards a click targets), so the banner stays in the flow there and the offset is 0.
+    const tall = typeof window.matchMedia === 'function' ? window.matchMedia(AMBIENT_BANNER_STICKY_QUERY) : undefined;
+    const apply = () => root.style.setProperty('--ambient-banner-h', !tall || tall.matches ? `${Math.round(el.getBoundingClientRect().height)}px` : '0px');
     apply();
+    tall?.addEventListener?.('change', apply);
     let observer: ResizeObserver | undefined;
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(apply);
       observer.observe(el);
     }
     return () => {
+      tall?.removeEventListener?.('change', apply);
       observer?.disconnect();
       root.style.removeProperty('--ambient-banner-h');
     };
@@ -319,13 +327,13 @@ export function AppShell({
       {/* Main Content Area with logical RTL-ready layout spacing */}
       <main className={claimed ? 'flex-1 flex flex-col md:ps-16 lg:ps-64 md:pb-0' : 'flex-1 flex flex-col md:ps-16 lg:ps-64 pb-14 md:pb-0'}>
         {hasAmbientBanner && (
-          // Owner 2026-12-22: the ask stays at the top while the page scrolls. `z-20` is above the sticky discovery header (`z-10`) and
+          // Owner 2026-12-22: the ask stays at the top while the page scrolls (screens 600 px tall or more). `z-20` is above the sticky discovery header (`z-10`) and
           // below the chrome tier (the rail and the tab bar); the height is published as `--ambient-banner-h` for sticky bars under it.
           <div
             ref={bannerRef}
             data-ambient-banner
             // The `after:` strip fills the 8 px between the banner and the sticky discovery header with the page colour, so scrolled cards do not show through it.
-            className="sticky top-0 z-20 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-background after:content-['']"
+            className="[@media(min-height:600px)]:sticky top-0 z-20 [@media(min-height:600px)]:after:pointer-events-none [@media(min-height:600px)]:after:absolute [@media(min-height:600px)]:after:inset-x-0 [@media(min-height:600px)]:after:top-full [@media(min-height:600px)]:after:h-2 [@media(min-height:600px)]:after:bg-background [@media(min-height:600px)]:after:content-['']"
           >
             {ambientBanner}
           </div>

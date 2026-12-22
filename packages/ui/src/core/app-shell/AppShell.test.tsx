@@ -69,7 +69,7 @@ describe('AppShell (Story 0.42 AC1-AC3)', () => {
     const { unmount } = renderAppShell({ ambientBanner: <div data-testid="ambient-banner">Banner</div> });
     const wrapper = screen.getByTestId('ambient-banner').parentElement as HTMLElement;
     expect(wrapper).toHaveAttribute('data-ambient-banner');
-    expect(wrapper.className).toContain('sticky');
+    expect(wrapper.className).toContain(':sticky');
     expect(wrapper.className).toContain('top-0');
     expect(document.documentElement.style.getPropertyValue('--ambient-banner-h')).toBe('66px');
     unmount();
