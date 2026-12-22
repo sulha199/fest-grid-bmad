@@ -3,7 +3,7 @@
 import { useMemo, useState, useEffect } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query"
-import { DiscoveryTitleRow, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui"
+import { DiscoveryTitleRow, DiscoveryEmptyState, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui"
 import { EventCategory, EventType } from "@festgrid/shared-types"
 import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
@@ -366,9 +366,11 @@ export function HomeContent() {
                 errorMessage={t('errorState')}
                 errorDetail={error?.message || JSON.stringify(error)}
                 emptyState={
-                  <div className="text-center py-10 text-muted-foreground">
-                    {q.trim() ? t('searchEmptyState') : t('emptyState')}
-                  </div>
+                  <DiscoveryEmptyState
+                    title={t('emptyTitle')}
+                    message={activeFilterCount > 0 ? t('emptyHint') : t('emptyState')}
+                    resetLabel={t('emptyReset')}
+                  />
                 }
                 cardLabels={{
                   priceFrom: t('priceFrom'),

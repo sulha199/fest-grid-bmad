@@ -12,6 +12,7 @@ import { useScrollNudge } from '../../hooks/useScrollNudge';
 import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
 import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 import { GridColumnsProvider, type GridColumns } from './GridColumnsContext';
+import { DiscoveryResetProvider } from './DiscoveryEmptyState';
 
 export function EventDiscoveryPanel({
   query,
@@ -285,10 +286,14 @@ export function EventDiscoveryPanel({
           so the `space-y-8` margin would not reach it and the gap would depend on the view. */}
       {pageHeading ? (
         <div className="!mt-4 sm:!mt-5">
-          <GridColumnsProvider value={columns}>{activeContent}</GridColumnsProvider>
+          <DiscoveryResetProvider value={activeFilterCount > 0 ? resetFilters : null}>
+            <GridColumnsProvider value={columns}>{activeContent}</GridColumnsProvider>
+          </DiscoveryResetProvider>
         </div>
       ) : (
-        <GridColumnsProvider value={columns}>{activeContent}</GridColumnsProvider>
+        <DiscoveryResetProvider value={activeFilterCount > 0 ? resetFilters : null}>
+          <GridColumnsProvider value={columns}>{activeContent}</GridColumnsProvider>
+        </DiscoveryResetProvider>
       )}
     </div>
   );

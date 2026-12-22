@@ -59,3 +59,4 @@ export * from './RegistrationContactPreviewDialog';
 export * from './RegistrationContactPreviewDialog.types';
 export * from './RegistrationContactSection';
 export * from './RegistrationContactSection.types';
+export { DiscoveryEmptyState, type DiscoveryEmptyStateProps } from './DiscoveryEmptyState';

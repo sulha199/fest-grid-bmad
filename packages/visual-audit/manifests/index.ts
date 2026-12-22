@@ -18,6 +18,7 @@ import './event-detail-body-prototype-parity.js';
 import './event-card-grid-prototype-parity.js';
 import './event-discovery-header-prototype-parity.js';
 import './event-filter-drawer-prototype-parity.js';
+import './event-empty-state-prototype-parity.js';
 
 export { entry as eventCardMasonryThumbnailFallback } from './event-card-masonry-thumbnail-fallback.js';
 export { entry as masonryColumnWidthInvariant } from './masonry-column-width-invariant.js';
@@ -41,3 +42,4 @@ export { detailBodyEntry as eventDetailBodyParity } from './event-detail-body-pr
 export { gridCardEntry as eventCardGridParity } from './event-card-grid-prototype-parity.js';
 export { discoveryHeaderEntry as eventDiscoveryHeaderParity } from './event-discovery-header-prototype-parity.js';
 export { filterDrawerEntries as eventFilterDrawerParityEntries } from './event-filter-drawer-prototype-parity.js';
+export { EVENT_EMPTY_STATE_ENTRY_NAME as eventEmptyStateParityName } from './event-empty-state-prototype-parity.js';

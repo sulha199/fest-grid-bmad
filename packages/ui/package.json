@@ -52,6 +52,10 @@
     "./event-discovery-panel": {
       "types": "./src/features/events/EventDiscoveryPanel.tsx",
       "default": "./src/features/events/EventDiscoveryPanel.tsx"
+    },
+    "./discovery-empty-state": {
+      "types": "./src/features/events/DiscoveryEmptyState.tsx",
+      "default": "./src/features/events/DiscoveryEmptyState.tsx"
     }
   },
   "dependencies": {

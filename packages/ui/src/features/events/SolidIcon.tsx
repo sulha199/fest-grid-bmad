@@ -80,3 +80,5 @@ export const CHEVRON_RIGHT_ICON: SolidIconData = { width: 320, path: 'M310.6 233
 
 /** Font Awesome `CircleCheck` (solid), the chosen row of the location popup. */
 export const CIRCLE_CHECK_ICON: SolidIconData = { width: 512, path: 'M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM369 209L241 337c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L335 175c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z' };
+/** Font Awesome 6.7.2 regular `face-meh` (the empty state's tile). */
+export const FACE_MEH_ICON: SolidIconData = { width: 512, path: 'M464 256A208 208 0 1 1 48 256a208 208 0 1 1 416 0zM256 0a256 256 0 1 0 0 512A256 256 0 1 0 256 0zM176.4 240a32 32 0 1 0 0-64 32 32 0 1 0 0 64zm192-32a32 32 0 1 0 -64 0 32 32 0 1 0 64 0zM184 328c-13.3 0-24 10.7-24 24s10.7 24 24 24l144 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-144 0z' };

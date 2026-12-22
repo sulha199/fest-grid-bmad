@@ -387,8 +387,9 @@ test('search integration: submits DSL payload and renders search empty state', a
   fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
 
   await waitFor(() => {
-    // Assert search-specific empty state is rendered
-    expect(screen.getByText('No events match your search.')).toBeInTheDocument();
+    // Assert the search-specific empty state is rendered: the hint and, because a search is active, the reset button
+    expect(screen.getByText('Try another keyword or reset the filters.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset filters' })).toBeInTheDocument();
   });
 
   // Clear search using the "clear" button and expect base query without filters
