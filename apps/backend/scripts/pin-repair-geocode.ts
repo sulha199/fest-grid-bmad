@@ -1,0 +1,261 @@
+/**
+ * Story 11.16 (Task 7.2) -- the operator script that geocodes the never-attempted pins, ONCE PER DISTINCT QUERY TUPLE, and writes the
+ * answers file the `regeocode-never-attempted-pins` data script reads (Design Decision 2, the shape of Story 11.15). Local, owner-run,
+ * Geoapify only: no Gemini call, no `callVendor`, no new prompt (owner answer Q1 = A: stored keywords run the keyword ladder, a row
+ * without runs the text ladder).
+ *
+ *   npx tsx scripts/pin-repair-geocode.ts --list                         counts only, writes nothing
+ *   npx tsx scripts/pin-repair-geocode.ts --geocode --max-lookups <n> [--again]
+ *
+ * Two connections, as in Story 11.15: `PIN_REPAIR_SOURCE_DATABASE_URL` is a READ-ONLY production URL (the rows are selected there),
+ * `DATABASE_URL` is the LOCAL database (the geocoder cache is written there). The run is refused when both name the same database, when
+ * `DATABASE_URL` is not local, and `--geocode` without `--max-lookups`. The cap is a per-run cap on uncached Geoapify calls given on the
+ * command line; the provider's budget settings and keys are never changed. The key is read from the backend environment by the adapter and never printed.
+ * Resumable: a tuple with a valid answer is skipped unless `--again`; a `skipped` answer is retried. Output is counts only, never a text.
+ *
+ * This module imports no connection at load: the source connection and the lookup are injected (the entry point at the foot wires the real ones).
+ */
+import type { LocationDetails } from '@festgrid/shared-types';
+import { isOnlineOnlyPlace } from '@festgrid/domain/events';
+import { buildLocationCacheKey, type GeolocationQuery } from '@festgrid/domain/geolocation';
+import { parseCountryCode } from '../src/env.js';
+import { resolveLocationSource } from '../src/lib/ai-processor/resolve-location-source.js';
+import { GeocodeBudgetExhaustedError, createGeocodeSession } from '../src/lib/geolocation/geocode-session.js';
+import {
+  PIN_ANSWER_FORMAT,
+  buildPinQueryTuple,
+  pinAnswersDir,
+  pinQueryKey,
+  readPinAnswer,
+  writePinAnswer,
+  type PinAnswerResolution,
+} from '../src/lib/pin-repair/pin-answer.js';
+import type { PinRow, PinRowSelection } from '../src/lib/pin-repair/select-pin-rows.js';
+import { storedCoordinatesOf } from '../src/lib/pin-repair/select-pin-rows.js';
+import { isLocalDatabaseUrl } from '../src/lib/test-support/assert-local-database.js';
+
+export const EXIT_OK = 0;
+export const EXIT_FAILED = 1;
+export const EXIT_REFUSED = 2;
+export const SOURCE_ENV_VAR = 'PIN_REPAIR_SOURCE_DATABASE_URL';
+
+export interface PinRepairGeocodeIO {
+  argv: string[];
+  env: Record<string, string | undefined>;
+  /** Opens the read-only source and returns the selection of rows; the real one reads production in a READ ONLY transaction. */
+  readSourceRows(url: string, now: Date): Promise<PinRowSelection>;
+  /** One lookup against the cache and the geocoder (the real one is `resolveLocation`). */
+  lookup(query: GeolocationQuery, options: { beforeGeocode: () => void }): Promise<LocationDetails>;
+  now(): Date;
+  log(line: string): void;
+  error(line: string): void;
+}
+
+interface Parsed {
+  mode: 'list' | 'geocode';
+  maxLookups?: number;
+  again: boolean;
+}
+
+function parseArgs(argv: string[]): Parsed | string {
+  let mode: Parsed['mode'] | undefined;
+  let maxLookups: number | undefined;
+  let again = false;
+  const seen = new Set<string>();
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    const eq = arg.startsWith('--') ? arg.indexOf('=') : -1;
+    const flag = eq >= 0 ? arg.slice(0, eq) : arg;
+    if (seen.has(flag)) return `${flag} was given twice`;
+    seen.add(flag);
+    if (flag === '--list' && eq < 0) mode = mode === undefined || mode === 'list' ? 'list' : mode;
+    else if (flag === '--geocode' && eq < 0) mode = 'geocode';
+    else if (flag === '--again' && eq < 0) again = true;
+    else if (flag === '--max-lookups') {
+      const value = eq >= 0 ? arg.slice(eq + 1) : argv[++i];
+      if (value === undefined || !/^[1-9]\d{0,6}$/.test(value)) return '--max-lookups needs a whole number of at least 1';
+      maxLookups = Number(value);
+    } else return arg.startsWith('--') ? `unknown option ${flag}` : 'unexpected argument';
+  }
+  if (seen.has('--list') && seen.has('--geocode')) return '--list and --geocode cannot be used together';
+  if (!mode) return 'give --list or --geocode';
+  if (mode === 'list' && (again || maxLookups !== undefined)) return '--again and --max-lookups only work with --geocode';
+  if (mode === 'geocode' && maxLookups === undefined) return '--geocode needs --max-lookups <n> (a per-run cap on uncached Geoapify calls)';
+  return { mode, maxLookups, again };
+}
+
+/** `host:port/database` of a connection string, for "do these name the same database". null when it cannot be read. */
+function databaseIdentity(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.hostname.toLowerCase()}:${parsed.port || '5432'}${parsed.pathname}`;
+  } catch {
+    return null;
+  }
+}
+
+/** The rows a lookup is needed for: never attempted, with text, not online only, not protected, readable. */
+function needsLookup(row: PinRow): boolean {
+  return (
+    row.locationResolution === null &&
+    !row.unguardable &&
+    !row.protectedByCorrection &&
+    row.source !== null &&
+    !isOnlineOnlyPlace(row.source.text, row.source.keywords)
+  );
+}
+
+export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<number> {
+  const parsed = parseArgs(io.argv);
+  if (typeof parsed === 'string') {
+    io.error(`Refused: ${parsed}.`);
+    return EXIT_REFUSED;
+  }
+  const sourceUrl = io.env[SOURCE_ENV_VAR]?.trim();
+  const localUrl = io.env.DATABASE_URL?.trim();
+  if (!sourceUrl) {
+    io.error(`Refused: ${SOURCE_ENV_VAR} (a read-only production URL) is not set.`);
+    return EXIT_REFUSED;
+  }
+  if (!localUrl || !isLocalDatabaseUrl(localUrl)) {
+    io.error('Refused: DATABASE_URL must point at the LOCAL database (the geocoder cache is written there).');
+    return EXIT_REFUSED;
+  }
+  const sourceIdentity = databaseIdentity(sourceUrl);
+  if (sourceIdentity === null || sourceIdentity === databaseIdentity(localUrl)) {
+    io.error(`Refused: ${SOURCE_ENV_VAR} and DATABASE_URL must name two different databases.`);
+    return EXIT_REFUSED;
+  }
+  let folder: string;
+  let defaultCountryCode: string | null;
+  try {
+    folder = pinAnswersDir(io.env as NodeJS.ProcessEnv);
+    defaultCountryCode = parseCountryCode(io.env.DEFAULT_COUNTRY_CODE, 'ID');
+  } catch (error) {
+    io.error(`Refused: ${error instanceof Error ? error.message : 'invalid setting'}`);
+    return EXIT_REFUSED;
+  }
+
+  let selection: PinRowSelection;
+  try {
+    selection = await io.readSourceRows(sourceUrl, io.now());
+  } catch {
+    io.error('Failed: the rows could not be read from the source database.');
+    return EXIT_FAILED;
+  }
+
+  const wanted = selection.rows.filter((row) => row.locationResolution === null);
+  const lookupRows = wanted.filter(needsLookup);
+  const byKey = new Map<string, PinRow[]>();
+  const texts = new Set<string>();
+  for (const row of lookupRows) {
+    const tuple = buildPinQueryTuple(row, defaultCountryCode);
+    if (!tuple) continue;
+    texts.add(tuple.text);
+    const key = pinQueryKey(tuple);
+    byKey.set(key, [...(byKey.get(key) ?? []), row]);
+  }
+  const keys = [...byKey.keys()].sort();
+  const answered = (key: string) => {
+    const existing = readPinAnswer(folder, key);
+    return existing !== null && existing.resolution !== 'skipped';
+  };
+
+  if (parsed.mode === 'list') {
+    const outside = wanted.filter((row) => {
+      const point = storedCoordinatesOf(row);
+      return point !== null && (point.latitude < -11.5 || point.latitude > 6.5 || point.longitude < 94.5 || point.longitude > 141.5);
+    }).length;
+    io.log(`never-attempted pins selected: ${wanted.length}, outside an Indonesia box (approximate): ${outside}`);
+    io.log(`rows needing a lookup: ${lookupRows.length}, distinct texts: ${texts.size}, distinct query tuples: ${keys.length}`);
+    io.log(`rows with stored keywords: ${lookupRows.filter((r) => r.source?.keywords).length}, without: ${lookupRows.filter((r) => !r.source?.keywords).length}`);
+    io.log(`rows without text: ${wanted.filter((r) => r.source === null).length}`);
+    io.log(`tuples already answered: ${keys.filter(answered).length}, still to look up: ${keys.filter((key) => !answered(key)).length}`);
+    return EXIT_OK;
+  }
+
+  const session = createGeocodeSession({ budget: parsed.maxLookups });
+  let budgetSpent = false;
+  const counts: Record<PinAnswerResolution, number> = { kw1: 0, kw2: 0, fb1: 0, fb2: 0, none: 0, skipped: 0 };
+  let skippedAlready = 0;
+  let notReached = 0;
+  for (const [index, key] of keys.entries()) {
+    if (!parsed.again && answered(key)) {
+      skippedAlready += 1;
+      continue;
+    }
+    if (budgetSpent) {
+      notReached += 1;
+      continue;
+    }
+    const row = byKey.get(key)![0];
+    let failedBecauseOfBudget = false;
+    const outcome = await resolveLocationSource(
+      { text: row.source!.text, keywords: row.source!.keywords ?? undefined },
+      {
+        lookup: (query) => session.memo(buildLocationCacheKey(query), () => io.lookup(query, { beforeGeocode: () => session.spend() })),
+        defaultLocation: row.accountDefaultLocation ?? undefined,
+        defaultCountryCode,
+        onFailure: (_address, error) => {
+          if (error instanceof GeocodeBudgetExhaustedError) failedBecauseOfBudget = true;
+        },
+      },
+    );
+    if (failedBecauseOfBudget) {
+      // The per-run cap is spent: the rest stays unanswered and the next run takes up here.
+      budgetSpent = true;
+      notReached += keys.length - index;
+      break;
+    }
+    counts[outcome.resolution as PinAnswerResolution] += 1;
+    writePinAnswer(folder, {
+      format: PIN_ANSWER_FORMAT,
+      key,
+      resolution: outcome.resolution as PinAnswerResolution,
+      ...(outcome.details ? { details: outcome.details } : {}),
+    });
+  }
+  io.log(`tuples: ${keys.length}, already answered (left alone): ${skippedAlready}, looked up now: ${keys.length - skippedAlready - notReached}, not reached (cap spent): ${notReached}`);
+  io.log(`answers by resolution: ${Object.entries(counts).map(([name, count]) => `${name}=${count}`).join(' ')}`);
+  io.log(`uncached geocoder calls spent: ${session.spent} of ${parsed.maxLookups}`);
+  return EXIT_OK;
+}
+
+if (require.main === module) {
+  void (async () => {
+    // Loaded here, not at the top: the module itself imports no connection (tests inject the source and the lookup).
+    const { default: postgres } = await import('postgres');
+    const { drizzle } = await import('drizzle-orm/postgres-js');
+    const { sql } = await import('drizzle-orm');
+    const schema = await import('@festgrid/database');
+    const { selectPinRows } = await import('../src/lib/pin-repair/select-pin-rows.js');
+    const { resolveLocation } = await import('../src/lib/geolocation/adapter.js');
+    process.exitCode = await runPinRepairGeocode({
+      argv: process.argv.slice(2),
+      env: process.env,
+      async readSourceRows(url, now) {
+        const client = postgres(url, { max: 1, prepare: false });
+        try {
+          const database = drizzle(client, { schema });
+          // Read only, whatever the role can do; row level security off so a role it would filter gets an error, not an empty list.
+          return await database.transaction(async (tx) => {
+            await tx.execute(sql`set transaction read only`);
+            await tx.execute(sql`select set_config('row_security', 'off', true)`);
+            return selectPinRows(tx as never, { now });
+          });
+        } finally {
+          await client.end();
+        }
+      },
+      lookup: (query, options) => resolveLocation(query, options),
+      now: () => new Date(),
+      log: (line) => console.log(line),
+      error: (line) => console.error(line),
+    });
+    // The module `db` of the backend keeps a pool open (the geocoder cache); end the process explicitly.
+    process.exit(process.exitCode);
+  })().catch(() => {
+    console.error('pin-repair-geocode failed.');
+    process.exit(EXIT_FAILED);
+  });
+}

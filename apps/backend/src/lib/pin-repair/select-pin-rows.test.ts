@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sql } from 'drizzle-orm';
+import { assertLocalDatabase } from '../test-support/assert-local-database.js';
+import { createPinFixtures, place } from '../test-support/pin-repair-fixtures.js';
+import { db } from '../../db/client.js';
+import { selectPinRows, storedCoordinatesOf } from './select-pin-rows.js';
+
+/** Story 11.16, Task 3.4 -- the shared row selection, on the LOCAL database with made-up fixtures (name prefix, year 2033). */
+assertLocalDatabase();
+
+const PREFIX = 'pin-select ';
+const NOW = new Date('2033-03-10T17:30:00.000Z');
+const PIN = place(-7, 110, { city: 'Kota Contohan' });
+
+test('selectPinRows (local database)', async (t) => {
+  const fx = await createPinFixtures(PREFIX);
+  t.after(() => fx.cleanup());
+  const org = await fx.account('organizer', place(-6, 109));
+  const post = await fx.post(org);
+
+  await fx.event({ key: 'own', name: 'own', location: 'Event text', postId: post, schedules: [{ key: 'own', start: '2033-04-20', location: 'Own text', keywords: ['Own Venue', 'Own City'], details: { value: PIN, form: 'string' } }] });
+  await fx.event({ key: 'ev', name: 'ev', location: 'Event text', keywords: ['Event Venue', 'Event City'], schedules: [{ key: 'ev', start: '2033-04-20', details: { value: PIN, form: 'object' } }] });
+  await fx.event({ key: 'ph', name: 'ph', location: 'Location not specified', schedules: [{ key: 'ph', start: '2033-04-20', location: '  ', details: { value: PIN, form: 'string' } }] });
+  await fx.event({ key: 'past', name: 'past', location: 'Past text', schedules: [{ key: 'past', start: '2033-01-05', details: { value: PIN, form: 'string' } }] });
+  await fx.event({ key: 'gone', name: 'gone', location: 'Gone text', deleted: true, schedules: [{ key: 'gone', start: '2033-04-20', details: { value: PIN, form: 'string' } }] });
+  await fx.event({ key: 'nopin', name: 'nopin', location: 'No pin text', schedules: [{ key: 'nopin', start: '2033-04-20' }, { key: 'nopin-done', start: '2033-04-21', resolution: 'none' }] });
+  await fx.event({ key: 'prot-own', name: 'prot-own', location: 'Event text', schedules: [{ key: 'prot-own', start: '2033-04-20', location: 'Own text', details: { value: PIN, form: 'string' } }] });
+  await fx.event({ key: 'prot-ev', name: 'prot-ev', location: 'Event text', schedules: [{ key: 'prot-ev', start: '2033-04-20', details: { value: PIN, form: 'string' } }] });
+  await fx.event({ key: 'prot-ev-own', name: 'prot-ev-own', location: 'Event text', schedules: [{ key: 'prot-ev-own', start: '2033-04-20', location: 'Own text', details: { value: PIN, form: 'string' } }] });
+  await fx.event({ key: 'other-field', name: 'other-field', location: 'Event text', schedules: [{ key: 'other-field', start: '2033-04-20', location: 'Own text', details: { value: PIN, form: 'string' } }] });
+  await fx.correction('prot-own', { schedules: [{ id: fx.idOf('prot-own'), location: 'Moderator text' }] });
+  await fx.correction('prot-ev', { location: 'Moderator event text' });
+  await fx.correction('prot-ev-own', { location: 'Moderator event text' });
+  await fx.correction('other-field', { schedules: [{ id: fx.idOf('other-field'), title: 'Another title' }] });
+
+  const selection = await db.transaction(async (tx) => selectPinRows(tx as never, { now: NOW }));
+  const mine = new Map(selection.rows.filter((row) => fx.isFixtureId(row.scheduleId)).map((row) => [row.scheduleId, row]));
+  const row = (key: string) => mine.get(fx.idOf(key));
+
+  await t.test('a past schedule, a soft-deleted event and a schedule without a pin are never returned', () => {
+    assert.equal(row('past'), undefined);
+    assert.equal(row('gone'), undefined);
+    assert.equal(row('nopin'), undefined);
+    assert.equal(row('nopin-done'), undefined);
+  });
+
+  await t.test('schedules without a pin and without a resolution are counted, nothing else', () => {
+    assert.ok(selection.nullResolutionWithoutPin >= 1);
+    assert.ok(selection.activeSchedules >= mine.size);
+  });
+
+  await t.test('the schedule\'s own text beats the event text, with its own keywords', () => {
+    assert.deepEqual(row('own')?.source, { text: 'Own text', keywords: ['Own Venue', 'Own City'], from: 'schedule' });
+  });
+
+  await t.test('without its own text the event text and the event keywords are used, never the other way round', () => {
+    assert.deepEqual(row('ev')?.source, { text: 'Event text', keywords: ['Event Venue', 'Event City'], from: 'event' });
+    assert.deepEqual(row('prot-ev')?.source, { text: 'Event text', keywords: null, from: 'event' });
+  });
+
+  await t.test('the placeholder and a blank text count as no text', () => {
+    assert.equal(row('ph')?.source, null);
+  });
+
+  await t.test('both stored jsonb forms are read; the pin and the account default come through', () => {
+    assert.deepEqual(row('own')?.storedDetails?.coordinates, PIN.coordinates);
+    assert.deepEqual(row('ev')?.storedDetails?.coordinates, PIN.coordinates);
+    assert.deepEqual(storedCoordinatesOf(row('ev')!), PIN.coordinates);
+    assert.deepEqual(row('own')?.accountDefaultLocation?.coordinates, { latitude: -6, longitude: 109 });
+    assert.equal(row('own')?.postId, post);
+    assert.equal(row('own')?.postAccountId, org);
+    assert.equal(row('ev')?.postId, null);
+    assert.equal(row('ev')?.accountDefaultLocation, null);
+    assert.equal(row('own')?.unguardable, false);
+  });
+
+  await t.test('protection: an own correction, an event-level correction for an event-text schedule; not an event-level one for an own-text schedule, not another field', () => {
+    assert.equal(row('prot-own')?.protectedByCorrection, true);
+    assert.equal(row('prot-ev')?.protectedByCorrection, true);
+    assert.equal(row('prot-ev-own')?.protectedByCorrection, false);
+    assert.equal(row('other-field')?.protectedByCorrection, false);
+    assert.equal(row('own')?.protectedByCorrection, false);
+  });
+
+  await t.test('an unreadable stored pin is returned as unguardable, never as a pin', async () => {
+    await fx.event({ key: 'bad', name: 'bad', location: 'Bad text', schedules: [{ key: 'bad', start: '2033-04-20' }] });
+    await db.execute(sql`update schedules set location_details = to_jsonb('not json'::text) where id = ${fx.idOf('bad')}`);
+    const again = await db.transaction(async (tx) => selectPinRows(tx as never, { now: NOW }));
+    const bad = again.rows.find((r) => r.scheduleId === fx.idOf('bad'));
+    assert.equal(bad?.unguardable, true);
+    assert.equal(bad?.storedDetails, null);
+  });
+});

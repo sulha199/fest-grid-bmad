@@ -22,7 +22,7 @@ export class GeolocationApiError extends Error {
  * fields this mapper reads are declared. `rank` is absent from some responses (and from
  * Place Details entirely), so `confidence`/`matchType` are only spread when present.
  */
-interface GeoapifyGeocodeResult {
+export interface GeoapifyGeocodeResult {
   lat: number;
   lon: number;
   formatted: string;
@@ -94,7 +94,7 @@ export async function geocodeAddress(
 // and matchType are only spread when `rank` is present (conditional-spread convention so
 // partial fixtures and responses without a `rank` object never leak an `undefined` key
 // into deepEqual comparisons).
-function mapGeocodeResult(result: GeoapifyGeocodeResult): LocationDetails {
+export function mapGeocodeResult(result: GeoapifyGeocodeResult): LocationDetails {
   return {
     coordinates: {
       latitude: result.lat,

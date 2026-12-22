@@ -324,7 +324,7 @@ async function shouldNewPostBecomePrimary(
   return newPostId < currentPrimaryPostId; // deterministic tie-break
 }
 
-interface ProtectedFields {
+export interface ProtectedFields {
   /** Top-level `events` column names (never `'schedules'`) protected by an applied correction. */
   event: Set<string>;
   /** Per-schedule protected field names, keyed by the schedule row id a correction named. */
@@ -340,7 +340,7 @@ interface ProtectedFields {
  * confidently scoped to one row and is skipped (a documented scope limit -- `id` is already
  * optional on `ProposedScheduleCorrection` precisely because not every correction names one).
  */
-async function getProtectedFields(executor: DbExecutor, eventId: string): Promise<ProtectedFields> {
+export async function getProtectedFields(executor: DbExecutor, eventId: string): Promise<ProtectedFields> {
   const rows = await executor
     .select({ proposedData: corrections.proposedData })
     .from(corrections)

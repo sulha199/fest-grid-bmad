@@ -25,6 +25,9 @@ test('no file outside lib/layer2 and lib/data-scripts imports the layer 2 tools 
   for (const file of sourceFiles(SRC)) {
     const relative = path.relative(SRC, file).split(path.sep).join('/');
     if (relative.startsWith('lib/layer2/') || relative.startsWith('lib/data-scripts/')) continue;
+    // Story 11.16: `lib/pin-repair/` is itself local only (see `pin-repair-local-only.ratchet.test.ts`) and reads the harness's selector and
+    // `jsonbOf`; `lib/test-support/` holds test helpers that run a definition through the harness. Neither reaches a Lambda.
+    if (relative.startsWith('lib/pin-repair/') || relative.startsWith('lib/test-support/')) continue;
     if (FORBIDDEN.test(fs.readFileSync(file, 'utf8'))) offenders.push(relative);
   }
   assert.deepEqual(offenders, [], 'a Lambda-reachable file imports a local-only layer 2 tool');

@@ -1,0 +1,211 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import type { LocationDetails } from '@festgrid/shared-types';
+import type { GeolocationQuery } from '@festgrid/domain/geolocation';
+import { GeolocationNotFoundError } from '../src/lib/geolocation/geoapify-client.js';
+import { buildPinQueryTuple, pinQueryKey, readPinAnswer, readPinAnswers } from '../src/lib/pin-repair/pin-answer.js';
+import type { PinRow } from '../src/lib/pin-repair/select-pin-rows.js';
+import { EXIT_FAILED, EXIT_OK, EXIT_REFUSED, SOURCE_ENV_VAR, runPinRepairGeocode, type PinRepairGeocodeIO } from './pin-repair-geocode.js';
+
+/** Story 11.16, Task 7.3 -- the geocoding operator script with a stubbed lookup and a fake source. No network, no database; made-up places only. */
+const NOW = new Date('2033-03-10T00:00:00.000Z');
+const FOUND: LocationDetails = { coordinates: { latitude: -6.2, longitude: 106.8 }, city: 'Kota Contohan', confidence: 1, matchType: 'full_match' };
+const BIAS_A: LocationDetails = { coordinates: { latitude: -7, longitude: 110 }, countryCode: 'id' };
+const BIAS_B: LocationDetails = { coordinates: { latitude: -2, longitude: 105 }, countryCode: 'id' };
+
+let counter = 0;
+function row(text: string | null, over: Partial<PinRow> = {}): PinRow {
+  counter += 1;
+  return {
+    scheduleId: `s-${counter}`,
+    eventId: `e-${counter}`,
+    postId: null,
+    postAccountId: null,
+    accountDefaultLocation: null,
+    source: text === null ? null : { text, keywords: null, from: 'schedule' },
+    storedDetails: { coordinates: { latitude: -7, longitude: 110 } },
+    latitude: -7,
+    longitude: 110,
+    locationResolution: null,
+    scheduleLocation: text,
+    scheduleLocationKeywords: null,
+    unguardable: false,
+    protectedByCorrection: false,
+    ...over,
+  };
+}
+
+function setup(rows: PinRow[], answer: (query: GeolocationQuery, call: number) => LocationDetails | 'not-found' | Error = () => FOUND) {
+  const answers = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-geocode-'));
+  const out: string[] = [];
+  const err: string[] = [];
+  const queries: GeolocationQuery[] = [];
+  const spent = { count: 0 };
+  const env: Record<string, string | undefined> = {
+    [SOURCE_ENV_VAR]: 'postgres://reader@prod-db.example.invalid:5432/prod',
+    DATABASE_URL: 'postgres://postgres@localhost:5432/local',
+    PIN_REPAIR_ANSWERS_DIR: answers,
+    DEFAULT_COUNTRY_CODE: 'ID',
+  };
+  const io = (argv: string[], over: Partial<PinRepairGeocodeIO> = {}): PinRepairGeocodeIO => ({
+    argv,
+    env,
+    readSourceRows: async () => ({ rows, activeSchedules: rows.length, nullResolutionWithoutPin: 0 }),
+    lookup: async (query, options) => {
+      // Like the adapter: a cache miss pays (the cap may refuse it), a fixed answer for the rest.
+      options.beforeGeocode();
+      spent.count += 1;
+      queries.push(query);
+      const result = answer(query, queries.length - 1);
+      if (result === 'not-found') throw new GeolocationNotFoundError();
+      if (result instanceof Error) throw result;
+      return result;
+    },
+    now: () => NOW,
+    log: (line) => out.push(line),
+    error: (line) => err.push(line),
+    ...over,
+  });
+  return { answers, out, err, queries, env, io, text: () => [...out, ...err].join('\n'), cleanup: () => fs.rmSync(answers, { recursive: true, force: true }) };
+}
+
+test('--list prints counts only and writes nothing', async () => {
+  const s = setup([
+    row('Gedung Satu', { source: { text: 'Gedung Satu', keywords: ['Gedung Satu', 'Kota Contohan'], from: 'schedule' } }),
+    row('Gedung Dua'),
+    row(null),
+    row('Zoom Meeting'),
+    row('Gedung Tiga', { latitude: 40, longitude: -70 }),
+    row('Gedung Terlindung', { protectedByCorrection: true }),
+    row('Gedung Dicoba', { locationResolution: 'kw1' }),
+  ]);
+  const code = await runPinRepairGeocode(s.io(['--list']));
+  assert.equal(code, EXIT_OK, s.text());
+  const printed = s.text();
+  assert.match(printed, /never-attempted pins selected: 6, outside an Indonesia box \(approximate\): 1/);
+  assert.match(printed, /rows needing a lookup: 3, distinct texts: 3, distinct query tuples: 3/);
+  assert.match(printed, /rows with stored keywords: 1, without: 2/);
+  assert.match(printed, /rows without text: 1/);
+  assert.match(printed, /tuples already answered: 0, still to look up: 3/);
+  assert.ok(!/Gedung|Zoom/.test(printed));
+  assert.equal(s.queries.length, 0, 'no lookup');
+  assert.deepEqual(fs.readdirSync(s.answers), []);
+  s.cleanup();
+});
+
+test('--geocode looks up once per distinct tuple and stores every answer under a hash name', async () => {
+  const rows = [
+    row('Gedung Satu', { accountDefaultLocation: BIAS_A }),
+    row('gedung  satu', { accountDefaultLocation: BIAS_A }), // same text, same proximity: one lookup
+    row('Gedung Satu', { accountDefaultLocation: BIAS_B }), // same text, another proximity: another tuple
+    row('Gedung Dua'),
+  ];
+  const s = setup(rows);
+  const code = await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '10']));
+  assert.equal(code, EXIT_OK, s.text());
+  assert.equal(s.queries.length, 3, 'one lookup per tuple');
+  const files = fs.readdirSync(s.answers);
+  assert.equal(files.length, 3);
+  for (const file of files) assert.match(file, /^[0-9a-f]{64}\.json$/);
+  const key = pinQueryKey(buildPinQueryTuple(rows[3], 'ID')!);
+  assert.deepEqual(readPinAnswer(s.answers, key)?.details, FOUND);
+  assert.equal(readPinAnswer(s.answers, key)?.resolution, 'fb1');
+  assert.match(s.text(), /tuples: 3, already answered \(left alone\): 0, looked up now: 3, not reached \(cap spent\): 0/);
+  assert.ok(!/Gedung/.test(s.text()));
+  s.cleanup();
+});
+
+test('"not found" everywhere is stored as none; a lookup that failed is stored as skipped and never read as a result', async () => {
+  const none = setup([row('Gedung Satu')], () => 'not-found');
+  assert.equal(await runPinRepairGeocode(none.io(['--geocode', '--max-lookups', '10'])), EXIT_OK);
+  assert.equal([...readPinAnswers(none.answers).answers.values()][0].resolution, 'none');
+  none.cleanup();
+
+  const outage = setup([row('Gedung Satu')], () => new Error('outage'));
+  assert.equal(await runPinRepairGeocode(outage.io(['--geocode', '--max-lookups', '10'])), EXIT_OK);
+  assert.equal([...readPinAnswers(outage.answers).answers.values()][0].resolution, 'skipped');
+  // A skipped answer is retried by the next run, never treated as done.
+  outage.queries.length = 0;
+  const retry = outage.io(['--geocode', '--max-lookups', '10'], { lookup: async () => FOUND });
+  assert.equal(await runPinRepairGeocode(retry), EXIT_OK);
+  assert.equal([...readPinAnswers(outage.answers).answers.values()][0].resolution, 'fb1');
+  outage.cleanup();
+});
+
+test('a spent cap stops the run and leaves the rest unanswered; the next run takes up there', async () => {
+  const rows = [row('Gedung Satu'), row('Gedung Dua'), row('Gedung Tiga')];
+  const s = setup(rows);
+  assert.equal(await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '2'])), EXIT_OK, s.text());
+  assert.equal(fs.readdirSync(s.answers).length, 2);
+  assert.match(s.text(), /not reached \(cap spent\): 1/);
+  assert.match(s.text(), /uncached geocoder calls spent: 2 of 2/);
+  s.out.length = 0;
+  assert.equal(await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '2'])), EXIT_OK);
+  assert.equal(fs.readdirSync(s.answers).length, 3);
+  assert.match(s.text(), /already answered \(left alone\): 2, looked up now: 1/);
+  s.cleanup();
+});
+
+test('resumable: a tuple with a valid answer is skipped unless --again', async () => {
+  const s = setup([row('Gedung Satu')]);
+  await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '5']));
+  assert.equal(s.queries.length, 1);
+  await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '5']));
+  assert.equal(s.queries.length, 1, 'left alone');
+  await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '5', '--again']));
+  assert.equal(s.queries.length, 2, 'looked up again');
+  s.cleanup();
+});
+
+test('online-only, protected, already attempted and unreadable rows are never looked up', async () => {
+  const s = setup([row('Zoom Meeting'), row('Gedung Terlindung', { protectedByCorrection: true }), row('Gedung Dicoba', { locationResolution: 'kw1' }), row('Gedung Rusak', { unguardable: true }), row(null)]);
+  assert.equal(await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '5'])), EXIT_OK);
+  assert.equal(s.queries.length, 0);
+  s.cleanup();
+});
+
+test('refusals: same database, non-local DATABASE_URL, no cap, no source, bad arguments', async () => {
+  const s = setup([row('Gedung Satu')]);
+  const refuse = async (argv: string[], env: Record<string, string | undefined>) => {
+    const messages: string[] = [];
+    const code = await runPinRepairGeocode(s.io(argv, { env, error: (line) => messages.push(line) }));
+    return { code, text: messages.join('\n') };
+  };
+  const base = s.env;
+  const same = await refuse(['--geocode', '--max-lookups', '5'], { ...base, [SOURCE_ENV_VAR]: 'postgres://other@LOCALHOST:5432/local' });
+  assert.equal(same.code, EXIT_REFUSED);
+  assert.match(same.text, /two different databases/);
+  assert.equal((await refuse(['--geocode', '--max-lookups', '5'], { ...base, DATABASE_URL: 'postgres://u@prod-db.example.invalid:5432/prod' })).code, EXIT_REFUSED);
+  assert.equal((await refuse(['--geocode'], base)).code, EXIT_REFUSED);
+  assert.equal((await refuse(['--geocode', '--max-lookups', '0'], base)).code, EXIT_REFUSED);
+  assert.equal((await refuse(['--list'], { ...base, [SOURCE_ENV_VAR]: undefined })).code, EXIT_REFUSED);
+  assert.equal((await refuse(['--list'], { ...base, [SOURCE_ENV_VAR]: 'not a url' })).code, EXIT_REFUSED);
+  assert.equal((await refuse(['--list'], { ...base, PIN_REPAIR_ANSWERS_DIR: path.join(__dirname, 'inside') })).code, EXIT_REFUSED);
+  assert.equal((await refuse(['--list'], { ...base, DEFAULT_COUNTRY_CODE: 'INDONESIA' })).code, EXIT_REFUSED);
+  assert.equal((await refuse([], base)).code, EXIT_REFUSED);
+  assert.equal((await refuse(['--list', '--geocode', '--max-lookups', '1'], base)).code, EXIT_REFUSED);
+  assert.equal((await refuse(['--list', '--again'], base)).code, EXIT_REFUSED);
+  assert.equal((await refuse(['--list', '--list'], base)).code, EXIT_REFUSED);
+  assert.equal((await refuse(['--bogus'], base)).code, EXIT_REFUSED);
+  assert.equal((await refuse(['stray'], base)).code, EXIT_REFUSED);
+  assert.equal(s.queries.length, 0, 'every refusal happens before any lookup');
+  s.cleanup();
+});
+
+test('a source that cannot be read fails without echoing the error', async () => {
+  const s = setup([]);
+  const code = await runPinRepairGeocode(s.io(['--list'], { readSourceRows: async () => { throw new Error('password=secret'); } }));
+  assert.equal(code, EXIT_FAILED);
+  assert.ok(!s.text().includes('secret'));
+  s.cleanup();
+});
+
+test('the module imports no connection at load and calls no Gemini', () => {
+  const source = fs.readFileSync(path.join(__dirname, 'pin-repair-geocode.ts'), 'utf8');
+  const imports = source.split('\n').filter((line) => /^import /.test(line)).join('\n');
+  assert.ok(!/db\/client|adapter\.js|postgres/.test(imports));
+  assert.ok(!/callVendor|gemini/i.test(source.replace(/^\s*\*.*$/gm, '').replace(/\/\/.*$/gm, '')));
+});
