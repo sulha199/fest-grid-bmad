@@ -8,7 +8,7 @@ baseline_commit: 27405acf89cb5227de09f1b8bfd31e02aa406fe2
 
 - Epic: 12
 - Story ID: 12.8
-- Status: review
+- Status: done
 - Process tier: Full. Where: cloud. Deploy order: **API only** (no `.graphql` document, no `apps/web` file; the only `apps/web` file it may change is the regenerated, committed `apps/web/src/generated/graphql.ts`, and only if the generator output changes).
 
 <!-- Created 2026-12-20 by bmad-create-story in an orchestrated batch (slice C6b, decisions file `mailbox/context/12.8_bmad-create-story.md`, tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C6b.md`). Three design questions were put to the owner at creation and answered the same day (section "Owner answers at creation"). The Pre-Coding Approval Gate is NOT approved: the owner approves it, and the approval is recorded below before dev starts. -->
