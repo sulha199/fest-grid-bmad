@@ -11,7 +11,6 @@ import { getParityCss } from '../src/render.js';
 
 const PROTOTYPE = "design-artifacts/UX-festgrid-run-1/prototypes/neobrutalism/frames/grid-empty-state.html";
 const ENTRY_FILE = "manifests/client-entries/event-empty-state-entry.ts";
-const FRAME_CAPTION = "grid-empty-state, 390 px";
 
 function documentTemplate(bodyHtml: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><style>${getParityCss()}</style>` +
