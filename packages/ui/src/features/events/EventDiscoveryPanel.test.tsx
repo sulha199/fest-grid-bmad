@@ -385,9 +385,20 @@ describe('EventDiscoveryPanel', () => {
       // A solid icon (not outline): the multi-column glyph, then the grip (two wide columns) in wide mode.
       const icon = toggle.querySelector('svg') as SVGElement;
       expect(icon).toHaveAttribute('fill', 'currentColor');
+      // Two glyphs, one per layout (phone / md and up), each showing the current mode: multi-column is the large 2x2 grid on both.
+      const [phoneIcon, desktopIcon] = Array.from(toggle.querySelectorAll('svg'));
+      expect(phoneIcon).toHaveClass('md:hidden');
+      expect(desktopIcon).toHaveClass('hidden', 'md:block');
+      const multiPath = phoneIcon.querySelector('path')!.getAttribute('d');
+      expect(desktopIcon.querySelector('path')!.getAttribute('d')).toBe(multiPath);
 
       fireEvent.click(toggle);
       expect(screen.getByTestId('columns-probe')).toHaveTextContent('1');
+      // Wide mode: the list on a phone, the grip from md, both different from the multi-column glyph.
+      const [widePhone, wideDesktop] = Array.from(screen.getByRole('button', { name: 'Switch to 2 columns' }).querySelectorAll('svg'));
+      expect(widePhone.querySelector('path')!.getAttribute('d')).not.toBe(multiPath);
+      expect(wideDesktop.querySelector('path')!.getAttribute('d')).not.toBe(multiPath);
+      expect(widePhone.querySelector('path')!.getAttribute('d')).not.toBe(wideDesktop.querySelector('path')!.getAttribute('d'));
       const back = screen.getByRole('button', { name: 'Switch to 2 columns' });
       expect(back).not.toHaveAttribute('aria-pressed');
 
