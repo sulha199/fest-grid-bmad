@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sql } from 'drizzle-orm';
 import { assertLocalDatabase } from '../test-support/assert-local-database.js';
-import { createPinFixtures, place } from '../test-support/pin-repair-fixtures.js';
+import { createPinFixtures, place } from '../test-support/pin-repair-fixtures.test.js';
 import { db } from '../../db/client.js';
 import { selectPinRows, storedCoordinatesOf } from './select-pin-rows.js';
 

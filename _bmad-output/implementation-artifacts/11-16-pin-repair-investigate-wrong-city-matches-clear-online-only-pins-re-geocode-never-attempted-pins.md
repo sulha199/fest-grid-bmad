@@ -388,7 +388,7 @@ claude-sonnet-5-5 (story creation, development)
 - apps/backend/src/lib/events/set-event-primary-post.ts (export of `getProtectedFields` and `ProtectedFields`); apps/backend/src/lib/geolocation/geoapify-client.ts (export of the mapper); apps/backend/src/env.ts (export of `parseCountryCode`)
 - apps/backend/src/lib/pin-repair/select-pin-rows.ts, select-pin-rows.test.ts, pin-answer.ts, pin-answer.test.ts, pin-repair-local-only.ratchet.test.ts (new)
 - apps/backend/src/lib/data-scripts/clear-online-only-pins.ts, clear-online-only-pins.test.ts, regeocode-never-attempted-pins.ts, regeocode-never-attempted-pins.test.ts (new)
-- apps/backend/src/lib/test-support/data-script-runner.ts, pin-repair-fixtures.ts (new test helpers)
+- apps/backend/src/lib/test-support/data-script-runner.ts, pin-repair-fixtures.test.ts (new test helpers)
 - apps/backend/src/lib/layer2/layer2-local-only.ratchet.test.ts (skips the two local-only folders)
 - apps/backend/scripts/replay-geocode-selection.ts, .test.ts, pin-repair-geocode.ts, .test.ts, measure-city-check.ts, .test.ts (new)
 - .gitignore; docs/infrastructure/3-database.md, docs/infrastructure/5-geolocation.md; _bmad-output/planning-artifacts/festgrid-architecture-spine.md; _bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md; _bmad-output/project-context.md; _bmad-output/project-rules/backend-database.md

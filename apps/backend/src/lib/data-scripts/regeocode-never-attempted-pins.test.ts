@@ -9,7 +9,7 @@ import { schedules } from '@festgrid/database';
 import { db } from '../../db/client.js';
 import { assertLocalDatabase } from '../test-support/assert-local-database.js';
 import { makeDataScriptRunner, textOf } from '../test-support/data-script-runner.js';
-import { createPinFixtures, place } from '../test-support/pin-repair-fixtures.js';
+import { createPinFixtures, place } from '../test-support/pin-repair-fixtures.test.js';
 import { buildPinQueryTuple, pinQueryKey, writePinAnswer, PIN_ANSWER_FORMAT, type PinAnswerResolution } from '../pin-repair/pin-answer.js';
 import { selectPinRows } from '../pin-repair/select-pin-rows.js';
 import { EXIT_OK, type DataScriptDefinition, type PlannedUpdate } from './data-script-harness.js';
