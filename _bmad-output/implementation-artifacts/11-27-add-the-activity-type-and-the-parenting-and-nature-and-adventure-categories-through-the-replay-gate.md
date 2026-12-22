@@ -410,3 +410,13 @@ Not yet: `extraction-fingerprints.ts`, `extraction-fingerprint.ratchet.test.ts` 
 ## Change Log
 
 - 2026-12-22: Tasks 1 to 8 implemented offline (types, definitions, register, composer row, filter prompt, variant item 2, lock fixtures, corpus, input hold, taxonomy report, documents); gate answers recorded. Status stays `in-progress` until the owner's gate run.
+
+#### Replay gate, first run (2026-12-23): not a PASS
+
+- Set: 22 real posts with images, 37 labelled events, kept outside the repo; freeze id `874dee868fab4908`. Labels were drafted by the agent from images and captions before any model output was read; the owner decided the doubtful event counts and approved the freeze and the run.
+- Run: 6 runs planned, model `gemini-3.5-flash-lite`, arm A `fba4d606c7a7`, arm B `4bc7aa14706d`, stage writes off. It stopped at the 352-request budget with 220 cells recorded, so the official verdict is `INCOMPLETE`.
+- It cannot become `PASS`: arm B already lost 3 runs on post #1 (8 labelled events answered as 1) against 0 for arm A, and recorded answers are final. Cap hits 0, rejections 0.
+- First-look composer: precision A 71.4% (10/14), B 75.0% (12/16); recall A 58.8%, B 70.6%.
+- Taxonomy (reported): `ACTIVITY` carried in 19 of 20 runs on its 4 posts, and in 10 runs on posts labelled against it; `PARENTING` 5/5 on its post, also 4 runs on a counselling olympiad; `NATURE_AND_ADVENTURE` has no positive post in this set. `COMPETITION` and `FAMILY_AND_KIDS` were not lost.
+- Image ticket prices: 19 of 20 missed by both arms (meets the trigger of IDEA-261124-ofm).
+- No fingerprint or gate reference was recorded. Next step is the owner's decision.
