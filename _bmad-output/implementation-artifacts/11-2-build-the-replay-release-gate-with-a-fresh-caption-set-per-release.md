@@ -8,7 +8,7 @@ baseline_commit: b29f308ba8e4281d6244a108fc0f30a9e2cd4619
 
 - Epic: 11
 - Story ID: 11.2
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full
 - Where: local (the live replay needs the owner's Gemini key; nothing in this story is run live until the owner says so)
 - Slice: L2 (this story only; Story 12.2 moved to slice L2b on 2026-12-22 and is not touched here). Branch `claude/p-11-2`. The owner merges; no agent merges (a merge to master deploys production).
@@ -69,33 +69,33 @@ so that no prompt or schema change ships when it loses events or schedules or lo
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: Pure gate logic in `packages/domain/src/extraction-eval/` (AC: 6, 12, 14, 15, 16, 17, 19, 20, 23)**
-  - [ ] 1.1 `gate-plan.ts`: `planGate` (run-major, rotated arm order, ceiling counts), tests (rotation fairness, resume offsets).
-  - [ ] 1.2 `gate-labels.ts`: types and `parseGateLabel` (names the file, never quotes), tests with malformed input.
-  - [ ] 1.3 `gate-fresh.ts`: the history shape, `findUsedPosts(hashes, history)`, `appendRelease`, the freeze check on hashes and times; tests.
-  - [ ] 1.4 `gate-score.ts`: lost-run rule per post and pooled, cap hits, rejections, incomplete cells, verdict function with every state and exit code; tests per criterion with hand-calculated numbers.
-  - [ ] 1.5 `gate-composer.ts`: `scoreComposerLines` (kinds, fragments, `none`), precision, recall, `wilsonInterval`, the three criterion states; tests including the boundary where the previous value sits on the interval edge.
-  - [ ] 1.6 `gate-report.ts`: the public and private report builders (counts only in the public one), `comparePeakMemory`; tests incl. the canary.
-  - [ ] 1.7 Export through `extraction-eval/index.ts`; `public-api.test.ts` and the 100% coverage gate pass; coverage badge regenerated only if the domain suite changes it.
-- [ ] **Task 2: Arm A from the lock fixtures and the arm checks (AC: 1, 2, 3, 4, 21)**
-  - [ ] 2.1 `gate-baseline-variant.ts` with the renderer and its two byte-for-byte tests; the `git show` reader with an injected `readFile(ref, path)` for tests (no git in unit tests).
-  - [ ] 2.2 Fingerprint proof of arm A against the recorded main fingerprint at the ref.
-  - [ ] 2.3 Enum and type parity in `extraction-variant-checks.ts` with negative controls; run it on production: if it fails, stop and report.
-  - [ ] 2.4 `--candidate-module` loader, identical-arms refusal and `--allow-identical-arms`.
-- [ ] **Task 3: The replay run (AC: 5, 6, 7, 8, 9, 10, 20, 22)**
-  - [ ] 3.1 Extract the paced, retried call out of `recordLive` into one exported function; `recordLive` and its tests unchanged and green.
-  - [ ] 3.2 `extraction-replay-gate-run.ts`: one build per post, arm B parts, the plan, the loop, outcomes (AC 8), the second calls on run 1 (AC 9), the recording and `--resume`, `--max-requests`, Pacific-day counts, memory sampling and `--no-model`. All tests use a stub `callGemini`; none makes a call.
-  - [ ] 3.3 The shared helper for the preview's stored-row building (AC 16) and `gate-highlight.ts` (facts to entries, no database).
-- [ ] **Task 4: The script and the commands (AC: 11, 12, 13, 17, 18, 19, 20)**
-  - [ ] 4.1 `scripts/run-extraction-replay-gate.ts` with `freeze`, `plan`, `run`, `score`, `release`, `memory-compare`; argument errors say what to pass; refuses paths inside the checkout; the only file that imports the gateway client.
-  - [ ] 4.2 The synthetic set and its recording; the offline end-to-end test over it (AC 23).
-- [ ] **Task 5: Ratchets and docs (AC: 21, 22, 24)**
-  - [ ] 5.1 Confirm the single-place ratchet, Check C, the lock test and the fingerprint ratchet pass untouched; add a test that the library modules do not name the gateway call.
-  - [ ] 5.2 Docs of AC 24.
-- [ ] **Task 6: Verify (AC: all)**
-  - [ ] 6.1 Rebuild `packages/domain` and `packages/database` dist, then run the checks through `run-check.ts` / `run-act-with-checks.ts` (never raw `pnpm`): domain tests with coverage, backend tests for `ai-gateway`, `ai-processor` and the new files, backend lint with `lint:invariants`, `tsc` for both.
-  - [ ] 6.2 `git diff` of the baseline commit lists no file of AC 21 and no `.graphql`, migration, UI or infrastructure file.
-  - [ ] 6.3 Dev Agent Record: the offline numbers, the list of files, and the owner-run live steps still to do (below).
+- [x] **Task 1: Pure gate logic in `packages/domain/src/extraction-eval/` (AC: 6, 12, 14, 15, 16, 17, 19, 20, 23)**
+  - [x] 1.1 `gate-plan.ts`: `planGate` (run-major, rotated arm order, ceiling counts), tests (rotation fairness, resume offsets).
+  - [x] 1.2 `gate-labels.ts`: types and `parseGateLabel` (names the file, never quotes), tests with malformed input.
+  - [x] 1.3 `gate-fresh.ts`: the history shape, `findUsedPosts(hashes, history)`, `appendRelease`, the freeze check on hashes and times; tests.
+  - [x] 1.4 `gate-score.ts`: lost-run rule per post and pooled, cap hits, rejections, incomplete cells, verdict function with every state and exit code; tests per criterion with hand-calculated numbers.
+  - [x] 1.5 `gate-composer.ts`: `scoreComposerLines` (kinds, fragments, `none`), precision, recall, `wilsonInterval`, the three criterion states; tests including the boundary where the previous value sits on the interval edge.
+  - [x] 1.6 `gate-report.ts`: the public and private report builders (counts only in the public one), `comparePeakMemory`; tests incl. the canary.
+  - [x] 1.7 Export through `extraction-eval/index.ts`; `public-api.test.ts` and the 100% coverage gate pass; coverage badge regenerated only if the domain suite changes it.
+- [x] **Task 2: Arm A from the lock fixtures and the arm checks (AC: 1, 2, 3, 4, 21)**
+  - [x] 2.1 `gate-baseline-variant.ts` with the renderer and its two byte-for-byte tests; the `git show` reader with an injected `readFile(ref, path)` for tests (no git in unit tests).
+  - [x] 2.2 Fingerprint proof of arm A against the recorded main fingerprint at the ref.
+  - [x] 2.3 Enum and type parity in `extraction-variant-checks.ts` with negative controls; run it on production: if it fails, stop and report.
+  - [x] 2.4 `--candidate-module` loader, identical-arms refusal and `--allow-identical-arms`.
+- [x] **Task 3: The replay run (AC: 5, 6, 7, 8, 9, 10, 20, 22)**
+  - [x] 3.1 Extract the paced, retried call out of `recordLive` into one exported function; `recordLive` and its tests unchanged and green.
+  - [x] 3.2 `extraction-replay-gate-run.ts`: one build per post, arm B parts, the plan, the loop, outcomes (AC 8), the second calls on run 1 (AC 9), the recording and `--resume`, `--max-requests`, Pacific-day counts, memory sampling and `--no-model`. All tests use a stub `callGemini`; none makes a call.
+  - [x] 3.3 The shared helper for the preview's stored-row building (AC 16) and `gate-highlight.ts` (facts to entries, no database).
+- [x] **Task 4: The script and the commands (AC: 11, 12, 13, 17, 18, 19, 20)**
+  - [x] 4.1 `scripts/run-extraction-replay-gate.ts` with `freeze`, `plan`, `run`, `score`, `release`, `memory-compare`; argument errors say what to pass; refuses paths inside the checkout; the only file that imports the gateway client.
+  - [x] 4.2 The synthetic set and its recording; the offline end-to-end test over it (AC 23).
+- [x] **Task 5: Ratchets and docs (AC: 21, 22, 24)**
+  - [x] 5.1 Confirm the single-place ratchet, Check C, the lock test and the fingerprint ratchet pass untouched; add a test that the library modules do not name the gateway call.
+  - [x] 5.2 Docs of AC 24.
+- [x] **Task 6: Verify (AC: all)**
+  - [x] 6.1 Rebuild `packages/domain` and `packages/database` dist, then run the checks through `run-check.ts` / `run-act-with-checks.ts` (never raw `pnpm`): domain tests with coverage, backend tests for `ai-gateway`, `ai-processor` and the new files, backend lint with `lint:invariants`, `tsc` for both.
+  - [x] 6.2 `git diff` of the baseline commit lists no file of AC 21 and no `.graphql`, migration, UI or infrastructure file.
+  - [x] 6.3 Dev Agent Record: the offline numbers, the list of files, and the owner-run live steps still to do (below).
 
 ## Dev Notes
 
@@ -180,6 +180,24 @@ Recorded so Story 11.27 starts from them: (1) the owner prepares a fresh set of 
 
 No library is added or upgraded (Ajv, `node:test`, `tsx`, `c8` untouched). The only external fact is Gemini's behaviour on schema size and quotas, known from this repository's own records (project rules: RPM versus RPD, the bare 400 for a too complex schema); nothing in this story can verify them offline, so the size line says "not proven by a live call".
 
+### As built (dev, 2026-12-22): where the code settles what the ACs left open
+
+Nothing below changes the meaning of an AC; each line is a choice inside one.
+
+- **AC 1, 4 (arm A and its check).** The released text carries its glossary baked in, so `checkExtractionVariant` cannot read the glossary-before-date order from it. `buildBaselineVariant` therefore returns the `variant` the requests use (released glossary, whatever the working tree says) and a `checkView` that splices the context glossary into the located glossary block; the check runs on the view. Both fixture texts must agree once the two values are put back, or the builder throws.
+- **AC 5 (one build per post).** The builder does not expose the publish date, the cap or the glossary, so the post is built once with arm A wrapped in a spy that captures the context the builder itself derives; arm B's three fields come from `buildExtractionRequestParts` with that captured context (never a second formula). The two `contents` are the same object; a test compares contents, mime type and image parts field by field. The requests of all posts are kept in memory for the run (placeholder-size sets; a 60-post set with several slides each is some hundreds of MB).
+- **AC 7 (shared call).** `createPacedCaller` in `extraction-eval-run.ts` is the one paced, retried call; `recordLive` uses it with the same log lines. The two `recordLive` tests that compare with the golden fixtures fail on this Windows checkout (CRLF in the fixtures) with and without this change; they pass with LF fixtures and in CI.
+- **AC 8 (400 on arm B).** When arm B goes first and answers 400 before arm A has answered the post, the decision is deferred to arm A's call in the same step; if arm A answers, arm B is `rejected`, otherwise the run aborts.
+- **AC 9 (second call).** Per arm, at most 2 requests (arm X then the tier call), so the printed ceiling adds 4 per post. The run passes a 10-minute timeout to `runPostExtractionCall` (its 20 s default would cut a retry that the injected paced call is still making) and passes no post id, so its log line names none.
+- **AC 11 (outside the checkout).** The tool refuses a set, history, recording or output path inside this repository's tree or inside any checkout or worktree of the same repository (`git rev-parse --git-common-dir`). Note for the owner: the gitignored `private/` folders are inside the checkout, so a real set must live elsewhere.
+- **AC 13 (history).** A release entry also stores its `freezeId`, so scoring the same set again after `release --record` is not read as "a post an earlier release used". `freeze` and `run` skip releases with the set's own freeze id.
+- **AC 14 (pooled).** The pooled inequality is B <= A with no slack; `--per-post-slack` applies per post only.
+- **AC 16 (stage switch).** `--stage-writes on|off` is read at `run` (default the env value) and recorded; `score` uses the recorded value.
+- **AC 17 (STOP AND ASK).** Arm A not matching the last gate stops `plan` and `run` before any call (exit 5). At `score`, an unfrozen set, a set changed after the freeze or a stale post gives the `STOP AND ASK` verdict; a recording older than `frozenAt`, or made against another freeze id, is refused (exit 1).
+- **AC 19, 2 (report).** The public report says arm A is validated with the working-tree schema, a superset of the released one when a candidate only adds enum values. `score` also takes `--memory-without` and `--memory-with` (two recordings) to put item (4) into the report.
+- **Enum and type parity (AC 4).** Production passes it; no prompt or schema was edited. The size line says "vs arm A" in the gate (the Story 11.1 formatter says "vs production").
+- **Windows note.** Tests that read the lock fixtures normalise CRLF to LF (`git show` returns LF). The backend suite needs the local Postgres; with the service stopped and no admin rights, a throwaway cluster on port 5432 (trust auth, scratchpad data folder) was migrated and seeded for the check run.
+
 ### References
 
 - `_bmad-output/planning-artifacts/epics.md`: Story 11.2 (line ~6504), Story 11.27, Story 12.2.
@@ -226,34 +244,34 @@ No library is added or upgraded (Ajv, `node:test`, `tsx`, `c8` untouched). The o
 
 ## Pre-Coding Approval Gate
 
-**Not delegated: the owner answers this gate themselves, one question at a time, each with its own table or context** (decisions file). State is pending; the dev agent starts nothing before every item below is answered.
+**Not delegated: the owner answers this gate themselves, one question at a time, each with its own table or context** (decisions file). **Approved by the owner on 2026-12-22** (recorded in `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-2.md`, section "Gate approval 2026-12-22"); the dev agent started after that record.
 
-- [ ] Scope confirmation (the 24 acceptance criteria; the second call replays on run 1 only; the gate's tool changes no production prompt, schema, fingerprint or lock fixture; Items (3) and (4) of the report as scoped in AC 19 and 20)
-- [ ] Architecture and boundary confirmation (domain for pure logic, backend for I/O, library never names the gateway call, only the script injects it, no Lambda imports any of it)
-- [ ] Testing plan confirmation (the synthetic set, hand-calculated pins, the canary test, no live call)
-- [ ] Assumptions to confirm, each as its own question: **(a)** per-post slack 0 (A4 wording) versus 1 (the POC's R4) (D6); **(b)** the `OWNER DECISION` band from a 95% Wilson interval, and the exit codes of AC 17 (D5); **(c)** invalid or truncated answers count as lost runs (D8); **(d)** the `--rehearsal` flag and its limits (AC 18); **(e)** the history file as the "never used" record, appended only by `release --record` (AC 13); **(f)** `FIND-261130-24y` is covered in part (AC 4) and not promoted off the board by this story
-- [ ] Explicit human approval state: **PENDING**
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: epic-11 sweep, no 11.2 prerequisite, G1-3 answered 2026-11-28; Gate 2: not applicable, no UI)
+- [x] Scope confirmation (the 24 acceptance criteria; the second call replays on run 1 only; the gate's tool changes no production prompt, schema, fingerprint or lock fixture; Items (3) and (4) of the report as scoped in AC 19 and 20)
+- [x] Architecture and boundary confirmation (domain for pure logic, backend for I/O, library never names the gateway call, only the script injects it, no Lambda imports any of it)
+- [x] Testing plan confirmation (the synthetic set, hand-calculated pins, the canary test, no live call)
+- [x] Assumptions to confirm, each as its own question: **(a)** per-post slack 0 (A4 wording) versus 1 (the POC's R4) (D6); **(b)** the `OWNER DECISION` band from a 95% Wilson interval, and the exit codes of AC 17 (D5); **(c)** invalid or truncated answers count as lost runs (D8); **(d)** the `--rehearsal` flag and its limits (AC 18); **(e)** the history file as the "never used" record, appended only by `release --record` (AC 13); **(f)** `FIND-261130-24y` is covered in part (AC 4) and not promoted off the board by this story
+- [x] Explicit human approval state: **APPROVED (owner, 2026-12-22)**
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: epic-11 sweep, no 11.2 prerequisite, G1-3 answered 2026-11-28; Gate 2: not applicable, no UI)
 
 ## Testing Requirements
 
-- [ ] Unit tests (domain, 100%): plan, labels parser, freshness and freeze checks, lost-run and cap-hit rules, verdict states and exit codes, composer precision, recall and Wilson interval, report builders, memory comparison.
-- [ ] Unit and integration tests (backend, stub `callGemini`, no network): baseline renderer byte round trip, fingerprint proof of arm A, enum and type parity with negative controls, arm B parts and shared `contents`, run loop behaviours of AC 6 to 10, the shared paced call (`recordLive` tests untouched), the highlight derivation without a database, the script's argument errors and path refusals.
-- [ ] Offline end to end over the synthetic set with pinned hand-calculated numbers (AC 23); the canary test (AC 22).
-- [ ] Ratchets stay green untouched: single-place, Check C, request lock, fingerprints, `public-api`.
-- [ ] Component, accessibility and E2E tests: none (no UI).
+- [x] Unit tests (domain, 100%): plan, labels parser, freshness and freeze checks, lost-run and cap-hit rules, verdict states and exit codes, composer precision, recall and Wilson interval, report builders, memory comparison.
+- [x] Unit and integration tests (backend, stub `callGemini`, no network): baseline renderer byte round trip, fingerprint proof of arm A, enum and type parity with negative controls, arm B parts and shared `contents`, run loop behaviours of AC 6 to 10, the shared paced call (`recordLive` tests untouched), the highlight derivation without a database, the script's argument errors and path refusals.
+- [x] Offline end to end over the synthetic set with pinned hand-calculated numbers (AC 23); the canary test (AC 22).
+- [x] Ratchets stay green untouched: single-place, Check C, request lock, fingerprints, `public-api`.
+- [x] Component, accessibility and E2E tests: none (no UI).
 
 ## Deliverables Checklist
 
-- [ ] Domain gate modules with 100% tests, exported through the barrel
-- [ ] Arm A from fixtures at a ref, proven by fingerprint; candidate module option; identical-arms rule
-- [ ] Enum and type parity in `checkExtractionVariant`
-- [ ] The replay run, recording, resume, budget stop, outcomes, second calls on run 1, memory recording
-- [ ] The script with `freeze`, `plan`, `run`, `score`, `release`, `memory-compare`
-- [ ] Synthetic set and the offline end-to-end tests
-- [ ] Public and private reports; the fingerprint and gate-reference output
-- [ ] Docs of AC 24
-- [ ] Dev Agent Record filled in (offline numbers, file list, owner-run steps)
+- [x] Domain gate modules with 100% tests, exported through the barrel
+- [x] Arm A from fixtures at a ref, proven by fingerprint; candidate module option; identical-arms rule
+- [x] Enum and type parity in `checkExtractionVariant`
+- [x] The replay run, recording, resume, budget stop, outcomes, second calls on run 1, memory recording
+- [x] The script with `freeze`, `plan`, `run`, `score`, `release`, `memory-compare`
+- [x] Synthetic set and the offline end-to-end tests
+- [x] Public and private reports; the fingerprint and gate-reference output
+- [x] Docs of AC 24
+- [x] Dev Agent Record filled in (offline numbers, file list, owner-run steps)
 
 ## Out of Scope
 
@@ -268,39 +286,51 @@ No library is added or upgraded (Ajv, `node:test`, `tsx`, `c8` untouched). The o
 
 ## Definition of Done
 
-- [ ] All acceptance criteria satisfied
-- [ ] Required tests passing (domain at 100%, backend tests of the touched areas, the unchanged ratchets), run through the repo's check tooling
-- [ ] Lint (including `lint:invariants`) and type checks passing for `apps/backend` and `packages/domain`
-- [ ] No production prompt, schema, fingerprint or lock fixture change (`git diff` against the baseline commit)
-- [ ] Docs of AC 24 updated in the same change
-- [ ] Committed on `claude/p-11-2` with `origin/master` merged in before every push; never merged by an agent; story status moves only by the workflow tools, never to `done`
+- [x] All acceptance criteria satisfied
+- [x] Required tests passing (domain at 100%, backend tests of the touched areas, the unchanged ratchets), run through the repo's check tooling
+- [x] Lint (including `lint:invariants`) and type checks passing for `apps/backend` and `packages/domain`
+- [x] No production prompt, schema, fingerprint or lock fixture change (`git diff` against the baseline commit)
+- [x] Docs of AC 24 updated in the same change
+- [x] Committed on `claude/p-11-2` with `origin/master` merged in before every push; never merged by an agent; story status moves only by the workflow tools, never to `done`
 
 ## Completion Status
 
-- [x] Story file created, status `ready-for-dev` (2026-12-22); Pre-Coding Approval Gate pending (owner)
+- [x] Story file created, status `ready-for-dev` (2026-12-22); Pre-Coding Approval Gate approved by the owner (2026-12-22)
+- [x] Implemented, tested offline, status `review` (2026-12-22); no live call was made; the owner-run steps below remain (live replay, real set)
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-claude-sonnet-5-5 (story creation)
+claude-sonnet-5-5 (story creation); claude-sonnet-5-5 (development)
 
 ### Debug Log References
 
-- None yet. Read at creation: the request-lock fixtures (`instruction-default.txt` holds publish date `2026-08-10`; `instruction-L2.txt` holds `2027-01-05` and an event cap of 3), `extraction-eval-run.ts`, `extraction-fingerprint-check.ts`, `post-extraction-call.ts`, `build-reextraction-preview.ts`, `event-derived-fields-input.ts`, `compose-highlight.ts`.
+- The first full test run (`pnpm test`) stopped at the first failing package; the second timed out at the 1200 s default after bundling the infrastructure stack. The third, `pnpm test -- --continue` with `--timeout-ms 3300000` and the recorded baseline, finished in 2307 s.
+- 51 failures against the baseline, none in a file of this story: CI-wiring tests of `apps/infrastructure`, four tests of `apps/web` (locale, `NODE_OPTIONS` quoting, a merge-commit check, a pagination test), and 38 tests of `apps/backend` that read workflow files, the lock fixtures, KMS and source text (CRLF checkout, Windows). The clean review worktree (master code, none of this change) fails the same KMS and `recordLive` golden tests (2 and 2). With LF fixtures the `recordLive` file passes 21 of 21.
+- `git diff` against the baseline commit lists none of the files of AC 21 (production variant, post-extraction prompts, fingerprints, lock fixtures, ratchets, builder), no `.graphql`, migration, UI or infrastructure file.
 
 ### Implementation Plan
 
-Not started. Suggested order: Task 1 (pure logic, offline), Task 2 (arm A and the parity check), Task 3 (run loop with stubs), Task 4 (script and synthetic set), Task 5 and 6 (ratchets, docs, verification).
+Followed the story's order: Task 1 pure logic in `packages/domain/src/extraction-eval/gate-*.ts` (100% covered), Task 2 arm A from the fixtures plus enum and type parity, Task 3 the replay loop with a stub gateway and the shared highlight helper, Task 4 the commands, the script and the synthetic set, Task 5 the ratchet checks and the docs, Task 6 the verification below.
 
 ### Completion Notes List
 
-- (empty until implementation)
+- Built the replay release gate: `freeze`, `plan`, `run`, `score`, `release`, `memory-compare` (`apps/backend/scripts/run-extraction-replay-gate.ts`, the only file importing the gateway client). **No live call was made**; nothing was run with a key.
+- Offline numbers (synthetic set, hand-calculated, pinned in `extraction-replay-gate-commands.test.ts`; the cell table is in the set's README): lost runs per post, arm A then B: 0/1, 1/2, 1/0 (pooled 2 and 3), one cap hit and one rejection on arm B, one invalid answer on arm A, verdict `FAIL` (exit 2); composer arm A 3 shown 3 correct (100%), arm B 4 shown 2 correct (50%, interval 15.0% to 85.0%, recall 2 of 3); against a previous release: 0.4 pass, 0.8 `OWNER DECISION` (3), 0.86 `FAIL`; the clean recording is a `PASS` with the composer as baseline; a missing cell gives `INCOMPLETE` (4); a rehearsal gives `REHEARSAL` (0); a changed label, a stale post or a second-call fingerprint difference gives `STOP AND ASK` (5). `release` over the clean recording prints the recorded main fingerprint `85f1129049f7bb5d+7df66da1030dea3f` for arm B = production (the ratchet's conventions hold).
+- Tests: domain `gate-*.test.ts` 51 tests, the whole domain suite 2621 passed at 100% lines, statements, functions and branches (badge current); backend: 109 passed over the new and touched files (`gate-baseline-variant`, `gate-arms`, `gate-highlight`, `gate-library-no-gateway`, `extraction-replay-gate-run`, `extraction-replay-gate-commands`, `extraction-eval-run.paced-caller`, `extraction-variant-checks` with the new negative controls, `event-derived-fields-input.extraction-rows`, the preview's derived-fields tests, the fingerprint and single-place ratchets). The Check C ratchet and the lock test are untouched.
+- Verification Plan commands, run through `run-check.ts`: `--kind lint` passed (8 of 8 tasks, `lint:invariants` included), `--kind build` passed (8 of 8), `--kind test` unfiltered finished with the 51 environment failures above and no failure in this story's files (see the Debug Log); backend `tsc` is part of the build. Production parity (enum and type) passes with no problems.
+- Docs: `docs/infrastructure/extraction-accuracy-eval.md` (section "The replay release gate" and the code map), AD-61 in the architecture spine, the FR141 marker in the PRD and the bullet of `project-context.md`. `architecture-diagram.md` and `high-level-overview.md` need no change.
+- **Owner-run live steps still to do** (listed in "The live run" above and in the docs): write a fresh real set and its `gate.json` outside the repo, `freeze`, a `--rehearsal` run, `run --runs 6` with `--max-requests` from the printed ceiling, `score`, `release`. Open for the owner: slack 0 against 1 (D6) and the Wilson noise band (D5) were approved with the gate and are the defaults.
+- The status `done` is not set; the owner decides.
 
 ### File List
 
-- (empty until implementation)
+New (domain): `packages/domain/src/extraction-eval/gate-types.ts`, `gate-plan.ts`, `gate-labels.ts`, `gate-fresh.ts`, `gate-score.ts`, `gate-composer.ts`, `gate-items.ts`, `gate-memory.ts`, `gate-report.ts` and the nine matching `*.test.ts`.
+New (backend): `apps/backend/src/lib/ai-gateway/gate-baseline-variant.ts`, `gate-arms.ts`, `gate-files.ts`, `gate-highlight.ts`, `extraction-replay-gate-run.ts`, `extraction-replay-gate-score.ts`, `extraction-replay-gate-commands.ts`, their tests (`gate-baseline-variant.test.ts`, `gate-arms.test.ts`, `gate-highlight.test.ts`, `gate-library-no-gateway.test.ts`, `extraction-replay-gate-run.test.ts`, `extraction-replay-gate-commands.test.ts`), `extraction-eval-run.paced-caller.test.ts`, `apps/backend/src/lib/events/event-derived-fields-input.extraction-rows.test.ts`, `apps/backend/scripts/run-extraction-replay-gate.ts`, `apps/backend/scripts/fixtures/extraction-replay-gate-synthetic/` (README, three posts with `label.json`, `gate.json` and placeholder images, `recording-mixed.json`, `recording-clean.json`).
+Changed: `packages/domain/src/extraction-eval/index.ts`, `apps/backend/src/lib/ai-gateway/extraction-eval-run.ts` (`createPacedCaller`; `recordLive` uses it), `apps/backend/src/lib/ai-processor/extraction-variant-checks.ts` and its test (enum and type parity), `apps/backend/src/lib/events/event-derived-fields-input.ts` (`buildStoredRowsForExtraction`), `apps/backend/src/lib/ai-processor/build-reextraction-preview.ts` (uses it), `docs/infrastructure/extraction-accuracy-eval.md`, `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`, `_bmad-output/project-context.md`, this story file, `_bmad-output/implementation-artifacts/sprint-status.yaml`.
 
 ### Change Log
 
 - 2026-12-22: story created (`bmad-create-story`), design answers of the owner recorded under "Design Decisions".
+- 2026-12-22: implemented (`bmad-dev-story`): domain gate logic, arm A from the lock fixtures, enum and type parity, the replay loop, the commands and script, the synthetic set, the docs; status `review`. No live call.

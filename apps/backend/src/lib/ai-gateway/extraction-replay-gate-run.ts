@@ -1,0 +1,436 @@
+/*
+ * Story 11.2 (AD-61): the replay loop of the release gate. Arm A (the released prompt) and arm B (the candidate) answer the same posts,
+ * interleaved run-major, from one request per post (images fetched and blurred once). Built on `extraction-eval-run.ts` (the paced call,
+ * the validator, the image server), not a second harness.
+ *
+ * AD-32: this file never names the gateway client. The script passes `callGemini` in; tests pass a stub, so no test makes a real call.
+ * Logs carry post NUMBERS (#1..#n), never a post id, caption or URL.
+ */
+import { writeFileSync } from 'node:fs';
+import {
+  planGate,
+  remainingCells,
+  type GateArm,
+  type GateCell,
+  type GateLabel,
+  type GateOutcome,
+  type GatePlanCell,
+  type GateRecording,
+  type GateSecondCall,
+  type LabelledPost,
+  type MemoryPostPeaks,
+  type MemoryRecording,
+} from '@festgrid/domain/extraction-eval';
+import type { GeminiEventPayload } from '@festgrid/domain/events';
+import { classifyGeminiMessage } from './gemini-situation.js';
+import { createPacedCaller, hashPrompt, parseLikePipeline, prepareEvalEnv, serveImages, type CallGemini, type EvalRequest, type PacedResult } from './extraction-eval-run.js';
+import type { ExtractionPromptContext, ExtractionVariant } from '../ai-processor/extraction-variant.js';
+import type { PostExtractionGeminiCall } from '../ai-processor/post-extraction-call.js';
+
+export interface GateRunPost {
+  post: LabelledPost;
+  folder: string;
+  gate: GateLabel;
+}
+
+export interface GateRunOptions {
+  posts: GateRunPost[];
+  runs: number;
+  /** Absent for a `--no-model` run (no key is read, no call is made). */
+  apiKey?: string;
+  recordPath: string;
+  intervalMs: number;
+  /** The most requests THIS invocation may send (retries and second calls included): it stops before the call that would pass it. */
+  maxRequests: number;
+  callGemini: CallGemini;
+  /** Arm A: the released prompt (`buildBaselineVariant(...).variant`). */
+  armA: ExtractionVariant;
+  armB: ExtractionVariant;
+  freezeId: string;
+  rehearsal: boolean;
+  stageWrites: 'on' | 'off';
+  /** The Story 11.4 fingerprint differences of the production second and tier calls (empty: unchanged). */
+  secondCallProblems: string[];
+  /** The Story 11.1 schema size line of arm B against arm A, stored in the recording for the report. */
+  sizeLine?: string;
+  /** Blur faces before the images go to the model; default the production switch (`BLUR_FACES_BEFORE_AI`, on unless false). */
+  blurFaces?: boolean;
+  /** A recording to continue (`--resume`). */
+  resume?: GateRecording;
+  /** `--memory-label`: sample peak RSS and heap around each request build and call. */
+  memoryLabel?: string;
+  /** `--no-model`: build each post's request `repeats` times and record the peaks; no key, no call. */
+  noModel?: boolean;
+  repeats?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+  log?: (line: string) => void;
+  /** Test seam: the memory readers behind the sampler. */
+  memoryReader?: MemoryReader;
+}
+
+export interface GateRunResult {
+  recording: GateRecording;
+  stoppedBy: 'complete' | 'budget' | 'quota';
+}
+
+export interface MemoryReader {
+  rss: () => number;
+  heap: () => number;
+}
+
+const realMemory: MemoryReader = { rss: () => process.memoryUsage().rss, heap: () => process.memoryUsage().heapUsed };
+
+/** The Pacific day (Gemini's quota day) of an instant, `YYYY-MM-DD`. */
+export function pacificDay(at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+
+/** Samples process RSS and the JS heap every `intervalMs` (the technique of `measure-ai-processor-runtime.cjs`); `stop()` returns the peaks. */
+export function startPeakSampler(reader: MemoryReader = realMemory, intervalMs = 20): { stop: () => { rssBytes: number; heapBytes: number } } {
+  let rss = reader.rss();
+  let heap = reader.heap();
+  const sample = (): void => {
+    rss = Math.max(rss, reader.rss());
+    heap = Math.max(heap, reader.heap());
+  };
+  const timer = setInterval(sample, intervalMs);
+  return {
+    stop: () => {
+      clearInterval(timer);
+      sample();
+      return { rssBytes: rss, heapBytes: heap };
+    },
+  };
+}
+
+interface BuiltPost {
+  /** The request arm A sends; arm B's is this one with the three fields a variant decides replaced. */
+  requestA: EvalRequest;
+  requestB: EvalRequest;
+  imagesSent: number;
+  /** The builder's own derivation of the date, cap and glossary (captured, never a second formula). */
+  context: ExtractionPromptContext;
+}
+
+const key = (postId: string, arm: GateArm, run: number): string => `${postId}|${arm}|${run}`;
+
+/** Why a recording cannot be continued with these inputs (the freeze id, the model or a prompt hash differs), or null. */
+export function resumeProblem(previous: GateRecording, current: { freezeId: string; model: string; promptHashA: string; promptHashB: string }): string | null {
+  const differs = (['freezeId', 'model', 'promptHashA', 'promptHashB'] as const).filter((field) => previous[field] !== current[field]);
+  return differs.length === 0 ? null : `--resume refused: ${differs.join(', ')} differ from the recording (a recording belongs to one frozen set, one model and one pair of prompts)`;
+}
+
+/** Runs (or resumes) the replay. Rewrites `recordPath` after every call; on a hard error the partial recording is kept and the error rethrown. */
+export async function runReplayGate(options: GateRunOptions): Promise<GateRunResult> {
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = options.now ?? Date.now;
+  const log = options.log ?? console.log;
+  prepareEvalEnv();
+  const { buildGeminiExtractionRequest } = await import('../ai-processor/build-gemini-request.js');
+  const { buildExtractionRequestParts } = await import('../ai-processor/extraction-variant.js');
+  const { loadBackendEnv } = await import('../../env.js');
+  const env = loadBackendEnv();
+  const model = env.geminiModel;
+  const blurFaces = options.blurFaces ?? env.blurFacesBeforeAi;
+  const startedAt = new Date(now()).toISOString();
+
+  const recording: GateRecording = options.resume ?? {
+    version: 1,
+    freezeId: options.freezeId,
+    model,
+    armAId: options.armA.id,
+    armBId: options.armB.id,
+    promptHashA: '',
+    promptHashB: '',
+    runsPlanned: options.runs,
+    rehearsal: options.rehearsal,
+    stageWrites: options.stageWrites,
+    startedAt,
+    recordedAt: startedAt,
+    requests: { total: 0, perDay: {} },
+    secondCallProblems: options.secondCallProblems,
+    ...(options.sizeLine ? { sizeLine: options.sizeLine } : {}),
+    cells: [],
+  };
+  const peaks = new Map<string, MemoryPostPeaks>((recording.memory?.posts ?? []).map((p) => [p.postId, p]));
+  const save = (): void => {
+    recording.recordedAt = new Date(now()).toISOString();
+    if (options.memoryLabel !== undefined) {
+      recording.memory = {
+        label: options.memoryLabel,
+        node: process.version,
+        platform: process.platform,
+        mode: options.noModel ? 'no-model' : 'live',
+        repeats: options.noModel ? (options.repeats ?? 1) : 1,
+        posts: options.posts.flatMap((p) => peaks.get(p.post.postId) ?? []),
+      } satisfies MemoryRecording;
+    }
+    writeFileSync(options.recordPath, `${JSON.stringify(recording, null, 2)}\n`);
+  };
+  const notePeak = (postId: string, phase: 'build' | 'call', sample: { rssBytes: number; heapBytes: number }): void => {
+    const current = peaks.get(postId) ?? { postId, buildRssBytes: 0, buildHeapBytes: 0, callRssBytes: 0, callHeapBytes: 0 };
+    if (phase === 'build') {
+      current.buildRssBytes = Math.max(current.buildRssBytes, sample.rssBytes);
+      current.buildHeapBytes = Math.max(current.buildHeapBytes, sample.heapBytes);
+    } else {
+      current.callRssBytes = Math.max(current.callRssBytes, sample.rssBytes);
+      current.callHeapBytes = Math.max(current.callHeapBytes, sample.heapBytes);
+    }
+    peaks.set(postId, current);
+  };
+  const sampling = options.memoryLabel !== undefined;
+
+  // One build per post: the production builder with exactly the options `recordLive` uses (every labelled slide, face blur on unless the
+  // switch is off, fail closed). The two arms share it; only the three fields a variant decides differ.
+  const buildPost = async ({ post, folder }: GateRunPost): Promise<BuiltPost> => {
+    const sampler = sampling ? startPeakSampler(options.memoryReader) : undefined;
+    const { server, base } = await serveImages(folder);
+    try {
+      const [cover, ...slides] = post.images.map((i) => `${base}/${encodeURIComponent(i)}`);
+      let captured: ExtractionPromptContext | undefined;
+      // The builder derives the publish date, the cap and the glossary itself; a spy around arm A takes them from there.
+      const spy: ExtractionVariant = {
+        ...options.armA,
+        buildSystemInstruction: (context) => {
+          captured = context;
+          return options.armA.buildSystemInstruction(context);
+        },
+      };
+      const built = await buildGeminiExtractionRequest(
+        {
+          postId: post.postId,
+          accountId: 'eval',
+          content: post.caption,
+          ...(cover ? { imageUrl: cover } : {}),
+          ...(slides.length > 0 ? { additionalImageUrls: slides } : {}),
+          postUrl: `https://example.invalid/${post.postId}`,
+          publishedAt: post.publishedAt,
+          ...(post.ownerUsername ? { ownerUsername: post.ownerUsername } : {}),
+        },
+        {
+          maxCarouselImages: slides.length,
+          ...(blurFaces ? { blurFacesBeforeAi: { isOwnerOptedIn: false, getRemainingTimeInMillis: () => Number.POSITIVE_INFINITY } } : {}),
+          variant: spy,
+        }
+      );
+      if (captured === undefined) throw new Error('the request builder did not render the prompt (no context captured)');
+      const partsB = buildExtractionRequestParts(options.armB, captured, env);
+      return {
+        requestA: built.request,
+        requestB: { ...built.request, systemInstruction: partsB.systemInstruction, responseSchema: partsB.responseSchema, maxOutputTokens: partsB.maxOutputTokens },
+        imagesSent: built.imagesSent,
+        context: captured,
+      };
+    } finally {
+      server.close();
+      if (sampler) notePeak(post.postId, 'build', sampler.stop());
+    }
+  };
+
+  if (options.noModel) {
+    const repeats = options.repeats ?? 1;
+    for (const [index, entry] of options.posts.entries()) {
+      for (let repeat = 0; repeat < repeats; repeat += 1) await buildPost(entry);
+      log(`#${index + 1}: request built ${repeats} time(s), no model call`);
+    }
+    save();
+    return { recording, stoppedBy: 'complete' };
+  }
+  if (!options.apiKey) throw new Error('a live gate run needs the Gemini key (EXTRACTION_EVAL_GEMINI_API_KEY)');
+  const apiKey = options.apiKey;
+
+  const { runPostExtractionCall } = await import('../ai-processor/post-extraction-call.js');
+  let sessionRequests = 0;
+  let stoppedBy: GateRunResult['stoppedBy'] = 'complete';
+  let currentPost = '';
+  const pace = createPacedCaller({
+    intervalMs: options.intervalMs,
+    callGemini: options.callGemini,
+    sleep,
+    now,
+    log,
+    canRequest: () => sessionRequests < options.maxRequests,
+    onRequest: () => {
+      sessionRequests += 1;
+      recording.requests.total += 1;
+      const day = pacificDay(new Date(now()));
+      recording.requests.perDay[day] = (recording.requests.perDay[day] ?? 0) + 1;
+    },
+  });
+
+  const plan = planGate(options.posts.length, options.runs);
+  const isDone = (cell: GatePlanCell): boolean =>
+    recording.cells.some((c) => key(c.postId, c.arm, c.runIndex) === key(options.posts[cell.postIndex]!.post.postId, cell.arm, cell.run) && c.outcome !== 'unavailable');
+  const todo = remainingCells(plan, isDone);
+  // A second call a previous session could not finish (spent quota, budget) is repeated on resume, from the stored main answer.
+  const pendingSecond = recording.cells.filter((c) => c.runIndex === 0 && c.outcome === 'answered' && c.secondCall?.incomplete === true);
+  log(`plan: ${todo.length} of ${plan.cells.length} main call(s) to do, ${pendingSecond.length} second call(s) to repeat; ceiling ${plan.ceiling}; ${recording.requests.total} request(s) already recorded; this run may send ${options.maxRequests}`);
+
+  const built = new Map<number, BuiltPost>();
+  const answeredA = new Set(recording.cells.filter((c) => c.arm === 'A' && c.outcome !== 'unavailable' && c.outcome !== 'rejected').map((c) => c.postId));
+  const validatorOf = (arm: GateArm): ExtractionVariant['validationSchema'] => (arm === 'A' ? options.armA : options.armB).validationSchema;
+  const number = (postIndex: number): string => `#${postIndex + 1}`;
+
+  const upsert = (cell: GateCell): void => {
+    const at = recording.cells.findIndex((c) => key(c.postId, c.arm, c.runIndex) === key(cell.postId, cell.arm, cell.runIndex));
+    if (at >= 0) recording.cells.splice(at, 1);
+    recording.cells.push(cell);
+    save();
+  };
+  const stamp = (post: LabelledPost, arm: GateArm, runIndex: number): Pick<GateCell, 'postId' | 'arm' | 'runIndex' | 'requestIndex' | 'pacificDay' | 'at'> => ({
+    postId: post.postId,
+    arm,
+    runIndex,
+    requestIndex: recording.requests.total,
+    pacificDay: pacificDay(new Date(now())),
+    at: new Date(now()).toISOString(),
+  });
+
+  /** The production post-extraction call on a deep copy of this arm's own first-look events (never an A/B arm: the frozen prompts run as they are). */
+  const runSecondCall = async (cell: GateCell, post: LabelledPost, postIndex: number): Promise<void> => {
+    const parsed = parseLikePipeline(cell.text ?? '', validatorOf(cell.arm));
+    const events = structuredClone(parsed?.events ?? []) as unknown as GeminiEventPayload[];
+    if (events.length === 0) return;
+    let incomplete = false;
+    const adapter: PostExtractionGeminiCall = async (request) => {
+      const sampler = sampling ? startPeakSampler(options.memoryReader) : undefined;
+      let result: PacedResult;
+      try {
+        result = await pace(apiKey, request as unknown as EvalRequest, `${number(postIndex)} second call`);
+      } finally {
+        if (sampler) notePeak(post.postId, 'call', sampler.stop());
+      }
+      if (result.kind === 'answered') return { text: result.text };
+      incomplete = true;
+      if (result.kind === 'unavailable' && result.dailyQuota) stoppedBy = 'quota';
+      if (result.kind === 'budget') stoppedBy = 'budget';
+      throw new Error(result.kind === 'budget' ? 'request budget reached' : 'unavailable');
+    };
+    const quiet = { info: console.info, warn: console.warn };
+    console.info = console.warn = () => undefined;
+    let outcome;
+    try {
+      // A long timeout: the injected call paces and retries inside it (the production 20 s would cut a retry in two and double-count).
+      outcome = await runPostExtractionCall(events, { callGemini: adapter, subscriberUserIds: [], sourceText: post.caption, timeoutMs: 10 * 60_000 });
+    } finally {
+      Object.assign(console, quiet);
+    }
+    const secondCall: GateSecondCall = { arm: outcome.arm, requests: outcome.requests, locations: outcome.locations, naming: outcome.naming, tiers: outcome.tiers, incomplete, events };
+    upsert({ ...cell, secondCall });
+    log(`${number(postIndex)} arm ${cell.arm} second call: ${outcome.requests} request(s), tiers ${outcome.tiers}${incomplete ? ' (incomplete: repeated on --resume)' : ''}`);
+  };
+
+  const hashesOf = (b: BuiltPost): { promptHashA: string; promptHashB: string } => ({
+    promptHashA: hashPrompt(String(b.requestA.systemInstruction ?? ''), b.requestA.responseSchema),
+    promptHashB: hashPrompt(String(b.requestB.systemInstruction ?? ''), b.requestB.responseSchema),
+  });
+
+  try {
+    let deferred: { error: unknown; plan: GatePlanCell } | undefined;
+    for (const step of todo) {
+      if (stoppedBy !== 'complete') break;
+      const entry = options.posts[step.postIndex]!;
+      const { post } = entry;
+      currentPost = post.postId;
+      let builtPost = built.get(step.postIndex);
+      if (!builtPost) {
+        builtPost = await buildPost(entry);
+        built.set(step.postIndex, builtPost);
+        const hashes = hashesOf(builtPost);
+        if (recording.promptHashA === '') {
+          recording.promptHashA = hashes.promptHashA;
+          recording.promptHashB = hashes.promptHashB;
+        } else {
+          const problem = resumeProblem(recording, { freezeId: options.freezeId, model, ...hashes });
+          if (problem) throw new Error(problem);
+        }
+        if (builtPost.imagesSent !== post.images.length) {
+          log(`${number(step.postIndex)}: only ${builtPost.imagesSent} of ${post.images.length} image(s) could be sent to the model (unreadable, unsupported or not blurrable file?); no calls for this post, its cells are incomplete`);
+        }
+      }
+      if (builtPost.imagesSent !== post.images.length) {
+        upsert({ ...stamp(post, step.arm, step.run), outcome: 'unavailable', reason: 'images-not-sent' });
+        continue;
+      }
+      // A fresh deep copy of the response schema for every request: a candidate cannot change a shared schema object in place.
+      const source = step.arm === 'A' ? builtPost.requestA : builtPost.requestB;
+      const request: EvalRequest = { ...source, responseSchema: structuredClone(source.responseSchema) };
+      const label = `${number(step.postIndex)} run ${step.run + 1} arm ${step.arm}`;
+      const sampler = sampling ? startPeakSampler(options.memoryReader) : undefined;
+      let result: PacedResult | undefined;
+      let failure: unknown;
+      try {
+        result = await pace(apiKey, request, label);
+      } catch (err) {
+        failure = err;
+      } finally {
+        if (sampler) notePeak(post.postId, 'call', sampler.stop());
+      }
+
+      if (failure !== undefined) {
+        const situation = classifyGeminiMessage(String((failure as Error)?.message)).situation;
+        // A 400 on arm B after arm A answered the same post is a gate failure (the candidate was rejected), not an abort.
+        if (step.arm === 'B' && situation === 'bad_request') {
+          if (answeredA.has(post.postId)) {
+            upsert({ ...stamp(post, 'B', step.run), outcome: 'rejected', reason: 'http-400' });
+            log(`${label}: rejected (400) after arm A answered this post`);
+            continue;
+          }
+          // Arm A has not answered this post yet: let it go next in this step, then decide.
+          if (step.position === 0) {
+            deferred = { error: failure, plan: step };
+            continue;
+          }
+        }
+        throw failure;
+      }
+
+      const res = result!;
+      if (res.kind === 'budget') {
+        stoppedBy = 'budget';
+        break;
+      }
+      let outcome: GateOutcome;
+      let cell: GateCell;
+      if (res.kind === 'unavailable') {
+        outcome = 'unavailable';
+        cell = { ...stamp(post, step.arm, step.run), outcome, reason: res.dailyQuota ? 'quota' : 'rate-limit' };
+        if (res.dailyQuota) stoppedBy = 'quota';
+      } else {
+        outcome = res.finishReason === 'MAX_TOKENS' ? 'capped' : parseLikePipeline(res.text, validatorOf(step.arm)) === undefined ? 'invalid' : 'answered';
+        cell = { ...stamp(post, step.arm, step.run), outcome, text: res.text, ...(res.finishReason ? { finishReason: res.finishReason } : {}) };
+        if (step.arm === 'A') answeredA.add(post.postId);
+      }
+      upsert(cell);
+      log(`${label}: ${outcome === 'unavailable' ? `unavailable (${cell.reason})` : outcome}`);
+
+      if (deferred && step.arm === 'A' && deferred.plan.postIndex === step.postIndex && deferred.plan.run === step.run) {
+        if (answeredA.has(post.postId)) {
+          upsert({ ...stamp(post, 'B', step.run), outcome: 'rejected', reason: 'http-400' });
+          log(`${number(step.postIndex)} run ${step.run + 1} arm B: rejected (400) after arm A answered this post`);
+          deferred = undefined;
+        } else {
+          throw deferred.error;
+        }
+      }
+      if (outcome === 'answered' && step.run === 0) await runSecondCall(cell, post, step.postIndex);
+    }
+    if (deferred && stoppedBy === 'complete') throw deferred.error;
+
+    // Second calls a previous session could not finish: from the stored answers, no new main call.
+    for (const cell of pendingSecond) {
+      if (stoppedBy !== 'complete') break;
+      const postIndex = options.posts.findIndex((p) => p.post.postId === cell.postId);
+      const stored = recording.cells.find((c) => key(c.postId, c.arm, c.runIndex) === key(cell.postId, cell.arm, cell.runIndex))!;
+      await runSecondCall(stored, options.posts[postIndex]!.post, postIndex);
+    }
+  } catch (err) {
+    // Hard error (bad key, a 400 on arm A, an unreadable image): keep everything answered so far, name the file, then fail so it is not read as a pass.
+    save();
+    console.error(`Aborted after ${recording.cells.length} recorded cell(s) (post ${currentPost === '' ? 'none' : `#${options.posts.findIndex((p) => p.post.postId === currentPost) + 1}`}); the partial recording is kept in ${options.recordPath} (continue with --resume).`);
+    throw err;
+  }
+  save();
+  return { recording, stoppedBy };
+}

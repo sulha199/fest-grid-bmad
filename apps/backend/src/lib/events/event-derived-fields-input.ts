@@ -94,3 +94,64 @@ export function buildHighlightFacts(event: StoredEventFacts, scheduleRows: reado
       .map((s) => ({ title: s.title as string, startDate: s.eventStartDate, hasSpeakers: (s.performers ?? []).length > 0 })),
   };
 }
+
+/** A schedule as the extraction would store it, the shape `previewDerivedFields` and the replay gate (Story 11.2) read. */
+export interface PreviewScheduleValue {
+  title?: string | null;
+  eventStartDate?: string | null;
+  eventEndDate?: string | null;
+  eventStartTime?: string | null;
+  performers?: string[] | null;
+  ticketPrice?: string | null;
+  stage?: ScheduleStage;
+}
+
+/** The event facts the extraction would store. */
+export interface PreviewEventFacts {
+  activityType?: string | null;
+  prizes?: unknown;
+  promos?: unknown;
+  inclusions?: string[] | null;
+  isFree?: boolean | null;
+  registrationAudience?: string | null;
+  eventTiers?: unknown;
+}
+
+/**
+ * Story 11.2 (AC 16): the stored-shaped rows of an extraction that is not stored yet, so `previewDerivedFields` (the moderator preview) and the
+ * replay gate derive their highlight from the same rows (the gate never copies this). The position in the list stands in for the id; a row
+ * with no start date is not a date row and takes no part in the flags or the facts (an empty date would sort first and become the main row).
+ */
+export function buildStoredRowsForExtraction(
+  types: readonly string[] | null | undefined,
+  scheduleValues: readonly PreviewScheduleValue[],
+  eventFacts: PreviewEventFacts = {},
+): { event: StoredEventFacts; rows: StoredScheduleFacts[] } {
+  const event: StoredEventFacts = {
+    types: types ?? null,
+    activityType: eventFacts.activityType ?? null,
+    prizes: eventFacts.prizes ?? null,
+    promos: eventFacts.promos ?? null,
+    inclusions: eventFacts.inclusions ?? null,
+    isFree: eventFacts.isFree ?? null,
+    registrationAudience: eventFacts.registrationAudience ?? null,
+    eventTiers: eventFacts.eventTiers ?? null,
+  };
+  const rows = scheduleValues.flatMap((s, index) =>
+    s.eventStartDate
+      ? [
+          {
+            id: String(index).padStart(4, '0'),
+            stage: s.stage ?? ('event' as const),
+            title: s.title ?? null,
+            eventStartDate: s.eventStartDate,
+            eventEndDate: s.eventEndDate ?? null,
+            eventStartTime: s.eventStartTime ?? null,
+            performers: s.performers ?? null,
+            ticketPrice: s.ticketPrice ?? null,
+          },
+        ]
+      : [],
+  );
+  return { event, rows };
+}

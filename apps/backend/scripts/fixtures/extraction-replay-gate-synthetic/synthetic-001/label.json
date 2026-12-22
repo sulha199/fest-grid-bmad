@@ -1,0 +1,23 @@
+{
+  "postId": "synthetic-001",
+  "caption": "Synthetic caption one: Event Alpha, a made-up contest with a total prize of Rp 5.000.000. Registration Rp 150.000.",
+  "images": [
+    "cover.png"
+  ],
+  "publishedAt": "2026-12-01T03:00:00Z",
+  "groupingReason": "single-event",
+  "events": [
+    {
+      "eventName": "Event Alpha",
+      "ticketPrice": "150000",
+      "categories": [
+        "OTHER"
+      ],
+      "schedules": [
+        {
+          "eventStartDate": "2026-12-10"
+        }
+      ]
+    }
+  ]
+}

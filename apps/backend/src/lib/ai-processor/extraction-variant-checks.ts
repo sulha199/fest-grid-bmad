@@ -13,6 +13,40 @@ type Node = Record<string, unknown> | undefined;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/** The model-facing type names (Gemini writes them upper-case) against the validator's JSON Schema names. INTEGER fits a validator's number. */
+const GEMINI_TYPE_TO_JSON: Record<string, readonly string[]> = {
+  STRING: ['string'],
+  NUMBER: ['number'],
+  INTEGER: ['integer', 'number'],
+  BOOLEAN: ['boolean'],
+  OBJECT: ['object'],
+  ARRAY: ['array'],
+};
+
+/**
+ * Story 11.2 (AC 4, the deferred half of FIND-261130-24y): an `enum` value or a `type` the model-facing schema declares at a path must be
+ * allowed at the same path of the validation schema. One direction, like the name parity: a validator that declares no enum or no type
+ * there allows anything, so only a declared enum that lacks a value, or a declared type that excludes the model's, is a problem.
+ */
+function valueParityProblems(variantId: string, gemini: Record<string, unknown>, validator: Node, path: string, out: string[]): void {
+  if (validator === undefined) return;
+  const where = path === '' ? 'the root' : path;
+  if (Array.isArray(gemini.enum) && Array.isArray(validator.enum)) {
+    const allowed = validator.enum as unknown[];
+    const missing = (gemini.enum as unknown[]).filter((value) => !allowed.includes(value));
+    if (missing.length > 0) {
+      out.push(`variant ${variantId}: ${missing.length} enum value(s) at ${where} are in the model-facing schema but not in validationSchema (the validator would reject the answer): ${missing.map(String).join(', ')}`);
+    }
+  }
+  if (typeof gemini.type === 'string' && validator.type !== undefined) {
+    const declared = Array.isArray(validator.type) ? (validator.type as unknown[]) : [validator.type];
+    const accepted = GEMINI_TYPE_TO_JSON[gemini.type.toUpperCase()] ?? [gemini.type.toLowerCase()];
+    if (!declared.some((type) => accepted.includes(String(type)))) {
+      out.push(`variant ${variantId}: type ${gemini.type} at ${where} is in the model-facing schema but validationSchema declares ${declared.map(String).join(' or ')}`);
+    }
+  }
+}
+
 /**
  * Every property the model-facing schema declares (walking `properties` and `items`) must also be declared by the validator at
  * the same path. One direction only: the production AJV schema declares more than the model-facing one (locationKeywords,
@@ -22,6 +56,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => value !==
 function parityProblems(variantId: string, gemini: unknown, validator: unknown, path: string, out: string[]): void {
   if (!isRecord(gemini)) return;
   const v: Node = isRecord(validator) ? validator : undefined;
+  valueParityProblems(variantId, gemini, v, path, out);
   if (isRecord(gemini.properties)) {
     const vProps = v && isRecord(v.properties) ? v.properties : {};
     for (const [name, child] of Object.entries(gemini.properties)) {

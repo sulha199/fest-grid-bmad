@@ -1,0 +1,13 @@
+{
+  "events": [
+    {
+      "highlight": {
+        "kinds": [
+          "FREE"
+        ]
+      },
+      "ticketPriceInImage": "none"
+    }
+  ],
+  "postUrl": "https://example.invalid/synthetic/3"
+}
