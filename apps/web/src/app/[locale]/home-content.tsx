@@ -295,11 +295,8 @@ export function HomeContent() {
 
   return (
     <PageContainer>
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">{t('title')}</h1>
-      </div>
-
       <EventDiscoveryPanel
+        pageHeading={<h1 className="text-lg font-bold tracking-tight sm:text-2xl">{t('title')}</h1>}
         query={q}
         onSearchSubmit={handleSearchSubmit}
         onSearchEnter={handleSearchEnter}

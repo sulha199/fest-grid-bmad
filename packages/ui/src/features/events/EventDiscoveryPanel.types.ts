@@ -37,6 +37,12 @@ export interface EventDiscoveryPanelProps extends Omit<FilterHubProps, 'labels' 
    * calendar toggle for now; its calendar view stays defined so the toggle can come back by removing this prop).
    */
   hideViewSwitcher?: boolean;
+  /**
+   * The page's `<h1>`, rendered right below the header card and above the results, as in the prototype frames (owner, 2026-12-22: the title
+   * sits under the header, not above it). The panel owns the spacing (17 / 26 px under the header, 16 / 20 px above the list); pass the heading
+   * element only, with its text styles (`text-lg sm:text-2xl font-bold tracking-tight`).
+   */
+  pageHeading?: ReactNode;
   className?: string;
   /** The text of the yellow filter bar ("Show filters"); it opens and closes the drawer with the search box and the filters. */
   showFiltersLabel?: string;

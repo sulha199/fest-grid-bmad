@@ -25,6 +25,7 @@ export function EventDiscoveryPanel({
   onFilterChange,
   views,
   hideViewSwitcher = false,
+  pageHeading,
   className = '',
   isAuthenticated,
   onLoginRequest,
@@ -274,6 +275,8 @@ export function EventDiscoveryPanel({
           </div>
         )}
       </div>
+
+      {pageHeading && <div className="!mt-4 !-mb-4 sm:!mt-[26px] sm:!-mb-3">{pageHeading}</div>}
 
       <GridColumnsProvider value={columns}>{activeContent}</GridColumnsProvider>
     </div>

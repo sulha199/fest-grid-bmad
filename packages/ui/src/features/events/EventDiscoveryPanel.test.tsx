@@ -200,6 +200,15 @@ describe('EventDiscoveryPanel', () => {
     expect(screen.getByTestId('card-view')).toBeInTheDocument();
   });
 
+  it('renders pageHeading below the header card and above the results', () => {
+    render(<EventDiscoveryPanel {...defaultProps} pageHeading={<h1>Discover</h1>} />);
+    const header = screen.getByTestId('discovery-header');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Discover' });
+    const results = screen.getByTestId('card-view');
+    expect(header.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(heading.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('updates the active view content when a switcher tab is clicked', async () => {
     render(<EventDiscoveryPanel {...defaultProps} />);
     
