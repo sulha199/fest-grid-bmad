@@ -55,7 +55,7 @@ describe("EventDetailLoading", () => {
     const shell = (child: React.ReactNode) => (
       <AppShell isAuthenticated={false} currentPath="/" renderLink={Link} labels={labels}>{child}</AppShell>
     )
-    const tabBar = (c: HTMLElement) => c.querySelector("nav > div.fixed.bottom-0")
+    const tabBar = (c: HTMLElement) => c.querySelector("nav > div[data-tab-bar]")
 
     it("claims the slot with the bar skeleton so the tab bar is not rendered", () => {
       const { container } = render(shell(<EventDetailLoading claimBottomBar />))

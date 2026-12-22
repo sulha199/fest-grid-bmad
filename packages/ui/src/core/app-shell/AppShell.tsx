@@ -235,9 +235,9 @@ export function AppShell({
         Contains both mobile bottom bar and desktop sidenav rail. 
       */}
       <nav aria-label="Main" className={claimed ? 'max-md:hidden' : undefined}>
-        {/* Mobile Bottom Tab Bar (< 768px). Not rendered at all while a page claims the bottom-bar slot (Story 12.5b). */}
+        {/* Mobile Bottom Tab Bar (< 768px): the prototype's floating black bar (owner 2026-12-22), the current tab a yellow button. Not rendered at all while a page claims the bottom-bar slot (Story 12.5b). */}
         {!claimed && (
-        <div data-tab-bar className="fixed inset-x-0 bottom-0 z-chrome flex items-center justify-around border-t bg-background md:hidden py-1 h-14 [&_a]:flex-col [&_button]:flex-col [&_a]:gap-0.5 [&_button]:gap-0.5 [&_a_span.hidden]:inline [&_button_span.hidden]:inline [&_a_span.hidden]:text-[10px] [&_button_span.hidden]:text-[10px] [&_a]:h-full [&_button]:h-full [&_a]:w-full [&_button]:w-full [&_a]:justify-center [&_button]:justify-center">
+        <div data-tab-bar className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-chrome mx-auto flex h-14 max-w-md items-center justify-between gap-1 rounded-lg border-2 border-black bg-ink px-2 py-1.5 text-background dark:border-ink dark:bg-card dark:text-foreground md:hidden [&_a]:flex-col [&_button]:flex-col [&_a]:gap-0.5 [&_button]:gap-0.5 [&_a_span.hidden]:inline [&_button_span.hidden]:inline [&_a_span.hidden]:text-[11px] [&_button_span.hidden]:text-[11px] [&_a_span.hidden]:font-bold [&_button_span.hidden]:font-bold [&_a_span.hidden]:leading-none [&_button_span.hidden]:leading-none [&_a]:h-full [&_button]:h-full [&_a]:flex-1 [&_button]:flex-1 [&_a]:min-w-0 [&_button]:min-w-0 [&_a]:justify-center [&_button]:justify-center">
           {navEntries.map((entry) => {
             const IconComponent = entry.icon;
             return (
@@ -325,7 +325,7 @@ export function AppShell({
       </nav>
 
       {/* Main Content Area with logical RTL-ready layout spacing */}
-      <main className={claimed ? 'flex-1 flex flex-col md:ps-16 lg:ps-64 md:pb-0' : 'flex-1 flex flex-col md:ps-16 lg:ps-64 pb-14 md:pb-0'}>
+      <main className={claimed ? 'flex-1 flex flex-col md:ps-16 lg:ps-64 md:pb-0' : 'flex-1 flex flex-col md:ps-16 lg:ps-64 pb-24 md:pb-0'}>
         {hasAmbientBanner && (
           // Owner 2026-12-22: the ask stays at the top while the page scrolls (screens 600 px tall or more). `z-20` is above the sticky discovery header (`z-10`) and
           // below the chrome tier (the rail and the tab bar); the height is published as `--ambient-banner-h` for sticky bars under it.

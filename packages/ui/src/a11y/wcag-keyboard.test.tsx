@@ -111,7 +111,7 @@ describe('keyboard: bottom-bar slot (Story 12.5b)', () => {
   it('while claimed Tab goes through the page content and then the bar, and reaches no tab-bar entry after the rail', async () => {
     const user = userEvent.setup();
     const { container } = render(<Page on />);
-    expect(container.querySelector('nav > div.fixed.bottom-0')).toBeNull();
+    expect(container.querySelector('nav > div[data-tab-bar]')).toBeNull();
     const order = await tabOrder(user, 14);
     // The rail (hidden by CSS only below md) comes first in the DOM; the content and the bar follow, the bar after the content.
     const [content, one, two] = ['Content control', 'Bar one', 'Bar two'].map((n) => order.indexOf(n));
@@ -125,7 +125,7 @@ describe('keyboard: bottom-bar slot (Story 12.5b)', () => {
     const user = userEvent.setup();
     const { container, rerender } = render(<Page on />);
     rerender(<Page on={false} />);
-    expect(container.querySelector('nav > div.fixed.bottom-0')).not.toBeNull();
+    expect(container.querySelector('nav > div[data-tab-bar]')).not.toBeNull();
     const order = await tabOrder(user, 14);
     expect(order).not.toContain('Bar one');
     expect(order).toContain('Content control');

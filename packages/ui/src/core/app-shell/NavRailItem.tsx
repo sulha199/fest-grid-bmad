@@ -30,12 +30,16 @@ export function NavRailItem(props: NavRailItemProps) {
     : isActive
       ? 'lg:justify-start lg:bg-brand lg:text-brand-foreground'
       : 'lg:justify-start lg:bg-card lg:text-foreground lg:hover:bg-brand/40';
-  const hitAreaClass = `min-h-11 min-w-11 flex items-center gap-3 justify-center md:ps-3 lg:rounded-md lg:px-3.5 lg:py-2.5 lg:border-2 lg:border-ink lg:shadow-sm lg:transition-[transform,box-shadow,background-color] lg:motion-reduce:transition-none lg:hover:shadow-md lg:active:shadow-pressed lg:motion-safe:hover:-translate-x-px lg:motion-safe:hover:-translate-y-px ${lgSurface}`;
+  // Below `md` the item is a tab of the floating black bar: the current one is a yellow button with a black border, the others stay bare.
+  const mobileSurface = isActive
+    ? 'max-md:bg-brand max-md:text-brand-foreground max-md:border-2 max-md:border-black'
+    : 'max-md:text-background/90 max-md:border-2 max-md:border-transparent dark:max-md:text-foreground/90';
+  const hitAreaClass = `min-h-11 min-w-11 flex items-center gap-3 justify-center md:ps-3 max-md:rounded-md ${mobileSurface} lg:rounded-md lg:px-3.5 lg:py-2.5 lg:border-2 lg:border-ink lg:shadow-sm lg:transition-[transform,box-shadow,background-color] lg:motion-reduce:transition-none lg:hover:shadow-md lg:active:shadow-pressed lg:motion-safe:hover:-translate-x-px lg:motion-safe:hover:-translate-y-px ${lgSurface}`;
   const labelClass = 'hidden lg:inline text-sm font-medium lg:font-bold';
   const tooltipClass = 'md:group-hover:opacity-100 md:group-focus-visible:opacity-100 lg:hidden';
   // The rail's thin accent bar marks the current page below `lg`; the yellow button does it from `lg`.
-  const activeIndicatorClass = 'bg-nav-active-indicator w-1 rounded-full absolute top-0 md:inset-y-0 md:start-0 h-1 md:h-auto md:w-1 lg:hidden';
-  const activeIconClass = 'text-nav-active-indicator lg:text-inherit';
+  const activeIndicatorClass = 'bg-nav-active-indicator w-1 rounded-full absolute top-0 md:inset-y-0 md:start-0 h-1 md:h-auto md:w-1 max-md:hidden lg:hidden';
+  const activeIconClass = 'text-nav-active-indicator max-md:text-inherit lg:text-inherit';
   const focusRingClass = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary';
 
   // Base layout: group and relative are needed for tooltip and active-indicator positioning
