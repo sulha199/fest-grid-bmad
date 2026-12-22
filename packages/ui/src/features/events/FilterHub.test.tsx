@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { FilterHub } from './FilterHub';
 import * as nuqs from 'nuqs';
 
@@ -198,7 +198,74 @@ describe('FilterHub', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Clear all' })[0]);
 
     expect(screen.getByRole('button', { name: 'Types' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Categories' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Categories' })).toBeInTheDocument();
+  });
+
+  it('shows the categories as pastel chips (owner prototype, 2026-12-22): All, then one chip per category, multi-select with aria-pressed', () => {
+    const onChange = vi.fn();
+    render(
+      <FilterHub
+        labels={{ ...defaultLabels, allCategoriesLabel: 'All' }}
+        types={mockTypes}
+        categories={[{ value: 'MUSIC', label: 'Music' }, { value: 'ARTS_AND_CULTURE', label: 'Arts' }]}
+        onChange={onChange}
+        isAuthenticated={false}
+        isLoadingLocations={false}
+        savedLocations={[]}
+        selectedValue="off"
+        radiusKm={5}
+        isCapturingCurrentLocation={false}
+        currentLocationError={null}
+        onSelectLocation={vi.fn()}
+        onRadiusChange={vi.fn()}
+      />
+    );
+    const group = screen.getByRole('group', { name: 'Categories' });
+    const all = within(group).getByRole('button', { name: 'All' });
+    const music = within(group).getByRole('button', { name: 'Music' });
+    const arts = within(group).getByRole('button', { name: 'Arts' });
+    expect(all).toHaveAttribute('aria-pressed', 'true');
+    expect(music).toHaveAttribute('aria-pressed', 'false');
+    expect(music.className).toContain('bg-pastel-violet');
+    expect(arts.className).toContain('bg-pastel-pink');
+    expect(music.className).toContain('border-ink');
+    // the 44 px touch target is an invisible band, the chip itself is the prototype's 28 px
+    expect(music.className).toContain('after:-inset-y-2');
+
+    fireEvent.click(music);
+    expect(onChange).toHaveBeenLastCalledWith([], ['MUSIC']);
+    expect(music).toHaveAttribute('aria-pressed', 'true');
+    expect(music.className).toContain('ring-2');
+    expect(all).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(arts);
+    expect(onChange).toHaveBeenLastCalledWith([], ['MUSIC', 'ARTS_AND_CULTURE']);
+    fireEvent.click(music);
+    expect(onChange).toHaveBeenLastCalledWith([], ['ARTS_AND_CULTURE']);
+    fireEvent.click(all);
+    expect(onChange).toHaveBeenLastCalledWith([], []);
+    expect(all).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('showClear={false} hides the text link (the discovery panel has its own Reset button)', () => {
+    render(
+      <FilterHub
+        labels={defaultLabels}
+        types={mockTypes}
+        categories={mockCategories}
+        showClear={false}
+        isAuthenticated={false}
+        isLoadingLocations={false}
+        savedLocations={[]}
+        selectedValue="off"
+        radiusKm={5}
+        isCapturingCurrentLocation={false}
+        currentLocationError={null}
+        onSelectLocation={vi.fn()}
+        onRadiusChange={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
   });
 
   it('renders the active-selection summary when a location/current-location is selected and variant is default', () => {

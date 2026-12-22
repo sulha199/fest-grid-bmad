@@ -175,6 +175,7 @@ export function HomeContent() {
     typeLabel: tFilterHub('typeLabel'),
     categoryLabel: tFilterHub('categoryLabel'),
     clearLabel: tFilterHub('clearLabel'),
+    allCategoriesLabel: tFilterHub('allCategoriesLabel'),
     aiTriggerTooltip: tFilterHub('aiTriggerTooltip'),
     aiClearLabel: tFilterHub('aiClearLabel'),
     aiExpandLabel: tFilterHub('aiExpandLabel'),
@@ -301,6 +302,10 @@ export function HomeContent() {
           filterBarSummary: tHeader('filterBarSummary'),
           columnsSwitchToOne: tHeader('columnsSwitchToOne'),
           columnsSwitchToTwo: tHeader('columnsSwitchToTwo'),
+          columnsToastOne: tHeader('columnsToastOne'),
+          columnsToastTwo: tHeader('columnsToastTwo'),
+          resetFilters: tHeader('resetFilters'),
+          activeFilters: (count: number) => tHeader('activeFilters', { count }),
         }}
         filterLabels={filterLabels}
         types={typesOptions}

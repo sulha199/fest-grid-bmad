@@ -455,6 +455,7 @@
   "FilterHub": {
     "typeLabel": "Type",
     "categoryLabel": "Category",
+    "allCategoriesLabel": "All",
     "clearLabel": "Clear filters",
     "aiTriggerTooltip": "Filter with AI",
     "aiClearLabel": "Clear",
@@ -596,7 +597,11 @@
   "DiscoveryHeader": {
     "filterBarSummary": "Search and filters",
     "columnsSwitchToOne": "Switch to 1 column",
-    "columnsSwitchToTwo": "Switch to 2 columns"
+    "columnsSwitchToTwo": "Switch to 2 columns",
+    "columnsToastOne": "1-column view",
+    "columnsToastTwo": "2-column view",
+    "resetFilters": "Reset",
+    "activeFilters": "{count, plural, one {# filter active} other {# filters active}}"
   },
   "DiscoveryPage": {
     "title": "Discover Events",

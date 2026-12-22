@@ -12,6 +12,7 @@ import {
   PopoverTrigger,
 } from '../../core/ui/popover';
 
+import { eventCardCategoryPastelClass } from './EventCardMediaPrimitives';
 import { LocationRadiusFilter } from './LocationRadiusFilter';
 import { LocationRadiusFilterProps } from './LocationRadiusFilter.types';
 
@@ -26,6 +27,8 @@ export interface FilterHubProps extends Omit<LocationRadiusFilterProps, 'labels'
     typeLabel: string;
     categoryLabel: string;
     clearLabel: string;
+    /** Text of the first category chip, which clears the category choice ("All"). */
+    allCategoriesLabel?: string;
     locationFilterLabels: LocationRadiusFilterProps['labels'];
     aiTriggerTooltip?: string;
     aiClearLabel?: string;
@@ -37,6 +40,8 @@ export interface FilterHubProps extends Omit<LocationRadiusFilterProps, 'labels'
   categories: { value: string; label: string }[];
   onChange?: (types: string[], categories: string[]) => void;
   className?: string;
+  /** The "clear all" text link after the controls. The discovery panel has its own Reset button next to the search box and turns this off. Default true. */
+  showClear?: boolean;
   /**
    * Optional leading control (the Today/Upcoming/All temporal toggle) rendered inside the same
    * wrapping row as the facet buttons: inline with them from `sm` up, on its own full-width
@@ -60,6 +65,7 @@ export function FilterHub({
   categories,
   onChange,
   className = '',
+  showClear = true,
   leadingControl,
   isAuthenticated,
   isLoadingLocations,
@@ -254,11 +260,55 @@ export function FilterHub({
     </Popover>
   );
 
+  const toggleCategory = (value: string) =>
+    handleCategoryChange(selectedCategories.includes(value) ? selectedCategories.filter((v) => v !== value) : [...selectedCategories, value]);
+  const noCategorySelected = selectedCategories.length === 0;
+  // Owner prototype (frames `grid-filter-drawer-open` / `grid-filter-category-active`): the categories are always-visible pastel chips, not a popover.
+  // The pastel is the one of the card's category pill, so a chip and the pills it filters match. A chosen chip gets an ink ring and grows a little.
+  // The invisible `after:` band makes the 44 px touch target the chip's 28 px box does not have.
+  // The "All" chip is always ink with a yellow word, like the prototype's; only a category chip rings when chosen (the prototype puts the ring on whatever was pressed last).
+  const chipClass = (selected: boolean) =>
+    `relative shrink-0 whitespace-nowrap rounded-lg border-2 border-ink px-3 py-1 font-mono text-xs font-bold shadow-sm after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none ${
+      selected ? 'z-[1] ring-2 ring-ink motion-safe:scale-105' : ''
+    }`;
+  const categoryChips = categories.length > 0 && (
+    <div role="group" aria-label={labels.categoryLabel} className="w-full">
+      <span aria-hidden="true" className="mb-1.5 block font-mono text-[11px] font-bold uppercase text-muted-foreground">{labels.categoryLabel}</span>
+      {/* -m / +p of 2 px: room for a chosen chip's ring and growth inside the scroll box without moving the chips from the prototype's positions. */}
+      <div
+        className="-mx-0.5 -mt-0.5 flex items-center gap-2 overflow-x-auto px-0.5 pb-1 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <button
+          type="button"
+          aria-pressed={noCategorySelected}
+          onClick={() => handleCategoryChange([])}
+          className={`${chipClass(false)} bg-ink text-brand`}
+        >
+          {labels.allCategoriesLabel ?? 'All'}
+        </button>
+        {categories.map((category) => {
+          const selected = selectedCategories.includes(category.value);
+          return (
+            <button
+              key={category.value}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => toggleCategory(category.value)}
+              className={`${chipClass(selected)} text-pastel-foreground hover:brightness-95 ${eventCardCategoryPastelClass(category.value)}`}
+            >
+              {category.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${className}`}>
+    <div className={`flex flex-col gap-3 ${className}`}>
+      {categoryChips}
+      <div className="flex flex-wrap items-center gap-2">
       {leadingControl && <div className="w-full sm:w-auto">{leadingControl}</div>}
       {renderFacet(labels.typeLabel, types, selectedTypes, handleTypeChange)}
-      {renderFacet(labels.categoryLabel, categories, selectedCategories, handleCategoryChange)}
       {isAuthenticated && (
         <Popover>
           <PopoverTrigger asChild>
@@ -322,7 +372,7 @@ export function FilterHub({
         </Button>
       )}
 
-      {hasSelection && (
+      {showClear && hasSelection && (
         <button
           type="button"
             onClick={handleClear}
@@ -331,6 +381,7 @@ export function FilterHub({
           {labels.clearLabel}
         </button>
       )}
+      </div>
     </div>
   );
 }

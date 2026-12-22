@@ -2,7 +2,7 @@
 import React from 'react';
 
 /**
- * Solid (filled) icons for the grid card, the discovery header and the phone action bar, drawn from Font Awesome Free 6.7.2 (solid style), the icon set of the owner prototype.
+ * Solid (filled) icons for the grid card, the discovery header and the phone action bar and the filter drawer, drawn from Font Awesome Free 6.7.2 (solid style), the icon set of the owner prototype.
  * Icons: Font Awesome Free by Fonticons, Inc., https://fontawesome.com, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
  * Only the path data of the icons listed here is copied; no package is added. lucide has no filled style, so its outline icons cannot match
  * the prototype's solid trophy, ticket and location-dot (owner request 2026-12-21: highlight icons are fill, not outline).
@@ -71,3 +71,5 @@ export const EXTERNAL_LINK_ICON: SolidIconData = { width: 512, path: 'M320 0c-17
 
 /** Font Awesome `CalendarPlus` (solid), used by the call to action of the phone action bar. */
 export const CALENDAR_PLUS_ICON: SolidIconData = { width: 448, path: 'M96 32l0 32L48 64C21.5 64 0 85.5 0 112l0 48 448 0 0-48c0-26.5-21.5-48-48-48l-48 0 0-32c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 32L160 64l0-32c0-17.7-14.3-32-32-32S96 14.3 96 32zM448 192L0 192 0 464c0 26.5 21.5 48 48 48l352 0c26.5 0 48-21.5 48-48l0-272zM224 248c13.3 0 24 10.7 24 24l0 56 56 0c13.3 0 24 10.7 24 24s-10.7 24-24 24l-56 0 0 56c0 13.3-10.7 24-24 24s-24-10.7-24-24l0-56-56 0c-13.3 0-24-10.7-24-24s10.7-24 24-24l56 0 0-56c0-13.3 10.7-24 24-24z' };
+export const MAGNIFYING_GLASS_ICON: SolidIconData = { width: 512, path: 'M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z' };
+export const XMARK_ICON: SolidIconData = { width: 384, path: 'M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256 342.6 150.6z' };

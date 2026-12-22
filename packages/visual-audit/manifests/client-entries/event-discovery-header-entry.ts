@@ -14,6 +14,10 @@ import { EventDiscoveryPanel } from '@festgrid/ui/event-discovery-panel';
 
 export interface EventDiscoveryPanelHarnessInput {
   props: Record<string, unknown>;
+  /** Raw query string for the nuqs testing adapter (the panel keeps `types`, `categories`, `cols`, `view` in the URL), e.g. `categories=MUSIC`. */
+  searchParams?: string;
+  /** Press the yellow filter bar once after mount, so the drawer (search box and filters) is open like in the prototype's drawer frames. */
+  openDrawer?: boolean;
 }
 
 declare global {
@@ -29,7 +33,6 @@ if (!input) {
 
 const noop = (): void => undefined;
 const props = {
-  ...input.props,
   onSearchSubmit: noop,
   onSearchEnter: noop,
   onFilterChange: noop,
@@ -38,8 +41,9 @@ const props = {
   onTemporalFilterChange: noop,
   filterLabels: {
     typeLabel: 'Tipe',
-    categoryLabel: 'Kategori',
+    categoryLabel: 'Kategori Acara',
     clearLabel: 'Hapus filter',
+    allCategoriesLabel: 'Semua',
     locationFilterLabels: {
       filterLabel: 'Terdekat',
       offOptionLabel: 'Semua lokasi',
@@ -64,13 +68,23 @@ const props = {
   isCapturingCurrentLocation: false,
   currentLocationError: null,
   views: [{ id: 'card', label: 'Kartu', content: null }],
+  // The manifest's own props win over the defaults above (a frame brings its own categories and labels).
+  ...input.props,
 } as unknown as Parameters<typeof EventDiscoveryPanel>[0];
 
-createRoot(document.getElementById('root') as HTMLElement).render(React.createElement(NuqsTestingAdapter, null, React.createElement(EventDiscoveryPanel, props)));
+createRoot(document.getElementById('root') as HTMLElement).render(React.createElement(NuqsTestingAdapter, { searchParams: input.searchParams ?? '', children: React.createElement(EventDiscoveryPanel, props) }));
 
 const flagWhenMounted = (): void => {
   const root = document.getElementById('root');
   if (root && root.firstElementChild) {
+    if (input.openDrawer) {
+      const toggle = root.querySelector<HTMLButtonElement>('[data-testid="filter-drawer-toggle"]');
+      if (toggle && toggle.getAttribute('aria-expanded') !== 'true') {
+        toggle.click();
+        requestAnimationFrame(flagWhenMounted);
+        return;
+      }
+    }
     document.body.setAttribute('data-ready', '');
   } else {
     requestAnimationFrame(flagWhenMounted);

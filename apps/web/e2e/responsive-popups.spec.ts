@@ -93,15 +93,7 @@ const scenarios: PopupScenario[] = [
       return page.locator(POPOVER);
     },
   },
-  {
-    name: 'discovery: Category filter popover',
-    route: '/en',
-    open: async (page) => {
-      await openFilterDrawer(page);
-      await page.getByRole('button', { name: 'Category', exact: true }).click();
-      return page.locator(POPOVER);
-    },
-  },
+  // The category popover is gone: the categories are chips in the drawer since 2026-12-22 (owner prototype), covered by filter.spec.ts.
   {
     name: 'discovery: Filter with AI overlay',
     route: '/en',

@@ -455,6 +455,7 @@
   "FilterHub": {
     "typeLabel": "Tipe",
     "categoryLabel": "Kategori",
+    "allCategoriesLabel": "Semua",
     "clearLabel": "Hapus filter",
     "aiTriggerTooltip": "Filter dengan AI",
     "aiClearLabel": "Hapus",
@@ -596,7 +597,11 @@
   "DiscoveryHeader": {
     "filterBarSummary": "Cari dan filter",
     "columnsSwitchToOne": "Ganti ke 1 kolom",
-    "columnsSwitchToTwo": "Ganti ke 2 kolom"
+    "columnsSwitchToTwo": "Ganti ke 2 kolom",
+    "columnsToastOne": "Tampilan 1 Kolom",
+    "columnsToastTwo": "Tampilan 2 Kolom",
+    "resetFilters": "Reset",
+    "activeFilters": "{count, plural, one {# filter aktif} other {# filter aktif}}"
   },
   "DiscoveryPage": {
     "title": "Temukan Acara",

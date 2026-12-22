@@ -91,6 +91,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
       typeLabel: tFilterHub("typeLabel"),
       categoryLabel: tFilterHub("categoryLabel"),
       clearLabel: tFilterHub("clearLabel"),
+      allCategoriesLabel: tFilterHub("allCategoriesLabel"),
       locationFilterLabels: {
         filterLabel: tNearby("filterLabel"),
         offOptionLabel: tNearby("offOptionLabel"),
@@ -263,6 +264,10 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
           filterBarSummary: tHeader("filterBarSummary"),
           columnsSwitchToOne: tHeader("columnsSwitchToOne"),
           columnsSwitchToTwo: tHeader("columnsSwitchToTwo"),
+          columnsToastOne: tHeader("columnsToastOne"),
+          columnsToastTwo: tHeader("columnsToastTwo"),
+          resetFilters: tHeader("resetFilters"),
+          activeFilters: (count: number) => tHeader("activeFilters", { count }),
         }}
         filterLabels={filterLabels}
         types={typesOptions}

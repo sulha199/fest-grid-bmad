@@ -42,6 +42,14 @@ export interface EventDiscoveryPanelProps extends Omit<FilterHubProps, 'labels' 
     columnsSwitchToOne?: string;
     /** Name of the toggle while one column is shown (it switches to two). */
     columnsSwitchToTwo?: string;
+    /** Toast after the toggle switched to one column (prototype: "Tampilan 1 Kolom"). Without it no toast is shown. */
+    columnsToastOne?: string;
+    /** Toast after the toggle switched to two columns. */
+    columnsToastTwo?: string;
+    /** Text of the Reset button beside the search box (shown while a filter is active). */
+    resetFilters?: string;
+    /** Spoken after the filter bar's label while a filter is active, e.g. "2 filters active"; the coral badge shows the bare number. */
+    activeFilters?: (count: number) => string;
   };
   // Temporal filter (Story 0.i5d, AC6) -- card view only. Optional: this story wires it into
   // Discovery's card view, Feed, Favorites and the account page pass these (Story 11.22, through

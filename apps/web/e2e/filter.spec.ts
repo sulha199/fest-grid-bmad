@@ -19,9 +19,8 @@ test.describe('Filter Hub', () => {
     // Verify URL updated with types=FESTIVAL
     await expect(page).toHaveURL(/types=FESTIVAL/);
 
-    // Open the Category facet and select Music from its popover.
-    await page.getByRole('button', { name: 'Category', exact: true }).click();
-    const musicButton = page.getByRole('button', { name: 'Music', exact: true });
+    // The categories are always-visible chips since 2026-12-22 (owner prototype): press the Music chip.
+    const musicButton = page.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'Music', exact: true });
     await expect(musicButton).toBeVisible();
     await musicButton.click();
 
@@ -32,14 +31,23 @@ test.describe('Filter Hub', () => {
     // Wait for network idle to ensure query finished
     await page.waitForLoadState('networkidle');
 
-    // Close the open popover (an outside click) so the row-level clear action is unambiguous.
+    // Close the open popover (an outside click) so the Reset button beside the search box is unambiguous.
     await page.getByRole('heading', { level: 1, name: 'Discover Events' }).click();
-    const clearButton = page.getByRole('main').getByRole('button', { name: 'Clear filters', exact: true });
+    const clearButton = page.getByRole('main').getByRole('button', { name: 'Reset', exact: true });
     await expect(clearButton).toBeVisible();
     await clearButton.click();
 
     // Verify URL is cleared
     await expect(page).not.toHaveURL(/types=/);
     await expect(page).not.toHaveURL(/categories=/);
+  });
+
+  test('switching the column toggle pops a toast with the new mode, and it goes away on its own', async ({ page }) => {
+    await page.goto('/en');
+    await expect(page.getByRole('heading', { level: 1, name: 'Discover Events' })).toBeVisible();
+    await page.getByRole('button', { name: 'Switch to 1 column', exact: true }).click();
+    const toast = page.getByTestId('grid-columns-toast');
+    await expect(toast).toHaveText('1-column view');
+    await expect(toast).toBeHidden({ timeout: 6000 });
   });
 });

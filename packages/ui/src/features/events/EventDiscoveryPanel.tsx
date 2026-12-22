@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from 'react';
-import { useQueryState, parseAsString } from 'nuqs';
+import { useQueryState, parseAsString, parseAsArrayOf } from 'nuqs';
 import { SearchBar } from './SearchBar';
 import { FilterHub } from './FilterHub';
 import { TemporalFilterDropdown } from './TemporalFilterDropdown';
@@ -9,6 +9,7 @@ import { EventDiscoveryPanelProps } from './EventDiscoveryPanel.types';
 import { LogoMark } from '../../core/app-shell/LogoMark';
 import { SolidIcon, TABLE_CELLS_LARGE_ICON, LIST_ICON, SLIDERS_ICON, CHEVRON_DOWN_ICON } from './SolidIcon';
 import { useScrollNudge } from '../../hooks/useScrollNudge';
+import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 import { GridColumnsProvider, type GridColumns } from './GridColumnsContext';
 
 export function EventDiscoveryPanel({
@@ -59,6 +60,28 @@ export function EventDiscoveryPanel({
   const [columnsParam, setColumnsParam] = useQueryState('cols', parseAsString.withDefault('2'));
   const columns: GridColumns = columnsParam === '1' ? 1 : 2;
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  // Same query keys as `FilterHub` (the URL is the single source of truth), read here for the active-filter badge and the Reset button.
+  const [selectedTypes, setSelectedTypes] = useQueryState('types', parseAsArrayOf(parseAsString).withDefault([]));
+  const [selectedCategories, setSelectedCategories] = useQueryState('categories', parseAsArrayOf(parseAsString).withDefault([]));
+  const nearbyActive = selectedValue !== null && selectedValue !== undefined && selectedValue !== 'off';
+  // Owner prototype: the badge counts the kinds of filter in use (category, search text ...), not their values.
+  const activeFilterCount =
+    (selectedTypes.length > 0 ? 1 : 0) + (selectedCategories.length > 0 ? 1 : 0) + (nearbyActive ? 1 : 0) + (query.trim() ? 1 : 0) + (aiFilterSummary ? 1 : 0);
+  const resetFilters = () => {
+    setSelectedTypes(null);
+    setSelectedCategories(null);
+    onSelectLocation('off');
+    onFilterChange?.([], []);
+    onSearchSubmit('');
+    if (aiFilterSummary) onAIClear?.();
+  };
+  // Owner prototype: switching the column toggle pops a small toast ("Tampilan 1 Kolom"), nothing else does (a filter change shows none).
+  const [toast, setToast] = React.useState<{ id: number; message: string } | null>(null);
+  React.useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
   const drawerId = React.useId();
   const headerRef = React.useRef<HTMLDivElement>(null);
   // Owner prototype: the header shifts up a little while scrolling down and settles when scrolling stops (never while the drawer is open).
@@ -71,7 +94,12 @@ export function EventDiscoveryPanel({
   const columnToggle = columnToggleShown ? (
     <button
       type="button"
-      onClick={() => setColumnsParam(columns === 1 ? null : '1')}
+      onClick={() => {
+        const next: GridColumns = columns === 1 ? 2 : 1;
+        setColumnsParam(next === 1 ? '1' : null);
+        const message = next === 1 ? headerLabels!.columnsToastOne : headerLabels!.columnsToastTwo;
+        if (message) setToast((previous) => ({ id: (previous?.id ?? 0) + 1, message }));
+      }}
       aria-label={columns === 1 ? headerLabels!.columnsSwitchToTwo : headerLabels!.columnsSwitchToOne}
       title={columns === 1 ? headerLabels!.columnsSwitchToTwo : headerLabels!.columnsSwitchToOne}
       // 40 px square like the prototype (owner decision 2026-12-21); the invisible `after:` square keeps a 44 px hit area. From `md` it is the end segment of the bar.
@@ -115,6 +143,15 @@ export function EventDiscoveryPanel({
               {headerLabels?.filterBarSummary && (
                 <span className="truncate text-xs font-medium text-brand-foreground/80">{headerLabels.filterBarSummary}</span>
               )}
+              {activeFilterCount > 0 && (
+                <span
+                  data-testid="filter-active-badge"
+                  className="inline-flex items-center justify-center rounded border border-ink bg-destructive px-1.5 font-mono text-[11px] font-bold leading-tight text-white"
+                >
+                  {activeFilterCount}
+                  {headerLabels?.activeFilters && <span className="sr-only"> {headerLabels.activeFilters(activeFilterCount)}</span>}
+                </span>
+              )}
             </span>
             <SolidIcon aria-hidden="true" icon={CHEVRON_DOWN_ICON} className={`shrink-0 text-xs transition-transform motion-reduce:transition-none ${drawerOpen ? 'rotate-180' : ''}`} />
           </button>
@@ -127,21 +164,36 @@ export function EventDiscoveryPanel({
           hidden={!drawerOpen}
           className="max-h-[calc(100dvh-9rem)] overflow-y-auto border-t-2 border-ink bg-card px-3.5 py-3.5"
         >
-          <div className="flex flex-col gap-6">
-            <SearchBar
-              query={query}
-              onChange={() => {}} // Wired to a no-op internally per AC4
-              onSubmit={onSearchSubmit}
-              onEnter={onSearchEnter}
-              placeholder={searchPlaceholder}
-              clearLabel={searchClearLabel}
-            />
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <SearchBar
+                query={query}
+                onChange={() => {}} // Wired to a no-op internally per AC4
+                onSubmit={onSearchSubmit}
+                onEnter={onSearchEnter}
+                placeholder={searchPlaceholder}
+                clearLabel={searchClearLabel}
+                className="min-w-0 flex-1"
+              />
+              {activeFilterCount > 0 && headerLabels?.resetFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  data-testid="filter-reset"
+                  // Owner prototype: coral Reset, ink border, hard 2 px shadow, mono uppercase; the invisible band makes the 44 px target.
+                  className={`relative shrink-0 whitespace-nowrap rounded-lg border-2 border-ink bg-destructive px-3 py-2 font-mono text-xs font-bold uppercase text-white shadow-sm after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] ${BUTTON_PRESS_CLASS}`}
+                >
+                  {headerLabels.resetFilters}
+                </button>
+              )}
+            </div>
 
             <FilterHub
               labels={filterLabels}
               types={types}
               categories={categories}
               onChange={onFilterChange}
+              showClear={!headerLabels?.resetFilters}
               leadingControl={
                 currentViewId === 'card' && temporalFilterLabels && onTemporalFilterChange ? (
                   <TemporalFilterDropdown
@@ -192,6 +244,20 @@ export function EventDiscoveryPanel({
                 </button>
               );
             })}
+          </div>
+        )}
+      </div>
+
+      {/* The toast sits outside the header card: that card has `will-change-transform`, which would make a `fixed` child relative to it. */}
+      <div role="status" aria-live="polite" className="pointer-events-none fixed right-4 top-28 z-50">
+        {toast && (
+          <div
+            key={toast.id}
+            data-testid="grid-columns-toast"
+            className="flex items-center gap-2.5 rounded-xl border-2 border-ink bg-ink px-4 py-2.5 text-xs font-bold text-background shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-200"
+          >
+            <span aria-hidden="true" className="size-2.5 rounded-full bg-brand" />
+            <span>{toast.message}</span>
           </div>
         )}
       </div>

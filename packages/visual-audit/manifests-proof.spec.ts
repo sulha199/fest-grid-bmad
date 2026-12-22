@@ -30,6 +30,7 @@ import { EVENT_TITLE_BLOCK_ENTRY_NAME } from './manifests/event-title-block-prot
 import { EVENT_DETAIL_BODY_ENTRY_NAME } from './manifests/event-detail-body-prototype-parity.js';
 import { EVENT_CARD_GRID_ENTRY_NAME } from './manifests/event-card-grid-prototype-parity.js';
 import { EVENT_DISCOVERY_HEADER_ENTRY_NAME } from './manifests/event-discovery-header-prototype-parity.js';
+import { FILTER_DRAWER_OPEN_ENTRY_NAME, FILTER_CATEGORY_ACTIVE_ENTRY_NAME } from './manifests/event-filter-drawer-prototype-parity.js';
 import type { ParityCheckResult } from './src/rules/prototype-parity.js';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -577,6 +578,22 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
       expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
     }
   });
+
+  // Grid page, the filter drawer (neobrutalism frames `grid-filter-drawer-open` and `grid-filter-category-active`, 2026-12-22).
+  for (const name of [FILTER_DRAWER_OPEN_ENTRY_NAME, FILTER_CATEGORY_ACTIVE_ENTRY_NAME]) {
+    test(`${name}: the open filter drawer matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+      const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
+      const parity = parityOf(result);
+      expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+      expect(parity.findings, 'no unrecorded difference').toEqual([]);
+      expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+      expect(parity.comparedCount).toBeGreaterThan(100);
+      expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+      for (const a of parity.accepted) {
+        expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+      }
+    });
+  }
 
   test('negative canary "drift": a primary 12px taller than the prototype fails and names primary.box.height', async ({ page }) => {
     const entry = buildActionBarNeobrutalismParityEntry('canary-drift');

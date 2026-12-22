@@ -1,4 +1,4 @@
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, act, within } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React from 'react';
 import { EventDiscoveryPanel } from './EventDiscoveryPanel';
@@ -344,6 +344,104 @@ describe('EventDiscoveryPanel', () => {
 
       fireEvent.click(back);
       expect(screen.getByTestId('columns-probe')).toHaveTextContent('2');
+    });
+  });
+  describe('the filter drawer (owner prototype, frames grid-filter-drawer-open and grid-filter-category-active, 2026-12-22)', () => {
+    const headerLabels = {
+      filterBarSummary: 'Search and filters',
+      resetFilters: 'Reset',
+      activeFilters: (count: number) => `${count} filters active`,
+    };
+
+    it('shows no badge and no Reset button while no filter is active', () => {
+      render(<EventDiscoveryPanel {...defaultProps} headerLabels={headerLabels} />);
+      openDrawer();
+      expect(screen.queryByTestId('filter-active-badge')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+    });
+
+    it('a search text shows the coral badge "1" (spoken: "1 filters active") and the Reset button, Reset clears the search', () => {
+      const onSearchSubmit = vi.fn();
+      render(<EventDiscoveryPanel {...defaultProps} query="rock" onSearchSubmit={onSearchSubmit} headerLabels={headerLabels} />);
+      const badge = screen.getByTestId('filter-active-badge');
+      expect(badge).toHaveTextContent('1');
+      expect(badge).toHaveTextContent('1 filters active');
+      expect(badge.className).toContain('bg-destructive');
+      openDrawer();
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      expect(onSearchSubmit).toHaveBeenCalledWith('');
+    });
+
+    it('a category chip counts as one filter, and Reset clears chips, nearby and search together', () => {
+      const onFilterChange = vi.fn();
+      const onSelectLocation = vi.fn();
+      render(
+        <EventDiscoveryPanel
+          {...defaultProps}
+          query="rock"
+          onFilterChange={onFilterChange}
+          onSelectLocation={onSelectLocation}
+          selectedValue="current"
+          headerLabels={headerLabels}
+        />,
+      );
+      openDrawer();
+      fireEvent.click(within(screen.getByRole('group', { name: 'All Categories' })).getByRole('button', { name: 'Concert' }));
+      // search + nearby + category = 3 kinds of filter
+      expect(screen.getByTestId('filter-active-badge')).toHaveTextContent('3');
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      expect(onSelectLocation).toHaveBeenCalledWith('off');
+      expect(onFilterChange).toHaveBeenLastCalledWith([], []);
+      expect(within(screen.getByRole('group', { name: 'All Categories' })).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('without a Reset label the FilterHub keeps its own clear link', () => {
+      render(<EventDiscoveryPanel {...defaultProps} headerLabels={{ filterBarSummary: 'x' }} />);
+      openDrawer();
+      fireEvent.click(within(screen.getByRole('group', { name: 'All Categories' })).getByRole('button', { name: 'Concert' }));
+      expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
+    });
+  });
+
+  describe('the column toast (owner prototype: only the column toggle pops one)', () => {
+    const labels = {
+      columnsSwitchToOne: 'Switch to 1 column',
+      columnsSwitchToTwo: 'Switch to 2 columns',
+      columnsToastOne: '1-column view',
+      columnsToastTwo: '2-column view',
+    };
+
+    it('switching the toggle shows a status toast with the new mode for 2.2 seconds', () => {
+      vi.useFakeTimers();
+      try {
+        render(<EventDiscoveryPanel {...defaultProps} headerLabels={labels} />);
+        expect(screen.queryByTestId('grid-columns-toast')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Switch to 1 column' }));
+        const toast = screen.getByTestId('grid-columns-toast');
+        expect(toast).toHaveTextContent('1-column view');
+        // announced politely, and outside the transformed header card (a fixed child of it would not be fixed to the viewport)
+        const region = toast.closest('[role="status"]') as HTMLElement;
+        expect(region).toHaveAttribute('aria-live', 'polite');
+        expect(screen.getByTestId('discovery-header').contains(region)).toBe(false);
+        expect(toast.className).toContain('bg-ink');
+        act(() => { vi.advanceTimersByTime(2100); });
+        expect(screen.getByTestId('grid-columns-toast')).toBeInTheDocument();
+        act(() => { vi.advanceTimersByTime(200); });
+        expect(screen.queryByTestId('grid-columns-toast')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Switch to 2 columns' }));
+        expect(screen.getByTestId('grid-columns-toast')).toHaveTextContent('2-column view');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('shows no toast when the toast texts are not given, and none when a filter changes', () => {
+      render(<EventDiscoveryPanel {...defaultProps} headerLabels={{ columnsSwitchToOne: 'Switch to 1 column', columnsSwitchToTwo: 'Switch to 2 columns' }} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Switch to 1 column' }));
+      expect(screen.queryByTestId('grid-columns-toast')).not.toBeInTheDocument();
+      openDrawer();
+      fireEvent.click(within(screen.getByRole('group', { name: 'All Categories' })).getByRole('button', { name: 'Concert' }));
+      expect(screen.queryByTestId('grid-columns-toast')).not.toBeInTheDocument();
     });
   });
 });
