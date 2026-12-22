@@ -281,7 +281,8 @@ export function FilterHub({
           type="button"
           aria-pressed={noCategorySelected}
           onClick={() => handleCategoryChange([])}
-          className={`${chipClass(false)} bg-ink text-brand`}
+          // Dark theme: `ink` turns light there, and yellow on it would be unreadable; the prototype's dark twin paints the chip #121212 with the yellow word.
+          className={`${chipClass(false)} bg-ink text-brand dark:bg-background`}
         >
           {labels.allCategoriesLabel ?? 'All'}
         </button>

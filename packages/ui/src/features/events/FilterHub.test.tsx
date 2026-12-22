@@ -225,6 +225,9 @@ describe('FilterHub', () => {
     const music = within(group).getByRole('button', { name: 'Music' });
     const arts = within(group).getByRole('button', { name: 'Arts' });
     expect(all).toHaveAttribute('aria-pressed', 'true');
+    // ink with a yellow word in light, the page colour with a yellow word in dark (ink is light there: yellow on it fails contrast)
+    expect(all.className).toContain('bg-ink');
+    expect(all.className).toContain('dark:bg-background');
     expect(music).toHaveAttribute('aria-pressed', 'false');
     expect(music.className).toContain('bg-pastel-violet');
     expect(arts.className).toContain('bg-pastel-pink');
