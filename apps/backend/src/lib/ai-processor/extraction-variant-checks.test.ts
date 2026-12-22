@@ -71,6 +71,73 @@ test('checkExtractionVariant (Story 11.1, AC 5)', async (t) => {
     assert.ok(problems[0].includes('date-first') && problems[0].includes('AD-44 Rule 4'));
   });
 
+  // Story 11.2 (AC 4, FIND-261130-24y): enum and type parity at a path, one direction.
+  await t.test('negative control: an enum value the model-facing schema declares and the validator lacks is named with its path', () => {
+    const variant = candidateWith((s) => s.properties.groupingReason.enum.push('new-reason'));
+    const problems = checkExtractionVariant(variant, env);
+    assert.strictEqual(problems.length, 1);
+    assert.ok(problems[0].includes('enum value(s) at groupingReason') && problems[0].includes('new-reason'), problems[0]);
+  });
+
+  await t.test('negative control: a new enum value on a nested array item is caught at its path', () => {
+    const variant = candidateWith((s) => s.properties.events.items.properties.types.items.enum.push('NEW_TYPE'));
+    const problems = checkExtractionVariant(variant, env);
+    assert.strictEqual(problems.length, 1);
+    assert.ok(problems[0].includes('events[].types[]') && problems[0].includes('NEW_TYPE'), problems[0]);
+  });
+
+  await t.test('the same enum value added to the validator copy as well makes the candidate pass (an added value is a superset)', () => {
+    const variant = candidateWith(
+      (s) => s.properties.groupingReason.enum.push('new-reason'),
+      (s) => s.properties.groupingReason.enum.push('new-reason')
+    );
+    assert.deepStrictEqual(checkExtractionVariant(variant, env), []);
+  });
+
+  await t.test('negative control: a changed type is named; INTEGER against a number validator and a type list that includes the type are fine', () => {
+    const changed = candidateWith((s) => (s.properties.groupingReason.type = 'NUMBER'));
+    const problems = checkExtractionVariant(changed, env);
+    assert.strictEqual(problems.length, 1);
+    assert.ok(problems[0].includes('type NUMBER at groupingReason') && problems[0].includes('string'), problems[0]);
+    // production's own confidenceScore: NUMBER against a validator number; an INTEGER there is allowed by a number validator
+    assert.deepStrictEqual(checkExtractionVariant(candidateWith((s) => (s.properties.events.items.properties.confidenceScore.type = 'INTEGER')), env), []);
+    assert.deepStrictEqual(checkExtractionVariant(candidateWith(() => {}, (s) => (s.properties.groupingReason.type = ['string', 'null'])), env), []);
+  });
+
+  await t.test('a validator that declares no enum or no type at a path allows anything there (one direction only)', () => {
+    assert.deepStrictEqual(
+      checkExtractionVariant(
+        candidateWith(
+          (s) => s.properties.groupingReason.enum.push('new-reason'),
+          (s) => {
+            delete s.properties.groupingReason.enum;
+          }
+        ),
+        env
+      ),
+      []
+    );
+    assert.deepStrictEqual(
+      checkExtractionVariant(
+        candidateWith(
+          (s) => (s.properties.groupingReason.type = 'NUMBER'),
+          (s) => {
+            delete s.properties.groupingReason.type;
+          }
+        ),
+        env
+      ),
+      []
+    );
+  });
+
+  await t.test('a model-facing type name the table does not know is compared in lower case', () => {
+    const variant = candidateWith((s) => (s.properties.groupingReason.type = 'string'));
+    assert.deepStrictEqual(checkExtractionVariant(variant, env), []);
+    const unknown = candidateWith((s) => (s.properties.groupingReason.type = 'WEIRD'));
+    assert.strictEqual(checkExtractionVariant(unknown, env).length, 1);
+  });
+
   await t.test('a variant that never renders the glossary is a problem too', () => {
     const variant: ExtractionVariant = {
       ...PRODUCTION_EXTRACTION_VARIANT,

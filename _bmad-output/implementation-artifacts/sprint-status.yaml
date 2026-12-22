@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-22T02:34:14Z
+last_updated: 2026-12-22T12:15:19Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2577,7 +2577,7 @@ development_status:
   epic-11: in-progress
   11-1-add-a-prompt-seam-to-the-extraction-request-builder: done
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.2 is off the critical path; built before the next prompt change or 12.2.
-  11-2-build-the-replay-release-gate-with-a-fresh-caption-set-per-release: backlog
+  11-2-build-the-replay-release-gate-with-a-fresh-caption-set-per-release: done
   11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns: done
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.4 absorbs 11.6 and 11.8.
   11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet: done
@@ -2633,7 +2633,7 @@ development_status:
   12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons: backlog
   12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event: done
   # Added 2026-12-20 (owner, Gate 1 of Story 12.8): the 30-day caption blank, which the epic called existing.
-  12-8a-blank-post-captions-30-days-after-their-events-end: backlog
+  12-8a-blank-post-captions-30-days-after-their-events-end: in-progress
   12-10-add-whatsapp-and-phone-actions-with-a-message-preview-revealed-on-action-and-the-go-ratchet: done
   epic-12-retrospective: optional
   # Added 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md, Part C): Event Groups.

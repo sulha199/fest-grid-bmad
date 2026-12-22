@@ -1,0 +1,690 @@
+{
+  "version": 1,
+  "freezeId": "REPLACED-AT-TEST-TIME",
+  "model": "synthetic-model",
+  "armAId": "baseline@synthetic",
+  "armBId": "production",
+  "promptHashA": "aaaaaaaaaaaa",
+  "promptHashB": "bbbbbbbbbbbb",
+  "runsPlanned": 6,
+  "rehearsal": false,
+  "stageWrites": "on",
+  "startedAt": "2026-12-02T09:59:00Z",
+  "recordedAt": "2026-12-02T11:30:00Z",
+  "requests": {
+    "total": 44,
+    "perDay": {
+      "2026-12-02": 44
+    }
+  },
+  "secondCallProblems": [],
+  "cells": [
+    {
+      "postId": "synthetic-001",
+      "arm": "A",
+      "runIndex": 0,
+      "requestIndex": 1,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:01:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Alpha\",\"types\":[\"COMPETITION\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-10\",\"ticketPrice\":\"Rp 150.000\"}],\"confidenceScore\":0.9,\"prizes\":[{\"kind\":\"MONEY\",\"value\":\"Rp 5.000.000\",\"isTotal\":true}]}]}",
+      "finishReason": "STOP",
+      "secondCall": {
+        "arm": "S",
+        "requests": 1,
+        "locations": "none",
+        "naming": "ok",
+        "tiers": "none",
+        "incomplete": false,
+        "events": [
+          {
+            "eventName": "Event Alpha",
+            "types": [
+              "COMPETITION"
+            ],
+            "categories": [
+              "OTHER"
+            ],
+            "schedules": [
+              {
+                "isMainSchedule": true,
+                "eventStartDate": "2026-12-10",
+                "ticketPrice": "Rp 150.000"
+              }
+            ],
+            "confidenceScore": 0.9,
+            "prizes": [
+              {
+                "kind": "MONEY",
+                "value": "Rp 5.000.000",
+                "isTotal": true
+              }
+            ],
+            "coreEventName": "Event Alpha",
+            "activityType": "NONE"
+          }
+        ]
+      }
+    },
+    {
+      "postId": "synthetic-001",
+      "arm": "B",
+      "runIndex": 0,
+      "requestIndex": 3,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:02:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Alpha\",\"types\":[\"COMPETITION\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-10\"}],\"confidenceScore\":0.9,\"prizes\":[{\"kind\":\"MONEY\",\"value\":\"Rp 2.000.000\",\"isTotal\":true}]}]}",
+      "finishReason": "STOP",
+      "secondCall": {
+        "arm": "S",
+        "requests": 1,
+        "locations": "none",
+        "naming": "ok",
+        "tiers": "none",
+        "incomplete": false,
+        "events": [
+          {
+            "eventName": "Event Alpha",
+            "types": [
+              "COMPETITION"
+            ],
+            "categories": [
+              "OTHER"
+            ],
+            "schedules": [
+              {
+                "isMainSchedule": true,
+                "eventStartDate": "2026-12-10"
+              }
+            ],
+            "confidenceScore": 0.9,
+            "prizes": [
+              {
+                "kind": "MONEY",
+                "value": "Rp 2.000.000",
+                "isTotal": true
+              }
+            ],
+            "coreEventName": "Event Alpha",
+            "activityType": "NONE"
+          }
+        ]
+      }
+    },
+    {
+      "postId": "synthetic-002",
+      "arm": "B",
+      "runIndex": 0,
+      "requestIndex": 5,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:03:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"separate-events\",\"events\":[{\"eventName\":\"Event Beta\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-11\",\"performers\":[\"Band X\"]},{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-12\"}],\"confidenceScore\":0.9},{\"eventName\":\"Event Gamma\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-13\",\"performers\":[\"Band Z\"]}],\"confidenceScore\":0.9}]}",
+      "finishReason": "STOP",
+      "secondCall": {
+        "arm": "X",
+        "requests": 2,
+        "locations": "none",
+        "naming": "ok",
+        "tiers": "ok",
+        "incomplete": false,
+        "events": [
+          {
+            "eventName": "Event Beta",
+            "types": [
+              "PERFORMANCE"
+            ],
+            "categories": [
+              "OTHER"
+            ],
+            "schedules": [
+              {
+                "isMainSchedule": true,
+                "eventStartDate": "2026-12-11",
+                "performers": [
+                  "Band X"
+                ]
+              },
+              {
+                "isMainSchedule": true,
+                "eventStartDate": "2026-12-12"
+              }
+            ],
+            "confidenceScore": 0.9,
+            "coreEventName": "Event Beta",
+            "activityType": "NONE",
+            "eventTiers": [
+              {
+                "label": "Early",
+                "kind": "VARIANT",
+                "audience": "PUBLIC",
+                "lowConfidence": false
+              },
+              {
+                "label": "Regular",
+                "kind": "VARIANT",
+                "audience": "PUBLIC",
+                "lowConfidence": false
+              },
+              {
+                "label": "VIP",
+                "kind": "VARIANT",
+                "audience": "PUBLIC",
+                "lowConfidence": false
+              }
+            ]
+          },
+          {
+            "eventName": "Event Gamma",
+            "types": [
+              "PERFORMANCE"
+            ],
+            "categories": [
+              "OTHER"
+            ],
+            "schedules": [
+              {
+                "isMainSchedule": true,
+                "eventStartDate": "2026-12-13",
+                "performers": [
+                  "Band Z"
+                ]
+              }
+            ],
+            "confidenceScore": 0.9,
+            "coreEventName": "Event Gamma",
+            "activityType": "NONE"
+          }
+        ]
+      }
+    },
+    {
+      "postId": "synthetic-002",
+      "arm": "A",
+      "runIndex": 0,
+      "requestIndex": 8,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:04:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"separate-events\",\"events\":[{\"eventName\":\"Event Beta\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-11\",\"performers\":[\"Band X\"]},{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-12\"}],\"confidenceScore\":0.9},{\"eventName\":\"Event Gamma\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-13\"}],\"confidenceScore\":0.9}]}",
+      "finishReason": "STOP",
+      "secondCall": {
+        "arm": "X",
+        "requests": 2,
+        "locations": "none",
+        "naming": "ok",
+        "tiers": "ok",
+        "incomplete": false,
+        "events": [
+          {
+            "eventName": "Event Beta",
+            "types": [
+              "PERFORMANCE"
+            ],
+            "categories": [
+              "OTHER"
+            ],
+            "schedules": [
+              {
+                "isMainSchedule": true,
+                "eventStartDate": "2026-12-11",
+                "performers": [
+                  "Band X"
+                ]
+              },
+              {
+                "isMainSchedule": true,
+                "eventStartDate": "2026-12-12"
+              }
+            ],
+            "confidenceScore": 0.9,
+            "coreEventName": "Event Beta",
+            "activityType": "NONE",
+            "eventTiers": [
+              {
+                "label": "Early",
+                "kind": "VARIANT",
+                "audience": "PUBLIC",
+                "lowConfidence": false
+              },
+              {
+                "label": "Regular",
+                "kind": "VARIANT",
+                "audience": "PUBLIC",
+                "lowConfidence": false
+              }
+            ]
+          },
+          {
+            "eventName": "Event Gamma",
+            "types": [
+              "PERFORMANCE"
+            ],
+            "categories": [
+              "OTHER"
+            ],
+            "schedules": [
+              {
+                "isMainSchedule": true,
+                "eventStartDate": "2026-12-13"
+              }
+            ],
+            "confidenceScore": 0.9,
+            "coreEventName": "Event Gamma",
+            "activityType": "NONE"
+          }
+        ]
+      }
+    },
+    {
+      "postId": "synthetic-003",
+      "arm": "A",
+      "runIndex": 0,
+      "requestIndex": 11,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:05:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Delta\",\"types\":[\"FESTIVAL\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-14\"}],\"confidenceScore\":0.9,\"isFree\":true}]}",
+      "finishReason": "STOP",
+      "secondCall": {
+        "arm": "S",
+        "requests": 1,
+        "locations": "none",
+        "naming": "ok",
+        "tiers": "none",
+        "incomplete": false,
+        "events": [
+          {
+            "eventName": "Event Delta",
+            "types": [
+              "FESTIVAL"
+            ],
+            "categories": [
+              "OTHER"
+            ],
+            "schedules": [
+              {
+                "isMainSchedule": true,
+                "eventStartDate": "2026-12-14"
+              }
+            ],
+            "confidenceScore": 0.9,
+            "isFree": true,
+            "coreEventName": "Event Delta",
+            "activityType": "NONE"
+          }
+        ]
+      }
+    },
+    {
+      "postId": "synthetic-003",
+      "arm": "B",
+      "runIndex": 0,
+      "requestIndex": 13,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:06:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Delta\",\"types\":[\"FESTIVAL\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-14\"}],\"confidenceScore\":0.9,\"isFree\":true}]}",
+      "finishReason": "STOP",
+      "secondCall": {
+        "arm": "S",
+        "requests": 1,
+        "locations": "none",
+        "naming": "ok",
+        "tiers": "none",
+        "incomplete": false,
+        "events": [
+          {
+            "eventName": "Event Delta",
+            "types": [
+              "FESTIVAL"
+            ],
+            "categories": [
+              "OTHER"
+            ],
+            "schedules": [
+              {
+                "isMainSchedule": true,
+                "eventStartDate": "2026-12-14"
+              }
+            ],
+            "confidenceScore": 0.9,
+            "isFree": true,
+            "coreEventName": "Event Delta",
+            "activityType": "NONE"
+          }
+        ]
+      }
+    },
+    {
+      "postId": "synthetic-001",
+      "arm": "B",
+      "runIndex": 1,
+      "requestIndex": 15,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:07:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Alpha\",\"types\":[\"COMPETITION\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-10\",\"ticketPrice\":\"Rp 150.000\"}],\"confidenceScore\":0.9,\"prizes\":[{\"kind\":\"MONEY\",\"value\":\"Rp 5.000.000\",\"isTotal\":true}]}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-001",
+      "arm": "A",
+      "runIndex": 1,
+      "requestIndex": 16,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:08:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Alpha\",\"types\":[\"COMPETITION\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-10\",\"ticketPrice\":\"Rp 150.000\"}],\"confidenceScore\":0.9,\"prizes\":[{\"kind\":\"MONEY\",\"value\":\"Rp 5.000.000\",\"isTotal\":true}]}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-002",
+      "arm": "A",
+      "runIndex": 1,
+      "requestIndex": 17,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:09:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"separate-events\",\"events\":[{\"eventName\":\"Event Beta\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-11\",\"performers\":[\"Band X\"]},{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-12\"}],\"confidenceScore\":0.9},{\"eventName\":\"Event Gamma\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-13\"}],\"confidenceScore\":0.9}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-002",
+      "arm": "B",
+      "runIndex": 1,
+      "requestIndex": 18,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:10:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"separate-events\",\"events\":[{\"eventName\":\"Event Beta\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-11\",\"performers\":[\"Band X\"]},{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-12\"}],\"confidenceScore\":0.9},{\"eventName\":\"Event Gamma\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-13\"}],\"confidenceScore\":0.9}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-003",
+      "arm": "B",
+      "runIndex": 1,
+      "requestIndex": 19,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:11:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Delta\",\"types\":[\"FESTIVAL\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-14\"}],\"confidenceScore\":0.9,\"isFree\":true}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-003",
+      "arm": "A",
+      "runIndex": 1,
+      "requestIndex": 20,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:12:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Delta\",\"types\":[\"FESTIVAL\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-14\"}],\"confidenceScore\":0.9,\"isFree\":true}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-001",
+      "arm": "A",
+      "runIndex": 2,
+      "requestIndex": 21,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:13:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Alpha\",\"types\":[\"COMPETITION\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-10\",\"ticketPrice\":\"Rp 150.000\"}],\"confidenceScore\":0.9,\"prizes\":[{\"kind\":\"MONEY\",\"value\":\"Rp 5.000.000\",\"isTotal\":true}]}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-001",
+      "arm": "B",
+      "runIndex": 2,
+      "requestIndex": 22,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:14:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Alpha\",\"types\":[\"COMPETITION\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-10\",\"ticketPrice\":\"Rp 150.000\"}],\"confidenceScore\":0.9,\"prizes\":[{\"kind\":\"MONEY\",\"value\":\"Rp 5.000.000\",\"isTotal\":true}]}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-002",
+      "arm": "B",
+      "runIndex": 2,
+      "requestIndex": 23,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:15:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"separate-events\",\"events\":[{\"eventName\":\"Event Beta\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-11\",\"performers\":[\"Band X\"]},{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-12\"}],\"confidenceScore\":0.9},{\"eventName\":\"Event Gamma\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-13\"}],\"confidenceScore\":0.9}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-002",
+      "arm": "A",
+      "runIndex": 2,
+      "requestIndex": 24,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:16:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"separate-events\",\"events\":[{\"eventName\":\"Event Beta\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-11\",\"performers\":[\"Band X\"]},{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-12\"}],\"confidenceScore\":0.9},{\"eventName\":\"Event Gamma\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-13\"}],\"confidenceScore\":0.9}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-003",
+      "arm": "A",
+      "runIndex": 2,
+      "requestIndex": 25,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:17:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Delta\",\"types\":[\"FESTIVAL\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-14\"}],\"confidenceScore\":0.9,\"isFree\":true}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-003",
+      "arm": "B",
+      "runIndex": 2,
+      "requestIndex": 26,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:18:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Delta\",\"types\":[\"FESTIVAL\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-14\"}],\"confidenceScore\":0.9,\"isFree\":true}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-001",
+      "arm": "B",
+      "runIndex": 3,
+      "requestIndex": 27,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:19:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Alpha\",\"types\":[\"COMPETITION\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-10\",\"ticketPrice\":\"Rp 150.000\"}],\"confidenceScore\":0.9,\"prizes\":[{\"kind\":\"MONEY\",\"value\":\"Rp 5.000.000\",\"isTotal\":true}]}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-001",
+      "arm": "A",
+      "runIndex": 3,
+      "requestIndex": 28,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:20:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Alpha\",\"types\":[\"COMPETITION\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-10\",\"ticketPrice\":\"Rp 150.000\"}],\"confidenceScore\":0.9,\"prizes\":[{\"kind\":\"MONEY\",\"value\":\"Rp 5.000.000\",\"isTotal\":true}]}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-002",
+      "arm": "A",
+      "runIndex": 3,
+      "requestIndex": 29,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:21:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"separate-events\",\"events\":[{\"eventName\":\"Event Beta\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-11\",\"performers\":[\"Band X\"]},{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-12\"}],\"confidenceScore\":0.9},{\"eventName\":\"Event Gamma\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-13\"}],\"confidenceScore\":0.9}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-002",
+      "arm": "B",
+      "runIndex": 3,
+      "requestIndex": 30,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:22:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"separate-events\",\"events\":[{\"eventName\":\"Event Beta\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-11\",\"performers\":[\"Band X\"]},{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-12\"}],\"confidenceScore\":0.9},{\"eventName\":\"Event Gamma\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-13\"}],\"confidenceScore\":0.9}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-003",
+      "arm": "B",
+      "runIndex": 3,
+      "requestIndex": 31,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:23:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Delta\",\"types\":[\"FESTIVAL\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-14\"}],\"confidenceScore\":0.9,\"isFree\":true}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-003",
+      "arm": "A",
+      "runIndex": 3,
+      "requestIndex": 32,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:24:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Delta\",\"types\":[\"FESTIVAL\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-14\"}],\"confidenceScore\":0.9,\"isFree\":true}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-001",
+      "arm": "A",
+      "runIndex": 4,
+      "requestIndex": 33,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:25:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Alpha\",\"types\":[\"COMPETITION\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-10\",\"ticketPrice\":\"Rp 150.000\"}],\"confidenceScore\":0.9,\"prizes\":[{\"kind\":\"MONEY\",\"value\":\"Rp 5.000.000\",\"isTotal\":true}]}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-001",
+      "arm": "B",
+      "runIndex": 4,
+      "requestIndex": 34,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:26:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Alpha\",\"types\":[\"COMPETITION\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-10\",\"ticketPrice\":\"Rp 150.000\"}],\"confidenceScore\":0.9,\"prizes\":[{\"kind\":\"MONEY\",\"value\":\"Rp 5.000.000\",\"isTotal\":true}]}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-002",
+      "arm": "B",
+      "runIndex": 4,
+      "requestIndex": 35,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:27:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"separate-events\",\"events\":[{\"eventName\":\"Event Beta\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-11\",\"performers\":[\"Band X\"]}],\"confidenceScore\":0.9},{\"eventName\":\"Event Gamma\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-13\"}],\"confidenceScore\":0.9}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-002",
+      "arm": "A",
+      "runIndex": 4,
+      "requestIndex": 36,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:28:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"separate-events\",\"events\":[{\"eventName\":\"Event Beta\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-11\",\"performers\":[\"Band X\"]},{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-12\"}],\"confidenceScore\":0.9}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-003",
+      "arm": "A",
+      "runIndex": 4,
+      "requestIndex": 37,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:29:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Delta\",\"types\":[\"FESTIVAL\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-14\"}],\"confidenceScore\":0.9,\"isFree\":true}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-003",
+      "arm": "B",
+      "runIndex": 4,
+      "requestIndex": 38,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:30:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Delta\",\"types\":[\"FESTIVAL\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-14\"}],\"confidenceScore\":0.9,\"isFree\":true}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-001",
+      "arm": "B",
+      "runIndex": 5,
+      "requestIndex": 39,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:31:00Z",
+      "outcome": "capped",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Al",
+      "finishReason": "MAX_TOKENS"
+    },
+    {
+      "postId": "synthetic-001",
+      "arm": "A",
+      "runIndex": 5,
+      "requestIndex": 40,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:32:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Alpha\",\"types\":[\"COMPETITION\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-10\",\"ticketPrice\":\"Rp 150.000\"}],\"confidenceScore\":0.9,\"prizes\":[{\"kind\":\"MONEY\",\"value\":\"Rp 5.000.000\",\"isTotal\":true}]}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-002",
+      "arm": "A",
+      "runIndex": 5,
+      "requestIndex": 41,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:33:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"separate-events\",\"events\":[{\"eventName\":\"Event Beta\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-11\",\"performers\":[\"Band X\"]},{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-12\"}],\"confidenceScore\":0.9},{\"eventName\":\"Event Gamma\",\"types\":[\"PERFORMANCE\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-13\"}],\"confidenceScore\":0.9}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-002",
+      "arm": "B",
+      "runIndex": 5,
+      "requestIndex": 42,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:34:00Z",
+      "outcome": "rejected",
+      "reason": "http-400"
+    },
+    {
+      "postId": "synthetic-003",
+      "arm": "B",
+      "runIndex": 5,
+      "requestIndex": 43,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:35:00Z",
+      "outcome": "answered",
+      "text": "{\"isEvent\":true,\"groupingReason\":\"single-event\",\"events\":[{\"eventName\":\"Event Delta\",\"types\":[\"FESTIVAL\"],\"categories\":[\"OTHER\"],\"schedules\":[{\"isMainSchedule\":true,\"eventStartDate\":\"2026-12-14\"}],\"confidenceScore\":0.9,\"isFree\":true}]}",
+      "finishReason": "STOP"
+    },
+    {
+      "postId": "synthetic-003",
+      "arm": "A",
+      "runIndex": 5,
+      "requestIndex": 44,
+      "pacificDay": "2026-12-02",
+      "at": "2026-12-02T10:36:00Z",
+      "outcome": "invalid",
+      "text": "not json at all",
+      "finishReason": "STOP"
+    }
+  ]
+}

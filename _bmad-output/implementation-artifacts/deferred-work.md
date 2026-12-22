@@ -1278,3 +1278,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - Retry bound of `takeFixedWindowSlots` is `max(maxRequests) + 2` rounds (202 by default, 10 002 at the cap), each round one read and up to four sequential writes on a 28 s Lambda, no round or time cap; the bound is what AC A2.3(c) prescribes. A smaller cap with jitter is a spec change for the owner if contention is ever seen.
 - `takeIpBudgetTiers` (like `takeIpBudget`) denies a non-null address the hash rejects with a null wait, while the file header says a malformed gateway value shares the `unknown` bucket. Pre-existing wording and behaviour.
 - The prune test in `fixed-window-tiers.test.ts` calls `pruneIpRateLimitRows()`, which deletes every `ip-limit:` row older than 2 days, not only the test's rows. Harmless on CI.
+
+## Deferred from: code review of story-11-2-build-the-replay-release-gate (2026-12-22)
+
+- Freshness (`gate-fresh.ts` `gatePostKey`) keys on post id plus normalised caption, so one real post under another folder name counts as fresh again.
+- A crash between a paced response and `upsert` loses that request from `recording.requests` (`extraction-replay-gate-run.ts`).
+- Second-call hard errors may be stored as `failed` parts with no log line; `runPostExtractionCall` behaviour not verified.
+- The memory sampler cannot see peaks inside synchronous work and RSS is monotone per process; item (4) is recordable only here, Story 12.2 owns the measurement.

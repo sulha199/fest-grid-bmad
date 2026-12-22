@@ -1,0 +1,40 @@
+{
+  "postId": "synthetic-002",
+  "caption": "Synthetic caption two: Event Beta on two days with Band X, and Event Gamma on another day. Made-up text only.",
+  "images": [
+    "cover.png",
+    "slide-1.png"
+  ],
+  "publishedAt": "2026-12-01T04:00:00Z",
+  "groupingReason": "separate-events",
+  "events": [
+    {
+      "eventName": "Event Beta",
+      "categories": [
+        "OTHER"
+      ],
+      "performers": [
+        "Band X"
+      ],
+      "schedules": [
+        {
+          "eventStartDate": "2026-12-11"
+        },
+        {
+          "eventStartDate": "2026-12-12"
+        }
+      ]
+    },
+    {
+      "eventName": "Event Gamma",
+      "categories": [
+        "OTHER"
+      ],
+      "schedules": [
+        {
+          "eventStartDate": "2026-12-13"
+        }
+      ]
+    }
+  ]
+}

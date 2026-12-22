@@ -126,6 +126,59 @@ export function hashPrompt(systemInstruction: string, responseSchema: unknown): 
     .slice(0, 12);
 }
 
+export interface PacedCallerOptions {
+  /** Pause between calls (the system key returns 429 when called quickly). */
+  intervalMs: number;
+  callGemini: CallGemini;
+  sleep: (ms: number) => Promise<void>;
+  now: () => number;
+  log: (line: string) => void;
+  /** Story 11.2: asked before every attempt (a retry included); `false` ends the call as `budget` without sending it. Absent: always allowed. */
+  canRequest?: () => boolean;
+  /** Story 11.2: told once for every attempt that is really sent, so a caller can count requests per day. */
+  onRequest?: () => void;
+}
+
+export type PacedResult =
+  | { kind: 'answered'; text: string; finishReason?: string }
+  /** 429/503 after the retry cap, or the daily quota (`dailyQuota`): the call never answered. */
+  | { kind: 'unavailable'; situation: string; attempts: number; dailyQuota: boolean }
+  | { kind: 'budget' };
+
+/**
+ * One paced call with growing retries on 429/503 (the system key returns 429 when called quickly; a daily quota is not retried). Shared
+ * by `recordLive` and the replay gate (Story 11.2), so both pace, retry and classify the same way. A hard error (bad key, a 400, an
+ * unreadable image) is rethrown for the caller to decide. `label` prefixes the log lines.
+ */
+export function createPacedCaller(options: PacedCallerOptions): (apiKey: string, request: EvalRequest, label: string) => Promise<PacedResult> {
+  let lastCallAt = 0;
+  return async (apiKey, request, label) => {
+    for (let attempt = 1; ; attempt += 1) {
+      if (options.canRequest && !options.canRequest()) return { kind: 'budget' };
+      const wait = lastCallAt + options.intervalMs - options.now();
+      if (wait > 0) await options.sleep(wait);
+      lastCallAt = options.now();
+      try {
+        options.onRequest?.();
+        const result = await options.callGemini(apiKey, request);
+        return { kind: 'answered', text: result.text, ...(result.finishReason ? { finishReason: result.finishReason } : {}) };
+      } catch (err) {
+        const message = String((err as Error)?.message);
+        const situation = classifyGeminiMessage(message).situation;
+        const transient = situation === 'rate_limited' || situation === 'unavailable' || situation === 'quota_exhausted_daily';
+        if (!transient) throw err;
+        const delay = situation === 'quota_exhausted_daily' ? undefined : nextEvalRetryDelayMs(message, attempt);
+        if (delay === undefined) {
+          options.log(`${label}: unavailable (${situation}) after ${attempt} attempt(s)`);
+          return { kind: 'unavailable', situation, attempts: attempt, dailyQuota: situation === 'quota_exhausted_daily' };
+        }
+        options.log(`${label}: ${situation}, retry ${attempt} in ${Math.round(delay / 1000)}s`);
+        await options.sleep(delay);
+      }
+    }
+  };
+}
+
 export interface RecordLiveOptions {
   /** Where the recording is rewritten after every run. */
   recordPath: string;
@@ -186,7 +239,7 @@ export async function recordLive(posts: LoadedPost[], runs: number, apiKey: stri
     return written;
   };
   try {
-    let lastCallAt = 0;
+    const pace = createPacedCaller({ intervalMs: options.intervalMs, callGemini: options.callGemini, sleep, now, log });
     let stopped = false;
     for (const { post, folder } of posts) {
       const { server, base } = await serveImages(folder);
@@ -226,30 +279,12 @@ export async function recordLive(posts: LoadedPost[], runs: number, apiKey: stri
             recorded.push({ postId: post.postId, runIndex, unavailable: true });
             continue;
           }
-          let entry: RecordedRun | undefined;
-          for (let attempt = 1; entry === undefined; attempt += 1) {
-            const wait = lastCallAt + options.intervalMs - now();
-            if (wait > 0) await sleep(wait);
-            lastCallAt = now();
-            try {
-              const result = await options.callGemini(apiKey, built.request);
-              entry = { postId: post.postId, runIndex, text: result.text, ...(result.finishReason ? { finishReason: result.finishReason } : {}) };
-            } catch (err) {
-              const message = String((err as Error)?.message);
-              const situation = classifyGeminiMessage(message).situation;
-              const transient = situation === 'rate_limited' || situation === 'unavailable' || situation === 'quota_exhausted_daily';
-              if (!transient) throw err;
-              const delay = situation === 'quota_exhausted_daily' ? undefined : nextEvalRetryDelayMs(message, attempt);
-              if (delay === undefined) {
-                if (situation === 'quota_exhausted_daily') stopped = true;
-                entry = { postId: post.postId, runIndex, unavailable: true };
-                log(`${post.postId} run ${runIndex}: unavailable (${situation}) after ${attempt} attempt(s)`);
-              } else {
-                log(`${post.postId} run ${runIndex}: ${situation}, retry ${attempt} in ${Math.round(delay / 1000)}s`);
-                await sleep(delay);
-              }
-            }
-          }
+          const result = await pace(apiKey, built.request, `${post.postId} run ${runIndex}`);
+          if (result.kind === 'unavailable' && result.dailyQuota) stopped = true;
+          const entry: RecordedRun =
+            result.kind === 'answered'
+              ? { postId: post.postId, runIndex, text: result.text, ...(result.finishReason ? { finishReason: result.finishReason } : {}) }
+              : { postId: post.postId, runIndex, unavailable: true };
           recorded.push(entry);
           save();
           log(`${post.postId} run ${runIndex + 1}/${runs}: ${entry.unavailable ? 'unavailable' : (entry.finishReason ?? 'answered')}`);

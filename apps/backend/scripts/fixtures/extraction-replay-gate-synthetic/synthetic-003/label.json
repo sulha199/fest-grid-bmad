@@ -1,0 +1,23 @@
+{
+  "postId": "synthetic-003",
+  "caption": "Synthetic caption three: Event Delta, gratis for everyone. Made-up text only.",
+  "images": [
+    "cover.png"
+  ],
+  "publishedAt": "2026-12-02T03:00:00Z",
+  "groupingReason": "single-event",
+  "events": [
+    {
+      "eventName": "Event Delta",
+      "free": true,
+      "categories": [
+        "OTHER"
+      ],
+      "schedules": [
+        {
+          "eventStartDate": "2026-12-14"
+        }
+      ]
+    }
+  ]
+}

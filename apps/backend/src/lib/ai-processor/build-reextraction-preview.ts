@@ -1,7 +1,6 @@
-import type { ScheduleStage } from '@festgrid/shared-types';
 import { and, eq } from 'drizzle-orm';
 import { composeHighlight, computeDisplayFlags } from '@festgrid/domain';
-import { buildDisplayFlagInput, buildHighlightFacts } from '../events/event-derived-fields-input.js';
+import { buildDisplayFlagInput, buildHighlightFacts, buildStoredRowsForExtraction, type PreviewEventFacts, type PreviewScheduleValue } from '../events/event-derived-fields-input.js';
 import { eventPosts, events, posts, socialMediaAccountProfiles } from '@festgrid/database';
 import { assignExtractionOrdinals } from '@festgrid/domain';
 import type { GeminiEventPayload } from '@festgrid/domain/events';
@@ -55,35 +54,11 @@ export interface BuildReextractionPreviewInput {
  */
 export function previewDerivedFields(
   types: string[] | null | undefined,
-  scheduleValues: Array<{ title?: string | null; eventStartDate?: string | null; eventEndDate?: string | null; eventStartTime?: string | null; performers?: string[] | null; ticketPrice?: string | null; stage?: ScheduleStage }>,
-  eventFacts: { activityType?: string | null; prizes?: unknown; promos?: unknown; inclusions?: string[] | null; isFree?: boolean | null; registrationAudience?: string | null; eventTiers?: unknown } = {},
+  scheduleValues: PreviewScheduleValue[],
+  eventFacts: PreviewEventFacts = {},
 ) {
-  const event = {
-    types: types ?? null,
-    activityType: eventFacts.activityType ?? null,
-    prizes: eventFacts.prizes ?? null,
-    promos: eventFacts.promos ?? null,
-    inclusions: eventFacts.inclusions ?? null,
-    isFree: eventFacts.isFree ?? null,
-    registrationAudience: eventFacts.registrationAudience ?? null,
-    eventTiers: eventFacts.eventTiers ?? null,
-  };
-  const rows = scheduleValues.flatMap((s, index) =>
-    s.eventStartDate
-      ? [
-          {
-            id: String(index).padStart(4, '0'),
-            stage: s.stage ?? ('event' as const),
-            title: s.title ?? null,
-            eventStartDate: s.eventStartDate,
-            eventEndDate: s.eventEndDate ?? null,
-            eventStartTime: s.eventStartTime ?? null,
-            performers: s.performers ?? null,
-            ticketPrice: s.ticketPrice ?? null,
-          },
-        ]
-      : [],
-  );
+  // The stored-shaped rows come from the one shared helper (Story 11.2): the replay gate derives its highlight from the same rows.
+  const { event, rows } = buildStoredRowsForExtraction(types, scheduleValues, eventFacts);
   const flagsById = new Map(computeDisplayFlags(buildDisplayFlagInput(event, rows)).map((f) => [f.id, f]));
   const facts = buildHighlightFacts(event, rows);
   return {

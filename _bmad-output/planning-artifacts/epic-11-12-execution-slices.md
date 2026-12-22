@@ -26,16 +26,17 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C5b Registration rule | cloud | 12.1c, 12.3a | nothing | done 2026-12-20: Story 12.1c merged 2026-12-17 (PR #352); Story 12.3a shipped as two pull requests, part A (API, PR #365, deploy green) and part B (web, PR #368, deploy green); the caution mark has no screen yet (the owner chose "mark only, no reader"): Stories 12.5a and 12.6 must show it (backlog row FIND-261220-mnl); the 12.1b apply (L6) stays the owner's step; added 2026-12-17 by CC-261217-njt |
 | C6b WhatsApp and phone | cloud | 12.8, 12.10 | C6a | done 2026-12-22: Story 12.8 (PR #371) and Story 12.10 in three pull requests, part A (API, PR #373), part A2 (API, tiered budget, PR #375) and part B (web, PR #377), deploys green; the owner decided `done` for both stories on 2026-12-22 with open items kept in the story files and the backlog (12.8: 11 action items and backlog FIND-261220-x9l; 12.10: the 7 allow-list hosts to confirm, the `sourceIp` check FIND-261211-23c, and manual keyboard, visual, device and replay checks, all still not done); added 2026-12-17 by CC-261217-njt |
 | C6c Register button | cloud | 12.5a | C6a, C5b, C6b, L6 | C6a, C5b, C6b and L6 are done (C6b on 2026-12-22, the 12.1b apply on 2026-12-18), so this slice can start; added 2026-12-17 by CC-261217-njt |
+| C6d Caption blanking | cloud | 12.8a | C6b | C6b is done, so this slice can start; a data-only sweep with no UI (a step of the 5-minute job-engine sweep, built next to `buildEventWithinRetentionCondition`); updates `docs/infrastructure/` and the PRD (AD-40 Rule 9) in the same change; added 2026-12-22 by the owner |
 | C4a Tier merge shadow | cloud | 11.23 | L3 | done (PR #335, 2026-12-16); the switch `TIER_MERGE_ENABLED` is off; 4 deferred findings are backlog row FIND-261216-vpd |
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 | done at merge (11.11: PR #355, 11.15: PR #358, 2026-12-19); 11.11 production backfill applied 2026-12-19 (3612 writes, drift 0; race-pack dry run found 0 to act on); 11.15 production run done 2026-12-19 (804 posts read for about US$36; 412 writes applied; drift 0); the race-pack dry run stays at 0 events to act on |
 | C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.10 done and merged (2026-12-17, PR #347); 11.14 still waits for the owner to approve the updated grid card prototype |
 | C6 Registration rest | cloud | 12.4a, 12.6 | C6a, C6c, L3 | waits for C6a and C6c (12.6 waits for 12.5a); 12.8 and 12.10 moved to C6b on 2026-12-17 |
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | ready (local); owner go-ahead per apply |
-| L2 Replay gate | local | 11.2 | before any new prompt change | ready (local); split on 2026-12-22 by the owner: Story 12.2 moved to L2b, so L8 waits for the gate only |
-| L2b QR decoding | local | 12.2 | L2 | waits for L2; the memory gate is the owner's; ships last in Epic 12 |
+| L2 Replay gate | local | 11.2 | before any new prompt change | done 2026-12-22: Story 11.2 merged (PR #382, deploy green) and the owner set `done`; the tool is proven offline on a synthetic set, the live steps (Gemini key, fresh caption set, labels) belong to the first release it gates (L8); split on 2026-12-22 by the owner: Story 12.2 moved to L2b |
+| L2b QR decoding | local | 12.2 | L2 | L2 is done; the memory gate is the owner's; ships last in Epic 12 |
 | E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | waits for L4, duplicate sweep, AD-63 and the readiness check |
 | L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions | waits for a sample of 10 would-merge decisions (C4a is done) |
-| L8 Taxonomy release | local | 11.27 | L2 | waits for L2 (the replay gate); one pull request with the gate report; the web keeps the new values out of its inputs; added 2026-12-21 by CC-261221-kjd |
+| L8 Taxonomy release | local | 11.27 | L2 | L2 is done, so this slice can start; one pull request with the gate report; the web keeps the new values out of its inputs; added 2026-12-21 by CC-261221-kjd |
 | C9 Taxonomy in the web | cloud | 11.28 | L8, after its deploy-infrastructure job is green | waits for L8 and its deploy (the board checks the merge, not the deploy); added 2026-12-21 by CC-261221-kjd |
 | L9 Taxonomy backfill | local | 11.29 | L8, merged and deployed | waits for L8 and its deploy (not checked by the board); owner go-ahead per apply; added 2026-12-21 by CC-261221-kjd |
 
@@ -125,6 +126,12 @@ slices:
     note: added 2026-12-17 (CC-261217-njt); L6 is done, including the 12.1b apply of 2026-12-18
     steps:
       - { story: "12.5a" }
+  C6d:
+    where: cloud
+    needs: [C6b]
+    note: added 2026-12-22 (owner; Story 12.8a was created on 2026-12-20 at the creation of Story 12.8 and was in no slice); it needs the retention builder and the sweep step of Story 12.8 (done); the sweep step updates docs/infrastructure
+    steps:
+      - { story: "12.8a" }
   L3:
     where: local
     needs: []
@@ -172,7 +179,7 @@ slices:
   L2:
     where: local
     needs: []
-    note: built before any new prompt or schema change; split on 2026-12-22 (owner) so that L8 waits for the gate only; Story 12.2 is the slice L2b
+    note: done 2026-12-22 (Story 11.2, PR #382); built before any new prompt or schema change; split on 2026-12-22 (owner) so that L8 waits for the gate only; Story 12.2 is the slice L2b
     steps:
       - { story: "11.2" }
   L2b:
