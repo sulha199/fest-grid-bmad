@@ -178,7 +178,7 @@ describe('BottomBarSlot (Story 12.5b AC 1-4)', () => {
   it('the slot container is sticky, bottom-0, z-overlay-sticky and has no padding, border or background of its own', () => {
     const { container } = render(<Shell />);
     const cls = slotEl(container).className.split(/\s+/);
-    expect(cls).toEqual(expect.arrayContaining(['sticky', 'bottom-0', 'z-overlay-sticky', 'md:ms-16', 'xl:ms-56']));
+    expect(cls).toEqual(expect.arrayContaining(['sticky', 'bottom-0', 'z-overlay-sticky', 'md:ms-16', 'lg:ms-64']));
     expect(cls.filter((c) => /^(p[xytblrse]?-|border|bg-|h-)/.test(c))).toEqual([]);
   });
 });

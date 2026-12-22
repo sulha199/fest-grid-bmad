@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-/** How many columns the card grid shows: 2 (default, the masonry grid) or 1 (one wide column). Owner prototype 2026-12-20, column toggle of the header. */
+/** The card grid's mode: 2 (default) is the multi-column masonry, 1 is the wide mode (one column on a phone, two wide columns from a tablet up). Owner prototype 2026-12-20, mode changed 2026-12-22; the name stays because it is the `?cols=` URL value. */
 export type GridColumns = 1 | 2;
 
 const GridColumnsContext = React.createContext<GridColumns>(2);

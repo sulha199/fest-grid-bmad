@@ -4,6 +4,15 @@ import { GridContainer } from '../../core/grid-container';
 import { useGridColumns } from './GridColumnsContext';
 import { selectDisplaySchedule, resolveScheduleTimezone } from '@festgrid/domain/events';
 
+/** The "wide" mode of the column toggle: one column on a phone, two wide columns from a tablet up (module constant: GridContainer memoizes on it). */
+const WIDE_COLUMN_COUNTS = { base: 1, md: 2, lg: 2, xl: 2, twoXl: 2 };
+
+/**
+ * The multi-column mode: two columns on a phone, then one more per breakpoint up to `xl`. From `lg` the desktop sidebar (256 px) takes
+ * a quarter of the width, so the count is one lower than the viewport alone would give (owner 2026-12-22: sidebar added; 5 narrow columns at 1280 px).
+ */
+const MULTI_COLUMN_COUNTS = { base: 2, md: 3, lg: 3, xl: 4, twoXl: 5 };
+
 export function EventListView<TEvent extends EventListViewItem>({
   status,
   events,
@@ -19,12 +28,13 @@ export function EventListView<TEvent extends EventListViewItem>({
   skeletonCount = 6,
   className,
 }: EventListViewProps<TEvent>) {
-  // The header's column toggle (owner prototype 2026-12-20): one wide column is `max-w-xl` and centred at every width.
+  // The header's column toggle (owner prototype 2026-12-22): "wide" is one column on a phone and two wide columns from a tablet up,
+  // the other mode is the multi-column masonry that adds a column per breakpoint.
   const columns = useGridColumns();
   const gridProps =
     columns === 1
-      ? { baseCols: 1, colsStep: 0, className: `max-w-xl mx-auto ${className ?? ''}`.trim() }
-      : { baseCols: 2, colsStep: 1, className };
+      ? { columnCounts: WIDE_COLUMN_COUNTS, className }
+      : { columnCounts: MULTI_COLUMN_COUNTS, className };
   if (status === 'loading') {
     return (
       <GridContainer {...gridProps} gap="gap-x-2 gap-y-6" layout="masonry">

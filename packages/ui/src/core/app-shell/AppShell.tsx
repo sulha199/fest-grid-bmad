@@ -30,6 +30,8 @@ export interface AppShellProps {
     'aria-current'?: 'page';
   }>;
   labels: Record<NavKey, string>;
+  /** The small caption above the sidebar's links ("Main menu"), already localized. Shown from `lg` up only; omitted, no caption. */
+  menuHeading?: string;
   role?: string;
   /** Combined pending-item count (PRD Section 3.9.3) -- badges the avatar when closed, and the "Moderator Items" entry when open. */
   moderatorPendingItemCount?: number;
@@ -53,6 +55,7 @@ export function AppShell({
   currentPath,
   renderLink,
   labels,
+  menuHeading,
   role,
   moderatorPendingItemCount = 0,
   jobsBadgeCount = 0,
@@ -127,6 +130,26 @@ export function AppShell({
     };
   }, [claimed, slotNode]);
 
+  // Publishes the banner's height (`--ambient-banner-h` on <html>) so a sticky bar under it can start below it instead of behind it.
+  const hasAmbientBanner = ambientBanner !== undefined && ambientBanner !== null && ambientBanner !== false;
+  const bannerRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const root = document.documentElement;
+    const el = bannerRef.current;
+    if (!hasAmbientBanner || !el) return undefined;
+    const apply = () => root.style.setProperty('--ambient-banner-h', `${Math.round(el.getBoundingClientRect().height)}px`);
+    apply();
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(apply);
+      observer.observe(el);
+    }
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty('--ambient-banner-h');
+    };
+  }, [hasAmbientBanner]);
+
   const toggleMenu = (triggerType: 'mobile' | 'desktop') => {
     setIsOpen((prev) => !prev);
     setActiveTrigger(triggerType);
@@ -165,7 +188,7 @@ export function AppShell({
       : undefined;
 
   // Render the Profile NavRailItem
-  const renderProfileItem = (triggerType: 'mobile' | 'desktop', className?: string) => {
+  const renderProfileItem = (triggerType: 'mobile' | 'desktop', className?: string, emphasis?: boolean) => {
     if (!isAuthenticated) {
       return (
         <NavRailItem
@@ -176,6 +199,7 @@ export function AppShell({
           currentPath={currentPath}
           renderLink={renderLink}
           className={className}
+          emphasis={emphasis}
         />
       );
     }
@@ -190,6 +214,7 @@ export function AppShell({
         ariaExpanded={isOpen && activeTrigger === triggerType}
         buttonRef={triggerType === 'mobile' ? mobileTriggerRef : desktopTriggerRef}
         className={className}
+        emphasis={emphasis}
       />
     );
   };
@@ -239,15 +264,20 @@ export function AppShell({
           resolveHref={resolveHref}
         />
 
-        {/* Sidenav Rail (Tablet md:flex 768-1279px, Desktop xl:flex >= 1280px) */}
-        <div className="fixed inset-y-0 start-0 z-chrome hidden md:flex md:flex-col md:items-center xl:items-stretch w-16 xl:w-56 border-e bg-background py-4 gap-6">
-          {/* Logo (Top pinned) */}
-          <div className="flex h-12 items-center justify-center xl:justify-start px-4">
-            <Logo />
+        {/* Sidenav Rail (Tablet md:flex 768-1023px: icons only; Desktop lg:flex >= 1024px: the owner prototype's 256 px sidebar, 2026-12-22) */}
+        <div className="fixed inset-y-0 start-0 z-chrome hidden md:flex md:flex-col md:items-center lg:items-stretch w-16 lg:w-64 border-e bg-background py-4 gap-6 lg:border-e-2 lg:border-ink lg:py-0 lg:gap-0">
+          {/* Logo (Top pinned): on the sidebar a white brand box under a 2 px rule */}
+          <div className="flex h-12 items-center justify-center lg:h-auto lg:justify-start px-4 lg:border-b-2 lg:border-ink lg:bg-card">
+            <div className="lg:py-4">
+              <Logo />
+            </div>
           </div>
 
           {/* Links (Middle) */}
-          <div className="flex flex-col items-center xl:items-stretch gap-1">
+          <div className="flex flex-col items-center lg:items-stretch gap-1 lg:flex-1 lg:gap-2.5 lg:overflow-y-auto lg:p-4">
+            {menuHeading && (
+              <span className="hidden px-1 font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground lg:block">{menuHeading}</span>
+            )}
             {navEntries.map((entry) => {
               const IconComponent = entry.icon;
               return (
@@ -264,9 +294,9 @@ export function AppShell({
             })}
           </div>
 
-          {/* Profile (Bottom pinned) */}
-          <div className="mt-auto flex flex-col items-center xl:items-stretch relative">
-            {renderProfileItem('desktop')}
+          {/* Profile (Bottom pinned): on the sidebar the black "Masuk" button under a 2 px rule */}
+          <div className="mt-auto flex flex-col items-center lg:items-stretch relative lg:mt-0 lg:border-t-2 lg:border-ink lg:bg-card lg:p-4">
+            {renderProfileItem('desktop', undefined, true)}
             <UserMenu
               isOpen={isOpen && activeTrigger === 'desktop'}
               onClose={() => setIsOpen(false)}
@@ -287,15 +317,26 @@ export function AppShell({
       </nav>
 
       {/* Main Content Area with logical RTL-ready layout spacing */}
-      <main className={claimed ? 'flex-1 flex flex-col md:ps-16 xl:ps-56 md:pb-0' : 'flex-1 flex flex-col md:ps-16 xl:ps-56 pb-14 md:pb-0'}>
-        {ambientBanner}
+      <main className={claimed ? 'flex-1 flex flex-col md:ps-16 lg:ps-64 md:pb-0' : 'flex-1 flex flex-col md:ps-16 lg:ps-64 pb-14 md:pb-0'}>
+        {hasAmbientBanner && (
+          // Owner 2026-12-22: the ask stays at the top while the page scrolls. `z-20` is above the sticky discovery header (`z-10`) and
+          // below the chrome tier (the rail and the tab bar); the height is published as `--ambient-banner-h` for sticky bars under it.
+          <div
+            ref={bannerRef}
+            data-ambient-banner
+            // The `after:` strip fills the 8 px between the banner and the sticky discovery header with the page colour, so scrolled cards do not show through it.
+            className="sticky top-0 z-20 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-background after:content-['']"
+          >
+            {ambientBanner}
+          </div>
+        )}
         {children}
       </main>
 
       {/* Bottom-bar slot (Story 12.5b): in flow after <main>, so its height is reserved and never covers the last row.
           Only the newest filler is shown (`[&>:not(:last-child)]:hidden`): React does not hide portal content when a Suspense
           boundary re-suspends, so the old bar would otherwise stack beside the fallback's skeleton (owner, 2026-12-06, Story 12.5 review). */}
-      <div ref={setSlotNode} data-bottom-bar-slot className="sticky bottom-0 z-overlay-sticky md:ms-16 xl:ms-56 [&>:not(:last-child)]:hidden" />
+      <div ref={setSlotNode} data-bottom-bar-slot className="sticky bottom-0 z-overlay-sticky md:ms-16 lg:ms-64 [&>:not(:last-child)]:hidden" />
     </div>
     </BottomBarSlotContext.Provider>
   );

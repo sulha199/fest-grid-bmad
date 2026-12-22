@@ -603,14 +603,17 @@
   },
   "DiscoveryHeader": {
     "filterBarSummary": "Category, type, time, location",
-    "columnsSwitchToOne": "Switch to 1 column",
-    "columnsSwitchToTwo": "Switch to 2 columns",
-    "columnsToastOne": "1-column view",
-    "columnsToastTwo": "2-column view",
+    "columnsSwitchToOne": "Switch to wide columns",
+    "columnsSwitchToTwo": "Switch to multiple columns",
+    "columnsToastOne": "Wide columns",
+    "columnsToastTwo": "Multi-column view",
     "resetFilters": "Reset",
     "activeFilters": "{count, plural, one {# filter active} other {# filters active}}"
   },
   "DiscoveryPage": {
+    "eventCount": "{count, plural, one {# event} other {# events}}",
+    "allEvents": "All events",
+    "activeFilters": "{count, plural, one {# active filter} other {# active filters}}",
     "title": "Discover Events",
     "errorState": "Failed to load events. Please try again later.",
     "emptyState": "No events found.",
@@ -794,6 +797,7 @@
     "popupCancel": "Cancel"
   },
   "Nav": {
+    "menuHeading": "Main menu",
     "discover": "Discover",
     "feed": "Feed",
     "favorites": "Favorites",

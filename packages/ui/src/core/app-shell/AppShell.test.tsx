@@ -1,7 +1,7 @@
 /// <reference types="@testing-library/jest-dom" />
 import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { AppShell } from './AppShell';
 
 // Minimal `renderLink` stand-in — AppShell only needs an anchor-compatible component.
@@ -63,6 +63,28 @@ describe('AppShell (Story 0.42 AC1-AC3)', () => {
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('keeps the ambient banner stuck to the top and publishes its height as --ambient-banner-h until it goes away', () => {
+    const rect = { height: 66, width: 0, top: 0, left: 0, right: 0, bottom: 66, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(rect);
+    const { unmount } = renderAppShell({ ambientBanner: <div data-testid="ambient-banner">Banner</div> });
+    const wrapper = screen.getByTestId('ambient-banner').parentElement as HTMLElement;
+    expect(wrapper).toHaveAttribute('data-ambient-banner');
+    expect(wrapper.className).toContain('sticky');
+    expect(wrapper.className).toContain('top-0');
+    expect(document.documentElement.style.getPropertyValue('--ambient-banner-h')).toBe('66px');
+    unmount();
+    expect(document.documentElement.style.getPropertyValue('--ambient-banner-h')).toBe('');
+    spy.mockRestore();
+  });
+
+  it('shows the sidebar caption only when menuHeading is given', () => {
+    const { unmount } = renderAppShell();
+    expect(screen.queryByText('Main menu')).not.toBeInTheDocument();
+    unmount();
+    renderAppShell({ menuHeading: 'Main menu' });
+    expect(screen.getByText('Main menu').className).toContain('lg:block');
+  });
+
   it('renders unchanged (no extra node) when ambientBanner is omitted', () => {
     renderAppShell();
 
@@ -77,7 +99,7 @@ describe('AppShell (Story 0.42 AC1-AC3)', () => {
   it('keeps the unclaimed classes, the tab bar, the single nav and the rail exactly as before the slot', () => {
     const { container } = renderAppShell();
     expect((container.firstChild as HTMLElement).className).toBe('min-h-screen flex flex-col bg-background text-foreground');
-    expect(screen.getByRole('main').className).toBe('flex-1 flex flex-col md:ps-16 xl:ps-56 pb-14 md:pb-0');
+    expect(screen.getByRole('main').className).toBe('flex-1 flex flex-col md:ps-16 lg:ps-64 pb-14 md:pb-0');
     const navs = container.querySelectorAll('nav[aria-label="Main"]');
     expect(navs).toHaveLength(1);
     expect(navs[0].hasAttribute('class')).toBe(false);

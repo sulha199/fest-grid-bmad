@@ -603,14 +603,17 @@
   },
   "DiscoveryHeader": {
     "filterBarSummary": "Kategori, tipe, waktu, lokasi",
-    "columnsSwitchToOne": "Ganti ke 1 kolom",
-    "columnsSwitchToTwo": "Ganti ke 2 kolom",
-    "columnsToastOne": "Tampilan 1 Kolom",
-    "columnsToastTwo": "Tampilan 2 Kolom",
+    "columnsSwitchToOne": "Ganti ke kolom lebar",
+    "columnsSwitchToTwo": "Ganti ke multi-kolom",
+    "columnsToastOne": "Tampilan Kolom Lebar",
+    "columnsToastTwo": "Tampilan Multi-Kolom",
     "resetFilters": "Reset",
     "activeFilters": "{count, plural, one {# filter aktif} other {# filter aktif}}"
   },
   "DiscoveryPage": {
+    "eventCount": "{count} acara",
+    "allEvents": "Semua Acara",
+    "activeFilters": "{count} Filter Aktif",
     "title": "Temukan Acara",
     "errorState": "Gagal memuat acara. Silakan coba lagi nanti.",
     "emptyState": "Acara tidak ditemukan.",
@@ -794,6 +797,7 @@
     "popupCancel": "Batal"
   },
   "Nav": {
+    "menuHeading": "Menu Utama",
     "discover": "Temukan",
     "feed": "Umpan",
     "favorites": "Favorit",

@@ -7,7 +7,7 @@ import { FilterHub } from './FilterHub';
 import { TemporalFilterToggle } from './TemporalFilterToggle';
 import { EventDiscoveryPanelProps } from './EventDiscoveryPanel.types';
 import { LogoMark } from '../../core/app-shell/LogoMark';
-import { SolidIcon, TABLE_CELLS_LARGE_ICON, LIST_ICON, SLIDERS_ICON, CHEVRON_DOWN_ICON } from './SolidIcon';
+import { SolidIcon, TABLE_CELLS_LARGE_ICON, GRIP_ICON, SLIDERS_ICON, CHEVRON_DOWN_ICON } from './SolidIcon';
 import { useScrollNudge } from '../../hooks/useScrollNudge';
 import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
 import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
@@ -118,7 +118,7 @@ export function EventDiscoveryPanel({
       // 40 px square like the prototype (owner decision 2026-12-21); the invisible `after:` square keeps a 44 px hit area. From `md` it is the end segment of the bar.
       className={`relative col-start-2 row-start-1 mr-3.5 flex size-10 items-center justify-center self-center justify-self-end rounded-md border-2 border-ink text-sm text-foreground after:absolute after:-inset-0.5 after:content-[''] ${columns === 1 ? 'bg-brand text-brand-foreground' : 'bg-card'} shadow-sm transition-[transform,box-shadow,background-color] motion-reduce:transition-none hover:bg-accent hover:text-accent-foreground active:shadow-pressed motion-safe:active:translate-x-px motion-safe:active:translate-y-px md:m-0 md:size-auto md:min-h-full md:min-w-11 md:self-stretch md:justify-self-stretch md:rounded-none md:border-0 md:border-s-2 md:shadow-none md:after:hidden`}
     >
-      <SolidIcon aria-hidden="true" icon={columns === 1 ? LIST_ICON : TABLE_CELLS_LARGE_ICON} />
+      <SolidIcon aria-hidden="true" icon={columns === 1 ? GRIP_ICON : TABLE_CELLS_LARGE_ICON} />
     </button>
   ) : null;
 
@@ -127,7 +127,7 @@ export function EventDiscoveryPanel({
       <div
         ref={headerRef}
         data-testid="discovery-header"
-        className="sticky top-2 z-10 -mt-2 rounded-lg border-2 border-ink bg-card shadow overflow-hidden will-change-transform motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:data-[nudged=true]:-translate-y-7"
+        className="sticky top-[calc(var(--ambient-banner-h,0px)+0.5rem)] z-10 -mt-2 rounded-lg border-2 border-ink bg-card shadow overflow-hidden will-change-transform motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:max-md:data-[nudged=true]:-translate-y-7"
       >
         <div className="grid grid-cols-[1fr_auto]">
           <div className="col-start-1 row-start-1 flex items-center gap-2.5 px-3.5 py-2.5 md:hidden">
@@ -276,9 +276,17 @@ export function EventDiscoveryPanel({
         )}
       </div>
 
-      {pageHeading && <div className="!mt-4 !-mb-4 sm:!mt-[26px] sm:!-mb-3">{pageHeading}</div>}
+      {pageHeading && <div className="!mt-4 sm:!mt-[26px]">{pageHeading}</div>}
 
-      <GridColumnsProvider value={columns}>{activeContent}</GridColumnsProvider>
+      {/* With a page heading the gap above the list is set here (16 / 20 px, the prototype's): the list's own root can be `display: contents`,
+          so the `space-y-8` margin would not reach it and the gap would depend on the view. */}
+      {pageHeading ? (
+        <div className="!mt-4 sm:!mt-5">
+          <GridColumnsProvider value={columns}>{activeContent}</GridColumnsProvider>
+        </div>
+      ) : (
+        <GridColumnsProvider value={columns}>{activeContent}</GridColumnsProvider>
+      )}
     </div>
   );
 }

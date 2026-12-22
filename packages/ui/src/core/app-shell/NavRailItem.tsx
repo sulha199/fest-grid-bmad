@@ -22,11 +22,20 @@ export function NavRailItem(props: NavRailItemProps) {
   });
 
   // Token classes from DESIGN.md (with added padding-start for sidebar mode to create space from the active indicator)
-  const hitAreaClass = 'min-h-11 min-w-11 flex items-center gap-3 justify-center xl:justify-start md:ps-3';
-  const labelClass = 'hidden xl:inline text-sm font-medium';
-  const tooltipClass = 'md:group-hover:opacity-100 md:group-focus-visible:opacity-100 xl:hidden';
-  const activeIndicatorClass = 'bg-nav-active-indicator w-1 rounded-full absolute top-0 md:inset-y-0 md:start-0 h-1 md:h-auto md:w-1';
-  const activeIconClass = 'text-nav-active-indicator';
+  // From `lg` the item is the owner prototype's (2026-12-22) chunky sidebar button: 2 px ink border, hard shadow, yellow when it is the current page.
+  const emphasis = props.emphasis === true;
+  // One surface per state (never two `lg:bg-*` in the string: the stylesheet order, not the string order, would pick the winner).
+  const lgSurface = emphasis
+    ? 'lg:justify-center lg:bg-ink lg:text-brand lg:hover:bg-secondary lg:hover:text-secondary-foreground dark:lg:bg-brand dark:lg:text-brand-foreground dark:lg:hover:bg-secondary dark:lg:hover:text-secondary-foreground'
+    : isActive
+      ? 'lg:justify-start lg:bg-brand lg:text-brand-foreground'
+      : 'lg:justify-start lg:bg-card lg:text-foreground lg:hover:bg-brand/40';
+  const hitAreaClass = `min-h-11 min-w-11 flex items-center gap-3 justify-center md:ps-3 lg:rounded-md lg:px-3.5 lg:py-2.5 lg:border-2 lg:border-ink lg:shadow-sm lg:transition-[transform,box-shadow,background-color] lg:motion-reduce:transition-none lg:hover:shadow-md lg:active:shadow-pressed lg:motion-safe:hover:-translate-x-px lg:motion-safe:hover:-translate-y-px ${lgSurface}`;
+  const labelClass = 'hidden lg:inline text-sm font-medium lg:font-bold';
+  const tooltipClass = 'md:group-hover:opacity-100 md:group-focus-visible:opacity-100 lg:hidden';
+  // The rail's thin accent bar marks the current page below `lg`; the yellow button does it from `lg`.
+  const activeIndicatorClass = 'bg-nav-active-indicator w-1 rounded-full absolute top-0 md:inset-y-0 md:start-0 h-1 md:h-auto md:w-1 lg:hidden';
+  const activeIconClass = 'text-nav-active-indicator lg:text-inherit';
   const focusRingClass = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary';
 
   // Base layout: group and relative are needed for tooltip and active-indicator positioning

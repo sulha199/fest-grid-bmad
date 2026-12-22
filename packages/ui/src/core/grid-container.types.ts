@@ -17,6 +17,11 @@ export interface GridContainerProps {
    */
   colsStep?: number;
   /**
+   * Explicit column count per breakpoint, for a layout the `baseCols`/`colsStep` formula cannot express (the discovery page's "wide" mode:
+   * 1 column on a phone, then a fixed 2). Overrides `baseCols` and `colsStep` when given; every count must be 1-8.
+   */
+  columnCounts?: { base: number; md: number; lg: number; xl: number; twoXl: number };
+  /**
    * Tailwind CSS gap class (e.g., 'gap-4', 'gap-6'). Defaults to 'gap-4'.
    */
   gap?: string;

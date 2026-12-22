@@ -3,7 +3,7 @@
 import { useMemo, useState, useEffect } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query"
-import { EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui"
+import { DiscoveryTitleRow, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui"
 import { EventCategory, EventType } from "@festgrid/shared-types"
 import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
@@ -283,6 +283,16 @@ export function HomeContent() {
     })
   )
 
+  // The title row's pill and summary (owner prototype 2026-12-22): how many events match, and how many filters narrow them.
+  const matchingCount = data?.pages?.[0]?.events.totalCount
+  const activeFilterCount =
+    (q.trim() ? 1 : 0) +
+    (types.length > 0 ? 1 : 0) +
+    (categories.length > 0 ? 1 : 0) +
+    (temporalFilter ? 1 : 0) +
+    (resolvedNearby ? 1 : 0) +
+    (aiFilter.activeFilter || aiFilter.activeExpression ? 1 : 0)
+
   const handleSearchSubmit = useMemo(() => (searchQuery: string) => {
     setQ(searchQuery || '')
   }, [setQ]);
@@ -296,7 +306,14 @@ export function HomeContent() {
   return (
     <PageContainer>
       <EventDiscoveryPanel
-        pageHeading={<h1 className="text-lg font-bold tracking-tight sm:text-2xl">{t('title')}</h1>}
+        pageHeading={
+          <DiscoveryTitleRow
+            title={t('title')}
+            count={status === 'success' ? matchingCount : undefined}
+            countLabel={matchingCount === undefined ? undefined : t('eventCount', { count: matchingCount })}
+            summary={activeFilterCount > 0 ? t('activeFilters', { count: activeFilterCount }) : t('allEvents')}
+          />
+        }
         query={q}
         onSearchSubmit={handleSearchSubmit}
         onSearchEnter={handleSearchEnter}

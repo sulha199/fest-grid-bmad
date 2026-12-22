@@ -382,7 +382,7 @@ describe('EventDiscoveryPanel', () => {
       expect(toggle.className).toContain('size-10');
       expect(toggle.className).toContain("after:-inset-0.5");
       expect(toggle.className).toContain('md:min-w-11');
-      // A solid icon (not outline): the 2-column glyph, then the list glyph in 1-column mode.
+      // A solid icon (not outline): the multi-column glyph, then the grip (two wide columns) in wide mode.
       const icon = toggle.querySelector('svg') as SVGElement;
       expect(icon).toHaveAttribute('fill', 'currentColor');
 

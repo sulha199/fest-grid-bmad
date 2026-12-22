@@ -135,6 +135,31 @@ describe('GridContainer', () => {
   });
 
   // ── Story 0.45 / Architecture Spine AD-27 — layout="masonry" (AC1/AC3/AC4/AC11) ──────────
+  describe('columnCounts', () => {
+    it('overrides baseCols and colsStep with an explicit count per breakpoint (css-grid classes)', () => {
+      const html = renderToStaticMarkup(
+        <GridContainer baseCols={3} colsStep={2} columnCounts={{ base: 1, md: 2, lg: 2, xl: 2, twoXl: 2 }}>
+          <div>a</div>
+        </GridContainer>
+      );
+      expect(html).toContain('grid-cols-1');
+      expect(html).toContain('md:grid-cols-2');
+      expect(html).toContain('2xl:grid-cols-2');
+      expect(html).not.toContain('grid-cols-3');
+    });
+
+    it('rejects a count outside 1-8', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(() =>
+        renderToStaticMarkup(
+          <GridContainer columnCounts={{ base: 0, md: 2, lg: 2, xl: 2, twoXl: 2 }}>
+            <div>a</div>
+          </GridContainer>
+        )
+      ).toThrow(/out of the supported range/);
+    });
+  });
+
   describe('layout="masonry"', () => {
     const setInnerWidth = (width: number) => {
       Object.defineProperty(window, 'innerWidth', { value: width, writable: true, configurable: true });

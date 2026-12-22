@@ -167,7 +167,7 @@ describe('EventListView', () => {
   });
 
   describe('masonry and variant behaviors', () => {
-    it('renders one narrow centered column when the header switches to 1 column', () => {
+    describe('wide mode (the header toggle at 1)', () => {
       const props = {
         status: 'success' as const,
         events: mockEvents,
@@ -177,20 +177,36 @@ describe('EventListView', () => {
         isFetchingNextPage: false,
         loadingMoreLabel: 'Loading more...',
       };
-      const { container } = render(
-        <GridColumnsProvider value={1}>
-          <EventListView {...props} />
-        </GridColumnsProvider>
-      );
-      const grid = container.querySelector('[data-grid-container-layout="masonry"]') as HTMLElement;
-      expect(grid.className).toContain('max-w-xl');
-      expect(grid.className).toContain('mx-auto');
-      const columns = new Set(
-        Array.from(container.querySelectorAll('[data-grid-container-column-index]')).map((el) =>
-          el.getAttribute('data-grid-container-column-index')
-        )
-      );
-      expect(columns.size).toBe(1);
+      const originalWidth = window.innerWidth;
+      const columnsAt = (width: number, mode: 1 | 2) => {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+        const { container, unmount } = render(
+          <GridColumnsProvider value={mode}>
+            <EventListView {...props} />
+          </GridColumnsProvider>
+        );
+        const grid = container.querySelector('[data-grid-container-layout="masonry"]') as HTMLElement;
+        const template = grid.style.gridTemplateColumns;
+        unmount();
+        return template;
+      };
+      afterEach(() => {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+      });
+
+      it('is one column on a phone and two wide columns from a tablet up, with no narrow wrapper', () => {
+        expect(columnsAt(390, 1)).toBe('repeat(1, 1fr)');
+        expect(columnsAt(800, 1)).toBe('repeat(2, 1fr)');
+        expect(columnsAt(1280, 1)).toBe('repeat(2, 1fr)');
+        expect(columnsAt(1920, 1)).toBe('repeat(2, 1fr)');
+      });
+
+      it('multi-column mode adds a column per breakpoint, one fewer than the width alone from lg up (the sidebar)', () => {
+        expect(columnsAt(390, 2)).toBe('repeat(2, 1fr)');
+        expect(columnsAt(800, 2)).toBe('repeat(3, 1fr)');
+        expect(columnsAt(1280, 2)).toBe('repeat(4, 1fr)');
+        expect(columnsAt(1920, 2)).toBe('repeat(5, 1fr)');
+      });
     });
 
     it('keeps the two-column grid (no narrow wrapper) by default', () => {

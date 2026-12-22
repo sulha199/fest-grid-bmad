@@ -44,9 +44,9 @@ test.describe('Filter Hub', () => {
   test('switching the column toggle pops a toast with the new mode, and it goes away on its own', async ({ page }) => {
     await page.goto('/en');
     await expect(page.getByRole('heading', { level: 1, name: 'Discover Events' })).toBeVisible();
-    await page.getByRole('button', { name: 'Switch to 1 column', exact: true }).click();
+    await page.getByRole('button', { name: 'Switch to wide columns', exact: true }).click();
     const toast = page.getByTestId('grid-columns-toast');
-    await expect(toast).toHaveText('1-column view');
+    await expect(toast).toHaveText('Wide columns');
     await expect(toast).toBeHidden({ timeout: 6000 });
   });
 

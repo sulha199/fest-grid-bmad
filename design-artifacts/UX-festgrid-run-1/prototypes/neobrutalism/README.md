@@ -6,6 +6,7 @@ Two complete, interactive prototypes supplied by the owner (Tailwind CDN, Space 
 |---|---|
 | `event-grid-2-col.html` | Event list: two-tier floating header (logo + column toggle, yellow filter bar with an expandable drawer: search, three-way time toggle, location button with popup, collapsible Category and Type accordions; v3 "Advanced Filter", 2026-12-22), 2/3-column card grid with 1-column toggle, status and category pills, highlight footer, bottom tab bar, toast, empty state, header that slides up while scrolling down |
 | `event-detail-timeline.html` | Event page: floating top bar with a kebab menu, title and tag pills, description box, resource tiles, **schedule timeline** (running, upcoming, climax), source posts with an expandable poster, related event, full-width bottom registration bar whose CTA stamps on a 4.2 s loop and wiggles when scrolling stops |
+| `event-grid-desktop-sidebar.html` | Grid, desktop-first (2026-12-22): fixed 256 px brand sidebar (logo box with city pill, "Menu Utama", chunky nav buttons with a favorite count badge, "Masuk" at the bottom), location-permission banner on top, one filter bar with a 3 / 2 column toggle, section heading with a tilted event-count pill and the active-filter summary, mobile brand row and bottom bar |
 
 Names of real events, Instagram accounts and performers were replaced with fictional ones before storing (the repo is public; `CLAUDE.md` section 5). Place names are kept. Everything else (markup, classes, colours, hover, scroll and animation code) is as supplied.
 
