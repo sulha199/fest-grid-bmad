@@ -2,6 +2,7 @@ import { deleteExpiredRegistrationPhones } from '../events/delete-expired-regist
 import { healDisplayFlags } from '../events/heal-display-flags.js';
 import { recomputeStaleHighlights } from '../events/recompute-stale-highlights.js';
 import { sweepStaleManualExtractionRetention } from '../extraction/sweep-stale-manual-extraction-jobs.js';
+import { blankExpiredPostCaptions } from '../posts/blank-expired-post-captions.js';
 import { pruneIpRateLimitRows } from '../rate-limit/prune-ip-budget.js';
 import { announceEndedJobs } from './announce-ended-jobs.js';
 import { collectLateVendorResults } from './late-results.js';
@@ -32,6 +33,8 @@ export interface JobEngineSweepSteps {
   collectLateResults: () => Promise<number>;
   /** Story 12.8 (AD-55 Rule 2): hard-deletes the registration phones of events past "event end + 1 day" (database only, capped per run; logs a count, never a number). */
   deleteExpiredRegistrationPhones: () => Promise<number>;
+  /** Story 12.8a (AD-55, AD-56): blanks `posts.content` to null once every linked event is 30 days past its end (database only, capped per run; logs a count, never a caption or a post id). */
+  blankExpiredPostCaptions: () => Promise<number>;
   /** Story 11.11 (AD-58 Rule 5): repairs the stored display flags of active events that differ from `computeDisplayFlags` (database only, capped per run). */
   healDisplayFlags: () => Promise<number>;
   /** Story 11.13 (AD-59 Rule 4): rewrites the highlight of active events stored with an older rules version (database only, capped per run). */
@@ -64,6 +67,7 @@ export const defaultSteps: JobEngineSweepSteps = {
   reinvokeStranded: () => reinvokeStrandedAdmittedJobs(),
   collectLateResults: () => collectLateVendorResults(),
   deleteExpiredRegistrationPhones: () => deleteExpiredRegistrationPhones(),
+  blankExpiredPostCaptions: () => blankExpiredPostCaptions(),
   healDisplayFlags: () => healDisplayFlags(),
   recomputeHighlights: () => recomputeStaleHighlights(),
   retention: retainManualExtractionAndPruneIpBudgets,
@@ -81,6 +85,7 @@ export async function runJobEngineSweep(steps: JobEngineSweepSteps = defaultStep
     ['re-invoking stranded jobs', steps.reinvokeStranded, 're-invoked {n} admitted job(s) nobody was running'],
     ['collecting late vendor results', steps.collectLateResults, 'collected {n} late vendor result(s)'],
     ['deleting expired registration phones', steps.deleteExpiredRegistrationPhones, 'deleted {n} registration phone option(s) past their retention'],
+    ['blanking expired post captions', steps.blankExpiredPostCaptions, 'blanked {n} post caption(s) past their retention'],
     ['healing display flags', steps.healDisplayFlags, 'repaired the display flags of {n} event(s)'],
     ['recomputing stale highlights', steps.recomputeHighlights, 'recomputed {n} stale highlight(s)'],
   ];
