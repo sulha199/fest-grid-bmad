@@ -60,7 +60,13 @@
     "jobDetailTitle": "Detail tugas | FestDaily",
     "jobDetailDescription": "Lihat kemajuan dan hasil satu tugas.",
     "goUnavailableTitle": "Tautan tidak tersedia | FestDaily",
-    "goUnavailableDescription": "Tautan ini sudah tidak tersedia."
+    "goUnavailableDescription": "Tautan ini sudah tidak tersedia.",
+    "goRateLimitedTitle": "Mohon tunggu sebentar | FestDaily",
+    "goRateLimitedDescription": "Tautan kontak dibatasi untuk sementara.",
+    "goCallTitle": "Hubungi penyelenggara | FestDaily",
+    "goCallDescription": "Nomor telepon untuk sebuah acara.",
+    "goWarningTitle": "Periksa tautan ini | FestDaily",
+    "goWarningDescription": "Halaman ini meminta kamu memeriksa tautan sebelum melanjutkan."
   },
   "ModeratorToolsPage": {
     "actorRunsTabLabel": "Jalankan Scraper",
@@ -1443,9 +1449,68 @@
     "restoreFailedToast": "Akun tidak dapat dipulihkan. Anda telah mencapai batas {cap} akun.",
     "announce": "Batas tercapai. {body}"
   },
+  "RegistrationContact": {
+    "sectionHeading": "Hubungi penyelenggara",
+    "labelRegister": "Daftar",
+    "labelContact": "Hubungi",
+    "typeWhatsApp": "WhatsApp",
+    "typePhone": "Telepon",
+    "numberHidden": "Nomor disembunyikan",
+    "whatsAppAction": "Kirim pesan WhatsApp",
+    "showNumber": "Tampilkan nomor",
+    "revealing": "Memuat nomor...",
+    "phoneNumberLabel": "Nomor telepon",
+    "copyNumber": "Salin nomor",
+    "copied": "Nomor tersalin",
+    "copyFailed": "Tidak bisa menyalin. Pilih nomornya dan salin sendiri.",
+    "callAction": "Telepon",
+    "hideNumber": "Sembunyikan nomor",
+    "rateLimited": "Terlalu banyak permintaan. Coba lagi beberapa saat lagi.",
+    "rateLimitedSeconds": "Terlalu banyak permintaan. Coba lagi dalam {count} detik.",
+    "rateLimitedMinutes": "Terlalu banyak permintaan. Coba lagi dalam {count} menit.",
+    "rateLimitedHours": "Terlalu banyak permintaan. Coba lagi dalam {count} jam.",
+    "unavailable": "Kontak ini sudah tidak tersedia.",
+    "revealError": "Nomor tidak bisa dimuat. Coba lagi.",
+    "retry": "Coba lagi",
+    "previewTitle": "Pratinjau pesanmu",
+    "previewDescription": "WhatsApp terbuka dengan pesan ini sudah terisi. Kamu bisa mengubahnya sebelum mengirim.",
+    "previewMessageLabel": "Pesan",
+    "openWhatsApp": "Buka WhatsApp",
+    "opensInNewTab": "Terbuka di tab baru",
+    "cancel": "Batal"
+  },
   "GoUnavailable": {
     "title": "Tautan ini sudah tidak tersedia",
     "body": "Tautan mungkin sudah kedaluwarsa, dihapus, atau diblokir.",
     "backToEvents": "Kembali ke acara"
+  },
+  "GoRateLimited": {
+    "title": "Mohon tunggu sebentar",
+    "body": "Kamu membuka banyak tautan kontak dalam waktu singkat.",
+    "countdownLabel": "Coba lagi dalam",
+    "countdown": "{hours, plural, =0 {} other {# jam }}{hours, plural, =0 {{minutes, plural, =0 {} other {# menit }}} other {{minutes} menit }}{seconds} detik",
+    "unknownWait": "Coba lagi beberapa saat lagi.",
+    "oneMinuteLeft": "Tinggal satu menit.",
+    "ready": "Kamu bisa mencoba lagi sekarang.",
+    "tryAgain": "Coba lagi",
+    "backToEvents": "Kembali ke acara"
+  },
+  "GoCall": {
+    "title": "Hubungi penyelenggara lewat telepon",
+    "body": "Tekan Telepon untuk membuka aplikasi telepon. Di komputer, salin nomornya lalu telepon dari ponselmu.",
+    "backToEvents": "Kembali ke acara"
+  },
+  "GoWarning": {
+    "title": "Periksa tautan ini sebelum melanjutkan",
+    "body": "Tautan ini menuju situs yang tidak ada dalam daftar situs yang dikenal FestDaily. FestDaily belum memeriksanya. Lanjutkan hanya jika kamu percaya.",
+    "siteLabel": "Situs",
+    "addressLabel": "Alamat lengkap",
+    "continue": "Lanjut ke {host}",
+    "backToEvents": "Kembali ke acara",
+    "checkFailedTitle": "Tautan ini belum bisa diperiksa",
+    "checkFailedBody": "Tautan ini belum bisa diperiksa saat ini. Silakan coba lagi.",
+    "checkFailedRetryLabel": "Coba lagi dalam",
+    "checkFailedReady": "Kamu bisa memeriksa tautan ini lagi sekarang.",
+    "checkFailedUnknown": "Silakan coba periksa lagi sebentar lagi."
   }
 }

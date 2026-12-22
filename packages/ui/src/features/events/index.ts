@@ -48,3 +48,12 @@ export * from './EventHighlightCallout';
 export * from './EventScheduleTimeline';
 export * from './EventSourcePosts';
 export * from './schedule-time-state';
+
+export * from './RevealedNumberBlock';
+export * from './RevealedNumberBlock.types';
+export * from './RegistrationContactTile';
+export * from './RegistrationContactTile.types';
+export * from './RegistrationContactPreviewDialog';
+export * from './RegistrationContactPreviewDialog.types';
+export * from './RegistrationContactSection';
+export * from './RegistrationContactSection.types';

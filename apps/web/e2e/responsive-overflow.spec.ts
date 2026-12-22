@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { FIXTURE_JOB_IDS } from '../../../packages/database/seed';
+import { mockContactApi } from './registration-contact-mock';
 import { classifyPageHealth, describeOverflow, detectPageOverflow, isOverflowing, settleLayout } from '@festgrid/visual-audit/page-overflow';
 
 /**
@@ -92,6 +93,38 @@ function describeRoutes(title: string, routes: string[], options: { signedIn: bo
 
 test.describe('signed out', () => {
   describeRoutes('signed out', ['/en', '/en/login', EVENT_ROUTE, '/en/events/past-jazz-night-2025-fixed', '/en/events/upcoming-family-workshop-2027-fixed', '/en/test-swipe', ...(process.env.E2E_FAKE_AUTH === '1' ? ['/en/test-bottom-bar'] : [])]);
+});
+
+// Story 12.10 part B (B7.5): the contact section with a very long fictional label must not widen the page at any width, idle or revealed.
+test.describe('event page contact section (Story 12.10 part B)', () => {
+  test(`${EVENT_ROUTE}: a long contact label has no overflow at 320 to 1440 px, idle and revealed`, async ({ page }) => {
+    const pageErrors = trackPageErrors(page);
+    await mockContactApi(page, { longLabel: true });
+    await gotoRoute(page, EVENT_ROUTE);
+    const section = page.getByRole('region', { name: 'Contact the organizer' });
+    await expect(section).toBeVisible({ timeout: 15_000 });
+    await settleLayout(page);
+    expect(await overflowAtEveryWidth(page, `${EVENT_ROUTE} contact (idle)`), 'overflowing widths, idle').toEqual([]);
+    await section.getByRole('button', { name: 'Show number' }).last().click();
+    await expect(section.getByRole('group', { name: 'Phone number' }).last()).toBeVisible();
+    await settleLayout(page);
+    expect(await overflowAtEveryWidth(page, `${EVENT_ROUTE} contact (revealed)`), 'overflowing widths, revealed').toEqual([]);
+    await expectHealthyPage(page, pageErrors);
+  });
+});
+
+// Story 12.10 part B (B7.7, review round 2): the first-party /go/ pages that can be rendered without server secrets must not overflow at any width.
+test.describe('first-party /go/ pages (Story 12.10 part B)', () => {
+  for (const route of ['/en/link-rate-limited', '/id/link-rate-limited', '/en/link-unavailable', '/en/link-call', '/en/link-warning/ro_00000000-0000-4000-8000-000000000009']) {
+    test(`${route}: no overflow at 320 to 1440 px`, async ({ page }) => {
+      const pageErrors = trackPageErrors(page);
+      await gotoRoute(page, route);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await settleLayout(page);
+      expect(await overflowAtEveryWidth(page, route), 'overflowing widths').toEqual([]);
+      await expectHealthyPage(page, pageErrors);
+    });
+  }
 });
 
 // Story 11.25 (PB1 to PB8): the page body is one column. The poster row is closed on load; the "View poster" panel is opened here so the

@@ -42,6 +42,18 @@ export const ALLOWED_READERS: ReadonlyArray<{ file: string; reason: string; stor
     reason:
       'turns an option\'s kind and host (never a URL or a number) into the text and props of the caution mark; a pure helper that reads no query and sends nothing to analytics, meta tags or share payloads',
     story: '12.3a'
+  },
+  {
+    file: 'apps/web/src/features/events/registration-contact.graphql',
+    reason:
+      'the public contact read of Story 12.10 part B: id, type, safe label, masked phone and the server-composed WhatsApp message of WHATSAPP and PHONE options (no URL, no number; the number leaves only through the reveal mutation)',
+    story: '12.10 part B'
+  },
+  {
+    file: 'apps/web/src/features/events/use-registration-contact-options.ts',
+    reason:
+      'the one client query hook over that document (after hydration, never in the cached event read, no analytics or share use); Story 12.5a reuses it',
+    story: '12.10 part B'
   }
 ];
 
@@ -107,7 +119,9 @@ test('registration options are excluded from the web, UI and analytics sources',
       [
         { file: 'apps/web/src/features/moderation/reextract.graphql', story: '12.1a' },
         { file: 'apps/web/src/features/moderation/reextract-preview-result.tsx', story: '12.1a' },
-        { file: 'apps/web/src/features/events/destination-caution.ts', story: '12.3a' }
+        { file: 'apps/web/src/features/events/destination-caution.ts', story: '12.3a' },
+        { file: 'apps/web/src/features/events/registration-contact.graphql', story: '12.10 part B' },
+        { file: 'apps/web/src/features/events/use-registration-contact-options.ts', story: '12.10 part B' }
       ]
     );
     for (const entry of ALLOWED_READERS) assert.ok(entry.reason.trim().length > 0, entry.file);

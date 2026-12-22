@@ -23,3 +23,5 @@ export * from './useHoverFocusTooltip';
 export * from './useHoverFocusTooltip.types';
 export * from './useScrollNudge';
 export * from './useScrollEndWiggle';
+export * from './useCoarsePointer';
+export * from './useCountdown';

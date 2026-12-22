@@ -103,6 +103,7 @@ This document defines the core architectural invariants for the FestDaily applic
     1.  **Event taxonomy:** Tracked events use a consistent `noun_verb` naming convention (e.g., `event_favorited`, `search_submitted`, `filter_applied`), defined and reused via a shared analytics helper in `@festgrid/analytics` — features must not call the PostHog SDK directly.
     2.  **Automatic capture:** Page views and basic interactions are captured automatically by the provider; features only need to instrument feature-specific business events (favoriting, searching, filtering, reporting, etc.).
     3.  **New tracked events:** Any story that introduces user-trackable interactions must explicitly list the new event name(s) and payload shape it adds to the taxonomy.
+        *   `registration_contact_revealed` (Story 12.10 part B): payload `{ optionType: 'WHATSAPP' | 'PHONE' }` and nothing else (never the number, an id or a message), sent on a `REVEALED` answer only.
 
 ---
 
@@ -2983,6 +2984,19 @@ This document defines the core architectural invariants for the FestDaily applic
         stored events to re-extract). "Innovation" is an alias, deliberately **not** in the label:
         every startup pitch claims it and it would become a catch-all. `TECHNOLOGY` keeps its name,
         label and definition. Not a sensitive category under AD-42 Rule 8.
+        **Sixth and seventh additions, `[ADOPTED, owner-directed 2026-12-21; PLANNED: Story 11.27]`**
+        (`sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`, CC-261221-kjd):
+        `PARENTING` (EN "Parenting", ID "Parenting") and `NATURE_AND_ADVENTURE` (EN "Nature & Adventure",
+        ID "Alam & Petualangan"), after `SCIENCE_AND_ENGINEERING` and before `OTHER`, taking the set from
+        23 to 25. `PARENTING` is content *for* parents (parenting seminars, pregnancy and baby classes,
+        MPASI, tumbuh kembang, motherhood communities); it is a subject, not an audience (Rule 1), and
+        events for children themselves stay `FAMILY_AND_KIDS`, whose definition loses "parenting
+        workshops". `NATURE_AND_ADVENTURE` is hiking, camping, caving, bird watching, nature walks,
+        stargazing and nature or environment education, which had no home and landed in
+        `SCIENCE_AND_ENGINEERING`, `SPORTS_AND_FITNESS` or `OTHER`. Both are adopted ahead of the Rule 6
+        evidence, as the earlier additions were; neither is a sensitive category under AD-42 Rule 8.
+        Unlike the earlier additions they arrive after production has stored events, so active events
+        are re-tagged by a targeted re-read (Rule 7 exception, Story 11.29).
     4.  **One definitions source, one renderer.** `packages/shared-types/src/event-category-definitions.ts`
         (relative imports inside shared-types are **extensionless**: it is consumed as raw TypeScript by
         Next's webpack, which cannot resolve a `.js` specifier; ratchet Check E enforces it)
@@ -3050,7 +3064,16 @@ This document defines the core architectural invariants for the FestDaily applic
         hackathons stay `TECHNOLOGY`, a science olympiad or school or university science competition
         carries both `EDUCATION` (an academic contest) and `SCIENCE_AND_ENGINEERING` (its subject is
         science) `[AMENDED 2026-10-25, owner-directed]` while non-science academic contests stay
-        `EDUCATION` only, and machinery sold to factories stays `BUSINESS_AND_NETWORKING`.
+        `EDUCATION` only, and machinery sold to factories stays `BUSINESS_AND_NETWORKING`;
+        `[PLANNED: Story 11.27, owner-directed 2026-12-21]` content for parents or parents-to-be →
+        `PARENTING`, events for children themselves stay `FAMILY_AND_KIDS`, a family event with a talk
+        for parents may carry both; hiking, camping, caving, bird watching, nature walks, stargazing and
+        nature or environment education → `NATURE_AND_ADVENTURE`, while a competitive or scheduled sport
+        (trail run race, MTB race) keeps `SPORTS_AND_FITNESS` as the headline with `NATURE_AND_ADVENTURE`
+        a valid co-tag, a commercial tour stays `TRAVEL_AND_TOURISM`, and a clean-up held as a cause may
+        add `CHARITY_AND_CAUSES`; a research seminar, conference or science expo stays
+        `SCIENCE_AND_ENGINEERING` even on ecology or astronomy, and a public nature walk, stargazing
+        night or environment class is `NATURE_AND_ADVENTURE`, not `SCIENCE_AND_ENGINEERING`.
     6.  **Adding a value touches this closed source register in one change,** and the tests fail if
         any machine-checkable item is missing: the `EventCategory` enum; the definitions record and
         boundary table; the SDL enum; the committed web and backend codegen outputs (checked by
@@ -3078,7 +3101,13 @@ This document defines the core architectural invariants for the FestDaily applic
         Whichever deploy actually ships Story 0.53's code (API, AI processor and ingestor Lambdas) to production
         must record the real deploy date here, in place. No Rule 6 evidence query has a valid window, and none
         may run, until that date is recorded. No mass
-        re-extraction and no backfill; existing events keep their tags. The moderator re-extraction
+        re-extraction and no backfill; existing events keep their tags. **Exception
+        `[PLANNED: Story 11.29, owner-directed 2026-12-21]`:** for `ACTIVITY` (Rule 11), `PARENTING` and
+        `NATURE_AND_ADVENTURE`, the active events of three narrow target groups (`COMPETITION` with a
+        participatory cue, `FAMILY_AND_KIDS` with a parenting cue, `SCIENCE_AND_ENGINEERING` with a nature
+        cue) are re-read locally after the change is deployed, through the Story 0.55 harness with the
+        owner's go-ahead per apply; a stored value is removed only when the re-read both drops it and
+        carries the new value. The moderator re-extraction
         preview and manual extraction will adopt the new definitions as they are used; that is
         expected. The Archive page keeps old events visible, so the facet is sparse for older events;
         accepted.
@@ -3096,6 +3125,8 @@ This document defines the core architectural invariants for the FestDaily applic
     9.  **Finer subjects are not categories.** Tools, gadgets, property, plants and the like are
         reached by keyword search today and by AD-42's interest tags (which may name a parent
         category) if that is adopted. Revisit grouping the FilterHub chips if the set passes 24.
+        *(2026-12-21: Story 11.27 takes the set to 25; the revisit is backlog row IDEA-261221-sqm, not
+        done with the addition; Story 11.28 checks only that the chips fit.)*
     10. **Tagging quality is measurable.** The extraction path logs one structured line per event when
         the category list was empty (fallback to `OTHER`) and when the model returned `OTHER`
         deliberately, so the `OTHER` share and the Rule 6 evidence can be computed without a schema
@@ -3103,6 +3134,23 @@ This document defines the core architectural invariants for the FestDaily applic
         `reviews/review-adversarial-pair.md` §2, each with `expected` and `mustNotInclude` categories)
         is committed as fixtures; running it against live Gemini is a manual or nightly step reported
         in the story, never a CI gate, and re-run whenever a definition or boundary line changes.
+    11. **`EventType` is the closed form taxonomy; `ACTIVITY` is added `[ADOPTED, owner-directed
+        2026-12-21; PLANNED: Story 11.27]`.** The form of an event (Rule 1) is `EventType`; an event may
+        carry several types. `ACTIVITY` (EN "Activity", ID "Aktivitas"): participants take part in the
+        activity itself and no winners are ranked (fun run, fun bike, mass workout or senam, hiking,
+        camping, clean-up). A race or contest with ranked results, prizes for winners or race categories
+        stays `COMPETITION`; an event with both may carry both. It is deliberately broad (not a sport-only
+        type) and has no indoor or outdoor split (a venue attribute). Its definition and its boundary with
+        `COMPETITION` live in one export beside the category definitions, `EVENT_TYPE_BOUNDARIES`, rendered
+        into the types line of both prompts (never into the category glossary) and scanned by ratchet
+        Check B. Adding a type touches the Rule 6 register (shared enum, SDL, codegen, locales, PRD block)
+        plus a `TYPE_RULES` row and a precedence position in the highlight composer (AD-59) and the AI-filter
+        schema size check (the `types` leaf is an `enum` unrolled into 7 copies; the 345-value ceiling is
+        never raised). The `event_type` Postgres type backs no column (`events.types` is `text[]`): it is
+        neither extended nor the source of truth (retirement: backlog row IDEA-261221-4o1). Because both
+        enums reach the main extraction prompt and schema by derivation, adding any value is a prompt
+        change and passes the AD-61 gate with a new main fingerprint; the web offers a new value as an
+        input only after the API deploy (Story 11.28).
 *   **Alternatives considered:** a `GADGET_AND_LIFESTYLE` category (unbounded name; overlaps
     `TECHNOLOGY`); a bare `TOOL` or `TOOLS_AND_HARDWARE` now (ambiguous, no demand evidence in the
     seed data); `SHOPPING_AND_RETAIL` (form, not subject); a separate `PROPERTY` category (property is an
@@ -3996,6 +4044,7 @@ This document defines the core architectural invariants for the FestDaily applic
 ### AD-55: Registration Options Live in Their Own Table; Contact Is Bounded; the Read Is Uncached and Safe [Epic 12; table BUILT by Story 12.1, the read BUILT by Story 12.3, phone storage and deletion BUILT by Story 12.8, the reveal API BUILT by Story 12.10 part A, the rest PLANNED]
 
 *   **Status:** Built in parts (the rest is planned); this is what is built. **Built by Story 12.10 part A (2026-12-20):** rule 3's reveal: `Mutation.revealRegistrationContact(optionId)` (public, `PUBLIC_ROOT_FIELDS`, outcome `REVEALED | RATE_LIMITED | UNAVAILABLE`, order: id form, option row within retention, kill switch, then one slot of the per-IP budget shared with `/go/`; Story 12.10 part A2 (API) makes it four tiers per IP, default 10 per 5 minutes, 30 per hour, 120 per 12 hours, 200 per day, and adds a nullable `retryAfterSeconds` to the `RATE_LIMITED` answers) and the descriptor field `whatsAppMessage(locale)`; the web actions and preview are part B. **Built by Story 12.8 (2026-12-20):** rule 2's phone storage and hard deletion (migration 0111 adds the unique index `(event_id, type, phone_e164)`; the sweep is a counted step of the 5-minute job-engine sweep; a moderator takedown and the cascade also delete); the raw-caption blank is Story 12.8a, not built. **Built by Story 12.3 (2026-12-02):** rule 3's read (`Query.registrationOptions(eventId)`, safe descriptors only, public root field) and rule 2's read predicate (`buildEventWithinRetentionCondition` in `packages/graphql-select`, the one "event end + 1 day" definition that the Story 12.8 sweep reuses); **Built by Story 12.1a (2026-12-02):** the moderator re-extract preview shows the options (the visitor UI stays planned). **Backfill script built by Story 12.1b (2026-12-16):** `backfill-registration-options.ts` gives the events that are live already their `IMAGE` options (insert only, through the Story 0.55 harness, which gained an insert mode); the production run is the owner's step, after the merge and before Story 12.5a ships. **Selection rule amended 2026-12-17 (CC-261217-njt), built by Story 12.1c (2026-12-17):** `selectRegistrationOptions` picks a link by three signals (label, path or query, platform hints that only add) instead of the host gate; the production run (dry run, then apply) is still the owner's step. **Story 12.3a part A (API, 2026-12-20) built:** the descriptor carries `destinationKind` (`DIRECT`, `SHORTENER`, `LINK_HUB`), computed at read time by `classifyDestinationHost` (`packages/domain`) from the destination host and two lists, nothing stored, no network call. Part B (web, 2026-12-20) built the caution mark as a component and its EN and ID text (`DestinationCaution` in `packages/ui`, no reader of its own, no query); still planned: showing it beside the host, which Stories 12.5a and 12.6 must do when they build the readers. Still planned: the web side of the reveal (12.10 part B), QR (12.2). **Built by Story 12.1 (2026-12-02):** rule 1, the table `registration_options` (migration 0107; `LINK` rows only at that time; Story 12.8 added the phone rows), the selection rule `selectRegistrationOptions` (`packages/domain`), the write in ingestion, enrich, merge, undo and the re-extract preview, and the permanent-delete cascade of rule 2. **Correction rule (owner answer Q3b, 2026-12-02):** a correction that sets `links` only **removes** the `LINK` options (source `CAPTION` or `IMAGE`) whose URL is no longer listed; it never adds an option, because `submitCorrection` needs only a signed-in user and applies at once, so no unreviewed user input may reach the call-to-action bar. A correction that omits `links` changes nothing (Story 4.10's three-state rule). **Enrich rule:** an additive enrich (a stub repeat) does not union options either, since it leaves `events.links` alone. **Size rule:** a URL over 2000 bytes stays in `events.links` and is not an option (the unique index row limit). **Still planned:** the reveal (12.10), QR (12.2) and the UI. (The whole decision was planned by CC-261124-vjh, `sprint-change-proposal-2026-11-24-registration-extraction.md`, approved 2026-11-27.)
+*   **Built by Story 12.10 part B (web, 2026-12-21):** rule 3's actions: the event page reads the descriptor after hydration (a client query, never the cached event read) and shows a "Contact the organizer" section; the number is requested by a press only, kept in the tile's own state (never stored, logged, cached or put in analytics), shown in an element with `ph-no-capture`, and `posthog.init` sets `session_recording.blockClass` to the same class. **AD-5 Rule 3 entry:** the one new event is `registration_contact_revealed`, payload `{ optionType: 'WHATSAPP' | 'PHONE' }` and nothing else, on `REVEALED` only. A real session-replay check stays an owner local step (NOT done).
 *   **Binds:** a new table `registration_options` (Story 12.1), the registration read (Story 12.3), the phone-reveal operation (Story 12.10), the retention sweep step (Story 12.8, old Story 12.9), enrich and merge (AD-30 Rule 9).
 *   **Prevents:** registration links and phones stored on schedules or events; a price on a button; a phone or full organizer URL in cached HTML, meta tags, share cards or analytics; a soft-deleted phone that lives on.
 *   **Rule:**
@@ -4016,6 +4065,7 @@ This document defines the core architectural invariants for the FestDaily applic
 ### AD-57: QR Decode Step and Outbound Link Trust Go Through One First-Party Endpoint [PLANNED: Epic 12, Stories 12.4, 12.10, 12.z and 12.2; NOT YET BUILT]
 
 *   **Status:** Planned by CC-261124-vjh. Today the event links of Story 0.37 render as plain `<a href={url}>` and the public `Event.links` returns the full URL; both stay so until Story 12.4 ships.
+*   **Built, Story 12.10 part B (web, 2026-12-21):** `/go/{id}` reads `?lang=en|id` (closed) before the cookie and sends the closed `RegistrationMessageLocale`; `RATE_LIMITED` is an HTTP 429 first-party page (`link-rate-limited`) with `Retry-After` and an accurate countdown from `retryAfterSeconds`; a `tel:` answer (strict E.164 pattern only) is served in place as the first-party `link-call` page through a short-lived signed internal header (no redirect, no second slot, the number never in a URL); an `https:` destination on a host that is not in `OUTBOUND_ALLOWED_HOSTS` (the owner's seven ticketing hosts, answer 14; exact host, pinned entry count) is a 302 to `link-warning/{id}`; `/go/` fetches its own first-party pages from a configured origin (`GO_SELF_ORIGIN`, else the platform's own URL), never from a request header, and the warning 302 has a relative `Location`; the ratchet of old Story 12.11z is `event-detail-outbound-links.ratchet.test.ts` (default-deny; its reasoned exemption list is capped by the owner (8 in review round 1, 10 in round 2) and can only shrink; the post-reveal `tel:` anchor in `RevealedNumberBlock.tsx` is one of them, and the warning page's Continue anchor is the one exemption of `outbound-link-warning.ratchet.test.ts`). The warning page resolves the id again: a rate-limited answer shows the calm wait content, a failed one a "could not check this link" content with a retry, any other non-warnable answer the unavailable content.
 *   **Binds:** the endpoint `/go/{opaqueId}`; `isAllowedDestination` (scheme allow-list and host blocklist) in `packages/domain`; `EventDetailView.tsx`'s link list and every event-detail action; the QR decode step in the AI-processor Lambda (Story 12.2).
 *   **Prevents:** an organizer or scraped destination in the page; an open redirect; `window.open` after an async fetch (popup blockers drop it); a payment QR shown as Register; a QR decoder that runs the AI processor out of memory.
 *   **Rule:**

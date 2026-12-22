@@ -2372,6 +2372,8 @@ export enum WidgetTheme {
 
 
 
+
+
 export type QueryActorRunsQueryVariables = Exact<{
   filters?: ActorRunFilters | null | undefined;
   first?: number | null | undefined;
@@ -2652,6 +2654,21 @@ export type GetMyAiEventFiltersQueryVariables = Exact<{ [key: string]: never; }>
 
 export type GetMyAiEventFiltersQuery = { myAIEventFilters: Array<{ id: string, ownerUserId: string, prompt: string, createdAt: string, updatedAt: string, deletedAt: string | null, resolvedFilter: { accountId: string | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, keyword: string | null, dayOfWeek: Array<DayOfWeek> | null, venueType: string | null, isFree: boolean | null, temporalFilter: TemporalFilter | null, dateRange: { anchor: DateAnchor, offsetAmount: number, offsetUnit: DateOffsetUnit, spanAmount: number | null, spanUnit: DateOffsetUnit | null } | null, location: { radiusMeters: number | null, adminArea: string | null, coordinates: { lat: number, lng: number } | null } | null } | null, expression: { op: string | null, field: string | null, value: unknown, children: Array<{ op: string | null, field: string | null, value: unknown, children: Array<{ op: string | null, field: string | null, value: unknown }> | null, child: { op: string | null, field: string | null, value: unknown } | null }> | null, child: { op: string | null, field: string | null, value: unknown, children: Array<{ op: string | null, field: string | null, value: unknown }> | null, child: { op: string | null, field: string | null, value: unknown } | null } | null } }> };
 
+export type GetRegistrationContactOptionsQueryVariables = Exact<{
+  eventId: string | number;
+  locale?: RegistrationMessageLocale | null | undefined;
+}>;
+
+
+export type GetRegistrationContactOptionsQuery = { registrationOptions: Array<{ id: string, type: RegistrationOptionType, label: string | null, maskedPhone: string | null, whatsAppMessage: string | null }> };
+
+export type RevealRegistrationContactMutationVariables = Exact<{
+  optionId: string | number;
+}>;
+
+
+export type RevealRegistrationContactMutation = { revealRegistrationContact: { outcome: RegistrationContactRevealOutcome, phoneE164: string | null, retryAfterSeconds: number | null } };
+
 export type SubmitReportMutationVariables = Exact<{
   eventId: string | number;
   reason: ReportReason;
@@ -2663,10 +2680,11 @@ export type SubmitReportMutation = { submitReport: { id: string, reason: ReportR
 
 export type ResolveOutboundLinkQueryVariables = Exact<{
   id: string | number;
+  locale?: RegistrationMessageLocale | null | undefined;
 }>;
 
 
-export type ResolveOutboundLinkQuery = { resolveOutboundLink: { outcome: OutboundLinkOutcome, url: string | null } };
+export type ResolveOutboundLinkQuery = { resolveOutboundLink: { outcome: OutboundLinkOutcome, url: string | null, retryAfterSeconds: number | null } };
 
 export type JobsFinishedSinceLastOpenedQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -4840,6 +4858,63 @@ export const useGetMyAiEventFiltersQuery = <
   }
     )};
 
+export const GetRegistrationContactOptionsDocument = new TypedDocumentString(`
+    query GetRegistrationContactOptions($eventId: ID!, $locale: RegistrationMessageLocale = ID) {
+  registrationOptions(eventId: $eventId) {
+    id
+    type
+    label
+    maskedPhone
+    whatsAppMessage(locale: $locale)
+  }
+}
+    `);
+
+export const useGetRegistrationContactOptionsQuery = <
+      TData = GetRegistrationContactOptionsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: GetRegistrationContactOptionsQueryVariables,
+      options?: Omit<UseQueryOptions<GetRegistrationContactOptionsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetRegistrationContactOptionsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<GetRegistrationContactOptionsQuery, TError, TData>(
+      {
+    queryKey: ['GetRegistrationContactOptions', variables],
+    queryFn: fetcher<GetRegistrationContactOptionsQuery, GetRegistrationContactOptionsQueryVariables>(client, GetRegistrationContactOptionsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const RevealRegistrationContactDocument = new TypedDocumentString(`
+    mutation RevealRegistrationContact($optionId: ID!) {
+  revealRegistrationContact(optionId: $optionId) {
+    outcome
+    phoneE164
+    retryAfterSeconds
+  }
+}
+    `);
+
+export const useRevealRegistrationContactMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<RevealRegistrationContactMutation, TError, RevealRegistrationContactMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<RevealRegistrationContactMutation, TError, RevealRegistrationContactMutationVariables, TContext>(
+      {
+    mutationKey: ['RevealRegistrationContact'],
+    mutationFn: (variables?: RevealRegistrationContactMutationVariables) => fetcher<RevealRegistrationContactMutation, RevealRegistrationContactMutationVariables>(client, RevealRegistrationContactDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
 export const SubmitReportDocument = new TypedDocumentString(`
     mutation submitReport($eventId: ID!, $reason: ReportReason!, $details: String) {
   submitReport(eventId: $eventId, reason: $reason, details: $details) {
@@ -4869,10 +4944,11 @@ export const useSubmitReportMutation = <
     )};
 
 export const ResolveOutboundLinkDocument = new TypedDocumentString(`
-    query ResolveOutboundLink($id: ID!) {
-  resolveOutboundLink(id: $id) {
+    query ResolveOutboundLink($id: ID!, $locale: RegistrationMessageLocale = ID) {
+  resolveOutboundLink(id: $id, locale: $locale) {
     outcome
     url
+    retryAfterSeconds
   }
 }
     `);

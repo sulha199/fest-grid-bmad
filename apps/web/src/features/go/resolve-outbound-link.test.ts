@@ -37,7 +37,7 @@ describe('resolveOutboundLinkViaApi (Story 12.4 part B, P2 and P3)', () => {
     expect(init?.signal).toBeInstanceOf(AbortSignal);
     expect(init?.headers).toEqual({ 'Content-Type': 'application/json' });
     const body = JSON.parse(String(init?.body));
-    expect(body.variables).toEqual({ id: 'el_secret_id' });
+    expect(body.variables).toEqual({ id: 'el_secret_id', locale: 'ID' });
     expect(body.query).toContain('resolveOutboundLink');
     expect(body.query).not.toContain('el_secret_id');
     expect(String(url)).not.toContain('el_secret_id');
@@ -126,9 +126,47 @@ describe('resolveOutboundLinkViaApi trust headers (Story 12.10, AC 8)', () => {
     expect(fetchImpl.mock.calls[0][1]?.headers).toEqual(only);
   });
 
-  it('reads RATE_LIMITED (an outcome this build does not know before part B) as a failed check, never a redirect', async () => {
+  it('reads RATE_LIMITED (Story 12.10 part B) as rate-limited with an unknown wait, never a redirect and never a failed check', async () => {
     const fetchImpl = okFetch({ data: { resolveOutboundLink: { outcome: 'RATE_LIMITED', url: null } } });
-    expect(await resolveOutboundLinkViaApi('ro_a', { fetchImpl, backendUrl: BACKEND })).toEqual({ kind: 'failed', reason: 'shape' });
+    expect(await resolveOutboundLinkViaApi('ro_a', { fetchImpl, backendUrl: BACKEND })).toEqual({ kind: 'rate-limited', retryAfterSeconds: null });
   });
 });
 
+
+
+// Story 12.10 part B (B2.2, B8, B9).
+describe('resolveOutboundLinkViaApi: locale, RATE_LIMITED and tel: (Story 12.10 part B)', () => {
+  it('sends the closed locale as a variable (EN and ID)', async () => {
+    for (const locale of ['EN', 'ID'] as const) {
+      const fetchImpl = okFetch({ data: { resolveOutboundLink: { outcome: 'UNAVAILABLE', url: null } } });
+      await resolveOutboundLinkViaApi('el_a', { fetchImpl, backendUrl: BACKEND, locale });
+      expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)).variables.locale).toBe(locale);
+    }
+  });
+
+  it('RATE_LIMITED is rate-limited and clamps retryAfterSeconds to 1 to 86400 (a non-number is unknown)', async () => {
+    const cases: Array<[unknown, number | null]> = [[754, 754], [1, 1], [86400, 86400], [0, 1], [86401, 86400], [1.5, 2], ['12', null], [null, null]];
+    for (const [value, expected] of cases) {
+      const fetchImpl = okFetch({ data: { resolveOutboundLink: { outcome: 'RATE_LIMITED', url: null, retryAfterSeconds: value } } });
+      expect(await resolveOutboundLinkViaApi('ro_a', { fetchImpl, backendUrl: BACKEND })).toEqual({ kind: 'rate-limited', retryAfterSeconds: expected });
+    }
+  });
+
+  it('a RATE_LIMITED answer with a url set is still rate-limited and the url is ignored', async () => {
+    const fetchImpl = okFetch({ data: { resolveOutboundLink: { outcome: 'RATE_LIMITED', url: 'https://dest.example.test/', retryAfterSeconds: 5 } } });
+    expect(await resolveOutboundLinkViaApi('ro_a', { fetchImpl, backendUrl: BACKEND })).toEqual({ kind: 'rate-limited', retryAfterSeconds: 5 });
+  });
+
+  it('a strict tel: answer is a call, never a redirect', async () => {
+    const fetchImpl = okFetch({ data: { resolveOutboundLink: { outcome: 'REDIRECT', url: 'tel:+62800000001' } } });
+    expect(await resolveOutboundLinkViaApi('ro_a', { fetchImpl, backendUrl: BACKEND })).toEqual({ kind: 'call', phoneE164: '+62800000001' });
+  });
+
+  it.each(['tel:', 'tel:+62 800000001', 'tel:+62800000001;ext=1', 'tel:%2B62800000001', 'tel:+0800000001', 'tel:+62800000001,+62800000002', 'tel:+6280', 'javascript:alert(1)', 'data:text/html,x', 'http://example.test'])(
+    '%s is a failed check (shape)',
+    async (url) => {
+      const fetchImpl = okFetch({ data: { resolveOutboundLink: { outcome: 'REDIRECT', url } } });
+      expect(await resolveOutboundLinkViaApi('ro_a', { fetchImpl, backendUrl: BACKEND })).toEqual({ kind: 'failed', reason: 'shape' });
+    },
+  );
+});
