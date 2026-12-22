@@ -1,0 +1,36 @@
+# Decisions for batch s-C6d (slice C6d, Story 12.8a)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else.
+
+## For every story in this batch
+
+- Never merge a pull request by hand; never pass `--merge`; the owner approves every merge of a code pull request. Never set a story to `done`: the owner decides. (owner, standing rules; slice prompt 2026-12-22)
+- Status pull request (story file and `in-progress` row only): the script of this slice run merges it itself when its required checks are green. (owner, popup of the root session, 2026-12-22: "Script merges it"; the rule of 2026-12-20, CLAUDE.md section 6)
+- No production database, no AWS, no writer credential, no paid scrape, no Gemini run. Local Postgres from `scripts/cloud-db-setup.sh` only. (owner, standing rule)
+- The repository is public: no real captions, post URLs, account or event names, phone numbers, keys or database URLs in any committed file, PR text or decisions file. Fictional fixtures only; phones in fixtures are fictional and clearly fake. Stage named files only, never a directory. (owner, standing rule)
+- Use the repo's own check tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm. Rebuild `packages/domain` and `packages/database` dist before backend tests. Two backend tests (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) fail on a clean Linux run: compare with `mailbox-runner/test-baseline.json`. (owner, slice prompt 2026-12-22)
+- Merge `origin/master` (merge, never rebase) into the branch before every push. A `sprint-status.yaml` conflict on `last_updated` or neighbouring rows: later time, higher status per row; any other conflict goes to the owner. A local session works at the same time on slice L8 (Story 11.27) and touches the same status file. (owner, slice prompt 2026-12-22)
+- Open review patches: the root asks the owner after each review round and records the answer here with its provenance. No answer from another batch or story is reused. A violation reported by CI is a finding in new code, never a loosened rule, tolerance or skip. (owner, slice prompt 2026-12-22)
+- Deploy order: API only. The pull request body must say that merging deploys (`deploy-infrastructure` runs on every push to master) and that no migration is included. (owner, slice prompt 2026-12-22)
+- Out of scope, never touch: slice L8 and Stories 11.27, 11.28, 11.29 (extraction prompt, shared-types enums, web filters, fingerprints, request-lock fixtures); Story 12.5a (slice C6c), 12.4a, 12.6, 12.2; any UI or `design-artifacts/`; backlog row `BUG-261220-zhp` (purging `unprocessed_scraper_payloads`); local slices L1, L2b, L7, L9. (owner, slice prompt 2026-12-22)
+- Questions to the owner go through the root session, one at a time, each with its own context. The Pre-Coding Approval Gate is the owner's: never answered by the root or the decider; the approval is recorded in the story file before dev starts. (owner, slice prompt 2026-12-22)
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/epics.md`, "Story 12.8a: Blank post captions 30 days after their events end" (the acceptance criteria are the contract), "Story 12.8: Detect registration phones deterministically, scrub free text and delete them after the event"
+- `_bmad-output/planning-artifacts/epic-readiness/epic-12-readiness.md` and `epic-11-readiness.md` (carry their corrections into the story)
+- `_bmad-output/implementation-artifacts/12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event.md` (Dev Notes name the exact files; read its open action items and backlog `FIND-261220-x9l` and say which apply to Story 12.8a)
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`: AD-55, AD-56, AD-30, AD-40, AD-8
+- PRD `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`: FR133 privacy amendment, section 3.16, AD-40 Rule 9 wording (grep, relevant sections only)
+- `_bmad-output/project-context.md`, block "Planned changes in flight: Epic 11 and Epic 12", and `_bmad-output/project-rules/backend-database.md`, `security.md`, `testing.md`
+
+## Story 12.8a
+
+- Process tier Full; cloud; API only; no migration, no GraphQL schema change, no UI, no locale key. If the story needs one of those it escalates to Full+ and stops for the owner. (owner, slice prompt 2026-12-22)
+- What it does (the acceptance criteria rule): a counted step of the existing 5-minute job-engine sweep (the sweep that runs `deleteExpiredRegistrationPhones`, `apps/backend/src/lib/events/delete-expired-registration-phones.ts`, called from `apps/backend/src/lib/job-engine/run-job-engine-sweep.ts`) sets `posts.content` to `null` once every event linked through `event_posts` (live or soft-deleted) is past its end by 30 days; a post with an event inside the window, or with no linked event, is untouched. The event end is `buildEventWithinRetentionCondition` (`packages/graphql-select/retention-sql.ts`) with a 30-day grace, built next to it, never a second date rule. Blank is `null`, never `''`; `CURATOR_GUIDE` captions stay cleared at extraction. The moderator re-extract preview of a blanked post takes the existing path of a post whose caption is not stored; say so in the infra docs and the PRD (AD-40 Rule 9), and prove by a test that the preview does not crash or write on a blanked post. The step is capped per run and logs a count only, never a caption or a post id. Update `docs/infrastructure/2-backend.md` (and `3-database.md` if the data model text changes). (owner, slice prompt 2026-12-22)
+- Questions the Gate 1 and Gate 3 passes must answer, in the story file (owner, slice prompt 2026-12-22):
+  - List every reader of `posts.content` of posts older than 30 days after their events end (by grep, not memory): the moderator re-extract preview, the re-extraction engine, the Story 11.15 layer-2 re-read (confirm it reads stored captions of ACTIVE events only), the extraction eval and replay gate tooling (confirm their sets are copies outside the database and never read `posts.content`), search and dedup code, the web and any GraphQL field that returns the caption. For each: still correct when the caption is `null`?
+  - Is `posts.content` nullable in the schema and in every reader's types (no reader assumes a string)?
+  - `BUG-261220-zhp` (never-purged `unprocessed_scraper_payloads`) is out of scope; note whether the payload also holds the caption.
+  - One-time catch-up: on the first run after deploy every post whose events ended more than 30 days ago is eligible at once. State the cap per run, how long the catch-up takes at 5-minute runs, and that it cannot lock `posts` for long.
