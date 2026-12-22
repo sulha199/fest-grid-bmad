@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-22T12:15:19Z
+last_updated: 2026-12-22T12:56:36Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2605,7 +2605,7 @@ development_status:
   11-24-shadow-run-label-a-sample-before-reading-the-log-decide-the-tier-merge-switch: backlog
   11-25-show-the-event-detail-page-body-description-highlight-list-dummy-date-sentence-and-stage-labels: done
   # Added 2026-12-21 (CC-261221-kjd, sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md): the ACTIVITY type and the PARENTING and NATURE_AND_ADVENTURE categories. 11.26 stays unused.
-  11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate: backlog
+  11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate: ready-for-dev
   11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form: backlog
   11-29-backfill-the-type-and-categories-of-active-events-by-a-targeted-re-read: backlog
   epic-11-retrospective: optional
