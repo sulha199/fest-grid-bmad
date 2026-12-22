@@ -1,0 +1,25 @@
+{
+  "events": [
+    {
+      "highlight": {
+        "kinds": [
+          "TIERS"
+        ],
+        "mustContain": [
+          "Early",
+          "Regular"
+        ]
+      },
+      "tiers": [
+        "Early",
+        "Regular"
+      ],
+      "ticketPriceInImage": "single-product"
+    },
+    {
+      "highlight": "none",
+      "ticketPriceInImage": "none"
+    }
+  ],
+  "postUrl": "https://example.invalid/synthetic/2"
+}
