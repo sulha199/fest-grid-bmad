@@ -340,7 +340,7 @@ test('Story 12.8a: a post the caption sweep blanked is re-extracted like a post 
   assert.equal(await blankExpiredPostCaptions({ now: new Date('2033-03-11T02:00:00.000Z'), postIds: [post.id] }), 1);
   assert.equal((await fx.readPost(post.id)).content, null);
 
-  fx.fakeAdapter('apify', async (url) => ({ content: CAPTION, postUrl: url, publishedAt: '2026-10-01T00:00:00.000Z', imageUrl: fx.freshUrl('bl2-c2'), additionalImageUrls: [fx.freshUrl('bl2-s2')] }));
+  fx.fakeAdapter('apify', async (url) => ({ content: `${CAPTION} Hubungi +6281200000008`, postUrl: url, publishedAt: '2026-10-01T00:00:00.000Z', imageUrl: fx.freshUrl('bl2-c2'), additionalImageUrls: [fx.freshUrl('bl2-s2')] }));
   fakeGemini([rawEvent(eventName, '2033-02-01')]);
   fakeImages();
   const started = await startPostReextractionPreview(moderatorId, { postId: post.id });
@@ -356,7 +356,9 @@ test('Story 12.8a: a post the caption sweep blanked is re-extracted like a post 
   assert.ok('summary' in applied, JSON.stringify(applied));
   assert.equal((await fx.readPost(post.id)).content, null, 'Apply never writes posts.content either');
   const options = await db.select().from(registrationOptions).where(eq(registrationOptions.eventId, event.id));
-  assert.deepEqual(options.map((o) => [o.type, o.phoneE164]), [['PHONE', '+6281200000009']], 'no stored caption: the event\'s phone options are left as they are');
+  assert.deepEqual(options.map((o) => [o.type, o.phoneE164]), [['PHONE', '+6281200000009']], 'no stored caption: the event\'s phone options are left as they are, the number in the held caption is never detected');
+  const sameName = await db.select({ id: events.id }).from(events).where(eq(events.eventName, eventName));
+  assert.deepEqual(sameName.map((e) => e.id), [event.id], 'Apply reused the seeded event (no new event was created)');
 });
 
 test('a URL that is not in the database is an engine job: fetched, previewed with postStored false, nothing saved to posts, the caption blanked', async () => {

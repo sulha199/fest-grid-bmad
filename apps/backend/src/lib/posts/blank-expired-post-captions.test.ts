@@ -111,7 +111,7 @@ test('the cap: a run blanks at most batches x statement size, ordered by id, and
   assert.equal(await run(ids, { maxPerStatement: 2, maxBatches: 2 }), 1);
 });
 
-test('a race: a post whose link to a live event is being inserted by another connection is not blanked', async () => {
+test('a race: a post whose link to a live event is being inserted (not yet committed) by another connection is skipped by its row lock, and stays protected after the commit', async () => {
   const past = await makeEvent(PAST);
   const live = await makeEvent({ start: '2033-06-01', end: '2033-06-02' });
   const post = await makePost([past]);
@@ -130,11 +130,22 @@ test('a race: a post whose link to a live event is being inserted by another con
   const blankedWhileOpen = await run([post.id]); // the uncommitted link holds a share lock on the post: skipped
   release();
   await writer;
-  const blankedAfter = await run([post.id]); // committed: the live event protects the caption
+  const blankedAfter = await run([post.id]); // committed: the live event protects the caption (a real predicate hit now, not just the lock)
   await second.end();
   assert.equal(blankedWhileOpen, 0);
   assert.equal(blankedAfter, 0);
   assert.equal(await contentOf(post.id), CAPTION);
+});
+
+test('overlapping sweeps take different rows: two concurrent runs blank every post exactly once between them', async () => {
+  const event = await makeEvent(PAST);
+  const made = [];
+  for (let i = 0; i < 6; i++) made.push(await makePost([event]));
+  const ids = made.map((p) => p.id);
+  const [a, b] = await Promise.all([run(ids, { maxPerStatement: 2, maxBatches: 3 }), run(ids, { maxPerStatement: 2, maxBatches: 3 })]);
+  assert.equal(a + b, 6, 'each post is counted by exactly one of the two runs');
+  for (const id of ids) assert.equal(await contentOf(id), null);
+  assert.equal(await run(ids), 0);
 });
 
 test('a log scan: the step and the sweep line carry no caption text and no post id', async () => {

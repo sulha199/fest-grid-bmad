@@ -4025,3 +4025,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, cross:ai-extraction],
      note: "Deferred from: code review of story-11-2-build-the-replay-release-gate (2026-12-22)"}
+
+  FIND-261222-qf4:
+    {type: finding, status: backlog, created: 2026-12-22,
+     impact: internal, effort: s,
+     title: "Caption blank sweep (Story 12.8a): unlinked posts never blanked, open-ended schedules, steady-state cost",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:graphql-select],
+     note: "Deferred from: code review of story-12.8a (2026-12-22). 3 findings."}

@@ -1285,3 +1285,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - A crash between a paced response and `upsert` loses that request from `recording.requests` (`extraction-replay-gate-run.ts`).
 - Second-call hard errors may be stored as `failed` parts with no log line; `runPostExtractionCall` behaviour not verified.
 - The memory sampler cannot see peaks inside synchronous work and RSS is monotone per process; item (4) is recordable only here, Story 12.2 owns the measurement.
+
+## Deferred from: code review of story-12.8a (2026-12-22)
+
+- Posts with no `event_posts` row (non-event posts, hard-deleted events, legacy `events.post_id` with no link) are never blanked by the 12.8a sweep; AC 1 leaves them untouched, so a rule for unlinked posts is an owner decision.
+- A schedule with no usable end date (open-ended or recurring) is judged by `COALESCE(end, start)` in `buildEventWithinRetentionCondition` (Story 12.3 rule); confirm recurring schedules always carry an end date before relying on it for an irreversible blank.
+- Steady-state cost of the caption sweep is a linear walk of captioned posts every 5 minutes (about 6 microseconds per post, no time budget); an index or prefilter is the owner's call. A stuck `extraction_cursor` or `is_extracted = false` keeps a caption with no report.

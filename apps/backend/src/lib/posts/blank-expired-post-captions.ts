@@ -48,7 +48,9 @@ export async function blankExpiredPostCaptions(
   for (let batch = 0; batch < maxBatches; batch++) {
     // `ORDER BY id` makes progress certain; the eligibility sits inside the candidate select, so a reject can only come from a race. The
     // candidates are locked (`FOR UPDATE SKIP LOCKED`): overlapping sweeps take different rows, and a post whose link a writer is inserting right
-    // now (the foreign key holds a share lock on it) is left for the next tick. The UPDATE repeats the whole predicate on the current rows.
+    // now (uncommitted: the foreign key holds a share lock on it) is left for the next tick. The select is a subquery of the same UPDATE, so both
+    // predicates read one statement snapshot: a link that commits after that snapshot is not seen (a window of milliseconds, accepted, the
+    // caption of such a post is then only recoverable by a rescrape, which the re-extract preview already does).
     const candidates = executor
       .select({ id: posts.id })
       .from(posts)
