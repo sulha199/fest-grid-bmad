@@ -54,6 +54,17 @@ describe('LoginPromptProvider', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('gives focus back to the element that asked when the dialog is closed without signing in', async () => {
+    setup();
+    const asker = screen.getByText('ask');
+    asker.focus();
+    fireEvent.click(asker);
+    await screen.findByRole('dialog');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(asker).toHaveFocus());
+  });
+
   it('resolves false when the visitor closes the dialog', async () => {
     const onResult = setup();
     fireEvent.click(screen.getByText('ask'));

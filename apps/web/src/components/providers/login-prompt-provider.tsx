@@ -22,8 +22,13 @@ export function LoginPromptProvider({ children }: { children: React.ReactNode })
   const { session } = useAuthSession();
   const [open, setOpen] = useState(false);
   const resolver = useRef<((signedIn: boolean) => void) | null>(null);
+  // The element that asked (the location button, a heart) and whether the prompt ended in a sign-in: Radix would hand focus back to
+  // whatever it remembers, which after a click on a button inside a drawer is often `body`.
+  const returnFocusTo = useRef<HTMLElement | null>(null);
+  const signedInRef = useRef(false);
 
   const settle = useCallback((signedIn: boolean) => {
+    signedInRef.current = signedIn;
     resolver.current?.(signedIn);
     resolver.current = null;
     setOpen(false);
@@ -32,6 +37,8 @@ export function LoginPromptProvider({ children }: { children: React.ReactNode })
   const requestLogin = useCallback(() => {
     if (session) return Promise.resolve(true);
     resolver.current?.(false);
+    returnFocusTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    signedInRef.current = false;
     setOpen(true);
     return new Promise<boolean>((resolve) => {
       resolver.current = resolve;
@@ -49,7 +56,16 @@ export function LoginPromptProvider({ children }: { children: React.ReactNode })
     <LoginPromptContext.Provider value={value}>
       {children}
       <Dialog open={open} onOpenChange={(next) => !next && settle(false)}>
-        <DialogContent className="sm:max-w-md p-0 overflow-hidden" data-testid="login-prompt">
+        <DialogContent
+          className="sm:max-w-md p-0 overflow-hidden"
+          data-testid="login-prompt"
+          onCloseAutoFocus={(event) => {
+            // After a sign-in the caller moves on (the location popup opens and takes focus); otherwise focus goes back to who asked.
+            event.preventDefault();
+            const target = returnFocusTo.current;
+            if (!signedInRef.current && target?.isConnected) target.focus();
+          }}
+        >
           <DialogTitle className="sr-only">{t("heading")}</DialogTitle>
           <DialogDescription className="sr-only">{t("copy")}</DialogDescription>
           <LoginContent variant="dialog" onSignedIn={() => settle(true)} />
