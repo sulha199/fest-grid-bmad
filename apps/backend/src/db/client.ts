@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "@festgrid/database";
 import { loadBackendEnv } from "../env.js";
+import { noteDbQueryStart } from "../lib/observability/request-tracker.js";
 
 const env = loadBackendEnv();
 
@@ -23,7 +24,11 @@ if (!env.databaseUrl) {
 // concurrent invocations blows through even at max: 1 per container. prepare: false
 // is required in transaction mode since prepared statements can't be reused across
 // the backend connections the pooler rotates between queries.
-const client = postgres(env.databaseUrl, { idle_timeout: 5, max: 1, prepare: false, debug });
+//
+// connect_timeout (seconds; the library default is 30) bounds opening a connection, TLS handshake to the pooler included, so
+// that a connection that never opens ends as a logged CONNECT_TIMEOUT error inside the invocation.
+export const postgresClientOptions = { idle_timeout: 5, connect_timeout: 5, max: 1, prepare: false, debug };
+const client = postgres(env.databaseUrl, postgresClientOptions);
 
 // --- Query-count instrumentation (Story 1.3j, AC8) ---
 // The backend suite has no prior instrumented query-count precedent, so this small hook is
@@ -44,6 +49,7 @@ let executedQueryCount = 0;
 let sqlCaptureSink: ((query: string, params: unknown[]) => void) | null = null;
 
 function debug(_connection: unknown, query: string, params: unknown[]): void {
+  noteDbQueryStart();
   if (debugEnabled) {
     executedQueryCount++;
   }

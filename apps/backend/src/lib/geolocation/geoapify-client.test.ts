@@ -452,3 +452,40 @@ test('geoapify-client geocodeAddress treats a 400 (a query Geoapify rejects) as 
     }
   }
 });
+
+const timedCalls = [
+  { name: 'geocodeAddress', call: () => geocodeAddress('1 Made Up Street'), timeoutMs: 8000 },
+  { name: 'reverseGeocode', call: () => reverseGeocode({ latitude: 1, longitude: 2 }), timeoutMs: 4000 },
+  { name: 'getPlaceDetails', call: () => getPlaceDetails('made-up-place'), timeoutMs: 4000 },
+  { name: 'getAddressPredictions', call: () => getAddressPredictions('made up'), timeoutMs: 3000 },
+];
+
+for (const { name, call, timeoutMs } of timedCalls) {
+  test(`geoapify-client ${name} passes a time limit and reports a timeout as GeolocationApiError 504`, async (t) => {
+    const controller = new AbortController();
+    const timeoutMock = mock.method(AbortSignal, 'timeout', () => controller.signal);
+    mock.method(globalThis, 'fetch', (async (_input: unknown, init?: { signal?: AbortSignal }) => {
+      assert.equal(init?.signal, controller.signal);
+      controller.abort(new DOMException('timed out', 'TimeoutError'));
+      throw controller.signal.reason;
+    }) as never);
+    t.after(() => mock.restoreAll());
+
+    await assert.rejects(call(), (error: unknown) => {
+      assert.ok(error instanceof GeolocationApiError);
+      assert.equal(error.status, 504);
+      assert.ok(!error.message.includes('apiKey'));
+      return true;
+    });
+    assert.equal(timeoutMock.mock.calls[0].arguments[0], timeoutMs);
+  });
+}
+
+test('geoapify-client leaves a network error as it is', async (t) => {
+  mock.method(globalThis, 'fetch', (async () => {
+    throw new TypeError('fetch failed');
+  }) as never);
+  t.after(() => mock.restoreAll());
+
+  await assert.rejects(geocodeAddress('1 Made Up Street'), TypeError);
+});
