@@ -4,7 +4,7 @@
 
 - Epic: 12
 - Story ID: 12.8a
-- Status: review
+- Status: done
 - Process tier: Full. Where: cloud. Deploy order: **API only** (no migration, no GraphQL schema change, no `.graphql` document, no UI, no locale key). If the work turns out to need one of those, the dev agent stops and the story is re-tiered to Full+ by the owner; it never absorbs them.
 
 <!-- Created 2026-12-22 by bmad-create-story in an orchestrated batch (slice C6d, decisions file `mailbox/context/12.8a_bmad-create-story.md`, tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C6d.md`). One design question was put to the owner at creation and answered the same day (section "Owner answer at creation"). The owner approved the Pre-Coding Approval Gate on 2026-12-22 (recorded below). -->
