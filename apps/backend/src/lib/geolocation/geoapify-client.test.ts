@@ -454,7 +454,7 @@ test('geoapify-client geocodeAddress treats a 400 (a query Geoapify rejects) as 
 });
 
 const timedCalls = [
-  { name: 'geocodeAddress', call: () => geocodeAddress('1 Made Up Street'), timeoutMs: 5000 },
+  { name: 'geocodeAddress', call: () => geocodeAddress('1 Made Up Street'), timeoutMs: 8000 },
   { name: 'reverseGeocode', call: () => reverseGeocode({ latitude: 1, longitude: 2 }), timeoutMs: 4000 },
   { name: 'getPlaceDetails', call: () => getPlaceDetails('made-up-place'), timeoutMs: 4000 },
   { name: 'getAddressPredictions', call: () => getAddressPredictions('made up'), timeoutMs: 3000 },

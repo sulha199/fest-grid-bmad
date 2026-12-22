@@ -75,7 +75,7 @@ A batched body is rejected before parsing and has only the end line. Preflight r
 
 No line carries variables, query text, headers, tokens, cookies, request or response bodies, user ids, emails or error messages. Operation and root field names are text chosen by the client: they are cleaned and length-capped, not checked.
 
-**Time limits:** opening a database connection 5 s (`connect_timeout`); oEmbed 8 s; Geoapify search 5 s, reverse 4 s, place details 4 s, autocomplete 3 s.
+**Time limits:** opening a database connection 5 s (`connect_timeout`); oEmbed 8 s (a timeout or network error is cached for 2 minutes, an answer for a day); Geoapify search 8 s, reverse 4 s, place details 4 s, autocomplete 3 s.
 
 **CloudWatch Logs Insights** (log group of the API Lambda):
 

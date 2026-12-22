@@ -45,7 +45,7 @@ interface GeoapifyGeocodeResult {
 
 // Per call, body included. A location ladder stops at its first timeout (it is not a "not found").
 export const GEOAPIFY_TIMEOUT_MS = {
-  geoapify_search: 5000,
+  geoapify_search: 8000,
   geoapify_reverse: 4000,
   geoapify_place: 4000,
   geoapify_autocomplete: 3000,

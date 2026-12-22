@@ -33,7 +33,7 @@ context: []
 | GraphQL error | parse, validation or resolver `GraphQLError` | `graphql_error` and first error code | N/A |
 | Unexpected throw | resolver throws `Error` | `exception` | N/A |
 | Slow request | 3 s of function time left | one `request_watchdog` line with pending calls | timer cleared on return or throw |
-| oEmbed timeout or network error | fetch aborts or rejects | `UNAVAILABLE`, not cached | no throw |
+| oEmbed timeout or network error | fetch aborts or rejects | `UNAVAILABLE`, cached 2 min (owner, after PR review; was: not cached) | no throw |
 | Geoapify timeout | fetch aborts | `GeolocationApiError` status 504 | caller keeps its existing handling |
 
 </frozen-after-approval>
@@ -72,6 +72,10 @@ A module-level slot holds the current request: one Lambda invocation runs per co
 - `pnpm --filter backend lint` -- expected: exit 0
 - `pnpm exec tsc --noEmit` in `apps/backend` -- expected: no new errors
 - `pnpm --filter backend test` -- expected: pass, row-count ratchet green
+
+## Spec Change Log
+
+- PR 394 review, owner's choice: a transient oEmbed failure is cached for 2 minutes; Geoapify search limit raised from 5 s to 8 s.
 
 ## Suggested Review Order
 

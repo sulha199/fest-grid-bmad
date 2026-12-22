@@ -9,6 +9,8 @@ export const INSTAGRAM_OEMBED_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const INSTAGRAM_OEMBED_ENDPOINT = 'https://graph.facebook.com/v25.0/instagram_oembed';
 export const INSTAGRAM_OEMBED_TIMEOUT_MS = 8000;
+// How long a timeout or a network error is remembered, so that repeated views of one post do not each wait and call again.
+export const INSTAGRAM_OEMBED_FAILURE_TTL_MS = 2 * 60 * 1000;
 
 /**
  * Resolves a post URL to its Instagram oEmbed HTML via Meta's tokenless oEmbed endpoint
@@ -17,7 +19,7 @@ export const INSTAGRAM_OEMBED_TIMEOUT_MS = 8000;
  * exception resolves to `{ status: 'UNAVAILABLE' }` rather than propagating -- mirroring
  * rehostPostImage's failure-handling pattern (log via console.error, never throw).
  *
- * What Meta answered is cached; a timeout or a network error is not an answer, so it is returned without being cached.
+ * What Meta answered is cached for a day; a timeout or a network error is not an answer, so it is cached only briefly.
  */
 export async function resolveInstagramOEmbed(postUrl: string): Promise<InstagramOEmbedAdapterResult> {
   const cached = await getCachedEmbed(postUrl);
@@ -26,6 +28,7 @@ export async function resolveInstagramOEmbed(postUrl: string): Promise<Instagram
   }
 
   let result: InstagramOEmbedAdapterResult;
+  let ttlMs = INSTAGRAM_OEMBED_CACHE_TTL_MS;
   try {
     // `omitscript=true` drops Meta's own inline <script src=".../embed.js"> tag from the
     // returned `html` (the blockquote stays). The frontend (InstagramEmbed.tsx's
@@ -39,11 +42,11 @@ export async function resolveInstagramOEmbed(postUrl: string): Promise<Instagram
     result = { status: 'UNAVAILABLE' };
     // A SyntaxError is a response that arrived and is not JSON; anything else thrown here means no complete response arrived.
     if (!(error instanceof SyntaxError)) {
-      return result;
+      ttlMs = INSTAGRAM_OEMBED_FAILURE_TTL_MS;
     }
   }
 
-  await setCachedEmbed(postUrl, result, INSTAGRAM_OEMBED_CACHE_TTL_MS);
+  await setCachedEmbed(postUrl, result, ttlMs);
 
   return result;
 }

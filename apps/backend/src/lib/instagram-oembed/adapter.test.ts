@@ -139,7 +139,14 @@ test('instagram-oembed adapter resolveInstagramOEmbed', async (t) => {
   const cachedRows = (postUrl: string) =>
     db.select().from(instagramOembedCache).where(eq(instagramOembedCache.postUrl, postUrl));
 
-  await t.test('a fetch that never answers ends UNAVAILABLE at the time limit and is not cached', async () => {
+  // A short-lived row expires within 2 minutes; an answered one within a day.
+  const assertCachedBriefly = async (postUrl: string) => {
+    const [row] = await cachedRows(postUrl);
+    assert.equal(row?.status, 'UNAVAILABLE');
+    assert.ok(row.expiresAt.getTime() - Date.now() <= 2 * 60 * 1000);
+  };
+
+  await t.test('a fetch that never answers ends UNAVAILABLE at the time limit and is cached briefly', async () => {
     const postUrl = 'https://www.instagram.com/p/never-answers/';
     const controller = new AbortController();
     const timeoutMock = mock.method(AbortSignal, 'timeout', () => controller.signal);
@@ -156,10 +163,10 @@ test('instagram-oembed adapter resolveInstagramOEmbed', async (t) => {
 
     assert.deepEqual(result, { status: 'UNAVAILABLE' });
     assert.equal(timeoutMock.mock.calls[0].arguments[0], 8000);
-    assert.equal((await cachedRows(postUrl)).length, 0);
+    await assertCachedBriefly(postUrl);
   });
 
-  await t.test('a network error, also while reading the body, is not cached', async () => {
+  await t.test('a network error, also while reading the body, is cached briefly', async () => {
     const failures: Array<() => Promise<never>> = [
       async () => {
         throw new TypeError('fetch failed');
@@ -171,7 +178,7 @@ test('instagram-oembed adapter resolveInstagramOEmbed', async (t) => {
       fetchMock.mock.mockImplementation(failure as never);
 
       assert.deepEqual(await resolveInstagramOEmbed(postUrl), { status: 'UNAVAILABLE' });
-      assert.equal((await cachedRows(postUrl)).length, 0);
+      await assertCachedBriefly(postUrl);
     }
   });
 
@@ -186,7 +193,9 @@ test('instagram-oembed adapter resolveInstagramOEmbed', async (t) => {
       fetchMock.mock.mockImplementation((async () => answer) as never);
 
       assert.deepEqual(await resolveInstagramOEmbed(postUrl), { status: 'UNAVAILABLE' });
-      assert.equal((await cachedRows(postUrl))[0]?.status, 'UNAVAILABLE');
+      const [row] = await cachedRows(postUrl);
+      assert.equal(row?.status, 'UNAVAILABLE');
+      assert.ok(row.expiresAt.getTime() - Date.now() > 23 * 60 * 60 * 1000);
     }
   });
 });
