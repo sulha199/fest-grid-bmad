@@ -4,7 +4,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, relative, resolve, isAbsolute } from 'node:path';
 import {
   buildFrozenSet,
@@ -24,6 +24,8 @@ import type { GateRunPost } from './extraction-replay-gate-run.js';
 
 export const FROZEN_FILE = 'frozen.json';
 export const RECORDING_FILE = 'gate-recording.json';
+/** A `--no-model` memory recording has no replay cells: it never shares the gate recording's file. */
+export const MEMORY_RECORDING_FILE = 'memory-recording.json';
 
 export const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 
@@ -38,22 +40,40 @@ function nearestExisting(path: string): string {
   return current;
 }
 
-function commonDirOf(folder: string): string | null {
+/** The git common dir of a folder; `'none'` when it is not in a repository; `'unknown'` when git itself failed (missing, or refusing the folder). */
+function commonDirOf(folder: string): string {
   try {
-    const out = execFileSync('git', ['-C', folder, 'rev-parse', '--git-common-dir'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const out = execFileSync('git', ['-C', folder.replace(/\\/g, '/'), 'rev-parse', '--git-common-dir'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
     return resolve(folder, out);
-  } catch {
-    return null;
+  } catch (err) {
+    const stderr = String((err as { stderr?: unknown }).stderr ?? '');
+    return /not a git repository/i.test(stderr) ? 'none' : 'unknown';
   }
 }
 
-/** True when the path is inside this repository's tree or inside any checkout or worktree of the same repository. */
-export function isInsideCheckout(path: string): boolean {
+/** The path with its nearest existing parent resolved through links and junctions (a path inside the checkout cannot hide behind one). */
+function realTarget(path: string): string {
   const target = resolve(path);
-  const rel = relative(REPO_ROOT, target);
-  if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) return true;
-  const theirs = commonDirOf(nearestExisting(target));
-  return theirs !== null && theirs === commonDirOf(REPO_ROOT);
+  const existing = nearestExisting(target);
+  try {
+    return join(realpathSync(existing), relative(existing, target));
+  } catch {
+    return target;
+  }
+}
+
+/** True when the path is inside this repository's tree or inside any checkout or worktree of the same repository (when git cannot tell, it counts as inside). */
+export function isInsideCheckout(path: string): boolean {
+  const target = realTarget(path);
+  for (const root of new Set([REPO_ROOT, realTarget(REPO_ROOT)])) {
+    const rel = relative(root, target);
+    if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) return true;
+  }
+  // `git -C` needs a folder: an existing file (the history) is asked about its own folder.
+  const near = nearestExisting(target);
+  const theirs = commonDirOf(statSync(near).isDirectory() ? near : dirname(near));
+  if (theirs === 'none') return false;
+  return theirs === 'unknown' || theirs === commonDirOf(REPO_ROOT);
 }
 
 /** The set folder, history file, recording and output folder must be outside the checkout (AC 11): the repository is public. */

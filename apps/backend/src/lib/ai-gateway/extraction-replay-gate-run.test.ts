@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, renameSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { REPO_ROOT, buildBaselineVariant, type ReadAtRef } from './gate-baseline-variant.js';
 import { loadGateSet } from './gate-files.js';
-import { pacificDay, resumeProblem, runReplayGate, startPeakSampler, type GateRunOptions, type GateRunPost } from './extraction-replay-gate-run.js';
+import { UNAVAILABLE_STREAK_LIMIT, pacificDay, resumeProblem, runReplayGate, startPeakSampler, type GateRunOptions, type GateRunPost } from './extraction-replay-gate-run.js';
 import type { CallGemini, EvalRequest } from './extraction-eval-run.js';
 import { makeCandidate } from '../ai-processor/extraction-variant.test-support.js';
 import { PRODUCTION_EXTRACTION_VARIANT } from '../ai-processor/production-extraction-variant.js';
@@ -336,10 +336,48 @@ test('a live run needs the key; the sampler reports the highest reading; the Pac
   });
   const readings = [5, 9, 7];
   let i = 0;
-  const sampler = startPeakSampler({ rss: () => readings[Math.min(i++, 2)]!, heap: () => 1 }, 1);
-  await new Promise((r) => setTimeout(r, 15));
+  // A long interval: only the first reading and the one `stop()` takes count, so no timer decides the result.
+  const sampler = startPeakSampler({ rss: () => readings[Math.min(i++, 2)]!, heap: () => 1 }, 60_000);
   assert.deepEqual(sampler.stop(), { rssBytes: 9, heapBytes: 1 });
   assert.equal(pacificDay(new Date('2026-12-03T07:59:00Z')), '2026-12-02'); // 23:59 Pacific on the 2nd
   assert.equal(pacificDay(new Date('2026-12-03T08:01:00Z')), '2026-12-03');
-  assert.ok(!existsSync(join(tmpdir(), 'never-created')));
+});
+
+test('review of Story 11.2: --resume refuses another number of runs, rehearsal flag, stage-writes or arm fingerprint', async () => {
+  const base = { freezeId: 'f', model: 'm', promptHashA: 'a', promptHashB: 'b', runsPlanned: 6, rehearsal: false, stageWrites: 'on', armAId: 'A', armBId: 'B' } as GateRecording;
+  const same = { freezeId: 'f', model: 'm', promptHashA: 'a', promptHashB: 'b', runsPlanned: 6, rehearsal: false, stageWrites: 'on' as const, armAId: 'A', armBId: 'B' };
+  assert.equal(resumeProblem(base, same), null);
+  assert.match(resumeProblem(base, { ...same, runsPlanned: 8, stageWrites: 'off' })!, /runsPlanned, stageWrites differ/);
+  const fingerprint = { hashA: 'a', hashB: 'b', maxOutputTokensA: 1, maxOutputTokensB: 2 };
+  assert.equal(resumeProblem({ ...base, armFingerprint: fingerprint } as GateRecording, { ...same, armFingerprint: fingerprint }), null);
+  assert.match(resumeProblem({ ...base, armFingerprint: fingerprint } as GateRecording, { ...same, armFingerprint: { ...fingerprint, maxOutputTokensB: 3 } })!, /arm fingerprint/);
+  await withDir(async (dir) => {
+    await runReplayGate(options(dir, harness().callGemini, { runs: 1, maxRequests: 2 }));
+    await assert.rejects(() => runReplayGate(options(dir, harness().callGemini, { runs: 2, resume: read(dir) })), /--resume refused: runsPlanned differ/);
+  });
+});
+
+test('review of Story 11.2: a run-1 answer with no second call at all (a crash between the two writes) gets its second call on resume', async () => {
+  await withDir(async (dir) => {
+    await runReplayGate(options(dir, harness().callGemini, { runs: 1 }));
+    const recording = read(dir);
+    const lost = recording.cells.find((c) => c.arm === 'A' && c.postId === 'synthetic-001')!;
+    assert.ok(lost.secondCall !== undefined);
+    delete lost.secondCall;
+    writeFileSync(join(dir, 'rec.json'), JSON.stringify(recording));
+    const h = harness();
+    const result = await runReplayGate(options(dir, h.callGemini, { runs: 1, resume: read(dir) }));
+    assert.equal(result.stoppedBy, 'complete');
+    assert.ok(result.recording.cells.find((c) => c.arm === 'A' && c.postId === 'synthetic-001')!.secondCall !== undefined);
+  });
+});
+
+test('review of Story 11.2: a streak of unanswered calls stops the session before the whole budget is spent', async () => {
+  await withDir(async (dir) => {
+    const h = harness(() => new Error('503 UNAVAILABLE: the model is overloaded, high demand'));
+    const result = await runReplayGate(options(dir, h.callGemini, { runs: 1, maxRequests: 500 }));
+    assert.equal(result.stoppedBy, 'unavailable');
+    assert.equal(result.recording.cells.filter((c) => c.outcome === 'unavailable').length, UNAVAILABLE_STREAK_LIMIT);
+    assert.ok(result.recording.requests.total < 500);
+  });
 });

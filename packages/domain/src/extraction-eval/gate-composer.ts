@@ -73,10 +73,12 @@ export function wilsonInterval(successes: number, n: number, z = 1.96): { low: n
 /**
  * Arm B's precision against the previous release's recorded precision: `baseline set` (no earlier release), `pass` (not below), `below,
  * within noise` (the previous value lies inside arm B's interval: the owner decides) or `fail` (the interval's upper bound is below it).
- * Nothing shown reads as precision 0 over an interval of [0, 1].
+ * Nothing shown while the labels ask for highlights is a `fail` (owner, 2026-12-22: a composer that shows no card at all is broken, not
+ * noise); with no highlight labelled it reads as precision 0 over an interval of [0, 1].
  */
 export function composerCriterion(armB: ComposerTally, previousPrecision: number | null): ComposerState {
   if (previousPrecision === null) return 'baseline set';
+  if (armB.shown === 0 && armB.labelled > 0) return 'fail';
   const precision = composerPrecision(armB) ?? 0;
   if (precision >= previousPrecision) return 'pass';
   return wilsonInterval(armB.correctShown, armB.shown).high < previousPrecision ? 'fail' : 'below, within noise';

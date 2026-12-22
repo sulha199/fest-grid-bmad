@@ -4017,3 +4017,11 @@ items:
      ref: [planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md],
      touches: [pkg:shared-types],
      note: "value: the owner decided indoor or outdoor is a venue attribute, not an event type (2026-12-21)."}
+
+  FIND-261222-1wf:
+    {type: finding, status: backlog, created: 2026-12-22,
+     impact: internal, effort: s,
+     title: "Replay gate review leftovers (Story 11.2): freshness key, request count on crash, second-call errors, memory sampler",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, cross:ai-extraction],
+     note: "Deferred from: code review of story-11-2-build-the-replay-release-gate (2026-12-22)"}

@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { REPO_ROOT, type ReadAtRef } from './gate-baseline-variant.js';
-import { GateRefusal, executeGateCommand, parseGateArgs, type GateArgs, type GateDeps } from './extraction-replay-gate-commands.js';
+import { GateRefusal, executeGateCommand, maskPostFolders, parseGateArgs, type GateArgs, type GateDeps } from './extraction-replay-gate-commands.js';
 import { EXTRACTION_FINGERPRINTS } from '../ai-processor/extraction-fingerprints.js';
 import type { CallGemini } from './extraction-eval-run.js';
 import type { GateHistory, GateRecording } from '@festgrid/domain/extraction-eval';
@@ -63,7 +63,10 @@ test('freeze writes frozen.json, refuses a set already used by an earlier releas
     assert.equal(frozen.frozenAt, FROZEN_AT.toISOString());
     assert.match(frozen.freezeId, /^[0-9a-f]{64}$/);
     assert.deepEqual(Object.keys(frozen.posts).sort(), ['synthetic-001', 'synthetic-002', 'synthetic-003']);
-    assert.equal((await run(env, 'freeze')).exitCode, 0); // before a recording, freeze can simply be run again
+    // a second freeze is refused (a recording under another --out would not be seen here); --refreeze says it is meant
+    assert.equal((await run(env, 'freeze')).exitCode, 1);
+    assert.match(env.lines.join('\n'), /already exists: freezing again is refused/);
+    assert.equal((await run(env, 'freeze', ['--refreeze'])).exitCode, 0);
     placeRecording(env, 'clean');
     const refused = await run(env, 'freeze');
     assert.equal(refused.exitCode, 1);
@@ -397,7 +400,7 @@ test('--no-model records the memory peaks with no key and no call, and memory-co
       const a = parseGateArgs(['run', '--set', env.set, '--out', out, '--no-model', '--repeats', '1', '--memory-label', label, '--allow-identical-arms'], {});
       const outcome = await executeGateCommand(a, deps(env));
       assert.equal(outcome.exitCode, 0, env.lines.join('\n'));
-      return join(out, 'gate-recording.json');
+      return join(out, 'memory-recording.json');
     };
     const without = await make('without decoder', join(env.root, 'out-without'));
     const withFile = await make('with decoder', join(env.root, 'out-with'));
@@ -442,4 +445,59 @@ test('argument errors say what to pass', () => {
   assert.equal(parseGateArgs(['plan', '--set', 'x'], {}).baselineRef, 'origin/master');
   assert.equal(parseGateArgs(['plan', '--set', 'x'], {}).runs, 6);
   assert.equal(parseGateArgs(['run', '--set', 'x', '--rehearsal', '--runs', '2'], {}).rehearsal, true);
+});
+
+test('review of Story 11.2: score and release refuse other arms, identical arms and a blank number; a memory run needs a label and its own file', async () => {
+  await withEnv(async (env) => {
+    await run(env, 'freeze');
+    // the arms now are not the arms of the recording (a candidate edited after the run, or another maxOutputTokens)
+    placeRecording(env, 'clean', (r) => {
+      r.armFingerprint = { hashA: 'aaaa', hashB: 'bbbb', maxOutputTokensA: 1, maxOutputTokensB: 2 };
+    });
+    env.lines.length = 0;
+    assert.equal((await run(env, 'score')).exitCode, 1);
+    assert.match(env.lines.join('\n'), /not the ones this recording was made with/);
+    assert.equal((await run(env, 'release')).exitCode, 1);
+    // an A/A control never produces release output
+    placeRecording(env, 'clean', (r) => {
+      r.promptHashB = r.promptHashA;
+    });
+    env.lines.length = 0;
+    assert.equal((await run(env, 'release')).exitCode, 1);
+    assert.match(env.lines.join('\n'), /A\/A noise control/);
+    // --record without --history is refused before anything is printed
+    placeRecording(env, 'clean');
+    env.lines.length = 0;
+    const noHistory = parseGateArgs(['release', '--record', '--set', env.set, '--out', env.out], {});
+    assert.equal((await executeGateCommand(noHistory, deps(env))).exitCode, 1);
+    assert.doesNotMatch(env.lines.join('\n'), /Story 11.27 pastes/);
+    // the same release is recorded once
+    await run(env, 'release', ['--record']);
+    await run(env, 'release', ['--record']);
+    assert.equal(history(env).releases.length, 1);
+    assert.match(env.lines.join('\n'), /already in the history/);
+    // a memory run needs a label; a blank number is refused, not read as 0
+    const memory = parseGateArgs(['run', '--set', env.set, '--out', env.out, '--no-model'], {});
+    env.lines.length = 0;
+    assert.equal((await executeGateCommand(memory, deps(env))).exitCode, 1);
+    assert.match(env.lines.join('\n'), /--memory-label/);
+  });
+  assert.throws(() => parseGateArgs(['plan', '--set', 'x', '--interval-ms', ' '], {}), /blank/);
+  assert.throws(() => parseGateArgs(['plan', '--set', 'x'], { EXTRACTION_EVAL_MIN_INTERVAL_MS: ' ' }), /blank/);
+});
+
+test('review of Story 11.2: freeze again needs --refreeze; a recording of no cells is not scored; post folders are masked in a message', async () => {
+  await withEnv(async (env) => {
+    await run(env, 'freeze');
+    placeRecording(env, 'clean', (r) => {
+      r.cells = [];
+    });
+    env.lines.length = 0;
+    assert.equal((await run(env, 'score')).exitCode, 1);
+    assert.match(env.lines.join('\n'), /holds no replay cells/);
+  });
+  const set = join(tmpdir(), 'some-set');
+  assert.equal(maskPostFolders(`${join(set, 'post-id-123', 'gate.json')}: missing`, set), `<set>/<post>${sep}gate.json: missing`);
+  assert.equal(maskPostFolders('nothing to mask', set), 'nothing to mask');
+  assert.equal(maskPostFolders('unchanged', undefined), 'unchanged');
 });

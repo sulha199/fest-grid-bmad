@@ -11,6 +11,7 @@ import {
   planGate,
   remainingCells,
   type GateArm,
+  type GateArmFingerprint,
   type GateCell,
   type GateLabel,
   type GateOutcome,
@@ -57,6 +58,8 @@ export interface GateRunOptions {
   blurFaces?: boolean;
   /** A recording to continue (`--resume`). */
   resume?: GateRecording;
+  /** What the two arms are now; stored in a new recording and compared on `--resume`. */
+  armFingerprint?: GateArmFingerprint;
   /** `--memory-label`: sample peak RSS and heap around each request build and call. */
   memoryLabel?: string;
   /** `--no-model`: build each post's request `repeats` times and record the peaks; no key, no call. */
@@ -71,8 +74,12 @@ export interface GateRunOptions {
 
 export interface GateRunResult {
   recording: GateRecording;
-  stoppedBy: 'complete' | 'budget' | 'quota';
+  /** `unavailable`: `UNAVAILABLE_STREAK_LIMIT` calls in a row got no answer (a 429/503 storm): stopped so the budget is not burnt for nothing. */
+  stoppedBy: 'complete' | 'budget' | 'quota' | 'unavailable';
 }
+
+/** Consecutive unavailable main or second calls after which the session stops (review of Story 11.2). */
+export const UNAVAILABLE_STREAK_LIMIT = 5;
 
 export interface MemoryReader {
   rss: () => number;
@@ -116,9 +123,16 @@ interface BuiltPost {
 const key = (postId: string, arm: GateArm, run: number): string => `${postId}|${arm}|${run}`;
 
 /** Why a recording cannot be continued with these inputs (the freeze id, the model or a prompt hash differs), or null. */
-export function resumeProblem(previous: GateRecording, current: { freezeId: string; model: string; promptHashA: string; promptHashB: string }): string | null {
-  const differs = (['freezeId', 'model', 'promptHashA', 'promptHashB'] as const).filter((field) => previous[field] !== current[field]);
-  return differs.length === 0 ? null : `--resume refused: ${differs.join(', ')} differ from the recording (a recording belongs to one frozen set, one model and one pair of prompts)`;
+export function resumeProblem(
+  previous: GateRecording,
+  current: { freezeId: string; model: string; promptHashA: string; promptHashB: string; runsPlanned?: number; rehearsal?: boolean; stageWrites?: 'on' | 'off'; armAId?: string; armBId?: string; armFingerprint?: GateArmFingerprint }
+): string | null {
+  const fields = ['freezeId', 'model', 'promptHashA', 'promptHashB', 'runsPlanned', 'rehearsal', 'stageWrites', 'armAId', 'armBId'] as const;
+  const differs: string[] = fields.filter((field) => current[field] !== undefined && previous[field] !== current[field]);
+  const was = previous.armFingerprint;
+  const now = current.armFingerprint;
+  if (was && now && JSON.stringify(was) !== JSON.stringify(now)) differs.push('arm fingerprint (prompt hash or maxOutputTokens)');
+  return differs.length === 0 ? null : `--resume refused: ${differs.join(', ')} differ from the recording (a recording belongs to one frozen set, one model, one pair of prompts, one number of runs and one stage-writes setting)`;
 }
 
 /** Runs (or resumes) the replay. Rewrites `recordPath` after every call; on a hard error the partial recording is kept and the error rethrown. */
@@ -151,8 +165,25 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
     requests: { total: 0, perDay: {} },
     secondCallProblems: options.secondCallProblems,
     ...(options.sizeLine ? { sizeLine: options.sizeLine } : {}),
+    ...(options.armFingerprint ? { armFingerprint: options.armFingerprint } : {}),
     cells: [],
   };
+  if (options.resume) {
+    // The settings that are not per post: refused before any build or call (extra cells would be billed and never scored).
+    const problem = resumeProblem(options.resume, {
+      freezeId: options.freezeId,
+      model,
+      promptHashA: options.resume.promptHashA,
+      promptHashB: options.resume.promptHashB,
+      runsPlanned: options.runs,
+      rehearsal: options.rehearsal,
+      stageWrites: options.stageWrites,
+      armAId: options.armA.id,
+      armBId: options.armB.id,
+      ...(options.armFingerprint ? { armFingerprint: options.armFingerprint } : {}),
+    });
+    if (problem) throw new Error(problem);
+  }
   const peaks = new Map<string, MemoryPostPeaks>((recording.memory?.posts ?? []).map((p) => [p.postId, p]));
   const save = (): void => {
     recording.recordedAt = new Date(now()).toISOString();
@@ -264,11 +295,14 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
     recording.cells.some((c) => key(c.postId, c.arm, c.runIndex) === key(options.posts[cell.postIndex]!.post.postId, cell.arm, cell.run) && c.outcome !== 'unavailable');
   const todo = remainingCells(plan, isDone);
   // A second call a previous session could not finish (spent quota, budget) is repeated on resume, from the stored main answer.
-  const pendingSecond = recording.cells.filter((c) => c.runIndex === 0 && c.outcome === 'answered' && c.secondCall?.incomplete === true);
+  // A cell with no second call at all (the process died between the two writes) is repeated too.
+  const pendingSecond = recording.cells.filter((c) => c.runIndex === 0 && c.outcome === 'answered' && (c.secondCall === undefined || c.secondCall.incomplete));
   log(`plan: ${todo.length} of ${plan.cells.length} main call(s) to do, ${pendingSecond.length} second call(s) to repeat; ceiling ${plan.ceiling}; ${recording.requests.total} request(s) already recorded; this run may send ${options.maxRequests}`);
 
   const built = new Map<number, BuiltPost>();
-  const answeredA = new Set(recording.cells.filter((c) => c.arm === 'A' && c.outcome !== 'unavailable' && c.outcome !== 'rejected').map((c) => c.postId));
+  // Per post AND run: a 400 on arm B is only a candidate rejection when arm A answered the same request in the same run.
+  const answeredA = new Set(recording.cells.filter((c) => c.arm === 'A' && c.outcome !== 'unavailable' && c.outcome !== 'rejected').map((c) => `${c.postId}|${c.runIndex}`));
+  let unavailableStreak = 0;
   const validatorOf = (arm: GateArm): ExtractionVariant['validationSchema'] => (arm === 'A' ? options.armA : options.armB).validationSchema;
   const number = (postIndex: number): string => `#${postIndex + 1}`;
 
@@ -372,7 +406,7 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
         const situation = classifyGeminiMessage(String((failure as Error)?.message)).situation;
         // A 400 on arm B after arm A answered the same post is a gate failure (the candidate was rejected), not an abort.
         if (step.arm === 'B' && situation === 'bad_request') {
-          if (answeredA.has(post.postId)) {
+          if (answeredA.has(`${post.postId}|${step.run}`)) {
             upsert({ ...stamp(post, 'B', step.run), outcome: 'rejected', reason: 'http-400' });
             log(`${label}: rejected (400) after arm A answered this post`);
             continue;
@@ -397,16 +431,19 @@ export async function runReplayGate(options: GateRunOptions): Promise<GateRunRes
         outcome = 'unavailable';
         cell = { ...stamp(post, step.arm, step.run), outcome, reason: res.dailyQuota ? 'quota' : 'rate-limit' };
         if (res.dailyQuota) stoppedBy = 'quota';
+        unavailableStreak += 1;
+        if (stoppedBy === 'complete' && unavailableStreak >= UNAVAILABLE_STREAK_LIMIT) stoppedBy = 'unavailable';
       } else {
+        unavailableStreak = 0;
         outcome = res.finishReason === 'MAX_TOKENS' ? 'capped' : parseLikePipeline(res.text, validatorOf(step.arm)) === undefined ? 'invalid' : 'answered';
         cell = { ...stamp(post, step.arm, step.run), outcome, text: res.text, ...(res.finishReason ? { finishReason: res.finishReason } : {}) };
-        if (step.arm === 'A') answeredA.add(post.postId);
+        if (step.arm === 'A') answeredA.add(`${post.postId}|${step.run}`);
       }
       upsert(cell);
       log(`${label}: ${outcome === 'unavailable' ? `unavailable (${cell.reason})` : outcome}`);
 
       if (deferred && step.arm === 'A' && deferred.plan.postIndex === step.postIndex && deferred.plan.run === step.run) {
-        if (answeredA.has(post.postId)) {
+        if (answeredA.has(`${post.postId}|${step.run}`)) {
           upsert({ ...stamp(post, 'B', step.run), outcome: 'rejected', reason: 'http-400' });
           log(`${number(step.postIndex)} run ${step.run + 1} arm B: rejected (400) after arm A answered this post`);
           deferred = undefined;

@@ -67,6 +67,16 @@ export interface MemoryRecording {
   posts: MemoryPostPeaks[];
 }
 
+/** What the two arms were when the recording was made (review of Story 11.2): `score` and `release` refuse when they are not any more. */
+export interface GateArmFingerprint {
+  /** The pre-flight prompt hashes of the two arms (system text and response schema). */
+  hashA: string;
+  hashB: string;
+  /** The output-token limits each arm sent (the prompt hash does not cover them). */
+  maxOutputTokensA: number;
+  maxOutputTokensB: number;
+}
+
 export interface GateRecording {
   version: 1;
   freezeId: string;
@@ -86,6 +96,8 @@ export interface GateRecording {
   secondCallProblems: string[];
   /** The Story 11.1 schema size line of arm B against arm A (`size not proven by a live call`), for the report. */
   sizeLine?: string;
+  /** Absent only in a recording of an older tool or a synthetic fixture. */
+  armFingerprint?: GateArmFingerprint;
   cells: GateCell[];
   memory?: MemoryRecording;
 }

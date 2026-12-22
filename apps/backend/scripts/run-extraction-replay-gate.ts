@@ -29,7 +29,7 @@ async function main(): Promise<number> {
   prepareEvalEnv();
   // The production gateway client, imported here and nowhere else in the gate.
   const { callGeminiGenerateContent } = await import('../src/lib/ai-gateway/gemini-client.js');
-  const apiKey = process.env.EXTRACTION_EVAL_GEMINI_API_KEY || process.env.SYSTEM_GEMINI_API_KEY;
+  const apiKey = process.env.EXTRACTION_EVAL_GEMINI_API_KEY;
   const { exitCode } = await executeGateCommand(args, {
     callGemini: callGeminiGenerateContent,
     ...(apiKey ? { apiKey } : {}),

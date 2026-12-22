@@ -27,8 +27,14 @@ export function comparePeakMemory(without: MemoryRecording, withRecording: Memor
   if (without.posts.length === 0 || without.posts.length !== withRecording.posts.length) {
     throw new Error('the two memory recordings must hold the same, non-empty set of posts');
   }
+  if (without.mode !== withRecording.mode) throw new Error('the two memory recordings were made in different modes (live and no-model peaks are not comparable)');
+  // Paired by post id, never by position: a reordered set would divide one post's peak by another's.
+  const otherById = new Map(withRecording.posts.map((p) => [p.postId, p]));
+  if (otherById.size !== withRecording.posts.length || without.posts.some((p) => !otherById.has(p.postId))) {
+    throw new Error('the two memory recordings must hold the same posts (by id)');
+  }
   const base = without.posts.map(postPeakRss);
-  const other = withRecording.posts.map(postPeakRss);
+  const other = without.posts.map((p) => postPeakRss(otherById.get(p.postId)!));
   if (base.some((b) => b <= 0)) throw new Error('a recorded peak is not a positive number of bytes');
   const withoutPeak = Math.max(...base);
   const withPeak = Math.max(...other);

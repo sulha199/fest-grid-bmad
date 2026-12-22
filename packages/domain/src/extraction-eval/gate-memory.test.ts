@@ -38,3 +38,17 @@ test('comparePeakMemory refuses different or empty sets and a non-positive peak'
   assert.throws(() => comparePeakMemory(recording([]), recording([])), /same, non-empty set/);
   assert.throws(() => comparePeakMemory(recording([[0, 0]]), recording([[1, 1]])), /positive/);
 });
+
+test('comparePeakMemory pairs posts by id and refuses a reordered-away, duplicated or mixed-mode pair', () => {
+  const without = recording([[300, 280], [400, 350]]);
+  const reordered: MemoryRecording = { ...recording([[400, 350], [300, 280]]), posts: [...recording([[400, 350], [300, 280]]).posts].map((p, i) => ({ ...p, postId: `p${1 - i}` })) };
+  // the same two posts in the other order: per-post ratios still divide a post by itself
+  assert.deepEqual(comparePeakMemory(without, reordered).perPostRatios, [1, 1]);
+  const other = recording([[300, 280], [400, 350]]);
+  other.posts[1]!.postId = 'unknown';
+  assert.throws(() => comparePeakMemory(without, other), /same posts \(by id\)/);
+  const duplicated = recording([[300, 280], [400, 350]]);
+  duplicated.posts[1]!.postId = 'p0';
+  assert.throws(() => comparePeakMemory(without, duplicated), /same posts \(by id\)/);
+  assert.throws(() => comparePeakMemory(without, { ...recording([[300, 280], [400, 350]]), mode: 'live' }), /different modes/);
+});

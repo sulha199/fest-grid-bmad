@@ -17,17 +17,18 @@ import {
   planGate,
   recordingPredatesFreeze,
   runCountProblem,
+  type GateArmFingerprint,
   type GateRecording,
   type MemoryComparison,
 } from '@festgrid/domain/extraction-eval';
 import type { Schema } from 'ajv';
 import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
-import { loadGateSet, loadFrozen, loadHistory, loadRecording, postKeyHashes, hashGateSet, refuseInsideCheckout, RECORDING_FILE, saveHistory, writeFrozen } from './gate-files.js';
+import { loadGateSet, loadFrozen, loadHistory, loadRecording, postKeyHashes, hashGateSet, refuseInsideCheckout, RECORDING_FILE, MEMORY_RECORDING_FILE, FROZEN_FILE, saveHistory, writeFrozen } from './gate-files.js';
 import { FINGERPRINTS_FILE, buildBaselineVariant, proveBaselineIsLastGate, readFileAtGitRef, type BaselineVariant, type ReadAtRef } from './gate-baseline-variant.js';
 import { loadCandidateVariant, preflightArms, preflightContext, type ArmsPreflight } from './gate-arms.js';
 import { composerHistoryEntry, scoreRecording, type ScoreResult } from './extraction-replay-gate-score.js';
 import { prepareEvalEnv, readJsonFile, type CallGemini } from './extraction-eval-run.js';
-import { runReplayGate, type GateRunPost } from './extraction-replay-gate-run.js';
+import { runReplayGate, UNAVAILABLE_STREAK_LIMIT, type GateRunPost } from './extraction-replay-gate-run.js';
 import type { ExtractionVariant } from '../ai-processor/extraction-variant.js';
 
 export const GATE_COMMANDS = ['freeze', 'plan', 'run', 'score', 'release', 'memory-compare'] as const;
@@ -57,6 +58,7 @@ export interface GateArgs {
   noModel: boolean;
   repeats: number;
   record: boolean;
+  refreeze: boolean;
   ownerAccepted?: string;
   without?: string;
   with?: string;
@@ -66,7 +68,7 @@ export interface GateArgs {
 }
 
 const USAGE = `usage: run-extraction-replay-gate <${GATE_COMMANDS.join('|')}> --set <gate set folder> [--out <output folder>] [--history <history file>] ...
-  freeze          write frozen.json (labels written first; refuses once a recording exists, or when a post was used by an earlier release)
+  freeze          write frozen.json (labels written first; refuses once a recording exists, when a post was used by an earlier release, or when frozen.json exists unless --refreeze)
   plan            print the request ceiling and the pre-flight checks; no key, no call
   run             --max-requests N [--runs 6] [--resume] [--rehearsal] [--candidate-module <file>] [--baseline-ref origin/master] [--memory-label <text>] [--no-model --repeats N]
   score           offline: the verdict and the reports, from the recording
@@ -74,6 +76,8 @@ const USAGE = `usage: run-extraction-replay-gate <${GATE_COMMANDS.join('|')}> --
   memory-compare  --without <recording> --with <recording> [--max-ratio 1.10]`;
 
 const wholeNumber = (name: string, raw: string | undefined, fallback: number | undefined, min: number): number => {
+  // `Number(' ')` is 0: a blank value must not switch pacing off.
+  if (raw !== undefined && raw.trim() === '') throw new GateRefusal(`${name} must be a whole number of at least ${min} (it was blank)`);
   const value = raw === undefined ? fallback : Number(raw);
   if (value === undefined || !Number.isInteger(value) || value < min) throw new GateRefusal(`${name} must be a whole number of at least ${min}${raw === undefined ? ' (it has no default)' : ''}`);
   return value;
@@ -104,6 +108,7 @@ export function parseGateArgs(argv: string[], env: NodeJS.ProcessEnv = process.e
         'no-model': { type: 'boolean' },
         repeats: { type: 'string' },
         record: { type: 'boolean' },
+        refreeze: { type: 'boolean' },
         'owner-accepted': { type: 'string' },
         without: { type: 'string' },
         with: { type: 'string' },
@@ -153,6 +158,7 @@ export function parseGateArgs(argv: string[], env: NodeJS.ProcessEnv = process.e
     noModel: values['no-model'] === true,
     repeats: wholeNumber('--repeats', values.repeats, 3, 1),
     record: values.record === true,
+    refreeze: values.refreeze === true,
     ...(values['owner-accepted'] ? { ownerAccepted: values['owner-accepted'] } : {}),
     ...(values.without ? { without: resolve(values.without) } : {}),
     ...(values.with ? { with: resolve(values.with) } : {}),
@@ -210,6 +216,16 @@ async function prepareArms(args: GateArgs, deps: GateDeps): Promise<Arms> {
   return { baseline, armB, preflight, env };
 }
 
+/** What the two arms are now (pre-flight prompt hashes and output-token limits), kept in the recording and checked again by `score` and `release`. */
+function armFingerprintOf(arms: Arms): GateArmFingerprint {
+  return {
+    hashA: arms.preflight.hashA,
+    hashB: arms.preflight.hashB,
+    maxOutputTokensA: arms.baseline.variant.maxOutputTokens ?? arms.env.geminiMaxOutputTokens,
+    maxOutputTokensB: arms.armB.maxOutputTokens ?? arms.env.geminiMaxOutputTokens,
+  };
+}
+
 /** The production second and tier calls must still be the ones the record names (this tool does not gate a change to them). */
 async function secondCallProblems(): Promise<string[]> {
   prepareEvalEnv();
@@ -233,6 +249,8 @@ function loadSet(args: GateArgs): { posts: GateRunPost[]; hashes: ReturnType<typ
 async function freeze(args: GateArgs, deps: GateDeps): Promise<GateCommandResult> {
   const { posts } = loadSet(args);
   if (loadRecording(join(outDir(args), RECORDING_FILE))) throw new GateRefusal('a recording already exists for this output folder: the labels cannot change after a recording exists (write a new set folder)');
+  // A recording may sit under another --out, which is invisible from here: an existing freeze is replaced only on purpose.
+  if (loadFrozen(args.set!) && !args.refreeze) throw new GateRefusal(`${FROZEN_FILE} already exists: freezing again is refused, because a recording made under another --out would not be seen here. Pass --refreeze only if no model output of this set has been read (otherwise write a new set folder)`);
   const problem = freshnessProblem(postKeyHashes(posts), loadHistory(args.history));
   if (problem) throw new GateRefusal(problem);
   const frozen = writeFrozen(args.set!, posts, deps.now());
@@ -275,9 +293,11 @@ async function run(args: GateArgs, deps: GateDeps): Promise<GateCommandResult> {
     if (args.maxRequests === undefined) throw new GateRefusal('--max-requests is required for a live run (it has no default); `plan` prints the ceiling to size it from');
   }
   if (!deps.callGemini && !args.noModel) throw new GateRefusal('internal: no gateway call was passed in');
+  if (args.noModel && !args.memoryLabel) throw new GateRefusal('--no-model records memory peaks only: pass --memory-label <text>');
   const arms = await prepareArms(args, deps);
   const problems = await secondCallProblems();
-  const recordPath = join(outDir(args), RECORDING_FILE);
+  // A memory-only recording has no cells: it never shares the gate recording's file, so it can neither block a live run nor be scored.
+  const recordPath = join(outDir(args), args.noModel ? MEMORY_RECORDING_FILE : RECORDING_FILE);
   mkdirSync(outDir(args), { recursive: true });
   const existing = loadRecording(recordPath);
   if (existing && !args.resume) throw new GateRefusal('a recording exists: --resume continues it, or pass a new --out');
@@ -300,6 +320,7 @@ async function run(args: GateArgs, deps: GateDeps): Promise<GateCommandResult> {
     stageWrites: args.stageWrites ?? (arms.env.stageWritesEnabled ? 'on' : 'off'),
     secondCallProblems: problems,
     sizeLine: arms.preflight.sizeLine,
+    armFingerprint: armFingerprintOf(arms),
     ...(existing ? { resume: existing } : {}),
     ...(args.memoryLabel ? { memoryLabel: args.memoryLabel } : {}),
     noModel: args.noModel,
@@ -312,7 +333,7 @@ async function run(args: GateArgs, deps: GateDeps): Promise<GateCommandResult> {
   deps.log(`recorded ${recording.cells.length} cell(s); ${recording.requests.total} request(s) in all; per Pacific day ${JSON.stringify(recording.requests.perDay)}`);
   if (problems.length > 0) deps.log(`STOP AND ASK: the production second or tier call differs from the record:\n${problems.join('\n')}`);
   if (result.stoppedBy !== 'complete') {
-    deps.log(`stopped by the ${result.stoppedBy === 'budget' ? '--max-requests budget' : 'spent daily quota'}; the recording is kept: --resume continues it (unavailable cells are retried, never scored as zero events)`);
+    deps.log(`stopped by the ${result.stoppedBy === 'budget' ? '--max-requests budget' : result.stoppedBy === 'unavailable' ? `${UNAVAILABLE_STREAK_LIMIT} unanswered calls in a row (429/503; wait, then --resume)` : 'spent daily quota'}; the recording is kept: --resume continues it (unavailable cells are retried, never scored as zero events)`);
     return { exitCode: 4 };
   }
   return { exitCode: 0 };
@@ -336,7 +357,17 @@ async function scoreFromFiles(args: GateArgs, deps: GateDeps): Promise<{ result:
   const history = loadHistory(args.history);
   const stale = freshnessProblem(postKeyHashes(posts), history, frozen?.freezeId);
   if (stale) stopReasons.push(stale);
-  const armB = args.candidateModule ? await loadCandidateVariant(args.candidateModule) : (await import('../ai-processor/production-extraction-variant.js').then((m) => m.PRODUCTION_EXTRACTION_VARIANT));
+  if (recording.promptHashA === '' || recording.cells.length === 0) throw new GateRefusal('this recording holds no replay cells (a --no-model memory recording is not a gate recording)');
+  // The arms must be the ones the recording was made with: otherwise the answers are validated by another validator and `release` would
+  // print the fingerprint of a prompt that was never replayed. (An A/A control is scored with the same refusal-free preflight.)
+  const arms = await prepareArms({ ...args, allowIdenticalArms: true }, deps);
+  const armB = arms.armB;
+  if (recording.armFingerprint) {
+    const now = armFingerprintOf(arms);
+    if (JSON.stringify(now) !== JSON.stringify(recording.armFingerprint) || armB.id !== recording.armBId || arms.baseline.variant.id !== recording.armAId) {
+      throw new GateRefusal('the arms are not the ones this recording was made with (arm ids, prompt hashes or maxOutputTokens differ): pass the same --candidate-module and --baseline-ref, and do not edit the candidate between the run and the score');
+    }
+  }
   const validators = { A: extractedEventSchema as Schema, B: armB.validationSchema };
   let memory: MemoryComparison | null = null;
   if (args.memoryWithout && args.memoryWith) memory = compareMemoryFiles(args.memoryWithout, args.memoryWith, args.maxRatio);
@@ -371,6 +402,8 @@ async function release(args: GateArgs, deps: GateDeps): Promise<GateCommandResul
   const { result, recording, posts, freezeId, arms } = await scoreFromFiles(args, deps);
   const { verdict } = result.verdict;
   if (recording.rehearsal || verdict === 'REHEARSAL') throw new GateRefusal('a rehearsal is not a gate: it can never produce release output');
+  if (recording.promptHashA === recording.promptHashB) throw new GateRefusal('the two arms had the same prompt (an A/A noise control): it can never produce release output');
+  if (args.record && !args.history) throw new GateRefusal('--record needs --history <file> (outside the checkout)');
   const accepted = verdict === 'OWNER DECISION' && args.ownerAccepted !== undefined;
   if (verdict !== 'PASS' && !accepted) {
     deps.log(`no release output: the verdict is ${verdict}${verdict === 'OWNER DECISION' ? ' (the owner accepts it with --owner-accepted "<reason>")' : ''}`);
@@ -386,7 +419,10 @@ async function release(args: GateArgs, deps: GateDeps): Promise<GateCommandResul
   const [system, schema] = fingerprintOf(armB.buildSystemInstruction(context), JSON.stringify(armB.buildResponseSchema())).split('+') as [string, string];
   const maxOutputTokens = armB.maxOutputTokens ?? loadBackendEnv().geminiMaxOutputTokens;
   const date = deps.now().toISOString().slice(0, 10);
-  const reference = `main ${armB.id}: Story 11.2 replay gate ${date}, ${recording.runsPlanned} runs of ${posts.length} posts, verdict ${verdict}${accepted ? ' (owner accepted)' : ''}; second call v4 arms S and X, tier call v3: findings 12.24 (blind gate, frozen 2026-12-12)`;
+  // The second-call part is the current reference's own text (the tool does not gate those prompts; `secondCallProblems` stops a drift).
+  const { EXTRACTION_FINGERPRINT_GATE_REFERENCE } = await import('../ai-processor/extraction-fingerprints.js');
+  const secondCallPart = EXTRACTION_FINGERPRINT_GATE_REFERENCE.split('; ').slice(1).join('; ');
+  const reference = `main ${armB.id}: Story 11.2 replay gate ${date}, ${recording.runsPlanned} runs of ${posts.length} posts, verdict ${verdict}${accepted ? ' (owner accepted)' : ''}; ${secondCallPart}`;
   deps.log('');
   deps.log('Story 11.27 pastes these two things (this tool edits no repository file):');
   deps.log(`main: { system: '${system}', schema: '${schema}' },   // ${system}+${schema}; model ${recording.model}; maxOutputTokens ${maxOutputTokens}`);
@@ -405,9 +441,13 @@ async function release(args: GateArgs, deps: GateDeps): Promise<GateCommandResul
       postKeyHashes: postKeyHashes(posts),
       composer: composerHistoryEntry(result.composer.B),
     };
-    if (!args.history) throw new GateRefusal('--record needs --history <file> (outside the checkout)');
-    saveHistory(args.history, appendRelease(loadHistory(args.history), entry));
-    deps.log(`recorded this release in the history (${args.history}): counts and hashes only`);
+    const earlier = loadHistory(args.history);
+    if (earlier.releases.some((r) => r.releaseId === entry.releaseId && r.freezeId === entry.freezeId)) {
+      deps.log('this release is already in the history: nothing appended');
+    } else {
+      saveHistory(args.history!, appendRelease(earlier, entry));
+      deps.log(`recorded this release in the history (${args.history}): counts and hashes only`);
+    }
   }
   return { exitCode: 0 };
 }
@@ -436,6 +476,13 @@ async function memoryCompare(args: GateArgs, deps: GateDeps): Promise<GateComman
   return { exitCode: comparison.within ? 0 : 2 };
 }
 
+/** A file path in a message names a post folder (its id): the log shows `<set>/<post>` instead (counts and post numbers only). */
+export function maskPostFolders(message: string, setDir: string | undefined): string {
+  if (!setDir) return message;
+  const escaped = setDir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return message.replace(new RegExp(`${escaped}[\\\\/][^\\\\/\\s:]+`, 'g'), '<set>/<post>');
+}
+
 /** Runs one command. A refusal exits 1 with its message, a stop exits 5; everything else returns its own code. */
 export async function executeGateCommand(args: GateArgs, deps: GateDeps): Promise<GateCommandResult> {
   try {
@@ -447,7 +494,7 @@ export async function executeGateCommand(args: GateArgs, deps: GateDeps): Promis
       deps.log(`STOP AND ASK: ${err.message}`);
       return { exitCode: 5 };
     }
-    const message = err instanceof Error ? err.message : String(err);
+    const message = maskPostFolders(err instanceof Error ? err.message : String(err), args.set);
     deps.log(`${err instanceof GateRefusal ? 'refused' : 'the gate could not run'}: ${message}`);
     return { exitCode: 1 };
   }

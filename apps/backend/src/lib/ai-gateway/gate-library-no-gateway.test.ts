@@ -20,7 +20,7 @@ test('no gate library module references callGeminiGenerateContent or imports the
     const source = readFileSync(join(__dirname, file), 'utf8');
     const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     assert.ok(!code.includes('callGeminiGenerateContent'), `${file} names the gateway call`);
-    assert.ok(!/from '\.\/gemini-client\.js'|import\('\.\/gemini-client\.js'\)/.test(code), `${file} imports the gateway client`);
+    assert.ok(!/gemini-client/.test(code), `${file} imports the gateway client`);
   }
 });
 

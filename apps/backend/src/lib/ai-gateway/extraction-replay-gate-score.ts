@@ -115,6 +115,10 @@ export function scoreRecording(input: ScoreInputs): ScoreResult {
         return m === undefined ? null : lines[m.model]!;
       });
       composer[arm] = addComposerTallies(composer[arm], scoreComposerLines(gate.events.map((e) => e.highlight), byLabelled));
+      // A card shown on a model event that matches no labelled event (an invented event) is a shown card that is wrong (owner, 2026-12-22).
+      const matchedModel = new Set(matches.map((m) => m.model));
+      const extraCards = lines.filter((line, li) => line !== null && !matchedModel.has(li)).length;
+      composer[arm] = addComposerTallies(composer[arm], { labelled: 0, shown: extraCards, correctShown: 0 });
 
       const scorable = modelEvents as unknown as ScorableEvent[];
       const price: TicketPriceItem = missedTicketPrices(gate.events, post.events, scorable);

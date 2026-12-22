@@ -74,7 +74,8 @@ test('the boundary: a previous value exactly on the interval edge is within nois
   assert.equal(composerCriterion(tally, high + 0.0001), 'fail');
 });
 
-test('nothing shown reads as precision 0 over [0, 1]: within noise against any earlier value', () => {
+test('nothing shown while highlights are labelled is a fail; with none labelled it reads as precision 0 over [0, 1]', () => {
+  assert.equal(composerCriterion({ labelled: 4, shown: 0, correctShown: 0 }, 0.8), 'fail');
   assert.equal(composerCriterion(emptyComposerTally(), 0.8), 'below, within noise');
   assert.equal(composerCriterion(emptyComposerTally(), 0), 'pass');
 });
