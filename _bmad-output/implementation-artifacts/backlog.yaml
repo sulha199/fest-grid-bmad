@@ -4033,3 +4033,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:graphql-select],
      note: "Deferred from: code review of story-12.8a (2026-12-22). 3 findings."}
+
+  FIND-261222-gfo:
+    {type: finding, status: backlog, created: 2026-12-22,
+     impact: internal, effort: s,
+     title: "Caption blank sweep (slice review C6d): split safe builder, commit-after-snapshot window, silent keeps, stale rule text",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:graphql-select],
+     note: "Deferred from: slice code review of C6d (Story 12.8a) (2026-12-22)"}
