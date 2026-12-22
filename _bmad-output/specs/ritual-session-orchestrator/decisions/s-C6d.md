@@ -42,3 +42,10 @@ here without asking, and asks about everything else.
 - Answer: Keep the caption (Recommended): a post with any linked event that has no schedule row is left untouched; same builder with a 30-day grace plus an extra 'has a schedule' check. (owner, popup of the root session, 2026-12-22)
 - Request: 52a6437e-d952-40d8-bd17-90a3169f1c47
 - Pre-Coding Approval Gate: APPROVED as written in the story file, including the two guards of AC 7 and the cap of 500 posts per statement x 10 statements per run. (owner, popup of the root session, 2026-12-22: "Approve")
+- Review 1 open patches (4: race test, "re-checks the predicate" wording, re-extract phone-option assertion, overstated completion notes): apply all 4; status stays at most `review`, never `done`. (owner, popup of the root session, 2026-12-22: "Apply all 4 (Recommended)")
+
+### Relayed answer 2026-12-22 (owner)
+
+- Question: Code review of Story 12.8a (range a835040..HEAD): 0 decision-needed, 4 patch, 3 defer (backlog row FIND-261222-qf4), about 12 dismissed. The 4 patches: (1) the AC 8 race test does not test the write-time re-check or overlapping sweeps; (2) the code comment and 2-backend.md say the write re-checks the predicate against a later-committed link, which is false (same statement snapshot; only an uncommitted link is covered by the row lock); (3) the AC 4 test's phone-options assertion cannot fail, since the held caption has no number and the reuse of the seeded event is not asserted; (4) the completion notes overstate (baseline count, AC 8, EXPLAIN plan not recorded). How should I handle the patches?
+- Answer: Apply every patch
+- Request: e8ac9fdf-9c07-4ae2-b415-2de49ecd4ea7
