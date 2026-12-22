@@ -4,7 +4,7 @@ import { defaultSteps, retainManualExtractionAndPruneIpBudgets, runJobEngineSwee
 
 // Story 10.1a Task 4 + Story 10.3 Task 6 -- the 5-minute sweep runs every step in order, each in its own try/catch.
 
-const ORDER = ['expire', 'expireQueued', 'settleFollowers', 'readmit', 'promote', 'reinvoke', 'lateResults', 'deleteRegistrationPhones', 'healDisplayFlags', 'recomputeHighlights', 'retention', 'announce'];
+const ORDER = ['expire', 'expireQueued', 'settleFollowers', 'readmit', 'promote', 'reinvoke', 'lateResults', 'deleteRegistrationPhones', 'blankCaptions', 'healDisplayFlags', 'recomputeHighlights', 'retention', 'announce'];
 
 function steps(calls: string[], fail: string[] = [], counts: number = 0): JobEngineSweepSteps {
   const counted = (name: string) => async () => {
@@ -21,6 +21,7 @@ function steps(calls: string[], fail: string[] = [], counts: number = 0): JobEng
     reinvokeStranded: counted('reinvoke'),
     collectLateResults: counted('lateResults'),
     deleteExpiredRegistrationPhones: counted('deleteRegistrationPhones'),
+    blankExpiredPostCaptions: counted('blankCaptions'),
     healDisplayFlags: counted('healDisplayFlags'),
     recomputeHighlights: counted('recomputeHighlights'),
     retention: async () => {
@@ -67,7 +68,9 @@ test('the default steps include the highlight recompute, and the real sweep runs
   const calls: string[] = [];
   await runJobEngineSweep(steps(calls));
   assert.equal(calls.indexOf('deleteRegistrationPhones'), calls.indexOf('lateResults') + 1);
-  assert.equal(calls.indexOf('healDisplayFlags'), calls.indexOf('deleteRegistrationPhones') + 1);
+  assert.equal(calls.indexOf('blankCaptions'), calls.indexOf('deleteRegistrationPhones') + 1);
+  assert.equal(calls.indexOf('healDisplayFlags'), calls.indexOf('blankCaptions') + 1);
+  assert.equal(typeof defaultSteps.blankExpiredPostCaptions, 'function');
   assert.equal(calls.indexOf('recomputeHighlights'), calls.indexOf('healDisplayFlags') + 1);
   assert.equal(typeof defaultSteps.healDisplayFlags, 'function');
   assert.equal(typeof defaultSteps.deleteExpiredRegistrationPhones, 'function');
@@ -78,4 +81,18 @@ test('the default steps include the highlight recompute, and the real sweep runs
 test('the default retention step of the sweep is the combined retention and IP prune function', () => {
   // Pins the wiring (AC 3): replacing it with the manual-extraction retention alone fails here. The prune itself runs against Postgres in `ip-budget.test.ts`.
   assert.equal(defaultSteps.retention, retainManualExtractionAndPruneIpBudgets);
+});
+
+test('the caption step logs a count only: no caption, post id or URL reaches the log', async () => {
+  const logs: string[] = [];
+  const original = console.log;
+  console.log = (...args: unknown[]) => { logs.push(args.map(String).join(' ')); };
+  try {
+    const calls: string[] = [];
+    const base = steps(calls);
+    await runJobEngineSweep({ ...base, blankExpiredPostCaptions: async () => 3 });
+  } finally {
+    console.log = original;
+  }
+  assert.deepEqual(logs, ['[job-engine-sweep] blanked 3 post caption(s) past their retention']);
 });

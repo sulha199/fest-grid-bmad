@@ -4,7 +4,7 @@
 
 - Epic: 12
 - Story ID: 12.8a
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full. Where: cloud. Deploy order: **API only** (no migration, no GraphQL schema change, no `.graphql` document, no UI, no locale key). If the work turns out to need one of those, the dev agent stops and the story is re-tiered to Full+ by the owner; it never absorbs them.
 
 <!-- Created 2026-12-22 by bmad-create-story in an orchestrated batch (slice C6d, decisions file `mailbox/context/12.8a_bmad-create-story.md`, tracked source `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C6d.md`). One design question was put to the owner at creation and answered the same day (section "Owner answer at creation"). The owner approved the Pre-Coding Approval Gate on 2026-12-22 (recorded below). -->
@@ -43,24 +43,24 @@ The ACs are the text of `epics.md` "Story 12.8a" (they are the contract; the dev
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: One shared 30-day event-end builder, `packages/graphql-select` (AC: 2, 6)**
-  - [ ] 1.1 In `retention-sql.ts`, move the body of `buildEventWithinRetentionCondition` into one inner function `buildEventWithinGraceCondition(instant, eventsTable, graceDays)` and make the existing exported function call it with `REGISTRATION_RETENTION_GRACE_DAYS`. Add `POST_CAPTION_RETENTION_GRACE_DAYS = 30` (an exported constant, the way `active-sql.ts` and this file pin theirs) and `buildEventWithinCaptionRetentionCondition(instant, eventsTable)` (the inner function with 30). Add `buildEventHasScheduleCondition(eventsTable)` (an `EXISTS` over `schedules` for the event; a presence check, not a date rule). Export all from `index.ts` (it already re-exports `retention-sql.js`).
-  - [ ] 1.2 Extend `retention-sql.test.ts` (the `tsx --test` pattern of the package): the old SQL string and params `[INSTANT, 1]` are unchanged; the new builder's SQL is the same string with the grace parameter `30`; the instant and the grace are bound, never interpolated; it writes no cutoff logic of its own; it has no `deleted_at` test; the has-schedule builder is a plain `EXISTS`.
-- [ ] **Task 2: The sweep step, `apps/backend` (AC: 1, 3, 5, 6, 7, 8)**
-  - [ ] 2.1 New `apps/backend/src/lib/posts/blank-expired-post-captions.ts`: `blankExpiredPostCaptions({ executor?, now?, postIds?, maxPerStatement?, maxBatches? })` returning the count. Constants `MAX_POSTS_PER_STATEMENT = 500`, `MAX_BATCHES_PER_RUN = 10` (the same numbers and shape as `delete-expired-registration-phones.ts`; the options exist for tests). One local predicate function builds the whole eligibility condition and is used by both the candidate select and the write (no second copy): `content IS NOT NULL AND content <> ''`, `is_extracted = true`, `extraction_cursor IS NULL`, `EXISTS` a linked `event_posts` row, and `NOT EXISTS` a linked event (from `event_posts` joined to `events`, **no** `deletedAt` filter and no `activeOnly`: soft-deleted events count) that is within `buildEventWithinCaptionRetentionCondition(nowIso, events)` **or** has no schedule (`NOT buildEventHasScheduleCondition(events)`). Candidates: `ORDER BY posts.id LIMIT 500 FOR UPDATE OF posts SKIP LOCKED`; the write is `UPDATE posts SET content = NULL WHERE id IN (candidates) AND <the predicate again> RETURNING id`, in the autocommit of one statement per batch (row locks only, never a table lock). Stop when a statement removes nothing (the lesson of 12.8's open patch about a sweep that starves: the order by id makes progress certain, and the predicate sits inside the candidate select, so a reject can only come from a race). Set only `content`; do not set `updated_at` by hand.
-  - [ ] 2.2 Log one line with a count when `n > 0` (the sweep's own `console.log` of the counted list) and nothing else: no caption, no post id, no URL, no event name, no account name. The function itself logs nothing.
-  - [ ] 2.3 `lib/job-engine/run-job-engine-sweep.ts`: add `blankExpiredPostCaptions: () => Promise<number>` to `JobEngineSweepSteps` and `defaultSteps`, and one entry in the counted list right after `deleteExpiredRegistrationPhones` (label `blanking expired post captions`, message `blanked {n} post caption(s) past their retention`). Its own try/catch is the loop's. Update `run-job-engine-sweep.test.ts` (order, a throwing step does not skip the next one, the message carries the count only). Search for every other implementer or fake of `JobEngineSweepSteps` and update it.
-- [ ] **Task 3: Tests, integration and ratchet (AC: 1 to 8)**
-  - [ ] 3.1 `blank-expired-post-captions.test.ts` on the local database (Vitest, or the file's own runner: follow the neighbouring `delete-expired-registration-phones` tests; fixed `now` always, never the real clock for a boundary, `testing.md` "Time in Tests"; every row it creates is deleted, the row-count ratchet fails otherwise): matrix of AC 1 (one event ended 31 days before `now`: blanked to `null`, not `''`; ended 30 days before: kept, the builder's own boundary, in the schedule's own zone; two events with one inside the window: untouched; two events both past: blanked; a **soft-deleted** event past: counts as past; a soft-deleted event still inside the window: still protects the caption; no linked event: untouched; a curator post already `null`: untouched and not counted), AC 6 (an event with no schedule row: untouched, also when its other event is past), AC 7 (`extraction_cursor` set: untouched; `is_extracted = false`: untouched; `''`: untouched and still `''`), AC 8 (second run returns 0; a race: a post that gains a within-window event after the candidate read is not blanked, using a second connection or a seam as `registration-phones.test.ts` does), the cap (`maxPerStatement`/`maxBatches` small: a run blanks at most the cap and the next run continues, ordered by id), and the log (a spy on `console.log`/`console.error` over a sweep run with a blanked post: no caption text, no post id).
-  - [ ] 3.2 **Re-extract of a blanked post (AC 4):** in `apps/backend/src/lib/extraction/reextract-engine-flow.test.ts` (the existing fixtures `fx.makePost`, the held-caption flow at its "caption not stored" test), build a post with a stored caption and an event ended more than 30 days before `now`, run `blankExpiredPostCaptions`, then run the re-extract job for that post: phase 1 takes `captionNeeded`, the vendor caption is held on the job only, the preview finishes, `posts.content` is still `null` after the job, no error is thrown; then run Apply and assert the event's phone options are exactly as they were (12.8 AC 8, branch "no stored caption"). The existing tests with `content: null` prove the path; this one proves a post the sweep really blanked has the same shape.
-  - [ ] 3.3 Reader tests the audit marks "needs a test" (see Dev Notes): a rescrape of a blanked post through `persistScrapedPost` leaves `content` `null` (`finishExistingPost`); `Query.postsByAccount` returns `content: null` for a blanked post without an error (add it to the existing posts resolver test file if none asserts a null caption); `extractEventDataFromUrl` on a blanked post returns the existing `EXTRACTION_FAILED` "removed for privacy" answer (an existing branch; assert it once with the sweep as the setup if no test does).
-  - [ ] 3.4 A source-scan ratchet in the pattern of `registration-phones.ratchet.test.ts`: the new file logs nothing (no `console.` call), and `posts.content` is set to `null` by non-test code only in the files the ratchet lists with a reason (today: the curator clear in `process-ai-job.ts`, `process-extraction-step.ts`, `resume-stalled-chains.ts`; the held-caption blanking is on `jobs.input`, not `posts`; plus the new file). Do not loosen an existing ratchet to make it pass.
-  - [ ] 3.5 Run the repo's own tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm; rebuild `packages/domain` and `packages/database` `dist` before the backend tests; compare backend failures with `mailbox-runner/test-baseline.json` (`returns CAPACITY_EXHAUSTED when capacity unavailable` and `trigger-brightdata-for-target` fail on a clean Linux run). A failure of a test or a ratchet in this story's files is a finding in the new code, never a loosened rule, tolerance or skip.
-  - [ ] 3.6 Read the plan of the candidate query once on the local database (`EXPLAIN`, a few thousand seeded posts) and record the cost in the Dev Agent Record: the step runs every 5 minutes for ever, so its steady-state cost matters more than the catch-up.
-- [ ] **Task 4: Docs and PRD (AC: 4, 5)**
-  - [ ] 4.1 `docs/infrastructure/2-backend.md`: a bullet next to "Registration-phone deletion in the 5-minute job sweep" for the new step (what it blanks, the predicate in words, the 30-day grace through the shared builder, the no-schedule and extraction guards, the cap, count-only logging, no vendor call, the catch-up note below); and the re-extract sentence (a blanked post takes the existing path of a post whose caption is not stored, AD-40 Rule 9). Replace the sentences that say the raw caption keeps the number "until Story 12.8a" with what is now built. `architecture-diagram.md` and `high-level-overview.md`: one sentence each next to the 12.8 sweep step (CLAUDE.md section 4; no new service, queue, Lambda or library). `3-database.md`: only if its data-model text changes (it does not describe `posts.content` today; add one sentence on `null` = cleared by the curator rule or blanked by the sweep only if the text it sits in already describes posts).
-  - [ ] 4.2 PRD (`prd.md`, grep, relevant sections only): FR133 (line ~346, the text says the raw caption keeps the number until Story 12.8a ships: it now says it is blanked 30 days after the last linked event ends, with the no-schedule and extraction guards) and the privacy sections it feeds (3.16, 5 "Data Minimization"); the moderator re-extract bullet (line ~220) and line ~1889 gain "a post the sweep blanked is re-extracted like a post whose caption is not stored" (AD-40 Rule 9 wording). Spine (`festgrid-architecture-spine.md`): AD-40 Rule 9 text (line ~2634), AD-55 Status and AD-56 title and Status (lines ~4046 to 4062) say what is built. `_bmad-output/project-context.md` is **not** edited (the "Planned changes in flight" block is the owner's to prune); a rule line in `project-rules/backend-database.md` only if the owner asks (as for 12.8).
-  - [ ] 4.3 Do **not** edit `epics.md` (its Story 12.8a text is the contract). Carry the stale-text findings of 12.8's open patches that name 12.8a only as far as 4.1 and 4.2 reach (see Dev Notes, "Story 12.8's open items").
+- [x] **Task 1: One shared 30-day event-end builder, `packages/graphql-select` (AC: 2, 6)**
+  - [x] 1.1 In `retention-sql.ts`, move the body of `buildEventWithinRetentionCondition` into one inner function `buildEventWithinGraceCondition(instant, eventsTable, graceDays)` and make the existing exported function call it with `REGISTRATION_RETENTION_GRACE_DAYS`. Add `POST_CAPTION_RETENTION_GRACE_DAYS = 30` (an exported constant, the way `active-sql.ts` and this file pin theirs) and `buildEventWithinCaptionRetentionCondition(instant, eventsTable)` (the inner function with 30). Add `buildEventHasScheduleCondition(eventsTable)` (an `EXISTS` over `schedules` for the event; a presence check, not a date rule). Export all from `index.ts` (it already re-exports `retention-sql.js`).
+  - [x] 1.2 Extend `retention-sql.test.ts` (the `tsx --test` pattern of the package): the old SQL string and params `[INSTANT, 1]` are unchanged; the new builder's SQL is the same string with the grace parameter `30`; the instant and the grace are bound, never interpolated; it writes no cutoff logic of its own; it has no `deleted_at` test; the has-schedule builder is a plain `EXISTS`.
+- [x] **Task 2: The sweep step, `apps/backend` (AC: 1, 3, 5, 6, 7, 8)**
+  - [x] 2.1 New `apps/backend/src/lib/posts/blank-expired-post-captions.ts`: `blankExpiredPostCaptions({ executor?, now?, postIds?, maxPerStatement?, maxBatches? })` returning the count. Constants `MAX_POSTS_PER_STATEMENT = 500`, `MAX_BATCHES_PER_RUN = 10` (the same numbers and shape as `delete-expired-registration-phones.ts`; the options exist for tests). One local predicate function builds the whole eligibility condition and is used by both the candidate select and the write (no second copy): `content IS NOT NULL AND content <> ''`, `is_extracted = true`, `extraction_cursor IS NULL`, `EXISTS` a linked `event_posts` row, and `NOT EXISTS` a linked event (from `event_posts` joined to `events`, **no** `deletedAt` filter and no `activeOnly`: soft-deleted events count) that is within `buildEventWithinCaptionRetentionCondition(nowIso, events)` **or** has no schedule (`NOT buildEventHasScheduleCondition(events)`). Candidates: `ORDER BY posts.id LIMIT 500 FOR UPDATE OF posts SKIP LOCKED`; the write is `UPDATE posts SET content = NULL WHERE id IN (candidates) AND <the predicate again> RETURNING id`, in the autocommit of one statement per batch (row locks only, never a table lock). Stop when a statement removes nothing (the lesson of 12.8's open patch about a sweep that starves: the order by id makes progress certain, and the predicate sits inside the candidate select, so a reject can only come from a race). Set only `content`; do not set `updated_at` by hand.
+  - [x] 2.2 Log one line with a count when `n > 0` (the sweep's own `console.log` of the counted list) and nothing else: no caption, no post id, no URL, no event name, no account name. The function itself logs nothing.
+  - [x] 2.3 `lib/job-engine/run-job-engine-sweep.ts`: add `blankExpiredPostCaptions: () => Promise<number>` to `JobEngineSweepSteps` and `defaultSteps`, and one entry in the counted list right after `deleteExpiredRegistrationPhones` (label `blanking expired post captions`, message `blanked {n} post caption(s) past their retention`). Its own try/catch is the loop's. Update `run-job-engine-sweep.test.ts` (order, a throwing step does not skip the next one, the message carries the count only). Search for every other implementer or fake of `JobEngineSweepSteps` and update it.
+- [x] **Task 3: Tests, integration and ratchet (AC: 1 to 8)**
+  - [x] 3.1 `blank-expired-post-captions.test.ts` on the local database (Vitest, or the file's own runner: follow the neighbouring `delete-expired-registration-phones` tests; fixed `now` always, never the real clock for a boundary, `testing.md` "Time in Tests"; every row it creates is deleted, the row-count ratchet fails otherwise): matrix of AC 1 (one event ended 31 days before `now`: blanked to `null`, not `''`; ended 30 days before: kept, the builder's own boundary, in the schedule's own zone; two events with one inside the window: untouched; two events both past: blanked; a **soft-deleted** event past: counts as past; a soft-deleted event still inside the window: still protects the caption; no linked event: untouched; a curator post already `null`: untouched and not counted), AC 6 (an event with no schedule row: untouched, also when its other event is past), AC 7 (`extraction_cursor` set: untouched; `is_extracted = false`: untouched; `''`: untouched and still `''`), AC 8 (second run returns 0; a race: a post that gains a within-window event after the candidate read is not blanked, using a second connection or a seam as `registration-phones.test.ts` does), the cap (`maxPerStatement`/`maxBatches` small: a run blanks at most the cap and the next run continues, ordered by id), and the log (a spy on `console.log`/`console.error` over a sweep run with a blanked post: no caption text, no post id).
+  - [x] 3.2 **Re-extract of a blanked post (AC 4):** in `apps/backend/src/lib/extraction/reextract-engine-flow.test.ts` (the existing fixtures `fx.makePost`, the held-caption flow at its "caption not stored" test), build a post with a stored caption and an event ended more than 30 days before `now`, run `blankExpiredPostCaptions`, then run the re-extract job for that post: phase 1 takes `captionNeeded`, the vendor caption is held on the job only, the preview finishes, `posts.content` is still `null` after the job, no error is thrown; then run Apply and assert the event's phone options are exactly as they were (12.8 AC 8, branch "no stored caption"). The existing tests with `content: null` prove the path; this one proves a post the sweep really blanked has the same shape.
+  - [x] 3.3 Reader tests the audit marks "needs a test" (see Dev Notes): a rescrape of a blanked post through `persistScrapedPost` leaves `content` `null` (`finishExistingPost`); `Query.postsByAccount` returns `content: null` for a blanked post without an error (add it to the existing posts resolver test file if none asserts a null caption); `extractEventDataFromUrl` on a blanked post returns the existing `EXTRACTION_FAILED` "removed for privacy" answer (an existing branch; assert it once with the sweep as the setup if no test does).
+  - [x] 3.4 A source-scan ratchet in the pattern of `registration-phones.ratchet.test.ts`: the new file logs nothing (no `console.` call), and `posts.content` is set to `null` by non-test code only in the files the ratchet lists with a reason (today: the curator clear in `process-ai-job.ts`, `process-extraction-step.ts`, `resume-stalled-chains.ts`; the held-caption blanking is on `jobs.input`, not `posts`; plus the new file). Do not loosen an existing ratchet to make it pass.
+  - [x] 3.5 Run the repo's own tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm; rebuild `packages/domain` and `packages/database` `dist` before the backend tests; compare backend failures with `mailbox-runner/test-baseline.json` (`returns CAPACITY_EXHAUSTED when capacity unavailable` and `trigger-brightdata-for-target` fail on a clean Linux run). A failure of a test or a ratchet in this story's files is a finding in the new code, never a loosened rule, tolerance or skip.
+  - [x] 3.6 Read the plan of the candidate query once on the local database (`EXPLAIN`, a few thousand seeded posts) and record the cost in the Dev Agent Record: the step runs every 5 minutes for ever, so its steady-state cost matters more than the catch-up.
+- [x] **Task 4: Docs and PRD (AC: 4, 5)**
+  - [x] 4.1 `docs/infrastructure/2-backend.md`: a bullet next to "Registration-phone deletion in the 5-minute job sweep" for the new step (what it blanks, the predicate in words, the 30-day grace through the shared builder, the no-schedule and extraction guards, the cap, count-only logging, no vendor call, the catch-up note below); and the re-extract sentence (a blanked post takes the existing path of a post whose caption is not stored, AD-40 Rule 9). Replace the sentences that say the raw caption keeps the number "until Story 12.8a" with what is now built. `architecture-diagram.md` and `high-level-overview.md`: one sentence each next to the 12.8 sweep step (CLAUDE.md section 4; no new service, queue, Lambda or library). `3-database.md`: only if its data-model text changes (it does not describe `posts.content` today; add one sentence on `null` = cleared by the curator rule or blanked by the sweep only if the text it sits in already describes posts).
+  - [x] 4.2 PRD (`prd.md`, grep, relevant sections only): FR133 (line ~346, the text says the raw caption keeps the number until Story 12.8a ships: it now says it is blanked 30 days after the last linked event ends, with the no-schedule and extraction guards) and the privacy sections it feeds (3.16, 5 "Data Minimization"); the moderator re-extract bullet (line ~220) and line ~1889 gain "a post the sweep blanked is re-extracted like a post whose caption is not stored" (AD-40 Rule 9 wording). Spine (`festgrid-architecture-spine.md`): AD-40 Rule 9 text (line ~2634), AD-55 Status and AD-56 title and Status (lines ~4046 to 4062) say what is built. `_bmad-output/project-context.md` is **not** edited (the "Planned changes in flight" block is the owner's to prune); a rule line in `project-rules/backend-database.md` only if the owner asks (as for 12.8).
+  - [x] 4.3 Do **not** edit `epics.md` (its Story 12.8a text is the contract). Carry the stale-text findings of 12.8's open patches that name 12.8a only as far as 4.1 and 4.2 reach (see Dev Notes, "Story 12.8's open items").
 
 ## Dev Notes
 
@@ -178,11 +178,11 @@ No library is added or upgraded, so no web research was needed. The only platfor
 
 ## Global Rules References
 
-- [ ] `_bmad-output/project-context.md` (core, index, "Planned changes in flight: Epic 11 and Epic 12")
-- [ ] `_bmad-output/project-rules/backend-database.md`, `security.md`, `testing.md`
-- [ ] `_bmad-output/planning-artifacts/story-content-structure.md`, `story-split-gate.md`
-- [ ] Architecture spine AD-55, AD-56, AD-30, AD-40 Rule 9, AD-8
-- [ ] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`, `architecture-diagram.md`, `high-level-overview.md`
+- [x] `_bmad-output/project-context.md` (core, index, "Planned changes in flight: Epic 11 and Epic 12")
+- [x] `_bmad-output/project-rules/backend-database.md`, `security.md`, `testing.md`
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md`, `story-split-gate.md`
+- [x] Architecture spine AD-55, AD-56, AD-30, AD-40 Rule 9, AD-8
+- [x] Infrastructure docs: `docs/infrastructure/index.md`, `2-backend.md`, `3-database.md`, `architecture-diagram.md`, `high-level-overview.md`
 
 ## Implementation Plan (Rule-Compliant)
 
@@ -203,20 +203,20 @@ No library is added or upgraded, so no web research was needed. The only platfor
 
 ## Testing Requirements
 
-- [ ] `packages/graphql-select` unit tests (`tsx --test`): old SQL pin unchanged, new builder pinned, has-schedule builder
-- [ ] Backend integration tests on the local database: the matrix of Task 3.1 (boundary, several events, soft-deleted events, no event, no schedule, cursor, `is_extracted`, `''`, idempotence, race, cap, log)
-- [ ] Re-extract of a blanked post and Apply (Task 3.2); reader tests (Task 3.3)
-- [ ] Source-scan ratchet (Task 3.4)
-- [ ] E2E tests: none (no user flow, no UI; not applicable)
-- [ ] Failures compared with `mailbox-runner/test-baseline.json`
+- [x] `packages/graphql-select` unit tests (`tsx --test`): old SQL pin unchanged, new builder pinned, has-schedule builder
+- [x] Backend integration tests on the local database: the matrix of Task 3.1 (boundary, several events, soft-deleted events, no event, no schedule, cursor, `is_extracted`, `''`, idempotence, race, cap, log)
+- [x] Re-extract of a blanked post and Apply (Task 3.2); reader tests (Task 3.3)
+- [x] Source-scan ratchet (Task 3.4)
+- [x] E2E tests: none (no user flow, no UI; not applicable)
+- [x] Failures compared with `mailbox-runner/test-baseline.json`
 
 ## Deliverables Checklist
 
-- [ ] Shared 30-day builder and has-schedule check in `retention-sql.ts`
-- [ ] `blankExpiredPostCaptions` and its sweep wiring
-- [ ] Tests and ratchet
-- [ ] `2-backend.md`, `architecture-diagram.md`, `high-level-overview.md` (and `3-database.md` if its text changes); PRD and spine text
-- [ ] Pull request body says: merging deploys (`deploy-infrastructure` runs on every push to master), and no migration is included
+- [x] Shared 30-day builder and has-schedule check in `retention-sql.ts`
+- [x] `blankExpiredPostCaptions` and its sweep wiring
+- [x] Tests and ratchet
+- [x] `2-backend.md`, `architecture-diagram.md`, `high-level-overview.md` (and `3-database.md` if its text changes); PRD and spine text
+- [x] Pull request body says: merging deploys (`deploy-infrastructure` runs on every push to master), and no migration is included
 
 ## Out of Scope
 
@@ -229,32 +229,69 @@ No library is added or upgraded, so no web research was needed. The only platfor
 
 ## Definition of Done
 
-- [ ] AC satisfaction (ACs 1 to 8, each shown by a named test or doc line)
-- [ ] Required tests passing (new tests pass; backend failures compared with `mailbox-runner/test-baseline.json`, no claim of green without it)
-- [ ] Lint and type checks passing for touched packages (`packages/graphql-select`, `apps/backend`)
-- [ ] No caption, post id, URL, account or event name or number in any committed file, log line, PR text or decisions file
-- [ ] Docs and PRD updated in the same change
-- [ ] Story status set to `review` only (never `done`: the owner decides)
+- [x] AC satisfaction (ACs 1 to 8, each shown by a named test or doc line)
+- [x] Required tests passing (new tests pass; backend failures compared with `mailbox-runner/test-baseline.json`, no claim of green without it)
+- [x] Lint and type checks passing for touched packages (`packages/graphql-select`, `apps/backend`)
+- [x] No caption, post id, URL, account or event name or number in any committed file, log line, PR text or decisions file
+- [x] Docs and PRD updated in the same change
+- [x] Story status set to `review` only (never `done`: the owner decides)
 
 ## Completion Status
 
 - [x] Story file created (2026-12-22, `bmad-create-story`, batch slice C6d). Status `ready-for-dev`. Ultimate context engine analysis completed - comprehensive developer guide created.
 - [x] Pre-Coding Approval Gate approved by the owner (2026-12-22)
+- [x] Implemented by `bmad-dev-story` (2026-12-22). Status `review`; never `done` (the owner decides).
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-_(filled by the dev agent)_
+Claude Sonnet 5.5 (`claude-sonnet-5-5`)
 
 ### Debug Log References
 
+- `EXPLAIN (ANALYZE)` of the candidate query (Task 3.6): see Completion Notes. Seed rows were inserted in a transaction and rolled back (0 rows left).
+- Re-run of `run-check.ts --kind build`: the first run reported `web#build` failed with no diagnostic; `pnpm --filter web build` alone and a second `run-check` build both passed (8 of 8 tasks). Treated as a transient failure; no code changed between the runs.
+
 ### Implementation Plan (as built)
+
+- `packages/graphql-select/retention-sql.ts`: the body of `buildEventWithinRetentionCondition` moved into the private `buildEventWithinGraceCondition(instant, eventsTable, graceDays)`; the old function calls it with `REGISTRATION_RETENTION_GRACE_DAYS` (SQL and params unchanged). Added `POST_CAPTION_RETENTION_GRACE_DAYS = 30`, `buildEventWithinCaptionRetentionCondition` and `buildEventHasScheduleCondition` (a plain `EXISTS`, not a date rule). `index.ts` already re-exports the file.
+- `apps/backend/src/lib/posts/blank-expired-post-captions.ts`: one local predicate (`buildBlankEligibilityCondition`) used by both the candidate select (`ORDER BY id LIMIT 500 FOR UPDATE SKIP LOCKED`) and the write (`UPDATE posts SET content = NULL WHERE id IN (candidates) AND <predicate> RETURNING id`). Caps 500 x 10 (options for tests). No log in the function.
+- `run-job-engine-sweep.ts`: new `blankExpiredPostCaptions` step in `JobEngineSweepSteps`, `defaultSteps` and the counted list, right after `deleteExpiredRegistrationPhones`; the only other implementer of `JobEngineSweepSteps` is the test fake (updated).
+- The race test (AC 8) uses a second connection: an uncommitted `event_posts` insert holds a share lock on the post row (foreign key), so `SKIP LOCKED` leaves the post alone; after the commit the live event protects it.
 
 ### Completion Notes List
 
+- All eight ACs are shown by named tests: `retention-sql.test.ts` (AC 2: old SQL and params `[INSTANT, 1]` unchanged; new builder SQL identical with grace `30`; has-schedule `EXISTS`), `blank-expired-post-captions.test.ts` (AC 1, 3, 5 log, 6, 7, 8, cap, rescrape keeps `null`), `reextract-engine-flow.test.ts` (AC 4: a post the sweep really blanked is re-extracted through `captionNeeded`, `posts.content` stays `null`, Apply leaves the event's phone options as they were), `blank-expired-post-captions.ratchet.test.ts` (Task 3.4), `run-job-engine-sweep.test.ts` (order, a throwing step does not skip the next one, count-only message).
+- Reader tests (3.3): `postsByAccount` returns `content: null` without an error (new test in `schema/extraction.test.ts`); `extractEventDataFromUrl` on a post with `null` content returning the "removed for privacy compliance" `EXTRACTION_FAILED` is already pinned by the existing test of that file (it sets `content` to `null` directly; the shape is the same as a blanked post), so no duplicate was added; the rescrape test is in the blank test file.
+- The reader audit table in Dev Notes was not re-run beyond the grep it records; no new reader was found while writing the tests.
+- Boundary (fixed `now` 2033-03-11T02:00Z, no resolved zone, cutoff date 2033-02-09): an event that ended 2033-02-09 (30 days before) keeps the caption; one that ended 2033-02-08 is blanked.
+- **Task 3.6, cost of the candidate query (local database, 3,000 posts each linked to one event with one schedule, all eligible, `EXPLAIN ANALYZE`):** 500 candidates in 18.9 ms (index scan of `posts_pkey` in id order, merge anti join and semi join over `event_posts` indexes, one `schedule_event_date_idx` probe per linked event). With the clock moved so that the plan has to look further (second run, about 12 eligible rows among the same 3,000 plus the existing local rows): 19.2 ms. The plan is a linear walk of captioned posts in id order with index probes, about 6 microseconds per post; at an unknown production size N the steady-state cost per tick is about N x 6 microseconds (100,000 posts, about 0.6 s; 1,000,000, about 6 s). **No index or prefilter was added** (the story says that is the owner's decision). The owner can count the posts and decide before merging if the production table is large.
+- Catch-up: as in the Dev Notes (5,000 posts per run, 20,000 in 4 runs); one batch is one statement of at most 500 row locks, no table lock.
+- Verification Plan commands run: `retention-sql.test.ts` (16 + new cases pass); `blank-expired-post-captions.test.ts` (10 pass), `.ratchet.test.ts` (3 pass), `run-job-engine-sweep.test.ts` (7 pass), `reextract-engine-flow.test.ts` (10 pass), `schema/extraction.test.ts` (33 pass); `run-check.ts --kind lint` (8 of 8, exit 0); `run-check.ts --kind build` (8 of 8, exit 0 on the second run, see Debug Log); full `run-check.ts --kind test --baseline test-baseline.json`: domain, graphql-select, backend (row-count ratchet included) and web tasks passed; the one failed task is `infrastructure` (34 CDK stack tests fail with `FailedToBundleAsset`: `pnpm install` inside the CDK asset bundling exits 1 in this sandbox). It is not in `test-baseline.json` and no file under `apps/infrastructure` changed in this story, so it is flagged to the owner as an environment failure, not claimed green. The two backend baseline failures did not fail in this run. The generated GraphQL file is unchanged (no `.graphql` change).
+- Out of scope, untouched: `BUG-261220-zhp` (the `unprocessed_scraper_payloads` copy also holds the caption; the PRD, spine and infra text say so), `epics.md`, `project-context.md`, `apps/web`, `packages/ui`, `packages/domain`, migrations.
+- No AC text was changed. No difference between code and AC was found.
+
 ### File List
+
+- `packages/graphql-select/retention-sql.ts` (modified)
+- `packages/graphql-select/retention-sql.test.ts` (modified)
+- `apps/backend/src/lib/posts/blank-expired-post-captions.ts` (new)
+- `apps/backend/src/lib/posts/blank-expired-post-captions.test.ts` (new)
+- `apps/backend/src/lib/posts/blank-expired-post-captions.ratchet.test.ts` (new)
+- `apps/backend/src/lib/job-engine/run-job-engine-sweep.ts` (modified)
+- `apps/backend/src/lib/job-engine/run-job-engine-sweep.test.ts` (modified)
+- `apps/backend/src/lib/extraction/reextract-engine-flow.test.ts` (modified)
+- `apps/backend/src/schema/extraction.test.ts` (modified)
+- `docs/infrastructure/2-backend.md` (modified)
+- `docs/infrastructure/architecture-diagram.md` (modified)
+- `docs/infrastructure/high-level-overview.md` (modified)
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md` (modified: FR133 / 3.16, the re-extract bullet, the status-code comment near line 1889, the Scraped-Content Personal Data line)
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` (modified: AD-40 Rules 6 and 9, AD-55 Status, AD-56 title and Status)
+- `_bmad-output/implementation-artifacts/12-8a-blank-post-captions-30-days-after-their-events-end.md` (this file)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status row)
 
 ### Change Log
 
 - 2026-12-22: story created (`bmad-create-story`, slice C6d). One owner answer recorded (no schedule row keeps the caption).
+- 2026-12-22: implemented (`bmad-dev-story`): shared 30-day builder and has-schedule check, `blankExpiredPostCaptions` and its sweep wiring, tests and ratchet, infra docs, PRD and spine text. Status `review`.
