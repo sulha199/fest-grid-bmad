@@ -2633,7 +2633,7 @@ development_status:
   12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons: backlog
   12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event: done
   # Added 2026-12-20 (owner, Gate 1 of Story 12.8): the 30-day caption blank, which the epic called existing.
-  12-8a-blank-post-captions-30-days-after-their-events-end: ready-for-dev
+  12-8a-blank-post-captions-30-days-after-their-events-end: in-progress
   12-10-add-whatsapp-and-phone-actions-with-a-message-preview-revealed-on-action-and-the-go-ratchet: done
   epic-12-retrospective: optional
   # Added 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md, Part C): Event Groups.
