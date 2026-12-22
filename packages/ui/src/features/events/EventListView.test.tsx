@@ -201,9 +201,10 @@ describe('EventListView', () => {
         expect(columnsAt(1920, 1)).toBe('repeat(2, 1fr)');
       });
 
-      it('multi-column mode adds a column per breakpoint, one fewer than the width alone from lg up (the sidebar)', () => {
+      it('multi-column mode adds a column per breakpoint, fewer than the width alone from md up (the sidebar)', () => {
         expect(columnsAt(390, 2)).toBe('repeat(2, 1fr)');
-        expect(columnsAt(800, 2)).toBe('repeat(3, 1fr)');
+        expect(columnsAt(800, 2)).toBe('repeat(2, 1fr)');
+        expect(columnsAt(1100, 2)).toBe('repeat(3, 1fr)');
         expect(columnsAt(1280, 2)).toBe('repeat(4, 1fr)');
         expect(columnsAt(1920, 2)).toBe('repeat(5, 1fr)');
       });

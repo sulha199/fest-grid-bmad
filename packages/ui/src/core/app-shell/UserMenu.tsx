@@ -114,7 +114,7 @@ export function UserMenu({
       <div
         ref={menuRef}
         data-testid="user-menu"
-        className={`fixed inset-x-0 bottom-0 max-h-[80vh] bg-popover text-popover-foreground rounded-t-xl shadow-2xl border-t border-border ${OVERLAY_MODAL_Z} flex flex-col md:absolute md:inset-auto md:bottom-14 md:start-16 lg:start-4 lg:bottom-20 md:w-64 md:rounded-lg md:border md:py-2 md:shadow-lg transition-transform duration-200`}
+        className={`fixed inset-x-0 bottom-0 max-h-[80vh] bg-popover text-popover-foreground rounded-t-xl shadow-2xl border-t border-border ${OVERLAY_MODAL_Z} flex flex-col md:absolute md:inset-auto md:bottom-20 md:start-4 md:w-64 md:rounded-lg md:border md:py-2 md:shadow-lg transition-transform duration-200`}
       >
         {/* Mobile Header (with Close Button) */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-border md:hidden">

@@ -8,10 +8,10 @@ import { selectDisplaySchedule, resolveScheduleTimezone } from '@festgrid/domain
 const WIDE_COLUMN_COUNTS = { base: 1, md: 2, lg: 2, xl: 2, twoXl: 2 };
 
 /**
- * The multi-column mode: two columns on a phone, then one more per breakpoint up to `xl`. From `lg` the desktop sidebar (256 px) takes
- * a quarter of the width, so the count is one lower than the viewport alone would give (owner 2026-12-22: sidebar added; 5 narrow columns at 1280 px).
+ * The multi-column mode: two columns on a phone and a narrow tablet, then one more per breakpoint up to `xl`. From `md` the desktop sidebar (256 px)
+ * takes the left part of the width, so the counts are lower than the viewport alone would give (owner 2026-12-22: 4 columns at 1280 px).
  */
-const MULTI_COLUMN_COUNTS = { base: 2, md: 3, lg: 3, xl: 4, twoXl: 5 };
+const MULTI_COLUMN_COUNTS = { base: 2, md: 2, lg: 3, xl: 4, twoXl: 5 };
 
 export function EventListView<TEvent extends EventListViewItem>({
   status,

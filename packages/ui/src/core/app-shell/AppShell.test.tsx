@@ -82,7 +82,7 @@ describe('AppShell (Story 0.42 AC1-AC3)', () => {
     expect(screen.queryByText('Main menu')).not.toBeInTheDocument();
     unmount();
     renderAppShell({ menuHeading: 'Main menu' });
-    expect(screen.getByText('Main menu').className).toContain('lg:block');
+    expect(screen.getByText('Main menu')).toBeInTheDocument();
   });
 
   it('renders unchanged (no extra node) when ambientBanner is omitted', () => {
@@ -99,7 +99,7 @@ describe('AppShell (Story 0.42 AC1-AC3)', () => {
   it('keeps the unclaimed classes, the tab bar, the single nav and the rail exactly as before the slot', () => {
     const { container } = renderAppShell();
     expect((container.firstChild as HTMLElement).className).toBe('min-h-screen flex flex-col bg-background text-foreground');
-    expect(screen.getByRole('main').className).toBe('flex-1 flex flex-col md:ps-16 lg:ps-64 pb-24 md:pb-0');
+    expect(screen.getByRole('main').className).toBe('flex-1 flex flex-col md:ps-64 pb-24 md:pb-0');
     const navs = container.querySelectorAll('nav[aria-label="Main"]');
     expect(navs).toHaveLength(1);
     expect(navs[0].hasAttribute('class')).toBe(false);
