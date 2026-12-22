@@ -102,30 +102,9 @@ export function EventActionPanel({
   const primary = (() => {
     if (actions.primary === 'DIRECTIONS' && directionsHref) {
       // G2 option A (bar) and layout fix L4 (footer): the trust line is the second line inside the 44 px primary (primary text colour, full opacity).
-      if (rowMode) {
-        // The prototype's call to action: label and a 12 px icon, px-5 py-2.5, 40 px tall. The trust line of the two-line button is read, not shown, in this row.
-        return (
-          <a
-            ref={setPrimaryRef}
-            href={directionsHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onDirectionsOpen}
-            className={cn(
-              CTA_MOTION_CLASS,
-              "relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
-              'inline-flex shrink-0 items-center gap-2 rounded-md bg-brand px-5 py-2.5 text-xs leading-4 text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none',
-              BUTTON_PRESS_CLASS,
-              'shadow',
-            )}
-          >
-            <span>{labels.directionsButtonLabel}</span>
-            <span className="sr-only"> {labels.directionsTrustLine} {labels.linkOpensNewTabLabel}</span>
-            <SolidIcon icon={EXTERNAL_LINK_ICON} className="shrink-0 text-xs" />
-          </a>
-        );
-      }
       if (variant === 'bar' || variant === 'footer') {
+        // One anchor for both bar layouts (the outbound-link ratchet counts `href={directionsHref}` per file): the one-row look is the prototype's call to
+        // action (label and a 12 px icon, px-5 py-2.5, 40 px tall, a 48 px hit area); the trust line of the two-line button is read, not shown, in that row.
         return (
           <a
             ref={setPrimaryRef}
@@ -135,11 +114,23 @@ export function EventActionPanel({
             onClick={onDirectionsOpen}
             className={cn(
               CTA_MOTION_CLASS,
-              'inline-flex h-11 flex-col items-center justify-center rounded-md bg-brand px-4 text-sm leading-4 text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none',
+              rowMode
+                ? "relative inline-flex shrink-0 items-center gap-2 px-5 py-2.5 text-xs leading-4 after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"
+                : 'inline-flex h-11 flex-col items-center justify-center px-4 text-sm leading-4',
+              'rounded-md bg-brand text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none',
               BUTTON_PRESS_CLASS,
-              PRIMARY_CLASS,
+              !rowMode && PRIMARY_CLASS,
+              rowMode && 'shadow',
             )}
           >
+            {rowMode ? (
+              <>
+                <span>{labels.directionsButtonLabel}</span>
+                <span className="sr-only"> {labels.directionsTrustLine} {labels.linkOpensNewTabLabel}</span>
+                <SolidIcon icon={EXTERNAL_LINK_ICON} className="shrink-0 text-xs" />
+              </>
+            ) : (
+              <>
             <span className="inline-flex max-w-full min-w-0 items-center gap-2">
               <Navigation className={barIconSize} aria-hidden="true" />
               <span className="min-w-0 truncate">{labels.directionsButtonLabel}</span>
@@ -147,6 +138,8 @@ export function EventActionPanel({
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <span className="max-w-full truncate text-xs font-normal leading-4">{labels.directionsTrustLine}</span>
+              </>
+            )}
           </a>
         );
       }
