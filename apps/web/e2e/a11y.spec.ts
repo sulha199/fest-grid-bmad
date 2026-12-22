@@ -254,6 +254,16 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await expect(page.getByRole('button', { name: 'Festival', exact: true })).toBeVisible();
         await audit(page, `type accordion open ${vpName} ${theme}`);
       });
+
+      test('sign-in prompt from the location button (signed out): no axe violations', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto('/en');
+        await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
+        await openFilterDrawer(page);
+        await page.getByTestId('location-filter-trigger').click();
+        await expect(page.getByTestId('login-prompt')).toBeVisible();
+        await audit(page, `sign-in prompt ${vpName} ${theme}`);
+      });
     });
   }
 }

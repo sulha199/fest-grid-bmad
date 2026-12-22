@@ -65,6 +65,7 @@ export function FilterHub({
   showClear = true,
   leadingControl,
   isAuthenticated,
+  onLoginRequest,
   isLoadingLocations,
   locationsError,
   savedLocations,
@@ -272,7 +273,8 @@ export function FilterHub({
     close: 'Close',
     ...labels.locationDialogLabels,
   };
-  const showLocation = isAuthenticated;
+  // Signed-out visitors get the button too when the page can sign them in (the popup then opens after sign-in).
+  const showLocation = isAuthenticated || !!onLoginRequest;
   const showAIRow = showAITrigger || (showClear && hasSelection);
 
   return (
@@ -293,6 +295,7 @@ export function FilterHub({
               onRadiusChange={onRadiusChange}
               isSelectedLocationPending={isSelectedLocationPending}
               labels={{ ...labels.locationFilterLabels, ...dialogLabels }}
+              onLoginRequest={isAuthenticated ? undefined : onLoginRequest}
             />
           )}
         </div>

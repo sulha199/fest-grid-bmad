@@ -24,8 +24,10 @@ export function EventDiscoveryPanel({
   categories,
   onFilterChange,
   views,
+  hideViewSwitcher = false,
   className = '',
   isAuthenticated,
+  onLoginRequest,
   isLoadingLocations,
   locationsError,
   savedLocations,
@@ -54,7 +56,7 @@ export function EventDiscoveryPanel({
   );
 
   // If activeView does not match any views[].id, fall back to views[0].id
-  const viewExists = views.some((v) => v.id === activeView);
+  const viewExists = !hideViewSwitcher && views.some((v) => v.id === activeView);
   const currentViewId = viewExists ? activeView : (views[0]?.id || '');
   const activeContent = views.find((v) => v.id === currentViewId)?.content ?? null;
 
@@ -214,6 +216,7 @@ export function EventDiscoveryPanel({
                 ) : undefined
               }
               isAuthenticated={isAuthenticated}
+              onLoginRequest={onLoginRequest}
               isLoadingLocations={isLoadingLocations}
               locationsError={locationsError}
               savedLocations={savedLocations}
@@ -234,7 +237,7 @@ export function EventDiscoveryPanel({
           </div>
         </div>
 
-        {views.length > 1 && (
+        {views.length > 1 && !hideViewSwitcher && (
           <div className="flex border-t-2 border-ink bg-card" role="tablist">
             {views.map((v) => {
               const isActive = v.id === currentViewId;

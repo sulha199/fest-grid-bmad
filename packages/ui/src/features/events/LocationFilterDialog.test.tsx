@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react';
 import { LocationFilterDialog } from './LocationFilterDialog';
 
 const labels = {
@@ -170,5 +170,33 @@ describe('LocationFilterDialog', () => {
     setup({ currentLocationError: 'timeout' });
     open();
     expect(screen.getByText(labels.unavailableLabel)).toBeInTheDocument();
+  });
+
+  describe('signed out (onLoginRequest)', () => {
+    it('asks to sign in instead of opening, and leaves focus on the button when the visitor gives up', async () => {
+      const onLoginRequest = vi.fn().mockResolvedValue(false);
+      setup({ onLoginRequest, labels: { ...labels, loginHint: 'Sign in to choose a location' } });
+      const trigger = screen.getByTestId('location-filter-trigger');
+      expect(trigger).toHaveAccessibleDescription(/Location.*Sign in to choose a location/);
+      open();
+      expect(onLoginRequest).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(trigger).toHaveFocus());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('opens the location popup once sign-in succeeds', async () => {
+      const onLoginRequest = vi.fn().mockResolvedValue(true);
+      setup({ onLoginRequest });
+      open();
+      expect(await screen.findByRole('dialog', { name: 'Choose event location' })).toBeInTheDocument();
+    });
+
+    it('opens at once, without asking, when no sign-in is needed', () => {
+      const onLoginRequest = vi.fn();
+      setup();
+      open();
+      expect(screen.getByRole('dialog', { name: 'Choose event location' })).toBeInTheDocument();
+      expect(onLoginRequest).not.toHaveBeenCalled();
+    });
   });
 });

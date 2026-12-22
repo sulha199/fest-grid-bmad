@@ -76,6 +76,15 @@ const scenarios: PopupScenario[] = [
   // Since 2026-12-22 (owner prototype v3) the time filter is a three-way toggle and Category and Type are accordions inside the drawer
   // (no popups; their layout is covered by a11y.spec.ts and filter.spec.ts). The location filter is a popup dialog.
   {
+    name: 'discovery: sign-in prompt from the location button',
+    route: '/en', // signed out: the location button asks to sign in
+    open: async (page) => {
+      await openFilterDrawer(page);
+      await page.getByTestId('location-filter-trigger').click();
+      return page.getByTestId('login-prompt');
+    },
+  },
+  {
     name: 'discovery: location popup',
     route: '/en',
     session: 'user', // the location filter is only offered to signed-in viewers

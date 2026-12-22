@@ -49,4 +49,21 @@ test.describe('Filter Hub', () => {
     await expect(toast).toHaveText('1-column view');
     await expect(toast).toBeHidden({ timeout: 6000 });
   });
+
+  test('the location button is there for a signed-out visitor: it opens the sign-in prompt, not the location popup, and Escape gives focus back', async ({ page }) => {
+    await page.goto('/en');
+    await expect(page.getByRole('heading', { level: 1, name: 'Discover Events' })).toBeVisible();
+    await openFilterDrawer(page);
+    const trigger = page.getByTestId('location-filter-trigger');
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+    const prompt = page.getByTestId('login-prompt');
+    await expect(prompt).toBeVisible();
+    await expect(prompt.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+    await expect(page.getByTestId('location-filter-dialog')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(prompt).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(page.getByTestId('location-filter-dialog')).toHaveCount(0);
+  });
 });

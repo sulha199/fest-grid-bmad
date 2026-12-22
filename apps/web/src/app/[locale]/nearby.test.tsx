@@ -44,6 +44,10 @@ vi.mock('@/i18n/navigation', () => ({
 
 // Mock Auth
 let mockSession: any = { user: { email: 'test@example.com' } };
+const mockRequestLogin = vi.fn(async () => false);
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
 vi.mock('@/components/providers/auth-session-provider', () => ({
   useAuthSession: () => ({
     session: mockSession,
@@ -374,15 +378,19 @@ describe('Nearby Filter Integration', () => {
     });
   });
 
-  it('does not offer the saved-location nearby filter UI/query to anonymous users (AC7)', async () => {
+  it('offers the location button to anonymous users but it asks for sign-in instead of opening, and never queries by location (AC7)', async () => {
     mockSession = null; // simulate anonymous
+    mockRequestLogin.mockClear();
 
     renderWithProviders(<Home />);
 
-    // Nearby filter should not be offered or rendered
-    await waitFor(() => {
-      expect(screen.queryByTestId('location-filter-trigger')).not.toBeInTheDocument();
-    });
+    // The button is always there (owner decision 2026-12-22); for a signed-out visitor it asks to sign in and opens no popup.
+    openFilterDrawer();
+    const trigger = await screen.findByTestId('location-filter-trigger');
+    expect(trigger).toHaveAccessibleDescription(/Sign in to choose a location/);
+    fireEvent.click(trigger);
+    await waitFor(() => expect(mockRequestLogin).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog', { name: 'Choose event location' })).not.toBeInTheDocument();
 
     // Query should not contain scheduleCoordinates condition — resolvedFilter
     // (the server-side query condition) stays session-gated regardless of

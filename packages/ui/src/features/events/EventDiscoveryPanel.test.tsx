@@ -193,6 +193,13 @@ describe('EventDiscoveryPanel', () => {
     expect(screen.queryByRole('tab', { name: 'Card View' })).not.toBeInTheDocument();
   });
 
+  it('hides the switcher and shows the first view when hideViewSwitcher is set, even if the other view is still defined', () => {
+    render(<EventDiscoveryPanel {...defaultProps} hideViewSwitcher />);
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.getByTestId('card-view')).toBeInTheDocument();
+  });
+
   it('updates the active view content when a switcher tab is clicked', async () => {
     render(<EventDiscoveryPanel {...defaultProps} />);
     

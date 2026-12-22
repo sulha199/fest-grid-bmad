@@ -32,6 +32,11 @@ export interface EventDiscoveryPanelProps extends Omit<FilterHubProps, 'labels' 
   onFilterChange?: (types: string[], categories: string[]) => void;
   // View content
   views: EventDiscoveryPanelView[];
+  /**
+   * Hides the card/calendar tab bar and always shows the first view, ignoring `?view=` (owner decision 2026-12-22: the discovery page drops the
+   * calendar toggle for now; its calendar view stays defined so the toggle can come back by removing this prop).
+   */
+  hideViewSwitcher?: boolean;
   className?: string;
   /** The text of the yellow filter bar ("Show filters"); it opens and closes the drawer with the search box and the filters. */
   showFiltersLabel?: string;

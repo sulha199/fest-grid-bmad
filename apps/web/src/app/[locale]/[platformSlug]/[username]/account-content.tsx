@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useEffect } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query";
 import { EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AccountAvatar, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui";
@@ -15,8 +15,7 @@ import { useAuthSession } from "@/components/providers/auth-session-provider";
 import { useTemporalFilter } from "@/features/events/use-temporal-filter";
 import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone";
 import { buildAccountEventsQueryCondition } from "@festgrid/domain/events";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { LoginContent } from "../../login/login-content";
+import { useLoginPrompt } from "@/components/providers/login-prompt-provider";
 import AccountCalendarView from "./AccountCalendarView";
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping";
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events";
@@ -66,7 +65,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
   const [types] = useQueryState("types", parseAsArrayOf(parseAsString).withDefault([]));
   const [categories] = useQueryState("categories", parseAsArrayOf(parseAsString).withDefault([]));
   const [view] = useQueryState("view", parseAsString.withDefault("card"));
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const { requestLogin } = useLoginPrompt();
 
   useEffect(() => {
     if (view) {
@@ -331,7 +330,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
                   favoriteCount: event.favoriteCount,
                   onFavoriteToggle: () => {
                     if (!session) {
-                      setIsLoginModalOpen(true);
+                      void requestLogin();
                     } else {
                       toggleFavorite({ eventId: event.id });
                     }
@@ -360,7 +359,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
                 profile={profile}
                 onFavoriteToggle={(eventId) => {
                   if (!session) {
-                    setIsLoginModalOpen(true);
+                    void requestLogin();
                   } else {
                     toggleFavorite({ eventId });
                   }
@@ -371,11 +370,6 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
         ]}
       />
 
-      <Dialog open={isLoginModalOpen} onOpenChange={setIsLoginModalOpen}>
-        <DialogContent className="sm:max-w-md p-0 overflow-hidden">
-          <LoginContent />
-        </DialogContent>
-      </Dialog>
     </PageContainer>
   );
 }

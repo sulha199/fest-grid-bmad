@@ -4,6 +4,7 @@ import '../globals.css';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { AuthSessionProvider } from '@/components/providers/auth-session-provider';
+import { LoginPromptProvider } from '@/components/providers/login-prompt-provider';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { PostHogProvider } from '@festgrid/analytics';
 import { NextIntlClientProvider } from 'next-intl';
@@ -109,6 +110,7 @@ export default async function RootLayout({
               <QueryProvider>
                 <NuqsAdapter>
                   <AuthSessionProvider>
+                    <LoginPromptProvider>
                     <ScopedLocaleProvider
                       locale={localeIntlTagMap[locale] ?? locale}
                       timezone={timezoneIntlMap[locale]}
@@ -123,6 +125,7 @@ export default async function RootLayout({
                       </LocationNotSpecifiedProvider>
                       <SoftDeleteToaster />
                     </ScopedLocaleProvider>
+                    </LoginPromptProvider>
                   </AuthSessionProvider>
                 </NuqsAdapter>
               </QueryProvider>

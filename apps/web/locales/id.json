@@ -462,6 +462,7 @@
     "locationCurrentHint": "Memakai posisi perangkat Anda",
     "locationReset": "Reset lokasi",
     "locationClose": "Tutup",
+    "locationLoginHint": "Masuk untuk memilih lokasi",
     "clearLabel": "Hapus filter",
     "aiTriggerTooltip": "Filter dengan AI",
     "aiClearLabel": "Hapus",
@@ -788,7 +789,9 @@
     "googleButtonLabel": "Masuk dengan Google",
     "authFailedError": "Autentikasi gagal. Silakan coba masuk kembali.",
     "logoutSuccess": "Anda telah berhasil keluar.",
-    "loading": "Memproses autentikasi..."
+    "loading": "Memproses autentikasi...",
+    "popupWaiting": "Selesaikan login di jendela yang terbuka. Halaman ini tidak berubah.",
+    "popupCancel": "Batal"
   },
   "Nav": {
     "discover": "Temukan",

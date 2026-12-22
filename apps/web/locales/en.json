@@ -462,6 +462,7 @@
     "locationCurrentHint": "Uses your device position",
     "locationReset": "Reset location",
     "locationClose": "Close",
+    "locationLoginHint": "Sign in to choose a location",
     "clearLabel": "Clear filters",
     "aiTriggerTooltip": "Filter with AI",
     "aiClearLabel": "Clear",
@@ -788,7 +789,9 @@
     "googleButtonLabel": "Sign in with Google",
     "authFailedError": "Authentication failed. Please try signing in again.",
     "logoutSuccess": "You have been logged out successfully.",
-    "loading": "Processing authentication..."
+    "loading": "Processing authentication...",
+    "popupWaiting": "Finish signing in in the window that opened. This page stays as it is.",
+    "popupCancel": "Cancel"
   },
   "Nav": {
     "discover": "Discover",

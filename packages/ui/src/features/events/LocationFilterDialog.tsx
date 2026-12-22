@@ -21,12 +21,16 @@ export interface LocationFilterDialogLabels {
   reset: string;
   /** Footer button that closes the popup, and the accessible name of its x ("Close"). */
   close: string;
+  /** Spoken with the button while the visitor is signed out ("Sign in to choose a location"). */
+  loginHint?: string;
 }
 
 export interface LocationFilterDialogProps
-  extends Omit<LocationRadiusFilterProps, 'labels' | 'className' | 'isAuthenticated'> {
+  extends Omit<LocationRadiusFilterProps, 'labels' | 'className' | 'isAuthenticated' | 'onLoginRequest'> {
   labels: LocationRadiusFilterProps['labels'] & LocationFilterDialogLabels;
   className?: string;
+  /** Set while the visitor is signed out: the button asks for sign-in first (see `onLoginRequest`) and the popup opens after it succeeds. */
+  onLoginRequest?: () => Promise<boolean>;
 }
 
 const OFF = 'off';
@@ -55,9 +59,25 @@ export function LocationFilterDialog({
   isSelectedLocationPending = false,
   labels,
   className = '',
+  onLoginRequest,
 }: LocationFilterDialogProps) {
   const [open, setOpen] = React.useState(false);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
   const captionId = React.useId();
+  const loginHintId = React.useId();
+  const needsLogin = !!onLoginRequest;
+
+  const handleOpenChange = (next: boolean) => {
+    if (next && onLoginRequest) {
+      // Signed out: sign in first. Success opens the popup (the visitor's intent goes on); a cancel leaves everything as it was, focus on the button.
+      void onLoginRequest().then((signedIn) => {
+        if (signedIn) setOpen(true);
+        else triggerRef.current?.focus();
+      });
+      return;
+    }
+    setOpen(next);
+  };
   const value = selectedValue ?? OFF;
   const isActive = value !== OFF;
   const radiusId = React.useId();
@@ -85,11 +105,12 @@ export function LocationFilterDialog({
       <span id={captionId} className="mb-1 block font-mono text-[11px] font-bold uppercase text-muted-foreground">
         {labels.caption}
       </span>
-      <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Root open={open} onOpenChange={handleOpenChange}>
         <Dialog.Trigger asChild>
           <button
+            ref={triggerRef}
             type="button"
-            aria-describedby={captionId}
+            aria-describedby={needsLogin && labels.loginHint ? `${captionId} ${loginHintId}` : captionId}
             data-testid="location-filter-trigger"
             className={`relative flex min-h-11 w-full items-center justify-between gap-2 rounded-md border-2 border-ink bg-card px-3 py-1.5 text-start text-xs font-bold text-foreground shadow-sm hover:bg-brand hover:text-brand-foreground ${BUTTON_PRESS_CLASS}`}
           >
@@ -100,6 +121,11 @@ export function LocationFilterDialog({
             <SolidIcon aria-hidden="true" icon={CHEVRON_RIGHT_ICON} className="shrink-0 text-[10px] text-muted-foreground" />
           </button>
         </Dialog.Trigger>
+        {needsLogin && labels.loginHint && (
+          <span id={loginHintId} className="sr-only">
+            {labels.loginHint}
+          </span>
+        )}
         <Dialog.Portal>
           <Dialog.Overlay className={`fixed inset-0 ${OVERLAY_MODAL_Z} bg-black/60 backdrop-blur-[2px]`} />
           <Dialog.Content

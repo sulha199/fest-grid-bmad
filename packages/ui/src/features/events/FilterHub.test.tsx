@@ -273,6 +273,21 @@ describe('FilterHub', () => {
     expect(screen.getByRole('dialog', { name: 'Pilih lokasi acara' })).toBeInTheDocument();
   });
 
+  it('shows the location button to a signed-out visitor only when the page can sign them in', () => {
+    const { rerender } = render(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} />);
+    expect(screen.queryByTestId('location-filter-trigger')).not.toBeInTheDocument();
+    rerender(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} onLoginRequest={vi.fn().mockResolvedValue(false)} />);
+    expect(screen.getByTestId('location-filter-trigger')).toBeInTheDocument();
+  });
+
+  it('does not ask a signed-in visitor to sign in', () => {
+    const onLoginRequest = vi.fn();
+    render(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} isAuthenticated onLoginRequest={onLoginRequest} />);
+    fireEvent.click(screen.getByTestId('location-filter-trigger'));
+    expect(onLoginRequest).not.toHaveBeenCalled();
+    expect(screen.getByTestId('location-filter-dialog')).toBeInTheDocument();
+  });
+
   it('keeps its hooks in order when an AI summary appears and goes away (the accordion state survives the summary)', () => {
     const { rerender } = render(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Categories' }));

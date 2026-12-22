@@ -15,10 +15,9 @@ import { useRouter } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { CalendarDays, LayoutGrid } from "lucide-react"
-import { CalendarView } from "@/features/events/CalendarView"
 import { buildEventsQueryCondition } from "@festgrid/domain/events"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
-import { LoginContent } from "./login/login-content"
+import { CalendarView } from "@/features/events/CalendarView"
+import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
 import { useNearbyFilter } from "./use-nearby-filter"
 import { useAIFilter } from "@/features/events/use-ai-filter"
 import { computeDistanceKm } from "@festgrid/domain/geolocation"
@@ -82,7 +81,7 @@ export function HomeContent() {
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter()
   const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
   const queryClient = useQueryClient()
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false)
+  const { requestLogin } = useLoginPrompt()
 
   const [view] = useQueryState('view', parseAsString.withDefault('card'))
   const [liveMessage, setLiveMessage] = useState("")
@@ -183,6 +182,7 @@ export function HomeContent() {
       currentHint: tFilterHub('locationCurrentHint'),
       reset: tFilterHub('locationReset'),
       close: tFilterHub('locationClose'),
+      loginHint: tFilterHub('locationLoginHint'),
     },
     aiTriggerTooltip: tFilterHub('aiTriggerTooltip'),
     aiClearLabel: tFilterHub('aiClearLabel'),
@@ -320,6 +320,7 @@ export function HomeContent() {
         categories={categoriesOptions}
         onFilterChange={handleFilterChange}
         isAuthenticated={nearbyFilter.isAuthenticated}
+        onLoginRequest={requestLogin}
         isLoadingLocations={nearbyFilter.isLoadingLocations}
         locationsError={nearbyFilter.locationsError}
         savedLocations={nearbyFilter.savedLocations}
@@ -394,7 +395,7 @@ export function HomeContent() {
                     favoriteCount: event.favoriteCount,
                     onFavoriteToggle: () => {
                       if (!session) {
-                        setIsLoginModalOpen(true)
+                        void requestLogin()
                         return
                       }
                       toggleFavorite({ eventId: event.id })
@@ -419,24 +420,20 @@ export function HomeContent() {
             icon: <CalendarDays className="w-4 h-4" />,
             content: <CalendarView q={q} types={types} categories={categories} nearby={resolvedNearby} viewerCoord={nearbyFilter.activeFilterCoord} nearbyBadgeThreshold={nearbyBadgeThreshold} onFavoriteToggle={(eventId) => {
               if (!session) {
-                setIsLoginModalOpen(true);
+                void requestLogin();
                 return;
               }
               toggleFavorite({ eventId });
             }} />
           }
         ]}
+        hideViewSwitcher
       />
 
       <div aria-live="polite" className="sr-only">
         {liveMessage}
       </div>
 
-      <Dialog open={isLoginModalOpen} onOpenChange={setIsLoginModalOpen}>
-        <DialogContent className="sm:max-w-md p-0 overflow-hidden">
-          <LoginContent />
-        </DialogContent>
-      </Dialog>
       <AIFilterOverlay {...aiFilter.overlayProps} />
       <BlockingLoader active={aiFilter.isLoading} />
 
