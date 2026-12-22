@@ -79,7 +79,7 @@ graph TD
     EventBridge -- triggers --> L_Scrape
     L_Scrape -- triggers async job (webhooks param) --> Apify
     L_Scrape -- polls/recovers (sweep) --> Apify
-    EventBridge -- every 5 minutes: job sweep (expiry, queue promotion, re-admission, late Bright Data results, deletion of registration phones past event end + 1 day, display-flag healing and highlight recompute of active events, job-finished notices) --> L_Scrape
+    EventBridge -- every 5 minutes: job sweep (expiry, queue promotion, re-admission, late Bright Data results, deletion of registration phones past event end + 1 day, blanking of stored post captions 30 days after their events end, display-flag healing and highlight recompute of active events, job-finished notices) --> L_Scrape
     L_API -- admits or queues a job, then starts it (async invoke) --> L_Scrape
     L_API -- subscription cap and job admission under a per-user row lock --> Supabase
     L_Scrape -- job phase hand-off, e.g. re-extract refresh then preview (async invoke, job id only) --> L_AI

@@ -30,8 +30,35 @@ export function buildEventWithinRetentionCondition(
   instant: string,
   eventsTable: PgTable & { id: PgColumn }
 ): SQL {
+  return buildEventWithinGraceCondition(instant, eventsTable, REGISTRATION_RETENTION_GRACE_DAYS);
+}
+
+/**
+ * Story 12.8a (AD-55, AD-56) -- the stored post caption is blanked once EVERY linked event is past its end by 30 days. The event-end
+ * definition is the one above with a grace of 30 days (the shared inner builder, never a second date rule).
+ */
+export const POST_CAPTION_RETENTION_GRACE_DAYS = 30;
+
+/** The same EXISTS as `buildEventWithinRetentionCondition` at `POST_CAPTION_RETENTION_GRACE_DAYS`. An event with no schedule is outside it (fail closed): the caption sweep adds `buildEventHasScheduleCondition` itself. */
+export function buildEventWithinCaptionRetentionCondition(
+  instant: string,
+  eventsTable: PgTable & { id: PgColumn }
+): SQL {
+  return buildEventWithinGraceCondition(instant, eventsTable, POST_CAPTION_RETENTION_GRACE_DAYS);
+}
+
+/** A presence check (not a date rule): the event has at least one schedule row. A blank cannot be undone, so the caption sweep keeps the caption of a post with an event that has none. */
+export function buildEventHasScheduleCondition(eventsTable: PgTable & { id: PgColumn }): SQL {
+  return sql`EXISTS (SELECT 1 FROM ${schedules} WHERE ${schedules.eventId} = ${eventsTable.id})`;
+}
+
+function buildEventWithinGraceCondition(
+  instant: string,
+  eventsTable: PgTable & { id: PgColumn },
+  graceDays: number
+): SQL {
   const cutoffDate = buildPastCutoffDateSql(
-    { instant, hidePastEventsAfterDays: REGISTRATION_RETENTION_GRACE_DAYS },
+    { instant, hidePastEventsAfterDays: graceDays },
     schedules.timezone,
     schedules.timezoneStatus
   );
