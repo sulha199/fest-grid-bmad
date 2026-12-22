@@ -51,3 +51,4 @@ here without asking, and asks about everything else.
 - Request: e8ac9fdf-9c07-4ae2-b415-2de49ecd4ea7
 - Status of Story 12.8a: the owner set it to `done` after review 1 (patches applied); this replaces the "at most review" line above for this story. The status reaches master only with the code pull request, which the owner merges. (owner, popup of the root session, 2026-12-22: "Set it to done (Recommended)")
 - Code pull request of slice C6d: open it with auto-merge enabled, after the end-of-slice review is done. This replaces "never merge" for this pull request only; merging deploys production. (owner, chat of the root session, 2026-12-22: "also make the PR with auto-merge enabled")
+- End-of-slice review 1 of C6d, 2 patches (resolved-time-zone boundary test; widen the `content = null` write scan of the ratchet): apply both. (owner, popup of the root session, 2026-12-22: "Apply both (Recommended)")
