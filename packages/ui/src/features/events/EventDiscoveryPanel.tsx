@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useQueryState, parseAsString, parseAsArrayOf } from 'nuqs';
 import { SearchBar } from './SearchBar';
 import { FilterHub } from './FilterHub';
-import { TemporalFilterDropdown } from './TemporalFilterDropdown';
+import { TemporalFilterToggle } from './TemporalFilterToggle';
 import { EventDiscoveryPanelProps } from './EventDiscoveryPanel.types';
 import { LogoMark } from '../../core/app-shell/LogoMark';
 import { SolidIcon, TABLE_CELLS_LARGE_ICON, LIST_ICON, SLIDERS_ICON, CHEVRON_DOWN_ICON } from './SolidIcon';
@@ -65,13 +65,22 @@ export function EventDiscoveryPanel({
   const [selectedTypes, setSelectedTypes] = useQueryState('types', parseAsArrayOf(parseAsString).withDefault([]));
   const [selectedCategories, setSelectedCategories] = useQueryState('categories', parseAsArrayOf(parseAsString).withDefault([]));
   const nearbyActive = selectedValue !== null && selectedValue !== undefined && selectedValue !== 'off';
-  // Owner prototype: the badge counts the kinds of filter in use (category, search text ...), not their values.
+  // The time toggle is part of the drawer only on the card view (the calendar view has its own range control).
+  const temporalToggleShown = currentViewId === 'card' && !!temporalFilterLabels && !!onTemporalFilterChange;
+  const temporalActive = temporalToggleShown && !!temporalFilter;
+  // Owner prototype: the badge counts the kinds of filter in use (category, time, location, search text ...), not their values.
   const activeFilterCount =
-    (selectedTypes.length > 0 ? 1 : 0) + (selectedCategories.length > 0 ? 1 : 0) + (nearbyActive ? 1 : 0) + (query.trim() ? 1 : 0) + (aiFilterSummary ? 1 : 0);
+    (selectedTypes.length > 0 ? 1 : 0) +
+    (selectedCategories.length > 0 ? 1 : 0) +
+    (nearbyActive ? 1 : 0) +
+    (temporalActive ? 1 : 0) +
+    (query.trim() ? 1 : 0) +
+    (aiFilterSummary ? 1 : 0);
   const resetFilters = () => {
     setSelectedTypes(null);
     setSelectedCategories(null);
     onSelectLocation('off');
+    if (temporalActive) onTemporalFilterChange?.(null);
     onFilterChange?.([], []);
     onSearchSubmit('');
     if (aiFilterSummary) onAIClear?.();
@@ -182,7 +191,7 @@ export function EventDiscoveryPanel({
                   onClick={resetFilters}
                   data-testid="filter-reset"
                   // Owner prototype: coral Reset, ink border, hard 2 px shadow, mono uppercase; the invisible band makes the 44 px target.
-                  className={`relative shrink-0 whitespace-nowrap rounded-lg border-2 border-ink bg-destructive px-3 py-2 font-mono text-xs font-bold uppercase text-white shadow-sm after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] ${BUTTON_PRESS_CLASS}`}
+                  className={`relative shrink-0 whitespace-nowrap rounded-md border-2 border-ink bg-destructive px-3 py-2 font-mono text-xs font-bold uppercase text-white shadow-sm after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] ${BUTTON_PRESS_CLASS}`}
                 >
                   {headerLabels.resetFilters}
                 </button>
@@ -196,11 +205,11 @@ export function EventDiscoveryPanel({
               onChange={onFilterChange}
               showClear={!headerLabels?.resetFilters}
               leadingControl={
-                currentViewId === 'card' && temporalFilterLabels && onTemporalFilterChange ? (
-                  <TemporalFilterDropdown
+                temporalToggleShown ? (
+                  <TemporalFilterToggle
                     value={temporalFilter ?? null}
-                    onChange={onTemporalFilterChange}
-                    labels={temporalFilterLabels}
+                    onChange={onTemporalFilterChange!}
+                    labels={temporalFilterLabels!}
                   />
                 ) : undefined
               }
@@ -255,7 +264,7 @@ export function EventDiscoveryPanel({
           <div
             key={toast.id}
             data-testid="grid-columns-toast"
-            className="flex items-center gap-2.5 rounded-xl border-2 border-ink bg-ink px-4 py-2.5 text-xs font-bold text-background shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-200"
+            className="flex items-center gap-2.5 rounded-md border-2 border-ink bg-ink px-4 py-2.5 text-xs font-bold text-background shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-200"
           >
             <span aria-hidden="true" className="size-2.5 rounded-full bg-brand" />
             <span>{toast.message}</span>

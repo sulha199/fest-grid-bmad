@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Source: user-supplied neobrutalism prototype (2026-12-20), neobrutalism / event-grid-2-col. Stored as documentation; see neobrutalism/README.md.
+<!-- Source: user-supplied neobrutalism prototype (v3 "Advanced Filter", 2026-12-22), neobrutalism / event-grid-2-col. Stored as documentation; see neobrutalism/README.md.
      Names of real events, accounts and performers were replaced with fictional ones (repo is public); layout, classes, colours, hover/scroll/animation code are unchanged. -->
 
 <!-- FRAME: grid-mobile-2col-dark
@@ -12,7 +12,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Agenda Jogja - Neobrutalism Event Grid (2-Col v2) [frame: grid-mobile-2col-dark]</title>
+    <title>Agenda Jogja - Neobrutalism Event Grid (2-Col v3) [frame: grid-mobile-2col-dark]</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Space Grotesk & JetBrains Mono -->
@@ -55,7 +55,7 @@
             transform: translate(-2px, -2px);
             box-shadow: 6px 6px 0px 0px var(--frame-ink);
         }
-        /* Hide horizontal scrollbar on category chips */
+        /* Hide horizontal scrollbar if needed */
         .no-scrollbar::-webkit-scrollbar {
             display: none;
         }
@@ -118,7 +118,7 @@
         .dark [class~="bg-[#ffbe5c]"] [class*="text-neutral-"],
         .dark [class~="bg-[#5ce1a6]"] [class*="text-neutral-"],
         .dark [class~="bg-[#ffde59]"] [class~="text-[#111111]/80"] { color: #111111; }
-        .dark .chip-btn[class~="bg-[#111111]"] { background-color: #121212; color: #ffde59; }
+        .dark [class~="bg-[#111111]"][class~="text-[#ffde59]"] { background-color: #121212; color: #ffde59; }
     </style>
     <script>
         /* Frame dark switch: this file is dark by default; ?theme=dark / ?theme=light overrides. */
@@ -161,7 +161,7 @@
                 <div class="flex items-center gap-2 min-w-0">
                     <i class="fa-solid fa-sliders text-xs text-[#111111]"></i>
                     <span class="text-xs font-bold text-[#111111]">Filter</span>
-                    <span class="text-[11px] font-medium text-[#111111]/80 truncate">Kategori, tanggal, jarak</span>
+                    <span class="text-[11px] font-medium text-[#111111]/80 truncate">Kategori, tipe, waktu, lokasi</span>
                     <!-- Active Filter Indicator Badge -->
                     <span id="filterActiveIndicator" class="hidden items-center justify-center px-1.5 py-0.2 rounded bg-[#e04a3f] text-white border border-[#000000] font-mono-brutal text-[10px] font-bold leading-tight">
                         1
@@ -171,40 +171,94 @@
             </button>
 
             <!-- Expandable Filter & Search Drawer (Hidden by Default) -->
-            <div id="filterDrawer" class="hidden border-t-2 border-[#000000] bg-white px-3.5 sm:px-4 py-3.5 space-y-3">
+            <div id="filterDrawer" class="hidden border-t-2 border-[#000000] bg-white px-3.5 sm:px-4 py-3.5 space-y-3.5 max-h-[70vh] overflow-y-auto">
+                
                 <!-- Search Input + Reset -->
                 <div class="flex items-center gap-2">
                     <div class="relative flex-1">
                         <i class="fa-solid fa-magnifying-glass text-xs text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
                         <input type="text" id="searchInput" oninput="filterEvents()" placeholder="Cari acara, venue, hadiah, atau penampil..."
-                            class="w-full pl-8 pr-3 py-2 rounded-lg bg-[#fdfcf0] border-2 border-[#000000] text-xs font-semibold focus:outline-none focus:bg-[#ffde59]/25">
+                            class="w-full pl-8 pr-3 py-2 rounded-md bg-[#fdfcf0] border-2 border-[#000000] text-xs font-semibold focus:outline-none focus:bg-[#ffde59]/25">
                     </div>
-                    <button id="resetFilterBtn" onclick="resetFilters()" class="hidden px-3 py-2 rounded-lg bg-[#e04a3f] text-white border-2 border-[#000000] brutal-shadow-sm brutal-btn font-mono-brutal text-[11px] font-bold uppercase whitespace-nowrap">
+                    <button id="resetFilterBtn" onclick="resetFilters()" class="hidden px-3 py-2 rounded-md bg-[#e04a3f] text-white border-2 border-[#000000] brutal-shadow-sm brutal-btn font-mono-brutal text-[11px] font-bold uppercase whitespace-nowrap">
                         Reset
                     </button>
                 </div>
 
-                <!-- Category Chips -->
-                <div>
-                    <span class="block font-mono-brutal text-[10px] font-bold uppercase text-neutral-500 mb-1.5">Kategori Acara</span>
-                    <div id="categoryChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                        <button onclick="setCategory('all', this)" class="chip-btn active px-3 py-1 rounded-lg bg-[#111111] text-[#ffde59] border-2 border-[#111111] brutal-shadow-sm font-mono-brutal text-xs font-bold whitespace-nowrap">
-                            Semua
-                        </button>
-                        <button onclick="setCategory('Budaya', this)" class="chip-btn px-3 py-1 rounded-lg bg-[#ff9ec7] hover:brightness-95 text-[#111111] border-2 border-[#111111] brutal-shadow-sm brutal-btn font-mono-brutal text-xs font-bold whitespace-nowrap">
-                            Seni & Budaya
-                        </button>
-                        <button onclick="setCategory('Musik', this)" class="chip-btn px-3 py-1 rounded-lg bg-[#cbb6ff] hover:brightness-95 text-[#111111] border-2 border-[#111111] brutal-shadow-sm brutal-btn font-mono-brutal text-xs font-bold whitespace-nowrap">
-                            Musik & Konser
-                        </button>
-                        <button onclick="setCategory('Kompetisi', this)" class="chip-btn px-3 py-1 rounded-lg bg-[#ffbe5c] hover:brightness-95 text-[#111111] border-2 border-[#111111] brutal-shadow-sm brutal-btn font-mono-brutal text-xs font-bold whitespace-nowrap">
-                            Kompetisi
-                        </button>
-                        <button onclick="setCategory('Pameran', this)" class="chip-btn px-3 py-1 rounded-lg bg-[#5ce1a6] hover:brightness-95 text-[#111111] border-2 border-[#111111] brutal-shadow-sm brutal-btn font-mono-brutal text-xs font-bold whitespace-nowrap">
-                            Pameran & Kuliner
+                <!-- Temporal Toggle (3 Options: Hari ini, 7 hari, Semua) + Location Popup Button -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <div class="flex-1">
+                        <span class="block font-mono-brutal text-[10px] font-bold uppercase text-neutral-500 mb-1">Waktu</span>
+                        <div class="grid grid-cols-3 rounded-md border-2 border-[#000000] overflow-hidden bg-[#fdfcf0] brutal-shadow-sm">
+                            <button onclick="setTemporal('today', this)" data-temporal="today"
+                                class="temporal-btn py-1.5 px-2 text-xs font-bold text-[#111111] hover:bg-[#ffde59]/40 transition-colors border-r-2 border-[#000000]">
+                                Hari ini
+                            </button>
+                            <button onclick="setTemporal('7days', this)" data-temporal="7days"
+                                class="temporal-btn py-1.5 px-2 text-xs font-bold text-[#111111] hover:bg-[#ffde59]/40 transition-colors border-r-2 border-[#000000]">
+                                7 hari
+                            </button>
+                            <button onclick="setTemporal('all', this)" data-temporal="all"
+                                class="temporal-btn py-1.5 px-2 text-xs font-bold bg-[#111111] text-[#ffde59] transition-colors">
+                                Semua
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Location Filter Button (Opens Popup) -->
+                    <div class="sm:w-48">
+                        <span class="block font-mono-brutal text-[10px] font-bold uppercase text-neutral-500 mb-1">Lokasi</span>
+                        <button onclick="openLocationModal()" type="button"
+                            class="w-full py-1.5 px-3 rounded-md bg-white hover:bg-[#ffde59] border-2 border-[#000000] brutal-shadow-sm brutal-btn text-xs font-bold flex items-center justify-between gap-2 text-[#111111]">
+                            <span class="flex items-center gap-1.5 truncate">
+                                <i class="fa-solid fa-location-dot text-[#e04a3f] flex-shrink-0"></i>
+                                <span id="selectedLocationLabel" class="truncate">Semua Lokasi</span>
+                            </span>
+                            <i class="fa-solid fa-chevron-right text-[10px] text-neutral-600 flex-shrink-0"></i>
                         </button>
                     </div>
                 </div>
+
+                <!-- Accordion Filter: Kategori (10 opsi) -->
+                <div class="border-2 border-[#000000] rounded-md bg-[#fdfcf0] overflow-hidden">
+                    <button type="button" onclick="toggleAccordion('category')"
+                        class="w-full px-3 py-2 flex items-center justify-between gap-2 text-left bg-white hover:bg-[#fdfcf0] transition-colors">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-mono-brutal text-[10px] font-bold uppercase text-neutral-600">Kategori</span>
+                            <span id="categoryCollapsedPreview" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#111111] text-[#ffde59] border border-[#000000] font-mono-brutal text-[10px] font-bold truncate">
+                                <span>Semua</span>
+                            </span>
+                        </div>
+                        <i id="categoryAccChevron" class="fa-solid fa-chevron-down text-[11px] text-[#111111] transition-transform duration-200 flex-shrink-0"></i>
+                    </button>
+                    <!-- Multiline options container (shown when expanded) -->
+                    <div id="categoryAccBody" class="hidden border-t-2 border-[#000000] p-2.5 bg-[#fdfcf0]">
+                        <div id="categoryChips" class="flex flex-wrap gap-1.5">
+                            <!-- Populated dynamically with 10 category options + Semua -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Accordion Filter: Tipe (10 opsi) -->
+                <div class="border-2 border-[#000000] rounded-md bg-[#fdfcf0] overflow-hidden">
+                    <button type="button" onclick="toggleAccordion('type')"
+                        class="w-full px-3 py-2 flex items-center justify-between gap-2 text-left bg-white hover:bg-[#fdfcf0] transition-colors">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-mono-brutal text-[10px] font-bold uppercase text-neutral-600">Tipe</span>
+                            <span id="typeCollapsedPreview" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#111111] text-[#ffde59] border border-[#000000] font-mono-brutal text-[10px] font-bold truncate">
+                                <span>Semua</span>
+                            </span>
+                        </div>
+                        <i id="typeAccChevron" class="fa-solid fa-chevron-down text-[11px] text-[#111111] transition-transform duration-200 flex-shrink-0"></i>
+                    </button>
+                    <!-- Multiline options container (shown when expanded) -->
+                    <div id="typeAccBody" class="hidden border-t-2 border-[#000000] p-2.5 bg-[#fdfcf0]">
+                        <div id="typeChips" class="flex flex-wrap gap-1.5">
+                            <!-- Populated dynamically with 10 type options + Semua -->
+                        </div>
+                    </div>
+                </div>
+
             </div>
         </div>
     </header>
@@ -218,7 +272,7 @@
                 Temukan Acara
                 <span id="eventCounter" class="font-mono-brutal text-xs font-bold bg-[#ff5a43] text-[#111111] border-2 border-[#111111] brutal-shadow-sm px-2 py-0.5 rounded-md -rotate-3 inline-block">6</span>
             </h1>
-            <span id="activeFilterSummary" class="font-mono-brutal text-[10px] sm:text-[11px] font-bold text-neutral-600 uppercase">Semua Kategori</span>
+            <span id="activeFilterSummary" class="font-mono-brutal text-[10px] sm:text-[11px] font-bold text-neutral-600 uppercase truncate">Semua Acara</span>
         </div>
 
         <!-- 2-Column / 1-Column Switchable Neobrutalism Event Grid -->
@@ -227,20 +281,50 @@
         </div>
 
         <!-- Empty Search State -->
-        <div id="emptyState" class="hidden bg-white rounded-2xl border-2 border-[#111111] brutal-shadow p-8 text-center my-8">
-            <div class="w-12 h-12 rounded-xl bg-[#ffde59] border-2 border-[#111111] mx-auto flex items-center justify-center mb-3">
+        <div id="emptyState" class="hidden bg-white rounded-lg border-2 border-[#111111] brutal-shadow p-8 text-center my-8">
+            <div class="w-12 h-12 rounded-md bg-[#ffde59] border-2 border-[#111111] mx-auto flex items-center justify-center mb-3">
                 <i class="fa-regular fa-face-meh text-xl"></i>
             </div>
             <h2 class="text-base font-bold text-[#111111]">Acara Tidak Ditemukan</h2>
             <p class="text-xs text-neutral-600 mt-1 mb-4">Coba kata kunci lain atau atur ulang kategori filter.</p>
-            <button onclick="resetFilters()" class="px-4 py-2 rounded-lg bg-[#e04a3f] text-white border-2 border-[#111111] brutal-shadow-sm brutal-btn text-xs font-bold uppercase">
+            <button onclick="resetFilters()" class="px-4 py-2 rounded-md bg-[#e04a3f] text-white border-2 border-[#111111] brutal-shadow-sm brutal-btn text-xs font-bold uppercase">
                 Reset Filter
             </button>
         </div>
 
     </main>
 
-    <!-- Bottom Navigation Bar (Dark Neobrutalism bar matching reference) -->
+    <!-- Location Filter Popup Modal -->
+    <div id="locationModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#111111]/60 backdrop-blur-[2px]">
+        <div class="w-full max-w-sm rounded-lg bg-white border-2 border-[#000000] brutal-shadow overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-4 py-3 bg-[#ffde59] border-b-2 border-[#000000] flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-[#111111] flex items-center gap-2">
+                    <i class="fa-solid fa-location-dot text-[#e04a3f]"></i>
+                    Pilih Lokasi Acara
+                </h3>
+                <button onclick="closeLocationModal()" aria-label="Tutup"
+                    class="w-7 h-7 rounded-md bg-white hover:bg-[#ff5a43] hover:text-white border-2 border-[#000000] flex items-center justify-center text-xs font-bold transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <!-- Modal Body -->
+            <div id="locationOptionsList" class="p-3.5 space-y-2 max-h-72 overflow-y-auto bg-[#fdfcf0]">
+                <!-- Populated dynamically via JS -->
+            </div>
+            <!-- Modal Footer -->
+            <div class="px-4 py-2.5 bg-white border-t-2 border-[#000000] flex justify-end gap-2">
+                <button onclick="selectLocation('all')" class="px-3 py-1.5 rounded-md bg-white hover:bg-[#fdfcf0] border-2 border-[#000000] text-xs font-bold">
+                    Reset Lokasi
+                </button>
+                <button onclick="closeLocationModal()" class="px-3 py-1.5 rounded-md bg-[#111111] text-[#ffde59] border-2 border-[#000000] text-xs font-bold">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation Bar (Dark Neobrutalism bar matching reference, no drop shadow) -->
     <nav class="fixed bottom-3 inset-x-0 z-40 px-3 sm:px-4">
         <div class="max-w-xl mx-auto rounded-lg bg-[#111111] text-white border-2 border-[#000000] px-2 py-2 flex items-center justify-between gap-1">
             <button onclick="setNavTab(this, 'Jelajah')" aria-label="Jelajah" title="Jelajah"
@@ -280,19 +364,52 @@
 
     <!-- Custom Non-blocking Toast Notification (Replaces alert()) -->
     <div id="toastBox" class="fixed top-28 right-4 z-50 hidden transform transition-all duration-200">
-        <div class="bg-[#111111] text-white border-2 border-[#000000] brutal-shadow-sm rounded-xl px-4 py-2.5 flex items-center gap-2.5 text-xs font-bold">
+        <div class="bg-[#111111] text-white border-2 border-[#000000] brutal-shadow-sm rounded-md px-4 py-2.5 flex items-center gap-2.5 text-xs font-bold">
             <span class="w-2.5 h-2.5 rounded-full bg-[#ffde59]"></span>
             <span id="toastMessage">Notifikasi</span>
         </div>
     </div>
 
     <script>
-        // Clean, deduplicated event dataset with specific event highlights
+        // 10 Category Options
+        const categoryOptions = [
+            "Budaya", "Musik", "Kompetisi", "Pameran", "Kuliner",
+            "Teknologi", "Olahraga", "Pendidikan", "Keluarga", "Kreatif"
+        ];
+
+        // 10 Event Type Options
+        const typeOptions = [
+            "Festival", "Konser", "Lomba", "Seminar", "Workshop",
+            "Bazar", "Pertunjukan", "Talkshow", "Komunitas", "Pesta Rakyat"
+        ];
+
+        // Location Options for Popup Modal
+        const locationOptions = [
+            { value: "all", label: "Semua Lokasi", sub: "Seluruh wilayah DIY" },
+            { value: "Purawisata", label: "Purawisata", sub: "Mergangsan, Kota Yogyakarta" },
+            { value: "Taman Budaya", label: "Taman Budaya Yogyakarta", sub: "Gondomanan, Kota Yogyakarta" },
+            { value: "Kridosono", label: "Stadion Kridosono", sub: "Kotabaru, Kota Yogyakarta" },
+            { value: "Titik Nol", label: "Titik Nol Kilometer", sub: "Malioboro, Kota Yogyakarta" },
+            { value: "Sonobudoyo", label: "Museum Sonobudoyo", sub: "Alun-alun Utara, Yogyakarta" },
+            { value: "Prambanan", label: "Panggung Prambanan", sub: "Sleman, DIY" }
+        ];
+
+        // Category pill pastel colors inspired by the reference image
+        const categoryBadgeMap = {
+            Budaya: 'bg-[#ff9ec7] text-[#111111]',
+            Pameran: 'bg-[#5ce1a6] text-[#111111]',
+            Musik: 'bg-[#cbb6ff] text-[#111111]',
+            Kompetisi: 'bg-[#ffbe5c] text-[#111111]'
+        };
+
+        // Clean, deduplicated event dataset with type, temporalDays, and highlights
         const eventsData = [
             {
                 id: 1,
                 title: "Festival Komedi Nusantara 2026 - Kategori Anak",
                 category: "Budaya",
+                type: "Festival",
+                daysAway: 0, // Hari ini / Sedang berlangsung
                 status: "Berlangsung",
                 statusType: "live",
                 highlighted: true,
@@ -308,6 +425,8 @@
                 id: 2,
                 title: "Pasar Kangen & Kuliner Tradisional Yogyakarta",
                 category: "Pameran",
+                type: "Bazar",
+                daysAway: 0,
                 status: "Berlangsung",
                 statusType: "live",
                 highlighted: true,
@@ -323,6 +442,8 @@
                 id: 3,
                 title: "Indie Soundwave: Malam Akustik Taman",
                 category: "Musik",
+                type: "Konser",
+                daysAway: 3, // Dalam 7 hari
                 status: "Akhir Pekan",
                 statusType: "upcoming",
                 highlighted: true,
@@ -338,6 +459,8 @@
                 id: 4,
                 title: "Kompetisi Mural & Seni Jalanan Nusantara",
                 category: "Kompetisi",
+                type: "Lomba",
+                daysAway: 5, // Dalam 7 hari
                 status: "Pendaftaran",
                 statusType: "accent",
                 highlighted: true,
@@ -353,6 +476,8 @@
                 id: 5,
                 title: "Pameran Arsip & Fotografi Klasik Mataram",
                 category: "Pameran",
+                type: "Pertunjukan",
+                daysAway: 0,
                 status: "Berlangsung",
                 statusType: "live",
                 highlighted: false,
@@ -368,6 +493,8 @@
                 id: 6,
                 title: "Gelar Tari Kontemporer & Wayang Milenial",
                 category: "Budaya",
+                type: "Pertunjukan",
+                daysAway: 10,
                 status: "Segera",
                 statusType: "upcoming",
                 highlighted: true,
@@ -381,18 +508,139 @@
             }
         ];
 
-        // Category pill pastel colors inspired by the reference image
-        const categoryBadgeMap = {
-            Budaya: 'bg-[#ff9ec7] text-[#111111]',
-            Pameran: 'bg-[#5ce1a6] text-[#111111]',
-            Musik: 'bg-[#cbb6ff] text-[#111111]',
-            Kompetisi: 'bg-[#ffbe5c] text-[#111111]'
-        };
-
         let activeCategory = 'all';
+        let activeType = 'all';
+        let activeTemporal = 'all'; // 'today' | '7days' | 'all'
+        let activeLocation = 'all';
         let onlySaved = false;
         let sortByNearest = false;
         let isSingleColumn = false;
+
+        // Render Category & Type Accordion Chips (10 options each + Semua)
+        function renderFilterOptions() {
+            const catContainer = document.getElementById('categoryChips');
+            const typeContainer = document.getElementById('typeChips');
+
+            const catAllBtn = `<button type="button" onclick="setCategory('all')" class="px-2.5 py-1 rounded-md border-2 border-[#000000] font-mono-brutal text-[11px] font-bold transition-colors ${activeCategory === 'all' ? 'bg-[#111111] text-[#ffde59]' : 'bg-white hover:bg-[#ffde59] text-[#111111]'}">Semua</button>`;
+            catContainer.innerHTML = catAllBtn + categoryOptions.map(cat => {
+                const isActive = activeCategory === cat;
+                const pastel = categoryBadgeMap[cat] || 'bg-white text-[#111111]';
+                return `<button type="button" onclick="setCategory('${cat}')" class="px-2.5 py-1 rounded-md border-2 border-[#000000] font-mono-brutal text-[11px] font-bold transition-colors ${isActive ? 'bg-[#111111] text-[#ffde59]' : `${pastel} hover:brightness-95`}">${cat}</button>`;
+            }).join('');
+
+            const typeAllBtn = `<button type="button" onclick="setType('all')" class="px-2.5 py-1 rounded-md border-2 border-[#000000] font-mono-brutal text-[11px] font-bold transition-colors ${activeType === 'all' ? 'bg-[#111111] text-[#ffde59]' : 'bg-white hover:bg-[#ffde59] text-[#111111]'}">Semua</button>`;
+            typeContainer.innerHTML = typeAllBtn + typeOptions.map(t => {
+                const isActive = activeType === t;
+                return `<button type="button" onclick="setType('${t}')" class="px-2.5 py-1 rounded-md border-2 border-[#000000] font-mono-brutal text-[11px] font-bold transition-colors ${isActive ? 'bg-[#111111] text-[#ffde59]' : 'bg-white hover:bg-[#ffde59] text-[#111111]'}">${t}</button>`;
+            }).join('');
+
+            // Update collapsed preview badges with clear 'x' button only when a specific item is selected
+            const catPreview = document.getElementById('categoryCollapsedPreview');
+            if (activeCategory === 'all') {
+                catPreview.innerHTML = '<span>Semua</span>';
+            } else {
+                catPreview.innerHTML = `<span>${activeCategory}</span><span role="button" aria-label="Hapus kategori" onclick="clearCategoryFilter(event)" class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-sm hover:bg-[#ff5a43] hover:text-white transition-colors"><i class="fa-solid fa-xmark text-[9px]"></i></span>`;
+            }
+
+            const typePreview = document.getElementById('typeCollapsedPreview');
+            if (activeType === 'all') {
+                typePreview.innerHTML = '<span>Semua</span>';
+            } else {
+                typePreview.innerHTML = `<span>${activeType}</span><span role="button" aria-label="Hapus tipe" onclick="clearTypeFilter(event)" class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-sm hover:bg-[#ff5a43] hover:text-white transition-colors"><i class="fa-solid fa-xmark text-[9px]"></i></span>`;
+            }
+        }
+
+        // Clear selected Category without toggling accordion
+        function clearCategoryFilter(e) {
+            e.stopPropagation();
+            setCategory('all');
+        }
+
+        // Clear selected Type without toggling accordion
+        function clearTypeFilter(e) {
+            e.stopPropagation();
+            setType('all');
+        }
+
+        // Accordion Toggle with Mutual Exclusion (expanding one auto-collapses the other)
+        function toggleAccordion(target) {
+            const catBody = document.getElementById('categoryAccBody');
+            const catChev = document.getElementById('categoryAccChevron');
+            const typeBody = document.getElementById('typeAccBody');
+            const typeChev = document.getElementById('typeAccChevron');
+
+            if (target === 'category') {
+                const willOpen = catBody.classList.contains('hidden');
+                catBody.classList.toggle('hidden', !willOpen);
+                catChev.classList.toggle('rotate-180', willOpen);
+                if (willOpen) {
+                    typeBody.classList.add('hidden');
+                    typeChev.classList.remove('rotate-180');
+                }
+            } else if (target === 'type') {
+                const willOpen = typeBody.classList.contains('hidden');
+                typeBody.classList.toggle('hidden', !willOpen);
+                typeChev.classList.toggle('rotate-180', willOpen);
+                if (willOpen) {
+                    catBody.classList.add('hidden');
+                    catChev.classList.remove('rotate-180');
+                }
+            }
+        }
+
+        // Render Location Options inside Popup Modal
+        function renderLocationOptions() {
+            const list = document.getElementById('locationOptionsList');
+            list.innerHTML = locationOptions.map(loc => {
+                const isSelected = activeLocation === loc.value;
+                return `
+                <button type="button" onclick="selectLocation('${loc.value}')"
+                    class="w-full p-2.5 rounded-md border-2 border-[#000000] brutal-shadow-sm flex items-center justify-between gap-2 text-left transition-colors ${isSelected ? 'bg-[#ffde59] text-[#111111]' : 'bg-white hover:bg-[#ffde59]/40 text-[#111111]'}">
+                    <div>
+                        <span class="block text-xs font-bold">${loc.label}</span>
+                        <span class="block font-mono-brutal text-[10px] text-neutral-600">${loc.sub}</span>
+                    </div>
+                    ${isSelected ? '<i class="fa-solid fa-circle-check text-[#e04a3f] text-sm"></i>' : '<i class="fa-regular fa-circle text-neutral-400 text-sm"></i>'}
+                </button>`;
+            }).join('');
+        }
+
+        function openLocationModal() {
+            renderLocationOptions();
+            const modal = document.getElementById('locationModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLocationModal() {
+            const modal = document.getElementById('locationModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function selectLocation(val) {
+            activeLocation = val;
+            const found = locationOptions.find(x => x.value === val);
+            document.getElementById('selectedLocationLabel').textContent = found ? found.label : 'Semua Lokasi';
+            closeLocationModal();
+            renderGrid();
+        }
+
+        // Close Location Modal on backdrop click
+        document.getElementById('locationModal').addEventListener('click', function(e) {
+            if (e.target === this) closeLocationModal();
+        });
+
+        // Temporal 3-Option Toggle
+        function setTemporal(val, btnEl) {
+            activeTemporal = val;
+            document.querySelectorAll('.temporal-btn').forEach(btn => {
+                btn.classList.remove('bg-[#111111]', 'text-[#ffde59]');
+                btn.classList.add('text-[#111111]');
+            });
+            btnEl.classList.add('bg-[#111111]', 'text-[#ffde59]');
+            renderGrid();
+        }
 
         // Switch Grid Layout between 2 Columns and 1 Column with Tailwind transitions
         function toggleGridColumns() {
@@ -457,6 +705,9 @@
 
             let activeCount = 0;
             if (activeCategory !== 'all') activeCount++;
+            if (activeType !== 'all') activeCount++;
+            if (activeTemporal !== 'all') activeCount++;
+            if (activeLocation !== 'all') activeCount++;
             if (query.length > 0) activeCount++;
 
             if (activeCount > 0) {
@@ -464,16 +715,16 @@
                 indicator.classList.remove('hidden');
                 indicator.classList.add('inline-flex');
                 resetBtn.classList.remove('hidden');
-                summary.textContent = `${activeCategory !== 'all' ? activeCategory : 'Pencarian'} Aktif`;
+                summary.textContent = `${activeCount} Filter Aktif`;
             } else {
                 indicator.classList.add('hidden');
                 indicator.classList.remove('inline-flex');
                 resetBtn.classList.add('hidden');
-                summary.textContent = onlySaved ? 'Acara Favorit' : 'Semua Kategori';
+                summary.textContent = onlySaved ? 'Acara Favorit' : 'Semua Acara';
             }
         }
 
-        // Render Cards into Grid (Card structure preserved, only pill/badge styles updated)
+        // Render Cards into Grid (Card structure preserved)
         function renderGrid() {
             const grid = document.getElementById('eventGrid');
             const emptyState = document.getElementById('emptyState');
@@ -484,13 +735,19 @@
 
             let filtered = eventsData.filter(item => {
                 const matchCat = activeCategory === 'all' || item.category === activeCategory;
+                const matchType = activeType === 'all' || item.type === activeType;
+                const matchTemporal = activeTemporal === 'all' ||
+                    (activeTemporal === 'today' && item.daysAway === 0) ||
+                    (activeTemporal === '7days' && item.daysAway <= 7);
+                const matchLoc = activeLocation === 'all' || item.venue.toLowerCase().includes(activeLocation.toLowerCase());
                 const matchSaved = !onlySaved || item.liked;
                 const matchQuery = !query || 
                     item.title.toLowerCase().includes(query) || 
                     item.venue.toLowerCase().includes(query) ||
                     item.category.toLowerCase().includes(query) ||
+                    item.type.toLowerCase().includes(query) ||
                     (item.highlightText && item.highlightText.toLowerCase().includes(query));
-                return matchCat && matchSaved && matchQuery;
+                return matchCat && matchType && matchTemporal && matchLoc && matchSaved && matchQuery;
             });
 
             if (sortByNearest) {
@@ -582,12 +839,16 @@
         }
 
         // Category Filter Handler
-        function setCategory(cat, btnEl) {
+        function setCategory(cat) {
             activeCategory = cat;
-            document.querySelectorAll('.chip-btn').forEach(btn => {
-                btn.classList.remove('ring-2', 'ring-[#000000]', 'scale-105');
-            });
-            btnEl.classList.add('ring-2', 'ring-[#000000]', 'scale-105');
+            renderFilterOptions();
+            renderGrid();
+        }
+
+        // Type Filter Handler
+        function setType(type) {
+            activeType = type;
+            renderFilterOptions();
             renderGrid();
         }
 
@@ -635,12 +896,22 @@
 
         function resetFilters() {
             activeCategory = 'all';
+            activeType = 'all';
+            activeTemporal = 'all';
+            activeLocation = 'all';
             onlySaved = false;
             sortByNearest = false;
             document.getElementById('searchInput').value = '';
-            const firstChip = document.querySelector('.chip-btn');
-            if (firstChip) setCategory('all', firstChip);
-            else renderGrid();
+            document.getElementById('selectedLocationLabel').textContent = 'Semua Lokasi';
+
+            document.querySelectorAll('.temporal-btn').forEach(btn => {
+                const isAll = btn.getAttribute('data-temporal') === 'all';
+                btn.classList.toggle('bg-[#111111]', isAll);
+                btn.classList.toggle('text-[#ffde59]', isAll);
+            });
+
+            renderFilterOptions();
+            renderGrid();
         }
 
         function openDetail(title) {
@@ -685,6 +956,7 @@
         }, { passive: true });
 
         // Initial Render
+        renderFilterOptions();
         renderGrid();
     </script>
 
@@ -695,12 +967,15 @@
             window.addEventListener('load', function () {
                 if (preset.cols === 1 && typeof toggleGridColumns === 'function') toggleGridColumns();
                 if (preset.drawer && typeof toggleFilterDrawer === 'function') toggleFilterDrawer();
-                if (preset.category && typeof setCategory === 'function') {
-                    var chip = Array.prototype.find.call(document.querySelectorAll('.chip-btn'), function (b) {
-                        return (b.getAttribute('onclick') || '').indexOf("'" + preset.category + "'") !== -1;
-                    });
-                    if (chip) setCategory(preset.category, chip);
+                if (preset.category && typeof setCategory === 'function') setCategory(preset.category);
+                if (preset.type && typeof setType === 'function') setType(preset.type);
+                if (preset.temporal && typeof setTemporal === 'function') {
+                    var seg = document.querySelector('.temporal-btn[data-temporal="' + preset.temporal + '"]');
+                    if (seg) setTemporal(preset.temporal, seg);
                 }
+                if (preset.accordion && typeof toggleAccordion === 'function') toggleAccordion(preset.accordion);
+                if (preset.location && typeof selectLocation === 'function') selectLocation(preset.location);
+                if (preset.popup && typeof openLocationModal === 'function') openLocationModal();
                 if (preset.search && typeof filterEvents === 'function') {
                     document.getElementById('searchInput').value = preset.search;
                     filterEvents();

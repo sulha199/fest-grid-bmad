@@ -207,44 +207,77 @@ describe('EventDiscoveryPanel', () => {
     expect(screen.getByTestId('calendar-view')).toBeInTheDocument();
   });
 
-  describe('temporal filter dropdown (Story 11.22, replaces the Story 0.i5d toggle)', () => {
-    it('renders the time dropdown trigger (showing the selected label) when currentViewId === "card" (the default)', () => {
+  describe('temporal filter toggle (owner prototype v3, 2026-12-22; replaces the Story 11.22 dropdown)', () => {
+    it('renders the three-way time toggle when currentViewId === "card" (the default), Anytime checked', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
       openDrawer();
-      expect(screen.getByRole('button', { name: 'Anytime' })).toBeInTheDocument();
+      const group = screen.getByRole('radiogroup', { name: 'Filter events by time' });
+      expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Today', 'Next 7 days', 'Anytime']);
+      expect(within(group).getByRole('radio', { name: 'Anytime' })).toHaveAttribute('aria-checked', 'true');
     });
 
-    it('places the dropdown first in the facet-filter row: own full-width line on mobile, inline from sm up', () => {
+    it('puts the toggle first in the drawer\'s filter row, beside the location button from sm up and above the facets', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
       openDrawer();
-      const trigger = screen.getByRole('button', { name: 'Anytime' });
-      const slot = trigger.parentElement as HTMLElement;
-      expect(slot).toHaveClass('w-full');
-      expect(slot).toHaveClass('sm:w-auto');
-      // Same wrapping flex row as the type/category facet buttons, and first in it.
+      const group = screen.getByRole('radiogroup', { name: 'Filter events by time' });
+      const slot = group.parentElement as HTMLElement;
       const row = slot.parentElement as HTMLElement;
-      expect(row).toHaveClass('flex-wrap');
+      expect(row).toHaveClass('flex-col');
+      expect(row).toHaveClass('sm:flex-row');
       expect(row.firstElementChild).toBe(slot);
-      expect(row).toContainElement(screen.getByRole('button', { name: /type/i }));
+      const facet = screen.getByRole('button', { name: /type/i });
+      expect(slot.compareDocumentPosition(facet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('opens a radio group with the three options and reports a choice', () => {
+    it('reports a choice at once', () => {
       const onTemporalFilterChange = vi.fn();
       render(<EventDiscoveryPanel {...defaultProps} onTemporalFilterChange={onTemporalFilterChange} />);
       openDrawer();
-      fireEvent.click(screen.getByRole('button', { name: 'Anytime' }));
-      expect(screen.getByRole('radiogroup', { name: 'Filter events by time' })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('radio', { name: 'Next 7 days' }));
       expect(onTemporalFilterChange).toHaveBeenCalledWith('NEXT_7_DAYS');
     });
 
-    it('does not render the time dropdown when currentViewId === "calendar"', () => {
+    it('does not render the time toggle when currentViewId === "calendar"', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
 
       fireEvent.click(screen.getByRole('tab', { name: 'Calendar View' }));
       openDrawer();
 
-      expect(screen.queryByRole('button', { name: 'Anytime' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('radiogroup', { name: 'Filter events by time' })).not.toBeInTheDocument();
+    });
+
+    it('counts a chosen time as one active filter, and Reset puts it back to Anytime', () => {
+      const onTemporalFilterChange = vi.fn();
+      render(
+        <EventDiscoveryPanel
+          {...defaultProps}
+          temporalFilter="TODAY"
+          onTemporalFilterChange={onTemporalFilterChange}
+          headerLabels={{ filterBarSummary: 'x', resetFilters: 'Reset' }}
+        />,
+      );
+      openDrawer();
+      expect(screen.getByTestId('filter-active-badge')).toHaveTextContent('1');
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      expect(onTemporalFilterChange).toHaveBeenCalledWith(null);
+    });
+
+    it('does not count a time that is hidden (calendar view) and leaves it alone on Reset', () => {
+      const onTemporalFilterChange = vi.fn();
+      render(
+        <EventDiscoveryPanel
+          {...defaultProps}
+          query="rock"
+          temporalFilter="TODAY"
+          onTemporalFilterChange={onTemporalFilterChange}
+          headerLabels={{ filterBarSummary: 'x', resetFilters: 'Reset' }}
+        />,
+      );
+      fireEvent.click(screen.getByRole('tab', { name: 'Calendar View' }));
+      openDrawer();
+      expect(screen.getByTestId('filter-active-badge')).toHaveTextContent('1');
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      expect(onTemporalFilterChange).not.toHaveBeenCalled();
     });
   });
 
@@ -386,19 +419,21 @@ describe('EventDiscoveryPanel', () => {
         />,
       );
       openDrawer();
-      fireEvent.click(within(screen.getByRole('group', { name: 'All Categories' })).getByRole('button', { name: 'Concert' }));
+      fireEvent.click(screen.getByRole('button', { name: 'All Categories' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Concert' }));
       // search + nearby + category = 3 kinds of filter
       expect(screen.getByTestId('filter-active-badge')).toHaveTextContent('3');
       fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
       expect(onSelectLocation).toHaveBeenCalledWith('off');
       expect(onFilterChange).toHaveBeenLastCalledWith([], []);
-      expect(within(screen.getByRole('group', { name: 'All Categories' })).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('without a Reset label the FilterHub keeps its own clear link', () => {
       render(<EventDiscoveryPanel {...defaultProps} headerLabels={{ filterBarSummary: 'x' }} />);
       openDrawer();
-      fireEvent.click(within(screen.getByRole('group', { name: 'All Categories' })).getByRole('button', { name: 'Concert' }));
+      fireEvent.click(screen.getByRole('button', { name: 'All Categories' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Concert' }));
       expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
     });
   });
@@ -440,7 +475,8 @@ describe('EventDiscoveryPanel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Switch to 1 column' }));
       expect(screen.queryByTestId('grid-columns-toast')).not.toBeInTheDocument();
       openDrawer();
-      fireEvent.click(within(screen.getByRole('group', { name: 'All Categories' })).getByRole('button', { name: 'Concert' }));
+      fireEvent.click(screen.getByRole('button', { name: 'All Categories' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Concert' }));
       expect(screen.queryByTestId('grid-columns-toast')).not.toBeInTheDocument();
     });
   });

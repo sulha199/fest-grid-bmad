@@ -74,7 +74,7 @@ export function SearchBar({
         onChange={(e) => handleChange(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        className="flex h-11 w-full rounded-lg border-2 border-ink bg-background py-2 pl-8 pr-11 text-xs font-semibold ring-offset-background placeholder:text-muted-foreground focus-visible:bg-brand/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex h-11 w-full rounded-md border-2 border-ink bg-background py-2 pl-8 pr-11 text-xs font-semibold ring-offset-background placeholder:text-muted-foreground focus-visible:bg-brand/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
       />
       {inputValue.length > 0 && (
         <button

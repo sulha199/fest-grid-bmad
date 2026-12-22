@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { FilterHubProps } from './FilterHub.js';
 import { LocationRadiusFilterProps } from './LocationRadiusFilter.types.js';
-import { TemporalFilterDropdownLabels, TemporalFilterValue } from './TemporalFilterDropdown.types.js';
+import { TemporalFilterToggleLabels, TemporalFilterValue } from './TemporalFilterToggle.types.js';
 
 export interface EventDiscoveryPanelView {
   id: string;
@@ -57,5 +57,5 @@ export interface EventDiscoveryPanelProps extends Omit<FilterHubProps, 'labels' 
   // callers rather than requiring every existing consumer to adopt it.
   temporalFilter?: TemporalFilterValue;
   onTemporalFilterChange?: (value: TemporalFilterValue) => void;
-  temporalFilterLabels?: TemporalFilterDropdownLabels;
+  temporalFilterLabels?: TemporalFilterToggleLabels;
 }

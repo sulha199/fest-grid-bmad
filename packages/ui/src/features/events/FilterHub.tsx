@@ -2,18 +2,12 @@
 
 import * as React from 'react';
 import { useQueryState, parseAsArrayOf, parseAsString } from 'nuqs';
-import { MultiSelect } from '../../core/multi-select';
-import { Badge } from '../../core/ui/badge';
 import { Button } from '../../core/ui/button';
-import { X, Sparkles } from 'lucide-react';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '../../core/ui/popover';
+import { Sparkles } from 'lucide-react';
 
 import { eventCardCategoryPastelClass } from './EventCardMediaPrimitives';
-import { LocationRadiusFilter } from './LocationRadiusFilter';
+import { FilterAccordion } from './FilterAccordion';
+import { LocationFilterDialog, type LocationFilterDialogLabels } from './LocationFilterDialog';
 import { LocationRadiusFilterProps } from './LocationRadiusFilter.types';
 
 /** Fixed character-count heuristic for "is this summary long enough to need truncation" --
@@ -27,9 +21,13 @@ export interface FilterHubProps extends Omit<LocationRadiusFilterProps, 'labels'
     typeLabel: string;
     categoryLabel: string;
     clearLabel: string;
-    /** Text of the first category chip, which clears the category choice ("All"). */
+    /** Text of the first chip of each accordion, which clears that choice ("All"). */
     allCategoriesLabel?: string;
+    /** Same for the type accordion; defaults to `allCategoriesLabel`. */
+    allTypesLabel?: string;
     locationFilterLabels: LocationRadiusFilterProps['labels'];
+    /** Texts of the location button and popup (English defaults when omitted). */
+    locationDialogLabels?: Partial<LocationFilterDialogLabels>;
     aiTriggerTooltip?: string;
     aiClearLabel?: string;
     aiExpandLabel?: string;
@@ -43,9 +41,8 @@ export interface FilterHubProps extends Omit<LocationRadiusFilterProps, 'labels'
   /** The "clear all" text link after the controls. The discovery panel has its own Reset button next to the search box and turns this off. Default true. */
   showClear?: boolean;
   /**
-   * Optional leading control (the Today/Upcoming/All temporal toggle) rendered inside the same
-   * wrapping row as the facet buttons: inline with them from `sm` up, on its own full-width
-   * line on mobile.
+   * Optional leading control (the Today / Next 7 days / Anytime temporal toggle) rendered in the first row, beside the location
+   * button from `sm` up and above it on a phone.
    */
   leadingControl?: React.ReactNode;
   showAITrigger?: boolean;
@@ -89,6 +86,8 @@ export function FilterHub({
   aiExpandLabel,
 }: FilterHubProps) {
   const [isSummaryExpanded, setIsSummaryExpanded] = React.useState(false);
+  // Which accordion is open (only one at a time). Declared with the other hooks, above the AI-summary early return.
+  const [openFacet, setOpenFacet] = React.useState<'category' | 'type' | null>(null);
 
   // A new summary starts collapsed: the expanded state belongs to the summary the user opened,
   // not to every long summary that follows it (Epic 9 review P19).
@@ -192,158 +191,97 @@ export function FilterHub({
   const isNearbyActive = selectedValue !== null && selectedValue !== 'off';
   const hasSelection = selectedTypes.length > 0 || selectedCategories.length > 0 || isNearbyActive;
 
-  let nearbyTriggerText = labels.locationFilterLabels.filterLabel;
-  if (isNearbyActive) {
-    const locationName =
-      selectedValue === 'current'
-        ? labels.locationFilterLabels.currentLocationOptionLabel
-        : savedLocations.find((l) => l.id === selectedValue)?.name || labels.locationFilterLabels.filterLabel;
-    nearbyTriggerText = `${locationName} · ${labels.locationFilterLabels.radiusUnit(radiusKm)}`;
-  }
+  const toggleIn = (values: string[], value: string) => (values.includes(value) ? values.filter((v) => v !== value) : [...values, value]);
+  const labelsOf = (options: { value: string; label: string }[], values: string[]) =>
+    values.map((v) => options.find((o) => o.value === v)?.label ?? v);
+  const allCategoriesLabel = labels.allCategoriesLabel ?? 'All';
+  const allTypesLabel = labels.allTypesLabel ?? allCategoriesLabel;
 
+  // Owner prototype v3 "Advanced Filter" (frames `grid-filter-drawer-open`, `-category-active`, `-category-expanded`, `-type-expanded`):
+  // Category and Type are collapsible facets, only one open at a time. Collapsed they preview the choice ("All" or the chosen labels);
+  // open they list every option as wrapping chips. The first chip ("All") clears the facet. A chosen chip is ink with a yellow word.
+  // Each chip has an invisible `after:` band that raises its 28 px box to about 40 px without overlapping the next row (the 6 px row gap).
+  const chipClass = (selected: boolean) =>
+    `relative whitespace-nowrap rounded-md border-2 border-ink px-2.5 py-1 font-mono text-[11px] font-bold transition-colors motion-reduce:transition-none after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      selected ? 'bg-ink text-brand dark:bg-background' : ''
+    }`;
+  const idleChip = 'bg-card text-foreground hover:bg-brand hover:text-brand-foreground';
+  const renderChips = (
+    options: { value: string; label: string }[],
+    selectedValues: string[],
+    allLabel: string,
+    onSelectionChange: (values: string[]) => void,
+    pastel: boolean
+  ) => (
+    <div className="flex flex-wrap gap-1.5">
+      <button
+        type="button"
+        aria-pressed={selectedValues.length === 0}
+        onClick={() => onSelectionChange([])}
+        className={`${chipClass(selectedValues.length === 0)} ${selectedValues.length === 0 ? '' : idleChip}`}
+      >
+        {allLabel}
+      </button>
+      {options.map((option) => {
+        const selected = selectedValues.includes(option.value);
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onSelectionChange(toggleIn(selectedValues, option.value))}
+            className={`${chipClass(selected)} ${
+              selected ? '' : pastel ? `text-pastel-foreground hover:brightness-95 ${eventCardCategoryPastelClass(option.value)}` : idleChip
+            }`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
   const renderFacet = (
+    key: 'category' | 'type',
     label: string,
     options: { value: string; label: string }[],
     selectedValues: string[],
-    onChange: (values: string[]) => void
-  ) => (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant={selectedValues.length > 0 ? 'default' : 'outline'}
-          className={selectedValues.length > 0 ? "pr-1.5 gap-1.5" : ""}
-        >
-          <span>{label}</span>
-          {selectedValues.length > 0 && (
-            <span className="flex items-center gap-1">
-              <Badge variant="secondary" className="px-1 text-[10px]">{selectedValues.length}</Badge>
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onChange([]);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onChange([]);
-                  }
-                }}
-                className="hover:bg-primary-foreground/20 rounded-full p-0.5 transition-colors text-primary-foreground shrink-0 inline-flex items-center justify-center cursor-pointer"
-                aria-label={`${labels.clearLabel} ${label}`}
-              >
-                <X className="w-3 h-3" />
-              </span>
-            </span>
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent>
-        <MultiSelect
-          facetLabel={label}
-          options={options}
-          selectedValues={selectedValues}
-          onChange={onChange}
-          labels={{ clearLabel: labels.clearLabel }}
-          hideClearAction
-        />
-        <button
-          type="button"
-          onClick={() => onChange([])}
-          className="mt-3 text-xs font-medium text-blue-600 transition-colors hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
-        >
-          {labels.clearLabel}
-        </button>
-      </PopoverContent>
-    </Popover>
-  );
+    allLabel: string,
+    onSelectionChange: (values: string[]) => void,
+    pastel: boolean
+  ) =>
+    options.length > 0 && (
+      <FilterAccordion
+        label={label}
+        allLabel={allLabel}
+        selectedLabels={labelsOf(options, selectedValues)}
+        clearAriaLabel={`${labels.clearLabel} ${label}`}
+        onClear={() => onSelectionChange([])}
+        open={openFacet === key}
+        onOpenChange={(next) => setOpenFacet(next ? key : null)}
+      >
+        {renderChips(options, selectedValues, allLabel, onSelectionChange, pastel)}
+      </FilterAccordion>
+    );
 
-  const toggleCategory = (value: string) =>
-    handleCategoryChange(selectedCategories.includes(value) ? selectedCategories.filter((v) => v !== value) : [...selectedCategories, value]);
-  const noCategorySelected = selectedCategories.length === 0;
-  // Owner prototype (frames `grid-filter-drawer-open` / `grid-filter-category-active`): the categories are always-visible pastel chips, not a popover.
-  // The pastel is the one of the card's category pill, so a chip and the pills it filters match. A chosen chip gets an ink ring and grows a little.
-  // The invisible `after:` band makes the 44 px touch target the chip's 28 px box does not have.
-  // The "All" chip is always ink with a yellow word, like the prototype's; only a category chip rings when chosen (the prototype puts the ring on whatever was pressed last).
-  const chipClass = (selected: boolean) =>
-    `relative shrink-0 whitespace-nowrap rounded-lg border-2 border-ink px-3 py-1 font-mono text-xs font-bold shadow-sm after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none ${
-      selected ? 'z-[1] ring-2 ring-ink motion-safe:scale-105' : ''
-    }`;
-  const categoryChips = categories.length > 0 && (
-    <div role="group" aria-label={labels.categoryLabel} className="w-full">
-      <span aria-hidden="true" className="mb-1.5 block font-mono text-[11px] font-bold uppercase text-muted-foreground">{labels.categoryLabel}</span>
-      {/* -m / +p of 2 px: room for a chosen chip's ring and growth inside the scroll box without moving the chips from the prototype's positions. */}
-      <div
-        className="-mx-0.5 -mt-0.5 flex items-center gap-2 overflow-x-auto px-0.5 pb-1 pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <button
-          type="button"
-          aria-pressed={noCategorySelected}
-          onClick={() => handleCategoryChange([])}
-          // Dark theme: `ink` turns light there, and yellow on it would be unreadable; the prototype's dark twin paints the chip #121212 with the yellow word.
-          className={`${chipClass(false)} bg-ink text-brand dark:bg-background`}
-        >
-          {labels.allCategoriesLabel ?? 'All'}
-        </button>
-        {categories.map((category) => {
-          const selected = selectedCategories.includes(category.value);
-          return (
-            <button
-              key={category.value}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => toggleCategory(category.value)}
-              className={`${chipClass(selected)} text-pastel-foreground hover:brightness-95 ${eventCardCategoryPastelClass(category.value)}`}
-            >
-              {category.label}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
+  const dialogLabels: LocationFilterDialogLabels = {
+    caption: 'Location',
+    title: 'Choose event location',
+    allHint: 'Everywhere',
+    currentHint: 'Uses your device position',
+    reset: 'Reset location',
+    close: 'Close',
+    ...labels.locationDialogLabels,
+  };
+  const showLocation = isAuthenticated;
+  const showAIRow = showAITrigger || (showClear && hasSelection);
 
   return (
     <div className={`flex flex-col gap-3 ${className}`}>
-      {categoryChips}
-      <div className="flex flex-wrap items-center gap-2">
-      {leadingControl && <div className="w-full sm:w-auto">{leadingControl}</div>}
-      {renderFacet(labels.typeLabel, types, selectedTypes, handleTypeChange)}
-      {isAuthenticated && (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              variant={isNearbyActive ? 'default' : 'outline'}
-              className={isNearbyActive ? "pr-1.5 gap-1.5" : ""}
-            >
-              <span>{nearbyTriggerText}</span>
-              {isNearbyActive && (
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectLocation('off');
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      onSelectLocation('off');
-                    }
-                  }}
-                  className="hover:bg-primary-foreground/20 rounded-full p-0.5 transition-colors text-primary-foreground shrink-0 inline-flex items-center justify-center ml-1.5 cursor-pointer"
-                  aria-label={`${labels.clearLabel} ${labels.locationFilterLabels.filterLabel}`}
-                >
-                  <X className="w-3 h-3" />
-                </span>
-              )}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-80">
-            <LocationRadiusFilter
-              isAuthenticated={isAuthenticated}
+      {(leadingControl || showLocation) && (
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          {leadingControl}
+          {showLocation && (
+            <LocationFilterDialog
               isLoadingLocations={isLoadingLocations}
               locationsError={locationsError}
               savedLocations={savedLocations}
@@ -354,35 +292,39 @@ export function FilterHub({
               onSelectLocation={onSelectLocation}
               onRadiusChange={onRadiusChange}
               isSelectedLocationPending={isSelectedLocationPending}
-              labels={labels.locationFilterLabels}
+              labels={{ ...labels.locationFilterLabels, ...dialogLabels }}
             />
-          </PopoverContent>
-        </Popover>
+          )}
+        </div>
       )}
-      {showAITrigger && (
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={onAITriggerClick}
-          className="w-10 h-10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900 hover:bg-blue-50 dark:hover:bg-blue-950/40 shrink-0"
-          title={aiTriggerTooltip || labels.aiTriggerTooltip || 'Filter with AI'}
-          aria-label={aiTriggerTooltip || labels.aiTriggerTooltip || 'Filter with AI'}
-        >
-          <Sparkles className="w-4 h-4" />
-        </Button>
+      {renderFacet('category', labels.categoryLabel, categories, selectedCategories, allCategoriesLabel, handleCategoryChange, true)}
+      {renderFacet('type', labels.typeLabel, types, selectedTypes, allTypesLabel, handleTypeChange, false)}
+      {showAIRow && (
+        <div className="flex flex-wrap items-center gap-2">
+          {showAITrigger && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={onAITriggerClick}
+              className="w-10 h-10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900 hover:bg-blue-50 dark:hover:bg-blue-950/40 shrink-0"
+              title={aiTriggerTooltip || labels.aiTriggerTooltip || 'Filter with AI'}
+              aria-label={aiTriggerTooltip || labels.aiTriggerTooltip || 'Filter with AI'}
+            >
+              <Sparkles className="w-4 h-4" />
+            </Button>
+          )}
+          {showClear && hasSelection && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="text-sm font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
+            >
+              {labels.clearLabel}
+            </button>
+          )}
+        </div>
       )}
-
-      {showClear && hasSelection && (
-        <button
-          type="button"
-            onClick={handleClear}
-            className="text-sm font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
-        >
-          {labels.clearLabel}
-        </button>
-      )}
-      </div>
     </div>
   );
 }

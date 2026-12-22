@@ -282,7 +282,7 @@ describe('FavoritesContent', () => {
 
     // AC#4/#5 wiring: the nearby-location popover trigger and the AI filter trigger now
     // render in the authenticated favorites page (no longer permanently absent as before 1.3l).
-    expect(screen.getByText(/Nearby/)).toBeInTheDocument();
+    expect(screen.getByTestId('location-filter-trigger')).toBeInTheDocument();
     openFilterDrawer();
     expect(screen.getByRole('button', { name: 'Filter with AI' })).toBeInTheDocument();
 

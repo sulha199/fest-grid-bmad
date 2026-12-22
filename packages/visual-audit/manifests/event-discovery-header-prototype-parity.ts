@@ -26,7 +26,7 @@ const PROPS: Record<string, unknown> = {
   searchClearLabel: 'Hapus pencarian',
   showFiltersLabel: 'Filter',
   headerLabels: {
-    filterBarSummary: 'Kategori, tanggal, jarak',
+    filterBarSummary: 'Kategori, tipe, waktu, lokasi',
     columnsSwitchToOne: 'Mode 2 Kolom (Klik untuk 1 Kolom)',
     columnsSwitchToTwo: 'Mode 1 Kolom (Klik untuk 2 Kolom)',
   },
@@ -85,7 +85,7 @@ const LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
   { anchor: "toggle", property: "font-weight", live: "400", reference: "700", reason: ICONBTN },
   { anchor: "filter-bar", property: "box.height", live: "34px", reference: "34.5px", reason: SUMMARYTEXT },
   { anchor: "filter-summary", property: "box.y", live: "73px", reference: "74px", reason: SUMMARYTEXT },
-  { anchor: "filter-summary", property: "box.width", live: "123.42px", reference: "113.14px", reason: SUMMARYTEXT },
+  { anchor: "filter-summary", property: "box.width", live: "146.08px", reference: "133.91px", reason: SUMMARYTEXT },
   { anchor: "filter-summary", property: "box.height", live: "14px", reference: "12px", reason: SUMMARYTEXT },
   { anchor: "filter-summary", property: "font-size", live: "12px", reference: "11px", reason: SUMMARYTEXT },
   { anchor: "filter-summary", property: "line-height", live: "16px", reference: "16.5px", reason: SUMMARYTEXT },

@@ -92,6 +92,14 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
       categoryLabel: tFilterHub("categoryLabel"),
       clearLabel: tFilterHub("clearLabel"),
       allCategoriesLabel: tFilterHub("allCategoriesLabel"),
+      locationDialogLabels: {
+        caption: tFilterHub("locationCaption"),
+        title: tFilterHub("locationDialogTitle"),
+        allHint: tFilterHub("locationAllHint"),
+        currentHint: tFilterHub("locationCurrentHint"),
+        reset: tFilterHub("locationReset"),
+        close: tFilterHub("locationClose"),
+      },
       locationFilterLabels: {
         filterLabel: tNearby("filterLabel"),
         offOptionLabel: tNearby("offOptionLabel"),

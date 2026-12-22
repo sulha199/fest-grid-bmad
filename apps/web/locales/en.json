@@ -456,6 +456,12 @@
     "typeLabel": "Type",
     "categoryLabel": "Category",
     "allCategoriesLabel": "All",
+    "locationCaption": "Location",
+    "locationDialogTitle": "Choose event location",
+    "locationAllHint": "Everywhere",
+    "locationCurrentHint": "Uses your device position",
+    "locationReset": "Reset location",
+    "locationClose": "Close",
     "clearLabel": "Clear filters",
     "aiTriggerTooltip": "Filter with AI",
     "aiClearLabel": "Clear",
@@ -595,7 +601,7 @@
     "nulledContentPlaceholder": "[Caption cleared for privacy compliance]"
   },
   "DiscoveryHeader": {
-    "filterBarSummary": "Search and filters",
+    "filterBarSummary": "Category, type, time, location",
     "columnsSwitchToOne": "Switch to 1 column",
     "columnsSwitchToTwo": "Switch to 2 columns",
     "columnsToastOne": "1-column view",
@@ -631,7 +637,8 @@
     "temporalFilterAnytimeLabel": "Anytime",
     "temporalFilterNext7DaysLabel": "Next 7 days",
     "temporalFilterTodayLabel": "Today",
-    "temporalFilterGroupLabel": "Filter events by time"
+    "temporalFilterGroupLabel": "Filter events by time",
+    "temporalFilterCaption": "Time"
   },
   "FeedPage": {
     "title": "My Feed",

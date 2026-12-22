@@ -331,36 +331,29 @@ describe('Nearby Filter Integration', () => {
 
     // Open the FilterHub popover
     openFilterDrawer();
-    const triggers = await screen.findAllByRole('button', { name: /Nearby|km$/ });
+    const triggers = await screen.findAllByRole('button', { name: /All locations|km$/ });
     const trigger = triggers.find((btn) => btn.getAttribute('aria-haspopup') === 'dialog');
     expect(trigger).toBeDefined();
     fireEvent.click(trigger!);
 
-    // Verify select is 'off' by default
-    await waitFor(() => {
-      expect(screen.getByLabelText('Nearby')).toBeInTheDocument();
-    });
-    const select = screen.getByLabelText('Nearby') as HTMLSelectElement;
-    expect(select.value).toBe('off');
+    // Verify 'All locations' (off) is the chosen row by default
+    const dialog = await screen.findByRole('dialog', { name: 'Choose event location' });
+    expect(within(dialog).getByRole('radio', { name: /^All locations/ })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('applies nearby filter upon manual selection', async () => {
     renderWithProviders(<Home />);
 
     openFilterDrawer();
-    const triggers = await screen.findAllByRole('button', { name: /Nearby|km$/ });
+    const triggers = await screen.findAllByRole('button', { name: /All locations|km$/ });
     const trigger = triggers.find((btn) => btn.getAttribute('aria-haspopup') === 'dialog');
     expect(trigger).toBeDefined();
     fireEvent.click(trigger!);
 
     // Verify it loads locations
-    await waitFor(() => {
-      expect(screen.getByLabelText('Nearby')).toBeInTheDocument();
-    });
-
-    const select = screen.getByLabelText('Nearby') as HTMLSelectElement;
-    // Manually select loc-1
-    fireEvent.change(select, { target: { value: 'loc-1' } });
+    const dialog = await screen.findByRole('dialog', { name: 'Choose event location' });
+    // Manually select loc-1 (the popup stays open so the radius can be set)
+    fireEvent.click(await within(dialog).findByRole('radio', { name: /^Home Base/ }));
 
     // Slider should pre-fill with 10 km (10000m)
     const slider = screen.getByLabelText('Radius') as HTMLInputElement;
@@ -388,7 +381,7 @@ describe('Nearby Filter Integration', () => {
 
     // Nearby filter should not be offered or rendered
     await waitFor(() => {
-      expect(screen.queryByLabelText('Nearby')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('location-filter-trigger')).not.toBeInTheDocument();
     });
 
     // Query should not contain scheduleCoordinates condition — resolvedFilter
@@ -411,15 +404,12 @@ describe('Nearby Filter Integration', () => {
 describe('Masonry distance-badge wiring (Story 1.i1f AC5-9, Task 5.4)', () => {
   async function selectSavedLocationFilter() {
     openFilterDrawer();
-    const triggers = await screen.findAllByRole('button', { name: /Nearby|km$/ });
+    const triggers = await screen.findAllByRole('button', { name: /All locations|km$/ });
     const trigger = triggers.find((btn) => btn.getAttribute('aria-haspopup') === 'dialog');
     fireEvent.click(trigger!);
 
-    await waitFor(() => {
-      expect(screen.getByLabelText('Nearby')).toBeInTheDocument();
-    });
-    const select = screen.getByLabelText('Nearby') as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: 'loc-1' } });
+    const dialog = await screen.findByRole('dialog', { name: 'Choose event location' });
+    fireEvent.click(await within(dialog).findByRole('radio', { name: /^Home Base/ }));
 
     await waitFor(() => {
       const nearbyCondition = lastQueryVariables?.query?.conditions?.find(

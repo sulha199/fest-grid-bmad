@@ -10,7 +10,7 @@ test.describe('Filter Hub', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Discover Events' })).toBeVisible();
 
     await openFilterDrawer(page);
-    // Open the Type facet and select Festival from its popover.
+    // Open the Type accordion and choose Festival.
     await page.getByRole('button', { name: 'Type', exact: true }).click();
     const festivalButton = page.getByRole('button', { name: 'Festival', exact: true });
     await expect(festivalButton).toBeVisible();
@@ -19,8 +19,9 @@ test.describe('Filter Hub', () => {
     // Verify URL updated with types=FESTIVAL
     await expect(page).toHaveURL(/types=FESTIVAL/);
 
-    // The categories are always-visible chips since 2026-12-22 (owner prototype): press the Music chip.
-    const musicButton = page.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'Music', exact: true });
+    // Open the Category accordion (it closes the Type one) and choose Music.
+    await page.getByRole('button', { name: 'Category', exact: true }).click();
+    const musicButton = page.getByRole('button', { name: 'Music', exact: true });
     await expect(musicButton).toBeVisible();
     await musicButton.click();
 
@@ -31,8 +32,6 @@ test.describe('Filter Hub', () => {
     // Wait for network idle to ensure query finished
     await page.waitForLoadState('networkidle');
 
-    // Close the open popover (an outside click) so the Reset button beside the search box is unambiguous.
-    await page.getByRole('heading', { level: 1, name: 'Discover Events' }).click();
     const clearButton = page.getByRole('main').getByRole('button', { name: 'Reset', exact: true });
     await expect(clearButton).toBeVisible();
     await clearButton.click();

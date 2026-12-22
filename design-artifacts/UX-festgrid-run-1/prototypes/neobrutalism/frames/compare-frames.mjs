@@ -56,7 +56,23 @@ function readFrame(file) {
 async function driveSource(page, preset) {
   if (preset.cols === 1) await page.click('#colToggleBtn');
   if (preset.drawer) await page.click('#filterToggleBtn');
-  if (preset.category) await page.locator('.chip-btn', { hasText: preset.category }).first().click();
+  // v3 (Advanced Filter): the category and type chips live in accordions. The real driver opens the accordion, clicks the chip,
+  // and leaves the accordion open only when the frame shows it expanded.
+  const accordion = (which) => page.click(`button[onclick="toggleAccordion('${which}')"]`);
+  const choose = async (which, value) => {
+    await accordion(which);
+    await page.locator(`#${which}Chips button`, { hasText: new RegExp(`^\\s*${value}\\s*$`) }).first().click();
+    if (preset.accordion !== which) await accordion(which);
+  };
+  if (preset.category) await choose('category', preset.category);
+  if (preset.type) await choose('type', preset.type);
+  if (preset.accordion && !(preset.accordion === 'category' && preset.category) && !(preset.accordion === 'type' && preset.type)) await accordion(preset.accordion);
+  if (preset.temporal) await page.click(`.temporal-btn[data-temporal="${preset.temporal}"]`);
+  if (preset.location) {
+    await page.click('button[onclick="openLocationModal()"]');
+    await page.locator('#locationOptionsList button', { hasText: preset.location }).first().click();
+  }
+  if (preset.popup) await page.click('button[onclick="openLocationModal()"]');
   if (preset.search) await page.fill('#searchInput', preset.search);
   if (preset.navTab) await page.locator(`.nav-tab[title="${preset.navTab}"]`).click();
   if (preset.menu) await page.click('#moreMenuBtn');

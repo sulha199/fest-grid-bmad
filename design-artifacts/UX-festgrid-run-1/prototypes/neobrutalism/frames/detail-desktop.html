@@ -148,7 +148,7 @@
         .dark [class~="bg-[#ffbe5c]"] [class*="text-neutral-"],
         .dark [class~="bg-[#5ce1a6]"] [class*="text-neutral-"],
         .dark [class~="bg-[#ffde59]"] [class~="text-[#111111]/80"] { color: #111111; }
-        .dark .chip-btn[class~="bg-[#111111]"] { background-color: #121212; color: #ffde59; }
+        .dark [class~="bg-[#111111]"][class~="text-[#ffde59]"] { background-color: #121212; color: #ffde59; }
     </style>
     <script>
         /* Frame dark switch: this file is light by default; ?theme=dark / ?theme=light overrides. */
@@ -742,12 +742,15 @@
             window.addEventListener('load', function () {
                 if (preset.cols === 1 && typeof toggleGridColumns === 'function') toggleGridColumns();
                 if (preset.drawer && typeof toggleFilterDrawer === 'function') toggleFilterDrawer();
-                if (preset.category && typeof setCategory === 'function') {
-                    var chip = Array.prototype.find.call(document.querySelectorAll('.chip-btn'), function (b) {
-                        return (b.getAttribute('onclick') || '').indexOf("'" + preset.category + "'") !== -1;
-                    });
-                    if (chip) setCategory(preset.category, chip);
+                if (preset.category && typeof setCategory === 'function') setCategory(preset.category);
+                if (preset.type && typeof setType === 'function') setType(preset.type);
+                if (preset.temporal && typeof setTemporal === 'function') {
+                    var seg = document.querySelector('.temporal-btn[data-temporal="' + preset.temporal + '"]');
+                    if (seg) setTemporal(preset.temporal, seg);
                 }
+                if (preset.accordion && typeof toggleAccordion === 'function') toggleAccordion(preset.accordion);
+                if (preset.location && typeof selectLocation === 'function') selectLocation(preset.location);
+                if (preset.popup && typeof openLocationModal === 'function') openLocationModal();
                 if (preset.search && typeof filterEvents === 'function') {
                     document.getElementById('searchInput').value = preset.search;
                     filterEvents();

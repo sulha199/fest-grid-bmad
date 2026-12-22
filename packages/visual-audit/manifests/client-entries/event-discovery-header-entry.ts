@@ -18,6 +18,10 @@ export interface EventDiscoveryPanelHarnessInput {
   searchParams?: string;
   /** Press the yellow filter bar once after mount, so the drawer (search box and filters) is open like in the prototype's drawer frames. */
   openDrawer?: boolean;
+  /** After the drawer is open, press this accordion's header (the prototype's `category-expanded` and `type-expanded` frames). */
+  openAccordion?: 'category' | 'type';
+  /** After the drawer is open, press the location button so the popup is open (the prototype's `location-popup` frame). */
+  openLocationPopup?: boolean;
 }
 
 declare global {
@@ -41,12 +45,12 @@ const props = {
   onTemporalFilterChange: noop,
   filterLabels: {
     typeLabel: 'Tipe',
-    categoryLabel: 'Kategori Acara',
+    categoryLabel: 'Kategori',
     clearLabel: 'Hapus filter',
     allCategoriesLabel: 'Semua',
     locationFilterLabels: {
       filterLabel: 'Terdekat',
-      offOptionLabel: 'Semua lokasi',
+      offOptionLabel: 'Semua Lokasi',
       currentLocationOptionLabel: 'Lokasi saat ini',
       radiusLabel: 'Radius',
       radiusUnit: (count: number) => `${count} km`,
@@ -55,6 +59,14 @@ const props = {
       unavailableLabel: 'Lokasi tidak terdeteksi.',
       locationsErrorLabel: 'Gagal memuat lokasi.',
       noSavedLocationsHint: 'Simpan lokasi di Lokasi Saya.',
+    },
+    locationDialogLabels: {
+      caption: 'Lokasi',
+      title: 'Pilih Lokasi Acara',
+      allHint: 'Seluruh wilayah DIY',
+      currentHint: 'Memakai posisi perangkat',
+      reset: 'Reset Lokasi',
+      close: 'Tutup',
     },
   },
   types: [{ value: 'MUSIC', label: 'Musik' }],
@@ -74,20 +86,47 @@ const props = {
 
 createRoot(document.getElementById('root') as HTMLElement).render(React.createElement(NuqsTestingAdapter, { searchParams: input.searchParams ?? '', children: React.createElement(EventDiscoveryPanel, props) }));
 
+/** One step per frame callback: the drawer, then the accordion or the popup, then ready (each press needs the render of the one before it). */
+const steps: Array<(root: HTMLElement) => boolean> = [];
+if (input.openDrawer) {
+  steps.push((root) => {
+    const toggle = root.querySelector<HTMLButtonElement>('[data-testid="filter-drawer-toggle"]');
+    if (!toggle) return false;
+    if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+    return true;
+  });
+}
+if (input.openAccordion) {
+  steps.push((root) => {
+    const headers = root.querySelectorAll<HTMLButtonElement>('button[aria-expanded][aria-describedby]:not([aria-haspopup])');
+    const header = headers[input.openAccordion === 'category' ? 0 : 1];
+    if (!header) return false;
+    if (header.getAttribute('aria-expanded') !== 'true') header.click();
+    return true;
+  });
+}
+if (input.openLocationPopup) {
+  steps.push((root) => {
+    const trigger = root.querySelector<HTMLButtonElement>('[data-testid="location-filter-trigger"]');
+    if (!trigger) return false;
+    trigger.click();
+    return true;
+  });
+}
+
+let stepIndex = 0;
 const flagWhenMounted = (): void => {
   const root = document.getElementById('root');
-  if (root && root.firstElementChild) {
-    if (input.openDrawer) {
-      const toggle = root.querySelector<HTMLButtonElement>('[data-testid="filter-drawer-toggle"]');
-      if (toggle && toggle.getAttribute('aria-expanded') !== 'true') {
-        toggle.click();
-        requestAnimationFrame(flagWhenMounted);
-        return;
-      }
-    }
-    document.body.setAttribute('data-ready', '');
-  } else {
+  if (!root || !root.firstElementChild) {
     requestAnimationFrame(flagWhenMounted);
+    return;
   }
+  if (stepIndex < steps.length) {
+    if (steps[stepIndex](root)) stepIndex += 1;
+    // Two frames between presses: React commits the one press before the next element exists.
+    requestAnimationFrame(() => requestAnimationFrame(flagWhenMounted));
+    return;
+  }
+  document.body.setAttribute('data-ready', '');
 };
 flagWhenMounted();

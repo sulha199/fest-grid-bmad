@@ -467,7 +467,8 @@ test('filter integration: selections across both facets plus active search combi
   const festivalButton = screen.getAllByRole('button', { name: 'Festival' })[0];
   fireEvent.click(festivalButton);
 
-  // Categories are always-visible chips since 2026-12-22 (owner prototype), no popover to open first.
+  // Categories are chips in the Category accordion since 2026-12-22 (owner prototype v3); opening it closes the Type accordion.
+  fireEvent.click(screen.getByRole('button', { name: 'Category' }));
   const musicButton = screen.getByRole('button', { name: 'Music' });
   fireEvent.click(musicButton);
 
@@ -511,9 +512,7 @@ test('filter integration: clearing filters restores default query', async () => 
     });
   });
 
-  // Close the Type popover, then use the Reset button beside the search box (it replaced the "Clear filters" text link, 2026-12-22).
-  fireEvent.keyDown(festivalButton, { key: 'Escape', code: 'Escape' });
-
+  // The Reset button beside the search box replaced the "Clear filters" text link (2026-12-22).
   const clearButton = screen.getByRole('button', { name: 'Reset' });
   fireEvent.click(clearButton);
 

@@ -456,6 +456,12 @@
     "typeLabel": "Tipe",
     "categoryLabel": "Kategori",
     "allCategoriesLabel": "Semua",
+    "locationCaption": "Lokasi",
+    "locationDialogTitle": "Pilih lokasi acara",
+    "locationAllHint": "Semua wilayah",
+    "locationCurrentHint": "Memakai posisi perangkat Anda",
+    "locationReset": "Reset lokasi",
+    "locationClose": "Tutup",
     "clearLabel": "Hapus filter",
     "aiTriggerTooltip": "Filter dengan AI",
     "aiClearLabel": "Hapus",
@@ -595,7 +601,7 @@
     "nulledContentPlaceholder": "[Keterangan dihapus demi kepatuhan privasi]"
   },
   "DiscoveryHeader": {
-    "filterBarSummary": "Cari dan filter",
+    "filterBarSummary": "Kategori, tipe, waktu, lokasi",
     "columnsSwitchToOne": "Ganti ke 1 kolom",
     "columnsSwitchToTwo": "Ganti ke 2 kolom",
     "columnsToastOne": "Tampilan 1 Kolom",
@@ -631,7 +637,8 @@
     "temporalFilterAnytimeLabel": "Kapan saja",
     "temporalFilterNext7DaysLabel": "7 hari ke depan",
     "temporalFilterTodayLabel": "Hari ini",
-    "temporalFilterGroupLabel": "Filter acara berdasarkan waktu"
+    "temporalFilterGroupLabel": "Filter acara berdasarkan waktu",
+    "temporalFilterCaption": "Waktu"
   },
   "FeedPage": {
     "title": "Feed Saya",

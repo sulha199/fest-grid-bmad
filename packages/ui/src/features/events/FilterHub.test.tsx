@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { FilterHub } from './FilterHub';
 import * as nuqs from 'nuqs';
 
@@ -64,6 +64,20 @@ const defaultLabels = {
   },
 };
 
+
+const baseProps = {
+  isAuthenticated: false,
+  isLoadingLocations: false,
+  locationsError: false,
+  savedLocations: [],
+  selectedValue: 'off',
+  radiusKm: 5,
+  isCapturingCurrentLocation: false,
+  currentLocationError: null,
+  onSelectLocation: vi.fn(),
+  onRadiusChange: vi.fn(),
+};
+
 const mockTypes = [{ value: 'festival', label: 'Festival' }];
 const mockCategories = [{ value: 'music', label: 'Music' }];
 
@@ -73,135 +87,80 @@ describe('FilterHub', () => {
     (nuqs as unknown as { __reset: () => void }).__reset();
   });
 
-  it('renders pre-existing filters and passes props to LocationRadiusFilter when opened', () => {
-    const onSelectLocation = vi.fn();
-    const onRadiusChange = vi.fn();
+  it('shows the Category and Type accordions collapsed, each previewing "All", and the location button when signed in', () => {
+    render(<FilterHub labels={{ ...defaultLabels, allCategoriesLabel: 'All' }} types={mockTypes} categories={mockCategories} {...baseProps} isAuthenticated />);
+    const category = screen.getByRole('button', { name: 'Categories' });
+    const type = screen.getByRole('button', { name: 'Types' });
+    expect(category).toHaveAttribute('aria-expanded', 'false');
+    expect(type).toHaveAttribute('aria-expanded', 'false');
+    expect(category).toHaveAccessibleDescription('All');
+    expect(type).toHaveAccessibleDescription('All');
+    // collapsed: the chips are not in the accessibility tree
+    expect(screen.queryByRole('button', { name: 'Music' })).not.toBeInTheDocument();
+    // the location trigger shows "All locations"
+    expect(screen.getByRole('button', { name: 'All locations' })).toHaveAttribute('aria-haspopup', 'dialog');
+  });
 
-    render(
-      <FilterHub
-        labels={defaultLabels}
-        types={mockTypes}
-        categories={mockCategories}
-        isAuthenticated={true}
-        isLoadingLocations={false}
-        locationsError={false}
-        savedLocations={[]}
-        selectedValue="off"
-        radiusKm={5}
-        isCapturingCurrentLocation={false}
-        currentLocationError={null}
-        onSelectLocation={onSelectLocation}
-        onRadiusChange={onRadiusChange}
-      />
-    );
+  it('shows no location button when signed out', () => {
+    render(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} />);
+    expect(screen.queryByTestId('location-filter-trigger')).not.toBeInTheDocument();
+  });
 
-    // Verify types/categories render
-    expect(screen.getByText('Types')).toBeInTheDocument();
-    expect(screen.getByText('Categories')).toBeInTheDocument();
-
-    // Verify nearby filter trigger renders and is outline variant
-    const trigger = screen.getByRole('button', { name: 'Nearby' });
-    expect(trigger).toBeInTheDocument();
-    expect(trigger).toHaveClass('bg-card'); // outline variant
-
-    // Popover is closed initially, so content is not in the document
-    expect(screen.queryByLabelText('Nearby')).not.toBeInTheDocument();
-
-    // Click trigger to open popover
-    fireEvent.click(trigger);
-
-    // Verify nearby filter contents render after open
-    expect(screen.getByLabelText('Nearby')).toBeInTheDocument();
+  it('opening one accordion collapses the other', () => {
+    render(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} />);
+    const category = screen.getByRole('button', { name: 'Categories' });
+    const type = screen.getByRole('button', { name: 'Types' });
+    fireEvent.click(category);
+    expect(category).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Music' })).toBeVisible();
+    fireEvent.click(type);
+    expect(type).toHaveAttribute('aria-expanded', 'true');
+    expect(category).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Festival' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Music' })).not.toBeInTheDocument();
+    fireEvent.click(type);
+    expect(type).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('Clear all action also resets nearby selection and other filters', () => {
     const onSelectLocation = vi.fn();
-    const onRadiusChange = vi.fn();
-
-    // Set selectedValue to 'current' to make nearby filter active
-    render(
-      <FilterHub
-        labels={defaultLabels}
-        types={mockTypes}
-        categories={mockCategories}
-        isAuthenticated={true}
-        isLoadingLocations={false}
-        locationsError={false}
-        savedLocations={[]}
-        selectedValue="current"
-        radiusKm={5}
-        isCapturingCurrentLocation={false}
-        currentLocationError={null}
-        onSelectLocation={onSelectLocation}
-        onRadiusChange={onRadiusChange}
-      />
-    );
-
+    render(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} isAuthenticated selectedValue="current" onSelectLocation={onSelectLocation} />);
     const clearButton = screen.getByRole('button', { name: 'Clear all' });
-    expect(clearButton).toBeInTheDocument();
-
     fireEvent.click(clearButton);
-
     expect(onSelectLocation).toHaveBeenCalledWith('off');
   });
 
-  it('keeps facet controls closed until opened and shows selection state on the trigger', () => {
-    render(
-      <FilterHub
-        labels={defaultLabels}
-        types={mockTypes}
-        categories={mockCategories}
-        isAuthenticated={false}
-        isLoadingLocations={false}
-        locationsError={false}
-        savedLocations={[]}
-        selectedValue="off"
-        radiusKm={5}
-        isCapturingCurrentLocation={false}
-        currentLocationError={null}
-        onSelectLocation={vi.fn()}
-        onRadiusChange={vi.fn()}
-      />
-    );
-
-    const typeTrigger = screen.getByRole('button', { name: 'Types' });
-    expect(screen.queryByRole('group', { name: 'Types' })).not.toBeInTheDocument();
-
-    fireEvent.click(typeTrigger);
-    expect(screen.getByRole('group', { name: 'Types' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Festival' }));
-
-    expect(screen.getByRole('button', { name: /Types\s*1/ })).toBeInTheDocument();
+  it('previews the chosen labels when collapsed, and the preview x clears that facet without opening it', () => {
+    const onChange = vi.fn();
+    render(<FilterHub labels={{ ...defaultLabels, allCategoriesLabel: 'All' }} types={mockTypes} categories={[{ value: 'MUSIC', label: 'Music' }, { value: 'ARTS', label: 'Arts' }]} onChange={onChange} {...baseProps} showClear={false} />);
+    const category = screen.getByRole('button', { name: 'Categories' });
+    fireEvent.click(category);
+    fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Arts' }));
+    fireEvent.click(category); // collapse
+    expect(category).toHaveAttribute('aria-expanded', 'false');
+    expect(category).toHaveAccessibleDescription('Music, Arts');
+    // the types facet is untouched
+    expect(screen.getByRole('button', { name: 'Types' })).toHaveAccessibleDescription('All');
+    const clear = screen.getByRole('button', { name: 'Clear all Categories' });
+    fireEvent.click(clear);
+    expect(onChange).toHaveBeenLastCalledWith([], []);
+    expect(category).toHaveAccessibleDescription('All');
+    expect(category).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Clear all Categories' })).not.toBeInTheDocument();
   });
 
-  it('clears only the facet whose popover clear action is used', () => {
-    render(
-      <FilterHub
-        labels={defaultLabels}
-        types={mockTypes}
-        categories={mockCategories}
-        isAuthenticated={false}
-        isLoadingLocations={false}
-        savedLocations={[]}
-        selectedValue="off"
-        radiusKm={5}
-        isCapturingCurrentLocation={false}
-        currentLocationError={null}
-        onSelectLocation={vi.fn()}
-        onRadiusChange={vi.fn()}
-      />
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Types' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Festival' }));
-    fireEvent.click(screen.getByRole('button', { name: /Types\s*1/ }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Clear all' })[0]);
-
-    expect(screen.getByRole('button', { name: 'Types' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Categories' })).toBeInTheDocument();
+  it('the header toggle and the preview x are siblings, never one button inside another', () => {
+    render(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} showClear={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Categories' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+    for (const button of screen.getAllByRole('button')) expect(button.querySelector('button, [role="button"]')).toBeNull();
+    // the x sits above the stretched toggle layer and has its own 44 px hit square
+    expect(screen.getByRole('button', { name: 'Clear all Categories' }).className).toContain('z-[1]');
+    expect(screen.getByRole('button', { name: 'Clear all Categories' }).className).toContain('after:-inset-3.5');
   });
 
-  it('shows the categories as pastel chips (owner prototype, 2026-12-22): All, then one chip per category, multi-select with aria-pressed', () => {
+  it('shows the options as chips (owner prototype v3): All, then one chip per option; categories in the pastel of the card pill, types plain; multi-select with aria-pressed', () => {
     const onChange = vi.fn();
     render(
       <FilterHub
@@ -209,36 +168,31 @@ describe('FilterHub', () => {
         types={mockTypes}
         categories={[{ value: 'MUSIC', label: 'Music' }, { value: 'ARTS_AND_CULTURE', label: 'Arts' }]}
         onChange={onChange}
-        isAuthenticated={false}
-        isLoadingLocations={false}
-        savedLocations={[]}
-        selectedValue="off"
-        radiusKm={5}
-        isCapturingCurrentLocation={false}
-        currentLocationError={null}
-        onSelectLocation={vi.fn()}
-        onRadiusChange={vi.fn()}
+        {...baseProps}
       />
     );
-    const group = screen.getByRole('group', { name: 'Categories' });
-    const all = within(group).getByRole('button', { name: 'All' });
-    const music = within(group).getByRole('button', { name: 'Music' });
-    const arts = within(group).getByRole('button', { name: 'Arts' });
+    fireEvent.click(screen.getByRole('button', { name: 'Categories' }));
+    const all = screen.getByRole('button', { name: 'All' });
+    const music = screen.getByRole('button', { name: 'Music' });
+    const arts = screen.getByRole('button', { name: 'Arts' });
     expect(all).toHaveAttribute('aria-pressed', 'true');
     // ink with a yellow word in light, the page colour with a yellow word in dark (ink is light there: yellow on it fails contrast)
     expect(all.className).toContain('bg-ink');
+    expect(all.className).toContain('text-brand');
     expect(all.className).toContain('dark:bg-background');
     expect(music).toHaveAttribute('aria-pressed', 'false');
     expect(music.className).toContain('bg-pastel-violet');
     expect(arts.className).toContain('bg-pastel-pink');
     expect(music.className).toContain('border-ink');
-    // the 44 px touch target is an invisible band, the chip itself is the prototype's 28 px
-    expect(music.className).toContain('after:-inset-y-2');
+    // the 28 px chip has an invisible band that reaches about 40 px without overlapping the next row
+    expect(music.className).toContain('after:-inset-y-1.5');
 
     fireEvent.click(music);
     expect(onChange).toHaveBeenLastCalledWith([], ['MUSIC']);
     expect(music).toHaveAttribute('aria-pressed', 'true');
-    expect(music.className).toContain('ring-2');
+    // a chosen chip is ink with a yellow word instead of its pastel
+    expect(music.className).toContain('bg-ink');
+    expect(music.className).not.toContain('bg-pastel-violet');
     expect(all).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(arts);
     expect(onChange).toHaveBeenLastCalledWith([], ['MUSIC', 'ARTS_AND_CULTURE']);
@@ -249,83 +203,86 @@ describe('FilterHub', () => {
     expect(all).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('type chips are plain card-coloured chips that turn yellow on hover and ink when chosen', () => {
+    const onChange = vi.fn();
+    render(<FilterHub labels={defaultLabels} types={[{ value: 'festival', label: 'Festival' }, { value: 'concert', label: 'Concert' }]} categories={mockCategories} onChange={onChange} {...baseProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Types' }));
+    const festival = screen.getByRole('button', { name: 'Festival' });
+    expect(festival.className).toContain('bg-card');
+    expect(festival.className).toContain('hover:bg-brand');
+    fireEvent.click(festival);
+    expect(onChange).toHaveBeenLastCalledWith(['festival'], []);
+    expect(festival.className).toContain('bg-ink');
+    expect(screen.getByRole('button', { name: 'Types' })).toHaveAccessibleDescription('Festival');
+  });
+
   it('showClear={false} hides the text link (the discovery panel has its own Reset button)', () => {
+    render(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} showClear={false} {...baseProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Categories' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
+  });
+
+  it('puts the time toggle (leadingControl) and the location button in one first row, toggle first', () => {
     render(
       <FilterHub
         labels={defaultLabels}
         types={mockTypes}
         categories={mockCategories}
-        showClear={false}
-        isAuthenticated={false}
-        isLoadingLocations={false}
-        savedLocations={[]}
-        selectedValue="off"
-        radiusKm={5}
-        isCapturingCurrentLocation={false}
-        currentLocationError={null}
-        onSelectLocation={vi.fn()}
-        onRadiusChange={vi.fn()}
+        leadingControl={<div data-testid="time-toggle" />}
+        {...baseProps}
+        isAuthenticated
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Music' }));
-    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
+    const toggle = screen.getByTestId('time-toggle');
+    const location = screen.getByTestId('location-filter-trigger');
+    expect(toggle.parentElement).toBe(location.closest('div.sm\\:w-48')?.parentElement);
+    expect(toggle.compareDocumentPosition(location) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toggle.parentElement?.className).toContain('sm:flex-row');
   });
 
-  it('renders the active-selection summary when a location/current-location is selected and variant is default', () => {
-    const onSelectLocation = vi.fn();
-    const onRadiusChange = vi.fn();
+  it('names the location trigger after the chosen place with its radius, for a saved place and the current position', () => {
     const savedLocations = [
-      { id: 'loc-1', name: 'Home', latitude: 12.34, longitude: 56.78, radius: 1000 },
-      { id: 'loc-2', name: 'Work', latitude: 23.45, longitude: 67.89, radius: 2000 },
+      { id: 'loc-1', name: 'Home', radiusKm: 25 },
+      { id: 'loc-2', name: 'Work', radiusKm: 2 },
     ];
-
     const { rerender } = render(
-      <FilterHub
-        labels={defaultLabels}
-        types={mockTypes}
-        categories={mockCategories}
-        isAuthenticated={true}
-        isLoadingLocations={false}
-        locationsError={false}
-        savedLocations={savedLocations}
-        selectedValue="current"
-        radiusKm={10}
-        isCapturingCurrentLocation={false}
-        currentLocationError={null}
-        onSelectLocation={onSelectLocation}
-        onRadiusChange={onRadiusChange}
-      />
+      <FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} isAuthenticated savedLocations={savedLocations} selectedValue="current" radiusKm={10} />
     );
+    expect(screen.getByRole('button', { name: 'Current location · 10 km' })).toBeInTheDocument();
+    rerender(
+      <FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} isAuthenticated savedLocations={savedLocations} selectedValue="loc-1" radiusKm={25} />
+    );
+    expect(screen.getByRole('button', { name: 'Home · 25 km' })).toBeInTheDocument();
+  });
 
-    // Active summary for 'current'
-    const currentTrigger = screen.getByRole('button', { name: 'Current location · 10 km' });
-    expect(currentTrigger).toBeInTheDocument();
-    expect(currentTrigger).toHaveClass('bg-brand'); // default variant when active
-
-    // Rerender with a saved location selected
+  it('uses English defaults for the popup texts and takes the given ones', () => {
+    const { rerender } = render(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} isAuthenticated />);
+    expect(screen.getByText('Location')).toBeInTheDocument();
     rerender(
       <FilterHub
-        labels={defaultLabels}
+        labels={{ ...defaultLabels, locationDialogLabels: { caption: 'Lokasi', title: 'Pilih lokasi acara' } }}
         types={mockTypes}
         categories={mockCategories}
-        isAuthenticated={true}
-        isLoadingLocations={false}
-        locationsError={false}
-        savedLocations={savedLocations}
-        selectedValue="loc-1"
-        radiusKm={25}
-        isCapturingCurrentLocation={false}
-        currentLocationError={null}
-        onSelectLocation={onSelectLocation}
-        onRadiusChange={onRadiusChange}
+        {...baseProps}
+        isAuthenticated
       />
     );
-
-    // Active summary for saved location 'loc-1' ("Home")
-    const locationTrigger = screen.getByRole('button', { name: 'Home · 25 km' });
-    expect(locationTrigger).toBeInTheDocument();
-    expect(locationTrigger).toHaveClass('bg-brand'); // default variant when active
+    expect(screen.getByText('Lokasi')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('location-filter-trigger'));
+    expect(screen.getByRole('dialog', { name: 'Pilih lokasi acara' })).toBeInTheDocument();
   });
+
+  it('keeps its hooks in order when an AI summary appears and goes away (the accordion state survives the summary)', () => {
+    const { rerender } = render(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Categories' }));
+    rerender(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} aiFilterSummary="Jazz this weekend" onAIClear={vi.fn()} />);
+    expect(screen.getByText('Jazz this weekend')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Categories' })).not.toBeInTheDocument();
+    rerender(<FilterHub labels={defaultLabels} types={mockTypes} categories={mockCategories} {...baseProps} />);
+    expect(screen.getByRole('button', { name: 'Categories' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('renders the AI trigger button when showAITrigger is true and handles click', () => {
     const onAITriggerClick = vi.fn();
     render(

@@ -73,27 +73,18 @@ async function openEventCapDialog(page: Page): Promise<Locator> {
 }
 
 const scenarios: PopupScenario[] = [
+  // Since 2026-12-22 (owner prototype v3) the time filter is a three-way toggle and Category and Type are accordions inside the drawer
+  // (no popups; their layout is covered by a11y.spec.ts and filter.spec.ts). The location filter is a popup dialog.
   {
-    name: 'discovery: time dropdown popover',
+    name: 'discovery: location popup',
     route: '/en',
+    session: 'user', // the location filter is only offered to signed-in viewers
     open: async (page) => {
       await openFilterDrawer(page);
-      await page.getByRole('button', { name: 'Anytime', exact: true }).click();
-      // The last option must be reachable inside the viewport-capped popover.
-      await page.getByRole('radio', { name: 'Today' }).scrollIntoViewIfNeeded();
-      return page.locator(POPOVER);
+      await page.getByTestId('location-filter-trigger').click();
+      return page.locator(DIALOG).last();
     },
   },
-  {
-    name: 'discovery: Type filter popover',
-    route: '/en',
-    open: async (page) => {
-      await openFilterDrawer(page);
-      await page.getByRole('button', { name: 'Type', exact: true }).click();
-      return page.locator(POPOVER);
-    },
-  },
-  // The category popover is gone: the categories are chips in the drawer since 2026-12-22 (owner prototype), covered by filter.spec.ts.
   {
     name: 'discovery: Filter with AI overlay',
     route: '/en',

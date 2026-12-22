@@ -25,8 +25,11 @@ const FRAMES = [
   { name: 'grid-mobile-1col', src: 'grid', width: 390, preset: { cols: 1 }, what: 'Grid, phone, one column (column toggle on).' },
   { name: 'grid-tablet-2col', src: 'grid', width: 768, what: 'Grid, tablet; the sm: breakpoint styles apply, still two columns.' },
   { name: 'grid-desktop-3col', src: 'grid', width: 1280, what: 'Grid, desktop; lg:grid-cols-3.' },
-  { name: 'grid-filter-drawer-open', src: 'grid', width: 390, preset: { drawer: true }, what: 'Grid, phone, expandable filter and search drawer open.' },
-  { name: 'grid-filter-category-active', src: 'grid', width: 390, preset: { drawer: true, category: 'Musik' }, what: 'Grid, phone, drawer open with the Musik chip active: counter, reset button and active-filter badge shown.' },
+  { name: 'grid-filter-drawer-open', src: 'grid', width: 390, preset: { drawer: true }, what: 'Grid, phone, expandable filter and search drawer open: search, time toggle (Hari ini / 7 hari / Semua), location button, category and type accordions collapsed ("Semua").' },
+  { name: 'grid-filter-category-active', src: 'grid', width: 390, preset: { drawer: true, category: 'Musik', temporal: '7days' }, what: 'Grid, phone, drawer open, Musik category and the 7 hari time choice active (accordions collapsed: the preview shows Musik with its clear x): counter, reset button and active-filter badge shown.' },
+  { name: 'grid-filter-category-expanded', src: 'grid', width: 390, preset: { drawer: true, category: 'Musik', accordion: 'category' }, what: 'Grid, phone, drawer open with the Kategori accordion expanded (all options, multiline, Musik chosen); the Tipe accordion is collapsed.' },
+  { name: 'grid-filter-type-expanded', src: 'grid', width: 390, preset: { drawer: true, type: 'Konser', accordion: 'type' }, what: 'Grid, phone, drawer open with the Tipe accordion expanded (all options, multiline, Konser chosen); the Kategori accordion is collapsed.' },
+  { name: 'grid-filter-location-popup', src: 'grid', width: 390, preset: { drawer: true, location: 'Purawisata', popup: true }, what: 'Grid, phone, drawer open with the location popup open (Purawisata chosen): yellow title bar, option list, Reset Lokasi and Tutup.' },
   { name: 'grid-empty-state', src: 'grid', width: 390, preset: { drawer: true, search: 'zzzz' }, what: 'Grid, phone, search with no result: empty state card.' },
   { name: 'grid-favorit-tab', src: 'grid', width: 390, preset: { navTab: 'Favorit' }, what: 'Grid, phone, bottom navigation Favorit tab (only saved events).' },
   { name: 'detail-mobile', src: 'detail', width: 390, what: 'Event detail, phone: floating header, timeline, bottom registration bar.' },
@@ -74,7 +77,7 @@ ${onSurface()} { color: #111111; }
 ${SURFACES.map((c) => `        .dark [class~="bg-[${c}]"] [class~="text-[#111111]"]`).join(',\n')},
 ${SURFACES.map((c) => `        .dark [class~="bg-[${c}]"] [class*="text-neutral-"]`).join(',\n')},
         .dark [class~="bg-[#ffde59]"] [class~="text-[#111111]/80"] { color: #111111; }
-        .dark .chip-btn[class~="bg-[#111111]"] { background-color: #121212; color: #ffde59; }
+        .dark [class~="bg-[#111111]"][class~="text-[#ffde59]"] { background-color: #121212; color: #ffde59; }
     </style>`;
 
 const presetScript = (frame) => `
@@ -85,12 +88,15 @@ const presetScript = (frame) => `
             window.addEventListener('load', function () {
                 if (preset.cols === 1 && typeof toggleGridColumns === 'function') toggleGridColumns();
                 if (preset.drawer && typeof toggleFilterDrawer === 'function') toggleFilterDrawer();
-                if (preset.category && typeof setCategory === 'function') {
-                    var chip = Array.prototype.find.call(document.querySelectorAll('.chip-btn'), function (b) {
-                        return (b.getAttribute('onclick') || '').indexOf("'" + preset.category + "'") !== -1;
-                    });
-                    if (chip) setCategory(preset.category, chip);
+                if (preset.category && typeof setCategory === 'function') setCategory(preset.category);
+                if (preset.type && typeof setType === 'function') setType(preset.type);
+                if (preset.temporal && typeof setTemporal === 'function') {
+                    var seg = document.querySelector('.temporal-btn[data-temporal="' + preset.temporal + '"]');
+                    if (seg) setTemporal(preset.temporal, seg);
                 }
+                if (preset.accordion && typeof toggleAccordion === 'function') toggleAccordion(preset.accordion);
+                if (preset.location && typeof selectLocation === 'function') selectLocation(preset.location);
+                if (preset.popup && typeof openLocationModal === 'function') openLocationModal();
                 if (preset.search && typeof filterEvents === 'function') {
                     document.getElementById('searchInput').value = preset.search;
                     filterEvents();
