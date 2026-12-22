@@ -31,7 +31,8 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.10 done and merged (2026-12-17, PR #347); 11.14 still waits for the owner to approve the updated grid card prototype |
 | C6 Registration rest | cloud | 12.4a, 12.6 | C6a, C6c, L3 | waits for C6a and C6c (12.6 waits for 12.5a); 12.8 and 12.10 moved to C6b on 2026-12-17 |
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | ready (local); owner go-ahead per apply |
-| L2 Gate and QR | local | 11.2, then 12.2 | before any new prompt change; memory gate | ready (local); memory gate is the owner's |
+| L2 Replay gate | local | 11.2 | before any new prompt change | ready (local); split on 2026-12-22 by the owner: Story 12.2 moved to L2b, so L8 waits for the gate only |
+| L2b QR decoding | local | 12.2 | L2 | waits for L2; the memory gate is the owner's; ships last in Epic 12 |
 | E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | waits for L4, duplicate sweep, AD-63 and the readiness check |
 | L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions | waits for a sample of 10 would-merge decisions (C4a is done) |
 | L8 Taxonomy release | local | 11.27 | L2 | waits for L2 (the replay gate); one pull request with the gate report; the web keeps the new values out of its inputs; added 2026-12-21 by CC-261221-kjd |
@@ -46,7 +47,7 @@ Notes:
 - **11.14 precondition:** the grid card prototype is updated to the current colour tokens and approved by the owner before `bmad-create-story 11.14`.
 - Stories that add a sweep step or a library (11.13, 11.11, 12.8, 12.2) update `docs/infrastructure/` in the same change.
 - 12.4 derives link ids with a keyed hash. Its secret is a CDK-created placeholder like the existing seven (owner decision, 2026-12-02): no local step and nobody creates it by hand first.
-- **Taxonomy change (2026-12-21, `sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`, CC-261221-kjd):** slices L8, C9 and L9 add the `ACTIVITY` type and the `PARENTING` and `NATURE_AND_ADVENTURE` categories. L8 waits for L2 because adding an enum value changes the main prompt and schema (the gate rule); C9 and L9 wait for L8's deploy, which the board cannot check.
+- **Taxonomy change (2026-12-21, `sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`, CC-261221-kjd):** slices L8, C9 and L9 add the `ACTIVITY` type and the `PARENTING` and `NATURE_AND_ADVENTURE` categories. L8 waits for L2 (Story 11.2, the gate only; Story 12.2 is the slice L2b since 2026-12-22) because adding an enum value changes the main prompt and schema (the gate rule); C9 and L9 wait for L8's deploy, which the board cannot check.
 - 11.5 and 11.7 port POC rules. The hand-labelled sets are not in the repository, so cloud tests use made-up fixtures. A re-check on the real labels is a local step in L2.
 
 ## Slice manifest (read by a program)
@@ -171,9 +172,14 @@ slices:
   L2:
     where: local
     needs: []
-    note: built before any new prompt or schema change; the memory gate of 12.2 is checked by the owner
+    note: built before any new prompt or schema change; split on 2026-12-22 (owner) so that L8 waits for the gate only; Story 12.2 is the slice L2b
     steps:
       - { story: "11.2" }
+  L2b:
+    where: local
+    needs: [L2]
+    note: added 2026-12-22 (split from L2); Story 12.2 depends on Story 11.2 and ships last in Epic 12; the memory gate of 12.2 is checked by the owner
+    steps:
       - { story: "12.2" }
   L7:
     where: local

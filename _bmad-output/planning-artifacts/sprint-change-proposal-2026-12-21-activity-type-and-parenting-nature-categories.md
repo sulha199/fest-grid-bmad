@@ -482,7 +482,7 @@ entry changes (C6a, C6b and C6c are untouched, so no running slice's hash moves)
 
 | Who | What |
 |---|---|
-| Owner, local (slice L2, already planned) | Stories 11.2 and 12.2 first; this change cannot start before the gate tool exists. |
+| Owner, local (slice L2, already planned) | Story 11.2 first (Story 12.2 is the slice L2b and does not block this change); this change cannot start before the gate tool exists. |
 | Developer agent, local (slice L8) | Story 11.27, ending with the gate run on the owner's machine (labels written first, six or more interleaved runs). One pull request; the owner merges. |
 | Developer agent, cloud (slice C9) | Story 11.28, after L8's deploy job is green. |
 | Owner, local (slice L9) | Story 11.29's code (local session), then the owner-run steps: listing, cost, canary, read, dry run, go-ahead, apply, drift count, record. |
@@ -552,8 +552,9 @@ Assumptions 3, 4, 6, 8 and 12 were not put to the owner one by one and stay open
    them separate, 11.27 splits along its AC groups and the gate runs twice.
 2. **No Postgres migration.** The `event_type` type backs no column, so it is neither extended nor dropped now (retirement is
    IDEA-261221-4o1). This replaces the brief's "first ADD VALUE migration".
-3. **Slice names:** L8 (local taxonomy release, needs L2), C9 (cloud web offer, needs L8), L9 (local backfill, needs L8). L8 needs
-   all of L2, including Story 12.2 (QR), as the brief said, although only Story 11.2 is technically required.
+3. **Slice names:** L8 (local taxonomy release, needs L2), C9 (cloud web offer, needs L8), L9 (local backfill, needs L8). **Owner
+   decision 2026-12-22:** L8 needs Story 11.2 only; slice L2 was split, L2 keeps Story 11.2 and the new slice L2b holds Story 12.2
+   (QR), so the taxonomy no longer waits for the QR memory gate.
 4. **The web hold** (`HELD_INPUT_ENUM_VALUES`) in 11.27 and its removal in 11.28, as the way to honour "web after API" when one
    shared enum feeds both. The alternative is to accept a 3-minute window in which a visitor who picks a new chip gets an error once.
 5. **The `ACTIVITY` highlight row and precedence** (section 4.1): ladder inclusions, prize, free, promo, performers; people label
