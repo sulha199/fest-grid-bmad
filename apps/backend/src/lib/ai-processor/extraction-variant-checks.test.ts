@@ -153,7 +153,7 @@ test('checkExtractionVariant (Story 11.1, AC 5)', async (t) => {
 test('measureExtractionVariantSize (Story 11.1, AC 6)', async (t) => {
   await t.test('the production figure is pinned: a lock that changes only on purpose, not a limit', () => {
     const report = measureExtractionVariantSize(PRODUCTION_EXTRACTION_VARIANT);
-    assert.deepStrictEqual(report.production, { enumValues: 71, nodes: 65, serializedChars: 3305 });
+    assert.deepStrictEqual(report.production, { enumValues: 74, nodes: 65, serializedChars: 3351 });
     assert.deepStrictEqual(report.size, report.production);
     assert.deepStrictEqual(report.delta, { enumValues: 0, nodes: 0, serializedChars: 0 });
     assert.strictEqual(report.largerThanProduction, false);
@@ -169,7 +169,7 @@ test('measureExtractionVariantSize (Story 11.1, AC 6)', async (t) => {
     const line = formatExtractionVariantSizeReport(report);
     assert.strictEqual(
       line,
-      `variant candidate-test: schema 74 enum values, 66 nodes, ${report.size.serializedChars} chars (+${report.delta.serializedChars} vs production); size not proven by a live call`
+      `variant candidate-test: schema 77 enum values, 66 nodes, ${report.size.serializedChars} chars (+${report.delta.serializedChars} vs production); size not proven by a live call`
     );
   });
 

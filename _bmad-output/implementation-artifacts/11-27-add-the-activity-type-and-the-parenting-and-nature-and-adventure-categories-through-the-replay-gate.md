@@ -120,6 +120,8 @@ Dismissed as noise or by design (17): prompt ships before its gate (merge waits 
 
 All 5 patches applied 2026-12-23 in the supervising session (owner: "do them all here"). The taxonomy report now reads `frozen.json` beside the labels file, so the labels file stays in the set folder. Note: until the fingerprint is recorded (Task 9.3), `extraction-replay-gate-commands.test.ts` fails as well as the fingerprint ratchet, because it reads the working tree as `origin/master`.
 
+After the first CI run (owner approved, 2026-12-23): the schema size pins of Story 11.1 moved with the three new values (71 to 74, 74 to 77 enum values), and the local model reader of Story 11.15 now passes the system text with `--system-prompt-file`, because the longer prompt passed its Windows command-line guard (32,714 of 32,000 characters). Outside the File Change Plan. A real CLI read with this flag has not run yet.
+
 ## Dev Notes
 
 ### Design decisions of the source proposal (recorded, with their status)
