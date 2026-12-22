@@ -31,11 +31,11 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.10 done and merged (2026-12-17, PR #347); 11.14 still waits for the owner to approve the updated grid card prototype |
 | C6 Registration rest | cloud | 12.4a, 12.6 | C6a, C6c, L3 | waits for C6a and C6c (12.6 waits for 12.5a); 12.8 and 12.10 moved to C6b on 2026-12-17 |
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | ready (local); owner go-ahead per apply |
-| L2 Replay gate | local | 11.2 | before any new prompt change | ready (local); split on 2026-12-22 by the owner: Story 12.2 moved to L2b, so L8 waits for the gate only |
-| L2b QR decoding | local | 12.2 | L2 | waits for L2; the memory gate is the owner's; ships last in Epic 12 |
+| L2 Replay gate | local | 11.2 | before any new prompt change | done 2026-12-22: Story 11.2 merged (PR #382, deploy green) and the owner set `done`; the tool is proven offline on a synthetic set, the live steps (Gemini key, fresh caption set, labels) belong to the first release it gates (L8); split on 2026-12-22 by the owner: Story 12.2 moved to L2b |
+| L2b QR decoding | local | 12.2 | L2 | L2 is done; the memory gate is the owner's; ships last in Epic 12 |
 | E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | waits for L4, duplicate sweep, AD-63 and the readiness check |
 | L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions | waits for a sample of 10 would-merge decisions (C4a is done) |
-| L8 Taxonomy release | local | 11.27 | L2 | waits for L2 (the replay gate); one pull request with the gate report; the web keeps the new values out of its inputs; added 2026-12-21 by CC-261221-kjd |
+| L8 Taxonomy release | local | 11.27 | L2 | L2 is done, so this slice can start; one pull request with the gate report; the web keeps the new values out of its inputs; added 2026-12-21 by CC-261221-kjd |
 | C9 Taxonomy in the web | cloud | 11.28 | L8, after its deploy-infrastructure job is green | waits for L8 and its deploy (the board checks the merge, not the deploy); added 2026-12-21 by CC-261221-kjd |
 | L9 Taxonomy backfill | local | 11.29 | L8, merged and deployed | waits for L8 and its deploy (not checked by the board); owner go-ahead per apply; added 2026-12-21 by CC-261221-kjd |
 
@@ -172,7 +172,7 @@ slices:
   L2:
     where: local
     needs: []
-    note: built before any new prompt or schema change; split on 2026-12-22 (owner) so that L8 waits for the gate only; Story 12.2 is the slice L2b
+    note: done 2026-12-22 (Story 11.2, PR #382); built before any new prompt or schema change; split on 2026-12-22 (owner) so that L8 waits for the gate only; Story 12.2 is the slice L2b
     steps:
       - { story: "11.2" }
   L2b:
