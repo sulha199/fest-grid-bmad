@@ -29,10 +29,14 @@ test.after(async () => {
   if (eventIds.length) await db.delete(events).where(inArray(events.id, eventIds));
 });
 
-async function makeEvent(spec: { start: string; end: string | null } | null, over: Partial<typeof events.$inferInsert> = {}) {
+async function makeEvent(
+  spec: { start: string; end: string | null } | null,
+  over: Partial<typeof events.$inferInsert> = {},
+  zone: Pick<typeof schedules.$inferInsert, 'timezone' | 'timezoneStatus'> = {}
+) {
   const [row] = await db.insert(events).values({ eventName: `Blank ${fx.suffix}`, location: 'Nowhere', ...over }).returning();
   eventIds.push(row.id);
-  if (spec) await db.insert(schedules).values({ eventId: row.id, isMainSchedule: true, eventStartDate: spec.start, eventEndDate: spec.end });
+  if (spec) await db.insert(schedules).values({ eventId: row.id, isMainSchedule: true, eventStartDate: spec.start, eventEndDate: spec.end, ...zone });
   return row;
 }
 const PAST = { start: '2033-02-08', end: '2033-02-08' };
@@ -51,6 +55,18 @@ test('one event past 30 days is blanked to null (never an empty string); one end
   assert.equal(await run([past.id, inside.id]), 1);
   assert.equal(await contentOf(past.id), null);
   assert.equal(await contentOf(inside.id), CAPTION);
+});
+
+// At NOW the date in America/Los_Angeles is still 2033-03-10 (PST, 18:00), one day behind UTC, so a RESOLVED schedule there has cutoff date 2033-02-08.
+test("a resolved schedule is judged in its own zone: the cutoff day is kept, one day earlier is blanked; an unresolved zone falls back to UTC", async () => {
+  const LA = { timezone: 'America/Los_Angeles', timezoneStatus: 'RESOLVED' } as const;
+  const onCutoff = await makePost([await makeEvent(PAST, {}, LA)]); // ended 02-08: past in UTC, but inside the window in its own zone
+  const dayBefore = await makePost([await makeEvent({ start: '2033-02-07', end: '2033-02-07' }, {}, LA)]);
+  const unresolved = await makePost([await makeEvent(PAST, {}, { timezone: 'America/Los_Angeles', timezoneStatus: 'NEEDS_CLARIFICATION' })]);
+  assert.equal(await run([onCutoff.id, dayBefore.id, unresolved.id]), 2);
+  assert.equal(await contentOf(onCutoff.id), CAPTION);
+  assert.equal(await contentOf(dayBefore.id), null);
+  assert.equal(await contentOf(unresolved.id), null);
 });
 
 test('several events: untouched while any is inside the window, blanked when all are past', async () => {
