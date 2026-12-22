@@ -34,3 +34,10 @@ here without asking, and asks about everything else.
   - Is `posts.content` nullable in the schema and in every reader's types (no reader assumes a string)?
   - `BUG-261220-zhp` (never-purged `unprocessed_scraper_payloads`) is out of scope; note whether the payload also holds the caption.
   - One-time catch-up: on the first run after deploy every post whose events ended more than 30 days ago is eligible at once. State the cap per run, how long the catch-up takes at 5-minute runs, and that it cannot lock `posts` for long.
+- Event with no schedule rows: a post with any linked event that has no schedule row is left untouched (the date rule stays the one builder with a 30-day grace, plus an extra "has a schedule" check, because a blank cannot be undone). (owner, popup of the root session, 2026-12-22: "Keep the caption (Recommended)")
+
+### Relayed answer 2026-12-22 (owner)
+
+- Question: Story 12.8a blanks a post caption for good once every event linked to the post is 30 days past its end. The shared retention builder `buildEventWithinRetentionCondition` treats an event with NO schedule rows as already past (fail closed). That is right for deleting a phone, but a blank cannot be undone. If the sweep reuses the builder as it is, a post linked to an event with no schedule rows is blanked on the next 5-minute tick, even if the event is new. What should the caption sweep do with such an event?
+- Answer: Keep the caption (Recommended): a post with any linked event that has no schedule row is left untouched; same builder with a 30-day grace plus an extra 'has a schedule' check. (owner, popup of the root session, 2026-12-22)
+- Request: 52a6437e-d952-40d8-bd17-90a3169f1c47
