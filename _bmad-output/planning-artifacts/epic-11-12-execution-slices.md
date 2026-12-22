@@ -22,10 +22,10 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C3 Derivations | cloud | 11.13 (two PRs: API, then web) | nothing (runs in parallel with the extraction slice) | done |
 | L3 Extraction v2 | local | 11.4 | nothing (runs in parallel with the derivations slice) | done (2026-12-16); 7 deferred patches are backlog rows |
 | C6a Action bar and event page | cloud | 12.5, then 11.25 (one package: one batch, one pull request, one screenshot review) | C3 (done) | done 2026-12-18: Story 12.5 and Story 11.25 shipped as one package (PR #341, with the API field in PR #357 merged and deployed first); the owner decided `done` in chat ("putuskan done saja"); the manual checks at 320 to 1280 px (F4) were NOT done and stay unticked; open for the owner: four English fallbacks in `SubscribedAccountCard.tsx`, the split-view story (decision DP) |
-| L6 Registration backfill | local | 12.1b | nothing | 12.1b is done at merge (PR #340); its dry run (2026-12-17) planned 53 inserts and the apply is on hold until Story 12.1c changes the rule; the owner repeats the dry run after 12.1c |
+| L6 Registration backfill | local | 12.1b | nothing | done 2026-12-18: 12.1b merged (PR #340); after Story 12.1c the dry run planned 116 inserts and the owner applied them (116 applied, 0 skipped; fingerprint `db782635b5da`); the second dry run planned 0; the run record is in the story file; nothing left to run |
 | C5b Registration rule | cloud | 12.1c, 12.3a | nothing | done 2026-12-20: Story 12.1c merged 2026-12-17 (PR #352); Story 12.3a shipped as two pull requests, part A (API, PR #365, deploy green) and part B (web, PR #368, deploy green); the caution mark has no screen yet (the owner chose "mark only, no reader"): Stories 12.5a and 12.6 must show it (backlog row FIND-261220-mnl); the 12.1b apply (L6) stays the owner's step; added 2026-12-17 by CC-261217-njt |
 | C6b WhatsApp and phone | cloud | 12.8, 12.10 | C6a | done 2026-12-22: Story 12.8 (PR #371) and Story 12.10 in three pull requests, part A (API, PR #373), part A2 (API, tiered budget, PR #375) and part B (web, PR #377), deploys green; the owner decided `done` for both stories on 2026-12-22 with open items kept in the story files and the backlog (12.8: 11 action items and backlog FIND-261220-x9l; 12.10: the 7 allow-list hosts to confirm, the `sourceIp` check FIND-261211-23c, and manual keyboard, visual, device and replay checks, all still not done); added 2026-12-17 by CC-261217-njt |
-| C6c Register button | cloud | 12.5a | C6a, C5b, C6b, L6 | C6a, C5b and C6b are done (C6b on 2026-12-22), so this slice can start; the 12.1b apply (after 12.1c) must be done before it ships and the board does not check it; added 2026-12-17 by CC-261217-njt |
+| C6c Register button | cloud | 12.5a | C6a, C5b, C6b, L6 | C6a, C5b, C6b and L6 are done (C6b on 2026-12-22, the 12.1b apply on 2026-12-18), so this slice can start; added 2026-12-17 by CC-261217-njt |
 | C4a Tier merge shadow | cloud | 11.23 | L3 | done (PR #335, 2026-12-16); the switch `TIER_MERGE_ENABLED` is off; 4 deferred findings are backlog row FIND-261216-vpd |
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 | done at merge (11.11: PR #355, 11.15: PR #358, 2026-12-19); 11.11 production backfill applied 2026-12-19 (3612 writes, drift 0; race-pack dry run found 0 to act on); 11.15 production run done 2026-12-19 (804 posts read for about US$36; 412 writes applied; drift 0); the race-pack dry run stays at 0 events to act on |
 | C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.10 done and merged (2026-12-17, PR #347); 11.14 still waits for the owner to approve the updated grid card prototype |
@@ -101,7 +101,7 @@ slices:
   L6:
     where: local
     needs: []
-    note: 12.1b is done at merge; the owner repeats the dry run after 12.1c, then applies (approval after the SQL and counts are shown)
+    note: done 2026-12-18 (12.1b merged in PR #340; the apply after 12.1c inserted 116 rows, the second dry run planned 0)
     steps:
       - { story: "12.1b" }
   C5b:
@@ -121,7 +121,7 @@ slices:
   C6c:
     where: cloud
     needs: [C6a, C5b, C6b, L6]
-    note: added 2026-12-17 (CC-261217-njt); L6 is done at merge, so the board does not check the 12.1b apply, which stays the owner's step before this ships
+    note: added 2026-12-17 (CC-261217-njt); L6 is done, including the 12.1b apply of 2026-12-18
     steps:
       - { story: "12.5a" }
   L3:
