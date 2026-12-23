@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { selectRegisterPrimary, type RegisterPrimaryOption, type RegistrationOptionsRead } from "./registration-primary";
 import { graphqlClient } from "@/lib/graphql-client";
 import {
   GetRegistrationContactOptionsDocument,
@@ -11,8 +12,12 @@ import type { RegistrationContactOption } from "@festgrid/ui";
 /**
  * The public contact read of an event (Story 12.10 part B, B1, B4.1): WHATSAPP and PHONE options only, as descriptors with a mask and, for
  * WhatsApp, the server-composed message in the UI language. Server State (React Query). It never runs in the cached event read: it starts after
- * hydration, with its own 8 s timeout and one retry; an error means "no options" (the page still works). `LINK`, `FILE` and `CONTACT` options are
- * left to Stories 12.5a and 12.6. No number is ever in this answer.
+ * hydration, with its own 8 s timeout and one retry; an error means "no options" (the page still works). `FILE` and `CONTACT` options are left to
+ * Story 12.6. No number is ever in this answer.
+ *
+ * Story 12.5a: the query holds the raw descriptors and every reader selects its own part from them, so the contact section and the Register
+ * call to action of the bar share ONE request per event and locale (the key is the same). `selectContactOptions` is the contact section's
+ * selector; `selectRegisterPrimary` (the `LINK` option the Register button leads to) is the bar's.
  */
 export const REGISTRATION_CONTACT_OPTIONS_TIMEOUT_MS = 8000;
 
@@ -38,8 +43,13 @@ export function registrationContactOptionsKey(eventId: string, locale: string) {
   return ["registrationContactOptions", { eventId, locale }] as const;
 }
 
-export function useRegistrationContactOptions(eventId: string | null | undefined, locale: string) {
-  return useQuery<RegistrationContactOption[]>({
+function useRegistrationOptionsRead<T>(
+  eventId: string | null | undefined,
+  locale: string,
+  select: (options: RegistrationOptionsRead) => T,
+  keepAcrossEvents: boolean,
+) {
+  return useQuery<RegistrationOptionsRead, Error, T>({
     queryKey: registrationContactOptionsKey(eventId ?? "", locale),
     queryFn: async ({ signal }) => {
       const controller = new AbortController();
@@ -52,20 +62,34 @@ export function useRegistrationContactOptions(eventId: string | null | undefined
           variables: { eventId, locale: toMessageLocale(locale) },
           signal: controller.signal,
         });
-        return selectContactOptions(data.registrationOptions);
+        return data.registrationOptions;
       } finally {
         clearTimeout(timer);
         signal?.removeEventListener("abort", forwardAbort);
       }
     },
+    select,
     enabled: Boolean(eventId),
     retry: 1,
     retryDelay: 300,
     staleTime: 0,
-    // A locale switch changes the key: keep the previous options on screen (a held number stays) until the new ones arrive.
-    placeholderData: keepPreviousData,
+    // A locale switch changes the key: keep the previous options on screen (a held number stays) until the new ones arrive. A reader that
+    // outlives a change of event (the bar) keeps them only for the SAME event: another event's Register link must never show on this one.
+    placeholderData: keepAcrossEvents
+      ? keepPreviousData
+      : (previous, previousQuery) => ((previousQuery?.queryKey[1] as { eventId?: string } | undefined)?.eventId === eventId ? previous : undefined),
     refetchOnWindowFocus: false,
     // An error is treated as "no options": the page works without the section.
     throwOnError: false,
   });
+}
+
+/** The contact section's reader: WHATSAPP and PHONE options. It is remounted per event (`key={eventId}`), so it may keep previous data. */
+export function useRegistrationContactOptions(eventId: string | null | undefined, locale: string) {
+  return useRegistrationOptionsRead<RegistrationContactOption[]>(eventId, locale, selectContactOptions, true);
+}
+
+/** The bar's reader (Story 12.5a): the primary Register option. `isPending` is true for a new event (the skeleton shows), never old data. */
+export function useRegisterPrimaryOption(eventId: string | null | undefined, locale: string) {
+  return useRegistrationOptionsRead<RegisterPrimaryOption | null>(eventId, locale, selectRegisterPrimary, false);
 }

@@ -24,7 +24,7 @@ export function buildDestinationCaution(
   return { kind, label: t('destinationCautionText', { host: name }) };
 }
 
-/** The same, bound to the active locale; for the readers Story 12.5a (Register action) and 12.6 (sheet) will add. */
+/** The same, bound to the active locale; still unused: Story 12.5a (Register action) calls `buildDestinationCaution` directly, the sheet of Story 12.6 may use this hook (backlog row `FIND-261220-mnl`). */
 export function useDestinationCaution() {
   const t = useTranslations('EventDetailsPage');
   return (kind: DestinationKind, host: string | null | undefined) => buildDestinationCaution(kind, host, t as Translate);
