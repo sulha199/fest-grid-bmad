@@ -38,3 +38,23 @@ here without asking, and asks about everything else. All lines are from the owne
 - After each finished visible element: screenshots at 390, 768 and 1280 px, light and dark, page and modal, with fictional data. (owner, 2026-12-23)
 - Pre-Coding Approval Gate: not approved yet; the owner approves it.
 - Questions the pipeline relays are answered by the owner's prototype session, https://claude.ai/code/session_017bH8XBE4yGTQco7hh2CP5W, on the owner's delegation (owner, 2026-12-23: "Delegasi pertanyaan ke" that session). The root records each such answer with this provenance. Kept with the owner unless the owner says otherwise: the Pre-Coding Approval Gate, a change to an acceptance criterion, scope or architecture, any merge.
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 12.5a: what should the yellow registration chip in the title block's badge row say? Facts: the prototype chip reads "PENDAFTARAN DIBUKA" with a pulsing dot. The web now reads each schedule's stored `stage` (Story 11.4 and 11.25 are done), so a row with `stage = registration` and real dates gives a registration window. A row with a dummy date gives no window. The Register button itself does not depend on the window (owner deviation of 2026-12-04).
+- Answer: Open only (Recommended) -- owner's own answer (2026-12-23, given in the prototype session chat, relayed to the root): the chip says only "Pendaftaran dibuka" (with the pulsing dot as the prototype), shown only while a registration-stage row with real dates is running now; otherwise no chip. No 'opens soon' or 'closed' state, and the chip never shows just because the Register button shows.
+- Request: 65c36254-898e-4fd4-8264-7894833b9dbe#1
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 12.5a, action bar: the prototype bar shows a small caption "STATUS PENDAFTARAN" over a status line ("Terbuka s.d. 11 Nov") on the left, with the Register button on the right. Today the bar's status line is only the LIVE text ("Sedang berlangsung · s/d {date}"). When Register is the primary and the event is also LIVE, which status does the bar's left side show? (The caption is built at 12 px, not the prototype's 10 px, because of the text-size floor.)
+- Answer: Registration first (Recommended) -- answered by the prototype session on the owner's delegation. The order 'registration first, LIVE as fallback' is that session's reading of the prototype frames, not a recorded owner decision: list it as an assumption in the Pre-Coding Approval Gate so the owner can reverse it.
+- Request: 65c36254-898e-4fd4-8264-7894833b9dbe#2
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 12.5a: the epic text says Register stays on the bar even when registration has closed, because the web could not know the window. It can now (registration-stage rows). Should that change?
+- Answer: Keep Register (Recommended) -- answered by the prototype session on the owner's delegation; source: epics.md Story 12.5a, owner deviation of 2026-12-04. Note in the story, as an open point for the owner, that the web can now read the stage, which weakens the reason for that deviation; build keeps Register.
+- Request: 65c36254-898e-4fd4-8264-7894833b9dbe#3
+
+Provenance of the three answers above: #1 is the owner's own decision (1A, answered in the prototype session's chat). #2 and #3 were answered by the prototype session on the owner's delegation, not by the owner personally; #2's order is that session's reading of the prototype and goes back to the owner at the Pre-Coding Approval Gate.
