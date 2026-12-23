@@ -20,6 +20,7 @@ A plan, not a PRD, architecture decision or story. It changes no code. New requi
 - "Not interested" is an explicit choice and is stored on the server.
 - Search and filters ignore the bucket and use the whole catalogue.
 - Personalization uses only what the user does or chooses. No inferred age, gender, religion, health or politics.
+- Onboarding interest chips move to version 1.1 (2026-12-23). Until then a new user with no favorites, calendar additions or subscriptions gets area and date order.
 - Step 1 and step 2 are planned now. A separate read Lambda is not.
 
 Every number below (200 IDs, 6 hours, 60 days, 3 days, 14 days, the quotas) is an untested starting value.
@@ -70,7 +71,7 @@ Version 1 needs **no prompt change**.
 | Time | event date, post age |
 | Negative | seen list (from the device), "not interested" |
 
-Interest is **derived at compute time**, so version 1 needs no interest profile table. Onboarding interest chips are left out (decision D1).
+Interest is **derived at compute time**, so version 1 needs no interest profile table. Onboarding interest chips are version 1.1 (owner, 2026-12-23).
 
 ### 2.2 Ranking and composition
 
@@ -123,7 +124,6 @@ G should ship with D, not after it, otherwise there is nothing to compare agains
 
 | ID | Question | Suggested |
 |---|---|---|
-| D1 | Onboarding interest chips in version 1? They were in the discussed design and need their own storage | Leave for version 1.1 |
 | D2 | Which categories and types are sensitive, and is there an opt-in in version 1? | Exclude them; add the opt-in later |
 | D3 | Is personalization on by default? | On, with a clear off switch; check with counsel |
 | D4 | Should story F ship in version 1? | Yes, it is small |
@@ -138,4 +138,4 @@ G should ship with D, not after it, otherwise there is nothing to compare agains
 
 ## 5. Not in this plan
 
-Target-audience area extraction (version 2), push or email digest, a separate read Lambda, a list query rewrite, and public-response caching.
+Onboarding interest chips (version 1.1), target-audience area extraction (version 2), push or email digest, a separate read Lambda, a list query rewrite, and public-response caching.
