@@ -6782,6 +6782,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Story 11.9 shipped (decision 1); Story 0.55.
 
+**Decided at creation (2026-12-22, story file `11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins.md`; no AC changes):** the story carries the eight acceptance criteria of 11.16, 11.20 and 11.21 in the order they run. Owner answer Q1: the re-geocode of rows without stored keywords uses the text ladder (no Gemini call, no new prompt), so readiness item G1-4 ("through `callVendor`") does not apply: since Story 11.4 there is no standalone keywords step. A pin is four columns (`location_details`, `latitude`, `longitude`, `location_resolution`: the list query's nearby filter reads the coordinate columns, which the POC SQL part C leaves behind). Geocoding runs in a local operator script that writes an answers file, and each harness definition (clear online-only pins, re-geocode never-attempted pins) only reads stored data and that file; a lookup that could not run (`skipped`) is never written; "moderator-set" means protected by an applied correction (the existing field-protection rule); the event's primary post decides for a schedule without text. The Pre-Coding Approval Gate stays with the owner.
+
 ### Story 11.18z (merged into Story 11.13): Ratchet: highlight, main flag and display flag come only from their domain functions
 
 **Resliced 2026-12-12 (`sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** merged into Story 11.13. The acceptance criteria below are carried by Story 11.13; this block stays so older references resolve. No sprint-status key of its own.

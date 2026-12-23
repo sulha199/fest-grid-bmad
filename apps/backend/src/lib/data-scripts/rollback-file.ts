@@ -32,6 +32,8 @@ export interface RollbackUpdateChange {
   columns: Record<string, RollbackColumnChange>;
   /** Columns the new value was computed from: checked, never written. */
   guard?: Record<string, EncodedValue>;
+  /** A row of ANOTHER table the new value was computed from (Story 11.16 review 2): checked at apply, never written, never used by a restore. */
+  sourceGuard?: { table: string; id: string; guard: Record<string, EncodedValue> };
   outcome?: string;
 }
 
@@ -190,11 +192,18 @@ export function parseRollbackFile(text: string): RollbackFile {
     }
     if (Object.keys(columns).length === 0) throw new RollbackFileError(`change #${index + 1} has no columns`);
     if (entry.guard !== undefined && !isRecord(entry.guard)) throw new RollbackFileError(`change #${index + 1} has a malformed guard`);
+    let sourceGuard: RollbackUpdateChange['sourceGuard'];
+    if (entry.sourceGuard !== undefined) {
+      const raw = entry.sourceGuard;
+      if (!isRecord(raw) || typeof raw.table !== 'string' || typeof raw.id !== 'string' || !isRecord(raw.guard)) throw new RollbackFileError(`change #${index + 1} has a malformed source guard`);
+      sourceGuard = { table: raw.table, id: raw.id, guard: raw.guard as Record<string, EncodedValue> };
+    }
     return {
       table: entry.table,
       id: entry.id,
       columns,
       ...(entry.guard !== undefined ? { guard: entry.guard as Record<string, EncodedValue> } : {}),
+      ...(sourceGuard ? { sourceGuard } : {}),
       ...(entry.outcome !== undefined ? { outcome: entry.outcome } : {}),
     };
   });

@@ -37,6 +37,24 @@ export function collectFiles(roots: readonly string[], accept: (name: string) =>
   return out;
 }
 
+/**
+ * Every module specifier a source text imports: static `import ... from`, side-effect `import 'x'`, `export ... from` (also over several
+ * lines) and the dynamic `import('x')` / `require('x')` with a string literal. Comments are not stripped (strip them first with the caller's own rule).
+ */
+export function importSpecifiers(code: string): string[] {
+  const found: string[] = [];
+  const patterns = [
+    /\b(?:import|export)\s+(?:type\s+)?[^;'"]*?\bfrom\s*['"]([^'"]+)['"]/g,
+    /\bimport\s*['"]([^'"]+)['"]/g,
+    /\b(?:import|require)\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+  ];
+  for (const pattern of patterns) {
+    let hit: RegExpExecArray | null;
+    while ((hit = pattern.exec(code)) !== null) found.push(hit[1]);
+  }
+  return found;
+}
+
 /** The text up to the end of the current statement (first top-level `;`, or a closing bracket that ends the enclosing block). */
 export function extractRestOfStatement(content: string, fromIndex: number): string {
   let depth = 0;

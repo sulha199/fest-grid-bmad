@@ -202,12 +202,6 @@ const server = setupServer(
   })
 );
 
-// FIND-261212-qg5: this file renders the whole favorites list in jsdom, about 0.1 to 0.45 s per test on an idle machine
-// (3.5 s for the 14 tests). On a loaded 2-core CI runner the file took 17 to 28 s and, with the CPU shared 9 ways in a
-// local repro, single tests passed the 5000 ms default and failed with "Test timed out in 5000ms". The tests were making
-// progress, only slowly, so the timeout for this file is raised; no assertion is changed and nothing is retried.
-vi.setConfig({ testTimeout: 20000 });
-
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
 afterAll(() => server.close());
 
@@ -268,8 +262,6 @@ describe('FavoritesContent', () => {
     expect(eventsCalls).toHaveLength(0);
   });
 
-  // Two sequential fetch/render cycles (initial batch + scroll-triggered page 2) can exceed
-  // vitest's 5000ms default under load; bump this test's own timeout rather than the suite's.
   it('fetches snapshot ids and paginates locally while preserving frozen id order', async () => {
     renderWithProviders();
 
@@ -296,7 +288,7 @@ describe('FavoritesContent', () => {
     });
 
     expect(eventsCalls.length).toBeGreaterThan(1);
-  }, 10000);
+  });
 
   it('puts the viewer timezone in the id snapshot query key (Story 11.22, AC 15)', async () => {
     renderWithProviders();
@@ -319,7 +311,7 @@ describe('FavoritesContent', () => {
     const listZone = eventsCalls[0].timezone;
     expect(snapshotZone).toEqual(expect.any(String));
     expect(listZone).toBe(snapshotZone);
-  }, 10000);
+  });
 
   // Owner prototype (frame `grid-favorit-tab`): the title row sits under the header with the count pill and the filter summary.
   it('shows the title row with the match count pill and the "Favorite events" summary, and no second h1', async () => {
