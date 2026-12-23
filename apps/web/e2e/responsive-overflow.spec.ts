@@ -665,7 +665,7 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
       return { x: r.left + el.clientLeft, y: r.top + el.clientTop, width: el.clientWidth, height: el.clientHeight };
     });
 
-  test('L10: below md the modal header is Back, Previous, Next and the kebab with no Close; Back closes the modal', async ({ page }) => {
+  test('L10: the modal header is the prototype card (Back, Previous, Next, Favorite, Share, kebab, no Close) at 390px; Back closes the modal', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: VIEWPORT_HEIGHT });
     const dialog = await openLiveEventModal(page);
     const row = dialog.getByTestId('event-modal-header');
@@ -676,7 +676,7 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
     // Owner 2026-12-23: the strip is 12 px of padding plus the floating card (h-14, as the page route's header).
     expect(rowBox.height, 'strip: 12 px + the h-14 card').toBeCloseTo(68, 0);
     expect((await row.getByTestId('event-modal-header-card').boundingBox())!.height, 'h-14 card').toBeCloseTo(56, 0);
-    // The phone card carries Favorite and Share (the footer is the prototype bar there); both are visible below md.
+    // The card carries Favorite and Share at every width, as the prototype's header does.
     await expect(row.getByRole('button', { name: /Favorite/ })).toBeVisible();
     await expect(row.getByRole('button', { name: 'Share' })).toBeVisible();
     expect(Math.abs(rowBox.x - (await innerBox(dialog)).x), 'the row spans the dialog').toBeLessThanOrEqual(1);
@@ -690,14 +690,14 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('L10: from md the modal header has Close and no Back', async ({ page }) => {
+  test('L10: from md the modal header is the same card: Back and no Close, with Favorite and Share', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: VIEWPORT_HEIGHT });
     const dialog = await openLiveEventModal(page);
     const row = dialog.getByTestId('event-modal-header');
-    await expect(row.getByRole('button', { name: 'Close modal' })).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Back to Events' })).toBeHidden();
-    // From md Favorite and Share are in the footer, not the card.
-    await expect(row.getByRole('button', { name: /Favorite/ })).toBeHidden();
+    await expect(row.getByRole('button', { name: 'Close modal' })).toHaveCount(0);
+    await expect(row.getByRole('button', { name: 'Back to Events' })).toBeVisible();
+    await expect(row.getByRole('button', { name: /Favorite/ })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Share' })).toBeVisible();
   });
 
   for (const width of [320, 768, 1280]) {

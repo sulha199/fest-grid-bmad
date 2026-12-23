@@ -14,10 +14,10 @@ export interface EventHeaderActionsProps {
   buttonClassName: string;
   className?: string;
   /**
-   * The width from which the buttons hide because the panel carries Favorite and Share instead: `lg` on the page (the side card), `md` in the
-   * intercepted modal (its footer has them from `md`). Default `lg`.
+   * The width from which the buttons hide because a side card carries Favorite and Share instead: `lg` on the page route (default). The intercepted
+   * modal has no side card and shows them at every width, as the prototype's header does (`never`, owner 2026-12-23).
    */
-  hideFrom?: 'md' | 'lg';
+  hideFrom?: 'lg' | 'never';
 }
 
 /**
@@ -31,7 +31,7 @@ export function EventHeaderActions({ favorite, onShare, labels, buttonClassName,
   const countId = React.useId();
   const hasCount = favorite.count !== undefined;
   return (
-    <div className={cn('ph-no-capture flex items-center gap-1.5 max-[359px]:gap-1', hideFrom === 'md' ? 'md:hidden' : 'lg:hidden', className)}>
+    <div className={cn('ph-no-capture flex items-center gap-1.5 max-[359px]:gap-1', hideFrom === 'never' ? undefined : 'lg:hidden', className)}>
       <button
         type="button"
         aria-label={labels.actionFavoriteLabel}

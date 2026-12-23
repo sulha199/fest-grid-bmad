@@ -68,8 +68,8 @@ interface EventPageHeaderProps {
   /** Extra classes for the card (the page column's width with the side card). */
   className?: string
   /**
-   * `modal`: the card inside the intercepted modal's sticky strip. No scroll shift and no scroll-padding marker (the dialog scrolls its own region),
-   * Back shows below `md` only (from `md` the Close button of `actions` replaces it, `router.back()` is the same call), and the separator follows Back.
+   * `modal`: the card inside the intercepted modal's sticky strip. No scroll shift and no scroll-padding marker (the dialog scrolls its own region).
+   * Otherwise the page's card: Back (it closes the modal), Previous and Next, the pill, the actions (owner 2026-12-23: the same header as the prototype at every width).
    */
   variant?: "page" | "modal"
 }
@@ -88,10 +88,10 @@ export function EventPageHeader({ backLabel, onBack, children, actions, tracked 
       className={cn(isModal ? PAGE_HEADER_MODAL_CARD_CLASS : PAGE_HEADER_CARD_CLASS, className)}
     >
       {/* AC 17: Back is always present on the page route (also with list context, also while loading). In the modal it is a phone control. */}
-      <button type="button" onClick={onBack} aria-label={backLabel} className={cn(PAGE_ROUND_BUTTON_CLASS, isModal && "md:hidden")}>
+      <button type="button" onClick={onBack} aria-label={backLabel} className={PAGE_ROUND_BUTTON_CLASS}>
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
       </button>
-      {children && <span aria-hidden="true" className={cn("mx-0.5 h-5 w-px bg-ink/25", isModal && "md:hidden")} />}
+      {children && <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-ink/25" />}
       {children}
       {badge && (
         <span

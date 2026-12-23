@@ -27,7 +27,7 @@ describe("EventDetailLoading", () => {
     expect(region.className).not.toContain("pt-6")
   })
 
-  it("review round 6: the modal fallback holds the header row's place and has the footer skeleton as a sibling after the region", () => {
+  it("review round 6: the modal fallback holds the header row's place and has the bar skeleton as a sibling after the region", () => {
     render(<EventDetailLoading />)
     const header = screen.getByTestId("event-modal-loading-header")
     // The loaded dialog's strip (12 px, then the floating card's h-14): the placeholder has the same two parts.
@@ -35,13 +35,12 @@ describe("EventDetailLoading", () => {
     expect(header.firstElementChild).toHaveClass("h-14", "rounded-lg", "border-2")
     const region = header.parentElement as HTMLElement
     expect(screen.getByLabelText("EventDetailsPage.loadingText").parentElement).toHaveClass("mt-4")
-    // The bar's skeleton (below md) and the footer's (from md) follow the region, each in a shrink-0 wrapper.
+    // The bar's skeleton at every width (`lg:block` overrides its `lg:hidden`), in a shrink-0 wrapper after the region.
     const barWrap = region.nextElementSibling as HTMLElement
-    expect(barWrap).toHaveClass("md:hidden", "shrink-0")
+    expect(barWrap).toHaveClass("shrink-0")
     expect(barWrap.firstElementChild!.getAttribute("aria-label")).toBe("EventDetailsPage.actionBarLoadingLabel")
-    const footerWrap = barWrap.nextElementSibling as HTMLElement
-    expect(footerWrap).toHaveClass("max-md:hidden", "shrink-0")
-    expect(footerWrap.firstElementChild!.getAttribute("aria-label")).toBe("EventDetailsPage.actionBarLoadingLabel")
+    expect(barWrap.firstElementChild).toHaveClass("lg:block")
+    expect(barWrap.nextElementSibling).toBeNull()
   })
 
   it("renders the event-detail skeleton with the localized loading label, not the RouteLoader logo", () => {

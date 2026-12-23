@@ -19,7 +19,7 @@ export function EventDetailLoading({ claimBottomBar = false }: { claimBottomBar?
   // The intercepted modal: the dialog is a flex column (layout fix L11), so the skeleton sits in the same scroll region as the loaded content.
   if (!claimBottomBar) {
     // Review round 6: the same frame as the loaded dialog, so the swap shifts nothing: a placeholder for the sticky header row (h-14, then
-    // the stack's 16 px) and the footer skeleton as a sibling after the region. An ended event has no footer, an accepted shift.
+    // the stack's 16 px) and the bar skeleton as a sibling after the region. An ended event has no footer, an accepted shift.
     return (
       <>
         <div className={MODAL_SCROLL_REGION_CLASS}>
@@ -31,8 +31,7 @@ export function EventDetailLoading({ claimBottomBar = false }: { claimBottomBar?
             <EventDetailSkeleton label={t("loadingText")} />
           </div>
         </div>
-        <div className="shrink-0 md:hidden"><EventActionPanelSkeleton variant="bar" label={t("actionBarLoadingLabel")} /></div>
-        <div className="shrink-0 max-md:hidden"><EventActionPanelSkeleton variant="footer" label={t("actionBarLoadingLabel")} /></div>
+        <div className="shrink-0"><EventActionPanelSkeleton variant="bar" label={t("actionBarLoadingLabel")} className="lg:block" /></div>
       </>
     )
   }

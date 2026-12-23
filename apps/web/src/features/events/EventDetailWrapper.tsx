@@ -18,7 +18,7 @@ import { useTranslations, useLocale } from "next-intl"
 import { usePostHog } from "@festgrid/analytics"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import { ChevronLeft, ChevronRight, Flag, Home, PencilLine, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Flag, Home, PencilLine } from "lucide-react"
 import { EventPageHeader, MODAL_LOADING_REGION_CLASS, MODAL_SCROLL_REGION_CLASS, PAGE_BODY_TOP_PADDING_CLASS, PAGE_HEADER_ROW_CLASS, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS, PAGE_ROUND_BUTTON_CLASS } from "./EventPageHeader"
 import { CorrectionDialog } from "./correction-dialog"
 import { ReportDialog } from "./report-dialog"
@@ -1162,12 +1162,11 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     />
   ) : null
 
-  // The modal's header is the page route's floating card (owner 2026-12-23: the detail opened from a list uses the prototype's look too), inside a
-  // sticky strip across the dialog (`PAGE_HEADER_ROW_CLASS`, layout fixes L10). Below `md` it is the prototype's phone row: Back (it closes the
-  // modal, `router.back()`, the same call as Close), a separator, Previous and Next with list context, then Favorite, Share and the kebab on the right
-  // and no Close; the footer is the prototype's bar (status + call to action). From `md` there is no Back: Previous and Next, the `EVENT // year`
-  // pill (from `sm`), the kebab and Close; Favorite and Share are in the footer. The other variant is `display: none`, so only one is in the
-  // accessibility tree.
+  // The modal's header is the prototype's detail header at every width (owner 2026-12-23: "footer dan header di mode popup harus sama dengan halaman
+  // detail di prototype"): the page route's floating card (`EventPageHeader variant="modal"`) inside a sticky strip across the dialog
+  // (`PAGE_HEADER_ROW_CLASS`). Left: Back (it closes the modal, `router.back()`), a separator, Previous and Next with list context. Middle: the `EVENT // year`
+  // pill (from `sm`). Right: Favorite, Share (only for an event that has a sticky bar: an ended event carries them in the row under the title) and the
+  // kebab. There is no Close button, as in the prototype: Back and Escape close it. The footer is the prototype's bar at every width.
   const navigationHeader = isModal ? (
     <div data-testid="event-modal-header" className={PAGE_HEADER_ROW_CLASS}>
       <EventPageHeader
@@ -1177,17 +1176,8 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         badge={headerBadge}
         actions={
           <>
-            {panelProps?.actions.stickyBar && <EventHeaderActions hideFrom="md" favorite={panelProps.favorite} onShare={panelProps.onShare} labels={panelLabels} buttonClassName={PAGE_ROUND_BUTTON_CLASS} />}
+            {panelProps?.actions.stickyBar && <EventHeaderActions hideFrom="never" favorite={panelProps.favorite} onShare={panelProps.onShare} labels={panelLabels} buttonClassName={PAGE_ROUND_BUTTON_CLASS} />}
             {modalKebab}
-            <button
-              type="button"
-              onClick={() => router.back()}
-              className={cn(PAGE_ROUND_BUTTON_CLASS, "max-md:hidden")}
-              aria-label={t("closeModal")}
-            >
-              <span className="sr-only">{t("closeModal")}</span>
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
           </>
         }
       >
@@ -1292,18 +1282,12 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           )}
         </div>
         {/* The footer is the last child of the dialog, after the scrolling region (not sticky). An ended event has none at any width. */}
-        {/* Below `md` the dialog's footer is the prototype's phone bar (status line + call to action, Favorite and Share are in the header card); from
-            `md` it is the footer row with Favorite and Share. One of the two is `display: none`. */}
+        {/* The dialog's footer is the prototype's bar (status line + call to action, dark coral) at every width, as the header is the prototype's
+            card (owner 2026-12-23). The bar is `lg:hidden` for the page (the side card replaces it there): `lg:flex` shows it in the dialog. */}
         {!error && (panelProps ? (panelProps.actions.stickyBar ? (
-          <>
-            <div className="shrink-0 md:hidden"><EventActionPanel variant="bar" {...panelProps} /></div>
-            <div className="shrink-0 max-md:hidden"><EventActionPanel variant="footer" {...panelProps} /></div>
-          </>
+          <div className="shrink-0"><EventActionPanel variant="bar" {...panelProps} className="lg:flex" /></div>
         ) : null) : (
-          <>
-            <div className="shrink-0 md:hidden"><EventActionPanelSkeleton variant="bar" label={panelLabels.actionBarLoadingLabel} /></div>
-            <div className="shrink-0 max-md:hidden"><EventActionPanelSkeleton variant="footer" label={panelLabels.actionBarLoadingLabel} /></div>
-          </>
+          <div className="shrink-0"><EventActionPanelSkeleton variant="bar" label={panelLabels.actionBarLoadingLabel} className="lg:block" /></div>
         ))}
       </>
     )
