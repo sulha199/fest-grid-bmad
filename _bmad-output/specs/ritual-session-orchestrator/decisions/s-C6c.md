@@ -73,3 +73,12 @@ Provenance of the three answers above: #1 is the owner's own decision (1A, answe
 - Request: b616fc9d-d22f-4827-8195-964165eb8e4c#2
 
 Provenance of the two answers to request b616fc9d: the first (4C, primary option only until Story 12.6) is the owner's own decision, given in the prototype session's chat, and it replaces the AC clause "in the bar's kebab". The second (5A, host line in the bar's left block) was answered by the prototype session on the owner's delegation; its bar height growth goes back to the owner at the Pre-Coding Approval Gate.
+
+## Story 12.5a, code review 1 (owner's popup answers of 2026-12-23)
+
+The review wrote 2 decision points and 6 patches into the story file under "Review Findings". The owner answered all of them; apply these without asking again.
+
+- Bar height: shorten the layout toward the approved ~92 px (the post link on the mark's line, a shorter mark text), re-measure at 320 and 390 px and record the numbers in the story. The measured 114/130 px (low-confidence) and 96/144 px (caution) are not accepted. (owner)
+- Pending skeleton: keep as built. The skeleton stays until the read settles or fails twice (up to about 16 s); record it as accepted. No cap, AC 1 unchanged. (owner)
+- Patches: apply every one of the six now. The parity ledger and the real-app screenshots are applied only if a browser run works in this sandbox; otherwise leave them open, untick the boxes that claim them and say NOT done. (owner)
+
