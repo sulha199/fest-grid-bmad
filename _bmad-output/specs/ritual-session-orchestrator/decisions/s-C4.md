@@ -125,6 +125,11 @@ here without asking, and asks about everything else.
 - Deferred: FIND-261223-53x, FIND-261223-b26, FIND-261223-6wu.
 - Parity ledger: `event-card-grid:prototype-parity-mobile-2col-dummy-date:390x300`, three accepted live-only rows, no widened tolerance.
 
+### Owner answer 2026-12-23 (typed in the root session, after the final report)
+
+- Question: should the browser checks that CI never runs (`visual-audit` specs, `parity:report`) get a backlog item?
+- Answer: "Accept sandbox runs". The sandbox runs are accepted as the browser proof for Story 11.14; no backlog item. The manual width checks 320 to 1280 px stay NOT done.
+
 ## Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
 
 ### Batch rules of the 2026-12-16 run (Story 11.10 only; they do not apply to Story 11.14)
