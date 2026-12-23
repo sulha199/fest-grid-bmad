@@ -2,8 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkCandidateCity, normalizePlaceName } from './city-matches-keywords.js';
 
-// Made-up places only.
-const KEYWORDS = ['Pasar Fiktif Baru', 'Kota Contohan', 'Provinsi Rekaan'];
+// Made-up venues only.
 
 describe('normalizePlaceName', () => {
   it('drops leading administrative words', () => {
