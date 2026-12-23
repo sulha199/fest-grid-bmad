@@ -81,3 +81,7 @@ here without asking, and asks about everything else.
 
 - Question: PR #415 CI: the first browser axe run of the Link blocks tab found `label-content-name-mismatch` on the shared navbar profile trigger (a visible count digit before the name, the spoken name has the count after it). Fix the navbar label, scope the scenario to the tab content, or stop?
 - Answer: Fix navbar label (Recommended): a real fix in the shared profile trigger (`packages/ui/src/core/app-shell/AppShell.tsx`), a scope change outside this story's files (web/ui only). Merge when green, as already instructed. (owner, popup of the root session, 2026-12-23)
+
+### Root decision 2026-12-23 (not an owner answer; recorded for the owner to review)
+
+- Second CI finding on PR #415: the open `ConfirmActionDialog` in dark mode fails `color-contrast` (hard-coded `bg-white` surface under inherited light text). Fixed in the shared primitive (`packages/ui/src/core/confirm-action-dialog.tsx`: `bg-card text-card-foreground`), with a test; same class of fix the owner chose for the navbar. Not a loosened rule. Every other use of the dialog gets the card surface too (a visible change only if `--card` differs from white).
