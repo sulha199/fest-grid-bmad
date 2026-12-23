@@ -37,8 +37,6 @@ const labels = {
   hashtagsListAriaLabel: 'Hashtags',
   subscribeButtonLabel: 'Subscribe to this account',
   unsubscribeButtonLabel: 'Unsubscribe from this account',
-  followShortLabel: 'Follow',
-  followingShortLabel: 'Following',
   highlightsHeading: 'Highlights',
   aboutHeading: 'About this event',
   informationHeading: 'Information and files',
@@ -49,6 +47,7 @@ const labels = {
   hidePosterButton: 'Hide poster',
   relatedEventsSectionAriaLabel: 'Related events',
   linkOpensNewTabLabel: 'opens in a new tab',
+  directionsTrustLine: 'Opens Google Maps',
   linkFallbackLabel: 'Event link',
 } as unknown as EventDetailViewProps['labels'];
 
@@ -90,14 +89,13 @@ const full: EventDetailViewProps = {
 const view = (over: Partial<EventDetailViewProps> = {}) => render(<EventDetailView {...full} {...over} />);
 
 describe('EventDetailView page body (Story 11.25)', () => {
-  it('PB1: renders one column in the order title, hashtags (owner decision 2026-12-21), highlight, organizer, About, Information, Schedule, Sources, related', () => {
+  it('PB1: renders one column in the order title, hashtags (owner decision 2026-12-21), highlight, About, Information, Schedule, Sources, related', () => {
     view({ endedNotice: 'This event has ended.' });
     const order = [
       screen.getByText('This event has ended.'),
       screen.getByRole('heading', { level: 1 }),
       screen.getByRole('list', { name: 'Hashtags' }),
       screen.getByRole('region', { name: 'Highlights' }),
-      screen.getByTestId('subscribe-toggle'),
       screen.getByRole('heading', { name: 'About this event' }),
       screen.getByRole('heading', { name: 'Information and files' }),
       screen.getByRole('heading', { name: 'Schedule and stages' }),
@@ -150,31 +148,16 @@ describe('EventDetailView page body (Story 11.25)', () => {
     expect(screen.queryByText('Gedung Contoh')).toBeNull();
   });
 
-  it('PB4: the organizer row has the avatar, the name, @username and a labelled Follow button with aria-pressed', () => {
-    const onSubscribe = vi.fn();
-    view({ onSubscribeToAccount: onSubscribe });
-    const organizer = screen.getByTestId('subscribe-toggle').closest('div.border-b') as HTMLElement;
-    expect(within(organizer).getByText('Akun Contoh')).toBeInTheDocument();
-    expect(within(organizer).getByText('@akun_contoh')).toBeInTheDocument();
-    const follow = screen.getByRole('button', { name: 'Follow' });
-    expect(follow).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(follow);
-    expect(onSubscribe).toHaveBeenCalledTimes(1);
-    expect(within(organizer).getByTestId('avatar-fallback-container')).toHaveClass('w-11', 'h-11');
-  });
-
-  it('PB4: Following when subscribed, and the unsubscribe flow is the same handler', () => {
-    const onUnsubscribe = vi.fn();
-    view({ isSubscribedToAccount: true, onUnsubscribeFromAccount: onUnsubscribe });
-    const following = screen.getByRole('button', { name: 'Following' });
-    expect(following).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(following);
-    expect(onUnsubscribe).toHaveBeenCalledTimes(1);
-  });
-
-  it('PB4: a signed-out or loading status keeps the button disabled while pending', () => {
-    view({ isSubscriptionStatusLoading: true });
-    expect(screen.getByTestId('subscribe-toggle')).toBeDisabled();
+  it('PB4 (removed, owner 2026-12-23): no organizer row below the highlight, whatever account props are passed', () => {
+    view({ onSubscribeToAccount: vi.fn(), onUnsubscribeFromAccount: vi.fn(), isSubscribedToAccount: true, isSubscriptionStatusLoading: true });
+    expect(screen.queryByTestId('subscribe-toggle')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Following' })).toBeNull();
+    expect(screen.queryByTestId('avatar-fallback-container')).toBeNull();
+    // The highlight callout is followed directly by the About card.
+    const highlight = screen.getByRole('region', { name: 'Highlights' });
+    const about = screen.getByRole('heading', { name: 'About this event' });
+    expect(highlight.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('PB5: About shows the description with its line breaks kept, in a card under a heading', () => {

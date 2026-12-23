@@ -11,8 +11,8 @@ const BAR = 'rounded bg-muted';
 const BLOCK = 'border-2 border-ink/25 bg-muted';
 
 /**
- * Skeleton for the event-detail view: one column in the order of the real page (Story 11.25, PB1): badge row (tiles and place chip, 28 px), title, organizer
- * row, "About" card, "Information and files" tiles, the schedule (heading and one timeline card with its rail), one "Sources" row. The blocks that depend on data (highlight,
+ * Skeleton for the event-detail view: one column in the order of the real page (Story 11.25, PB1): badge row (tiles and place chip, 28 px), title,
+ * "About" card, "Information and files" tiles, the schedule (heading and one timeline card with its rail), one "Sources" row. The blocks that depend on data (highlight,
  * ended notice) are not drawn.
  *
  * Since the neobrutalist look (detail page stage 5, 2026-12-20) the blocks carry the real cards' ink outline and corner radius (`rounded-lg border-2`, at 25 % ink and
@@ -33,15 +33,6 @@ export const EventDetailSkeleton: React.FC<EventDetailSkeletonProps> = ({ label 
         <div className={`h-7 w-24 rounded-md ${BLOCK}`}></div>
       </div>
       <div className={`h-8 w-3/4 ${BAR}`}></div>
-    </div>
-    {/* Organizer row */}
-    <div className="flex items-center gap-3 border-b pb-5">
-      <div className={`h-11 w-11 shrink-0 rounded-full ${BAR}`}></div>
-      <div className="flex flex-1 flex-col gap-2">
-        <div className={`h-4 w-1/3 ${BAR}`}></div>
-        <div className={`h-3 w-1/4 ${BAR}`}></div>
-      </div>
-      <div className={`h-11 w-24 rounded-lg ${BLOCK}`}></div>
     </div>
     {/* About card: its heading is inside the card now */}
     <div className={`h-32 w-full rounded-lg ${BLOCK}`}></div>

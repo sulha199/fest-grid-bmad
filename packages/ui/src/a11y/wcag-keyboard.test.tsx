@@ -472,7 +472,7 @@ describe('keyboard: event detail', () => {
     expect(followed).toEqual(['/go/el_a', '/go/el_b']);
   });
 
-  it('page body (Story 11.25): Enter and Space on the follow button and on the poster button; focus stays on the poster button', async () => {
+  it('page body (Story 11.25): Enter and Space on the poster button; focus stays on the poster button', async () => {
     const user = userEvent.setup();
     const onSubscribe = vi.fn();
     const props = {
@@ -484,11 +484,9 @@ describe('keyboard: event detail', () => {
       imageUrl: 'https://example.com/image.jpg', imageAlt: 'Poster',
     } as unknown as DetailProps;
     render(<EventDetailView {...props} />);
-    const follow = screen.getByRole('button', { name: 'Follow' });
-    follow.focus();
-    await user.keyboard('{Enter}');
-    await user.keyboard(' ');
-    expect(onSubscribe).toHaveBeenCalledTimes(2);
+    // The organizer row was removed (owner 2026-12-23): there is no follow button to act on.
+    expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
+    expect(onSubscribe).not.toHaveBeenCalled();
     const poster = screen.getByRole('button', { name: 'View poster' });
     poster.focus();
     await user.keyboard('{Enter}');
@@ -501,7 +499,7 @@ describe('keyboard: event detail', () => {
     expect(screen.getByRole('button', { name: 'View poster' })).toHaveFocus();
   });
 
-  it('page body: Tab visits the follow button, then the poster button and the source link, and no control sits outside the reading order', async () => {
+  it('page body: Tab visits the place map link first, then the poster button and the source link, with no follow button and no control outside the reading order', async () => {
     const user = userEvent.setup();
     const props = {
       ...detailProps,
@@ -519,10 +517,13 @@ describe('keyboard: event detail', () => {
       if (!el || el === document.body) break;
       seen.push(el.getAttribute('data-testid') === 'subscribe-toggle' ? 'follow' : (el.getAttribute('aria-label') ?? el.textContent ?? '').trim());
     }
-    const followAt = seen.indexOf('follow');
+    expect(seen).not.toContain('follow');
+    // The place chip of the title block is the first tab stop (owner 2026-12-23: a link to the map, 'target=_blank').
+    const placeAt = seen.findIndex((t) => t.includes('Test Location'));
+    const followAt = placeAt;
     const linkAt = seen.findIndex((t) => t.includes('View original post'));
     const posterAt = seen.findIndex((t) => t.includes('View poster'));
-    expect(followAt).toBeGreaterThanOrEqual(0);
+    expect(followAt).toBe(0);
     // One compact row: the poster button comes first, then the icon-only source link (its name is its aria-label).
     expect(posterAt).toBeGreaterThan(followAt);
     expect(linkAt).toBeGreaterThan(posterAt);

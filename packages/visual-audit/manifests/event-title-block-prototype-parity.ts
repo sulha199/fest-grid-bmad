@@ -26,6 +26,7 @@ const PROPS: Record<string, unknown> = {
   categories: [{ label: 'Kompetisi Budaya', value: 'kompetisi-budaya' }],
   types: [],
   categoriesAndTypesAriaLabel: 'Kategori dan jenis',
+  placeLabels: { mapTrustLabel: 'Membuka Google Maps', newTabLabel: 'terbuka di tab baru' },
 };
 
 /** Compared on every anchor besides the box. Narrow it (`LAYOUT_PROPERTIES`) for a prototype that is not authoritative for colour and markup (A-8). */
@@ -38,8 +39,8 @@ const PROPERTIES = [
 
 const ANCHORS: PrototypeParityRule['anchors'] = [
   { name: 'root', selector: ':scope', referenceSelector: ':scope', properties: [] },
-  // The place: live plain text line with a pin (decision Z7), the prototype a white chip.
-  { name: 'place', selector: ':scope p', referenceSelector: ':scope > div:first-child span.bg-white' },
+  // The place: live a map link chip with a pin (owner 2026-12-23; was a plain text line, decision Z7), the prototype a white chip.
+  { name: 'place', selector: ':scope a', referenceSelector: ':scope > div:first-child span.bg-white' },
   { name: 'title', selector: ':scope h1', referenceSelector: ':scope h1' },
   // The category tile: live under the title, the prototype above it.
   { name: 'category', selector: ':scope ul li span', referenceSelector: ':scope span.bg-\\[\\#ff9ec7\\]' },
