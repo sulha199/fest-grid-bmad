@@ -61,3 +61,9 @@ here without asking, and asks about everything else.
 - Question: Story 12.4a review round 2: the kind chip of each entry should use the shared `Badge` (review 1 patch 9), but `Badge` is not exported from `@festgrid/ui` and AC 10 allows no `packages/ui` change. Keep the local span and reword the story, export `Badge` from `packages/ui`, or use `StatusBadge`?
 - Answer: Export Badge. This is a scope change outside AC 10 (a small `packages/ui` export, no API, schema or database change); the owner decided it knowing it needs an extra dev round. (owner, popup of the root session, 2026-12-23: "Export Badge")
 - Request: c64eab87-fe96-4b76-bdf1-c51763ce5335
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 12.4a review round 2 left 9 open patch items (4 medium, 5 low, 0 decisions). Apply all 9 with one extra dev round and a third review, or stop?
+- Answer: Apply all 9 (Recommended): resume with `--extra-followup 12.4a`; one more dev round, then review 3; status stays at most `review`, never `done`. (owner, popup of the root session, 2026-12-23)
+- Request: extra-followup-12.4a
