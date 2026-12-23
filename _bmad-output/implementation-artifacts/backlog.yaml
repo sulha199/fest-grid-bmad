@@ -4153,12 +4153,13 @@ items:
      note: "Deferred from: slice review 2 of C4 (Story 11.14) (2026-12-23). 5 findings."}
 
   CC-261223-j4n:
-    {type: proposal, status: triaged, created: 2026-12-23,
+    {type: proposal, status: promoted, created: 2026-12-23,
      impact: user-visible, effort: l,
      title: "Month-only event dates: a precision marker on schedules, kept out of day filters, matched to the real post later",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     stories: [11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications],
      touches: [pkg:database, pkg:domain, pkg:graphql-select, pkg:ui, app:backend, app:infrastructure, web:events, cross:ai-extraction, cross:prd, cross:architecture],
-     note: "Moderate: stories 11.36 (L13), 11.33 (C11, column and readers), 11.34 (L12, prompt via replay gate after L8), 11.35 (C12, rule M shadow), 11.37 (L14, switch). Owner: option A; daily and weekly recurring items not stored, monthly ones are; Q-l answered (month counts as a date). Open: Q-a name rule, Q-m monthly pattern storage."}
+     note: "Stories 11.36 (L13), 11.33 (C11, column and readers), 11.34 (L12, prompt via gate), 11.35 (C12, rule M shadow), 11.37 (L14). Owner: option A; daily and weekly patterns not stored; Q-l answered. Open: Q-a, Q-m. 11.33 file made 2026-12-23."}
 
   IDEA-261223-mmq:
     {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
