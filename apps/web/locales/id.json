@@ -676,6 +676,12 @@
   },
   "FavoritesPage": {
     "title": "Favorit Saya",
+    "eventCount": "{count} acara",
+    "savedEvents": "Acara Favorit",
+    "activeFilters": "{count} Filter Aktif",
+    "emptyTitle": "Favorit Tidak Ditemukan",
+    "emptyHint": "Coba kata kunci lain atau atur ulang filter.",
+    "emptyReset": "Reset Filter",
     "errorState": "Gagal memuat acara favorit. Silakan coba lagi nanti.",
     "emptyState": "Anda belum memiliki acara favorit.",
     "searchEmptyState": "Tidak ada acara favorit yang cocok dengan pencarian Anda.",

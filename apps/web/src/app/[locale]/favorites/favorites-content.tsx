@@ -7,6 +7,8 @@ import {
   EventListView,
   useInfiniteScroll,
   EventDiscoveryPanel,
+  DiscoveryTitleRow,
+  DiscoveryEmptyState,
   PageContainer,
   AIFilterOverlay,
   BlockingLoader,
@@ -369,14 +371,28 @@ export function FavoritesContent() {
       ? "error"
       : "success"
 
+  // The title row's pill and summary (owner prototype, frame `grid-favorit-tab`): how many favorites match, and how many filters narrow them.
+  const matchingCount = idSnapshotStatus === "success" ? idSnapshotData?.events.totalCount : undefined
+  const activeFilterCount =
+    (q.trim() ? 1 : 0) +
+    (types.length > 0 ? 1 : 0) +
+    (categories.length > 0 ? 1 : 0) +
+    (temporalFilter ? 1 : 0) +
+    (resolvedNearby ? 1 : 0) +
+    (aiFilter.activeFilter || aiFilter.activeExpression ? 1 : 0)
+
   return (
     <PageContainer>
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">{t("title")}</h1>
-      </div>
-
       <EventDiscoveryPanel
         {...temporalFilterPanelProps}
+        pageHeading={
+          <DiscoveryTitleRow
+            title={t("title")}
+            count={matchingCount}
+            countLabel={matchingCount === undefined ? undefined : t("eventCount", { count: matchingCount })}
+            summary={activeFilterCount > 0 ? t("activeFilters", { count: activeFilterCount }) : t("savedEvents")}
+          />
+        }
         query={q}
         onSearchSubmit={handleSearchSubmit}
         searchPlaceholder={t("searchPlaceholder")}
@@ -422,11 +438,11 @@ export function FavoritesContent() {
                 errorMessage={t("errorState")}
                 errorDetail={idSnapshotError?.message || error?.message || "Unknown error"}
                 emptyState={
-                  <div className="text-center py-10 text-muted-foreground">
-                    {q.trim() || types.length > 0 || categories.length > 0
-                      ? t("searchEmptyState")
-                      : t("emptyState")}
-                  </div>
+                  <DiscoveryEmptyState
+                    title={t("emptyTitle")}
+                    message={activeFilterCount > 0 ? t("emptyHint") : t("emptyState")}
+                    resetLabel={t("emptyReset")}
+                  />
                 }
                 cardLabels={{
                   // Deliberately NOT tEventCard("favoriteToggle")'s generic "Toggle favorite" --

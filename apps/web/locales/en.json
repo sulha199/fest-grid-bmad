@@ -676,6 +676,12 @@
   },
   "FavoritesPage": {
     "title": "My Favorites",
+    "eventCount": "{count} events",
+    "savedEvents": "Favorite events",
+    "activeFilters": "{count} Active filters",
+    "emptyTitle": "No favorites found",
+    "emptyHint": "Try another keyword or reset the filters.",
+    "emptyReset": "Reset filters",
     "errorState": "Failed to load favorited events. Please try again later.",
     "emptyState": "You have no favorited events yet.",
     "searchEmptyState": "No favorited events match your search.",
