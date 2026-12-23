@@ -395,9 +395,9 @@
          ========================================== -->
     <div id="previewModalOverlay" class="hidden fixed inset-0 z-50 sheet-backdrop flex items-center justify-center p-4" onclick="if(event.target===this) closePreviewModal()">
         <div class="w-full max-w-[420px] brutal-card rounded-xl overflow-hidden flex flex-col" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
-            <div class="px-4 py-3 border-b-2 border-[var(--ink)] flex items-center justify-between gap-2">
+            <div class="px-4 py-3 border-b-2 border-[var(--ink)] flex items-center justify-between gap-2 bg-[#ffde59] ink-fixed">
                 <h3 id="previewTitle" class="text-base font-bold">Pratinjau pesan</h3>
-                <button onclick="closePreviewModal()" class="w-11 h-11 rounded-md brutal-surface hover:bg-[#ff5a43] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn flex items-center justify-center cursor-pointer" aria-label="Tutup">
+                <button onclick="closePreviewModal()" class="w-11 h-11 rounded-md brutal-surface text-[color:var(--ink)] hover:bg-[#ff5a43] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn flex items-center justify-center cursor-pointer" aria-label="Tutup">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                 </button>
             </div>
