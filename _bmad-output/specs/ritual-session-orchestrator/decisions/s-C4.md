@@ -60,6 +60,12 @@ here without asking, and asks about everything else.
 
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-23.
 
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 11.14, Task 3.1: `scope:classify` rates `packages/ui/src/features/events/EventListView.tsx` as tier 3 (shared primitive: 6 consumers, exactly at the threshold of 6). Your rule says to stop and ask at tier 3. The planned edit has no visual effect of its own: it adds one derived prop (`dummyDate`, from `getDummyDateLabelParts(displaySchedule)`) in `derivedProps`, plus a test. `EventCard.tsx` and `EventCard.types.ts` are tier 2 and fine. May I make this one edit to `EventListView.tsx`?
+- Answer: Yes, edit it (Recommended): only the one derived dummyDate prop and a test in EventListView.tsx, no layout, class or other behaviour change
+- Request: d009825d-f018-4d7c-8ff5-14028e2358b7
+
 ## Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
 
 ### Batch rules of the 2026-12-16 run (Story 11.10 only; they do not apply to Story 11.14)
