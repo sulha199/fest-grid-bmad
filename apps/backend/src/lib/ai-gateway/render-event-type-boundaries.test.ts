@@ -17,5 +17,6 @@ test('the type sentence separates ACTIVITY from COMPETITION and names only real 
   const rendered = renderEventTypeBoundaries();
   assert.ok(rendered.includes(EventType.ACTIVITY));
   assert.ok(rendered.includes(EventType.COMPETITION));
-  assert.ok(rendered.startsWith('ACTIVITY: '));
+  assert.ok(rendered.startsWith('ACTIVITY is for '));
+  assert.ok(rendered.includes('no ranked winners'));
 });

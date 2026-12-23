@@ -264,15 +264,16 @@ export const CATEGORY_BOUNDARIES: readonly CategoryBoundaryRule[] = [
 ];
 
 /**
- * Story 11.27 (AD-44 Rule 11): the one sentence that separates the `ACTIVITY` event type from the
+ * Story 11.27 (AD-44 Rule 11): the short text that separates the `ACTIVITY` event type from the
  * `COMPETITION` type. Rendered into the `types` line of the main extraction prompt and of the
  * AI-filter prompt by the one renderer `renderEventTypeBoundaries()`
+ * The first wording was replaced on 2026-12-23: with NATURE_AND_ADVENTURE in the glossary it made a post of 8 separate competitions come back as one event (see the story file).
  * (apps/backend/src/lib/ai-gateway/). Names only real `EventType` members (ratchet Check B).
  */
 export const EVENT_TYPE_BOUNDARIES: readonly CategoryBoundaryRule[] = [
   {
     id: 'activity-vs-competition',
     rule:
-      'ACTIVITY: participants take part in the activity itself and no winners are ranked (a fun run, fun bike or fun walk, a mass workout or senam, hiking, camping, a clean-up). COMPETITION: a race or contest with ranked results, prizes for winners, or race categories. An event that has both (a fun run beside a ranked race) may carry both types.'
+      'ACTIVITY is for an event people join to do something, with no ranked winners, such as a fun run, fun walk, fun bike, senam, hiking, camping or a clean-up. When winners are ranked, use COMPETITION.'
   }
 ];
