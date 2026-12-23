@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button } from '@festgrid/ui';
+import { Badge, Button } from '@festgrid/ui';
 import type { BlockEntry } from './link-blocks-model';
 import { entryLinkType, entryTarget } from './link-blocks-model';
 
@@ -39,10 +39,9 @@ export function LinkBlockEntry({
     <li className="flex flex-col gap-3 rounded-lg border-2 border-ink bg-card p-4 sm:flex-row sm:items-start sm:justify-between" data-testid="link-block-entry">
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          {/* The shared `Badge` is not exported from `@festgrid/ui` (adding the export is a `packages/ui` change, outside AC 10): the same tokens, by hand. */}
-          <span className="inline-flex items-center rounded-md border-2 border-ink bg-card px-2 py-0.5 font-mono text-xs font-bold uppercase text-foreground">
+          <Badge variant="outline" className="px-2 uppercase">
             {entry.kind === 'HOST' ? labels.kindHost : labels.kindLink}
-          </span>
+          </Badge>
           {typeLabel && <span className="text-xs text-muted-foreground">{typeLabel}</span>}
         </div>
         <p className="min-w-0 break-all font-mono text-sm font-semibold" title={target}>{target}</p>

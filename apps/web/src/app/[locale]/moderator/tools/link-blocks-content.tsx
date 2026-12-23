@@ -48,6 +48,16 @@ export function LinkBlocksContent() {
   };
   const errors = Object.fromEntries(ERROR_KEYS.map((key) => [key, t(key)])) as Record<ErrorKey, string>;
 
+  // The list refresh after a saved change. It never throws: `refetch()` resolves with `isError` instead of rejecting for a failed request, and
+  // a rejection is treated the same way. `false` means the list on screen is out of date (the load-error alert with Retry is shown by the query).
+  const refreshList = async (): Promise<boolean> => {
+    try {
+      return !(await refetch()).isError;
+    } catch {
+      return false;
+    }
+  };
+
   const handleAdd = async (valid: Parameters<React.ComponentProps<typeof LinkBlockAddForm>['onSubmit']>[0]): Promise<SubmitResult> => {
     const already = isAlreadyActive(entries, valid.variables);
     setRemoveError(null);
@@ -61,9 +71,10 @@ export function LinkBlocksContent() {
     } catch (err) {
       return addErrorProblem(err, valid.variables.kind);
     }
+    // From here the block is saved: the form is cleared whatever happens to the list refresh, and a stale list is said in words.
     posthog.capture('moderator_link_block_added', { kind: valid.variables.kind, alreadyActive: already });
-    announce(already ? t('announceAlreadyActive') : t('announceAdded'));
-    await refetch();
+    const fresh = await refreshList();
+    announce(!fresh ? t('announceAddedStale') : already ? t('announceAlreadyActive') : t('announceAdded'));
     return null;
   };
 
@@ -80,20 +91,28 @@ export function LinkBlocksContent() {
     const entry = removing;
     setRemoveError(null);
     setAnnouncement((previous) => ({ text: '', n: previous.n }));
+    let failure: ErrorKey | null = null;
     try {
       await remove.mutateAsync(entry.id);
-      posthog.capture('moderator_link_block_removed', { kind: entry.kind });
-      announce(t('announceRemoved'));
     } catch (err) {
-      setRemoveError(removeErrorKey(err));
+      failure = removeErrorKey(err);
+      setRemoveError(failure);
     } finally {
       removeInFlight.current = false;
     }
+    if (failure === null) posthog.capture('moderator_link_block_removed', { kind: entry.kind });
     setRemoving(null);
-    await refetch();
-    // The entry is gone from the list: focus the list heading. After a failure the entry stays and the dialog returns focus to its Remove
-    // button (the dialog's own contract); the message is a `role="alert"`, so it is announced without taking focus.
-    setTimeout(() => headingRef.current?.focus(), 0);
+    const fresh = await refreshList();
+    if (failure === null) announce(fresh ? t('announceRemoved') : t('announceRemovedStale'));
+    // The entry is gone from the list after a removal (or when someone else had removed it): focus the list heading. After any other failure
+    // the entry stays and the dialog returns focus to its Remove button (the dialog's own contract): nothing here may take it away; the
+    // message is a `role="alert"`, so it is announced without taking focus.
+    if (failure === null || failure === 'errorAlreadyRemoved') setTimeout(() => headingRef.current?.focus(), 0);
+  };
+
+  // Cancel, Escape and a click outside are ignored while the DELETE is in flight (the dialog primitive also disables them while its confirm is pending).
+  const handleCancelRemove = () => {
+    if (!removeInFlight.current) setRemoving(null);
   };
 
   const entryLabels = {
@@ -177,7 +196,8 @@ export function LinkBlocksContent() {
         cancelLabel={t('confirmCancel')}
         confirmVariant="destructive"
         onConfirm={handleConfirmRemove}
-        onCancel={() => setRemoving(null)}
+        onCancel={handleCancelRemove}
+        className="ph-no-capture"
       />
 
       <BlockingLoader active={busy} />

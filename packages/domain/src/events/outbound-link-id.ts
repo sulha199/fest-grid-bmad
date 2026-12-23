@@ -38,15 +38,19 @@ export type OutboundLinkInputResult =
   | { ok: false; reason: 'empty' | 'not_a_go_address' | 'bad_id' };
 
 const GO_PATH_PATTERN = /^\/go\/([^/]+)\/?$/;
-const WEB_ADDRESS_PATTERN = /^https?:\/\//i;
-/** Only used to resolve a relative `/go/...` path; the host of a pasted address is never checked or kept. */
-const RELATIVE_BASE = 'https://base.invalid';
+/** An optional `http(s)://<authority>` (never checked), then the raw path, then an optional query or fragment. */
+const ADDRESS_PATTERN = /^(?:https?:\/\/[^/?#]+)?(\/[^?#]*)(?:[?#].*)?$/i;
+/** Text that starts like an id (any case) was meant as one: when it is not exactly valid the truthful message is `bad_id`. */
+const ID_PREFIX_PATTERN = /^(?:el|ro)_/i;
 
 /**
  * Reads the outbound link id from what a moderator pastes (Story 12.4a): the bare id (`el_...` or `ro_...`), a full `http(s)` address
  * `https://<site>/go/<id>` or a path `/go/<id>`, each with an optional trailing slash, query or fragment. Pure and never throws; the host
- * of a pasted address is not checked (the API checks that the id exists). Whitespace inside the trimmed text (a tab or newline the URL parser would drop) is refused as `not_a_go_address`. Anything that is not one of those forms is `not_a_go_address`;
- * a `/go/` address whose id is not exactly a valid id (strict, lower case) is `bad_id`.
+ * of a pasted address is not checked (the API checks that the id exists). The raw path is matched as written and never normalized by a URL
+ * parser, so the id read is always text the moderator saw: a tab or newline inside the text, a backslash (`/go\<id>`), a dot segment
+ * (`/go/x/../<id>`) and a percent-encoded id all fail (`not_a_go_address`, or `bad_id` for an id-shaped segment). Anything that is not one
+ * of those forms is `not_a_go_address`; a `/go/` address whose id is not exactly a valid id (strict, lower case) is `bad_id`, and so is
+ * a bare text that starts with `el_` or `ro_` (any case) and is not a valid id.
  */
 export function readOutboundLinkIdFromInput(input: string): OutboundLinkInputResult {
   const text = input.trim();
@@ -57,17 +61,11 @@ export function readOutboundLinkIdFromInput(input: string): OutboundLinkInputRes
   if (bare !== null) {
     return { ok: true, id: text, parsed: bare };
   }
-  // The URL parser silently removes a tab or a newline inside an address, so the id read could differ from the text the moderator saw.
-  if (/\s/.test(text) || (!WEB_ADDRESS_PATTERN.test(text) && !text.startsWith('/go/'))) {
-    return { ok: false, reason: 'not_a_go_address' };
+  if (ID_PREFIX_PATTERN.test(text)) {
+    return { ok: false, reason: 'bad_id' };
   }
-  let pathname: string;
-  try {
-    pathname = new URL(text, RELATIVE_BASE).pathname;
-  } catch {
-    return { ok: false, reason: 'not_a_go_address' };
-  }
-  const match = GO_PATH_PATTERN.exec(pathname);
+  const address = /\s/.test(text) ? null : ADDRESS_PATTERN.exec(text);
+  const match = address === null ? null : GO_PATH_PATTERN.exec(address[1]);
   if (match === null) {
     return { ok: false, reason: 'not_a_go_address' };
   }

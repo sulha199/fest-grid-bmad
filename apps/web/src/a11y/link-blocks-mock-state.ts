@@ -2,6 +2,8 @@ import { vi, type Mock } from 'vitest';
 import enMessages from '../../locales/en.json';
 import idMessages from '../../locales/id.json';
 
+export const FORBIDDEN_ERROR = Object.assign(new Error('forbidden'), { response: { errors: [{ extensions: { code: 'FORBIDDEN' } }] } });
+
 export const MESSAGES = { en: enMessages, id: idMessages } as const;
 
 /**
@@ -25,7 +27,7 @@ export function resetLinkBlocks(partial: Partial<LinkBlocksState> = {}) {
   Object.assign(linkBlocksState, { entries: [HOST_ENTRY, LINK_ENTRY, OPTION_ENTRY], isLoading: false, error: null }, partial);
   linkBlocksCalls.add.mockReset().mockResolvedValue(HOST_ENTRY);
   linkBlocksCalls.remove.mockReset().mockResolvedValue(HOST_ENTRY);
-  linkBlocksCalls.refetch.mockReset().mockResolvedValue(undefined);
+  linkBlocksCalls.refetch.mockReset().mockResolvedValue({ isError: false });
 }
 
 /** The factory of `vi.mock('.../link-blocks-hooks')`. */

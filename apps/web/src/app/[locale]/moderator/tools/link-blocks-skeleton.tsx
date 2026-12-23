@@ -1,6 +1,6 @@
 import React from 'react';
 
-/** Mirrors the entry rows of `LinkBlockEntry` (a badge line, a wrapping id, three meta lines and a 44 px button). Keep them in sync. */
+/** Mirrors the entry rows of `LinkBlockEntry` (a badge line, a wrapping id, two meta lines (the reason, then who added it and when) and a 44 px button). Keep them in sync. */
 export function LinkBlocksSkeleton({ label }: { label: string }) {
   return (
     <div role="status" aria-busy="true" aria-label={label} className="space-y-3" data-testid="link-blocks-skeleton">

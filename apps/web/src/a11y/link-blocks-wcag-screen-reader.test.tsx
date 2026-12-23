@@ -4,11 +4,11 @@
  * the unique Remove names, the dialog name, the live region. A simulation, not NVDA, JAWS or VoiceOver; a real screen-reader pass stays NOT done.
  */
 import React from 'react';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { virtual } from '@guidepup/virtual-screen-reader';
-import { EVENT_LINK_ID, MockResizeObserver, renderLinkBlocks, resetLinkBlocks } from './link-blocks-support';
+import { EVENT_LINK_ID, FORBIDDEN_ERROR, linkBlocksCalls, MockResizeObserver, renderLinkBlocks, resetLinkBlocks } from './link-blocks-support';
 
 vi.mock('../app/[locale]/moderator/tools/link-blocks-hooks', async () => (await import('./link-blocks-mock-state')).linkBlocksHooksMock());
 vi.mock('@/features/auth/use-require-moderator', () => ({ useRequireModerator: () => ({ status: 'authorized' }) }));
@@ -83,5 +83,40 @@ describe('Link blocks tab: screen reader (Story 12.4a)', () => {
     await user.click(screen.getByRole('button', { name: 'Remove block' }));
     await screen.findByText('Block removed.', { selector: '[role="status"] span' });
     expect(screen.getByTestId('link-blocks-live')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  async function submitHost(user: ReturnType<typeof userEvent.setup>, container: HTMLElement) {
+    await user.type(container.querySelector('input[id$="-value"]') as HTMLInputElement, 'bad.example');
+    await user.type(container.querySelector('input[id$="-reason"]') as HTMLInputElement, 'Scam');
+    await user.click(screen.getByRole('button', { name: 'Add block' }));
+  }
+
+  it('the status line after an add is read as text of a polite status region', async () => {
+    const { container } = renderLinkBlocks('en');
+    await submitHost(userEvent.setup(), container);
+    await screen.findByText('Block added. It applies at once.', { selector: '[role="status"] span' });
+    expect(screen.getByTestId('link-blocks-live')).toHaveAttribute('aria-live', 'polite');
+    expect(has(await spoken(container), 'Block added. It applies at once.')).toBe(true);
+  });
+
+  it('the form-level alert of a refused add is read, and it is the focused element', async () => {
+    linkBlocksCalls.add.mockRejectedValue(FORBIDDEN_ERROR);
+    const { container } = renderLinkBlocks('en');
+    await submitHost(userEvent.setup(), container);
+    const alert = await screen.findByRole('alert');
+    await vi.waitFor(() => expect(alert).toHaveFocus());
+    expect(alert).toHaveTextContent('You are not allowed to change blocks.');
+    expect(has(await spoken(container), 'You are not allowed to change blocks.')).toBe(true);
+  });
+
+  it('the alert of a failed remove is read', async () => {
+    linkBlocksCalls.remove.mockRejectedValue(FORBIDDEN_ERROR);
+    const { container } = renderLinkBlocks('en');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove block' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('You are not allowed to change blocks.');
+    expect(has(await spoken(container), 'You are not allowed to change blocks.')).toBe(true);
   });
 });

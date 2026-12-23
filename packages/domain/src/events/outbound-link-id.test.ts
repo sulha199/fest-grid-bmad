@@ -110,6 +110,28 @@ test('readOutboundLinkIdFromInput', async (t) => {
     }
   });
 
+  await t.test('a backslash, a dot segment or a percent-encoded id never yields an id the moderator did not see', () => {
+    for (const value of [
+      `https://blocked.example/go\\${EL}`,
+      `/go\\${EL}`,
+      `https://blocked.example\\go/${EL}`,
+      `https://blocked.example/go/x/../${EL}`,
+      `https://blocked.example/go/./${EL}`,
+      `/go/x/%2e%2e/${EL}`,
+      `/go/${EL}/..`,
+    ]) {
+      assert.deepStrictEqual(readOutboundLinkIdFromInput(value), { ok: false, reason: 'not_a_go_address' }, value);
+    }
+    assert.deepStrictEqual(readOutboundLinkIdFromInput(`/go/%65l_${UUID}_${HASH}`), { ok: false, reason: 'bad_id' });
+    assert.deepStrictEqual(readOutboundLinkIdFromInput(`/go/..`), { ok: false, reason: 'bad_id' });
+  });
+
+  await t.test('bad_id: text that starts like an id (any case) and is not a valid id', () => {
+    for (const value of [`EL_${UUID}_${HASH}`, `el_${UUID}_short`, `RO_${UUID}`, `ro_${UUID.toUpperCase()}`, 'el_', `el_${UUID}_${HASH} extra`]) {
+      assert.deepStrictEqual(readOutboundLinkIdFromInput(value), { ok: false, reason: 'bad_id' }, value);
+    }
+  });
+
   await t.test('not_a_go_address: another path, another scheme, plain text, a /go/ id only inside a query, a broken address', () => {
     for (const value of [
       'https://blocked.example/events/x',
@@ -124,6 +146,8 @@ test('readOutboundLinkIdFromInput', async (t) => {
       'blocked.example',
       'just some text',
       'https://',
+      `https:///go/${EL}`,
+      `//blocked.example/go/${EL}`,
       'x'.repeat(5000),
     ]) {
       assert.deepStrictEqual(readOutboundLinkIdFromInput(value), { ok: false, reason: 'not_a_go_address' }, value.slice(0, 40));

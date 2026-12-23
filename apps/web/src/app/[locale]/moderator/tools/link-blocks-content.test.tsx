@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import enMessages from '../../../../../locales/en.json';
 import idMessages from '../../../../../locales/id.json';
+import { Badge, badgeVariants } from '@festgrid/ui';
 import { LinkBlocksContent } from './link-blocks-content';
 import { useAddOutboundLinkBlockMutation, useQueryOutboundLinkBlocks, useRemoveOutboundLinkBlockMutation } from './link-blocks-hooks';
 import { useRequireModerator } from '@/features/auth/use-require-moderator';
@@ -43,7 +44,7 @@ const forbidden = () => Object.assign(new Error('x'), { response: { errors: [{ e
 const coded = (code: string) => Object.assign(new Error(code), { response: { errors: [{ extensions: { code } }] } });
 
 function setup(opts: { entries?: unknown[]; status?: string; error?: unknown; isLoading?: boolean } = {}) {
-  const refetch = vi.fn().mockResolvedValue(undefined);
+  const refetch = vi.fn().mockResolvedValue({ isError: false });
   const addMutate = vi.fn().mockResolvedValue(HOST_ENTRY);
   const removeMutate = vi.fn().mockResolvedValue(HOST_ENTRY);
   (useRequireModerator as any).mockReturnValue({ status: opts.status ?? 'authorized' });
@@ -577,6 +578,144 @@ describe('LinkBlocksContent', () => {
       renderTab();
       expect(screen.getByRole('group', { name: 'What to block' })).toBeInTheDocument();
       expect(screen.getByRole('radiogroup')).not.toHaveAttribute('aria-label');
+    });
+  });
+
+  describe('review round 2 fixes', () => {
+    function deferred<T>() {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((r) => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    }
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+    it('draws the kind chip with the shared Badge (exported from @festgrid/ui)', () => {
+      expect(Badge).toBeDefined();
+      setup();
+      renderTab();
+      const chip = within(screen.getAllByTestId('link-block-entry')[0]).getByText('Host');
+      expect(chip.tagName).toBe('DIV');
+      for (const name of ['font-mono', 'font-bold', 'border-ink', 'bg-card', 'transition-colors']) expect(chip.className).toContain(name);
+      expect(badgeVariants({ variant: 'outline' })).toContain('bg-card');
+    });
+
+    it('keeps focus on the entry\'s Remove button after a failed remove (the heading is not focused)', async () => {
+      const { removeMutate } = setup();
+      removeMutate.mockRejectedValueOnce(new Error('network'));
+      const user = userEvent.setup();
+      renderTab();
+      // jsdom lets the dialog's own focus return win the race, so the heading's `focus()` is spied on: it must never be called after a failure.
+      const headingFocus = vi.spyOn(screen.getByRole('heading', { name: /Current blocks/ }), 'focus');
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      await user.click(screen.getByRole('button', { name: 'Remove block' }));
+      expect(await screen.findByText('Something went wrong. Nothing was changed. Try again.')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      await settle();
+      expect(headingFocus).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Remove block blocked.example' })).toHaveFocus();
+      expect(screen.getByRole('heading', { name: /Current blocks/ })).not.toHaveFocus();
+    });
+
+    it('moves focus to the heading when the entry was already removed (it leaves the list)', async () => {
+      const { removeMutate, refetch } = setup();
+      // The refreshed list no longer has the entry someone else removed, so its Remove button is gone.
+      removeMutate.mockImplementationOnce(async () => {
+        (useQueryOutboundLinkBlocks as any).mockReturnValue({ data: { outboundLinkBlocks: [LINK_ENTRY] }, isLoading: false, error: null, refetch });
+        throw coded('INVALID_STATE_TRANSITION');
+      });
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      await user.click(screen.getByRole('button', { name: 'Remove block' }));
+      await waitFor(() => expect(screen.getByRole('heading', { name: /Current blocks/ })).toHaveFocus());
+    });
+
+    it('ignores Cancel, Escape and a click outside while the DELETE is in flight', async () => {
+      const { removeMutate, refetch } = setup();
+      const pending = deferred<typeof HOST_ENTRY>();
+      removeMutate.mockReturnValue(pending.promise);
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Remove block' }));
+      expect(within(dialog).getByRole('button', { name: 'Keep block' })).toBeDisabled();
+      await user.click(within(dialog).getByRole('button', { name: 'Keep block' }));
+      await user.keyboard('{Escape}');
+      fireEvent.pointerDown(document.body);
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+      expect(refetch).not.toHaveBeenCalled();
+      pending.resolve(HOST_ENTRY);
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(removeMutate).toHaveBeenCalledTimes(1);
+      expect(refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['rejects', (refetch: any) => refetch.mockRejectedValue(new Error('network'))],
+      ['resolves with isError', (refetch: any) => refetch.mockResolvedValue({ isError: true })],
+    ])('says the list is out of date when the refresh after a saved add %s (and clears the form)', async (_name, arrange) => {
+      const { addMutate, refetch } = setup({ entries: [] });
+      arrange(refetch);
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, 'bad.example');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      await waitFor(() => expect(screen.getByTestId('link-blocks-live')).toHaveTextContent('Block added, but the list could not be refreshed.'));
+      expect(screen.getByTestId('link-blocks-live')).not.toHaveTextContent('It applies at once');
+      expect(addMutate).toHaveBeenCalledTimes(1);
+      expect(capture).toHaveBeenCalledWith('moderator_link_block_added', { kind: 'HOST', alreadyActive: false });
+      expect(screen.getByLabelText('Host or web address')).toHaveValue('');
+      expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument();
+    });
+
+    it('says the list is out of date when the refresh after a saved remove fails', async () => {
+      const { refetch } = setup();
+      refetch.mockResolvedValue({ isError: true });
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      await user.click(screen.getByRole('button', { name: 'Remove block' }));
+      await waitFor(() => expect(screen.getByTestId('link-blocks-live')).toHaveTextContent('Block removed, but the list could not be refreshed.'));
+    });
+
+    it('does not leave the form silent when the submit handler rejects', async () => {
+      setup({ entries: [] });
+      capture.mockImplementationOnce(() => {
+        throw new Error('analytics down');
+      });
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, 'bad.example');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Nothing was changed. Try again.');
+      expect(screen.getByLabelText('Host or web address')).toHaveValue('bad.example');
+    });
+
+    it('masks the blocked host or id in the confirm dialog (a portal outside the masked list) in session replay', async () => {
+      setup();
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: `Remove block ${EL}` }));
+      const dialog = await screen.findByRole('alertdialog');
+      expect(dialog).toHaveClass('ph-no-capture');
+      expect(within(dialog).getByText(new RegExp(EL))).toBeInTheDocument();
+    });
+
+    it('clears the typed value when the kind changes, so a pasted address is never sent as a host', async () => {
+      const { addMutate } = setup({ entries: [] });
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('radio', { name: 'One link' }));
+      await user.type(screen.getByLabelText('Link address'), `https://example.test/go/${EL}`);
+      await user.click(screen.getByRole('radio', { name: 'A whole host' }));
+      expect(screen.getByLabelText('Host or web address')).toHaveValue('');
+      await user.type(screen.getByLabelText('Reason'), 'why');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(await screen.findByText('Enter a host.')).toBeInTheDocument();
+      expect(addMutate).not.toHaveBeenCalled();
     });
   });
 

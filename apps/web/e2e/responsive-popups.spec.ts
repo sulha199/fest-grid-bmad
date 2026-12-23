@@ -6,6 +6,7 @@ import { CONTACT_EVENT_PATH, mockContactApi } from './registration-contact-mock'
 
 import { openFilterDrawer } from './helpers/filters';
 import { profileMenuTrigger } from './helpers/profile-menu';
+import { mockGraphqlOperations } from './helpers/link-blocks';
 /**
  * Popups, dropdowns, dialogs and sheets must stay usable on small screens: the opened box fits the
  * viewport, and once scrolled to its end the last option is visible. (A popover taller than a phone
@@ -270,22 +271,10 @@ const scenarios: PopupScenario[] = [
     session: 'moderator',
     open: async (page) => {
       const longId = 'el_3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b_AbCdEfGhIjKlMnOpQrSt_-';
-      await page.route('**/api/graphql', async (route) => {
-        // `postDataJSON()` throws on a body that is not JSON (a GET, a multipart upload): let those through untouched.
-        let post: { operationName?: string; query?: string } | null = null;
-        try {
-          post = route.request().method() === 'POST' ? (route.request().postDataJSON() as typeof post) : null;
-        } catch {
-          post = null;
-        }
-        if (post?.operationName !== 'OutboundLinkBlocks' && !/query\s+OutboundLinkBlocks\b/.test(post?.query ?? '')) return route.fallback();
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            data: { outboundLinkBlocks: [{ id: 'made-up-1', kind: 'LINK', host: null, targetId: longId, reason: 'Made-up reason', createdByUserId: 'made-up-user', createdAt: '2026-12-20T10:00:00.000Z', deletedAt: null }] },
-          }),
-        });
+      await mockGraphqlOperations(page, {
+        OutboundLinkBlocks: () => ({
+          outboundLinkBlocks: [{ id: 'made-up-1', kind: 'LINK', host: null, targetId: longId, reason: 'Made-up reason', createdByUserId: 'made-up-user', createdAt: '2026-12-20T10:00:00.000Z', deletedAt: null }],
+        }),
       });
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.getByRole('button', { name: `Remove block ${longId}` }).click();

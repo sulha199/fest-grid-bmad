@@ -6,11 +6,11 @@
  * axe run. A violation is a finding in the new code, never a loosened rule.
  */
 import React from 'react';
-import { screen, cleanup } from '@testing-library/react';
+import { screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { describeViolations, wcagViolations } from './axe-helper';
-import { MockResizeObserver, renderLinkBlocks, resetLinkBlocks } from './link-blocks-support';
+import { FORBIDDEN_ERROR, linkBlocksCalls, MockResizeObserver, renderLinkBlocks, resetLinkBlocks } from './link-blocks-support';
 
 vi.mock('../app/[locale]/moderator/tools/link-blocks-hooks', async () => (await import('./link-blocks-mock-state')).linkBlocksHooksMock());
 vi.mock('@/features/auth/use-require-moderator', () => ({ useRequireModerator: () => ({ status: 'authorized' }) }));
@@ -93,5 +93,39 @@ describe('Link blocks tab: axe (Story 12.4a)', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: /^(Remove block|Hapus blokir) blocked.example$/ }));
     const dialog = await screen.findByRole('alertdialog');
     await expectClean(dialog);
+  });
+
+  // The three states AC 8 names beyond the static ones: the status line after an add, the form-level alert that takes focus, the failed-remove alert.
+  async function submitHost(user: ReturnType<typeof userEvent.setup>, container: Element) {
+    await user.type(container.querySelector('input[id$="-value"]') as HTMLInputElement, 'bad.example');
+    await user.type(container.querySelector('input[id$="-reason"]') as HTMLInputElement, 'Scam');
+    await user.click(screen.getAllByRole('button', { name: /^(Add block|Tambah blokir)$/ })[0]);
+  }
+
+  it.each(['en', 'id'] as const)('the status line after an add (a visible live region), %s', async (locale) => {
+    const { container } = renderLinkBlocks(locale);
+    await submitHost(userEvent.setup(), container);
+    const status = await screen.findByText(/^(Block added\. It applies at once\.|Blokir ditambahkan\. Berlaku seketika\.)$/);
+    expect(status.closest('[role="status"]')).toHaveAttribute('aria-live', 'polite');
+    await expectClean(container);
+  });
+
+  it.each(['en', 'id'] as const)('the form-level alert after a refused add, which takes focus, %s', async (locale) => {
+    linkBlocksCalls.add.mockRejectedValue(FORBIDDEN_ERROR);
+    const { container } = renderLinkBlocks(locale);
+    await submitHost(userEvent.setup(), container);
+    const alert = await screen.findByRole('alert');
+    await vi.waitFor(() => expect(alert).toHaveFocus());
+    await expectClean(container);
+  });
+
+  it.each(['en', 'id'] as const)('the alert of a failed remove, %s', async (locale) => {
+    linkBlocksCalls.remove.mockRejectedValue(FORBIDDEN_ERROR);
+    const { container } = renderLinkBlocks(locale);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^(Remove block|Hapus blokir) blocked.example$/ }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /^(Remove block|Hapus blokir)$/ }));
+    await screen.findByRole('alert');
+    await expectClean(container);
   });
 });

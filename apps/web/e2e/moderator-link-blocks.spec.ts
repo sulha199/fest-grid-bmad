@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { mockGraphqlOperations, operationNamesOf, GRAPHQL_URL, removeLeftoverBlock } from './helpers/link-blocks';
 
 /**
  * Story 12.4a: the "Link blocks" tab of Moderator Tools on the fake-auth stack (`E2E_FAKE_AUTH=1`, which serves the real local API and the
@@ -19,30 +20,38 @@ test.describe('moderator', () => {
     await page.goto(TAB_URL);
     await expect(page.getByRole('heading', { level: 2, name: 'Add a block' })).toBeVisible();
 
-    await page.getByLabel('Host or web address').fill(`https://www.${host}/path`);
-    await page.getByLabel('Reason').fill('Made-up reason for the browser test');
-    await page.getByRole('button', { name: 'Add block' }).click();
+    // A failure before the Remove step must not leave the block behind (a retry would add a second one).
+    let removed = false;
+    try {
+      await page.getByLabel('Host or web address').fill(`https://www.${host}/path`);
+      await page.getByLabel('Reason').fill('Made-up reason for the browser test');
+      await page.getByRole('button', { name: 'Add block' }).click();
 
-    const entry = page.getByTestId('link-block-entry').filter({ hasText: host });
-    await expect(entry).toBeVisible();
-    await expect(entry).toContainText('Made-up reason for the browser test');
-    await expect(entry).toContainText('Added by (user id): You');
-    await expect(page.getByLabel('Host or web address')).toHaveValue('');
+      const entry = page.getByTestId('link-block-entry').filter({ hasText: host });
+      await expect(entry).toBeVisible();
+      await expect(entry).toContainText('Made-up reason for the browser test');
+      await expect(entry).toContainText('Added by (user id): You');
+      await expect(page.getByLabel('Host or web address')).toHaveValue('');
 
-    await page.getByRole('button', { name: `Remove block ${host}` }).click();
-    const dialog = page.getByRole('alertdialog');
-    await expect(dialog).toContainText('will work again at once for every visitor');
-    await dialog.getByRole('button', { name: 'Remove block' }).click();
+      await page.getByRole('button', { name: `Remove block ${host}` }).click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toContainText('will work again at once for every visitor');
+      await dialog.getByRole('button', { name: 'Remove block' }).click();
 
-    await expect(page.getByTestId('link-block-entry').filter({ hasText: host })).toHaveCount(0);
-    await expect(page.getByRole('heading', { level: 2, name: /Current blocks/ })).toBeFocused();
+      await expect(page.getByTestId('link-block-entry').filter({ hasText: host })).toHaveCount(0);
+      await expect(page.getByRole('heading', { level: 2, name: /Current blocks/ })).toBeFocused();
+      removed = true;
+    } finally {
+      if (!removed) await removeLeftoverBlock(page, host);
+    }
   });
 
   test('refuses a wildcard host before any request and keeps what was typed', async ({ page }) => {
     await page.goto(TAB_URL);
     const requests: string[] = [];
-    page.on('request', (request) => {
-      if (request.method() === 'POST' && (request.postData() ?? '').includes('AddOutboundLinkBlock')) requests.push(request.url());
+    await page.route(GRAPHQL_URL, (route) => {
+      if (operationNamesOf(route)?.includes('AddOutboundLinkBlock')) requests.push(route.request().url());
+      return route.fallback();
     });
     await page.getByLabel('Host or web address').fill('*.blocked.example');
     await page.getByLabel('Reason').fill('x');
@@ -53,37 +62,39 @@ test.describe('moderator', () => {
   });
 
   test('a pasted /go/ address sends only its id; an ordinary address is refused', async ({ page }) => {
-    // The id must exist for the real API to accept it and an event-link hash is a keyed hash, so the answer of this one mutation is made up.
-    let body = '';
-    await page.route('**/graphql*', async (route) => {
-      const post = route.request().postData() ?? '';
-      if (route.request().method() === 'POST' && post.includes('AddOutboundLinkBlock')) {
-        body = post;
-        await route.fulfill({
-          contentType: 'application/json',
-          body: JSON.stringify({
-            data: { addOutboundLinkBlock: { id: 'made-up', kind: 'LINK', host: null, targetId: FICTIONAL_EVENT_LINK, reason: 'r', createdByUserId: 'u', createdAt: '2026-12-20T10:00:00.000Z', deletedAt: null } },
-          }),
-        });
-        return;
-      }
-      await route.continue();
+    // The id must exist for the real API to accept it and an event-link hash is a keyed hash, so the list and the add are answered with made-up
+    // data (nothing is written to the seed). The list answer follows the add, so the entry shown proves the page applied the refreshed list.
+    const listed: unknown[] = [];
+    let sent: Record<string, unknown> | null = null;
+    await mockGraphqlOperations(page, {
+      OutboundLinkBlocks: () => ({ outboundLinkBlocks: listed }),
+      AddOutboundLinkBlock: (variables) => {
+        sent = variables;
+        const entry = { id: 'made-up', kind: 'LINK', host: null, targetId: FICTIONAL_EVENT_LINK, reason: 'Wrong destination', createdByUserId: 'made-up-user', createdAt: '2026-12-20T10:00:00.000Z', deletedAt: null };
+        listed.push(entry);
+        return { addOutboundLinkBlock: entry };
+      },
     });
     await page.goto(TAB_URL);
+    await expect(page.getByText('No blocks yet.')).toBeVisible();
     await page.getByRole('radio', { name: 'One link' }).click();
 
     await page.getByLabel('Link address').fill('https://example.test/events/some-event');
     await page.getByLabel('Reason').fill('Wrong destination');
     await page.getByRole('button', { name: 'Add block' }).click();
     await expect(page.getByText(/not a link address from this site/)).toBeVisible();
-    expect(body).toBe('');
+    expect(sent).toBeNull();
 
     await page.getByLabel('Link address').fill(`https://example.test/go/${FICTIONAL_EVENT_LINK}?lang=en`);
     await page.getByRole('button', { name: 'Add block' }).click();
-    await expect.poll(() => body).not.toBe('');
-    const sent = JSON.parse(body) as { variables: { input: { kind: string; targetId: string; host?: string } } };
-    expect(sent.variables.input).toEqual({ kind: 'LINK', targetId: FICTIONAL_EVENT_LINK, reason: 'Wrong destination' });
-    expect(body).not.toContain('example.test');
+    await expect.poll(() => sent).not.toBeNull();
+    expect((sent as unknown as { input: unknown }).input).toEqual({ kind: 'LINK', targetId: FICTIONAL_EVENT_LINK, reason: 'Wrong destination' });
+    expect(JSON.stringify(sent)).not.toContain('example.test');
+    // The refreshed (mocked) list is on screen: the entry with the pasted id, and the status line says so.
+    const entry = page.getByTestId('link-block-entry').filter({ hasText: FICTIONAL_EVENT_LINK });
+    await expect(entry).toBeVisible();
+    await expect(entry).toContainText('Organizer link of an event');
+    await expect(page.getByTestId('link-blocks-live')).toContainText('Block added');
   });
 });
 
@@ -93,9 +104,9 @@ test.describe('plain user', () => {
 
   test('is sent away from the tab and never sees the form', async ({ page }) => {
     const operations: string[] = [];
-    page.on('request', (request) => {
-      const post = request.postData() ?? '';
-      if (request.method() === 'POST' && /OutboundLinkBlocks|AddOutboundLinkBlock|DeleteOutboundLinkBlock/.test(post)) operations.push(post);
+    await page.route(GRAPHQL_URL, (route) => {
+      operations.push(...(operationNamesOf(route) ?? []).filter((name) => /^(OutboundLinkBlocks|AddOutboundLinkBlock|DeleteOutboundLinkBlock)$/.test(name)));
+      return route.fallback();
     });
     await page.goto(TAB_URL);
     await expect(page).not.toHaveURL(/moderator\/tools/);

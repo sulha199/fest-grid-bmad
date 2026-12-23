@@ -76,6 +76,9 @@ export function LinkBlockAddForm({
     let result: SubmitResult;
     try {
       result = await onSubmit(checked);
+    } catch {
+      // A rejection must not leave the form silent with its values kept and an unhandled rejection: say it at form level.
+      result = { field: 'form', key: 'errorGeneric' };
     } finally {
       submitting.current = false;
     }
@@ -98,6 +101,8 @@ export function LinkBlockAddForm({
           value={kind}
           onValueChange={(next) => {
             setKind(next as BlockKind);
+            // The typed text belongs to the other kind: a pasted `/go/` address read as a host would reduce to the site's own host.
+            setValue('');
             setProblem(null);
           }}
           className="flex flex-col gap-2 sm:flex-row sm:gap-6"
