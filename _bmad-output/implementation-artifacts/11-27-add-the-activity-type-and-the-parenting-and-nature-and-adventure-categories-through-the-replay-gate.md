@@ -454,3 +454,10 @@ Changed after the gate (2026-12-23): `apps/backend/src/lib/ai-processor/extracti
 
 - Eight nature posts read from production (read-only) and run on the shipped prompt as a rehearsal, on their 480 px thumbnails (the full images of nearly all of them had expired). Not a gate, and none of the eight is in the gate set.
 - `NATURE_AND_ADVENTURE` was on every answered run (21 of 21), on all eight posts.
+
+#### Additional gate on a second set (2026-12-23, owner asked for it): FAIL, owner decision pending
+
+- New set of 16 posts (31 labelled events; labels drafted from image and caption before any model read, approved by the owner), 6 runs, 192 of 192 cells answered, 299 requests, same arm B `5253bfc5fd39`. Many images were 480 px thumbnails.
+- Verdict `FAIL`. Arm B was worse on two posts: one post of 3 competitions came back as 1 event in 2 of 6 runs (arm A 0 of 6), and one run of a fun-run post hit the output cap (arm A 0). Pooled lost runs A 8 / B 9, cap hits A 2 / B 1. Both arms returned 0 events on an image-only post of 8 competitions, and both split one run post into its distance categories.
+- Taxonomy (arm B): `ACTIVITY` 59 of 59 runs on its 10 posts (6 runs elsewhere), `NATURE_AND_ADVENTURE` 18 of 18 on its 3 posts (12 elsewhere), `PARENTING` 6 of 6. `COMPETITION` lost 6 / 6 (both arms, one post).
+- No `release` was run for this set. The fingerprint in the code is from the first passed gate. The pull request is back in draft until the owner decides.
