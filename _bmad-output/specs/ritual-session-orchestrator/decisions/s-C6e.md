@@ -72,3 +72,7 @@ here without asking, and asks about everything else.
 
 - Question: Story 12.4a review round 3 (last possible) left 3 low patches (story-text contradictions; failed-remove alert possibly off screen; repeated identical form alert silent for a screen reader), no decisions, no further round. Open the draft PR with the 3 listed as open, fix them by hand first, or stop?
 - Answer: Draft PR, 3 items open (Recommended): commit the review-3 notes, merge master, open an early DRAFT code PR so CI runs the browser specs; the 3 low items go in the PR text for the owner to decide after CI. Status stays `review`, never `done`. (owner, popup of the root session, 2026-12-23)
+
+### Owner instruction 2026-12-23
+
+- Set Story 12.4a to `done` and merge code PR #415 when its required checks are green. This replaces "never set done" and "never merge the code pull request" for this story and this PR only; merging deploys production (web only, no migration). (owner, chat of the root session, 2026-12-23: "set story to done and merge when green")

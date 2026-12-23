@@ -8,7 +8,7 @@ baseline_commit: f74b03561c501ddc188a022c699a781471e87c79
 
 - Epic: 12
 - Story ID: 12.4a
-- Status: review
+- Status: done
 - Process tier: Full (auth). Cloud slice C6e, web only.
 - Depends on: Story 12.4 (done; the table, the three operations and `/go/` are served). Does not block Story 12.5.
 
