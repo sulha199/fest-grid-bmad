@@ -4088,7 +4088,7 @@ items:
      title: "AI-inferred account default locations are applied without a country filter or a geocoder confidence check",
      ref: [apps/backend/src/lib/accounts/backfill-account-profile-and-infer-location.ts, apps/backend/src/lib/accounts/apply-default-location-change.ts],
      touches: [app:backend, web:accounts],
-     note: "Found 2026-12-23 after Story 11.16: 14 of 47 accounts with a default were clearly wrong (10 abroad), all from AI inference, none reviewed. The default biases and filters geocoding (300 km). Data fixed the same day; accounts cleared to empty can be inferred wrongly again."}
+     note: "Found 2026-12-23: 14 of 47 default locations wrong, all AI-inferred. 2026-12-23 fix (branch claude/account-default-location-confirmed-organizers): inference and use limited to confirmed organizers. Open: no country filter, no geocoder confidence check. Owner step: clear curator defaults in prod."}
 
   CC-261223-ed3:
     {type: proposal, status: triaged, created: 2026-12-23,
