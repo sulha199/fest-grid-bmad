@@ -213,10 +213,11 @@ export function AppShell({
   const profileIcon = moderatorPendingItemCount > 0 && !isOpen ? (
     <span className="relative inline-flex">
       {bareProfileIcon}
-      <CountBadge
-        count={moderatorPendingItemCount}
-        className="absolute -top-1 -end-1"
-      />
+      {/* Hidden from assistive tech: the count is already in the spoken name (see `profileAccessibleLabel`), and a visible
+          digit before the label made the visible text ("3Name") differ from the name ("Name, 3 ...", WCAG 2.5.3). */}
+      <span aria-hidden="true" className="absolute -top-1 -end-1 inline-flex">
+        <CountBadge count={moderatorPendingItemCount} />
+      </span>
     </span>
   ) : bareProfileIcon;
 

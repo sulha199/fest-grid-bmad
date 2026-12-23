@@ -76,3 +76,8 @@ here without asking, and asks about everything else.
 ### Owner instruction 2026-12-23
 
 - Set Story 12.4a to `done` and merge code PR #415 when its required checks are green. This replaces "never set done" and "never merge the code pull request" for this story and this PR only; merging deploys production (web only, no migration). (owner, chat of the root session, 2026-12-23: "set story to done and merge when green")
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: PR #415 CI: the first browser axe run of the Link blocks tab found `label-content-name-mismatch` on the shared navbar profile trigger (a visible count digit before the name, the spoken name has the count after it). Fix the navbar label, scope the scenario to the tab content, or stop?
+- Answer: Fix navbar label (Recommended): a real fix in the shared profile trigger (`packages/ui/src/core/app-shell/AppShell.tsx`), a scope change outside this story's files (web/ui only). Merge when green, as already instructed. (owner, popup of the root session, 2026-12-23)
