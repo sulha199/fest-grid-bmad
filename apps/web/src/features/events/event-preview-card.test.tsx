@@ -27,11 +27,11 @@ describe("EventPreviewCard", () => {
     expect(container.firstChild).toHaveAttribute("aria-hidden", "true")
   })
 
-  it("follows the page order of the skeleton: title block, organizer row, About, information tiles, schedule, sources", () => {
+  it("follows the page order of the skeleton: title block, About, information tiles, schedule, sources", () => {
     const { container } = render(<EventPreviewCard />)
 
-    // Six blocks, the same count as EventDetailSkeleton's top-level children.
-    expect((container.firstChild as HTMLElement).children).toHaveLength(6)
+    // Five blocks, the same count as EventDetailSkeleton's top-level children.
+    expect((container.firstChild as HTMLElement).children).toHaveLength(5)
   })
 
   it("draws the place as a 16 px text line, not a 24 px pill, like the loading skeleton (Task 8, Z7)", () => {

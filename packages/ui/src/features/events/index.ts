@@ -46,6 +46,7 @@ export * from './EventActionsMenu';
 export * from './EventHeaderActions';
 export * from './event-action-time-state';
 export * from './EventTitleBlock';
+export * from './EventPlaceChip';
 export * from './EventHighlightCallout';
 export * from './EventScheduleTimeline';
 export * from './EventSourcePosts';

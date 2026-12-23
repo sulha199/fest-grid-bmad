@@ -20,6 +20,8 @@ describe("@modal layout", () => {
     )
     const dialog = screen.getByRole("dialog")
     for (const c of ["flex", "flex-col", "overflow-hidden", "p-0", "gap-0", "rounded-xl", "max-h-[85vh]", "max-w-5xl"]) expect(dialog.className).toContain(c)
+    // Owner 2026-12-23: full height on a phone (below sm), the centred card from sm up (a tablet).
+    for (const c of ["max-sm:h-dvh", "max-sm:max-h-dvh", "max-sm:rounded-none"]) expect(dialog.className).toContain(c)
     // The base grid, the base padding and the base scrolling are replaced, not kept beside the new classes.
     expect(dialog.className).not.toMatch(/(^|\s)(grid|p-6|overflow-y-auto)(\s|$)/)
     // The children are direct children of the dialog (the view puts its scroll region and footer there).
