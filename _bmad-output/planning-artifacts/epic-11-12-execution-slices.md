@@ -34,7 +34,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | ready (local); owner go-ahead per apply |
 | L2 Replay gate | local | 11.2 | before any new prompt change | done 2026-12-22: Story 11.2 merged (PR #382, deploy green) and the owner set `done`; the tool is proven offline on a synthetic set, the live steps (Gemini key, fresh caption set, labels) belong to the first release it gates (L8); split on 2026-12-22 by the owner: Story 12.2 moved to L2b |
 | L2b QR decoding | local | 12.2 | L2 | L2 is done; the memory gate is the owner's; ships last in Epic 12 |
-| E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | waits for L4, duplicate sweep, AD-63 and the readiness check |
+| E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | L4 is done. AD-63 written 2026-12-23 (PLANNED) with 9 OPEN owner questions (Q1 to Q9); readiness check done 2026-12-23 (`epic-readiness/epic-13-readiness.md`, no new story, AC corrections for every story). Duplicate sweep: state unknown on master; the 80% reachable-pair gate is defined only on the PR 87 branch and was last measured 2026-10-20 (14%); proposed (Q8) that it blocks only 13.3 and that the 13.1 pre-step re-states and counts it. UX: no design exists for the series card, the "part of" label, the group page or the moderator group actions; it blocks 13.4 and the 13.1 moderator screen, not the epic. **Cannot start yet:** the owner answers Q1 to Q9 (Q4, Q7 and Q8 before 13.1 is created), then the Small local pre-step of 13.1 sets the AD-63 constants |
 | L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions | waits for a sample of 10 would-merge decisions (C4a is done) |
 | L8 Taxonomy release | local | 11.27 | L2 | L2 is done, so this slice can start; one pull request with the gate report; the web keeps the new values out of its inputs; added 2026-12-21 by CC-261221-kjd |
 | C9 Taxonomy in the web | cloud | 11.28 | L8, after its deploy-infrastructure job is green | waits for L8 and its deploy (the board checks the merge, not the deploy); added 2026-12-21 by CC-261221-kjd |
@@ -197,7 +197,7 @@ slices:
   E13:
     where: cloud
     needs: [L4]
-    note: the table cell is prose; needs lists the slices that cover it, and the duplicate sweep, AD-63 and the Epic 13 readiness check are checked by the owner; 13.3 and the 13.1 pre-step run locally
+    note: the table cell is prose; needs lists the slices that cover it, and the duplicate sweep, AD-63 and the Epic 13 readiness check are checked by the owner; 13.3 and the 13.1 pre-step run locally. 2026-12-23 AD-63 written (PLANNED, 9 OPEN owner questions Q1 to Q9), readiness report epic-readiness/epic-13-readiness.md (no new story); duplicate sweep state unknown on master, its 80 percent gate lives only on the PR 87 branch, last measured 2026-10-20 at 14 percent, proposed to block only 13.3; no UX exists for the series card, the part-of label, the group page or the moderator group actions (blocks 13.4 and the 13.1 moderator screen); E13 cannot start until the owner answers the OPEN questions and the 13.1 pre-step sets the AD-63 constants
     steps:
       - { story: "13.1" }
       - { story: "13.2" }
