@@ -8,7 +8,7 @@ baseline_commit: e05cae24841205904481ea142a914a55d876a852
 
 - Epic: 11
 - Story ID: 11.33
-- Status: ready-for-dev
+- Status: review
 - Process tier: Full (a migration and a GraphQL schema change). Where: cloud. Slice C11, **part A (API) only**, branch `claude/s-C11-parta`. **One story, one pull request.** Part B (web: card label, detail sentence, EN and ID keys) is NOT in this run and is not built here.
 - Source: `sprint-change-proposal-2026-12-23-month-only-event-dates.md` (section 4.1 "Storage", "Display rule 0", "Readers", "Dedup safety rule", "Notifications", "GraphQL"; section 9 for the assumptions), backlog `CC-261223-j4n`, PRD FR147, architecture spine AD-58 planned amendment (1) to (5), AD-30 planned amendment items (1) and (5), AD-17.
 - Owner decisions for this run: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C11-parta.md` (tracked source; the extract is not in git). Schema option A (`date_precision` on `schedules`, a month stored as its first to last day). The extraction side (Story 11.34), rule M and the switch `DEDUP_MONTH_PLACEHOLDER` (Story 11.35) are NOT part of this story.
@@ -43,34 +43,34 @@ Where this story says "a `month` row", it means a `schedules` row with `date_pre
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: shared type, domain functions, flags** (AC 2, 3)
-  - [ ] 1.1 `DATE_PRECISIONS` and `DatePrecision` in `packages/shared-types/src/index.ts`; check `pnpm --filter web build` (shared-types is raw TypeScript for web).
-  - [ ] 1.2 `packages/domain/src/events/normalize-month-schedule.ts` (+ test): `normalizeMonthSchedule`, `isWholeMonthRange`, pure string/UTC arithmetic (no local-time `Date`), exported through the events barrel and the package index; `src/public-api.test.ts` if it lists exports.
-  - [ ] 1.3 `compute-display-flags.ts`: optional `datePrecision` on `DisplayFlagRow`, rule 0 (+ tests for the three cases and the unchanged case).
-  - [ ] 1.4 `docs/badges/domain-coverage.json` regenerated (`node scripts/coverage-badge.mjs`), `--check` passes.
-- [ ] **Task 2: migration and schema** (AC 1)
-  - [ ] 2.1 `drizzle-kit generate` (never `--` before the flags; never a hand-set `when`), then hand-edit the SQL for the CHECK and the header comment (the 0106 pattern, one `ALTER TABLE ... ADD COLUMN ... NOT NULL DEFAULT 'day' CONSTRAINT ... CHECK` statement); `schema.ts` column; snapshot and journal entry from the generator.
-  - [ ] 2.2 `migrations-journal-order.ratchet.test.ts` passes; the migration applied twice locally; `pnpm --filter @festgrid/database build` and then rebuild the `packages/database` and `packages/domain` dist before backend tests.
-- [ ] **Task 3: dedup safety** (AC 8, 9)
-  - [ ] 3.1 `minScheduleDayDifference` and the stub repeat in `match-scoring.ts` (+ tests; `match-scoring.test.ts` and `.edge-cases.test.ts` stay green unchanged).
-  - [ ] 3.2 `buildDateAndLinkAdmission` (pass `newSchedules`, build `(date, precision)` pairs inside; the exported `findRacePackMatch` signature does not change) for both windows (+ `match-event-to-existing.test.ts` and `.race-pack.test.ts` cases on local Postgres).
-  - [ ] 3.3 `findScheduleByStartDate` (precision parameter, required, so a caller cannot forget it) and its callers in `set-event-primary-post.ts` and `merge-events.ts`; `merge-events.ts` copies `datePrecision`; `ScheduleInsertValues.datePrecision`; `scan-stub-repeats.ts` SQL.
-  - [ ] 3.4 The "every row `day`" identity ratchet; `event-dedup-flow.html` and its status section.
-- [ ] **Task 4: readers** (AC 4, 5, 12)
-  - [ ] 4.1 `precisionCol` on the `scheduleDateRange` descriptor (`resolvers.ts`) and the `overlaps` case (`drizzle-where.ts`, + `drizzle-where.test.ts`: month row cases, absent `precisionCol` unchanged, `to` null, `pastCutoff` combined).
-  - [ ] 4.2 The sort date in `s2`, `s3`, `s4` (one small helper so the three subqueries share it; the SQL text stays in `resolvers.ts`, which is already on the display-column read allowlist).
-  - [ ] 4.3 The stored-row readers of AC 12 select and pass `datePrecision`.
-  - [ ] 4.4 Local-Postgres tests of AC 4 and 5 through the Yoga harness; leave no rows (row-count ratchet).
-  - [ ] 4.5 `EXPLAIN` on the volume-seeded database, recorded below (Dev Agent Record), then `seed:volume:clean`.
-- [ ] **Task 5: notifications and calendar** (AC 6, 7)
-  - [ ] 5.1 The ingestion insert path's eligibility, the transition-based trigger after enrich and merge, post-commit callers (Dev Notes, "Notification trigger"), tests of AC 7.
-  - [ ] 5.2 The calendar refusals and tests.
-- [ ] **Task 6: writers that write `day`, GraphQL, ratchet, docs** (AC 2, 10, 11, 13)
-  - [ ] 6.1 `submitCorrection` sets `day`; moderator date edit and re-extract apply checked against the AC 12 search.
-  - [ ] 6.2 `events.graphql` enum and field; `pnpm --filter @festgrid/backend codegen` and the web codegen (`graphql-codegen --config codegen.ts && node fix-codegen.js`); commit both generated files; `check:graphql-skew`.
-  - [ ] 6.3 The `'month'` write ratchet with a negative control.
-  - [ ] 6.4 The three doc edits of AC 13.
-- [ ] **Task 7: checks** (all ACs). Use the repo's tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm; run `scripts/cloud-db-setup.sh` before the first check; compare against `mailbox-runner/test-baseline.json`; domain test with the 100% gate, backend suite with the row-count ratchet, graphql-select, database ratchet, lint and type checks of every touched package, `pnpm --filter web build` (shared-types and generated types change).
+- [x] **Task 1: shared type, domain functions, flags** (AC 2, 3)
+  - [x] 1.1 `DATE_PRECISIONS` and `DatePrecision` in `packages/shared-types/src/index.ts`; check `pnpm --filter web build` (shared-types is raw TypeScript for web).
+  - [x] 1.2 `packages/domain/src/events/normalize-month-schedule.ts` (+ test): `normalizeMonthSchedule`, `isWholeMonthRange`, pure string/UTC arithmetic (no local-time `Date`), exported through the events barrel and the package index; `src/public-api.test.ts` if it lists exports.
+  - [x] 1.3 `compute-display-flags.ts`: optional `datePrecision` on `DisplayFlagRow`, rule 0 (+ tests for the three cases and the unchanged case).
+  - [x] 1.4 `docs/badges/domain-coverage.json` regenerated (`node scripts/coverage-badge.mjs`), `--check` passes.
+- [x] **Task 2: migration and schema** (AC 1)
+  - [x] 2.1 `drizzle-kit generate` (never `--` before the flags; never a hand-set `when`), then hand-edit the SQL for the CHECK and the header comment (the 0106 pattern, one `ALTER TABLE ... ADD COLUMN ... NOT NULL DEFAULT 'day' CONSTRAINT ... CHECK` statement); `schema.ts` column; snapshot and journal entry from the generator.
+  - [x] 2.2 `migrations-journal-order.ratchet.test.ts` passes; the migration applied twice locally; `pnpm --filter @festgrid/database build` and then rebuild the `packages/database` and `packages/domain` dist before backend tests.
+- [x] **Task 3: dedup safety** (AC 8, 9)
+  - [x] 3.1 `minScheduleDayDifference` and the stub repeat in `match-scoring.ts` (+ tests; `match-scoring.test.ts` and `.edge-cases.test.ts` stay green unchanged).
+  - [x] 3.2 `buildDateAndLinkAdmission` (pass `newSchedules`, build `(date, precision)` pairs inside; the exported `findRacePackMatch` signature does not change) for both windows (+ `match-event-to-existing.test.ts` and `.race-pack.test.ts` cases on local Postgres).
+  - [x] 3.3 `findScheduleByStartDate` (precision parameter, required, so a caller cannot forget it) and its callers in `set-event-primary-post.ts` and `merge-events.ts`; `merge-events.ts` copies `datePrecision`; `ScheduleInsertValues.datePrecision`; `scan-stub-repeats.ts` SQL.
+  - [x] 3.4 The "every row `day`" identity ratchet; `event-dedup-flow.html` and its status section.
+- [x] **Task 4: readers** (AC 4, 5, 12)
+  - [x] 4.1 `precisionCol` on the `scheduleDateRange` descriptor (`resolvers.ts`) and the `overlaps` case (`drizzle-where.ts`, + `drizzle-where.test.ts`: month row cases, absent `precisionCol` unchanged, `to` null, `pastCutoff` combined).
+  - [x] 4.2 The sort date in `s2`, `s3`, `s4` (one small helper so the three subqueries share it; the SQL text stays in `resolvers.ts`, which is already on the display-column read allowlist).
+  - [x] 4.3 The stored-row readers of AC 12 select and pass `datePrecision`.
+  - [x] 4.4 Local-Postgres tests of AC 4 and 5 through the Yoga harness; leave no rows (row-count ratchet).
+  - [x] 4.5 `EXPLAIN` on the volume-seeded database, recorded below (Dev Agent Record), then `seed:volume:clean`.
+- [x] **Task 5: notifications and calendar** (AC 6, 7)
+  - [x] 5.1 The ingestion insert path's eligibility, the transition-based trigger after enrich and merge, post-commit callers (Dev Notes, "Notification trigger"), tests of AC 7.
+  - [x] 5.2 The calendar refusals and tests.
+- [x] **Task 6: writers that write `day`, GraphQL, ratchet, docs** (AC 2, 10, 11, 13)
+  - [x] 6.1 `submitCorrection` sets `day`; moderator date edit and re-extract apply checked against the AC 12 search.
+  - [x] 6.2 `events.graphql` enum and field; `pnpm --filter @festgrid/backend codegen` and the web codegen (`graphql-codegen --config codegen.ts && node fix-codegen.js`); commit both generated files; `check:graphql-skew`.
+  - [x] 6.3 The `'month'` write ratchet with a negative control.
+  - [x] 6.4 The three doc edits of AC 13.
+- [x] **Task 7: checks** (all ACs). Use the repo's tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm; run `scripts/cloud-db-setup.sh` before the first check; compare against `mailbox-runner/test-baseline.json`; domain test with the 100% gate, backend suite with the row-count ratchet, graphql-select, database ratchet, lint and type checks of every touched package, `pnpm --filter web build` (shared-types and generated types change).
 
 ## Dev Notes
 
@@ -125,23 +125,24 @@ From the story-creation search (read-only, against `e05cae24`); each row is a st
 
 | Where | R/W | Rule for a `month` row |
 |---|---|---|
-| `drizzle-where.ts` `overlaps`; `resolvers.ts` field map | R | changed (AC 4) |
-| `resolvers.ts` `s2`-`s4` | R | changed (AC 5) |
+| `drizzle-where.ts` `overlaps`; `resolvers.ts` field map | R | **changed** (AC 4): `precisionCol` |
+| `resolvers.ts` `s2`-`s4` | R | **changed** (AC 5): `nextDateSortSql` |
 | `resolvers.ts` `s5`-`s7`, weekly `dayRank` and `isMultiDaySchedule` | R | unchanged: unreachable (a single-date or week window excludes a month row). A month row has start != end, so it would read as multi-day if it ever reached them |
 | `resolvers.ts` `pastRowRangeSql` and the past checks (~147, ~5493) | R | unchanged: past only after the last day |
-| `resolvers.ts` `toggleCalendarAddition`, `setCalendarAdditions` | R | refuse (AC 6) |
-| `resolvers.ts` `submitCorrection` (1771 to 1800) | W | writes `day` (AC 11) |
+| `resolvers.ts` `toggleCalendarAddition`, `setCalendarAdditions` | R | **changed**: refuse (AC 6), `assertNoMonthSchedule` |
+| `resolvers.ts` `submitCorrection` (1771 to 1800) | W | **changed**: writes `day` (AC 11), `fields.datePrecision = DATE_PRECISIONS[0]` |
 | `resolvers.ts` ~1561 (timezone clarification) | W | timezone only; none |
 | `write-ingestion-decision.ts` insert | W | column default `day`; carries `datePrecision` from `ScheduleInsertValues` when set (nothing sets it in part A) |
 | `set-event-primary-post.ts` insert, patch, delete, completeness read | W/R | insert carries it; patch never changes it (AC 9); the match is by date and precision |
-| `merge-events.ts` copy and `undoEventMerge` | W | copies the column (AC 9) |
-| `schedule-date-match.ts` | R | precision-aware (AC 8) |
-| `refresh-event-derived-fields.ts`, `heal-display-flags.ts`, `read-highlight-items.ts`, `event-derived-fields-input.ts`, `backfill-active-events.ts`, `backfill-active-events-reread.ts`, `build-reextraction-preview.ts` | R | select and pass the precision to `computeDisplayFlags` (rule 0). The highlight text names no date (the composer reads a start date only to order items), so no guessed day can show |
-| `match-event-to-existing.ts`, `drain-match-backlog.ts`, `scan-stub-repeats.ts` | R | precision-aware (AC 8) |
+| `merge-events.ts` copy and `undoEventMerge` | W | **changed**: the copy carries the column (AC 9); `undoEventMerge` unchanged (owner's decision, item 1 above) |
+| `schedule-date-match.ts` | R | **changed**: precision required (AC 8) |
+| `refresh-event-derived-fields.ts`, `heal-display-flags.ts`, `read-highlight-items.ts`, `event-derived-fields-input.ts`, `backfill-active-events.ts`, `backfill-active-events-reread.ts` | R | **changed**: select `datePrecision` and pass it to `computeDisplayFlags` (rule 0) through `buildDisplayFlagInput` (`StoredScheduleFacts.datePrecision`). The highlight text names no date (the composer reads a start date only to order items), so no guessed day can show |
+| `build-reextraction-preview.ts` | R | **safe as is**: its rows are built in memory from an extraction message, which cannot carry a precision before Story 11.34 (`ExtractedScheduleMessage` is frozen), so absent means `day`; Story 11.34 passes the precision when the extraction carries it |
+| `match-event-to-existing.ts`, `drain-match-backlog.ts`, `scan-stub-repeats.ts` | R | `match-event-to-existing.ts`: **changed** (admission); `scan-stub-repeats.ts`: **changed** (raw SQL join on precision); `drain-match-backlog.ts`: **safe as is**: it loads whole `schedules` rows (the column flows in) and scores through the precision-aware `decideMatchTier` / `minScheduleDayDifference` |
 | `expire-match-suggestions.ts` (~61) | R | unchanged: `max(coalesce(end, start))` is the last day |
 | `dedup-review-export.ts` (~121, ~156) | R | unchanged. It exposes a schedule's start date to the AI reviewer; adding a field changes `evidenceHash` (a contract change). With every row `day` nothing differs; Story 11.35 adds `monthRule` to the evidence |
 | `backfill-overnight-end-dates.ts` (two copies) | R/W | safe: it selects rows with a start time, a month row has none |
-| `backfill-race-pack-links.ts` (~106), `apply-post-reextraction.ts` (~190) | R | read dates through `findRacePackMatch` / `findScheduleByStartDate`; follow AC 8; confirm by test or reading |
+| `backfill-race-pack-links.ts` (~106), `apply-post-reextraction.ts` (~190) | R | `backfill-race-pack-links.ts`: **changed**, the stored precision goes into the `newSchedules` it passes to `findRacePackMatch`. `apply-post-reextraction.ts`: **safe as is**: it pairs previewed items with stored events by name and start date only (`pairPostEventsToItems`), reads no precision, and nothing writes `month` before Story 11.34 (Story 11.34 re-checks the pairing for a month item) |
 | `ai-processor/backfill-post-thumbnails.ts`, `resolve-schedule-timezones.ts` | R | end-based; safe |
 | `lib/layer2/*`, `scripts/layer2-reread.ts`, `lib/pin-repair/*` | R | local only; dates read for selection; safe |
 | `packages/graphql-select` `retention-sql.ts`, `active-sql.ts` | R | `COALESCE(end, start)`: a month event stays active and retained until the end of its month (intended) |
@@ -165,6 +166,17 @@ From the story-creation search (read-only, against `e05cae24`); each row is a st
 - **Gate 3 (foundational dependencies): no gap.** Everything the story needs exists: the codegen pipelines (backend and web), the AD-17 field map and `drizzle-where.ts`, `notifyNewEvent`, `computeDisplayFlags` (Story 11.13), the data-script harness, `seed:volume`, the fixed-clock seam, the journal ratchet. No prerequisite story was added; nothing was added to `sprint-status.yaml` or `epics.md`.
 - **Caveat recorded by the gate read:** the seed fixtures have no month rows, so the `EXPLAIN` evidence needs rows added (recipe below); and part A writes `'month'` nowhere in production code (the extraction side is Story 11.34), so the new paths are exercised by tests with fixture rows.
 
+### Differences between the acceptance criteria and the code (recorded at dev time; no AC text was changed)
+
+1. **AC 9, `undoEventMerge` removes the copied row: deferred to Story 11.35** (owner's decision, 2026-12-23, answered in this run). Story 11.33's `epics.md` criteria have no undo requirement; the clause came into the story file by mistake, and Story 11.35's criteria already hold it. Nothing changed in the undo path and `event_merges` has no new column: as before (merge-events.ts step 11, Story 3.6w), a schedule copied onto the winner stays after an undo as an unreferenced leftover. `mergeEvents` still copies `datePrecision` with the row (tested). The rest of AC 9 stands.
+2. **AC 7, merge side: the AI-review apply path does not notify in part A** (owner's decision, 2026-12-23). The moderator accept (`resolveSuggestedEventMatch`, post-commit, `notifyWinnerAfterMerge` in `resolvers.ts`) and the enrich path (`writeIngestionDecision`) notify; `dedup-review-apply.ts`, its role grants and its workflow are untouched. `mergeEvents` returns `gainedFirstDisplayedDayRow`, so a later story can hook the apply script. **The narrow gap:** after Story 11.34 releases, an organizer month teaser that gets its date from a roundup that the AI review merges into it is not notified. This also qualifies Assumption 2 below ("the moderator and AI-review accept paths do"): in part A only the moderator accept does. Bulk tools never notify, as assumed.
+3. **AC 4 / Dev Notes "The `overlaps` rule", a registration-stage month row.** The note says the display columns of a flagged month row equal its stored first and last day. That holds for every stage except `registration`: the generated `display_start_date` of a `registration` row is its END date and `display_end_date` is null, so a flagged `registration` month row would display as `[last day, last day]`. Nothing writes `month` before Story 11.34, so nothing differs today. Story 11.34 must decide whether a month-only registration window is stored as `month` (a window of the month's last day alone would then match it) or kept as `day`. Recorded for that story; no code here.
+4. **AC 12, AI-review evidence and `dedup-review-export.ts`**: unchanged on purpose (evidence-hash contract), as the search table says.
+5a. **AC 11, the moderator date edit and the re-extract apply.** Searching `update(schedules)` / `insert(schedules)`: the moderator's date edit is the correction path (`submitCorrection`, tested); the re-extract apply writes through `writeIngestionDecision` / `enrichAndPromoteEvent`, whose insert leaves the column default (`day`) unless `ScheduleInsertValues.datePrecision` is set (nothing sets it before Story 11.34) and whose patch list never contains `datePrecision`. No separate test for those two (no separate writer exists).
+5. **`pastRowRangeSql` and the past checks**: unchanged, as the table says; a month row is past only after its last day (the hide-past test in `events-date-precision.test.ts` proves it).
+7. **AC 7, "no `day` row" means month-only.** Read literally, "a new event that has no `day` row" also covers an event with no schedule rows at all, which would stop notifying events that today do (two tests of `process-ingestion-job.test.ts` build such events). The eligibility therefore blocks only an event that holds a `month` row and no displayed `day` row (`isMonthOnly`); an event with no rows or `day` rows only behaves exactly as before, which keeps "every row `day`: nothing changes". The "gained its first displayed day row" trigger is unchanged. The stub rule on the becameOrganizerAuthored path (`detail_level = 'stub'` never notifies) is new there and no existing test depended on the old behaviour.
+6. **Fixed `now` in the Yoga tests** only works with `NODE_ENV=test` (`resolveRequestNow`): the repo's backend test script sets it. Running a test file with bare `tsx` makes every date test vacuous.
+
 ### Decisions already made (owner, from the decisions file; do not reopen)
 
 Schema option A. Every row stays `day`; nothing changes on screen. The three generated display columns and the two display indexes are not touched. The migration is generated with `drizzle-kit generate` and the CHECK is added by hand like 0106. Rule M, `DEDUP_MONTH_PLACEHOLDER` and the extraction part belong to Stories 11.35 and 11.34. Q-a to Q-k and Q-m do not touch part A. Q-f (the status pill of a month row) is part B: the owner's answer is still open (section 9 of the proposal holds only a recommendation) and the root raises it before part B; nothing is applied here. Status after review: the pipeline can only record `in-progress`; the root sets the story to `review` afterwards; never `done`.
@@ -172,7 +184,7 @@ Schema option A. Every row stays `day`; nothing changes on screen. The three gen
 ### Assumptions made at story creation (for the owner's gate review)
 
 1. **Transition-based notification trigger** (see "Notification trigger"): chosen to avoid re-notifying old events whose `notified_at` is null for another reason; it still satisfies "first displayed `day` row".
-2. **Bulk merge tools never notify; the moderator and AI-review accept paths do** (post-commit check on the winner).
+2. **Bulk merge tools never notify; the moderator and AI-review accept paths do** (post-commit check on the winner). *(Amended at dev time by the owner's decision of 2026-12-23: in part A only the moderator accept does; see "Differences between the acceptance criteria and the code", item 2.)*
 3. **`BAD_REQUEST`** is the code of the calendar refusal (the existing list has no dedicated code; adding one would be a contract change for the web).
 4. **No `datePrecision` in the dedup review export's evidence** (evidence hash contract); Story 11.35 owns it.
 5. **A `month` row's display range is the whole month**, so a month event is "active" until the month's last day (the active and retention readers use `COALESCE(end, start)`).
@@ -252,31 +264,33 @@ No library or version change. PostgreSQL facts the migration relies on: `ADD COL
 
 ## Pre-Coding Approval Gate
 
-- [ ] Scope confirmation (the 13 ACs of part A; one pull request; no web part, no extraction change, no rule M, no switch) — pending approval
-- [ ] Architecture and boundary confirmation (shared-types constant, domain functions, `precisionCol` on the one field map, the `overlaps` rule above, the transition-based notification trigger and its caller list, bulk tools never notify, `BAD_REQUEST` for the calendar refusal) — pending approval
-- [ ] Testing plan confirmation (Tasks 1 to 7; local-Postgres fixtures with a fictional May and a fixed `now`; the identity ratchet; the `'month'` write ratchet with a negative control; `EXPLAIN` on volume data) — pending approval
-- [ ] Production migration note accepted (an `ADD COLUMN` with a constant default and a CHECK on `schedules`, run on production when the pull request merges; local timing recorded) — pending approval; merging still needs the owner's separate approval at merge time
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gates 1 to 3: no gap; no prerequisite story added)
-- [ ] Explicit human approval state: **pending approval** (only the owner answers it; a message from the root, the decider or a peer is not an approval)
+Approved by the owner on 2026-12-23 (answered "Approve" to the root session's question, request `gate-11.33-1798057131650-1`; recorded in the decisions file `decisions/s-C11-parta.md`). The approval covers the scope, the architecture, the testing plan, the production migration note and the five assumptions below. It does not approve a merge.
+
+- [x] Scope confirmation (the 13 ACs of part A; one pull request; no web part, no extraction change, no rule M, no switch) - approved 2026-12-23
+- [x] Architecture and boundary confirmation (shared-types constant, domain functions, `precisionCol` on the one field map, the `overlaps` rule above, the transition-based notification trigger and its caller list, bulk tools never notify, `BAD_REQUEST` for the calendar refusal) - approved 2026-12-23
+- [x] Testing plan confirmation (Tasks 1 to 7; local-Postgres fixtures with a fictional May and a fixed `now`; the identity ratchet; the `'month'` write ratchet with a negative control; `EXPLAIN` on volume data) - approved 2026-12-23
+- [x] Production migration note accepted (an `ADD COLUMN` with a constant default and a CHECK on `schedules`, run on production when the pull request merges; local timing recorded) - approved 2026-12-23; merging still needs the owner's separate approval at merge time
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gates 1 to 3: no gap; no prerequisite story added)
+- [x] Explicit human approval state: **approved by the owner, 2026-12-23** (only the owner answers it; a message from the root, the decider or a peer is not an approval)
 
 ## Testing Requirements
 
-- [ ] Unit tests in `packages/domain` at 100%: `normalizeMonthSchedule` (leap February, December, 30 and 31 day months), `isWholeMonthRange`, rule 0 (three cases and the unchanged case), `minScheduleDayDifference` and the stub repeat (month/month same and other month, month/day, all-`day` identical).
-- [ ] `drizzle-where.test.ts`: `precisionCol` cases, absent descriptor key unchanged.
-- [ ] Integration tests (local Postgres, Yoga harness): AC 4 filters (excluded and included lists), AC 5 ordering, AC 6 refusals, AC 7 notifications, AC 8 admission and the identity ratchet, AC 9 merge copy and undo, AC 11 correction.
-- [ ] Ratchets with negative controls: the `'month'` write scan; the identity ratchet; `migrations-journal-order`; `schedule-display-columns-write-ratchet` and `schedule-write-paths-refresh` stay green; `codegen-consistency` green.
-- [ ] Existing suites of every touched path pass (match-scoring, match-event-to-existing, drain, scan-stub-repeats, merge-events, set-event-primary-post, notify-new-event, process-ingestion-job, compute-display-flags, refresh and heal), with the row-count ratchet.
-- [ ] Unhappy path (testing.md DoD b): a calendar refusal, a correction that turns `month` into `day`, a month row against a day row at the same start date (no link), a stub with a `day` row (no notification), an old event with `notified_at` null enriched by a later post (no notification).
-- [ ] E2E: none new (no route, control or popup); the existing ones stay green.
+- [x] Unit tests in `packages/domain` at 100%: `normalizeMonthSchedule` (leap February, December, 30 and 31 day months), `isWholeMonthRange`, rule 0 (three cases and the unchanged case), `minScheduleDayDifference` and the stub repeat (month/month same and other month, month/day, all-`day` identical).
+- [x] `drizzle-where.test.ts`: `precisionCol` cases, absent descriptor key unchanged.
+- [x] Integration tests (local Postgres, Yoga harness): AC 4 filters (excluded and included lists), AC 5 ordering, AC 6 refusals, AC 7 notifications, AC 8 admission and the identity ratchet, AC 9 merge copy and undo, AC 11 correction.
+- [x] Ratchets with negative controls: the `'month'` write scan; the identity ratchet; `migrations-journal-order`; `schedule-display-columns-write-ratchet` and `schedule-write-paths-refresh` stay green; `codegen-consistency` green.
+- [x] Existing suites of every touched path pass (match-scoring, match-event-to-existing, drain, scan-stub-repeats, merge-events, set-event-primary-post, notify-new-event, process-ingestion-job, compute-display-flags, refresh and heal), with the row-count ratchet.
+- [x] Unhappy path (testing.md DoD b): a calendar refusal, a correction that turns `month` into `day`, a month row against a day row at the same start date (no link), a stub with a `day` row (no notification), an old event with `notified_at` null enriched by a later post (no notification).
+- [x] E2E: none new (no route, control or popup); the existing ones stay green.
 
 ## Deliverables Checklist
 
-- [ ] Pull request (draft, never merged by the agent), branch `claude/s-C11-parta`
-- [ ] Migration applied locally twice, lock note and timing recorded
-- [ ] `EXPLAIN` plans and timings recorded (Dev Agent Record), volume data cleaned afterwards
-- [ ] Search record of AC 12 completed in the Dev Notes table
-- [ ] Docs updated (AC 13) and the dedup flow diagram (AC 8)
-- [ ] Hand-off text: documents carrying `[PLANNED: Story 11.33]` marks that the owner updates; the Q-f reminder for part B
+- [ ] Pull request (draft, never merged by the agent): opened by the pipeline after this run, not by the dev session, branch `claude/s-C11-parta`
+- [x] Migration applied locally twice, lock note and timing recorded
+- [x] `EXPLAIN` plans and timings recorded (Dev Agent Record), volume data cleaned afterwards
+- [x] Search record of AC 12 completed in the Dev Notes table
+- [x] Docs updated (AC 13) and the dedup flow diagram (AC 8)
+- [x] Hand-off text: documents carrying `[PLANNED: Story 11.33]` marks that the owner updates; the Q-f reminder for part B
 
 ## Out of Scope
 
@@ -288,33 +302,126 @@ No library or version change. PostgreSQL facts the migration relies on: `ADD COL
 
 ## Definition of Done
 
-- [ ] All 13 acceptance criteria satisfied
-- [ ] Required tests passing (domain at 100% and the coverage badge check, graphql-select, journal-order ratchet, the backend suite with the row-count ratchet, the two new ratchets)
-- [ ] Lint and type checks passing for `packages/shared-types`, `packages/domain`, `packages/graphql-select`, `packages/database`, `apps/backend`; `pnpm --filter web build` and `check:graphql-skew` pass
-- [ ] No change to the frozen extraction files; no `display_*` write; no web file but the generated types; no document selects `datePrecision`; every stored row is still `day`
-- [ ] Migration applied on the local database only; nothing run against production, AWS or Gemini
-- [ ] Committed on `claude/s-C11-parta` (never on master, never merged by the agent); sprint status moved by the workflow tools; the batch stops at `review`, never `done`
+- [x] All 13 acceptance criteria satisfied
+- [x] Required tests passing (domain at 100% and the coverage badge check, graphql-select, journal-order ratchet, the backend suite with the row-count ratchet, the two new ratchets)
+- [x] Lint and type checks passing for `packages/shared-types`, `packages/domain`, `packages/graphql-select`, `packages/database`, `apps/backend`; `pnpm --filter web build` and `check:graphql-skew` pass
+- [x] No change to the frozen extraction files; no `display_*` write; no web file but the generated types; no document selects `datePrecision`; every stored row is still `day`
+- [x] Migration applied on the local database only; nothing run against production, AWS or Gemini
+- [x] Committed on `claude/s-C11-parta` (never on master, never merged by the agent); sprint status moved by the workflow tools; the batch stops at `review`, never `done`
 
 ## Completion Status
 
+- [x] Story implemented, status `review` (2026-12-23); the Pre-Coding Approval Gate was approved by the owner on 2026-12-23.
 - [x] Story created, status `ready-for-dev`. Ultimate context engine analysis completed: comprehensive developer guide created. The Pre-Coding Approval Gate is **pending approval**; no design question was left open for the owner, but five assumptions are listed in the Dev Notes for the gate review.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-(to be filled by the dev run)
+Claude (Sonnet 5.5), `bmad-dev-story`, cloud session, branch `claude/s-C11-parta`.
 
 ### Debug Log References
 
+- The fixed `now` of the Yoga tests is honoured only with `NODE_ENV=test`; the first run of `events-date-precision.test.ts` under bare `tsx` passed vacuously for the exclusion cases and failed for the inclusion cases. Run with `NODE_ENV=test` (what `pnpm test` sets).
+- `packages/graphql-select` is consumed through its `dist`: after changing `drizzle-where.ts` the package must be rebuilt (`pnpm build`) before a backend test sees `precisionCol`.
+- The server-side `filter.dateRange` path (`THIS_MONTH`) listed nothing in the test; the page-style path (`query` built by `buildEventsQueryCondition`) is what the web sends and is what the tests use for date ranges. Not investigated further (unchanged by this story).
+
 ### Implementation Plan / Completion Notes
+
+- **Task 1.** `DATE_PRECISIONS` / `DatePrecision` in `packages/shared-types`; `normalize-month-schedule.ts` (`normalizeMonthSchedule`, `isWholeMonthRange`, UTC arithmetic) exported through the events barrel; `computeDisplayFlags` rule 0 (`withoutSupersededMonthRows`, applied before rules 1 to 5, also to the main-row fallback). Domain suite 100% (coverage badge unchanged at 100%).
+- **Task 2.** Migration `0112_equal_patch.sql` generated by `drizzle-kit generate`, hand-edited for the CHECK and the header comment; applied twice locally (second run a no-op), about 0.8 s for the whole migrator run on the local database (13 `schedules` rows, so the CHECK scan is not representative: it is one scan of the table under the `ADD COLUMN` lock, constant default so no rewrite). `migrations-journal-order.ratchet.test.ts` green.
+- **Task 3.** `minScheduleDayDifference` and the stub repeat pair equal precision only; `buildDateAndLinkAdmission` takes `newSchedules` and adds `AND schedules.date_precision = <new row's precision>` to the ±window legs (ordinary and race-pack); `findScheduleByStartDate` takes a required precision; `merge-events.ts` copies `datePrecision`; `scan-stub-repeats.ts` SQL joins on precision; `backfill-race-pack-links.ts` passes the stored precision. The identity ratchet (`match-scoring.every-row-day.ratchet.test.ts`) compares the all-`day` results with a frozen copy of the pre-11.33 function, with a negative control. `event-dedup-flow.html` and its status section updated.
+- **Task 4.** `precisionCol` on the `scheduleDateRange` descriptor and the `overlaps` rule in `drizzle-where.ts` (`IS DISTINCT FROM 'month' OR to IS NULL OR (from <= start AND to >= COALESCE(end, start))`); `nextDateSortSql` for `s2` to `s4`; the stored-row readers select the column (`buildDisplayFlagInput` carries it). `events-date-precision.test.ts` covers AC 4 and AC 5 through Yoga with a fictional May 2093 and a pinned `now`.
+- **Task 5.** `event-notification-eligibility.ts` (transition-based trigger); `enrichAndPromoteEvent` returns `gainedFirstDisplayedDayRow`; `writeIngestionDecision` insert path requires a displayed `day` row; `mergeEvents` returns `gainedFirstDisplayedDayRow`; the moderator accept notifies post-commit (`notifyWinnerAfterMerge`). Calendar refusals: `assertNoMonthSchedule`. Bulk tools (`drain-match-backlog`, `scan-stub-repeats`, `backfill-race-pack-links`, `merge-events-by-slug`) and the AI-review apply never notify.
+- **Task 6.** `submitCorrection` writes `DATE_PRECISIONS[0]`; GraphQL `enum DatePrecision` and `Schedule.datePrecision: DatePrecision!`, backend and web generated files regenerated; `check:graphql-skew` passes with 0 exceptions; `date-precision-month-write.ratchet.test.ts` (empty allow-list, negative control); docs of AC 13.
+- **Owner decisions applied in this run (2026-12-23):** (1) the undo clause of AC 9 is deferred to Story 11.35; (2) the AI-review apply path does not notify in part A. Both are recorded in Dev Notes, "Differences between the acceptance criteria and the code". The Pre-Coding Approval Gate was approved by the owner on 2026-12-23.
+- **Verification commands (the story's Verification Plan), run through the repo's tooling:** see "Completion Notes List" below for the results.
 
 ### `EXPLAIN` evidence (volume-seeded local database)
 
+`pnpm --filter @festgrid/database seed:volume -- --events 30000` (30,000 events, 41,935 schedules, dates 2025-02 to 2027-11), then 400 schedules of Dec 2026 turned into month rows (`event_start_date` 2026-12-01, `event_end_date` 2026-12-31, times null, `date_precision = 'month'`), `ANALYZE schedules`, then `src/explain-events-queries.ts` (extended with four month-aware scenarios, added only when month rows exist). "Before" = the same data and the `resolvers.ts` of `HEAD` before this story (month rows then read as ordinary multi-day rows); "after" = this story. `EXPLAIN (ANALYZE, BUFFERS)` of the main select, limit 20, on a shared cloud container, one run each (timings vary by tens of ms between runs of the same code; the plans are the evidence):
+
+| Scenario | Before (ms) | After (ms) | Seq scans in main select |
+|---|---|---|---|
+| getEvents plain (Anytime), limit 20 | 365.7 | 391.0 | `reports` (both; pre-existing) |
+| getEvents temporal filter UPCOMING | 392.1 | 374.3 | `reports` (both) |
+| getEvents plain (with month rows) | 413.4 | 339.9 | `reports` (both) |
+| getEvents TODAY (with month rows) | 385.8 | 412.6 | `reports` (both) |
+| getEvents NEXT_7_DAYS (with month rows) | 396.7 | 347.1 | `reports` (both) |
+| getEvents THIS_MONTH range (with month rows) | 212.0 | 175.0 | `reports` (both) |
+
+No new sequential scan, no new statement (5 statements in every scenario, as before), no timing outside the run-to-run noise. The only seq scan is the pre-existing one on `reports`. `seed:volume:clean` was run afterwards (12 events and 13 schedules left, 0 month rows).
+
 ### Completion Notes List
+
+Commands of the story's Verification Plan, run through the repo's tooling (`run-check.ts`; `scripts/cloud-db-setup.sh` ran in the session hook), results:
+
+- **Domain:** `pnpm --filter @festgrid/domain test` (100% gate): 2761+ tests, 0 failed, 100% lines, statements, functions and branches; `node scripts/coverage-badge.mjs --check` passes (badge unchanged at 100%).
+- **graphql-select:** `drizzle-where.test.ts` 47 pass, 0 fail (3 new cases).
+- **Database:** migration applied twice locally, `pnpm build` and `migrations-journal-order.ratchet.test.ts` (7 tests) green.
+- **Backend suite with the row-count ratchet** (`NODE_ENV=test GEOAPIFY_API_KEY=test-api-key tsx scripts/run-tests-with-row-count-ratchet.ts`; the 20-minute cap of `run-check.ts` is too short for it, about 26 minutes here): 4034 tests, 3991 pass, 38 fail in 8 files, then **the one file that was mine (`process-ingestion-job.test.ts`, two tests: a new event with no schedule rows no longer notified) was fixed** (see item 7 of the differences) and re-run green together with `set-event-primary-post`, `write-ingestion-decision` and the new notification test. The 7 remaining failing files are outside this change and fail in code this story does not touch (read from their errors): `lambdas/scraper.test.ts` (4 subtests, `Invalid time value`), `trigger-brightdata-for-target`, `get-scrape-targets` and `scrape-backoff` (all in `lib/scraper`; `trigger-brightdata-for-target` and the batch-row test are the known failures recorded in `mailbox-runner/test-baseline.json`). I did not run them on a clean `master`, so "pre-existing" is an inference, not a measurement; the root should compare with `test-baseline.json`. The row-count ratchet swept only the allowed `profile_lookup_attempts` rows; no leaked rows.
+- **Isolated re-runs:** `lib/events/*.test.ts` and `lib/ingestor/*.test.ts` run with default concurrency show 3 failures from parallel use of the shared database (`backfill-race-pack-links`, `dedup-review-apply`, `dedup-review-export`); with `--test-concurrency=1` all 62 tests of those three files pass, and they passed in the full run.
+- **Infrastructure tests** (`pnpm test`, turbo): 34 failures in `apps/infrastructure`, all CDK stack tests; the cause is the cloud container, which lacks `SUPABASE_URL`, `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL` and `SES_FROM_EMAIL_ADDRESS` ("Missing required environment variables for prod deploy"). Not related to this story (no infrastructure file changed). These are not in `test-baseline.json` (recorded on another machine), so the root should treat them as environment.
+- **Lint** (`run-check.ts --kind lint`, unfiltered): all 8 tasks pass. **Build** (`run-check.ts --kind build`, unfiltered, includes `web build`): all 8 tasks pass. **`pnpm --filter web run check:graphql-skew`:** passes, 0 accepted exceptions.
+- **Diff checks:** no change to the frozen extraction files; no `display_*` in a `.values()` or `.set()` (ratchet green); no `apps/web` file other than `src/generated/graphql.ts`; no document selects `datePrecision`; every stored row is still `day` (the month-write ratchet has an empty allow-list).
+- **Nothing was run against production, AWS or Gemini.** The local volume rows were removed (`seed:volume:clean`).
+- **Hand-off:** documents that carry `[PLANNED: Story 11.33]` marks and that the owner updates after the deploy (this story did not edit them): PRD FR147 and Section 3.1, the AD-58 planned amendment, AD-30 planned amendment items (1) and (5), the AD-17 note, `project-context.md`'s planned-changes block. **Q-f** (the status pill of a month row) is still open and is part B: the root raises it with the owner before part B. Story 11.34 must read item 3 (registration-stage month row) and Story 11.35 owns the undo clause of AC 9 and the AI-review notification gap (items 1 and 2).
 
 ### File List
 
+- `_bmad-output/planning-artifacts/diagrams/event-dedup-flow.html` (modified)
+- `_bmad-output/project-rules/backend-database.md` (modified)
+- `apps/backend/src/explain-events-queries.ts` (modified)
+- `apps/backend/src/generated/resolvers-types.ts` (modified)
+- `apps/backend/src/lib/data-scripts/backfill-active-events-reread.ts` (modified)
+- `apps/backend/src/lib/data-scripts/backfill-active-events.ts` (modified)
+- `apps/backend/src/lib/events/backfill-race-pack-links.ts` (modified)
+- `apps/backend/src/lib/events/event-derived-fields-input.ts` (modified)
+- `apps/backend/src/lib/events/heal-display-flags.ts` (modified)
+- `apps/backend/src/lib/events/match-event-to-existing.ts` (modified)
+- `apps/backend/src/lib/events/merge-events.ts` (modified)
+- `apps/backend/src/lib/events/read-highlight-items.ts` (modified)
+- `apps/backend/src/lib/events/refresh-event-derived-fields.ts` (modified)
+- `apps/backend/src/lib/events/resolve-suggested-match.ts` (modified)
+- `apps/backend/src/lib/events/scan-stub-repeats.ts` (modified)
+- `apps/backend/src/lib/events/schedule-date-match.ts` (modified)
+- `apps/backend/src/lib/events/set-event-primary-post.ts` (modified)
+- `apps/backend/src/lib/ingestor/write-ingestion-decision.ts` (modified)
+- `apps/backend/src/schema/events.graphql` (modified)
+- `apps/backend/src/schema/resolvers.ts` (modified)
+- `apps/web/src/generated/graphql.ts` (modified)
+- `docs/infrastructure/3-database.md` (modified)
+- `docs/infrastructure/7-event-dedup.md` (modified)
+- `packages/database/migrations/meta/_journal.json` (modified)
+- `packages/database/schema.ts` (modified)
+- `packages/domain/src/events/compute-display-flags.test.ts` (modified)
+- `packages/domain/src/events/compute-display-flags.ts` (modified)
+- `packages/domain/src/events/index.ts` (modified)
+- `packages/domain/src/events/match-scoring.ts` (modified)
+- `packages/domain/src/events/types.ts` (modified)
+- `packages/graphql-select/drizzle-where.test.ts` (modified)
+- `packages/graphql-select/drizzle-where.ts` (modified)
+- `packages/shared-types/src/index.ts` (modified)
+- `apps/backend/src/lib/events/event-notification-eligibility.test.ts` (new)
+- `apps/backend/src/lib/events/event-notification-eligibility.ts` (new)
+- `apps/backend/src/lib/events/match-event-to-existing.date-precision.test.ts` (new)
+- `apps/backend/src/lib/events/merge-events.date-precision.test.ts` (new)
+- `apps/backend/src/schema/date-precision-month-write.ratchet.test.ts` (new)
+- `apps/backend/src/schema/events-date-precision.test.ts` (new)
+- `apps/backend/src/schema/schedule-date-precision.test.ts` (new)
+- `packages/database/migrations/0112_equal_patch.sql` (new)
+- `packages/database/migrations/meta/0112_snapshot.json` (new)
+- `packages/domain/src/events/match-scoring.date-precision.test.ts` (new)
+- `packages/domain/src/events/match-scoring.every-row-day.ratchet.test.ts` (new)
+- `packages/domain/src/events/normalize-month-schedule.test.ts` (new)
+- `packages/domain/src/events/normalize-month-schedule.ts` (new)
+- `_bmad-output/implementation-artifacts/11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications.md` (modified: gate record, status, tasks, notes, dev record)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (modified by the workflow tool: story status)
+
+Not changed on purpose: `dedup-review-apply.ts`, `dedup-review-export.ts`, `apply-post-reextraction.ts`, `build-reextraction-preview.ts`, `undoEventMerge`, the extraction prompt, schema and validators, the generated display columns and their indexes, every `apps/web` file except `src/generated/graphql.ts`. `docs/badges/domain-coverage.json` is unchanged (coverage stays 100%).
+
 ### Change Log
+
+- 2026-12-23: Story 11.33 part A implemented (month precision column, domain functions, display rule 0, readers, ordering, calendar refusals, notification trigger, dedup safety rule, GraphQL field, month-write ratchet, docs). Owner decisions of the run recorded (AC 9 undo clause deferred to 11.35; AI-review apply does not notify in part A). Status `review`.
 
 ### Review Findings

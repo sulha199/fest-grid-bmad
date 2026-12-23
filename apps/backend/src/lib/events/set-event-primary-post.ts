@@ -5,6 +5,8 @@ import { isUnfilledValue, LOCATION_NOT_SPECIFIED, RACE_PACK_NEVER_WRITTEN_FIELDS
 import type { EventInsertValues, ScheduleInsertValues, ProposedEventCorrection } from '@festgrid/domain/events';
 import { isOrganizerAuthoredPost } from '../posts/is-organizer-authored-post.js';
 import { activeOnly } from '@festgrid/graphql-select';
+import { DATE_PRECISIONS } from '@festgrid/shared-types';
+import { hasDisplayedDayRowIn, readHasDisplayedDayRow } from './event-notification-eligibility.js';
 import { findScheduleByStartDate } from './schedule-date-match.js';
 import { deleteRegistrationPhonesNotListed, unionRegistrationOptions } from './registration-options.js';
 import { refreshEventDerivedFields } from './refresh-event-derived-fields.js';
@@ -171,6 +173,8 @@ export interface EnrichAndPromoteResult {
   /** True only when primary selection just flipped the event from not-organizer-authored to
    * organizer-authored (AC7) -- drives whether `processIngestionJob` calls `notifyNewEvent`. */
   becameOrganizerAuthored: boolean;
+  /** Story 11.33: the event had no displayed `day` row before this write and has one after it (the second notification trigger). */
+  gainedFirstDisplayedDayRow: boolean;
 }
 
 /** Fields of `events` this story's enrichment pass may overwrite from a new extraction -- a
@@ -402,7 +406,8 @@ const RACE_PACK_SCHEDULE_PLACE_FIELDS: ReadonlySet<string> = new Set(['location'
 
 /**
  * AC4's schedule merge: an existing candidate schedule with the same `eventStartDate` as a new
- * schedule is updated in place (respecting per-field correction protection); a new schedule with
+ * schedule (and the same `datePrecision`, Story 11.33: the precision is never patched, a stored `month` row stays `month`) is updated in
+ * place (respecting per-field correction protection); a new schedule with
  * no date match is inserted. A candidate schedule absent from the new extraction is deleted --
  * UNLESS a `calendar_additions` row still references it (AD-30 Rule 9), in which case it is left
  * untouched (orphaned but never deleted).
@@ -419,7 +424,7 @@ async function mergeSchedules(
   const matchedCurrentIds = new Set<string>();
 
   for (const newSchedule of newSchedules) {
-    const match = findScheduleByStartDate(currentSchedules, newSchedule.eventStartDate, matchedCurrentIds);
+    const match = findScheduleByStartDate(currentSchedules, newSchedule.eventStartDate, newSchedule.datePrecision ?? DATE_PRECISIONS[0], matchedCurrentIds);
 
     if (!match) {
       // A brand-new schedule inserted during enrichment is never auto-promoted to main --
@@ -684,5 +689,8 @@ export async function enrichAndPromoteEvent(
   const becameOrganizerAuthored =
     shouldPromote && !previousOrganizerAuthored && (await isOrganizerAuthoredPost(newPostId, executor));
 
-  return { event: updatedEvent, becameOrganizerAuthored };
+  // Story 11.33: the transition is read from the pre-write snapshot and the refreshed rows. `currentSchedules` flags are the stored ones.
+  const gainedFirstDisplayedDayRow = !hasDisplayedDayRowIn(currentSchedules) && (await readHasDisplayedDayRow(executor, candidateEvent.id));
+
+  return { event: updatedEvent, becameOrganizerAuthored, gainedFirstDisplayedDayRow };
 }

@@ -21,6 +21,7 @@ const scheduleTestTable = pgTable('schedule_test_table', {
   timezone: text('timezone'),
   timezoneStatus: text('timezone_status'),
   isDisplay: boolean('is_display'),
+  datePrecision: text('date_precision'),
 });
 
 const fieldMap = {
@@ -78,6 +79,18 @@ const fieldMap = {
     startCol: scheduleTestTable.eventStartDate,
     endCol: scheduleTestTable.eventEndDate,
     conditionCol: scheduleTestTable.isDisplay,
+    timezoneCol: scheduleTestTable.timezone,
+    timezoneStatusCol: scheduleTestTable.timezoneStatus,
+  },
+  // Story 11.33: the display descriptor with `precisionCol`, as the production field map has it.
+  scheduleDateRangePrecision: {
+    table: scheduleTestTable,
+    eventIdCol: scheduleTestTable.eventId,
+    correlateCol: testTable.id,
+    startCol: scheduleTestTable.eventStartDate,
+    endCol: scheduleTestTable.eventEndDate,
+    conditionCol: scheduleTestTable.isDisplay,
+    precisionCol: scheduleTestTable.datePrecision,
     timezoneCol: scheduleTestTable.timezone,
     timezoneStatusCol: scheduleTestTable.timezoneStatus,
   },
@@ -274,6 +287,45 @@ test('buildDrizzleWhere', async (t) => {
     };
     const res = buildDrizzleWhere(condition, fieldMap);
     assert.ok(res !== undefined);
+  });
+
+  await t.test('Story 11.33: precisionCol adds the month-row rule, built over the same from and to as the overlap', () => {
+    const dialect = new PgDialect();
+    const withPrecision = dialect.sqlToQuery(
+      buildDrizzleWhere({ field: 'scheduleDateRangePrecision', operator: 'overlaps', value: { from: '2027-05-10', to: '2027-05-16' } }, fieldMap)!
+    );
+    assert.match(withPrecision.sql, /"schedule_test_table"."date_precision" IS DISTINCT FROM 'month' OR \$\d+::date IS NULL OR/);
+    assert.match(withPrecision.sql, /::date <= "schedule_test_table"."event_start_date" AND .*::date >= COALESCE\("schedule_test_table"."event_end_date", "schedule_test_table"."event_start_date"\)/s);
+    assert.deepStrictEqual(withPrecision.params.filter((p) => p === '2027-05-16').length >= 2, true);
+    // An open-ended window (to null) keeps the rule in the SQL; the `to IS NULL` leg makes it a no-op for Anytime and UPCOMING.
+    const open = dialect.sqlToQuery(
+      buildDrizzleWhere({ field: 'scheduleDateRangePrecision', operator: 'overlaps', value: { from: '2027-05-10', to: null } }, fieldMap)!
+    );
+    assert.match(open.sql, /NULL IS NULL/);
+  });
+
+  await t.test('Story 11.33: a descriptor without precisionCol builds the same SQL as before (no month rule)', () => {
+    const dialect = new PgDialect();
+    const display = dialect.sqlToQuery(
+      buildDrizzleWhere({ field: 'scheduleDateRangeDisplay', operator: 'overlaps', value: { from: '2027-05-10', to: '2027-05-16' } }, fieldMap)!
+    );
+    assert.doesNotMatch(display.sql, /date_precision|'month'/);
+  });
+
+  await t.test('Story 11.33: precisionCol combines with a pastCutoff, so the lower bound is the per-row cutoff date', () => {
+    const dialect = new PgDialect();
+    const q = dialect.sqlToQuery(
+      buildDrizzleWhere(
+        {
+          field: 'scheduleDateRangePrecision',
+          operator: 'overlaps',
+          value: { from: '2027-05-10', to: '2027-05-31', pastCutoff: { instant: '2027-05-10T00:00:00.000Z', hidePastEventsAfterDays: 1 } },
+        },
+        fieldMap
+      )!
+    );
+    assert.match(q.sql, /IS DISTINCT FROM 'month'/);
+    assert.match(q.sql, /AT TIME ZONE/);
   });
 
   await t.test('handles overlaps operator on scheduleDateRange field', () => {

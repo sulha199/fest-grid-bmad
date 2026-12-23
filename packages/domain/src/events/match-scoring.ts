@@ -5,6 +5,7 @@
 // candidate row(s) and resolving the organizer-match boolean before calling in here; this file
 // never queries anything itself.
 
+import type { DatePrecision } from '@festgrid/shared-types';
 import { venueTextsSamePlace } from './venue-text-match.js';
 
 export type MatchTier = 'high' | 'mid' | 'low';
@@ -135,6 +136,12 @@ export function hasVenueMatch(newVenues: MatchVenueLike[], candidateVenues: Matc
 
 export interface MatchScheduleLike {
   eventStartDate?: string | null;
+  /** Story 11.33: absent means `day`. A `month` row stands for a whole month, not for its first day. */
+  datePrecision?: DatePrecision;
+}
+
+function precisionOf(schedule: MatchScheduleLike): DatePrecision {
+  return schedule.datePrecision ?? 'day';
 }
 
 /**
@@ -142,6 +149,10 @@ export interface MatchScheduleLike {
  * pair. Returns `Infinity` when neither list has a usable date pair (e.g. one side is empty, or
  * every date is null) -- `computeDateProximityScore` below treats `Infinity` as "no signal",
  * never `NaN`.
+ *
+ * Story 11.33 (dedup safety rule): only rows of EQUAL precision are paired. Two `month` rows are 0 days
+ * apart when they are the same month and have no distance otherwise; a `month` row against a `day` row
+ * has none, so a month placeholder is never read as the 1st of its month.
  */
 export function minScheduleDayDifference(newSchedules: MatchScheduleLike[], candidateSchedules: MatchScheduleLike[]): number {
   let min = Infinity;
@@ -151,8 +162,13 @@ export function minScheduleDayDifference(newSchedules: MatchScheduleLike[], cand
     if (Number.isNaN(aTime)) continue;
     for (const b of candidateSchedules) {
       if (!b.eventStartDate) continue;
+      if (precisionOf(a) !== precisionOf(b)) continue;
       const bTime = Date.parse(`${b.eventStartDate}T00:00:00Z`);
       if (Number.isNaN(bTime)) continue;
+      if (precisionOf(a) === 'month') {
+        if (a.eventStartDate.slice(0, 7) === b.eventStartDate.slice(0, 7)) min = 0;
+        continue;
+      }
       const diffDays = Math.abs(aTime - bTime) / 86_400_000;
       if (diffDays < min) {
         min = diffDays;
@@ -444,6 +460,8 @@ const STUB_REPEAT_MIN_NAME_TOKENS = 2;
 
 export interface StubRepeatSchedule extends MatchVenueLike {
   eventStartDate?: string | null;
+  /** Story 11.33: absent means `day`; the stub repeat needs equal precision as well as equal start date. */
+  datePrecision?: DatePrecision;
   eventStartTime?: string | null;
 }
 
@@ -522,6 +540,7 @@ export function evaluateStubRepeat(input: StubRepeatInput): StubRepeatReason {
   for (const a of input.newSchedules) {
     for (const b of input.candidateSchedules) {
       if (!a.eventStartDate || a.eventStartDate !== b.eventStartDate) continue;
+      if ((a.datePrecision ?? 'day') !== (b.datePrecision ?? 'day')) continue;
       const venue = pairVenueState(a, b);
       let pairReason: StubRepeatNearMiss;
       if (venue === 'match') {

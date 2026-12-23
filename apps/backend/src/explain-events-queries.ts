@@ -344,6 +344,26 @@ async function main(): Promise<void> {
     })
   );
 
+  // Story 11.33 (AC 5): month-only rows (`schedules.date_precision = 'month'`) change the `overlaps` predicate and the next-date ordering of
+  // `Query.events`. `seed:volume` has none, so the operator first turns a few hundred rows of one fictional month into month rows (recipe in
+  // the story file, "EXPLAIN recipe"). Added only when such rows exist, so the script still runs on a plain volume database.
+  const [monthRowCount] = (await db.execute(sql`SELECT count(*)::text AS count FROM schedules WHERE date_precision = 'month'`)) as unknown as Array<{ count: string }>;
+  if (Number(monthRowCount?.count ?? 0) > 0) {
+    const now = new Date();
+    const monthConditions: Array<[string, ReturnType<typeof buildEventsQueryCondition>]> = [
+      ['getEvents TODAY (with month rows)', buildEventsQueryCondition({ filter: { temporalFilter: 'TODAY' }, currentDate: now })],
+      ['getEvents NEXT_7_DAYS (with month rows)', buildEventsQueryCondition({ filter: { temporalFilter: 'NEXT_7_DAYS' }, currentDate: now })],
+      [
+        'getEvents THIS_MONTH range (with month rows)',
+        buildEventsQueryCondition({ filter: { dateRange: { anchor: DateAnchor.THIS_MONTH, offsetAmount: 0, offsetUnit: DateOffsetUnit.DAY } }, currentDate: now }),
+      ],
+    ];
+    results.push(await runGetEventsScenario(schema, context, explainClient, 'getEvents plain, limit 20 (with month rows)', getEventsQuery, { limit: 20 }));
+    for (const [name, condition] of monthConditions) {
+      results.push(await runGetEventsScenario(schema, context, explainClient, name, getEventsQuery, { limit: 20, query: condition }));
+    }
+  }
+
   if (midEvent) {
     results.push(
       await runGenericCapturedScenario(schema, context, explainClient, 'eventBySlug (mid-table event)', getEventBySlugQuery, {

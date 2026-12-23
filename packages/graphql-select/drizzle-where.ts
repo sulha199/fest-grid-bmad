@@ -119,13 +119,14 @@ export function buildDrizzleWhere(
       return or(isNull(column), notInArray(column, value));
     case "overlaps": {
       const { from, to, pastCutoff } = value as { from: string; to: string | null; pastCutoff?: unknown };
-      const { table, eventIdCol, correlateCol, startCol, endCol, conditionCol, applicableDaysOfWeekCol, timezoneCol, timezoneStatusCol } = column as {
+      const { table, eventIdCol, correlateCol, startCol, endCol, conditionCol, precisionCol, applicableDaysOfWeekCol, timezoneCol, timezoneStatusCol } = column as {
         table: PgTable;
         eventIdCol: PgColumn;
         correlateCol: PgColumn;
         startCol: PgColumn;
         endCol: PgColumn;
         conditionCol?: PgColumn;
+        precisionCol?: PgColumn;
         applicableDaysOfWeekCol?: PgColumn;
         timezoneCol?: PgColumn;
         timezoneStatusCol?: PgColumn;
@@ -171,6 +172,12 @@ export function buildDrizzleWhere(
       // Story 11.13 (AD-58 Rule 3): `conditionCol` (the `is_display` flag) restricts the rows that count, and the generated display columns
       // are NULL for an unflagged row, so without it `daterange(NULL, ...)` would have an unbounded start.
       const conditionSql = conditionCol ? sql`AND ${conditionCol}` : sql``;
+      // Story 11.33 (AD-58 planned amendment 3): a `month` row stands for a whole month, so it matches only an open-ended window (`to` null:
+      // Anytime, UPCOMING, hide-past) or a window that contains its whole display range. A day, a week or a 10-day range inside the month
+      // never lists it. A descriptor without `precisionCol` behaves exactly as before.
+      const precisionSql = precisionCol
+        ? sql`AND (${precisionCol} IS DISTINCT FROM 'month' OR ${toSql} IS NULL OR (${fromSql} <= ${startCol} AND ${toSql} >= COALESCE(${endCol}, ${startCol})))`
+        : sql``;
       // Story 11.13 (AC 15): a COARSE constant bound next to the exact per-row check, so the default visibility filter can use the partial
       // GiST index. Every row's own-zone cutoff date lies at least one day before the UTC date of the instant minus N days (zones span
       // UTC-12 to UTC+14), so this range never excludes a row the exact check keeps; the per-row check alone decides the result.
@@ -185,6 +192,7 @@ export function buildDrizzleWhere(
           ${coarseSql}
           AND daterange(${startCol}, COALESCE(${endCol}, ${startCol}), '[]')
               && daterange(${fromSql}, ${toSql}, '[]')
+          ${precisionSql}
           ${weekdayGuard}
       )`;
     }

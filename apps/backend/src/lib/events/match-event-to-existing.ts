@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { events, schedules, socialMediaAccountProfiles } from '@festgrid/database';
 import { activeOnly } from '@festgrid/graphql-select';
 import type { EventInsertValues, ScheduleInsertValues } from '@festgrid/domain/events';
+import { DATE_PRECISIONS } from '@festgrid/shared-types';
 import {
   DATE_WINDOW_DAYS,
   SHARED_LINK_DATE_WINDOW_DAYS,
@@ -141,7 +142,7 @@ export async function findMatchingEvent(
         isNull(events.mergedIntoEventId),
         sql`${events.eventName} % ${newEvent.eventName}`,
         sql`similarity(${events.eventName}, ${newEvent.eventName}) > ${NAME_SIMILARITY_FLOOR}`,
-        buildDateAndLinkAdmission(newEvent, usableNewDates, DATE_WINDOW_DAYS),
+        buildDateAndLinkAdmission(newEvent, newSchedules, DATE_WINDOW_DAYS),
         buildSameSourcePostGuard(sourcePost.postId)
       )
     )
@@ -188,7 +189,7 @@ export async function findRacePackMatch(
         buildRacePackNameCondition(nameInput),
         // The similarity filter may wrap the columns (it is not the index leg); the `%` leg above may not.
         sql`similarity(${candidateName}, ${nameInput}) > ${NAME_SIMILARITY_FLOOR}`,
-        buildDateAndLinkAdmission(newEvent, usableNewDates, RACE_PACK_DATE_WINDOW_DAYS),
+        buildDateAndLinkAdmission(newEvent, newSchedules, RACE_PACK_DATE_WINDOW_DAYS),
         buildSameSourcePostGuard(sourcePost.postId)
       )
     )
@@ -229,10 +230,14 @@ async function resolveOrganizerHandleAccountId(tx: DbExecutor, organizerHandle: 
  * `events.links` is read raw here, and the column is written JSON-stringified through drizzle/postgres.js, so it is usually a jsonb
  * *string* holding the array -- unwrap it with `#>> '{}'` before `jsonb_path_query` (lax mode: tolerates a non-array).
  */
-function buildDateAndLinkAdmission(newEvent: EventInsertValues, usableNewDates: string[], windowDays: number): SQL | undefined {
-  const dateConditions = usableNewDates.map(
-    (d) =>
-      sql`${schedules.eventStartDate} BETWEEN (${d}::date - INTERVAL '${sql.raw(String(windowDays))} days') AND (${d}::date + INTERVAL '${sql.raw(String(windowDays))} days')`
+function buildDateAndLinkAdmission(newEvent: EventInsertValues, newSchedules: ScheduleInsertValues[], windowDays: number): SQL | undefined {
+  const usableNewDates = newSchedules.map((s) => s.eventStartDate).filter((d): d is string => Boolean(d));
+  // Story 11.33 (dedup safety rule): the +/-window legs pair a new row only with candidate rows of the same precision (absent means `day`),
+  // so a month placeholder is never admitted by, nor admits, a day row on the 1st. The shared-link leg below is unchanged.
+  const datedNewSchedules = newSchedules.filter((s) => Boolean(s.eventStartDate));
+  const dateConditions = datedNewSchedules.map(
+    (s) =>
+      sql`(${schedules.eventStartDate} BETWEEN (${s.eventStartDate}::date - INTERVAL '${sql.raw(String(windowDays))} days') AND (${s.eventStartDate}::date + INTERVAL '${sql.raw(String(windowDays))} days') AND ${schedules.datePrecision} = ${s.datePrecision ?? DATE_PRECISIONS[0]})`
   );
 
   const newLinkUrls = Array.from(

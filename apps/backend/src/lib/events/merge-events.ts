@@ -16,6 +16,7 @@ import {
 import { normalizeEventLinkUrl } from '@festgrid/domain/events';
 import { activeOnly } from '@festgrid/graphql-select';
 import type { DbExecutor } from './set-event-primary-post.js';
+import { hasDisplayedDayRowIn, readHasDisplayedDayRow } from './event-notification-eligibility.js';
 import { findScheduleByStartDate } from './schedule-date-match.js';
 
 /** Who decided a dedup: `moderator` (a person) or `ai_skill` (the AI reviewer). */
@@ -80,6 +81,11 @@ async function assertMergeable(executor: DbExecutor, winnerId: string, loserId: 
 export interface MergeEventsResult {
   merge: EventMergeRow;
   winner: EventRow;
+  /**
+   * Story 11.33: the winner had no displayed `day` row before the merge and has one after it. A caller that notifies (the moderator
+   * accept, post-commit) passes it to `isNotificationOwedAfterWrite`; the bulk tools and the AI-review apply never notify.
+   */
+  gainedFirstDisplayedDayRow: boolean;
 }
 
 /**
@@ -109,6 +115,7 @@ export async function mergeEvents(
   // only repoints what references a schedule, it never removes the schedule rows themselves).
   const loserSchedules = await executor.select().from(schedules).where(eq(schedules.eventId, loserId));
   const winnerSchedules: ScheduleRow[] = await executor.select().from(schedules).where(eq(schedules.eventId, winnerId));
+  const winnerSchedulesBefore = [...winnerSchedules]; // the copy step pushes onto `winnerSchedules`
 
   // Step 2: favorites -- repoint, or dedupe-soft-delete when the winner already has an active
   // favorite for the same user (favorites.unique(userId, eventId)).
@@ -137,7 +144,7 @@ export async function mergeEvents(
   // `activeOnly`.
   const scheduleIdMap = new Map<string, string>();
   for (const loserSchedule of loserSchedules) {
-    const match = findScheduleByStartDate(winnerSchedules, loserSchedule.eventStartDate);
+    const match = findScheduleByStartDate(winnerSchedules, loserSchedule.eventStartDate, loserSchedule.datePrecision);
     if (match) {
       scheduleIdMap.set(loserSchedule.id, match.id);
       continue;
@@ -151,6 +158,8 @@ export async function mergeEvents(
         // stored stage is not a new stage decision, so the stage switch does not govern it.
         stage: loserSchedule.stage,
         stageSource: loserSchedule.stageSource,
+        // Story 11.33: a copied `month` row stays `month`, never silently a guessed first-of-month `day`.
+        datePrecision: loserSchedule.datePrecision,
         eventStartDate: loserSchedule.eventStartDate,
         eventEndDate: loserSchedule.eventEndDate,
         eventStartTime: loserSchedule.eventStartTime,
@@ -175,6 +184,7 @@ export async function mergeEvents(
 
   // Story 11.13 (AD-58 Rule 2): the winner's schedule set changed, so its flags, main row and highlight are derived again.
   await refreshEventDerivedFields(executor, winnerId);
+  const gainedFirstDisplayedDayRow = !hasDisplayedDayRowIn(winnerSchedulesBefore) && (await readHasDisplayedDayRow(executor, winnerId));
 
   // Step 4: calendar additions -- repoint to the mapped winner schedule, or dedupe-soft-delete
   // when the winner already has an active row for the same (userId, targetScheduleId)
@@ -310,7 +320,7 @@ export async function mergeEvents(
   // Step 12: the re-selected winner row reflects the notified_at change above, if any.
   const [updatedWinner] = await executor.select().from(events).where(eq(events.id, winnerId));
 
-  return { merge, winner: updatedWinner };
+  return { merge, winner: updatedWinner, gainedFirstDisplayedDayRow };
 }
 
 /**

@@ -88,7 +88,7 @@ body { margin: 0; }
 <body>
 <main>
   <h1>Event dedup flow</h1>
-  <p class="lede">How one extracted event is checked against existing events at ingestion, what each score band does, and where a moderator comes in. Reflects the code as of 2026-10-25 (Story 3.6v, AD-30 Rule 7, amended with the mid-to-high promotion and the stub-repeat rule).</p>
+  <p class="lede">How one extracted event is checked against existing events at ingestion, what each score band does, and where a moderator comes in. Reflects the code as of 2026-12-23 (Story 3.6v, AD-30 Rule 7, amended with the mid-to-high promotion and the stub-repeat rule).</p>
 
   <h2>From ingestion to merge</h2>
   <p>Each extracted item (one event from a post) goes through this path on its own. Everything above the split runs inside one database transaction.</p>
@@ -376,6 +376,7 @@ body { margin: 0; }
 
   <h2>Status and what is left</h2>
   <ul class="open">
+    <li><strong>Done: date precision safety rule (Story 11.33, 2026-12-23).</strong> A schedule row is <code>day</code> or <code>month</code> (a month-only date, stored as the first to the last day of the month; every row is <code>day</code> until Story 11.34 releases). Dates are compared only between rows of equal precision: two <code>month</code> rows are 0 days apart in the same month and have no distance otherwise, a <code>month</code> row against a <code>day</code> row has none, the ±2-day (and ±7-day race-pack) admission legs pair a new row only with candidate rows of the same precision, the stub repeat needs equal precision as well as equal start date, and <code>findScheduleByStartDate</code> matches date and precision. The shared-link ±90-day leg is unchanged. With every row <code>day</code> the decisions are identical (ratchet <code>match-scoring.every-row-day.ratchet.test.ts</code>). Still to come: Story 11.35 (rule M, the switch <code>DEDUP_MONTH_PLACEHOLDER</code>).</li>
     <li><strong>Done: BUG-058.</strong> A roundup or curator posting account no longer earns the organizer weight. Assumes the Story 3.6v discount was meant to cover the posting account; the story text names only the handle.</li>
     <li><strong>Done: IDEA-068.</strong> The extraction prompt returns <code>organizerHandle</code> only for an organizer the caption names. The handle discount in the prepare step stays as protection for messages already in the queue.</li>
     <li><strong>Done: BUG-063.</strong> † A candidate admitted only by a shared link (no schedule within ±2 days) is capped at mid, so a deadline post and a race-day post of one event reach a moderator instead of being missed. See AD-30 Rule 7, amended 2026-10-18.</li>
