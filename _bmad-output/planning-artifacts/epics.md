@@ -7074,7 +7074,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** nothing for part A (Story 11.13 done); part B on part A's deploy and Story 11.14 (slice C4). **Deploy order:** part A alone first (API before web).
 
-**If the owner answers the proposal's OPEN Q-l "day-precision only":** this story is dropped whole.
+**If the owner had answered the proposal's Q-l "day-precision only" (NOT TAKEN: the owner answered reading 1 on 2026-12-23):** this story is dropped whole.
 
 ### Story 11.34: Extract month-only dates as month precision through the replay gate
 
@@ -7089,7 +7089,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** the model-facing schema in `production-extraction-variant.ts`, **then** each schedule gains an optional `datePrecision` with `enum: ['day', 'month']` (not in `required`; absent means `day`); the AJV validator (`validation/extracted-event.schema.ts`) declares it; `extraction-variant-checks.ts` passes and the schema size is reported; `eventStartDate` stays required.
 *   **And** the prompt changes only by rule 4d and one ROUNDUP HANDLING clause, with the text of the proposal's section 4.1 (only one calendar month is `month`; early, mid or late in a month is still `month`; a span of months, a quarter, a season or "later this year" is not a readable date; the first day of the month as `eventStartDate`; no times); nothing else in the frozen text changes. The header comment records that this one optional field enters the main call by the owner's decision (proposal OPEN Q-h).
 *   **And** code, not the model, in the domain transform before the cursor's "new event" key is read: a `month` row becomes `normalizeMonthSchedule(eventStartDate)`; a time returned with `month` is dropped (counted `monthTimeDropped`); an end date in a later month drops the item (counted `monthSpanDropped`); a `month` item of a roundup- or curator-sourced post is stored only when it passes the name rule recorded by Story 11.36 (default R2: the normalised core, else raw, name has at least 2 meaningful tokens, or the item has its own location text), else dropped and counted (`monthNameDropped`); an organizer's own month post is not filtered. The counts are numbers on the existing extraction log line. 100% domain coverage with fictional fixtures.
-*   **And** (owner rule R, 2026-12-23: recurring "regular events" are not stored) ROUNDUP HANDLING gains the clause of the proposal's section 4.1: an item that is only a repeating pattern with no dates of its own ("every Sunday", "daily") is not a readable date, is not extracted, gets no chosen occurrence and goes to `skippedItems`; an item that lists its own dates (rule 4c) or a finite period with weekdays (rule 4a) is still extracted. The gate set holds roundup posts with a regular-events list and reports recurring items that still come back (target 0); a code backstop is added only if the gate shows the clause is not enough.
+*   **And** (owner rule R, 2026-12-23: daily and weekly "regular events" are not stored, monthly ones are) ROUNDUP HANDLING gains the clause of the proposal's section 4.1: an item that is only a daily or weekly repeating pattern with no dates of its own ("every Sunday", "daily") is not a readable date, is not extracted, gets no chosen occurrence and goes to `skippedItems`; a pattern that repeats monthly or less often is extracted once for the first occurrence the post implies (a day if the post fixes it, else the month; no later occurrences generated; proposal Q-m); an item that lists its own dates (rule 4c) or a finite period with weekdays (rule 4a) is still extracted. The gate set holds roundup posts with a regular-events list and reports daily or weekly items that still come back (target 0); a code backstop is added only if the gate shows the clause is not enough.
 *   **And** the stepped path: the same schema and transform serve every step; a test proves one month item returned with two different invented days in two steps is one event.
 *   **And** the candidate passes the Story 11.2 replay gate (AD-61): interleaved A/B against production, six or more runs, a fresh never-read caption set with labels written first, including calendar and roundup posts with month-only items, posts with exact dates only, multi-event posts and single-event posts. **Gated:** no lost events or schedules on any gate post more often than production; zero output-cap hits; no Gemini 400; no item whose label has an exact day returned as `month` in a majority of runs. **Reported, not gated:** the share of month-only items returned as `month`, items moved to `skippedItems`, the three drop counts, the share of month-only items on the stepped path.
 *   **And** if the candidate fails the gate, the story stops and asks the owner (fallback named in the proposal, OPEN Q-h); no text or schema is edited to make a hash fit.
@@ -7098,7 +7098,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Story 11.27 merged and deployed (slice L8: one prompt change at a time; arm A of the gate and the main fingerprint); Story 11.33 part A merged and deployed (the column); Story 11.36 done (the name rule). If Story 12.2 changes the prompt or schema, the two gates run one after the other. **Deploy order:** one pull request (AI processor, ingestion, fixtures).
 
-**If the owner answers the proposal's OPEN Q-l "day-precision only":** the `datePrecision` field, rule 4d, the month normalisation and the name rule fall away; the story keeps two ROUNDUP HANDLING clauses (a month-only item and a recurring pattern are not readable dates; both go to `skippedItems`), still through the replay gate after L8, and depends on Story 11.27 only.
+**If the owner had answered the proposal's Q-l "day-precision only" (NOT TAKEN: the owner answered reading 1 on 2026-12-23):** the `datePrecision` field, rule 4d, the month normalisation and the name rule fall away; the story keeps two ROUNDUP HANDLING clauses (a month-only item and a recurring pattern are not readable dates; both go to `skippedItems`), still through the replay gate after L8, and depends on Story 11.27 only.
 
 ### Story 11.35: Match month placeholders and real dates in shadow mode (rule M)
 
@@ -7122,7 +7122,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Story 11.30 merged (slice C10: the core input, the core leg, the shared name condition and the log line); Story 11.33 part A merged (the column). Independent of Story 11.34 for building; its shadow log has month items only after Story 11.34's release. **Deploy order:** API and Lambdas in one pull request; dark by default.
 
-**If the owner answers the proposal's OPEN Q-l "day-precision only":** this story is dropped whole.
+**If the owner had answered the proposal's Q-l "day-precision only" (NOT TAKEN: the owner answered reading 1 on 2026-12-23):** this story is dropped whole.
 
 ### Story 11.36: Measure month-range rows, invented first-of-month days and roundup name quality read-only
 
@@ -7151,7 +7151,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** Story 11.35 merged and deployed; Story 11.34 released (month items exist); Story 11.31 done (slice L10: the core-name switch decided first; the two labelling sessions can be one); the shadow period.
 
-**If the owner answers the proposal's OPEN Q-l "day-precision only":** this story is dropped whole.
+**If the owner had answered the proposal's Q-l "day-precision only" (NOT TAKEN: the owner answered reading 1 on 2026-12-23):** this story is dropped whole.
 
 ### Epic 12: Registration, CTA bar and prices
 

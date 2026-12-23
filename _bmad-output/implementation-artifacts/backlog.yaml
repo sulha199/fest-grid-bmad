@@ -4134,7 +4134,7 @@ items:
      title: "Month-only event dates: a precision marker on schedules, kept out of day filters, matched to the real post later",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
      touches: [pkg:database, pkg:domain, pkg:graphql-select, pkg:ui, app:backend, app:infrastructure, web:events, cross:ai-extraction, cross:prd, cross:architecture],
-     note: "Moderate: stories 11.36 (L13), 11.33 (C11, column and readers), 11.34 (L12, prompt via replay gate after L8), 11.35 (C12, rule M shadow), 11.37 (L14, switch). Owner: option A; recurring items not stored. Open: Q-l day-only reading, Q-a name rule."}
+     note: "Moderate: stories 11.36 (L13), 11.33 (C11, column and readers), 11.34 (L12, prompt via replay gate after L8), 11.35 (C12, rule M shadow), 11.37 (L14, switch). Owner: option A; daily and weekly recurring items not stored, monthly ones are; Q-l answered (month counts as a date). Open: Q-a name rule, Q-m monthly pattern storage."}
 
   IDEA-261223-mmq:
     {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
@@ -4187,4 +4187,4 @@ items:
      title: "Skip month-only items of roundup posts",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
      touches: [cross:ai-extraction],
-     note: "value: loses most items of a calendar post and the dedup goal; owner chose option A (2026-12-23). Reopened only if the owner answers Q-l day-only."}
+     note: "value: loses most items of a calendar post and the dedup goal; owner chose option A (2026-12-23) and confirmed that month-only items are stored (Q-l answered)."}

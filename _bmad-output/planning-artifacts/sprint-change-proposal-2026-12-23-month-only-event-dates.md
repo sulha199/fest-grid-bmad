@@ -88,20 +88,23 @@ Checked in this run (file references re-verified on `b0cea41d`):
   arrival (two stores; visitors cannot see them); **(D)** skip month-only items (loses about 109 items and the dedup goal).
 - Standing decision D1 of CC-261223-ed3 (2026-12-23): a name-based dedup lift is **capped at `mid`** in its first stage. This proposal
   applies the same cap to the month rule (ASSUMPTION A9).
-- **Owner rule R (2026-12-23, received during the run): recurring "regular events" are not stored at all.** An item that is only a
-  repeating pattern ("every Sunday", "setiap malam Minggu", "daily at the square") with no dates of its own is never extracted as an
-  event from a roundup or curator post. **Today this is not guaranteed:** the prompt has no such rule. ROUNDUP HANDLING asks for "a
+- **Owner rule R (2026-12-23, received during the run, narrowed the same day): daily and weekly "regular events" are not stored.
+  Monthly ones are.** An item that is only a repeating pattern more often than monthly ("every Sunday", "setiap malam Minggu", "daily at
+  the square") with no dates of its own is never extracted as an event from a roundup or curator post. A pattern that repeats monthly
+  or less often ("every first Saturday of the month", "setiap bulan") is worth storing (owner, 2026-12-23): it is stored as one dated
+  item for the first occurrence the post itself implies, a day when the post states or fixes the day, otherwise the month; later
+  occurrences are not generated (ASSUMPTION A17, OPEN Q-m). **Today this is not guaranteed:** the prompt has no such rule. ROUNDUP HANDLING asks for "a
   readable date", but rule 4a (`applicableDaysOfWeek` inside a stated span) and rule 4c (one schedule per listed date) let the model
   turn a pattern into a span or a set of dates, and nothing forbids it from choosing a next occurrence. So Story 11.34 adds one prompt
-  clause (section 4.1, "Extraction") and the gate reports how many recurring items still come back. Not affected: an item that lists
+  clause (section 4.1, "Extraction") and the gate reports how many daily or weekly items still come back. Not affected: an item that lists
   its own dates ("Senin, 2, 9, 16 Nov: Pasar Contoh", rule 4c) or states a finite period with weekdays (rule 4a) is a dated item and is
   kept (ASSUMPTION A16).
-- **Owner statement (2026-12-23): "only store dated events" ("hanya simpan acara bertanggal saja").** Read in this proposal as: an item
-  is stored only when it carries a date, **either an exact day or a single calendar month** (option A stays); items with no date at all
-  and recurring patterns are not stored. **This reading is not confirmed** (ASSUMPTION A15). The other reading, "day-precision only",
-  would drop every month-only item and make option A and most of this change unnecessary; it is OPEN question Q-l. Every story below
-  states which parts fall away under that answer. Whether month-only items whose name cannot be told apart (a bare performer name) are
-  stored is a separate OPEN question, Q-a.
+- **Owner statement (2026-12-23): "only store dated events" ("hanya simpan acara bertanggal saja"), clarified by the owner the same day:
+  do not store daily or weekly recurring events; monthly ones are still worth storing; an event with only a month is also stored.**
+  So an item is stored when it carries a date, **either an exact day or a single calendar month** (option A stays); items with no date
+  at all and daily or weekly patterns are not stored. **This resolves Q-l (reading 1) and confirms ASSUMPTION A15.** The "if Q-l is
+  answered day-precision only" fallback in section 9 is therefore not taken and is kept only as a record. Whether month-only items whose
+  name cannot be told apart (a bare performer name) are stored is a separate OPEN question, Q-a.
 
 ## 2. Impact analysis
 
@@ -273,10 +276,12 @@ minutes before the API).
   >
   > ROUNDUP HANDLING clause: one calendar month with datePrecision "month" counts as a readable date.
   >
-  > ROUNDUP HANDLING clause (owner rule R): an item that is only a repeating pattern with no dates of its own (for example "every
-  > Sunday", "every Saturday night", "daily") is not a readable date: do not extract it, do not pick an occurrence for it, and add it to
-  > skippedItems ("<name> -- recurring, no date"). An item that lists its own dates, or states a finite period with its weekdays, is
-  > dated and is extracted as rules 4a and 4c say.
+  > ROUNDUP HANDLING clause (owner rule R): an item that is only a daily or weekly repeating pattern with no dates of its own (for
+  > example "every Sunday", "every Saturday night", "daily") is not a readable date: do not extract it, do not pick an occurrence for
+  > it, and add it to skippedItems ("<name> -- recurring, no date"). A pattern that repeats monthly or less often ("every first
+  > Saturday of the month", "every month") is extracted once, for the first occurrence the post implies: with that day when the post
+  > fixes it, otherwise as one calendar month (datePrecision "month"); do not generate later occurrences. An item that lists its own
+  > dates, or states a finite period with its weekdays, is dated and is extracted as rules 4a and 4c say.
 - Code, not the model (domain, in `transform-gemini-response-to-event-info.ts`'s path, before the cursor's new-event key is read):
   - `month`: the row becomes `normalizeMonthSchedule(start)` (first and last day of the start date's month, times cleared); a model
     `eventEndDate` in the same month is ignored; one in a **later month** means the item is a multi-month span: the item is dropped and
@@ -611,13 +616,14 @@ names only into the gitignored `private/` files.
 13. **A13 Five stories, not four:** the switch decision and the stored-pair scan write production rows, so they are a Full local story
     of their own (the 11.30 / 11.31 split).
 14. **A14 The measurement script is committed** (queries and counting code only); its outputs stay in `private/`.
-15. **A15 "Only store dated events" means "a day or a single month".** The owner's statement of 2026-12-23 came after the owner had
-    chosen option A (a month row) the same day, so it is read as excluding undated and recurring items, not month items. Not
-    confirmed: see Q-l. Under the other reading, Stories 11.33, 11.35 and 11.37 are dropped and Story 11.34 shrinks to the two
-    skip clauses (section "If Q-l is answered day-precision only" below).
+15. **A15 "Only store dated events" means "a day or a single month".** CONFIRMED by the owner on 2026-12-23 ("an event with only a
+    month information is also stored"); Q-l is closed. Daily and weekly recurring items are not stored; monthly ones are (A17).
 16. **A16 Owner rule R covers pattern-only items:** an item with its own listed dates (rule 4c) or a finite period with weekdays (rule
-    4a) is dated and stays; only a repeating pattern with no dates of its own is not stored. Recurring items are otherwise out of scope
-    (AD-19 unchanged).
+    4a) is dated and stays; only a daily or weekly repeating pattern with no dates of its own is not stored. Recurring items are
+    otherwise out of scope (AD-19 unchanged).
+17. **A17 A monthly (or rarer) recurring pattern is stored as one item for the first occurrence the post implies,** a day when the
+    post fixes it, otherwise the month; no series expansion, no `applicableDaysOfWeek` for it. The owner said only that monthly ones
+    "are still worth storing", not how; see Q-m.
 
 **OPEN questions (each with a recommendation):**
 
@@ -648,14 +654,21 @@ names only into the gitignored `private/` files.
   counted them (D1).
 - **Q-k. Story 11.37 waits for L10** (the core-name switch decision). *Recommendation:* yes: the owner labels rule-M pairs with the
   core-name settings known, and both labelling sessions can be one.
-- **Q-l. "Only store dated events": does a single month count as a date?** Reading 1 (assumed, A15): a day **or** a single calendar
+- **Q-l. "Only store dated events": does a single month count as a date?** **ANSWERED 2026-12-23: reading 1** (owner: month-only events
+  are stored; daily and weekly recurring ones are not; monthly ones are). The text below is kept as the record of the question. Reading 1 (assumed, A15): a day **or** a single calendar
   month; option A and this whole change stand. Reading 2: a day only; month-only items (about 109 of 189 in the trigger post) are
   skipped like undated items, nothing needs a precision marker, and the dedup goal for them is given up (a later organizer post simply
   creates the event with its real date). *Recommendation:* reading 1, because the owner's own goal ("deduplicated when the real post
   appears") needs the month item to exist first, and the 109 items are most of that calendar. If the owner prefers less noise, reading 1
   plus a strict name rule (Q-a: R3 or R4) keeps only the month items that look like real events.
 
-**If Q-l is answered "day-precision only":** the PRD FR147 bullet, the AD-58 and AD-30 planned amendments of this proposal and the AD-63
+- **Q-m. How is a monthly recurring pattern stored?** (new, from the owner's clarification). Option 1 (assumed, A17): one item for the
+  first occurrence the post implies, a day if the post fixes it ("every first Saturday" in a post that names the month), else the month
+  row; the next month's occurrence appears when its own post comes. Option 2: one row per month listed in the post (rule 4c style),
+  more rows and more guessed days. Option 3: one month row only, never a day. *Recommendation:* option 1; it adds no new storage and
+  the rule M dedup applies to it unchanged.
+
+**If Q-l is answered "day-precision only" (NOT TAKEN, kept as record):** the PRD FR147 bullet, the AD-58 and AD-30 planned amendments of this proposal and the AD-63
 note are withdrawn; Stories 11.33, 11.35 and 11.37 and slices C11, C12 and L14 are removed (rows set to `skipped` on the board, story
 rows removed from `sprint-status.yaml` and the manifest); Story 11.34 keeps only the two skip clauses (a month-only item and a recurring
 pattern are not readable dates; both go to `skippedItems`), still through the replay gate after L8, and its slice L12 then needs only L8;
