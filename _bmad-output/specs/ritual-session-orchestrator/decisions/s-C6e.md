@@ -55,3 +55,9 @@ here without asking, and asks about everything else.
 
 - Question: Code review round 1 of Story 12.4a: 0 decision-needed, 16 patch items (3 medium, 13 low). Apply all 16 or a subset?
 - Answer: Apply all 16 (Recommended): the follow-up round fixes every patch; status stays at most `review`, never `done`. (owner, popup of the root session, 2026-12-23)
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 12.4a review round 2: the kind chip of each entry should use the shared `Badge` (review 1 patch 9), but `Badge` is not exported from `@festgrid/ui` and AC 10 allows no `packages/ui` change. Keep the local span and reword the story, export `Badge` from `packages/ui`, or use `StatusBadge`?
+- Answer: Export Badge. This is a scope change outside AC 10 (a small `packages/ui` export, no API, schema or database change); the owner decided it knowing it needs an extra dev round. (owner, popup of the root session, 2026-12-23: "Export Badge")
+- Request: c64eab87-fe96-4b76-bdf1-c51763ce5335
