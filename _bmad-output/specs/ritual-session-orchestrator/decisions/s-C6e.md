@@ -67,3 +67,8 @@ here without asking, and asks about everything else.
 - Question: Story 12.4a review round 2 left 9 open patch items (4 medium, 5 low, 0 decisions). Apply all 9 with one extra dev round and a third review, or stop?
 - Answer: Apply all 9 (Recommended): resume with `--extra-followup 12.4a`; one more dev round, then review 3; status stays at most `review`, never `done`. (owner, popup of the root session, 2026-12-23)
 - Request: extra-followup-12.4a
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 12.4a review round 3 (last possible) left 3 low patches (story-text contradictions; failed-remove alert possibly off screen; repeated identical form alert silent for a screen reader), no decisions, no further round. Open the draft PR with the 3 listed as open, fix them by hand first, or stop?
+- Answer: Draft PR, 3 items open (Recommended): commit the review-3 notes, merge master, open an early DRAFT code PR so CI runs the browser specs; the 3 low items go in the PR text for the owner to decide after CI. Status stays `review`, never `done`. (owner, popup of the root session, 2026-12-23)
