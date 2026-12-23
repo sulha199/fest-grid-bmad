@@ -92,11 +92,11 @@ so that the Competition, Family & Kids and Science & Engineering filters show wh
   - [x] 7.1 Pure scorer in `packages/domain/src/extraction-eval/` + barrel line + tests with a fictional recording (hand-calculated numbers, 100% coverage).
   - [x] 7.2 The script, argument errors, path refusals, counts-only output; tests on the fictional recording written to a temp folder outside the checkout.
 - [x] Task 8: Documents (AC: 8, 17)
-  - [x] 8.1 PRD marks, `backend-database.md` note, AD-44 marks, `project-context.md` sentence (done 2026-12-22). The AD-61 sentence waits for Task 9.3 (AC 8: after the gate passes) and is NOT written yet.
+  - [x] 8.1 PRD marks, `backend-database.md` note, AD-44 marks, `project-context.md` sentence (done 2026-12-22). The AD-61 sentence was written on 2026-12-23, after the gate passed.
 - [ ] Task 9: Gate run and record (AC: 13, 14, 19), **owner-run, dev agent waits**
-  - [ ] 9.1 The dev agent finishes Tasks 1 to 8, opens the pull request as a **draft** (the fingerprint ratchet is expected red on the main fingerprint only until 9.4) and hands the owner the steps of "The gate run".
-  - [ ] 9.2 The owner runs the gate and the report script. A `FAIL` stops the story and goes back to the owner (fallback in AC 14).
-  - [ ] 9.3 After a `PASS`: paste the `release` output into `extraction-fingerprints.ts`, the ratchet literal and the variant header; attach `gate-report.md`; AD-61 sentence.
+  - [x] 9.1 The dev agent finishes Tasks 1 to 8, opens the pull request as a **draft** (the fingerprint ratchet is expected red on the main fingerprint only until 9.4) and hands the owner the steps of "The gate run".
+  - [x] 9.2 The owner runs the gate and the report script. A `FAIL` stops the story and goes back to the owner (fallback in AC 14).
+  - [x] 9.3 After a `PASS`: paste the `release` output into `extraction-fingerprints.ts`, the ratchet literal and the variant header; attach `gate-report.md`; AD-61 sentence.
   - [ ] 9.4 Full checks through the repo tooling; mark the pull request ready; status `review` (never `done`).
 - [ ] Task 10: Verification (AC: all)
   - [ ] 10.1 `run-check.ts` / `run-act-with-checks.ts` for lint, build and tests of `packages/shared-types`, `packages/domain`, `apps/backend`, `apps/web`, `packages/ui` (rebuild `packages/domain` and `packages/database` dist before backend tests; compare the two known local-only backend failures with `mailbox-runner/test-baseline.json` when it exists).
@@ -427,9 +427,9 @@ Not yet: `extraction-fingerprints.ts`, `extraction-fingerprint.ratchet.test.ts` 
 - New sentences (2026-12-23, owner asked to try them on small data). s1: "ACTIVITY is for an event people join to do something, with no ranked winners, such as a fun run, fun walk, fun bike, senam, hiking, camping or a clean-up." s2: s1 plus "When winners are ranked, use COMPETITION." On post #1 neither collapsed (0 of 6 each). Rehearsal on 10 posts, 3 runs each: no post fell below its labelled event count with either; `ACTIVITY` on its 4 posts s1 11/12, s2 10/12; on the 6 other posts s1 7/18, s2 5/18. Not yet in code.
 - Sentence s2 is now in the code (2026-12-23, owner): `EVENT_TYPE_BOUNDARIES`, both request-lock instruction fixtures and one test; candidate main prompt hash `5253bfc5fd39` (the hash tested on the small set). The "an event with both may carry both types" clause is no longer in the prompt.
 
-#### Replay gate, second run with sentence s2 (2026-12-23): PASS, owner verdict pending
+#### Replay gate, second run with sentence s2 (2026-12-23): PASS, accepted by the owner
 
 - Same frozen set (freeze id `874dee868fab4908`), 264 of 264 cells answered, 356 requests, arm B `5253bfc5fd39`. Lost runs A 0 / B 0, cap hits 0, rejections 0. Composer precision A 66.7% (10/15), B 81.3% (13/16), new baseline; recall A 58.8%, B 76.5%.
 - Taxonomy (reported): `ACTIVITY` 22 of 24 runs on its 4 posts, and 13 runs on other posts (4 posts); `PARENTING` 6 of 6, 2 runs elsewhere; `NATURE_AND_ADVENTURE` 7 runs on posts not labelled for it, no positive post in the set. `COMPETITION` never lost; `FAMILY_AND_KIDS` lost A 1 / B 2; `SCIENCE_AND_ENGINEERING` 6 / 6.
 - Caveat: the sentence was tuned on posts of this set, so the result is likely optimistic.
-- Fingerprints not yet recorded.
+- The owner accepted the result (2026-12-23, chat: "terima dan lanjutkan"); the release is recorded in the history file outside the repo, and the fingerprint `db56e4398498302f+1a2ceed215b21360` and gate reference are in the code.

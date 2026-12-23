@@ -7,12 +7,13 @@
  * 2026-12-10, findings 12.17): six stage values, typed facts (`prizes`, `promos`, `inclusions`, `isFree`), the speaker-name item
  * and a request-level `maxOutputTokens` of 8192. They are the production prompt plus ONE block of new instructions at the end
  * (WHAT MAKES THIS EVENT WORTH ATTENDING, SCHEDULE STAGE, SPEAKER NAMES). NEVER edit them: `extraction-fingerprint.ratchet.test.ts`
- * pins their fingerprint (`85f1129049f7bb5d+7df66da1030dea3f`) and fails on any change; a new field never goes into the main call.
+ * pins the fingerprint of the last passed gate and fails on any change; a new field never goes into the main call.
  *
  * Story 11.27 (AD-44, AD-61): the candidate adds the `ACTIVITY` type and the `PARENTING` and `NATURE_AND_ADVENTURE` categories. The text changes in
  * exactly three places, all by derivation: the `types` line (item 2) gains the rendered `EVENT_TYPE_BOUNDARIES` sentence, the category glossary gains two
  * entries, one reworded entry and three boundaries (`event-category-definitions.ts`), and the two enum arrays of the response schema gain the values.
- * The fingerprint above is the last PASSED gate's; it moves only after the owner's Story 11.2 gate run on this candidate (never by hand).
+ * It passed the Story 11.2 gate on 2026-12-23 (`db56e4398498302f+1a2ceed215b21360`, see extraction-fingerprints.ts). The type sentence is the second wording:
+ * the first one, with NATURE_AND_ADVENTURE in the glossary, made a post of 8 separate competitions come back as one event.
  */
 import { EventType, EventCategory, SCHEDULE_STAGES } from '@festgrid/shared-types';
 import { POST_GROUPING_REASONS, POST_PLAN_SLIDE_ROLES } from '@festgrid/domain/posts';
