@@ -91,6 +91,8 @@ export function EventActionPanel({
   const registerMode = isBar && !pending && actions.primary === 'REGISTER' && !!registration;
   const rowMode = isBar && !!statusLine && !pending && !registerMode;
   const barIconSize = isBar ? 'h-5 w-5' : 'h-4 w-4';
+  // A two-line status (see the row layout below) needs the width: the call to action loses side padding on a phone.
+  const compactCta = rowMode && statusLine!.includes(' · ') ? 'max-md:px-3' : undefined;
   const barIconButton = isBar ? `${BUTTON_PRESS_CLASS} bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground [&_svg]:size-5` : undefined;
   const hasCount = favorite.count !== undefined;
 
@@ -163,6 +165,7 @@ export function EventActionPanel({
               BUTTON_PRESS_CLASS,
               !rowMode && PRIMARY_CLASS,
               rowMode && 'shadow',
+              rowMode && compactCta,
             )}
           >
             {rowMode ? (
@@ -213,7 +216,7 @@ export function EventActionPanel({
             ref={setPrimaryRef}
             type="button"
             onClick={(e) => onAddToCalendar(e.currentTarget)}
-            className={cn(CTA_MOTION_CLASS, "relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']", 'h-auto w-auto shrink-0 gap-2 px-5 py-2.5 text-xs leading-4 shadow [&_svg]:size-auto')}
+            className={cn(CTA_MOTION_CLASS, "relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']", 'h-auto w-auto shrink-0 gap-2 px-5 py-2.5 text-xs leading-4 shadow [&_svg]:size-auto', compactCta)}
           >
             {labels.addToCalendarButtonLabel}
             <SolidIcon icon={CALENDAR_PLUS_ICON} className="shrink-0 text-xs" />
@@ -335,14 +338,30 @@ export function EventActionPanel({
   }
 
   if (rowMode) {
+    // "Happening now · until {date}" does not fit one line beside the button on a phone (owner, 2026-12-23: the date was cut off), so below `md`
+    // the part after the separator is a second line and nothing is truncated; from `md` it stays one line. Both locales write " · " there.
+    // Below `md` the status is also never narrower than its longer line (`statusTail` below): the gap and the button padding tighten, and on a
+    // screen where it still does not fit beside the buttons, it takes its own row above them.
+    const [statusHead, ...statusRest] = statusLine!.split(' · ');
+    const statusTail = statusRest.join(' · ');
     return (
-      <div role="region" aria-label={labels.actionRegionLabel} className={cn('ph-no-capture', BAR_ROW_CLASS, className)}>
+      <div role="region" aria-label={labels.actionRegionLabel} className={cn('ph-no-capture', BAR_ROW_CLASS, statusTail &&
+        // 12 px above and below keeps the one row at 70 px; the height is only a minimum so the two-row case can grow.
+        'max-md:h-auto max-md:min-h-[calc(4.375rem+env(safe-area-inset-bottom))] max-md:flex-wrap max-md:content-center max-md:gap-2 max-md:pt-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]', className)}>
         {/* Plain text before the call to action, in reading order; not a live region. The registration caption lives in `RegistrationStatusBlock` (Story 12.5a), used only by the Register bar. */}
-        <p className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-cta-bar-foreground">
-          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full border border-ink bg-brand motion-safe:animate-pulse" />
-          <span className="min-w-0 truncate">{statusLine}</span>
+        <p className={cn('flex min-w-0 items-center gap-1.5 text-xs font-bold text-cta-bar-foreground', statusTail && 'max-md:min-w-max max-md:items-start')}>
+          <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-full border border-ink bg-brand motion-safe:animate-pulse', statusTail && 'max-md:mt-[3px]')} />
+          {statusTail ? (
+            <span className="min-w-0 md:truncate">
+              <span className="block md:inline">{statusHead}</span>
+              <span aria-hidden="true" className="hidden md:inline">{' · '}</span>
+              <span className="block md:inline">{statusTail}</span>
+            </span>
+          ) : (
+            <span className="min-w-0 truncate">{statusLine}</span>
+          )}
         </p>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className={cn('flex shrink-0 items-center gap-2', statusTail && 'max-md:ms-auto')}>
           {primary}
           {showCalendarControl && (
             <IconButton label={labels.actionCalendarLabel} icon={<CalendarPlus className="h-5 w-5" />} className={barIconButton} onClick={(e) => onAddToCalendar(e.currentTarget)} />

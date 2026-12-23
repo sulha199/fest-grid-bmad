@@ -3296,15 +3296,19 @@ describe("EventDetailWrapper", () => {
       const bar = (messages: typeof enMessages = enMessages) =>
         screen.getAllByRole("region", { name: regionLabel(messages) }).find((el) => el.className.includes("lg:hidden"))!
 
+      // The line is one paragraph whose date part is its own element (a second line on phones): match the paragraph's whole text.
+      const statusLineOf = (region: HTMLElement, text: string) =>
+        within(region).getByText((_, el) => el?.tagName === "P" && el.textContent === text)
+
       it("English: 'Happening now · until <end date>' with the date formatted in the page locale", async () => {
         mockIntlMessages = enMessages as never
         mockLocale = "en"
         live()
         renderIn({ shell: true })
         const expected = `Happening now · until ${endDate("en")}`
-        await waitFor(() => expect(within(bar()).getByText(expected)).toBeInTheDocument())
+        await waitFor(() => expect(statusLineOf(bar(), expected)).toBeInTheDocument())
         expect(expected).toMatch(/Aug/)
-        expect(within(bar()).getByText(expected).closest("p")).not.toHaveAttribute("aria-live")
+        expect(statusLineOf(bar(), expected).closest("p")).not.toHaveAttribute("aria-live")
       })
 
       it("Indonesian: 'Sedang berlangsung · s/d <end date>' with the date formatted in id", async () => {
@@ -3313,7 +3317,7 @@ describe("EventDetailWrapper", () => {
         live()
         renderIn({ shell: true })
         const expected = `Sedang berlangsung · s/d ${endDate("id")}`
-        await waitFor(() => expect(within(bar(idMessages as never)).getByText(expected)).toBeInTheDocument())
+        await waitFor(() => expect(statusLineOf(bar(idMessages as never), expected)).toBeInTheDocument())
         expect(expected).toMatch(/Agu/)
       })
 
@@ -3341,7 +3345,7 @@ describe("EventDetailWrapper", () => {
         expect(bar().className).not.toContain("h-[calc(4.375rem+env(safe-area-inset-bottom))]")
         vi.setSystemTime(new Date("2026-08-01T12:00:30Z"))
         await vi.advanceTimersByTimeAsync(60_000)
-        await waitFor(() => expect(within(bar()).getByText(`Happening now · until ${endDate("en")}`)).toBeInTheDocument())
+        await waitFor(() => expect(statusLineOf(bar(), `Happening now · until ${endDate("en")}`)).toBeInTheDocument())
         expect(bar().className).toContain("h-[calc(4.375rem+env(safe-area-inset-bottom))]")
         expect(bar().className).not.toContain("h-[calc(4rem+2px+env(safe-area-inset-bottom))]")
       })

@@ -299,6 +299,10 @@ These replace the matching text of AC 6 and AC 8, gate items 3 and 4, and the me
 3. **Found by the real-app runs, fixed:** the two-line button failed axe `label-content-name-mismatch` (a space now joins its two lines); the chip takes the prototype's tilt and letter spacing and its dot loses the border; on the bar the button takes the prototype's 4 px shadow, side padding and 12 px label (14 px from `sm`). Measured bar heights: 72 px on a phone, 76 px from 768 px, 94 px low-confidence at 320 and 390 px.
 4. Master (PR #401, place pill) was merged into the branch; two conflicts (title block row condition, visual-audit CSS file list) were resolved as unions on the owner's word.
 
+## Owner fix after the pull request (2026-12-23)
+
+The LIVE status of the one-row bar (Story 12.5, not the Register bar) was truncated on a phone ("Happening now · until Dec…"). On the owner's word the date is a second line below `md`, in this pull request. Measured: 70 px for English at 320 and 390 px and for Indonesian at 375 and 390 px; 110 px for Indonesian at 320 and 360 px, where the status takes its own row above the buttons.
+
 ## Testing Requirements
 
 - [x] Unit (domain, 100%): pick rule (each tie-break step, no LINK option, input not mutated), label-key map, `resolveEventActions` row 1 and every old row.

@@ -187,7 +187,13 @@ describe('EventActionPanel', () => {
   it('L3: the LIVE status line is the left of one row with the call to action (owner prototype 2026-12-21), plain text, two pinned heights', () => {
     setup({ variant: 'bar', statusLine: 'Happening now · until 12 Dec' });
     const region = screen.getByRole('region', { name: 'Event actions' });
-    const line = within(region).getByText('Happening now · until 12 Dec');
+    const line = region.querySelector('p')!.lastElementChild as HTMLElement;
+    // Below `md` the date is its own line and nothing is truncated; from `md` one line with the separator.
+    const [head, separator, tail] = Array.from(line.children) as HTMLElement[];
+    expect([head!.textContent, tail!.textContent]).toEqual(['Happening now', 'until 12 Dec']);
+    expect([head!.className, tail!.className]).toEqual(['block md:inline', 'block md:inline']);
+    expect(separator!.className).toBe('hidden md:inline');
+    expect(line.className.split(/\s+/)).not.toContain('truncate');
     expect(line.closest('p')!.className).toContain('text-cta-bar-foreground');
     expect(line.closest('p')!.className).toContain('font-bold'); // as the prototype: bold sentence case, not uppercase mono
     expect(line.closest('p')!.className).not.toContain('uppercase');
@@ -207,6 +213,10 @@ describe('EventActionPanel', () => {
     expect(region.className).toContain(BAR_LIVE_HEIGHT_CLASS);
     expect(region.className).not.toContain(BAR_HEIGHT_CLASS);
     expect(BAR_LIVE_HEIGHT_CLASS).toBe('h-[calc(4.375rem+env(safe-area-inset-bottom))]');
+    // Narrow phones: the status never shrinks below its longer line and takes its own row; the call to action tightens.
+    expect(region.className).toContain('max-md:flex-wrap');
+    expect(line.closest('p')!.className).toContain('max-md:min-w-max');
+    expect(screen.getByRole('link', { name: /Directions/ }).className).toContain('max-md:px-3');
     cleanup();
     // The skeleton keeps the 64 px class: the owner-accepted AC 11 deviation, pinned.
     render(<EventActionPanelSkeleton variant="bar" label="x" />);

@@ -99,4 +99,22 @@ test.describe('Register call to action (Story 12.5a)', () => {
     expect(await noHorizontalOverflow(page)).toBeLessThanOrEqual(0);
     await audit(page, 'phone modal');
   });
+
+  // Owner 2026-12-23: the "until {date}" of an ongoing event was cut off on a phone.
+  for (const width of [320, 390]) {
+    test(`${width} px, ongoing event without an option: the date is a second line and nothing is cut off`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await page.route('**/api/graphql', async (route) => {
+        if (!/GetRegistrationContactOptions/.test(route.request().postData() ?? '')) return route.fallback();
+        return route.fulfill({ json: { data: { registrationOptions: [] } } });
+      });
+      await page.goto('/en/events/ongoing-culture-fest-2026-2027-fixed');
+      const head = page.getByText('Happening now', { exact: true }).filter({ visible: true });
+      const tail = page.getByText(/^until /).filter({ visible: true });
+      await expect(tail).toBeVisible();
+      expect((await tail.boundingBox())!.y).toBeGreaterThan((await head.boundingBox())!.y);
+      expect(await tail.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await noHorizontalOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
 });
