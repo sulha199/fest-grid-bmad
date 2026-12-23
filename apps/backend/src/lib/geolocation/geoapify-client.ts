@@ -1,6 +1,7 @@
 import { Coordinates, LocationDetails } from '@festgrid/shared-types';
 import { AddressPrediction } from '@festgrid/domain/geolocation';
 import { loadBackendEnv } from '../../env.js';
+import { trackExternalCall } from '../observability/request-tracker.js';
 
 export class GeolocationNotFoundError extends Error {
   constructor(message = 'No geolocation match found') {
@@ -42,6 +43,31 @@ export interface GeoapifyGeocodeResult {
   };
 }
 
+// Per call, body included. A location ladder stops at its first timeout (it is not a "not found").
+export const GEOAPIFY_TIMEOUT_MS = {
+  geoapify_search: 8000,
+  geoapify_reverse: 4000,
+  geoapify_place: 4000,
+  geoapify_autocomplete: 3000,
+} as const;
+
+/** `fetch` with the call's time limit; the body of a 2xx answer is read inside it. A timeout is a `GeolocationApiError` (504). */
+async function fetchGeoapify(call: keyof typeof GEOAPIFY_TIMEOUT_MS, url: string) {
+  const request = async () => {
+    const response = await fetch(url, { signal: AbortSignal.timeout(GEOAPIFY_TIMEOUT_MS[call]) });
+    const data = response.ok ? await response.json() : undefined;
+    return { ok: response.ok, status: response.status, json: async () => data };
+  };
+  try {
+    return await trackExternalCall(call, request());
+  } catch (error) {
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      throw new GeolocationApiError(`${call} timed out after ${GEOAPIFY_TIMEOUT_MS[call]} ms`, 504);
+    }
+    throw error;
+  }
+}
+
 function getApiKey(): string {
   const key = loadBackendEnv().geoapifyApiKey;
   if (!key) {
@@ -67,7 +93,7 @@ export async function geocodeAddress(
     url += `&bias=${encodeURIComponent(`proximity:${options.proximity.longitude},${options.proximity.latitude}`)}`;
   }
   
-  const response = await fetch(url);
+  const response = await fetchGeoapify('geoapify_search', url);
   // A 400 means Geoapify rejects THIS query (for example a country code it does not support): retrying it can never succeed, so it
   // is "not found" (and is cached as such), not an outage that every later request would pay for again.
   if (response.status === 400) {
@@ -131,7 +157,7 @@ export async function reverseGeocode(coordinates: Coordinates): Promise<Location
   const apiKey = getApiKey();
   const url = `https://api.geoapify.com/v1/geocode/reverse?lat=${coordinates.latitude}&lon=${coordinates.longitude}&format=json&limit=1&apiKey=${apiKey}`;
   
-  const response = await fetch(url);
+  const response = await fetchGeoapify('geoapify_reverse', url);
   if (!response.ok) {
     throw new GeolocationApiError(`Geoapify reverse geocode API returned ${response.status}`, response.status);
   }
@@ -148,7 +174,7 @@ export async function getPlaceDetails(placeId: string): Promise<LocationDetails>
   const apiKey = getApiKey();
   const url = `https://api.geoapify.com/v2/place-details?id=${encodeURIComponent(placeId)}&apiKey=${apiKey}`;
   
-  const response = await fetch(url);
+  const response = await fetchGeoapify('geoapify_place', url);
   if (!response.ok) {
     throw new GeolocationApiError(`Geoapify place details API returned ${response.status}`, response.status);
   }
@@ -186,7 +212,7 @@ export async function getAddressPredictions(input: string): Promise<AddressPredi
   const apiKey = getApiKey();
   const url = `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(input)}&format=json&limit=5&apiKey=${apiKey}`;
   
-  const response = await fetch(url);
+  const response = await fetchGeoapify('geoapify_autocomplete', url);
   if (!response.ok) {
     throw new GeolocationApiError(`Geoapify autocomplete API returned ${response.status}`, response.status);
   }
