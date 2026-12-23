@@ -40,6 +40,9 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | L8 Taxonomy release | local | 11.27 | L2 | L2 is done, so this slice can start; one pull request with the gate report; the web keeps the new values out of its inputs; added 2026-12-21 by CC-261221-kjd |
 | C9 Taxonomy in the web | cloud | 11.28 | L8, after its deploy-infrastructure job is green | waits for L8 and its deploy (the board checks the merge, not the deploy); added 2026-12-21 by CC-261221-kjd |
 | L9 Taxonomy backfill | local | 11.29 | L8, merged and deployed | waits for L8 and its deploy (not checked by the board); owner go-ahead per apply; added 2026-12-21 by CC-261221-kjd |
+| C10 Core-name clue in shadow | cloud | 11.30 | nothing | can start now; ships dark (switch DEDUP_CORE_NAME_CLUE off, the decision used is identical to today); no file overlap with the card or the taxonomy slices; added 2026-12-23 by CC-261223-ed3 |
+| L11 Core-name and activity-pair measurement | local | 11.32 | nothing | can start now; read-only production run through the read-only route with the owner's go-ahead per step; the owner labels the sample before opening the scores; its route decides merge or link for registration and announcement posts; added 2026-12-23 by CC-261223-ed3 |
+| L10 Core-name switch decision | local | 11.31 | C10, L11, plus one to two weeks of shadow log after that deploy | waits for C10 deployed, L11 done and the shadow period (not checked by the board); the owner labels before reading the log; the old-pair scan needs a go-ahead per apply; the labelling can share the session of the tier-merge shadow decision; added 2026-12-23 by CC-261223-ed3 |
 
 Notes:
 - **Status column:** as of 2026-12-16, for people. The program reads `where`, `needs` and the stories from the manifest and `sprint-status.yaml`, not this column; update it when a slice starts or ends.
@@ -50,6 +53,7 @@ Notes:
 - Stories that add a sweep step or a library (11.13, 11.11, 12.8, 12.2) update `docs/infrastructure/` in the same change.
 - 12.4 derives link ids with a keyed hash. Its secret is a CDK-created placeholder like the existing seven (owner decision, 2026-12-02): no local step and nobody creates it by hand first.
 - **Taxonomy change (2026-12-21, `sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`, CC-261221-kjd):** slices L8, C9 and L9 add the `ACTIVITY` type and the `PARENTING` and `NATURE_AND_ADVENTURE` categories. L8 waits for L2 (Story 11.2, the gate only; Story 12.2 is the slice L2b since 2026-12-22) because adding an enum value changes the main prompt and schema (the gate rule); C9 and L9 wait for L8's deploy, which the board cannot check.
+- **Dedup core-name clue (2026-12-23, `sprint-change-proposal-2026-12-23-dedup-core-name-clue.md`, CC-261223-ed3):** slices C10, L11 and L10. C10 (Story 11.30) and L11 (Story 11.32) need nothing and can run beside the card and taxonomy slices (no prompt change, so no replay gate); L10 (Story 11.31) waits for both and for a shadow log of one to two weeks after the C10 deploy, which the board cannot check. All three come before the duplicate sweep of E13 is measured and before or together with Story 13.1.
 - 11.5 and 11.7 port POC rules. The hand-labelled sets are not in the repository, so cloud tests use made-up fixtures. A re-check on the real labels is a local step in L2.
 
 ## Slice manifest (read by a program)
@@ -228,6 +232,24 @@ slices:
     note: added 2026-12-21 (CC-261221-kjd); starts only after L8 is deployed (the reader builds the production request); each apply needs the owner's go-ahead after the counts and the fingerprint are shown
     steps:
       - { story: "11.29" }
+  C10:
+    where: cloud
+    needs: []
+    note: added 2026-12-23 (CC-261223-ed3); the core-name clue ships in shadow mode behind DEDUP_CORE_NAME_CLUE, off; with it off the decision used is identical to today (ratchet); no prompt or schema change, so no replay gate
+    steps:
+      - { story: "11.30" }
+  L11:
+    where: local
+    needs: []
+    note: added 2026-12-23 (CC-261223-ed3); read-only production measurement run by the owner through the read-only route, go-ahead per step; the owner labels the sample before opening the scores; the route decides merge or link for registration and announcement posts
+    steps:
+      - { story: "11.32" }
+  L10:
+    where: local
+    needs: [C10, L11]
+    note: added 2026-12-23 (CC-261223-ed3); starts after C10 is deployed and the shadow log has run one to two weeks (not checked by the board); the switch goes on by the repository variable after the blind sample and the owner's go-ahead; the old-pair scan needs a go-ahead per apply
+    steps:
+      - { story: "11.31" }
 ```
 
 ## Running a cloud slice
