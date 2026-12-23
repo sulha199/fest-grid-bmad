@@ -300,7 +300,7 @@ export function parseBudgetTiers(value: string | undefined, name: string, defaul
 }
 
 /** An ISO-2 country code: unset -> the default, set but empty -> null (no assumption), anything else that is not two letters fails loudly. */
-function parseCountryCode(value: string | undefined, defaultValue: string): string | null {
+export function parseCountryCode(value: string | undefined, defaultValue: string): string | null {
   if (value === undefined) return defaultValue;
   const text = value.trim().toUpperCase();
   if (text === '') return null;
