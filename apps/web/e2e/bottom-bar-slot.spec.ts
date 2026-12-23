@@ -19,7 +19,7 @@ test.describe('phone (below md)', () => {
     await expect(page.locator(tabBar)).toHaveCount(0);
     const box = (await bar.boundingBox())!;
     expect(Math.abs(box.y + box.height - 700)).toBeLessThanOrEqual(1);
-    // Nothing inside the shell's nav is reachable by keyboard: the tab bar is not rendered and the rail is hidden below md.
+    // Nothing inside the shell's nav is reachable by keyboard: the tab bar is not rendered and the sidebar is hidden below lg.
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press('Tab');
       const inNav = await page.evaluate(() => !!document.activeElement?.closest('nav[aria-label="Main"]'));
@@ -67,13 +67,14 @@ test.describe('phone (below md)', () => {
 });
 
 for (const width of [768, 1023]) {
-  test.describe(`${width}px (rail, below lg)`, () => {
+  test.describe(`${width}px (tablet: no sidebar below lg)`, () => {
     test.use({ viewport: { width, height: 800 } });
-    test('the bar is offset by the rail', async ({ page }) => {
+    test('the bar spans the whole width, because the sidebar starts at lg (owner 2026-12-23)', async ({ page }) => {
       await page.goto(ROUTE);
+      await expect(page.locator('nav > div.fixed.inset-y-0')).toBeHidden();
       const bar = (await page.getByTestId('fixture-bar').boundingBox())!;
-      const rail = (await page.locator('nav > div.fixed.inset-y-0').boundingBox())!;
-      expect(bar.x).toBeGreaterThanOrEqual(rail.x + rail.width - 1);
+      expect(bar.x).toBeLessThanOrEqual(1);
+      expect(bar.x + bar.width).toBeGreaterThanOrEqual(width - 1);
     });
   });
 }
@@ -89,7 +90,7 @@ test.describe('lg and up', () => {
 });
 
 // Story 12.5 layout fix L3 (written, not yet run in a browser): the slot holds the LIVE bar (one 70 px row since 2026-12-21: status left, call to action right; border-box, 2 px border included) on the
-// seeded live event, below lg, at the phone and rail widths. The file-level skip above applies to these too.
+// seeded live event, below lg, at the phone and tablet widths. The file-level skip above applies to these too.
 const LIVE_ROUTE = '/en/events/ongoing-culture-fest-2026-2027-fixed';
 /**
  * Scrolls to the end and repeats until the document height has stopped changing. The event page's related-events section is lazy: it
@@ -142,16 +143,16 @@ for (const width of [320, 390]) {
 }
 
 for (const width of [768, 1023]) {
-  test.describe(`LIVE bar in the slot at ${width}px (rail, below lg)`, () => {
+  test.describe(`LIVE bar in the slot at ${width}px (tablet: no sidebar below lg)`, () => {
     test.use({ viewport: { width, height: 800 } });
-    test('the 70 px bar is offset by the rail and clears the last content row', async ({ page }) => {
+    test('the 70 px bar spans the whole width and clears the last content row', async ({ page }) => {
       await page.goto(LIVE_ROUTE);
       const bar = liveBar(page);
       await expect(bar).toBeVisible();
       const barBox = (await bar.boundingBox())!;
       expect(barBox.height).toBeCloseTo(70, 0);
-      const rail = (await page.locator('nav > div.fixed.inset-y-0').boundingBox())!;
-      expect(barBox.x).toBeGreaterThanOrEqual(rail.x + rail.width - 1);
+      await expect(page.locator('nav > div.fixed.inset-y-0')).toBeHidden();
+      expect(barBox.x).toBeLessThanOrEqual(1);
       await scrollToSettledEnd(page);
       const gap = await page.evaluate(() => {
         const slot = document.querySelector('[data-bottom-bar-slot]') as HTMLElement;
