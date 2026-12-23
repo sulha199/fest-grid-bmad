@@ -140,5 +140,7 @@ describe("useRegisterPrimaryOption (Story 12.5a)", () => {
     await waitFor(() => expect(result.current.data?.optionId).toBe("ro_b"));
     rerender({ id: "event-b", locale: "id" });
     expect(result.current.data?.optionId).toBe("ro_b");
+    // Let the refetch of the new locale settle before the test ends, so no query notification fires after the environment is torn down.
+    await waitFor(() => expect(result.current.isFetching).toBe(false));
   });
 });
