@@ -719,10 +719,9 @@ changes it; the prop is accepted and ignored):
 - **Footer** (`EventCardHighlightFooter`): the stored `events.highlight` whole on `bg-brand`, ellipsis by CSS, with a trailing arrow chip
   (decoration inside the card link). Without a highlight, a cream strip with only the arrow (no text, so no new copy).
 - **Text size:** category pill, info line, venue and footer use `text-[10px]` below a 145 px card and `text-xs` from there (A-9).
-- The date box, the TILL tag, the footer left/right slots and the dummy-date label of the plan below are **not built**: they stay
-  Story 11.14 scope, to be reconciled with this layout when the story is created.
+- **Sync 2026-12-23:** the date box, the TILL tag, the footer left/right slots and the green performers area of the plan below are **superseded and will not be built** (the footer holds the highlight only; the distance sits in the date line). Only the **dummy-date label** is still planned (Story 11.14). Proposed placement, which the owner confirms at `bmad-create-story 11.14`: it replaces the date part of the mono line (`[data-event-card-meta]`), e.g. "Daftar s/d 6 Nov • 2,4 km"; the status pill and the repeat badge do not change.
 
-## Planned: grid card redesign (Epic 11, Story 11.14) [PLANNED; NOT YET BUILT]
+## Planned: grid card redesign (Epic 11, Story 11.14) [PARTLY SUPERSEDED 2026-12-23: only the dummy-date label is still planned]
 
 *Added 2026-11-27 by a headless `bmad-ux` update from `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` (backlog CC-261124-vjh, approved by the owner 2026-11-27), section 4.4. Nothing in this section exists in the code
 today. It supersedes the date box and footer of `event_card_masonry` / `event_card_date_box` (Stories 1.3b, 1.i1k) only
