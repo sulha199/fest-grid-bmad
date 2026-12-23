@@ -47,6 +47,8 @@ export function EventActionRegisterPrimary({ variant, optionId, label, hostText,
         <span className="min-w-0 text-center">{label}</span>
         <SolidIcon icon={EXTERNAL_LINK_ICON} className="shrink-0 text-xs" />
       </span>
+      {/* The space joins the two lines in the visible text, so the accessible name contains it (axe label-content-name-mismatch, WCAG 2.5.3). */}
+      {secondLine && ' '}
       {secondLine && (
         // Wraps, never truncates: the host is where the tap leads (AD-57).
         <span className="flex max-w-full min-w-0 items-center justify-center gap-1 text-center text-[8px] font-semibold normal-case leading-[10px] tracking-normal">
