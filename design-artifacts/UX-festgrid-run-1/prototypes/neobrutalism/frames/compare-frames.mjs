@@ -36,7 +36,12 @@ mkdirSync(OUT, { recursive: true });
 const SOURCES = {
   'event-grid-2-col.html': join(here, '..', 'event-grid-2-col.html'),
   'event-detail-timeline.html': join(here, '..', 'event-detail-timeline.html'),
+  'event-registration-sheet.html': join(here, '..', 'event-registration-sheet.html'),
 };
+/** The registration sheet source has its own light and dark themes (data-theme): its dark twins are compared strictly, not as derived twins. */
+const NATIVE_DARK_SOURCE = 'event-registration-sheet.html';
+/** The source's frame-switcher bar is a prototype-tool control; it is hidden on both sides before the screenshot (after the real clicks that use it). */
+const HIDE_SWITCHER_CSS = `body > div.sticky.top-0{display:none!important}`;
 
 /** Same on both sides: no toast, no animation, no caret. These are the only intended differences from a live page. */
 const FREEZE_CSS = `#toastBox{display:none!important}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}`;
@@ -53,7 +58,12 @@ function readFrame(file) {
 }
 
 /** Independent state driver for the SOURCE prototype (real user actions, not the frame's preset script). */
-async function driveSource(page, preset) {
+async function driveSource(page, preset, dark = false) {
+  if (preset.frame) {
+    // Theme first: the message preview overlay (z-50) would cover the theme button once the frame is open.
+    if (dark) await page.click('#themeToggleBtn');
+    await page.click(`button[data-frame="${preset.frame}"]`);
+  }
   if (preset.cols === 1) await page.click('#colToggleBtn');
   if (preset.drawer) await page.click('#filterToggleBtn');
   // v3 (Advanced Filter): the category and type chips live in accordions. The real driver opens the accordion, clicks the chip,
@@ -82,8 +92,8 @@ async function driveSource(page, preset) {
   await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); });
 }
 
-async function settle(page) {
-  await page.addStyleTag({ content: FREEZE_CSS });
+async function settle(page, hideSwitcher = false) {
+  await page.addStyleTag({ content: hideSwitcher ? FREEZE_CSS + HIDE_SWITCHER_CSS : FREEZE_CSS });
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all(Array.from(document.images).map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; }))));
@@ -169,20 +179,22 @@ for (const frame of frames) {
   const row = { name: frame.name, width: frame.width, pixel: '', geometry: '', notes: [] };
   try {
     const src = await openPage(browser, pathToFileURL(SOURCES[frame.source]).href, frame.width);
-    await driveSource(src.page, frame.preset);
-    await settle(src.page);
+    const native = frame.source === NATIVE_DARK_SOURCE;
+    await driveSource(src.page, frame.preset, native && frame.dark);
+    await settle(src.page, native);
     const srcShot = await src.page.screenshot({ fullPage: true });
     const srcGeo = await geometry(src.page);
 
     // Light rendering of the frame (a dark twin is forced to light: it must then equal the source).
-    const lightUrl = pathToFileURL(join(here, frame.file)).href + (frame.dark ? '?theme=light' : '');
+    // A native-dark source (the sheet) is compared in the theme the frame ships in: the source was driven to that theme above.
+    const lightUrl = pathToFileURL(join(here, frame.file)).href + (frame.dark && !native ? '?theme=light' : '');
     const lit = await openPage(browser, lightUrl, frame.width);
-    await settle(lit.page);
+    await settle(lit.page, native);
     const litShot = await lit.page.screenshot({ fullPage: true });
     const litGeo = await geometry(lit.page);
     const base = join(OUT, frame.name);
     writeFileSync(`${base}.source.png`, srcShot);
-    writeFileSync(`${base}.frame${frame.dark ? '-forced-light' : ''}.png`, litShot);
+    writeFileSync(`${base}.frame${frame.dark && !native ? '-forced-light' : ''}.png`, litShot);
     const px = await comparePng(srcShot, litShot, `${base}.diff.png`);
     const geo = diffGeometry(srcGeo, litGeo);
     row.pixel = px.sizeMismatch ? `SIZE ${px.sizeMismatch}` : `${(px.ratio * 100).toFixed(3)} % differ`;
@@ -192,7 +204,7 @@ for (const frame of frames) {
     const pageErrors = [...src.errors, ...lit.errors];
     if (pageErrors.length) { row.notes.push(`page errors: ${pageErrors.join(' | ')}`); }
 
-    if (frame.dark) {
+    if (frame.dark && !native) {
       // The dark rendering may change colours only: geometry must stay the source's.
       const dk = await openPage(browser, pathToFileURL(join(here, frame.file)).href, frame.width);
       await settle(dk.page);

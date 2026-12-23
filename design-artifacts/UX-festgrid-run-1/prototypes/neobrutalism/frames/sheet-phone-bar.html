@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<!-- FRAME: sheet-phone-bar
+     Viewport: 390 px wide (open in a window or device frame of this width; the file itself does not force it).
+     Shows: Event detail, phone: the dark-coral bar with the "Pilih pendaftaran (3)" button, no sheet open.
+     Derived from: neobrutalism/event-registration-sheet.html (markup, classes, colours and behaviour unchanged).
+     Added by the frame build (frames/build-frames.mjs): this comment, a theme switch (data-theme, ?theme=dark; both themes are the owner's own), a preset script that calls the source's own setFrame, and a hidden frame-switcher bar.
+     Documentation only: no parity manifest yet. Checked against the source prototype (pixels and geometry) by frames/compare-frames.mjs. Rules outrank it where they conflict (text floor, 44 px targets, contrast): see ../README.md. -->
+<html lang="id" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prototype Frame: Pilih Pendaftaran - Festival Komedi Contoh 2026 [frame: sheet-phone-bar]</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Space Grotesk & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Design Tokens: Light & Dark Twin */
+        :root {
+            --bg-page: #fdfcf0;
+            --dot-color: #11111122;
+            --surface: #ffffff;
+            --surface-alt: #fdfcf0;
+            --ink: #111111;
+            --ink-muted: #4a4a4a;
+            --accent-yellow: #ffde59;
+            --accent-coral: #ff5a43;
+            --accent-red: #e04a3f;
+            --accent-orange: #ff8a5c;
+            --accent-pink: #ff9ec7;
+            --accent-violet: #cbb6ff;
+            --accent-amber: #ffbe5c;
+            --accent-mint: #5ce1a6;
+            --bar-dark-coral: #8f261e;
+            --overlay: rgba(17, 17, 17, 0.5);
+        }
+
+        [data-theme="dark"] {
+            --bg-page: #111111;
+            --dot-color: #fdfcf022;
+            --surface: #1c1c1c;
+            --surface-alt: #242424;
+            --ink: #fdfcf0;
+            --ink-muted: #cfcec2;
+            --overlay: rgba(0, 0, 0, 0.72);
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: var(--bg-page);
+            background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+            background-size: 16px 16px;
+            color: var(--ink);
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .font-mono-brutal {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .brutal-border {
+            border: 2px solid var(--ink);
+        }
+
+        .brutal-shadow {
+            box-shadow: 4px 4px 0px 0px var(--ink);
+        }
+
+        .brutal-shadow-sm {
+            box-shadow: 2px 2px 0px 0px var(--ink);
+        }
+
+        .brutal-btn {
+            transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+        }
+
+        .brutal-btn:hover:not(:disabled) {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px 0px var(--ink);
+        }
+
+        .brutal-btn:active:not(:disabled) {
+            transform: translate(1px, 1px);
+            box-shadow: 1px 1px 0px 0px var(--ink);
+        }
+
+        .brutal-card {
+            background-color: var(--surface);
+            border: 2px solid var(--ink);
+            box-shadow: 4px 4px 0px 0px var(--ink);
+        }
+
+        .brutal-surface {
+            background-color: var(--surface);
+        }
+
+        .brutal-surface-alt {
+            background-color: var(--surface-alt);
+        }
+
+        /* Always keep text dark on bright pastel/yellow accents for 4.5:1 contrast */
+        .ink-fixed {
+            color: #111111;
+        }
+
+        /* Skeleton Loading Shimmer */
+        @keyframes brutalPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.45; }
+        }
+        .skeleton-box {
+            animation: brutalPulse 1.4s ease-in-out infinite;
+            background-color: var(--ink);
+            opacity: 0.15;
+        }
+
+        /* Smooth Sheet Transitions */
+        .sheet-backdrop {
+            background-color: var(--overlay);
+        }
+
+        /* Hide scrollbars nicely */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background-color: var(--ink);
+            border-radius: 99px;
+        }
+    </style>
+
+    <style id="frame-base">
+        /* frames freeze state: the source's frame-switcher bar is a prototype-tool control and is never part of a frame */
+        body > div.sticky.top-0 { display: none !important; }
+    </style>
+    <script>
+        /* Frame dark switch: this file is light by default; ?theme=dark / ?theme=light overrides. Both themes are the owner's (data-theme in the source). */
+        (function () {
+            var q = new URLSearchParams(location.search).get('theme');
+            var dark = q ? q === 'dark' : false;
+            document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        })();
+    </script>
+</head>
+<body class="min-h-screen antialiased pb-28 lg:pb-16 selection:bg-[#ffde59] selection:text-[#111111]">
+
+    <!-- Prototype Frame Switcher Bar (Sticky Top Utility for Reviewing All Requested Frames) -->
+    <div class="sticky top-0 z-50 bg-[#111111] text-[#fdfcf0] border-b-2 border-[#fdfcf0] px-3 py-2 text-[12px]">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-mono-brutal font-bold text-[#ffde59] mr-1 uppercase tracking-wider text-[11px]">FRAME:</span>
+                <button onclick="setFrame('bar')" data-frame="bar" class="frame-pill px-2.5 py-1 rounded bg-[#ffde59] text-[#111111] font-bold border border-[#111111] cursor-pointer">1. Phone Bar</button>
+                <button onclick="setFrame('sheet3')" data-frame="sheet3" class="frame-pill px-2.5 py-1 rounded bg-[#2a2a2a] text-[#fdfcf0] font-bold border border-[#fdfcf0]/30 cursor-pointer">2. Sheet 3 Opsi</button>
+                <button onclick="setFrame('sheetStates')" data-frame="sheetStates" class="frame-pill px-2.5 py-1 rounded bg-[#2a2a2a] text-[#fdfcf0] font-bold border border-[#fdfcf0]/30 cursor-pointer">3. Low Conf + Loading</button>
+                <button onclick="setFrame('sheet4')" data-frame="sheet4" class="frame-pill px-2.5 py-1 rounded bg-[#2a2a2a] text-[#fdfcf0] font-bold border border-[#fdfcf0]/30 cursor-pointer">3b. 4 Opsi (Scroll)</button>
+                <button onclick="setFrame('sheet2')" data-frame="sheet2" class="frame-pill px-2.5 py-1 rounded bg-[#2a2a2a] text-[#fdfcf0] font-bold border border-[#fdfcf0]/30 cursor-pointer">3c. 2 Opsi</button>
+                <button onclick="setFrame('desktopA')" data-frame="desktopA" class="frame-pill px-2.5 py-1 rounded bg-[#2a2a2a] text-[#fdfcf0] font-bold border border-[#fdfcf0]/30 cursor-pointer">4A. Desktop Dialog</button>
+                <button onclick="setFrame('desktopB')" data-frame="desktopB" class="frame-pill px-2.5 py-1 rounded bg-[#2a2a2a] text-[#fdfcf0] font-bold border border-[#fdfcf0]/30 cursor-pointer">4B. Desktop Drawer</button>
+                <button onclick="setFrame('popup')" data-frame="popup" class="frame-pill px-2.5 py-1 rounded bg-[#2a2a2a] text-[#fdfcf0] font-bold border border-[#fdfcf0]/30 cursor-pointer">5. Event Popup</button>
+                <button onclick="setFrame('contacts')" data-frame="contacts" class="frame-pill px-2.5 py-1 rounded bg-[#2a2a2a] text-[#fdfcf0] font-bold border border-[#fdfcf0]/30 cursor-pointer">6. Kontak WA/Telp</button>
+                <button onclick="setFrame('preview')" data-frame="preview" class="frame-pill px-2.5 py-1 rounded bg-[#2a2a2a] text-[#fdfcf0] font-bold border border-[#fdfcf0]/30 cursor-pointer">7. Pratinjau Pesan</button>
+            </div>
+            <button id="themeToggleBtn" onclick="toggleTheme()" class="px-3 py-1 rounded bg-[#fdfcf0] text-[#111111] font-mono-brutal font-bold text-[11px] uppercase cursor-pointer">
+                ☀️ Light
+            </button>
+        </div>
+    </div>
+
+    <!-- Top Floating Header Bar (Copied from Event Detail Page) -->
+    <header class="max-w-6xl mx-auto px-3 sm:px-4 pt-4">
+        <div class="rounded-lg brutal-surface brutal-border brutal-shadow px-3.5 py-2.5 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <button class="w-11 h-11 rounded-md brutal-surface brutal-border brutal-shadow-sm brutal-btn flex items-center justify-center" aria-label="Kembali">
+                    <!-- Lucide ArrowLeft -->
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                </button>
+                <span class="font-mono-brutal text-[11px] font-bold bg-[#ff5a43] text-[#111111] border-2 border-[#111111] brutal-shadow-sm px-2.5 py-1 rounded-md -rotate-1 tracking-wider hidden sm:inline-block">
+                    EVENT // 2026
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button class="w-11 h-11 rounded-md brutal-surface hover:bg-[#ffde59] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn flex items-center justify-center" aria-label="Bagikan">
+                    <!-- Lucide Share2 -->
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                </button>
+                <button class="w-11 h-11 rounded-md brutal-surface hover:bg-[#ff8a5c] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn flex items-center justify-center" aria-label="Favorit">
+                    <!-- Lucide Heart -->
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content: 1-Column on Phone, Main + 352px Sticky Side Card on Desktop (lg:) -->
+    <main class="max-w-6xl mx-auto px-3 sm:px-4 pt-6 grid grid-cols-1 lg:grid-cols-[1fr_352px] gap-6 items-start">
+
+        <!-- Left Column: Event Detail Content -->
+        <div class="min-w-0 space-y-6">
+            <!-- Title & Category Badges -->
+            <div>
+                <div class="flex flex-wrap items-center gap-2 mb-3">
+                    <span class="px-2.5 py-1 rounded-md bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm -rotate-1 ink-fixed font-mono-brutal text-[11px] font-bold uppercase tracking-wide flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-[#e04a3f] animate-pulse"></span> Pendaftaran Dibuka
+                    </span>
+                    <span class="px-2.5 py-1 rounded-md bg-[#ff9ec7] border-2 border-[#111111] brutal-shadow-sm rotate-1 ink-fixed font-mono-brutal text-[11px] font-bold uppercase">
+                        Kompetisi Budaya
+                    </span>
+                    <span class="px-2.5 py-1 rounded-md brutal-surface brutal-border text-[12px] font-bold inline-flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5 text-[#e04a3f]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                        Yogyakarta
+                    </span>
+                </div>
+
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-snug">
+                    Festival Komedi Contoh 2026 - Kategori Anak
+                </h1>
+
+                <p class="mt-2 text-[13px] font-mono-brutal opacity-80">
+                    Oleh <strong class="underline decoration-2 decoration-[#ff5a43]">Akun Kreatif Contoh</strong>
+                </p>
+
+                <div class="flex flex-wrap gap-1.5 mt-3.5">
+                    <span class="px-2.5 py-0.5 rounded-md brutal-surface brutal-border font-mono-brutal text-[11px] font-bold">#Seni&amp;Budaya</span>
+                    <span class="px-2.5 py-0.5 rounded-md brutal-surface brutal-border font-mono-brutal text-[11px] font-bold">#Keluarga&amp;Anak</span>
+                    <span class="px-2.5 py-0.5 rounded-md brutal-surface brutal-border font-mono-brutal text-[11px] font-bold">#Kompetisi</span>
+                </div>
+            </div>
+
+            <!-- Description Card -->
+            <div class="brutal-card rounded-lg p-5">
+                <div class="flex items-center gap-2 mb-2.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#ff5a43] border border-[#111111]"></span>
+                    <span class="font-mono-brutal text-[11px] font-bold uppercase tracking-wider opacity-80">Tentang Acara</span>
+                </div>
+                <p class="text-[14px] leading-relaxed opacity-90">
+                    Lomba komedi tradisional kategori anak (usia 10-16 tahun) dalam rangka penyelenggaraan Festival Komedi Contoh 2026. Acara ini bertujuan mengenalkan seni panggung tradisi kepada generasi muda.
+                </p>
+            </div>
+
+            <!-- Schedule Timeline -->
+            <section>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h2 class="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+                        <span class="px-2 py-0.5 bg-[#ff5a43] text-[#111111] border-2 border-[#111111] brutal-shadow-sm rounded-md -rotate-2 text-[11px] font-mono-brutal">JADWAL</span>
+                        Tahapan Pelaksanaan
+                    </h2>
+                    <a href="#peta-utama" class="text-[12px] font-semibold brutal-surface hover:bg-[#ffde59] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn px-2.5 py-1.5 rounded-md flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-[#e04a3f]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                        <span>Balai Contoh Yogyakarta</span>
+                    </a>
+                </div>
+
+                <div class="relative pl-7 space-y-4 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-[2px] before:bg-[var(--ink)]">
+                    <div class="relative">
+                        <div class="absolute -left-7 top-3.5 w-5 h-5 rounded-md bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm flex items-center justify-center">
+                            <div class="w-2 h-2 rounded-full bg-[#e04a3f] animate-pulse"></div>
+                        </div>
+                        <div class="brutal-card rounded-lg p-4">
+                            <span class="inline-block px-2 py-0.5 rounded-md bg-[#ffde59] border-2 border-[#111111] ink-fixed font-mono-brutal text-[11px] font-bold uppercase -rotate-1">
+                                ● Sedang Berlangsung
+                            </span>
+                            <h3 class="text-base font-bold mt-1.5">Periode Pendaftaran</h3>
+                            <p class="font-mono-brutal text-[12px] font-semibold mt-1 opacity-85">16 Sep 2026 - 11 Nov 2026</p>
+                        </div>
+                    </div>
+
+                    <div class="relative">
+                        <div class="absolute -left-7 top-3.5 w-5 h-5 rounded-md brutal-surface brutal-border flex items-center justify-center">
+                            <div class="w-1.5 h-1.5 rounded-full bg-[var(--ink)]"></div>
+                        </div>
+                        <div class="brutal-card rounded-lg p-4">
+                            <span class="inline-block px-2 py-0.5 rounded-md brutal-surface-alt border-2 border-dashed border-[var(--ink)] font-mono-brutal text-[11px] font-bold uppercase">
+                                Mendatang
+                            </span>
+                            <h3 class="text-base font-bold mt-1.5">Babak Penyisihan</h3>
+                            <p class="font-mono-brutal text-[12px] mt-1 opacity-80">Minggu, 22 Nov 2026</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Right Column: DESKTOP Sticky 352px Side Card (Visible >= 1024px) -->
+        <aside class="hidden lg:block sticky top-16">
+            <div class="brutal-card rounded-lg p-5 space-y-4">
+                <div>
+                    <span class="block font-mono-brutal text-[11px] font-bold uppercase tracking-wider opacity-75">STATUS PENDAFTARAN</span>
+                    <div class="text-base font-bold flex items-center gap-2 mt-1">
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#5ce1a6] border border-[#111111] animate-pulse"></span>
+                        Terbuka s.d. 11 Nov
+                    </div>
+                    <p class="font-mono-brutal text-[12px] opacity-80 mt-1">Mulai dari Rp 25.000</p>
+                </div>
+
+                <!-- Primary CTA -->
+                <button onclick="openSheet('sheet3')" class="w-full h-11 rounded-md bg-[#ffde59] hover:bg-[#ff8a5c] ink-fixed border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[14px] font-bold flex items-center justify-center gap-2 cursor-pointer">
+                    Pilih pendaftaran (3)
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </button>
+
+                <!-- Secondary smaller buttons below CTA -->
+                <div class="grid grid-cols-2 gap-2.5 pt-2 border-t-2 border-dashed border-[var(--ink)]/30">
+                    <button onclick="openSheet('contacts')" class="h-11 px-3 rounded-md brutal-surface hover:bg-[#ffde59] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn text-[12px] font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        Kontak
+                    </button>
+                    <button class="h-11 px-3 rounded-md brutal-surface hover:bg-[#ffde59] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn text-[12px] font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        Ingatkan
+                    </button>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- PHONE Fixed Bottom Action Bar (< 1024px, 70px tall, dark-coral #8f261e) -->
+    <div id="phoneBottomBar" class="lg:hidden fixed bottom-0 inset-x-0 z-30 h-[70px] bg-[#8f261e] text-[#fdfcf0] border-t-2 border-[#111111] px-4 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+            <span class="block font-mono-brutal text-[11px] font-bold uppercase tracking-wider text-[#fdfcf0]/85 leading-tight truncate">STATUS PENDAFTARAN</span>
+            <span class="text-[13px] font-bold flex items-center gap-1.5 leading-tight mt-0.5 truncate">
+                <span class="w-2 h-2 rounded-full bg-[#ffde59] border border-[#111111] flex-shrink-0"></span>
+                Terbuka s.d. 11 Nov
+            </span>
+        </div>
+        <button onclick="openSheet('sheet3')" class="h-10 min-h-[40px] px-4 rounded-md bg-[#ffde59] hover:bg-[#ff8a5c] ink-fixed border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[12px] sm:text-[13px] font-bold whitespace-nowrap flex items-center gap-1.5 flex-shrink-0 cursor-pointer">
+            Pilih pendaftaran (3)
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </button>
+    </div>
+
+    <!-- ==========================================
+         EVENT POPUP MODAL (Frame 5 Context)
+         ========================================== -->
+    <div id="eventPopupOverlay" class="hidden fixed inset-0 z-30 sheet-backdrop flex items-center justify-center p-3 sm:p-6">
+        <div class="w-full max-w-lg max-h-[88vh] brutal-card rounded-xl overflow-hidden flex flex-col">
+            <div class="p-4 border-b-2 border-[var(--ink)] flex items-center justify-between gap-2 brutal-surface">
+                <span class="font-mono-brutal text-[11px] font-bold uppercase px-2 py-0.5 bg-[#cbb6ff] ink-fixed border-2 border-[#111111] rounded">Detail Acara (Popup)</span>
+                <button onclick="setFrame('bar')" class="w-11 h-11 rounded-md brutal-surface brutal-border brutal-shadow-sm brutal-btn flex items-center justify-center cursor-pointer" aria-label="Tutup popup">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-3 flex-1">
+                <h2 class="text-lg font-bold leading-snug">Festival Komedi Contoh 2026 - Kategori Anak</h2>
+                <p class="text-[13px] opacity-85">Oleh Akun Kreatif Contoh • Balai Contoh Yogyakarta</p>
+                <div class="p-3 rounded-lg brutal-surface-alt brutal-border text-[13px]">
+                    Lomba komedi tradisional kategori anak (usia 10-16 tahun). Pilih salah satu jalur pendaftaran di bawah.
+                </div>
+            </div>
+            <!-- Same dark-coral bar sits as the last row of the dialog -->
+            <div class="h-[70px] bg-[#8f261e] text-[#fdfcf0] border-t-2 border-[#111111] px-4 flex items-center justify-between gap-3 flex-shrink-0">
+                <div class="min-w-0">
+                    <span class="block font-mono-brutal text-[11px] font-bold uppercase text-[#fdfcf0]/85 leading-tight">STATUS PENDAFTARAN</span>
+                    <span class="text-[13px] font-bold">Terbuka s.d. 11 Nov</span>
+                </div>
+                <button onclick="openSheet('sheet3')" class="h-10 px-4 rounded-md bg-[#ffde59] ink-fixed border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[12px] font-bold whitespace-nowrap cursor-pointer">
+                    Pilih pendaftaran (3)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         REGISTRATION SHEET OVERLAY (Phone Bottom Sheet / Desktop Dialog A / Desktop Drawer B)
+         ========================================== -->
+    <div id="sheetOverlay" class="hidden fixed inset-0 z-40 sheet-backdrop flex items-end justify-center" onclick="if(event.target===this) closeSheet()">
+        <div id="sheetPanel" class="w-full max-h-[85vh] brutal-surface border-t-2 border-x-2 border-[var(--ink)] rounded-t-xl flex flex-col overflow-hidden transition-all duration-200" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+            
+            <!-- Drag Handle (Phone only) -->
+            <div id="sheetDragHandle" class="pt-2.5 pb-1 flex justify-center flex-shrink-0">
+                <div class="w-10 h-1.5 rounded-full bg-[var(--ink)]/35"></div>
+            </div>
+
+            <!-- Fixed Header -->
+            <div class="px-4 py-3 border-b-2 border-[var(--ink)] flex items-center justify-between gap-3 flex-shrink-0">
+                <div class="min-w-0">
+                    <h2 id="sheetTitle" class="text-lg font-bold leading-tight">Pilih pendaftaran</h2>
+                    <p id="sheetSubtitle" class="font-mono-brutal text-[12px] font-bold opacity-80 mt-0.5">Mulai dari Rp 25.000</p>
+                </div>
+                <!-- 44px square close button (X only, no Close text) -->
+                <button onclick="closeSheet()" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-md brutal-surface hover:bg-[#ff5a43] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn flex items-center justify-center flex-shrink-0 cursor-pointer" aria-label="Tutup">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Scrollable Content -->
+            <div id="sheetBody" class="p-4 overflow-y-auto custom-scroll space-y-3.5 flex-1">
+                <!-- Populated dynamically via JS based on active frame -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         SECOND DIALOG: PRATINJAU PESAN WHATSAPP
+         ========================================== -->
+    <div id="previewModalOverlay" class="hidden fixed inset-0 z-50 sheet-backdrop flex items-center justify-center p-4" onclick="if(event.target===this) closePreviewModal()">
+        <div class="w-full max-w-[420px] brutal-card rounded-xl overflow-hidden flex flex-col" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+            <div class="px-4 py-3 border-b-2 border-[var(--ink)] flex items-center justify-between gap-2">
+                <h3 id="previewTitle" class="text-base font-bold">Pratinjau pesan</h3>
+                <button onclick="closePreviewModal()" class="w-11 h-11 rounded-md brutal-surface hover:bg-[#ff5a43] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn flex items-center justify-center cursor-pointer" aria-label="Tutup">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-4 space-y-4">
+                <p class="text-[12px] opacity-85">Pesan berikut akan dibuka di aplikasi WhatsApp Anda. Bagian dalam tanda kurung siku dapat diisi sebelum dikirim.</p>
+                
+                <!-- Plain text message box with highlighted placeholders -->
+                <div class="p-3.5 rounded-lg brutal-surface-alt brutal-border text-[13px] leading-relaxed font-medium">
+                    Halo, saya ingin mendaftar Festival Komedi Contoh 2026. Nama: <mark class="px-1 rounded bg-[#ffde59] ink-fixed font-mono-brutal font-bold border border-[#111111]">[Nama]</mark>, jumlah peserta: <mark class="px-1 rounded bg-[#ffde59] ink-fixed font-mono-brutal font-bold border border-[#111111]">[Jumlah]</mark>
+                </div>
+
+                <div class="flex items-center gap-2.5 pt-1">
+                    <button onclick="closePreviewModal()" class="flex-1 h-11 rounded-md brutal-surface brutal-border brutal-shadow-sm brutal-btn text-[13px] font-bold cursor-pointer">
+                        Batal
+                    </button>
+                    <a href="https://wa.me/62800000012" target="_blank" rel="noopener noreferrer" class="flex-1 h-11 rounded-md bg-[#5ce1a6] hover:bg-[#ffde59] ink-fixed border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[13px] font-bold flex items-center justify-center gap-1.5">
+                        Buka WhatsApp
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+                        <span class="sr-only">membuka tab baru</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Inline SVG Icon Helpers (Lucide style)
+        const icons = {
+            globe: `<svg class="w-3.5 h-3.5 flex-shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>`,
+            ext: `<svg class="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>`,
+            alert: `<svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`,
+            scan: `<svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>`,
+            msg: `<svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`,
+            phone: `<svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`
+        };
+
+        // Option Card Builder
+        function buildOptionCard({ title, price, eligibility, deadline, host, closed, cautionHost, lowConfidence }) {
+            const dimClass = closed ? 'opacity-55' : '';
+            const priceChip = price
+                ? `<span class="px-2 py-0.5 rounded bg-[#ffde59] border border-[#111111] ink-fixed font-mono-brutal text-[11px] font-bold">${price}</span>`
+                : '';
+            const eligChip = eligibility
+                ? `<span class="px-2 py-0.5 rounded bg-[#ff9ec7] border border-[#111111] ink-fixed font-mono-brutal text-[11px] font-bold">${eligibility}</span>`
+                : '';
+            const deadChip = deadline
+                ? `<span class="px-2 py-0.5 rounded brutal-surface-alt brutal-border font-mono-brutal text-[11px] font-bold">${deadline}</span>`
+                : '';
+            const cautionBar = cautionHost
+                ? `<div class="px-2.5 py-2 rounded-md bg-[#ffbe5c] border-2 border-[#111111] ink-fixed text-[12px] font-bold flex items-center gap-2">${icons.alert}<span>Membuka halaman lain lewat ${cautionHost}</span></div>`
+                : '';
+            const lowConfBar = lowConfidence
+                ? `<div class="px-2.5 py-2 rounded-md brutal-surface-alt border-2 border-dashed border-[var(--ink)] text-[12px] font-semibold flex flex-wrap items-center justify-between gap-2">
+                    <span class="flex items-center gap-1.5">${icons.scan} Dibaca dari gambar, mohon dicek</span>
+                    <a href="#post-asli" class="underline font-bold decoration-2 decoration-[#ff5a43]">Lihat postingan asli</a>
+                   </div>`
+                : '';
+
+            const actionHtml = closed
+                ? `<div class="w-full h-11 rounded-md brutal-surface-alt brutal-border font-mono-brutal text-[13px] font-bold flex items-center justify-center uppercase opacity-80 cursor-not-allowed">Ditutup</div>`
+                : `<a href="https://${host}" target="_blank" rel="noopener noreferrer" class="w-full h-11 rounded-md bg-[#ffde59] hover:bg-[#ff8a5c] ink-fixed border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[14px] font-bold flex items-center justify-center gap-1.5">
+                    Daftar ${icons.ext}
+                    <span class="sr-only">membuka tab baru</span>
+                   </a>`;
+
+            return `
+            <div class="brutal-card rounded-lg p-3.5 space-y-2.5 ${dimClass}">
+                <h3 class="text-[15px] font-bold leading-snug">${title}</h3>
+                <div class="flex flex-wrap items-center gap-1.5">${priceChip}${eligChip}${deadChip}</div>
+                <p class="text-[12px] font-mono-brutal opacity-85 flex items-center gap-1.5">${icons.globe}<span>${host}</span></p>
+                ${cautionBar}
+                ${lowConfBar}
+                ${actionHtml}
+            </div>`;
+        }
+
+        function buildSkeletonRows() {
+            return `
+            <div class="space-y-3">
+                <p class="font-mono-brutal text-[12px] font-bold uppercase tracking-wider opacity-80">Memuat pilihan pendaftaran...</p>
+                ${[1, 2, 3].map(() => `
+                    <div class="brutal-card rounded-lg p-3.5 space-y-2.5">
+                        <div class="h-5 w-1/2 rounded skeleton-box"></div>
+                        <div class="flex gap-2">
+                            <div class="h-5 w-20 rounded skeleton-box"></div>
+                            <div class="h-5 w-24 rounded skeleton-box"></div>
+                        </div>
+                        <div class="h-4 w-36 rounded skeleton-box"></div>
+                        <div class="h-11 w-full rounded-md skeleton-box"></div>
+                    </div>
+                `).join('')}
+            </div>`;
+        }
+
+        function buildContactsContent() {
+            const isDesktop = window.innerWidth >= 1024;
+            const phoneLabel = isDesktop ? 'Salin nomor' : 'Telepon';
+
+            return `
+            <div class="space-y-3">
+                <!-- Primary Contact -->
+                <div class="brutal-card rounded-lg p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-md bg-[#5ce1a6] ink-fixed border-2 border-[#111111] flex items-center justify-center">${icons.msg}</span>
+                            <div>
+                                <h3 class="text-[14px] font-bold leading-tight">Pendaftaran via WhatsApp</h3>
+                                <p class="font-mono-brutal text-[12px] opacity-85 mt-0.5">+62 8** **** 12</p>
+                            </div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-[#ffde59] border border-[#111111] ink-fixed font-mono-brutal text-[11px] font-bold">Utama</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="openPreviewModal()" class="flex-1 h-11 rounded-md bg-[#ffde59] hover:bg-[#ff8a5c] ink-fixed border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[13px] font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                            Kirim pesan WhatsApp
+                        </button>
+                        <button class="h-11 px-3 rounded-md brutal-surface hover:bg-[#ffde59] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn text-[12px] font-bold flex items-center gap-1.5 cursor-pointer" aria-label="${phoneLabel}">
+                            ${icons.phone}
+                            <span class="hidden sm:inline">${phoneLabel}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kontak 2 -->
+                <div class="brutal-card rounded-lg p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-md brutal-surface-alt brutal-border flex items-center justify-center">${icons.phone}</span>
+                            <div>
+                                <h3 class="text-[14px] font-bold leading-tight">Kontak 2</h3>
+                                <p class="font-mono-brutal text-[12px] opacity-85 mt-0.5">+62 8** **** 34</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="openPreviewModal()" class="flex-1 h-11 rounded-md brutal-surface hover:bg-[#ffde59] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn text-[13px] font-bold cursor-pointer">
+                            Kirim pesan WhatsApp
+                        </button>
+                        <button class="h-11 px-3 rounded-md brutal-surface hover:bg-[#ffde59] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn text-[12px] font-bold flex items-center gap-1.5 cursor-pointer">
+                            ${icons.phone}
+                            <span class="hidden sm:inline">${phoneLabel}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kontak 3 -->
+                <div class="brutal-card rounded-lg p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-md brutal-surface-alt brutal-border flex items-center justify-center">${icons.phone}</span>
+                            <div>
+                                <h3 class="text-[14px] font-bold leading-tight">Kontak 3</h3>
+                                <p class="font-mono-brutal text-[12px] opacity-85 mt-0.5">+62 8** **** 56</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="openPreviewModal()" class="flex-1 h-11 rounded-md brutal-surface hover:bg-[#ffde59] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn text-[13px] font-bold cursor-pointer">
+                            Kirim pesan WhatsApp
+                        </button>
+                        <button class="h-11 px-3 rounded-md brutal-surface hover:bg-[#ffde59] hover:text-[#111111] brutal-border brutal-shadow-sm brutal-btn text-[12px] font-bold flex items-center gap-1.5 cursor-pointer">
+                            ${icons.phone}
+                            <span class="hidden sm:inline">${phoneLabel}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Mandatory Trust Line -->
+                <p class="text-[12px] opacity-80 pt-1 leading-snug">
+                    Nomor dari postingan publik penyelenggara. Dihapus dari FestGrid paling lambat 30 hari setelah acara.
+                </p>
+            </div>`;
+        }
+
+        function setSheetLayout(mode) {
+            const overlay = document.getElementById('sheetOverlay');
+            const panel = document.getElementById('sheetPanel');
+            const handle = document.getElementById('sheetDragHandle');
+
+            // Reset classes
+            overlay.className = 'fixed inset-0 z-40 sheet-backdrop flex';
+            panel.className = 'brutal-surface flex flex-col overflow-hidden transition-all duration-200';
+            handle.classList.add('hidden');
+
+            if (mode === 'dialog') {
+                overlay.classList.add('items-center', 'justify-center', 'p-4');
+                panel.classList.add('w-full', 'max-w-[480px]', 'max-h-[85vh]', 'rounded-xl', 'border-2', 'border-[var(--ink)]', 'brutal-shadow');
+            } else if (mode === 'drawer') {
+                overlay.classList.add('items-stretch', 'justify-end');
+                panel.classList.add('w-full', 'max-w-[420px]', 'h-full', 'border-l-2', 'border-[var(--ink)]', 'brutal-shadow');
+            } else {
+                // Phone bottom sheet
+                overlay.classList.add('items-end', 'justify-center');
+                panel.classList.add('w-full', 'max-w-lg', 'max-h-[85vh]', 'rounded-t-xl', 'border-t-2', 'border-x-2', 'border-[var(--ink)]');
+                handle.classList.remove('hidden');
+            }
+        }
+
+        function openSheet(type, layout = 'phone') {
+            const body = document.getElementById('sheetBody');
+            const subtitle = document.getElementById('sheetSubtitle');
+            setSheetLayout(layout);
+
+            if (type === 'sheet3') {
+                subtitle.textContent = 'Mulai dari Rp 50.000';
+                body.innerHTML = [
+                    buildOptionCard({ title: 'Umum', price: 'Rp 50.000', eligibility: 'Umum', deadline: 's.d. 11 Nov', host: 'daftar.contoh.id' }),
+                    buildOptionCard({ title: 'Pendaftaran cepat', price: 'Rp 25.000', eligibility: 'Pelajar', deadline: 's.d. 11 Nov', host: 'bit.ly', cautionHost: 'bit.ly' }),
+                    buildOptionCard({ title: 'Rombongan', price: 'Gratis', eligibility: 'Umum', deadline: 'Ditutup', host: 'daftar.contoh.id', closed: true })
+                ].join('');
+            } else if (type === 'sheet2') {
+                subtitle.textContent = 'Mulai dari Rp 25.000';
+                body.innerHTML = [
+                    buildOptionCard({ title: 'Umum', price: 'Rp 50.000', eligibility: 'Umum', deadline: 's.d. 11 Nov', host: 'daftar.contoh.id' }),
+                    buildOptionCard({ title: 'Pelajar', price: 'Rp 25.000', eligibility: 'Pelajar', deadline: 's.d. 11 Nov', host: 'daftar.contoh.id' })
+                ].join('');
+            } else if (type === 'sheet4') {
+                subtitle.textContent = 'Mulai dari Rp 25.000';
+                body.innerHTML = [
+                    buildOptionCard({ title: 'Umum', price: 'Rp 50.000', eligibility: 'Umum', deadline: 's.d. 11 Nov', host: 'daftar.contoh.id' }),
+                    buildOptionCard({ title: 'Pelajar', price: 'Rp 25.000', eligibility: 'Pelajar', deadline: 's.d. 11 Nov', host: 'daftar.contoh.id' }),
+                    buildOptionCard({ title: 'Pendaftaran cepat', price: 'Rp 25.000', eligibility: 'Pelajar', deadline: 's.d. 11 Nov', host: 'bit.ly', cautionHost: 'bit.ly' }),
+                    buildOptionCard({ title: 'Rombongan', price: 'Gratis', eligibility: 'Umum', deadline: 'Ditutup', host: 'daftar.contoh.id', closed: true })
+                ].join('');
+            } else if (type === 'sheetStates') {
+                subtitle.textContent = 'Mulai dari Rp 25.000';
+                body.innerHTML = buildOptionCard({
+                    title: 'Pendaftaran online',
+                    price: 'Rp 25.000',
+                    eligibility: 'Pelajar',
+                    deadline: 's.d. 11 Nov',
+                    host: 'daftar.contoh.id',
+                    lowConfidence: true
+                }) + '<hr class="border-dashed border-[var(--ink)]/30 my-4">' + buildSkeletonRows();
+            } else if (type === 'contacts') {
+                subtitle.textContent = '3 kontak tersedia';
+                body.innerHTML = buildContactsContent();
+            }
+            document.getElementById('sheetOverlay').classList.remove('hidden');
+        }
+
+        function closeSheet() {
+            document.getElementById('sheetOverlay').classList.add('hidden');
+        }
+
+        function openPreviewModal() {
+            document.getElementById('previewModalOverlay').classList.remove('hidden');
+        }
+
+        function closePreviewModal() {
+            document.getElementById('previewModalOverlay').classList.add('hidden');
+        }
+
+        function setFrame(name) {
+            // Update active switcher pill
+            document.querySelectorAll('.frame-pill').forEach(btn => {
+                const active = btn.dataset.frame === name;
+                btn.className = active
+                    ? 'frame-pill px-2.5 py-1 rounded bg-[#ffde59] text-[#111111] font-bold border border-[#111111] cursor-pointer'
+                    : 'frame-pill px-2.5 py-1 rounded bg-[#2a2a2a] text-[#fdfcf0] font-bold border border-[#fdfcf0]/30 cursor-pointer';
+            });
+
+            closeSheet();
+            closePreviewModal();
+            document.getElementById('eventPopupOverlay').classList.add('hidden');
+
+            if (name === 'sheet3') openSheet('sheet3', 'phone');
+            else if (name === 'sheet2') openSheet('sheet2', 'phone');
+            else if (name === 'sheet4') openSheet('sheet4', 'phone');
+            else if (name === 'sheetStates') openSheet('sheetStates', 'phone');
+            else if (name === 'desktopA') openSheet('sheet3', 'dialog');
+            else if (name === 'desktopB') openSheet('sheet3', 'drawer');
+            else if (name === 'popup') {
+                document.getElementById('eventPopupOverlay').classList.remove('hidden');
+                openSheet('sheet3', 'phone');
+            }
+            else if (name === 'contacts') openSheet('contacts', 'phone');
+            else if (name === 'preview') {
+                openSheet('contacts', 'phone');
+                openPreviewModal();
+            }
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const btn = document.getElementById('themeToggleBtn');
+            const isDark = html.getAttribute('data-theme') === 'dark';
+            html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+            btn.textContent = isDark ? '☀️ Light' : '🌙 Dark';
+        }
+    </script>
+
+    <script id="frame-preset">
+        /* Frame preset: puts the page into the state named in the header comment (the source's own setFrame). */
+        (function () {
+            var preset = {"frame":"bar"};
+            window.addEventListener('load', function () {
+                if (typeof setFrame === 'function') setFrame(preset.frame);
+            });
+        })();
+    </script>
+</body>
+</html>

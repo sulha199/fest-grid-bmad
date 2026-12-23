@@ -17,7 +17,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const SOURCES = {
   grid: join(here, '..', 'event-grid-2-col.html'),
   detail: join(here, '..', 'event-detail-timeline.html'),
+  sheet: join(here, '..', 'event-registration-sheet.html'),
 };
+const SOURCE_FILE = { grid: 'event-grid-2-col.html', detail: 'event-detail-timeline.html', sheet: 'event-registration-sheet.html' };
 
 /** name, source, width (the viewport the frame is meant for), state preset, dark, what it shows */
 const FRAMES = [
@@ -41,6 +43,28 @@ const FRAMES = [
   { name: 'grid-desktop-3col-dark', src: 'grid', width: 1280, dark: true, what: 'DERIVED dark twin of grid-desktop-3col.' },
   { name: 'detail-mobile-dark', src: 'detail', width: 390, dark: true, what: 'DERIVED dark twin of detail-mobile.' },
   { name: 'detail-desktop-dark', src: 'detail', width: 1280, dark: true, what: 'DERIVED dark twin of detail-desktop.' },
+  // Registration sheet (owner prototype of 2026-12-23). Its light and dark themes are both the owner's (data-theme), so its dark twins are NOT derived.
+  // `frame` is the name the source's own switcher (setFrame) knows.
+  { name: 'sheet-phone-bar', src: 'sheet', width: 390, preset: { frame: 'bar' }, what: 'Event detail, phone: the dark-coral bar with the "Pilih pendaftaran (3)" button, no sheet open.' },
+  { name: 'sheet-phone-options', src: 'sheet', width: 390, preset: { frame: 'sheet3' }, what: 'Bottom sheet "Pilih pendaftaran", three options: open, shortener caution, closed.' },
+  { name: 'sheet-phone-states', src: 'sheet', width: 390, preset: { frame: 'sheetStates' }, what: 'Bottom sheet: a low-confidence option and the loading skeleton.' },
+  { name: 'sheet-phone-four-options', src: 'sheet', width: 390, preset: { frame: 'sheet4' }, what: 'Bottom sheet with four options (the list scrolls inside the sheet).' },
+  { name: 'sheet-phone-two-options', src: 'sheet', width: 390, preset: { frame: 'sheet2' }, what: 'Bottom sheet with two options.' },
+  { name: 'sheet-tablet-options', src: 'sheet', width: 768, preset: { frame: 'sheet3' }, what: 'Tablet: the source has no tablet frame; this is its own responsive rule at 768 px (bar still shown, bottom sheet at max-w-lg). NOT designed by the owner: to be confirmed.' },
+  { name: 'sheet-desktop-dialog', src: 'sheet', width: 1280, preset: { frame: 'desktopA' }, what: 'Desktop, option A: a centred dialog 480 px wide over the page with the side card.' },
+  { name: 'sheet-desktop-drawer', src: 'sheet', width: 1280, preset: { frame: 'desktopB' }, what: 'Desktop, option B: a right-hand drawer 420 px wide over the page with the side card.' },
+  { name: 'sheet-popup', src: 'sheet', width: 1280, preset: { frame: 'popup' }, what: 'The event popup (the detail opened over the list) with the same bar as its last row and the sheet on top; the sheet keeps the source\'s phone layout.' },
+  { name: 'sheet-phone-contacts', src: 'sheet', width: 390, preset: { frame: 'contacts' }, what: 'Contact sheet, phone: WhatsApp and phone rows with masked numbers, Kontak 2 and 3, and the trust line.' },
+  { name: 'sheet-desktop-contacts', src: 'sheet', width: 1280, preset: { frame: 'contacts' }, what: 'Contact sheet at desktop width ("Salin nomor" instead of "Telepon").' },
+  { name: 'sheet-phone-message-preview', src: 'sheet', width: 390, preset: { frame: 'preview' }, what: 'The WhatsApp message preview dialog over the contact sheet, phone.' },
+  { name: 'sheet-desktop-message-preview', src: 'sheet', width: 1280, preset: { frame: 'preview' }, what: 'The WhatsApp message preview dialog, desktop.' },
+  { name: 'sheet-phone-bar-dark', src: 'sheet', width: 390, dark: true, preset: { frame: 'bar' }, what: 'Dark twin of sheet-phone-bar (the owner\'s own dark theme).' },
+  { name: 'sheet-phone-options-dark', src: 'sheet', width: 390, dark: true, preset: { frame: 'sheet3' }, what: 'Dark twin of sheet-phone-options (the owner\'s own dark theme).' },
+  { name: 'sheet-phone-states-dark', src: 'sheet', width: 390, dark: true, preset: { frame: 'sheetStates' }, what: 'Dark twin of sheet-phone-states (the owner\'s own dark theme).' },
+  { name: 'sheet-desktop-dialog-dark', src: 'sheet', width: 1280, dark: true, preset: { frame: 'desktopA' }, what: 'Dark twin of sheet-desktop-dialog (the owner\'s own dark theme).' },
+  { name: 'sheet-desktop-drawer-dark', src: 'sheet', width: 1280, dark: true, preset: { frame: 'desktopB' }, what: 'Dark twin of sheet-desktop-drawer (the owner\'s own dark theme).' },
+  { name: 'sheet-phone-contacts-dark', src: 'sheet', width: 390, dark: true, preset: { frame: 'contacts' }, what: 'Dark twin of sheet-phone-contacts (the owner\'s own dark theme).' },
+  { name: 'sheet-phone-message-preview-dark', src: 'sheet', width: 390, dark: true, preset: { frame: 'preview' }, what: 'Dark twin of sheet-phone-message-preview (the owner\'s own dark theme).' },
 ];
 
 // Surfaces that keep their colour in dark mode and therefore keep ink text.
@@ -128,11 +152,40 @@ const darkBoot = (frame) => `
         })();
     </script>`;
 
+// The registration sheet source carries its own light and dark themes (data-theme), so a sheet frame gets no derived dark block:
+// only the source's utility switcher bar (a prototype-tool control, not part of the design) is hidden, as the toast is in the other frames.
+const SHEET_BASE_CSS = `
+    <style id="frame-base">
+        /* frames freeze state: the source's frame-switcher bar is a prototype-tool control and is never part of a frame */
+        body > div.sticky.top-0 { display: none !important; }
+    </style>`;
+
+const sheetDarkBoot = (frame) => `
+    <script>
+        /* Frame dark switch: this file is ${frame.dark ? 'dark by default' : 'light by default'}; ?theme=dark / ?theme=light overrides. Both themes are the owner's (data-theme in the source). */
+        (function () {
+            var q = new URLSearchParams(location.search).get('theme');
+            var dark = q ? q === 'dark' : ${frame.dark ? 'true' : 'false'};
+            document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        })();
+    </script>`;
+
+const sheetPresetScript = (frame) => `
+    <script id="frame-preset">
+        /* Frame preset: puts the page into the state named in the header comment (the source's own setFrame). */
+        (function () {
+            var preset = ${JSON.stringify(frame.preset || {})};
+            window.addEventListener('load', function () {
+                if (typeof setFrame === 'function') setFrame(preset.frame);
+            });
+        })();
+    </script>`;
+
 const header = (frame) => `<!-- FRAME: ${frame.name}
      Viewport: ${frame.width} px wide (open in a window or device frame of this width; the file itself does not force it).
      Shows: ${frame.what}
-     Derived from: neobrutalism/${frame.src === 'grid' ? 'event-grid-2-col.html' : 'event-detail-timeline.html'} (markup, classes, colours and behaviour unchanged).
-     Added by the frame build (frames/build-frames.mjs): this comment, box-shadow colours via --frame-ink (light value identical), an inert dark override block (html.dark / ?theme=dark; DERIVED, not user-supplied), a preset script, a hidden toast.
+     Derived from: neobrutalism/${SOURCE_FILE[frame.src]} (markup, classes, colours and behaviour unchanged).
+     ${frame.src === 'sheet' ? 'Added by the frame build (frames/build-frames.mjs): this comment, a theme switch (data-theme, ?theme=dark; both themes are the owner\'s own), a preset script that calls the source\'s own setFrame, and a hidden frame-switcher bar.' : 'Added by the frame build (frames/build-frames.mjs): this comment, box-shadow colours via --frame-ink (light value identical), an inert dark override block (html.dark / ?theme=dark; DERIVED, not user-supplied), a preset script, a hidden toast.'}
      Documentation only: no parity manifest yet. Checked against the source prototype (pixels and geometry) by frames/compare-frames.mjs. Rules outrank it where they conflict (text floor, 44 px targets, contrast): see ../README.md. -->
 `;
 
@@ -143,12 +196,12 @@ for (const frame of FRAMES) {
     `<style>${css.replace(/(box-shadow:[^;]*?)#(?:111111|000000)/gi, '$1var(--frame-ink)')}</style>`,
   );
   // 1. header comment (before <html>) and a frame-tagged title
-  html = html.replace('<html lang="id">', `${header(frame)}<html lang="id">`);
+  html = html.replace(/<html lang="id"[^>]*>/, (tag) => `${header(frame)}${tag}`);
   html = html.replace(/<title>([^<]*)<\/title>/, `<title>$1 [frame: ${frame.name}]</title>`);
   // 3. dark block + early switch in <head>
-  html = html.replace('</head>', `${DARK_CSS}${darkBoot(frame)}\n</head>`);
+  html = html.replace('</head>', `${frame.src === 'sheet' ? SHEET_BASE_CSS + sheetDarkBoot(frame) : DARK_CSS + darkBoot(frame)}\n</head>`);
   // 4. preset
-  html = html.replace(/<\/body>/, `${presetScript(frame)}\n</body>`);
+  html = html.replace(/<\/body>/, `${frame.src === 'sheet' ? sheetPresetScript(frame) : presetScript(frame)}\n</body>`);
   writeFileSync(join(here, `${frame.name}.html`), html);
   console.log(frame.name, `${(html.length / 1024).toFixed(1)} KB`);
 }
