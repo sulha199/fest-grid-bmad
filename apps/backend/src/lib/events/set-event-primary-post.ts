@@ -324,11 +324,28 @@ async function shouldNewPostBecomePrimary(
   return newPostId < currentPrimaryPostId; // deterministic tie-break
 }
 
-interface ProtectedFields {
+export interface ProtectedFields {
   /** Top-level `events` column names (never `'schedules'`) protected by an applied correction. */
   event: Set<string>;
   /** Per-schedule protected field names, keyed by the schedule row id a correction named. */
   byScheduleId: Map<string, Set<string>>;
+  /** Field names a schedule entry WITHOUT an `id` named (Story 11.16: not scoped to a row, so only a reader that protects a whole event uses it). */
+  unscoped: Set<string>;
+  /** An applied correction whose `proposedData` could not be read as an object: what it named is unknown (Story 11.16: a reader that protects a whole event treats it as naming everything). */
+  unreadable: boolean;
+}
+
+/** `proposedData` in either stored form: a real jsonb object, or the double-encoded string the application's drizzle path writes. `null` = not an object. */
+function proposedDataOf(raw: unknown): ProposedEventCorrection | null {
+  let value = raw;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as ProposedEventCorrection) : null;
 }
 
 /**
@@ -340,7 +357,7 @@ interface ProtectedFields {
  * confidently scoped to one row and is skipped (a documented scope limit -- `id` is already
  * optional on `ProposedScheduleCorrection` precisely because not every correction names one).
  */
-async function getProtectedFields(executor: DbExecutor, eventId: string): Promise<ProtectedFields> {
+export async function getProtectedFields(executor: DbExecutor, eventId: string): Promise<ProtectedFields> {
   const rows = await executor
     .select({ proposedData: corrections.proposedData })
     .from(corrections)
@@ -348,16 +365,27 @@ async function getProtectedFields(executor: DbExecutor, eventId: string): Promis
 
   const event = new Set<string>();
   const byScheduleId = new Map<string, Set<string>>();
+  const unscoped = new Set<string>();
+  let unreadable = false;
 
   for (const row of rows) {
-    const proposed = row.proposedData as ProposedEventCorrection;
+    const proposed = proposedDataOf(row.proposedData);
+    if (!proposed) {
+      unreadable = true;
+      continue;
+    }
     for (const key of Object.keys(proposed)) {
       if (key !== 'schedules') {
         event.add(key);
       }
     }
-    for (const scheduleCorrection of proposed.schedules ?? []) {
-      if (!scheduleCorrection.id) continue;
+    for (const scheduleCorrection of Array.isArray(proposed.schedules) ? proposed.schedules : []) {
+      // A null or non-object entry names nothing; it must not stop the read of the others.
+      if (scheduleCorrection === null || typeof scheduleCorrection !== 'object') continue;
+      if (!scheduleCorrection.id) {
+        for (const key of Object.keys(scheduleCorrection)) unscoped.add(key);
+        continue;
+      }
       const existing = byScheduleId.get(scheduleCorrection.id) ?? new Set<string>();
       for (const key of Object.keys(scheduleCorrection)) {
         if (key !== 'id') existing.add(key);
@@ -366,7 +394,7 @@ async function getProtectedFields(executor: DbExecutor, eventId: string): Promis
     }
   }
 
-  return { event, byScheduleId };
+  return { event, byScheduleId, unscoped, unreadable };
 }
 
 /** Story 11.10 (review): schedule fields about the place; a race-pack pickup never fills them on a schedule the main event already holds. */
