@@ -23,6 +23,8 @@ const labels = {
   scheduleStatusUpcoming: 'Upcoming',
   scheduleStatusEnded: 'Ended',
   scheduleRemindLabel: 'Remind me',
+  directionsTrustLine: 'Opens Google Maps',
+  linkOpensNewTabLabel: 'opens in a new tab',
   stageLabels: {
     event: 'Main event',
     registration: 'Registration',
@@ -71,6 +73,21 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
       <EventScheduleTimeline schedules={[run()]} labels={labels} place={null} hasEventLocation={false} location="" now={NOW} locale="en-US" formatScheduleDate={() => 'x'} />,
     );
     expect(screen.queryByText('Gedung Contoh')).toBeNull();
+  });
+
+  it('the heading chip is a map link: short text, full address in the query and the name (owner 2026-12-23); online-only stays text', () => {
+    const full = 'Balai Contoh Yogyakarta, Jalan Contoh No. 1, Kecamatan Contoh 55000, Daerah Istimewa Yogyakarta, Indonesia';
+    const { rerender } = renderTimeline([run()], { place: full });
+    const link = screen.getByRole('link', { name: `${full}. Opens Google Maps, opens in a new tab` });
+    expect(link.querySelector('span.truncate')).toHaveTextContent(/^Balai Contoh Yogyakarta$/);
+    expect(link).toHaveAttribute('href', `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(full)}`);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    rerender(
+      <EventScheduleTimeline schedules={[run()]} labels={labels} place="Zoom Meeting" hasEventLocation location="Zoom Meeting" now={NOW} locale="en-US" formatScheduleDate={() => 'x'} />,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Zoom Meeting')).toBeInTheDocument();
   });
 
   it.each([

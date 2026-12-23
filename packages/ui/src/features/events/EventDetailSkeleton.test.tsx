@@ -27,8 +27,8 @@ describe('EventDetailSkeleton', () => {
     expect(container.innerHTML).not.toContain('lg:grid-cols-5');
     expect(container.innerHTML).not.toContain('lg:col-span');
     expect(container.innerHTML).not.toContain('aspect-video');
-    // badge row + title, organizer row, About, information tiles, schedule, sources
-    expect((container.firstChild as HTMLElement).children).toHaveLength(6);
+    // badge row + title, About, information tiles, schedule, sources
+    expect((container.firstChild as HTMLElement).children).toHaveLength(5);
   });
 
   it('draws the badge row (28 px tiles and the place chip) above the title, as the real title block does', () => {

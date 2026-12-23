@@ -21,7 +21,7 @@ export default function ModalLayout({ children }: { children: React.ReactNode })
   return (
     <Dialog open={true} onOpenChange={(open) => { if (!open) router.back() }}>
       <DialogContent
-        className="max-w-5xl max-h-[85vh] flex flex-col overflow-hidden gap-0 p-0 rounded-xl"
+        className="max-w-5xl max-h-[85vh] flex flex-col overflow-hidden gap-0 p-0 rounded-xl max-sm:h-dvh max-sm:max-h-dvh max-sm:rounded-none max-sm:border-0"
         showCloseButton={false}
       >
         {children}

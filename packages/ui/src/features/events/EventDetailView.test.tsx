@@ -336,13 +336,12 @@ describe('EventDetailView', () => {
     ];
 
     it('renders an online-only schedule location as plain text: no link, no icon, sr-only prefix kept', () => {
-      const { container } = render(<EventDetailView {...fullProps} schedules={scheduleWith('Zoom Meeting')} />);
+      render(<EventDetailView {...fullProps} schedules={scheduleWith('Zoom Meeting')} />);
       const address = screen.getByText('Zoom Meeting').closest('address')!;
       expect(address.querySelector('a')).toBeNull();
       expect(address.querySelector('svg')).toBeNull();
       expect(address.querySelector('.sr-only')).toHaveTextContent('Location:');
       expect(address).toHaveTextContent('Location:Zoom Meeting');
-      expect(container.querySelector('a[href*="google.com/maps"]')).toBeNull();
     });
 
     it('shows an online-only event-level location as plain text, never a map link, when the schedule has none', () => {
@@ -1042,121 +1041,31 @@ describe('EventDetailView', () => {
     });
   });
 
-  // AC16 Tests
-  it('renders SubscribedAccountCard when accountId, platform, and username are present', () => {
-    const onSubscribe = vi.fn();
-    render(<EventDetailView {...minimalProps} accountName="Org" accountPlatformIconUrl="http://icon" accountHref="/link" accountId="123" accountPlatform="instagram" accountUsername="org" isSubscribedToAccount={false} onSubscribeToAccount={onSubscribe} />);
-    const link = screen.getByRole('link', { name: /@org/i });
-    expect(link).toBeInTheDocument();
-    expect(link).toHaveAttribute('href', '/link');
-    const subscribeBtn = screen.getByTestId('subscribe-toggle');
-    expect(subscribeBtn).toBeInTheDocument();
-    fireEvent.click(subscribeBtn);
-    expect(onSubscribe).toHaveBeenCalled();
-  });
-
-  it('omits SubscribedAccountCard entirely only when accountId is missing; disables (not hides) the toggle when platform/username is missing', () => {
-    // Missing accountId: no attribution to show at all — card omitted entirely.
-    const { rerender } = render(<EventDetailView {...minimalProps} accountPlatform="instagram" accountUsername="org" />);
+  // Owner 2026-12-23: the organizer row (PB4, SubscribedAccountCard) below the highlight was removed. The props stay accepted and are not read.
+  it('draws no organizer row: no follow toggle and no account link, even when the account props are passed', () => {
+    render(
+      <EventDetailView
+        {...minimalProps}
+        accountName="Org"
+        accountPlatformIconUrl="http://icon"
+        accountHref="/link"
+        accountId="123"
+        accountPlatform="instagram"
+        accountUsername="org"
+        isSubscribedToAccount={false}
+        onSubscribeToAccount={vi.fn()}
+        onUnsubscribeFromAccount={vi.fn()}
+      />
+    );
     expect(screen.queryByTestId('subscribe-toggle')).not.toBeInTheDocument();
-
-    // Missing accountPlatform: card still renders (accountId present), but there
-    // isn't enough data to act on the subscription, so the toggle is disabled.
-    rerender(<EventDetailView {...minimalProps} accountId="123" accountUsername="org" />);
-    expect(screen.getByTestId('subscribe-toggle')).toBeDisabled();
-
-    // Missing accountUsername: same disabled-not-hidden behavior.
-    rerender(<EventDetailView {...minimalProps} accountId="123" accountPlatform="instagram" />);
-    expect(screen.getByTestId('subscribe-toggle')).toBeDisabled();
+    expect(screen.queryByRole('link', { name: /@org/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /follow/i })).not.toBeInTheDocument();
   });
 
-  it('renders both SubscribedAccountCard and source post links simultaneously', () => {
+  it('keeps the source post links', () => {
     render(<EventDetailView {...fullProps} />);
-    expect(screen.getByRole('link', { name: /@festorganizer/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /View original post/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /View source/i })).toBeInTheDocument();
-  });
-
-  // Story 0.i6e: accountLocation prop threading onto SubscribedAccountCard's location prop.
-  describe('accountLocation prop threading (Story 0.i6e)', () => {
-    it('threads accountLocation to SubscribedAccountCard, rendering a location link instead of @username when trustworthy', () => {
-      render(
-        <EventDetailView
-          {...minimalProps}
-          accountName="Org"
-          accountPlatformIconUrl="http://icon"
-          accountHref="/link"
-          accountId="123"
-          accountPlatform="instagram"
-          accountUsername="org"
-          isSubscribedToAccount={false}
-          accountLocation={{
-            name: 'The Grand Hall',
-            coordinates: { lat: 41.8758, lng: -87.6245 },
-            confidence: 0.9,
-            matchType: 'full_match',
-          }}
-        />
-      );
-
-      expect(screen.getByText('The Grand Hall')).toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /@org/i })).not.toBeInTheDocument();
-    });
-
-    it('remains green with accountLocation omitted (existing tests regression check)', () => {
-      render(<EventDetailView {...fullProps} />);
-      expect(screen.getByRole('link', { name: /@festorganizer/i })).toBeInTheDocument();
-    });
-  });
-
-  it('shows the subscribed toggle state (aria-pressed true) when already subscribed', () => {
-    render(<EventDetailView {...fullProps} isSubscribedToAccount={true} onUnsubscribeFromAccount={vi.fn()} />);
-    const toggle = screen.getByTestId('subscribe-toggle');
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('threads isSubscriptionStatusLoading/onUnsubscribeFromAccount/isUnsubscribingFromAccount to SubscribedAccountCard', () => {
-    const onUnsubscribe = vi.fn();
-    const { rerender } = render(
-      <EventDetailView
-        {...fullProps}
-        isSubscribedToAccount={true}
-        isSubscriptionStatusLoading={true}
-        onUnsubscribeFromAccount={onUnsubscribe}
-      />
-    );
-    let toggle = screen.getByTestId('subscribe-toggle');
-    expect(toggle).not.toHaveAttribute('aria-pressed');
-    expect(toggle).toHaveAttribute('aria-busy', 'true');
-
-    rerender(
-      <EventDetailView
-        {...fullProps}
-        isSubscribedToAccount={true}
-        isSubscriptionStatusLoading={false}
-        onUnsubscribeFromAccount={onUnsubscribe}
-      />
-    );
-    toggle = screen.getByTestId('subscribe-toggle');
-    fireEvent.click(toggle);
-    expect(onUnsubscribe).toHaveBeenCalledTimes(1);
-  });
-
-  it('isTogglePending is the OR of isSubscribingToAccount and isUnsubscribingFromAccount', () => {
-    const { rerender } = render(
-      <EventDetailView {...fullProps} isSubscribingToAccount={true} onUnsubscribeFromAccount={vi.fn()} />
-    );
-    expect(screen.getByTestId('subscribe-toggle')).toHaveAttribute('aria-busy', 'true');
-
-    rerender(
-      <EventDetailView {...fullProps} isSubscribingToAccount={false} isUnsubscribingFromAccount={true} onUnsubscribeFromAccount={vi.fn()} />
-    );
-    expect(screen.getByTestId('subscribe-toggle')).toHaveAttribute('aria-busy', 'true');
-
-    rerender(
-      <EventDetailView {...fullProps} isSubscribingToAccount={false} isUnsubscribingFromAccount={false} onUnsubscribeFromAccount={vi.fn()} />
-    );
-    expect(screen.getByTestId('subscribe-toggle')).toHaveAttribute('aria-busy', 'false');
   });
 
   describe('coauthors (Story 0.i6g)', () => {

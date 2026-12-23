@@ -6,7 +6,11 @@ import { EventTitleBlock } from './EventTitleBlock';
 
 afterEach(cleanup);
 
-const base = { eventName: 'Contoh Festival', categoriesAndTypesAriaLabel: 'Categories and types' };
+const base = {
+  eventName: 'Contoh Festival',
+  categoriesAndTypesAriaLabel: 'Categories and types',
+  placeLabels: { mapTrustLabel: 'Opens Google Maps', newTabLabel: 'opens in a new tab' },
+};
 
 describe('EventTitleBlock (Story 11.25, PB2)', () => {
   it('shows the place as a white ink-bordered chip with a pin (owner decision 2026-12-21), the title classes and the tiles', () => {
@@ -18,8 +22,7 @@ describe('EventTitleBlock (Story 11.25, PB2)', () => {
         types={[{ value: 'FESTIVAL', label: 'Festival' }]}
       />,
     );
-    const place = screen.getByText('Gedung Contoh');
-    const line = place.closest('p') as HTMLElement;
+    const line = screen.getByRole('link', { name: /^Gedung Contoh/ });
     expect(line).toHaveClass('text-xs', 'font-bold', 'text-foreground', 'border-2', 'border-ink', 'bg-card', 'rounded-md', 'px-2.5', 'py-1');
     expect(line).not.toHaveClass('rounded-full');
     expect(line.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
@@ -73,6 +76,29 @@ describe('EventTitleBlock (Story 11.25, PB2)', () => {
     render(<EventTitleBlock {...base} underTitle={<div data-testid="under" />} types={[{ value: 'A', label: 'A' }]} />);
     const h1 = screen.getByRole('heading', { level: 1 });
     expect(h1.compareDocumentPosition(screen.getByTestId('under')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('a long address shows only the text before the first comma, and the link keeps the whole address (owner 2026-12-23)', () => {
+    const full = 'Balai Contoh Yogyakarta, Jalan Contoh No. 1, Kecamatan Contoh 55000, Daerah Istimewa Yogyakarta, Indonesia';
+    render(<EventTitleBlock {...base} place={full} />);
+    const link = screen.getByRole('link', { name: /^Balai Contoh Yogyakarta/ });
+    expect(link.querySelector('span.truncate')).toHaveTextContent(/^Balai Contoh Yogyakarta$/);
+    expect(link).toHaveAttribute('href', `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(full)}`);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link).toHaveAccessibleName(`${full}. Opens Google Maps, opens in a new tab`);
+  });
+
+  it('an online-only place stays plain text, whole, with no link', () => {
+    render(<EventTitleBlock {...base} place="Zoom Meeting, Online" />);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Zoom Meeting, Online')).toBeInTheDocument();
+  });
+
+  it('a blank place draws no row', () => {
+    const { container } = render(<EventTitleBlock {...base} place="   " />);
+    expect(container.querySelector('svg')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('the badge row (tiles and place) comes before the title', () => {

@@ -1496,7 +1496,9 @@ describe("EventDetailWrapper", () => {
     expect(img).toHaveAttribute("src", "https://example.com/durable.jpg")
   })
 
-  it("renders SubscribedAccountCard with a not-subscribed toggle when not subscribed to the source account", async () => {
+  // Owner 2026-12-23: the organizer row (the source account's follow toggle below the highlight) was removed from the event page. Its eleven
+  // tests (subscribe, unsubscribe, cap refusal, analytics on failure, DW-009 neutral state) went with it; the coauthor toggles under "Sources" keep theirs.
+  it("draws no follow toggle for the source account (the organizer row is gone), even when the event has a source account profile", async () => {
     currentMockEvent.sourceSocialMediaAccountProfile = {
       accountId: "123",
       platform: "instagram",
@@ -1509,343 +1511,10 @@ describe("EventDetailWrapper", () => {
     renderComponent()
 
     expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
-    expect(screen.getByText("Org")).toBeInTheDocument()
-    // Story 1.6c (AC5) — getMySubscriptions is now gated on eventBySlug's own data (it only
-    // starts once sourceSocialMediaAccountProfile is known), so the toggle briefly renders in
-    // its neutral/checking state before this resolves; wait for the settled state instead of
-    // asserting synchronously right after the heading appears.
-    await waitFor(() => {
-      expect(screen.getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "false")
-    })
+    expect(screen.queryByTestId("subscribe-toggle")).toBeNull()
+    expect(screen.queryByRole("button", { name: "EventDetailsPage.followShortLabel" })).toBeNull()
   })
 
-  it("clicking the toggle calls the subscribe mutation and updates to the subscribed state on success", async () => {
-    currentMockEvent.sourceSocialMediaAccountProfile = {
-      accountId: "123",
-      platform: "instagram",
-      username: "org",
-      displayName: "Org",
-      profileImageUrl: null,
-    }
-    currentMockSubscriptions = []
-
-    renderComponent()
-
-    // Story 1.6c (AC5) — see the identical comment in the preceding test: wait for the
-    // now-gated getMySubscriptions query to settle before asserting/clicking the toggle.
-    await waitFor(() => {
-      expect(screen.getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "false")
-    })
-    const toggle = screen.getByTestId("subscribe-toggle")
-    fireEvent.click(toggle)
-
-    await waitFor(() => {
-      expect(screen.getByText("EventDetailsPage.subscribeSuccessAnnouncement")).toBeInTheDocument()
-    })
-
-    // The card itself must reflect the change too, not just the
-    // announcement -- driven by the ["getMySubscriptions"] refetch the
-    // mutation's onSuccess triggers.
-    await waitFor(() => {
-      expect(screen.getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "true")
-    })
-
-    expect(mockPosthogCapture).toHaveBeenCalledWith("subscription_toggle_succeeded", {
-      action: "subscribe",
-      platform: "instagram",
-      source: "event_detail_source_account",
-    })
-    expect(mockPosthogCapture).not.toHaveBeenCalledWith("account_subscribed", expect.anything())
-    expect(mockPosthogCapture).not.toHaveBeenCalledWith("account_unsubscribed", expect.anything())
-  })
-
-  it("shows the subscribed toggle state when already subscribed to the source account", async () => {
-    currentMockEvent.sourceSocialMediaAccountProfile = {
-      accountId: "123",
-      platform: "instagram",
-      username: "org",
-      displayName: "Org",
-      profileImageUrl: null,
-    }
-    currentMockSubscriptions = [{ id: "sub_123", account: { accountId: "123" } }]
-
-    renderComponent()
-
-    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
-    await waitFor(() => {
-      expect(screen.getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "true")
-    })
-  })
-
-  it("clicking the toggle while subscribed calls removeSubscription and flips back to not-subscribed on success", async () => {
-    currentMockEvent.sourceSocialMediaAccountProfile = {
-      accountId: "123",
-      platform: "instagram",
-      username: "org",
-      displayName: "Org",
-      profileImageUrl: null,
-    }
-    currentMockSubscriptions = [{ id: "sub_123", account: { accountId: "123" } }]
-
-    renderComponent()
-
-    const toggle = await screen.findByTestId("subscribe-toggle")
-    await waitFor(() => {
-      expect(toggle).toHaveAttribute("aria-pressed", "true")
-    })
-
-    fireEvent.click(toggle)
-
-    await waitFor(() => {
-      expect(screen.getByText("EventDetailsPage.unsubscribeSuccessAnnouncement")).toBeInTheDocument()
-    })
-
-    await waitFor(() => {
-      expect(screen.getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "false")
-    })
-
-    expect(mockPosthogCapture).toHaveBeenCalledWith("subscription_toggle_succeeded", {
-      action: "unsubscribe",
-      platform: "instagram",
-      source: "event_detail_source_account",
-    })
-    expect(mockPosthogCapture).not.toHaveBeenCalledWith("account_subscribed", expect.anything())
-    expect(mockPosthogCapture).not.toHaveBeenCalledWith("account_unsubscribed", expect.anything())
-  })
-
-  it("Story 3.19 (AC2, AC4): clicking the source-account toggle to subscribe, on a ClientError failure, emits subscription_toggle_failed with the sanitized errorCode from extensions.code", async () => {
-    currentMockEvent.sourceSocialMediaAccountProfile = {
-      accountId: "123",
-      platform: "instagram",
-      username: "org",
-      displayName: "Org",
-      profileImageUrl: null,
-    }
-    currentMockSubscriptions = []
-
-    server.use(
-      api.mutation("SubscribeToAccount", () => {
-        return HttpResponse.json({
-          errors: [{ message: "Scraper at capacity", extensions: { code: "SCRAPER_CAPACITY_EXCEEDED" } }],
-        })
-      })
-    )
-
-    renderComponent()
-
-    await waitFor(() => {
-      expect(screen.getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "false")
-    })
-    fireEvent.click(screen.getByTestId("subscribe-toggle"))
-
-    await waitFor(() => {
-      expect(screen.getByText("EventDetailsPage.subscribeErrorAnnouncement")).toBeInTheDocument()
-    })
-
-    expect(mockPosthogCapture).toHaveBeenCalledWith("subscription_toggle_failed", {
-      action: "subscribe",
-      platform: "instagram",
-      source: "event_detail_source_account",
-      errorCode: "SCRAPER_CAPACITY_EXCEEDED",
-    })
-    expect(mockPosthogCapture).not.toHaveBeenCalledWith("account_subscribed", expect.anything())
-  })
-
-  it("Story 3.19 (AC4): clicking the source-account toggle to subscribe, on a non-GraphQL network-level failure, emits subscription_toggle_failed with errorCode 'unknown'", async () => {
-    currentMockEvent.sourceSocialMediaAccountProfile = {
-      accountId: "123",
-      platform: "instagram",
-      username: "org",
-      displayName: "Org",
-      profileImageUrl: null,
-    }
-    currentMockSubscriptions = []
-
-    server.use(
-      api.mutation("SubscribeToAccount", () => {
-        return HttpResponse.error()
-      })
-    )
-
-    renderComponent()
-
-    await waitFor(() => {
-      expect(screen.getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "false")
-    })
-    fireEvent.click(screen.getByTestId("subscribe-toggle"))
-
-    await waitFor(() => {
-      expect(screen.getByText("EventDetailsPage.subscribeErrorAnnouncement")).toBeInTheDocument()
-    })
-
-    expect(mockPosthogCapture).toHaveBeenCalledWith("subscription_toggle_failed", {
-      action: "subscribe",
-      platform: "instagram",
-      source: "event_detail_source_account",
-      errorCode: "unknown",
-    })
-  })
-
-  // Story 10.3a (show the subscription cap refusal and the upgrade call to action)
-  it("a source-account subscribe refused with the cap opens the small cap dialog, announces the refusal, keeps the toggle 'not subscribed' and fires the shown event with the account id", async () => {
-    currentMockEvent.sourceSocialMediaAccountProfile = { accountId: "123", platform: "instagram", username: "org", displayName: "Org", profileImageUrl: null }
-    currentMockSubscriptions = []
-    server.use(
-      api.mutation("SubscribeToAccount", () =>
-        HttpResponse.json({ errors: [{ message: "server English text", extensions: { code: "SUBSCRIPTION_CAP_REACHED", activeCount: 4, reservedCount: 1, cap: 5 } }] })
-      )
-    )
-
-    renderComponent()
-    await waitFor(() => expect(screen.getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "false"))
-    fireEvent.click(screen.getByTestId("subscribe-toggle"))
-
-    const dialog = await screen.findByTestId("subscription-cap-dialog")
-    const notice = within(dialog).getByTestId("subscription-cap-notice")
-    expect(notice).toHaveAttribute("data-active-count", "4")
-    expect(notice).toHaveAttribute("data-reserved-count", "1")
-    expect(notice).toHaveAttribute("data-cap", "5")
-    expect(within(dialog).getByRole("button", { name: /SubscriptionCap.upgradeButton/ })).toBeEnabled()
-    // The generic failure message is swapped for the notice's own announcement.
-    expect(screen.getByText("SubscriptionCap.announce")).toBeInTheDocument()
-    expect(screen.queryByText("EventDetailsPage.subscribeErrorAnnouncement")).toBeNull()
-    expect(screen.getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "false")
-    // The sanitized toggle-failed event is unchanged and now reads the cap code.
-    expect(mockPosthogCapture).toHaveBeenCalledWith("subscription_toggle_failed", { action: "subscribe", platform: "instagram", source: "event_detail_source_account", errorCode: "SUBSCRIPTION_CAP_REACHED" })
-    expect(mockCapturePostHogEvent.mock.calls).toEqual([
-      ["subscription_cap_upgrade_cta_shown", { currentSubscriptionCount: 4, reservedCount: 1, cap: 5, surface: "event_detail_source", accountId: "123" }],
-    ])
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "SubscriptionCap.closeButton" }))
-    await waitFor(() => expect(screen.queryByTestId("subscription-cap-dialog")).toBeNull())
-    expect(screen.getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "false")
-  })
-
-  it("a source-account subscribe failing with another code or a network error opens no cap dialog and fires no cap event", async () => {
-    currentMockEvent.sourceSocialMediaAccountProfile = { accountId: "123", platform: "instagram", username: "org", displayName: "Org", profileImageUrl: null }
-    currentMockSubscriptions = []
-    server.use(api.mutation("SubscribeToAccount", () => HttpResponse.error()))
-
-    renderComponent()
-    await waitFor(() => expect(screen.getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "false"))
-    fireEvent.click(screen.getByTestId("subscribe-toggle"))
-
-    await waitFor(() => expect(screen.getByText("EventDetailsPage.subscribeErrorAnnouncement")).toBeInTheDocument())
-    expect(screen.queryByTestId("subscription-cap-dialog")).toBeNull()
-    expect(mockCapturePostHogEvent).not.toHaveBeenCalled()
-  })
-
-  it("Story 3.19 (AC2, AC4): clicking the source-account toggle to unsubscribe, on a ClientError failure, emits subscription_toggle_failed with the sanitized errorCode from extensions.code", async () => {
-    currentMockEvent.sourceSocialMediaAccountProfile = {
-      accountId: "123",
-      platform: "instagram",
-      username: "org",
-      displayName: "Org",
-      profileImageUrl: null,
-    }
-    currentMockSubscriptions = [{ id: "sub_123", account: { accountId: "123" } }]
-
-    server.use(
-      api.mutation("removeSubscription", () => {
-        return HttpResponse.json({
-          errors: [{ message: "Not found", extensions: { code: "NOT_FOUND" } }],
-        })
-      })
-    )
-
-    renderComponent()
-
-    const toggle = await screen.findByTestId("subscribe-toggle")
-    await waitFor(() => {
-      expect(toggle).toHaveAttribute("aria-pressed", "true")
-    })
-    fireEvent.click(toggle)
-
-    await waitFor(() => {
-      expect(screen.getByText("EventDetailsPage.unsubscribeErrorAnnouncement")).toBeInTheDocument()
-    })
-
-    expect(mockPosthogCapture).toHaveBeenCalledWith("subscription_toggle_failed", {
-      action: "unsubscribe",
-      platform: "instagram",
-      source: "event_detail_source_account",
-      errorCode: "NOT_FOUND",
-    })
-    expect(mockPosthogCapture).not.toHaveBeenCalledWith("account_unsubscribed", expect.anything())
-  })
-
-  it("Story 3.19 (AC4): clicking the source-account toggle to unsubscribe, on a non-GraphQL network-level failure, emits subscription_toggle_failed with errorCode 'unknown'", async () => {
-    currentMockEvent.sourceSocialMediaAccountProfile = {
-      accountId: "123",
-      platform: "instagram",
-      username: "org",
-      displayName: "Org",
-      profileImageUrl: null,
-    }
-    currentMockSubscriptions = [{ id: "sub_123", account: { accountId: "123" } }]
-
-    server.use(
-      api.mutation("removeSubscription", () => {
-        return HttpResponse.error()
-      })
-    )
-
-    renderComponent()
-
-    const toggle = await screen.findByTestId("subscribe-toggle")
-    await waitFor(() => {
-      expect(toggle).toHaveAttribute("aria-pressed", "true")
-    })
-    fireEvent.click(toggle)
-
-    await waitFor(() => {
-      expect(screen.getByText("EventDetailsPage.unsubscribeErrorAnnouncement")).toBeInTheDocument()
-    })
-
-    expect(mockPosthogCapture).toHaveBeenCalledWith("subscription_toggle_failed", {
-      action: "unsubscribe",
-      platform: "instagram",
-      source: "event_detail_source_account",
-      errorCode: "unknown",
-    })
-  })
-
-  it("shows the neutral/checking state (not the not-subscribed icon) while getMySubscriptions is still loading for an already-subscribed user (DW-009 regression)", async () => {
-    currentMockEvent.sourceSocialMediaAccountProfile = {
-      accountId: "123",
-      platform: "instagram",
-      username: "org",
-      displayName: "Org",
-      profileImageUrl: null,
-    }
-    currentMockSubscriptions = [{ id: "sub_123", account: { accountId: "123" } }]
-
-    server.use(
-      api.query("getMySubscriptions", async () => {
-        // Deliberately delay resolution so the render can be observed mid-flight.
-        await new Promise((resolve) => setTimeout(resolve, 50))
-        return HttpResponse.json({
-          data: {
-            mySubscriptions: currentMockSubscriptions,
-          },
-        })
-      })
-    )
-
-    renderComponent()
-
-    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
-
-    // While the subscriptions query is still in flight, the toggle must show the
-    // neutral/checking state -- never the not-subscribed (aria-pressed=false) icon.
-    const toggle = screen.getByTestId("subscribe-toggle")
-    expect(toggle).not.toHaveAttribute("aria-pressed")
-    expect(toggle).toHaveAttribute("aria-busy", "true")
-
-    await waitFor(() => {
-      expect(screen.getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "true")
-    })
-  })
 
   it("does NOT invoke getMySubscriptions when the event has no linked source account (Story 1.6c AC5, FIND-030)", async () => {
     currentMockEvent.sourceSocialMediaAccountProfile = null
@@ -1913,7 +1582,7 @@ describe("EventDetailWrapper", () => {
       })
     })
 
-    it("subscribing to coauthor A calls subscribeToAccount with coauthor A's own platform/accountId/username/displayName, and on success flips only that row -- the other coauthor's and the source account's toggle state is unaffected", async () => {
+    it("subscribing to coauthor A calls subscribeToAccount with coauthor A's own platform/accountId/username/displayName, and on success flips only that row -- the other coauthor's toggle state is unaffected", async () => {
       currentMockEvent.sourceSocialMediaAccountProfile = {
         accountId: "123",
         platform: "instagram",
@@ -1970,10 +1639,9 @@ describe("EventDetailWrapper", () => {
       await waitFor(() => {
         expect(within(items[0]).getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "true")
       })
-      // Coauthor B and the source account toggle are unaffected.
+      // Coauthor B is unaffected, and the source account has no toggle of its own any more (the organizer row was removed, owner 2026-12-23).
       expect(within(items[1]).getByTestId("subscribe-toggle")).toHaveAttribute("aria-pressed", "false")
-      const sourceToggle = screen.getAllByTestId("subscribe-toggle")[0]
-      expect(sourceToggle).toHaveAttribute("aria-pressed", "false")
+      expect(screen.getAllByTestId("subscribe-toggle")).toHaveLength(2)
     })
 
     it("unsubscribing calls removeSubscription with that coauthor's own matched subscription id", async () => {
@@ -2722,7 +2390,7 @@ describe("EventDetailWrapper", () => {
         const row = rows.find((r) => !r.className.includes("lg:w-[352px]"))!
         expect(row.parentElement!.className).toContain("lg:hidden")
         expect(within(aside).getByText("EventDetailsPage.eventEndedLabel")).toBeInTheDocument()
-        expect(screen.queryByRole("link", { name: /directions/i })).toBeNull()
+        expect(screen.queryByRole("link", { name: /directionsButtonLabel/ })).toBeNull()
         expect(screen.queryByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })).toBeNull()
       })
 
