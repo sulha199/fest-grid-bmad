@@ -44,3 +44,9 @@ here without asking, and asks about everything else.
 - Answer: Approve
 - Request: gate-12.4a-1798033637792-1
 - Pre-Coding Approval Gate: APPROVED as written in the story file, including the tab placement, no Restore control and the two accepted limits. (owner, popup of the root session, 2026-12-23: "Approve")
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 12.4a dev finished but left the story at `in-progress` (browser specs run only in CI; Task 8 screenshots not made; 34 unrelated `apps/infrastructure` test failures uninvestigated). Resume into code review, open the draft PR first, or stop?
+- Answer: Resume into review (Recommended). (owner, popup of the root session, 2026-12-23)
+- Status after dev: in-progress
