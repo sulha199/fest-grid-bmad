@@ -25,6 +25,8 @@ test('backfillAccountProfileAndInferDefaultLocation orchestration', async (t) =>
         accountId: handle,
         username: handle,
         displayName: 'Old Display Name',
+        accountType: 'ORGANIZER_VENUE_EVENT',
+        accountTypeStatus: 'CONFIRMED',
         defaultLocation: null,
       })
       .returning();
@@ -331,4 +333,51 @@ test('backfillAccountProfileAndInferDefaultLocation orchestration', async (t) =>
       await db.delete(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, relabelled.id));
     }
   });
+
+  const ELIGIBILITY: Array<[string, 'ORGANIZER_VENUE_EVENT' | 'PERSONAL' | 'CURATOR_GUIDE' | null, 'CONFIRMED' | 'AWAITING_APPROVAL' | null, boolean]> = [
+    ['confirmed organizer', 'ORGANIZER_VENUE_EVENT', 'CONFIRMED', true],
+    ['organizer awaiting approval', 'ORGANIZER_VENUE_EVENT', 'AWAITING_APPROVAL', false],
+    ['organizer without status', 'ORGANIZER_VENUE_EVENT', null, false],
+    ['confirmed curator', 'CURATOR_GUIDE', 'CONFIRMED', false],
+    ['curator awaiting approval', 'CURATOR_GUIDE', 'AWAITING_APPROVAL', false],
+    ['confirmed personal', 'PERSONAL', 'CONFIRMED', false],
+    ['personal awaiting approval', 'PERSONAL', 'AWAITING_APPROVAL', false],
+    ['unclassified', null, null, false],
+  ];
+  for (const [label, accountType, accountTypeStatus, eligible] of ELIGIBILITY) {
+    await t.test(`inference eligibility: ${label} ${eligible ? 'is inferred' : 'gets no Gemini call, no geocode, no default, no change request; the name backfill still runs'}`, async () => {
+      await db
+        .update(socialMediaAccountProfiles)
+        .set({ accountType, accountTypeStatus })
+        .where(eq(socialMediaAccountProfiles.id, testProfile.id));
+      let geminiCalls = 0;
+      let geocodeCalls = 0;
+      setCallGemini(async () => {
+        geminiCalls += 1;
+        return { text: JSON.stringify({ locationFound: true, placeDescription: 'Made Up Hall', confidence: 0.8 }) };
+      });
+      setResolveLocationSeam(async () => {
+        geocodeCalls += 1;
+        return { formattedAddress: 'Made Up Hall, Made Up City', placeName: 'Made Up Hall', coordinates: { latitude: 1, longitude: 2 } };
+      });
+
+      await backfillAccountProfileAndInferDefaultLocation(testProfile.id, [
+        {
+          content: 'Concert at Made Up Hall tonight',
+          postUrl: 'https://example.invalid/post',
+          publishedAt: new Date().toISOString(),
+          ownerDisplayName: 'Renamed Account',
+          ownerUsername: testProfile.accountId,
+        },
+      ]);
+
+      const [profile] = await db.select().from(socialMediaAccountProfiles).where(eq(socialMediaAccountProfiles.id, testProfile.id));
+      const reqs = await db.select().from(defaultLocationChangeRequests).where(eq(defaultLocationChangeRequests.accountId, testProfile.id));
+      assert.equal(profile.displayName, 'Renamed Account');
+      assert.equal(geminiCalls, eligible ? 1 : 0);
+      assert.equal(geocodeCalls, eligible ? 1 : 0);
+      assert.equal(profile.defaultLocation !== null, eligible);
+      assert.equal(reqs.length, eligible ? 1 : 0);
+    });
+  }
 });

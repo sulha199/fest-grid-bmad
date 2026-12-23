@@ -133,7 +133,7 @@ test('buildExtractedEventMessage inherits the account default only for a confirm
     assert.ok(!schedule.locationDetails);
     assert.ok(!schedule.locationResolution);
     assert.strictEqual(eventMessage.location, undefined);
-    assert.deepStrictEqual(returnedDefault, defaultLocation);
+    assert.strictEqual(returnedDefault, undefined); // a curator's stored default is not used (owner decision 2026-12-23)
     const inserted = buildEventInsertValues(eventMessage, null);
     assert.strictEqual(inserted.event.location, 'Location not specified');
     assert.strictEqual(inserted.schedules[0].locationResolution, null);
