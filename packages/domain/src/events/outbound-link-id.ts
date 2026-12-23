@@ -45,7 +45,7 @@ const RELATIVE_BASE = 'https://base.invalid';
 /**
  * Reads the outbound link id from what a moderator pastes (Story 12.4a): the bare id (`el_...` or `ro_...`), a full `http(s)` address
  * `https://<site>/go/<id>` or a path `/go/<id>`, each with an optional trailing slash, query or fragment. Pure and never throws; the host
- * of a pasted address is not checked (the API checks that the id exists). Anything that is not one of those forms is `not_a_go_address`;
+ * of a pasted address is not checked (the API checks that the id exists). Whitespace inside the trimmed text (a tab or newline the URL parser would drop) is refused as `not_a_go_address`. Anything that is not one of those forms is `not_a_go_address`;
  * a `/go/` address whose id is not exactly a valid id (strict, lower case) is `bad_id`.
  */
 export function readOutboundLinkIdFromInput(input: string): OutboundLinkInputResult {
@@ -57,7 +57,8 @@ export function readOutboundLinkIdFromInput(input: string): OutboundLinkInputRes
   if (bare !== null) {
     return { ok: true, id: text, parsed: bare };
   }
-  if (!WEB_ADDRESS_PATTERN.test(text) && !text.startsWith('/go/')) {
+  // The URL parser silently removes a tab or a newline inside an address, so the id read could differ from the text the moderator saw.
+  if (/\s/.test(text) || (!WEB_ADDRESS_PATTERN.test(text) && !text.startsWith('/go/'))) {
     return { ok: false, reason: 'not_a_go_address' };
   }
   let pathname: string;

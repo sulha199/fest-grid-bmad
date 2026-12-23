@@ -76,7 +76,7 @@
     "reextractTabLabel": "Ekstraksi Ulang Postingan",
     "linkBlocksTabLabel": "Blokir Tautan",
     "pageHeading": "Alat Moderator",
-    "pageDescription": "Kelola operasi scraper, jalankan scraper, dan payload"
+    "pageDescription": "Kelola operasi scraper, jalankan scraper, payload, akun, acara duplikat, ekstraksi ulang, dan tautan yang diblokir"
   },
   "ModeratorLinkBlocksPage": {
     "tabDescription": "Hentikan tujuan yang buruk seketika. Host yang diblokir menghentikan semua tautan ke host itu dan subdomainnya, di semua acara termasuk yang sudah lewat. Tautan yang dimatikan hanya menghentikan satu tautan itu. Perubahan berlaku pada klik berikutnya dan tidak ada yang disimpan di cache.",

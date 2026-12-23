@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -25,9 +25,10 @@ vi.mock('@/features/auth/use-require-moderator');
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const capture = vi.fn();
 vi.mock('@festgrid/analytics', () => ({ usePostHog: () => ({ capture }) }));
+const meState = vi.hoisted(() => ({ value: { data: { me: { id: 'user-me' } } } as { data?: { me: { id: string } }; isLoading?: boolean } }));
 vi.mock('@/generated/graphql', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/generated/graphql')>()),
-  useMeQuery: () => ({ data: { me: { id: 'user-me' } } }),
+  useMeQuery: () => meState.value,
 }));
 
 const UUID = '3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b';
@@ -74,7 +75,10 @@ async function fillHost(user: ReturnType<typeof userEvent.setup>, host: string, 
 }
 
 describe('LinkBlocksContent', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    meState.value = { data: { me: { id: 'user-me' } } };
+  });
   afterEach(cleanup);
 
   describe('guard (AC 5)', () => {
@@ -107,7 +111,8 @@ describe('LinkBlocksContent', () => {
       expect(within(rows[1]).getByText('Organizer link of an event')).toBeInTheDocument();
       expect(within(rows[1]).getByText(EL)).toHaveAttribute('title', EL);
       expect(within(rows[1]).getByText(/Added by \(user id\): user-other/)).toBeInTheDocument();
-      expect(within(rows[1]).getByText(/Dec 19, 2026/)).toBeInTheDocument();
+      // The year only: the day depends on the runner's time zone (`testing.md`, "Time in Tests").
+      expect(within(rows[1]).getByText(/2026/)).toBeInTheDocument();
       expect(screen.queryByRole('link')).not.toBeInTheDocument();
     });
 
@@ -389,7 +394,9 @@ describe('LinkBlocksContent', () => {
       await user.click(screen.getByRole('button', { name: 'Remove block' }));
       expect(await screen.findByText('This block was already removed. The list is updated.')).toBeInTheDocument();
       expect(refetch).toHaveBeenCalled();
-      expect(toast.error).toHaveBeenCalled();
+      // One channel only: the inline alert says it, no toast repeats it.
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(toast.success).not.toHaveBeenCalled();
     });
 
     it('shows a generic error for any other failure', async () => {
@@ -400,6 +407,176 @@ describe('LinkBlocksContent', () => {
       await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
       await user.click(screen.getByRole('button', { name: 'Remove block' }));
       expect(await screen.findByText('Something went wrong. Nothing was changed. Try again.')).toBeInTheDocument();
+    });
+  });
+
+  describe('review round 1 fixes', () => {
+    function deferred<T>() {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((r) => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    }
+
+    it('sends one DELETE when Confirm is pressed twice before the request returns', async () => {
+      const { removeMutate } = setup();
+      const pending = deferred<typeof HOST_ENTRY>();
+      removeMutate.mockReturnValue(pending.promise);
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      const confirm = within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove block' });
+      await user.click(confirm);
+      await user.click(confirm);
+      pending.resolve(HOST_ENTRY);
+      await waitFor(() => expect(screen.getByTestId('link-blocks-live')).toHaveTextContent('Block removed.'));
+      expect(removeMutate).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(/already removed/)).not.toBeInTheDocument();
+    });
+
+    it('sends one add when the form is submitted twice before the request returns', async () => {
+      const { addMutate } = setup({ entries: [] });
+      const pending = deferred<typeof HOST_ENTRY>();
+      addMutate.mockReturnValue(pending.promise);
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, 'bad.example');
+      const form = screen.getByTestId('link-block-form');
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+      pending.resolve(HOST_ENTRY);
+      await waitFor(() => expect(capture).toHaveBeenCalled());
+      expect(addMutate).toHaveBeenCalledTimes(1);
+    });
+
+    it('announces the same text again: each message is a new node in the live region', async () => {
+      const { addMutate } = setup({ entries: [] });
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, 'one.example');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      const first = await screen.findByText('Block added. It applies at once.');
+      await fillHost(user, 'two.example');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      await waitFor(() => expect(addMutate).toHaveBeenCalledTimes(2));
+      const second = await screen.findByText('Block added. It applies at once.');
+      expect(second).not.toBe(first);
+    });
+
+    it('announces through the live region only: no success toast repeats it', async () => {
+      setup({ entries: [] });
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, 'bad.example');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      await waitFor(() => expect(screen.getByTestId('link-blocks-live')).toHaveTextContent('Block added.'));
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('clears a failed-remove message when the dialog is opened again and when an add starts', async () => {
+      const { removeMutate } = setup();
+      removeMutate.mockRejectedValueOnce(new Error('network'));
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      await user.click(screen.getByRole('button', { name: 'Remove block' }));
+      expect(await screen.findByText('Something went wrong. Nothing was changed. Try again.')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      expect(screen.queryByText('Something went wrong. Nothing was changed. Try again.')).not.toBeInTheDocument();
+      await user.keyboard('{Escape}');
+
+      removeMutate.mockRejectedValueOnce(new Error('network'));
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      await user.click(screen.getByRole('button', { name: 'Remove block' }));
+      expect(await screen.findByText('Something went wrong. Nothing was changed. Try again.')).toBeInTheDocument();
+      await fillHost(user, 'bad.example');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      await waitFor(() => expect(screen.queryByText('Something went wrong. Nothing was changed. Try again.')).not.toBeInTheDocument());
+    });
+
+    it('reads NOT_FOUND on a remove as "already removed" and refreshes the list', async () => {
+      const { removeMutate, refetch } = setup();
+      removeMutate.mockRejectedValueOnce(coded('NOT_FOUND'));
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      await user.click(screen.getByRole('button', { name: 'Remove block' }));
+      expect(await screen.findByText('This block was already removed. The list is updated.')).toBeInTheDocument();
+      expect(refetch).toHaveBeenCalled();
+    });
+
+    it('does not call a NOT_FOUND on a host add a "link not found": a form-level message that takes focus', async () => {
+      const { addMutate } = setup();
+      addMutate.mockRejectedValueOnce(coded('NOT_FOUND'));
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, 'bad.example', 'why');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      const alert = await screen.findByText('Something went wrong. Nothing was changed. Try again.');
+      expect(screen.queryByText(/link was not found/i)).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Host or web address')).not.toHaveAttribute('aria-invalid');
+      await waitFor(() => expect(alert).toHaveFocus());
+      expect(alert).toHaveAttribute('role', 'alert');
+    });
+
+    it('focuses the form-level message of a FORBIDDEN add, not the value input', async () => {
+      const { addMutate } = setup();
+      addMutate.mockRejectedValueOnce(forbidden());
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, 'bad.example', 'why');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      const alerts = await screen.findAllByRole('alert');
+      await waitFor(() => expect(alerts[0]).toHaveFocus());
+      expect(screen.getByLabelText('Host or web address')).not.toHaveFocus();
+    });
+
+    it('refuses a host with a tab or newline inside instead of silently cleaning it', async () => {
+      const { addMutate } = setup();
+      renderTab();
+      fireEvent.change(screen.getByLabelText('Host or web address'), { target: { value: 'bad\t.example' } });
+      fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'why' } });
+      fireEvent.submit(screen.getByTestId('link-block-form'));
+      expect(await screen.findByText(/This is not a valid host/)).toBeInTheDocument();
+      expect(addMutate).not.toHaveBeenCalled();
+    });
+
+    it('refuses a pasted address with a tab inside', async () => {
+      const { addMutate } = setup();
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('radio', { name: 'One link' }));
+      // A tab, not a newline: a text input strips newlines from its value itself, a tab it keeps.
+      fireEvent.change(screen.getByLabelText('Link address'), { target: { value: `https://example.test/go/${EL.slice(0, 20)}\t${EL.slice(20)}` } });
+      fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'why' } });
+      fireEvent.submit(screen.getByTestId('link-block-form'));
+      expect(await screen.findByText(/not a link address from this site/)).toBeInTheDocument();
+      expect(addMutate).not.toHaveBeenCalled();
+    });
+
+    it('shows no entry (so no raw user id) until the signed-in user is known', () => {
+      meState.value = { data: undefined, isLoading: true };
+      setup();
+      renderTab();
+      expect(screen.getByRole('status', { name: 'Loading blocks' })).toBeInTheDocument();
+      expect(screen.queryByTestId('link-block-entry')).not.toBeInTheDocument();
+      expect(screen.queryByText(/user-me/)).not.toBeInTheDocument();
+    });
+
+    it('the skeleton pulses only when motion is allowed', () => {
+      setup({ isLoading: true });
+      renderTab();
+      const html = screen.getByTestId('link-blocks-skeleton').innerHTML;
+      expect(html).toContain('motion-safe:animate-pulse');
+      expect(html).not.toMatch(/(^|\s)animate-pulse/);
+    });
+
+    it('the kind choice is named once: a legend on the group and no second aria-label on the radio group', () => {
+      setup();
+      renderTab();
+      expect(screen.getByRole('group', { name: 'What to block' })).toBeInTheDocument();
+      expect(screen.getByRole('radiogroup')).not.toHaveAttribute('aria-label');
     });
   });
 

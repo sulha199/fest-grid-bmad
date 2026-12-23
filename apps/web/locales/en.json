@@ -76,7 +76,7 @@
     "reextractTabLabel": "Re-extract Post",
     "linkBlocksTabLabel": "Link Blocks",
     "pageHeading": "Moderator Tools",
-    "pageDescription": "Manage scraper operations, runs, and payloads"
+    "pageDescription": "Manage scraper operations, runs, payloads, accounts, duplicate events, re-extraction and blocked links"
   },
   "ModeratorLinkBlocksPage": {
     "tabDescription": "Stop a bad destination at once. A blocked host stops every link to it and its subdomains, on every event including past ones. A switched-off link stops that one link. A change applies at the next click and nothing is cached.",

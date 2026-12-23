@@ -5,7 +5,7 @@ export function LinkBlocksSkeleton({ label }: { label: string }) {
   return (
     <div role="status" aria-busy="true" aria-label={label} className="space-y-3" data-testid="link-blocks-skeleton">
       {[0, 1, 2].map((i) => (
-        <div key={i} className="flex animate-pulse flex-col gap-3 rounded-lg border-2 border-ink p-4 sm:flex-row sm:items-start sm:justify-between">
+        <div key={i} className="flex flex-col motion-safe:animate-pulse gap-3 rounded-lg border-2 border-ink p-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1 space-y-2">
             <div className="h-5 w-24 rounded bg-muted" />
             <div className="h-5 w-3/4 rounded bg-muted" />

@@ -81,7 +81,7 @@ describe('Link blocks tab: screen reader (Story 12.4a)', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveAccessibleName('Remove this block?');
     await user.click(screen.getByRole('button', { name: 'Remove block' }));
-    await screen.findByText('Block removed.', { selector: '[role="status"]' });
+    await screen.findByText('Block removed.', { selector: '[role="status"] span' });
     expect(screen.getByTestId('link-blocks-live')).toHaveAttribute('aria-live', 'polite');
   });
 });

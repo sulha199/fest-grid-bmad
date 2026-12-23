@@ -529,6 +529,30 @@ test.describe('moderator', () => {
 
   test('moderator: every /en/moderator/tools tab has no page-level horizontal overflow', async ({ page }) => {
     const pageErrors = trackPageErrors(page);
+    // Story 12.4a (review round 1): the "Link blocks" tab is measured with a long event-link id (the widest, wrapping row) and a long host, not an
+    // empty list. The answer is made up (fictional host and ids), so nothing depends on, or writes to, the seed. Other operations pass through.
+    await page.route('**/api/graphql', async (route) => {
+      let post: { operationName?: string; query?: string } | null = null;
+      try {
+        post = route.request().method() === 'POST' ? (route.request().postDataJSON() as typeof post) : null;
+      } catch {
+        post = null;
+      }
+      if (post?.operationName !== 'OutboundLinkBlocks' && !/query\s+OutboundLinkBlocks\b/.test(post?.query ?? '')) return route.fallback();
+      const base = { host: null, targetId: null, createdByUserId: 'made-up-user-with-a-long-identifier-0000-1111-2222-3333', createdAt: '2026-12-20T10:00:00.000Z', deletedAt: null };
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            outboundLinkBlocks: [
+              { ...base, id: 'made-up-1', kind: 'LINK', targetId: 'el_3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b_AbCdEfGhIjKlMnOpQrSt_-', reason: 'Made-up reason that is long enough to wrap onto several lines on a narrow phone screen' },
+              { ...base, id: 'made-up-2', kind: 'HOST', host: 'a-really-long-subdomain-name-for-wrapping-checks.blocked.example', reason: 'Made-up reason' },
+            ],
+          },
+        }),
+      });
+    });
     await gotoRoute(page, '/en/moderator/tools');
     await settleLayout(page);
     await expectSignedIn(page);
@@ -546,6 +570,8 @@ test.describe('moderator', () => {
       const tab = tabs.nth(i);
       const name = ((await tab.innerText()) || `#${i}`).trim();
       await tab.click();
+      // The long-id rows must be on screen when the tab is measured, or the check proves nothing about them (innerText follows text-transform).
+      if (/link blocks/i.test(name)) await expect(page.getByTestId('link-block-entry')).toHaveCount(2);
       await settleLayout(page);
       failures.push(...(await overflowAtEveryWidth(page, `/en/moderator/tools [tab "${name}"]`)));
     }

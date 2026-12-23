@@ -43,6 +43,8 @@ export function LinkBlockAddForm({
   const [problem, setProblem] = useState<SubmitResult>(null);
   const valueRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLInputElement>(null);
+  const formErrorRef = useRef<HTMLParagraphElement>(null);
+  const submitting = useRef(false);
 
   const valueId = `${uid}-value`;
   const reasonId = `${uid}-reason`;
@@ -56,7 +58,8 @@ export function LinkBlockAddForm({
 
   const focusProblem = (p: NonNullable<SubmitResult>) => {
     // After the error text has rendered; the first invalid field takes focus.
-    setTimeout(() => (p.field === 'reason' ? reasonRef.current : valueRef.current)?.focus(), 0);
+    // A form-level message (refused, generic) is not tied to a field: focus the message itself.
+    setTimeout(() => (p.field === 'form' ? formErrorRef.current : p.field === 'reason' ? reasonRef.current : valueRef.current)?.focus(), 0);
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -67,7 +70,15 @@ export function LinkBlockAddForm({
       focusProblem(checked.problem);
       return;
     }
-    const result = await onSubmit(checked);
+    // A second Enter or click before the request returns must not send a second request (state is not updated yet in the same tick).
+    if (submitting.current) return;
+    submitting.current = true;
+    let result: SubmitResult;
+    try {
+      result = await onSubmit(checked);
+    } finally {
+      submitting.current = false;
+    }
     setProblem(result);
     if (result === null) {
       setValue('');
@@ -89,7 +100,6 @@ export function LinkBlockAddForm({
             setKind(next as BlockKind);
             setProblem(null);
           }}
-          aria-label={labels.legend}
           className="flex flex-col gap-2 sm:flex-row sm:gap-6"
         >
           <label htmlFor={`${uid}-host`} className={OPTION_CLASS}>
@@ -143,7 +153,7 @@ export function LinkBlockAddForm({
         {reasonError && <p id={reasonErrorId} className="text-sm font-medium text-destructive dark:text-red-400">{reasonError}</p>}
       </div>
 
-      {formError && <p role="alert" className="text-sm font-medium text-destructive dark:text-red-400">{formError}</p>}
+      {formError && <p ref={formErrorRef} tabIndex={-1} role="alert" className="text-sm font-medium text-destructive focus:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-red-400">{formError}</p>}
 
       <Button type="submit" className="min-h-11 w-full sm:w-auto" disabled={disabled}>{labels.addButton}</Button>
     </form>

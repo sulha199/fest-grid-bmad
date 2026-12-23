@@ -37,10 +37,23 @@ describe('Link blocks tab: axe (Story 12.4a)', () => {
     await expectClean(container);
   });
 
-  it.each(['en', 'id'] as const)('the form with inline errors on both fields, %s', async (locale) => {
+  // The form reports one problem at a time (the first: the destination, then the reason), so each error state is its own case.
+  it.each(['en', 'id'] as const)('the form with the inline error on the destination field, %s', async (locale) => {
     const { container } = renderLinkBlocks(locale);
     await userEvent.setup().click(screen.getAllByRole('button', { name: /^(Add block|Tambah blokir)$/ })[0]);
-    expect(await screen.findAllByText(/./, { selector: 'p[id$="-error"]' })).not.toHaveLength(0);
+    expect(await screen.findAllByText(/./, { selector: 'p[id$="-error"]' })).toHaveLength(1);
+    expect(container.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1);
+    await expectClean(container);
+  });
+
+  it.each(['en', 'id'] as const)('the form with the inline error on the reason field, %s', async (locale) => {
+    const { container } = renderLinkBlocks(locale);
+    const user = userEvent.setup();
+    await user.type(container.querySelector('input[id$="-value"]') as HTMLInputElement, 'bad.example');
+    await user.click(screen.getAllByRole('button', { name: /^(Add block|Tambah blokir)$/ })[0]);
+    expect(await screen.findAllByText(/./, { selector: 'p[id$="-reason-error"]' })).toHaveLength(1);
+    expect(container.querySelector('input[id$="-reason"]')).toHaveAttribute('aria-invalid', 'true');
+    expect(container.querySelector('input[id$="-value"]')).not.toHaveAttribute('aria-invalid');
     await expectClean(container);
   });
 

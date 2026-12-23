@@ -337,6 +337,20 @@ for (const theme of THEMES) {
   });
 }
 
+/** Removes a block this spec added if an assertion failed before the scenario's own Remove step; a no-op when the entry is not there. */
+async function removeLeftoverBlock(page: Page, host: string): Promise<void> {
+  try {
+    await page.keyboard.press('Escape');
+    const leftover = page.getByRole('button', { name: `Remove block ${host}` });
+    if ((await leftover.count()) === 0) return;
+    await leftover.click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove block' }).click();
+    await expect(page.getByTestId('link-block-entry').filter({ hasText: host })).toHaveCount(0);
+  } catch {
+    // Best effort: never hide the failure that brought us here.
+  }
+}
+
 // Story 12.4a: the "Link blocks" tab of Moderator Tools as a moderator, at phone and desktop width in both themes: the idle form, the form with
 // inline errors, the list with an entry (a made-up host added through the page and removed again) and the open confirm dialog.
 for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
@@ -362,6 +376,8 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await page.getByRole('radio', { name: 'A whole host' }).click();
 
         const host = `axe-${vpName}-${theme}-${Date.now()}.blocked.example`;
+        // Whatever fails below, the entry made here is removed again in `finally` (the seed must not keep a block after a red run).
+        try {
         await page.getByLabel('Host or web address').fill(host);
         await page.getByLabel('Reason').fill('Made-up reason for the accessibility run');
         await page.getByRole('button', { name: 'Add block' }).click();
@@ -373,6 +389,9 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await audit(page, `link blocks confirm dialog ${vpName} ${theme}`);
         await page.getByRole('alertdialog').getByRole('button', { name: 'Remove block' }).click();
         await expect(page.getByTestId('link-block-entry').filter({ hasText: host })).toHaveCount(0);
+        } finally {
+          await removeLeftoverBlock(page, host);
+        }
       });
     });
   }

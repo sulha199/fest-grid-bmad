@@ -2,14 +2,13 @@
 
 import React, { useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { BlockingLoader, ConfirmActionDialog, RouteLoader } from '@festgrid/ui';
+import { BlockingLoader, Button, ConfirmActionDialog, RouteLoader } from '@festgrid/ui';
 import { usePostHog } from '@festgrid/analytics';
-import { toast } from 'sonner';
 import { useRequireModerator } from '@/features/auth/use-require-moderator';
 import { OutboundLinkBlockKind, useMeQuery } from '@/generated/graphql';
 import { graphqlClient } from '@/lib/graphql-client';
 import { useAddOutboundLinkBlockMutation, useQueryOutboundLinkBlocks, useRemoveOutboundLinkBlockMutation } from './link-blocks-hooks';
-import { addErrorProblem, entryTarget, errorCodeOf, isAlreadyActive, LIST_CAP, type BlockEntry, type ErrorKey } from './link-blocks-model';
+import { addErrorProblem, entryTarget, isAlreadyActive, LIST_CAP, removeErrorKey, type BlockEntry, type ErrorKey } from './link-blocks-model';
 import { LinkBlockAddForm, type SubmitResult } from './link-block-add-form';
 import { LinkBlockEntry } from './link-block-entry';
 import { LinkBlocksSkeleton } from './link-blocks-skeleton';
@@ -26,13 +25,17 @@ export function LinkBlocksContent() {
   const { status: authStatus } = useRequireModerator();
   const enabled = authStatus === 'authorized';
   const { data, isLoading, error, refetch } = useQueryOutboundLinkBlocks(enabled);
-  const { data: me } = useMeQuery(graphqlClient, undefined, { enabled });
+  const { data: me, isLoading: meLoading } = useMeQuery(graphqlClient, undefined, { enabled });
   const add = useAddOutboundLinkBlockMutation();
   const remove = useRemoveOutboundLinkBlockMutation();
   const [removing, setRemoving] = useState<BlockEntry | null>(null);
-  const [announcement, setAnnouncement] = useState('');
+  // One message channel for a success: this status line (visible, and read out by the screen reader). `n` changes with every message so an
+  // identical text (two removes in a row) is a new node inside the live region and is announced again.
+  const [announcement, setAnnouncement] = useState({ text: '', n: 0 });
+  const announce = (text: string) => setAnnouncement((previous) => ({ text, n: previous.n + 1 }));
   const [removeError, setRemoveError] = useState<ErrorKey | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const removeInFlight = useRef(false);
 
   if (!enabled) return <RouteLoader />;
 
@@ -47,6 +50,8 @@ export function LinkBlocksContent() {
 
   const handleAdd = async (valid: Parameters<React.ComponentProps<typeof LinkBlockAddForm>['onSubmit']>[0]): Promise<SubmitResult> => {
     const already = isAlreadyActive(entries, valid.variables);
+    setRemoveError(null);
+    setAnnouncement((previous) => ({ text: '', n: previous.n }));
     try {
       await add.mutateAsync(
         valid.variables.kind === 'HOST'
@@ -57,28 +62,37 @@ export function LinkBlocksContent() {
       return addErrorProblem(err, valid.variables.kind);
     }
     posthog.capture('moderator_link_block_added', { kind: valid.variables.kind, alreadyActive: already });
-    setAnnouncement(already ? t('announceAlreadyActive') : t('announceAdded'));
-    toast.success(already ? t('announceAlreadyActive') : t('announceAdded'));
+    announce(already ? t('announceAlreadyActive') : t('announceAdded'));
     await refetch();
     return null;
   };
 
+  const openRemove = (entry: BlockEntry) => {
+    setRemoveError(null);
+    setRemoving(entry);
+  };
+
   const handleConfirmRemove = async () => {
-    if (!removing) return;
+    // The dialog stays open until the request returns: a second Enter or click must not send a second DELETE (a ref, because state is not
+    // updated yet when two key presses arrive in the same tick).
+    if (!removing || removeInFlight.current) return;
+    removeInFlight.current = true;
     const entry = removing;
+    setRemoveError(null);
+    setAnnouncement((previous) => ({ text: '', n: previous.n }));
     try {
       await remove.mutateAsync(entry.id);
       posthog.capture('moderator_link_block_removed', { kind: entry.kind });
-      setAnnouncement(t('announceRemoved'));
-      toast.success(t('announceRemoved'));
-      setRemoveError(null);
+      announce(t('announceRemoved'));
     } catch (err) {
-      const code = errorCodeOf(err);
-      setRemoveError(code === 'INVALID_STATE_TRANSITION' ? 'errorAlreadyRemoved' : code === 'FORBIDDEN' || code === 'UNAUTHENTICATED' ? 'errorForbidden' : 'errorGeneric');
-      if (code === 'INVALID_STATE_TRANSITION') toast.error(t('errorAlreadyRemoved'));
+      setRemoveError(removeErrorKey(err));
+    } finally {
+      removeInFlight.current = false;
     }
     setRemoving(null);
     await refetch();
+    // The entry is gone from the list: focus the list heading. After a failure the entry stays and the dialog returns focus to its Remove
+    // button (the dialog's own contract); the message is a `role="alert"`, so it is announced without taking focus.
     setTimeout(() => headingRef.current?.focus(), 0);
   };
 
@@ -119,7 +133,9 @@ export function LinkBlocksContent() {
         }}
       />
 
-      <div role="status" aria-live="polite" className="sr-only" data-testid="link-blocks-live">{announcement}</div>
+      <div role="status" aria-live="polite" className={announcement.text ? 'text-sm font-medium' : 'sr-only'} data-testid="link-blocks-live">
+        {announcement.text && <span key={announcement.n}>{announcement.text}</span>}
+      </div>
 
       <section aria-labelledby="link-blocks-list-heading" className="ph-no-capture space-y-3">
         <h2 id="link-blocks-list-heading" ref={headingRef} tabIndex={-1} className="text-lg font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -127,16 +143,16 @@ export function LinkBlocksContent() {
           {data && <span className="ms-2 text-sm font-normal text-muted-foreground">{t('listCount', { count: entries.length })}</span>}
         </h2>
         {removeError && <p role="alert" className="text-sm font-medium text-destructive dark:text-red-400">{errors[removeError]}</p>}
-        {isLoading && <LinkBlocksSkeleton label={t('loadingLabel')} />}
-        {!!error && !isLoading && (
+        {(isLoading || meLoading) && <LinkBlocksSkeleton label={t('loadingLabel')} />}
+        {!!error && !isLoading && !meLoading && (
           <div role="alert" className="rounded-lg border-2 border-ink p-4">
             <p className="font-medium text-destructive dark:text-red-400">{t('loadError')}</p>
-            <button type="button" onClick={() => refetch()} className="mt-3 min-h-11 rounded-md border-2 border-ink px-4 text-sm font-semibold">{t('retryButton')}</button>
+            <Button type="button" variant="outline" className="mt-3 min-h-11" onClick={() => refetch()}>{t('retryButton')}</Button>
           </div>
         )}
-        {data && entries.length === 0 && <p className="rounded-lg border-2 border-dashed border-ink p-6 text-center text-sm text-muted-foreground">{t('emptyState')}</p>}
-        {data && entries.length >= LIST_CAP && <p className="text-sm text-muted-foreground">{t('capNotice')}</p>}
-        {entries.length > 0 && (
+        {data && !meLoading && entries.length === 0 && <p className="rounded-lg border-2 border-dashed border-ink p-6 text-center text-sm text-muted-foreground">{t('emptyState')}</p>}
+        {data && !meLoading && entries.length >= LIST_CAP && <p className="text-sm text-muted-foreground">{t('capNotice')}</p>}
+        {!meLoading && entries.length > 0 && (
           <ul className="space-y-3">
             {entries.map((entry) => (
               <LinkBlockEntry
@@ -145,7 +161,7 @@ export function LinkBlocksContent() {
                 isOwn={!!myId && entry.createdByUserId === myId}
                 dateText={formatDate(entry.createdAt)}
                 disabled={busy}
-                onRemove={setRemoving}
+                onRemove={openRemove}
                 labels={{ ...entryLabels, removeName: t('removeButtonName', { target: entryTarget(entry) }) }}
               />
             ))}

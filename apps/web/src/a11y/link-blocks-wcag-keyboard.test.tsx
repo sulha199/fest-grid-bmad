@@ -8,7 +8,7 @@ import React from 'react';
 import { screen, cleanup, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { EVENT_LINK_ID, MockResizeObserver, linkBlocksCalls, renderLinkBlocks, resetLinkBlocks } from './link-blocks-support';
+import { EVENT_LINK_ID, LINK_ENTRY, MockResizeObserver, OPTION_ENTRY, linkBlocksCalls, linkBlocksState, renderLinkBlocks, resetLinkBlocks } from './link-blocks-support';
 
 vi.mock('../app/[locale]/moderator/tools/link-blocks-hooks', async () => (await import('./link-blocks-mock-state')).linkBlocksHooksMock());
 vi.mock('@/features/auth/use-require-moderator', () => ({ useRequireModerator: () => ({ status: 'authorized' }) }));
@@ -87,6 +87,10 @@ describe('Link blocks tab: keyboard (Story 12.4a)', () => {
   });
 
   it('Enter on the confirm button removes and focus lands on the list heading, never on body', async () => {
+    // The server no longer lists the removed entry, so the Remove button that opened the dialog is gone (as in the real page).
+    linkBlocksCalls.remove.mockImplementation(async () => {
+      linkBlocksState.entries = [LINK_ENTRY, OPTION_ENTRY];
+    });
     renderLinkBlocks('en');
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
@@ -95,6 +99,7 @@ describe('Link blocks tab: keyboard (Story 12.4a)', () => {
     confirm.focus();
     await user.keyboard('{Enter}');
     await waitFor(() => expect(linkBlocksCalls.remove).toHaveBeenCalledWith('b1'));
-    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    // AC 4: focus moves to the list heading, never to <body>.
+    await waitFor(() => expect(screen.getByRole('heading', { name: /Current blocks/ })).toHaveFocus());
   });
 });

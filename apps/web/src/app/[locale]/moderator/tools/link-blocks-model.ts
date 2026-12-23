@@ -33,7 +33,8 @@ export function validateBlockInput(kind: BlockKind, value: string, reasonInput: 
   let destination: { kind: 'HOST'; host: string } | { kind: 'LINK'; targetId: string };
   if (kind === 'HOST') {
     if (value.trim() === '') return { ok: false, problem: { field: 'value', key: 'errorHostEmpty' } };
-    const host = normalizeBlockedHost(value);
+    // The URL parser inside `normalizeBlockedHost` silently drops a tab or a newline, so the host sent could differ from the text shown.
+    const host = /\s/.test(value.trim()) ? null : normalizeBlockedHost(value);
     if (host === null) return { ok: false, problem: { field: 'value', key: 'errorHostInvalid' } };
     destination = { kind: 'HOST', host };
     target = host;
@@ -60,9 +61,19 @@ export function errorCodeOf(error: unknown): string | undefined {
 export function addErrorProblem(error: unknown, kind: BlockKind): FieldProblem | { field: 'form'; key: ErrorKey } {
   const code = errorCodeOf(error);
   if (code === 'FORBIDDEN' || code === 'UNAUTHENTICATED') return { field: 'form', key: 'errorForbidden' };
-  if (code === 'NOT_FOUND') return { field: 'value', key: 'errorLinkNotFound' };
+  // A host add never looks anything up, so `NOT_FOUND` there is not about the value typed: say so in general terms.
+  if (code === 'NOT_FOUND') return kind === 'LINK' ? { field: 'value', key: 'errorLinkNotFound' } : { field: 'form', key: 'errorGeneric' };
+  // The page checks the reason (1 to 200) before sending, so a refusal of a host add can only be about the host.
   if (code === 'BAD_REQUEST') return { field: 'value', key: kind === 'HOST' ? 'errorHostInvalid' : 'errorLinkUnavailable' };
   return { field: 'form', key: 'errorGeneric' };
+}
+
+/** Maps an API refusal of a remove: an entry that is gone or already removed reads "already removed" (the list is refetched either way). */
+export function removeErrorKey(error: unknown): ErrorKey {
+  const code = errorCodeOf(error);
+  if (code === 'INVALID_STATE_TRANSITION' || code === 'NOT_FOUND') return 'errorAlreadyRemoved';
+  if (code === 'FORBIDDEN' || code === 'UNAUTHENTICATED') return 'errorForbidden';
+  return 'errorGeneric';
 }
 
 /** What the entry points at, as text: the host, or the link id. */

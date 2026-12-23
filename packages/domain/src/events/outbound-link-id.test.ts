@@ -99,6 +99,17 @@ test('readOutboundLinkIdFromInput', async (t) => {
     }
   });
 
+  await t.test('whitespace inside the text is refused, never silently cleaned by the URL parser', () => {
+    for (const value of [
+      `https://blocked.example/go/el_${UUID}_${HASH.slice(0, 10)}\t${HASH.slice(10)}`,
+      `https://blocked.example/go/${EL}\nx`,
+      `/go/${RO.slice(0, 20)}\n${RO.slice(20)}`,
+      `https://blocked.example/ go/${EL}`,
+    ]) {
+      assert.deepStrictEqual(readOutboundLinkIdFromInput(value), { ok: false, reason: 'not_a_go_address' }, JSON.stringify(value).slice(0, 60));
+    }
+  });
+
   await t.test('not_a_go_address: another path, another scheme, plain text, a /go/ id only inside a query, a broken address', () => {
     for (const value of [
       'https://blocked.example/events/x',

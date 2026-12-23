@@ -271,7 +271,13 @@ const scenarios: PopupScenario[] = [
     open: async (page) => {
       const longId = 'el_3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b_AbCdEfGhIjKlMnOpQrSt_-';
       await page.route('**/api/graphql', async (route) => {
-        const post = route.request().postDataJSON() as { operationName?: string; query?: string } | null;
+        // `postDataJSON()` throws on a body that is not JSON (a GET, a multipart upload): let those through untouched.
+        let post: { operationName?: string; query?: string } | null = null;
+        try {
+          post = route.request().method() === 'POST' ? (route.request().postDataJSON() as typeof post) : null;
+        } catch {
+          post = null;
+        }
         if (post?.operationName !== 'OutboundLinkBlocks' && !/query\s+OutboundLinkBlocks\b/.test(post?.query ?? '')) return route.fallback();
         await route.fulfill({
           status: 200,
