@@ -22,13 +22,14 @@
  *
  * This module's own imports open no database connection (the runner imports it before any refusal check).
  */
-import { schedules } from '@festgrid/database';
+import { events, schedules } from '@festgrid/database';
 import { decidePinRepair, isLocationTrustworthy, type PinRepairDecision, type PinRepairOutcomeLabel } from '@festgrid/domain/geolocation';
+import { isOnlineOnlyPlace } from '@festgrid/domain/events';
 import type { LocationDetails } from '@festgrid/shared-types';
 import { parseCountryCode } from '../../env.js';
 import type { DataScriptDefinition, PlannedChange, PlannedUpdate } from './data-script-harness.js';
 import { buildPinQueryTuple, pinAnswersDir, pinQueryKey, readPinAnswers } from '../pin-repair/pin-answer.js';
-import { needsPinLookup, selectPinRows, storedCoordinatesOf, type PinRow } from '../pin-repair/select-pin-rows.js';
+import { needsPinLookup, selectPinRows, sourceGuardOf, storedCoordinatesOf, type PinRow } from '../pin-repair/select-pin-rows.js';
 
 /** An approximate box around Indonesia, as the 2026-11-26 counts took it. */
 const INDONESIA_BOX = { south: -11.5, north: 6.5, west: 94.5, east: 141.5 };
@@ -83,6 +84,7 @@ function emptyOutcomes(): Record<PinRepairOutcomeLabel, number> {
 export const definition: DataScriptDefinition = {
   name: 'regeocode-never-attempted-pins',
   tables: { schedules },
+  readTables: { events },
   async plan(executor, { now }) {
     const folder = pinAnswersDir();
     const { answers, malformed } = readPinAnswers(folder);
@@ -124,8 +126,10 @@ export const definition: DataScriptDefinition = {
       const tuple = buildPinQueryTuple(row, defaultCountryCode);
       coverage.rowsWithText += tuple ? 1 : 0;
       coverage.rowsWithoutText += tuple ? 0 : 1;
-      if (row.decidingAccountUnreadable && !row.protectedByCorrection) {
-        // A database error is not "no account": the row is left alone and counted, never decided as if it had no deciding account.
+      const onlineOnly = row.source !== null && isOnlineOnlyPlace(row.source.text, row.source.keywords);
+      if (row.decidingAccountUnreadable && !row.protectedByCorrection && !onlineOnly) {
+        // A database error is not "no account": the row is left alone and counted, never decided as if it had no deciding account. A protected
+        // or online-only row needs no account to be decided, so it keeps its own label (`protected`, `online-left-to-part-2`) below.
         coverage.decidingAccountUnreadable += 1;
         coverage.outcomes.unresolved += 1;
         continue;
@@ -137,7 +141,8 @@ export const definition: DataScriptDefinition = {
         tuples.add(key);
       }
       const answer = key ? answers.get(key) : undefined;
-      if (tuple && key && needsPinLookup(row) && !answer) missing.add(key);
+      // A `skipped` answer ("could not look") is no answer: after an outage the warning must say so.
+      if (tuple && key && needsPinLookup(row) && (!answer || answer.resolution === 'skipped')) missing.add(key);
       if (answer?.details && key && !trustChecked.has(key)) {
         trustChecked.add(key);
         if (!isLocationTrustworthy(answer.details)) coverage.answersNotTrustworthy += 1;
@@ -172,6 +177,7 @@ function planOf(row: PinRow, decision: Extract<PinRepairDecision, { after: objec
     before: { locationDetails: row.storedDetails as LocationDetails | null, latitude: row.latitude, longitude: row.longitude, locationResolution: row.locationResolution },
     after,
     guard: { location: row.scheduleLocation, locationKeywords: row.scheduleLocationKeywords },
+    sourceGuard: sourceGuardOf(row),
     outcome: decision.outcome,
   };
 }

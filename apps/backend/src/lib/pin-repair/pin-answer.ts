@@ -43,7 +43,7 @@ export interface PinQueryTuple {
 
 const round = (value: number): number => Number(value.toFixed(PROXIMITY_DECIMALS));
 
-/** The tuple of a row, or null when the row has no text. Production's rule: the hint is the platform default (no string code is stored), the bias is the posting account's default. */
+/** The tuple of a row, or null when the row has no text. Production's rule: the hint is the platform default (no string code is stored), the bias is the default location of the deciding account (`PinRow.accountDefaultLocation`: the post's verified publisher, else the posting account). */
 export function buildPinQueryTuple(row: Pick<PinRow, 'source' | 'accountDefaultLocation'>, defaultCountryCode: string | null): PinQueryTuple | null {
   if (!row.source) return null;
   const hint = resolveCountryHint({ stringCountryCode: undefined, platformDefault: defaultCountryCode });
@@ -79,27 +79,50 @@ function isCoordinates(value: unknown): value is Coordinates {
   return !!c && typeof c === 'object' && Number.isFinite(c.latitude) && Number.isFinite(c.longitude) && Math.abs(c.latitude) <= 90 && Math.abs(c.longitude) <= 180;
 }
 
-const DETAILS_STRING_FIELDS = ['placeName', 'placeId', 'formattedAddress', 'timezone', 'provider', 'city', 'province', 'adminArea', 'venueType', 'matchType', 'countryCode'] as const;
-const DETAILS_ALLOWED_KEYS: ReadonlySet<string> = new Set(['coordinates', 'confidence', ...DETAILS_STRING_FIELDS]);
+/** Every key of `LocationDetails`: `satisfies` makes a new field of the type a compile error here until it is listed, so the allow-list follows the type. */
+const DETAILS_KEYS = {
+  coordinates: true,
+  placeName: true,
+  placeId: true,
+  formattedAddress: true,
+  timezone: true,
+  provider: true,
+  city: true,
+  province: true,
+  adminArea: true,
+  venueType: true,
+  confidence: true,
+  matchType: true,
+  countryCode: true,
+} satisfies Record<keyof LocationDetails, true>;
+const DETAILS_ALLOWED_KEYS: ReadonlySet<string> = new Set(Object.keys(DETAILS_KEYS));
 const MAX_DETAILS_FIELD_LENGTH = 500;
 const MAX_DETAILS_JSON_LENGTH = 4000;
+/** An answer file is a few hundred bytes; anything larger is not one (a stray or hand-made file is never read whole). */
+const MAX_ANSWER_FILE_BYTES = 16 * 1024;
 
 /**
- * Only the fields of a `LocationDetails` the provider mapper writes, of the right type and size: a hand-edited or corrupt file must not
- * put a junk field, a huge value or a wrong type into `schedules.location_details`.
+ * The provider fields of a `LocationDetails`, of the right type and size, or null when a known field is wrong. An UNKNOWN key is dropped, not a
+ * reason to refuse the file (the folder is the owner's; a stray key must not make the tuple be looked up and paid for again): a junk field never
+ * reaches `schedules.location_details`.
  */
-export function isWellFormedDetails(value: unknown): value is LocationDetails {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+export function cleanDetails(value: unknown): LocationDetails | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
-  if (!isCoordinates(record.coordinates)) return false;
+  if (!isCoordinates(record.coordinates)) return null;
+  const kept: Record<string, unknown> = {};
   for (const [key, field] of Object.entries(record)) {
-    if (!DETAILS_ALLOWED_KEYS.has(key)) return false;
-    if (key === 'coordinates') continue;
-    if (key === 'confidence') {
-      if (typeof field !== 'number' || !Number.isFinite(field)) return false;
-    } else if (typeof field !== 'string' || field.length > MAX_DETAILS_FIELD_LENGTH) return false;
+    if (!DETAILS_ALLOWED_KEYS.has(key)) continue;
+    if (key === 'coordinates') kept[key] = { latitude: (field as Coordinates).latitude, longitude: (field as Coordinates).longitude };
+    else if (key === 'confidence') {
+      if (typeof field !== 'number' || !Number.isFinite(field)) return null;
+      kept[key] = field;
+    } else {
+      if (typeof field !== 'string' || field.length > MAX_DETAILS_FIELD_LENGTH) return null;
+      kept[key] = field;
+    }
   }
-  return JSON.stringify(value).length <= MAX_DETAILS_JSON_LENGTH;
+  return JSON.stringify(kept).length <= MAX_DETAILS_JSON_LENGTH ? (kept as unknown as LocationDetails) : null;
 }
 
 /** Parses a file's text; null for anything that is not a well-formed answer of this version whose key is `expectedKey`. */
@@ -117,13 +140,14 @@ export function parsePinAnswer(text: string, expectedKey: string): PinAnswer | n
   const resolution = record.resolution as PinAnswerResolution;
   const found = resolution !== 'none' && resolution !== 'skipped';
   if (found !== (record.details !== undefined)) return null;
-  if (found && !isWellFormedDetails(record.details)) return null;
+  const details = found ? cleanDetails(record.details) : null;
+  if (found && !details) return null;
   if (record.cityRejected !== undefined && typeof record.cityRejected !== 'boolean') return null;
   return {
     format: PIN_ANSWER_FORMAT,
     key: expectedKey,
     resolution,
-    ...(found ? { details: record.details as LocationDetails } : {}),
+    ...(details ? { details } : {}),
     ...(record.cityRejected === true ? { cityRejected: true } : {}),
   };
 }
@@ -138,13 +162,34 @@ export function writePinAnswer(dir: string, answer: PinAnswer): void {
   fs.mkdirSync(dir, { recursive: true });
   const target = answerPath(dir, answer.key);
   const temporary = `${target}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, serializePinAnswer(answer), 'utf8');
-  fs.renameSync(temporary, target);
+  try {
+    fs.writeFileSync(temporary, serializePinAnswer(answer), 'utf8');
+    fs.renameSync(temporary, target);
+  } catch (error) {
+    // No `*.tmp` file is left behind (the folder is read by name, but a stray file is noise the owner would have to clean up).
+    try {
+      fs.rmSync(temporary, { force: true });
+    } catch {
+      // Nothing more to do; the original error is the one to report.
+    }
+    throw error;
+  }
 }
 
 export interface ReadPinAnswers {
   answers: Map<string, PinAnswer>;
   malformed: number;
+}
+
+/** One answer file: a regular file (not a link, folder or device) no larger than `MAX_ANSWER_FILE_BYTES`, else null. */
+function readAnswerFile(file: string, key: string): PinAnswer | null {
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > MAX_ANSWER_FILE_BYTES) return null;
+    return parsePinAnswer(fs.readFileSync(file, 'utf8'), key);
+  } catch {
+    return null;
+  }
 }
 
 export function readPinAnswers(dir: string): ReadPinAnswers {
@@ -153,12 +198,7 @@ export function readPinAnswers(dir: string): ReadPinAnswers {
   if (!fs.existsSync(dir)) return { answers, malformed };
   for (const name of fs.readdirSync(dir).filter((file) => file.endsWith('.json')).sort()) {
     const key = name.slice(0, -'.json'.length);
-    let answer: PinAnswer | null = null;
-    try {
-      answer = parsePinAnswer(fs.readFileSync(path.join(dir, name), 'utf8'), key);
-    } catch {
-      answer = null;
-    }
+    const answer = readAnswerFile(path.join(dir, name), key);
     if (answer) answers.set(key, answer);
     else malformed += 1;
   }
@@ -168,7 +208,7 @@ export function readPinAnswers(dir: string): ReadPinAnswers {
 /** One answer for a key, or null when there is none (or it is malformed). */
 export function readPinAnswer(dir: string, key: string): PinAnswer | null {
   try {
-    return parsePinAnswer(fs.readFileSync(answerPath(dir, key), 'utf8'), key);
+    return readAnswerFile(answerPath(dir, key), key);
   } catch {
     return null;
   }
@@ -183,20 +223,46 @@ export function pinAnswersDir(env: NodeJS.ProcessEnv = process.env): string {
   if (!pinAnswersDirAllowed(dir)) {
     throw new Error('Refused: the pin-repair answers folder must be outside the repository (or in a private folder, or the git-ignored default).');
   }
+  // A path that exists must be a folder (a link is followed: `pinAnswersDirAllowed` judged its real path).
+  if (fs.existsSync(dir) && !fs.statSync(dir).isDirectory()) {
+    throw new Error('Refused: the pin-repair answers path exists but is not a folder.');
+  }
   return dir;
 }
 
-/** The real path of a target that may not exist yet: the deepest existing ancestor is resolved (symlinks followed), the rest is appended. */
-function realPathLoose(target: string): string {
+const MAX_LINK_HOPS = 16;
+
+/**
+ * The real path of a target that may not exist yet: the deepest existing ancestor is resolved (symlinks and junctions followed), the rest is
+ * appended. A link whose target is missing (dangling) is followed by hand, so a dangling link into the repository is judged by where it points,
+ * not by where the link sits. A loop of links throws (the caller refuses).
+ */
+function realPathLoose(target: string, hops = 0): string {
+  if (hops > MAX_LINK_HOPS) throw new Error('too many links');
   let existing = path.resolve(target);
   const rest: string[] = [];
-  while (!fs.existsSync(existing)) {
+  for (;;) {
+    let stat: fs.Stats | null = null;
+    try {
+      stat = fs.lstatSync(existing);
+    } catch {
+      stat = null;
+    }
+    if (stat) {
+      if (stat.isSymbolicLink()) {
+        try {
+          return path.join(fs.realpathSync(existing), ...rest);
+        } catch {
+          return realPathLoose(path.resolve(path.dirname(existing), fs.readlinkSync(existing), ...rest), hops + 1);
+        }
+      }
+      return path.join(fs.realpathSync(existing), ...rest);
+    }
     const parent = path.dirname(existing);
     if (parent === existing) return path.resolve(target);
     rest.unshift(path.basename(existing));
     existing = parent;
   }
-  return path.join(fs.realpathSync(existing), ...rest);
 }
 
 /**
@@ -213,6 +279,11 @@ export function insideRepositoryOutsidePrivate(target: string, repoRoot: string 
 
 /** Outside the repository, under `<repo>/private/`, or exactly the git-ignored default. */
 export function pinAnswersDirAllowed(dir: string, repoRoot: string = REPO_ROOT): boolean {
-  if (!insideRepositoryOutsidePrivate(dir, repoRoot)) return true;
-  return path.relative(realPathLoose(repoRoot), realPathLoose(dir)) === path.join('apps', 'backend', '.pin-repair-answers');
+  try {
+    if (!insideRepositoryOutsidePrivate(dir, repoRoot)) return true;
+    return path.relative(realPathLoose(repoRoot), realPathLoose(dir)) === path.join('apps', 'backend', '.pin-repair-answers');
+  } catch {
+    // A loop of links (or a path that cannot be resolved) is never allowed.
+    return false;
+  }
 }

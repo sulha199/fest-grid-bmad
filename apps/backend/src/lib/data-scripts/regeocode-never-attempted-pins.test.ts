@@ -9,7 +9,7 @@ import { schedules } from '@festgrid/database';
 import { db } from '../../db/client.js';
 import { assertLocalDatabase } from '../test-support/assert-local-database.js';
 import { makeDataScriptRunner, textOf } from '../test-support/data-script-runner.js';
-import { createPinFixtures, place } from '../test-support/pin-repair-fixtures.test.js';
+import { createPinFixtures, failingAccountReads, place } from '../test-support/pin-repair-fixtures.test.js';
 import { buildPinQueryTuple, pinQueryKey, writePinAnswer, PIN_ANSWER_FORMAT, type PinAnswerResolution } from '../pin-repair/pin-answer.js';
 import { needsPinLookup, selectPinRows } from '../pin-repair/select-pin-rows.js';
 import { EXIT_OK, type DataScriptDefinition, type PlannedUpdate } from './data-script-harness.js';
@@ -185,23 +185,14 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
     assert.deepEqual(await planOf(), await planOf());
   });
 
-  await t.test('a database error while reading the deciding account leaves the row unresolved, never cleared (review patch)', async () => {
+  await t.test('a REAL database error (a failed query inside the plan transaction) while reading the deciding account leaves the row unresolved, never cleared (review patch)', async () => {
     const lines: string[] = [];
     const original = console.log;
     console.log = (line?: unknown) => void lines.push(String(line));
     let plan: PlannedUpdate[];
     try {
       plan = (await db.transaction(async (tx) => {
-        const executor = new Proxy(tx, {
-          get(target, prop, receiver) {
-            if (prop !== 'select') return Reflect.get(target, prop, receiver);
-            return (columns: Record<string, unknown>) => {
-              if (columns && 'defaultLocation' in columns) throw new Error('simulated read error');
-              return (target as never as { select: (c: unknown) => unknown }).select(columns);
-            };
-          },
-        });
-        return definition.plan(executor as never, { now: NOW });
+        return definition.plan(failingAccountReads(tx) as never, { now: NOW });
       })).filter((c) => fx.isFixtureId(c.id)) as PlannedUpdate[];
     } finally {
       console.log = original;
@@ -234,6 +225,7 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
     const lines: string[] = [];
     const original = console.log;
     console.log = (line?: unknown) => void lines.push(String(line));
+    const previousCountry = process.env.DEFAULT_COUNTRY_CODE;
     process.env.DEFAULT_COUNTRY_CODE = 'MY';
     try {
       const plan = (await db.transaction(async (tx) => definition.plan(tx as never, { now: NOW }))).filter((c) => fx.isFixtureId(c.id));
@@ -241,7 +233,9 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
       assert.ok(!plan.some((c) => c.id === fx.idOf('found')));
     } finally {
       console.log = original;
-      process.env.DEFAULT_COUNTRY_CODE = 'ID';
+      // Back to what it was, not to a literal: the suite-level setup owns the value (and removes it afterwards).
+      if (previousCountry === undefined) delete process.env.DEFAULT_COUNTRY_CODE;
+      else process.env.DEFAULT_COUNTRY_CODE = previousCountry;
     }
     const printed = lines.join('\n');
     assert.match(printed, /query tuples without an answer: [1-9]\d* \(country hint MY\)/);
@@ -324,6 +318,54 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
     } finally {
       process.env.PIN_REPAIR_ANSWERS_DIR = answers;
     }
+  });
+
+  await t.test('an EVENT-sourced row (no text of its own): an edit of the event text between plan and apply skips it (review round 2)', async () => {
+    await fx.event({ key: 'ev-sourced', name: 'ev-sourced', location: 'Gedung Sumber Acara', postId: await fx.post(organizer), schedules: [{ key: 'ev-sourced', start: START, details: stored }] });
+    await answer('ev-sourced', 'kw1', NEW_POINT);
+    const frozen = (await planOf()).filter((c) => c.id === fx.idOf('ev-sourced'));
+    assert.equal(frozen.length, 1, 'planned from the event text');
+    assert.equal(frozen[0].sourceGuard?.table, 'events');
+    const stale: DataScriptDefinition = { ...definition, plan: async () => frozen };
+    await db.execute(sql`update events set location = 'Gedung Sumber Diubah' where id = (select event_id from schedules where id = ${fx.idOf('ev-sourced')})`);
+    const applied = await runner.run(stale, ['--apply', '--rollback-dir', path.join(runner.tempDir(), 'rollback-event-edit')]);
+    assert.equal(applied.code, EXIT_OK, textOf(applied));
+    assert.ok(applied.out.includes('skipped-changed-since-plan: 1'), textOf(applied));
+    const [row] = await db.select().from(schedules).where(inArray(schedules.id, [fx.idOf('ev-sourced')]));
+    assert.equal(row.locationResolution, null, 'the pin computed from the old event text was not written');
+  });
+
+  await t.test('a row with text whose deciding account is unreadable keeps its own label when protected or online only; a skipped answer is no answer (review round 2)', async () => {
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (line?: unknown) => void lines.push(String(line));
+    try {
+      await db.transaction(async (tx) => {
+        return definition.plan(failingAccountReads(tx) as never, { now: NOW });
+      });
+    } finally {
+      console.log = original;
+    }
+    const outcomes = lines.find((line) => line.startsWith('outcomes:')) ?? '';
+    // `online` and `protected` are fixtures with a post: their account cannot be read, yet they are not "unresolved".
+    assert.match(outcomes, /protected=[1-9]\d*/);
+    assert.match(outcomes, /online-left-to-part-2=[1-9]\d*/);
+    // A `skipped` answer ("could not look") is no answer: the count of tuples without one drops by exactly one when the skipped tuple gets a real answer.
+    const missingCount = async () => {
+      const printed: string[] = [];
+      console.log = (line?: unknown) => void printed.push(String(line));
+      try {
+        await db.transaction(async (tx) => definition.plan(tx as never, { now: NOW }));
+      } finally {
+        console.log = original;
+      }
+      return Number(/query tuples without an answer: (\d+)/.exec(printed.join('\n'))?.[1]);
+    };
+    const withSkipped = await missingCount();
+    await answer('skipped', 'none');
+    const withoutSkipped = await missingCount();
+    await answer('skipped', 'skipped');
+    assert.equal(withSkipped - withoutSkipped, 1, 'the skipped tuple counts as one without an answer');
   });
 
   await t.test('a row whose stored pin cannot be read is counted and never planned', async () => {

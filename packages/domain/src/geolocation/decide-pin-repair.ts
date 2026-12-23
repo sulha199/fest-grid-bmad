@@ -41,10 +41,11 @@ export interface PinRepairAfter {
 
 export type PinRepairDecision = { outcome: 'protected' | 'unresolved' | 'online-left-to-part-2'; after: null } | { outcome: PinRepairWritingOutcome; after: PinRepairAfter };
 
-const SAME_POINT_DECIMALS = 5;
+/** Two points are "the same" when each coordinate differs by less than half a unit of the fifth decimal (about 0.6 m). A difference, not a string: `-0.000001` and `0` are the same point. */
+const SAME_POINT_TOLERANCE = 0.5e-5;
 
 function sameToFiveDecimals(a: Coordinates, b: Coordinates): boolean {
-  return a.latitude.toFixed(SAME_POINT_DECIMALS) === b.latitude.toFixed(SAME_POINT_DECIMALS) && a.longitude.toFixed(SAME_POINT_DECIMALS) === b.longitude.toFixed(SAME_POINT_DECIMALS);
+  return Math.abs(a.latitude - b.latitude) < SAME_POINT_TOLERANCE && Math.abs(a.longitude - b.longitude) < SAME_POINT_TOLERANCE;
 }
 
 /** A cleared pin: the four columns, with the resolution the caller names (`none` after a ladder that found nothing, null for no text). */

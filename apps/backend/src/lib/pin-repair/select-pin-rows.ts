@@ -27,7 +27,7 @@ export interface PinRow {
   eventId: string;
   /** The event's primary post (`events.postId`), null when it was deleted. */
   postId: string | null;
-  /** `posts.account_id` of the primary post (the profile whose default location biases the lookup). */
+  /** `posts.account_id` of the primary post (the fallback of the deciding account; the lookup is biased by the DECIDING account's default, `accountDefaultLocation`). */
   postAccountId: string | null;
   /** The deciding account (Story 11.19: the post's verified publisher, else `posts.account_id`); null when not read or not found. */
   decidingAccount: DecidingAccount | null;
@@ -44,6 +44,9 @@ export interface PinRow {
   /** The schedule's own columns the value is computed from (the guard). */
   scheduleLocation: string | null;
   scheduleLocationKeywords: string[] | null;
+  /** The event's own text and keywords (read for every row; the pin comes from them when the schedule has no text of its own). */
+  eventLocation: string | null;
+  eventLocationKeywords: string[] | null;
   /** `location_details` could not be read as an object: counted, never planned. */
   unguardable: boolean;
   protectedByCorrection: boolean;
@@ -66,6 +69,16 @@ export function needsPinLookup(row: PinRow): boolean {
     row.source !== null &&
     !isOnlineOnlyPlace(row.source.text, row.source.keywords)
   );
+}
+
+/**
+ * The apply-time check of the text a pin was computed from, beyond the schedule's own columns (Story 11.16 review 2): when the schedule has no
+ * text of its own the pin comes from the EVENT's text, so the update is also guarded on the event row it read (`PlannedUpdate.sourceGuard`).
+ * A schedule-sourced row needs none (its own `location` and `locationKeywords` are in the ordinary guard).
+ */
+export function sourceGuardOf(row: Pick<PinRow, 'source' | 'eventId' | 'eventLocation' | 'eventLocationKeywords'>): { table: string; id: string; guard: Record<string, unknown> } | undefined {
+  if (row.source?.from !== 'event') return undefined;
+  return { table: 'events', id: row.eventId, guard: { location: row.eventLocation, locationKeywords: row.eventLocationKeywords } };
 }
 
 export function storedCoordinatesOf(row: Pick<PinRow, 'storedDetails' | 'latitude' | 'longitude'>): Coordinates | null {
@@ -91,12 +104,19 @@ export interface SelectPinRowsOptions {
 
 function namesPlace(protection: Awaited<ReturnType<typeof getProtectedFields>>): boolean {
   const named = (fields: ReadonlySet<string> | undefined) => PLACE_FIELDS.some((field) => fields?.has(field));
-  return named(protection.event) || named(protection.unscoped) || [...protection.byScheduleId.values()].some(named);
+  // A correction nobody can read may have named the place: protect (never overwrite on a guess).
+  return protection.unreadable || named(protection.event) || named(protection.unscoped) || [...protection.byScheduleId.values()].some(named);
 }
 
 async function readDecidingAccount(executor: DbExecutor, postId: string, postAccountId: string): Promise<{ account: DecidingAccount | null; unreadable: boolean }> {
+  // One nested transaction (a savepoint) per read. A failed query inside the plan's one read-only transaction would otherwise abort it for
+  // every later read, and the driver (postgres.js) re-throws the first failed query of a transaction at its end even when the caller handled
+  // it. In a nested transaction the failure is rolled back to the savepoint and stays inside it: the row is then `unresolved`, the others are
+  // read as usual.
+  type Nested = { transaction: <T>(work: (tx: DbExecutor) => Promise<T>) => Promise<T> };
   try {
-    return { account: await resolveDecidingAccount(postId, postAccountId, executor, { strict: true }), unreadable: false };
+    const account = await (executor as unknown as Nested).transaction((nested) => resolveDecidingAccount(postId, postAccountId, nested, { strict: true }));
+    return { account, unreadable: false };
   } catch {
     return { account: null, unreadable: true };
   }
@@ -183,6 +203,8 @@ export async function selectPinRows(executor: DbExecutor, options: SelectPinRows
         locationResolution: row.locationResolution,
         scheduleLocation: row.scheduleLocation,
         scheduleLocationKeywords: row.scheduleKeywords,
+        eventLocation: row.eventLocation,
+        eventLocationKeywords: row.eventKeywords,
         unguardable: !details.usable,
         protectedByCorrection,
       });

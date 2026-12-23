@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sql } from 'drizzle-orm';
 import { assertLocalDatabase } from '../test-support/assert-local-database.js';
-import { createPinFixtures, place } from '../test-support/pin-repair-fixtures.test.js';
+import { createPinFixtures, failingAccountReads, place } from '../test-support/pin-repair-fixtures.test.js';
 import { db } from '../../db/client.js';
 import { selectPinRows, storedCoordinatesOf } from './select-pin-rows.js';
 
@@ -45,6 +45,18 @@ test('selectPinRows (local database)', async (t) => {
   await fx.correction('prot-ev', { location: 'Moderator event text' });
   await fx.correction('prot-ev-own', { location: 'Moderator event text' });
   await fx.correction('other-field', { schedules: [{ id: fx.idOf('other-field'), title: 'Another title' }] });
+
+  // Review round 2: how `corrections.proposed_data` is stored. The application's drizzle path writes a jsonb STRING holding the JSON text; a value
+  // nobody can parse, and a schedule list with a null entry, must protect (or at least not stop the read), never silently protect nothing.
+  for (const key of ['prot-string', 'prot-garbled', 'prot-nullentry']) {
+    await fx.event({ key, name: key, location: 'Event text', schedules: [{ key, start: '2033-04-20', location: 'Own text', details: { value: PIN, form: 'string' } }] });
+    await fx.correction(key, { location: 'Moderator text' });
+  }
+  const setProposed = async (key: string, value: string) =>
+    db.execute(sql`update corrections set proposed_data = ${value}::jsonb where event_id = (select event_id from schedules where id = ${fx.idOf(key)})`);
+  await setProposed('prot-string', JSON.stringify(JSON.stringify({ location: 'Moderator text', schedules: [] })));
+  await setProposed('prot-garbled', JSON.stringify('this is not json'));
+  await setProposed('prot-nullentry', JSON.stringify({ schedules: [null, 5, { id: fx.idOf('prot-nullentry'), location: 'Moderator text' }] }));
 
   const selection = await db.transaction(async (tx) => selectPinRows(tx as never, { now: NOW, withDecidingAccount: true }));
   const mine = new Map(selection.rows.filter((row) => fx.isFixtureId(row.scheduleId)).map((row) => [row.scheduleId, row]));
@@ -102,6 +114,12 @@ test('selectPinRows (local database)', async (t) => {
     assert.equal(row('own')?.protectedByCorrection, false);
   });
 
+  await t.test('corrections stored as a jsonb string, unreadable, or with a null schedule entry still protect, and never stop the read (review round 2)', () => {
+    assert.equal(row('prot-string')?.protectedByCorrection, true, 'the double-encoded string form is read');
+    assert.equal(row('prot-garbled')?.protectedByCorrection, true, 'a value nobody can read protects the whole event');
+    assert.equal(row('prot-nullentry')?.protectedByCorrection, true, 'a null or non-object entry is skipped, the real one counts');
+  });
+
   await t.test('a pin held only in the coordinate columns is a pin (review patch)', () => {
     const coords = row('coords');
     assert.ok(coords, 'returned');
@@ -122,16 +140,7 @@ test('selectPinRows (local database)', async (t) => {
     assert.equal(plainRow?.accountDefaultLocation, null);
 
     const failing = await db.transaction(async (tx) => {
-      const executor = new Proxy(tx, {
-        get(target, prop, receiver) {
-          if (prop !== 'select') return Reflect.get(target, prop, receiver);
-          return (columns: Record<string, unknown>) => {
-            if (columns && 'defaultLocation' in columns) throw new Error('simulated read error');
-            return (target as never as { select: (c: unknown) => unknown }).select(columns);
-          };
-        },
-      });
-      return selectPinRows(executor as never, { now: NOW, withDecidingAccount: true });
+      return selectPinRows(failingAccountReads(tx) as never, { now: NOW, withDecidingAccount: true });
     });
     const failed = failing.rows.find((r) => r.scheduleId === fx.idOf('own'));
     assert.equal(failed?.decidingAccountUnreadable, true);

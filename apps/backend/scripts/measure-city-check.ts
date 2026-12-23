@@ -9,6 +9,7 @@
  *
  * This module imports no connection at load: the reader is injected (the entry point at the foot wires the real one).
  */
+import { normalizeLocationKeywords } from '@festgrid/domain/events';
 import { checkCandidateCity, type CityCheckVerdict } from '@festgrid/domain/geolocation';
 import type { PinRowSelection } from '../src/lib/pin-repair/select-pin-rows.js';
 
@@ -35,8 +36,11 @@ export function measureCityCheck(selection: PinRowSelection): CityMeasurement {
       result.unguardable += 1;
       continue;
     }
-    if (!row.source?.keywords) result.withoutKeywords += 1;
-    const verdict = checkCandidateCity(row.storedDetails, row.source?.keywords);
+    // The same cleaning as the live ladder (`resolveLocationSource`): duplicates and generic entries dropped, the cap applied. The check reads
+    // the count and the position of the keywords (the last of three is the province), so raw keywords could give another verdict than production.
+    const keywords = normalizeLocationKeywords(row.source?.keywords);
+    if (!keywords) result.withoutKeywords += 1;
+    const verdict = checkCandidateCity(row.storedDetails, keywords);
     result.byStep[row.locationResolution][verdict] += 1;
     if (verdict === 'mismatch') result.rejectedIds.push(row.scheduleId);
   }

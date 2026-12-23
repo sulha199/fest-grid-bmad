@@ -40,6 +40,12 @@ describe('decidePinRepair: a text', () => {
     assert.equal(decision.after?.locationResolution, 'kw1');
   });
 
+  it('compares by difference, not by text: a tiny negative value and zero are the same point (review round 2)', () => {
+    const origin: LocationDetails = { coordinates: { latitude: 0, longitude: 0 }, city: 'Kota Contohan', confidence: 1, matchType: 'full_match' };
+    const decision = decidePinRepair(input({ ladder: { resolution: 'kw1', details: origin }, storedCoordinates: { latitude: -0.000001, longitude: 0.000001 } }));
+    assert.equal(decision.outcome, 'unchanged');
+  });
+
   it('calls a point that differs at the fifth decimal replaced', () => {
     assert.equal(decidePinRepair(input({ storedCoordinates: { latitude: -6.50002, longitude: 109.5 } })).outcome, 'replaced');
   });

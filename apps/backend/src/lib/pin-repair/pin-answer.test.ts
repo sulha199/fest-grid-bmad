@@ -146,7 +146,8 @@ test('the answers folder is outside the repository, a private folder, or the git
   assert.equal(pinAnswersDirAllowed(path.join(repo, 'apps', 'backend', '.pin-repair-answers', 'sub'), repo), false, 'the default itself, not below it');
   assert.equal(pinAnswersDirAllowed(path.join(repo, 'private'), repo), true);
   assert.equal(pinAnswersDir({}), DEFAULT_PIN_ANSWERS_DIR);
-  assert.equal(pinAnswersDir({ PIN_REPAIR_ANSWERS_DIR: path.join(os.tmpdir(), 'x') }), path.join(os.tmpdir(), 'x'));
+  const fresh = path.join(os.tmpdir(), `pin-answers-not-yet-${process.pid}`); // a name that does not exist: an existing file of that name would be refused
+  assert.equal(pinAnswersDir({ PIN_REPAIR_ANSWERS_DIR: fresh }), fresh);
   assert.throws(() => pinAnswersDir({ PIN_REPAIR_ANSWERS_DIR: path.join(__dirname, 'inside') }), /Refused/);
 });
 
@@ -181,7 +182,9 @@ test('details of an answer are validated: only the provider fields, of the right
   const parse = (details: unknown) => parsePinAnswer(JSON.stringify({ format: PIN_ANSWER_FORMAT, key, resolution: 'kw1', details }), key);
   assert.ok(parse(DETAILS));
   assert.ok(parse({ ...DETAILS, confidence: 1, matchType: 'full_match', countryCode: 'id', provider: 'GEOAPIFY' }));
-  assert.equal(parse({ ...DETAILS, injected: 'x' }), null, 'unknown field');
+  assert.deepEqual(parse({ ...DETAILS, injected: 'x' })?.details, DETAILS, 'an unknown field is stripped, the answer is kept (review round 2)');
+  assert.ok(!('injected' in (parse({ ...DETAILS, injected: 'x', coordinates: { ...DETAILS.coordinates, extra: 1 } })?.details ?? {})), 'never reaches the stored details');
+  assert.equal(parse({ ...DETAILS, injected: 'x', city: 5 }), null, 'a known field of another type still refuses');
   assert.equal(parse({ ...DETAILS, city: 5 }), null, 'string field of another type');
   assert.equal(parse({ ...DETAILS, confidence: 'high' }), null);
   assert.equal(parse({ ...DETAILS, confidence: null }), null);
@@ -200,4 +203,35 @@ test('cityRejected is optional, a boolean, and kept only when true (review patch
   assert.equal(parse({})?.cityRejected, undefined);
   assert.equal(parse({ cityRejected: 'yes' }), null);
   assert.match(serializePinAnswer({ format: PIN_ANSWER_FORMAT, key, resolution: 'none', cityRejected: true }), /"cityRejected":true/);
+});
+
+test('an answers path that is a file is refused; a dangling link into the repository is judged by its target; an oversized or linked answer file is not read (review round 2)', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-repo-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-answers-'));
+  try {
+    const asFile = path.join(dir, 'a-file');
+    fs.writeFileSync(asFile, 'x');
+    assert.throws(() => pinAnswersDir({ PIN_REPAIR_ANSWERS_DIR: asFile }), /not a folder/);
+
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    let linked = true;
+    try {
+      fs.symlinkSync(path.join(root, 'src', 'not-yet'), path.join(dir, 'dangling'), 'junction');
+    } catch {
+      linked = false; // no permission to link on this machine
+    }
+    if (linked) assert.equal(pinAnswersDirAllowed(path.join(dir, 'dangling'), root), false, 'a link to a missing place inside the repository');
+
+    const key = '4'.repeat(64);
+    const good = JSON.stringify({ format: PIN_ANSWER_FORMAT, key, resolution: 'none' });
+    fs.writeFileSync(path.join(dir, `${key}.json`), `${good}${' '.repeat(20000)}`);
+    fs.mkdirSync(path.join(dir, `${'5'.repeat(64)}.json`));
+    const read = readPinAnswers(dir);
+    assert.equal(read.answers.size, 0, 'too large, and a folder named like a file');
+    assert.equal(read.malformed, 2);
+    assert.equal(readPinAnswer(dir, key), null);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

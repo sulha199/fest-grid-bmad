@@ -182,3 +182,31 @@ export async function createPinFixtures(prefix: string) {
 export function place(latitude: number, longitude: number, extra: Partial<LocationDetails> = {}): LocationDetails {
   return { coordinates: { latitude, longitude }, provider: 'GEOAPIFY', ...extra };
 }
+
+/**
+ * An executor whose reads of the deciding account (a select naming `defaultLocation`) run a REAL failing query (division by zero) on the
+ * transaction, also inside the nested transactions (savepoints) the reader opens: what a real database error does. Everything else passes through.
+ */
+export function failingAccountReads<T extends object>(tx: T): T {
+  const chain = (target: { execute: (query: ReturnType<typeof sql>) => Promise<unknown> }): unknown => {
+    const thenable: unknown = new Proxy(function chainTarget() {}, {
+      get(_target, prop) {
+        if (prop === 'then') return (resolve: (value: unknown) => void, reject: (error: unknown) => void) => target.execute(sql`select 1 / 0`).then(resolve, reject);
+        return () => thenable;
+      },
+    });
+    return thenable;
+  };
+  return new Proxy(tx, {
+    get(target, prop, receiver) {
+      if (prop === 'select') {
+        return (columns: Record<string, unknown>) =>
+          columns && 'defaultLocation' in columns ? chain(target as never) : (target as never as { select: (c: unknown) => unknown }).select(columns);
+      }
+      if (prop === 'transaction') {
+        return (work: (nested: unknown) => Promise<unknown>) => (target as never as { transaction: (w: (n: unknown) => Promise<unknown>) => Promise<unknown> }).transaction((nested) => work(failingAccountReads(nested as object)));
+      }
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+}

@@ -27,6 +27,8 @@ function row(resolution: PinRow['locationResolution'], details: LocationDetails 
     locationResolution: resolution,
     scheduleLocation: 'Gedung Fiktif',
     scheduleLocationKeywords: keywords,
+    eventLocation: null,
+    eventLocationKeywords: null,
     unguardable: false,
     protectedByCorrection: false,
     ...over,
@@ -53,6 +55,15 @@ test('counts, per keyword step, what the check would reject, keep and cannot jud
   assert.equal(result.withoutKeywords, 1);
   assert.equal(result.unguardable, 1);
   assert.deepEqual(result.rejectedIds, [rows[1].scheduleId, rows[3].scheduleId]);
+});
+
+test('the keywords are cleaned like the live ladder before the check: a generic entry shifts the verdict (review round 2)', () => {
+  // Raw, 'Lokasi' sits in the city position (the last of three is the province) and the pin's city would read as a mismatch; the live ladder
+  // drops the generic entry first, so the same keywords are venue + city and the pin is kept.
+  const keywords = ['Gedung Fiktif', 'Lokasi', 'Kota Contohan'];
+  const result = measureCityCheck(selection([row('kw1', at('Contohan'), keywords), row('kw1', at('Contohan'), ['Gedung Fiktif', 'Kota Contohan', 'Kota Contohan', 'Provinsi Rekaan'])]));
+  assert.deepEqual(result.byStep.kw1, { match: 2, mismatch: 0, 'no-signal': 0 });
+  assert.deepEqual(result.rejectedIds, []);
 });
 
 test('the run prints counts and ids only, never a text, and reads through an injected reader', async () => {

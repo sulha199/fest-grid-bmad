@@ -17,10 +17,10 @@
  *
  * This module's own imports open no database connection (the runner imports it before any refusal check).
  */
-import { schedules } from '@festgrid/database';
+import { events, schedules } from '@festgrid/database';
 import { isOnlineOnlyPlace } from '@festgrid/domain/events';
 import type { DataScriptDefinition, PlannedChange } from './data-script-harness.js';
-import { selectPinRows } from '../pin-repair/select-pin-rows.js';
+import { selectPinRows, sourceGuardOf } from '../pin-repair/select-pin-rows.js';
 
 /** The count of 2026-11-24 the dry run is read against. */
 export const ONLINE_PIN_REFERENCE_COUNT = 72;
@@ -42,6 +42,7 @@ export function printClearOnlineCoverage(coverage: ClearOnlineCoverage, log: (li
 export const definition: DataScriptDefinition = {
   name: 'clear-online-only-pins',
   tables: { schedules },
+  readTables: { events },
   async plan(executor, { now }) {
     const selection = await selectPinRows(executor, { now });
     const changes: PlannedChange[] = [];
@@ -70,6 +71,7 @@ export const definition: DataScriptDefinition = {
         before: { locationDetails: row.storedDetails, latitude: row.latitude, longitude: row.longitude, locationResolution: row.locationResolution },
         after: { locationDetails: null, latitude: null, longitude: null, locationResolution: 'online' },
         guard: { location: row.scheduleLocation, locationKeywords: row.scheduleLocationKeywords },
+        sourceGuard: sourceGuardOf(row),
         outcome: 'cleared',
       });
     }

@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-23T01:41:36Z
+last_updated: 2026-12-23T04:00:45Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2594,7 +2594,7 @@ development_status:
   11-14-redesign-the-grid-card-card-part-only: backlog
   11-15-backfill-active-events-by-re-reading-captions-in-a-local-session-layer-2: done
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.16 absorbs 11.20 and 11.21.
-  11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins: in-progress
+  11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins: review
   # 11.18z merged into 11.13 (2026-12-12).
   11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it: done
   # 11.20 merged into 11.16 (2026-12-12).

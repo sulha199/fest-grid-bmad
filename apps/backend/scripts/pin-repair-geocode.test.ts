@@ -34,6 +34,8 @@ function row(text: string | null, over: Partial<PinRow> = {}): PinRow {
     locationResolution: null,
     scheduleLocation: text,
     scheduleLocationKeywords: null,
+    eventLocation: null,
+    eventLocationKeywords: null,
     unguardable: false,
     protectedByCorrection: false,
     ...over,
@@ -260,5 +262,37 @@ test('--list leaves out rows whose deciding account could not be read and prints
   assert.match(s.text(), /rows needing a lookup: 1, distinct texts: 1, distinct query tuples: 1/);
   assert.match(s.text(), /deciding account unreadable \(left unresolved\): 1/);
   assert.match(s.text(), /country hint used in the tuple keys: ID/);
+  s.cleanup();
+});
+
+test('the lookup of a key is made from the tuple, not from the first row of the group: any row order gives the same query (review round 2)', async () => {
+  // Two rows, one key: the same text in two spellings and two default points that round to the same four decimals.
+  const near = (latitude: number): LocationDetails => ({ coordinates: { latitude, longitude: 110.00001 }, countryCode: 'id' });
+  const a = row('Gedung  Satu', { accountDefaultLocation: near(-7.00001) });
+  const b = row('gedung satu', { accountDefaultLocation: near(-7.00003) });
+  assert.equal(pinQueryKey(buildPinQueryTuple(a, 'ID')!), pinQueryKey(buildPinQueryTuple(b, 'ID')!), 'precondition: one key');
+  const queries: string[] = [];
+  for (const order of [[a, b], [b, a]]) {
+    const s = setup(order);
+    assert.equal(await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '5'])), EXIT_OK, s.text());
+    queries.push(JSON.stringify(s.queries));
+    s.cleanup();
+  }
+  assert.equal(queries[0], queries[1], 'the first row no longer decides the query');
+  assert.ok(queries[0].includes('"latitude":-7,'), 'the rounded point is used');
+  assert.ok(!queries[0].includes('-7.00001') && !queries[0].includes('-7.00003'), 'never the unrounded point of a row');
+});
+
+test('an answer file that cannot be written ends the run with the counts so far, a failure exit and no temporary file (review round 2)', async () => {
+  const rows = [row('Gedung Satu'), row('Gedung Dua')];
+  const s = setup(rows);
+  // A directory sits where the second answer file must go, so the rename fails (like EPERM on Windows).
+  const keys = rows.map((r) => pinQueryKey(buildPinQueryTuple(r, 'ID')!)).sort();
+  fs.mkdirSync(path.join(s.answers, `${keys[1]}.json`));
+  assert.equal(await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '5'])), EXIT_FAILED);
+  assert.match(s.err.join(' '), /an answer file could not be written/);
+  assert.match(s.out.join(' '), /tuples: 2, already answered \(left alone\): 0, looked up now: 1, not reached: 1/);
+  assert.ok(readPinAnswer(s.answers, keys[0]), 'the first answer is kept');
+  assert.deepEqual(fs.readdirSync(s.answers).filter((file) => file.endsWith('.tmp')), [], 'no temporary file is left');
   s.cleanup();
 });

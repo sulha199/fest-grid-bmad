@@ -331,6 +331,21 @@ export interface ProtectedFields {
   byScheduleId: Map<string, Set<string>>;
   /** Field names a schedule entry WITHOUT an `id` named (Story 11.16: not scoped to a row, so only a reader that protects a whole event uses it). */
   unscoped: Set<string>;
+  /** An applied correction whose `proposedData` could not be read as an object: what it named is unknown (Story 11.16: a reader that protects a whole event treats it as naming everything). */
+  unreadable: boolean;
+}
+
+/** `proposedData` in either stored form: a real jsonb object, or the double-encoded string the application's drizzle path writes. `null` = not an object. */
+function proposedDataOf(raw: unknown): ProposedEventCorrection | null {
+  let value = raw;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as ProposedEventCorrection) : null;
 }
 
 /**
@@ -351,15 +366,22 @@ export async function getProtectedFields(executor: DbExecutor, eventId: string):
   const event = new Set<string>();
   const byScheduleId = new Map<string, Set<string>>();
   const unscoped = new Set<string>();
+  let unreadable = false;
 
   for (const row of rows) {
-    const proposed = row.proposedData as ProposedEventCorrection;
+    const proposed = proposedDataOf(row.proposedData);
+    if (!proposed) {
+      unreadable = true;
+      continue;
+    }
     for (const key of Object.keys(proposed)) {
       if (key !== 'schedules') {
         event.add(key);
       }
     }
-    for (const scheduleCorrection of proposed.schedules ?? []) {
+    for (const scheduleCorrection of Array.isArray(proposed.schedules) ? proposed.schedules : []) {
+      // A null or non-object entry names nothing; it must not stop the read of the others.
+      if (scheduleCorrection === null || typeof scheduleCorrection !== 'object') continue;
       if (!scheduleCorrection.id) {
         for (const key of Object.keys(scheduleCorrection)) unscoped.add(key);
         continue;
@@ -372,7 +394,7 @@ export async function getProtectedFields(executor: DbExecutor, eventId: string):
     }
   }
 
-  return { event, byScheduleId, unscoped };
+  return { event, byScheduleId, unscoped, unreadable };
 }
 
 /** Story 11.10 (review): schedule fields about the place; a race-pack pickup never fills them on a schedule the main event already holds. */

@@ -135,6 +135,28 @@ test('clear-online-only-pins (local database)', async (t) => {
     assert.equal(restore.code, EXIT_OK, textOf(restore));
   });
 
+  await t.test('an EVENT-sourced row (no text of its own): an edit of the event text between plan and apply skips it (review round 2)', async () => {
+    const frozen = (await planOf()).filter((c) => c.id === fx.idOf('online-event-text'));
+    assert.equal(frozen.length, 1, 'planned from the event text');
+    assert.equal(frozen[0].sourceGuard?.table, 'events');
+    const stale: DataScriptDefinition = { ...definition, plan: async () => frozen };
+    await db.execute(sql`update events set location = 'Gedung Fiktif Baru' where id = (select event_id from schedules where id = ${fx.idOf('online-event-text')})`);
+    const dir = path.join(runner.tempDir(), 'rollback-event-edit');
+    const applied = await runner.run(stale, ['--apply', '--rollback-dir', dir]);
+    assert.equal(applied.code, EXIT_OK, textOf(applied));
+    assert.ok(applied.out.includes('skipped-changed-since-plan: 1'), textOf(applied));
+    const [row] = await db.select().from(schedules).where(inArray(schedules.id, [fx.idOf('online-event-text')]));
+    assert.equal(row.locationResolution, null, 'the pin computed from the old event text was not written');
+    assert.notEqual(row.latitude, null);
+    // The same row with the event text unchanged is applied (the guard does not block a good row).
+    await db.execute(sql`update events set location = 'Online' where id = (select event_id from schedules where id = ${fx.idOf('online-event-text')})`);
+    const again = await runner.run(stale, ['--apply', '--rollback-dir', path.join(runner.tempDir(), 'rollback-event-same')]);
+    assert.equal(again.code, EXIT_OK, textOf(again));
+    assert.ok(!again.out.includes('skipped-changed-since-plan: 1'), textOf(again));
+    const [done] = await db.select().from(schedules).where(inArray(schedules.id, [fx.idOf('online-event-text')]));
+    assert.equal(done.locationResolution, 'online');
+  });
+
   await t.test('the nearby filter no longer matches a cleared row (the same coordinate columns the list query reads)', async () => {
     await db.update(schedules).set({ location: 'Zoom Meeting' }).where(inArray(schedules.id, [fx.idOf('zoom')]));
     const applied = await runner.run(fixtureOnly, ['--apply', '--rollback-dir', path.join(runner.tempDir(), 'rollback-near')]);

@@ -28,6 +28,7 @@ import {
   readPinAnswer,
   writePinAnswer,
   type PinAnswerResolution,
+  type PinQueryTuple,
 } from '../src/lib/pin-repair/pin-answer.js';
 import type { PinRow, PinRowSelection } from '../src/lib/pin-repair/select-pin-rows.js';
 import { needsPinLookup, storedCoordinatesOf } from '../src/lib/pin-repair/select-pin-rows.js';
@@ -139,14 +140,18 @@ export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<numbe
 
   const wanted = selection.rows.filter((row) => row.locationResolution === null);
   const lookupRows = wanted.filter(needsPinLookup);
-  const byKey = new Map<string, PinRow[]>();
+  // One entry per key, holding the TUPLE (the normalized text, the keywords and the point rounded to four decimals): the lookup is made from
+  // the tuple itself, never from whichever row of the group came first, so two runs over the same data store the same answer for a key.
+  const byKey = new Map<string, { tuple: PinQueryTuple; rows: PinRow[] }>();
   const texts = new Set<string>();
   for (const row of lookupRows) {
     const tuple = buildPinQueryTuple(row, defaultCountryCode);
     if (!tuple) continue;
     texts.add(tuple.text);
     const key = pinQueryKey(tuple);
-    byKey.set(key, [...(byKey.get(key) ?? []), row]);
+    const group = byKey.get(key);
+    if (group) group.rows.push(row);
+    else byKey.set(key, { tuple, rows: [row] });
   }
   const keys = [...byKey.keys()].sort();
   const answered = (key: string) => {
@@ -177,16 +182,23 @@ export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<numbe
   let cityRejectedAnswers = 0;
   let consecutiveFailures = 0;
   let stoppedBy: 'cap' | 'failures' | null = null;
+  const summarize = () => {
+    io.log(`tuples: ${keys.length}, already answered (left alone): ${skippedAlready}, looked up now: ${lookedUp}, not reached: ${notReached}`);
+    io.log(`answers by resolution: ${Object.entries(counts).map(([name, count]) => `${name}=${count}`).join(' ')}`);
+    io.log(`answers where a keyword step was rejected for naming another city: ${cityRejectedAnswers}`);
+    io.log(`uncached geocoder calls spent: ${session.spent} of ${parsed.maxLookups}`);
+  };
   for (const [index, key] of todo.entries()) {
-    const row = byKey.get(key)![0];
+    const { tuple } = byKey.get(key)!;
     let failedBecauseOfBudget = false;
     let failures = 0;
     let cityRejected = false;
     const outcome = await resolveLocationSource(
-      { text: row.source!.text, keywords: row.source!.keywords ?? undefined },
+      { text: tuple.text, keywords: tuple.keywords ?? undefined },
       {
         lookup: (query) => session.memo(buildLocationCacheKey(query), () => io.lookup(query, { beforeGeocode: () => session.spend() })),
-        defaultLocation: row.accountDefaultLocation ?? undefined,
+        // The rounded point of the tuple; its country is the hint's (the tuple only carries a point that passed the same-country rule).
+        defaultLocation: tuple.proximity ? { coordinates: tuple.proximity, ...(tuple.hintCode ? { countryCode: tuple.hintCode } : {}) } : undefined,
         defaultCountryCode,
         onFailure: (_address, error) => {
           failures += 1;
@@ -203,16 +215,24 @@ export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<numbe
       notReached = todo.length - index;
       break;
     }
+    try {
+      writePinAnswer(folder, {
+        format: PIN_ANSWER_FORMAT,
+        key,
+        resolution: outcome.resolution as PinAnswerResolution,
+        ...(outcome.details ? { details: outcome.details } : {}),
+        ...(cityRejected ? { cityRejected: true } : {}),
+      });
+    } catch {
+      // A full disk or a refused rename (EPERM on Windows): `writePinAnswer` has removed its temporary file. The answers written so far stay.
+      notReached = todo.length - index;
+      summarize();
+      io.error('Failed: an answer file could not be written (disk full or access refused); stopped. Answers written so far are kept; run again to continue.');
+      return EXIT_FAILED;
+    }
     lookedUp += 1;
     counts[outcome.resolution as PinAnswerResolution] += 1;
     if (cityRejected) cityRejectedAnswers += 1;
-    writePinAnswer(folder, {
-      format: PIN_ANSWER_FORMAT,
-      key,
-      resolution: outcome.resolution as PinAnswerResolution,
-      ...(outcome.details ? { details: outcome.details } : {}),
-      ...(cityRejected ? { cityRejected: true } : {}),
-    });
     consecutiveFailures = failures > 0 ? consecutiveFailures + 1 : 0;
     if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
       stoppedBy = 'failures';
@@ -220,10 +240,7 @@ export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<numbe
       break;
     }
   }
-  io.log(`tuples: ${keys.length}, already answered (left alone): ${skippedAlready}, looked up now: ${lookedUp}, not reached: ${notReached}`);
-  io.log(`answers by resolution: ${Object.entries(counts).map(([name, count]) => `${name}=${count}`).join(' ')}`);
-  io.log(`answers where a keyword step was rejected for naming another city: ${cityRejectedAnswers}`);
-  io.log(`uncached geocoder calls spent: ${session.spent} of ${parsed.maxLookups}`);
+  summarize();
   if (stoppedBy === 'cap') io.log('Stopped: the per-run cap is spent; run again to take up where this one stopped.');
   if (stoppedBy === 'failures') {
     io.error(`Failed: ${MAX_CONSECUTIVE_FAILURES} lookups in a row could not run (a provider outage or a bad key); stopped. Answers stored as skipped are retried by the next run.`);
