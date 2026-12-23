@@ -1,8 +1,9 @@
 import React from 'react';
-import { AlertCircle, Calendar, CalendarCheck, CalendarPlus, DollarSign, MapPin, Star, User } from 'lucide-react';
+import { AlertCircle, Calendar, CalendarCheck, CalendarPlus, DollarSign, Star, User } from 'lucide-react';
 import { isOnlineOnlyPlace } from '@festgrid/domain/events';
 import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
 import type { EventDetailViewLabels, ScheduleDetail } from './EventDetailView.types';
+import { EventPlaceChip } from './EventPlaceChip';
 import { LocationLink } from '../../core/LocationLink';
 import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 import { getScheduleTimeState, type ScheduleTimeState } from './schedule-time-state';
@@ -133,12 +134,12 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
           )}
           <h2 className="min-w-0 text-sm font-bold uppercase tracking-wider text-foreground">{labels.scheduleHeading}</h2>
         </div>
-        {place ? (
-          <span className="flex min-w-0 items-center gap-1.5 rounded-md border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold text-card-foreground shadow-sm">
-            <MapPin className="h-3 w-3 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
-            <span className="truncate">{place}</span>
-          </span>
-        ) : null}
+        <EventPlaceChip
+          place={place}
+          keywords={locationKeywords}
+          labels={{ mapTrustLabel: labels.directionsTrustLine, newTabLabel: labels.linkOpensNewTabLabel }}
+          className="flex min-w-0 items-center gap-1.5 rounded-md border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold text-card-foreground shadow-sm"
+        />
       </div>
       {schedules.length > 0 ? (
         <ul className="relative flex flex-col gap-4 ps-7 before:absolute before:bottom-3 before:start-2.5 before:top-3 before:w-0.5 before:bg-ink before:content-['']">

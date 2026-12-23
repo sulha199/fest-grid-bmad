@@ -7,7 +7,6 @@ import { EventTitleBlock } from './EventTitleBlock';
 import { EventHighlightCallout } from './EventHighlightCallout';
 import { EventScheduleTimeline } from './EventScheduleTimeline';
 import { EventSourcePosts } from './EventSourcePosts';
-import { SubscribedAccountCard } from '../subscriptions';
 import { computeRelatedEventDateBox, selectAndSortRelatedEvents } from './format-event-date';
 import { EventCardCompact } from './EventCardCompact';
 import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
@@ -67,16 +66,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   accountName,
   accountUsername,
   accountPlatform,
-  accountId,
-  accountPlatformIconUrl,
-  accountHref,
-  accountLocation,
-  isSubscribedToAccount,
-  onSubscribeToAccount,
-  isSubscribingToAccount,
   isSubscriptionStatusLoading,
-  onUnsubscribeFromAccount,
-  isUnsubscribingFromAccount,
   coauthors,
   onSubscribeToCoauthor,
   onUnsubscribeFromCoauthor,
@@ -163,8 +153,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
     }
   };
 
-  const isTogglePending = isSubscribingToAccount || isUnsubscribingFromAccount;
-  const canActOnSubscription = !!(accountPlatform && accountUsername);
   const hasHashtags = hashtags && hashtags.length > 0;
   const place = hasEventLocation ? location : null;
   const hasInformation = !!hasPrivateContact || !!contactInfo || (!!links && links.length > 0);
@@ -183,6 +171,8 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         <EventTitleBlock
           eventName={eventName}
           place={place}
+          placeKeywords={locationKeywords}
+          placeLabels={{ mapTrustLabel: labels.directionsTrustLine, newTabLabel: labels.linkOpensNewTabLabel }}
           categories={categories}
           types={types}
           onCategoryClick={onCategoryClick}
@@ -215,38 +205,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
       </div>
 
       <EventHighlightCallout highlightEntries={highlightEntries} highlight={highlight} highlightItems={highlightItems} regionLabel={labels.highlightsHeading} />
-
-      {/* Organizer row (PB4): below the highlight; the follow control is a labelled button at the right end. */}
-      {accountId && (
-        <div className="border-b pb-5">
-          <SubscribedAccountCard
-            account={{
-              accountId,
-              platform: accountPlatform,
-              username: accountUsername,
-              displayName: accountName,
-              profileImageUrl: accountPlatformIconUrl,
-            }}
-            accountHref={accountHref}
-            isSubscribed={!!isSubscribedToAccount}
-            onSubscribe={canActOnSubscription ? onSubscribeToAccount : undefined}
-            onUnsubscribe={canActOnSubscription ? onUnsubscribeFromAccount : undefined}
-            isStatusLoading={isSubscriptionStatusLoading}
-            isTogglePending={isTogglePending}
-            location={accountLocation}
-            variant="detail"
-            labels={{
-              subscribeLabel: labels.subscribeButtonLabel,
-              unsubscribeLabel: labels.unsubscribeButtonLabel,
-              checkingSubscriptionLabel: labels.checkingSubscriptionLabel,
-              unknownAccountLabel: labels.unknownAccountLabel,
-              followLabel: labels.followShortLabel,
-              followingLabel: labels.followingShortLabel,
-            }}
-            size="md"
-          />
-        </div>
-      )}
 
       {/* About this event (PB5) */}
       {description && (

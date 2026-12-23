@@ -272,7 +272,7 @@ describe('WCAG automated ratchet', () => {
       expect(container.querySelectorAll('a[href^="/go/"]')).toHaveLength(3);
       await expectNoViolations(container);
     });
-    it('page body (Story 11.25): highlight, labelled follow button, About, Information tiles, schedule badges and dummy sentence, Sources collapsed and expanded', async () => {
+    it('page body (Story 11.25): highlight, the place chip as a map link, About, Information tiles, schedule badges and dummy sentence, Sources collapsed and expanded', async () => {
       const props = {
         ...detailFull,
         highlight: 'Free entry',
@@ -301,14 +301,18 @@ describe('WCAG automated ratchet', () => {
       };
       const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
       expect(screen.getByRole('region', { name: 'Highlights' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Follow' })).toHaveAttribute('aria-pressed', 'false');
+      // Two place chips: the title block's and the schedule heading's.
+      const placeLinks = screen.getAllByRole('link', { name: /^Test Location\. Opens Google Maps/ });
+      expect(placeLinks).toHaveLength(2);
+      for (const link of placeLinks) expect(link).toHaveAttribute('target', '_blank');
+      expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
       expect(container).toHaveTextContent('Registration until August 5, 2026');
       await expectNoViolations(container);
       fireEvent.click(screen.getByRole('button', { name: 'View poster' }));
       expect(screen.getByRole('button', { name: 'Hide poster' })).toHaveAttribute('aria-expanded', 'true');
       await expectNoViolations(container);
     });
-    it('page body: subscribed state (Following) and an event with no optional block have no violations', async () => {
+    it('page body: account props passed (no organizer row) and an event with no optional block have no violations', async () => {
       for (const props of [
         { ...detailFull, isSubscribedToAccount: true, onUnsubscribeFromAccount: vi.fn() },
         { eventName: 'Test Event', location: '', schedules: [], labels: detailLabels },

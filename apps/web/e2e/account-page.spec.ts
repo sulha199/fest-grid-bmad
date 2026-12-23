@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Public Account Page E2E", () => {
-  test("should render public account page, show its events, navigate to detail view and click the attribution link back", async ({ page }) => {
+  test("should render public account page, show its events, open the detail view (no account bar) and go back", async ({ page }) => {
     // Navigate directly to Jakarta City Events account page
     await page.goto("/en/ig/jktcity.events");
 
@@ -33,14 +33,13 @@ test.describe("Public Account Page E2E", () => {
     await expect(detailTitle).toBeVisible();
     await expect(detailTitle).toHaveText("Ongoing Culture Fest 2026-2027");
 
-    // Verify the account-attribution block is visible and shows correct display name
-    const attributionLink = page.locator("role=dialog").locator("a", { hasText: "Jakarta City Events" });
-    await expect(attributionLink).toBeVisible();
+    // The organizer row (account name, @handle, follow button, link back to the account page) was removed from the event detail on 2026-12-23
+    // (owner request): the dialog has no account bar and no follow button. The account page is reachable from the dialog's Back (closes the modal).
+    await expect(page.getByRole("dialog").getByTestId("subscribe-toggle")).toHaveCount(0);
+    await expect(page.getByRole("dialog").getByRole("link", { name: /Jakarta City Events/ })).toHaveCount(0);
 
-    // Click on the attribution link to navigate back to the account page
-    await attributionLink.click();
-
-    // Verify we are back on the public account page
+    // Back closes the modal and returns to the account page it was opened from.
+    await page.goBack();
     await expect(page).toHaveURL(/\/en\/ig\/jktcity\.events/);
     await expect(header).toHaveText("Jakarta City Events");
   });

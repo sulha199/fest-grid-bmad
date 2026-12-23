@@ -1,11 +1,15 @@
 import React from 'react';
-import { MapPin } from 'lucide-react';
 import type { EventDetailViewTagOption } from './EventDetailView.types';
+import { EventPlaceChip, type EventPlaceChipLabels } from './EventPlaceChip';
 
 export interface EventTitleBlockProps {
   eventName: string;
   /** The event's place name; `null` or empty when unfilled (the line is then omitted). */
   place?: string | null;
+  /** The keywords of `place` (tells an online-only place from a venue); the place is a map link only for a venue. */
+  placeKeywords?: readonly string[] | null;
+  /** Wording of the place link's accessible name (`directionsTrustLine`, `linkOpensNewTabLabel`). */
+  placeLabels: EventPlaceChipLabels;
   categories?: EventDetailViewTagOption[];
   types?: EventDetailViewTagOption[];
   onCategoryClick?: (value: string) => void;
@@ -32,6 +36,8 @@ const TILE_BUTTON = `relative inline-block transition-[transform,box-shadow,back
 export const EventTitleBlock: React.FC<EventTitleBlockProps> = ({
   eventName,
   place,
+  placeKeywords,
+  placeLabels,
   categories,
   types,
   onCategoryClick,
@@ -41,10 +47,11 @@ export const EventTitleBlock: React.FC<EventTitleBlockProps> = ({
   registrationChip,
 }) => {
   const hasTags = (categories && categories.length > 0) || (types && types.length > 0);
+  const hasPlace = !!place && place.trim() !== '';
   return (
     <header className="flex flex-col gap-3">
       {/* The badge row above the title, as the owner prototype (decision 2026-12-21): category and type tiles, then the place as a white ink-bordered chip. The registration chip (Story 12.5a) is its first item. */}
-      {(hasTags || place || registrationChip) && (
+      {(hasTags || hasPlace || registrationChip) && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
           {registrationChip && (
             <p data-registration-chip className={REGISTRATION_CHIP}>
@@ -78,12 +85,12 @@ export const EventTitleBlock: React.FC<EventTitleBlockProps> = ({
               ))}
             </ul>
           )}
-          {place ? (
-            <p className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border-2 border-ink bg-card px-2.5 py-1 text-xs font-bold text-foreground">
-              <MapPin className="h-3 w-3 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
-              <span className="truncate">{place}</span>
-            </p>
-          ) : null}
+          <EventPlaceChip
+            place={place}
+            keywords={placeKeywords}
+            labels={placeLabels}
+            className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border-2 border-ink bg-card px-2.5 py-1 text-xs font-bold text-foreground"
+          />
         </div>
       )}
       <h1 className="text-2xl font-bold tracking-tight leading-snug break-words sm:text-3xl text-foreground">{eventName}</h1>

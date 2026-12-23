@@ -50,6 +50,7 @@ export * from './RegistrationStatusBlock';
 export * from './RegistrationStatusBlock.types';
 export * from './EventActionRegisterPrimary';
 export * from './EventTitleBlock';
+export * from './EventPlaceChip';
 export * from './EventHighlightCallout';
 export * from './EventScheduleTimeline';
 export * from './EventSourcePosts';

@@ -206,7 +206,7 @@ describe('screen reader: event detail', () => {
     expect(log.join(' | ')).not.toMatch(/https?:/);
   });
 
-  it('page body (Story 11.25): the sections are spoken in order as named headings, the highlight as a region, Follow with its pressed state, each name once', async () => {
+  it('page body (Story 11.25): the sections are spoken in order as named headings, the highlight as a region, the place as a map link, no Follow button, each name once', async () => {
     const props = {
       ...detailProps,
       onAddToCalendar: undefined,
@@ -224,10 +224,12 @@ describe('screen reader: event detail', () => {
     const { container } = render(<EventDetailView {...props} />);
     const log = await spoken(container, 400);
     const at = (needle: string) => log.findIndex((p) => p.includes(needle));
-    const order = ['heading, Test Event, level 1', 'region, Highlights', 'button, Follow', 'heading, About this event', 'heading, Information and files', 'heading, Schedule and stages', 'heading, Sources'];
+    const order = ['heading, Test Event, level 1', 'region, Highlights', 'heading, About this event', 'heading, Information and files', 'heading, Schedule and stages', 'heading, Sources'];
     for (const needle of order) expect(at(needle), needle).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < order.length; i++) expect(at(order[i]), order[i]).toBeGreaterThan(at(order[i - 1]));
-    expect(log.some((p) => p.startsWith('button, Follow') && p.includes('not pressed'))).toBe(true);
+    // Owner 2026-12-23: the place is a link whose name starts with the visible text and says it opens Google Maps; the organizer row is gone.
+    expect(log.some((p) => p.startsWith('link, Test Location') && p.includes('Opens Google Maps') && p.includes('opens in a new tab'))).toBe(true);
+    expect(log.some((p) => p.includes('Follow'))).toBe(false);
     expect(log.some((p) => p.startsWith('button, View poster') && p.includes('not expanded'))).toBe(true);
     expect(log.some((p) => p.includes('Follow Follow'))).toBe(false);
     expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
@@ -278,7 +280,7 @@ describe('screen reader: event detail', () => {
     }
   });
 
-  it('page body: a following account is spoken as a pressed Following button; the schedule badge and stage are spoken as text', async () => {
+  it('page body: the schedule badge and stage are spoken as text', async () => {
     const props = {
       ...detailProps,
       onAddToCalendar: undefined,
@@ -291,7 +293,7 @@ describe('screen reader: event detail', () => {
     } as unknown as DetailProps;
     const { container } = render(<EventDetailView {...props} />);
     const log = await spoken(container, 400);
-    expect(log.some((p) => p.startsWith('button, Following') && p.includes('pressed') && !p.includes('not pressed'))).toBe(true);
+    expect(log.some((p) => p.includes('Following'))).toBe(false);
     const text = log.join(' | ');
     for (const word of ['Ended', 'Registration', 'Upcoming', 'Main event']) expect(text).toContain(word);
   });

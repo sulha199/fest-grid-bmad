@@ -60,18 +60,6 @@ async function routeCapRefusal(page: Page): Promise<void> {
   });
 }
 
-/** Presses the source account's toggle of the event page (never when it would unsubscribe a real subscription) and returns the cap dialog. */
-async function openEventCapDialog(page: Page): Promise<Locator> {
-  await routeCapRefusal(page);
-  const toggle = page.getByTestId('subscribe-toggle').first();
-  await expect(toggle).toBeVisible({ timeout: 30_000 });
-  await expect(toggle, 'the seeded user must not hold this account (a click would unsubscribe)').toHaveAttribute('aria-pressed', 'false');
-  await toggle.click();
-  const dialog = page.getByTestId('subscription-cap-dialog');
-  await expect(dialog.getByTestId('subscription-cap-notice')).toBeVisible();
-  return dialog;
-}
-
 const scenarios: PopupScenario[] = [
   // Since 2026-12-22 (owner prototype v3) the time filter is a three-way toggle and Category and Type are accordions inside the drawer
   // (no popups; their layout is covered by a11y.spec.ts and filter.spec.ts). The location filter is a popup dialog.
@@ -195,23 +183,8 @@ const scenarios: PopupScenario[] = [
       return dialog;
     },
   },
-  {
-    // Story 10.3a: the small cap dialog of the event page toggle, on the direct page and in the modal a card click opens.
-    name: 'event detail page: cap dialog from the subscribe toggle (direct page)',
-    route: EVENT_ROUTE,
-    session: 'user',
-    open: openEventCapDialog,
-  },
-  {
-    name: 'event detail modal: cap dialog from the subscribe toggle',
-    route: '/en',
-    session: 'user',
-    open: async (page) => {
-      await page.locator('article h3').first().click();
-      await page.waitForURL(/\/en\/events\//);
-      return openEventCapDialog(page);
-    },
-  },
+  // The cap dialog of the event page's source-account toggle (Story 10.3a) had two scenarios here (direct page and modal). The organizer row that held that toggle was
+  // removed from the event page (owner 2026-12-23), and the e2e data has no coauthors, so neither can be opened any more. The dialog stays covered by the scenario above and by `subscription-cap.spec.ts`.
   {
     // Story 10.6a (show the Re-extract progress, the missing-images banner and Retry): the Re-extract dialog is opened from the chip of a SEEDED job
     // (the tallest content: the banner with the missing images, the cause, Retry and the preview). The old scenario clicked Re-extract, which would start a
