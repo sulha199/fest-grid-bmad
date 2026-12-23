@@ -319,7 +319,7 @@ test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky hea
       expect(after.y).toBeLessThanOrEqual(rowBox.y + 1);
     });
 
-    test(`the modal footer of a live event is one 69 px row with the trust line inside Directions at ${width}px`, async ({ page }) => {
+    test(`the modal footer of a live event is the prototype's 70 px bar row with the trust line read inside Directions at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       await page.goto('/en');
       // Event cards are <article> elements with no anchor: found by the seeded event's name; a missing fixture fails the run.
@@ -360,8 +360,10 @@ test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky hea
       const directions = footer.getByRole('link', { name: /Directions/ });
       await expect(directions).toBeVisible();
       await expect(directions.getByText('Opens Google Maps')).toBeVisible();
-      expect((await directions.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      expect(await footer.locator('p').count(), 'no separate trust-line row in the footer').toBe(0);
+      // The prototype's call to action is 40 px tall (its hit area is 48 px, an `after:` pseudo-element); the footer is that bar at every width
+      // (owner 2026-12-23), so the 44 px of the old two-line button no longer applies. The trust line is read (sr-only), never a row of its own.
+      expect((await directions.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+      await expect(footer.locator('p', { hasText: 'Opens Google Maps' }), 'no separate trust-line row in the footer').toHaveCount(0);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
