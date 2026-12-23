@@ -33,6 +33,8 @@ Gate 2 (UI) stays per story, in `bmad-create-story`.
 | "The ranked list" (13.4) | **No definition in the master PRD and no story in `epics.md`.** It is defined only in PR 87's PRD ("Discovery Order and Limits"). |
 | UX | No design for any Epic 13 surface (see "UX" below). |
 
+**Correction (2026-12-23, `sprint-change-proposal-2026-12-23-dedup-core-name-clue.md`, CC-261223-ed3):** the row "Dedup matcher" overstates the code. `COALESCE(NULLIF(core_event_name, ''), event_name)` and the core-name trigram index are used by the race-pack search (`findRacePackMatch`, Story 11.10) only; the ordinary search (`findMatchingEvent`), the backlog drain, the AI review export and the AI floor read the raw `event_name`. Planned Story 11.30 adds the core name as a clue capped at `mid` (AD-30 Rule 7, planned rule B). Q1 for `REGISTRATION` and `ANNOUNCEMENT` events waits for Story 11.32's read-only data check (AD-63, "Dedup interaction"). The row above is kept as written (dated record).
+
 ## Gate 1: architecture and infrastructure completeness
 
 **G1-1. The Discovery-only rules have no way to know the caller (13.2, 13.4).**
