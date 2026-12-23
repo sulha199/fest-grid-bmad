@@ -49,9 +49,8 @@ describe('getOpenRegistrationWindow', () => {
     }
   });
 
-  it('a dummy-date row gives no window', () => {
-    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { displayIsDummy: true })], NOW, 'UTC')).toBeNull();
-    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { displayIsDummy: false })], NOW, 'UTC')).not.toBeNull();
+  it('a row as the database serves it (displayIsDummy true on every displayed registration row) still gives the window', () => {
+    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { isDisplay: true, displayIsDummy: true })], NOW, 'UTC')).not.toBeNull();
   });
 
   it('a hidden row (isDisplay false) gives no window; null or true counts', () => {

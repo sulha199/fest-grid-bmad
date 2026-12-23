@@ -99,3 +99,11 @@ The review wrote 2 decision points and 6 patches into the story file under "Revi
 - Question: Story 12.5a code review: 2 decision-needed (above), 6 patch findings written to the story file under 'Review Findings' (chip is coral not yellow; no parity ledger entries for the Register state; no real-app screenshots or Playwright cases though Task 8.3 is ticked; 44 px target of the 'View original post' link; REGISTER with no registration data renders no primary; chip on an ended event), 0 deferred, 13 dismissed. How should the patches be handled?
 - Answer: Apply every patch
 - Request: 504b50eb-668b-495a-8a77-f91435478422#3
+
+## Story 12.5a, after the real-app screenshots (owner's popup answers of 2026-12-23)
+
+- The follow-up items (real-app screenshots, Playwright cases, parity entry) are done by the root session itself. (owner)
+- Window rule: drop the `displayIsDummy` condition (the database sets it on every displayed registration row). AC 8 changed. (owner: "Perbaiki")
+- Bar: option B, the host inside the button, in a small font, "misal 8px", with space between the two lines; the registration status is the chip's only. AC 6 changed. (owner)
+- Merge conflicts with master (backlog.yaml; the title block and visual-audit package.json): resolve as unions. (owner: "Gabungkan")
+

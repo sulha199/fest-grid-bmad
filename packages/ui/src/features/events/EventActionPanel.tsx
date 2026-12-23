@@ -29,11 +29,11 @@ export const BAR_LIVE_HEIGHT_CLASS = 'h-[calc(4.375rem+env(safe-area-inset-botto
 // the right at the width of its content. Without one the call to action stays full width.
 const BAR_ROW_CLASS = `lg:hidden flex items-center justify-between gap-4 bg-cta-bar text-cta-bar-foreground border-t-2 border-ink px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] ${BAR_LIVE_HEIGHT_CLASS}`;
 const BAR_CLASS = `${BAR_BASE_CLASS} ${BAR_HEIGHT_CLASS}`;
-// Story 12.5a (owner, 2026-12-23: "the bar grows from 70 px"): the Register bar is the same one row, but its height is a MINIMUM that grows with
-// the left block's lines (status caption and text, the host line, the low-confidence line). The 64 px skeleton is not changed: the shift when the
-// real bar replaces it is an owner-accepted deviation; a test pins both classes. Measured values are in the story's Dev Agent Record.
+// Story 12.5a (owner, 2026-12-23, after the one-row layout did not fit a phone): the Register bar is stacked: the full-width two-line button
+// (label, then the host) and the calendar control, with a low-confidence line above them when the option was read from an image. No registration
+// status on the bar (it is the chip's job). Its height is a MINIMUM. The 64 px skeleton is not changed: the shift is an accepted deviation.
 export const BAR_REGISTER_MIN_HEIGHT_CLASS = 'min-h-[calc(4.375rem+env(safe-area-inset-bottom))]';
-const BAR_REGISTER_CLASS = `lg:hidden flex items-center justify-between gap-4 bg-cta-bar text-cta-bar-foreground border-t-2 border-ink px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] ${BAR_REGISTER_MIN_HEIGHT_CLASS}`;
+const BAR_REGISTER_CLASS = `${BAR_BASE_CLASS} gap-1.5 ${BAR_REGISTER_MIN_HEIGHT_CLASS}`;
 // The footer (layout fix L4, L11): one row, py-3 (1.5 rem) + the 44 px row + the 1 px border = 4.3125 rem plus the inset, for every primary
 // (the Directions trust line is the second line inside the primary, as in the bar; the 10 px below it is the footer's own 12 px
 // padding plus the inset). Skeleton: same height. Layout fix L11 (AC 10): the footer is the last row of the dialog's flex column, not
@@ -85,8 +85,8 @@ export function EventActionPanel({
   const isBar = variant === 'bar';
   // A bar with a status line is one row: the status, then the call to action at the width of its content (owner decision 2026-12-21).
   const ended = !actions.stickyBar;
-  // Story 12.5a: while the options are read the primary slot is a skeleton (the stacked layout, never an ended event); a Register bar is the
-  // one-row layout always (status block, host line and low-confidence line on the left).
+  // Story 12.5a: while the options are read the primary slot is a skeleton (the stacked layout, never an ended event); a Register bar is
+  // always stacked (the host is the second line inside the button).
   const pending = registrationPending && !ended;
   const registerMode = isBar && !pending && actions.primary === 'REGISTER' && !!registration;
   const rowMode = isBar && !!statusLine && !pending && !registerMode;
@@ -124,7 +124,15 @@ export function EventActionPanel({
           label={registration.buttonLabel}
           hostText={registration.hostText}
           linkOpensNewTabLabel={labels.linkOpensNewTabLabel}
-          rowMode={registerMode}
+          secondLine={
+            registerMode
+              ? registration.caution
+                ? { text: registration.caution.label, caution: true }
+                : registration.hostText
+                  ? { text: registration.hostText, caution: false }
+                  : null
+              : null
+          }
           setRef={setPrimaryRef}
         />
       );
@@ -312,17 +320,12 @@ export function EventActionPanel({
   if (registerMode && registration) {
     return (
       <div role="region" aria-label={labels.actionRegionLabel} className={cn('ph-no-capture', BAR_REGISTER_CLASS, className)}>
-        {/* The left block is plain text before the call to action, in reading order; not a live region. At 1280 px (the modal) it is capped. */}
-        <RegistrationStatusBlock
-          variant="bar"
-          className="min-w-0 flex-1 lg:max-w-[60%]"
-          status={registration.status}
-          hostText={registration.hostText}
-          caution={registration.caution}
-          lowConfidence={registration.lowConfidence}
-        />
-        <div className="flex shrink-0 items-center gap-2">
-          {primary}
+        {/* An option read from an image: the mark and the post link sit above the call to action (a link cannot nest inside it). */}
+        {registration.lowConfidence && (
+          <RegistrationStatusBlock variant="bar" status={null} hostText={null} caution={null} lowConfidence={registration.lowConfidence} />
+        )}
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">{primary}</div>
           {showCalendarControl && (
             <IconButton label={labels.actionCalendarLabel} icon={<CalendarPlus className="h-5 w-5" />} className={barIconButton} onClick={(e) => onAddToCalendar(e.currentTarget)} />
           )}

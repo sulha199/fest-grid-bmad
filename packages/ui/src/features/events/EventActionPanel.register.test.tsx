@@ -66,17 +66,21 @@ describe('EventActionPanel: Register', () => {
     });
   }
 
-  it('bar: one row, a minimum height (not the fixed 64 px or 70 px), status block left, button right, calendar icon kept', () => {
+  it('bar: stacked, a minimum height (not the fixed 64 px or 70 px), full-width button with the host as its second line, calendar kept, no registration status', () => {
     setup();
     const region = screen.getByRole('region', { name: 'Event actions' });
     expect(region.className).toContain(BAR_REGISTER_MIN_HEIGHT_CLASS);
     const tokens = region.className.split(/\s+/);
+    expect(tokens).toContain('flex-col');
     expect(tokens).not.toContain(BAR_HEIGHT_CLASS);
     expect(tokens).not.toContain(BAR_LIVE_HEIGHT_CLASS);
     expect(BAR_REGISTER_MIN_HEIGHT_CLASS).toBe('min-h-[calc(4.375rem+env(safe-area-inset-bottom))]');
-    expect(within(region).getByText('Registration status')).toBeInTheDocument();
-    expect(within(region).getByText('Open until 11 Nov')).toBeInTheDocument();
-    expect(within(region).getByText('Opens tickets.example')).toBeInTheDocument();
+    const link = within(region).getByRole('link', { name: 'Register Opens tickets.example (opens in a new tab)' });
+    const host = within(link).getByText('Opens tickets.example');
+    expect(host.parentElement?.className).toContain('text-[8px]');
+    expect(link.className.split(/\s+/)).toEqual(expect.arrayContaining(['gap-1', 'w-full', 'min-h-11']));
+    expect(within(region).queryByText('Registration status')).toBeNull();
+    expect(within(region).queryByText('Open until 11 Nov')).toBeNull();
     expect(within(region).getByRole('button', { name: 'Calendar' })).toBeInTheDocument();
     expect(within(region).queryByRole('button', { name: 'Favorite' })).toBeNull();
   });
@@ -86,21 +90,10 @@ describe('EventActionPanel: Register', () => {
     expect(screen.getByRole('status').className).toContain(BAR_HEIGHT_CLASS);
   });
 
-  it('bar without a status line: host line only, no caption', () => {
-    setup({ registration: { ...plain, status: null } });
-    expect(screen.queryByText('Registration status')).toBeNull();
-    expect(screen.getByText('Opens tickets.example')).toBeInTheDocument();
-  });
-
-  it('bar LIVE fallback: the status text without a caption', () => {
-    setup({ registration: { ...plain, status: { caption: null, text: 'Live now · until 12 Nov' } } });
-    expect(screen.getByText('Live now · until 12 Nov')).toBeInTheDocument();
-    expect(screen.queryByText('Registration status')).toBeNull();
-  });
-
-  it('shortener or link hub: the caution text replaces the host line and keeps the host', () => {
+  it('bar, shortener or link hub: the second line is the caution text (it keeps the host), and the link name says it', () => {
     setup({ registration: caution });
-    expect(screen.getByText('Opens another page via short.example')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Register Opens another page via short.example (opens in a new tab)' });
+    expect(within(link).getByText('Opens another page via short.example')).toBeInTheDocument();
     expect(screen.queryByText('Opens short.example')).toBeNull();
   });
 

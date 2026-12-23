@@ -156,7 +156,7 @@ let currentMockEvent = {
   durableImageUrl: null as string | null,
   videoUrl: null as string | null,
   sourcePostUrl: null,
-  originalPostUrl: null,
+  originalPostUrl: null as string | null,
   hashtags: null as string[] | null,
   isFavorited: false,
   favoriteCount: 3,
@@ -3242,14 +3242,14 @@ describe("EventDetailWrapper", () => {
         expect(capturedEventDetailViewProps.registrationChip).toBeNull()
       })
 
-      it("a dummy-date registration row gives no window and no chip, and Register stays", async () => {
+      it("a registration row as the database serves it (displayIsDummy true) opens the window and the chip", async () => {
         setSchedules({ eventStartDate: "2026-09-01" }, registrationRow({ displayIsDummy: true }))
         withOptions([option()])
         renderIn()
         const card = await aside()
         await within(card).findByRole("link", { name: /registerButtonLabel/ })
-        expect(within(card).queryByText("EventDetailsPage.registrationStatusCaption")).toBeNull()
-        expect(capturedEventDetailViewProps.registrationChip).toBeNull()
+        expect(within(card).getByText("EventDetailsPage.registrationStatusCaption")).toBeInTheDocument()
+        expect(capturedEventDetailViewProps.registrationChip).not.toBeNull()
       })
 
       it("LIVE without a registration window: the LIVE text without the caption", async () => {

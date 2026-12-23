@@ -4,7 +4,7 @@ import { DestinationCaution } from './DestinationCaution';
 import type { RegistrationStatusBlockProps } from './RegistrationStatusBlock.types';
 
 /**
- * Story 12.5a: what the bar's left block and the side card say under the Register button, top to bottom: the registration status (caption
+ * Story 12.5a: what the side card says under the Register button (the bar uses it only for the low-confidence line), top to bottom: the registration status (caption
  * and text, with the pulsing dot), one host line ("Opens {host}", or the caution text which contains the host), and for an option read from
  * an image the mark and a link to the original post. Props only, no `next-intl`; text is at least 12 px. Plain text, not a live region.
  */
@@ -43,7 +43,11 @@ export function RegistrationStatusBlock({ variant, status, hostText, caution, lo
                 href={lowConfidence.postHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="relative whitespace-nowrap font-semibold underline underline-offset-2 after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(
+                  "relative whitespace-nowrap font-semibold underline underline-offset-2 after:absolute after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  // 44 px hit area. On the bar it reaches upward only, so it never covers the Register button under the line.
+                  onBar ? 'after:bottom-0 after:h-11' : 'after:-inset-y-3.5',
+                )}
               >
                 {lowConfidence.postLinkLabel}
               </a>

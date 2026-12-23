@@ -290,6 +290,14 @@ Points the owner decides at this gate (each with this creation's recommendation)
 11. **`combineDateTime` stays in `packages/ui`** and no prerequisite story to move it was created (Gate 2 suggested it). Confirm, or ask for the split.
 12. **Pull request flow:** ~~the code pull request is opened against `claude/eager-newton-5d9ld6` and waits for PR 367~~ **changed by the owner, 2026-12-23: it targets `master` (PR 367 is merged)**; nobody but the owner merges; the status pull request is built from a fresh `origin/master`.
 
+## Owner decisions after the screenshots (2026-12-23)
+
+These replace the matching text of AC 6 and AC 8, gate items 3 and 4, and the measured heights recorded earlier in this file.
+
+1. **Window rule (bug fix, AC 8 changed):** `displayIsDummy` is no longer read. The database column is `is_display AND stage NOT IN ('event','other')`, so it is true for every displayed registration row and the chip and status text could never show in production. Tests and reviews did not see it because their fixtures set it false.
+2. **Bar layout (AC 6 changed):** the one-row layout did not fit (128 px at 390 px, 162 px low-confidence, 242 px at 320 px). The Register bar is stacked: full-width button with the label and, 4 px below, the host (or caution text) at **8 px** (new exception A-12, below the 12 px floor, the owner's choice), the calendar control beside it, a low-confidence line above. No registration status and no LIVE line on the bar; the side card keeps the status text.
+3. Master (PR #401, place pill) was merged into the branch; two conflicts (title block row condition, visual-audit CSS file list) were resolved as unions on the owner's word.
+
 ## Testing Requirements
 
 - [x] Unit (domain, 100%): pick rule (each tie-break step, no LINK option, input not mutated), label-key map, `resolveEventActions` row 1 and every old row.

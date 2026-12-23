@@ -396,7 +396,7 @@ describe('WCAG automated ratchet', () => {
       }
     });
     it('the registration chip in the badge row', async () => {
-      const { container } = render(<EventTitleBlock eventName="Contoh Festival" place="Gedung Contoh" categoriesAndTypesAriaLabel="Categories and types" registrationChip={{ label: 'Registration open' }} />);
+      const { container } = render(<EventTitleBlock eventName="Contoh Festival" place="Gedung Contoh" placeLabels={{ mapTrustLabel: 'Opens Google Maps', newTabLabel: 'opens in a new tab' }} categoriesAndTypesAriaLabel="Categories and types" registrationChip={{ label: 'Registration open' }} />);
       await expectNoViolations(container);
     });
   });

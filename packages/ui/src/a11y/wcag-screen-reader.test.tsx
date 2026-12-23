@@ -344,15 +344,25 @@ describe('screen reader: event detail', () => {
 
   describe('event action panel: Register (Story 12.5a)', () => {
     const base = { onAddToCalendar: vi.fn(), onShare: vi.fn(), labels: panelLabels, favorite: { isFavorited: false, onToggle: vi.fn() } };
-    it('the status lines are spoken before the link, the link name has the label, the host and "opens in a new tab"', async () => {
-      const { container } = render(<EventActionPanel {...base} variant="bar" actions={registerActions} registration={registrations.plain} />);
+    it('side card: the link name has the label, the host and "opens in a new tab", and the status lines follow it', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="aside" actions={registerActions} registration={registrations.plain} />);
       const log = await spoken(container, 80);
       const status = log.findIndex((p) => p.includes('Open until 11 Nov'));
       const link = log.findIndex((p) => p.startsWith('link, Register'));
-      expect(status).toBeGreaterThan(-1);
-      expect(status).toBeLessThan(link);
+      expect(link).toBeGreaterThan(-1);
+      expect(status).toBeGreaterThan(link);
       expect(log.some((p) => p.startsWith('link, Register') && p.includes('Opens tickets.example') && p.includes('opens in a new tab'))).toBe(true);
       expect(log.some((p) => p.includes('alert') || p.includes('live'))).toBe(false);
+    });
+    it('bar: the low-confidence mark and post link are spoken before the Register link; the link names the host; no registration status', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="bar" actions={registerActions} registration={registrations.lowConfidence} />);
+      const log = await spoken(container, 80);
+      const mark = log.findIndex((p) => p.includes('Read from an image'));
+      const link = log.findIndex((p) => p.startsWith('link, Register'));
+      expect(mark).toBeGreaterThan(-1);
+      expect(mark).toBeLessThan(link);
+      expect(log[link]).toContain('Opens tickets.example');
+      expect(has(log, 'Open until 11 Nov')).toBe(false);
     });
     it('a shortener: the caution text names the host; a low-confidence option: the mark text and the post link', async () => {
       const a = render(<EventActionPanel {...base} variant="aside" actions={registerActions} registration={registrations.caution} />);
@@ -369,7 +379,7 @@ describe('screen reader: event detail', () => {
       expect(has(log, 'Loading registration')).toBe(true);
     });
     it('the registration chip is plain text in the badge row', async () => {
-      const { container } = render(<EventTitleBlock eventName="Contoh Festival" place="Gedung Contoh" categoriesAndTypesAriaLabel="Categories and types" registrationChip={{ label: 'Registration open' }} />);
+      const { container } = render(<EventTitleBlock eventName="Contoh Festival" place="Gedung Contoh" placeLabels={{ mapTrustLabel: 'Opens Google Maps', newTabLabel: 'opens in a new tab' }} categoriesAndTypesAriaLabel="Categories and types" registrationChip={{ label: 'Registration open' }} />);
       const log = await spoken(container, 40);
       expect(has(log, 'Registration open')).toBe(true);
       expect(log.some((p) => p.startsWith('alert') || p.startsWith('status'))).toBe(false);
