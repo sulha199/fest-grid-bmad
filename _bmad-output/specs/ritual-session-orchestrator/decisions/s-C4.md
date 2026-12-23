@@ -130,6 +130,12 @@ here without asking, and asks about everything else.
 - Question: should the browser checks that CI never runs (`visual-audit` specs, `parity:report`) get a backlog item?
 - Answer: "Accept sandbox runs". The sandbox runs are accepted as the browser proof for Story 11.14; no backlog item. The manual width checks 320 to 1280 px stay NOT done.
 
+### Owner instruction 2026-12-23 (typed in the root session): resolve the conflict, watch PR #412 and merge it
+
+- Instruction: "koreksi conflict lalu awasi PR dan merge".
+- This replaces "never merge the code pull request" for PR #412 only. The root resolves the conflict with master, waits for the required checks, and merges. `--merge` of the pipeline is not used.
+- Conflict resolved: `backlog.yaml`, both sides' rows kept.
+
 ## Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
 
 ### Batch rules of the 2026-12-16 run (Story 11.10 only; they do not apply to Story 11.14)
