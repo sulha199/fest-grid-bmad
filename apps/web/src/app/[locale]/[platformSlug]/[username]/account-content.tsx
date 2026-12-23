@@ -19,6 +19,7 @@ import { useLoginPrompt } from "@/components/providers/login-prompt-provider";
 import AccountCalendarView from "./AccountCalendarView";
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping";
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events";
+import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
 
 interface AccountContentProps {
   platformSlug: string;
@@ -322,6 +323,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
                   statusInHours: tEventCard.raw("statusInHours"),
                   statusInDays: tEventCard.raw("statusInDays"),
                   statusUpcoming: tEventCard("statusUpcoming"),
+                  dummyDateLabel: buildDummyDateCardLabel(tEventCard),
                   tomorrow: tEventCard("tomorrow"),
                   nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
                 }}

@@ -4128,6 +4128,30 @@ items:
      touches: [pkg:domain],
      note: "value: an exact core across editions, a series or a programme is a link signal, not a duplicate proof; the guarded form is IDEA-261223-roc (2026-12-23)."}
 
+  FIND-261223-53x:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: s,
+     title: "Dummy-date card label (Story 11.14) review leftovers: sandbox-pinned ledger widths, venue zone fallback, entry imports",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, pkg:visual-audit],
+     note: "Deferred from: code review of story-11.14 (2026-12-23)"}
+
+  FIND-261223-b26:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: m,
+     title: "Slice C4 review (Story 11.14): two clock reads and two zone sources, day rule and stage list written twice, no wiring ratchet for the six pages",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, pkg:domain],
+     note: "Deferred from: slice review of C4 (Story 11.14) (2026-12-23)"}
+
+  FIND-261223-6wu:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: s,
+     title: "Slice C4 review 2 (Story 11.14): flagged-row edge choices, per-render label cost, unproven visual-audit entry, stale planned text outside the diff",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, pkg:domain, pkg:visual-audit],
+     note: "Deferred from: slice review 2 of C4 (Story 11.14) (2026-12-23). 5 findings."}
+
   CC-261223-j4n:
     {type: proposal, status: triaged, created: 2026-12-23,
      impact: user-visible, effort: l,

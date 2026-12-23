@@ -22,6 +22,7 @@ import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events"
 import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
+import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
 
 
 const PAGE_SIZE = 10
@@ -170,6 +171,7 @@ export function ArchiveContent() {
           statusInHours: tEventCard.raw("statusInHours"),
           statusInDays: tEventCard.raw("statusInDays"),
           statusUpcoming: tEventCard("statusUpcoming"),
+          dummyDateLabel: buildDummyDateCardLabel(tEventCard),
           tomorrow: tEventCard("tomorrow"),
           nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
         }}
