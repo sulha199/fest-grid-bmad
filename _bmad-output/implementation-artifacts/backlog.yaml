@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-21"
+last_updated: "2026-12-23"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -4041,3 +4041,27 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:graphql-select],
      note: "Deferred from: slice code review of C6d (Story 12.8a) (2026-12-22)"}
+
+  FIND-261223-wfs:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: xs,
+     title: "Ritual pipeline cannot start pnpm on Windows: the setup build step dies with spawn ENOENT",
+     ref: [specs/ritual-session-orchestrator/mailbox-runner/src/run-pipeline.ts],
+     touches: [cross:process],
+     note: "Seen in the local run of Story 11.16 (2026-12-23). `exec(\"pnpm\", ...)` runs without a shell and pnpm is a .cmd shim; run-check.ts already uses shell: true. Workaround used: build by hand and pass --no-setup."}
+
+  FIND-261223-zwg:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: m,
+     title: "Local Windows test runs fail about 50 tests on a clean master, so the pipeline's Linux baseline calls them new",
+     ref: [specs/ritual-session-orchestrator/mailbox-runner/test-baseline.json],
+     touches: [cross:process, app:backend, app:infrastructure],
+     note: "Measured 2026-12-23 while running Story 11.16: CRLF checkout, path separators and missing cloud credentials are the likely causes (not verified per test). Under low memory some web tests also time out. Workaround used: a machine-local baseline passed with --baseline."}
+
+  FIND-261223-ypl:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: xs,
+     title: "Second code review leaves the story at review, so the owner-approved extra follow-up round cannot start",
+     ref: [specs/ritual-session-orchestrator/mailbox-runner/src/pipeline-core.ts],
+     touches: [cross:process],
+     note: "Seen in Story 11.16 (2026-12-23): the owner had chosen to leave patches as action items, yet the story stayed at review; --extra-followup needs in-progress. Workaround used: set the status back with sprint-status-tool.py and resume."}
