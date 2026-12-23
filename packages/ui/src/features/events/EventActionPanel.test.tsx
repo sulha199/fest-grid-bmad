@@ -216,6 +216,7 @@ describe('EventActionPanel', () => {
     // Narrow phones: the status never shrinks below its longer line and takes its own row; the call to action tightens.
     expect(region.className).toContain('max-md:flex-wrap');
     expect(line.closest('p')!.className).toContain('max-md:min-w-max');
+    expect(line.closest('p')!.className).toContain('max-[374px]:w-full');
     expect(screen.getByRole('link', { name: /Directions/ }).className).toContain('max-md:px-3');
     cleanup();
     // The skeleton keeps the 64 px class: the owner-accepted AC 11 deviation, pinned.

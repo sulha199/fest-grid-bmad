@@ -341,7 +341,8 @@ export function EventActionPanel({
     // "Happening now · until {date}" does not fit one line beside the button on a phone (owner, 2026-12-23: the date was cut off), so below `md`
     // the part after the separator is a second line and nothing is truncated; from `md` it stays one line. Both locales write " · " there.
     // Below `md` the status is also never narrower than its longer line (`statusTail` below): the gap and the button padding tighten, and on a
-    // screen where it still does not fit beside the buttons, it takes its own row above them.
+    // screen where it still does not fit beside the buttons, it takes its own row above them. Below 375 px it always does (owner: a 110 px
+    // bar there), so the height does not depend on the font the device falls back to.
     const [statusHead, ...statusRest] = statusLine!.split(' · ');
     const statusTail = statusRest.join(' · ');
     return (
@@ -349,7 +350,7 @@ export function EventActionPanel({
         // 12 px above and below keeps the one row at 70 px; the height is only a minimum so the two-row case can grow.
         'max-md:h-auto max-md:min-h-[calc(4.375rem+env(safe-area-inset-bottom))] max-md:flex-wrap max-md:content-center max-md:gap-2 max-md:pt-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]', className)}>
         {/* Plain text before the call to action, in reading order; not a live region. The registration caption lives in `RegistrationStatusBlock` (Story 12.5a), used only by the Register bar. */}
-        <p className={cn('flex min-w-0 items-center gap-1.5 text-xs font-bold text-cta-bar-foreground', statusTail && 'max-md:min-w-max max-md:items-start')}>
+        <p className={cn('flex min-w-0 items-center gap-1.5 text-xs font-bold text-cta-bar-foreground', statusTail && 'max-md:min-w-max max-md:items-start max-[374px]:w-full')}>
           <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-full border border-ink bg-brand motion-safe:animate-pulse', statusTail && 'max-md:mt-[3px]')} />
           {statusTail ? (
             <span className="min-w-0 md:truncate">

@@ -264,21 +264,28 @@ const LIVE_ROUTE = EVENT_ROUTE;
 
 test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky header row)', () => {
   for (const width of LAYOUT_WIDTHS) {
-    test(`the LIVE bar is one 70 px row with its status line and clears the last content row at ${width}px`, async ({ page }) => {
+    // Owner 2026-12-23: below 375 px the two-line status takes its own row above the buttons (110 px instead of 70 px).
+    const liveBarHeight = width < 375 ? 110 : 70;
+
+    test(`the LIVE bar is ${liveBarHeight} px with its status line and clears the last content row at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       await page.goto(LIVE_ROUTE);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const bar = page.getByRole('region', { name: 'Event actions' }).and(page.locator('.lg\\:hidden'));
       await expect(bar).toBeVisible();
-      // One row (14 + 42 + 14, the 2 px top border inside the 70 px box) + the inset (0 in a desktop browser).
-      expect((await bar.boundingBox())!.height, 'LIVE bar: one 70 px row + inset (0 here)').toBeCloseTo(70, 0);
+      // One row (14 + 42 + 14, the 2 px top border inside the 70 px box), or two rows below 375 px, + the inset (0 in a desktop browser).
+      expect((await bar.boundingBox())!.height, `LIVE bar: ${liveBarHeight} px + inset (0 here)`).toBeCloseTo(liveBarHeight, 0);
       const line = bar.getByText(/Happening now/);
       await expect(line).toBeVisible();
       const lineBox = (await line.boundingBox())!;
       const directions = bar.getByRole('link', { name: /Directions/ });
       await expect(directions).toBeVisible();
       const directionsBox = (await directions.boundingBox())!;
-      expect(lineBox.x + lineBox.width, 'the status line sits left of the primary (one row)').toBeLessThanOrEqual(directionsBox.x + 1);
+      if (width < 375) {
+        expect(lineBox.y + lineBox.height, 'the status sits above the primary (two rows)').toBeLessThanOrEqual(directionsBox.y + 1);
+      } else {
+        expect(lineBox.x + lineBox.width, 'the status line sits left of the primary (one row)').toBeLessThanOrEqual(directionsBox.x + 1);
+      }
       // The prototype's 40 px button (an invisible ::after makes the touch target 48 px).
       expect(directionsBox.height).toBeGreaterThanOrEqual(36);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -292,7 +299,7 @@ test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky hea
         return slot.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
       });
       expect(gap, 'the slot and the last content element must both exist').not.toBeNull();
-      expect(gap as number, 'the 70 px bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
+      expect(gap as number, 'the bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
@@ -320,7 +327,7 @@ test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky hea
       expect(after.y).toBeLessThanOrEqual(rowBox.y + 1);
     });
 
-    test(`the modal footer of a live event is the prototype's 70 px bar row with the trust line read inside Directions at ${width}px`, async ({ page }) => {
+    test(`the modal footer of a live event is the prototype's ${liveBarHeight} px bar with the trust line read inside Directions at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       await page.goto('/en');
       // Event cards are <article> elements with no anchor: found by the seeded event's name; a missing fixture fails the run.
@@ -357,7 +364,7 @@ test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky hea
         }, { message: 'footer height is stable' })
         .toBeGreaterThan(0);
       // 12 + 44 + 12 + 2 px border = 70 px (2026-12-20: the border is 2 px), plus the inset (0 here); the same for every primary.
-      expect((await footer.boundingBox())!.height, 'footer: one 70 px row').toBeCloseTo(70, 0);
+      expect((await footer.boundingBox())!.height, `footer: ${liveBarHeight} px`).toBeCloseTo(liveBarHeight, 0);
       const directions = footer.getByRole('link', { name: /Directions/ });
       await expect(directions).toBeVisible();
       await expect(directions.getByText('Opens Google Maps')).toBeVisible();
