@@ -1,0 +1,39 @@
+# Decisions for batch s-C6c (slice C6c, Story 12.5a: the Register call to action)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else. All lines are from the owner's slice prompt of
+2026-12-23 unless they say otherwise.
+
+## For every story in this batch
+
+- Base branch: `claude/s-C6c` was created from `origin/claude/eager-newton-5d9ld6` (the neobrutalism prototype branch, PR 367, NOT merged). The call to action uses the neobrutalism theme that branch has. The code pull request is opened against `claude/eager-newton-5d9ld6`, never against `master`, and waits for PR 367. (owner, 2026-12-23)
+- A review of this story's code diffs against the story's own baseline commit or `origin/claude/eager-newton-5d9ld6`, never `origin/master` (that diff is the whole prototype branch). The prototype's own changes are out of review scope. (follows from the base branch decision)
+- Never merge any pull request: not PR 367, not this batch's code pull request, not the status pull request. The owner merges. (owner, 2026-12-23; the status pull request also by the owner's popup answer of 2026-12-23)
+- Before every push merge both `origin/master` and `origin/claude/eager-newton-5d9ld6` into the branch (merge, never rebase); check that the merge succeeded. (owner, 2026-12-23)
+- The status checkpoints (story file at `ready-for-dev`, then the `in-progress` row) are built from a fresh `origin/master` in their own pull request with nothing else in it. (owner, 2026-12-23; CLAUDE.md section 6)
+- The repository is public: no real post URLs, captions, account or event names, phone numbers, keys or tokens in any committed file or PR text. Fictional fixtures and prototypes only. (owner, standing rule)
+- No production database, no AWS, no writer credential, no paid scrape, no Gemini run. (owner, standing rule)
+- Web only: no GraphQL schema change, no database change. `pnpm --filter web run check:graphql-skew` passes with no new exception. If a schema change turns out to be needed, stop and escalate. (owner, 2026-12-23)
+- Verification before each report: `packages/ui` and `apps/web` vitest and eslint; `apps/web` tsc (baseline 51 errors, no new one); `packages/visual-audit` lint and the manifests; then CI on the pushed commit. Never a loosened rule, tolerance, skip, retry or raised baseline to get green. Manual device checks and real-data checks stay "NOT done" unless someone really ran them. (owner, 2026-12-23)
+- Story status: never set `done`; the owner decides. (owner, standing rule)
+- Out of scope, never touch: Story 12.4a, Story 12.6 (the sheet), any local slice, extraction code. (slice manifest, slice C6c holds 12.5a only)
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/epics.md`, "Story 12.5a: Read the registration options and show the Register call to action in the bar"
+- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` (registration and call to action parts) and `sprint-change-proposal-2026-12-17-registration-link-rule.md`
+- `_bmad-output/planning-artifacts/event-registration-cta-handoff-2026-11-20.md` (the state table of the action bar)
+- `_bmad-output/planning-artifacts/epic-readiness/epic-12-readiness.md` and `epic-11-readiness.md` (carry their corrections)
+- `_bmad-output/project-context.md`, block "Planned changes in flight: Epic 11 and Epic 12 (CC-261124-vjh)", and `_bmad-output/project-rules/frontend-ui.md` (read the copy on this branch: it is newer than master's), `testing.md`, `security.md`
+- `design-artifacts/UX-festgrid-run-1/prototypes/neobrutalism/README.md`, frames `frames/detail-mobile.html` and `frames/detail-desktop.html`
+- `packages/visual-audit/manifests/event-action-bar-neobrutalism-prototype-parity.ts` and `event-title-block-prototype-parity.ts`
+
+## Story 12.5a
+
+- Correction to the epic text: the event modal's footer is no longer the cream `footer` row. Since 2026-12-23 the modal uses the same bar as the phone (`EventActionPanel variant="bar"`, `className="lg:flex"` overriding its `lg:hidden`) at every width, and its header is the floating card (`EventPageHeader variant="modal"`, no Close button). So "bar, side card and modal footer" means: the bar (phone, and the modal at every width) and the side card (page, from `lg`). The `footer` variant is unused by the modal; do not build for it. See `frontend-ui.md`, bullet "The event modal is a flex column". (owner, 2026-12-23)
+- The bar already supports `statusLine` (one row: status left, call to action right, 70 px). The prototype's small caption "STATUS PENDAFTARAN" above the status line, and the yellow chip "PENDAFTARAN DIBUKA" in the chip row of the title block, belong to this story. What the chip says is decided at story creation: ask the owner. (owner, 2026-12-23)
+- Parity gate: use the `prototype-parity` skill. Target frames are `detail-mobile` and `detail-desktop`. Re-run the registered manifests the classifier lists; update the changed ledger entries (accepted or open, pinned to live and reference values); never widen a tolerance. (owner, 2026-12-23)
+- Theme: tokens only (`bg-brand`, `bg-secondary`, `border-ink`, `shadow`, `BUTTON_PRESS_CLASS`, `z-chrome`), no hard-coded hex; text floor 11 px for badges and 12 px for other small text (A-9 and A-11 only where already recorded); dark mode (`.dark`) works. (owner, 2026-12-23)
+- File ownership (the prototype session does not touch these; this batch owns them): `apps/web/src/features/events/EventDetailWrapper.tsx` and its test; `packages/ui/src/features/events/EventActionPanel.tsx`, `EventActionPanel.types.ts` and their tests; the title block (chip row) in `packages/ui/src/features/events/EventDetailView`; also `queries.graphql`, the registration hook, locales, `ALLOWED_READERS` in `apps/backend/src/schema/registration-options.read.ratchet.test.ts`, a11y suites. Changes to other files stay minimal and are named in the report. (owner, 2026-12-23)
+- After each finished visible element: screenshots at 390, 768 and 1280 px, light and dark, page and modal, with fictional data. (owner, 2026-12-23)
+- Pre-Coding Approval Gate: not approved yet; the owner approves it.
