@@ -1,20 +1,54 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shortenPlaceLabel } from './shorten-place-label.js';
+import { PLACE_LABEL_BUDGET, shortenPlaceLabel } from './shorten-place-label.js';
 
-const FULL = 'Balai Contoh Yogyakarta, Jalan Contoh No. 1, Kecamatan Contoh 55000, Daerah Istimewa Yogyakarta, Indonesia';
+// Every name and address below is fictional (the repository is public).
+const CASES: ReadonlyArray<readonly [string, string, string]> = [
+  // [name, input, output]
+  ['long address: country, region, postal tail and a long second segment go', 'Balai Contoh Yogyakarta, Jalan Contoh No. 1, Kecamatan Contoh 55000, Daerah Istimewa Yogyakarta, Indonesia', 'Balai Contoh Yogyakarta'],
+  ['brand and mall (26 characters) stay together', 'Kedai Contoh, Plaza Contoh', 'Kedai Contoh, Plaza Contoh'],
+  ['brand, mall and street: the mall fits the budget exactly (32), the street does not', 'Kedai Contoh, Plaza Contoh Jogja, Jalan Contoh No. 157, Kota Contoh 55281, Indonesia', 'Kedai Contoh, Plaza Contoh Jogja'],
+  ['English region name and a postal code in the tail', 'Pusat Contoh Mall, Jalan Lingkar Utara, Depok 55283, Special Region of Yogyakarta, Indonesia', 'Pusat Contoh Mall'],
+  ['a first segment that is only a number: the budget keeps the street', 'No. 5, Jalan Contoh', 'No. 5, Jalan Contoh'],
+  ['a comma inside parentheses is not a separator; the next segment is over the budget', 'Gedung A (Lantai 2, Sayap Barat), Jalan Contoh', 'Gedung A (Lantai 2, Sayap Barat)'],
+  ['a comma inside square brackets is not a separator', 'Gedung A [Lantai 2, Sayap Barat], Jalan Contoh', 'Gedung A [Lantai 2, Sayap Barat]'],
+  ['city and country: the country goes', 'Yogyakarta, Indonesia', 'Yogyakarta'],
+  ['the country alone is kept (the first segment is never dropped)', 'Indonesia', 'Indonesia'],
+  ['one-word online label', 'Online', 'Online'],
+  ['a 60-character first segment is kept whole (CSS truncates it)', 'Gedung Serbaguna Contoh Nusantara Raya Sentosa Makmur Abadi', 'Gedung Serbaguna Contoh Nusantara Raya Sentosa Makmur Abadi'],
+  ['leading and trailing commas and empty segments', ', Balai Contoh,', 'Balai Contoh'],
+  ['repeated commas', ',, Balai Contoh,, Jalan Contoh', 'Balai Contoh, Jalan Contoh'],
+  ['no comma', 'Balai Contoh', 'Balai Contoh'],
+  ['full-width comma', 'Kedai Contoh，Plaza Contoh，Jalan Contoh No. 157', 'Kedai Contoh, Plaza Contoh'],
+  ['ideographic comma', '東京タワー、港区、東京都', '東京タワー, 港区, 東京都'],
+  ['full-width brackets protect a comma', 'Gedung A（Lantai 2，Sayap Barat），Jalan Contoh', 'Gedung A（Lantai 2，Sayap Barat）'],
+  ['an unclosed bracket keeps the whole label', 'Gedung A (Lantai 2, Jalan Contoh', 'Gedung A (Lantai 2, Jalan Contoh'],
+  ['a stray closing bracket is ignored', 'Gedung A), Jalan Contoh', 'Gedung A), Jalan Contoh'],
+  ['only commas fall back to the whole label', ',,', ',,'],
+  ['repeated whitespace and newlines are normalised', '  Kedai \n  Contoh\t ,\n Plaza   Contoh ', 'Kedai Contoh, Plaza Contoh'],
+  ['a non-breaking space is whitespace', 'Balai\u00A0Contoh', 'Balai Contoh'],
+  ['a province tail with "Provinsi" and "DKI"', 'Menara Contoh, Jalan Contoh Raya, DKI Jakarta, Indonesia', 'Menara Contoh, Jalan Contoh Raya'],
+  ['a kept prefix that ends in a postal-code segment is trimmed (so a second pass changes nothing)', 'Aula Contoh, Kota Contoh 55281, Jalan Contoh', 'Aula Contoh'],
+  ['a name with digits that are not a postal code is not a tail', 'Studio 21, Jalan Contoh', 'Studio 21, Jalan Contoh'],
+  ['the whole label is tail words: the first segment stays', 'Kota Contoh 55281, Indonesia', 'Kota Contoh 55281'],
+  ['commas without spaces are joined with ", "', 'Balai Contoh,Jalan Contoh', 'Balai Contoh, Jalan Contoh'],
+];
 
-test('keeps the text before the first comma', () => {
-  assert.equal(shortenPlaceLabel(FULL), 'Balai Contoh Yogyakarta');
+for (const [name, input, output] of CASES) {
+  test(`${name}`, () => {
+    assert.equal(shortenPlaceLabel(input), output);
+  });
+}
+
+test('the budget is 32, measured in the browser at a 320 px viewport (see the header comment)', () => {
+  assert.equal(PLACE_LABEL_BUDGET, 32);
 });
 
-test('no comma: unchanged', () => {
-  assert.equal(shortenPlaceLabel('Balai Contoh'), 'Balai Contoh');
-});
-
-test('one-word online label: unchanged', () => {
-  assert.equal(shortenPlaceLabel('Online'), 'Online');
-  assert.equal(shortenPlaceLabel('Zoom'), 'Zoom');
+test('a prefix of exactly the budget is kept, one more character is not', () => {
+  const first = 'A'.repeat(10);
+  const fits = 'B'.repeat(PLACE_LABEL_BUDGET - 12);
+  assert.equal(shortenPlaceLabel(`${first}, ${fits}, Jalan`), `${first}, ${fits}`);
+  assert.equal(shortenPlaceLabel(`${first}, ${fits}B, Jalan`), first);
 });
 
 test('empty, whitespace-only, null and undefined: empty (no pill)', () => {
@@ -24,97 +58,8 @@ test('empty, whitespace-only, null and undefined: empty (no pill)', () => {
   assert.equal(shortenPlaceLabel(undefined), '');
 });
 
-test('leading, repeated and empty segments are skipped', () => {
-  assert.equal(shortenPlaceLabel(', Gedung A, Jalan Contoh'), 'Gedung A');
-  assert.equal(shortenPlaceLabel(',,  , Gedung A,, Jalan Contoh'), 'Gedung A');
-});
-
-test('a trailing comma is dropped', () => {
-  assert.equal(shortenPlaceLabel('Gedung A,'), 'Gedung A');
-  assert.equal(shortenPlaceLabel('Gedung A, '), 'Gedung A');
-});
-
-test('a comma inside parentheses or brackets is not a separator', () => {
-  assert.equal(shortenPlaceLabel('Gedung A (Lantai 2, Sayap Barat), Jalan Contoh'), 'Gedung A (Lantai 2, Sayap Barat)');
-  assert.equal(shortenPlaceLabel('Gedung A [Lantai 2, Sayap Barat], Jalan Contoh'), 'Gedung A [Lantai 2, Sayap Barat]');
-  assert.equal(shortenPlaceLabel('Gedung A {Lantai 2, Sayap Barat}, Jalan Contoh'), 'Gedung A {Lantai 2, Sayap Barat}');
-  assert.equal(shortenPlaceLabel('Gedung A (Blok (B, C), Lantai 2), Jalan Contoh'), 'Gedung A (Blok (B, C), Lantai 2)');
-});
-
-test('an unclosed bracket keeps the whole label; a stray closing bracket is ignored', () => {
-  assert.equal(shortenPlaceLabel('Gedung A (Lantai 2, Jalan Contoh'), 'Gedung A (Lantai 2, Jalan Contoh');
-  assert.equal(shortenPlaceLabel('Gedung A), Jalan Contoh'), 'Gedung A)');
-});
-
-test('full-width and ideographic commas separate too', () => {
-  assert.equal(shortenPlaceLabel('Gedung Contoh，Jalan Contoh'), 'Gedung Contoh');
-  assert.equal(shortenPlaceLabel('東京タワー、港区、東京都'), '東京タワー');
-  assert.equal(shortenPlaceLabel('Gedung Contoh､Jalan Contoh'), 'Gedung Contoh');
-  assert.equal(shortenPlaceLabel('Gedung Contoh﹐Jalan Contoh'), 'Gedung Contoh');
-});
-
-test('full-width brackets protect a comma too', () => {
-  assert.equal(shortenPlaceLabel('Gedung A（Lantai 2，Sayap Barat），Jalan Contoh'), 'Gedung A（Lantai 2，Sayap Barat）');
-});
-
-test('house-number token rule: a first segment that is only a number keeps the next segment', () => {
-  assert.equal(shortenPlaceLabel('No. 5, Jalan Contoh, Kota Contoh'), 'No. 5, Jalan Contoh');
-  assert.equal(shortenPlaceLabel('No 5, Jalan Contoh'), 'No 5, Jalan Contoh');
-  assert.equal(shortenPlaceLabel('No.5, Jalan Contoh'), 'No.5, Jalan Contoh');
-  assert.equal(shortenPlaceLabel('Nomor 12, Jalan Contoh, Kota'), 'Nomor 12, Jalan Contoh');
-  assert.equal(shortenPlaceLabel('#7, Jalan Contoh, Kota'), '#7, Jalan Contoh');
-  assert.equal(shortenPlaceLabel('5, Jalan Contoh, Kota'), '5, Jalan Contoh');
-  assert.equal(shortenPlaceLabel('12A, Jalan Contoh, Kota'), '12A, Jalan Contoh');
-  assert.equal(shortenPlaceLabel('5-7, Jalan Contoh, Kota'), '5-7, Jalan Contoh');
-  assert.equal(shortenPlaceLabel('5/7, Jalan Contoh, Kota'), '5/7, Jalan Contoh');
-  assert.equal(shortenPlaceLabel('5 – 7, Jalan Contoh, Kota'), '5 – 7, Jalan Contoh');
-});
-
-test('house-number token rule: several number segments in a row are all kept up to the first name', () => {
-  assert.equal(shortenPlaceLabel('5, 7, Jalan Contoh, Kota'), '5, 7, Jalan Contoh');
-});
-
-test('house-number token rule: only numbers (nothing to follow) keeps them all', () => {
-  assert.equal(shortenPlaceLabel('No. 5'), 'No. 5');
-  assert.equal(shortenPlaceLabel('5, 7'), '5, 7');
-});
-
-test('house-number token rule: a name with a number in it is not a house number', () => {
-  assert.equal(shortenPlaceLabel('Studio 21, Jalan Contoh'), 'Studio 21');
-  assert.equal(shortenPlaceLabel('Jalan Contoh No. 5, Kota'), 'Jalan Contoh No. 5');
-  assert.equal(shortenPlaceLabel('Blok A5, Jalan Contoh'), 'Blok A5');
-});
-
-test('a very long first segment without a comma is returned whole (the pill truncates it with CSS)', () => {
-  const long = 'Gedung '.repeat(40).trim();
-  assert.equal(shortenPlaceLabel(long), long);
-});
-
-test('a result that would be empty falls back to the whole normalised label', () => {
-  assert.equal(shortenPlaceLabel(',,'), ',,');
-  assert.equal(shortenPlaceLabel(' , , '), ', ,');
-});
-
-test('repeated whitespace and newlines are normalised', () => {
-  assert.equal(shortenPlaceLabel('  Balai \n  Contoh\t Yogyakarta ,\n Jalan   Contoh '), 'Balai Contoh Yogyakarta');
-  assert.equal(shortenPlaceLabel('Balai\u00A0Contoh'), 'Balai Contoh');
-});
-
-test('idempotent: shortening twice changes nothing', () => {
-  const inputs = [
-    FULL,
-    'Balai Contoh',
-    'Online',
-    ', Gedung A, Jalan Contoh',
-    'Gedung A (Lantai 2, Sayap Barat), Jalan Contoh',
-    'Gedung A (Lantai 2, Jalan Contoh',
-    '東京タワー、港区',
-    'No. 5, Jalan Contoh, Kota',
-    '5, 7, Jalan Contoh, Kota',
-    ',,',
-    '',
-  ];
-  for (const input of inputs) {
+test('idempotent: shortening twice changes nothing, for every case', () => {
+  for (const [, input] of CASES) {
     const once = shortenPlaceLabel(input);
     assert.equal(shortenPlaceLabel(once), once, input);
   }

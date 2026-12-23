@@ -28,7 +28,7 @@ const LINK_CLASS =
 /**
  * The place chip of the event page (title block badge row and schedule heading row), owner request 2026-12-23.
  *
- * Shows the short form of the place (`shortenPlaceLabel`: the text before the first top-level comma) and, for a real venue, is a plain anchor that opens a Google
+ * Shows the short form of the place (`shortenPlaceLabel`: administrative tail dropped, then the longest prefix of segments within 32 characters) and, for a real venue, is a plain anchor that opens a Google
  * Maps search for the FULL place text in a new tab (`MapSearchAnchor`, which uses `buildLocationMapUrl`, the one URL builder; a first-party map search built from the event's own place
  * text, not an organizer link, so it does not go through `/go/`). The accessible name starts with the visible text (WCAG 2.5.3) and adds the full text,
  * "Opens Google Maps" and "opens in a new tab". An online-only place ("Zoom", "Online") has no map to open: it stays plain text, whole, as before.

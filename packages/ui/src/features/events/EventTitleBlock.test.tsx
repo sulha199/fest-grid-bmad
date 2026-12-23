@@ -78,7 +78,7 @@ describe('EventTitleBlock (Story 11.25, PB2)', () => {
     expect(h1.compareDocumentPosition(screen.getByTestId('under')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('a long address shows only the text before the first comma, and the link keeps the whole address (owner 2026-12-23)', () => {
+  it('a long address shows only its short form (the administrative tail and long segments dropped), and the link keeps the whole address (owner 2026-12-23)', () => {
     const full = 'Balai Contoh Yogyakarta, Jalan Contoh No. 1, Kecamatan Contoh 55000, Daerah Istimewa Yogyakarta, Indonesia';
     render(<EventTitleBlock {...base} place={full} />);
     const link = screen.getByRole('link', { name: /^Balai Contoh Yogyakarta/ });

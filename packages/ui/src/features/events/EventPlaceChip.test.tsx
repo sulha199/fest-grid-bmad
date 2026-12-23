@@ -12,7 +12,7 @@ const chip = (place: string | null | undefined, keywords?: readonly string[]) =>
 const FULL = 'Balai Contoh Yogyakarta, Jalan Contoh No. 1, Kecamatan Contoh 55000, Daerah Istimewa Yogyakarta, Indonesia';
 
 describe('EventPlaceChip (owner request 2026-12-23)', () => {
-  it('shows the text before the first comma and searches the map for the full address', () => {
+  it('shows the short form (administrative tail and long segments dropped) and searches the map for the full address', () => {
     chip(FULL);
     const link = screen.getByRole('link');
     expect(link.querySelector('span.truncate')).toHaveTextContent(/^Balai Contoh Yogyakarta$/);
@@ -29,8 +29,15 @@ describe('EventPlaceChip (owner request 2026-12-23)', () => {
   it('a short form that is not a prefix of the text (leading comma) is followed by the whole text', () => {
     chip(', Gedung A, Jalan Contoh');
     const link = screen.getByRole('link');
-    expect(link.querySelector('span.truncate')).toHaveTextContent(/^Gedung A$/);
-    expect(link.textContent).toMatch(/^Gedung A.*Jalan Contoh\. Opens Google Maps, opens in a new tab$/);
+    expect(link.querySelector('span.truncate')).toHaveTextContent(/^Gedung A, Jalan Contoh$/);
+    expect(link.textContent).toMatch(/^Gedung A, Jalan Contoh.*Jalan Contoh\. Opens Google Maps, opens in a new tab$/);
+  });
+
+  it('a brand and its mall stay together in the short text (owner correction 2026-12-23)', () => {
+    chip('Kedai Contoh, Plaza Contoh Jogja, Jalan Contoh No. 157, Kota Contoh 55281, Indonesia');
+    const link = screen.getByRole('link');
+    expect(link.querySelector('span.truncate')).toHaveTextContent(/^Kedai Contoh, Plaza Contoh Jogja$/);
+    expect(link.textContent).toMatch(/^Kedai Contoh, Plaza Contoh Jogja, Jalan Contoh No\. 157, Kota Contoh 55281, Indonesia\. Opens Google Maps/);
   });
 
   it('a place without a comma repeats nothing in the name', () => {
