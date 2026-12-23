@@ -30,6 +30,12 @@ module.exports = {
   ],
   theme: {
     extend: {
+      // Neobrutalist theme fonts: mirrors apps/web/tailwind.config.ts so `font-sans` / `font-mono` in the mounted
+      // components resolve through the same `--font-*` variables instead of Tailwind's default stacks.
+      fontFamily: {
+        sans: ['var(--font-space-grotesk)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-jetbrains-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
       // Architecture Spine AD-33 (Z-Index Layering Tiers), Rule 1/Story 0.49 Task 3: mirrors
       // apps/web/tailwind.config.ts's zIndex tokens into this independently-maintained offline
       // build so a future content-glob addition doesn't silently lose a tier class.

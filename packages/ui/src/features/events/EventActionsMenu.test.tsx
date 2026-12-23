@@ -67,7 +67,7 @@ describe('EventActionsMenu', () => {
     expect(screen.getByTestId('row')).not.toContainElement(menu);
     expect(menu.className).toMatch(/z-overlay-modal/);
     expect(menu.className).not.toMatch(/z-overlay-sticky/);
-    expect(menu).toHaveClass('w-56', 'bg-popover', 'text-popover-foreground', 'rounded-xl', 'border', 'shadow-lg');
+    expect(menu).toHaveClass('w-56', 'bg-popover', 'text-popover-foreground', 'rounded-lg', 'border-2', 'border-ink', 'shadow');
     expect(menu.className).not.toMatch(/bg-white|gray-/);
   });
 
@@ -153,5 +153,24 @@ describe('EventActionsMenu', () => {
       await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
       expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     });
+  });
+
+  it('draws the prototype look: bold rows with a decorative icon, a yellow hover and a destructive Report', () => {
+    render(
+      <EventActionsMenu
+        triggerLabel="More actions"
+        items={[
+          { label: 'Correct data', onClick: vi.fn(), icon: <svg data-testid="pen" /> },
+          { label: 'Report', onClick: vi.fn(), icon: <svg data-testid="flag" />, destructive: true },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    const [correct, report] = screen.getAllByRole('menuitem');
+    for (const c of ['font-bold', 'text-xs', 'hover:bg-brand']) expect(correct.className).toContain(c);
+    expect(report.className).toContain('text-red-700');
+    expect(correct.className).not.toContain('text-red-700');
+    expect(correct.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Report' })).toBe(report);
   });
 });

@@ -51,8 +51,8 @@ export interface MountedRender {
  * executes without throwing -- it just assigns onto a stub object instead of driving a live JIT
  * compile, since the classes it would have compiled are already baked into the vendored CSS.
  */
-async function installOfflineTailwind(page: Page): Promise<void> {
-  const css = getVendoredTailwindCss();
+async function installOfflineTailwind(page: Page, cssOverride?: string): Promise<void> {
+  const css = cssOverride ?? getVendoredTailwindCss();
   const shim = `window.tailwind = window.tailwind || {};
 window.tailwind.config = window.tailwind.config || function () {};
 (function () {
@@ -65,6 +65,11 @@ window.tailwind.config = window.tailwind.config || function () {};
   await page.route('**/cdn.tailwindcss.com**', (route: Route) =>
     route.fulfill({ status: 200, contentType: 'application/javascript', body: shim })
   );
+  if (cssOverride !== undefined) {
+    // Parity renders must not depend on the network either: a prototype links Google Fonts, and a
+    // slow or blocked request would stall `load` (and give the two sides different fallback fonts).
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (route: Route) => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  }
 }
 
 let cachedCss: string | undefined;
@@ -82,6 +87,22 @@ function getVendoredTailwindCss(): string {
     cachedCss = readFileSync(cssPath, 'utf-8');
   }
   return cachedCss;
+}
+
+let cachedParityCss: string | undefined;
+
+/**
+ * The CSS both sides of a `prototype-parity` check are rendered with: `vendor/tailwind.parity.generated.css`,
+ * built from the real `apps/web/tailwind.config.ts` + `globals.css` (see `build:vendor-parity-tailwind`),
+ * so semantic tokens (`bg-background`, `border-border`), the z tiers and the radius scale are the app's own.
+ * `--font-inter` is set by `next/font` in the app; here it names the same stack, so both sides agree.
+ */
+export function getParityCss(): string {
+  if (cachedParityCss === undefined) {
+    const cssPath = path.resolve(process.cwd(), 'vendor', 'tailwind.parity.generated.css');
+    cachedParityCss = readFileSync(cssPath, 'utf-8') + ':root{--font-inter:Inter,ui-sans-serif,system-ui,sans-serif}';
+  }
+  return cachedParityCss;
 }
 
 /** Default full-document wrapper for a `react-component` render's server-rendered markup,
@@ -183,9 +204,15 @@ export async function mountManifestEntry(page: Page, entry: ManifestEntry): Prom
 
 /** Loads a validated prototype HTML file directly (reference-based mode's "reference render"),
  * from a repo-root-relative path, resolved against `repoRoot`. */
-export async function mountPrototypeFile(page: Page, repoRoot: string, prototypeHtmlPath: string, viewport: { width: number; height: number }): Promise<void> {
+export async function mountPrototypeFile(
+  page: Page,
+  repoRoot: string,
+  prototypeHtmlPath: string,
+  viewport: { width: number; height: number },
+  options: { parityCss?: boolean } = {}
+): Promise<void> {
   await page.setViewportSize(viewport);
-  await installOfflineTailwind(page);
+  await installOfflineTailwind(page, options.parityCss ? getParityCss() : undefined);
   const url = 'file:///' + path.resolve(repoRoot, prototypeHtmlPath).replace(/\\/g, '/');
   await page.goto(url);
 }

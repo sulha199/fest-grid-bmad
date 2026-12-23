@@ -432,7 +432,8 @@ describe('EventCardDateBox (Story 1.i1k two-tier month/day chrome)', () => {
     const { container } = render(<EventCardDateBox size="default" month="Oct" day="12" />);
     const box = container.querySelector('[data-event-card-date-box]') as HTMLElement;
     expect(box.className).toContain('px-4 py-3');
-    expect(box.className).toContain('bg-slate-800');
+    expect(box.className).toContain('bg-secondary');
+    expect(box.className).toContain('border-ink');
     expect(container.querySelector('[data-event-card-date-box-month]')?.className).toContain('text-lg font-bold uppercase tracking-wide');
     expect(container.querySelector('[data-event-card-date-box-day]')?.className).toContain('text-5xl font-extrabold leading-none');
   });
@@ -440,10 +441,22 @@ describe('EventCardDateBox (Story 1.i1k two-tier month/day chrome)', () => {
   it('DESIGN.md AC1 compact size classes: event_card_compact.date_box padding/month/day literals', () => {
     const { container } = render(<EventCardDateBox size="compact" month="Oct" day="12" />);
     const box = container.querySelector('[data-event-card-date-box]') as HTMLElement;
-    expect(box.className).toContain('px-3 py-2');
-    expect(box.className).toContain('bg-slate-800');
-    expect(container.querySelector('[data-event-card-date-box-month]')?.className).toContain('text-sm font-bold uppercase tracking-wide');
-    expect(container.querySelector('[data-event-card-date-box-day]')?.className).toContain('text-3xl font-extrabold leading-none');
+    // Owner prototype 2026-12-20: coral square with an ink outline, the month in a small ink pill, the day in mono.
+    expect(box.className).toContain('h-14 w-14 p-0');
+    expect(box.className).toContain('bg-secondary');
+    expect(box.className).toContain('text-secondary-foreground');
+    expect(box.className).toContain('border-2 border-ink');
+    expect(box.className).toContain('rounded-lg');
+    const month = container.querySelector('[data-event-card-date-box-month]') as HTMLElement;
+    for (const c of ['bg-ink', 'text-background', 'font-mono', 'text-[11px]', 'font-bold', 'uppercase']) expect(month).toHaveClass(c);
+    expect(container.querySelector('[data-event-card-date-box-day]')?.className).toContain('font-mono text-lg font-bold leading-none');
+  });
+
+  it('compact box with a TILL tag starts the month lower so the tag does not cover it', () => {
+    const { container } = render(<EventCardDateBox size="compact" month="Oct" day="12" tillLabel="till" />);
+    const box = container.querySelector('[data-event-card-date-box]') as HTMLElement;
+    expect(box).toHaveClass('pt-5', 'pb-1', 'min-h-14');
+    expect(box).not.toHaveClass('h-14');
   });
 
   it('renders the amber tillLabel corner tag when provided', () => {
@@ -501,7 +514,7 @@ describe('EventCardDateBox (Story 1.i1k two-tier month/day chrome)', () => {
     it('size="compact" (calendar list row) now gets the same width-fix classes as size="default"', () => {
       const { container } = render(<EventCardDateBox size="compact" month="Oct" day="12" />);
       expect(container.querySelector('[data-event-card-date-box-day]')?.className).toBe(
-        'inline-block text-center tabular-nums min-w-[2ch] text-3xl font-extrabold leading-none'
+        'inline-block text-center tabular-nums min-w-[2ch] font-mono text-lg font-bold leading-none mt-0.5'
       );
     });
   });
@@ -531,32 +544,30 @@ describe('EventCardStatusBadge - AC1/AC6 (two DESIGN.md shapes, non-interactive)
     const badge = container.querySelector('[data-event-card-status-badge]') as HTMLElement;
     expect(badge).not.toBeNull();
     expect(badge).toHaveTextContent(text);
-    expect(badge).toHaveClass('bg-muted');
-    expect(badge).toHaveClass('text-muted-foreground');
-    expect(badge).not.toHaveClass('bg-emerald-700');
-    expect(badge).not.toHaveClass('text-white');
+    expect(badge).toHaveClass('bg-card', 'text-card-foreground', 'border-dashed', 'border-2', 'border-ink');
+    expect(badge).not.toHaveClass('bg-brand');
   });
 
-  it('renders happeningNow with the emerald DESIGN.md exception instead of the neutral base', () => {
+  it('renders happeningNow as the brand-yellow pill with a decorative pulsing dot instead of the neutral base (neobrutalist theme, replaces the emerald exception)', () => {
     const { container } = render(<EventCardStatusBadge text="Happening Now" variant="happeningNow" />);
     const badge = container.querySelector('[data-event-card-status-badge]') as HTMLElement;
     expect(badge).toHaveTextContent('Happening Now');
-    expect(badge).toHaveClass('bg-emerald-700');
-    expect(badge).toHaveClass('text-white');
-    expect(badge).not.toHaveClass('bg-muted');
-    expect(badge).not.toHaveClass('text-muted-foreground');
+    expect(badge).toHaveClass('bg-brand');
+    expect(badge).toHaveClass('text-brand-foreground');
+    expect(badge).not.toHaveClass('bg-card');
+    expect(badge.querySelector('[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('defaults variant to "default", so the neutral base needs no explicit prop', () => {
     const { container } = render(<EventCardStatusBadge text="Upcoming" />);
     const badge = container.querySelector('[data-event-card-status-badge]') as HTMLElement;
-    expect(badge).toHaveClass('bg-muted');
+    expect(badge).toHaveClass('bg-card');
   });
 
   it('keeps one shared geometry across both variants (only color differs per state)', () => {
     // Strips only the four color utilities that distinguish the two DESIGN.md shapes, so any
     // geometry drift between the neutral and emerald variants fails here.
-    const COLOR_CLASSES = ['bg-muted', 'text-muted-foreground', 'bg-emerald-700', 'text-white'];
+    const COLOR_CLASSES = ['bg-card', 'text-card-foreground', 'border-dashed', 'bg-brand', 'text-brand-foreground'];
     const shapeOf = (className: string) => className.split(' ').filter((c) => !COLOR_CLASSES.includes(c));
 
     const { container, rerender } = render(<EventCardStatusBadge text="Upcoming" />);

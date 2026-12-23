@@ -4,6 +4,7 @@ import { FIXTURE_JOB_IDS } from '../../../packages/database/seed';
 import { blockReextractWrites } from './reextract-guard';
 import { CONTACT_EVENT_PATH, mockContactApi } from './registration-contact-mock';
 
+import { openFilterDrawer } from './helpers/filters';
 /**
  * Popups, dropdowns, dialogs and sheets must stay usable on small screens: the opened box fits the
  * viewport, and once scrolled to its end the last option is visible. (A popover taller than a phone
@@ -72,30 +73,25 @@ async function openEventCapDialog(page: Page): Promise<Locator> {
 }
 
 const scenarios: PopupScenario[] = [
+  // Since 2026-12-22 (owner prototype v3) the time filter is a three-way toggle and Category and Type are accordions inside the drawer
+  // (no popups; their layout is covered by a11y.spec.ts and filter.spec.ts). The location filter is a popup dialog.
   {
-    name: 'discovery: time dropdown popover',
-    route: '/en',
+    name: 'discovery: sign-in prompt from the location button',
+    route: '/en', // signed out: the location button asks to sign in
     open: async (page) => {
-      await page.getByRole('button', { name: 'Anytime', exact: true }).click();
-      // The last option must be reachable inside the viewport-capped popover.
-      await page.getByRole('radio', { name: 'Today' }).scrollIntoViewIfNeeded();
-      return page.locator(POPOVER);
+      await openFilterDrawer(page);
+      await page.getByTestId('location-filter-trigger').click();
+      return page.getByTestId('login-prompt');
     },
   },
   {
-    name: 'discovery: Type filter popover',
+    name: 'discovery: location popup',
     route: '/en',
+    session: 'user', // the location filter is only offered to signed-in viewers
     open: async (page) => {
-      await page.getByRole('button', { name: 'Type', exact: true }).click();
-      return page.locator(POPOVER);
-    },
-  },
-  {
-    name: 'discovery: Category filter popover',
-    route: '/en',
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Category', exact: true }).click();
-      return page.locator(POPOVER);
+      await openFilterDrawer(page);
+      await page.getByTestId('location-filter-trigger').click();
+      return page.locator(DIALOG).last();
     },
   },
   {
@@ -103,6 +99,7 @@ const scenarios: PopupScenario[] = [
     route: '/en',
     session: 'user', // the AI filter is only offered to signed-in viewers
     open: async (page) => {
+      await openFilterDrawer(page);
       await page.getByRole('button', { name: 'Filter with AI' }).click();
       return page.locator(DIALOG).last();
     },

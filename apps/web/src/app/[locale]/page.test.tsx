@@ -11,6 +11,7 @@ import { HomeContent as Home } from './home-content';
 import { generateMetadata } from './page';
 import enMessages from '../../../locales/en.json';
 
+import { openFilterDrawer } from '@/test-utils/filter-drawer';
 // Mock next-intl/server for testing generateMetadata
 vi.mock('next-intl/server', () => ({
   getTranslations: async ({ locale, namespace }: any) => {
@@ -386,13 +387,15 @@ test('search integration: submits DSL payload and renders search empty state', a
   fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
 
   await waitFor(() => {
-    // Assert search-specific empty state is rendered
-    expect(screen.getByText('No events match your search.')).toBeInTheDocument();
+    // Assert the search-specific empty state is rendered: the hint and, because a search is active, the reset button
+    expect(screen.getByText('Try another keyword or reset the filters.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset filters' })).toBeInTheDocument();
   });
 
   // Clear search using the "clear" button and expect base query without filters
   // We expect the UI to immediately revert to the default list (Test Event 1) 
   // because react-query has it cached under q=""
+  openFilterDrawer();
   const clearButton = screen.getByRole('button', { name: 'Clear search' });
   fireEvent.click(clearButton);
 
@@ -409,6 +412,7 @@ test('filter integration: single-facet, single-value selection produces correct 
   });
 
   // Open the Type facet popover, then select 'Festival' type
+  openFilterDrawer();
   fireEvent.click(screen.getByRole('button', { name: 'Type' }));
   const festivalButton = screen.getAllByRole('button', { name: 'Festival' })[0];
   fireEvent.click(festivalButton);
@@ -430,6 +434,7 @@ test('filter integration: single-facet, multi-value selection produces one in co
     expect(screen.getByText('Test Event 1')).toBeInTheDocument();
   });
 
+  openFilterDrawer();
   fireEvent.click(screen.getByRole('button', { name: 'Type' }));
   const festivalButton = screen.getAllByRole('button', { name: 'Festival' })[0];
   fireEvent.click(festivalButton);
@@ -458,12 +463,14 @@ test('filter integration: selections across both facets plus active search combi
   fireEvent.change(searchInput, { target: { value: 'Rock' } });
   fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
 
+  openFilterDrawer();
   fireEvent.click(screen.getByRole('button', { name: 'Type' }));
   const festivalButton = screen.getAllByRole('button', { name: 'Festival' })[0];
   fireEvent.click(festivalButton);
 
+  // Categories are chips in the Category accordion since 2026-12-22 (owner prototype v3); opening it closes the Type accordion.
   fireEvent.click(screen.getByRole('button', { name: 'Category' }));
-  const musicButton = screen.getAllByRole('button', { name: 'Music' })[0];
+  const musicButton = screen.getByRole('button', { name: 'Music' });
   fireEvent.click(musicButton);
 
   await waitFor(() => {
@@ -492,6 +499,7 @@ test('filter integration: clearing filters restores default query', async () => 
     expect(screen.getByText('Test Event 1')).toBeInTheDocument();
   });
 
+  openFilterDrawer();
   fireEvent.click(screen.getByRole('button', { name: 'Type' }));
   const festivalButton = screen.getAllByRole('button', { name: 'Festival' })[0];
   fireEvent.click(festivalButton);
@@ -505,10 +513,8 @@ test('filter integration: clearing filters restores default query', async () => 
     });
   });
 
-  // Close the Type popover so only the row-level "Clear filters" button matches.
-  fireEvent.keyDown(festivalButton, { key: 'Escape', code: 'Escape' });
-
-  const clearButton = screen.getByRole('button', { name: 'Clear filters' });
+  // The Reset button beside the search box replaced the "Clear filters" text link (2026-12-22).
+  const clearButton = screen.getByRole('button', { name: 'Reset' });
   fireEvent.click(clearButton);
 
   await waitFor(() => {

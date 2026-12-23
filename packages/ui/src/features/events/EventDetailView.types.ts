@@ -107,6 +107,8 @@ export interface EventDetailViewLabels {
   aboutHeading: string;
   informationHeading: string;
   scheduleHeading: string;
+  /** The decorative pill before the heading (owner prototype 2026-12-20: "JADWAL"); hidden from assistive technology. Not drawn when missing. */
+  schedulePillLabel?: string;
   sourcesHeading: string;
   /** "{count, plural, one {# post} other {# posts}}", resolved by the caller. */
   sourcesCountLabel: (count: number) => string;

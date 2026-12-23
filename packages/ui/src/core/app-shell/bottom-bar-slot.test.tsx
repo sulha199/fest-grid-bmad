@@ -27,7 +27,7 @@ function Shell({ children, authed = false }: { children?: React.ReactNode; authe
 
 const slotEl = (c: HTMLElement) => c.querySelector('[data-bottom-bar-slot]') as HTMLElement;
 // The rail also renders the five links (hidden by CSS below md), so the tab bar is identified by its own container.
-const tabBar = (c: HTMLElement) => c.querySelector('nav > div.fixed.bottom-0');
+const tabBar = (c: HTMLElement) => c.querySelector('nav > div[data-tab-bar]');
 const mainNavs = (c: HTMLElement) => c.querySelectorAll('nav[aria-label="Main"]');
 
 afterEach(() => {
@@ -178,13 +178,13 @@ describe('BottomBarSlot (Story 12.5b AC 1-4)', () => {
   it('the slot container is sticky, bottom-0, z-overlay-sticky and has no padding, border or background of its own', () => {
     const { container } = render(<Shell />);
     const cls = slotEl(container).className.split(/\s+/);
-    expect(cls).toEqual(expect.arrayContaining(['sticky', 'bottom-0', 'z-overlay-sticky', 'md:ms-16', 'xl:ms-56']));
+    expect(cls).toEqual(expect.arrayContaining(['sticky', 'bottom-0', 'z-overlay-sticky', 'lg:ms-64']));
     expect(cls.filter((c) => /^(p[xytblrse]?-|border|bg-|h-)/.test(c))).toEqual([]);
   });
 });
 
 describe('AppShell while the slot is claimed (Story 12.5b AC 3, 4, 6, 7, 9)', () => {
-  it('has no tab-bar link or profile button, no pb-14, min-h-dvh, and the nav is max-md:hidden', () => {
+  it('has no tab-bar link or profile button, no pb-14, min-h-dvh, and the nav is max-lg:hidden', () => {
     const { container } = render(
       <Shell authed>
         <BottomBarSlot><span>bar</span></BottomBarSlot>
@@ -194,11 +194,11 @@ describe('AppShell while the slot is claimed (Story 12.5b AC 3, 4, 6, 7, 9)', ()
     // Only the rail's copy of each entry is left (five links, one profile button).
     expect(screen.getAllByRole('link', { name: 'Discover', hidden: true })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Tester', hidden: true })).toHaveLength(1);
-    expect(screen.getByRole('main').className).not.toContain('pb-14');
-    expect(screen.getByRole('main').className).toContain('md:pb-0');
+    expect(screen.getByRole('main').className).not.toContain('pb-24');
+    expect(screen.getByRole('main').className).toContain('lg:pb-0');
     expect((container.firstChild as HTMLElement).className).toContain('min-h-dvh');
     expect(mainNavs(container)).toHaveLength(1);
-    expect(mainNavs(container)[0].className).toContain('max-md:hidden');
+    expect(mainNavs(container)[0].className).toContain('max-lg:hidden');
   });
 
   it('lists no focusable element of its own beside the rail (the shell adds no control)', () => {
@@ -227,7 +227,7 @@ describe('AppShell while the slot is claimed (Story 12.5b AC 3, 4, 6, 7, 9)', ()
       expect(b).toHaveAttribute('aria-expanded', 'false');
     }
     rerender(<Page on={false} />);
-    expect(mainNavs(container)[0].className).not.toContain('max-md:hidden');
+    expect(mainNavs(container)[0].className).not.toContain('max-lg:hidden');
     expect(screen.getAllByRole('button', { name: 'Tester' })[0]).toHaveAttribute('aria-expanded', 'false');
   });
 

@@ -44,9 +44,9 @@
  * new `@festgrid/ui` export subpath, `./event-card-media-primitives`, additive-only) composing
  * its `month` slot exactly the way `EventCard.tsx` does for the `hasTime && dayDiff === 0` case
  * -- a real lucide `Clock` icon inline with the month text -- and asserts two real signals: (a)
- * the date box's `bg-slate-800` background token, and (b) the Clock `<svg>` actually rendered
+ * the date box's `bg-secondary` background token, and (b) the Clock `<svg>` actually rendered
  * (this rule throws if the selector matches zero elements) and correctly inherits the date box's
- * `text-white` color. Neither check is checking the icon-free `CountBadge` fallback.
+ * `text-secondary-foreground` color. Neither check is checking the icon-free `CountBadge` fallback.
  */
 
 import React from 'react';
@@ -86,22 +86,24 @@ export const entry: ManifestEntry = {
     documentTemplate,
   },
   rules: [
-    // Color: the real bg-slate-800 token, read off the actual mounted component's own
-    // computed style (not a hand-typed markup replica).
+    // Color: the real bg-secondary token (the date box is a coral square since the neobrutalist restyle of 2026-12-20; it was
+    // bg-slate-800), read off the actual mounted component's own computed style (not a hand-typed markup replica). This
+    // harness compiles with its OWN offline theme (`vendor/tailwind.config.cjs`), whose `secondary` is the older indigo, so
+    // the value below is that theme's, not the app's coral: the rule proves the mount and the token wiring, not the app palette.
     {
       kind: 'color',
       selector: '[data-event-card-date-box]',
       cssProperty: 'backgroundColor',
-      expectedToken: { name: 'bg-slate-800', resolvedValue: 'rgb(30, 41, 59)' },
+      expectedToken: { name: 'bg-secondary (vendor theme)', resolvedValue: 'rgb(102, 106, 240)' },
     },
     // Proves the Clock icon actually rendered as a real <svg> (getElementSnapshot throws if the
     // selector matches zero elements -- this is not a trivial "no elements to compare" pass) and
-    // correctly inherited the date box's text-white color, the actual path that was broken.
+    // correctly inherited the date box's text-secondary-foreground color, the actual path that was broken.
     {
       kind: 'color',
       selector: '[data-event-card-date-box] svg',
       cssProperty: 'color',
-      expectedToken: { name: 'text-white (inherited)', resolvedValue: 'rgb(255, 255, 255)' },
+      expectedToken: { name: 'text-secondary-foreground (inherited, vendor theme)', resolvedValue: 'rgb(248, 250, 252)' },
     },
   ],
 };

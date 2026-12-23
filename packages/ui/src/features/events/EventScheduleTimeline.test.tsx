@@ -82,18 +82,59 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
-  it('the running card has the card background, no tint, keeps its border, and its details are muted like the others (Z3, 2026-12-18)', () => {
-    renderTimeline([run(), run({ id: 's2', title: 'Later', eventStartDate: '2026-12-20', eventEndDate: '2026-12-21' })]);
+  it('neobrutalist look (owner prototype 2026-12-20): ink-outlined cards with the hard shadow, the running one tinted yellow, details muted like the others', () => {
+    renderTimeline([run({ performers: 'Band A' }), run({ id: 's2', title: 'Later', eventStartDate: '2026-12-20', eventEndDate: '2026-12-21', performers: 'Band B' })]);
     const [running, later] = screen.getAllByRole('listitem');
-    expect(running.className).toContain('border-primary/30');
-    expect(later.className).not.toContain('border-primary/30');
-    for (const card of [running, later]) {
-      expect(card).toHaveClass('bg-card');
-      expect(card.className).not.toContain('bg-primary');
-    }
+    for (const card of [running, later]) for (const c of ['rounded-lg', 'border-2', 'border-ink', 'shadow']) expect(card).toHaveClass(c);
+    expect(running).toHaveClass('bg-brand/35');
+    expect(later).toHaveClass('bg-card');
+    expect(later.className).not.toContain('bg-brand');
     const details = (card: HTMLElement) => card.querySelector('div.flex.flex-col.gap-2.text-sm') as HTMLElement;
     expect(details(running)).toHaveClass('text-muted-foreground');
     expect(details(running).className).toBe(details(later).className);
+  });
+
+  it('the rail is a 2 px ink line and the nodes are square: the running one yellow with a pulsing dot, an upcoming one white with an ink dot, the climax a star', () => {
+    const { container } = renderTimeline([
+      run({ id: 'r', stage: 'registration', title: 'Registration' }),
+      run({ id: 'n', stage: 'event', title: 'Final', eventStartDate: '2026-12-20', eventEndDate: '2026-12-21' }),
+      run({ id: 'u', stage: 'submission', title: 'Submit', eventStartDate: '2026-12-22', eventEndDate: '2026-12-23' }),
+    ]);
+    const list = screen.getByRole('list');
+    expect(list.className).toContain('before:w-0.5');
+    expect(list.className).toContain('before:bg-ink');
+    const nodes = Array.from(container.querySelectorAll('li > span[aria-hidden="true"]')) as HTMLElement[];
+    expect(nodes).toHaveLength(3);
+    for (const n of nodes) for (const c of ['h-5', 'w-5', 'rounded-md', 'border-2', 'border-ink']) expect(n).toHaveClass(c);
+    expect(nodes[0]).toHaveClass('bg-brand');
+    expect(nodes[0].querySelector('.motion-safe\\:animate-pulse')).not.toBeNull();
+    expect(nodes[1]).toHaveClass('bg-highlight');
+    expect(nodes[1].querySelector('svg')).not.toBeNull();
+    expect(nodes[2]).toHaveClass('bg-card');
+  });
+
+  it('the badge is words in mono capitals: running yellow, upcoming dashed, and the main event of a staged event is the orange climax pill', () => {
+    renderTimeline([
+      run({ id: 'r', stage: 'registration', title: 'Registration' }),
+      run({ id: 'f', stage: 'event', title: 'Final', eventStartDate: '2026-12-20', eventEndDate: '2026-12-21' }),
+      run({ id: 'u', stage: 'submission', title: 'Submit', eventStartDate: '2026-12-22', eventEndDate: '2026-12-23' }),
+    ]);
+    expect(screen.getByText('Now')).toHaveClass('bg-brand', 'border-ink', 'font-mono', 'uppercase');
+    // One "Upcoming" badge only: the climax row of a not yet started stage shows just its orange pill (the prototype's star row).
+    expect(screen.getAllByText('Upcoming')).toHaveLength(1);
+    expect(screen.getByText('Upcoming')).toHaveClass('border-dashed');
+    expect(screen.getByText('Main event')).toHaveClass('bg-highlight', 'border-ink');
+  });
+
+  it('the heading carries the decorative pill (hidden from assistive technology) and the place as a boxed chip', () => {
+    renderTimeline([run()], { place: 'Gedung Contoh', labels: { ...labels, schedulePillLabel: 'SCHEDULE' } as never });
+    const pill = screen.getByText('SCHEDULE');
+    expect(pill).toHaveAttribute('aria-hidden', 'true');
+    expect(pill).toHaveClass('bg-secondary', 'border-ink', '-rotate-2');
+    const heading = screen.getByRole('heading', { level: 2, name: 'Schedule and stages' });
+    expect(heading.textContent).toBe('Schedule and stages');
+    expect(heading).not.toContainElement(pill);
+    expect(screen.getByText('Gedung Contoh').parentElement).toHaveClass('border-2', 'border-ink', 'shadow-sm');
   });
 
   it('shows the stage label from the stored stage, and "Main event" only when other stages exist; `other` and none show no label', () => {
@@ -157,7 +198,7 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('date:2026-12-09');
   });
 
-  it('the per-schedule calendar toggle shows the word "Remind me" (10 px, rule A-11), is named "Remind me: Add to Calendar", keeps aria-pressed, the full-selection contract and a 44 px target', () => {
+  it('the per-schedule calendar toggle shows the word "Remind me", is named "Remind me: Add to Calendar", keeps aria-pressed, the full-selection contract and a 44 px target', () => {
     const onAdd = vi.fn();
     renderTimeline(
       [run({ id: 's1', isAddedToCalendar: true }), run({ id: 's2', title: 'Two', isAddedToCalendar: false })],
@@ -170,7 +211,8 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     expect(buttons[0]).toHaveClass('h-11', 'min-w-11');
     expect(buttons[0]).toHaveTextContent('Remind me');
     const word = screen.getAllByText('Remind me')[0];
-    expect(word).toHaveClass('text-[10px]', 'font-medium', 'text-muted-foreground');
+    expect(word.parentElement).toHaveClass('text-xs', 'font-bold', 'border-2', 'border-ink', 'rounded-md');
+    expect(word.parentElement?.className).toContain('aria-pressed:bg-brand');
     // WCAG 2.5.3: the visible word is the start of the accessible name.
     expect(buttons[0].getAttribute('aria-label')?.startsWith('Remind me')).toBe(true);
     fireEvent.click(buttons[1]);
@@ -203,6 +245,41 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'Asia/Jakarta' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onResolve).toHaveBeenCalledWith('s1', 'Asia/Jakarta');
+  });
+
+  it('shows a place chip on a card only when the stage is somewhere else than the event, and then on its own row, as wide as its text', () => {
+    const { container } = renderTimeline(
+      [run({ id: 'same', location: 'Gedung Contoh' }), run({ id: 'none' }), run({ id: 'other', location: 'Taman Budaya' })],
+      { place: 'Gedung Contoh', location: 'Gedung Contoh', hasEventLocation: true },
+    );
+    const addresses = container.querySelectorAll('address');
+    expect(addresses).toHaveLength(1);
+    expect(addresses[0]).toHaveTextContent('Taman Budaya');
+    expect(addresses[0]).toHaveClass('w-fit', 'max-w-full');
+    expect(addresses[0].closest('li')).toBe(screen.getAllByRole('listitem')[2]);
+  });
+
+  it('the climax row of a started or ended stage keeps its state badge next to the orange pill; only an upcoming one drops it', () => {
+    renderTimeline([
+      run({ id: 'r', stage: 'registration', title: 'Registration' }),
+      run({ id: 'f', stage: 'event', title: 'Final', eventStartDate: '2026-12-09', eventEndDate: '2026-12-12' }),
+    ]);
+    const [, final] = screen.getAllByRole('listitem');
+    expect(final).toHaveTextContent('Now');
+    expect(final).toHaveTextContent('Main event');
+  });
+
+  it('puts the pills in a wrapping line beside the remind button and gives the title and the date line the full card width below', () => {
+    renderTimeline([run({ stage: 'registration' })], { onAddToCalendar: vi.fn() });
+    const card = screen.getByRole('listitem');
+    const row = screen.getByText('Now').parentElement!.parentElement as HTMLElement;
+    expect(row).toContainElement(screen.getByText('Registration'));
+    expect(row).toContainElement(screen.getByRole('button', { name: /Remind me/ }));
+    expect(row).not.toContainElement(screen.getByRole('heading', { level: 3 }));
+    expect(card).toContainElement(screen.getByRole('heading', { level: 3 }));
+    // The pills share one line and only wrap when they do not fit.
+    expect(screen.getByText('Now').parentElement).toHaveClass('flex-wrap');
+    expect(screen.getByText('Now').parentElement).not.toHaveClass('flex-col');
   });
 
   it('shows the no-schedules text without rows', () => {

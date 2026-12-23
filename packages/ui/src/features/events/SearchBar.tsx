@@ -1,7 +1,7 @@
 "use client"
 
 import { type KeyboardEvent } from 'react';
-import { Search, X } from 'lucide-react';
+import { SolidIcon, MAGNIFYING_GLASS_ICON, XMARK_ICON } from './SolidIcon';
 
 export interface SearchBarProps {
   query: string;
@@ -66,23 +66,24 @@ export function SearchBar({
 
   return (
     <div className={`relative flex items-center w-full ${className}`}>
-      <Search className="absolute left-3 h-4 w-4 text-muted-foreground" />
+      <SolidIcon aria-hidden="true" icon={MAGNIFYING_GLASS_ICON} className="pointer-events-none absolute left-3 text-xs text-muted-foreground" />
+      {/* Owner prototype (frame `grid-filter-drawer-open`): 12 px semibold text, ink border, a page-coloured fill that turns yellow on focus; 44 px tall for the touch-target rule (the prototype's is 36 px). */}
       <input
         type="text"
         value={inputValue}
         onChange={(e) => handleChange(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        className="flex h-10 w-full rounded-md border border-field-border bg-background pl-9 pr-10 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex h-11 w-full rounded-md border-2 border-ink bg-background py-2 pl-8 pr-11 text-xs font-semibold ring-offset-background placeholder:text-muted-foreground focus-visible:bg-brand/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
       />
       {inputValue.length > 0 && (
         <button
           type="button"
           onClick={handleClear}
           aria-label={clearLabel}
-          className="absolute right-3 inline-flex h-full items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm px-1"
+          className="absolute right-1 inline-flex size-9 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          <X className="h-4 w-4" />
+          <SolidIcon aria-hidden="true" icon={XMARK_ICON} className="text-xs" />
         </button>
       )}
     </div>

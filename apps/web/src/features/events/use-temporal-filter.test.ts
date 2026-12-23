@@ -57,13 +57,14 @@ describe('useTemporalFilter (Story 11.22)', () => {
     expect(capture).toHaveBeenLastCalledWith('temporal_filter_changed', { value: 'ALL' });
   });
 
-  it('builds the dropdown labels from the DiscoveryPage keys', () => {
+  it('builds the toggle labels from the DiscoveryPage keys', () => {
     const { result } = renderHook(() => useTemporalFilter());
     expect(result.current.panelProps.temporalFilterLabels).toEqual({
       anytime: 'temporalFilterAnytimeLabel',
       next7Days: 'temporalFilterNext7DaysLabel',
       today: 'temporalFilterTodayLabel',
       groupLabel: 'temporalFilterGroupLabel',
+      caption: 'temporalFilterCaption',
     });
   });
 });

@@ -196,11 +196,15 @@ export function GridContainer({
   children,
   baseCols = 1,
   colsStep = 1,
+  columnCounts,
   gap = 'gap-4',
   className,
   layout = 'css-grid',
 }: GridContainerProps) {
-  const counts = useMemo(() => computeGridContainerColumnCounts(baseCols, colsStep), [baseCols, colsStep]);
+  const counts = useMemo(
+    () => columnCounts ?? computeGridContainerColumnCounts(baseCols, colsStep),
+    [columnCounts, baseCols, colsStep],
+  );
   validateColumnCounts(counts, baseCols, colsStep);
 
   const isMasonry = layout === 'masonry';

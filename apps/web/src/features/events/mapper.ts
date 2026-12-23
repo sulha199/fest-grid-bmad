@@ -68,6 +68,7 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     aboutHeading: t('aboutHeading'),
     informationHeading: t('informationHeading'),
     scheduleHeading: t('scheduleHeading'),
+    schedulePillLabel: t('schedulePillLabel'),
     sourcesHeading: t('sourcesHeading'),
     sourcesCountLabel: (count: number) => t('sourcesCount', { count }),
     viewPosterButton: t('viewPosterButton'),

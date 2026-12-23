@@ -21,9 +21,41 @@
       "types": "./src/features/events/EventCard.tsx",
       "default": "./src/features/events/EventCard.tsx"
     },
+    "./event-card-compact": {
+      "types": "./src/features/events/EventCardCompact.tsx",
+      "default": "./src/features/events/EventCardCompact.tsx"
+    },
+    "./event-action-panel": {
+      "types": "./src/features/events/EventActionPanel.tsx",
+      "default": "./src/features/events/EventActionPanel.tsx"
+    },
     "./grid-container": {
       "types": "./src/core/grid-container.tsx",
       "default": "./src/core/grid-container.tsx"
+    },
+    "./event-schedule-timeline": {
+      "types": "./src/features/events/EventScheduleTimeline.tsx",
+      "default": "./src/features/events/EventScheduleTimeline.tsx"
+    },
+    "./event-source-posts": {
+      "types": "./src/features/events/EventSourcePosts.tsx",
+      "default": "./src/features/events/EventSourcePosts.tsx"
+    },
+    "./event-title-block": {
+      "types": "./src/features/events/EventTitleBlock.tsx",
+      "default": "./src/features/events/EventTitleBlock.tsx"
+    },
+    "./event-detail-view": {
+      "types": "./src/features/events/EventDetailView.tsx",
+      "default": "./src/features/events/EventDetailView.tsx"
+    },
+    "./event-discovery-panel": {
+      "types": "./src/features/events/EventDiscoveryPanel.tsx",
+      "default": "./src/features/events/EventDiscoveryPanel.tsx"
+    },
+    "./discovery-empty-state": {
+      "types": "./src/features/events/DiscoveryEmptyState.tsx",
+      "default": "./src/features/events/DiscoveryEmptyState.tsx"
     }
   },
   "dependencies": {

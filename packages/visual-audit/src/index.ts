@@ -20,6 +20,8 @@ export type {
   OverflowRule,
   ColorRule,
   PlacementOrderRule,
+  PrototypeParityRule,
+  ParityAnchorSpec,
   ReferenceSource,
 } from './manifest.js';
 
@@ -76,3 +78,33 @@ export { renderAuditReport, classifyResult, type AuditRow, type AuditRowStatus, 
 
 export { measurePopup } from './compare/popup-containment.js';
 export { checkPopupContainment, POPUP_TOLERANCE_PX, type PopupMeasurement, type Box as PopupBox } from './rules/popup-containment.js';
+
+export {
+  checkParity,
+  compareAnchor,
+  valuesMatch,
+  DEFAULT_PARITY_PROPERTIES,
+  LAYOUT_PROPERTIES,
+  ICON_PAINT_PROPERTIES,
+  DEFAULT_PARITY_TOLERANCE_PX,
+  type AcceptedDeviation,
+  type ParityAnchorMeasure,
+  type ParityCheckResult,
+  type ParityFinding,
+  type ParityMeasure,
+} from './rules/prototype-parity.js';
+
+export { measureAnchors } from './compare/prototype-parity-measure.js';
+export { getParityCss } from './render.js';
+
+export { composeParityImages, type ParityImages } from './compare/parity-images.js';
+export {
+  assessStaleness,
+  hintRoots,
+  groupByAnchor,
+  renderFindingsMarkdown,
+  STALE_FINDINGS_THRESHOLD,
+  STALE_RATIO_THRESHOLD,
+  type StalenessVerdict,
+  type FindingHints,
+} from './rules/parity-triage.js';

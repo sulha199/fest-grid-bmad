@@ -1,7 +1,13 @@
-import { render, screen, cleanup, fireEvent, act } from '@testing-library/react';
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, screen, cleanup, fireEvent, act, within } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import React from 'react';
 import { EventDiscoveryPanel } from './EventDiscoveryPanel';
+import { useGridColumns } from './GridColumnsContext';
+
+/** The search box and the filters live in a drawer behind the yellow bar; open it first. */
+function openDrawer() {
+  fireEvent.click(screen.getByRole('button', { name: /show filters/i }));
+}
 
 // Mock nuqs to use React state for testing
 // Mock window.matchMedia
@@ -187,6 +193,22 @@ describe('EventDiscoveryPanel', () => {
     expect(screen.queryByRole('tab', { name: 'Card View' })).not.toBeInTheDocument();
   });
 
+  it('hides the switcher and shows the first view when hideViewSwitcher is set, even if the other view is still defined', () => {
+    render(<EventDiscoveryPanel {...defaultProps} hideViewSwitcher />);
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.getByTestId('card-view')).toBeInTheDocument();
+  });
+
+  it('renders pageHeading below the header card and above the results', () => {
+    render(<EventDiscoveryPanel {...defaultProps} pageHeading={<h1>Discover</h1>} />);
+    const header = screen.getByTestId('discovery-header');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Discover' });
+    const results = screen.getByTestId('card-view');
+    expect(header.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(heading.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('updates the active view content when a switcher tab is clicked', async () => {
     render(<EventDiscoveryPanel {...defaultProps} />);
     
@@ -201,171 +223,288 @@ describe('EventDiscoveryPanel', () => {
     expect(screen.getByTestId('calendar-view')).toBeInTheDocument();
   });
 
-  describe('temporal filter dropdown (Story 11.22, replaces the Story 0.i5d toggle)', () => {
-    it('renders the time dropdown trigger (showing the selected label) when currentViewId === "card" (the default)', () => {
+  describe('temporal filter toggle (owner prototype v3, 2026-12-22; replaces the Story 11.22 dropdown)', () => {
+    it('renders the three-way time toggle when currentViewId === "card" (the default), Anytime checked', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
-      expect(screen.getByRole('button', { name: 'Anytime' })).toBeInTheDocument();
+      openDrawer();
+      const group = screen.getByRole('radiogroup', { name: 'Filter events by time' });
+      expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Today', 'Next 7 days', 'Anytime']);
+      expect(within(group).getByRole('radio', { name: 'Anytime' })).toHaveAttribute('aria-checked', 'true');
     });
 
-    it('places the dropdown first in the facet-filter row: own full-width line on mobile, inline from sm up', () => {
+    it('puts the toggle first in the drawer\'s filter row, beside the location button from sm up and above the facets', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
-      const trigger = screen.getByRole('button', { name: 'Anytime' });
-      const slot = trigger.parentElement as HTMLElement;
-      expect(slot).toHaveClass('w-full');
-      expect(slot).toHaveClass('sm:w-auto');
-      // Same wrapping flex row as the type/category facet buttons, and first in it.
+      openDrawer();
+      const group = screen.getByRole('radiogroup', { name: 'Filter events by time' });
+      const slot = group.parentElement as HTMLElement;
       const row = slot.parentElement as HTMLElement;
-      expect(row).toHaveClass('flex-wrap');
+      expect(row).toHaveClass('flex-col');
+      expect(row).toHaveClass('sm:flex-row');
       expect(row.firstElementChild).toBe(slot);
-      expect(row).toContainElement(screen.getByRole('button', { name: /type/i }));
+      const facet = screen.getByRole('button', { name: /type/i });
+      expect(slot.compareDocumentPosition(facet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('opens a radio group with the three options and reports a choice', () => {
+    it('reports a choice at once', () => {
       const onTemporalFilterChange = vi.fn();
       render(<EventDiscoveryPanel {...defaultProps} onTemporalFilterChange={onTemporalFilterChange} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Anytime' }));
-      expect(screen.getByRole('radiogroup', { name: 'Filter events by time' })).toBeInTheDocument();
+      openDrawer();
       fireEvent.click(screen.getByRole('radio', { name: 'Next 7 days' }));
       expect(onTemporalFilterChange).toHaveBeenCalledWith('NEXT_7_DAYS');
     });
 
-    it('does not render the time dropdown when currentViewId === "calendar"', () => {
+    it('does not render the time toggle when currentViewId === "calendar"', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
 
       fireEvent.click(screen.getByRole('tab', { name: 'Calendar View' }));
+      openDrawer();
 
-      expect(screen.queryByRole('button', { name: 'Anytime' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('radiogroup', { name: 'Filter events by time' })).not.toBeInTheDocument();
+    });
+
+    it('counts a chosen time as one active filter, and Reset puts it back to Anytime', () => {
+      const onTemporalFilterChange = vi.fn();
+      render(
+        <EventDiscoveryPanel
+          {...defaultProps}
+          temporalFilter="TODAY"
+          onTemporalFilterChange={onTemporalFilterChange}
+          headerLabels={{ filterBarSummary: 'x', resetFilters: 'Reset' }}
+        />,
+      );
+      openDrawer();
+      expect(screen.getByTestId('filter-active-badge')).toHaveTextContent('1');
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      expect(onTemporalFilterChange).toHaveBeenCalledWith(null);
+    });
+
+    it('does not count a time that is hidden (calendar view) and leaves it alone on Reset', () => {
+      const onTemporalFilterChange = vi.fn();
+      render(
+        <EventDiscoveryPanel
+          {...defaultProps}
+          query="rock"
+          temporalFilter="TODAY"
+          onTemporalFilterChange={onTemporalFilterChange}
+          headerLabels={{ filterBarSummary: 'x', resetFilters: 'Reset' }}
+        />,
+      );
+      fireEvent.click(screen.getByRole('tab', { name: 'Calendar View' }));
+      openDrawer();
+      expect(screen.getByTestId('filter-active-badge')).toHaveTextContent('1');
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      expect(onTemporalFilterChange).not.toHaveBeenCalled();
     });
   });
 
-  describe('scroll collapse behavior', () => {
-    let originalScrollY: number;
-
-    beforeEach(() => {
-      originalScrollY = window.scrollY;
-      vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-    });
-
-    afterEach(() => {
-      Object.defineProperty(window, 'scrollY', { value: originalScrollY, writable: true });
-      vi.restoreAllMocks();
-    });
-
-    it('renders normal header when scroll is below threshold', () => {
-      Object.defineProperty(window, 'scrollY', { value: 0, writable: true });
+  describe('filter bar and drawer (neobrutalist header, owner prototype 2026-12-20)', () => {
+    it('shows the yellow filter bar and keeps the search box and filters in a closed drawer', () => {
       render(<EventDiscoveryPanel {...defaultProps} />);
+      const bar = screen.getByRole('button', { name: 'Show filters' });
+      expect(bar).toHaveAttribute('aria-expanded', 'false');
+      expect(bar).toHaveClass('bg-brand');
+      // The drawer stays mounted (aria-controls names a real element, state survives a close) but is hidden.
+      expect(document.getElementById(bar.getAttribute('aria-controls')!)).not.toBeNull();
+      expect(screen.getByPlaceholderText('Search events...')).not.toBeVisible();
+    });
 
-      // Both states stay mounted (toggled via the `hidden` attribute, not
-      // conditional rendering) so `aria-controls` always references a real
-      // element -- assert visibility, not DOM presence.
+    it('opens and closes the drawer with the bar', () => {
+      render(<EventDiscoveryPanel {...defaultProps} />);
+      const bar = screen.getByRole('button', { name: 'Show filters' });
+      fireEvent.click(bar);
+      expect(bar).toHaveAttribute('aria-expanded', 'true');
       expect(screen.getByPlaceholderText('Search events...')).toBeVisible();
+      fireEvent.click(bar);
+      expect(bar).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByPlaceholderText('Search events...')).not.toBeVisible();
+    });
+
+    it('uses the passed showFiltersLabel and shows the summary text when given', () => {
+      render(
+        <EventDiscoveryPanel
+          {...defaultProps}
+          showFiltersLabel="Tampilkan filter"
+          headerLabels={{ filterBarSummary: 'Cari, jenis, kategori' }}
+        />,
+      );
+      expect(screen.getByRole('button', { name: /Tampilkan filter/ })).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Show filters' })).not.toBeInTheDocument();
+      expect(screen.getByText('Cari, jenis, kategori')).toBeVisible();
     });
 
-    it('renders collapse button when scroll is above threshold', () => {
-      Object.defineProperty(window, 'scrollY', { value: 0, writable: true });
-      render(<EventDiscoveryPanel {...defaultProps} />);
+    it('shows the logo row below lg only (a phone or tablet; from lg the app shell sidebar has it)', () => {
+      const { container } = render(<EventDiscoveryPanel {...defaultProps} />);
+      const logoRow = container.querySelector('.lg\\:hidden') as HTMLElement;
+      expect(logoRow).not.toBeNull();
+      expect(logoRow).toHaveTextContent('FestDaily');
+    });
+  });
 
-      act(() => {
-        Object.defineProperty(window, 'scrollY', { value: 100, writable: true });
-        window.dispatchEvent(new Event('scroll'));
-      });
+  describe('prototype sizes (owner decision 2026-12-21)', () => {
+    it('draws the logo in a coral 40 px tile and the filter bar at its own height with a 44 px hit area, both with solid icons', () => {
+      const { container } = render(<EventDiscoveryPanel {...defaultProps} />);
+      const tile = container.querySelector('[data-testid="discovery-header"] span.bg-secondary') as HTMLElement;
+      expect(tile).toHaveClass('size-10', 'border-2', 'border-ink', 'shadow-sm');
+      const bar = screen.getByTestId('filter-drawer-toggle');
+      expect(bar.className.split(' ')).not.toContain('min-h-11');
+      expect(bar.className).toContain("after:h-11");
+      expect(bar.className).toContain('lg:min-h-11');
+      const icons = bar.querySelectorAll('svg');
+      expect(icons).toHaveLength(2);
+      icons.forEach((icon) => expect(icon).toHaveAttribute('fill', 'currentColor'));
+    });
+  });
 
-      expect(screen.getByPlaceholderText('Search events...')).not.toBeVisible();
-      const expandBtn = screen.getByRole('button', { name: 'Show filters' });
-      expect(expandBtn).toBeVisible();
+  describe('column toggle', () => {
+    const labels = { columnsSwitchToOne: 'Switch to 1 column', columnsSwitchToTwo: 'Switch to 2 columns' };
+
+    function Probe() {
+      return <span data-testid="columns-probe">{useGridColumns()}</span>;
+    }
+
+    it('is not rendered unless both names are given', () => {
+      render(<EventDiscoveryPanel {...defaultProps} headerLabels={{ columnsSwitchToOne: 'Switch to 1 column' }} />);
+      expect(screen.queryByRole('button', { name: /column/i })).not.toBeInTheDocument();
     });
 
-    it('clicking the pill floats the header open in place: no scroll, same scroll position', () => {
-      Object.defineProperty(window, 'scrollY', { value: 0, writable: true });
-      render(<EventDiscoveryPanel {...defaultProps} />);
+    it('starts with two columns and exposes its state by a changing name, not aria-pressed', () => {
+      render(
+        <EventDiscoveryPanel
+          {...defaultProps}
+          headerLabels={labels}
+          views={[{ id: 'card', label: 'Card View', content: <Probe /> }]}
+        />,
+      );
+      expect(screen.getByTestId('columns-probe')).toHaveTextContent('2');
+      const toggle = screen.getByRole('button', { name: 'Switch to 1 column' });
+      expect(toggle).not.toHaveAttribute('aria-pressed');
+      // A 40 px square like the owner prototype (decision 2026-12-21), with an invisible `after:` square that keeps the 44 px hit area.
+      expect(toggle.className).toContain('size-10');
+      expect(toggle.className).toContain("after:-inset-0.5");
+      expect(toggle.className).toContain('lg:min-w-11');
+      // A solid icon (not outline): the multi-column glyph, then the grip (two wide columns) in wide mode.
+      const icon = toggle.querySelector('svg') as SVGElement;
+      expect(icon).toHaveAttribute('fill', 'currentColor');
+      // Two glyphs, one per layout (phone and tablet / lg and up), each showing the current mode: multi-column is the large 2x2 grid on both.
+      const [phoneIcon, desktopIcon] = Array.from(toggle.querySelectorAll('svg'));
+      expect(phoneIcon).toHaveClass('lg:hidden');
+      expect(desktopIcon).toHaveClass('hidden', 'lg:block');
+      const multiPath = phoneIcon.querySelector('path')!.getAttribute('d');
+      expect(desktopIcon.querySelector('path')!.getAttribute('d')).toBe(multiPath);
 
-      act(() => {
-        Object.defineProperty(window, 'scrollY', { value: 400, writable: true });
-        window.dispatchEvent(new Event('scroll'));
-      });
+      fireEvent.click(toggle);
+      expect(screen.getByTestId('columns-probe')).toHaveTextContent('1');
+      // Wide mode: the list on a phone, the grip from lg, both different from the multi-column glyph.
+      const [widePhone, wideDesktop] = Array.from(screen.getByRole('button', { name: 'Switch to 2 columns' }).querySelectorAll('svg'));
+      expect(widePhone.querySelector('path')!.getAttribute('d')).not.toBe(multiPath);
+      expect(wideDesktop.querySelector('path')!.getAttribute('d')).not.toBe(multiPath);
+      expect(widePhone.querySelector('path')!.getAttribute('d')).not.toBe(wideDesktop.querySelector('path')!.getAttribute('d'));
+      const back = screen.getByRole('button', { name: 'Switch to 2 columns' });
+      expect(back).not.toHaveAttribute('aria-pressed');
 
-      const expandBtn = screen.getByRole('button', { name: 'Show filters' });
-      expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(back);
+      expect(screen.getByTestId('columns-probe')).toHaveTextContent('2');
+    });
+  });
+  describe('the filter drawer (owner prototype, frames grid-filter-drawer-open and grid-filter-category-active, 2026-12-22)', () => {
+    const headerLabels = {
+      filterBarSummary: 'Search and filters',
+      resetFilters: 'Reset',
+      activeFilters: (count: number) => `${count} filters active`,
+    };
 
-      fireEvent.click(expandBtn);
-
-      expect(window.scrollTo).not.toHaveBeenCalled();
-      expect(window.scrollY).toBe(400);
-      expect(expandBtn).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.getByPlaceholderText('Search events...')).toBeVisible();
-      // Floating = out of flow, so opening it can't shift the content below.
-      const panel = document.getElementById(expandBtn.getAttribute('aria-controls')!)!;
-      expect(panel.className).toContain('absolute');
+    it('shows no badge and no Reset button while no filter is active', () => {
+      render(<EventDiscoveryPanel {...defaultProps} headerLabels={headerLabels} />);
+      openDrawer();
+      expect(screen.queryByTestId('filter-active-badge')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
     });
 
-    it('the floating header collapses again on further scroll, on Escape, and on a second pill click', () => {
-      Object.defineProperty(window, 'scrollY', { value: 0, writable: true });
-      render(<EventDiscoveryPanel {...defaultProps} />);
-      const scrollTo = (y: number) =>
-        act(() => {
-          Object.defineProperty(window, 'scrollY', { value: y, writable: true });
-          window.dispatchEvent(new Event('scroll'));
-        });
-      scrollTo(400);
-
-      fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
-      expect(screen.getByPlaceholderText('Search events...')).toBeVisible();
-      scrollTo(520);
-      expect(screen.getByPlaceholderText('Search events...')).not.toBeVisible();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
-      expect(screen.getByPlaceholderText('Search events...')).toBeVisible();
-      fireEvent.keyDown(document, { key: 'Escape' });
-      expect(screen.getByPlaceholderText('Search events...')).not.toBeVisible();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
-      expect(screen.getByPlaceholderText('Search events...')).not.toBeVisible();
+    it('a search text shows the coral badge "1" (spoken: "1 filters active") and the Reset button, Reset clears the search', () => {
+      const onSearchSubmit = vi.fn();
+      render(<EventDiscoveryPanel {...defaultProps} query="rock" onSearchSubmit={onSearchSubmit} headerLabels={headerLabels} />);
+      const badge = screen.getByTestId('filter-active-badge');
+      expect(badge).toHaveTextContent('1');
+      expect(badge).toHaveTextContent('1 filters active');
+      expect(badge.className).toContain('bg-destructive');
+      openDrawer();
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      expect(onSearchSubmit).toHaveBeenCalledWith('');
     });
 
-    it('links the expand button to the header content via aria-controls', () => {
-      Object.defineProperty(window, 'scrollY', { value: 0, writable: true });
-      render(<EventDiscoveryPanel {...defaultProps} />);
-
-      act(() => {
-        Object.defineProperty(window, 'scrollY', { value: 100, writable: true });
-        window.dispatchEvent(new Event('scroll'));
-      });
-
-      const expandBtn = screen.getByRole('button', { name: 'Show filters' });
-      const controlsId = expandBtn.getAttribute('aria-controls');
-      expect(controlsId).toBeTruthy();
-      expect(document.getElementById(controlsId!)).not.toBeNull();
+    it('a category chip counts as one filter, and Reset clears chips, nearby and search together', () => {
+      const onFilterChange = vi.fn();
+      const onSelectLocation = vi.fn();
+      render(
+        <EventDiscoveryPanel
+          {...defaultProps}
+          query="rock"
+          onFilterChange={onFilterChange}
+          onSelectLocation={onSelectLocation}
+          selectedValue="current"
+          headerLabels={headerLabels}
+        />,
+      );
+      openDrawer();
+      fireEvent.click(screen.getByRole('button', { name: 'All Categories' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Concert' }));
+      // search + nearby + category = 3 kinds of filter
+      expect(screen.getByTestId('filter-active-badge')).toHaveTextContent('3');
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+      expect(onSelectLocation).toHaveBeenCalledWith('off');
+      expect(onFilterChange).toHaveBeenLastCalledWith([], []);
+      expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
     });
 
-    it('does not collapse while focus is inside the header', () => {
-      Object.defineProperty(window, 'scrollY', { value: 0, writable: true });
-      render(<EventDiscoveryPanel {...defaultProps} />);
+    it('without a Reset label the FilterHub keeps its own clear link', () => {
+      render(<EventDiscoveryPanel {...defaultProps} headerLabels={{ filterBarSummary: 'x' }} />);
+      openDrawer();
+      fireEvent.click(screen.getByRole('button', { name: 'All Categories' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Concert' }));
+      expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
+    });
+  });
 
-      const searchInput = screen.getByPlaceholderText('Search events...');
-      searchInput.focus();
+  describe('the column toast (owner prototype: only the column toggle pops one)', () => {
+    const labels = {
+      columnsSwitchToOne: 'Switch to 1 column',
+      columnsSwitchToTwo: 'Switch to 2 columns',
+      columnsToastOne: '1-column view',
+      columnsToastTwo: '2-column view',
+    };
 
-      act(() => {
-        Object.defineProperty(window, 'scrollY', { value: 100, writable: true });
-        window.dispatchEvent(new Event('scroll'));
-      });
-
-      expect(searchInput).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'Show filters' })).not.toBeInTheDocument();
+    it('switching the toggle shows a status toast with the new mode for 2.2 seconds', () => {
+      vi.useFakeTimers();
+      try {
+        render(<EventDiscoveryPanel {...defaultProps} headerLabels={labels} />);
+        expect(screen.queryByTestId('grid-columns-toast')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Switch to 1 column' }));
+        const toast = screen.getByTestId('grid-columns-toast');
+        expect(toast).toHaveTextContent('1-column view');
+        // announced politely, and outside the transformed header card (a fixed child of it would not be fixed to the viewport)
+        const region = toast.closest('[role="status"]') as HTMLElement;
+        expect(region).toHaveAttribute('aria-live', 'polite');
+        expect(screen.getByTestId('discovery-header').contains(region)).toBe(false);
+        expect(toast.className).toContain('bg-ink');
+        act(() => { vi.advanceTimersByTime(2100); });
+        expect(screen.getByTestId('grid-columns-toast')).toBeInTheDocument();
+        act(() => { vi.advanceTimersByTime(200); });
+        expect(screen.queryByTestId('grid-columns-toast')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Switch to 2 columns' }));
+        expect(screen.getByTestId('grid-columns-toast')).toHaveTextContent('2-column view');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
-    it('uses the passed showFiltersLabel instead of the English fallback', () => {
-      Object.defineProperty(window, 'scrollY', { value: 0, writable: true });
-      render(<EventDiscoveryPanel {...defaultProps} showFiltersLabel="Tampilkan filter" />);
-
-      act(() => {
-        Object.defineProperty(window, 'scrollY', { value: 100, writable: true });
-        window.dispatchEvent(new Event('scroll'));
-      });
-
-      expect(screen.getByRole('button', { name: 'Tampilkan filter' })).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'Show filters' })).not.toBeInTheDocument();
+    it('shows no toast when the toast texts are not given, and none when a filter changes', () => {
+      render(<EventDiscoveryPanel {...defaultProps} headerLabels={{ columnsSwitchToOne: 'Switch to 1 column', columnsSwitchToTwo: 'Switch to 2 columns' }} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Switch to 1 column' }));
+      expect(screen.queryByTestId('grid-columns-toast')).not.toBeInTheDocument();
+      openDrawer();
+      fireEvent.click(screen.getByRole('button', { name: 'All Categories' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Concert' }));
+      expect(screen.queryByTestId('grid-columns-toast')).not.toBeInTheDocument();
     });
   });
 });

@@ -11,6 +11,7 @@ import enMessages from '../../../../locales/en.json';
 import { FavoritesContent } from './favorites-content';
 import { graphqlClient } from '@/lib/graphql-client';
 
+import { openFilterDrawer } from '@/test-utils/filter-drawer';
 const mockRouterPush = vi.fn();
 const mockPosthogCapture = vi.fn();
 
@@ -281,7 +282,8 @@ describe('FavoritesContent', () => {
 
     // AC#4/#5 wiring: the nearby-location popover trigger and the AI filter trigger now
     // render in the authenticated favorites page (no longer permanently absent as before 1.3l).
-    expect(screen.getByText(/Nearby/)).toBeInTheDocument();
+    expect(screen.getByTestId('location-filter-trigger')).toBeInTheDocument();
+    openFilterDrawer();
     expect(screen.getByRole('button', { name: 'Filter with AI' })).toBeInTheDocument();
 
     const firstBatchTitleNodes = screen.getAllByRole('heading', { level: 3 });
@@ -319,6 +321,50 @@ describe('FavoritesContent', () => {
     expect(listZone).toBe(snapshotZone);
   }, 10000);
 
+  // Owner prototype (frame `grid-favorit-tab`): the title row sits under the header with the count pill and the filter summary.
+  it('shows the title row with the match count pill and the "Favorite events" summary, and no second h1', async () => {
+    // The nuqs mock has no parser defaults: the real default of `nearby` is "off".
+    (global as any).__setNuqsValue('nearby', 'off');
+    renderWithProviders();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('discovery-event-count')).toHaveTextContent('11');
+    });
+    expect(screen.getByRole('heading', { level: 1, name: 'My Favorites' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByTestId('discovery-event-count')).toHaveTextContent('11 events');
+    expect(screen.getByTestId('discovery-filter-summary')).toHaveTextContent('Favorite events');
+  });
+
+  it('counts the active filters in the summary and offers a reset when nothing matches', async () => {
+    server.use(
+      graphql.query('getFavoritedEventIds', () =>
+        HttpResponse.json({ data: { events: { items: [], totalCount: 0 } } })
+      )
+    );
+    (global as any).__setNuqsValue('nearby', 'off');
+    renderWithProviders();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('discovery-empty-state')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('heading', { name: 'No favorites found' })).toBeInTheDocument();
+    expect(screen.getByText('You have no favorited events yet.')).toBeInTheDocument();
+    expect(screen.getByTestId('discovery-event-count')).toHaveTextContent('0');
+    // No filter is active, so there is nothing to reset.
+    expect(screen.queryByRole('button', { name: 'Reset filters' })).not.toBeInTheDocument();
+
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Type' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Festival' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('discovery-filter-summary')).toHaveTextContent('1 Active filters');
+    });
+    expect(await screen.findByText('Try another keyword or reset the filters.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset filters' })).toBeInTheDocument();
+  });
+
   it('refetches a fresh snapshot when filters change', async () => {
     renderWithProviders();
 
@@ -326,6 +372,7 @@ describe('FavoritesContent', () => {
       expect(snapshotCalls.length).toBeGreaterThan(0);
     });
 
+    openFilterDrawer();
     fireEvent.click(screen.getByRole('button', { name: 'Type' }));
 
     const festivalOption = await screen.findByRole('button', { name: 'Festival' });
@@ -482,6 +529,7 @@ describe('FavoritesContent - Story 0.i5e (pagination controller)', () => {
 
     expect(scrollToSpy).not.toHaveBeenCalled();
 
+    openFilterDrawer();
     fireEvent.click(screen.getByRole('button', { name: 'Type' }));
     const festivalOption = await screen.findByRole('button', { name: 'Festival' });
     fireEvent.click(festivalOption);
@@ -506,6 +554,7 @@ describe('FavoritesContent - Story 0.i5e (pagination controller)', () => {
 
     eventsCalls.length = 0;
 
+    openFilterDrawer();
     fireEvent.click(screen.getByRole('button', { name: 'Type' }));
     const festivalOption = await screen.findByRole('button', { name: 'Festival' });
     fireEvent.click(festivalOption);
@@ -540,6 +589,7 @@ describe('FavoritesContent - Story 0.i5e (pagination controller)', () => {
     // A filter-driven reset finalizes the pending removal immediately (AC3 -- user-confirmed
     // via AskUserQuestion during story creation) rather than blocking/deferring the reset until
     // the undo toast window closes.
+    openFilterDrawer();
     fireEvent.click(screen.getByRole('button', { name: 'Type' }));
     const festivalOption = await screen.findByRole('button', { name: 'Festival' });
     fireEvent.click(festivalOption);

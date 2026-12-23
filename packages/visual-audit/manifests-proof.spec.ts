@@ -21,6 +21,18 @@ import { defaultRegistry, registerManifestEntry, type ManifestEntry } from './sr
 import { MOBILE_PANEL_HTML } from './manifests/event-card-masonry-thumbnail-fallback.js';
 import { checkPlacementOrder } from './src/rules/placement-order.js';
 import { PHASE2_ENTRY_NAME, buildPhase2CanaryEntry } from './manifests/grid-container-masonry-phase2.js';
+import { C1_ENTRY_NAME } from './manifests/event-action-bar-prototype-parity.js';
+import { ACTION_BAR_NEO_LEDGER, EVENT_ACTION_BAR_NEO_ENTRY_NAME, buildActionBarNeobrutalismParityEntry } from './manifests/event-action-bar-neobrutalism-prototype-parity.js';
+import { COMPACT_ENTRY_NAME } from './manifests/event-card-compact-prototype-parity.js';
+import { TIMELINE_ENTRY_NAME } from './manifests/event-schedule-timeline-prototype-parity.js';
+import { EVENT_SOURCE_POSTS_ENTRY_NAME } from './manifests/event-source-posts-prototype-parity.js';
+import { EVENT_TITLE_BLOCK_ENTRY_NAME } from './manifests/event-title-block-prototype-parity.js';
+import { EVENT_DETAIL_BODY_ENTRY_NAME } from './manifests/event-detail-body-prototype-parity.js';
+import { EVENT_CARD_GRID_ENTRY_NAME } from './manifests/event-card-grid-prototype-parity.js';
+import { EVENT_DISCOVERY_HEADER_ENTRY_NAME } from './manifests/event-discovery-header-prototype-parity.js';
+import { filterDrawerEntries } from './manifests/event-filter-drawer-prototype-parity.js';
+import { EVENT_EMPTY_STATE_ENTRY_NAME } from './manifests/event-empty-state-prototype-parity.js';
+import type { ParityCheckResult } from './src/rules/prototype-parity.js';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
@@ -422,4 +434,246 @@ test.describe('rule-based example: GridContainer masonry Phase 2, client-mounted
       expect(result.pass).toBe(false);
     });
   }
+});
+
+test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fidelity gate)', () => {
+  const parityOf = (result: Awaited<ReturnType<typeof runManifestEntry>>): ParityCheckResult => {
+    const rule = result.ruleResults.find((r) => r.kind === 'prototype-parity');
+    expect(rule, 'the entry ran a prototype-parity rule').toBeDefined();
+    return rule?.details as ParityCheckResult;
+  };
+
+  for (const name of [C1_ENTRY_NAME]) {
+    test(`${name}: the real component matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+      const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
+      const parity = parityOf(result);
+      expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+      expect(parity.findings, 'no unrecorded difference').toEqual([]);
+      expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+      // It compared something real: box + css values on several anchors, not a vacuous pass.
+      expect(parity.comparedCount).toBeGreaterThan(15);
+      // Open (undecided) differences are a ratchet: it only goes down (the owner decides, then the entry is fixed or becomes accepted).
+      // A new one needs an owner question, not a bigger number here. Found when the gate was tightened on 2026-12-18: 15 pinned root causes
+      // + 2 derived label entries + 3 colour entries (C3: +1, the status dot); the 8 icon-size and icon-button-border entries went away the same day
+      // when the bar followed the prototype (owner: "samakan ikon dan border"). Lowered 2026-12-20: the owner's global neobrutalist theme
+      // decided the primary's colour, weight, radius and shadow (now `accepted`, pinned); what is left is the primary padding, the bar and
+      // icon-button fills. (C3 moved to the neobrutalism entry below on 2026-12-21.)
+      const budget = 5;
+      expect(parity.open.length, 'undecided differences only shrink').toBeLessThanOrEqual(budget);
+      // Every accepted deviation names its basis (a record, not a shrug).
+      for (const a of parity.accepted) {
+        expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+      }
+    });
+  }
+
+  // Detail page, the action bar (neobrutalism frame `detail-mobile`, 2026-12-21): one row, status left, Directions CTA right.
+  test(`${EVENT_ACTION_BAR_NEO_ENTRY_NAME}: the real bar matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+    const result = await runManifestEntry(page, EVENT_ACTION_BAR_NEO_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.comparedCount).toBeGreaterThan(40);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+    for (const a of parity.accepted) {
+      expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+    }
+  });
+
+  // Detail page, the related-event card (neobrutalism frame `detail-mobile`, 2026-12-21): `EventCardCompact` with `showArrow`.
+  test(`${COMPACT_ENTRY_NAME}: the related-event card matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+    const result = await runManifestEntry(page, COMPACT_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.comparedCount).toBeGreaterThan(50);
+    // Two open: the status badge row (owner question) and the arrow's y that follows from it. The budget only shrinks.
+    expect(parity.open.length, 'undecided differences only shrink').toBeLessThanOrEqual(2);
+    for (const a of parity.accepted) {
+      expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+    }
+  });
+
+  // Detail page, the schedule timeline (neobrutalism frame `detail-mobile`, 2026-12-21): `EventScheduleTimeline`, a running, an upcoming (with its own place) and a climax card.
+  test(`${TIMELINE_ENTRY_NAME}: the schedule timeline matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+    const result = await runManifestEntry(page, TIMELINE_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.comparedCount).toBeGreaterThan(300);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+    for (const a of parity.accepted) {
+      expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+    }
+  });
+
+  // Detail page, the source posts (neobrutalism frame `detail-mobile`, 2026-12-21): `EventSourcePosts`, two rows (the primary one and a link-only one).
+  test(`${EVENT_SOURCE_POSTS_ENTRY_NAME}: the source posts match the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+    const result = await runManifestEntry(page, EVENT_SOURCE_POSTS_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.comparedCount).toBeGreaterThan(250);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+    for (const a of parity.accepted) {
+      expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+    }
+  });
+
+  // Detail page, the title block (neobrutalism frame `detail-mobile`, 2026-12-21): `EventTitleBlock`; the owner decided on 2026-12-21 to follow the prototype (badge row above the title).
+  test(`${EVENT_TITLE_BLOCK_ENTRY_NAME}: the title block matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+    const result = await runManifestEntry(page, EVENT_TITLE_BLOCK_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.comparedCount).toBeGreaterThan(60);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+    for (const a of parity.accepted) {
+      expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+    }
+  });
+
+  // Detail page, the body blocks of `EventDetailView` (neobrutalism frame `detail-mobile`, 2026-12-21): About card, hashtags, "Informasi & Berkas" tiles.
+  test(`${EVENT_DETAIL_BODY_ENTRY_NAME}: the About card, hashtags and information tiles match the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+    const result = await runManifestEntry(page, EVENT_DETAIL_BODY_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.comparedCount).toBeGreaterThan(200);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+    for (const a of parity.accepted) {
+      expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+    }
+  });
+
+  // Grid card (neobrutalism frame `grid-mobile-2col`, 2026-12-21): `EventCard`, the first card at 177 px. The owner chose the prototype's 12 px title and 28 px favorite square on 2026-12-21.
+  test(`${EVENT_CARD_GRID_ENTRY_NAME}: the grid card matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+    const result = await runManifestEntry(page, EVENT_CARD_GRID_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.comparedCount).toBeGreaterThan(150);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+    for (const a of parity.accepted) {
+      expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+    }
+  });
+
+  // Discovery header (neobrutalism frame `grid-mobile-2col`, 2026-12-21): `EventDiscoveryPanel`, drawer closed, 390 px. Owner decisions 2026-12-21: coral logo tile, 40 px column button and 34 px filter bar with 44 px hit areas, solid icons.
+  test(`${EVENT_DISCOVERY_HEADER_ENTRY_NAME}: the discovery header matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+    const result = await runManifestEntry(page, EVENT_DISCOVERY_HEADER_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.comparedCount).toBeGreaterThan(120);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+    for (const a of parity.accepted) {
+      expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+    }
+  });
+
+  // Grid page, the filter drawer and the location popup (neobrutalism frames `grid-filter-*`, owner prototype v3, 2026-12-22).
+  for (const { name } of filterDrawerEntries) {
+    test(`${name}: the filter frame matches the prototype, every remaining difference is in the ledger`, async ({ page }) => {
+      const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
+      const parity = parityOf(result);
+      expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+      expect(parity.findings, 'no unrecorded difference').toEqual([]);
+      expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+      expect(parity.comparedCount).toBeGreaterThan(100);
+      expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+      for (const a of parity.accepted) {
+        expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+      }
+    });
+  }
+
+  // Empty state (neobrutalism frame `grid-empty-state`, 2026-12-22): `DiscoveryEmptyState` with a filter active, 390 px.
+  test(`${EVENT_EMPTY_STATE_ENTRY_NAME}: the empty state matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
+    const result = await runManifestEntry(page, EVENT_EMPTY_STATE_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.comparedCount).toBeGreaterThan(80);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+    for (const a of parity.accepted) {
+      expect(a.reason.length, `${a.anchor}.${a.property} needs a reason`).toBeGreaterThan(40);
+    }
+  });
+
+  test('negative canary "drift": a primary 12px taller than the prototype fails and names primary.box.height', async ({ page }) => {
+    const entry = buildActionBarNeobrutalismParityEntry('canary-drift');
+    if (entry.render.kind !== 'client-bundle') throw new Error('expected a client-bundle render');
+    const original = entry.render.documentTemplate;
+    if (!original) throw new Error('expected a documentTemplate');
+    entry.render.documentTemplate = (body) => original(body).replace('</head>', '<style>[role="region"] a{height:56px !important}</style></head>');
+    const name = 'event-action-panel:bar-prototype-parity-canary-drift:390x300';
+    if (!defaultRegistry.has(name)) registerManifestEntry(name, entry);
+    const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass).toBe(false);
+    expect(parity.findings.some((f) => f.anchor === 'primary' && f.property === 'box.height'), result.ruleResults[0].message).toBe(true);
+  });
+
+  // The tightening of 2026-12-18: an open or accepted entry is pinned to its values, so drift BEHIND the ledger is a finding again.
+  for (const [label, css, anchor, property, live] of [
+    ['radius 6px -> 20px on the primary (a themed value, but a change must show)', '[role="region"] a{border-radius:20px !important}', 'primary', 'border-top-left-radius', '20px'],
+    ['inner padding 20px -> 32px on the primary', '[role="region"] a{padding-left:32px !important}', 'primary', 'padding-left', '32px'],
+    ['icon 12px -> 24px on the primary', '[role="region"] a > svg{width:24px !important;height:24px !important}', 'primary-icon', 'box.width', '24px'],
+    ['primary background -> red (colour is compared too; a change must show)', '[role="region"] a{background-color:rgb(255,0,0) !important}', 'primary', 'background-color', 'rgb(255, 0, 0)'],
+    ['status dot colour changes (the prototype dot is yellow)', '[role="region"] p > span[aria-hidden="true"]{background-color:rgb(255,0,0) !important}', 'status-dot', 'background-color', 'rgb(255, 0, 0)'],
+    ['a 1px change of the right inset (ledger pinned at 203.86px)', '[role="region"]{padding-right:17px !important}', 'primary', 'box.x', '202.86px'],
+  ] as const) {
+    test(`negative canary "drift behind the ledger": ${label}`, async ({ page }) => {
+      const id = `canary-pinned-${anchor}-${property}`.replace(/[^a-z0-9-]/gi, '-');
+      const entry = buildActionBarNeobrutalismParityEntry(id);
+      if (entry.render.kind !== 'client-bundle') throw new Error('expected a client-bundle render');
+      const original = entry.render.documentTemplate;
+      if (!original) throw new Error('expected a documentTemplate');
+      entry.render.documentTemplate = (body) => original(body).replace('</head>', `<style>${css}</style></head>`);
+      const name = `event-action-panel:bar-prototype-parity-${id}:390x300`;
+      if (!defaultRegistry.has(name)) registerManifestEntry(name, entry);
+      const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
+      const parity = parityOf(result);
+      expect(result.pass).toBe(false);
+      const hit = parity.findings.find((f) => f.anchor === anchor && f.property === property);
+      expect(hit, result.ruleResults[0].message).toBeDefined();
+      expect(hit?.live).toBe(live);
+    });
+  }
+
+  test('negative canary "stale ledger": an accepted deviation that no longer differs fails the check', async ({ page }) => {
+    const entry = buildActionBarNeobrutalismParityEntry('canary-stale', [
+      ...ACTION_BAR_NEO_LEDGER,
+      { anchor: 'bar', property: 'box.width', reason: 'A difference that was fixed long ago but is still listed as accepted.' },
+    ]);
+    const name = 'event-action-panel:bar-prototype-parity-canary-stale:390x300';
+    if (!defaultRegistry.has(name)) registerManifestEntry(name, entry);
+    const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass).toBe(false);
+    expect(parity.findings).toEqual([]);
+    expect(parity.staleDeviations.map((d) => `${d.anchor}.${d.property}`)).toEqual(['bar.box.width']);
+  });
+
+  test('negative canary "typo": an anchor selector that matches nothing on either side fails instead of passing vacuously', async ({ page }) => {
+    const entry = buildActionBarNeobrutalismParityEntry('canary-typo', ACTION_BAR_NEO_LEDGER, [
+      { name: 'typo', selector: '.does-not-exist', referenceSelector: '.does-not-exist', properties: [] },
+    ]);
+    const name = 'event-action-panel:bar-prototype-parity-canary-typo:390x300';
+    if (!defaultRegistry.has(name)) registerManifestEntry(name, entry);
+    const result = await runManifestEntry(page, name, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass).toBe(false);
+    expect(parity.findings.some((f) => f.anchor === 'typo' && f.property === '(element)')).toBe(true);
+  });
 });

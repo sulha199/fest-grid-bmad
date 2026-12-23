@@ -3,6 +3,7 @@
 import { useMemo } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, InfiniteData } from "@tanstack/react-query"
+import { EventCategory } from "@festgrid/shared-types"
 import {
   EventListView,
   PageContainer,
@@ -44,6 +45,22 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
   const t = useTranslations("EventDetailsPage")
   const tPage = useTranslations("PostCollectionPage")
   const tEventCard = useTranslations("EventCard")
+  const tCategory = useTranslations("EventCategory")
+  // The card shows the event's first category as a pill: the enum resolves through the EventCategory namespace (a key
+  // missing from a locale degrades to the raw value instead of throwing).
+  const categoryLabels = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.values(EventCategory).map((value) => {
+          try {
+            return [value, tCategory(value)]
+          } catch {
+            return [value, value]
+          }
+        }),
+      ),
+    [tCategory],
+  )
   const locale = useLocale()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -182,6 +199,8 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
           // priceFrom intentionally omitted -- no PostCollectionPage/EventCard i18n key for it
           // exists (Task 8 names only errorState/emptyState/loadingMore); EventCardLabels'
           // own default ("From") applies, same as every other untranslated-priceFrom caller.
+          categoryLabels,
+          favoriteToggle: tEventCard("favoriteToggle"),
           tillLabel: tEventCard("tillLabel"),
           statusEnded: tEventCard("statusEnded"),
           statusHappeningNow: tEventCard("statusHappeningNow"),

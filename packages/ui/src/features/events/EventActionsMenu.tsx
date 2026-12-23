@@ -9,6 +9,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../core/ui/popover';
 export interface EventActionsMenuItem {
   label: string;
   onClick: () => void;
+  /** A decorative icon before the label (the neobrutalist prototype's pen and flag). */
+  icon?: React.ReactNode;
+  /** The destructive-looking entry (Report), drawn in the destructive colour. */
+  destructive?: boolean;
 }
 
 export interface EventActionsMenuProps {
@@ -20,8 +24,10 @@ export interface EventActionsMenuProps {
   triggerClassName?: string;
 }
 
+// Prototype `neobrutalism/event-detail-timeline.html`: bold 12 px rows, a yellow hover, a thin rule between rows, an icon before the label.
 const ITEM_CLASS =
-  'w-full rounded-md px-4 py-2 text-left text-sm text-popover-foreground transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-popover-foreground transition-colors hover:bg-brand hover:text-brand-foreground focus-visible:bg-brand focus-visible:text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&:not(:last-child)]:border-b [&:not(:last-child)]:border-ink/15 [&_svg]:size-4 [&_svg]:shrink-0';
+const ITEM_DESTRUCTIVE_CLASS = 'text-red-700 dark:text-red-300';
 
 /**
  * The event's "More actions" kebab (Story 12.5, layout fix L8): moved out of `EventDetailView` so it can sit in the top header row.
@@ -73,7 +79,7 @@ export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, trigg
         aria-orientation="vertical"
         aria-label={triggerLabel}
         align="end"
-        className="ph-no-capture w-56 rounded-xl p-1 shadow-lg"
+        className="ph-no-capture w-56 overflow-hidden rounded-lg border-2 border-ink bg-popover p-0 py-1.5 shadow"
         onKeyDown={handleKeyDown}
         onOpenAutoFocus={(event) => {
           // WAI-ARIA menu button pattern: opening the menu moves focus to its first item (Radix would focus the panel itself).
@@ -86,13 +92,14 @@ export const EventActionsMenu: React.FC<EventActionsMenuProps> = ({ items, trigg
             key={item.label}
             type="button"
             role="menuitem"
-            className={ITEM_CLASS}
+            className={cn(ITEM_CLASS, item.destructive && ITEM_DESTRUCTIVE_CLASS)}
             onClick={() => {
               setOpen(false);
               item.onClick();
             }}
           >
-            {item.label}
+            {item.icon && <span aria-hidden="true" className="inline-flex">{item.icon}</span>}
+            <span>{item.label}</span>
           </button>
         ))}
       </PopoverContent>

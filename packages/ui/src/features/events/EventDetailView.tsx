@@ -14,7 +14,11 @@ import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
 import { useScopedTimezone } from '../../hooks/useScopedLocale';
 
 /** The tile of the "Information and files" block (PB6): 44 px minimum, tokens only. */
-const INFO_TILE = 'flex min-h-11 items-center gap-2 rounded-xl border bg-card p-3 text-xs font-semibold text-foreground';
+const INFO_TILE = 'flex min-h-11 items-center gap-2.5 rounded-lg border-2 border-ink bg-card p-3 text-xs font-bold text-foreground shadow-sm';
+/** A tile that is a link: it presses like a button and turns yellow on hover (prototype `event-detail-timeline`, "Informasi & Berkas"). */
+const INFO_TILE_LINK = `${INFO_TILE} transition-[transform,box-shadow,background-color] hover:bg-brand hover:text-pastel-foreground hover:shadow-md active:shadow-pressed motion-safe:hover:-translate-x-px motion-safe:hover:-translate-y-px motion-safe:active:translate-x-px motion-safe:active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`;
+/** The small square behind a tile's icon. */
+const INFO_ICON_BOX = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-ink bg-background';
 
 /** Story 3.6u (AC6) — how many events render inline per Related Events group before the
  * "See all N" link takes over. Not a prop: EXPERIENCE.md §3 fixes this at 5, same as the
@@ -167,22 +171,46 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   return (
     <article className="flex flex-col gap-6">
       {endedNotice && (
-        <p className={`ph-no-capture flex items-center gap-2 rounded-xl border bg-muted p-3 text-sm text-muted-foreground ${endedNoticeClassName ?? ''}`}>
+        <p className={`ph-no-capture flex items-center gap-2 rounded-lg border-2 border-ink bg-muted p-3 text-sm font-medium text-foreground ${endedNoticeClassName ?? ''}`}>
           <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{endedNotice}</span>
         </p>
       )}
 
-      <EventTitleBlock
-        eventName={eventName}
-        place={place}
-        categories={categories}
-        types={types}
-        onCategoryClick={onCategoryClick}
-        onTypeClick={onTypeClick}
-        underTitle={underTitle}
-        categoriesAndTypesAriaLabel={labels.categoriesAndTypesAriaLabel}
-      />
+      {/* Title block and hashtags (owner decision 2026-12-21, follows the prototype): the hashtag row sits directly under the title block, before the highlight and the About card. */}
+      <div className="flex flex-col gap-3.5">
+        <EventTitleBlock
+          eventName={eventName}
+          place={place}
+          categories={categories}
+          types={types}
+          onCategoryClick={onCategoryClick}
+          onTypeClick={onTypeClick}
+          underTitle={underTitle}
+          categoriesAndTypesAriaLabel={labels.categoriesAndTypesAriaLabel}
+        />
+        {hasHashtags && (
+          <ul className="flex flex-wrap gap-x-1.5 gap-y-3" aria-label={labels.hashtagsListAriaLabel}>
+            {hashtags!.map((tag, idx) => (
+              <li key={`hashtag-${idx}`}>
+                {onHashtagClick ? (
+                  <button
+                    type="button"
+                    onClick={() => onHashtagClick(tag)}
+                    className="relative rounded-md border-2 border-ink bg-card px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground transition-[transform,background-color] hover:bg-brand hover:text-pastel-foreground motion-safe:hover:-translate-y-px after:absolute after:-inset-x-1 after:-inset-y-[11px] after:content-['']"
+                  >
+                    #{tag}
+                  </button>
+                ) : (
+                  <span className="inline-block rounded-md border-2 border-ink bg-card px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground">
+                    #{tag}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       <EventHighlightCallout highlightEntries={highlightEntries} highlight={highlight} highlightItems={highlightItems} regionLabel={labels.highlightsHeading} />
 
@@ -221,34 +249,14 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
       {/* About this event (PB5) */}
       {description && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.aboutHeading}</h2>
-          <div className="rounded-xl border bg-card p-4">
-            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{description}</p>
+          <div className="rounded-lg border-2 border-ink bg-card p-5 shadow">
+            <h2 className="mb-2.5 flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border border-ink bg-secondary" />
+              {labels.aboutHeading}
+            </h2>
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground sm:text-[15px]">{description}</p>
           </div>
         </section>
-      )}
-
-      {/* Hashtags (Story 1.6g) -- the linked post's extracted hashtags, directly under the About block. */}
-      {hasHashtags && (
-        <ul className="flex flex-wrap gap-2" aria-label={labels.hashtagsListAriaLabel}>
-          {hashtags!.map((tag, idx) => (
-            <li key={`hashtag-${idx}`}>
-              {onHashtagClick ? (
-                <button
-                  type="button"
-                  onClick={() => onHashtagClick(tag)}
-                  className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium hover:bg-primary/20 transition-colors"
-                >
-                  #{tag}
-                </button>
-              ) : (
-                <span className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium inline-block">
-                  #{tag}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
       )}
 
       {/* Information and files (PB6). The contact line (Story 3.6i: the private-contact fallback message takes precedence over a stored
@@ -258,8 +266,11 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           never reaches this component. Entirely omitted when there is neither a contact row nor a link. */}
       {hasInformation && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.informationHeading}</h2>
-          <ul className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-2">
+          <h2 className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span aria-hidden="true" className="inline-block h-2 w-2 border border-ink bg-secondary" />
+            {labels.informationHeading}
+          </h2>
+          <ul className="grid grid-cols-2 gap-2.5">
             {(hasPrivateContact || contactInfo) && (
               <li className="min-w-0">
                 {hasPrivateContact ? (
@@ -270,22 +281,28 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                         href={privateContactLinkUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`${INFO_TILE} hover:bg-muted`}
+                        className={INFO_TILE_LINK}
                       >
-                        <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className={INFO_ICON_BOX} aria-hidden="true">
+                          <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
                         <span className="min-w-0 break-words">{labels.privateContactMessageLabel}</span>
                         <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                       </a>
                     ) : (
                       <div className={INFO_TILE}>
-                        <Instagram className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className={INFO_ICON_BOX} aria-hidden="true">
+                          <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
                         <span className="min-w-0 break-words">{labels.privateContactMessageLabel}</span>
                       </div>
                     );
                   })()
                 ) : (
                   <div className={INFO_TILE}>
-                    <Phone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className={INFO_ICON_BOX} aria-hidden="true">
+                      <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
                     <span className="min-w-0 break-words">{contactInfo}</span>
                   </div>
                 )}
@@ -299,8 +316,10 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
               return (
                 // The index stays in the key: two identical stored URLs derive the same id.
                 <li key={`${link.id}-${index}`} className="min-w-0">
-                  <a href={`/go/${link.id}`} target="_blank" rel="noopener noreferrer" className={`${INFO_TILE} hover:bg-muted`}>
-                    <LinkIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <a href={`/go/${link.id}`} target="_blank" rel="noopener noreferrer" className={INFO_TILE_LINK}>
+                    <span className={INFO_ICON_BOX} aria-hidden="true">
+                      <LinkIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
                     <span className="min-w-0 break-words">
                       {label ?? host ?? labels.linkFallbackLabel}
                       {showHostBesideLabel && (
@@ -467,8 +486,8 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
   if (!group.isLoading && visibleEvents.length === 0) return null;
 
   return (
-    <section className="flex flex-col gap-2 rounded-xl border bg-card p-3">
-      <h2 className="text-sm font-bold text-foreground">{group.accountLabel}</h2>
+    <section className="flex flex-col gap-2 border-t-2 border-ink pt-6">
+      <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{group.accountLabel}</h2>
       {group.note ? (
         <p className="text-xs text-muted-foreground" data-testid="related-events-note">
           {group.note}
@@ -527,6 +546,7 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
                     applicableDaysOfWeek={event.applicableDaysOfWeek}
                     locale={locale}
                     timezone={undefined}
+                    showArrow
                     onClick={() => onRelatedEventClick?.(event)}
                   />
                 </li>
@@ -536,7 +556,7 @@ const RelatedEventsGroupSection: React.FC<RelatedEventsGroupSectionProps> = ({
       {hasOverflow && (
         <a
           href={group.seeAllHref || undefined}
-          className="text-sm font-medium text-primary hover:underline self-start"
+          className="inline-flex min-h-11 items-center self-start text-sm font-bold text-foreground underline decoration-2 decoration-red-600 underline-offset-4 hover:bg-brand/40 dark:decoration-red-400"
         >
           {seeAllLabel?.(sortedEvents.length) ?? `${sortedEvents.length}`}
         </a>

@@ -240,6 +240,9 @@ export function AppShellWrapper({ children }: { children: ReactNode }) {
         currentPath={pathname}
         renderLink={Link}
         labels={labels}
+        menuHeading={t('menuHeading')}
+        collapseSidebarLabel={t('collapseSidebar')}
+        expandSidebarLabel={t('expandSidebar')}
         role={role}
         moderatorPendingItemCount={moderatorPendingItemCount}
         jobsBadgeCount={jobsFinishedCount}
