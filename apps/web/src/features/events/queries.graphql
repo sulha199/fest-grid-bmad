@@ -169,8 +169,6 @@ query getEventBySlug($slug: String!) {
         matchType
       }
       ticketPrice
-      ticketUrl
-      registrationUrl
       applicableDaysOfWeek
     }
   }

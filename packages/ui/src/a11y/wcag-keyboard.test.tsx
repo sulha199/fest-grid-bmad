@@ -25,7 +25,7 @@ import { EventActionPanel } from '../features/events/EventActionPanel';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations } from './event-action-support';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
 import { bodyTestLabels } from '../features/events/test-body-labels';
@@ -646,6 +646,37 @@ const correctionLabels = {
     }
     expect(stops.some((el) => el.id === 'eventName')).toBe(true);
     expect(stops.some((el) => el.textContent === 'Add link')).toBe(false);
+  });
+});
+
+describe('keyboard: Register call to action (Story 12.5a)', () => {
+  const base = { onShare: vi.fn(), onAddToCalendar: vi.fn(), labels: panelLabels, favorite: { isFavorited: false, onToggle: vi.fn() } };
+  it('bar: Tab order is the low-confidence post link, then Register, then Calendar; the anchor is a new-tab link to /go/{id}', async () => {
+    const user = userEvent.setup();
+    render(<EventActionPanel {...base} variant="bar" actions={registerActions} registration={registrations.lowConfidence} />);
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'View original post' })).toHaveFocus();
+    await user.tab();
+    const register = screen.getByRole('link', { name: /Register/ });
+    expect(register).toHaveFocus();
+    expect(register).toHaveAttribute('href', '/go/ro_00000000-0000-4000-8000-000000000001');
+    expect(register).toHaveAttribute('target', '_blank');
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Calendar' })).toHaveFocus();
+  });
+  it('the skeleton has no tab stop, and focus stays on the primary slot when Register replaces it', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<EventActionPanel {...base} variant="aside" actions={actionsFor.upcoming} registrationPending />);
+    expect(screen.getByRole('status', { name: 'Loading registration' })).not.toHaveAttribute('tabindex');
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Favorite' })).toHaveFocus();
+    rerender(<EventActionPanel {...base} variant="aside" actions={registerActions} registration={registrations.plain} />);
+    const stops = [] as HTMLElement[];
+    for (let i = 0; i < 4; i += 1) {
+      await user.tab();
+      stops.push(document.activeElement as HTMLElement);
+    }
+    expect(stops.some((el) => el.textContent?.includes('Register'))).toBe(true);
   });
 });
 
