@@ -17,8 +17,15 @@ export const PAGE_HEADER_SCROLL_PADDING = "4.5rem" // the card's 0.75 rem top of
 /** A plain attribute (not the test id) drives the scroll-padding save and restore: a build or test tool may strip `data-testid`. */
 export const PAGE_HEADER_ATTRIBUTE = "data-event-page-header"
 export const PAGE_HEADER_SELECTOR = `[${PAGE_HEADER_ATTRIBUTE}]`
-/** The modal's header row: flat, full dialog width (`-mx-6` is added by the modal to cancel the padding of its scroll region), with the page header's buttons. */
-export const PAGE_HEADER_ROW_CLASS = cn("sticky top-0 z-overlay-sticky flex items-center gap-1.5 border-b-2 border-ink bg-card px-4", PAGE_HEADER_HEIGHT_CLASS)
+/**
+ * The modal's header strip (owner 2026-12-23, "detail dari list memakai tampilan prototype"): a sticky strip across the dialog (`-mx-6` cancels the
+ * padding of the scroll region) that holds the same floating card as the page route (`PAGE_HEADER_MODAL_CARD_CLASS`). The strip is what sticks and
+ * what hides the content scrolling beneath it: its 12 px top padding is the prototype's gap above the card (a card that stuck on its own would
+ * let the text show above it). Height: 12 px + the card's `h-14`.
+ */
+export const PAGE_HEADER_ROW_CLASS = "sticky top-0 z-overlay-sticky -mx-6 bg-card px-6 pt-3"
+/** The page card inside the modal: the page route's look (2 px ink border, hard shadow, 40 px square buttons) at the width of the content column. */
+export const PAGE_HEADER_MODAL_CARD_CLASS = cn("flex items-center gap-1.5 rounded-lg border-2 border-ink bg-card px-3.5 shadow max-[359px]:gap-1 max-[359px]:px-2", PAGE_HEADER_HEIGHT_CLASS)
 /** The page route's floating card. `lg` aligns it with the page column (the container's `max-w-5xl`, or `6xl` with the side card, minus its 2 rem sides). */
 export const PAGE_HEADER_CARD_CLASS = cn(
   "sticky top-3 z-overlay-sticky mx-3 mt-3 flex items-center gap-1.5 rounded-lg border-2 border-ink bg-card px-3.5 shadow sm:mx-4 lg:mx-auto lg:w-[calc(100%-4rem)]",
@@ -60,25 +67,31 @@ interface EventPageHeaderProps {
   badge?: string
   /** Extra classes for the card (the page column's width with the side card). */
   className?: string
+  /**
+   * `modal`: the card inside the intercepted modal's sticky strip. No scroll shift and no scroll-padding marker (the dialog scrolls its own region),
+   * Back shows below `md` only (from `md` the Close button of `actions` replaces it, `router.back()` is the same call), and the separator follows Back.
+   */
+  variant?: "page" | "modal"
 }
 
-export function EventPageHeader({ backLabel, onBack, children, actions, tracked = true, badge, className }: EventPageHeaderProps) {
-  const marker = tracked ? { [PAGE_HEADER_ATTRIBUTE]: "" } : {}
+export function EventPageHeader({ backLabel, onBack, children, actions, tracked = true, badge, className, variant = "page" }: EventPageHeaderProps) {
+  const isModal = variant === "modal"
+  const marker = tracked && !isModal ? { [PAGE_HEADER_ATTRIBUTE]: "" } : {}
   const ref = React.useRef<HTMLDivElement>(null)
-  // The prototype's scroll shift, in both directions after 10 px (the grid header only shifts while scrolling down).
-  useScrollNudge(ref, !tracked, { direction: "any", after: 10 })
+  // The prototype's scroll shift, in both directions after 10 px (the grid header only shifts while scrolling down). Not in the modal.
+  useScrollNudge(ref, !tracked || isModal, { direction: "any", after: 10 })
   return (
     <div
       ref={ref}
-      data-testid={tracked ? "event-page-header" : "event-page-header-loading"}
+      data-testid={isModal ? "event-modal-header-card" : tracked ? "event-page-header" : "event-page-header-loading"}
       {...marker}
-      className={cn(PAGE_HEADER_CARD_CLASS, className)}
+      className={cn(isModal ? PAGE_HEADER_MODAL_CARD_CLASS : PAGE_HEADER_CARD_CLASS, className)}
     >
-      {/* AC 17: Back is always present on the page route (also with list context, also while loading). */}
-      <button type="button" onClick={onBack} aria-label={backLabel} className={PAGE_ROUND_BUTTON_CLASS}>
+      {/* AC 17: Back is always present on the page route (also with list context, also while loading). In the modal it is a phone control. */}
+      <button type="button" onClick={onBack} aria-label={backLabel} className={cn(PAGE_ROUND_BUTTON_CLASS, isModal && "md:hidden")}>
         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
       </button>
-      {children && <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-ink/25" />}
+      {children && <span aria-hidden="true" className={cn("mx-0.5 h-5 w-px bg-ink/25", isModal && "md:hidden")} />}
       {children}
       {badge && (
         <span

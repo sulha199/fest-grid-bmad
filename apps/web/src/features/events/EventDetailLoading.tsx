@@ -23,12 +23,16 @@ export function EventDetailLoading({ claimBottomBar = false }: { claimBottomBar?
     return (
       <>
         <div className={MODAL_SCROLL_REGION_CLASS}>
-          <div aria-hidden="true" data-testid="event-modal-loading-header" className="-mx-6 h-14 border-b border-border" />
+          {/* The loaded dialog's strip: 12 px, then the floating card's 56 px (outlined here, no buttons). */}
+          <div aria-hidden="true" data-testid="event-modal-loading-header" className="-mx-6 bg-card px-6 pt-3">
+            <div className="h-14 rounded-lg border-2 border-ink/25" />
+          </div>
           <div className="mt-4">
             <EventDetailSkeleton label={t("loadingText")} />
           </div>
         </div>
-        <EventActionPanelSkeleton variant="footer" label={t("actionBarLoadingLabel")} />
+        <div className="shrink-0 md:hidden"><EventActionPanelSkeleton variant="bar" label={t("actionBarLoadingLabel")} /></div>
+        <div className="shrink-0 max-md:hidden"><EventActionPanelSkeleton variant="footer" label={t("actionBarLoadingLabel")} /></div>
       </>
     )
   }

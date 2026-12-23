@@ -30,12 +30,18 @@ describe("EventDetailLoading", () => {
   it("review round 6: the modal fallback holds the header row's place and has the footer skeleton as a sibling after the region", () => {
     render(<EventDetailLoading />)
     const header = screen.getByTestId("event-modal-loading-header")
-    expect(header).toHaveClass("h-14", "-mx-6")
+    // The loaded dialog's strip (12 px, then the floating card's h-14): the placeholder has the same two parts.
+    expect(header).toHaveClass("-mx-6", "pt-3")
+    expect(header.firstElementChild).toHaveClass("h-14", "rounded-lg", "border-2")
     const region = header.parentElement as HTMLElement
     expect(screen.getByLabelText("EventDetailsPage.loadingText").parentElement).toHaveClass("mt-4")
-    const footer = region.nextElementSibling as HTMLElement
-    expect(footer).not.toBeNull()
-    expect(footer.getAttribute("aria-label")).toBe("EventDetailsPage.actionBarLoadingLabel")
+    // The bar's skeleton (below md) and the footer's (from md) follow the region, each in a shrink-0 wrapper.
+    const barWrap = region.nextElementSibling as HTMLElement
+    expect(barWrap).toHaveClass("md:hidden", "shrink-0")
+    expect(barWrap.firstElementChild!.getAttribute("aria-label")).toBe("EventDetailsPage.actionBarLoadingLabel")
+    const footerWrap = barWrap.nextElementSibling as HTMLElement
+    expect(footerWrap).toHaveClass("max-md:hidden", "shrink-0")
+    expect(footerWrap.firstElementChild!.getAttribute("aria-label")).toBe("EventDetailsPage.actionBarLoadingLabel")
   })
 
   it("renders the event-detail skeleton with the localized loading label, not the RouteLoader logo", () => {
@@ -133,8 +139,7 @@ describe("EventDetailLoading", () => {
     it("does not claim by default (the modal's fallbacks), so the tab bar stays", () => {
       const { container } = render(shell(<EventDetailLoading />))
       // The modal fallback has the dialog's footer skeleton (review round 6), which is not in the bottom-bar slot and claims nothing.
-      const footer = screen.getByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })
-      expect(footer.closest("[data-bottom-bar-slot]")).toBeNull()
+      for (const footer of screen.getAllByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })) expect(footer.closest("[data-bottom-bar-slot]")).toBeNull()
       expect(tabBar(container)).not.toBeNull()
     })
   })

@@ -1162,40 +1162,42 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     />
   ) : null
 
-  // Layout fix L10 (AC 17, owner request M-1): the modal's header row is the page row (sticky h-14, translucent blurred fill, tokens, 44 px hit
-  // areas) across the dialog's width (`-mx-6` cancels the scroll region's side padding). Below `md` it is the prototype's: Back (it closes the
-  // modal, `router.back()`, the same call as Close), a separator, Previous and Next with list context, and the kebab on the right, with no
-  // Close. From `md` up there is no Back: Previous and Next, the kebab and Close. The other variant is `display: none`, so only one is in
-  // the accessibility tree.
+  // The modal's header is the page route's floating card (owner 2026-12-23: the detail opened from a list uses the prototype's look too), inside a
+  // sticky strip across the dialog (`PAGE_HEADER_ROW_CLASS`, layout fixes L10). Below `md` it is the prototype's phone row: Back (it closes the
+  // modal, `router.back()`, the same call as Close), a separator, Previous and Next with list context, then Favorite, Share and the kebab on the right
+  // and no Close; the footer is the prototype's bar (status + call to action). From `md` there is no Back: Previous and Next, the `EVENT // year`
+  // pill (from `sm`), the kebab and Close; Favorite and Share are in the footer. The other variant is `display: none`, so only one is in the
+  // accessibility tree.
   const navigationHeader = isModal ? (
-    <div data-testid="event-modal-header" className={cn(PAGE_HEADER_ROW_CLASS, "-mx-6")}>
-      <button
-        type="button"
-        onClick={() => router.back()}
-        aria-label={t("backToList")}
-        className={cn(PAGE_ROUND_BUTTON_CLASS, "md:hidden")}
+    <div data-testid="event-modal-header" className={PAGE_HEADER_ROW_CLASS}>
+      <EventPageHeader
+        variant="modal"
+        backLabel={t("backToList")}
+        onBack={() => router.back()}
+        badge={headerBadge}
+        actions={
+          <>
+            {panelProps?.actions.stickyBar && <EventHeaderActions hideFrom="md" favorite={panelProps.favorite} onShare={panelProps.onShare} labels={panelLabels} buttonClassName={PAGE_ROUND_BUTTON_CLASS} />}
+            {modalKebab}
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className={cn(PAGE_ROUND_BUTTON_CLASS, "max-md:hidden")}
+              aria-label={t("closeModal")}
+            >
+              <span className="sr-only">{t("closeModal")}</span>
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </>
+        }
       >
-        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-      </button>
-      {nav.hasListContext && (
-        <>
-          <span aria-hidden="true" className="mx-1 h-4 w-px bg-border md:hidden" />
-          {previousButton}
-          {nextButton}
-        </>
-      )}
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        {modalKebab}
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className={cn(PAGE_ROUND_BUTTON_CLASS, "max-md:hidden")}
-          aria-label={t("closeModal")}
-        >
-          <span className="sr-only">{t("closeModal")}</span>
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
+        {nav.hasListContext && (
+          <>
+            {previousButton}
+            {nextButton}
+          </>
+        )}
+      </EventPageHeader>
     </div>
   ) : (
     <EventPageHeader backLabel={t("backToList")} onBack={() => router.push("/")} actions={pageHeaderActions} badge={headerBadge} className={showAside ? "lg:max-w-[68rem]" : "lg:max-w-[60rem]"}>
@@ -1290,7 +1292,19 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           )}
         </div>
         {/* The footer is the last child of the dialog, after the scrolling region (not sticky). An ended event has none at any width. */}
-        {!error && (panelProps ? (panelProps.actions.stickyBar ? <EventActionPanel variant="footer" {...panelProps} /> : null) : <EventActionPanelSkeleton variant="footer" label={panelLabels.actionBarLoadingLabel} />)}
+        {/* Below `md` the dialog's footer is the prototype's phone bar (status line + call to action, Favorite and Share are in the header card); from
+            `md` it is the footer row with Favorite and Share. One of the two is `display: none`. */}
+        {!error && (panelProps ? (panelProps.actions.stickyBar ? (
+          <>
+            <div className="shrink-0 md:hidden"><EventActionPanel variant="bar" {...panelProps} /></div>
+            <div className="shrink-0 max-md:hidden"><EventActionPanel variant="footer" {...panelProps} /></div>
+          </>
+        ) : null) : (
+          <>
+            <div className="shrink-0 md:hidden"><EventActionPanelSkeleton variant="bar" label={panelLabels.actionBarLoadingLabel} /></div>
+            <div className="shrink-0 max-md:hidden"><EventActionPanelSkeleton variant="footer" label={panelLabels.actionBarLoadingLabel} /></div>
+          </>
+        ))}
       </>
     )
   }

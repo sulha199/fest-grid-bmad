@@ -18,6 +18,13 @@ describe('EventHeaderActions (Share and Favorite in the floating detail header)'
     expect(screen.getByRole('button', { name: 'Favorite' }).parentElement?.className).toContain('lg:hidden');
   });
 
+  it("hides from md when the modal's footer carries Favorite and Share (hideFrom='md'), and never from both widths", () => {
+    render(<EventHeaderActions favorite={{ isFavorited: false, count: 3, onToggle: vi.fn() }} onShare={vi.fn()} labels={labels} buttonClassName="h-10 w-10" hideFrom="md" />);
+    const group = screen.getByRole('button', { name: 'Favorite' }).parentElement;
+    expect(group?.className).toContain('md:hidden');
+    expect(group?.className).not.toContain('lg:hidden');
+  });
+
   it('Favorite has a fixed name and aria-pressed; the count is CSS-drawn and described once, never text in the button (WCAG 2.5.3)', () => {
     setup({ isFavorited: true, count: 3, onToggle: vi.fn() });
     const btn = screen.getByRole('button', { name: 'Favorite' });

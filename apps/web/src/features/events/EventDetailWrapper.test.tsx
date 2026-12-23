@@ -2926,7 +2926,12 @@ describe("EventDetailWrapper", () => {
         renderIn({ modal: true })
         const heading = await screen.findByRole("heading", { name: "Test Event" })
         const row = screen.getByTestId("event-modal-header")
-        for (const c of ["sticky", "top-0", "h-14", "-mx-6", "bg-card", "border-b-2", "border-ink", "px-4"]) expect(row.className).toContain(c)
+        for (const c of ["sticky", "top-0", "-mx-6", "bg-card", "px-6", "pt-3"]) expect(row.className).toContain(c)
+        // Owner 2026-12-23: the strip holds the page route's floating card (h-14, 2 px ink border, hard shadow), not a flat row.
+        const card = screen.getByTestId("event-modal-header-card")
+        expect(row).toContainElement(card)
+        for (const c of ["h-14", "rounded-lg", "border-2", "border-ink", "bg-card", "shadow"]) expect(card.className).toContain(c)
+        expect(card.className).not.toContain("sticky")
         // The row precedes the content stack and is not inside it (a margin-top above a sticky row would leave a strip).
         const stack = screen.getByTestId("event-detail-stack")
         expect(heading.closest("[data-testid='event-detail-stack']")).toBe(stack)
@@ -2947,10 +2952,37 @@ describe("EventDetailWrapper", () => {
         // Reading and tab order inside the row.
         const all = Array.from(row.querySelectorAll("button, [aria-hidden='true'].w-px"))
         const order = all.map((el) => (el.tagName === "SPAN" ? "|" : el.getAttribute("aria-label")?.replace("EventDetailsPage.", "")))
-        expect(order).toEqual(["backToList", "|", "previous", "next", "moreActionsButtonLabel", "closeModal"])
+        // Favorite and Share are the phone's (`md:hidden`): the footer has them from md.
+        expect(order).toEqual(["backToList", "|", "previous", "next", "actionFavoriteLabel", "actionShareLabel", "moreActionsButtonLabel", "closeModal"])
         // The separator is drawn only below md and is not announced.
         expect(row.querySelector(".w-px")).toHaveClass("md:hidden")
         expect(row.querySelector(".w-px")).toHaveAttribute("aria-hidden", "true")
+      })
+
+      it("modal route (owner 2026-12-23): the card shows the EVENT // year pill, no scroll marker, and Favorite and Share for the phone (md:hidden) of a live event", async () => {
+        upcoming()
+        renderIn({ modal: true })
+        await screen.findByRole("heading", { name: "Test Event" })
+        const card = screen.getByTestId("event-modal-header-card")
+        // The prototype's pill (the year of the first schedule), decorative, drawn from `sm`.
+        const badge = within(card).getByTestId("event-page-header-badge")
+        expect(badge).toHaveTextContent("EventDetailsPage.headerBadge")
+        expect(badge).toHaveAttribute("aria-hidden", "true")
+        // The dialog scrolls its own region: no window scroll-padding marker on the card (the page route's header has one).
+        expect(card).not.toHaveAttribute("data-event-page-header")
+        const fav = within(card).getByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })
+        expect(fav.parentElement).toHaveClass("md:hidden")
+        expect(fav.parentElement).not.toHaveClass("lg:hidden")
+        expect(within(card).getByRole("button", { name: "EventDetailsPage.actionShareLabel" })).toBeInTheDocument()
+      })
+
+      it("modal route (owner 2026-12-23): an ended event has no Favorite or Share in the card (the row under the title carries them at every width)", async () => {
+        ended()
+        renderIn({ modal: true })
+        await screen.findByRole("heading", { name: "Test Event" })
+        const card = screen.getByTestId("event-modal-header-card")
+        expect(within(card).queryByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" })).toBeNull()
+        expect(within(card).queryByRole("button", { name: "EventDetailsPage.actionShareLabel" })).toBeNull()
       })
 
       it("modal route (layout fix L10): without list context there is no separator, Previous or Next, and Back, kebab and Close remain", async () => {
@@ -3034,7 +3066,7 @@ describe("EventDetailWrapper", () => {
         live()
         const { container } = renderIn({ modal: true })
         const footer = await waitFor(() => {
-          const f = regions().find((el) => el.className.includes("h-[calc(4.375rem"))
+          const f = regions().find((el) => el.className.includes("rounded-b-xl"))
           expect(f).toBeTruthy()
           return f!
         })
@@ -3042,10 +3074,17 @@ describe("EventDetailWrapper", () => {
         for (const c of ["shrink-0", "bg-background", "border-t-2", "border-ink", "rounded-b-xl"]) expect(footer.className).toContain(c)
         expect(footer.className).not.toMatch(/sticky|-mb-6|-mx-6|mt-6|bg-background\//)
         expect(regions().some((el) => el.className.includes("lg:w-[352px]"))).toBe(false)
-        expect(container.lastElementChild).toBe(footer)
-        // The scrolling region is the footer's previous sibling and holds the header and the content: the footer is never inside it.
+        // Owner 2026-12-23: below md the footer is the prototype's phone bar (`md:hidden` wrapper), from md the footer row (`max-md:hidden` wrapper).
+        // The footer's wrapper is the last child; the bar's wrapper precedes it, and the scrolling region precedes both.
+        const footerWrap = footer.parentElement as HTMLElement
+        expect(footerWrap).toHaveClass("max-md:hidden", "shrink-0")
+        expect(container.lastElementChild).toBe(footerWrap)
+        const barWrap = footerWrap.previousElementSibling as HTMLElement
+        expect(barWrap).toHaveClass("md:hidden", "shrink-0")
+        expect(barWrap.firstElementChild).toHaveClass("bg-cta-bar")
+        // The scrolling region is the bar's previous sibling and holds the header and the content: the footer is never inside it.
         const scroll = screen.getByTestId("event-modal-scroll")
-        expect(footer.previousElementSibling).toBe(scroll)
+        expect(barWrap.previousElementSibling).toBe(scroll)
         expect(scroll).not.toContainElement(footer)
         expect(scroll).toContainElement(screen.getByTestId("event-modal-header"))
         for (const c of ["min-h-0", "flex-1", "overflow-y-auto", "px-6", "pb-6"]) expect(scroll.className).toContain(c)
@@ -3058,11 +3097,16 @@ describe("EventDetailWrapper", () => {
           return HttpResponse.json({ data: {} })
         }))
         const { container, unmount } = renderIn({ modal: true })
-        const status = await screen.findByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })
-        expect(status.className).toContain("h-[calc(4.375rem+env(safe-area-inset-bottom))]")
-        for (const c of ["shrink-0", "bg-background", "border-t"]) expect(status.className).toContain(c)
-        expect(status.className).not.toMatch(/sticky|-mb-6|-mx-6/)
-        expect(container.lastElementChild).toBe(status)
+        await screen.findAllByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })
+        // Below md the bar's skeleton (`md:hidden`), from md the footer's; each in its own `shrink-0` wrapper, the footer's last.
+        const statuses = screen.getAllByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })
+        const footerSkeleton = statuses.find((el) => el.className.includes("h-[calc(4.375rem+env(safe-area-inset-bottom))]"))!
+        expect(footerSkeleton).toBeTruthy()
+        for (const c of ["shrink-0", "bg-background", "border-t"]) expect(footerSkeleton.className).toContain(c)
+        expect(footerSkeleton.className).not.toMatch(/sticky|-mb-6|-mx-6/)
+        expect(container.lastElementChild).toBe(footerSkeleton.parentElement)
+        expect(footerSkeleton.parentElement).toHaveClass("max-md:hidden")
+        expect(footerSkeleton.parentElement!.previousElementSibling).toHaveClass("md:hidden")
         unmount()
       })
     })
@@ -3344,7 +3388,11 @@ describe("EventDetailWrapper", () => {
     it("layout fix L4: the modal footer of a live event is one row with the trust line inside the Directions link", async () => {
       live()
       renderIn({ modal: true })
-      const footer = await waitFor(() => regions()[0])
+      const footer = await waitFor(() => {
+        const f = regions().find((el) => el.className.includes("rounded-b-xl"))
+        expect(f).toBeTruthy()
+        return f!
+      })
       expect(footer.className).toContain("h-[calc(4.375rem+env(safe-area-inset-bottom))]")
       const link = within(footer).getByRole("link", { name: /directionsButtonLabel/ })
       expect(link).toHaveTextContent("EventDetailsPage.directionsTrustLine")

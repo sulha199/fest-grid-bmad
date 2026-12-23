@@ -127,3 +127,23 @@ describe("EventPageHeader right slot (layout fix L8)", () => {
     expect(row.querySelector(".ml-auto")).toBeNull()
   })
 })
+
+describe("EventPageHeader modal variant (owner 2026-12-23)", () => {
+  it("is the same floating card inside the modal's strip: its own test id, no page marker, Back and the separator only below md", () => {
+    cleanup()
+    render(
+      <EventPageHeader variant="modal" backLabel="Back to Events" onBack={() => {}} badge="EVENT // 2026" actions={<button type="button">Kebab</button>}>
+        <button type="button">Previous</button>
+      </EventPageHeader>,
+    )
+    const card = screen.getByTestId("event-modal-header-card")
+    for (const c of ["h-14", "rounded-lg", "border-2", "border-ink", "shadow"]) expect(card.className).toContain(c)
+    // Not sticky and not offset: the strip around it sticks; the page's marker (scroll padding on the window) is not set.
+    expect(card.className).not.toMatch(/sticky|mx-3|lg:w-/)
+    expect(card).not.toHaveAttribute("data-event-page-header")
+    expect(screen.queryByTestId("event-page-header")).toBeNull()
+    expect(screen.getByRole("button", { name: "Back to Events" })).toHaveClass("md:hidden")
+    expect(card.querySelector(".w-px")).toHaveClass("md:hidden")
+    expect(screen.getByTestId("event-page-header-badge")).toHaveTextContent("EVENT // 2026")
+  })
+})

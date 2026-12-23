@@ -673,7 +673,12 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
     await expect(back).toBeVisible();
     await expect(row.getByRole('button', { name: 'Close modal' })).toBeHidden();
     const rowBox = (await row.boundingBox())!;
-    expect(rowBox.height, 'h-14 row').toBeCloseTo(56, 0);
+    // Owner 2026-12-23: the strip is 12 px of padding plus the floating card (h-14, as the page route's header).
+    expect(rowBox.height, 'strip: 12 px + the h-14 card').toBeCloseTo(68, 0);
+    expect((await row.getByTestId('event-modal-header-card').boundingBox())!.height, 'h-14 card').toBeCloseTo(56, 0);
+    // The phone card carries Favorite and Share (the footer is the prototype bar there); both are visible below md.
+    await expect(row.getByRole('button', { name: /Favorite/ })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Share' })).toBeVisible();
     expect(Math.abs(rowBox.x - (await innerBox(dialog)).x), 'the row spans the dialog').toBeLessThanOrEqual(1);
     const kebab = row.getByRole('button', { name: 'More actions' });
     await expect(kebab).toBeVisible();
@@ -691,6 +696,8 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
     const row = dialog.getByTestId('event-modal-header');
     await expect(row.getByRole('button', { name: 'Close modal' })).toBeVisible();
     await expect(row.getByRole('button', { name: 'Back to Events' })).toBeHidden();
+    // From md Favorite and Share are in the footer, not the card.
+    await expect(row.getByRole('button', { name: /Favorite/ })).toBeHidden();
   });
 
   for (const width of [320, 768, 1280]) {

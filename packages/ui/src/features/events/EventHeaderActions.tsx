@@ -13,6 +13,11 @@ export interface EventHeaderActionsProps {
   /** The caller's look for a header button (the page header's square 40 px button with its 44 px hit area). */
   buttonClassName: string;
   className?: string;
+  /**
+   * The width from which the buttons hide because the panel carries Favorite and Share instead: `lg` on the page (the side card), `md` in the
+   * intercepted modal (its footer has them from `md`). Default `lg`.
+   */
+  hideFrom?: 'md' | 'lg';
 }
 
 /**
@@ -22,11 +27,11 @@ export interface EventHeaderActionsProps {
  * the name is fixed, the state is `aria-pressed`, and the count is drawn by CSS from `data-count` with its figure read once from a hidden
  * element outside the button (never in an `aria-label`, never as text inside the button: WCAG 2.5.3).
  */
-export function EventHeaderActions({ favorite, onShare, labels, buttonClassName, className }: EventHeaderActionsProps) {
+export function EventHeaderActions({ favorite, onShare, labels, buttonClassName, className, hideFrom = 'lg' }: EventHeaderActionsProps) {
   const countId = React.useId();
   const hasCount = favorite.count !== undefined;
   return (
-    <div className={cn('ph-no-capture flex items-center gap-1.5 max-[359px]:gap-1 lg:hidden', className)}>
+    <div className={cn('ph-no-capture flex items-center gap-1.5 max-[359px]:gap-1', hideFrom === 'md' ? 'md:hidden' : 'lg:hidden', className)}>
       <button
         type="button"
         aria-label={labels.actionFavoriteLabel}
