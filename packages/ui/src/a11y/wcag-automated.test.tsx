@@ -135,6 +135,18 @@ describe('WCAG automated ratchet', () => {
       const { container } = render(<EventCard {...base} prominentPoster imageUrl="https://example.com/p.jpg" isFavorited favoriteCount={4} onFavoriteToggle={vi.fn()} href="/en/events/summer" categories={['MUSIC']} types={['FESTIVAL']} locationName="Navy Pier" />);
       await expectNoViolations(container);
     });
+    it('card: the dummy-date label state (label on the mono line, Upcoming pill, link, favorite, distance)', async () => {
+      const flagged = { dummyDate: { stage: 'registration', day: '2999-11-06', lastDay: '2999-11-06' }, labels: { dummyDateLabel: (stage: string, date: string) => `${stage}: Reg. by ${date}` } };
+      // 3 days out (a window of days): without the override the normal pill names the weekday, so "Upcoming" proves the override.
+      const start = new Date(Date.now() + 3 * 86_400_000);
+      const weekday = start.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+      const { container } = render(<EventCard {...base} {...flagged} startDate={start.toISOString().slice(0, 10)} timezone="UTC" locale="en-US" distanceKm={2.4} prominentPoster imageUrl="https://example.com/p.jpg" onFavoriteToggle={vi.fn()} href="/en/events/summer" locationName="Navy Pier" />);
+      expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent('registration: Reg. by Nov 6');
+      const pill = container.querySelector('[data-event-card-status-badge]');
+      expect(pill).toHaveTextContent(/^Upcoming$/);
+      expect(pill).not.toHaveTextContent(weekday);
+      await expectNoViolations(container);
+    });
     it('card: pending removal, loading, greyed out', async () => {
       for (const el of [<EventCard key="a" {...base} pendingRemoval onClick={vi.fn()} />, <EventCard key="b" {...base} loading />, <EventCard key="c" {...base} isGreyedOut onClick={vi.fn()} />]) {
         const { container, unmount } = render(el);

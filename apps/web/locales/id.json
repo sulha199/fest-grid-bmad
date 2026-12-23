@@ -772,6 +772,10 @@
     "statusInHours": "{n} jam lagi",
     "statusInDays": "{n} hari lagi",
     "statusUpcoming": "Akan Datang",
+    "dummyDateLabelRegistration": "Daftar s/d {date}",
+    "dummyDateLabelAnnouncement": "Pengumuman {date}",
+    "dummyDateLabelPreparation": "Ambil kit {date}",
+    "dummyDateLabelSubmission": "Submit s/d {date}",
     "tomorrow": "Besok"
   },
   "WeeklyCalendarView": {

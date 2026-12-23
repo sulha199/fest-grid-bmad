@@ -8,7 +8,7 @@ baseline_commit: e65d9573afd320cea4160778b4ad281ab7a01a1a
 
 - Epic: 11
 - Story ID: 11.14
-- Status: ready-for-dev
+- Status: done
 - Process tier: **Light** (escalates to Full on a GraphQL schema change, a database write or auth; none is planned: stage, `displayIsDummy` and the display dates are already exposed by Story 11.13 and requested by the list documents)
 - Where: cloud. Slice and batch: **C4** (batch `s-C4`); Story 11.10 of the slice is done and merged (PR #347).
 - Depends on: Story 11.13 (done), Story 11.25 (done: the detail-page sentence, a different surface), PR #367 (the neobrutalist grid card, built).
@@ -44,36 +44,60 @@ The contract is `epics.md` "Story 11.14" with its **Sync 2026-12-23** paragraph 
 8. **Parity ledger (owner, Verification 3).** The grid-card parity manifest (`event-card-grid-prototype-parity.ts`) carries one ledger entry for the flagged state, marked as a live-only state (`status: 'accepted'`), citing the owner decision of 2026-12-23 (no prototype frame shows it). Never a widened tolerance, never a deleted anchor.
 9. **Nothing else moves.** No GraphQL, database or auth change; no change to the detail page, the compact or calendar cards, the filter, the drawer, the action bar or the registration sheet. A violation found by the first real axe, e2e or parity run is a finding in the new code, never a loosened rule, allowance, tolerance, retry, skip or raised baseline.
 
+**Deviations (the criteria above are unchanged):** AC 1: the end-day fallback in the code adds `?? eventStartDate` after `displayStartDate`, as `dummyDay` of `EventScheduleTimeline` does (it differs only when `displayStartDate` is null). AC 4: the label is not "on the right of the info row"; the mono line wraps onto its own row under the status pill, left-aligned (accepted 2026-12-23, decisions file, review finding 1).
+
 ## Tasks / Subtasks
 
-- [ ] Task 1: The pure rule in `packages/domain` (AC: 1, 2)
-  - [ ] 1.1 Add `packages/domain/src/events/dummy-date-label.ts` exporting two pure functions, both exported from `packages/domain/src/events/index.ts`: `getDummyDateLabelParts(schedule)` returning `{ stage, day, lastDay } | null` (`day` is the day printed in the label, `lastDay` the row's last day, both `YYYY-MM-DD`; no clock), and `isDummyDateLabelActive(lastDay, now, timeZone)` (true while the local date of `now` in `timeZone` is not after `lastDay`). Input shape of the first: `{ stage?, displayIsDummy?, displayStartDate?, displayEndDate?, eventStartDate, eventEndDate? }`. No React, no DB, no Node-only module (only `Intl`).
-  - [ ] 1.2 100% unit tests (`dummy-date-label.test.ts`): each stage and its day; `event`, `other`, missing stage, `displayIsDummy` false or null give `null`; the last day itself still shows; the day after does not; a venue zone far ahead of and far behind UTC (the local day differs from the UTC day); an invalid or missing time zone falls back to the viewer's runtime zone without throwing; a window across a year boundary; a missing end date; a `submission` row.
-- [ ] Task 2: EventCard (AC: 1, 2, 3, 4, 6)
-  - [ ] 2.1 `EventCard.types.ts`: add `dummyDate?: { stage: string; day: string; lastDay: string } | null` to `EventCardProps` and `dummyDateLabel?: (stage: string, date: string) => string | null` to `EventCardLabels` (documented like `dummyDateSentence`).
-  - [ ] 2.2 `EventCard.tsx`: with `activeTimezone` and the one `now` already read for the render, keep the label only while `isDummyDateLabelActive(dummyDate.lastDay, now, activeTimezone)` is true; format the day with `Intl` (locale = `activeLocale`, `timeZone: 'UTC'` for a date-only string); build `metaLine` as `[label, distance]` instead of `[dateLine, distance]` while the label shows; set the status text to `defaultLabels.statusUpcoming` with variant `default` and `state` upcoming while it shows. Without `labels.dummyDateLabel` (or when it returns null) the card behaves exactly as today.
-  - [ ] 2.3 Do not touch the TILL computation's other uses, the footer, the pill component or the favorite wiring.
-- [ ] Task 3: Feed the card from the list (AC: 1, 2)
-  - [ ] 3.1 `EventListView.tsx`: from `displaySchedule`, build `dummyDate` with `getDummyDateLabelParts` and pass it in `derivedProps`; nothing else changes (the existing `displayStartDate` / `displayEndDate` props stay).
-  - [ ] 3.2 `EventListView.display-fields.test.tsx` (or a sibling test): a flagged display schedule reaches the card as `dummyDate`; an `event` row does not.
-- [ ] Task 4: Copy and call sites (AC: 5)
-  - [ ] 4.1 Add the four keys to `en.json` and `id.json` (section "Locale keys"); run `apps/web/locales/locales.test.ts`.
-  - [ ] 4.2 One shared helper in `apps/web/src/features/events/` (for example `dummy-date-card-label.ts`: `buildDummyDateCardLabel(tEventCard)` returning the resolver) with a test; spread it into the six `cardLabels` of `home-content.tsx`, `feed-content.tsx`, `favorites-content.tsx`, `account-content.tsx`, `post-events-content.tsx` and `archive-content.tsx`. Do not copy the switch six times.
-- [ ] Task 5: Accessibility cases (AC: 6)
-  - [ ] 5.1 Add a flagged-state card to the axe suite (`wcag-automated.test.tsx` in `packages/ui/src/a11y/` and in `apps/web/src/a11y/`), the keyboard suite (the card link and the favorite button still reachable in order, nothing nested) and the screen-reader suite (the meta line reads the label and the distance; the pill reads "Upcoming").
-  - [ ] 5.2 If `apps/web/e2e/a11y.spec.ts` lists card states, add the flagged one; the baseline file stays empty.
-- [ ] Task 6: Browser check and ledger (AC: 7, 8)
-  - [ ] 6.1 Run `pnpm --filter @festgrid/visual-audit scope:classify -- --diff` before editing each file (see Dev Notes); tier 3 or 4: stop and ask the owner.
-  - [ ] 6.2 Add the flagged-state entry in `packages/visual-audit/manifests/` (a new manifest next to `event-card-grid-prototype-parity.ts`, mounting the real `EventCard` through the existing `event-card-grid-entry.ts` harness with a `dummyDate` prop and a resolver) for widths 140, 160 and 175 px with the assertions of AC 7; register it in `manifests/index.ts` and add it to `manifests-proof.spec.ts` as the existing entries are.
-  - [ ] 6.3 Add the live-only ledger entry (AC 8) in `event-card-grid-prototype-parity.ts` as the protocol of `.claude/skills/prototype-parity/` allows, `status: 'accepted'`, reason citing the owner decision of 2026-12-23.
-  - [ ] 6.4 If `parity:report` or the visual-audit specs cannot run in the sandbox, say so in the Dev Agent Record: CI is the proof. Manual visual checks (320 to 1280 px) stay "NOT done" unless someone really ran them.
-- [ ] Task 7: Design file and rules (AC: 1, 5)
-  - [ ] 7.1 Update `design-artifacts/UX-festgrid-run-1/EVENT-CARD-DESIGN.md`: the "Dummy-date label (decision 5)" bullet gets the new English strings and the date format (the card changes through that file); change the heading tag of "Planned: grid card redesign" to say the label is built.
-  - [ ] 7.2 `_bmad-output/project-rules/frontend-ui.md`, the grid-card bullet: one sentence for the label (placement, pill, last-day rule, the resolver prop). `docs/infrastructure/` needs no change (no service, queue, Lambda, scraper, database or library).
-- [ ] Task 8: Screenshots for the owner (decisions file)
+- [x] Task 1: The pure rule in `packages/domain` (AC: 1, 2)
+  - [x] 1.1 Add `packages/domain/src/events/dummy-date-label.ts` exporting two pure functions, both exported from `packages/domain/src/events/index.ts`: `getDummyDateLabelParts(schedule)` returning `{ stage, day, lastDay } | null` (`day` is the day printed in the label, `lastDay` the row's last day, both `YYYY-MM-DD`; no clock), and `isDummyDateLabelActive(lastDay, now, timeZone)` (true while the local date of `now` in `timeZone` is not after `lastDay`). Input shape of the first: `{ stage?, displayIsDummy?, displayStartDate?, displayEndDate?, eventStartDate, eventEndDate? }`. No React, no DB, no Node-only module (only `Intl`).
+  - [x] 1.2 100% unit tests (`dummy-date-label.test.ts`): each stage and its day; `event`, `other`, missing stage, `displayIsDummy` false or null give `null`; the last day itself still shows; the day after does not; a venue zone far ahead of and far behind UTC (the local day differs from the UTC day); an invalid or missing time zone falls back to the viewer's runtime zone without throwing; a window across a year boundary; a missing end date; a `submission` row.
+- [x] Task 2: EventCard (AC: 1, 2, 3, 4, 6)
+  - [x] 2.1 `EventCard.types.ts`: add `dummyDate?: { stage: string; day: string; lastDay: string } | null` to `EventCardProps` and `dummyDateLabel?: (stage: string, date: string) => string | null` to `EventCardLabels` (documented like `dummyDateSentence`).
+  - [x] 2.2 `EventCard.tsx`: with `activeTimezone` and the one `now` already read for the render, keep the label only while `isDummyDateLabelActive(dummyDate.lastDay, now, activeTimezone)` is true; format the day with `Intl` (locale = `activeLocale`, `timeZone: 'UTC'` for a date-only string); build `metaLine` as `[label, distance]` instead of `[dateLine, distance]` while the label shows; set the status text to `defaultLabels.statusUpcoming` with variant `default` and `state` upcoming while it shows. Without `labels.dummyDateLabel` (or when it returns null) the card behaves exactly as today.
+  - [x] 2.3 Do not touch the TILL computation's other uses, the footer, the pill component or the favorite wiring.
+- [x] Task 3: Feed the card from the list (AC: 1, 2)
+  - [x] 3.1 `EventListView.tsx`: from `displaySchedule`, build `dummyDate` with `getDummyDateLabelParts` and pass it in `derivedProps`; nothing else changes (the existing `displayStartDate` / `displayEndDate` props stay).
+  - [x] 3.2 `EventListView.display-fields.test.tsx` (or a sibling test): a flagged display schedule reaches the card as `dummyDate`; an `event` row does not.
+- [x] Task 4: Copy and call sites (AC: 5)
+  - [x] 4.1 Add the four keys to `en.json` and `id.json` (section "Locale keys"); run `apps/web/locales/locales.test.ts`.
+  - [x] 4.2 One shared helper in `apps/web/src/features/events/` (for example `dummy-date-card-label.ts`: `buildDummyDateCardLabel(tEventCard)` returning the resolver) with a test; spread it into the six `cardLabels` of `home-content.tsx`, `feed-content.tsx`, `favorites-content.tsx`, `account-content.tsx`, `post-events-content.tsx` and `archive-content.tsx`. Do not copy the switch six times.
+- [x] Task 5: Accessibility cases (AC: 6)
+  - [x] 5.1 Add a flagged-state card to the axe suite (`wcag-automated.test.tsx` in `packages/ui/src/a11y/` and in `apps/web/src/a11y/`), the keyboard suite (the card link and the favorite button still reachable in order, nothing nested) and the screen-reader suite (the meta line reads the label and the distance; the pill reads "Upcoming").
+  - [x] 5.2 If `apps/web/e2e/a11y.spec.ts` lists card states, add the flagged one; the baseline file stays empty. (It does not: it audits live pages, not card states, so nothing was added; `a11y-baseline.json` is still empty.)
+- [x] Task 6: Browser check and ledger (AC: 7, 8)
+  - [x] 6.1 Run `pnpm --filter @festgrid/visual-audit scope:classify -- --diff` before editing each file (see Dev Notes); tier 3 or 4: stop and ask the owner.
+  - [x] 6.2 Add the flagged-state entry in `packages/visual-audit/manifests/` (a new manifest next to `event-card-grid-prototype-parity.ts`, mounting the real `EventCard` through the existing `event-card-grid-entry.ts` harness with a `dummyDate` prop and a resolver) for widths 140, 160 and 175 px with the assertions of AC 7; register it in `manifests/index.ts` and add it to `manifests-proof.spec.ts` as the existing entries are.
+  - [x] 6.3 Add the live-only ledger entry (AC 8) in `event-card-grid-prototype-parity.ts` as the protocol of `.claude/skills/prototype-parity/` allows, `status: 'accepted'`, reason citing the owner decision of 2026-12-23.
+  - [x] 6.4 (Chrome ran in the sandbox through the system `google-chrome`; see Dev Agent Record) If `parity:report` or the visual-audit specs cannot run in the sandbox, say so in the Dev Agent Record: CI is the proof. Manual visual checks (320 to 1280 px) stay "NOT done" unless someone really ran them.
+- [x] Task 7: Design file and rules (AC: 1, 5)
+  - [x] 7.1 Update `design-artifacts/UX-festgrid-run-1/EVENT-CARD-DESIGN.md`: the "Dummy-date label (decision 5)" bullet gets the new English strings and the date format (the card changes through that file); change the heading tag of "Planned: grid card redesign" to say the label is built.
+  - [x] 7.2 `_bmad-output/project-rules/frontend-ui.md`, the grid-card bullet: one sentence for the label (placement, pill, last-day rule, the resolver prop). `docs/infrastructure/` needs no change (no service, queue, Lambda, scraper, database or library).
+- [ ] Task 8: Screenshots for the owner (decisions file) — NOT done (review 2026-12-23): nothing in the repo or CI shows any screenshot
   - [ ] 8.1 After the label is visible: screenshots of the label in a 2-column card at 390, 360 and 320 px, light and dark, with fictional data (the owner's rule: stay "NOT done" if not really rendered).
 - [ ] Task 9: Verify (AC: all)
-  - [ ] 9.1 `run-check.ts` / `run-act-with-checks.ts` for `packages/domain`, `packages/ui`, `apps/web`, `packages/visual-audit` (tests, lint, types); rebuild `packages/domain` and `packages/database` dist first. Two backend tests fail on a clean Linux run (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`): compare with `mailbox-runner/test-baseline.json`; this story touches no backend code.
+  - [ ] 9.1 (review 2026-12-23: domain, ui, web and visual-audit unit tests and ui lint pass after the review patches; the backend baseline comparison was never conclusive (run killed at the cap), and both grid-card parity tests are red in the sandbox, so this stays open) `run-check.ts` / `run-act-with-checks.ts` for `packages/domain`, `packages/ui`, `apps/web`, `packages/visual-audit` (tests, lint, types); rebuild `packages/domain` and `packages/database` dist first. Two backend tests fail on a clean Linux run (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`): compare with `mailbox-runner/test-baseline.json`; this story touches no backend code.
+
+### Review Findings
+
+Code review 2026-12-23 (three layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor). Nothing was run by the reviewers: browser, CI and parity results stay unverified until CI runs.
+
+- [x] [Review][Decision] RESOLVED 2026-12-23 (owner via root: accept the wrapped placement per epics.md Sync 2026-12-23, no layout change; dismissed): Placement: the Dev Agent Record says the info line wraps below the pill, left-aligned, at every width; the owner confirmed the label "on the right of the info row" with 4 to 10 px of distance clipped at 160 px. Accept the wrapped placement (old `flex-wrap` behaviour, disclosed) or change it? [EventCard.tsx meta line]
+- [x] [Review][Patch] DECIDED 2026-12-23 (owner via root: fix in this story, UI side only; re-pick the flagged row by the venue day in the card, selectDisplaySchedule and the backend sort stay on UTC, EventListView.tsx tier 3 may change for this row choice only, with tests, no layout or class change): The display row is chosen by the UTC day (`selectDisplaySchedule`, kept in sync with the backend sort) but the label ends by the venue day. West of UTC the flagged row can drop out of the choice in the last venue hours when the event has another row; east of UTC the flagged row stays chosen up to 14 h after the label is over, so its dummy date shows as a real date line. Changing it touches a rule shared with the backend (Story 2.7). Fix here, or defer to a story of its own? [selectDisplaySchedule.ts:73-75, EventListView.tsx:86]
+- [x] [Review][Patch] Pill override is not proven: card, screen-reader and a11y tests use dates 14+ days out, where the normal pill already says "Upcoming"; `not.toHaveTextContent('Upcoming Upcoming')` can never fail. Use an event starting within a few days (or started) and assert no countdown / "Now" text [EventCard.test.tsx, wcag-screen-reader.test.tsx]
+- [x] [Review][Patch] Fake clock reset at the end of four tests, not in `afterEach`; a failed assertion leaks the time into later tests [EventCard.test.tsx]
+- [x] [Review][Patch] `DAY` regex accepts impossible days ("2026-02-30"); `formatDummyDay` then prints "Mar 2" while `lastDay` keeps the bogus text. Round-trip check in `getDummyDateLabelParts` and `formatDummyDay`; `isDummyDateLabelActive` returns false for a `lastDay` that is not a real day (a string like "zzz" keeps the label for ever) [dummy-date-label.ts:13,39,56; EventCard.tsx formatDummyDay]
+- [x] [Review][Patch] `getDummyDateLabelParts` does not check order: `lastDay` before the printed day (announcement/preparation with an end before the start) gives a label that is inactive from the first render. Return null when `lastDay < start`; add a test [dummy-date-label.ts:36-40]
+- [x] [Review][Patch] `KEY_BY_STAGE[stage]` on a plain object returns inherited members for "constructor" or "toString"; use `Object.hasOwn` and test it [dummy-date-card-label.ts]
+- [x] [Review][Patch] Browser proof assertions are weak: line 887 (`width === 175`) is implied by the line above; "label before the distance" is true by construction (`labelEnd` comes from the separator position); the proof never asserts that the distance is the part clipped; the `Range` assumes a single text node [manifests-proof.spec.ts ~855-887]
+- [x] [Review][Patch] Story file ticks overstate: Task 8.1 (screenshots, chat-only claim), Task 9.1 (backend comparison "not conclusive": run killed at the cap) and "Required tests passing" (both grid-card parity tests red in the sandbox). Re-mark honestly and keep the Dev Agent Record consistent [this file]
+- [x] [Review][Patch] The "pins to the timeline table" domain test only restates the table and does not exercise `EventScheduleTimeline`'s rule, so the two can drift [dummy-date-label.test.ts]
+- [x] [Review][Defer] New parity ledger rows pin sandbox-measured widths (79.77 px, 140.41 px, 89.77 px) with a fallback font; only CI can say whether they hold. Not a code defect; the root's early draft PR gives the proof [event-card-grid-prototype-parity.ts] — deferred, CI-only proof
+- [x] [Review][Defer] Venue zone is used only for a RESOLVED schedule zone, else the viewer's; the archive list document requests no zone fields; a page left open across midnight keeps the label until a re-render; SSR in a server zone can mismatch hydration near the boundary [EventCard.tsx:176,219,286] — deferred, same pattern as the rest of the card, low impact
+- [x] [Review][Defer] `visual-audit` client entries import `apps/web` source and locale JSON by relative path (package boundary); `localDay` relies on the `en-CA` ISO format [event-card-grid-dummy-date-entry.ts, dummy-date-label.ts:47] — deferred, in the story's file plan / low risk
+
+Patches applied 2026-12-23 (round 1): domain `isRealCalendarDay`, order check, `isDummyDateLabelActive` guard; new `selectCardDisplaySchedule` (venue-day row choice, `EventListView` uses it, `selectDisplaySchedule` and the backend sort unchanged) with 100% domain coverage; pill test now uses a date 3 days out (normal pill "Friday"); clock reset in `beforeEach`/`afterEach`; `Object.hasOwn` on the stage key; timeline and card pinned together in `EventScheduleTimeline.test.tsx`; story ticks re-marked. The browser-proof assertions rewritten in this round (`manifests-proof.spec.ts`: measured distance order, distance is the part cut, any number of text nodes) were typechecked but NOT run, and CI does not run the visual-audit browser specs. Passing here: domain (100% coverage, badge current), ui, web and visual-audit unit tests, ui lint; `apps/web` tsc has 56 errors, none in files of this story.
+
+Dismissed as noise or decided: 11 (pill "Upcoming" until the flagged row's last day is the owner's answer; keys exist in both locales with a parity ratchet; fields are already requested; six call sites confirmed; copy chosen by the owner; label bidi/RTL not in en/id; template-literal date carries `Z`).
 
 ## Dev Notes
 
@@ -138,7 +162,7 @@ All of it is in the decisions file: the placement, the clipping, the pill ("Upco
 
 ### Project Structure Notes
 
-- New files: `packages/domain/src/events/dummy-date-label.ts` and its test; `apps/web/src/features/events/dummy-date-card-label.ts` and its test; one manifest in `packages/visual-audit/manifests/`. Everything else is an edit of an existing file. No variance from the unified structure.
+- New files: `packages/domain/src/events/dummy-date-label.ts` and its test; `apps/web/src/features/events/dummy-date-card-label.ts` and its test; in `packages/visual-audit/manifests/` one manifest (`event-card-grid-dummy-date-label.ts`) with its own client entry (`client-entries/event-card-grid-dummy-date-entry.ts`, built because the existing harness passes only plain data and cannot carry the card's several cases), plus a ledger entry in the existing parity file. Everything else is an edit of an existing file. No variance from the unified structure.
 
 ### References
 
@@ -164,7 +188,7 @@ All of it is in the decisions file: the placement, the clipping, the pill ("Upco
   - EDIT `packages/ui/src/features/events/EventCard.tsx`, `EventCard.types.ts`, `EventCard.test.tsx`; EDIT `EventListView.tsx` and a display-fields test.
   - EDIT `packages/ui/src/a11y/wcag-automated.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`; EDIT `apps/web/src/a11y/wcag-automated.test.tsx`; `apps/web/e2e/a11y.spec.ts` only if it lists card states.
   - NEW `apps/web/src/features/events/dummy-date-card-label.ts` and test; EDIT the six call sites; EDIT `apps/web/locales/en.json`, `id.json`.
-  - NEW manifest in `packages/visual-audit/manifests/` (+ `index.ts`, `manifests-proof.spec.ts`); EDIT `event-card-grid-prototype-parity.ts` (one ledger entry).
+  - NEW manifest `event-card-grid-dummy-date-label.ts` and client entry in `packages/visual-audit/manifests/` (+ `index.ts`, `manifests-proof.spec.ts`); EDIT `event-card-grid-prototype-parity.ts` (a second registered entry with the flagged props and three live-only ledger rows) and `client-entries/event-card-grid-entry.ts` (passes the real resolver).
   - EDIT `design-artifacts/UX-festgrid-run-1/EVENT-CARD-DESIGN.md` (new EN strings), `_bmad-output/project-rules/frontend-ui.md` (one sentence).
   - Never touch: Stories 12.5a, 12.4a, 12.6, 11.27, 11.28, 11.29; the detail page; the filter and drawer; any API or database file; prototype files in `design-artifacts/`.
 - **Rule Mapping:** pure rule in `packages/domain` (Code Organization rule, no React/ORM); UI only in `packages/ui` `EventCard` (no fork, changed through `EVENT-CARD-DESIGN.md`); token colours only and `EVENT_CARD_META_TEXT_SIZE_CLASS` (frontend-ui A-1 to A-10, owner decision 2026-12-21); EN + ID in one change (AD-6, locale parity ratchet); no new colour pair (`token-contrast.test.ts` untouched); card link and favorite not nested; no GraphQL change (Light tier); resolver prop with no English fallback (the `dummyDateSentence` pattern); parity ledger pinned, never widened (testing.md).
@@ -182,20 +206,20 @@ Not delegated: the owner answers it (decisions file, 2026-12-23).
 
 ## Testing Requirements
 
-- [ ] Unit tests: `getDummyDateLabelParts` / `isDummyDateLabelActive` (Task 1.2), the shared label helper, `EventCard` (label shown with and without distance, EN and ID strings, last day still shown, day after shows the normal line and normal pill, pill "Upcoming" while shown, `event`/`other`/non-dummy never labelled, no resolver means no label), `EventListView` (the prop reaches the card)
-- [ ] Integration tests: locale parity (`locales.test.ts`); the web axe suite with a flagged card; `queries.graphql.test.ts` stays green (no document change)
-- [ ] A11y tests: axe, keyboard and screen-reader suites in `packages/ui/src/a11y/`; `a11y-baseline.json` stays empty
-- [ ] E2E tests: the browser axe run of `apps/web/e2e/a11y.spec.ts` (CI) and the visual-audit check at 140, 160 and 175 px and the parity run (CI): no horizontal overflow, label whole at 175 px, label before the distance, only the distance cut
+- [x] Unit tests: `getDummyDateLabelParts` / `isDummyDateLabelActive` (Task 1.2), the shared label helper, `EventCard` (label shown with and without distance, EN and ID strings, last day still shown, day after shows the normal line and normal pill, pill "Upcoming" while shown, `event`/`other`/non-dummy never labelled, no resolver means no label), `EventListView` (the prop reaches the card)
+- [x] Integration tests: locale parity (`locales.test.ts`); the web axe suite with a flagged card; `queries.graphql.test.ts` stays green (no document change)
+- [x] A11y tests: axe, keyboard and screen-reader suites in `packages/ui/src/a11y/`; `a11y-baseline.json` stays empty
+- [ ] E2E tests (the CI part is NOT done here; the visual-audit check ran in the sandbox before the code review only, see Dev Agent Record; CI does not run the visual-audit specs): the browser axe run of `apps/web/e2e/a11y.spec.ts` (CI), the visual-audit check at 140, 160 and 175 px and the parity run: no horizontal overflow, label whole at 175 px, label before the distance, only the distance cut
 
 ## Deliverables Checklist
 
-- [ ] The pure domain rule and its tests
-- [ ] The label on the grid card (EventCard, EventListView, six call sites, shared helper)
-- [ ] EN and ID copy and a green locale parity test
-- [ ] A11y cases in the four suites
-- [ ] Browser check at 140, 160, 175 px and the live-only ledger entry
-- [ ] `EVENT-CARD-DESIGN.md` and `frontend-ui.md` updated
-- [ ] Screenshots for the owner (390, 360, 320 px, light and dark, fictional data) or an honest "NOT done"
+- [x] The pure domain rule and its tests
+- [x] The label on the grid card (EventCard, EventListView, six call sites, shared helper)
+- [x] EN and ID copy and a green locale parity test
+- [x] A11y cases in the four suites
+- [x] Browser check at 140, 160, 175 px and the live-only ledger entry
+- [x] `EVENT-CARD-DESIGN.md` and `frontend-ui.md` updated
+- [ ] Screenshots for the owner (390, 360, 320 px, light and dark, fictional data) or an honest "NOT done" — NOT done
 
 ## Out of Scope
 
@@ -207,23 +231,91 @@ Not delegated: the owner answers it (decisions file, 2026-12-23).
 
 ## Definition of Done
 
-- [ ] AC satisfaction
-- [ ] Required tests passing
-- [ ] Lint and type checks passing for touched packages
-- [ ] Accessibility: the flagged card has a case in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), no control is added, and `_bmad-output/project-rules/frontend-ui.md` "Accessibility" rules 1 to 8 hold (token colours, no nesting, size classes)
+- [x] AC satisfaction
+- [ ] Required tests passing (new and touched suites: pass in the sandbox after the review patches; NOT proven: the visual-audit proof spec as rewritten in the code review has not been run; the grid-card parity entries, incl. the new live-only ledger rows, were run in the sandbox only and are red there on 7 icon differences; CI runs neither; this file records no result of `a11y.spec.ts`)
+- [x] Lint and type checks passing for touched packages
+- [x] Accessibility: the flagged card has a case in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), no control is added, and `_bmad-output/project-rules/frontend-ui.md` "Accessibility" rules 1 to 8 hold (token colours, no nesting, size classes)
 
 ## Completion Status
 
-- [ ] Not started. Story file created 2026-12-23 (status `ready-for-dev`); the Pre-Coding Approval Gate was approved by the owner on 2026-12-23.
+- [x] Implemented 2026-12-23 and set to `review`; the Pre-Coding Approval Gate was approved by the owner on 2026-12-23. Set to `done` the same day on the owner's answer (see Change Log). Still open: no result of the browser axe run of `apps/web/e2e/a11y.spec.ts` is recorded here; the two grid-card parity tests show 7 icon-box differences in the sandbox that the existing entry shows too, and CI does not run them. Manual visual checks (320 to 1280 px) are NOT done. Not merged: the owner decides.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-Claude Sonnet 5.5 (story creation)
+Claude Sonnet 5.5 (story creation; implementation by `bmad-dev-story`)
 
 ### Debug Log References
 
+- `scope:classify` before editing: `EventCard.tsx` and `EventCard.types.ts` tier 2 (component-wide); **`EventListView.tsx` tier 3 (shared primitive, 6 consumers at the threshold of 6)**. Stopped and asked the owner: **approved 2026-12-23** (popup of this session, "Yes, edit it": only the one derived `dummyDate` prop and a test, no layout, class or other behaviour change).
+- Chrome: Playwright's pinned Chromium is not installed here, so browser runs used `/usr/bin/google-chrome` (`parity:report --chromium-path`, and a throwaway Playwright config that was deleted again).
+- `parity:report` on the existing `event-card-grid:prototype-parity-mobile-2col:390x300` shows **7 unrecorded differences before and after this change** (venue-icon and highlight-icon boxes, highlight x: the prototype's Font Awesome `<i>` has no glyph offline). Not caused by this story and not hidden in the ledger; CI is the proof for those.
+- Full `run-check.ts --kind test`: **34 failures, all `[infrastructure]` (`FestgridBackendStack` CDK bundling tests)**. The same 34 fail on a clean tree with this work stashed, and `test-baseline.json` does not list them (it records an older state): not caused by this story. `apps/web` `tsc --noEmit` also lists type errors in existing test files (e2e specs, `post-events-content.test.tsx`, ...); none is in a file this story touched. **Backend: NOT conclusive here.** In the full run 2 of 13 turbo tasks failed (infrastructure, and one more that `run-check.ts` did not name); a standalone `--filter backend` run hit the 20-minute cap and was killed, so the two known baseline failures (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) could not be compared one by one. This story changes no backend file; its only shared change is one new export in `packages/domain`, whose own suite passes.
+
+### Implementation Plan
+
+- Pure rule in `packages/domain` (`getDummyDateLabelParts`, `isDummyDateLabelActive`, Intl only, `en-CA` formatting for a sortable `YYYY-MM-DD`); the card reads one `now` and the card's active zone for the label and the pill; `EventListView` derives `dummyDate`; the text comes from a caller resolver (`EventCardLabels.dummyDateLabel`) built by one shared helper (`buildDummyDateCardLabel`) spread into the six `cardLabels`.
+
 ### Completion Notes List
 
+- Task 1: `packages/domain/src/events/dummy-date-label.ts` + `dummy-date-label.test.ts` (14 tests; file at 100% lines, branches, functions; `pnpm --filter @festgrid/domain test` 2702 pass, coverage badge current). Exported from `events/index.ts`.
+- Task 2: `EventCard.tsx`, `EventCard.types.ts` (`dummyDate`, `labels.dummyDateLabel`); 10 new card tests (EN and ID strings per stage, label before distance and alone, no repeated date, last day still shown in the venue zone, normal line and pill after, venue zone vs viewer zone, no resolver or no label or bad day means the normal card, link and favorite not nested). The pill is `statusUpcoming` in the `default` variant.
+- Task 3: `EventListView.tsx` derives `dummyDate` (owner-approved tier 3 edit); 3 tests in `EventListView.display-fields.test.tsx`.
+- Task 4: four keys in `en.json` and `id.json` under `EventCard`; `apps/web/src/features/events/dummy-date-card-label.ts` + test over the real message files; spread into the six call sites. `locales.test.ts` green.
+- Task 5: flagged-state cases in `packages/ui/src/a11y/` (axe, keyboard, screen reader: the reader hears the label and the distance and "Upcoming", never the plain date) and in `apps/web/src/a11y/wcag-automated.test.tsx` (real EN and ID strings). `a11y-baseline.json` stays `{}`. No `e2e/a11y.spec.ts` change (it lists no card states).
+- Task 6: new entries `event-card-grid:dummy-date-label:{140,160,175}px` (`manifests/event-card-grid-dummy-date-label.ts`, client entry `event-card-grid-dummy-date-entry.ts` mounting the real card, the real resolver and the shipped strings; 8 cases per width), checks in `manifests-proof.spec.ts`. **Ran in the sandbox in real Chrome with the assertions as first written, before the code review: all three passed** (no horizontal overflow of the card or page, label before the distance, label whole at 175 px, and at 160 and 140 px the label is whole and only the distance is cut). Parity ledger: `event-card-grid:prototype-parity-mobile-2col-dummy-date:390x300` renders the same frame with the flagged props and records three **accepted, live-only** rows (status width and fill, meta width), pinned, citing the owner decision of 2026-12-23; the existing entry and its ledger are unchanged (`buildEventCardGridParityEntry` got an optional `props` argument; `event-card-grid-entry.ts` now also passes the real resolver, which has no effect on a state without `dummyDate`). In this sandbox both grid-card parity tests fail only on the 7 sandbox icon differences above.
+- Task 7: `EVENT-CARD-DESIGN.md` (new English strings, date format, banner and heading say the label is built, Sync line), `frontend-ui.md` (one grid-card sentence). `docs/infrastructure/` unchanged (no service, queue, Lambda, scraper, database or library).
+- Task 8: NOT done. Nothing in the repository or CI shows the screenshots of the label (390, 360 and 320 px, light and dark), so none is counted. Manual visual checks 320 to 1280 px are NOT done.
+- Task 9: `run-check.ts` lint and build unfiltered: pass (8 of 8 tasks each). Tests: all of `domain`, `ui`, `web`, `visual-audit` and the rest pass; pre-existing failures listed in the Debug Log; backend not conclusive, see there. Verification Plan commands run: domain tests, card/list/helper tests, locale parity, the three a11y suites plus the web axe suite, lint and build, the visual-audit browser check.
+- **Where the code and an acceptance criterion differ (recorded, AC text unchanged):** (1) AC 1 writes the end-day fallback as `displayEndDate ?? eventEndDate ?? displayStartDate`; the code adds `?? eventStartDate` at the end, exactly as `dummyDay` of `EventScheduleTimeline` does (`displayStartDate ?? eventStartDate` as the start), so the card and the detail page cannot disagree; it differs from the AC wording only when `displayStartDate` is null. (2) AC 4 says the label sits "on the right of the info row". In the real browser the pill and the mono line wrap onto two rows whenever they do not fit side by side (the row is `flex-wrap`, as before this story), so at every width tested the line sits on its own row under the pill, left-aligned; the clipping numbers the owner accepted (4 to 10 px of the distance at 160 px, the distance cut at 140 px) are exactly those of the wrapped line. Not redesigned, as decided. (3) Tests of Tasks 1 to 3 were written together with the code, not run red first.
+- Not done: CI proof of `apps/web/e2e/a11y.spec.ts`; a green run of the grid-card parity tests (CI does not run them); manual visual checks 320 to 1280 px. Nothing was merged. The story was at `review` when these notes were written and was set `done` afterwards (see Change Log).
+
 ### File List
+
+- `packages/domain/src/events/dummy-date-label.ts` (new)
+- `packages/domain/src/events/dummy-date-label.test.ts` (new)
+- `packages/domain/src/events/index.ts`
+- `packages/domain/src/events/select-card-display-schedule.ts` (new)
+- `packages/domain/src/events/select-card-display-schedule.test.ts` (new)
+- `packages/ui/src/features/events/EventCard.tsx`
+- `packages/ui/src/features/events/EventCard.types.ts`
+- `packages/ui/src/features/events/EventCard.test.tsx`
+- `packages/ui/src/features/events/EventListView.tsx`
+- `packages/ui/src/features/events/EventListView.display-fields.test.tsx`
+- `packages/ui/src/features/events/EventListView.display-schedule.test.tsx`
+- `packages/ui/src/features/events/EventScheduleTimeline.test.tsx`
+- `packages/ui/src/a11y/wcag-automated.test.tsx`
+- `packages/ui/src/a11y/wcag-keyboard.test.tsx`
+- `packages/ui/src/a11y/wcag-screen-reader.test.tsx`
+- `apps/web/src/a11y/wcag-automated.test.tsx`
+- `apps/web/src/features/events/dummy-date-card-label.ts` (new)
+- `apps/web/src/features/events/dummy-date-card-label.test.ts` (new)
+- `apps/web/locales/en.json`
+- `apps/web/locales/id.json`
+- `apps/web/src/app/[locale]/home-content.tsx`
+- `apps/web/src/app/[locale]/home-content.test.tsx`
+- `apps/web/src/app/[locale]/feed/feed-content.tsx`
+- `apps/web/src/app/[locale]/favorites/favorites-content.tsx`
+- `apps/web/src/app/[locale]/[platformSlug]/[username]/account-content.tsx`
+- `apps/web/src/app/[locale]/posts/[platformSlug]/[postType]/[platformPostId]/events/post-events-content.tsx`
+- `apps/web/src/app/[locale]/archive/archive-content.tsx`
+- `packages/visual-audit/manifests/event-card-grid-dummy-date-label.ts` (new)
+- `packages/visual-audit/manifests/client-entries/event-card-grid-dummy-date-entry.ts` (new)
+- `packages/visual-audit/manifests/client-entries/event-card-grid-entry.ts`
+- `packages/visual-audit/manifests/event-card-grid-prototype-parity.ts`
+- `packages/visual-audit/manifests/index.ts`
+- `packages/visual-audit/manifests-proof.spec.ts`
+- `design-artifacts/UX-festgrid-run-1/EVENT-CARD-DESIGN.md`
+- `_bmad-output/project-rules/frontend-ui.md`
+- `_bmad-output/implementation-artifacts/11-14-redesign-the-grid-card-card-part-only.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/implementation-artifacts/backlog.yaml`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/planning-artifacts/epics.md`
+
+### Change Log
+
+- 2026-12-23: Status `review` to `done` by the root session on the owner's answer (popup of `root C4 2026-12-23`: "Set done, finish"), after the nine review patches. Still open at that time: manual checks 320 to 1280 px NOT done; the visual-audit browser specs ran in the sandbox only; no merge.
+
+- 2026-12-23: Story 11.14 implemented: short dummy-date label by stage on the grid card (domain rule, card, list derivation, EN and ID copy, shared resolver helper at six call sites), a11y cases, visual-audit browser check at 140, 160 and 175 px, live-only parity ledger entry, design and rules docs. Status `ready-for-dev` to `review`.

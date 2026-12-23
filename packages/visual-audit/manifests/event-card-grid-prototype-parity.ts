@@ -96,7 +96,7 @@ const LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
   { anchor: "venue-icon", property: "color", live: "rgb(216, 19, 19)", reference: "rgb(224, 74, 63)", reason: PINCOLOR },
 ];
 
-export function buildEventCardGridParityEntry(id: string, acceptedDeviations: PrototypeParityRule['acceptedDeviations'] = LEDGER): ManifestEntry {
+export function buildEventCardGridParityEntry(id: string, acceptedDeviations: PrototypeParityRule['acceptedDeviations'] = LEDGER, props: Record<string, unknown> = PROPS): ManifestEntry {
   return {
     component: "EventCard",
     variant: `prototype-parity-${id}`,
@@ -106,7 +106,7 @@ export function buildEventCardGridParityEntry(id: string, acceptedDeviations: Pr
     render: {
       kind: 'client-bundle',
       entryFile: ENTRY_FILE,
-      beforeScript: `window.__EVENT_CARD_GRID__ = ${JSON.stringify({ props: PROPS })};`,
+      beforeScript: `window.__EVENT_CARD_GRID__ = ${JSON.stringify({ props })};`,
       waitForSelector: 'body[data-ready]',
       documentTemplate,
     },
@@ -129,3 +129,25 @@ export function buildEventCardGridParityEntry(id: string, acceptedDeviations: Pr
 export const EVENT_CARD_GRID_ENTRY_NAME = 'event-card-grid:prototype-parity-mobile-2col:390x300';
 export const gridCardEntry = buildEventCardGridParityEntry('mobile-2col');
 registerManifestEntry(EVENT_CARD_GRID_ENTRY_NAME, gridCardEntry);
+
+// Story 11.14: the dummy-date label state. No prototype frame shows it (owner, 2026-12-23: the placement is the contract), so this entry renders the SAME frame with the
+// flagged props and records, as accepted, the differences that are the state itself: the label text on the meta line (the label replaces the date part) and the pill word.
+// `startDate`/`endDate` stay as in the frame so the plain date line is not what the line shows.
+const DUMMY_DATE_PROPS: Record<string, unknown> = {
+  ...PROPS,
+  dummyDate: { stage: 'registration', day: '2026-11-11', lastDay: '2026-11-11' },
+  labels: { ...(PROPS.labels as object), statusUpcoming: 'Akan Datang' },
+};
+const DUMMYPILL =
+  "Live-only state (owner decision 2026-12-23, Story 11.14, `EVENT-CARD-DESIGN.md` decision 5): no prototype frame shows a flagged dummy date. While the label shows, the status pill says 'Akan Datang' in the neutral `default` variant (white, no countdown), not the frame's yellow 'Berlangsung', so its box and fill differ from the frame. Accepted by the owner's decision; no new colour pair.";
+const DUMMYMETA =
+  "Live-only state (owner decision 2026-12-23, Story 11.14, `EVENT-CARD-DESIGN.md` decision 5): no prototype frame shows a flagged dummy date. The label 'Daftar s/d 11 Nov' replaces the date part of the mono line, so the text run is wider than the frame's 's.d. 11 Nov'. The line is cut by the CSS ellipsis like today, the distance first. Accepted by the owner's placement; never a widened tolerance.";
+export const DUMMY_DATE_LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
+  ...LEDGER,
+  { anchor: "status", property: "box.width", status: 'accepted', live: "79.77px", reference: "89.77px", reason: DUMMYPILL },
+  { anchor: "status", property: "background-color", status: 'accepted', live: "rgb(255, 255, 255)", reference: "rgb(255, 222, 89)", reason: DUMMYPILL },
+  { anchor: "meta", property: "box.width", status: 'accepted', live: "140.41px", reference: "108.02px", reason: DUMMYMETA },
+];
+export const EVENT_CARD_GRID_DUMMY_ENTRY_NAME = 'event-card-grid:prototype-parity-mobile-2col-dummy-date:390x300';
+export const gridCardDummyDateEntry = buildEventCardGridParityEntry('mobile-2col-dummy-date', DUMMY_DATE_LEDGER, DUMMY_DATE_PROPS);
+registerManifestEntry(EVENT_CARD_GRID_DUMMY_ENTRY_NAME, gridCardDummyDateEntry);

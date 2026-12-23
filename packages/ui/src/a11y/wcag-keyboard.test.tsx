@@ -39,7 +39,10 @@ vi.mock('nuqs', async () => {
   };
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function TestLink({ href, children, className, ...rest }: { href: string; className?: string; children: React.ReactNode }) {
   return <a href={href} className={className} {...rest}>{children}</a>;
@@ -149,6 +152,21 @@ describe('keyboard: event list', () => {
   it('card: Tab reaches the favorite toggle and the card control, in that order', async () => {
     const user = userEvent.setup();
     render(<EventCard eventName="Summer Music Festival" startDate={new Date('2026-08-15T18:00:00Z')} prominentPoster imageUrl="https://example.com/p.jpg" onFavoriteToggle={vi.fn()} href="/en/events/summer" />);
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Toggle favorite' }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link'));
+  });
+
+  it('card: with the dummy-date label the link and the favorite stay reachable in order and nothing is nested', async () => {
+    // A fixed clock (Time in Tests rule), the start 3 days out: without the override the pill reads "Tuesday".
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T05:00:00Z'));
+    const user = userEvent.setup();
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2026-12-15" locale="en-US" timezone="UTC" dummyDate={{ stage: 'registration', day: '2999-11-06', lastDay: '2999-11-06' }} labels={{ dummyDateLabel: (_stage, date) => `Reg. by ${date}` }} onFavoriteToggle={vi.fn()} href="/en/events/summer" />);
+    expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent('Reg. by Nov 6');
+    expect(container.querySelector('[data-event-card-status-badge]')).toHaveTextContent(/^Upcoming$/);
+    expect(container.querySelector('a button, button a, a a')).toBeNull();
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Toggle favorite' }));
     await user.tab();

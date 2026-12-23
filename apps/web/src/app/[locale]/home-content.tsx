@@ -3,7 +3,7 @@
 import { useMemo, useState, useEffect } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query"
-import { DiscoveryTitleRow, DiscoveryEmptyState, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui"
+import { DiscoveryTitleRow, DiscoveryEmptyState, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance, useScopedTimezone } from "@festgrid/ui"
 import { EventCategory, EventType } from "@festgrid/shared-types"
 import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
@@ -21,9 +21,10 @@ import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
 import { useNearbyFilter } from "./use-nearby-filter"
 import { useAIFilter } from "@/features/events/use-ai-filter"
 import { computeDistanceKm } from "@festgrid/domain/geolocation"
-import { selectDisplaySchedule } from "@festgrid/domain/events"
+import { selectCardDisplaySchedule } from "@festgrid/domain/events"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events"
+import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
 
 // Falls back to the raw enum value if a translation key is missing, so a
 // locale file drifting out of sync with the enum degrades gracefully instead
@@ -80,6 +81,8 @@ export function HomeContent() {
   // with feed, favorites and account (no private copy of `?temporal=` here).
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter()
   const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
+  // The zone `EventListView` falls back to when it picks a card's row (not the viewer's zone above).
+  const cardTimezone = useScopedTimezone()
   const queryClient = useQueryClient()
   const { requestLogin } = useLoginPrompt()
 
@@ -386,6 +389,7 @@ export function HomeContent() {
                   statusInHours: tEventCard.raw('statusInHours'),
                   statusInDays: tEventCard.raw('statusInDays'),
                   statusUpcoming: tEventCard('statusUpcoming'),
+                  dummyDateLabel: buildDummyDateCardLabel(tEventCard),
                   tomorrow: tEventCard('tomorrow'),
                   nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
                 }}
@@ -394,7 +398,8 @@ export function HomeContent() {
                 // both hardcode isAuthenticated={false}/savedLocations={[]} and never render
                 // the Location filter button (pre-existing BUG-025, tracked separately).
                 getCardProps={(event) => {
-                  const displaySchedule = selectDisplaySchedule(event.schedules ?? []);
+                  // Story 11.14: the distance comes from the row the card shows, so it is picked as `EventListView` picks it.
+                  const displaySchedule = selectCardDisplaySchedule(event.schedules ?? [], new Date(), cardTimezone);
                   const coords = displaySchedule?.locationDetails?.coordinates;
                   let distanceKm: number | null = null;
                   if (coords && nearbyFilter.activeFilterCoord) {
