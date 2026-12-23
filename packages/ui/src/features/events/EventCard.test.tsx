@@ -1,7 +1,7 @@
 /// <reference types="@testing-library/jest-dom" />
 import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach, beforeEach } from 'vitest';
 import { EventCard } from './EventCard';
 import { ScopedLocaleProvider } from '../../hooks/useScopedLocale';
 import type { ComponentProps } from 'react';
@@ -1178,12 +1178,15 @@ describe('EventCard dummy-date label (Story 11.14)', () => {
       />,
     );
 
-  beforeAll(() => {
+  // The clock is reset around every test, so a failed assertion cannot leak a moved clock into the next one.
+  beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-20T05:00:00Z'));
   });
-  afterAll(() => vi.useRealTimers());
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   it('shows the English label in the card format and the "Upcoming" pill, with no countdown', () => {
     const { container } = renderCard();
@@ -1228,7 +1231,6 @@ describe('EventCard dummy-date label (Story 11.14)', () => {
     vi.setSystemTime(new Date('2026-11-06T16:59:00Z')); // 23:59 on Nov 6 in Jakarta
     const { container } = renderCard();
     expect(meta(container)).toHaveTextContent('Reg. by Nov 6');
-    vi.setSystemTime(new Date('2026-10-20T05:00:00Z'));
   });
 
   it('after the last day the card shows its normal date line and normal pill', () => {
@@ -1238,7 +1240,6 @@ describe('EventCard dummy-date label (Story 11.14)', () => {
     expect(meta(container)).toHaveTextContent(/Nov/);
     expect(meta(container)).toHaveTextContent('20');
     expect(pill(container)).toHaveTextContent('In 13 days');
-    vi.setSystemTime(new Date('2026-10-20T05:00:00Z'));
   });
 
   it('uses the venue zone, not the viewer zone, for the last day', () => {
@@ -1248,7 +1249,6 @@ describe('EventCard dummy-date label (Story 11.14)', () => {
     la.unmount();
     const jkt = renderCard({ startDate: '2026-11-20' });
     expect(meta(jkt.container)?.textContent).not.toMatch(/Reg\./);
-    vi.setSystemTime(new Date('2026-10-20T05:00:00Z'));
   });
 
   it('keeps the normal line without a resolver, without dummyDate, or when the resolver has no label', () => {
@@ -1261,7 +1261,21 @@ describe('EventCard dummy-date label (Story 11.14)', () => {
     noDummy.unmount();
     const nullLabel = renderCard({ labels: { dummyDateLabel: () => null } });
     expect(meta(nullLabel.container)).toHaveTextContent(/Nov/);
-    expect(pill(nullLabel.container)).not.toHaveTextContent('Upcoming Upcoming');
+  });
+
+  it('the pill is "Upcoming", not the weekday or a countdown, while the label shows, and the normal pill returns without it', () => {
+    // 3 days out: without the override the normal pill reads "Friday" (Upcoming is the pill only beyond 14 days; within a week it names the weekday).
+    const withLabel = renderCard({ startDate: '2026-10-23' });
+    expect(pill(withLabel.container)).toHaveTextContent(/^Upcoming$/);
+    expect(pill(withLabel.container)).not.toHaveTextContent('Friday');
+    withLabel.unmount();
+    const nullLabel = renderCard({ startDate: '2026-10-23', labels: { dummyDateLabel: () => null } });
+    expect(pill(nullLabel.container)).toHaveTextContent('Friday');
+  });
+
+  it('a day on the calendar shape but not on the calendar falls back to the normal line', () => {
+    const { container } = renderCard({ dummyDate: { stage: 'registration', day: '2026-02-30', lastDay: '2026-11-06' } });
+    expect(meta(container)?.textContent).not.toMatch(/Reg\.|Mar/);
   });
 
   it('a day that is not a date falls back to the normal line', () => {

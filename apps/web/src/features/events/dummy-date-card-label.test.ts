@@ -26,6 +26,6 @@ describe('buildDummyDateCardLabel (Story 11.14)', () => {
 
   it('gives null for a stage with no label', () => {
     const label = buildDummyDateCardLabel(translator(en.EventCard));
-    for (const stage of ['event', 'other', 'mystery', '']) expect(label(stage, 'Nov 6')).toBeNull();
+    for (const stage of ['event', 'other', 'mystery', '', 'constructor', 'toString', '__proto__']) expect(label(stage, 'Nov 6')).toBeNull();
   });
 });

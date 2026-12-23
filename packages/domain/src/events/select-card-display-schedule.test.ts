@@ -1,0 +1,130 @@
+import { test } from 'node:test';
+import assert from 'node:assert';
+import { selectCardDisplaySchedule } from './select-card-display-schedule.js';
+
+const flagged = (id: string, stage: string, start: string, end: string | null, extra: Record<string, unknown> = {}) => ({
+  id,
+  stage,
+  isMainSchedule: false,
+  isDisplay: true,
+  displayIsDummy: stage !== 'event',
+  displayStartDate: start,
+  displayEndDate: end,
+  eventStartDate: start,
+  eventEndDate: end,
+  timezone: 'Asia/Jakarta',
+  timezoneStatus: 'RESOLVED',
+  ...extra,
+});
+
+test('no schedules gives null', () => {
+  assert.strictEqual(selectCardDisplaySchedule(null), null);
+  assert.strictEqual(selectCardDisplaySchedule([]), null);
+});
+
+test('a normal pick is unchanged when nothing is near a day boundary', () => {
+  const reg = flagged('r', 'registration', '2026-11-01', '2026-11-06');
+  const ev = flagged('e', 'event', '2026-11-20', '2026-11-20', { isMainSchedule: true });
+  assert.strictEqual(selectCardDisplaySchedule([reg, ev], new Date('2026-10-20T00:00:00Z'))?.id, 'r');
+});
+
+test('east of UTC: a label row that is over in its venue zone is skipped for the next row', () => {
+  // 2026-11-06 20:00 UTC = 2026-11-07 03:00 in Jakarta: the label is over, the UTC day (11-06) still selects the row.
+  const reg = flagged('r', 'registration', '2026-11-01', '2026-11-06');
+  const ev = flagged('e', 'event', '2026-11-20', '2026-11-20', { isMainSchedule: true });
+  const now = new Date('2026-11-06T20:00:00Z');
+  assert.strictEqual(selectCardDisplaySchedule([reg, ev], now)?.id, 'e');
+  // still active at 16:59 UTC (23:59 in Jakarta)
+  assert.strictEqual(selectCardDisplaySchedule([reg, ev], new Date('2026-11-06T16:59:00Z'))?.id, 'r');
+});
+
+test('east of UTC: with no other row the over label row stays chosen (the card then has no label)', () => {
+  const reg = flagged('r', 'registration', '2026-11-01', '2026-11-06');
+  assert.strictEqual(selectCardDisplaySchedule([reg], new Date('2026-11-06T20:00:00Z'))?.id, 'r');
+});
+
+test('east of UTC: several over label rows are all skipped', () => {
+  const a = flagged('a', 'registration', '2026-11-01', '2026-11-06');
+  const b = flagged('b', 'announcement', '2026-11-06', '2026-11-06');
+  const ev = flagged('e', 'event', '2026-11-20', '2026-11-20', { isMainSchedule: true });
+  assert.strictEqual(selectCardDisplaySchedule([a, b, ev], new Date('2026-11-06T20:00:00Z'))?.id, 'e');
+});
+
+test('west of UTC: a label row still active in its venue zone is brought back when the UTC day has passed', () => {
+  // 2026-11-07 03:00 UTC = 2026-11-06 19:00 in Los Angeles.
+  const la = { timezone: 'America/Los_Angeles', timezoneStatus: 'RESOLVED' };
+  const reg = flagged('r', 'registration', '2026-11-01', '2026-11-06', la);
+  const ev = flagged('e', 'event', '2026-11-20', '2026-11-20', { ...la, isMainSchedule: true });
+  assert.strictEqual(selectCardDisplaySchedule([reg, ev], new Date('2026-11-07T03:00:00Z'))?.id, 'r');
+  // the venue day is over at 08:00 UTC the next day
+  assert.strictEqual(selectCardDisplaySchedule([reg, ev], new Date('2026-11-07T08:00:00Z'))?.id, 'e');
+});
+
+test('west of UTC: the rescued row competes by earliest start with the chosen upcoming row, time breaks a tie', () => {
+  const la = { timezone: 'America/Los_Angeles', timezoneStatus: 'RESOLVED' };
+  const reg = flagged('r', 'registration', '2026-11-01', '2026-11-06', la);
+  const ann = flagged('a', 'announcement', '2026-11-08', '2026-11-08', la);
+  const now = new Date('2026-11-07T03:00:00Z');
+  assert.strictEqual(selectCardDisplaySchedule([ann, reg], now)?.id, 'r');
+  const sameDay = flagged('s', 'preparation', '2026-11-01', '2026-11-08', { ...la, eventStartTime: '09:00:00' });
+  const reg2 = flagged('r2', 'registration', '2026-11-01', '2026-11-06', { ...la, eventStartTime: '10:00:00' });
+  const reg3 = flagged('r3', 'registration', '2026-11-01', '2026-11-06', la);
+  assert.strictEqual(selectCardDisplaySchedule([reg2, sameDay], now)?.id, 's');
+  assert.strictEqual(selectCardDisplaySchedule([reg3, sameDay], now)?.id, 's');
+  assert.strictEqual(selectCardDisplaySchedule([sameDay, reg3], now)?.id, 's');
+});
+
+test('the fallback zone is used when the row zone is not RESOLVED', () => {
+  const reg = flagged('r', 'registration', '2026-11-01', '2026-11-06', { timezoneStatus: 'NEEDS_CLARIFICATION' });
+  const ev = flagged('e', 'event', '2026-11-20', '2026-11-20', { isMainSchedule: true });
+  const now = new Date('2026-11-06T20:00:00Z');
+  assert.strictEqual(selectCardDisplaySchedule([reg, ev], now, 'Asia/Jakarta')?.id, 'e');
+  assert.strictEqual(selectCardDisplaySchedule([reg, ev], now, 'America/Los_Angeles')?.id, 'r');
+});
+
+test('west of UTC: a rescued row replaces a fallback row that is not upcoming; a row that is not displayed is never rescued', () => {
+  const la = { timezone: 'America/Los_Angeles', timezoneStatus: 'RESOLVED' };
+  const now = new Date('2026-11-07T03:00:00Z');
+  const reg = flagged('r', 'registration', '2026-11-01', '2026-11-06', la);
+  const oldMain = flagged('m', 'event', '2026-10-01', '2026-10-02', { ...la, isMainSchedule: true });
+  assert.strictEqual(selectCardDisplaySchedule([oldMain, reg], now)?.id, 'r');
+  const hidden = flagged('h', 'registration', '2026-11-01', '2026-11-06', { ...la, isDisplay: false });
+  assert.strictEqual(selectCardDisplaySchedule([oldMain, hidden, flagged('x', 'event', '2026-10-05', '2026-10-05', la)], now)?.id, 'm');
+});
+
+test('the last day falls back from the display end to the event end to the start', () => {
+  const la = { timezone: 'America/Los_Angeles', timezoneStatus: 'RESOLVED' };
+  const now = new Date('2026-11-07T03:00:00Z');
+  const oldMain = flagged('m', 'event', '2026-10-01', '2026-10-02', { ...la, isMainSchedule: true });
+  const eventEndOnly = { ...flagged('a', 'preparation', '2026-11-04', null, la), eventEndDate: '2026-11-06' };
+  assert.strictEqual(selectCardDisplaySchedule([oldMain, eventEndOnly], now)?.id, 'a');
+  const startOnly = { ...flagged('b', 'announcement', '2026-11-06', null, la), eventEndDate: null };
+  assert.strictEqual(selectCardDisplaySchedule([oldMain, startOnly], now)?.id, 'b');
+  const noStartDisplay = { ...flagged('c', 'announcement', '2026-11-06', null, la), displayStartDate: null, eventEndDate: null };
+  assert.strictEqual(selectCardDisplaySchedule([oldMain, noStartDisplay], now)?.id, 'c');
+});
+
+test('two rescued rows on the same day without a time keep a stable order', () => {
+  const la = { timezone: 'America/Los_Angeles', timezoneStatus: 'RESOLVED' };
+  const now = new Date('2026-11-07T03:00:00Z');
+  const a = flagged('a', 'registration', '2026-11-01', '2026-11-06', la);
+  const b = flagged('b', 'submission', '2026-11-01', '2026-11-06', { ...la, eventStartTime: '08:00:00' });
+  assert.strictEqual(selectCardDisplaySchedule([a, b], now)?.id, 'b');
+  assert.strictEqual(selectCardDisplaySchedule([b, a], now)?.id, 'b');
+});
+
+test('rescued rows on one day: both timed, and both without a time', () => {
+  const la = { timezone: 'America/Los_Angeles', timezoneStatus: 'RESOLVED' };
+  const now = new Date('2026-11-07T03:00:00Z');
+  const early = flagged('early', 'registration', '2026-11-01', '2026-11-06', { ...la, eventStartTime: '08:00:00' });
+  const late = flagged('late', 'submission', '2026-11-01', '2026-11-06', { ...la, eventStartTime: '09:00:00' });
+  assert.strictEqual(selectCardDisplaySchedule([late, early], now)?.id, 'early');
+  const n1 = flagged('n1', 'registration', '2026-11-01', '2026-11-06', la);
+  const n2 = flagged('n2', 'submission', '2026-11-01', '2026-11-06', la);
+  assert.strictEqual(selectCardDisplaySchedule([n1, n2], now)?.id, 'n1');
+});
+
+test('a caller can pass its own base chooser', () => {
+  const rows = [flagged('x', 'event', '2026-11-20', '2026-11-20'), flagged('y', 'event', '2026-11-21', '2026-11-21')];
+  assert.strictEqual(selectCardDisplaySchedule(rows, new Date('2026-11-01T00:00:00Z'), undefined, (list) => list?.[1] ?? null)?.id, 'y');
+});

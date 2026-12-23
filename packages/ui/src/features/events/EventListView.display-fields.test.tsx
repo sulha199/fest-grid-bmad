@@ -1,7 +1,7 @@
 /// <reference types="@testing-library/jest-dom" />
 import React from 'react';
 import { render } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { EventListView } from './EventListView';
 import type { EventListViewItem } from './EventListView.types';
 
@@ -143,5 +143,61 @@ describe('EventListView — dummyDate for the card (Story 11.14)', () => {
   it('passes null for an event with no schedule', () => {
     render(<EventListView status="success" events={[{ id: 'n', slug: 'n', eventName: 'N', schedules: [] }]} {...baseProps} />);
     expect(cardProps.calls[0].dummyDate).toBeNull();
+  });
+});
+
+// Story 11.14 review: the row choice follows the venue day for a flagged dummy-date row (UTC day alone is wrong near midnight).
+describe('EventListView — row choice by the venue day (Story 11.14 review)', () => {
+  beforeEach(() => {
+    cardProps.calls.length = 0;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const venue = (timezone: string): EventListViewItem => ({
+    id: 'v1',
+    slug: 'v1',
+    eventName: 'Fictional',
+    schedules: [
+      {
+        isMainSchedule: false,
+        isDisplay: true,
+        stage: 'registration',
+        displayIsDummy: true,
+        eventStartDate: '2026-11-01',
+        eventEndDate: '2026-11-06',
+        displayStartDate: '2026-11-01',
+        displayEndDate: '2026-11-06',
+        timezone,
+        timezoneStatus: 'RESOLVED',
+      },
+      {
+        isMainSchedule: true,
+        isDisplay: true,
+        stage: 'event',
+        displayIsDummy: false,
+        eventStartDate: '2026-11-20',
+        eventEndDate: '2026-11-20',
+        displayStartDate: '2026-11-20',
+        displayEndDate: '2026-11-20',
+        timezone,
+        timezoneStatus: 'RESOLVED',
+      },
+    ],
+  });
+
+  it('east of UTC: once the venue day is over the card shows the event row, not the dummy date', () => {
+    vi.useFakeTimers({ now: new Date('2026-11-06T20:00:00Z'), toFake: ['Date'] });
+    render(<EventListView status="success" events={[venue('Asia/Jakarta')]} {...baseProps} />);
+    expect(cardProps.calls[0].startDate).toBe('2026-11-20');
+    expect(cardProps.calls[0].dummyDate).toBeNull();
+  });
+
+  it('west of UTC: the flagged row stays through the whole venue day although the UTC day has turned', () => {
+    vi.useFakeTimers({ now: new Date('2026-11-07T03:00:00Z'), toFake: ['Date'] });
+    render(<EventListView status="success" events={[venue('America/Los_Angeles')]} {...baseProps} />);
+    expect(cardProps.calls[0].startDate).toBe('2026-11-01');
+    expect(cardProps.calls[0].dummyDate).toEqual({ stage: 'registration', day: '2026-11-06', lastDay: '2026-11-06' });
   });
 });

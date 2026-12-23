@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { getDummyDateLabelParts, isDummyDateLabelActive } from './dummy-date-label.js';
+import { getDummyDateLabelParts, isDummyDateLabelActive, isRealCalendarDay } from './dummy-date-label.js';
 
 const base = { displayIsDummy: true, eventStartDate: '2026-11-01' };
 
@@ -56,7 +56,27 @@ test('a value that is not a YYYY-MM-DD day gives null instead of a broken label'
   assert.strictEqual(getDummyDateLabelParts({ ...base, stage: 'announcement', displayStartDate: '2026-10-17', displayEndDate: '17/10' }), null);
 });
 
-test('the day rule matches the detail page timeline table (window stages end, others start)', () => {
+test('a day that has the shape but is not on the calendar gives null (no rolled-over day)', () => {
+  assert.strictEqual(getDummyDateLabelParts({ ...base, stage: 'announcement', displayStartDate: '2026-02-30' }), null);
+  assert.strictEqual(getDummyDateLabelParts({ ...base, stage: 'registration', displayEndDate: '2026-04-31' }), null);
+  assert.strictEqual(isRealCalendarDay('2026-02-30'), false);
+  assert.strictEqual(isRealCalendarDay('2026-13-01'), false);
+  assert.strictEqual(isRealCalendarDay('2028-02-29'), true);
+  assert.strictEqual(isRealCalendarDay(null), false);
+  assert.strictEqual(isRealCalendarDay(undefined), false);
+});
+
+test('a row whose last day is before its first day gives null', () => {
+  assert.strictEqual(getDummyDateLabelParts({ ...base, stage: 'announcement', displayStartDate: '2026-10-19', displayEndDate: '2026-10-17' }), null);
+  assert.strictEqual(getDummyDateLabelParts({ ...base, stage: 'announcement', displayStartDate: '2026-10-17', displayEndDate: '2026-10-17' })?.day, '2026-10-17');
+});
+
+test('a last day that is not a real day is never active', () => {
+  assert.strictEqual(isDummyDateLabelActive('zzz', new Date('2026-11-06T00:00:00Z'), 'UTC'), false);
+  assert.strictEqual(isDummyDateLabelActive('2026-02-30', new Date('2026-01-01T00:00:00Z'), 'UTC'), false);
+});
+
+test('the day rule: window stages print the end, announcement and preparation the start (the card and the timeline are pinned together in EventScheduleTimeline.test.tsx)', () => {
   const row = { displayIsDummy: true, eventStartDate: '2026-01-01', displayStartDate: '2026-02-01', displayEndDate: '2026-03-01' };
   const days = (['registration', 'submission', 'announcement', 'preparation'] as const).map((stage) => getDummyDateLabelParts({ ...row, stage })?.day);
   assert.deepStrictEqual(days, ['2026-03-01', '2026-03-01', '2026-02-01', '2026-02-01']);

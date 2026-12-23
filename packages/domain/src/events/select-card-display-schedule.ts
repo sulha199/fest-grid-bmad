@@ -19,7 +19,9 @@ export type CardSelectableSchedule = SelectableSchedule & DummyDateLabelSchedule
 export function selectCardDisplaySchedule<T extends CardSelectableSchedule>(
   schedules: T[] | null | undefined,
   now: Date = new Date(),
-  fallbackTimezone?: string
+  fallbackTimezone?: string,
+  /** The base row chooser (default `selectDisplaySchedule`); a caller passes it so its own tests can observe the choice. */
+  select: typeof selectDisplaySchedule = selectDisplaySchedule
 ): T | null {
   const zoneOf = (s: T) => resolveScheduleTimezone(s) ?? fallbackTimezone;
   const labelOf = (s: T) => getDummyDateLabelParts(s);
@@ -29,24 +31,25 @@ export function selectCardDisplaySchedule<T extends CardSelectableSchedule>(
   };
   const isOverLabelRow = (s: T) => labelOf(s) !== null && !isActiveLabelRow(s);
 
-  let pool = schedules ?? [];
-  let pick = selectDisplaySchedule(pool, now);
+  const all = schedules ?? [];
+  let pool = all;
+  let pick = select(pool, now);
   const firstPick = pick;
   while (pick && isOverLabelRow(pick)) {
     const rest = pool.filter((s) => s !== pick);
     if (rest.length === 0) return firstPick;
     pool = rest;
-    pick = selectDisplaySchedule(pool, now);
+    pick = select(pool, now);
   }
-  if (!schedules || !pick) return pick;
+  if (!pick) return pick;
 
   const utcToday = now.toISOString().slice(0, 10);
   const startOf = (s: T) => s.displayStartDate ?? s.eventStartDate;
   const endOf = (s: T) => s.displayEndDate ?? s.eventEndDate ?? startOf(s);
-  const rescued = schedules.filter((s) => s !== pick && s.isDisplay !== false && endOf(s) < utcToday && isActiveLabelRow(s));
+  const rescued = all.filter((s) => s !== pick && s.isDisplay !== false && endOf(s) < utcToday && isActiveLabelRow(s));
   if (rescued.length === 0) return pick;
 
-  const candidates = endOf(pick) >= utcToday ? [pick, ...rescued] : rescued;
+  const candidates = endOf(pick) >= utcToday || isActiveLabelRow(pick) ? [pick, ...rescued] : rescued;
   return [...candidates].sort(
     (a, b) => startOf(a).localeCompare(startOf(b)) || (a.eventStartTime ?? '99').localeCompare(b.eventStartTime ?? '99')
   )[0];

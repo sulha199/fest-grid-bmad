@@ -703,7 +703,7 @@ test.describe('grid card dummy-date label (Story 11.14, owner verification 2)', 
       const measured = await page.evaluate(() => {
         const out: Array<{
           index: number; text: string; cardRight: number; wrapperRight: number; cardOverflows: boolean; pageOverflows: boolean;
-          labelEnd: number; labelRight: number; labelLeft: number; metaRight: number; metaLeft: number; metaClipped: boolean;
+          labelEnd: number; labelRight: number; labelLeft: number; distanceLeft: number | null; distanceRight: number | null; metaRight: number; metaLeft: number; metaClipped: boolean;
         }> = [];
         for (const wrapper of Array.from(document.querySelectorAll<HTMLElement>('[data-case]'))) {
           const card = wrapper.querySelector('article') as HTMLElement;
@@ -711,18 +711,30 @@ test.describe('grid card dummy-date label (Story 11.14, owner verification 2)', 
           const text = meta.textContent ?? '';
           // The label is the text before the " • " that precedes the distance, or the whole text when there is no distance.
           const labelEnd = text.includes(' • ') ? text.indexOf(' • ') : text.length;
-          const node = meta.firstChild as Text;
-          const range = document.createRange();
-          range.setStart(node, 0);
-          range.setEnd(node, labelEnd);
-          const labelBox = range.getBoundingClientRect();
+          // A range over `[from, to)` of the line's text, whatever the number of text nodes React made of it.
+          const rangeOf = (from: number, to: number): Range => {
+            const walker = document.createTreeWalker(meta, NodeFilter.SHOW_TEXT);
+            const range = document.createRange();
+            let seen = 0;
+            let started = false;
+            for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+              const length = node.data.length;
+              if (!started && from < seen + length) { range.setStart(node, from - seen); started = true; }
+              if (started && to <= seen + length) { range.setEnd(node, to - seen); break; }
+              seen += length;
+            }
+            return range;
+          };
+          const labelBox = rangeOf(0, labelEnd).getBoundingClientRect();
+          // The distance is the text after the " • " separator (none for a label-only line).
+          const distanceBox = text.includes(' • ') ? rangeOf(labelEnd + 3, text.length).getBoundingClientRect() : null;
           const metaBox = meta.getBoundingClientRect();
           out.push({
             index: Number(wrapper.dataset.case), text,
             cardRight: card.getBoundingClientRect().right, wrapperRight: wrapper.getBoundingClientRect().right,
             cardOverflows: card.scrollWidth > card.clientWidth,
             pageOverflows: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-            labelEnd, labelRight: labelBox.right, labelLeft: labelBox.left, metaRight: metaBox.right, metaLeft: metaBox.left,
+            labelEnd, labelRight: labelBox.right, labelLeft: labelBox.left, distanceLeft: distanceBox ? distanceBox.left : null, distanceRight: distanceBox ? distanceBox.right : null, metaRight: metaBox.right, metaLeft: metaBox.left,
             metaClipped: meta.scrollWidth > meta.clientWidth,
           });
         }
@@ -735,15 +747,19 @@ test.describe('grid card dummy-date label (Story 11.14, owner verification 2)', 
         expect(m.cardOverflows, `${where}: card scrolls horizontally`).toBe(false);
         expect(m.pageOverflows, `${where}: page scrolls horizontally`).toBe(false);
         expect(m.cardRight, `${where}: card is wider than its box`).toBeLessThanOrEqual(m.wrapperRight + 0.5);
-        // The label comes first: the line starts with it, and the distance (when there is one) comes after it.
+        // The label comes first: no label text is a failure, and with a distance the distance sits after the label's right edge on the page (a measured order, not the text order).
         expect(m.labelEnd, `${where}: no label text`).toBeGreaterThan(0);
-        if (c.distanceKm !== null) expect(m.text.indexOf('km'), where).toBeGreaterThan(m.labelEnd);
-        else expect(m.text, `${where}: a line without a distance is the label alone`).toBe(m.text.slice(0, m.labelEnd));
+        if (c.distanceKm !== null) {
+          expect(m.text.indexOf('km'), where).toBeGreaterThan(m.labelEnd);
+          expect(m.distanceLeft as number, `${where}: the distance does not come after the label`).toBeGreaterThanOrEqual(m.labelRight - 0.5);
+        } else {
+          expect(m.distanceLeft, `${where}: a line without a distance has no distance run`).toBeNull();
+        }
         expect(m.labelLeft, `${where}: label starts outside its box`).toBeGreaterThanOrEqual(m.metaLeft - 0.5);
-        // Only the distance is cut: wherever the ellipsis falls, it falls after the label. At 175 px this is the owner's "label whole" guarantee,
-        // at 160 and 140 px the owner accepted that the distance loses room first (the same rule, measured).
+        // The label is whole at every width (the owner's guarantee at 175 px; at 160 and 140 px the owner accepted that the distance loses room, never the label).
         expect(m.labelRight, `${where}: the label is cut by the ellipsis`).toBeLessThanOrEqual(m.metaRight + 0.5);
-        if (width === 175) expect(m.metaClipped && m.labelRight > m.metaRight + 0.5, where).toBe(false);
+        // When the line is cut, the part that is cut is the distance: it runs past the box, the label does not.
+        if (m.metaClipped) expect(m.distanceRight as number, `${where}: the line is cut but not in the distance`).toBeGreaterThan(m.metaRight - 0.5);
       }
     });
   }

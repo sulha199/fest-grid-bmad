@@ -12,7 +12,7 @@ import { SolidIcon, LOCATION_DOT_ICON } from './SolidIcon';
 import { useScopedLocale, useEventTimezone, useHoverFocusTooltip } from '../../hooks';
 import { useLocationDisplayText } from './LocationNotSpecifiedLabel';
 import type { EventCardProps } from './EventCard.types';
-import { isDummyDateLabelActive } from '@festgrid/domain/events';
+import { isDummyDateLabelActive, isRealCalendarDay } from '@festgrid/domain/events';
 import {
   formatEventCardDateBoxLine,
   formatEventStatus,
@@ -35,9 +35,8 @@ import {
 
 /** The card's short day and month of a `YYYY-MM-DD` calendar day ("Nov 6", "6 Nov"); the day is not an instant, so it is read in UTC. `null` when unusable. */
 function formatDummyDay(locale: string, day: string | undefined): string | null {
-  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  if (!isRealCalendarDay(day)) return null;
   const date = new Date(`${day}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return null;
   try {
     return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
   } catch {

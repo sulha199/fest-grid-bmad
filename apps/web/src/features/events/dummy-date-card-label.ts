@@ -13,7 +13,7 @@ const KEY_BY_STAGE: Record<string, string> = {
 
 export function buildDummyDateCardLabel(tEventCard: DummyDateCardTranslator): (stage: string, date: string) => string | null {
   return (stage, date) => {
-    const key = KEY_BY_STAGE[stage];
+    const key = Object.hasOwn(KEY_BY_STAGE, stage) ? KEY_BY_STAGE[stage] : null;
     return key ? tEventCard(key, { date }) : null;
   };
 }
