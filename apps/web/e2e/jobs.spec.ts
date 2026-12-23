@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { FIXTURE_JOB_IDS } from '../../../packages/database/seed';
+import { profileMenuTrigger } from './helpers/profile-menu';
 
 /**
  * Story 10.4 Part C -- the Jobs page and a job's own page, against the rows the e2e seed creates (`packages/database/seed.ts`,
@@ -46,7 +47,7 @@ test.describe('Jobs page, ordinary user', () => {
   test('the Jobs menu entry shows how many jobs ended since the page was last opened, and opening Jobs clears it for good', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/en');
-    const trigger = page.locator('nav[aria-label="Main"] button[aria-expanded]').last();
+    const trigger = profileMenuTrigger(page);
     await trigger.click();
     const menu = page.getByTestId('user-menu');
     const jobsLink = menu.getByRole('link', { name: /^Jobs/ });
@@ -63,14 +64,14 @@ test.describe('Jobs page, ordinary user', () => {
     await expect
       .poll(async () => {
         await page.goto('/en');
-        await page.locator('nav[aria-label="Main"] button[aria-expanded]').last().click();
+        await profileMenuTrigger(page).click();
         const name = await page.getByTestId('user-menu').getByRole('link', { name: /^Jobs/ }).getAttribute('href');
         const text = await page.getByTestId('user-menu').getByRole('link', { name: /^Jobs/ }).innerText();
         return name === '/en/jobs' && text.trim() === 'Jobs';
       }, { timeout: 30_000 })
       .toBe(true);
     await page.reload();
-    await page.locator('nav[aria-label="Main"] button[aria-expanded]').last().click();
+    await profileMenuTrigger(page).click();
     await expect(page.getByTestId('user-menu').getByRole('link', { name: /^Jobs/ })).toHaveAccessibleName('Jobs');
   });
   });
@@ -85,7 +86,7 @@ test.describe('Jobs page, ordinary user', () => {
   test('reaches Jobs from the profile menu and lists In progress above Finished', async ({ page }) => {
     await page.goto('/en');
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.locator('nav[aria-label="Main"] button[aria-expanded]').last().click();
+    await profileMenuTrigger(page).click();
     await page.getByRole('link', { name: 'Jobs', exact: true }).click();
     await expect(page).toHaveURL(/\/en\/jobs$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
