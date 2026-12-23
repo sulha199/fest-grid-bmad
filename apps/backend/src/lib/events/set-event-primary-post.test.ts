@@ -1,6 +1,6 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
-import { eq, and, inArray } from 'drizzle-orm';
+import { eq, and, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import {
   socialMediaAccountProfiles,
@@ -540,6 +540,25 @@ test('enrichAndPromoteEvent integration tests', async (t) => {
     );
 
     assert.strictEqual(result.event.location, 'Protected Original Location'); // never overwritten
+  });
+
+  await t.test('a correction stored as a double-encoded jsonb string now protects its fields in enrichment too; an unreadable one and a null schedule entry protect nothing and never throw (Story 11.16 round 3)', async () => {
+    // `getProtectedFields` is shared with the pin-repair scripts, which read both stored forms; enrichment (a Lambda path) now does too.
+    const stored = async (candidateId: string, value: unknown) =>
+      db.execute(sql`update corrections set proposed_data = ${JSON.stringify(value)}::jsonb where event_id = ${candidateId}`);
+    const cases: Array<{ key: string; payload: unknown; expected: string }> = [
+      { key: 'string-form', payload: JSON.stringify({ location: 'Moderator String Location', schedules: [] }), expected: 'Moderator String Location' },
+      { key: 'garbled', payload: 'this is not json', expected: 'Attempted Overwrite Location' },
+      { key: 'null-entry', payload: { schedules: [null, 5], location: 'Moderator Entry Location' }, expected: 'Moderator Entry Location' },
+    ];
+    for (const { key, payload, expected } of cases) {
+      const { event: candidate } = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: `corr-${key}`, location: expected === 'Attempted Overwrite Location' ? 'Garbled Original Location' : expected });
+      const newPost = await makePost(curatorAccount.id, `corr-${key}-new`);
+      await db.insert(corrections).values({ eventId: candidate.id, submittedByUserId: testUser.id, status: 'applied', source: 'manual', proposedData: { eventName: 'placeholder', types: [], categories: [], location: 'placeholder', schedules: [] } });
+      await stored(candidate.id, payload);
+      const result = await enrichAndPromoteEvent(db, candidate, newEventValues({ location: 'Attempted Overwrite Location' }), [], newPost.id, 0);
+      assert.strictEqual(result.event.location, expected, key);
+    }
   });
 
   await t.test('a schedule referenced by calendar_additions is never deleted even when absent from the new extraction', async () => {

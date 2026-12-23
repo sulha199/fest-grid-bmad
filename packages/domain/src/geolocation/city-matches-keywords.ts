@@ -22,13 +22,21 @@ export interface CityCheckCandidate {
 const LEADING_ADMIN_WORDS = [['kota', 'administrasi'], ['kota', 'adm'], ['kota'], ['kabupaten'], ['kab'], ['city', 'of'], ['regency', 'of']];
 const TRAILING_ADMIN_WORDS = [['city'], ['regency']];
 
+/** Latin letters that Unicode normalization does not decompose into a base letter and a mark; each is folded to its usual ASCII spelling. */
+const UNDECOMPOSED_LETTERS: Readonly<Record<string, string>> = { ł: 'l', ø: 'o', đ: 'd', ð: 'd', ß: 'ss', ı: 'i', æ: 'ae', œ: 'oe', þ: 'th' };
+
+/**
+ * The lower-case word list of a name, accents folded. A name that still holds a letter outside a-z after the folding (another script, or a
+ * mix) gives NO tokens: a partial token list would compare wrongly, and "no tokens" is `no-signal`, never a mismatch.
+ */
 function tokensOf(value: string): string[] {
-  return value
+  const folded = value
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token !== '');
+    .replace(/[łøđðßıæœþ]/g, (letter) => UNDECOMPOSED_LETTERS[letter]);
+  if (/[^\P{L}a-z]/u.test(folded)) return [];
+  return folded.split(/[^a-z0-9]+/).filter((token) => token !== '');
 }
 
 function startsWith(tokens: string[], prefix: string[]): boolean {

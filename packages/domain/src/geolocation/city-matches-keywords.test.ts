@@ -93,4 +93,23 @@ describe('checkCandidateCity', () => {
     assert.equal(checkCandidateCity({ city: 'Contohan' }, ['Venue', '---', 'Kota Lain', 'Provinsi']), 'mismatch');
     assert.equal(checkCandidateCity({ city: 'Contohan' }, ['Venue', '---', 'Contohan', 'Provinsi']), 'match');
   });
+
+  it('letters Unicode does not decompose are folded, so a correct candidate is a match, not a mismatch (review round 3)', () => {
+    assert.equal(checkCandidateCity({ city: 'Łódź' }, ['Venue', 'Lodz', 'Provinsi']), 'match');
+    assert.equal(checkCandidateCity({ city: 'Lodz' }, ['Venue', 'Łódź', 'Provinsi']), 'match');
+    assert.equal(checkCandidateCity({ city: 'Tromsø' }, ['Venue', 'Tromso', 'Provinsi']), 'match');
+    assert.equal(checkCandidateCity({ city: 'Đakovo' }, ['Venue', 'Dakovo', 'Provinsi']), 'match');
+    assert.equal(checkCandidateCity({ city: 'Straße' }, ['Venue', 'Strasse', 'Provinsi']), 'match');
+    assert.equal(checkCandidateCity({ city: 'Içel' }, ['Venue', 'Icel', 'Provinsi']), 'match');
+    assert.equal(checkCandidateCity({ city: 'Iğdır' }, ['Venue', 'Igdir', 'Provinsi']), 'match');
+    assert.equal(checkCandidateCity({ city: 'Ærø' }, ['Venue', 'Aero', 'Provinsi']), 'match');
+    assert.equal(checkCandidateCity({ city: 'Cœur' }, ['Venue', 'Coeur', 'Provinsi']), 'match');
+    assert.equal(checkCandidateCity({ city: 'Þorlákshöfn' }, ['Venue', 'Thorlakshofn', 'Provinsi']), 'match');
+    assert.equal(checkCandidateCity({ city: 'Łódź' }, ['Venue', 'Warsaw', 'Provinsi']), 'mismatch', 'a real difference still rejects');
+  });
+
+  it('a name that mixes Latin letters with another script gives no signal, not a half-read token list (review round 3)', () => {
+    assert.equal(checkCandidateCity({ city: 'Kota 北京 Baru' }, ['Venue', 'Baru', 'Provinsi']), 'no-signal');
+    assert.equal(checkCandidateCity({ city: 'Baru' }, ['Venue', 'Kota 北京 Baru', 'Provinsi']), 'no-signal');
+  });
 });

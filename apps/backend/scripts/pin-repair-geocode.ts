@@ -20,6 +20,7 @@ import { buildLocationCacheKey, type GeolocationQuery } from '@festgrid/domain/g
 import { parseCountryCode } from '../src/env.js';
 import { resolveLocationSource } from '../src/lib/ai-processor/resolve-location-source.js';
 import { GeocodeBudgetExhaustedError, createGeocodeSession } from '../src/lib/geolocation/geocode-session.js';
+import { GeolocationApiError, GeolocationNotFoundError } from '../src/lib/geolocation/geoapify-client.js';
 import {
   PIN_ANSWER_FORMAT,
   buildPinQueryTuple,
@@ -27,6 +28,7 @@ import {
   pinQueryKey,
   readPinAnswer,
   writePinAnswer,
+  type PinAnswer,
   type PinAnswerResolution,
   type PinQueryTuple,
 } from '../src/lib/pin-repair/pin-answer.js';
@@ -88,15 +90,31 @@ function parseArgs(argv: string[]): Parsed | string {
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0']);
 
-/** `host:port/database` of a connection string, for "do these name the same database". Loopback aliases are one host. null when it cannot be read. */
-export function databaseIdentity(url: string): string | null {
+/**
+ * `host:port/database` of a connection string, for "do these name the same database". Loopback aliases are one host. A URL with no host
+ * connects to `PGHOST` / `PGPORT` (postgres.js), so those name its host; without them it is the local socket default. null when it cannot be read.
+ */
+export function databaseIdentity(url: string, env: Record<string, string | undefined> = {}): string | null {
   try {
     const parsed = new URL(url);
-    const host = parsed.hostname.toLowerCase();
-    return `${LOOPBACK_HOSTS.has(host) ? 'localhost' : host}:${parsed.port || '5432'}${parsed.pathname}`;
+    const host = (parsed.hostname || env.PGHOST?.trim() || 'localhost').toLowerCase();
+    const port = parsed.port || env.PGPORT?.trim() || '5432';
+    return `${LOOPBACK_HOSTS.has(host) ? 'localhost' : host}:${port}${parsed.pathname}`;
   } catch {
     return null;
   }
+}
+
+/**
+ * A failure that says nothing about the next tuple's query is not a reason to stop the run: the provider refused THIS query (a 4xx other than
+ * a bad key, a refused plan, a timeout request or a rate limit, which are provider-wide). An outage, a bad or missing key, a spent budget,
+ * a rate limit and a network error are provider-wide and count toward the circuit breaker.
+ */
+export function isProviderWideFailure(error: unknown): boolean {
+  if (error instanceof GeolocationApiError) {
+    return !(error.status >= 400 && error.status < 500) || [401, 402, 403, 408, 429].includes(error.status);
+  }
+  return true;
 }
 
 export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<number> {
@@ -111,12 +129,12 @@ export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<numbe
     io.error(`Refused: ${SOURCE_ENV_VAR} (a read-only production URL) is not set.`);
     return EXIT_REFUSED;
   }
-  if (!localUrl || !isLocalDatabaseUrl(localUrl)) {
+  if (!localUrl || !isLocalDatabaseUrl(localUrl, io.env.PGHOST, io.env)) {
     io.error('Refused: DATABASE_URL must point at the LOCAL database (the geocoder cache is written there).');
     return EXIT_REFUSED;
   }
-  const sourceIdentity = databaseIdentity(sourceUrl);
-  if (sourceIdentity === null || sourceIdentity === databaseIdentity(localUrl)) {
+  const sourceIdentity = databaseIdentity(sourceUrl, io.env);
+  if (sourceIdentity === null || sourceIdentity === databaseIdentity(localUrl, io.env)) {
     io.error(`Refused: ${SOURCE_ENV_VAR} and DATABASE_URL must name two different databases.`);
     return EXIT_REFUSED;
   }
@@ -154,8 +172,14 @@ export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<numbe
     else byKey.set(key, { tuple, rows: [row] });
   }
   const keys = [...byKey.keys()].sort();
+  // Each answer file is read once per run: the state BEFORE the run (a key is written at most once by it).
+  const before = new Map<string, PinAnswer | null>();
+  const existingAnswer = (key: string): PinAnswer | null => {
+    if (!before.has(key)) before.set(key, readPinAnswer(folder, key));
+    return before.get(key) ?? null;
+  };
   const answered = (key: string) => {
-    const existing = readPinAnswer(folder, key);
+    const existing = existingAnswer(key);
     return existing !== null && existing.resolution !== 'skipped';
   };
 
@@ -180,10 +204,13 @@ export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<numbe
   let lookedUp = 0;
   let notReached = 0;
   let cityRejectedAnswers = 0;
+  let keptExisting = 0;
   let consecutiveFailures = 0;
   let stoppedBy: 'cap' | 'failures' | null = null;
+  const memo = new Map<string, Promise<LocationDetails>>();
   const summarize = () => {
     io.log(`tuples: ${keys.length}, already answered (left alone): ${skippedAlready}, looked up now: ${lookedUp}, not reached: ${notReached}`);
+    io.log(`answers kept because the new lookup could not run (a stored result is never replaced by skipped): ${keptExisting}`);
     io.log(`answers by resolution: ${Object.entries(counts).map(([name, count]) => `${name}=${count}`).join(' ')}`);
     io.log(`answers where a keyword step was rejected for naming another city: ${cityRejectedAnswers}`);
     io.log(`uncached geocoder calls spent: ${session.spent} of ${parsed.maxLookups}`);
@@ -196,12 +223,23 @@ export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<numbe
     const outcome = await resolveLocationSource(
       { text: tuple.text, keywords: tuple.keywords ?? undefined },
       {
-        lookup: (query) => session.memo(buildLocationCacheKey(query), () => io.lookup(query, { beforeGeocode: () => session.spend() })),
+        lookup: (query) => {
+          // A result and a "not found" are memoized; a failure is not (a transient error must not be reused by the next tuple that shares the query).
+          const cacheKey = buildLocationCacheKey(query);
+          const known = memo.get(cacheKey);
+          if (known) return known;
+          const pending = io.lookup(query, { beforeGeocode: () => session.spend() });
+          memo.set(cacheKey, pending);
+          pending.catch((error: unknown) => {
+            if (!(error instanceof GeolocationNotFoundError)) memo.delete(cacheKey);
+          });
+          return pending;
+        },
         // The rounded point of the tuple; its country is the hint's (the tuple only carries a point that passed the same-country rule).
         defaultLocation: tuple.proximity ? { coordinates: tuple.proximity, ...(tuple.hintCode ? { countryCode: tuple.hintCode } : {}) } : undefined,
         defaultCountryCode,
         onFailure: (_address, error) => {
-          failures += 1;
+          if (isProviderWideFailure(error)) failures += 1;
           if (error instanceof GeocodeBudgetExhaustedError) failedBecauseOfBudget = true;
         },
         onCityRejected: () => {
@@ -216,13 +254,18 @@ export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<numbe
       break;
     }
     try {
-      writePinAnswer(folder, {
-        format: PIN_ANSWER_FORMAT,
-        key,
-        resolution: outcome.resolution as PinAnswerResolution,
-        ...(outcome.details ? { details: outcome.details } : {}),
-        ...(cityRejected ? { cityRejected: true } : {}),
-      });
+      // `--again` during an outage must not turn a paid-for result into `skipped`: the stored answer stays.
+      const stored = existingAnswer(key);
+      if (outcome.resolution === 'skipped' && stored !== null && stored.resolution !== 'skipped') keptExisting += 1;
+      else {
+        writePinAnswer(folder, {
+          format: PIN_ANSWER_FORMAT,
+          key,
+          resolution: outcome.resolution as PinAnswerResolution,
+          ...(outcome.details ? { details: outcome.details } : {}),
+          ...(cityRejected ? { cityRejected: true } : {}),
+        });
+      }
     } catch {
       // A full disk or a refused rename (EPERM on Windows): `writePinAnswer` has removed its temporary file. The answers written so far stay.
       notReached = todo.length - index;

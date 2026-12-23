@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
+import fsModule from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { LocationDetails } from '@festgrid/shared-types';
 import type { GeolocationQuery } from '@festgrid/domain/geolocation';
-import { GeolocationNotFoundError } from '../src/lib/geolocation/geoapify-client.js';
+import { GeolocationApiError, GeolocationNotFoundError } from '../src/lib/geolocation/geoapify-client.js';
 import { buildPinQueryTuple, pinQueryKey, readPinAnswer, readPinAnswers } from '../src/lib/pin-repair/pin-answer.js';
+import { importSpecifiers } from '../src/lib/test-support/source-scan.js';
 import type { PinRow } from '../src/lib/pin-repair/select-pin-rows.js';
-import { EXIT_FAILED, EXIT_OK, EXIT_REFUSED, SOURCE_ENV_VAR, runPinRepairGeocode, type PinRepairGeocodeIO } from './pin-repair-geocode.js';
+import { EXIT_FAILED, EXIT_OK, EXIT_REFUSED, SOURCE_ENV_VAR, databaseIdentity, runPinRepairGeocode, type PinRepairGeocodeIO } from './pin-repair-geocode.js';
 
 /** Story 11.16, Task 7.3 -- the geocoding operator script with a stubbed lookup and a fake source. No network, no database; made-up places only. */
 const NOW = new Date('2033-03-10T00:00:00.000Z');
@@ -217,8 +219,10 @@ test('a source that cannot be read fails without echoing the error', async () =>
 
 test('the module imports no connection at load and calls no Gemini', () => {
   const source = fs.readFileSync(path.join(__dirname, 'pin-repair-geocode.ts'), 'utf8');
-  const imports = source.split('\n').filter((line) => /^import /.test(line)).join('\n');
-  assert.ok(!/db\/client|adapter\.js|postgres/.test(imports));
+  // Everything before the entry point is load time: static (also multi-line), dynamic and `require` imports alike. The entry block may load them lazily.
+  const atLoad = source.split('if (require.main === module)')[0];
+  assert.ok(source.includes('if (require.main === module)'));
+  assert.ok(!/db\/client|adapter\.js|postgres/.test(importSpecifiers(atLoad).join('\n')));
   assert.ok(!/callVendor|gemini/i.test(source.replace(/^\s*\*.*$/gm, '').replace(/\/\/.*$/gm, '')));
 });
 
@@ -294,5 +298,82 @@ test('an answer file that cannot be written ends the run with the counts so far,
   assert.match(s.out.join(' '), /tuples: 2, already answered \(left alone\): 0, looked up now: 1, not reached: 1/);
   assert.ok(readPinAnswer(s.answers, keys[0]), 'the first answer is kept');
   assert.deepEqual(fs.readdirSync(s.answers).filter((file) => file.endsWith('.tmp')), [], 'no temporary file is left');
+  s.cleanup();
+});
+
+test('--again never replaces a stored result with skipped: an outage keeps the paid-for answer (review round 3)', async () => {
+  const s = setup([row('Gedung Satu'), row('Gedung Dua')]);
+  assert.equal(await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '5'])), EXIT_OK, s.text());
+  const before = new Map(fs.readdirSync(s.answers).map((file) => [file, fs.readFileSync(path.join(s.answers, file), 'utf8')]));
+  assert.equal(before.size, 2);
+  s.out.length = 0;
+  const outage = s.io(['--geocode', '--max-lookups', '5', '--again'], { lookup: async () => { throw new Error('outage'); } });
+  assert.equal(await runPinRepairGeocode(outage), EXIT_FAILED, 'the run still reports the failure');
+  for (const [file, content] of before) assert.equal(fs.readFileSync(path.join(s.answers, file), 'utf8'), content, 'the stored answer is untouched');
+  assert.match(s.text(), /never replaced by skipped\): 2/);
+  s.cleanup();
+});
+
+test('a tuple that had only a skipped answer is still overwritten by a result, and by skipped again (review round 3)', async () => {
+  const s = setup([row('Gedung Satu')], () => new Error('outage'));
+  await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '5']));
+  assert.equal([...readPinAnswers(s.answers).answers.values()][0].resolution, 'skipped');
+  assert.equal(await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '5'], { lookup: async () => FOUND })), EXIT_OK);
+  assert.equal([...readPinAnswers(s.answers).answers.values()][0].resolution, 'fb1');
+  s.cleanup();
+});
+
+test('lookups the provider refused for their own query do not trip the circuit breaker; provider-wide ones do (review round 3)', async () => {
+  const own = setup(Array.from({ length: 7 }, (_, i) => row(`Gedung ${i}`)), () => new GeolocationApiError('odd characters', 422));
+  assert.equal(await runPinRepairGeocode(own.io(['--geocode', '--max-lookups', '50'])), EXIT_FAILED, 'every answer skipped is still a failure exit');
+  assert.equal(own.queries.length, 7, 'no early stop');
+  assert.ok(!/lookups in a row/.test(own.text()));
+  own.cleanup();
+  const wide = setup(Array.from({ length: 7 }, (_, i) => row(`Gedung ${i}`)), () => new GeolocationApiError('bad key', 401));
+  assert.equal(await runPinRepairGeocode(wide.io(['--geocode', '--max-lookups', '50'])), EXIT_FAILED);
+  assert.equal(wide.queries.length, 5);
+  assert.match(wide.text(), /5 lookups in a row/);
+  wide.cleanup();
+});
+
+test('a failed lookup is not reused by a later tuple that shares the query (review round 3)', async () => {
+  // Two tuples (the default points differ at four decimals) whose lookups share one cache key (the key rounds the point to 0.1 degree).
+  const near = (latitude: number): LocationDetails => ({ coordinates: { latitude, longitude: 110 }, countryCode: 'id' });
+  const rows = [row('Gedung Satu', { accountDefaultLocation: near(-7.01) }), row('Gedung Satu', { accountDefaultLocation: near(-7.03) })];
+  assert.notEqual(pinQueryKey(buildPinQueryTuple(rows[0], 'ID')!), pinQueryKey(buildPinQueryTuple(rows[1], 'ID')!));
+  const s = setup(rows, (_query, call) => (call === 0 ? new Error('transient') : FOUND));
+  assert.equal(await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '5'])), EXIT_OK, s.text());
+  assert.equal(s.queries.length, 2, 'the second tuple asked again');
+  assert.deepEqual([...readPinAnswers(s.answers).answers.values()].map((a) => a.resolution).sort(), ['fb1', 'skipped']);
+  s.cleanup();
+});
+
+test('a host-less DATABASE_URL follows PGHOST: a remote PGHOST is refused, and it names the same database as a source with that host (review round 3)', async () => {
+  const s = setup([row('Gedung Satu')]);
+  const messages: string[] = [];
+  const hostless = { ...s.env, DATABASE_URL: 'postgres:///local', PGHOST: 'prod-db.example.invalid' };
+  assert.equal(await runPinRepairGeocode(s.io(['--list'], { env: hostless, error: (l) => messages.push(l) })), EXIT_REFUSED);
+  assert.match(messages.join(' '), /LOCAL database/);
+  assert.equal(databaseIdentity('postgres:///local', { PGHOST: 'Db.Example.invalid', PGPORT: '6543' }), 'db.example.invalid:6543/local');
+  assert.equal(databaseIdentity('postgres:///local'), 'localhost:5432/local');
+  s.cleanup();
+});
+
+test('each answer file is read once per run (review round 3)', async () => {
+  const rows = [row('Gedung Satu'), row('Gedung Dua')];
+  const s = setup(rows);
+  await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '5']));
+  const reads: string[] = [];
+  const original = fsModule.readFileSync;
+  fsModule.readFileSync = ((file: fs.PathOrFileDescriptor, ...rest: unknown[]) => {
+    if (typeof file === 'string' && file.startsWith(s.answers)) reads.push(file);
+    return (original as (...args: unknown[]) => unknown)(file, ...rest);
+  }) as typeof fs.readFileSync;
+  try {
+    await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '5']));
+  } finally {
+    fsModule.readFileSync = original;
+  }
+  assert.equal(reads.length, 2, 'two tuples, one read each');
   s.cleanup();
 });

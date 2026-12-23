@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
+import { importSpecifiers } from '../src/lib/test-support/source-scan.js';
 import type { GeoapifyGeocodeResult } from '../src/lib/geolocation/geoapify-client.js';
 import { EXIT_FAILED, EXIT_OK, EXIT_REFUSED, formatReplayReport, replaySelection, runReplay } from './replay-geocode-selection.js';
 
@@ -106,4 +107,6 @@ test('runReplay: refusals and failures, and a normal run, with no place text in 
 test('the tool opens no network connection and no database', () => {
   const source = fs.readFileSync(path.join(__dirname, 'replay-geocode-selection.ts'), 'utf8');
   assert.doesNotMatch(source, /db\/client|fetch\(|geocodeAddress|resolveLocation\b/);
+  // Any import form, also multi-line or dynamic, of a connection, the network or a geocoder module.
+  assert.doesNotMatch(importSpecifiers(source).join('\n'), /db\/client|postgres|geolocation\/adapter|node:https?|undici/);
 });

@@ -58,6 +58,15 @@ test('selectPinRows (local database)', async (t) => {
   await setProposed('prot-garbled', JSON.stringify('this is not json'));
   await setProposed('prot-nullentry', JSON.stringify({ schedules: [null, 5, { id: fx.idOf('prot-nullentry'), location: 'Moderator text' }] }));
 
+  // Review round 3: the account default is normalized once, whatever form it is stored in; a default that is out of range is no default.
+  const accountStr = await fx.account('organizer');
+  const accountBad = await fx.account('organizer');
+  await db.execute(sql`update social_media_account_profiles set default_location = ${JSON.stringify(JSON.stringify(place(-5, 108, { city: 'Kota Rekaan' })))}::jsonb where id = ${accountStr}`);
+  await db.execute(sql`update social_media_account_profiles set default_location = ${JSON.stringify({ coordinates: { latitude: 999, longitude: 108 } })}::jsonb where id = ${accountBad}`);
+  for (const [key, account] of [['acct-string', accountStr], ['acct-bad', accountBad]] as const) {
+    await fx.event({ key, name: key, postId: await fx.post(account), schedules: [{ key, start: '2033-04-20', details: { value: PIN, form: 'string' } }] });
+  }
+
   const selection = await db.transaction(async (tx) => selectPinRows(tx as never, { now: NOW, withDecidingAccount: true }));
   const mine = new Map(selection.rows.filter((row) => fx.isFixtureId(row.scheduleId)).map((row) => [row.scheduleId, row]));
   const row = (key: string) => mine.get(fx.idOf(key));
@@ -131,6 +140,16 @@ test('selectPinRows (local database)', async (t) => {
     const curated = row('curated');
     assert.equal(curated?.decidingAccount?.id, org);
     assert.deepEqual(curated?.accountDefaultLocation?.coordinates, { latitude: -6, longitude: 109 });
+  });
+
+  await t.test('an account default stored as a jsonb string is read as an object for the bias AND the decision; an out-of-range default is none (review round 3)', () => {
+    const str = row('acct-string');
+    assert.equal(typeof str?.decidingAccount?.defaultLocation, 'object');
+    assert.deepEqual(str?.decidingAccount?.defaultLocation?.coordinates, { latitude: -5, longitude: 108 });
+    assert.deepEqual(str?.accountDefaultLocation, str?.decidingAccount?.defaultLocation);
+    const bad = row('acct-bad');
+    assert.equal(bad?.decidingAccount?.defaultLocation, null);
+    assert.equal(bad?.accountDefaultLocation, null);
   });
 
   await t.test('the deciding account is read only when asked, and a read error marks the row instead of reading as "no account" (review patch)', async () => {

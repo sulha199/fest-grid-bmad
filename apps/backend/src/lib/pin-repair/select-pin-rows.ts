@@ -14,6 +14,7 @@ import { resolveDecidingAccount, type DecidingAccount } from '../ai-processor/re
 import { selectActiveScheduleIds } from '../data-scripts/active-selector.js';
 import { jsonbOf } from '../data-scripts/backfill-active-events-reread.js';
 import { getProtectedFields, type DbExecutor } from '../events/set-event-primary-post.js';
+import { cleanDetails } from './pin-answer.js';
 
 const BATCH_SIZE = 200;
 /**
@@ -72,12 +73,14 @@ export function needsPinLookup(row: PinRow): boolean {
 }
 
 /**
- * The apply-time check of the text a pin was computed from, beyond the schedule's own columns (Story 11.16 review 2): when the schedule has no
- * text of its own the pin comes from the EVENT's text, so the update is also guarded on the event row it read (`PlannedUpdate.sourceGuard`).
- * A schedule-sourced row needs none (its own `location` and `locationKeywords` are in the ordinary guard).
+ * The apply-time check of the text a pin was computed from, beyond the schedule's own columns (Story 11.16 review 2 and 3): unless the
+ * schedule has text of its own, the pin is decided by the EVENT's text or by the lack of any text, so the update is also guarded on the event row it
+ * read (`PlannedUpdate.sourceGuard`): its `location` and `location_keywords`. A row with NO text (inherit or clear) is guarded on those staying as
+ * read (empty or the placeholder), so a text enrichment sets between plan and apply skips the row. A schedule-sourced row needs none (its own
+ * `location` and `locationKeywords` are in the ordinary guard).
  */
 export function sourceGuardOf(row: Pick<PinRow, 'source' | 'eventId' | 'eventLocation' | 'eventLocationKeywords'>): { table: string; id: string; guard: Record<string, unknown> } | undefined {
-  if (row.source?.from !== 'event') return undefined;
+  if (row.source?.from === 'schedule') return undefined;
   return { table: 'events', id: row.eventId, guard: { location: row.eventLocation, locationKeywords: row.eventLocationKeywords } };
 }
 
@@ -187,7 +190,12 @@ export async function selectPinRows(executor: DbExecutor, options: SelectPinRows
         decidingAccount = read.account;
         decidingAccountUnreadable = read.unreadable;
       }
-      const account = asDetails(decidingAccount?.defaultLocation ?? null);
+      // The account default is read in either stored form (jsonb object or the double-encoded string) and passes the same shape and range
+      // check as an answer's details (`cleanDetails`) once, here: the proximity bias AND the inherit decision use this one value, and an
+      // unreadable or out-of-range default is no default.
+      const accountParsed = asDetails(decidingAccount?.defaultLocation ?? null);
+      const accountDefault = accountParsed.value ? cleanDetails(accountParsed.value) : null;
+      if (decidingAccount) decidingAccount = { ...decidingAccount, defaultLocation: accountDefault };
       rows.push({
         scheduleId: row.scheduleId,
         eventId: row.eventId,
@@ -195,7 +203,7 @@ export async function selectPinRows(executor: DbExecutor, options: SelectPinRows
         postAccountId: row.postAccountId,
         decidingAccount,
         decidingAccountUnreadable,
-        accountDefaultLocation: account.value?.coordinates ? account.value : null,
+        accountDefaultLocation: accountDefault,
         source,
         storedDetails: details.value,
         latitude: row.latitude,

@@ -7,6 +7,7 @@ import { inArray, sql } from 'drizzle-orm';
 import type { LocationDetails } from '@festgrid/shared-types';
 import { schedules } from '@festgrid/database';
 import { db } from '../../db/client.js';
+import { importSpecifiers } from '../test-support/source-scan.js';
 import { assertLocalDatabase } from '../test-support/assert-local-database.js';
 import { makeDataScriptRunner, textOf } from '../test-support/data-script-runner.js';
 import { createPinFixtures, failingAccountReads, place } from '../test-support/pin-repair-fixtures.test.js';
@@ -250,7 +251,7 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
     assert.match(printed, /outcomes: replaced=\d+ cleared=\d+ unchanged=\d+ inherited=\d+ unresolved=\d+ protected=\d+ online-left-to-part-2=\d+/);
     assert.match(printed, /never-attempted pins selected: \d+ .*outside an Indonesia box \(approximate\): \d+/);
     assert.match(printed, /rows with text: \d+, distinct texts: \d+, distinct query tuples: \d+, rows without text: \d+/);
-    assert.match(printed, /cleared after a city rejection \(a keyword step named another city\): 1 of \d+ cleared/);
+    assert.match(printed, /rows whose answer records a city rejection \(a keyword step named another city; a later step may still have placed the pin\): 1, of which cleared: 1/);
     assert.match(printed, /answers whose pin visitors would not see \(low confidence, written as production stores them\): 1;/);
     assert.match(printed, /query tuples without an answer: \d+ \(country hint ID\)/);
     assert.match(printed, /null-resolution rows without a pin: \d+ \(nothing to do\)/);
@@ -311,7 +312,7 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
     assert.deepEqual(Object.keys(definition.tables), ['schedules']);
     assert.equal(definition.name, 'regeocode-never-attempted-pins');
     const source = fs.readFileSync(path.join(__dirname, 'regeocode-never-attempted-pins.ts'), 'utf8');
-    assert.ok(!/^import .*db\/client/m.test(source));
+    assert.ok(!/db\/client/.test(importSpecifiers(source).join('\n')), 'no static, multi-line or dynamic import of the connection module');
     process.env.PIN_REPAIR_ANSWERS_DIR = path.join(__dirname, 'inside-repository');
     try {
       await assert.rejects(() => db.transaction(async (tx) => definition.plan(tx as never, { now: NOW })), /Refused/);
@@ -333,6 +334,25 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
     assert.ok(applied.out.includes('skipped-changed-since-plan: 1'), textOf(applied));
     const [row] = await db.select().from(schedules).where(inArray(schedules.id, [fx.idOf('ev-sourced')]));
     assert.equal(row.locationResolution, null, 'the pin computed from the old event text was not written');
+  });
+
+  await t.test('a row with NO text (inherit): an event text set between plan and apply skips it (review round 3)', async () => {
+    await noTextEvent('inherit-late', organizer); // a fresh row: earlier tests applied the others
+    const frozen = (await planOf()).filter((c) => c.id === fx.idOf('inherit-late'));
+    assert.equal(frozen.length, 1, 'planned as inherited');
+    assert.equal(frozen[0].sourceGuard?.table, 'events', 'the event row it read is guarded');
+    const stale: DataScriptDefinition = { ...definition, plan: async () => frozen };
+    const eventOf = sql`(select event_id from schedules where id = ${fx.idOf('inherit-late')})`;
+    await db.execute(sql`update events set location = 'Gedung Baru Terisi' where id = ${eventOf}`);
+    try {
+      const applied = await runner.run(stale, ['--apply', '--rollback-dir', path.join(runner.tempDir(), 'rollback-no-text-edit')]);
+      assert.equal(applied.code, EXIT_OK, textOf(applied));
+      assert.ok(applied.out.includes('skipped-changed-since-plan: 1'), textOf(applied));
+      const [row] = await db.select().from(schedules).where(inArray(schedules.id, [fx.idOf('inherit-late')]));
+      assert.equal(row.locationResolution, null, 'the inherited default was not written over a schedule whose event now has text');
+    } finally {
+      await db.execute(sql`update events set location = 'Location not specified' where id = ${eventOf}`);
+    }
   });
 
   await t.test('a row with text whose deciding account is unreadable keeps its own label when protected or online only; a skipped answer is no answer (review round 2)', async () => {

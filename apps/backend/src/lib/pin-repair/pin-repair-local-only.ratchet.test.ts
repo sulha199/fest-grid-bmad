@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { importSpecifiers } from '../test-support/source-scan.js';
 
 /**
  * Story 11.16 (V5, Task 9.1) -- the pin-repair tools are LOCAL ONLY. No file under `apps/backend/src` outside `lib/pin-repair/` and the two
@@ -43,12 +44,17 @@ test('the pin-repair modules and the two definitions open no connection, call no
   assert.ok(files.length >= 4);
   for (const file of files) {
     const code = codeOnly(fs.readFileSync(file, 'utf8'));
-    const imports = code.split('\n').filter((line) => /^import /.test(line)).join('\n');
+    const imports = importSpecifiers(code).join('; '); // static, multi-line, dynamic and `require` forms
     assert.ok(!/db\/client/.test(imports), `${rel(file)} imports the module db`);
     assert.ok(!/callVendor|ai-gateway|@google\/genai|gemini/i.test(imports), `${rel(file)} imports a Gemini caller`);
     assert.ok(!/\b(?:db|tx|executor)\s*\.\s*(?:insert|update|delete)\(/.test(code), `${rel(file)} writes outside the harness`);
     assert.ok(!/\bfetch\(/.test(code), `${rel(file)} calls the network`);
   }
+});
+
+test('the import scan sees multi-line, dynamic and require forms, not only a one-line import (review round 3)', () => {
+  const sample = "import {\n  a,\n  b,\n} from '../db/client.js';\nexport * from './x.js';\nimport './side.js';\nconst m = await import('postgres');\nconst r = require('adapter');\nimport type { T } from './t.js';";
+  assert.deepEqual(importSpecifiers(sample).sort(), ['../db/client.js', './side.js', './t.js', './x.js', 'adapter', 'postgres']);
 });
 
 test('the scan would catch a violation (the pattern matches an import line)', () => {

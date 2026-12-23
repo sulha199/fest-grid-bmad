@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { inArray, sql } from 'drizzle-orm';
 import { schedules } from '@festgrid/database';
 import { db } from '../../db/client.js';
+import { importSpecifiers } from '../test-support/source-scan.js';
 import { assertLocalDatabase } from '../test-support/assert-local-database.js';
 import { makeDataScriptRunner, textOf } from '../test-support/data-script-runner.js';
 import { createPinFixtures, place } from '../test-support/pin-repair-fixtures.test.js';
@@ -171,6 +172,6 @@ test('clear-online-only-pins (local database)', async (t) => {
     assert.deepEqual(Object.keys(definition.tables), ['schedules']);
     assert.equal(definition.name, 'clear-online-only-pins');
     const source = fs.readFileSync(path.join(__dirname, 'clear-online-only-pins.ts'), 'utf8');
-    assert.ok(!/^import .*db\/client/m.test(source));
+    assert.ok(!/db\/client/.test(importSpecifiers(source).join('\n')), 'no static, multi-line or dynamic import of the connection module');
   });
 });

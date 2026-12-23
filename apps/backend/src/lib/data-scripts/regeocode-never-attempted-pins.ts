@@ -54,6 +54,8 @@ export interface RegeocodeCoverage {
   tuplesWithoutAnswer: number;
   /** `cleared` outcomes whose answer says a keyword step was rejected for naming another city (AC 2): shown apart from "found nothing". */
   clearedAfterCityRejection: number;
+  /** Rows whose answer records a city rejection, whatever the final outcome. */
+  rowsWithCityRejection: number;
   /** Written answers whose details the read-time trust check would hide from visitors (still written, as production stores them). */
   answersNotTrustworthy: number;
   /** Rows left unresolved because the deciding account could not be read. */
@@ -69,7 +71,7 @@ export function printRegeocodeCoverage(coverage: RegeocodeCoverage, log: (line: 
   log(`rows with text: ${coverage.rowsWithText}, distinct texts: ${coverage.distinctTexts}, distinct query tuples: ${coverage.distinctTuples}, rows without text: ${coverage.rowsWithoutText}`);
   log(`null-resolution rows without a pin: ${coverage.nullResolutionWithoutPin} (nothing to do)`);
   log(`answers read: ${coverage.answersRead}, malformed: ${coverage.answersMalformed}, unreadable stored pins (unguardable): ${coverage.unguardableRows}`);
-  log(`cleared after a city rejection (a keyword step named another city): ${coverage.clearedAfterCityRejection} of ${coverage.outcomes.cleared} cleared`);
+  log(`rows whose answer records a city rejection (a keyword step named another city; a later step may still have placed the pin): ${coverage.rowsWithCityRejection}, of which cleared: ${coverage.clearedAfterCityRejection}`);
   log(`answers whose pin visitors would not see (low confidence, written as production stores them): ${coverage.answersNotTrustworthy}; deciding account unreadable (left unresolved): ${coverage.decidingAccountUnreadable}`);
   log(`query tuples without an answer: ${coverage.tuplesWithoutAnswer} (country hint ${coverage.countryHint ?? 'none'})`);
   if (coverage.tuplesWithoutAnswer > 0) {
@@ -105,6 +107,7 @@ export const definition: DataScriptDefinition = {
       answersMalformed: malformed,
       tuplesWithoutAnswer: 0,
       clearedAfterCityRejection: 0,
+      rowsWithCityRejection: 0,
       answersNotTrustworthy: 0,
       decidingAccountUnreadable: 0,
       countryHint: defaultCountryCode,
@@ -154,7 +157,10 @@ export const definition: DataScriptDefinition = {
         ladder: answer ? { resolution: answer.resolution, details: answer.details } : null,
         decidingAccount: row.decidingAccount,
       });
-      if (decision.outcome === 'cleared' && answer?.cityRejected) coverage.clearedAfterCityRejection += 1;
+      if (answer?.cityRejected) {
+        coverage.rowsWithCityRejection += 1;
+        if (decision.outcome === 'cleared') coverage.clearedAfterCityRejection += 1;
+      }
       coverage.outcomes[decision.outcome] += 1;
       if (!decision.after) continue;
       changes.push(planOf(row, decision as Extract<PinRepairDecision, { after: object }>));

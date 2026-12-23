@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { LocationDetails } from '@festgrid/shared-types';
+import { importSpecifiers } from '../src/lib/test-support/source-scan.js';
 import type { PinRow, PinRowSelection } from '../src/lib/pin-repair/select-pin-rows.js';
 import { EXIT_FAILED, EXIT_OK, EXIT_REFUSED, measureCityCheck, runMeasureCityCheck } from './measure-city-check.js';
 
@@ -104,7 +105,8 @@ test('refuses without DATABASE_URL and fails quietly when the read fails', async
 
 test('the module imports no connection at load and writes nothing', () => {
   const source = fs.readFileSync(path.join(__dirname, 'measure-city-check.ts'), 'utf8');
-  const imports = source.split('\n').filter((line) => /^import /.test(line)).join('\n');
-  assert.ok(!/db\/client|postgres|adapter/.test(imports));
+  const atLoad = source.split('if (require.main === module)')[0];
+  assert.ok(source.includes('if (require.main === module)'));
+  assert.ok(!/db\/client|postgres|adapter/.test(importSpecifiers(atLoad).join('\n')));
   assert.ok(!/\.(insert|update|delete)\(/.test(source));
 });
