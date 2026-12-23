@@ -56,6 +56,10 @@ here without asking, and asks about everything else.
 - Answer: Short wording, date in the card's own English format ("Nov 6"). English: registration "Reg. by Nov 6", announcement "Notice Oct 17", preparation "Pickup Nov 13", submission "Due Nov 12". Indonesian unchanged: "Daftar s/d 6 Nov", "Pengumuman 17 Okt", "Ambil kit 13 Nov", "Submit s/d 12 Nov". This replaces the English strings of `EVENT-CARD-DESIGN.md` decision 5 (including the earlier "Register by"); update that section with the new strings in this story (the card changes through that file, AC 3).
 - Request: askuser-root-3 and askuser-root-4
 
+### Gate approval 2026-12-23
+
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-23.
+
 ## Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
 
 ### Batch rules of the 2026-12-16 run (Story 11.10 only; they do not apply to Story 11.14)

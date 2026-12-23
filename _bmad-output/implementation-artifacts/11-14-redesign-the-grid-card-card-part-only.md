@@ -174,11 +174,11 @@ All of it is in the decisions file: the placement, the clipping, the pill ("Upco
 
 Not delegated: the owner answers it (decisions file, 2026-12-23).
 
-- [ ] Scope confirmation
-- [ ] Architecture and boundary confirmation
-- [ ] Testing plan confirmation
-- [ ] Explicit human approval state (Default: pending approval)
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: swept report, no gap; Gate 2: no gap found; no prerequisite story was added)
+- [x] Scope confirmation
+- [x] Architecture and boundary confirmation
+- [x] Testing plan confirmation
+- [x] Explicit human approval state: **approved by the owner on 2026-12-23**, answer "Approve" in a popup of the root session `root C4 2026-12-23` that showed the scope, the date rules, the pill, the code shape and the tests (request gate-11.14-1798024632593-1). Not a merge approval; not an approval of the status `done`.
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted (Gate 1 and 3: swept report, no gap; Gate 2: no gap found; no prerequisite story was added)
 
 ## Testing Requirements
 
@@ -214,7 +214,7 @@ Not delegated: the owner answers it (decisions file, 2026-12-23).
 
 ## Completion Status
 
-- [ ] Not started. Story file created 2026-12-23 (status `ready-for-dev`); the Pre-Coding Approval Gate is pending the owner.
+- [ ] Not started. Story file created 2026-12-23 (status `ready-for-dev`); the Pre-Coding Approval Gate was approved by the owner on 2026-12-23.
 
 ## Dev Agent Record
 
