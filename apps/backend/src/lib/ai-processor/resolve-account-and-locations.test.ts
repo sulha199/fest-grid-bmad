@@ -63,6 +63,8 @@ test('resolveAccountAndLocations integration tests', async (t) => {
         platform: 'instagram',
         displayName: 'X',
         username: 'x_' + Math.random().toString(36).slice(2),
+        accountType: 'ORGANIZER_VENUE_EVENT',
+        accountTypeStatus: 'CONFIRMED',
         ...(defaultLocation ? { defaultLocation } : {}),
       })
       .returning();
@@ -228,7 +230,7 @@ test('resolveAccountAndLocations integration tests', async (t) => {
     assert.equal(result.resolvedScheduleLocations.size, 0);
     assert.equal(result.resolvedScheduleResolutions.size, 0);
     assert.strictEqual(result.inheritedDefaultLocation, undefined);
-    assert.deepStrictEqual(result.defaultLocation, mockDefaultLocation);
+    assert.strictEqual(result.defaultLocation, undefined); // an unclassified account: its stored default is not used
   });
 
   await t.test('kill switch off: the plain single-address lookup, no filter, no ladder, nothing recorded', async () => {
@@ -337,7 +339,7 @@ test('resolveAccountAndLocations integration tests', async (t) => {
     const result = await resolveAccountAndLocations(profile.id, schedules, 'Navy Pier');
 
     assert.strictEqual(result.sourceSocialMediaAccountId, testProfileAccountId);
-    assert.deepStrictEqual(result.defaultLocation, mockDefaultLocation);
+    assert.strictEqual(result.defaultLocation, undefined); // an unclassified account: its stored default is not used
 
     // schedules[0] has explicit location 'Soldier Field'
     const loc0 = result.resolvedScheduleLocations.get(0);
@@ -622,8 +624,8 @@ test('resolveAccountAndLocations integration tests', async (t) => {
             assert.strictEqual(result.inheritedDefaultLocation, undefined);
             assert.deepStrictEqual(lines, []);
           }
-          // The plain default stays available for the timezone tier and the inference backfill.
-          assert.deepStrictEqual(result.defaultLocation, orgDefault);
+          // The default stays available for the timezone tier and the inference backfill only for a confirmed organizer.
+          assert.deepStrictEqual(result.defaultLocation, inherits ? orgDefault : undefined);
         } finally {
           info.mock.restore();
         }
@@ -707,8 +709,8 @@ test('resolveAccountAndLocations integration tests', async (t) => {
     assert.deepStrictEqual(result.inheritedDefaultLocation, orgDefault);
     assert.deepStrictEqual(result.resolvedScheduleLocations.get(0), orgDefault);
     assert.strictEqual(result.resolvedScheduleResolutions.get(0), 'account_default');
-    // The bias/timezone/backfill default stays the posts.account_id profile's.
-    assert.strictEqual(result.defaultLocation?.formattedAddress, 'Curator Home');
+    // The timezone/backfill default is the posts.account_id profile's only when that profile is a confirmed organizer: a curator's is not used.
+    assert.strictEqual(result.defaultLocation, undefined);
   });
 
   await t.test('with a postId, a curator PUBLISHER on an organizer post: no pin', async () => {
@@ -737,5 +739,36 @@ test('resolveAccountAndLocations integration tests', async (t) => {
     await makePostWithPublisher(curator.id, organizer.id);
     const result = await resolveAccountAndLocations(curator.id, [noText], undefined, { config: ID_CONFIG });
     assert.strictEqual(result.resolvedScheduleResolutions.size, 0);
+  });
+
+  // ---- Owner decision 2026-12-23: the account default is a proximity point and a timezone tier only for a confirmed organizer ----
+  for (const [kind, status, eligible] of MATRIX) {
+    await t.test(`bias: ${kind}/${status} ${eligible ? 'passes its default as the proximity point' : 'passes no proximity and returns no default'}`, async () => {
+      const queries = countingSeam();
+      const account = await makeAccount(kind, status);
+      const result = await resolveAccountAndLocations(account.id, [placeSchedule('Made Up Hall')], undefined, { config: NO_HINT_CONFIG });
+      if (eligible) {
+        assert.deepStrictEqual(queries[0].proximity, orgDefault.coordinates);
+        assert.deepStrictEqual(result.defaultLocation, orgDefault);
+      } else {
+        assert.ok(queries.length > 0);
+        assert.ok(queries.every((q) => !('proximity' in q)));
+        assert.strictEqual(result.defaultLocation, undefined);
+      }
+    });
+  }
+
+  await t.test('bias with a postId follows the deciding account: an organizer publisher on a curator post biases, a curator publisher on an organizer post does not', async () => {
+    const queries = countingSeam();
+    const curator = await makeAccount('CURATOR_GUIDE', 'CONFIRMED', { ...orgDefault, formattedAddress: 'Curator Home' });
+    const organizer = await makeAccount('ORGANIZER_VENUE_EVENT', 'CONFIRMED');
+    const curatorPost = await makePostWithPublisher(curator.id, organizer.id);
+    await resolveAccountAndLocations(curator.id, [placeSchedule('Made Up Hall')], undefined, { config: NO_HINT_CONFIG, postId: curatorPost.id });
+    assert.deepStrictEqual(queries[0].proximity, orgDefault.coordinates);
+
+    queries.length = 0;
+    const organizerPost = await makePostWithPublisher(organizer.id, curator.id);
+    await resolveAccountAndLocations(organizer.id, [placeSchedule('Made Up Hall')], undefined, { config: NO_HINT_CONFIG, postId: organizerPost.id });
+    assert.ok(queries.every((q) => !('proximity' in q)));
   });
 });
