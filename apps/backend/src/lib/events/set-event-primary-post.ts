@@ -329,6 +329,8 @@ export interface ProtectedFields {
   event: Set<string>;
   /** Per-schedule protected field names, keyed by the schedule row id a correction named. */
   byScheduleId: Map<string, Set<string>>;
+  /** Field names a schedule entry WITHOUT an `id` named (Story 11.16: not scoped to a row, so only a reader that protects a whole event uses it). */
+  unscoped: Set<string>;
 }
 
 /**
@@ -348,6 +350,7 @@ export async function getProtectedFields(executor: DbExecutor, eventId: string):
 
   const event = new Set<string>();
   const byScheduleId = new Map<string, Set<string>>();
+  const unscoped = new Set<string>();
 
   for (const row of rows) {
     const proposed = row.proposedData as ProposedEventCorrection;
@@ -357,7 +360,10 @@ export async function getProtectedFields(executor: DbExecutor, eventId: string):
       }
     }
     for (const scheduleCorrection of proposed.schedules ?? []) {
-      if (!scheduleCorrection.id) continue;
+      if (!scheduleCorrection.id) {
+        for (const key of Object.keys(scheduleCorrection)) unscoped.add(key);
+        continue;
+      }
       const existing = byScheduleId.get(scheduleCorrection.id) ?? new Set<string>();
       for (const key of Object.keys(scheduleCorrection)) {
         if (key !== 'id') existing.add(key);
@@ -366,7 +372,7 @@ export async function getProtectedFields(executor: DbExecutor, eventId: string):
     }
   }
 
-  return { event, byScheduleId };
+  return { event, byScheduleId, unscoped };
 }
 
 /** Story 11.10 (review): schedule fields about the place; a race-pack pickup never fills them on a schedule the main event already holds. */

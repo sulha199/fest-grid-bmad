@@ -39,6 +39,10 @@ test('clear-online-only-pins (local database)', async (t) => {
   await fx.event({ key: 'gone', name: 'gone', location: 'Zoom Meeting', deleted: true, schedules: [{ key: 'gone', start: '2033-04-20', location: 'Zoom Meeting', details: stored }] });
   await fx.event({ key: 'protected', name: 'protected', location: 'Zoom Meeting', schedules: [{ key: 'protected', start: '2033-04-20', location: 'Zoom Meeting', details: stored }] });
   await fx.correction('protected', { schedules: [{ id: fx.idOf('protected'), locationDetails: { moderator: true } }] });
+  await fx.event({ key: 'coords-only', name: 'coords-only', location: 'Zoom Meeting', schedules: [{ key: 'coords-only', start: '2033-04-20', location: 'Zoom Meeting', coordinatesOnly: { latitude: -7.5, longitude: 110.5 } }] });
+  // Whole-event protection (owner 2026-12-23): a correction that names a place field but no schedule id protects every schedule of its event.
+  await fx.event({ key: 'protected-noid', name: 'protected-noid', location: 'Zoom Meeting', schedules: [{ key: 'protected-noid', start: '2033-04-20', location: 'Zoom Meeting', details: stored }] });
+  await fx.correction('protected-noid', { schedules: [{ location: 'Moderator text' }] });
   await fx.event({ key: 'bad', name: 'bad', location: 'Zoom Meeting', schedules: [{ key: 'bad', start: '2033-04-20', location: 'Zoom Meeting' }] });
   await db.execute(sql`update schedules set location_details = to_jsonb('not json'::text) where id = ${fx.idOf('bad')}`);
 
@@ -54,9 +58,9 @@ test('clear-online-only-pins (local database)', async (t) => {
   await t.test('only online-only places with a pin of an active schedule are planned, and the four columns move together', async () => {
     const plan = await planOf();
     const planned = new Set(plan.map((c) => c.id));
-    for (const key of ['zoom', 'channel', 'online-event-text']) assert.ok(planned.has(fx.idOf(key)), `${key} planned`);
-    for (const key of ['hybrid', 'venue-keywords', 'past', 'nopin', 'gone', 'protected', 'bad']) assert.ok(!planned.has(fx.idOf(key)), `${key} not planned`);
-    assert.equal(plan.length, 3);
+    for (const key of ['zoom', 'channel', 'online-event-text', 'coords-only']) assert.ok(planned.has(fx.idOf(key)), `${key} planned`);
+    for (const key of ['hybrid', 'venue-keywords', 'past', 'nopin', 'gone', 'protected', 'protected-noid', 'bad']) assert.ok(!planned.has(fx.idOf(key)), `${key} not planned`);
+    assert.equal(plan.length, 4);
     for (const change of plan) {
       assert.deepEqual(change.after, { locationDetails: null, latitude: null, longitude: null, locationResolution: 'online' });
       assert.deepEqual(Object.keys(change.before).sort(), ['latitude', 'locationDetails', 'locationResolution', 'longitude']);
@@ -86,19 +90,22 @@ test('clear-online-only-pins (local database)', async (t) => {
     const dir = path.join(runner.tempDir(), 'rollback');
     const applied = await runner.run(fixtureOnly, ['--apply', '--rollback-dir', dir]);
     assert.equal(applied.code, EXIT_OK, textOf(applied));
-    assert.ok(applied.out.includes('applied: 3'), textOf(applied));
+    assert.ok(applied.out.includes('applied: 4'), textOf(applied));
 
     const after = await snapshot();
+    // `schedules.updated_at` is not written (no trigger, no `$onUpdate`): the four-column `GRANT UPDATE` of docs/infrastructure/3-database.md is enough for the apply role.
+    assert.deepEqual(after.map((r) => r.updatedAt), before.map((r) => r.updatedAt), 'updated_at is untouched');
     const byId = new Map(after.map((r) => [r.id, r]));
-    for (const key of ['zoom', 'channel', 'online-event-text']) {
+    for (const key of ['zoom', 'channel', 'online-event-text', 'coords-only']) {
       const r = byId.get(fx.idOf(key))!;
       assert.deepEqual([r.locationDetails, r.latitude, r.longitude, r.locationResolution], [null, null, null, 'online'], key);
     }
-    const strip = (rows: typeof before, ids: string[]) => rows.filter((r) => ids.includes(r.id)).map(({ updatedAt, ...rest }) => rest);
-    const untouched = ['hybrid', 'venue-keywords', 'past', 'nopin', 'protected', 'bad'].map((k) => fx.idOf(k));
+    const strip = (rows: typeof before, ids: string[]) => rows.filter((r) => ids.includes(r.id));
+    const untouched = ['hybrid', 'venue-keywords', 'past', 'nopin', 'protected', 'protected-noid', 'bad'].map((k) => fx.idOf(k));
     assert.deepEqual(strip(after, untouched), strip(before, untouched), 'past, protected and the others keep their pin');
     const columnsChanged = (a: (typeof before)[number], b: (typeof before)[number]) =>
-      Object.keys(a).filter((k) => !['updatedAt', 'locationDetails', 'latitude', 'longitude', 'locationResolution'].includes(k) && JSON.stringify(a[k as keyof typeof a]) !== JSON.stringify(b[k as keyof typeof b]));
+      Object.keys(a).filter((k) => !['locationDetails', 'latitude', 'longitude', 'locationResolution'].includes(k) && !k.startsWith('display') && // `display*` are the generated columns PostgreSQL recomputes in the same UPDATE (as in the re-geocode test)
+         JSON.stringify(a[k as keyof typeof a]) !== JSON.stringify(b[k as keyof typeof b]));
     for (const key of ['zoom', 'channel', 'online-event-text']) {
       assert.deepEqual(columnsChanged(byId.get(fx.idOf(key))!, before.find((r) => r.id === fx.idOf(key))!), [], `${key}: nothing else is written`);
     }
@@ -108,7 +115,7 @@ test('clear-online-only-pins (local database)', async (t) => {
     const restore = await runner.run(fixtureOnly, ['--restore', rollback, '--apply', '--rollback-dir', path.join(runner.tempDir(), 'restore')]);
     assert.equal(restore.code, EXIT_OK, textOf(restore));
     const restored = await snapshot();
-    assert.deepEqual(restored.map(({ updatedAt, ...r }) => r), before.map(({ updatedAt, ...r }) => r));
+    assert.deepEqual(restored, before);
   });
 
   await t.test('a row edited between plan and apply is skipped and counted, never overwritten', async () => {

@@ -23,13 +23,12 @@
  * This module's own imports open no database connection (the runner imports it before any refusal check).
  */
 import { schedules } from '@festgrid/database';
-import { decidePinRepair, type PinRepairDecision, type PinRepairOutcomeLabel } from '@festgrid/domain/geolocation';
+import { decidePinRepair, isLocationTrustworthy, type PinRepairDecision, type PinRepairOutcomeLabel } from '@festgrid/domain/geolocation';
 import type { LocationDetails } from '@festgrid/shared-types';
 import { parseCountryCode } from '../../env.js';
 import type { DataScriptDefinition, PlannedChange, PlannedUpdate } from './data-script-harness.js';
-import { resolveDecidingAccount, type DecidingAccount } from '../ai-processor/resolve-deciding-account.js';
 import { buildPinQueryTuple, pinAnswersDir, pinQueryKey, readPinAnswers } from '../pin-repair/pin-answer.js';
-import { selectPinRows, storedCoordinatesOf, type PinRow } from '../pin-repair/select-pin-rows.js';
+import { needsPinLookup, selectPinRows, storedCoordinatesOf, type PinRow } from '../pin-repair/select-pin-rows.js';
 
 /** An approximate box around Indonesia, as the 2026-11-26 counts took it. */
 const INDONESIA_BOX = { south: -11.5, north: 6.5, west: 94.5, east: 141.5 };
@@ -50,6 +49,15 @@ export interface RegeocodeCoverage {
   unguardableRows: number;
   answersRead: number;
   answersMalformed: number;
+  /** Rows with text that need a lookup and have no answer (a different `DEFAULT_COUNTRY_CODE` or proximity changes every key). */
+  tuplesWithoutAnswer: number;
+  /** `cleared` outcomes whose answer says a keyword step was rejected for naming another city (AC 2): shown apart from "found nothing". */
+  clearedAfterCityRejection: number;
+  /** Written answers whose details the read-time trust check would hide from visitors (still written, as production stores them). */
+  answersNotTrustworthy: number;
+  /** Rows left unresolved because the deciding account could not be read. */
+  decidingAccountUnreadable: number;
+  countryHint: string | null;
   outcomes: Record<PinRepairOutcomeLabel, number>;
 }
 
@@ -60,6 +68,12 @@ export function printRegeocodeCoverage(coverage: RegeocodeCoverage, log: (line: 
   log(`rows with text: ${coverage.rowsWithText}, distinct texts: ${coverage.distinctTexts}, distinct query tuples: ${coverage.distinctTuples}, rows without text: ${coverage.rowsWithoutText}`);
   log(`null-resolution rows without a pin: ${coverage.nullResolutionWithoutPin} (nothing to do)`);
   log(`answers read: ${coverage.answersRead}, malformed: ${coverage.answersMalformed}, unreadable stored pins (unguardable): ${coverage.unguardableRows}`);
+  log(`cleared after a city rejection (a keyword step named another city): ${coverage.clearedAfterCityRejection} of ${coverage.outcomes.cleared} cleared`);
+  log(`answers whose pin visitors would not see (low confidence, written as production stores them): ${coverage.answersNotTrustworthy}; deciding account unreadable (left unresolved): ${coverage.decidingAccountUnreadable}`);
+  log(`query tuples without an answer: ${coverage.tuplesWithoutAnswer} (country hint ${coverage.countryHint ?? 'none'})`);
+  if (coverage.tuplesWithoutAnswer > 0) {
+    log('WARNING: some tuples have no answer. Run pin-repair-geocode.ts --geocode first, with the same DEFAULT_COUNTRY_CODE as this run: another value changes every tuple key.');
+  }
 }
 
 function emptyOutcomes(): Record<PinRepairOutcomeLabel, number> {
@@ -73,7 +87,7 @@ export const definition: DataScriptDefinition = {
     const folder = pinAnswersDir();
     const { answers, malformed } = readPinAnswers(folder);
     const defaultCountryCode = parseCountryCode(process.env.DEFAULT_COUNTRY_CODE, 'ID');
-    const selection = await selectPinRows(executor, { now });
+    const selection = await selectPinRows(executor, { now, withDecidingAccount: true });
     const rows = selection.rows.filter((row) => row.locationResolution === null);
     const coverage: RegeocodeCoverage = {
       activeSchedules: selection.activeSchedules,
@@ -87,11 +101,17 @@ export const definition: DataScriptDefinition = {
       unguardableRows: 0,
       answersRead: answers.size,
       answersMalformed: malformed,
+      tuplesWithoutAnswer: 0,
+      clearedAfterCityRejection: 0,
+      answersNotTrustworthy: 0,
+      decidingAccountUnreadable: 0,
+      countryHint: defaultCountryCode,
       outcomes: emptyOutcomes(),
     };
     const texts = new Set<string>();
     const tuples = new Set<string>();
-    const deciding = new Map<string, DecidingAccount | null>();
+    const missing = new Set<string>();
+    const trustChecked = new Set<string>();
     const changes: PlannedChange[] = [];
 
     for (const row of rows) {
@@ -102,34 +122,41 @@ export const definition: DataScriptDefinition = {
         continue;
       }
       const tuple = buildPinQueryTuple(row, defaultCountryCode);
-      if (tuple) {
-        coverage.rowsWithText += 1;
+      coverage.rowsWithText += tuple ? 1 : 0;
+      coverage.rowsWithoutText += tuple ? 0 : 1;
+      if (row.decidingAccountUnreadable && !row.protectedByCorrection) {
+        // A database error is not "no account": the row is left alone and counted, never decided as if it had no deciding account.
+        coverage.decidingAccountUnreadable += 1;
+        coverage.outcomes.unresolved += 1;
+        continue;
+      }
+      // The lookup counts are the ones the operator script uses (`needsPinLookup`): online-only, protected and unguardable rows are not looked up.
+      const key = tuple ? pinQueryKey(tuple) : null;
+      if (tuple && key && needsPinLookup(row)) {
         texts.add(tuple.text);
-        tuples.add(pinQueryKey(tuple));
-      } else {
-        coverage.rowsWithoutText += 1;
+        tuples.add(key);
       }
-
-      let decidingAccount: DecidingAccount | null = null;
-      if (!row.source && !row.protectedByCorrection && row.postId && row.postAccountId) {
-        const cacheKey = `${row.postId}`;
-        if (!deciding.has(cacheKey)) deciding.set(cacheKey, await resolveDecidingAccount(row.postId, row.postAccountId, executor));
-        decidingAccount = deciding.get(cacheKey) ?? null;
+      const answer = key ? answers.get(key) : undefined;
+      if (tuple && key && needsPinLookup(row) && !answer) missing.add(key);
+      if (answer?.details && key && !trustChecked.has(key)) {
+        trustChecked.add(key);
+        if (!isLocationTrustworthy(answer.details)) coverage.answersNotTrustworthy += 1;
       }
-      const answer = tuple ? answers.get(pinQueryKey(tuple)) : undefined;
       const decision: PinRepairDecision = decidePinRepair({
         protectedByCorrection: row.protectedByCorrection,
         source: row.source ? { text: row.source.text, keywords: row.source.keywords } : null,
         storedCoordinates: point,
         ladder: answer ? { resolution: answer.resolution, details: answer.details } : null,
-        decidingAccount,
+        decidingAccount: row.decidingAccount,
       });
+      if (decision.outcome === 'cleared' && answer?.cityRejected) coverage.clearedAfterCityRejection += 1;
       coverage.outcomes[decision.outcome] += 1;
       if (!decision.after) continue;
       changes.push(planOf(row, decision as Extract<PinRepairDecision, { after: object }>));
     }
     coverage.distinctTexts = texts.size;
     coverage.distinctTuples = tuples.size;
+    coverage.tuplesWithoutAnswer = missing.size;
     changes.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     printRegeocodeCoverage(coverage);
     return changes;

@@ -71,7 +71,7 @@ describe('resolveLocationSource', () => {
     assert.deepEqual(rejected, []);
   });
 
-  it('does not run the check when no callback is given', async () => {
+  it('still applies the city check when no callback is given (the callback only reports)', async () => {
     const { deps } = harness(() => WRONG_CITY, { onCityRejected: undefined });
     assert.equal((await resolveLocationSource({ text: 'x', keywords: KEYWORDS }, deps)).resolution, 'none');
   });

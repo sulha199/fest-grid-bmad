@@ -16,7 +16,6 @@
  * This module imports no connection at load: the source connection and the lookup are injected (the entry point at the foot wires the real ones).
  */
 import type { LocationDetails } from '@festgrid/shared-types';
-import { isOnlineOnlyPlace } from '@festgrid/domain/events';
 import { buildLocationCacheKey, type GeolocationQuery } from '@festgrid/domain/geolocation';
 import { parseCountryCode } from '../src/env.js';
 import { resolveLocationSource } from '../src/lib/ai-processor/resolve-location-source.js';
@@ -31,13 +30,15 @@ import {
   type PinAnswerResolution,
 } from '../src/lib/pin-repair/pin-answer.js';
 import type { PinRow, PinRowSelection } from '../src/lib/pin-repair/select-pin-rows.js';
-import { storedCoordinatesOf } from '../src/lib/pin-repair/select-pin-rows.js';
+import { needsPinLookup, storedCoordinatesOf } from '../src/lib/pin-repair/select-pin-rows.js';
 import { isLocalDatabaseUrl } from '../src/lib/test-support/assert-local-database.js';
 
 export const EXIT_OK = 0;
 export const EXIT_FAILED = 1;
 export const EXIT_REFUSED = 2;
 export const SOURCE_ENV_VAR = 'PIN_REPAIR_SOURCE_DATABASE_URL';
+/** This many lookups in a row that could not run (an outage, a bad key) stop the run: the rest would fail the same way. */
+export const MAX_CONSECUTIVE_FAILURES = 5;
 
 export interface PinRepairGeocodeIO {
   argv: string[];
@@ -84,25 +85,17 @@ function parseArgs(argv: string[]): Parsed | string {
   return { mode, maxLookups, again };
 }
 
-/** `host:port/database` of a connection string, for "do these name the same database". null when it cannot be read. */
-function databaseIdentity(url: string): string | null {
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0']);
+
+/** `host:port/database` of a connection string, for "do these name the same database". Loopback aliases are one host. null when it cannot be read. */
+export function databaseIdentity(url: string): string | null {
   try {
     const parsed = new URL(url);
-    return `${parsed.hostname.toLowerCase()}:${parsed.port || '5432'}${parsed.pathname}`;
+    const host = parsed.hostname.toLowerCase();
+    return `${LOOPBACK_HOSTS.has(host) ? 'localhost' : host}:${parsed.port || '5432'}${parsed.pathname}`;
   } catch {
     return null;
   }
-}
-
-/** The rows a lookup is needed for: never attempted, with text, not online only, not protected, readable. */
-function needsLookup(row: PinRow): boolean {
-  return (
-    row.locationResolution === null &&
-    !row.unguardable &&
-    !row.protectedByCorrection &&
-    row.source !== null &&
-    !isOnlineOnlyPlace(row.source.text, row.source.keywords)
-  );
 }
 
 export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<number> {
@@ -145,7 +138,7 @@ export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<numbe
   }
 
   const wanted = selection.rows.filter((row) => row.locationResolution === null);
-  const lookupRows = wanted.filter(needsLookup);
+  const lookupRows = wanted.filter(needsPinLookup);
   const byKey = new Map<string, PinRow[]>();
   const texts = new Set<string>();
   for (const row of lookupRows) {
@@ -169,27 +162,26 @@ export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<numbe
     io.log(`never-attempted pins selected: ${wanted.length}, outside an Indonesia box (approximate): ${outside}`);
     io.log(`rows needing a lookup: ${lookupRows.length}, distinct texts: ${texts.size}, distinct query tuples: ${keys.length}`);
     io.log(`rows with stored keywords: ${lookupRows.filter((r) => r.source?.keywords).length}, without: ${lookupRows.filter((r) => !r.source?.keywords).length}`);
-    io.log(`rows without text: ${wanted.filter((r) => r.source === null).length}`);
+    io.log(`rows without text: ${wanted.filter((r) => r.source === null).length}, deciding account unreadable (left unresolved): ${wanted.filter((r) => r.decidingAccountUnreadable).length}`);
+    io.log(`country hint used in the tuple keys: ${defaultCountryCode ?? 'none'} (DEFAULT_COUNTRY_CODE; the apply must run with the same value)`);
     io.log(`tuples already answered: ${keys.filter(answered).length}, still to look up: ${keys.filter((key) => !answered(key)).length}`);
     return EXIT_OK;
   }
 
   const session = createGeocodeSession({ budget: parsed.maxLookups });
-  let budgetSpent = false;
   const counts: Record<PinAnswerResolution, number> = { kw1: 0, kw2: 0, fb1: 0, fb2: 0, none: 0, skipped: 0 };
-  let skippedAlready = 0;
+  const todo = keys.filter((key) => parsed.again || !answered(key));
+  const skippedAlready = keys.length - todo.length;
+  let lookedUp = 0;
   let notReached = 0;
-  for (const [index, key] of keys.entries()) {
-    if (!parsed.again && answered(key)) {
-      skippedAlready += 1;
-      continue;
-    }
-    if (budgetSpent) {
-      notReached += 1;
-      continue;
-    }
+  let cityRejectedAnswers = 0;
+  let consecutiveFailures = 0;
+  let stoppedBy: 'cap' | 'failures' | null = null;
+  for (const [index, key] of todo.entries()) {
     const row = byKey.get(key)![0];
     let failedBecauseOfBudget = false;
+    let failures = 0;
+    let cityRejected = false;
     const outcome = await resolveLocationSource(
       { text: row.source!.text, keywords: row.source!.keywords ?? undefined },
       {
@@ -197,27 +189,50 @@ export async function runPinRepairGeocode(io: PinRepairGeocodeIO): Promise<numbe
         defaultLocation: row.accountDefaultLocation ?? undefined,
         defaultCountryCode,
         onFailure: (_address, error) => {
+          failures += 1;
           if (error instanceof GeocodeBudgetExhaustedError) failedBecauseOfBudget = true;
+        },
+        onCityRejected: () => {
+          cityRejected = true;
         },
       },
     );
     if (failedBecauseOfBudget) {
       // The per-run cap is spent: the rest stays unanswered and the next run takes up here.
-      budgetSpent = true;
-      notReached += keys.length - index;
+      stoppedBy = 'cap';
+      notReached = todo.length - index;
       break;
     }
+    lookedUp += 1;
     counts[outcome.resolution as PinAnswerResolution] += 1;
+    if (cityRejected) cityRejectedAnswers += 1;
     writePinAnswer(folder, {
       format: PIN_ANSWER_FORMAT,
       key,
       resolution: outcome.resolution as PinAnswerResolution,
       ...(outcome.details ? { details: outcome.details } : {}),
+      ...(cityRejected ? { cityRejected: true } : {}),
     });
+    consecutiveFailures = failures > 0 ? consecutiveFailures + 1 : 0;
+    if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+      stoppedBy = 'failures';
+      notReached = todo.length - index - 1;
+      break;
+    }
   }
-  io.log(`tuples: ${keys.length}, already answered (left alone): ${skippedAlready}, looked up now: ${keys.length - skippedAlready - notReached}, not reached (cap spent): ${notReached}`);
+  io.log(`tuples: ${keys.length}, already answered (left alone): ${skippedAlready}, looked up now: ${lookedUp}, not reached: ${notReached}`);
   io.log(`answers by resolution: ${Object.entries(counts).map(([name, count]) => `${name}=${count}`).join(' ')}`);
+  io.log(`answers where a keyword step was rejected for naming another city: ${cityRejectedAnswers}`);
   io.log(`uncached geocoder calls spent: ${session.spent} of ${parsed.maxLookups}`);
+  if (stoppedBy === 'cap') io.log('Stopped: the per-run cap is spent; run again to take up where this one stopped.');
+  if (stoppedBy === 'failures') {
+    io.error(`Failed: ${MAX_CONSECUTIVE_FAILURES} lookups in a row could not run (a provider outage or a bad key); stopped. Answers stored as skipped are retried by the next run.`);
+    return EXIT_FAILED;
+  }
+  if (lookedUp > 0 && counts.skipped === lookedUp) {
+    io.error('Failed: every lookup of this run could not run (all answers are skipped).');
+    return EXIT_FAILED;
+  }
   return EXIT_OK;
 }
 
@@ -241,7 +256,7 @@ if (require.main === module) {
           return await database.transaction(async (tx) => {
             await tx.execute(sql`set transaction read only`);
             await tx.execute(sql`select set_config('row_security', 'off', true)`);
-            return selectPinRows(tx as never, { now });
+            return selectPinRows(tx as never, { now, withDecidingAccount: true });
           });
         } finally {
           await client.end();

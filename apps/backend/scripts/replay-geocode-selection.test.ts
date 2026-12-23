@@ -87,6 +87,14 @@ test('runReplay: refusals and failures, and a normal run, with no place text in 
   assert.equal(run(['--recording', file, '--recording', file, '--keywords', 'a|b']).code, EXIT_REFUSED);
   assert.equal(run(['--recording', file, '--keywords', 'a|b', '--near', 'x,y']).code, EXIT_REFUSED);
   assert.equal(run(['--recording', path.join(__dirname, 'fixtures', 'r.json'), '--keywords', 'a|b']).code, EXIT_REFUSED);
+  // Review patches: a `private` segment anywhere inside the repository is not the git-ignored `<repo>/private/` folder; `--near` takes exactly two numbers; keywords go through the ladder's normalization.
+  assert.equal(run(['--recording', path.join(__dirname, '..', 'src', 'private', 'r.json'), '--keywords', 'a|b']).code, EXIT_REFUSED);
+  for (const near of [',', '1,2,3', '1,', ',2', ' , ', '91,0', '0,181', 'x,1']) {
+    assert.equal(run(['--recording', file, '--keywords', 'a|b', '--near', near]).code, EXIT_REFUSED, `--near ${near}`);
+  }
+  assert.equal(run(['--recording', file, '--keywords', 'a|b', '--near', ' -7 , 110 ']).code, EXIT_OK);
+  assert.equal(run(['--recording', file, '--keywords', ' | | ']).code, EXIT_REFUSED);
+  assert.equal(run(['--recording', file, '--keywords', 'lokasi|  Kota   Contohan |kota contohan']).code, EXIT_OK);
   assert.equal(run(['--recording', file, '--keywords', 'a|b'], () => { throw new Error('boom'); }).code, EXIT_FAILED);
   assert.equal(run(['--recording', file, '--keywords', 'a|b'], () => 'not json').code, EXIT_FAILED);
   assert.equal(run(['--recording', file, '--keywords', 'a|b'], () => '{"results":[]}').code, EXIT_FAILED);

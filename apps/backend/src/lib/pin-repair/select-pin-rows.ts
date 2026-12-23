@@ -7,16 +7,20 @@
  * events are never returned (the selector). Counts and ids only are ever printed from here; never a text.
  */
 import { and, eq, inArray } from 'drizzle-orm';
-import { corrections, events, posts, schedules, socialMediaAccountProfiles } from '@festgrid/database';
-import { isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
+import { corrections, events, posts, schedules } from '@festgrid/database';
+import { isOnlineOnlyPlace, isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
 import type { Coordinates, LocationDetails, LocationResolution } from '@festgrid/shared-types';
+import { resolveDecidingAccount, type DecidingAccount } from '../ai-processor/resolve-deciding-account.js';
 import { selectActiveScheduleIds } from '../data-scripts/active-selector.js';
 import { jsonbOf } from '../data-scripts/backfill-active-events-reread.js';
 import { getProtectedFields, type DbExecutor } from '../events/set-event-primary-post.js';
 
 const BATCH_SIZE = 200;
-/** Schedule fields an applied correction can name that mean "a person set this place". */
-export const PLACE_FIELDS = ['location', 'locationDetails', 'latitude', 'longitude'] as const;
+/**
+ * Fields an applied correction can name that mean "a person set this place". An applied correction naming any of them protects EVERY
+ * schedule of its event (owner, 2026-12-23), whether it names a schedule id or not and whether it sits on the event or on a schedule entry.
+ */
+export const PLACE_FIELDS = ['location', 'locationKeywords', 'locationDetails', 'latitude', 'longitude'] as const;
 
 export interface PinRow {
   scheduleId: string;
@@ -25,7 +29,11 @@ export interface PinRow {
   postId: string | null;
   /** `posts.account_id` of the primary post (the profile whose default location biases the lookup). */
   postAccountId: string | null;
-  /** The account's stored default location (the proximity bias), when it has coordinates. */
+  /** The deciding account (Story 11.19: the post's verified publisher, else `posts.account_id`); null when not read or not found. */
+  decidingAccount: DecidingAccount | null;
+  /** The deciding account could not be read (a database error): the row is `unresolved`, never decided as if it had no account. */
+  decidingAccountUnreadable: boolean;
+  /** The deciding account's stored default location (the proximity bias, as in production), when it has coordinates. */
   accountDefaultLocation: LocationDetails | null;
   /** The text the pin comes from: the schedule's own, else the event's; null when neither is filled. */
   source: { text: string; keywords: string[] | null; from: 'schedule' | 'event' } | null;
@@ -48,6 +56,18 @@ export interface PinRowSelection {
   nullResolutionWithoutPin: number;
 }
 
+/** The rows a geocoder lookup is needed for: never attempted, with text, not online only, not protected, readable. One rule for the dry run and the operator script. */
+export function needsPinLookup(row: PinRow): boolean {
+  return (
+    row.locationResolution === null &&
+    !row.unguardable &&
+    !row.protectedByCorrection &&
+    !row.decidingAccountUnreadable &&
+    row.source !== null &&
+    !isOnlineOnlyPlace(row.source.text, row.source.keywords)
+  );
+}
+
 export function storedCoordinatesOf(row: Pick<PinRow, 'storedDetails' | 'latitude' | 'longitude'>): Coordinates | null {
   if (row.latitude !== null && row.longitude !== null) return { latitude: row.latitude, longitude: row.longitude };
   return row.storedDetails?.coordinates ?? null;
@@ -63,11 +83,31 @@ function keywordsOrNull(value: string[] | null): string[] | null {
   return value && value.length > 0 ? value : null;
 }
 
-export async function selectPinRows(executor: DbExecutor, options: { now: Date }): Promise<PinRowSelection> {
+export interface SelectPinRowsOptions {
+  now: Date;
+  /** Read the deciding account of every never-attempted row (the re-geocode needs it; the clearing script does not). */
+  withDecidingAccount?: boolean;
+}
+
+function namesPlace(protection: Awaited<ReturnType<typeof getProtectedFields>>): boolean {
+  const named = (fields: ReadonlySet<string> | undefined) => PLACE_FIELDS.some((field) => fields?.has(field));
+  return named(protection.event) || named(protection.unscoped) || [...protection.byScheduleId.values()].some(named);
+}
+
+async function readDecidingAccount(executor: DbExecutor, postId: string, postAccountId: string): Promise<{ account: DecidingAccount | null; unreadable: boolean }> {
+  try {
+    return { account: await resolveDecidingAccount(postId, postAccountId, executor, { strict: true }), unreadable: false };
+  } catch {
+    return { account: null, unreadable: true };
+  }
+}
+
+export async function selectPinRows(executor: DbExecutor, options: SelectPinRowsOptions): Promise<PinRowSelection> {
   const ids = await selectActiveScheduleIds(executor, { now: options.now });
   const rows: PinRow[] = [];
   let nullResolutionWithoutPin = 0;
   const protectionOfEvent = new Map<string, Awaited<ReturnType<typeof getProtectedFields>> | null>();
+  const decidingByPost = new Map<string, { account: DecidingAccount | null; unreadable: boolean }>();
 
   for (let start = 0; start < ids.length; start += BATCH_SIZE) {
     const batch = ids.slice(start, start + BATCH_SIZE);
@@ -85,12 +125,10 @@ export async function selectPinRows(executor: DbExecutor, options: { now: Date }
         eventKeywords: events.locationKeywords,
         postId: events.postId,
         postAccountId: posts.accountId,
-        accountDefaultLocation: socialMediaAccountProfiles.defaultLocation,
       })
       .from(schedules)
       .innerJoin(events, eq(events.id, schedules.eventId))
       .leftJoin(posts, eq(posts.id, events.postId))
-      .leftJoin(socialMediaAccountProfiles, eq(socialMediaAccountProfiles.id, posts.accountId))
       .where(inArray(schedules.id, batch));
 
     // Events with at least one applied correction are the only ones whose protection is read (one query per batch).
@@ -106,7 +144,8 @@ export async function selectPinRows(executor: DbExecutor, options: { now: Date }
 
     for (const row of found) {
       const details = asDetails(row.locationDetails);
-      const hasPin = details.value !== null || !details.usable;
+      // A pin held only in the coordinate columns counts: the nearby filter reads them whatever `location_details` says.
+      const hasPin = details.value !== null || !details.usable || row.latitude !== null || row.longitude !== null;
       if (!hasPin) {
         if (row.locationResolution === null) nullResolutionWithoutPin += 1;
         continue;
@@ -118,16 +157,24 @@ export async function selectPinRows(executor: DbExecutor, options: { now: Date }
         source = { text: row.eventLocation, keywords: keywordsOrNull(row.eventKeywords), from: 'event' };
       }
       const protection = protectionOfEvent.get(row.eventId) ?? null;
-      const scheduleFields = protection?.byScheduleId.get(row.scheduleId);
-      const protectedByCorrection =
-        !!protection &&
-        (PLACE_FIELDS.some((field) => scheduleFields?.has(field)) || (source?.from === 'event' && protection.event.has('location')));
-      const account = asDetails(row.accountDefaultLocation);
+      const protectedByCorrection = !!protection && namesPlace(protection);
+      let decidingAccount: DecidingAccount | null = null;
+      let decidingAccountUnreadable = false;
+      if (options.withDecidingAccount && row.locationResolution === null && row.postId && row.postAccountId) {
+        const cached = decidingByPost.get(row.postId);
+        const read = cached ?? (await readDecidingAccount(executor, row.postId, row.postAccountId));
+        decidingByPost.set(row.postId, read);
+        decidingAccount = read.account;
+        decidingAccountUnreadable = read.unreadable;
+      }
+      const account = asDetails(decidingAccount?.defaultLocation ?? null);
       rows.push({
         scheduleId: row.scheduleId,
         eventId: row.eventId,
         postId: row.postId,
         postAccountId: row.postAccountId,
+        decidingAccount,
+        decidingAccountUnreadable,
         accountDefaultLocation: account.value?.coordinates ? account.value : null,
         source,
         storedDetails: details.value,

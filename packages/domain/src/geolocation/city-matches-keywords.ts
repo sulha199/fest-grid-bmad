@@ -1,7 +1,7 @@
 /**
  * Story 11.16 (AC 2, owner decision of 2026-12-22) -- does the candidate the geocoder picked sit in the city the keywords name?
  *
- * Why it exists: the investigation of the Semarang case found that the provider returned five candidates of equal confidence and
+ * Why it exists: the investigation of the recorded wrong-city case found that the provider returned five candidates of equal confidence and
  * the first was picked although its city differs from the city keyword. The check looks at the PICKED candidate only (it never
  * removes candidates before the pick); a mismatch makes the caller move to the next ladder step.
  *
@@ -57,7 +57,7 @@ function containsSequence(whole: string[], part: string[]): boolean {
 function samePlace(a: string, b: string): boolean {
   const left = normalizePlaceName(a);
   const right = normalizePlaceName(b);
-  if (left.length === 0 || right.length === 0) return false;
+  // `containsSequence` is false for an empty name, so a name without tokens never matches.
   return containsSequence(left, right) || containsSequence(right, left);
 }
 
@@ -65,7 +65,9 @@ export function checkCandidateCity(candidate: CityCheckCandidate, keywords: read
   const city = candidate.city?.trim();
   if (!keywords || keywords.length < 2 || !city) return 'no-signal';
   const usable = keywords.map((keyword) => keyword.trim());
-  const cityKeywords = usable.length === 2 ? [usable[1]] : usable.slice(1, -1);
+  // A name with no Latin letters or digits (another script) leaves no tokens to compare: that is no signal, never a mismatch.
+  const cityKeywords = (usable.length === 2 ? [usable[1]] : usable.slice(1, -1)).filter((keyword) => normalizePlaceName(keyword).length > 0);
+  if (normalizePlaceName(city).length === 0 || cityKeywords.length === 0) return 'no-signal';
   if (cityKeywords.some((keyword) => samePlace(city, keyword))) return 'match';
   // With two keywords the second may be the province, not the city.
   const province = candidate.province?.trim();

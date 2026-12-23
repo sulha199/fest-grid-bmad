@@ -84,8 +84,13 @@ describe('checkCandidateCity', () => {
     assert.equal(checkCandidateCity({ city: 'Elsewhere' }, ['Venue', 'Rekaan']), 'mismatch');
   });
 
-  it('a keyword with nothing but symbols matches nothing', () => {
-    assert.equal(checkCandidateCity({ city: 'Contohan' }, ['Venue', '---', 'Provinsi']), 'mismatch');
-    assert.equal(checkCandidateCity({ city: '---' }, KEYWORDS), 'mismatch');
+  it('a name with no Latin letters or digits (another script, symbols) gives no signal, never a mismatch (review patch)', () => {
+    assert.equal(checkCandidateCity({ city: 'Contohan' }, ['Venue', '---', 'Provinsi']), 'no-signal');
+    assert.equal(checkCandidateCity({ city: '---' }, KEYWORDS), 'no-signal');
+    assert.equal(checkCandidateCity({ city: 'スマラン' }, KEYWORDS), 'no-signal');
+    assert.equal(checkCandidateCity({ city: 'Contohan' }, ['Venue', 'スマラン', 'Provinsi']), 'no-signal');
+    // One readable city keyword among unreadable ones still decides.
+    assert.equal(checkCandidateCity({ city: 'Contohan' }, ['Venue', '---', 'Kota Lain', 'Provinsi']), 'mismatch');
+    assert.equal(checkCandidateCity({ city: 'Contohan' }, ['Venue', '---', 'Contohan', 'Provinsi']), 'match');
   });
 });

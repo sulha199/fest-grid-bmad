@@ -28,6 +28,8 @@ export interface PinAnswer {
   key: string;
   resolution: PinAnswerResolution;
   details?: LocationDetails;
+  /** At least one keyword step found a candidate in another city than the keywords name and the ladder moved on (AC 2). Optional: absent = no rejection. */
+  cityRejected?: boolean;
 }
 
 /** What one lookup depends on: the text, its keywords, the country hint and the (rounded) proximity point the account default gives. */
@@ -77,6 +79,29 @@ function isCoordinates(value: unknown): value is Coordinates {
   return !!c && typeof c === 'object' && Number.isFinite(c.latitude) && Number.isFinite(c.longitude) && Math.abs(c.latitude) <= 90 && Math.abs(c.longitude) <= 180;
 }
 
+const DETAILS_STRING_FIELDS = ['placeName', 'placeId', 'formattedAddress', 'timezone', 'provider', 'city', 'province', 'adminArea', 'venueType', 'matchType', 'countryCode'] as const;
+const DETAILS_ALLOWED_KEYS: ReadonlySet<string> = new Set(['coordinates', 'confidence', ...DETAILS_STRING_FIELDS]);
+const MAX_DETAILS_FIELD_LENGTH = 500;
+const MAX_DETAILS_JSON_LENGTH = 4000;
+
+/**
+ * Only the fields of a `LocationDetails` the provider mapper writes, of the right type and size: a hand-edited or corrupt file must not
+ * put a junk field, a huge value or a wrong type into `schedules.location_details`.
+ */
+export function isWellFormedDetails(value: unknown): value is LocationDetails {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  if (!isCoordinates(record.coordinates)) return false;
+  for (const [key, field] of Object.entries(record)) {
+    if (!DETAILS_ALLOWED_KEYS.has(key)) return false;
+    if (key === 'coordinates') continue;
+    if (key === 'confidence') {
+      if (typeof field !== 'number' || !Number.isFinite(field)) return false;
+    } else if (typeof field !== 'string' || field.length > MAX_DETAILS_FIELD_LENGTH) return false;
+  }
+  return JSON.stringify(value).length <= MAX_DETAILS_JSON_LENGTH;
+}
+
 /** Parses a file's text; null for anything that is not a well-formed answer of this version whose key is `expectedKey`. */
 export function parsePinAnswer(text: string, expectedKey: string): PinAnswer | null {
   let parsed: unknown;
@@ -92,8 +117,15 @@ export function parsePinAnswer(text: string, expectedKey: string): PinAnswer | n
   const resolution = record.resolution as PinAnswerResolution;
   const found = resolution !== 'none' && resolution !== 'skipped';
   if (found !== (record.details !== undefined)) return null;
-  if (found && !isCoordinates((record.details as { coordinates?: unknown } | null)?.coordinates)) return null;
-  return { format: PIN_ANSWER_FORMAT, key: expectedKey, resolution, ...(found ? { details: record.details as LocationDetails } : {}) };
+  if (found && !isWellFormedDetails(record.details)) return null;
+  if (record.cityRejected !== undefined && typeof record.cityRejected !== 'boolean') return null;
+  return {
+    format: PIN_ANSWER_FORMAT,
+    key: expectedKey,
+    resolution,
+    ...(found ? { details: record.details as LocationDetails } : {}),
+    ...(record.cityRejected === true ? { cityRejected: true } : {}),
+  };
 }
 
 export function answerPath(dir: string, key: string): string {
@@ -154,8 +186,33 @@ export function pinAnswersDir(env: NodeJS.ProcessEnv = process.env): string {
   return dir;
 }
 
+/** The real path of a target that may not exist yet: the deepest existing ancestor is resolved (symlinks followed), the rest is appended. */
+function realPathLoose(target: string): string {
+  let existing = path.resolve(target);
+  const rest: string[] = [];
+  while (!fs.existsSync(existing)) {
+    const parent = path.dirname(existing);
+    if (parent === existing) return path.resolve(target);
+    rest.unshift(path.basename(existing));
+    existing = parent;
+  }
+  return path.join(fs.realpathSync(existing), ...rest);
+}
+
+/**
+ * A path inside the repository that is NOT under `<repo>/private/` (the git-ignored folder), symlinks resolved. Stricter than
+ * `insideRepositoryUnprotected` of the layer 2 tools, which accepts any segment named `private` (so `src/private/` too); that older helper is
+ * Story 11.15's and is left alone.
+ */
+export function insideRepositoryOutsidePrivate(target: string, repoRoot: string = REPO_ROOT): boolean {
+  const root = realPathLoose(repoRoot);
+  const resolved = realPathLoose(target);
+  if (!isInsideRepository(resolved, root)) return false;
+  return path.relative(root, resolved).split(path.sep)[0] !== 'private';
+}
+
+/** Outside the repository, under `<repo>/private/`, or exactly the git-ignored default. */
 export function pinAnswersDirAllowed(dir: string, repoRoot: string = REPO_ROOT): boolean {
-  if (!isInsideRepository(dir, repoRoot)) return true;
-  const relative = path.relative(repoRoot, path.resolve(dir));
-  return relative.split(path.sep).includes('private') || relative === path.join('apps', 'backend', '.pin-repair-answers');
+  if (!insideRepositoryOutsidePrivate(dir, repoRoot)) return true;
+  return path.relative(realPathLoose(repoRoot), realPathLoose(dir)) === path.join('apps', 'backend', '.pin-repair-answers');
 }

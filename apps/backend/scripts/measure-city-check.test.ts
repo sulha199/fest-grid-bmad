@@ -17,6 +17,8 @@ function row(resolution: PinRow['locationResolution'], details: LocationDetails 
     eventId: 'e',
     postId: null,
     postAccountId: null,
+    decidingAccount: null,
+    decidingAccountUnreadable: false,
     accountDefaultLocation: null,
     source: { text: 'Gedung Fiktif', keywords, from: 'schedule' },
     storedDetails: details,

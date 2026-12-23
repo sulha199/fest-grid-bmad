@@ -11,7 +11,7 @@ import { assertLocalDatabase } from '../test-support/assert-local-database.js';
 import { makeDataScriptRunner, textOf } from '../test-support/data-script-runner.js';
 import { createPinFixtures, place } from '../test-support/pin-repair-fixtures.test.js';
 import { buildPinQueryTuple, pinQueryKey, writePinAnswer, PIN_ANSWER_FORMAT, type PinAnswerResolution } from '../pin-repair/pin-answer.js';
-import { selectPinRows } from '../pin-repair/select-pin-rows.js';
+import { needsPinLookup, selectPinRows } from '../pin-repair/select-pin-rows.js';
 import { EXIT_OK, type DataScriptDefinition, type PlannedUpdate } from './data-script-harness.js';
 import { definition, isOutsideIndonesiaBox } from './regeocode-never-attempted-pins.js';
 
@@ -79,6 +79,15 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
   await textEvent('same', 'Gedung Dua', { details: samePoint });
   await textEvent('nothing', 'Gedung Tiga');
   await textEvent('skipped', 'Gedung Empat');
+  await textEvent('city-rejected', 'Gedung Kota', { keywords: ['Gedung Kota', 'Kota Contohan', 'Provinsi Rekaan'] });
+  await textEvent('low-confidence', 'Gedung Lemah');
+  await fx.event({ key: 'coords-only', name: 'coords-only', location: 'Gedung Koordinat', postId: await fx.post(organizer), schedules: [{ key: 'coords-only', start: START, location: 'Gedung Koordinat', coordinatesOnly: { latitude: -7.5, longitude: 110.5 } }] });
+  await fx.event({ key: 'prot-noid', name: 'prot-noid', location: 'Gedung Terlindung Dua', postId: await fx.post(organizer), schedules: [{ key: 'prot-noid', start: START, location: 'Gedung Terlindung Dua', details: stored }] });
+  await fx.correction('prot-noid', { schedules: [{ location: 'Moderator text without an id' }] });
+  // A curator posted it and an organizer is its verified publisher: the organizer's default is the bias, as in live ingestion (review patch).
+  const curatedPost = await fx.post(curator);
+  await fx.publisher(curatedPost, organizer);
+  await fx.event({ key: 'curated', name: 'curated', location: 'Gedung Kurasi', postId: curatedPost, schedules: [{ key: 'curated', start: START, location: 'Gedung Kurasi', details: stored }] });
   await textEvent('missing', 'Gedung Lima');
   await textEvent('online', 'Zoom Meeting');
   await textEvent('protected', 'Gedung Enam');
@@ -99,12 +108,12 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
   assert.ok(n > 0);
 
   /** Writes the answer of one fixture schedule's tuple, as the operator script would. */
-  const answer = async (key: string, resolution: PinAnswerResolution, details?: LocationDetails) => {
-    const selection = await db.transaction(async (tx) => selectPinRows(tx as never, { now: NOW }));
+  const answer = async (key: string, resolution: PinAnswerResolution, details?: LocationDetails, extra: { cityRejected?: boolean } = {}) => {
+    const selection = await db.transaction(async (tx) => selectPinRows(tx as never, { now: NOW, withDecidingAccount: true }));
     const row = selection.rows.find((r) => r.scheduleId === fx.idOf(key));
     assert.ok(row, `row ${key}`);
     const tuple = buildPinQueryTuple(row, 'ID')!;
-    writePinAnswer(answers, { format: PIN_ANSWER_FORMAT, key: pinQueryKey(tuple), resolution, ...(details ? { details } : {}) });
+    writePinAnswer(answers, { format: PIN_ANSWER_FORMAT, key: pinQueryKey(tuple), resolution, ...(details ? { details } : {}), ...(extra.cityRejected ? { cityRejected: true } : {}) });
   };
   await answer('found', 'kw1', NEW_POINT);
   await answer('found-object', 'fb1', NEW_POINT);
@@ -112,6 +121,11 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
   await answer('same', 'fb1', place(-6.2, 106.8, { city: 'Kota Contohan', confidence: 1, matchType: 'full_match' }));
   await answer('nothing', 'none');
   await answer('skipped', 'skipped');
+  await answer('city-rejected', 'none', undefined, { cityRejected: true });
+  await answer('low-confidence', 'fb1', place(-6.3, 106.9, { city: 'Kota Contohan', confidence: 0.2, matchType: 'city_level' }));
+  await answer('coords-only', 'kw1', NEW_POINT);
+  await answer('prot-noid', 'kw1', NEW_POINT);
+  await answer('curated', 'fb1', NEW_POINT);
   await answer('online', 'kw1', NEW_POINT); // never read: part 2 owns it
   await answer('protected', 'kw1', NEW_POINT);
   await answer('attempted', 'kw1', NEW_POINT);
@@ -138,6 +152,8 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
     assert.equal(outcome('same'), 'unchanged');
     assert.equal(after('same')?.locationResolution, 'fb1');
     assert.equal(outcome('nothing'), 'cleared');
+    assert.equal(outcome('coords-only'), 'replaced', 'a pin held only in the coordinate columns is re-geocoded (review patch)');
+    assert.equal(outcome('curated'), 'replaced', 'the answer written for the deciding account (the publisher) is found');
     assert.deepEqual(after('nothing'), { locationDetails: null, latitude: null, longitude: null, locationResolution: 'none' });
     assert.equal(outcome('inherit-organizer'), 'inherited');
     assert.deepEqual(after('inherit-organizer'), { locationDetails: ORGANIZER_DEFAULT, latitude: -5, longitude: 108, locationResolution: 'account_default' });
@@ -156,7 +172,7 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
 
   await t.test('a skipped answer, a missing answer, an online place, a protected row, an attempted row, a past row and a row without a pin write nothing', async () => {
     const plan = await planById();
-    for (const key of ['skipped', 'missing', 'online', 'protected', 'attempted', 'past', 'nopin']) assert.ok(!plan.has(fx.idOf(key)), `${key} not planned`);
+    for (const key of ['skipped', 'missing', 'online', 'protected', 'prot-noid', 'attempted', 'past', 'nopin']) assert.ok(!plan.has(fx.idOf(key)), `${key} not planned`);
   });
 
   await t.test('before-values are the stored ones and the guard is the schedule\'s own text columns', async () => {
@@ -169,6 +185,69 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
     assert.deepEqual(await planOf(), await planOf());
   });
 
+  await t.test('a database error while reading the deciding account leaves the row unresolved, never cleared (review patch)', async () => {
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (line?: unknown) => void lines.push(String(line));
+    let plan: PlannedUpdate[];
+    try {
+      plan = (await db.transaction(async (tx) => {
+        const executor = new Proxy(tx, {
+          get(target, prop, receiver) {
+            if (prop !== 'select') return Reflect.get(target, prop, receiver);
+            return (columns: Record<string, unknown>) => {
+              if (columns && 'defaultLocation' in columns) throw new Error('simulated read error');
+              return (target as never as { select: (c: unknown) => unknown }).select(columns);
+            };
+          },
+        });
+        return definition.plan(executor as never, { now: NOW });
+      })).filter((c) => fx.isFixtureId(c.id)) as PlannedUpdate[];
+    } finally {
+      console.log = original;
+    }
+    const planned = new Set(plan.map((c) => c.id));
+    // Rows with a post could not read their account: not planned (before the fix `curator` and `no-text` rows were cleared on a read error).
+    for (const key of ['inherit-organizer', 'curator', 'personal', 'publisher', 'found', 'nothing']) assert.ok(!planned.has(fx.idOf(key)), `${key} left alone`);
+    assert.ok(planned.has(fx.idOf('no-post')), 'a row without a post never needed the account');
+    assert.match(lines.join('\n'), /deciding account unreadable \(left unresolved\): [1-9]\d*/);
+  });
+
+  await t.test('the lookup counts are those of the operator script: online-only, protected and unreadable rows are not looked up (review patch)', async () => {
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (line?: unknown) => void lines.push(String(line));
+    try {
+      await db.transaction(async (tx) => definition.plan(tx as never, { now: NOW }));
+    } finally {
+      console.log = original;
+    }
+    const selection = await db.transaction(async (tx) => selectPinRows(tx as never, { now: NOW, withDecidingAccount: true }));
+    const lookups = selection.rows.filter((r) => r.locationResolution === null && needsPinLookup(r));
+    const tuples = new Set(lookups.map((r) => pinQueryKey(buildPinQueryTuple(r, 'ID')!)));
+    const texts = new Set(lookups.map((r) => buildPinQueryTuple(r, 'ID')!.text));
+    assert.match(lines.join('\n'), new RegExp(`distinct texts: ${texts.size}, distinct query tuples: ${tuples.size},`));
+    assert.ok(!texts.has('zoom meeting'));
+  });
+
+  await t.test('a different DEFAULT_COUNTRY_CODE changes every tuple key: the dry run says how many tuples have no answer and warns (review patch)', async () => {
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (line?: unknown) => void lines.push(String(line));
+    process.env.DEFAULT_COUNTRY_CODE = 'MY';
+    try {
+      const plan = (await db.transaction(async (tx) => definition.plan(tx as never, { now: NOW }))).filter((c) => fx.isFixtureId(c.id));
+      // Every text row lost its answer, so none of them is replaced or cleared by an answer.
+      assert.ok(!plan.some((c) => c.id === fx.idOf('found')));
+    } finally {
+      console.log = original;
+      process.env.DEFAULT_COUNTRY_CODE = 'ID';
+    }
+    const printed = lines.join('\n');
+    assert.match(printed, /query tuples without an answer: [1-9]\d* \(country hint MY\)/);
+    assert.match(printed, /WARNING: some tuples have no answer/);
+  });
+
   await t.test('the dry run prints the counts by outcome and no fixture text, and writes nothing', async () => {
     const before = await snapshot();
     const dry = await runner.run(fixtureOnly, []);
@@ -177,6 +256,9 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
     assert.match(printed, /outcomes: replaced=\d+ cleared=\d+ unchanged=\d+ inherited=\d+ unresolved=\d+ protected=\d+ online-left-to-part-2=\d+/);
     assert.match(printed, /never-attempted pins selected: \d+ .*outside an Indonesia box \(approximate\): \d+/);
     assert.match(printed, /rows with text: \d+, distinct texts: \d+, distinct query tuples: \d+, rows without text: \d+/);
+    assert.match(printed, /cleared after a city rejection \(a keyword step named another city\): 1 of \d+ cleared/);
+    assert.match(printed, /answers whose pin visitors would not see \(low confidence, written as production stores them\): 1;/);
+    assert.match(printed, /query tuples without an answer: \d+ \(country hint ID\)/);
     assert.match(printed, /null-resolution rows without a pin: \d+ \(nothing to do\)/);
     assert.ok(!printed.includes(PREFIX) && !printed.includes('Gedung') && !printed.includes('Zoom') && !printed.includes('example.invalid'));
     assert.deepEqual(await snapshot(), before);
@@ -191,12 +273,15 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
     assert.ok(applied.out.includes(`applied: ${plannedIds.size}`), textOf(applied));
 
     const after = await snapshot();
-    const pinColumns = ['updatedAt', 'locationDetails', 'latitude', 'longitude', 'locationResolution'];
+    // `schedules.updated_at` is not written (no trigger, no `$onUpdate`): the four-column `GRANT UPDATE` of docs/infrastructure/3-database.md is enough.
+    assert.deepEqual(after.map((r) => r.updatedAt), before.map((r) => r.updatedAt), 'updated_at is untouched');
+    // `display*` are the generated columns PostgreSQL recomputes in the same UPDATE; they are not written by the script (as in the clearing test).
+    const pinColumns = ['locationDetails', 'latitude', 'longitude', 'locationResolution'];
     for (const [index, row] of after.entries()) {
       const was = before[index];
       const changedElsewhere = Object.keys(row).filter((k) => !pinColumns.includes(k) && !k.startsWith('display') && JSON.stringify(row[k as keyof typeof row]) !== JSON.stringify(was[k as keyof typeof was]));
       assert.deepEqual(changedElsewhere, [], 'only the four pin columns are written');
-      if (!plannedIds.has(row.id)) assert.deepEqual(JSON.stringify({ ...row, updatedAt: 0 }), JSON.stringify({ ...was, updatedAt: 0 }), 'an unplanned row is untouched');
+      if (!plannedIds.has(row.id)) assert.deepEqual(JSON.stringify(row), JSON.stringify(was), 'an unplanned row is untouched');
     }
     const found = after.find((r) => r.id === fx.idOf('found'))!;
     assert.deepEqual([found.latitude, found.longitude, found.locationResolution], [-6.2, 106.8, 'kw1']);
@@ -205,7 +290,7 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
     const rollback = path.join(dir, fs.readdirSync(dir).find((name) => !name.endsWith('.applied.json')) as string);
     const restore = await runner.run(fixtureOnly, ['--restore', rollback, '--apply', '--rollback-dir', path.join(runner.tempDir(), 'restore')]);
     assert.equal(restore.code, EXIT_OK, textOf(restore));
-    assert.deepEqual((await snapshot()).map(({ updatedAt, ...r }) => r), before.map(({ updatedAt, ...r }) => r));
+    assert.deepEqual(await snapshot(), before);
   });
 
   await t.test('a row edited between plan and apply is skipped and counted', async () => {
@@ -234,8 +319,11 @@ test('regeocode-never-attempted-pins (local database)', async (t) => {
     const source = fs.readFileSync(path.join(__dirname, 'regeocode-never-attempted-pins.ts'), 'utf8');
     assert.ok(!/^import .*db\/client/m.test(source));
     process.env.PIN_REPAIR_ANSWERS_DIR = path.join(__dirname, 'inside-repository');
-    await assert.rejects(() => db.transaction(async (tx) => definition.plan(tx as never, { now: NOW })), /Refused/);
-    process.env.PIN_REPAIR_ANSWERS_DIR = answers;
+    try {
+      await assert.rejects(() => db.transaction(async (tx) => definition.plan(tx as never, { now: NOW })), /Refused/);
+    } finally {
+      process.env.PIN_REPAIR_ANSWERS_DIR = answers;
+    }
   });
 
   await t.test('a row whose stored pin cannot be read is counted and never planned', async () => {

@@ -29,12 +29,24 @@ test('selectPinRows (local database)', async (t) => {
   await fx.event({ key: 'prot-ev', name: 'prot-ev', location: 'Event text', schedules: [{ key: 'prot-ev', start: '2033-04-20', details: { value: PIN, form: 'string' } }] });
   await fx.event({ key: 'prot-ev-own', name: 'prot-ev-own', location: 'Event text', schedules: [{ key: 'prot-ev-own', start: '2033-04-20', location: 'Own text', details: { value: PIN, form: 'string' } }] });
   await fx.event({ key: 'other-field', name: 'other-field', location: 'Event text', schedules: [{ key: 'other-field', start: '2033-04-20', location: 'Own text', details: { value: PIN, form: 'string' } }] });
+  await fx.event({ key: 'prot-noid', name: 'prot-noid', location: 'Event text', schedules: [{ key: 'prot-noid', start: '2033-04-20', location: 'Own text', details: { value: PIN, form: 'string' } }, { key: 'prot-noid-2', start: '2033-04-21', location: 'Own text', details: { value: PIN, form: 'string' } }] });
+  await fx.event({ key: 'prot-kw', name: 'prot-kw', location: 'Event text', schedules: [{ key: 'prot-kw', start: '2033-04-20', location: 'Own text', details: { value: PIN, form: 'string' } }] });
+  await fx.event({ key: 'prot-sibling', name: 'prot-sibling', location: 'Event text', schedules: [{ key: 'prot-sibling-a', start: '2033-04-20', location: 'Own text', details: { value: PIN, form: 'string' } }, { key: 'prot-sibling-b', start: '2033-04-21', location: 'Own text', details: { value: PIN, form: 'string' } }] });
+  await fx.event({ key: 'coords', name: 'coords', location: 'Coords text', schedules: [{ key: 'coords', start: '2033-04-20', coordinatesOnly: { latitude: -7.5, longitude: 110.5 } }] });
+  const curator = await fx.account('curator', place(-4, 100));
+  const curatorPost = await fx.post(curator);
+  await fx.publisher(curatorPost, org);
+  await fx.event({ key: 'curated', name: 'curated', location: 'Curated text', postId: curatorPost, schedules: [{ key: 'curated', start: '2033-04-20', location: 'Curated text', details: { value: PIN, form: 'string' } }] });
   await fx.correction('prot-own', { schedules: [{ id: fx.idOf('prot-own'), location: 'Moderator text' }] });
+  // Whole-event protection (owner 2026-12-23): a schedule entry WITHOUT an id, and a correction naming only the keywords, protect every schedule of the event.
+  await fx.correction('prot-noid', { schedules: [{ location: 'Moderator text without an id' }] });
+  await fx.correction('prot-kw', { locationKeywords: ['Moderator Venue', 'Moderator City'] });
+  await fx.correction('prot-sibling', { schedules: [{ id: fx.idOf('prot-sibling-a'), latitude: 1 }] });
   await fx.correction('prot-ev', { location: 'Moderator event text' });
   await fx.correction('prot-ev-own', { location: 'Moderator event text' });
   await fx.correction('other-field', { schedules: [{ id: fx.idOf('other-field'), title: 'Another title' }] });
 
-  const selection = await db.transaction(async (tx) => selectPinRows(tx as never, { now: NOW }));
+  const selection = await db.transaction(async (tx) => selectPinRows(tx as never, { now: NOW, withDecidingAccount: true }));
   const mine = new Map(selection.rows.filter((row) => fx.isFixtureId(row.scheduleId)).map((row) => [row.scheduleId, row]));
   const row = (key: string) => mine.get(fx.idOf(key));
 
@@ -68,6 +80,7 @@ test('selectPinRows (local database)', async (t) => {
     assert.deepEqual(row('ev')?.storedDetails?.coordinates, PIN.coordinates);
     assert.deepEqual(storedCoordinatesOf(row('ev')!), PIN.coordinates);
     assert.deepEqual(row('own')?.accountDefaultLocation?.coordinates, { latitude: -6, longitude: 109 });
+    assert.equal(row('own')?.decidingAccount?.id, org);
     assert.equal(row('own')?.postId, post);
     assert.equal(row('own')?.postAccountId, org);
     assert.equal(row('ev')?.postId, null);
@@ -75,12 +88,56 @@ test('selectPinRows (local database)', async (t) => {
     assert.equal(row('own')?.unguardable, false);
   });
 
-  await t.test('protection: an own correction, an event-level correction for an event-text schedule; not an event-level one for an own-text schedule, not another field', () => {
+  await t.test('protection covers the whole event: any applied correction naming a place field, with or without a schedule id (review patch)', () => {
     assert.equal(row('prot-own')?.protectedByCorrection, true);
     assert.equal(row('prot-ev')?.protectedByCorrection, true);
-    assert.equal(row('prot-ev-own')?.protectedByCorrection, false);
-    assert.equal(row('other-field')?.protectedByCorrection, false);
+    // An event-level `location` correction now protects an own-text schedule too.
+    assert.equal(row('prot-ev-own')?.protectedByCorrection, true);
+    assert.equal(row('prot-noid')?.protectedByCorrection, true, 'a schedule entry without an id');
+    assert.equal(row('prot-noid-2')?.protectedByCorrection, true, 'the sibling schedule of the same event');
+    assert.equal(row('prot-kw')?.protectedByCorrection, true, 'keywords only');
+    assert.equal(row('prot-sibling-a')?.protectedByCorrection, true);
+    assert.equal(row('prot-sibling-b')?.protectedByCorrection, true, 'a correction of one schedule protects its siblings');
+    assert.equal(row('other-field')?.protectedByCorrection, false, 'another field protects nothing');
     assert.equal(row('own')?.protectedByCorrection, false);
+  });
+
+  await t.test('a pin held only in the coordinate columns is a pin (review patch)', () => {
+    const coords = row('coords');
+    assert.ok(coords, 'returned');
+    assert.equal(coords.storedDetails, null);
+    assert.deepEqual(storedCoordinatesOf(coords), { latitude: -7.5, longitude: 110.5 });
+  });
+
+  await t.test('the deciding account biases the lookup, as in production: the publisher of a curator post, not the posting curator (review patch)', () => {
+    const curated = row('curated');
+    assert.equal(curated?.decidingAccount?.id, org);
+    assert.deepEqual(curated?.accountDefaultLocation?.coordinates, { latitude: -6, longitude: 109 });
+  });
+
+  await t.test('the deciding account is read only when asked, and a read error marks the row instead of reading as "no account" (review patch)', async () => {
+    const plain = await db.transaction(async (tx) => selectPinRows(tx as never, { now: NOW }));
+    const plainRow = plain.rows.find((r) => r.scheduleId === fx.idOf('own'));
+    assert.equal(plainRow?.decidingAccount, null);
+    assert.equal(plainRow?.accountDefaultLocation, null);
+
+    const failing = await db.transaction(async (tx) => {
+      const executor = new Proxy(tx, {
+        get(target, prop, receiver) {
+          if (prop !== 'select') return Reflect.get(target, prop, receiver);
+          return (columns: Record<string, unknown>) => {
+            if (columns && 'defaultLocation' in columns) throw new Error('simulated read error');
+            return (target as never as { select: (c: unknown) => unknown }).select(columns);
+          };
+        },
+      });
+      return selectPinRows(executor as never, { now: NOW, withDecidingAccount: true });
+    });
+    const failed = failing.rows.find((r) => r.scheduleId === fx.idOf('own'));
+    assert.equal(failed?.decidingAccountUnreadable, true);
+    assert.equal(failed?.decidingAccount, null);
+    // A row without a post has nothing to read.
+    assert.equal(failing.rows.find((r) => r.scheduleId === fx.idOf('ev'))?.decidingAccountUnreadable, false);
   });
 
   await t.test('an unreadable stored pin is returned as unguardable, never as a pin', async () => {

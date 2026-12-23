@@ -24,6 +24,8 @@ export interface FixtureSchedule {
   /** The stored pin: the form decides how jsonb is stored (`string` = the application's double-encoded form, `object` = a real object). */
   details?: { value: LocationDetails; form: 'string' | 'object' } | null;
   resolution?: LocationResolution | null;
+  /** A pin held only in the coordinate columns (`location_details` stays null); ignored when `details` is given. */
+  coordinatesOnly?: { latitude: number; longitude: number };
 }
 
 export type FixtureAccountKind = 'organizer' | 'curator' | 'personal' | 'none' | 'awaiting';
@@ -104,7 +106,7 @@ export async function createPinFixtures(prefix: string) {
     eventIdOf.set(input.key, row.id);
     if (input.postId) await db.insert(eventPosts).values({ eventId: row.id, postId: input.postId, extractionOrdinal: 0 });
     for (const [index, item] of input.schedules.entries()) {
-      const coordinates = item.details?.value.coordinates;
+      const coordinates = item.details?.value.coordinates ?? item.coordinatesOnly;
       const [schedule] = await db
         .insert(schedules)
         .values({
@@ -129,13 +131,14 @@ export async function createPinFixtures(prefix: string) {
     return row.id;
   }
 
+  // The default body names no place field, so a test that wants protection names one itself.
   async function correction(eventKey: string, proposedData: Record<string, unknown>): Promise<void> {
     await db.insert(corrections).values({
       eventId: eventIdOf.get(eventKey) as string,
       submittedByUserId: user.id,
       status: 'applied',
       source: 'manual',
-      proposedData: { eventName: 'x', types: [], categories: [], location: 'x', schedules: [], ...proposedData } as never,
+      proposedData: { eventName: 'x', types: [], categories: [], schedules: [], ...proposedData } as never,
     });
   }
 

@@ -11,6 +11,7 @@ import {
   buildPinQueryTuple,
   parsePinAnswer,
   pinAnswersDir,
+  insideRepositoryOutsidePrivate,
   pinAnswersDirAllowed,
   pinQueryKey,
   readPinAnswer,
@@ -139,7 +140,64 @@ test('the answers folder is outside the repository, a private folder, or the git
   assert.equal(pinAnswersDirAllowed(path.join(repo, 'private', 'x'), repo), true);
   assert.equal(pinAnswersDirAllowed(path.join(repo, 'apps', 'backend', '.pin-repair-answers'), repo), true);
   assert.equal(pinAnswersDirAllowed(path.join(repo, 'apps', 'backend', 'src'), repo), false);
+  // Review patch: a segment named `private` somewhere else in the repository is not the git-ignored `<repo>/private/` folder.
+  assert.equal(pinAnswersDirAllowed(path.join(repo, 'apps', 'backend', 'src', 'private'), repo), false);
+  assert.equal(pinAnswersDirAllowed(path.join(repo, 'packages', 'private', 'x'), repo), false);
+  assert.equal(pinAnswersDirAllowed(path.join(repo, 'apps', 'backend', '.pin-repair-answers', 'sub'), repo), false, 'the default itself, not below it');
+  assert.equal(pinAnswersDirAllowed(path.join(repo, 'private'), repo), true);
   assert.equal(pinAnswersDir({}), DEFAULT_PIN_ANSWERS_DIR);
   assert.equal(pinAnswersDir({ PIN_REPAIR_ANSWERS_DIR: path.join(os.tmpdir(), 'x') }), path.join(os.tmpdir(), 'x'));
   assert.throws(() => pinAnswersDir({ PIN_REPAIR_ANSWERS_DIR: path.join(__dirname, 'inside') }), /Refused/);
+});
+
+test('the answers folder is judged by its real path: a link out of private into the repository is refused, a link out of the repository is outside (review patch)', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-repo-'));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-outside-'));
+  try {
+    fs.mkdirSync(path.join(root, 'private'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    let linked = true;
+    try {
+      fs.symlinkSync(path.join(root, 'src'), path.join(root, 'private', 'into-src'), 'junction');
+      fs.symlinkSync(outside, path.join(root, 'link-out'), 'junction');
+    } catch {
+      linked = false; // no permission to link on this machine
+    }
+    if (linked) {
+      assert.equal(pinAnswersDirAllowed(path.join(root, 'private', 'into-src'), root), false);
+      assert.equal(pinAnswersDirAllowed(path.join(root, 'link-out'), root), true);
+    }
+    assert.equal(insideRepositoryOutsidePrivate(path.join(root, 'src', 'x'), root), true);
+    assert.equal(insideRepositoryOutsidePrivate(path.join(root, 'private', 'x'), root), false);
+    assert.equal(insideRepositoryOutsidePrivate(path.join(outside, 'x'), root), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test('details of an answer are validated: only the provider fields, of the right type and size (review patch)', () => {
+  const key = pinQueryKey(buildPinQueryTuple(row('Gedung Satu'), 'ID')!);
+  const parse = (details: unknown) => parsePinAnswer(JSON.stringify({ format: PIN_ANSWER_FORMAT, key, resolution: 'kw1', details }), key);
+  assert.ok(parse(DETAILS));
+  assert.ok(parse({ ...DETAILS, confidence: 1, matchType: 'full_match', countryCode: 'id', provider: 'GEOAPIFY' }));
+  assert.equal(parse({ ...DETAILS, injected: 'x' }), null, 'unknown field');
+  assert.equal(parse({ ...DETAILS, city: 5 }), null, 'string field of another type');
+  assert.equal(parse({ ...DETAILS, confidence: 'high' }), null);
+  assert.equal(parse({ ...DETAILS, confidence: null }), null);
+  assert.equal(parse({ ...DETAILS, formattedAddress: 'x'.repeat(501) }), null, 'a huge value');
+  assert.equal(parse({ ...DETAILS, placeName: 'x'.repeat(500), placeId: 'x'.repeat(500), formattedAddress: 'x'.repeat(500), city: 'x'.repeat(500), province: 'x'.repeat(500), adminArea: 'x'.repeat(500), venueType: 'x'.repeat(500), matchType: 'x'.repeat(500) }), null, 'a huge object');
+  assert.equal(parse([]), null);
+  assert.equal(parse(null), null);
+  assert.equal(parse({ coordinates: 'x' }), null);
+});
+
+test('cityRejected is optional, a boolean, and kept only when true (review patch)', () => {
+  const key = pinQueryKey(buildPinQueryTuple(row('Gedung Satu'), 'ID')!);
+  const parse = (extra: Record<string, unknown>) => parsePinAnswer(JSON.stringify({ format: PIN_ANSWER_FORMAT, key, resolution: 'none', ...extra }), key);
+  assert.equal(parse({ cityRejected: true })?.cityRejected, true);
+  assert.equal(parse({ cityRejected: false })?.cityRejected, undefined);
+  assert.equal(parse({})?.cityRejected, undefined);
+  assert.equal(parse({ cityRejected: 'yes' }), null);
+  assert.match(serializePinAnswer({ format: PIN_ANSWER_FORMAT, key, resolution: 'none', cityRejected: true }), /"cityRejected":true/);
 });

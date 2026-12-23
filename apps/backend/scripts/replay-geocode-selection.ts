@@ -12,7 +12,8 @@
 import * as fs from 'node:fs';
 import { checkCandidateCity, filterPlausibleCandidates, isLocationTrustworthy, selectBestCandidate, type CityCheckVerdict } from '@festgrid/domain/geolocation';
 import type { Coordinates, LocationDetails } from '@festgrid/shared-types';
-import { insideRepositoryUnprotected } from '../src/lib/layer2/layer2-answer.js';
+import { normalizeLocationKeywords } from '@festgrid/domain/events';
+import { insideRepositoryOutsidePrivate } from '../src/lib/pin-repair/pin-answer.js';
 import { mapGeocodeResult, type GeoapifyGeocodeResult } from '../src/lib/geolocation/geoapify-client.js';
 
 export const EXIT_OK = 0;
@@ -119,16 +120,22 @@ export function runReplay(io: ReplayIO): number {
     io.error('Refused: --recording and --keywords are required.');
     return EXIT_REFUSED;
   }
-  if (insideRepositoryUnprotected(recording)) {
+  if (insideRepositoryOutsidePrivate(recording)) {
     io.error('Refused: the recording must be outside the repository (it holds real place text).');
     return EXIT_REFUSED;
   }
-  const keywords = keywordsArg.split('|').map((keyword) => keyword.trim()).filter((keyword) => keyword !== '');
+  // The same normalization the ladder applies to stored keywords (`resolveLocationSource`), so the replay reads what production reads.
+  const keywords = normalizeLocationKeywords(keywordsArg.split('|'));
+  if (!keywords) {
+    io.error('Refused: --keywords holds no usable keyword.');
+    return EXIT_REFUSED;
+  }
   let near: Coordinates | undefined;
   const nearArg = options.get('--near');
   if (nearArg !== undefined) {
-    const [latitude, longitude] = nearArg.split(',').map((part) => Number(part));
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    const parts = nearArg.split(',').map((part) => part.trim());
+    const [latitude, longitude] = parts.map((part) => (part === '' ? Number.NaN : Number(part)));
+    if (parts.length !== 2 || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
       io.error('Refused: --near must be "lat,lon".');
       return EXIT_REFUSED;
     }

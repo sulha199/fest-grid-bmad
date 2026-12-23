@@ -29,13 +29,17 @@ const decidingAccountColumns = {
  * can have several scraping sources so they cannot name one account. Modelled on `resolvePostPublisherOptIn`; the partial unique
  * index `idx_post_account_associations_one_publisher_per_post` guarantees at most one `PUBLISHER` row.
  *
+ * `options.strict` (Story 11.16, review): a read error is rethrown instead of swallowed, for a caller that must not mistake "could not
+ * read" for "no account" (the pin-repair scripts: a transient error must never turn into a cleared pin). Off by default.
+ *
  * Fails safe: a failed publisher lookup is logged once and falls back to the `posts.account_id` profile; it never fails the
  * post. Returns `null` only when even the fallback profile cannot be read (the caller then keeps the profile it already read).
  */
 export async function resolveDecidingAccount(
   postId: string,
   postsAccountId: string,
-  executor: DbExecutor = db
+  executor: DbExecutor = db,
+  options: { strict?: boolean } = {}
 ): Promise<DecidingAccount | null> {
   try {
     const [publisher] = await executor
@@ -46,6 +50,7 @@ export async function resolveDecidingAccount(
       .limit(1);
     if (publisher) return publisher;
   } catch (error) {
+    if (options.strict) throw error;
     console.error(`[resolveDecidingAccount] publisher lookup failed for post ${postId}; using the posting account:`, error);
   }
 
@@ -57,6 +62,7 @@ export async function resolveDecidingAccount(
       .limit(1);
     return own ?? null;
   } catch (error) {
+    if (options.strict) throw error;
     console.error(`[resolveDecidingAccount] posting account lookup failed for post ${postId}:`, error);
     return null;
   }
