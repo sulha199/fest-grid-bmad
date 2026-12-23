@@ -4042,6 +4042,22 @@ items:
      touches: [app:backend, pkg:graphql-select],
      note: "Deferred from: slice code review of C6d (Story 12.8a) (2026-12-22)"}
 
+  FIND-261223-djy:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: user-visible, effort: m,
+     title: "The Indonesia country hint geocodes places abroad into Indonesia: a foreign event's text gets an Indonesian pin",
+     ref: [implementation-artifacts/11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins.md],
+     touches: [app:backend, web:locations],
+     note: "Seen in the Story 11.16 re-geocode dry run (2026-12-23): correct stored pins abroad would have moved to Indonesia. The same hint is in the live ladder (not verified on new posts)."}
+
+  FIND-261223-g4d:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: user-visible, effort: m,
+     title: "Never-attempted pins left after Story 11.16: 119 rows whose new lookup is missing, low-confidence or wrong",
+     ref: [implementation-artifacts/11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins.md],
+     touches: [app:backend, web:locations],
+     note: "About half the lookups fall to the fb1 step with a confidence visitors do not see, and some named venues get no result although the old pin was right."}
+
   FIND-261223-wfs:
     {type: finding, status: backlog, created: 2026-12-23,
      impact: internal, effort: xs,
