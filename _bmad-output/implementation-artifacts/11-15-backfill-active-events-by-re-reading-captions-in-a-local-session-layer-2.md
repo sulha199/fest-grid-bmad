@@ -8,7 +8,7 @@ baseline_commit: 585c8869b5c6ba6b0f2b3ad1d4da4ae7d3b8bbd3
 
 - Epic: 11
 - Story ID: 11.15
-- Status: review
+- Status: done
 - Process tier: Full
 - Where: local (the whole story, owner 2026-12-17: never a cloud session, never a GitHub Actions workflow; every run on production data, every model call on real posts and every re-scrape is the owner's, after the merge)
 - Depends on: Story 11.11 (done, code merged; its production apply is the owner's step and comes first, see "Owner-run production steps") and Story 0.55 (done)

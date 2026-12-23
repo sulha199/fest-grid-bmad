@@ -1,6 +1,7 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert';
 import { isAdapterRegistered } from '@festgrid/domain';
+import { createYoga } from 'graphql-yoga';
 import { __deps } from '../lib/auth/context.js';
 
 // BUG-100 (2026-10-31 prod incident): the API Lambda's entry (api.ts) only imported
@@ -56,4 +57,64 @@ test('API Lambda handler passes the Lambda event (gateway source IP) and the req
     __deps.resolveClientIp = original;
     __deps.reportProxyTrustProblem = originalReporter;
   }
+});
+
+// A made-up request whose context creation hangs until released, so the handler stays running while the fake clock moves.
+function watchdogEvent() {
+  return {
+    path: '/graphql',
+    httpMethod: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer made-up-token' },
+    body: JSON.stringify({ query: 'query Slow { __typename }' }),
+    isBase64Encoded: false,
+    queryStringParameters: null,
+    requestContext: { domainName: 'api.example.test', identity: { sourceIp: '198.51.100.7' } },
+  } as never;
+}
+
+test('API Lambda handler: the watchdog fires while a request is stuck and is cleared when it returns or throws', async (t) => {
+  const { handler } = await import('./api.js');
+  const original = __deps.verifySupabaseJwt;
+  const lines: Array<Record<string, unknown>> = [];
+  mock.method(console, 'log', (line: string) => lines.push(JSON.parse(line)));
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+  t.after(() => {
+    __deps.verifySupabaseJwt = original;
+    mock.timers.reset();
+    mock.restoreAll();
+  });
+
+  let release: () => void = () => {};
+  let entered: () => void = () => {};
+  const isStuck = new Promise<void>((resolve) => (entered = resolve));
+  __deps.verifySupabaseJwt = () =>
+    new Promise((resolve) => {
+      release = () => resolve(null);
+      entered();
+    });
+  const context = { awsRequestId: 'req-stuck', getRemainingTimeInMillis: () => 28_000 } as never;
+  const watchdogLines = () => lines.filter((line) => line.log === 'request_watchdog');
+
+  const running = handler(watchdogEvent(), context);
+  await isStuck;
+  mock.timers.tick(25_000);
+  assert.equal(watchdogLines().length, 1);
+  assert.equal(watchdogLines()[0].operationName, 'Slow');
+  release();
+  assert.equal((await running).statusCode, 200);
+
+  lines.length = 0;
+  __deps.verifySupabaseJwt = async () => null;
+  await handler(watchdogEvent(), context);
+  mock.timers.tick(60_000);
+  assert.deepEqual(lines.map((line) => [line.log, line.phase]), [['request', 'start'], ['request', 'end']]);
+
+  lines.length = 0;
+  // The handler reads Yoga's own Response class, which is not necessarily the global one.
+  mock.method(createYoga({}).fetchAPI.Response.prototype, 'text', async () => {
+    throw new Error('made-up failure');
+  });
+  await assert.rejects(handler(watchdogEvent(), context), /made-up failure/);
+  mock.timers.tick(60_000);
+  assert.deepEqual(watchdogLines(), []);
 });

@@ -42,3 +42,62 @@ The backend is built entirely with TypeScript on a serverless architecture using
     *   **Misconfiguration alert:** a request that carries a forwarding header but a missing or wrong secret (or an API with no secret) falls back to the source IP, logs one `proxy_trust_problem` JSON line per reason per process and, at most once an hour (budget key `proxy-trust-problem`), mails `SYSTEM_ERROR_ALERT_EMAIL` through `reportErrorSilently`. Neither contains a secret or an IP. A forged header can trigger the same alert; the hourly budget bounds it. A secret unset on the web side is not alerted by the API (the web sends no trust headers, so the call looks direct): the web route `/api/graphql` logs one `graphql_proxy_secret_unset` line per process instead.
 *   **Tier merge switch and shadow log (Story 11.23, AD-62):** after the post-extraction call, on the single-pass path of a NEW extraction only (not the stepped path, the moderator re-extract preview or Apply, or any backfill; existing events are never merged), the AI-processor Lambda decides with the pure domain function `decideTierMerge` whether the events of a multi-event post are one event with tiers (PRD 3.7). It makes **no extra model request**. The repository variable `TIER_MERGE_ENABLED` (read as `tierMergeEnabled` in `env.ts`; only the exact string `true` is on; unset or anything else is off; the **AI-processor Lambda only** reads it, default `'false'` in `festgrid-backend-stack.ts`, forwarded by `ci.yml`) decides whether the result is used. **Off (the default, shadow mode):** the events are left unchanged and one `console.info` line per multi-event post (a single-event post logs nothing) goes to the AI-processor log group: `[tierMerge] post=<postId> switch=off decision=merge|no_merge failed=<condition|none> events=<n> groups=<n> merging_groups=<n> merged_events=<n> half=<counted>/<total> modes=<mode>:<n>,... tiers=<n> priced_tiers=<n> vendor_sponsor_tiers=<n>`. `failed` is the first failing condition, one of `fewer_than_two_events`, `no_shared_umbrella`, `contest_word`, `class_token`, `main_dates`, `place`, `half_rule`, `too_few_mergeable`; the tier fields are counts only (never labels or prices) and the line carries no caption, account, event or place name. A step that fails logs `[tierMerge] post=<postId> outcome=failed reason=<error class name>` and changes nothing. **Place at this point is text only:** geocoding runs after this step, so "same place" compares the normalised main-schedule location text (a different or missing place blocks the merge); the geocoded-place branch exists in the function but is not used here (gap for Story 11.24). **To read the shadow log** (Story 11.24, CloudWatch Logs Insights on the AI-processor log group): `fields @timestamp, @message | filter @message like /\[tierMerge\]/ | filter @message like /decision=merge/ | sort @timestamp desc | limit 100`; replace the second filter with `failed=place` (or another condition name) to count a reason. **To turn it on** (only after Story 11.24's labelled sample and the owner's go-ahead): set the repository variable `TIER_MERGE_ENABLED` to `true` and redeploy; with it on, a merging group becomes one event in the queue message (every schedule row kept, one `VARIANT` tier per merged event) and the log line says `switch=on`. Switching on does not touch stored events.
 *   **Requests per post, the post-extraction call and the stage switch (Story 11.4, AD-58, AD-60, AD-61):** A post costs **2** Gemini requests when it holds one event (the main extraction, then the post-extraction call arm S) and **3** when it holds two or more (the main extraction, arm X, then the per-event tier call). The stepped path (a post of 7 or more images, `CURSOR_EXTRACTION_ENABLED`) makes arm S or X per step and **no tier request**; its tiers are never written. The post-extraction call (`apps/backend/src/lib/ai-processor/post-extraction-call.ts`, prompts in `post-extraction-prompts.ts`) is text-only, best effort and runs through the injected `callGemini` (AD-32): it returns location keywords and country, the core event name, activity type, registration audience, participation mode and the options that become `events.event_tiers`. Each part is validated alone and a failed or timed-out part (20 s per request) leaves the others and the extraction; the function never throws and logs one line of counts per call (`[postExtractionCall]`). The three prompts and the main prompt are frozen: `extraction-fingerprint.ratchet.test.ts` fails when the system text, the response schema, the model ID or `maxOutputTokens` of any of the four calls changes (see `extraction-accuracy-eval.md`). **Stage switch:** the model's `stage` for each schedule (`event`, `registration`, `submission`, `announcement`, `preparation`, `other`) is written only while the repository variable `STAGE_WRITES_ENABLED` is `true` (unset or any other value is off; the AI-processor and API Lambdas read it, default `'false'` in `festgrid-backend-stack.ts`). While it is off every new schedule keeps stage `event` and source `default`, and the AI-processor log carries one line per post on the single-pass path and one per step on the stepped path (`[processAiJob]` and `[processExtractionStep]`, each with `stage_writes=off` and the number of non-`event` model stages discarded; counts only) so you can see what switching it on would change. To turn it on: set the repository variable `STAGE_WRITES_ENABLED` to `true` and redeploy. Switching on does not backfill: events extracted while it was off keep `event` until the Story 11.11 backfill or a moderator re-extract. The moderator re-extract **preview reads the same switch as Apply**, so with it on the preview shows the stages (and therefore the main-row and display flags and the highlight) that Apply stores. **Facts written from the model's answer:** `events.is_free` is `true` only when the caption has a free cue (a post with no caption, such as an image-only one, has none; the re-extract Apply carries the value its preview already checked), otherwise null; `prizes`, `promos` and `inclusions` keep the first 6 entries, `inclusions` are cut at 40 characters and prize and promo values and promo conditions at 80 (tier conditions at 80), always by whole characters (a cut never leaves half an emoji, which Postgres jsonb would refuse). The bounds apply when writing only; stored rows are read back unchanged.
+
+## API request log lines
+
+The API Lambda writes one JSON object per line. The field names are stable; a change to them updates this section.
+
+**`request`** (`apps/backend/src/lib/observability/request-log-plugin.ts`): `phase: "start"` once the query is parsed, `phase: "end"` when the result is ready.
+
+| Field | Phase | Value |
+| --- | --- | --- |
+| `log` | both | `"request"` |
+| `phase` | both | `"start"` or `"end"` |
+| `awsRequestId` | both | Lambda request id |
+| `operationName` | both | client-chosen name, control characters removed, at most 64 characters, or `null` |
+| `operationType` | both | `"query"`, `"mutation"`, `"subscription"` or `null` |
+| `rootFields` | both | root field names (not aliases), at most 10 |
+| `durationMs` | end | from request parsing to result |
+| `outcome` | end | `"ok"`, `"graphql_error"` or `"exception"` |
+| `errorCode` | end | `extensions.code` of the unexpected error if there is one, else of the first error, or `null` |
+
+A batched body is rejected before parsing and has only the end line. Preflight requests and requests refused for their media type have no line. A request that does not finish has no end line.
+
+**`request_watchdog`** (`apps/backend/src/lib/observability/request-tracker.ts`): written once if a request is still running 3 s before the function's time limit.
+
+| Field | Value |
+| --- | --- |
+| `log` | `"request_watchdog"` |
+| `awsRequestId`, `operationName`, `operationType`, `rootFields` | as above |
+| `elapsedMs` | since the handler started the request |
+| `pendingCalls` | `[{ "name", "ageMs" }]` for unfinished tracked calls: `oembed`, `geoapify_search`, `geoapify_reverse`, `geoapify_place`, `geoapify_autocomplete`. Other outbound calls are not tracked, so an empty list does not mean that nothing outside the database is pending |
+| `lastDbQueryStartedMsAgo` | since the last database query was sent, or `null` if none was. It says when a query started, not whether it finished |
+
+No line carries variables, query text, headers, tokens, cookies, request or response bodies, user ids, emails or error messages. Operation and root field names are text chosen by the client: they are cleaned and length-capped, not checked.
+
+**Time limits:** opening a database connection 5 s (`connect_timeout`); oEmbed 8 s (a timeout or network error is cached for 2 minutes, an answer for a day); Geoapify search 8 s, reverse 4 s, place details 4 s, autocomplete 3 s.
+
+**CloudWatch Logs Insights** (log group of the API Lambda):
+
+Requests and p95 duration per operation (finished requests only, as is the hourly query; unfinished ones show in the watchdog query):
+
+```
+filter log = "request" and phase = "end"
+| stats count(*) as requests, pct(durationMs, 95) as p95Ms by operationName, rootFields.0
+| sort requests desc
+```
+
+Watchdog lines (set the time range to the last 24 hours):
+
+```
+filter log = "request_watchdog"
+| fields @timestamp, awsRequestId, operationName, rootFields.0, elapsedMs, pendingCalls.0.name, pendingCalls.0.ageMs, lastDbQueryStartedMsAgo, @message
+| sort @timestamp desc
+```
+
+Outcomes per hour:
+
+```
+filter log = "request" and phase = "end"
+| stats count(*) as requests by bin(1h), outcome
+```

@@ -1,0 +1,342 @@
+---
+baseline_commit: b74a3da149ff7d512c1aa22a491d32e579fd9ddc
+---
+
+# Story 11.27: Add the Activity type and the Parenting and Nature & Adventure categories through the replay gate
+
+## Story Details
+
+- Epic: 11
+- Story ID: 11.27
+- Status: ready-for-dev
+- Process tier: Full (GraphQL schema change; extraction prompt and schema change)
+- Where: local (the replay gate runs real posts with images on the owner's key; the dev agent never makes a live call and never asks for a key)
+- Slice: L8 (this story only; it needs Story 11.2, which is `done`). Branch `claude/p-11-27`. The owner merges; no agent merges (a merge to master deploys production).
+
+<!-- Backlog row: CC-261221-kjd (proposal, `promoted`; this story's key is appended to its `stories:`). Owner decisions of this batch: `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-27.md` (read only). Source proposal: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md` (sections 4.1 text and 9 assumptions). -->
+
+## Story
+
+As a visitor,
+I want fun runs, hikes and mass workouts typed as activities, parenting events filed under Parenting and nature trips under Nature & Adventure,
+so that the Competition, Family & Kids and Science & Engineering filters show what their names say.
+
+## Acceptance Criteria
+
+**(Categories)**
+
+1. `EventCategory` (`packages/shared-types/src/index.ts`) gains `PARENTING` and `NATURE_AND_ADVENTURE`, in that order, after `SCIENCE_AND_ENGINEERING` and before `OTHER` (declaration order is facet order; `OTHER` stays last): `Object.values(EventCategory)` is exactly 25 values. [AD-44 Rule 3]
+2. `EVENT_CATEGORY_DEFINITIONS` gains both entries and the `FAMILY_AND_KIDS` definition loses "parenting workshops", with the **exact text of section 4.1 of the proposal** (copy it, do not reword: the text is what the gate tests). Each definition is non-empty, at most 280 characters and single line; aliases `parenting`, `pengasuhan`, `ibu hamil`, `MPASI`, `tumbuh kembang`, `ibu dan bayi` and `alam`, `petualangan`, `outdoor`, `pendakian`, `camping`, `wisata alam`. [AD-44 Rules 3, 4]
+3. `CATEGORY_BOUNDARIES` gains `parenting-vs-family`, `nature-and-adventure` and `nature-vs-science` (exact section 4.1 text), appended after `science-and-engineering`; no existing rule changes. The header comment of `event-category-definitions.ts` describes the 25-value taxonomy and names the type boundaries export. [AD-44 Rule 5]
+
+**(Type)**
+
+4. `EventType` gains `ACTIVITY` immediately before `OTHER` (13 values). `event-category-definitions.ts` exports `EVENT_TYPE_BOUNDARIES` (the `ACTIVITY` versus `COMPETITION` text of section 4.1, exact), and the definitions ratchet's Check B also scans it, with a negative control (a synthetic underscored forward-reference token in an `EVENT_TYPE_BOUNDARIES`-shaped input is flagged). [AD-44 Rule 11]
+5. **No migration.** `events.types` is `text[]` and the `event_type` Postgres type backs no column, so `eventTypeEnum` in `packages/database/schema.ts` is **not edited** (an edit would make `drizzle-kit generate` emit an `ALTER TYPE ... ADD VALUE`). Two comments change: the comment above `types: text('types').array()` names `EventType` in `@festgrid/shared-types` as the source, and the `eventTypeEnum` declaration gets a comment that it is unused, does not list `ACTIVITY` and is not the source of truth (retirement: backlog `IDEA-261221-4o1`). `git diff` shows no file under `packages/database/migrations/`. [AD-44 Rule 11]
+
+**(The register, both enums, one change)**
+
+6. `apps/backend/src/schema/events.graphql`: `EventType` gains `ACTIVITY` before `OTHER` and `EventCategory` gains the two new members in the same positions as AC 1. `pnpm codegen` in `apps/backend`, then in `apps/web` (that order), regenerates and commits `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts`; `schema-consistency.test.ts` and `codegen-consistency.test.ts` pass **unmodified**. `extraction.graphql` and `corrections.graphql` change only if they list the members themselves (checked at story creation: neither does). [AD-44 Rule 6]
+7. `apps/web/locales/en.json` and `id.json` gain `EventType.ACTIVITY` ("Activity" / "Aktivitas"), `EventCategory.PARENTING` ("Parenting" / "Parenting") and `EventCategory.NATURE_AND_ADVENTURE` ("Nature & Adventure" / "Alam & Petualangan"), each before its `OTHER` sibling, in enum order; `locales.test.ts` passes unmodified. [AD-44 Rule 6, AD-6]
+8. Documents (reviewed by hand, listed in the story checklist): the PRD section 4.1 blocks drop their `[PLANNED: Story 11.27]` marks (lines near 463 and 493 to 494 of `prd.md`; keep the pointer comments); `_bmad-output/project-rules/backend-database.md`'s "Event categories" note states 25 values, the two new routings (PARENTING, NATURE_AND_ADVENTURE with the science boundary), and the `ACTIVITY` rule (one sentence: type, not category; the `COMPETITION` boundary; `types` rendered from `EVENT_TYPE_BOUNDARIES`); AD-44's `[PLANNED: Story 11.27]` marks (Rule 3 sixth and seventh additions, Rule 5 boundary table, Rule 7 exception is Story 11.29's, Rule 11) become `[BUILT: Story 11.27]`; AD-61's "First release and fingerprint ratchet" paragraph gains one sentence naming the new main fingerprint and the gate reference **after** the gate passes (AC 14). The block "Planned changes in flight" of `_bmad-output/project-context.md` gets one sentence that Story 11.27 changed the main prompt through the gate (the RC is no longer byte-frozen).
+
+**(Readers of the type)**
+
+9. `packages/domain/src/events/compose-highlight.ts` gains the `TYPE_RULES.ACTIVITY` row exactly as: `{ ladder: ['inclusions', 'prize', 'free', 'promo', 'performers'], people: 'Bersama', free: 'Gratis', includes: 'Peserta dapat', prizeRank: { DOORPRIZE: 4, ITEM: 3, MONEY: 2 } }`, and `TYPE_PRECEDENCE` becomes `['PROMOTION', 'COMPETITION', 'ACTIVITY', 'PERFORMANCE', 'SEMINAR', 'WORKSHOP', 'FUNDRAISER', 'FESTIVAL', 'EXHIBITION', 'MARKET', 'CIVIC', 'GATHERING', 'OTHER']`. A test pins the output of **every existing type** as unchanged on the existing fixtures; new tests (fictional fixtures) cover an `ACTIVITY` event with inclusions, with only a doorprize, free, and typed both `ACTIVITY` and `COMPETITION` (the competition row wins). `HIGHLIGHT_RULES_VERSION` stays 1 (no stored event carries `ACTIVITY` before the deploy; see Pre-Coding Gate item b). `packages/domain` stays at 100% coverage (lines, statements, functions, branches). [AD-59]
+10. `compute-display-flags.ts` is **unchanged**; a test pins that an `ACTIVITY` event (with and without a race-pack row) follows the default rule and that an event typed `ACTIVITY` and `COMPETITION` follows the competition rule. [AD-58]
+11. The AI-filter prompt's `types` line (`build-filter-extraction-request.ts`) renders `EVENT_TYPE_BOUNDARIES` after the allowed list, through the **same renderer** as the main prompt (one text, one renderer: AD-44 Rule 4 spirit). `build-filter-extraction-request.test.ts` passes with its ceiling of 345 **unchanged**; the story records the measured enum count (about 226 expected: `types` is an `enum` unrolled into 7 copies, so one more value adds 7). If the count is over 345, `types` leaves the `enum` the way `categories` did (the prompt names the values, the transform drops unknown ones with a caveat); the ceiling is never raised.
+
+**(The gate)**
+
+12. The main prompt changes **only** through `apps/backend/src/lib/ai-processor/production-extraction-variant.ts`: item 2 becomes `types: select appropriate values from this allowed list: ${allowedTypes}. ${renderedEventTypeBoundaries}` and nothing else in the frozen text is edited by hand (the enum values and the category glossary change by derivation from AC 1 to 4). `build-gemini-request.ts` is not edited for prompt text. The ratchets that guard the single place of the prompt stay green.
+13. The candidate passes the Story 11.2 replay gate (AD-61), run **by the owner** in their own shell with their own Gemini key: interleaved A/B against production, six or more runs, a fresh never-read caption set with labels written first, including multi-event posts (the collapse risk, rule of 2026-11-10) and posts of each new kind (fun run or fun bike, mass workout, hike or camp, parenting class, nature walk or stargazing). **Gated:** no lost events or schedules, zero output-cap hits, no Gemini 400 (the tool's verdict `PASS`). **Reported, not gated** (AC 18): the new values on the new-kind posts against the labels, and false moves away from `COMPETITION`, `FAMILY_AND_KIDS` and `SCIENCE_AND_ENGINEERING` on other posts. **The dev agent never runs the gate live, never asks for a key and treats a rehearsal as no gate.**
+14. **Only after a `PASS`** (or an `OWNER DECISION` the owner accepts with `--owner-accepted "<reason>"`), in the same pull request, with the public gate report attached: `EXTRACTION_FINGERPRINTS.main` and `EXTRACTION_FINGERPRINT_GATE_REFERENCE` in `extraction-fingerprints.ts` (paste the `release` output, never compute and type a value by hand), the literal in `extraction-fingerprint.ratchet.test.ts` (line 29), the fingerprint quoted in the header comment of `production-extraction-variant.ts`, and the request-lock fixtures of `build-gemini-request.request-lock.test.ts` (`instruction-default.txt`, `instruction-L2.txt`, `response-schema.json`, and any `request-L*.json` that moves). The second-call (arms S and X) and tier-call fingerprints **do not change**; if one moves, stop and ask. **If the combined candidate fails the gate, the story stops and asks the owner** (fallback: gate the categories half and the type half separately). **Never edit a text or a schema to make a hash fit.**
+15. The golden category corpus (`apps/backend/src/lib/ai-processor/event-category-golden-corpus.fixtures.ts`) gains five **fictional** fixtures: a parenting seminar (`expected: [PARENTING]`, `mustNotInclude: [FAMILY_AND_KIDS, OTHER]`); a kids' play day with a parent talk (`expected: [FAMILY_AND_KIDS, PARENTING]`); a guided hike (`expected: [NATURE_AND_ADVENTURE]`, `mustNotInclude: [SCIENCE_AND_ENGINEERING]`); a trail run race (`expected: [SPORTS_AND_FITNESS]`, `NATURE_AND_ADVENTURE` optional: neither array); an ecology research seminar (`expected: [SCIENCE_AND_ENGINEERING]`, `mustNotInclude: [NATURE_AND_ADVENTURE]`). Its header describes the 25-value taxonomy. The definitions ratchet gains a positive confirmation that the two new category names appear, unflagged, in real definitions and boundaries. The live corpus run (`RUN_LIVE_GEMINI_TESTS=true`) is the owner's, is reported in the story and never gates CI (AD-44 Rule 10).
+
+**(Deploy order)**
+
+16. **The web does not offer the new values as inputs in this pull request.** One exported constant `HELD_INPUT_ENUM_VALUES` in `packages/shared-types` (`ACTIVITY`, `PARENTING`, `NATURE_AND_ADVENTURE`) is read by **every list that offers `EventType` or `EventCategory` values as an input** in `apps/web` and `packages/ui`. The lists found at story creation: `home-content.tsx` (`typesOptions`, `categoriesOptions`), `feed-content.tsx`, `favorites-content.tsx`, `account-content.tsx` (`[platformSlug]/[username]`) and `correction-dialog.tsx` (`typeOptions`, `categoryOptions`, which feed `CorrectionForm` in `packages/ui` through props); the dev agent re-runs the search for `Object.values(EventType)` and `Object.values(EventCategory)` (and the generated GraphQL enums of the same names) and handles any further hit. `archive-content.tsx` builds only **labels** today. **Labels and display are not held** (`buildEnumLabels(Object.values(...), t)` stays as it is, so a stored or URL-supplied new value still has a name). A **test fails when such a list does not go through the constant** (a source-scan ratchet in `apps/web`, with negative controls; see Dev Notes). Story 11.28 lifts the hold after this pull request's `deploy-infrastructure` job on `master` is green.
+17. `pnpm --filter web build` passes (shared-types is consumed raw by Next: relative imports inside it stay extensionless, ratchet Check E). No `docs/infrastructure` or architecture diagram change (CLAUDE.md section 4 is not triggered: no service, queue, Lambda, scraper, database, hosting provider or major library is added, removed or replaced).
+
+**(The report of the owner's gate run, decided 2026-12-22)**
+
+18. The Story 11.2 gate tool does not score types or categories (its labels carry none, its scorer never reads them) and **is not edited** (owner rule). A separate **read-only** reporting step delivers the "reported, not gated" figures of AC 13: a pure scorer in `packages/domain/src/extraction-eval/` (new file beside the gate modules; the only existing file touched there is the barrel, one export line; 100% unit tested, hand-calculated expected numbers on a fictional recording) and a script `apps/backend/scripts/score-taxonomy-from-gate-recording.ts` that reads `gate-recording.json` and a **private** `taxonomy-labels.json` the owner writes in the set folder (per post id: expected and must-not-include types and categories, and a kind tag such as fun-run, mass-workout, hike, parenting, nature-walk, none). It prints **counts only**, with the same `#n` post numbering as the gate's public report: per new value, labelled posts, runs per arm that carry it, misses; and false moves, per arm, away from `COMPETITION`, `FAMILY_AND_KIDS` and `SCIENCE_AND_ENGINEERING` on posts not labelled with the new value. It refuses a recording or labels path inside the checkout (reuse `refuseInsideCheckout` from `gate-files.ts`), names no post, URL, caption or event name, writes no file in the repo and is never a CI step. `gate-library-no-gateway.test.ts` and the single-place ratchets stay green.
+19. The pull request description (written by the dev agent, public: no real post, name or URL) lists the owner-run steps of "The gate run" (Dev Notes) in order, attaches `gate-report.md` once it exists (never `gate-report-private.md`, never the set folder), and the story's "Gate run record" (Dev Agent Record) holds the counts, the verdict, the new fingerprint, the measured filter enum count, the owner's golden-corpus run and the AC 18 figures.
+20. **Out-of-scope files stay untouched** (`git diff --stat` against the baseline is reviewed against the File Change Plan): the Story 11.2 gate tool and its modules, the second-call and tier-call prompts, any migration, `eventTypeEnum` except its comment, any UI beyond the held-input constant and its readers, `design-artifacts/`, Stories 11.28, 11.29, 12.2 and 12.8a.
+
+## Tasks / Subtasks
+
+- [ ] Task 1: Types, definitions and boundaries (AC: 1, 2, 3, 4)
+  - [ ] 1.1 `packages/shared-types/src/index.ts`: add `ACTIVITY` before `OTHER` in `EventType`; `PARENTING` and `NATURE_AND_ADVENTURE` before `OTHER` in `EventCategory` (relative imports stay extensionless).
+  - [ ] 1.2 `event-category-definitions.ts`: the two entries, the new `FAMILY_AND_KIDS` definition, three boundaries, `EVENT_TYPE_BOUNDARIES`, header comment. Copy the proposal text byte for byte (single line, no smart quotes).
+  - [ ] 1.3 Add the one renderer for the type sentence beside `renderEventCategoryGlossary()` in `apps/backend/src/lib/ai-gateway/` (see Dev Notes, design decision D7); unit test it.
+- [ ] Task 2: The register (AC: 5, 6, 7)
+  - [ ] 2.1 `events.graphql` (both enums), then `pnpm codegen` in `apps/backend`, then `apps/web`; commit both generated files; confirm `apps/web/fix-codegen.js` still runs clean.
+  - [ ] 2.2 `en.json` and `id.json` keys; run `locales.test.ts`, `schema-consistency.test.ts`, `codegen-consistency.test.ts` unmodified.
+  - [ ] 2.3 `packages/database/schema.ts`: the two comments only; confirm no drizzle-kit output (`pnpm --filter @festgrid/database run generate` must report "No schema changes"; delete nothing it does not emit, commit nothing it emits).
+- [ ] Task 3: Readers of the type (AC: 9, 10, 11)
+  - [ ] 3.1 `compose-highlight.ts` row and precedence; tests (every existing type pinned, four new cases); 100% coverage gate.
+  - [ ] 3.2 `compute-display-flags.test.ts`: the pin tests of AC 10 (no change to the function).
+  - [ ] 3.3 `build-filter-extraction-request.ts` types line through the renderer; record the measured enum count in the Dev Agent Record; if over 345, move `types` out of the `enum` as `categories` was.
+- [ ] Task 4: The main prompt through the variant (AC: 12)
+  - [ ] 4.1 `production-extraction-variant.ts` item 2 only; update the header comment text **except** the fingerprint (that waits for the gate, Task 9).
+  - [ ] 4.2 Regenerate the request-lock fixtures (see Dev Notes: LF line endings, there is no update switch) so that the diff shows only item 2, the glossary lines (two new, one reworded, three boundaries) and the two enum arrays of `response-schema.json`. Confirm `request-L*.json` do not move (or say which and why).
+  - [ ] 4.3 `pnpm --filter backend exec tsx scripts/run-extraction-replay-gate.ts plan --set <empty or synthetic set>`: proves arm A is the last gate's prompt at `origin/master` and prints arm B's hash (the offline rehearsal of the pre-flight; no key, no call). Record the candidate hashes in the Dev Agent Record **as not yet recorded in `extraction-fingerprints.ts`**.
+- [ ] Task 5: Golden corpus and definitions ratchet (AC: 4, 15)
+  - [ ] 5.1 Five fictional fixtures and the header; positive-confirmation test for both new names; Check B scan of `EVENT_TYPE_BOUNDARIES` with its negative control; Checks A, C, D, E run unmodified at 25 values.
+- [ ] Task 6: The input hold (AC: 16, 17)
+  - [ ] 6.1 `HELD_INPUT_ENUM_VALUES` (and the small predicate, if used) in `packages/shared-types`; every offering list reads it (list in AC 16); `correction-dialog.tsx` per the decision of Pre-Coding Gate item e.
+  - [ ] 6.2 The ratchet test in `apps/web` (scan of `apps/web/src` and `packages/ui/src` non-test sources; negative controls: a list with an unfiltered `Object.values(EventType)` feeding options is flagged, a labels-only use is not, a file that reads the constant is not); component tests: the home filter list and the correction dialog's options do not contain the three values, but a value already selected on the event stays visible and submittable (item e).
+  - [ ] 6.3 `pnpm --filter web build`.
+- [ ] Task 7: Taxonomy report of the gate run (AC: 18)
+  - [ ] 7.1 Pure scorer in `packages/domain/src/extraction-eval/` + barrel line + tests with a fictional recording (hand-calculated numbers, 100% coverage).
+  - [ ] 7.2 The script, argument errors, path refusals, counts-only output; tests on the fictional recording written to a temp folder outside the checkout.
+- [ ] Task 8: Documents (AC: 8, 17)
+  - [ ] 8.1 PRD marks, `backend-database.md` note, AD-44 marks, `project-context.md` sentence; AD-61 sentence waits for Task 9.
+- [ ] Task 9: Gate run and record (AC: 13, 14, 19), **owner-run, dev agent waits**
+  - [ ] 9.1 The dev agent finishes Tasks 1 to 8, opens the pull request as a **draft** (the fingerprint ratchet is expected red on the main fingerprint only until 9.4) and hands the owner the steps of "The gate run".
+  - [ ] 9.2 The owner runs the gate and the report script. A `FAIL` stops the story and goes back to the owner (fallback in AC 14).
+  - [ ] 9.3 After a `PASS`: paste the `release` output into `extraction-fingerprints.ts`, the ratchet literal and the variant header; attach `gate-report.md`; AD-61 sentence.
+  - [ ] 9.4 Full checks through the repo tooling; mark the pull request ready; status `review` (never `done`).
+- [ ] Task 10: Verification (AC: all)
+  - [ ] 10.1 `run-check.ts` / `run-act-with-checks.ts` for lint, build and tests of `packages/shared-types`, `packages/domain`, `apps/backend`, `apps/web`, `packages/ui` (rebuild `packages/domain` and `packages/database` dist before backend tests; compare the two known local-only backend failures with `mailbox-runner/test-baseline.json` when it exists).
+  - [ ] 10.2 `git diff --stat` against `baseline_commit` reviewed against AC 20.
+
+## Dev Notes
+
+### Design decisions of the source proposal (recorded, with their status)
+
+| # | Decision | Status |
+| --- | --- | --- |
+| D1 | One story and one gate for all three values (every value changes the main prompt by derivation); fallback: split the gate along categories and type | Approved by the owner 2026-12-22 (assumption 1) |
+| D2 | No Postgres migration (`event_type` backs no column) | Re-checked against `schema.ts` by the root session 2026-12-22; owner rule "no migration" in the decisions file |
+| D3 | L8 needs Story 11.2 only (the QR story 12.2 is slice L2b) | Decided by the owner 2026-12-22 (assumption 3) |
+| D4 | The web hold `HELD_INPUT_ENUM_VALUES` (AC 16) | Owner rule in the decisions file; assumption 4 **still to be confirmed at the gate** (item a) |
+| D5 | `ACTIVITY` highlight row and precedence | Approved (assumption 5) |
+| D6 | No `HIGHLIGHT_RULES_VERSION` bump | **To be confirmed at the gate** (item b) |
+| D7 | The type sentence lives in `EVENT_TYPE_BOUNDARIES` in the definitions file, rendered into the `types` line of both prompts, not into the category glossary | **To be confirmed at the gate** (item c) |
+| D8 | Science boundary (`nature-vs-science`) | Approved (assumption 7) |
+| D9 | Category order PARENTING then NATURE_AND_ADVENTURE before `OTHER` | **To be confirmed at the gate** (item d) |
+| D10 | Gate-run taxonomy figures by a separate read-only script (AC 18) | **Owner answer, 2026-12-22, in the story-creation session** ("New read-only script"; the alternatives were no code and extending the gate tool) |
+| D11 | Backfill reader, write rule and cue lists (Story 11.29 only) | Approved (assumptions 9, 10, 11); not this story |
+
+### Architecture and technical constraints
+
+- **Both enums reach the main call by derivation**, so adding a member *is* a prompt change: `production-extraction-variant.ts` builds `enum: Object.values(EventType)` (line 27), `enum: Object.values(EventCategory)` (line 31), the types line from `Object.values(EventType).join(', ')` (line 224) and the category glossary from `categoryGlossary` in the prompt context. The fingerprint ratchet (`extraction-fingerprint.ratchet.test.ts`) fails the moment the code changes; **that is correct and expected until the gate passes** (AD-61: "never edit a prompt or a schema to make a hash fit"). Do **not** record a locally computed fingerprint before the owner's `PASS`: recording a fresh hash of an intentionally changed prompt is exactly what the gate exists to prevent. The ratchet stays red on `main` only, in the draft pull request, until Task 9.3.
+- **The extraction schemas validate by derivation too:** `extracted-event.schema.ts` and `proposed-event-correction.schema.ts` (backend), the domain's `filter-node-schema.ts` and the two `transformGemini...` functions all use `Object.values(...)`, so `ACTIVITY` and the two categories are accepted without edits. A value outside the enum fails Ajv and drops the whole extraction (AD-44 Rule 2): this is why API, AI processor and web must all know the values (they ship in one pull request).
+- **Second call (arms S and X) and tier call:** their texts list `activityType` values (`RACE_PACK_COLLECTION` and so on). That is the **`events.activity_type` column, a different axis** from `EventType.ACTIVITY` (the proposal section 2.3 says so). Do not touch `post-extraction-prompts.ts`; their fingerprints must not move (the ratchet's second and tier assertions stay green; if one moves, stop and ask).
+- **Check B scans only underscored ALL-CAPS tokens**, so `ACTIVITY`, `COMPETITION` and `PARENTING` in prose pass; every underscored token (`NATURE_AND_ADVENTURE`, `FAMILY_AND_KIDS`) must be a real member, so the new rules can only be written in the same change that adds the members. Check D ("fewer than 3 distinct `EventCategory` names outside the glossary block" in each built prompt): the `types` sentence names `ACTIVITY` and `COMPETITION`, which are types, not categories; do not add category names to it.
+- **AD-44 Rule 7 window (accepted, recorded):** the API, AI-processor and ingestor Lambdas deploy separately, so a writer may emit `ACTIVITY` or a new category for a short time before the API can serialize it; an unserializable value nulls that event's whole list with a masked error and heals when the deploy completes. The web deploys 2.5 to 3 minutes **before** the API (`project_deploy_skew_web_before_api`), which is why the labels may ship now but the **inputs** wait (AC 16). `check:graphql-skew` validates documents, not enum values in variables, so CI would not catch an offered-too-early value.
+- **Highlight composer (AD-59):** `ruleTypeOf(types)` falls back to the `OTHER` row for a type with no row; the new row is data inside `TYPE_RULES`, `TYPE_PRECEDENCE` is the precedence. `HighlightRuleType = keyof typeof TYPE_RULES`, so the `as const satisfies Record<string, TypeRule>` literal must carry the row for `TYPE_PRECEDENCE` to type-check. `compose-highlight.test.ts` already pins existing types; extend it, do not loosen it.
+- **Display flags (AD-58):** `compute-display-flags.ts` special-cases only `COMPETITION` (`isCompetition`). Nothing to change; the new tests prove it.
+- **Package boundaries:** pure constants and the held-values constant in `packages/shared-types` (no logic, no React, no DB); pure scorer in `packages/domain` (no `fs`, no DB, no React: the script in `apps/backend/scripts/` does the file reading); the renderer for the type sentence in `apps/backend/src/lib/ai-gateway/` beside the glossary renderer; web lists only read the constant. No state management, no new loader, no analytics event, no i18n keys beyond AC 7 (see below).
+
+### Current state of the files this story changes (read at story creation; the dev agent re-reads each before editing)
+
+| File | Today | This story changes | Must be preserved |
+| --- | --- | --- | --- |
+| `packages/shared-types/src/index.ts` | `EventType` 12 values (`OTHER` last), `EventCategory` 23 values (`SCIENCE_AND_ENGINEERING` before `OTHER`) | the three members | declaration order is facet order; `OTHER` last; extensionless relative imports |
+| `packages/shared-types/src/event-category-definitions.ts` | 23 definitions, `CATEGORY_BOUNDARIES` ending with `science-and-engineering`, header says 23-value taxonomy | AC 2, 3, 4 | every existing rule's text; at most 280 chars per definition; type-only import of `EventCategory` (runtime cycle note in its first lines) |
+| `apps/backend/src/lib/ai-processor/production-extraction-variant.ts` | frozen RC text; `allowedTypes` at line 224; item 2 at line 245 | item 2 only | everything else byte for byte; `RC_FACTS_STAGE_AND_SPEAKERS_BLOCK`; `maxOutputTokens` 8192 |
+| `apps/backend/src/lib/ai-event-filters/build-filter-extraction-request.ts` | `types` line 19 lists `Object.values(EventType)`; `types` leaf `enum` at line 80 (unrolled into 7 copies); `categories` leaf is a plain string | types line (sentence) | the 345 ceiling; the `categories` non-enum workaround |
+| `apps/backend/src/lib/ai-processor/__fixtures__/extraction-request-lock/*` | the locked production request (RC) | text, glossary and enum arrays per AC 14 | `request-L*.json` unless they really move |
+| `apps/backend/src/lib/ai-processor/extraction-fingerprints.ts`, `extraction-fingerprint.ratchet.test.ts` | main `85f1129049f7bb5d+7df66da1030dea3f`, model `gemini-3.5-flash-lite`, cap 8192 | main value, gate reference, literal (after PASS only) | S, X and tier values; model; caps; all negative controls |
+| `packages/domain/src/events/compose-highlight.ts` | 12 `TYPE_RULES` rows, `TYPE_PRECEDENCE` without `ACTIVITY` | row and precedence | every other row's output (pinned) |
+| `packages/database/schema.ts` | `eventTypeEnum` (12 values, unused), comment "expect values from eventTypeEnum" at line 503 | two comments | the declaration itself (no value added) |
+| `apps/web` lists and `correction-dialog.tsx` | build options from `Object.values(EventType)` and `Object.values(EventCategory)` | read the constant | labels via `buildEnumLabels`, URL parsing, the form's submit payload |
+| `packages/ui` `CorrectionForm.tsx`, `core/multi-select.tsx` | options and selection come in as props; `MultiSelect` shows a button per **option** only | nothing, unless item e needs a prop | a selected value that is not among the options is still in the form state and still submitted, but has no button |
+
+### The gate run (owner-run steps, in order)
+
+The dev agent has no key and makes no live call. Nothing here runs until the owner says so.
+
+1. **Write a fresh set outside the checkout** (the tool refuses a path inside it): real posts with images, never read by a model before and never used by an earlier release (the history file decides), including multi-event posts and posts of each new kind (fun run or fun bike, mass workout, hike or camp, parenting class, nature walk or stargazing). Per post `label.json` and `gate.json` as in `extraction-accuracy-eval.md` ("The replay release gate"), and, for AC 18, one private `taxonomy-labels.json` (expected and must-not-include types and categories per post id, and a kind tag). **Write every label before any model output is read.**
+2. `freeze`, then a `--rehearsal` run on a few posts (`plan` prints the request ceiling and proves arm A is the last gate's prompt at `origin/master`; a rehearsal is not a gate).
+3. `run --runs 6` or more with `--max-requests` sized from the ceiling, over one or more Pacific days with `--resume`.
+4. `score`, then `pnpm --filter backend exec tsx scripts/score-taxonomy-from-gate-recording.ts --recording <set-or-out>/gate-recording.json --labels <set>/taxonomy-labels.json` (AC 18).
+5. `release` prints the new main fingerprint and the gate-reference line for AC 14; `release --record --history <file>` appends the set to the history. The owner reads the taxonomy figures and decides; a `FAIL` stops the story and asks (fallback: gate the categories half and the type half separately; no edit of a text or schema to make a hash fit).
+6. The dev agent (or a follow-up session) pastes the `release` output (AC 14), attaches `gate-report.md`, and the owner merges after reading it. `gate-report-private.md` and the set folder are never committed or attached.
+
+### The held-input hold, in detail (AC 16)
+
+- **Shape (dev agent's call, within the rule that exactly one place defines it):** `export const HELD_INPUT_ENUM_VALUES: readonly string[] = [EventType.ACTIVITY, EventCategory.PARENTING, EventCategory.NATURE_AND_ADVENTURE]` in `packages/shared-types`, plus an optional one-line predicate. Compare by **string value**: `correction-dialog.tsx` iterates the **generated** GraphQL enums (`@/generated/graphql`), the other lists the shared-types enums, and both hold the same strings.
+- **Ratchet (Vitest, `apps/web`, a source scan like the other web ratchets):** scan non-test files under `apps/web/src` and `packages/ui/src`; every occurrence of `Object.values(EventType)` or `Object.values(EventCategory)` that is not the argument of `buildEnumLabels(` must sit in a file that reads `HELD_INPUT_ENUM_VALUES` (or the predicate). Document the known limit in the test comment: a hand-written literal list of values is invisible to the scan; review for that. Negative controls prove the scan flags an unfiltered list and passes a labels-only use and a filtered list. Story 11.28 removes the constant or empties it and keeps this test (its AC names that choice).
+- **Item e (decided at the gate, recommended default):** a moderator opening the correction dialog on an event that already carries a held value (possible once the AI processor deploys, before Story 11.28) must not have it hidden silently: with a held value selected on the event, the options include it (so its button shows pressed and can be toggled off); held values the event does not carry stay out of the options.
+
+### Architecture & UX Gate Findings
+
+Epic 11's readiness report (`epic-readiness/epic-11-readiness.md`, `swept: true`, 2026-11-27) covers 11.1 to 11.22 and predates this story, so the guard "does this story contain something the sweep did not anticipate" was applied: it adds **no** new external service, data entity, queue, Lambda or infrastructure dependency (the sweep's G1-1 to G3-2 findings do not touch it; its carried corrections, "build on the existing eval harness and the schema-size check" (AC-6) and "the gate must replay the post-extraction call", are met by Story 11.2, which is done). Gate 1 and Gate 3 were therefore **not re-run**, and the reasoning is recorded here; Gate 2 was run **inline** in this session (the harness does not spawn subagents unless the owner asks) from the loaded evidence, with Freya's lens (UI complexity and reusability).
+
+- **Gate 1 (architecture and infrastructure): no gap found.** No resolver, query or mutation is added (three additive enum members of existing GraphQL enums); the web calls no database, domain-only or external service; no secret or business rule in the frontend; no infrastructure. The AI path stays on the adapter and the three-queue pipeline (the prompt change is inside the existing main call). The taxonomy report script is a local, read-only tool over a local file and imports no gateway client.
+- **Gate 2 (UI complexity and reusability): no gap found.** No new component, hook or variant: the filter lists and `CorrectionForm` already render options generically from props; `HELD_INPUT_ENUM_VALUES` is a pure constant, not a UI mechanism. **Observation for the owner (not scope):** the longest new label, "Alam & Petualangan" (EN "Nature & Adventure"), appears on event cards and the detail category tiles from the first deploy that stores such data, while Story 11.28's chip-and-tile fit check at 320, 768 and 1280 px runs after. The title-block tiles wrap today; if the owner wants the fit proven earlier, add a screenshot pair here. `DESIGN.md` and `EXPERIENCE.md` were not loaded: nothing visual changes.
+- **Gate 3 (foundational and cross-cutting): no gap found.** The one shared mechanism this story needs, the replay gate, exists (Story 11.2, done); the definitions source and renderer exist (Stories 0.52 to 0.54, this story is the sixth and seventh additions); i18n, codegen and the fingerprint ratchet exist. Story 11.28 (lifts the hold) and Story 11.29 (backfill) are already in `epics.md` and `sprint-status.yaml`; no new prerequisite story is created, so `epics.md` and `sprint-status.yaml` get no new rows.
+
+### Data Type Compatibility & Migration Requirements
+
+- **Mismatch check:** none. `events.types` and `events.categories` are `text[]` (GIN-indexed): new string values need no DDL and no backfill (Story 11.29 re-tags existing events by a data script, not a migration). The `event_type` Postgres enum backs no column and is deliberately **not** extended (an edit would make `drizzle-kit generate` emit `ALTER TYPE ... ADD VALUE`, a first-ever enum migration for a type nothing uses); `event_category` was retired by Story 0.53.
+- **TypeScript and contract updates (all additive):** `EventType` +1, `EventCategory` +2 in `packages/shared-types`; SDL enums +3 members; both generated files regenerated; `EVENT_CATEGORY_DEFINITIONS` is `Record` over the category keys, so `tsc` fails until both entries exist (the exhaustiveness proof); `TYPE_RULES` row; nullability and optionality of every field unchanged.
+- **Backward compatibility and rollout:** old stored events never carry the new values, so no reader breaks; new values appear only after the AI processor deploys; labels ship in the same pull request and the web deploys first, so the reverse skew cannot happen; the opposite skew (web offering an input before the API accepts it) is closed by AC 16. Rolling back after a row carries a new value is the AD-44 Rule 8 problem: clean those rows first.
+- **Verification:** `tsc` exhaustiveness, `schema-consistency.test.ts` and `codegen-consistency.test.ts` (exact set equality, generic), `locales.test.ts` (exact key equality), `seed.test.ts` and `seed-volume.test.ts` (every seed string is a member; generic), the definitions ratchet at 25 members, the request lock, the fingerprint ratchet after the gate, `pnpm --filter web build`.
+
+### Analytics, i18n, state, loaders, setup
+
+- **Analytics (AD-5):** none; no event, no payload.
+- **i18n (AD-6), exact keys:** `EventType.ACTIVITY` = en "Activity", id "Aktivitas"; `EventCategory.PARENTING` = en "Parenting", id "Parenting"; `EventCategory.NATURE_AND_ADVENTURE` = en "Nature & Adventure", id "Alam & Petualangan". No other string; the gate and script output is operator text, not UI.
+- **State management:** none new (filters stay URL state through nuqs, server data through React Query); the hold changes only which options are offered.
+- **Loaders:** none (no asynchronous UI added).
+- **Cloud or external service setup:** none, so `SETUP_WALKTHROUGH.md` is not touched.
+
+### Testing standards that apply here
+
+- `packages/domain`: 100% lines, statements, functions and branches (`c8`, `all: true`); never exclude a production file; the new scorer needs a test for every branch.
+- `apps/backend`: `node:test` files; rebuild `packages/domain` and `packages/database` dist before backend tests; `pnpm --filter backend test` runs through the row-count ratchet (no new row may remain; the new tests write no database rows). Two backend tests are known local-only failures (`test-baseline.json`); lock-fixture tests also read CRLF on a Windows checkout and fail locally on files that are not LF: generate the fixtures with LF endings and compare with the master baseline before claiming a regression.
+- `apps/web`: Vitest and Testing Library; a component test for the home list and the correction dialog; the source-scan ratchet. An accessibility case is not added (no control is added or changed; the lists lose three options).
+- **Live runs:** none by the dev agent (no Gemini, no production database, no AWS, no paid scrape). The golden corpus live run and the gate are the owner's.
+- Use the repo's own tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw `pnpm`; local Postgres, when a test needs it: `DATABASE_URL=postgresql://postgres:postgres@localhost:55432/festgrid` (the owner's throwaway cluster; the exported value wins over `.env`).
+
+### References
+
+- Source proposal: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md` (section 4.1 exact text, 4.2 prompts, 4.4 PRD, 4.5 AD-44, 6 risks, 9 assumptions)
+- Architecture spine: AD-44 Rules 2 to 11 (lines 2916 to 3195; Rule 11 for `EventType`), AD-58 (display flags), AD-59 (highlight composer), AD-60 (second call; frozen S, X, tier), AD-61 (replay gate and fingerprint ratchet)
+- `docs/infrastructure/extraction-accuracy-eval.md`: "The fingerprint ratchet (Story 11.4)" and "The replay release gate (Story 11.2)"
+- Precedent stories: `0-54-amend-event-category-cardinality-and-add-science-and-engineering.md` (the register path for a new category), `11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet.md` (fingerprints and request lock), `11-2-build-the-replay-release-gate-with-a-fresh-caption-set-per-release.md` (the gate tool, its recording shape in `packages/domain/src/extraction-eval/gate-types.ts`)
+- Epic readiness: `_bmad-output/planning-artifacts/epic-readiness/epic-11-readiness.md` (corrections AC-6 carried: built on the eval harness and the schema-size check; met by 11.2)
+- PRD: section 4.1 (`EventType`, `EventCategory` blocks), section 5 "AI Extraction Quality" (FR141)
+- Owner decisions: `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-27.md`
+
+## Global Rules References
+
+- `_bmad-output/project-context.md` (core, and the "Planned changes in flight: Epic 11 and Epic 12" block: the extraction prompt changes only through a variant and the Story 11.2 gate) plus the area files read for the paths in scope: `project-rules/backend-database.md`, `security.md`, `frontend-ui.md`, `testing.md`
+- `_bmad-output/planning-artifacts/story-content-structure.md` (canonical order and status vocabulary)
+- Architecture spine: AD-44, AD-58, AD-59, AD-60, AD-61 (`_bmad-output/planning-artifacts/festgrid-architecture-spine.md`)
+- Infrastructure docs: `docs/infrastructure/extraction-accuracy-eval.md` (read; **not** changed: no service, queue, Lambda or database is added)
+
+## Implementation Plan (Rule-Compliant)
+
+### File Change Plan
+
+Create:
+- `packages/domain/src/extraction-eval/taxonomy-recording-score.ts` and its test (pure scorer, name is the dev agent's call within this folder)
+- `apps/backend/scripts/score-taxonomy-from-gate-recording.ts` and its test (read-only)
+- `apps/backend/src/lib/ai-gateway/render-event-type-boundaries.ts` and its test (the one renderer of the type sentence)
+- `apps/web/src/features/events/held-input-enum-values.ratchet.test.ts` (name is the dev agent's call)
+
+Modify:
+- `packages/shared-types/src/index.ts`, `packages/shared-types/src/event-category-definitions.ts` (members, definitions, boundaries, `EVENT_TYPE_BOUNDARIES`, `HELD_INPUT_ENUM_VALUES`)
+- `apps/backend/src/schema/events.graphql`; `apps/backend/src/generated/resolvers-types.ts`; `apps/web/src/generated/graphql.ts` (regenerated)
+- `apps/web/locales/en.json`, `apps/web/locales/id.json`
+- `packages/database/schema.ts` (two comments)
+- `packages/domain/src/events/compose-highlight.ts`, `compose-highlight.test.ts`, `compute-display-flags.test.ts`; `packages/domain/src/extraction-eval/index.ts` (barrel line only)
+- `apps/backend/src/lib/ai-processor/production-extraction-variant.ts` (item 2; header after the gate), `extraction-fingerprints.ts`, `extraction-fingerprint.ratchet.test.ts` (after the gate), `__fixtures__/extraction-request-lock/*`
+- `apps/backend/src/lib/ai-event-filters/build-filter-extraction-request.ts` (and its test only to record the measured count)
+- `apps/backend/src/lib/ai-gateway/event-category-definitions.ratchet.test.ts`; `apps/backend/src/lib/ai-processor/event-category-golden-corpus.fixtures.ts`
+- the held-input readers: `apps/web/src/app/[locale]/home-content.tsx`, `feed/feed-content.tsx`, `favorites/favorites-content.tsx`, `[platformSlug]/[username]/account-content.tsx`, `apps/web/src/features/events/correction-dialog.tsx` (and any further hit of the search)
+- documents of AC 8: `prd.md` (section 4.1), `_bmad-output/project-rules/backend-database.md`, `festgrid-architecture-spine.md` (AD-44 marks; AD-61 sentence after the gate), `_bmad-output/project-context.md`
+- `sprint-status.yaml` (status moves by the workflow tool only), `backlog.yaml` (promotion of `CC-261221-kjd`)
+
+Do not touch: the Story 11.2 gate tool and its modules (`apps/backend/scripts/run-extraction-replay-gate.ts`, `apps/backend/src/lib/ai-gateway/gate-*.ts`, `extraction-replay-gate-*.ts`, the existing files of `packages/domain/src/extraction-eval/` other than the barrel), `post-extraction-prompts.ts`, `eventTypeEnum` (comment only), any file under `packages/database/migrations/`, `design-artifacts/`, `docs/infrastructure/`, `architecture-diagram.md`, Stories 11.28, 11.29, 12.2, 12.8a.
+
+### Rule Mapping
+
+- AD-44 Rule 3, 4, 5, 6 (membership, one source and one renderer, boundaries, closed register) -> AC 1 to 4, 6, 7, 15, Tasks 1, 2, 5
+- AD-44 Rule 11 (`EventType`, no pgEnum edit) -> AC 4, 5, 11
+- AD-44 Rule 7 (rollout window), Rule 10 (golden corpus never a CI gate) -> AC 15, Dev Notes
+- AD-59 (composer) and AD-58 (flags unchanged) -> AC 9, 10
+- AD-61 / FR141 (prompt changes only through a variant and the gate; fingerprint ratchet; never edit to fit a hash) -> AC 12, 13, 14, Task 9
+- AD-1/AD-2 (no new endpoint) -> no query or resolver is added
+- AD-3 (schema changes ship as drizzle-kit SQL migrations) -> **no schema change**, stated in AC 5 and the Data Type section
+- AD-6 i18n (next-intl enum namespaces) -> AC 7; project-context "Locale-Sensitive Data Rendering" -> labels stay unheld (AC 16)
+- Package rules (`packages/domain` pure and 100% tested; zod only in web, ajv only in backend; no React in domain) -> Dev Notes, File Change Plan
+- Owner standing rules (no live call, no production database, no merge, merge `origin/master` before every push, public repo: fictional fixtures only, counts only) -> AC 13, 18, 19, Testing standards
+
+### Verification Plan
+
+- Unit: domain (composer pins, flag pins, scorer; 100% coverage); backend (renderer, definitions ratchet at 25 members with its new positive confirmation and the `EVENT_TYPE_BOUNDARIES` negative control, golden corpus structure, filter prompt enum count, request lock, fingerprint ratchet after the gate, the script on a fictional recording); web (held-input ratchet with negative controls, home list and correction dialog component tests).
+- Generic register tests run **unmodified**: `schema-consistency.test.ts`, `codegen-consistency.test.ts`, `locales.test.ts`, `seed.test.ts`, `seed-volume.test.ts`.
+- Build and type: `pnpm --filter web build`, `tsc` of `packages/shared-types`, `packages/domain`, `apps/backend`, lint including `lint:invariants` for `apps/backend`, `eslint-a11y` scope for the touched web files, `pnpm --filter web run check:graphql-skew` (no added exception).
+- Offline pre-flight of the gate: `plan` (no key, no call).
+- Owner-run: the gate (AC 13), the taxonomy figures (AC 18), the golden-corpus live run (AC 15), the merge.
+
+## Pre-Coding Approval Gate
+
+**Not delegated: the owner answers this gate themselves, one question at a time, each question carrying its own table or context** (decisions file, 2026-12-22). The dev agent starts only after the owner's answers are recorded here, with their source.
+
+- [ ] Scope confirmation (the 20 acceptance criteria; one pull request; the gate and the golden-corpus live run are the owner's; the dev agent makes no live call)
+- [ ] Architecture and boundary confirmation (no migration and no `eventTypeEnum` edit; the gate tool untouched; the pure scorer in `packages/domain`, the script in `apps/backend/scripts`; the held-input constant in `packages/shared-types`; the fingerprint recorded only after a gate `PASS`)
+- [ ] Testing plan confirmation (the Verification Plan above; the draft pull request carries one expected red check, the main fingerprint, until the gate passes)
+- [ ] **Assumptions of the proposal's section 9 not yet confirmed, each as its own question:**
+  - [ ] **(a) Assumption 4, the web hold.** Table to show: the alternative is no hold, accepting a window of about 3 minutes (the web deploys first) in which a visitor who picks a new chip gets one error, and `check:graphql-skew` cannot catch it (it checks documents, not enum values in variables). Approve the hold (`HELD_INPUT_ENUM_VALUES`, lifted by Story 11.28)? State: PENDING
+  - [ ] **(b) Assumption 6, no `HIGHLIGHT_RULES_VERSION` bump.** No stored event carries `ACTIVITY` before the deploy, so no stored highlight is stale; a bump would make the 5-minute sweep rewrite the version of every active event for no visible change. Story 11.29's backfill composes the new highlight for the events it retypes. Approve no bump? State: PENDING
+  - [ ] **(c) Assumption 8, where the type sentence lives.** `EVENT_TYPE_BOUNDARIES` in the definitions file, rendered into the `types` line of both prompts through one renderer, not into the category glossary (so the model does not read a type rule among categories). Approve? State: PENDING
+  - [ ] **(d) Assumption 12, category order.** `PARENTING` then `NATURE_AND_ADVENTURE`, appended before `OTHER` (declaration order is facet order, so this is the order of the filter chips). Approve? State: PENDING
+- [ ] **(e) Held values already on an event, in the correction dialog (raised at story creation).** Table to show: today `MultiSelect` draws one button per **option**; a held value that is selected on the event but not among the options has no button, stays in the form state and is submitted unchanged, so a moderator cannot see or remove it. Options: (1, recommended) include a held value in the options only when the event already carries it; (2) hide it and accept the invisible value until Story 11.28. State: PENDING
+- [ ] Decision recorded at story creation, for the owner's information: the taxonomy figures of the gate run come from a new read-only script (AC 18), owner answer of 2026-12-22 in the create-story session; the gate tool is not edited. State: ANSWERED (owner, 2026-12-22)
+- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted (no prerequisite story: Gates 1 and 3 by the epic-11 sweep and the guard above, Gate 2 run inline, no gap; Story 11.2 is `done`, Story 11.4 is `done`)
+- [ ] Explicit human approval state: **PENDING APPROVAL**
+
+## Testing Requirements
+
+- [ ] Unit tests (domain, 100%): composer row and precedence (every existing type pinned, `ACTIVITY` with inclusions, doorprize only, free, `ACTIVITY` + `COMPETITION`), flag pins, the taxonomy scorer.
+- [ ] Backend tests: the one renderer, the definitions ratchet (Checks A to E at 25 members, positive confirmation, `EVENT_TYPE_BOUNDARIES` scan with negative control), golden corpus fixtures, the filter prompt enum count (ceiling 345 unchanged), request lock, fingerprint ratchet (after the gate), the report script on a fictional recording; stay green untouched: schema and codegen consistency, `gate-library-no-gateway.test.ts`, single-place ratchets, `build-gemini-request.test.ts`.
+- [ ] Web: the held-input ratchet and its negative controls, component tests of the home filter and the correction dialog, `locales.test.ts`, `pnpm --filter web build`.
+- [ ] Integration or E2E: none added; the existing e2e filter spec must keep passing (the lists only lose three options).
+- [ ] Owner-run, recorded in the Gate run record: the replay gate verdict, the taxonomy figures, the golden-corpus live run.
+
+## Deliverables Checklist
+
+- [ ] Register change: enums, definitions, boundaries, type boundaries, SDL, generated files, locales
+- [ ] `ACTIVITY` composer row and precedence, with the unchanged-output pins; display-flag pins
+- [ ] Filter prompt `types` line and the recorded enum count
+- [ ] Main prompt item 2 through the variant; request-lock fixtures regenerated
+- [ ] Five fictional golden-corpus fixtures and the definitions ratchet additions
+- [ ] `HELD_INPUT_ENUM_VALUES`, every offering list reading it, the ratchet, `pnpm --filter web build` green
+- [ ] Taxonomy report scorer and script
+- [ ] Documents of AC 8 (PRD marks, `backend-database.md`, AD-44 and AD-61, `project-context.md`)
+- [ ] Draft pull request with the owner-run steps; after the gate: fingerprints and gate reference recorded, `gate-report.md` attached
+- [ ] Dev Agent Record and Gate run record filled in
+
+## Out of Scope
+
+- Story 11.28 (lifts the web hold and offers the three values: slice C9), Story 11.29 (backfill of existing events: slice L9), Story 12.2 (QR, slice L2b), Story 12.8a (slice C6d).
+- Any change to the Story 11.2 gate tool (`run-extraction-replay-gate.ts` and its modules). If it has a defect, stop and tell the owner.
+- The second-call and tier-call prompts and schemas; `events.activity_type` and `events.participation_mode`.
+- `eventTypeEnum` (comment only) and any migration; retiring the unused Postgres type (`IDEA-261221-4o1`); chip grouping for 25 categories (`IDEA-261221-sqm`); a wider re-read (`IDEA-261221-85h`).
+- Any UI beyond the held-input constant and its readers; `design-artifacts/`; the longest-label fit check at 320, 768 and 1280 px (Story 11.28).
+- A `HIGHLIGHT_RULES_VERSION` bump (pending item b), a live Gemini call, a real post, caption, URL, name or phone in any committed file, and `gate-report-private.md`.
+
+## Definition of Done
+
+- [ ] All acceptance criteria satisfied (AC 13 and 14 after the owner's gate `PASS`)
+- [ ] Required tests passing, run through the repo's check tooling; `packages/domain` at 100%
+- [ ] Lint (including `lint:invariants`) and type checks passing for the touched packages; `pnpm --filter web build` passes
+- [ ] The fingerprint ratchet, the request lock and the second-call and tier-call fingerprints all green after Task 9.3
+- [ ] `git diff --stat` against the baseline commit matches the File Change Plan (no migration, no gate-tool file)
+- [ ] Committed on `claude/p-11-27` with `origin/master` merged in before every push; never merged by an agent; the story status moves only by the workflow tools and never to `done`
+
+## Completion Status
+
+- [x] Story file created, status `ready-for-dev` (2026-12-22); Pre-Coding Approval Gate pending (the owner answers it themselves)
+- [ ] Implemented and tested offline; draft pull request open; gate run by the owner; fingerprints recorded; status `review`
+
+## Dev Agent Record
+
+### Agent Model Used
+
+claude-sonnet-5-5 (story creation)
+
+### Debug Log References
+
+### Gate run record (owner-run; counts only, no post, URL, caption or name)
+
+- Set size, runs, requests per Pacific day, model:
+- Verdict, per-arm lost runs, cap hits, rejections:
+- New main fingerprint and gate reference line (as printed by `release`):
+- Taxonomy figures (AC 18): per new value hits and misses; false moves per arm:
+- Measured filter enum count (ceiling 345):
+- Golden-corpus live run (owner):
+
+### Implementation Plan
+
+### Completion Notes List
+
+### File List

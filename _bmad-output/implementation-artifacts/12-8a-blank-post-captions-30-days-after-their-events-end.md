@@ -241,6 +241,7 @@ No library is added or upgraded, so no web research was needed. The only platfor
 - [x] Story file created (2026-12-22, `bmad-create-story`, batch slice C6d). Status `ready-for-dev`. Ultimate context engine analysis completed - comprehensive developer guide created.
 - [x] Pre-Coding Approval Gate approved by the owner (2026-12-22)
 - [x] Implemented by `bmad-dev-story` (2026-12-22). Status `review`; never `done` (the owner decides).
+- [x] Post-deploy check of the first production sweep: done by the owner on 2026-12-22 in the local session `session_017B8j2ZyiNnXUvWCdue1dzP` (read-only, counts only, no caption read). The count recorded for the first sweep is in the C6d row of `epic-11-12-execution-slices.md`. This note only marks the check as done; it holds no other figure.
 
 ## Dev Agent Record
 
