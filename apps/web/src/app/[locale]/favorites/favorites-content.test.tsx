@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { render, screen, waitFor, fireEvent, cleanup, act } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, cleanup, act, configure } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from 'vitest';
 import { graphql, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -207,6 +207,8 @@ const server = setupServer(
 // local repro, single tests passed the 5000 ms default and failed with "Test timed out in 5000ms". The tests were making
 // progress, only slowly, so the timeout for this file is raised; no assertion is changed and nothing is retried.
 vi.setConfig({ testTimeout: 20000 });
+// Same cause for `waitFor`: its own 1000 ms default ran out on a loaded runner before the first page had rendered.
+configure({ asyncUtilTimeout: 10000 });
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
 afterAll(() => server.close());
@@ -268,8 +270,6 @@ describe('FavoritesContent', () => {
     expect(eventsCalls).toHaveLength(0);
   });
 
-  // Two sequential fetch/render cycles (initial batch + scroll-triggered page 2) can exceed
-  // vitest's 5000ms default under load; bump this test's own timeout rather than the suite's.
   it('fetches snapshot ids and paginates locally while preserving frozen id order', async () => {
     renderWithProviders();
 
@@ -296,7 +296,7 @@ describe('FavoritesContent', () => {
     });
 
     expect(eventsCalls.length).toBeGreaterThan(1);
-  }, 10000);
+  });
 
   it('puts the viewer timezone in the id snapshot query key (Story 11.22, AC 15)', async () => {
     renderWithProviders();
@@ -319,7 +319,7 @@ describe('FavoritesContent', () => {
     const listZone = eventsCalls[0].timezone;
     expect(snapshotZone).toEqual(expect.any(String));
     expect(listZone).toBe(snapshotZone);
-  }, 10000);
+  });
 
   // Owner prototype (frame `grid-favorit-tab`): the title row sits under the header with the count pill and the filter summary.
   it('shows the title row with the match count pill and the "Favorite events" summary, and no second h1', async () => {

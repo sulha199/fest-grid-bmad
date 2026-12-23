@@ -1,14 +1,17 @@
-import { test, expect } from '@playwright/test';
-import { PROTOTYPE_MOTION, motionState, scrollWhileWatching, shiftY } from './helpers/motion';
+import { test, expect, type Page } from '@playwright/test';
+import { PROTOTYPE_MOTION, motionState, scrollWhileWatching, shiftY, stubExternalImages } from './helpers/motion';
 
 // Hover and scroll motion of the neobrutalist grid and header (owner prototype 2026-12-20), measured with a real pointer and wheel,
 // because a screenshot cannot show it. The reference numbers come from the prototype itself (helpers/motion.ts).
 test.describe('Discovery motion (phone)', () => {
   test.use({ viewport: { width: 390, height: 800 } });
+  test.beforeEach(({ page }) => stubExternalImages(page));
+  // Not simply the first card: a seeded event can have no image at all, and which one leads the grid depends on the earlier specs.
+  const cardWithImage = (page: Page) => page.locator('article').filter({ has: page.locator('img') }).first();
 
   test('a card lifts, its shadow grows and its image zooms on hover', async ({ page }) => {
     await page.goto('/en');
-    const card = page.locator('article').first();
+    const card = cardWithImage(page);
     await expect(card).toBeVisible({ timeout: 15000 });
     const image = card.locator('img').first();
     await expect(image).toBeVisible();
@@ -53,7 +56,7 @@ test.describe('Discovery motion (phone)', () => {
   test('prefers-reduced-motion: no card lift, no image zoom, no header shift', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/en');
-    const card = page.locator('article').first();
+    const card = cardWithImage(page);
     await expect(card).toBeVisible({ timeout: 15000 });
     await card.hover();
     await page.waitForTimeout(450);

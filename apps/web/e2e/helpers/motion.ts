@@ -10,6 +10,18 @@ export const PROTOTYPE_MOTION = {
   headerShiftWhileScrollingDown: -28,
 } as const;
 
+/**
+ * Answers every external image request with a local 1x1 PNG. The seed points card images at real CDN URLs that expire, and a
+ * card drops its `<img>` when the request fails, so without this the image can vanish while a test is measuring it.
+ */
+export async function stubExternalImages(page: Page): Promise<void> {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await page.route(
+    (url) => url.hostname !== 'localhost',
+    (route) => (route.request().resourceType() === 'image' ? route.fulfill({ contentType: 'image/png', body: png }) : route.fallback()),
+  );
+}
+
 const matrix = (transform: string): number[] =>
   transform === 'none' ? [1, 0, 0, 1, 0, 0] : transform.replace(/matrix\((.*)\)/, '$1').split(',').map(Number);
 
