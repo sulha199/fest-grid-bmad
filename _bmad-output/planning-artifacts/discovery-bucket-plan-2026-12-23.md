@@ -20,8 +20,9 @@ A plan, not a PRD, architecture decision or story. It changes no code. New requi
 - "Not interested" is an explicit choice and is stored on the server.
 - Search and filters ignore the bucket and use the whole catalogue.
 - Personalization uses only what the user does or chooses. No inferred age, gender, religion, health or politics.
-- Onboarding interest chips move to version 1.1 (2026-12-23). Until then a new user with no favorites, calendar additions or subscriptions gets area and date order.
+- Onboarding interest chips move to version 1.1 (2026-12-23). Until then a new user with no favorites or calendar additions gets area and date order.
 - **D2 (2026-12-23):** no category or type is treated as sensitive; all count as interest, and there is no opt-in. Reason given by the owner: even `RELIGION_AND_SPIRITUALITY` does not tell a person's religion, and `HEALTH_AND_WELLNESS` does not tell a health condition. This replaces the rule in pull request 87 (revision 9) that kept such events out of the profile.
+- **Subscriptions (2026-12-23):** subscribed accounts are **not** an interest signal for now. They may become one only once sensitive accounts (for example a single religious institution) can be detected and left out. The subscribed feed itself is unchanged.
 - **D3 (2026-12-23):** personalization is on by default, with a clear off switch; check with counsel.
 - **D4 (2026-12-23):** the signed-out mode (story F) is in version 1.
 - Step 1 and step 2 are planned now. A separate read Lambda is not.
@@ -70,7 +71,7 @@ Version 1 needs **no prompt change**.
 | Signal | Source |
 |---|---|
 | Area | saved locations, or the browser location for the session. Matched against the **venue**, which is not the same as the target audience |
-| Interest | favorites, calendar additions, subscribed accounts, event categories and types |
+| Interest | favorites, calendar additions, event categories and types (subscriptions excluded, see section 0) |
 | Time | event date, post age |
 | Negative | seen list (from the device), "not interested" |
 
@@ -132,7 +133,7 @@ None at this time. D1 to D4 are recorded in section 0.
 - **Speed.** Ranking adds work to an API that had 2.8% of invocations time out (pull request 388, before the timeouts of `2fd39f1d`). Read the new logs first, and set a latency budget in the architecture step.
 - **List query.** Pull request 87 measured a slow list on synthetic data of 30,000 events and more; pull request 388 reports about 23 ms warm for about 7,700 events in production, on an older query snapshot. Re-measure before deciding whether to rework it.
 - **Moving parts.** Stories 11.16 (map pins, affects area matching), 11.27 to 11.29 (new categories and their backfill, affects interest) and 11.14 (card) are not finished.
-- **Legal.** Compliance with Indonesia's PDP Law has not been checked. It treats religious belief and health data as specific personal data. A subscription to one religious institution's account, used as an interest signal, says more than a category does: include this in the counsel check.
+- **Legal.** Compliance with Indonesia's PDP Law has not been checked. It treats religious belief and health data as specific personal data. Subscriptions are left out of the interest signals for this reason (section 0).
 - **Small audience.** With very few users, measurement will not say much at first.
 
 ## 5. Not in this plan
