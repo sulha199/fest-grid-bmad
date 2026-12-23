@@ -4151,3 +4151,64 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:ui, pkg:domain, pkg:visual-audit],
      note: "Deferred from: slice review 2 of C4 (Story 11.14) (2026-12-23). 5 findings."}
+
+  CC-261223-j4n:
+    {type: proposal, status: triaged, created: 2026-12-23,
+     impact: user-visible, effort: l,
+     title: "Month-only event dates: a precision marker on schedules, kept out of day filters, matched to the real post later",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [pkg:database, pkg:domain, pkg:graphql-select, pkg:ui, app:backend, app:infrastructure, web:events, cross:ai-extraction, cross:prd, cross:architecture],
+     note: "Moderate: stories 11.36 (L13), 11.33 (C11, column and readers), 11.34 (L12, prompt via replay gate after L8), 11.35 (C12, rule M shadow), 11.37 (L14, switch). Owner: option A; daily and weekly recurring items not stored, monthly ones are; Q-l answered (month counts as a date). Open: Q-a name rule, Q-m monthly pattern storage."}
+
+  IDEA-261223-mmq:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
+     impact: latent, effort: s,
+     title: "Owner-run labelled check of stored first-to-last-day rows; relabel only confirmed month-only ones",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [app:backend, pkg:database],
+     note: "Never by a code guess (a real month-long event looks the same). Through the data-script harness: dry run, rollback copy, go-ahead. Size from Story 11.36 D1."}
+
+  IDEA-261223-sgv:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
+     impact: latent, effort: m,
+     title: "Wider date precision: a span of months, a quarter or a season",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [cross:ai-extraction, pkg:domain, app:backend],
+     note: "Skipped as unreadable dates in stage 1 (proposal Q-i); revisit if Story 11.34's gate report shows many such items."}
+
+  IDEA-261223-2w9:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
+     impact: latent, effort: s,
+     title: "Show month-only events on the weekly calendar as a 'date to be confirmed this month' strip",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [web:events, pkg:ui],
+     note: "Story 11.33 keeps month rows out of the weekly calendar (the week window does not contain the month)."}
+
+  IDEA-261223-kwd:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
+     impact: latent, effort: s,
+     title: "Rule M stage 2: attach a later roundup month item to the dated event as a link only, at high",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [pkg:domain, app:backend],
+     note: "No placeholder would be created. Only after Story 11.37's labels show at least 10 M2 pairs with zero wrong ones."}
+
+  IDEA-261223-rkx:
+    {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-j4n,
+     title: "Month-only dates as a null start date plus a month text",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [pkg:database],
+     note: "value: too many readers of the start date (calendar, sort, expiry, indexes, generated display columns); owner chose option A (2026-12-23)."}
+
+  IDEA-261223-xd0:
+    {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-j4n,
+     title: "A separate table of tentative month-only events promoted when the real post arrives",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [pkg:database, app:backend],
+     note: "value: two stores, and visitors could not see the tentative events; owner chose option A (2026-12-23)."}
+
+  IDEA-261223-a7c:
+    {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-j4n,
+     title: "Skip month-only items of roundup posts",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [cross:ai-extraction],
+     note: "value: loses most items of a calendar post and the dedup goal; owner chose option A (2026-12-23) and confirmed that month-only items are stored (Q-l answered)."}

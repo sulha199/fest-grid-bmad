@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-23T14:37:07Z
+last_updated: 2026-12-23T14:45:00Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2612,6 +2612,12 @@ development_status:
   11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode: backlog
   11-31-label-a-sample-of-core-name-lifts-before-reading-the-log-decide-the-switch-then-scan-old-pairs: backlog
   11-32-measure-core-names-and-registration-and-announcement-pairs-read-only-label-a-sample-route-the-merge-or-link-decision: in-progress
+  # Added 2026-12-23 (CC-261223-j4n, sprint-change-proposal-2026-12-23-month-only-event-dates.md): month-only dates stored with schedules.date_precision, kept out of day filters, matched later by rule M (capped at mid).
+  11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications: backlog
+  11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate: backlog
+  11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m: backlog
+  11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only: backlog
+  11-37-label-a-sample-of-month-rule-pairs-before-reading-the-log-decide-the-switch-scan-stored-pairs: backlog
   epic-11-retrospective: optional
   epic-12: in-progress
   12-1-store-registration-links-in-their-own-table: done
