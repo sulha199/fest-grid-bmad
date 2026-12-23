@@ -113,12 +113,14 @@ describe('WCAG automated ratchet', () => {
   });
 
   describe('navbar profile trigger, label in name (Story 12.4a CI finding)', () => {
-    it('the avatar count bubble is hidden from assistive tech, so the visible text is the name and the spoken name carries the count (WCAG 2.5.3)', () => {
+    it('the avatar count is not DOM text, so the visible text is the name and the spoken name carries the count (WCAG 2.5.3)', () => {
       // The browser rule is axe label-content-name-mismatch (apps/web/e2e/a11y.spec.ts); jsdom cannot compute it, so pin the cause.
       render(<AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels} moderatorPendingItemCount={3} moderatorPendingLabel="3 moderator items waiting"><h1>Page</h1></AppShell>);
-      for (const trigger of screen.getAllByRole('button', { name: /^Shulha, 3 moderator items waiting$/ })) {
-        const badge = within(trigger).getByText('3');
-        expect(badge.closest('[aria-hidden="true"]')).not.toBeNull();
+      const triggers = screen.getAllByRole('button', { name: /^Shulha, 3 moderator items waiting$/ });
+      expect(triggers.length).toBeGreaterThan(0);
+      for (const trigger of triggers) {
+        expect(trigger.textContent).not.toMatch(/\d/);
+        expect(trigger.querySelector('[data-count="3"]')).toHaveAttribute('aria-hidden', 'true');
       }
     });
   });
