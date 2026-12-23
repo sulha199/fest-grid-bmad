@@ -16,6 +16,7 @@ export function useEventActionPanelLabels(): EventActionPanelLabels {
     directionsTrustLine: t('directionsTrustLine'),
     linkOpensNewTabLabel: t('linkOpensNewTabLabel'),
     eventEndedLabel: t('eventEndedLabel'),
+    registerLoadingLabel: t('registerLoadingLabel'),
   };
 }
 

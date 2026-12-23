@@ -8,6 +8,8 @@ import { BUTTON_PRESS_CLASS, Button } from '../../core/ui/button';
 import { IconButton, ToggleIconButton } from '../../core/ui/icon-button';
 import { useScrollEndWiggle } from '../../hooks/useScrollEndWiggle';
 import { SolidIcon, EXTERNAL_LINK_ICON, CALENDAR_PLUS_ICON } from './SolidIcon';
+import { EventActionRegisterPrimary, EventActionRegisterSkeleton } from './EventActionRegisterPrimary';
+import { RegistrationStatusBlock } from './RegistrationStatusBlock';
 import type { EventActionPanelProps, EventActionPanelSkeletonProps } from './EventActionPanel.types';
 
 // The bar's filler (owner fix 4, 2026-12-16, G2 option A): 10 px + a 44 px control + 10 px = 64 px of content plus the 1 px top border
@@ -27,6 +29,11 @@ export const BAR_LIVE_HEIGHT_CLASS = 'h-[calc(4.375rem+env(safe-area-inset-botto
 // the right at the width of its content. Without one the call to action stays full width.
 const BAR_ROW_CLASS = `lg:hidden flex items-center justify-between gap-4 bg-cta-bar text-cta-bar-foreground border-t-2 border-ink px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] ${BAR_LIVE_HEIGHT_CLASS}`;
 const BAR_CLASS = `${BAR_BASE_CLASS} ${BAR_HEIGHT_CLASS}`;
+// Story 12.5a (owner, 2026-12-23: "the bar grows from 70 px"): the Register bar is the same one row, but its height is a MINIMUM that grows with
+// the left block's lines (status caption and text, the host line, the low-confidence line). The 64 px skeleton is not changed: the shift when the
+// real bar replaces it is an owner-accepted deviation; a test pins both classes. Measured values are in the story's Dev Agent Record.
+export const BAR_REGISTER_MIN_HEIGHT_CLASS = 'min-h-[calc(4.375rem+env(safe-area-inset-bottom))]';
+const BAR_REGISTER_CLASS = `lg:hidden flex items-center justify-between gap-4 bg-cta-bar text-cta-bar-foreground border-t-2 border-ink px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] ${BAR_REGISTER_MIN_HEIGHT_CLASS}`;
 // The footer (layout fix L4, L11): one row, py-3 (1.5 rem) + the 44 px row + the 1 px border = 4.3125 rem plus the inset, for every primary
 // (the Directions trust line is the second line inside the primary, as in the bar; the 10 px below it is the footer's own 12 px
 // padding plus the inset). Skeleton: same height. Layout fix L11 (AC 10): the footer is the last row of the dialog's flex column, not
@@ -61,6 +68,8 @@ export function EventActionPanel({
   onShare,
   onDirectionsOpen,
   statusLine,
+  registration,
+  registrationPending = false,
   labels,
   className,
 }: EventActionPanelProps) {
@@ -75,10 +84,14 @@ export function EventActionPanel({
   // `h-5 w-5` on the svg itself, so the bar overrides it on the button (a local override, the primitive stays as it is). Other variants are unchanged.
   const isBar = variant === 'bar';
   // A bar with a status line is one row: the status, then the call to action at the width of its content (owner decision 2026-12-21).
-  const rowMode = isBar && !!statusLine;
+  const ended = !actions.stickyBar;
+  // Story 12.5a: while the options are read the primary slot is a skeleton (the stacked layout, never an ended event); a Register bar is the
+  // one-row layout always (status block, host line and low-confidence line on the left).
+  const pending = registrationPending && !ended;
+  const registerMode = isBar && !pending && actions.primary === 'REGISTER' && !!registration;
+  const rowMode = isBar && !!statusLine && !pending && !registerMode;
   const barIconSize = isBar ? 'h-5 w-5' : 'h-4 w-4';
   const barIconButton = isBar ? `${BUTTON_PRESS_CLASS} bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground [&_svg]:size-5` : undefined;
-  const ended = !actions.stickyBar;
   const hasCount = favorite.count !== undefined;
 
   // The bar and the footer are never rendered for an ended event (no sticky bar below lg, no footer in the modal).
@@ -100,6 +113,22 @@ export function EventActionPanel({
   const describedBy = hasCount ? countId : undefined;
 
   const primary = (() => {
+    if (pending) {
+      return <EventActionRegisterSkeleton label={labels.registerLoadingLabel} />;
+    }
+    if (actions.primary === 'REGISTER' && registration) {
+      return (
+        <EventActionRegisterPrimary
+          variant={variant === 'bar' || variant === 'aside' ? variant : 'footer'}
+          optionId={registration.optionId}
+          label={registration.buttonLabel}
+          hostText={registration.hostText}
+          linkOpensNewTabLabel={labels.linkOpensNewTabLabel}
+          rowMode={registerMode}
+          setRef={setPrimaryRef}
+        />
+      );
+    }
     if (actions.primary === 'DIRECTIONS' && directionsHref) {
       // G2 option A (bar) and layout fix L4 (footer): the trust line is the second line inside the 44 px primary (primary text colour, full opacity).
       if (variant === 'bar' || variant === 'footer') {
@@ -233,6 +262,15 @@ export function EventActionPanel({
           <>
             {primary}
             {trustLine}
+            {!pending && actions.primary === 'REGISTER' && registration && (
+              <RegistrationStatusBlock
+                variant="aside"
+                status={registration.status}
+                hostText={registration.hostText}
+                caution={registration.caution}
+                lowConfidence={registration.lowConfidence}
+              />
+            )}
           </>
         )}
         <div className="flex items-stretch gap-2">
@@ -266,10 +304,32 @@ export function EventActionPanel({
     );
   }
 
+  if (registerMode && registration) {
+    return (
+      <div role="region" aria-label={labels.actionRegionLabel} className={cn('ph-no-capture', BAR_REGISTER_CLASS, className)}>
+        {/* The left block is plain text before the call to action, in reading order; not a live region. At 1280 px (the modal) it is capped. */}
+        <RegistrationStatusBlock
+          variant="bar"
+          className="min-w-0 flex-1 lg:max-w-[60%]"
+          status={registration.status}
+          hostText={registration.hostText}
+          caution={registration.caution}
+          lowConfidence={registration.lowConfidence}
+        />
+        <div className="flex shrink-0 items-center gap-2">
+          {primary}
+          {showCalendarControl && (
+            <IconButton label={labels.actionCalendarLabel} icon={<CalendarPlus className="h-5 w-5" />} className={barIconButton} onClick={(e) => onAddToCalendar(e.currentTarget)} />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (rowMode) {
     return (
       <div role="region" aria-label={labels.actionRegionLabel} className={cn('ph-no-capture', BAR_ROW_CLASS, className)}>
-        {/* Plain text before the call to action, in reading order; not a live region. The prototype's small caption above it ("Registration status") belongs to the registration status story (12.5a). */}
+        {/* Plain text before the call to action, in reading order; not a live region. The registration caption lives in `RegistrationStatusBlock` (Story 12.5a), used only by the Register bar. */}
         <p className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-cta-bar-foreground">
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full border border-ink bg-brand motion-safe:animate-pulse" />
           <span className="min-w-0 truncate">{statusLine}</span>

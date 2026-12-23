@@ -95,6 +95,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   endedNotice,
   endedNoticeClassName,
   underTitle,
+  registrationChip,
   onExpandPrimarySource,
   now: nowProp,
   viewerTimezone: viewerTimezoneProp,
@@ -187,6 +188,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           onCategoryClick={onCategoryClick}
           onTypeClick={onTypeClick}
           underTitle={underTitle}
+          registrationChip={registrationChip}
           categoriesAndTypesAriaLabel={labels.categoriesAndTypesAriaLabel}
         />
         {hasHashtags && (

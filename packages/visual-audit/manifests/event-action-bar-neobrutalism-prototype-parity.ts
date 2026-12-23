@@ -56,7 +56,7 @@ const ANCHORS: PrototypeParityRule['anchors'] = [
 const TOKEN =
   'The bar fill is the theme token --cta-bar (#902218, apps/web globals.css, owner decision 2026-12-20), the prototype hard-codes #8F261E: a 4-6 unit channel difference, the token wins (Who-wins table, rule 2).';
 const CAPTION =
-  'The prototype stacks a small "STATUS PENDAFTARAN" caption above the status line, which pushes the line 7.5 px down. The caption belongs to the registration-status chip of Epic 12 (story 12.5a) and is not built; ' +
+  'The prototype stacks a small "STATUS PENDAFTARAN" caption above the status line, which pushes the line 7.5 px down. The caption belongs to the Register bar (Story 12.5a, `RegistrationStatusBlock`, built at 12 px); this Directions entry has no registration, so ' +
   'the live bar shows the status line alone, vertically centred (owner decision 2026-12-21, one row like the prototype).';
 const COPY =
   'The prototype primary reads "DAFTAR SEKARANG" with an arrow-right, the live primary is the Directions CTA "PETUNJUK ARAH" (Story 12.5 AC 18, the LIVE state): a shorter label, so the button is narrower and starts further right. ' +

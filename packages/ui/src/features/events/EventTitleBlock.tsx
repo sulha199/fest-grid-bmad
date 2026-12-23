@@ -13,18 +13,21 @@ export interface EventTitleBlockProps {
   /** Static content under the `<h1>` (the favorite and share row of an ended event). */
   underTitle?: React.ReactNode;
   categoriesAndTypesAriaLabel: string;
+  /** Story 12.5a: the yellow "Registration open" chip, only while a registration window is running now; `null` or omitted: no chip. The label comes from the caller (no English fallback). */
+  registrationChip?: { label: string } | null;
 }
 
 /** Neobrutalist pills (stage 4, prototype `event-detail-timeline`): ink border, mono 11 px caps; categories pink, types white. */
 const TILE = 'rounded-md border-2 border-ink px-2.5 py-1 font-mono text-[11px] font-bold uppercase';
 const CATEGORY_TILE = `${TILE} rotate-1 bg-pastel-pink text-pastel-foreground shadow-sm`;
 const TYPE_TILE = `${TILE} bg-card text-foreground`;
+const REGISTRATION_CHIP = `${TILE} inline-flex items-center gap-1.5 bg-secondary text-secondary-foreground shadow-sm`;
 /** A filter button keeps its look and gets a 44 px hit area from a transparent pseudo-element (WCAG 2.5.8 and the project's 44 px standard). */
 const TILE_BUTTON = `relative inline-block transition-[transform,box-shadow,background-color] hover:bg-brand hover:text-pastel-foreground motion-safe:hover:-translate-y-px after:absolute after:-inset-x-1 after:-inset-y-[9px] after:content-['']`;
 
 /**
  * Story 11.25 (PB2), reordered by the owner on 2026-12-21 to follow the prototype: the badge row (category and type tiles, then the place as a white ink-bordered chip with a pin, which replaces the plain-text place of owner request Z7 of 2026-12-17), the title and the under-title slot.
- * Presentation only. The registration status chip is Story 12.5a and joins the place line then.
+ * Presentation only. Story 12.5a adds the registration chip as the first item of the row (plain text, no live region).
  */
 export const EventTitleBlock: React.FC<EventTitleBlockProps> = ({
   eventName,
@@ -35,13 +38,20 @@ export const EventTitleBlock: React.FC<EventTitleBlockProps> = ({
   onTypeClick,
   underTitle,
   categoriesAndTypesAriaLabel,
+  registrationChip,
 }) => {
   const hasTags = (categories && categories.length > 0) || (types && types.length > 0);
   return (
     <header className="flex flex-col gap-3">
-      {/* The badge row above the title, as the owner prototype (decision 2026-12-21): category and type tiles, then the place as a white ink-bordered chip. The registration status chip (Epic 12) joins this row. */}
-      {(hasTags || place) && (
+      {/* The badge row above the title, as the owner prototype (decision 2026-12-21): category and type tiles, then the place as a white ink-bordered chip. The registration chip (Story 12.5a) is its first item. */}
+      {(hasTags || place || registrationChip) && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+          {registrationChip && (
+            <p data-registration-chip className={REGISTRATION_CHIP}>
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full border border-ink bg-brand motion-safe:animate-pulse" />
+              <span>{registrationChip.label}</span>
+            </p>
+          )}
           {hasTags && (
             <ul className="flex flex-wrap items-center gap-x-2 gap-y-3" aria-label={categoriesAndTypesAriaLabel}>
               {categories?.map((category, idx) => (

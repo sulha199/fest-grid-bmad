@@ -19,6 +19,7 @@ const labels: EventActionPanelLabels = {
   directionsTrustLine: 'Opens Google Maps',
   linkOpensNewTabLabel: '(opens in a new tab)',
   eventEndedLabel: 'Ended',
+  registerLoadingLabel: 'Loading registration',
 };
 
 const live = resolveEventActions({ timeState: 'LIVE', hasPlace: true, canAddToCalendar: true });

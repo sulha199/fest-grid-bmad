@@ -89,8 +89,6 @@ function buildEvent(
         performers: ['Artist'],
         location: 'Stage 1',
         ticketPrice: null,
-        ticketUrl: null,
-        registrationUrl: null,
         locationDetails: null,
         stage: ScheduleStage.Event,
         isDisplay: true,

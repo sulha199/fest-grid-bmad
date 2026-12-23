@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { getOpenRegistrationWindow, type RegistrationWindowSchedule } from './registration-window-state';
+
+const NOW = new Date('2026-06-10T12:00:00Z');
+const HOUR = 3600 * 1000;
+
+function wall(offsetMs: number, tz: string) {
+  const d = new Date(NOW.getTime() + offsetMs);
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)!.value;
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}:${get('second')}` };
+}
+
+/** A row that started `startMs` from NOW and ends `endMs` from NOW (wall clock in `tz`). */
+function row(startMs: number, endMs: number | null, tz: string | null, extra: Partial<RegistrationWindowSchedule> = {}, viewerZone = 'UTC'): RegistrationWindowSchedule {
+  const s = wall(startMs, tz ?? viewerZone);
+  const e = endMs === null ? null : wall(endMs, tz ?? viewerZone);
+  return {
+    title: 'Registration',
+    stage: 'registration',
+    eventStartDate: s.date,
+    eventStartTime: s.time,
+    eventEndDate: e?.date ?? null,
+    eventEndTime: e?.time ?? null,
+    timezone: tz,
+    timezoneStatus: tz ? 'RESOLVED' : null,
+    ...extra,
+  };
+}
+
+describe('getOpenRegistrationWindow', () => {
+  it('no schedule: no window', () => {
+    expect(getOpenRegistrationWindow([], NOW, 'UTC')).toBeNull();
+  });
+
+  it('a running registration row: the window with its end date', () => {
+    const r = row(-HOUR, 30 * HOUR, null);
+    expect(getOpenRegistrationWindow([r], NOW, 'UTC')).toEqual({ endDate: r.eventEndDate });
+  });
+
+  it('not started and ended rows give no window', () => {
+    expect(getOpenRegistrationWindow([row(HOUR, 30 * HOUR, null)], NOW, 'UTC')).toBeNull();
+    expect(getOpenRegistrationWindow([row(-30 * HOUR, -HOUR, null)], NOW, 'UTC')).toBeNull();
+  });
+
+  it('a non-registration stage never counts', () => {
+    for (const stage of ['event', 'submission', 'announcement', 'preparation', 'other', null, undefined]) {
+      expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { stage })], NOW, 'UTC')).toBeNull();
+    }
+  });
+
+  it('a dummy-date row gives no window', () => {
+    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { displayIsDummy: true })], NOW, 'UTC')).toBeNull();
+    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { displayIsDummy: false })], NOW, 'UTC')).not.toBeNull();
+  });
+
+  it('a hidden row (isDisplay false) gives no window; null or true counts', () => {
+    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { isDisplay: false })], NOW, 'UTC')).toBeNull();
+    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { isDisplay: null })], NOW, 'UTC')).not.toBeNull();
+    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { isDisplay: true })], NOW, 'UTC')).not.toBeNull();
+  });
+
+  it('a vendor, tenant, booth or sponsor call gives no window; a missing title is fine', () => {
+    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { title: 'Pendaftaran Tenant' })], NOW, 'UTC')).toBeNull();
+    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { title: null })], NOW, 'UTC')).not.toBeNull();
+    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { title: undefined })], NOW, 'UTC')).not.toBeNull();
+  });
+
+  it('two running rows: the end date of the one that ends last', () => {
+    const early = row(-HOUR, 24 * HOUR, null);
+    const late = row(-2 * HOUR, 72 * HOUR, null);
+    expect(getOpenRegistrationWindow([early, late], NOW, 'UTC')?.endDate).toBe(late.eventEndDate);
+    expect(getOpenRegistrationWindow([late, early], NOW, 'UTC')?.endDate).toBe(late.eventEndDate);
+  });
+
+  it('a running row without an end date: open with no end date', () => {
+    expect(getOpenRegistrationWindow([row(-HOUR, null, null, { eventEndDate: null })], NOW, 'UTC')).toEqual({ endDate: null });
+  });
+
+  it('a running row with no end keeps the end date of another running row', () => {
+    const dated = row(-HOUR, 48 * HOUR, null);
+    const open = row(-HOUR, null, null, { eventEndDate: null });
+    expect(getOpenRegistrationWindow([open, dated], NOW, 'UTC')?.endDate).toBe(dated.eventEndDate);
+  });
+
+  for (const tz of ['Pacific/Pago_Pago', 'Asia/Jakarta', 'America/New_York', 'Pacific/Kiritimati']) {
+    it(`reads the row in its own resolved zone ${tz}`, () => {
+      expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, tz)], NOW, 'Asia/Tokyo')).not.toBeNull();
+      expect(getOpenRegistrationWindow([row(HOUR, 30 * HOUR, tz)], NOW, 'Asia/Tokyo')).toBeNull();
+      expect(getOpenRegistrationWindow([row(-30 * HOUR, -HOUR, tz)], NOW, 'Asia/Tokyo')).toBeNull();
+    });
+  }
+
+  it('a row without a resolved zone is read in the viewer zone', () => {
+    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, {}, 'Pacific/Kiritimati')], NOW, 'Pacific/Kiritimati')).not.toBeNull();
+    expect(getOpenRegistrationWindow([row(HOUR, 30 * HOUR, null, {}, 'Pacific/Pago_Pago')], NOW, 'Pacific/Pago_Pago')).toBeNull();
+  });
+});

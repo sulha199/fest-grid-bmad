@@ -347,6 +347,8 @@ export interface EventDetailViewProps {
   endedNoticeClassName?: string;
   /** Static content under the `<h1>` (the favorite and share row of an ended event). */
   underTitle?: ReactNode;
+  /** Story 12.5a: the yellow "Registration open" chip of the title block (null or omitted: none). */
+  registrationChip?: { label: string } | null;
   /**
    * Story 11.25 (PB8): called once when the visitor first expands the primary source row, so the caller can start the Instagram embed
    * queries. Nothing about the embed is fetched or rendered before that (AD-16 Rule 7).

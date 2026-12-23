@@ -1,4 +1,8 @@
 # Story 12.10 part B: the WhatsApp and phone contact options of an event, and the one reveal call. Both fields are public (AD-7).
+# Story 12.5a: the same one request also serves the Register call to action of the bar and the side card (the destination host, its kind and
+# the low-confidence flag; fields already served since Stories 12.3 and 12.3a). One document, one request per event and locale.
+# `destinationKind` is NOT selected: the server derives it from this same host with `classifyDestinationHost` (packages/domain), which the web calls
+# itself; selecting the enum made codegen emit `DestinationKind` twice (a new tsc error).
 # The descriptor read carries no number: only the mask and the server-composed message (`whatsAppMessage`, never composed by the web).
 # The reveal answer carries the number for REVEALED only: it is shown by one component and is never stored, logged, cached or sent to analytics.
 # `retryAfterSeconds` is set only for RATE_LIMITED (Part A2, owner decision at the gate: the tile shows a static "try again in N seconds/minutes/hours").
@@ -7,6 +11,8 @@ query GetRegistrationContactOptions($eventId: ID!, $locale: RegistrationMessageL
     id
     type
     label
+    destinationHost
+    lowConfidence
     maskedPhone
     whatsAppMessage(locale: $locale)
   }

@@ -18,10 +18,11 @@ import { EventCardCompact } from '../features/events/EventCardCompact';
 import { EventListView } from '../features/events/EventListView';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel, EventActionPanelSkeleton } from '../features/events/EventActionPanel';
+import { EventTitleBlock } from '../features/events/EventTitleBlock';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations } from './event-action-support';
 import { LocationNotSpecifiedLabelProvider } from '../features/events/LocationNotSpecifiedLabel';
 import { SearchBar } from '../features/events/SearchBar';
 import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
@@ -369,6 +370,30 @@ describe('WCAG automated ratchet', () => {
       render(<EventActionsMenu items={[items[1]!]} triggerLabel="More actions" />);
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
       await expectNoViolations(document.body);
+    });
+  });
+
+  describe('event action panel: Register (Story 12.5a)', () => {
+    const base = { favorite: { isFavorited: false, count: 3, onToggle: vi.fn() }, onAddToCalendar: vi.fn(), onShare: vi.fn(), labels: panelLabels };
+    it('the bar, the side card and the footer: plain, caution and low-confidence layouts', async () => {
+      for (const registration of Object.values(registrations)) {
+        for (const variant of ['bar', 'aside', 'footer'] as const) {
+          const { container, unmount } = render(<EventActionPanel {...base} variant={variant} actions={registerActions} registration={registration} />);
+          await expectNoViolations(container);
+          unmount();
+        }
+      }
+    });
+    it('pending: the skeleton in the primary slot of the bar and the side card', async () => {
+      for (const variant of ['bar', 'aside'] as const) {
+        const { container, unmount } = render(<EventActionPanel {...base} variant={variant} actions={actionsFor.upcoming} registrationPending />);
+        await expectNoViolations(container);
+        unmount();
+      }
+    });
+    it('the registration chip in the badge row', async () => {
+      const { container } = render(<EventTitleBlock eventName="Contoh Festival" place="Gedung Contoh" categoriesAndTypesAriaLabel="Categories and types" registrationChip={{ label: 'Registration open' }} />);
+      await expectNoViolations(container);
     });
   });
 

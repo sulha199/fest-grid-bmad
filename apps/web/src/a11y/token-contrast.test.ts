@@ -31,10 +31,10 @@ const TEXT = 4.5;
 const UI = 3;
 const PAIRS: Pair[] = [
   { fg: 'foreground', bg: 'background', min: TEXT, what: 'body text' },
-  { fg: 'card-foreground', bg: 'card', min: TEXT, what: 'card text' },
+  { fg: 'card-foreground', bg: 'card', min: TEXT, what: 'card text, also the side card\'s status and low-confidence lines (Story 12.5a)' },
   { fg: 'popover-foreground', bg: 'popover', min: TEXT, what: 'popover and menu text' },
   { fg: 'primary-foreground', bg: 'primary', min: TEXT, what: 'primary button text, the Directions trust line inside the phone bar primary and the modal footer primary (Story 12.5, G2 and L4)' },
-  { fg: 'secondary-foreground', bg: 'secondary', min: TEXT, what: 'secondary button text' },
+  { fg: 'secondary-foreground', bg: 'secondary', min: TEXT, what: 'secondary button text and the yellow "Registration open" chip (Story 12.5a)' },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent text' },
   { fg: 'success-foreground', bg: 'success', min: TEXT, what: 'success text' },
   { fg: 'destructive-foreground', bg: 'destructive', min: TEXT, what: 'destructive button text' },
@@ -43,7 +43,8 @@ const PAIRS: Pair[] = [
   // Neobrutalist theme (2026-12-20): the yellow call-to-action, its hover, and the pastel category pills all carry ink text.
   { fg: 'brand-foreground', bg: 'brand', min: TEXT, what: 'Button default (yellow) text' },
   { fg: 'highlight-foreground', bg: 'highlight', min: TEXT, what: 'hover of the yellow button, star and climax pills' },
-  { fg: 'cta-bar-foreground', bg: 'cta-bar', min: TEXT, what: 'text on the event action bar (phone, detail page)' },
+  { fg: 'cta-bar-foreground', bg: 'cta-bar', min: TEXT, what: 'text on the event action bar (phone, detail page, modal): the 12 px registration caption and status, the host line, the caution text and the low-confidence line (Story 12.5a)' },
+  { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'the side card\'s host line and caution text (Story 12.5a)' },
   { fg: 'pastel-foreground', bg: 'pastel-pink', min: TEXT, what: 'category pill on pink' },
   { fg: 'pastel-foreground', bg: 'pastel-violet', min: TEXT, what: 'category pill on violet' },
   { fg: 'pastel-foreground', bg: 'pastel-amber', min: TEXT, what: 'category pill on amber' },
