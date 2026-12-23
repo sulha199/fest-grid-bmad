@@ -129,6 +129,11 @@ export function EventActionPanel({
         />
       );
     }
+    // Review of Story 12.5a: REGISTER without its data (a refetch gap) keeps the skeleton in the slot; it never falls through to a branch that
+    // belongs to another primary, which would leave the bar with no call to action at all.
+    if (actions.primary === 'REGISTER') {
+      return <EventActionRegisterSkeleton label={labels.registerLoadingLabel} />;
+    }
     if (actions.primary === 'DIRECTIONS' && directionsHref) {
       // G2 option A (bar) and layout fix L4 (footer): the trust line is the second line inside the 44 px primary (primary text colour, full opacity).
       if (variant === 'bar' || variant === 'footer') {

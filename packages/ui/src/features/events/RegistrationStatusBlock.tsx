@@ -31,22 +31,23 @@ export function RegistrationStatusBlock({ variant, status, hostText, caution, lo
         hostText && <p className={cn('text-xs leading-4 [overflow-wrap:anywhere]', mutedClass)}>{hostText}</p>
       )}
       {lowConfidence && (
-        // The mark text stays visible (a truncation to "Rea..." says nothing, and the mark is never colour alone): when the link does not fit beside
-        // it, the link wraps to its own line, so this line is one or two lines tall and never truncates the link.
-        <p className={cn('flex min-w-0 flex-wrap items-start gap-x-1 text-xs leading-4', mutedClass)}>
-          <span className="inline-flex min-w-0 max-w-full items-start gap-1">
-            <Info aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />
-            <span className="min-w-0 truncate">{lowConfidence.markText}</span>
-          </span>
+        // The mark text and the link flow as one inline run (review of Story 12.5a: shorter than a mark line plus a wrapped link line), so the
+        // line is as tall as its text needs; the mark is never truncated and never colour alone. The link keeps a 44 px hit area (`after:`).
+        <p className={cn('min-w-0 text-xs leading-4 [overflow-wrap:anywhere]', mutedClass)}>
+          <Info aria-hidden="true" className="me-1 inline h-3.5 w-3.5 align-text-bottom" />
+          <span>{lowConfidence.markText}</span>
           {lowConfidence.postHref && (
-            <a
-              href={lowConfidence.postHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="shrink-0 whitespace-nowrap font-semibold underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {lowConfidence.postLinkLabel}
-            </a>
+            <>
+              {' '}
+              <a
+                href={lowConfidence.postHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="relative whitespace-nowrap font-semibold underline underline-offset-2 after:absolute after:inset-x-0 after:-inset-y-3 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {lowConfidence.postLinkLabel}
+              </a>
+            </>
           )}
         </p>
       )}

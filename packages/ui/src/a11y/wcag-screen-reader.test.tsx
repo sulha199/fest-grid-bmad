@@ -358,7 +358,7 @@ describe('screen reader: event detail', () => {
       a.unmount();
       const b = render(<EventActionPanel {...base} variant="aside" actions={registerActions} registration={registrations.lowConfidence} />);
       const log = await spoken(b.container, 80);
-      expect(has(log, 'Read from an image, check the post')).toBe(true);
+      expect(has(log, 'Read from an image')).toBe(true);
       expect(has(log, 'link, View original post')).toBe(true);
     });
     it('the pending skeleton is a busy status with its label', async () => {

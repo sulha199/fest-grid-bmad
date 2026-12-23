@@ -34,7 +34,7 @@ const PAIRS: Pair[] = [
   { fg: 'card-foreground', bg: 'card', min: TEXT, what: 'card text, also the side card\'s status and low-confidence lines (Story 12.5a)' },
   { fg: 'popover-foreground', bg: 'popover', min: TEXT, what: 'popover and menu text' },
   { fg: 'primary-foreground', bg: 'primary', min: TEXT, what: 'primary button text, the Directions trust line inside the phone bar primary and the modal footer primary (Story 12.5, G2 and L4)' },
-  { fg: 'secondary-foreground', bg: 'secondary', min: TEXT, what: 'secondary button text and the yellow "Registration open" chip (Story 12.5a)' },
+  { fg: 'secondary-foreground', bg: 'secondary', min: TEXT, what: 'secondary button text' },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent text' },
   { fg: 'success-foreground', bg: 'success', min: TEXT, what: 'success text' },
   { fg: 'destructive-foreground', bg: 'destructive', min: TEXT, what: 'destructive button text' },

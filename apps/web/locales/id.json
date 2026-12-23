@@ -332,7 +332,7 @@
     "registrationStatusOpen": "Terbuka",
     "registrationChipLabel": "Pendaftaran dibuka",
     "registerDestinationText": "Membuka {host}",
-    "registerLowConfidenceMark": "Dibaca dari gambar, periksa postingannya",
+    "registerLowConfidenceMark": "Dibaca dari gambar",
     "registerLoadingLabel": "Memuat pendaftaran",
     "viewOriginalPostLabel": "Lihat pos asli",
     "viewSourceLabel": "Lihat sumber",

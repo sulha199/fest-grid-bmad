@@ -887,7 +887,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       ? getOpenRegistrationWindow(detailSchedules, new Date(nowMs), viewerTimezone.timezone)
       : null
   const formatStatusDate = (date: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))
-  const registrationChip = registrationWindow ? { label: t("registrationChipLabel") } : null
+  const registrationChip = registrationWindow && timeState !== "ENDED" ? { label: t("registrationChipLabel") } : null
   const registerStatus = registrationWindow
     ? {
         caption: t("registrationStatusCaption"),

@@ -48,7 +48,7 @@ export const registrations: Record<'plain' | 'caution' | 'lowConfidence', EventA
     buttonLabel: 'Register',
     hostText: 'Opens tickets.example',
     caution: null,
-    lowConfidence: { markText: 'Read from an image, check the post', postHref: 'https://posts.example/p/1', postLinkLabel: 'View original post' },
+    lowConfidence: { markText: 'Read from an image', postHref: 'https://posts.example/p/1', postLinkLabel: 'View original post' },
     status: { caption: null, text: 'Happening now' },
   },
 };

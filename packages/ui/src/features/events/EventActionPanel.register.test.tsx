@@ -35,7 +35,7 @@ const plain: EventActionRegistration = {
 const caution: EventActionRegistration = { ...plain, hostText: 'Opens short.example', caution: { kind: 'SHORTENER', label: 'Opens another page via short.example' } };
 const lowConfidence: EventActionRegistration = {
   ...plain,
-  lowConfidence: { markText: 'Read from an image, check the post', postHref: 'https://posts.example/p/1', postLinkLabel: 'View original post' },
+  lowConfidence: { markText: 'Read from an image', postHref: 'https://posts.example/p/1', postLinkLabel: 'View original post' },
 };
 
 function setup(over: Partial<React.ComponentProps<typeof EventActionPanel>> = {}) {
@@ -106,15 +106,15 @@ describe('EventActionPanel: Register', () => {
 
   it('low-confidence: the mark text and a link to the original post (new tab)', () => {
     setup({ registration: lowConfidence });
-    expect(screen.getByText('Read from an image, check the post')).toBeInTheDocument();
+    expect(screen.getByText('Read from an image')).toBeInTheDocument();
     const post = screen.getByRole('link', { name: 'View original post' });
     expect(post).toHaveAttribute('href', 'https://posts.example/p/1');
     expect(post).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('low-confidence without a post address: the mark shows without a link', () => {
-    setup({ registration: { ...lowConfidence, lowConfidence: { markText: 'Read from an image, check the post', postHref: null, postLinkLabel: 'View original post' } } });
-    expect(screen.getByText('Read from an image, check the post')).toBeInTheDocument();
+    setup({ registration: { ...lowConfidence, lowConfidence: { markText: 'Read from an image', postHref: null, postLinkLabel: 'View original post' } } });
+    expect(screen.getByText('Read from an image')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'View original post' })).toBeNull();
   });
 
@@ -128,7 +128,7 @@ describe('EventActionPanel: Register', () => {
     const region = screen.getByRole('region', { name: 'Event actions' });
     expect(within(region).getByText('Open until 11 Nov')).toBeInTheDocument();
     expect(within(region).getByText('Opens tickets.example')).toBeInTheDocument();
-    expect(within(region).getByText('Read from an image, check the post')).toBeInTheDocument();
+    expect(within(region).getByText('Read from an image')).toBeInTheDocument();
     for (const name of ['Favorite', 'Calendar', 'Share']) expect(within(region).getByRole('button', { name })).toBeInTheDocument();
   });
 
@@ -154,8 +154,9 @@ describe('EventActionPanel: Register', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('REGISTER without registration data falls back to no primary (never a broken link)', () => {
+  it('REGISTER without registration data keeps the skeleton in the slot (never a broken link, never another primary)', () => {
     setup({ registration: null });
     expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
   });
 });

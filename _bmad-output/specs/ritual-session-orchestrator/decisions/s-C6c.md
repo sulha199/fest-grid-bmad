@@ -82,3 +82,20 @@ The review wrote 2 decision points and 6 patches into the story file under "Revi
 - Pending skeleton: keep as built. The skeleton stays until the read settles or fails twice (up to about 16 s); record it as accepted. No cap, AC 1 unchanged. (owner)
 - Patches: apply every one of the six now. The parity ledger and the real-app screenshots are applied only if a browser run works in this sandbox; otherwise leave them open, untick the boxes that claim them and say NOT done. (owner)
 
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 12.5a code review (diff origin/master...HEAD, 49 code files): first decision. The low-confidence Register bar measures 114 px at 390 px (130 px at 320 px) and the caution case 96 / 144 px. The Pre-Coding Approval Gate approved about 92 px for a low-confidence option. What now?
+- Answer: Shorten layout (Recommended)
+- Request: 504b50eb-668b-495a-8a77-f91435478422#1
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 12.5a code review, second decision. While the registration read is pending (up to ~16 s: 8 s timeout plus one retry) the bar's primary slot is a skeleton, so Directions and Add to Calendar are missing and a LIVE bar loses its status row. Keep that, or cap it?
+- Answer: Keep as built
+- Request: 504b50eb-668b-495a-8a77-f91435478422#2
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 12.5a code review: 2 decision-needed (above), 6 patch findings written to the story file under 'Review Findings' (chip is coral not yellow; no parity ledger entries for the Register state; no real-app screenshots or Playwright cases though Task 8.3 is ticked; 44 px target of the 'View original post' link; REGISTER with no registration data renders no primary; chip on an ended event), 0 deferred, 13 dismissed. How should the patches be handled?
+- Answer: Apply every patch
+- Request: 504b50eb-668b-495a-8a77-f91435478422#3

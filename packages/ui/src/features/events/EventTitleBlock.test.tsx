@@ -89,7 +89,7 @@ describe('EventTitleBlock registration chip (Story 12.5a, AC 8)', () => {
       <EventTitleBlock {...base} place="Gedung Contoh" types={[{ value: 'FESTIVAL', label: 'Festival' }]} registrationChip={{ label: 'Registration open' }} />,
     );
     const chip = screen.getByText('Registration open').closest('p') as HTMLElement;
-    expect(chip.className).toContain('bg-secondary');
+    expect(chip.className).toContain('bg-brand');
     expect(chip.className).toContain('text-[11px]');
     expect(chip.querySelector('[aria-hidden="true"]')?.className).toContain('motion-safe:animate-pulse');
     expect(chip.closest('[aria-live]')).toBeNull();

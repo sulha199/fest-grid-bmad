@@ -332,7 +332,7 @@
     "registrationStatusOpen": "Open",
     "registrationChipLabel": "Registration open",
     "registerDestinationText": "Opens {host}",
-    "registerLowConfidenceMark": "Read from an image, check the post",
+    "registerLowConfidenceMark": "Read from an image",
     "registerLoadingLabel": "Loading registration",
     "viewOriginalPostLabel": "View original post",
     "viewSourceLabel": "View source",
