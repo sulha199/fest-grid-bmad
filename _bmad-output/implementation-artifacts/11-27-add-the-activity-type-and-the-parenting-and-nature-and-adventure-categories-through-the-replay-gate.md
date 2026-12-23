@@ -461,3 +461,9 @@ Changed after the gate (2026-12-23): `apps/backend/src/lib/ai-processor/extracti
 - Verdict `FAIL`. Arm B was worse on two posts: one post of 3 competitions came back as 1 event in 2 of 6 runs (arm A 0 of 6), and one run of a fun-run post hit the output cap (arm A 0). Pooled lost runs A 8 / B 9, cap hits A 2 / B 1. Both arms returned 0 events on an image-only post of 8 competitions, and both split one run post into its distance categories.
 - Taxonomy (arm B): `ACTIVITY` 59 of 59 runs on its 10 posts (6 runs elsewhere), `NATURE_AND_ADVENTURE` 18 of 18 on its 3 posts (12 elsewhere), `PARENTING` 6 of 6. `COMPETITION` lost 6 / 6 (both arms, one post).
 - No `release` was run for this set. The fingerprint in the code is from the first passed gate. The pull request is back in draft until the owner decides.
+
+#### Investigation of the 3-competition post (2026-12-23): variants, 12 runs per arm, prompt in code unchanged
+
+- Runs that came back with 1 event instead of 3 (candidate arm, out of answered runs): full change 5 of 12; without the type sentence 4 of 12; the two categories only 1 of 11; the `ACTIVITY` type only 11 of 12.
+- The baseline prompt (`origin/master`) collapses this post too: 12 of 47 answered runs over the four passes. Its 0 of 6 in the second set's gate was partly luck.
+- Owner proposal, not decided: take `ACTIVITY` out of the main prompt and set it in code from the second call's `participationMode` (`move` / `compete`). In the recorded gate data (one second call per post) the mode matched the labels on 47 of 51 events.
