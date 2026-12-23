@@ -9,6 +9,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { corrections, events, posts, schedules } from '@festgrid/database';
 import { isOnlineOnlyPlace, isUnfilledValue, LOCATION_NOT_SPECIFIED } from '@festgrid/domain/events';
+import { shouldInheritAccountDefaultLocation } from '@festgrid/domain/geolocation';
 import type { Coordinates, LocationDetails, LocationResolution } from '@festgrid/shared-types';
 import { resolveDecidingAccount, type DecidingAccount } from '../ai-processor/resolve-deciding-account.js';
 import { selectActiveScheduleIds } from '../data-scripts/active-selector.js';
@@ -194,7 +195,9 @@ export async function selectPinRows(executor: DbExecutor, options: SelectPinRows
       // check as an answer's details (`cleanDetails`) once, here: the proximity bias AND the inherit decision use this one value, and an
       // unreadable or out-of-range default is no default.
       const accountParsed = asDetails(decidingAccount?.defaultLocation ?? null);
-      const accountDefault = accountParsed.value ? cleanDetails(accountParsed.value) : null;
+      // The bias is the default of a CONFIRMED organizer/venue deciding account only (owner decision 2026-12-23, as the live path).
+      const accountDefault =
+        accountParsed.value && shouldInheritAccountDefaultLocation(decidingAccount) ? cleanDetails(accountParsed.value) : null;
       if (decidingAccount) decidingAccount = { ...decidingAccount, defaultLocation: accountDefault };
       rows.push({
         scheduleId: row.scheduleId,
