@@ -8,7 +8,7 @@ baseline_commit: ed9ec681b59496acea4f19e07a5dbdd5ed7d7755
 
 - **Epic:** 11 (Extraction and honest dates)
 - **Story ID:** 11.32 (sprint-status key `11-32-measure-core-names-and-registration-and-announcement-pairs-read-only-label-a-sample-route-the-merge-or-link-decision`)
-- **Status:** ready-for-dev
+- **Status:** review
 - **Process tier:** Small (a read-only script; no database write, no schema, no prompt). **Where:** local (slice L11; the production read is run by the owner, never by the pipeline session). **Depends on:** nothing (Stories 11.4 and 11.11 are done). Independent of Story 11.30.
 - **Created:** 2026-12-23 (bmad-create-story, `claude-sonnet-5-5`). Decisions file (tracked source): `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-32.md` (sections "For every story in this batch", "Shared references", "Story 11.32").
 - **Source documents:** `epics.md` "Story 11.32"; `sprint-change-proposal-2026-12-23-dedup-core-name-clue.md` (backlog `CC-261223-ed3`) Section 7 (the specification of this story), Sections 1 to 3 and 9; spine AD-30 Rules 7 and 9, AD-45, AD-60, AD-63 (read only: this story edits none of them); PRD Sections 3.7 rule 4 and 3.20 (read only).
@@ -77,22 +77,22 @@ The first four are the criteria of `epics.md`. AC 5 to 10 fix meanings the epic 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: The counting core, pure (AC 1, 4, 5, 8)**
-  - [ ] 1.1 In `apps/backend/scripts/measure-core-name-dedup.ts`, define plain row types (`MeasureEventRow`: id, name, core, activity type, created at, links, post ids, account ids, primary post url, schedules with start, end, stage, location, latitude, longitude; `MatcherRow`) and the pure functions over arrays of them: `measureCoreContent(rows, now)` (M1 items 1 to 6, E1, E2, token counts, fill rate and the gate), `classifyActivityValue(value)` (AC 8), `buildPairs(activityRows, mainRows, similarityOf)` (EXACT and NEAR, the relationship columns of AC 4), `countPairs(pairs)` (the printed tables). `similarityOf` is injected (the database function in production, a fake in a few pure tests).
-  - [ ] 1.2 `formatMeasurement(...)` returns the printed lines (counts only); no function returns or logs a name, id or URL except the file writers of Task 3.
-- [ ] **Task 2: The readers (AC 1, 4, 10)**
-  - [ ] 2.1 Reader functions taking a `DbExecutor` (`apps/backend/src/lib/events/set-event-primary-post.ts` type): the active events (`buildActiveEventCondition`), the M candidate events (not deleted, not merged, activity null/blank/`NONE`, a schedule within 120 days of the A events' schedules, bounded by one date range read first), the schedules, the (event id, account id) pairs and the shared post ids through the Drizzle table objects, the primary and oldest linked post URLs (sample step only), the `event_match_candidates` rows between the sampled events (sample step only), the M1 item 7 counts, and the M1 item 8 count (distinct `event_merges.loser_event_id` with `undone_at IS NULL` whose event's `upper(trim(activity_type))` is `REGISTRATION` or `ANNOUNCEMENT`, per type, all time). One query per table over the event ids of the run; ids passed in chunks of 500 (`inArray`).
-  - [ ] 2.2 `similarity()` for the NEAR class is the database function over the candidate pairs (in chunks, `unnest` of two text arrays), run inside the read-only transaction, so the number is the one `findMatchingEvent` sees. Do not re-implement trigram similarity in TypeScript.
-- [ ] **Task 3: The sample step and the files (AC 2, 6, 7, 9)**
-  - [ ] 3.1 `drawSample(eligiblePairs, seed)`: the seeded generator (mulberry32 over an integer seed), the balance of AC 9, the final shuffle, the index.
-  - [ ] 3.2 `writeSampleFiles(dir, sample, ...)`: the directory rule (outside the repository root, or under a path segment named `private`), `wx` writes, the two TSV layouts of AC 2 (every cell has tabs, CR and LF replaced by a space), the sha256 of each file printed.
-- [ ] **Task 4: The route (AC 3)**
-  - [ ] 4.1 `parseLabelsFile` and `parseScoresFile` (strict: refuse a blank or unknown label, a missing or repeated index, a malformed header).
-  - [ ] 4.2 `decideD2Route(labelled, eligibleCount)` implementing the order of AC 3 with integer percentage tests, the `BOTH` split in the column order and the class rule, `n = 0`, and the printed document-change text taken from Section 7's table (one constant per route, copied from the proposal).
-- [ ] **Task 5: The entry point (AC 4, 5, 6)**
-  - [ ] 5.1 Argument parsing before any connection (`counts`, `sample --seed --out`, `route --labels --scores`; unknown input exits 2), `DATABASE_URL` from the environment only, `runInReadOnlyTransaction(db, ...)` with `assertRoleBypassesRls` first, the failure line that prints the error class and SQLSTATE only, exit codes of AC 6, `db` imported inside `main()` so importing the module opens no connection, `process.exit` at the end (the client keeps the process open).
-- [ ] **Task 6: Tests (AC 1 to 10)** in `apps/backend/scripts/measure-core-name-dedup.test.ts`, as the Testing Requirements list (including the M1 item 8 count: an undone merge is not counted). Run through the repository's check tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm.
-- [ ] **Task 7: Dev notes and records.** Record in the Dev Agent Record the exact command lines the owner runs (all three modes), the output shape, and any meaning the code had to fix beyond this story's list. Do **not** edit AD-30, AD-63, the PRD or `epics.md`.
+- [x] **Task 1: The counting core, pure (AC 1, 4, 5, 8)**
+  - [x] 1.1 In `apps/backend/scripts/measure-core-name-dedup.ts`, define plain row types (`MeasureEventRow`: id, name, core, activity type, created at, links, post ids, account ids, primary post url, schedules with start, end, stage, location, latitude, longitude; `MatcherRow`) and the pure functions over arrays of them: `measureCoreContent(rows, now)` (M1 items 1 to 6, E1, E2, token counts, fill rate and the gate), `classifyActivityValue(value)` (AC 8), `buildPairs(activityRows, mainRows, similarityOf)` (EXACT and NEAR, the relationship columns of AC 4), `countPairs(pairs)` (the printed tables). `similarityOf` is injected (the database function in production, a fake in a few pure tests).
+  - [x] 1.2 `formatMeasurement(...)` returns the printed lines (counts only); no function returns or logs a name, id or URL except the file writers of Task 3.
+- [x] **Task 2: The readers (AC 1, 4, 10)**
+  - [x] 2.1 Reader functions taking a `DbExecutor` (`apps/backend/src/lib/events/set-event-primary-post.ts` type): the active events (`buildActiveEventCondition`), the M candidate events (not deleted, not merged, activity null/blank/`NONE`, a schedule within 120 days of the A events' schedules, bounded by one date range read first), the schedules, the (event id, account id) pairs and the shared post ids through the Drizzle table objects, the primary and oldest linked post URLs (sample step only), the `event_match_candidates` rows between the sampled events (sample step only), the M1 item 7 counts, and the M1 item 8 count (distinct `event_merges.loser_event_id` with `undone_at IS NULL` whose event's `upper(trim(activity_type))` is `REGISTRATION` or `ANNOUNCEMENT`, per type, all time). One query per table over the event ids of the run; ids passed in chunks of 500 (`inArray`).
+  - [x] 2.2 `similarity()` for the NEAR class is the database function over the candidate pairs (in chunks, `unnest` of two text arrays), run inside the read-only transaction, so the number is the one `findMatchingEvent` sees. Do not re-implement trigram similarity in TypeScript.
+- [x] **Task 3: The sample step and the files (AC 2, 6, 7, 9)**
+  - [x] 3.1 `drawSample(eligiblePairs, seed)`: the seeded generator (mulberry32 over an integer seed), the balance of AC 9, the final shuffle, the index.
+  - [x] 3.2 `writeSampleFiles(dir, sample, ...)`: the directory rule (outside the repository root, or under a path segment named `private`), `wx` writes, the two TSV layouts of AC 2 (every cell has tabs, CR and LF replaced by a space), the sha256 of each file printed.
+- [x] **Task 4: The route (AC 3)**
+  - [x] 4.1 `parseLabelsFile` and `parseScoresFile` (strict: refuse a blank or unknown label, a missing or repeated index, a malformed header).
+  - [x] 4.2 `decideD2Route(labelled, eligibleCount)` implementing the order of AC 3 with integer percentage tests, the `BOTH` split in the column order and the class rule, `n = 0`, and the printed document-change text taken from Section 7's table (one constant per route, copied from the proposal).
+- [x] **Task 5: The entry point (AC 4, 5, 6)**
+  - [x] 5.1 Argument parsing before any connection (`counts`, `sample --seed --out`, `route --labels --scores`; unknown input exits 2), `DATABASE_URL` from the environment only, `runInReadOnlyTransaction(db, ...)` with `assertRoleBypassesRls` first, the failure line that prints the error class and SQLSTATE only, exit codes of AC 6, `db` imported inside `main()` so importing the module opens no connection, `process.exit` at the end (the client keeps the process open).
+- [x] **Task 6: Tests (AC 1 to 10)** in `apps/backend/scripts/measure-core-name-dedup.test.ts`, as the Testing Requirements list (including the M1 item 8 count: an undone merge is not counted). Run through the repository's check tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm.
+- [x] **Task 7: Dev notes and records.** Record in the Dev Agent Record the exact command lines the owner runs (all three modes), the output shape, and any meaning the code had to fix beyond this story's list. Do **not** edit AD-30, AD-63, the PRD or `epics.md`.
 
 ### Owner steps (not for the dev agent; the local root session with the owner's per-step go-ahead; production)
 
@@ -252,9 +252,9 @@ All tests in `apps/backend/scripts/measure-core-name-dedup.test.ts` (`node:test`
 
 ## Deliverables Checklist
 
-- [ ] `apps/backend/scripts/measure-core-name-dedup.ts` with the three modes (`counts`, `sample`, `route`)
-- [ ] `apps/backend/scripts/measure-core-name-dedup.test.ts`
-- [ ] The exact command lines for the owner's three runs recorded in the Dev Agent Record
+- [x] `apps/backend/scripts/measure-core-name-dedup.ts` with the three modes (`counts`, `sample`, `route`)
+- [x] `apps/backend/scripts/measure-core-name-dedup.test.ts`
+- [x] The exact command lines for the owner's three runs recorded in the Dev Agent Record
 - [ ] Review done (acceptance, edge cases, blind pass, claims reproduced) and its patches recorded
 - [ ] `sprint-status.yaml` row set by the workflow (never `done` by an agent)
 - [ ] Owner steps O1 to O5 (the owner's, after the build; recorded by the owner)
@@ -282,23 +282,67 @@ All tests in `apps/backend/scripts/measure-core-name-dedup.test.ts` (`node:test`
 
 - Created 2026-12-23; status `ready-for-dev`. Ultimate context engine analysis completed - comprehensive developer guide created.
 - The status moves to `in-progress` through the early status pull request (CLAUDE.md section 6) before any code, to `review` with the code, and never to `done` by an agent.
+- Build done 2026-12-23 (dev agent): Tasks 1 to 7 ticked, status `review`. Open: the review of the script that reads production data (acceptance, edge cases, blind pass, claims reproduced; owner's rule, not done by the dev agent) and the owner steps O1 to O5, which stay unticked.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-_(to be filled by the dev agent)_
+claude-sonnet-5-5 (bmad-dev-story, 2026-12-23)
 
 ### Debug Log References
 
+- Test file run through `run-check.ts --command` (tsx --test) on the local throwaway Postgres (port 55432): 19 tests, 0 failures. The same file through `scripts/run-tests-with-row-count-ratchet.ts` (GEOAPIFY_API_KEY set): 19 pass, ratchet silent (no row left behind).
+- First red run: 5 of 13 failed (test-side mistakes: `events.location` is NOT NULL, `event_posts` and `event_match_candidates` unique keys in the fixtures, a `trimEnd()` that ate the empty last label cell, the route rule returns `NO SEPARATING COLUMN` rather than `BOTH` for unseparated mixes, a source-scan regexp that matched `createHash().update`). All fixed in the tests; no script behaviour changed for them.
+
 ### Implementation Plan / Completion Notes
+
+**Shape.** One new module, `apps/backend/scripts/measure-core-name-dedup.ts`, beside its two precedents (`count-display-flag-drift.ts`, `measure-city-check.ts`): pure counting, pairing, sample, file and route functions over plain rows; thin readers over a `DbExecutor`; `runMeasure(io)` with injected `readOnly`, `now`, `log`, `error`; the real connection wired only by `openProductionConnection` under `require.main === module`. The module imports no database client at load; the shared read-only wrapper and the RLS check (`runInReadOnlyTransaction`, `assertRoleBypassesRls`, which drag in `db/client`) are imported dynamically inside `openProductionConnection`, after the arguments and `DATABASE_URL` are validated, so a refusal exits 2 before anything connects and before `env.ts` can throw for a missing URL. The script opens its own `postgres` client from `DATABASE_URL`, and ends it. `env.ts` (pulled in by that dynamic import) calls `dotenv.config` on `.env` files only (never `.env.local`) and does not override a `DATABASE_URL` already in the environment; no query goes through the shared `db`.
+
+**Reuse, nothing re-implemented.** Names through `normalizeEventNameForMatch`; dates through `minScheduleDayDifference`; places through `hasVenueMatch`; links through `readStoredEventLinks` + `hasSharedEventLink`; the active set through `buildActiveEventCondition`; M through `activeOnly(events)` (never a hand-written `isNull(events.deletedAt)`); NEAR through the database `similarity()` over `unnest` pairs inside the read-only transaction (so the number is the one `findMatchingEvent` sees); tolerance through `DATE_WINDOW_DAYS` imported (`POSITION_TOLERANCE_DAYS`). The (event, account) pairs are one bulk read through the Drizzle table objects (`eventPosts` joined to `postAccountAssociations`); a test proves it equals `buildEventAccountMatchCondition` for every fixture event and account.
+
+**Meanings the code had to fix beyond the story's list of eight** (none changes a decision of the owner):
+1. *Redundant* ("M already has a schedule with stage `registration` / `announcement` within ±2 days of A's dates"): read as that M schedule's whole range lying inside `[A span start - 2, A span end + 2]`. Exactly 2 days counts as `YES`.
+2. *A types in the pairing run*: every active event with `upper(trim(activity_type))` in the seven non-`NONE` values is paired (so the five other types get their EXACT and NEAR totals "from the same pairing run"); relationship tables, eligibility and the sample use `REGISTRATION` and `ANNOUNCEMENT` only.
+3. *M window*: an M event qualifies when one of its schedule starts is within 120 days of any schedule start of any A event (read in SQL from the distinct A start dates); the pair needs the same relation between that pair's own schedules (a pair is generated only inside its own window).
+4. *Fill-rate period "since 2026-12-16"* is the UTC instant `2026-12-16T00:00:00Z`; "last 7 days" is `now - 7 x 24 h`. The live-events read starts at the earlier of the two.
+5. *M1 item 7*: `event_match_candidates` rows created in the window grouped by status and `resolved_via` (null printed `none`); merges created in the window and not undone. Item 8 counts distinct `event_merges.loser_event_id` with `undone_at IS NULL` per `upper(trim(activity_type))`, all time, any state of the event, no date window.
+6. *Route and labels parsing*: labels are accepted in any case and trimmed (`same` = `SAME`); a labels row with the last empty cell dropped by a spreadsheet (5 cells) is read as a blank label and refused naming the index; a refusal in `route` (bad label, bad header, count mismatch, a directory inside the repository outside `private/`) exits 2. `NO SEPARATING COLUMN` is returned instead of `BOTH` when no column separates (the story's own wording), and the class table is printed for both.
+7. *Exit 2 also* for an existing sample file in `--out` (never overwritten) and for an unreadable-by-rule labels or scores file; exit 1 for a database failure (class and SQLSTATE only, via `describeUnexpectedFailure`) or a missing file.
+8. *Seed*: an integer, optionally negative, at most 15 digits. The generator is mulberry32 over `seed >>> 0`.
+
+**Known cost, for the owner's expectation.** The NEAR test runs the database similarity over every (A, M) candidate pair inside the 120-day window (not EXACT), in chunks of 1000 pairs, one query per chunk. On production this can be tens of thousands of pairs over a slow link: expect minutes, as the Dev Notes say. The sample step repeats the pairing (no shared state between runs).
+
+**Command lines for the owner** (run from `apps/backend`; PowerShell shown; `DATABASE_URL` is the `backup_ro` URL, set for that one command only, each step after the owner's go-ahead):
+
+```
+$env:DATABASE_URL = '<backup_ro url>'; pnpm exec tsx scripts/measure-core-name-dedup.ts counts; Remove-Item Env:DATABASE_URL
+$env:DATABASE_URL = '<backup_ro url>'; pnpm exec tsx scripts/measure-core-name-dedup.ts sample --seed <integer> --out <repo>\private\core-name-d2; Remove-Item Env:DATABASE_URL
+pnpm exec tsx scripts/measure-core-name-dedup.ts route --labels <repo>\private\core-name-d2\core-name-d2-labels.tsv --scores <repo>\private\core-name-d2\core-name-d2-scores.tsv
+```
+
+**Output shape.** `counts`: the `M1 core-name content` block (items 1 to 6), the fill-rate lines on both bases, the gate line `fill-rate gate (...): PASS | FAIL | NO DATA (live events); active-events base: ...`, the `E2 share` line (with "expected benefit on old events is low" above 80%), the activity-type distribution twice, the ground-truth volume (item 7) and the already-merged block (item 8), then the `M2` tables (class x A type x account x post x position; gap; place; redundant), `eligible pairs`, the `SAME_POST` count, the count of A events with more than one eligible pair, and the five other types. `sample`: seed, eligible and sampled counts, the sha256 of each file, and a reminder to label first. `route`: the eligible count, the label counts and `n`, `ROUTE: <route>`, the class table for `BOTH` and `NO SEPARATING COLUMN`, and the Section 7 document changes (verbatim; a test compares each cell with the proposal file).
+
+**Verification run.** `run-check.ts` lint (8 of 8 tasks) and build (8 of 8 tasks) unfiltered: pass. The new test file: 19 of 19, row-count ratchet clean. The full unfiltered test run: see Completion Notes List.
 
 ### Completion Notes List
 
+- Counts only on stdout: tests assert that a marker string present in every fixture name, core, URL and in the account data appears in no line of `counts`, `sample` or a failure message, and appears in the labels file only (names and URLs) and the scores file only as ids (no URL, name or marker). The activity-type tokens of AC 8 are the only database strings printed.
+- Read only: the source-scan test finds no write call, no `INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER` or `TRUNCATE`, no import of a writer or of `match-event-to-existing` / `match-scoring`, no top-level import of the client or of the export module, no `.env.local` and no `dotenv` in the script; an `update` inside `runInReadOnlyTransaction` is rejected by the database.
+- Files under `apps/` changed: only the script and its test. No file under `packages/`, no doc, no workflow.
+- The owner steps O1 to O5 and the review of this production-reading script (AC and edge-case passes, blind pass, claims reproduced) are NOT done here.
+- Full unfiltered `pnpm test -- --continue` through `run-check.ts` against `test-baseline.json` (2026-12-24): backend 4000 tests, 3957 pass, 37 fail; infrastructure (9 CI-wiring tests, e.g. `ci.yml has no job "ci"`) and web (1 test) also fail; the new file's 19 tests pass in that run. The failures are in the dedup-review workflow YAML tests, the golden request lock, KMS key handling, two ratchet scans of `read-jobs.ts` / `libphonenumber-js`, the CI wiring and one web cooldown test; none of them reads or imports the two files this story adds, and the diff touches nothing else. The baseline file is from 2026-12-01 (master `2297c44b`), so they read as new against it; they are not caused by this story, but I did not rerun them on a clean master to prove it. For the owner: compare with master before merging.
+
 ### File List
+
+- `apps/backend/scripts/measure-core-name-dedup.ts` (new)
+- `apps/backend/scripts/measure-core-name-dedup.test.ts` (new)
+- `_bmad-output/implementation-artifacts/11-32-measure-core-names-and-registration-and-announcement-pairs-read-only-label-a-sample-route-the-merge-or-link-decision.md` (Status, Tasks, Dev Agent Record, File List, Change Log)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (the row)
 
 ### Change Log
 
 - 2026-12-23: story created from `sprint-change-proposal-2026-12-23-dedup-core-name-clue.md` Section 7 (bmad-create-story).
+- 2026-12-23: built `measure-core-name-dedup.ts` (counts, sample, route) and its 19 tests; status `review` (bmad-dev-story). Owner steps and the review of the production-reading script remain open.
 
 ### Review Findings
