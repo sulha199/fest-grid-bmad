@@ -5,6 +5,7 @@ import { blockReextractWrites } from './reextract-guard';
 import { CONTACT_EVENT_PATH, mockContactApi } from './registration-contact-mock';
 
 import { openFilterDrawer } from './helpers/filters';
+import { profileMenuTrigger } from './helpers/profile-menu';
 /**
  * Popups, dropdowns, dialogs and sheets must stay usable on small screens: the opened box fits the
  * viewport, and once scrolled to its end the last option is visible. (A popover taller than a phone
@@ -254,7 +255,7 @@ const scenarios: PopupScenario[] = [
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { jobsFinishedSinceLastOpened: 99 } }) });
       });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.locator('nav[aria-label="Main"] button[aria-expanded]:visible').last().click();
+      await profileMenuTrigger(page).click();
       const menu = page.getByTestId('user-menu').filter({ visible: true });
       await expect(menu.getByRole('link', { name: /^Jobs/ })).toHaveAccessibleName('Jobs 99 jobs finished since you last looked', { timeout: 30_000 });
       // The menu's list is its scroll container (the header stays put); it is the box that must fit and reach Log Out.

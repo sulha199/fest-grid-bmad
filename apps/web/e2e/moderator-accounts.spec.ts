@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { profileMenuTrigger } from './helpers/profile-menu';
 
 const storageStatePath = process.env.E2E_AUTH_STORAGE_STATE;
 if (storageStatePath) {
@@ -11,7 +12,7 @@ test.describe('Moderator account profiles', () => {
 
     await page.goto('http://localhost:3000/en');
 
-    const profileTrigger = page.locator('nav[aria-label="Main"] button[aria-expanded]').last();
+    const profileTrigger = profileMenuTrigger(page);
     await expect(profileTrigger).toBeVisible();
     await profileTrigger.click();
 
