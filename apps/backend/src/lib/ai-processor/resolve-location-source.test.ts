@@ -5,10 +5,10 @@ import type { GeolocationQuery, LocationLadderStepName } from '@festgrid/domain/
 import { GeolocationNotFoundError } from '../geolocation/geoapify-client.js';
 import { proximityFor, resolveLocationSource, type LocationSourceDeps } from './resolve-location-source.js';
 
-// Made-up places only (a fictional city, province and venue).
-const KEYWORDS = ['Gedung Fiktif', 'Kota Contohan', 'Provinsi Rekaan'];
-const RIGHT: LocationDetails = { coordinates: { latitude: -7, longitude: 110 }, city: 'Contohan', province: 'Provinsi Rekaan', countryCode: 'id' };
-const WRONG_CITY: LocationDetails = { coordinates: { latitude: -6, longitude: 109 }, city: 'Kota Lainnya', province: 'Provinsi Rekaan', countryCode: 'id' };
+// A made-up venue and province; the cities are public names, because only a listed city can reject.
+const KEYWORDS = ['Gedung Fiktif', 'Kota Bandung', 'Provinsi Rekaan'];
+const RIGHT: LocationDetails = { coordinates: { latitude: -7, longitude: 110 }, city: 'Bandung', province: 'Provinsi Rekaan', countryCode: 'id' };
+const WRONG_CITY: LocationDetails = { coordinates: { latitude: -6, longitude: 109 }, city: 'Kota Bogor', province: 'Provinsi Rekaan', countryCode: 'id' };
 
 function harness(answer: (query: GeolocationQuery, call: number) => LocationDetails | 'not-found' | Error, overrides: Partial<LocationSourceDeps> = {}) {
   const queries: GeolocationQuery[] = [];
@@ -37,7 +37,7 @@ describe('resolveLocationSource', () => {
     assert.equal(outcome.resolution, 'kw1');
     assert.equal(outcome.details, RIGHT);
     assert.equal(queries.length, 1);
-    assert.equal(queries[0].kind === 'ADDRESS' && queries[0].address, 'Gedung Fiktif, Kota Contohan, Provinsi Rekaan');
+    assert.equal(queries[0].kind === 'ADDRESS' && queries[0].address, 'Gedung Fiktif, Kota Bandung, Provinsi Rekaan');
   });
 
   it('moves to the next step when the picked candidate is in another city, and records why', async () => {
@@ -66,7 +66,7 @@ describe('resolveLocationSource', () => {
 
   it('does not run the check for a text without keywords (the fallback ladder)', async () => {
     const { deps, rejected } = harness(() => WRONG_CITY);
-    const outcome = await resolveLocationSource({ text: 'Gedung Fiktif, Kota Contohan' }, deps);
+    const outcome = await resolveLocationSource({ text: 'Gedung Fiktif, Kota Bandung' }, deps);
     assert.equal(outcome.resolution, 'fb1');
     assert.deepEqual(rejected, []);
   });

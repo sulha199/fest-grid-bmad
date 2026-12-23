@@ -53,7 +53,7 @@ export function printCityMeasurement(measurement: CityMeasurement, log: (line: s
   log(`active pins: ${measurement.activePins}`);
   for (const step of ['kw1', 'kw2'] as const) {
     const counts = measurement.byStep[step];
-    log(`${step} pins: ${total(step)}, the check would reject: ${counts.mismatch}, keep: ${counts.match}, no signal (no city or fewer than two keywords): ${counts['no-signal']}`);
+    log(`${step} pins: ${total(step)}, the check would reject: ${counts.mismatch}, keep: ${counts.match}, no signal (no candidate city or no listed city among the keywords): ${counts['no-signal']}`);
   }
   log(`kw1/kw2 pins without stored keywords (already inside "no signal" above, never rejected): ${measurement.withoutKeywords}, unreadable stored pins (in no count above): ${measurement.unguardable}`);
   const shown = measurement.rejectedIds.slice(0, ID_PRINT_CAP);

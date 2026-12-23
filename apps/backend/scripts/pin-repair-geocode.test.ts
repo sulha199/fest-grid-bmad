@@ -14,7 +14,7 @@ import { EXIT_FAILED, EXIT_OK, EXIT_REFUSED, SOURCE_ENV_VAR, databaseIdentity, r
 
 /** Story 11.16, Task 7.3 -- the geocoding operator script with a stubbed lookup and a fake source. No network, no database; made-up places only. */
 const NOW = new Date('2033-03-10T00:00:00.000Z');
-const FOUND: LocationDetails = { coordinates: { latitude: -6.2, longitude: 106.8 }, city: 'Kota Contohan', confidence: 1, matchType: 'full_match' };
+const FOUND: LocationDetails = { coordinates: { latitude: -6.2, longitude: 106.8 }, city: 'Kota Bandung', confidence: 1, matchType: 'full_match' };
 const BIAS_A: LocationDetails = { coordinates: { latitude: -7, longitude: 110 }, countryCode: 'id' };
 const BIAS_B: LocationDetails = { coordinates: { latitude: -2, longitude: 105 }, countryCode: 'id' };
 
@@ -80,7 +80,7 @@ function setup(rows: PinRow[], answer: (query: GeolocationQuery, call: number) =
 
 test('--list prints counts only and writes nothing', async () => {
   const s = setup([
-    row('Gedung Satu', { source: { text: 'Gedung Satu', keywords: ['Gedung Satu', 'Kota Contohan'], from: 'schedule' } }),
+    row('Gedung Satu', { source: { text: 'Gedung Satu', keywords: ['Gedung Satu', 'Kota Bandung'], from: 'schedule' } }),
     row('Gedung Dua'),
     row(null),
     row('Zoom Meeting'),
@@ -241,8 +241,8 @@ test('cap accounting counts only the tuples still to look up, whatever sits betw
 });
 
 test('a keyword step rejected for naming another city is recorded in the answer and counted apart (review patch)', async () => {
-  const keywords = ['Gedung Satu', 'Kota Contohan', 'Provinsi Rekaan'];
-  const s = setup([row('Gedung Satu', { source: { text: 'Gedung Satu', keywords, from: 'schedule' } })], () => ({ ...FOUND, city: 'Kota Lainnya' }));
+  const keywords = ['Gedung Satu', 'Kota Bandung', 'Provinsi Rekaan'];
+  const s = setup([row('Gedung Satu', { source: { text: 'Gedung Satu', keywords, from: 'schedule' } })], () => ({ ...FOUND, city: 'Kota Bogor' }));
   assert.equal(await runPinRepairGeocode(s.io(['--geocode', '--max-lookups', '10'])), EXIT_OK, s.text());
   const [answer] = [...readPinAnswers(s.answers).answers.values()];
   assert.equal(answer.resolution, 'none');
