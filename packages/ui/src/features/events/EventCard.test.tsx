@@ -1242,6 +1242,19 @@ describe('EventCard dummy-date label (Story 11.14)', () => {
     expect(pill(container)).toHaveTextContent('In 13 days');
   });
 
+  it('a multi-day row prints its start day and keeps the label through its last day', () => {
+    const dummyDate = { stage: 'announcement', day: '2026-11-06', lastDay: '2026-11-10' };
+    vi.setSystemTime(new Date('2026-11-08T05:00:00Z'));
+    const between = renderCard({ dummyDate, endDate: '2026-11-10' });
+    expect(meta(between.container)?.textContent).toBe('Notice Nov 6');
+    expect(pill(between.container)).toHaveTextContent(/^Upcoming$/);
+    between.unmount();
+    vi.setSystemTime(new Date('2026-11-10T17:00:00Z')); // Nov 11 in Jakarta
+    const after = renderCard({ dummyDate, endDate: '2026-11-10' });
+    expect(meta(after.container)?.textContent).not.toMatch(/Notice/);
+    expect(pill(after.container)).toHaveTextContent(/^Ended$/);
+  });
+
   it('uses the venue zone, not the viewer zone, for the last day', () => {
     vi.setSystemTime(new Date('2026-11-06T20:00:00Z')); // Nov 6 in Los Angeles, Nov 7 in Jakarta
     const la = renderCard({ timezone: 'America/Los_Angeles' });

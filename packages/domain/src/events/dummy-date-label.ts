@@ -4,8 +4,9 @@
  * `isDummyDateLabelActive` says whether that last day is over in the venue time zone.
  *
  * The day rule is the one `EventScheduleTimeline` (detail page) uses for its dummy-date sentence: a window stage
- * (`registration`, `submission`) prints the END of its window, `announcement` and `preparation` print the START,
- * so the card and the detail page never disagree.
+ * (`registration`, `submission`) prints the END of its window, `announcement` and `preparation` print the START.
+ * The card and the detail page use the same day rule for a valid window of a known stage; for an inverted window or
+ * an unknown stage this module gives no label, and the timeline has no such check.
  */
 
 const LABEL_STAGES = new Set(['registration', 'announcement', 'preparation', 'submission']);

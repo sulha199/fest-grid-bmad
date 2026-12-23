@@ -76,7 +76,7 @@ test('a last day that is not a real day is never active', () => {
   assert.strictEqual(isDummyDateLabelActive('2026-02-30', new Date('2026-01-01T00:00:00Z'), 'UTC'), false);
 });
 
-test('the day rule: window stages print the end, announcement and preparation the start (the card and the timeline are pinned together in EventScheduleTimeline.test.tsx)', () => {
+test('the day rule on one valid window: window stages print the end, announcement and preparation the start', () => {
   const row = { displayIsDummy: true, eventStartDate: '2026-01-01', displayStartDate: '2026-02-01', displayEndDate: '2026-03-01' };
   const days = (['registration', 'submission', 'announcement', 'preparation'] as const).map((stage) => getDummyDateLabelParts({ ...row, stage })?.day);
   assert.deepStrictEqual(days, ['2026-03-01', '2026-03-01', '2026-02-01', '2026-02-01']);

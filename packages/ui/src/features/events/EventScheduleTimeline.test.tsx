@@ -175,8 +175,8 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     expect(screen.queryByText('Main event')).toBeNull();
   });
 
-  // Story 11.14 review: the grid card's label day (domain `getDummyDateLabelParts`) and this timeline's sentence day are one rule; this pins the real components to each other.
-  it.each(['registration', 'submission', 'announcement', 'preparation'])('the %s sentence names the same day as the grid card label', (stage) => {
+  // Story 11.14 review: the grid card's label day (domain `getDummyDateLabelParts`) and this timeline's sentence day use the same day rule for a valid window of a known stage; this compares the two real ones on one such window.
+  it.each(['registration', 'submission', 'announcement', 'preparation'])('on one valid window the %s sentence names the same day as the grid card label', (stage) => {
     const row = {
       stage,
       displayIsDummy: true,

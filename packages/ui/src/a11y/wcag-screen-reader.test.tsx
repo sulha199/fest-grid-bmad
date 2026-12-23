@@ -29,7 +29,10 @@ import { ReextractOptionList } from '../features/moderation/ReextractOptionList'
 import { CorrectionForm } from '../features/events/CorrectionForm';
 import { bodyTestLabels } from '../features/events/test-body-labels';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 /** Everything the virtual cursor speaks while it walks `container` from start to end. */
 async function spoken(container: HTMLElement, steps = 80): Promise<string[]> {
@@ -153,15 +156,15 @@ describe('screen reader: event list', () => {
   });
 
   it('card: with the dummy-date label the reader hears the label and the distance, "Upcoming", and never the plain date', async () => {
-    // The start is 3 days out (a window of days, safe under the Time in Tests rule): without the override the normal pill names the weekday, not "Upcoming".
-    const start = new Date(Date.now() + 3 * 86_400_000);
-    const weekday = start.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
-    const { container } = render(<EventCard eventName="Summer Music Festival" startDate={start.toISOString().slice(0, 10)} locale="en-US" timezone="UTC" dummyDate={{ stage: 'registration', day: '2999-11-06', lastDay: '2999-11-06' }} labels={{ dummyDateLabel: (_stage, date) => `Reg. by ${date}` }} distanceKm={2.4} href="/en/events/summer" />);
+    // A fixed clock (Time in Tests rule), the start 3 days out: without the override the pill reads "Tuesday" and the plain date "Dec 15".
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T05:00:00Z'));
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2026-12-15" locale="en-US" timezone="UTC" dummyDate={{ stage: 'registration', day: '2999-11-06', lastDay: '2999-11-06' }} labels={{ dummyDateLabel: (_stage, date) => `Reg. by ${date}` }} distanceKm={2.4} href="/en/events/summer" />);
     const log = await spoken(container);
     expect(log.some((p) => p.includes('Reg. by Nov 6') && p.includes('km'))).toBe(true);
     expect(log.some((p) => p.includes('Upcoming'))).toBe(true);
-    expect(log.some((p) => p.includes(weekday))).toBe(false);
-    expect(log.some((p) => p.includes('Dec'))).toBe(false);
+    expect(log.some((p) => p.includes('Tuesday'))).toBe(false);
+    expect(log.some((p) => p.includes('Dec 15'))).toBe(false);
   });
 
   it('filters: the time toggle is a named radio group with the chosen segment checked and the others not', async () => {

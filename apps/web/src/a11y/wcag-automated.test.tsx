@@ -118,7 +118,10 @@ const BodyWithRealLabels = () => {
 };
 
 describe('WCAG automated ratchet (apps/web popups)', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   it.each(['en', 'id'] as const)('first-party "link no longer available" page of /go/ (Story 12.4 part B), %s', async (locale) => {
     const { container } = render(await LinkUnavailablePage({ params: Promise.resolve({ locale }) }));
@@ -128,29 +131,32 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
   });
 
   // Story 11.14: the grid card's dummy-date label with the shipped EN and ID strings (the resolver and the message files, not test stand-ins).
-  it.each(['en', 'id'] as const)('grid card with the dummy-date label (Story 11.14), real %s strings: zero axe violations', async (locale) => {
+  it.each([
+    ['en', 'en-US', 'Due Nov 12', 'Tuesday'],
+    ['id', 'id-ID', 'Submit s/d 12 Nov', 'Selasa'],
+  ] as const)('grid card with the dummy-date label (Story 11.14), real %s strings: zero axe violations', async (locale, intlLocale, label, countdown) => {
     const messages = (locale === 'en' ? enMessages : idMessages).EventCard as Record<string, string>;
     const dummyDateLabel = buildDummyDateCardLabel((key, values) => messages[key].replace('{date}', values?.date ?? ''));
-    // 3 days out (a window of days): without the override the normal pill names the weekday, so "Upcoming" proves the override.
-    const start = new Date(Date.now() + 3 * 86_400_000);
-    const weekday = start.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+    // A fixed clock (Time in Tests rule), the start 3 days out: without the override the pill names the weekday in the card's locale.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T05:00:00Z'));
     const { container } = render(
       <EventCard
         eventName="Fictional Fest"
-        startDate={start.toISOString().slice(0, 10)}
-        locale={locale === 'en' ? 'en-US' : 'id-ID'}
+        startDate="2026-12-15"
+        locale={intlLocale}
         timezone="UTC"
         dummyDate={{ stage: 'submission', day: '2999-11-12', lastDay: '2999-11-12' }}
-        labels={{ dummyDateLabel }}
+        labels={{ dummyDateLabel, statusUpcoming: messages.statusUpcoming }}
         distanceKm={2.4}
         onFavoriteToggle={vi.fn()}
         href="/events/fictional"
       />
     );
-    expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent(locale === 'en' ? 'Due Nov 12' : 'Submit s/d 12 Nov');
+    expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent(label);
     const pill = container.querySelector('[data-event-card-status-badge]');
-    expect(pill).toHaveTextContent(/^Upcoming$/); // the test passes no pill labels, so the component's English default shows in both locales
-    expect(pill).not.toHaveTextContent(weekday);
+    expect(pill?.textContent).toBe(messages.statusUpcoming);
+    expect(pill).not.toHaveTextContent(countdown);
     expect(describeViolations(await wcagViolations(container))).toBe('');
   });
 
