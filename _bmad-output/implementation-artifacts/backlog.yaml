@@ -4143,3 +4143,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:ui, pkg:domain],
      note: "Deferred from: slice review of C4 (Story 11.14) (2026-12-23)"}
+
+  FIND-261223-6wu:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: s,
+     title: "Slice C4 review 2 (Story 11.14): flagged-row edge choices, per-render label cost, unproven visual-audit entry, stale planned text outside the diff",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, pkg:domain, pkg:visual-audit],
+     note: "Deferred from: slice review 2 of C4 (Story 11.14) (2026-12-23). 5 findings."}
