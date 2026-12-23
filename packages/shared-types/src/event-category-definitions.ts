@@ -267,8 +267,8 @@ export const CATEGORY_BOUNDARIES: readonly CategoryBoundaryRule[] = [
  * Story 11.27 (AD-44 Rule 11): the short text that separates the `ACTIVITY` event type from the
  * `COMPETITION` type. Rendered into the `types` line of the main extraction prompt and of the
  * AI-filter prompt by the one renderer `renderEventTypeBoundaries()`
- * The first wording was replaced on 2026-12-23: with NATURE_AND_ADVENTURE in the glossary it made a post of 8 separate competitions come back as one event (see the story file).
  * (apps/backend/src/lib/ai-gateway/). Names only real `EventType` members (ratchet Check B).
+ * The first wording was replaced on 2026-12-23: with NATURE_AND_ADVENTURE in the glossary it made a post of 8 separate competitions come back as one event (see the story file).
  */
 export const EVENT_TYPE_BOUNDARIES: readonly CategoryBoundaryRule[] = [
   {

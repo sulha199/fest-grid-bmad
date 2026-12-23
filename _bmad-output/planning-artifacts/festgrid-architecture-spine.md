@@ -3137,9 +3137,11 @@ This document defines the core architectural invariants for the FestDaily applic
     11. **`EventType` is the closed form taxonomy; `ACTIVITY` is added `[ADOPTED, owner-directed
         2026-12-21; BUILT: Story 11.27]`.** The form of an event (Rule 1) is `EventType`; an event may
         carry several types. `ACTIVITY` (EN "Activity", ID "Aktivitas"): participants take part in the
-        activity itself and no winners are ranked (fun run, fun bike, mass workout or senam, hiking,
-        camping, clean-up). A race or contest with ranked results, prizes for winners or race categories
-        stays `COMPETITION`; an event with both may carry both. It is deliberately broad (not a sport-only
+        activity itself with no ranked winners (fun run, fun walk, fun bike, senam, hiking, camping,
+        clean-up); when winners are ranked, `COMPETITION` is used. The shipped wording (replaced by the owner
+        on 2026-12-23 after the first wording collapsed a multi-event post in the Story 11.2 gate) no longer
+        says whether an event with both parts may carry both types; that is left to the model and is open
+        (see Story 11.27, review round 2). It is deliberately broad (not a sport-only
         type) and has no indoor or outdoor split (a venue attribute). Its definition and its boundary with
         `COMPETITION` live in one export beside the category definitions, `EVENT_TYPE_BOUNDARIES`, rendered
         into the types line of both prompts (never into the category glossary) and scanned by ratchet
