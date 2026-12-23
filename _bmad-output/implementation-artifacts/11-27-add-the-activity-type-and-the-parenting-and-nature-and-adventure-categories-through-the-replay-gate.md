@@ -420,3 +420,4 @@ Not yet: `extraction-fingerprints.ts`, `extraction-fingerprint.ratchet.test.ts` 
 - Taxonomy (reported): `ACTIVITY` carried in 19 of 20 runs on its 4 posts, and in 10 runs on posts labelled against it; `PARENTING` 5/5 on its post, also 4 runs on a counselling olympiad; `NATURE_AND_ADVENTURE` has no positive post in this set. `COMPETITION` and `FAMILY_AND_KIDS` were not lost.
 - Image ticket prices: 19 of 20 missed by both arms (meets the trigger of IDEA-261124-ofm).
 - No fingerprint or gate reference was recorded. Next step is the owner's decision.
+- Split check (2026-12-23, owner chose to split; diagnostic, not a gate; temporary candidates, no committed code changed; post #1 only): `ACTIVITY` type alone answered 8 events in 6 of 6 runs (arm A 6 of 6). The two categories alone: 1 run of each arm (8 events) before the key's daily Gemini quota was spent; to be resumed after the Pacific-day reset.
