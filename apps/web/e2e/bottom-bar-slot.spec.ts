@@ -115,17 +115,19 @@ async function scrollToSettledEnd(page: import('@playwright/test').Page): Promis
 
 const liveBar = (page: import('@playwright/test').Page) => page.locator('[data-bottom-bar-slot]').getByRole('region', { name: 'Event actions' });
 
+// Owner 2026-12-23: below 375 px the status is two lines on its own row above the buttons (110 px), otherwise one 70 px row.
 for (const width of [320, 390]) {
+  const barHeight = width < 375 ? 110 : 70;
   test.describe(`LIVE bar in the slot at ${width}px (phone)`, () => {
     test.use({ viewport: { width, height: 700 } });
 
-    test('the slot is as tall as the 70 px bar, the scroll padding equals it, the tab bar is absent, and the last row clears it', async ({ page }) => {
+    test(`the slot is as tall as the ${barHeight} px bar, the scroll padding equals it, the tab bar is absent, and the last row clears it`, async ({ page }) => {
       await page.goto(LIVE_ROUTE);
       const bar = liveBar(page);
       await expect(bar).toBeVisible();
       await expect(bar.getByText(/Happening now/)).toBeVisible();
       const barBox = (await bar.boundingBox())!;
-      expect(barBox.height, 'LIVE bar: one 70 px row (border-box) + inset (0 here)').toBeCloseTo(70, 0);
+      expect(barBox.height, `LIVE bar: ${barHeight} px (border-box) + inset (0 here)`).toBeCloseTo(barHeight, 0);
       expect(Math.abs(barBox.y + barBox.height - 700)).toBeLessThanOrEqual(1);
       await expect(page.locator(tabBar)).toHaveCount(0);
       const padding = await page.evaluate(() => parseFloat(document.documentElement.style.scrollPaddingBottom));
@@ -137,7 +139,7 @@ for (const width of [320, 390]) {
         const last = main.querySelector('article')?.lastElementChild ?? main.lastElementChild;
         return slot.getBoundingClientRect().top - last!.getBoundingClientRect().bottom;
       });
-      expect(gap, 'the 70 px bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
+      expect(gap, 'the bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
     });
   });
 }
@@ -160,7 +162,7 @@ for (const width of [768, 1023]) {
         const last = main.querySelector('article')?.lastElementChild ?? main.lastElementChild;
         return slot.getBoundingClientRect().top - last!.getBoundingClientRect().bottom;
       });
-      expect(gap, 'the 70 px bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
+      expect(gap, 'the bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
     });
   });
 }
