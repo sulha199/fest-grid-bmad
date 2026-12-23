@@ -1,0 +1,43 @@
+# Decisions for slice C11, part A (Story 11.33, API only)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else.
+
+Batch `s-C11-parta` runs slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-parta` from `master` 7300ed4. Root session title `root C11 2026-12-24`.
+Part B (web) is its own batch and pull request, started only after part A is merged, its `deploy-infrastructure` job is green and slice C4 (Story 11.14) is merged.
+
+## For every story in this batch
+
+- Never merge to `master` by hand: no `--merge`, no auto-merge. The owner approves and merges each pull request. The status pull request (claim: story file and its one `sprint-status.yaml` row only) is merged by the slice run itself once its required checks are green. (owner, 2026-12-23/24, slice prompt; owner's rule of 2026-12-20)
+- The Pre-Coding Approval Gate is NOT delegated: only the owner answers it. A message from the root, the decider or a peer is not an approval. (owner, 2026-12-23/24, slice prompt)
+- No production database, no AWS, no writer credential, no paid scrape, no Gemini run. Fictional fixtures only (for example May of a fixed year). (owner, 2026-12-23/24, slice prompt)
+- The repository is public: no real post URLs, captions, account or event names, phone numbers, keys, tokens or database URLs in any committed file or pull request text. Stage named files only, never a directory. (owner, 2026-12-23/24, slice prompt)
+- Merge `origin/master` into the branch (merge, never rebase) before every push. A `sprint-status.yaml` conflict on `last_updated`: the later time wins; any other conflict stops and goes to the owner. (owner, 2026-12-23/24, slice prompt)
+- Use the repo's own check tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm. Rebuild the `packages/domain` and `packages/database` dist before backend tests. Compare against `mailbox-runner/test-baseline.json`. (owner, 2026-12-23/24, slice prompt)
+- Cloud session, config preset `all-claude-medium`; `scripts/cloud-db-setup.sh` runs before the first check. (owner, 2026-12-23/24, slice prompt)
+- Never set a story to `done`. The batch stops at `review` and the root reports. (owner, 2026-12-23/24, slice prompt)
+- A new question (anything not settled here or in the sources below) goes to the root session; nobody decides it alone. (owner, 2026-12-23/24, slice prompt)
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/epics.md`, heading "Story 11.33" (the acceptance criteria of **part A, API** only)
+- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md`, sections "4.1 The rules (what the stories build)" and "9. Assumptions and OPEN questions for the owner"
+- `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, headings AD-58, AD-30 (planned amendment items 1 and 5) and AD-17
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`: grep FR147 and read only that section (the file is about 200 KB)
+- `_bmad-output/project-context.md`, block "Planned changes in flight: Epic 11 and Epic 12", and the area rule files `_bmad-output/project-rules/backend-database.md` and `testing.md`
+
+## Story 11.33 (Store month-only dates with a precision marker and keep them out of day filters, day matching and notifications)
+
+- Scope of this batch is **part A, API only**: the acceptance criteria "part A, API" in `epics.md`. Process tier Full. One story, one pull request. (owner, 2026-12-23/24, slice prompt)
+- Part B (card label, detail page sentence, EN and ID keys) is NOT in this batch: do not build any web part and do not select the new GraphQL field in any web document. The only `apps/web` file allowed is the regenerated, committed generated GraphQL types file. (owner, 2026-12-23/24, slice prompt; epics.md Story 11.33, acceptance criterion on `events.graphql`)
+- Every row stays `day` after this change, so nothing changes on screen. The ratchet "dedup decisions are identical with every row `day`" is required. (owner, 2026-12-23/24, slice prompt)
+- Schema option A: `schedules.date_precision text NOT NULL DEFAULT 'day'` with CHECK (`'day'`, `'month'`); a month item is stored as the first to the last day of the month. (owner, 2026-12-23)
+- An event that has only a month is stored; daily and weekly recurring events are not stored; monthly ones are (Q-l answered). The extraction part of this belongs to Story 11.34, not to this batch. (owner, 2026-12-23; proposal, "Owner decision")
+- The generated columns `display_start_date`, `display_end_date`, `display_is_dummy` and the indexes `schedule_display_date_idx` and `schedule_display_range_gist_idx` are NOT touched and NOT dropped. (owner, 2026-12-23/24, slice prompt)
+- The migration is generated with `drizzle-kit generate` (number = the next free one, the journal `when` is never edited by hand), the CHECK is added by hand as in 0106, and `migrations-journal-order.ratchet.test.ts` passes. (owner, 2026-12-23/24, slice prompt)
+- Q-f (status pill of a month row): the slice prompt says to follow the owner's answer in section 9 of the proposal. Section 9 holds only a recommendation for Q-f, no owner answer. The pill is part B (web), so nothing is applied in part A; the root raises it with the owner before part B. (root, 2026-12-23)
+- Q-a to Q-k and Q-m do not touch part A. (owner, 2026-12-23/24, slice prompt)
+- Rule M (the month-placeholder dedup) and the switch `DEDUP_MONTH_PLACEHOLDER` are NOT part of this story (Story 11.35, slice C12). Only the safety rule for pairs of equal precision in `minScheduleDayDifference` and in the ±2-day admission legs. (owner, 2026-12-23/24, slice prompt)
+- `Query.events` is a hot endpoint: record the `EXPLAIN` on a volume-seeded local database in the story file, as the acceptance criterion says. (owner, 2026-12-23/24, slice prompt)
+- Status after review: in-progress
+- (note on the line above: it only lets the pipeline run to its end, because it accepts no other value than `in-progress` for a review that does not set `done`. The owner's instruction is that the batch stops at `review`: after the run the root sets the story file and its `sprint-status.yaml` row to `review`. Never `done`.) (root, applying the owner's instruction of the slice prompt, 2026-12-23)
