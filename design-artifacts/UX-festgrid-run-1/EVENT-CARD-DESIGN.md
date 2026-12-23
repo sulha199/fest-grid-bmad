@@ -723,8 +723,7 @@ changes it; the prop is accepted and ignored):
 
 ## Planned: grid card redesign (Epic 11, Story 11.14) [PARTLY SUPERSEDED 2026-12-23: the dummy-date label is BUILT (Story 11.14, 2026-12-23); the rest is superseded]
 
-*Added 2026-11-27 by a headless `bmad-ux` update from `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` (backlog CC-261124-vjh, approved by the owner 2026-11-27), section 4.4. Nothing in this section exists in the code
-today. It supersedes the date box and footer of `event_card_masonry` / `event_card_date_box` (Stories 1.3b, 1.i1k) only
+*Added 2026-11-27 by a headless `bmad-ux` update from `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` (backlog CC-261124-vjh, approved by the owner 2026-11-27), section 4.4. Of this section only the dummy-date label exists in the code (Story 11.14, 2026-12-23); everything else in it is superseded and not built. It supersedes the date box and footer of `event_card_masonry` / `event_card_date_box` (Stories 1.3b, 1.i1k) only
 when Story 11.14 ships; until then the tokens above stay authoritative. Do not fork the card: Story 11.14 changes it
 through this file.*
 

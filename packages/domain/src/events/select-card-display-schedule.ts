@@ -32,16 +32,17 @@ export function selectCardDisplaySchedule<T extends CardSelectableSchedule>(
   const isOverLabelRow = (s: T) => labelOf(s) !== null && !isActiveLabelRow(s);
 
   const all = schedules ?? [];
+  // An invalid instant means "no label" (as in `isDummyDateLabelActive` and `selectDisplaySchedule`): the base choice stands.
+  if (Number.isNaN(now.getTime())) return select(all, now);
   let pool = all;
   let pick = select(pool, now);
   const firstPick = pick;
   while (pick && isOverLabelRow(pick)) {
-    const rest = pool.filter((s) => s !== pick);
-    if (rest.length === 0) return firstPick;
-    pool = rest;
+    pool = pool.filter((s) => s !== pick);
     pick = select(pool, now);
   }
-  if (!pick) return pick;
+  // Nothing left to choose once the over label rows are skipped (no rows, or only hidden rows): the first choice stays.
+  if (!pick) return firstPick;
 
   const utcToday = now.toISOString().slice(0, 10);
   const startOf = (s: T) => s.displayStartDate ?? s.eventStartDate;

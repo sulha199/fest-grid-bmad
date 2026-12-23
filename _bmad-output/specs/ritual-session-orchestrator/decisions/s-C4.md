@@ -92,6 +92,12 @@ here without asking, and asks about everything else.
 - Answer: "Set done, finish". The root sets `done` for Story 11.14 only, in the story file and its `sprint-status.yaml` row. This replaces "never set a story to `done`" for this story only. Merging the code pull request stays with the owner.
 - Request: askuser-root-done
 
+### Relayed answer 2026-12-23 (owner, popup of the root session `root C4 2026-12-23`)
+
+- Question: Story 11.14: the end-of-slice review 1 left 4 patches and no decisions (venue-day row choice can return no row; crash on an invalid current time; three a11y tests cannot fail on the "Upcoming" pill; stale text in epics.md, EVENT-CARD-DESIGN.md and a ticked parent task). The script's fix round had already started. Keep all four?
+- Answer: Keep all four.
+- Request: askuser-root-slice1
+
 ## Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
 
 ### Batch rules of the 2026-12-16 run (Story 11.10 only; they do not apply to Story 11.14)

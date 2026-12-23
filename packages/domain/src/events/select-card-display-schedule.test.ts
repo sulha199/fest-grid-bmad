@@ -124,6 +124,25 @@ test('rescued rows on one day: both timed, and both without a time', () => {
   assert.strictEqual(selectCardDisplaySchedule([n1, n2], now)?.id, 'n1');
 });
 
+test('east of UTC: an over label row with only hidden rows left stays chosen (the card keeps its schedule)', () => {
+  const reg = flagged('r', 'registration', '2026-11-01', '2026-11-06');
+  const hidden = flagged('h', 'registration', '2026-11-01', '2026-11-06', { isDisplay: false });
+  assert.strictEqual(selectCardDisplaySchedule([reg, hidden], new Date('2026-11-06T20:00:00Z'))?.id, 'r');
+});
+
+test('east of UTC: an over label row with only ended rows left shows the ended real row (intended: a past real date, no label)', () => {
+  const reg = flagged('r', 'registration', '2026-11-01', '2026-11-06');
+  const ended = flagged('m', 'event', '2026-10-01', '2026-10-02', { isMainSchedule: true });
+  assert.strictEqual(selectCardDisplaySchedule([reg, ended], new Date('2026-11-06T20:00:00Z'))?.id, 'm');
+});
+
+test('an invalid instant means no label: the base choice stands and nothing throws', () => {
+  const reg = flagged('r', 'registration', '2026-11-01', '2026-11-06');
+  const ev = flagged('e', 'event', '2026-11-20', '2026-11-20', { isMainSchedule: true });
+  assert.doesNotThrow(() => selectCardDisplaySchedule([reg, ev], new Date('not a date')));
+  assert.strictEqual(selectCardDisplaySchedule([reg, ev], new Date('not a date'), undefined, (list) => list?.[1] ?? null)?.id, 'e');
+});
+
 test('a caller can pass its own base chooser', () => {
   const rows = [flagged('x', 'event', '2026-11-20', '2026-11-20'), flagged('y', 'event', '2026-11-21', '2026-11-21')];
   assert.strictEqual(selectCardDisplaySchedule(rows, new Date('2026-11-01T00:00:00Z'), undefined, (list) => list?.[1] ?? null)?.id, 'y');

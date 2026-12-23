@@ -131,10 +131,13 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
   it.each(['en', 'id'] as const)('grid card with the dummy-date label (Story 11.14), real %s strings: zero axe violations', async (locale) => {
     const messages = (locale === 'en' ? enMessages : idMessages).EventCard as Record<string, string>;
     const dummyDateLabel = buildDummyDateCardLabel((key, values) => messages[key].replace('{date}', values?.date ?? ''));
+    // 3 days out (a window of days): without the override the normal pill names the weekday, so "Upcoming" proves the override.
+    const start = new Date(Date.now() + 3 * 86_400_000);
+    const weekday = start.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
     const { container } = render(
       <EventCard
         eventName="Fictional Fest"
-        startDate="2999-12-25"
+        startDate={start.toISOString().slice(0, 10)}
         locale={locale === 'en' ? 'en-US' : 'id-ID'}
         timezone="UTC"
         dummyDate={{ stage: 'submission', day: '2999-11-12', lastDay: '2999-11-12' }}
@@ -145,6 +148,9 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
       />
     );
     expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent(locale === 'en' ? 'Due Nov 12' : 'Submit s/d 12 Nov');
+    const pill = container.querySelector('[data-event-card-status-badge]');
+    expect(pill).toHaveTextContent(/^Upcoming$/); // the test passes no pill labels, so the component's English default shows in both locales
+    expect(pill).not.toHaveTextContent(weekday);
     expect(describeViolations(await wcagViolations(container))).toBe('');
   });
 

@@ -72,7 +72,7 @@ The contract is `epics.md` "Story 11.14" with its **Sync 2026-12-23** paragraph 
   - [x] 7.2 `_bmad-output/project-rules/frontend-ui.md`, the grid-card bullet: one sentence for the label (placement, pill, last-day rule, the resolver prop). `docs/infrastructure/` needs no change (no service, queue, Lambda, scraper, database or library).
 - [ ] Task 8: Screenshots for the owner (decisions file) — NOT done (review 2026-12-23): the dev record claims screenshots sent in chat, nothing in the repo or CI shows them; the sandbox has no browser
   - [ ] 8.1 After the label is visible: screenshots of the label in a 2-column card at 390, 360 and 320 px, light and dark, with fictional data (the owner's rule: stay "NOT done" if not really rendered).
-- [x] Task 9: Verify (AC: all)
+- [ ] Task 9: Verify (AC: all)
   - [ ] 9.1 (review 2026-12-23: domain, ui, web and visual-audit unit tests and ui lint pass after the review patches; the backend baseline comparison was never conclusive (run killed at the cap), and both grid-card parity tests are red in the sandbox, so this stays open) `run-check.ts` / `run-act-with-checks.ts` for `packages/domain`, `packages/ui`, `apps/web`, `packages/visual-audit` (tests, lint, types); rebuild `packages/domain` and `packages/database` dist first. Two backend tests fail on a clean Linux run (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`): compare with `mailbox-runner/test-baseline.json`; this story touches no backend code.
 
 ### Review Findings
