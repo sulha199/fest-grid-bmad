@@ -1,0 +1,410 @@
+import '@testing-library/jest-dom/vitest';
+import React from 'react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import enMessages from '../../../../../locales/en.json';
+import idMessages from '../../../../../locales/id.json';
+import { LinkBlocksContent } from './link-blocks-content';
+import { useAddOutboundLinkBlockMutation, useQueryOutboundLinkBlocks, useRemoveOutboundLinkBlockMutation } from './link-blocks-hooks';
+import { useRequireModerator } from '@/features/auth/use-require-moderator';
+
+// Radix's radio group measures its items with ResizeObserver, which jsdom does not have.
+class MockResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+(globalThis as any).ResizeObserver = MockResizeObserver;
+
+vi.mock('./link-blocks-hooks');
+vi.mock('@/features/auth/use-require-moderator');
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const capture = vi.fn();
+vi.mock('@festgrid/analytics', () => ({ usePostHog: () => ({ capture }) }));
+vi.mock('@/generated/graphql', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/generated/graphql')>()),
+  useMeQuery: () => ({ data: { me: { id: 'user-me' } } }),
+}));
+
+const UUID = '3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b';
+const HASH = 'AbCdEfGhIjKlMnOpQrSt_-';
+const EL = `el_${UUID}_${HASH}`;
+const RO = `ro_${UUID}`;
+
+const HOST_ENTRY = { id: 'b1', kind: 'HOST', host: 'blocked.example', targetId: null, reason: 'Phishing page', createdByUserId: 'user-me', createdAt: '2026-12-20T10:00:00.000Z', deletedAt: null };
+const LINK_ENTRY = { id: 'b2', kind: 'LINK', host: null, targetId: EL, reason: 'Wrong destination', createdByUserId: 'user-other', createdAt: '2026-12-19T10:00:00.000Z', deletedAt: null };
+
+const forbidden = () => Object.assign(new Error('x'), { response: { errors: [{ extensions: { code: 'FORBIDDEN' } }] } });
+const coded = (code: string) => Object.assign(new Error(code), { response: { errors: [{ extensions: { code } }] } });
+
+function setup(opts: { entries?: unknown[]; status?: string; error?: unknown; isLoading?: boolean } = {}) {
+  const refetch = vi.fn().mockResolvedValue(undefined);
+  const addMutate = vi.fn().mockResolvedValue(HOST_ENTRY);
+  const removeMutate = vi.fn().mockResolvedValue(HOST_ENTRY);
+  (useRequireModerator as any).mockReturnValue({ status: opts.status ?? 'authorized' });
+  (useQueryOutboundLinkBlocks as any).mockReturnValue({
+    data: opts.isLoading || opts.error ? undefined : { outboundLinkBlocks: opts.entries ?? [HOST_ENTRY, LINK_ENTRY] },
+    isLoading: !!opts.isLoading,
+    error: opts.error ?? null,
+    refetch,
+  });
+  (useAddOutboundLinkBlockMutation as any).mockReturnValue({ mutateAsync: addMutate, isPending: false });
+  (useRemoveOutboundLinkBlockMutation as any).mockReturnValue({ mutateAsync: removeMutate, isPending: false });
+  return { refetch, addMutate, removeMutate };
+}
+
+function renderTab(messages: any = enMessages, locale = 'en') {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <NextIntlClientProvider locale={locale} messages={messages}>
+        <LinkBlocksContent />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
+  );
+}
+
+async function fillHost(user: ReturnType<typeof userEvent.setup>, host: string, reason = 'Because') {
+  await user.type(screen.getByLabelText('Host or web address'), host);
+  await user.type(screen.getByLabelText('Reason'), reason);
+}
+
+describe('LinkBlocksContent', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(cleanup);
+
+  describe('guard (AC 5)', () => {
+    it.each(['loading', 'unauthenticated', 'unauthorized'])('renders only a loader and requests no operation while %s', (status) => {
+      setup({ status });
+      renderTab();
+      expect(screen.queryByTestId('link-block-form')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('link-block-entry')).not.toBeInTheDocument();
+      expect(useQueryOutboundLinkBlocks).toHaveBeenCalledWith(false);
+    });
+
+    it('enables the list query only when authorized', () => {
+      setup();
+      renderTab();
+      expect(useQueryOutboundLinkBlocks).toHaveBeenCalledWith(true);
+    });
+  });
+
+  describe('list (AC 1)', () => {
+    it('shows each entry with kind, target, type, reason, creator ("You" for the caller) and a date', () => {
+      setup();
+      renderTab();
+      const rows = screen.getAllByTestId('link-block-entry');
+      expect(rows).toHaveLength(2);
+      expect(within(rows[0]).getByText('Host')).toBeInTheDocument();
+      expect(within(rows[0]).getByText('blocked.example')).toBeInTheDocument();
+      expect(within(rows[0]).getByText(/Phishing page/)).toBeInTheDocument();
+      expect(within(rows[0]).getByText(/Added by \(user id\): You/)).toBeInTheDocument();
+      expect(within(rows[1]).getByText('Single link')).toBeInTheDocument();
+      expect(within(rows[1]).getByText('Organizer link of an event')).toBeInTheDocument();
+      expect(within(rows[1]).getByText(EL)).toHaveAttribute('title', EL);
+      expect(within(rows[1]).getByText(/Added by \(user id\): user-other/)).toBeInTheDocument();
+      expect(within(rows[1]).getByText(/Dec 19, 2026/)).toBeInTheDocument();
+      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    });
+
+    it('labels a registration option id', () => {
+      setup({ entries: [{ ...LINK_ENTRY, targetId: RO }] });
+      renderTab();
+      expect(screen.getByText('Registration option')).toBeInTheDocument();
+    });
+
+    it('formats the date in the active locale', () => {
+      setup();
+      renderTab(idMessages, 'id');
+      expect(screen.getAllByText(/Des 2026/).length).toBeGreaterThan(0);
+    });
+
+    it('shows the empty state', () => {
+      setup({ entries: [] });
+      renderTab();
+      expect(screen.getByText('No blocks yet. Added blocks appear here.')).toBeInTheDocument();
+    });
+
+    it('shows the 500-cap notice only at 500 entries', () => {
+      setup({ entries: Array.from({ length: 500 }, (_, i) => ({ ...HOST_ENTRY, id: `b${i}`, host: `h${i}.blocked.example` })) });
+      renderTab();
+      expect(screen.getByText(/Showing the newest 500 blocks/)).toBeInTheDocument();
+      cleanup();
+      setup();
+      renderTab();
+      expect(screen.queryByText(/Showing the newest 500 blocks/)).not.toBeInTheDocument();
+    });
+
+    it('shows a labelled skeleton while loading', () => {
+      setup({ isLoading: true });
+      renderTab();
+      const skeleton = screen.getByRole('status', { name: 'Loading blocks' });
+      expect(skeleton).toHaveAttribute('aria-busy', 'true');
+    });
+
+    it('shows the load error with a Retry that refetches', async () => {
+      const { refetch } = setup({ error: new Error('boom') });
+      renderTab();
+      expect(screen.getByText('The blocks could not be loaded.')).toBeInTheDocument();
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
+      expect(refetch).toHaveBeenCalled();
+    });
+  });
+
+  describe('add a host (AC 2)', () => {
+    it('sends the normalized host and the trimmed reason, then clears the form and announces', async () => {
+      const { addMutate, refetch } = setup({ entries: [] });
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, 'https://WWW.Bad.example/path', '  Scam  ');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      await waitFor(() => expect(addMutate).toHaveBeenCalledTimes(1));
+      expect(addMutate).toHaveBeenCalledWith({ kind: 'HOST', host: 'bad.example', reason: 'Scam' });
+      await waitFor(() => expect(refetch).toHaveBeenCalled());
+      expect(screen.getByTestId('link-blocks-live')).toHaveTextContent('Block added. It applies at once.');
+      expect(capture).toHaveBeenCalledWith('moderator_link_block_added', { kind: 'HOST', alreadyActive: false });
+      await waitFor(() => expect(screen.getByLabelText('Host or web address')).toHaveValue(''));
+      await waitFor(() => expect(screen.getByLabelText('Host or web address')).toHaveFocus());
+    });
+
+    it.each(['*', '*.blocked.example', 'bad host', 'a/b'])('refuses %s inline before any request', async (value) => {
+      const { addMutate } = setup();
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, value);
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      const input = screen.getByLabelText('Host or web address');
+      expect(await screen.findByText(/This is not a valid host/)).toBeInTheDocument();
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(input.getAttribute('aria-describedby')).toContain('-error');
+      expect(addMutate).not.toHaveBeenCalled();
+      await waitFor(() => expect(input).toHaveFocus());
+      expect(input).toHaveValue(value);
+    });
+
+    it('asks for a host, and for a reason (focus on the first invalid field)', async () => {
+      const { addMutate } = setup();
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(await screen.findByText('Enter a host.')).toBeInTheDocument();
+      await user.type(screen.getByLabelText('Host or web address'), 'bad.example');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(await screen.findByText('Enter a reason.')).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByLabelText('Reason')).toHaveFocus());
+      await user.type(screen.getByLabelText('Reason'), 'x'.repeat(201));
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(await screen.findByText('The reason is longer than 200 characters.')).toBeInTheDocument();
+      expect(addMutate).not.toHaveBeenCalled();
+    });
+
+    it('shows the count of the reason', async () => {
+      setup();
+      const user = userEvent.setup();
+      renderTab();
+      await user.type(screen.getByLabelText('Reason'), 'abc');
+      expect(screen.getByText('3 of 200')).toBeInTheDocument();
+    });
+
+    it('shows an API BAD_REQUEST inline and keeps the values', async () => {
+      const { addMutate } = setup();
+      addMutate.mockRejectedValueOnce(coded('BAD_REQUEST'));
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, 'bad.example', 'why');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(await screen.findByText(/This is not a valid host/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Host or web address')).toHaveValue('bad.example');
+      expect(screen.getByLabelText('Reason')).toHaveValue('why');
+    });
+
+    it('says "Already blocked" for an active entry of the same host', async () => {
+      const { addMutate } = setup();
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, 'Blocked.Example');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      await waitFor(() => expect(addMutate).toHaveBeenCalled());
+      await waitFor(() => expect(screen.getByTestId('link-blocks-live')).toHaveTextContent('Already blocked. Nothing changed.'));
+      expect(capture).toHaveBeenCalledWith('moderator_link_block_added', { kind: 'HOST', alreadyActive: true });
+    });
+
+    it('never puts the host, id or reason in analytics', async () => {
+      setup({ entries: [] });
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, 'secret.example', 'secret reason');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      await waitFor(() => expect(capture).toHaveBeenCalled());
+      expect(JSON.stringify(capture.mock.calls)).not.toMatch(/secret/);
+    });
+  });
+
+  describe('add one link by pasted address (AC 3)', () => {
+    async function chooseLink(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole('radio', { name: 'One link' }));
+    }
+
+    it.each([
+      [`https://example.test/go/${EL}?lang=en`, EL],
+      [`/go/${RO}/`, RO],
+      [EL, EL],
+      [`  ${RO}  `, RO],
+    ])('sends only the extracted id for %s', async (pasted, id) => {
+      const { addMutate } = setup({ entries: [] });
+      const user = userEvent.setup();
+      renderTab();
+      await chooseLink(user);
+      await user.type(screen.getByLabelText('Link address'), pasted);
+      await user.type(screen.getByLabelText('Reason'), 'Wrong');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      await waitFor(() => expect(addMutate).toHaveBeenCalledTimes(1));
+      expect(addMutate).toHaveBeenCalledWith({ kind: 'LINK', targetId: id, reason: 'Wrong' });
+      expect(JSON.stringify(addMutate.mock.calls)).not.toContain('example.test');
+      expect(capture).toHaveBeenCalledWith('moderator_link_block_added', { kind: 'LINK', alreadyActive: false });
+    });
+
+    it.each([
+      ['https://example.test/events/some-event', /not a link address from this site/],
+      ['https://example.test/go/not-an-id', /id in this address is not valid/],
+      ['', /Paste the link address/],
+    ])('refuses %j inline with no request', async (pasted, message) => {
+      const { addMutate } = setup();
+      const user = userEvent.setup();
+      renderTab();
+      await chooseLink(user);
+      if (pasted) await user.type(screen.getByLabelText('Link address'), pasted);
+      await user.type(screen.getByLabelText('Reason'), 'Wrong');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(addMutate).not.toHaveBeenCalled();
+    });
+
+    it('changes label and hint with the kind and never calls resolveOutboundLink', async () => {
+      setup();
+      const user = userEvent.setup();
+      renderTab();
+      expect(screen.getByLabelText('Host or web address')).toBeInTheDocument();
+      await chooseLink(user);
+      expect(screen.getByLabelText('Link address')).toBeInTheDocument();
+      expect(screen.getByText(/does not follow an event merge/)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['NOT_FOUND', /That link was not found/],
+      ['BAD_REQUEST', /cannot be checked right now/],
+    ])('shows %s inline', async (code, message) => {
+      const { addMutate } = setup();
+      addMutate.mockRejectedValueOnce(coded(code));
+      const user = userEvent.setup();
+      renderTab();
+      await chooseLink(user);
+      await user.type(screen.getByLabelText('Link address'), EL);
+      await user.type(screen.getByLabelText('Reason'), 'Wrong');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.getByLabelText('Link address')).toHaveValue(EL);
+    });
+  });
+
+  describe('FORBIDDEN on a mutation (AC 5)', () => {
+    it('shows an error on add and does not crash or change the list', async () => {
+      const { addMutate } = setup();
+      addMutate.mockRejectedValueOnce(forbidden());
+      const user = userEvent.setup();
+      renderTab();
+      await fillHost(user, 'bad.example');
+      await user.click(screen.getByRole('button', { name: 'Add block' }));
+      expect(await screen.findByText('You are not allowed to change blocks.')).toBeInTheDocument();
+      expect(screen.getAllByTestId('link-block-entry')).toHaveLength(2);
+    });
+
+    it('shows an error on remove and keeps the entry', async () => {
+      const { removeMutate } = setup();
+      removeMutate.mockRejectedValueOnce(forbidden());
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      await user.click(screen.getByRole('button', { name: 'Remove block' }));
+      expect(await screen.findByText('You are not allowed to change blocks.')).toBeInTheDocument();
+      expect(screen.getAllByTestId('link-block-entry')).toHaveLength(2);
+    });
+  });
+
+  describe('remove (AC 4)', () => {
+    it('gives every Remove control a unique name that includes the entry', () => {
+      setup();
+      renderTab();
+      expect(screen.getByRole('button', { name: 'Remove block blocked.example' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: `Remove block ${EL}` })).toBeInTheDocument();
+    });
+
+    it('opens the destructive confirm, sends DELETE on confirm, announces and moves focus to the list heading', async () => {
+      const { removeMutate, refetch } = setup();
+      // The server no longer lists the entry once it is removed, so the Remove button that had focus is gone.
+      removeMutate.mockImplementation(async () => {
+        (useQueryOutboundLinkBlocks as any).mockReturnValue({ data: { outboundLinkBlocks: [LINK_ENTRY] }, isLoading: false, error: null, refetch });
+        return HOST_ENTRY;
+      });
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      const dialog = await screen.findByRole('alertdialog');
+      expect(within(dialog).getByText('Remove this block?')).toBeInTheDocument();
+      expect(within(dialog).getByText(/blocked.example will work again at once for every visitor. To block it again, add it again./)).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'Remove block' }));
+      await waitFor(() => expect(removeMutate).toHaveBeenCalledWith('b1'));
+      await waitFor(() => expect(refetch).toHaveBeenCalled());
+      expect(screen.getByTestId('link-blocks-live')).toHaveTextContent('Block removed.');
+      expect(capture).toHaveBeenCalledWith('moderator_link_block_removed', { kind: 'HOST' });
+      await waitFor(() => expect(screen.getByRole('heading', { name: /Current blocks/ })).toHaveFocus());
+      expect(screen.queryByRole('button', { name: 'Remove block blocked.example' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Restore/i })).not.toBeInTheDocument();
+    });
+
+    it('Cancel and Escape send nothing', async () => {
+      const { removeMutate } = setup();
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      await user.click(screen.getByRole('button', { name: 'Keep block' }));
+      await waitFor(() => expect(screen.queryByText('Remove this block?')).not.toBeInTheDocument());
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByText('Remove this block?')).not.toBeInTheDocument());
+      expect(removeMutate).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Remove block blocked.example' })).toHaveFocus();
+    });
+
+    it('INVALID_STATE_TRANSITION refreshes the list and says so', async () => {
+      const { removeMutate, refetch } = setup();
+      removeMutate.mockRejectedValueOnce(coded('INVALID_STATE_TRANSITION'));
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      await user.click(screen.getByRole('button', { name: 'Remove block' }));
+      expect(await screen.findByText('This block was already removed. The list is updated.')).toBeInTheDocument();
+      expect(refetch).toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('shows a generic error for any other failure', async () => {
+      const { removeMutate } = setup();
+      removeMutate.mockRejectedValueOnce(new Error('network'));
+      const user = userEvent.setup();
+      renderTab();
+      await user.click(screen.getByRole('button', { name: 'Remove block blocked.example' }));
+      await user.click(screen.getByRole('button', { name: 'Remove block' }));
+      expect(await screen.findByText('Something went wrong. Nothing was changed. Try again.')).toBeInTheDocument();
+    });
+  });
+
+  it('uses only fictional hosts in the fixtures (privacy)', () => {
+    const fixtures = JSON.stringify([HOST_ENTRY, LINK_ENTRY]);
+    expect(fixtures.match(/[a-z0-9-]+\.(com|net|org|id|io)\b/gi)).toBeNull();
+  });
+});

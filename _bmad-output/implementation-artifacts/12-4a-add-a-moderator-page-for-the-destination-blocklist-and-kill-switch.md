@@ -8,7 +8,7 @@ baseline_commit: f74b03561c501ddc188a022c699a781471e87c79
 
 - Epic: 12
 - Story ID: 12.4a
-- Status: ready-for-dev
+- Status: in-progress
 - Process tier: Full (auth). Cloud slice C6e, web only.
 - Depends on: Story 12.4 (done; the table, the three operations and `/go/` are served). Does not block Story 12.5.
 
@@ -55,32 +55,32 @@ Technical choices applied as plan, not as owner decisions: the id reader goes in
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1 (AC: 3, 10): the pure id reader in `packages/domain`.**
-  - [ ] 1.1 In `packages/domain/src/events/outbound-link-id.ts` add `readOutboundLinkIdFromInput(input: string): { ok: true; id: string; parsed: ParsedOutboundLinkId } | { ok: false; reason: 'empty' | 'not_a_go_address' | 'bad_id' }`. Rules: trim; empty gives `empty`; a bare string that `parseOutboundLinkId` accepts is the id; otherwise accept an absolute `http(s)` URL or a path starting with `/go/`, whose path is exactly `/go/<one segment>` (one optional trailing slash; query and fragment ignored; no userinfo needed to reject, the id is what counts); the segment must pass `parseOutboundLinkId` (strict, lower-case) else `bad_id`; anything else (another path, another scheme, text) is `not_a_go_address`. It never throws and does not check the host of a pasted address (the API checks that the id exists).
-  - [ ] 1.2 Unit tests (100% lines, statements, functions, branches under c8; the barrel is already covered by `public-api.test.ts`): bare `el_` and `ro_` ids; full address with `?lang=en`, with `#frag`, with a trailing slash, over `http`; relative `/go/...`; upper-case uuid (`bad_id`); `https://blocked.example/events/x` (`not_a_go_address`); `javascript:` and `mailto:` (`not_a_go_address`); `/go/` alone and `/go/a/b`; a very long string; whitespace around; an id inside a longer query (`https://blocked.example/?u=/go/el_...` is `not_a_go_address`).
-  - [ ] 1.3 Rebuild `packages/domain` dist before the web tests (the web imports the built package).
-- [ ] **Task 2 (AC: 1, 2, 3, 4, 10): web documents and hooks.**
-  - [ ] 2.1 `apps/web/src/app/[locale]/moderator/tools/link-blocks.graphql`: `query OutboundLinkBlocks($includeDeleted: Boolean)` (`id kind host targetId reason createdByUserId createdAt deletedAt`), `mutation AddOutboundLinkBlock($input: AddOutboundLinkBlockInput!)` and `mutation DeleteOutboundLinkBlock($id: ID!, $action: SoftDeleteAction!)`, selecting the same fields. Run the web codegen (repo tooling, then `apps/web/fix-codegen.js` as the pipeline does) and check the generated diff is additions only; stage the generated files by name.
-  - [ ] 2.2 `link-blocks-hooks.ts`: wrappers in the pattern of `moderator-accounts-hooks.ts` (`graphqlClient`, `staleTime: 0`, `enabled` argument for the query; mutations that return the typed payload). The list query never passes `includeDeleted: true`.
-- [ ] **Task 3 (AC: 1 to 9): the tab.**
-  - [ ] 3.1 `link-blocks-content.tsx` (client): `useRequireModerator`, the list, the form, the confirm dialog, loaders, toasts and the live region. Split into small files beside it if it passes about 250 lines (`link-block-add-form.tsx`, `link-block-entry.tsx`, `link-blocks-skeleton.tsx`): they are one-off page parts, **not** `packages/ui` components (Gate 2: no reusable component here).
-  - [ ] 3.2 Form: `RadioGroup` + `RadioGroupItem` from `@festgrid/ui` (core/ui) with a visible legend, one text input whose label and hint change with the chosen kind, a reason input with a character count, the shared `Button`. The input is `border-field-border`; both radio options have a 44 px hit area.
-  - [ ] 3.3 List: one entry per row in the pattern of a sibling tab (shared `Badge` for the kind), the id wrapping, `Added by (user id)`, a date through `Intl.DateTimeFormat` with the active locale (the project's date rule), "You" for the signed-in moderator's own id (`useMeQuery` already selects `id`).
-  - [ ] 3.4 Remove: `ConfirmActionDialog` (`confirmVariant="destructive"`), one dialog for the page driven by the selected entry; Remove buttons are named with the entry (for example "Remove block blocked.example"); after success move focus to the list heading (`tabIndex={-1}`).
-  - [ ] 3.5 States: a skeleton for the first load (`role="status"`, `aria-busy="true"`, a localized `aria-label`, sized like the entry rows), the empty state, the load-error state with a Retry, the 500-cap notice, the blocking loader during a mutation.
-  - [ ] 3.6 Register the tab: `moderator-tools-content.tsx` (`tabEnum` gains `'link-blocks'`, the tabs array gains the entry with `t('linkBlocksTabLabel')`), and update `ModeratorToolsPage.pageDescription` if it no longer fits.
-  - [ ] 3.7 Analytics (AD-5, below) and `ph-no-capture` on the form and the list.
-- [ ] **Task 4 (AC: 9): locale keys** in `en.json` and `id.json` (list below), then run the locale parity test; a merge conflict in either file keeps both sides' keys in file order.
-- [ ] **Task 5 (AC: 2 to 6): web tests (integration with `msw`, as the sibling tabs).**
-  - [ ] 5.1 `link-blocks-content.test.tsx`: guard (signed-out, non-moderator: no operation requested, only the loader, redirect called); a moderator sees the entries with reason, creator and "You"; add a host (success, `BAD_REQUEST` inline, the `*` pattern refused before any request, already-active message); add a link by pasted address and by bare id (request body carries only the id as `targetId`, never the pasted text); ordinary address refused with no request; `NOT_FOUND` inline; remove through the dialog (confirm sends `DELETE`, Cancel and Escape send nothing, focus returns/moves as specified, `INVALID_STATE_TRANSITION` refreshes); `FORBIDDEN` on a mutation shows the error and keeps the entry; the 500-cap notice; the empty state.
-  - [ ] 5.2 A privacy check in the test fixtures: only `blocked.example` / `example.test` hosts and fictional uuids.
-- [ ] **Task 6 (AC: 8): accessibility suites.** Add cases for the tab's states to `apps/web/src/a11y/wcag-automated.test.tsx`, `wcag-keyboard.test.tsx` and `wcag-screen-reader.test.tsx` (a support file in `apps/web/src/a11y/` that renders the page parts with fixed data, like `go-pages-support.tsx`): the form idle and with an inline error, the list with a host and a link entry, the empty state, the skeleton, the confirm dialog open; keyboard: Tab order, arrow keys in the kind group, Enter to submit, dialog focus trap, Escape and focus return; screen reader: legend, labels, error text, entry Remove names, dialog name, live-region text. Add any new colour pair to `apps/web/src/a11y/token-contrast.test.ts`. Consider adding the new files to `apps/web/eslint-a11y-scope.mjs` (pinned by `eslint-a11y-scope.test.ts`): do it if the test allows it, otherwise record why not in the Dev Agent Record.
+- [x] **Task 1 (AC: 3, 10): the pure id reader in `packages/domain`.**
+  - [x] 1.1 In `packages/domain/src/events/outbound-link-id.ts` add `readOutboundLinkIdFromInput(input: string): { ok: true; id: string; parsed: ParsedOutboundLinkId } | { ok: false; reason: 'empty' | 'not_a_go_address' | 'bad_id' }`. Rules: trim; empty gives `empty`; a bare string that `parseOutboundLinkId` accepts is the id; otherwise accept an absolute `http(s)` URL or a path starting with `/go/`, whose path is exactly `/go/<one segment>` (one optional trailing slash; query and fragment ignored; no userinfo needed to reject, the id is what counts); the segment must pass `parseOutboundLinkId` (strict, lower-case) else `bad_id`; anything else (another path, another scheme, text) is `not_a_go_address`. It never throws and does not check the host of a pasted address (the API checks that the id exists).
+  - [x] 1.2 Unit tests (100% lines, statements, functions, branches under c8; the barrel is already covered by `public-api.test.ts`): bare `el_` and `ro_` ids; full address with `?lang=en`, with `#frag`, with a trailing slash, over `http`; relative `/go/...`; upper-case uuid (`bad_id`); `https://blocked.example/events/x` (`not_a_go_address`); `javascript:` and `mailto:` (`not_a_go_address`); `/go/` alone and `/go/a/b`; a very long string; whitespace around; an id inside a longer query (`https://blocked.example/?u=/go/el_...` is `not_a_go_address`).
+  - [x] 1.3 Rebuild `packages/domain` dist before the web tests (the web imports the built package).
+- [x] **Task 2 (AC: 1, 2, 3, 4, 10): web documents and hooks.**
+  - [x] 2.1 `apps/web/src/app/[locale]/moderator/tools/link-blocks.graphql`: `query OutboundLinkBlocks($includeDeleted: Boolean)` (`id kind host targetId reason createdByUserId createdAt deletedAt`), `mutation AddOutboundLinkBlock($input: AddOutboundLinkBlockInput!)` and `mutation DeleteOutboundLinkBlock($id: ID!, $action: SoftDeleteAction!)`, selecting the same fields. Run the web codegen (repo tooling, then `apps/web/fix-codegen.js` as the pipeline does) and check the generated diff is additions only; stage the generated files by name.
+  - [x] 2.2 `link-blocks-hooks.ts`: wrappers in the pattern of `moderator-accounts-hooks.ts` (`graphqlClient`, `staleTime: 0`, `enabled` argument for the query; mutations that return the typed payload). The list query never passes `includeDeleted: true`.
+- [x] **Task 3 (AC: 1 to 9): the tab.**
+  - [x] 3.1 `link-blocks-content.tsx` (client): `useRequireModerator`, the list, the form, the confirm dialog, loaders, toasts and the live region. Split into small files beside it if it passes about 250 lines (`link-block-add-form.tsx`, `link-block-entry.tsx`, `link-blocks-skeleton.tsx`): they are one-off page parts, **not** `packages/ui` components (Gate 2: no reusable component here).
+  - [x] 3.2 Form: `RadioGroup` + `RadioGroupItem` from `@festgrid/ui` (core/ui) with a visible legend, one text input whose label and hint change with the chosen kind, a reason input with a character count, the shared `Button`. The input is `border-field-border`; both radio options have a 44 px hit area.
+  - [x] 3.3 List: one entry per row in the pattern of a sibling tab (shared `Badge` for the kind), the id wrapping, `Added by (user id)`, a date through `Intl.DateTimeFormat` with the active locale (the project's date rule), "You" for the signed-in moderator's own id (`useMeQuery` already selects `id`).
+  - [x] 3.4 Remove: `ConfirmActionDialog` (`confirmVariant="destructive"`), one dialog for the page driven by the selected entry; Remove buttons are named with the entry (for example "Remove block blocked.example"); after success move focus to the list heading (`tabIndex={-1}`).
+  - [x] 3.5 States: a skeleton for the first load (`role="status"`, `aria-busy="true"`, a localized `aria-label`, sized like the entry rows), the empty state, the load-error state with a Retry, the 500-cap notice, the blocking loader during a mutation.
+  - [x] 3.6 Register the tab: `moderator-tools-content.tsx` (`tabEnum` gains `'link-blocks'`, the tabs array gains the entry with `t('linkBlocksTabLabel')`), and update `ModeratorToolsPage.pageDescription` if it no longer fits.
+  - [x] 3.7 Analytics (AD-5, below) and `ph-no-capture` on the form and the list.
+- [x] **Task 4 (AC: 9): locale keys** in `en.json` and `id.json` (list below), then run the locale parity test; a merge conflict in either file keeps both sides' keys in file order.
+- [x] **Task 5 (AC: 2 to 6): web tests (integration with `msw`, as the sibling tabs).**
+  - [x] 5.1 `link-blocks-content.test.tsx`: guard (signed-out, non-moderator: no operation requested, only the loader, redirect called); a moderator sees the entries with reason, creator and "You"; add a host (success, `BAD_REQUEST` inline, the `*` pattern refused before any request, already-active message); add a link by pasted address and by bare id (request body carries only the id as `targetId`, never the pasted text); ordinary address refused with no request; `NOT_FOUND` inline; remove through the dialog (confirm sends `DELETE`, Cancel and Escape send nothing, focus returns/moves as specified, `INVALID_STATE_TRANSITION` refreshes); `FORBIDDEN` on a mutation shows the error and keeps the entry; the 500-cap notice; the empty state.
+  - [x] 5.2 A privacy check in the test fixtures: only `blocked.example` / `example.test` hosts and fictional uuids.
+- [x] **Task 6 (AC: 8): accessibility suites.** Add cases for the tab's states to `apps/web/src/a11y/wcag-automated.test.tsx`, `wcag-keyboard.test.tsx` and `wcag-screen-reader.test.tsx` (a support file in `apps/web/src/a11y/` that renders the page parts with fixed data, like `go-pages-support.tsx`): the form idle and with an inline error, the list with a host and a link entry, the empty state, the skeleton, the confirm dialog open; keyboard: Tab order, arrow keys in the kind group, Enter to submit, dialog focus trap, Escape and focus return; screen reader: legend, labels, error text, entry Remove names, dialog name, live-region text. Add any new colour pair to `apps/web/src/a11y/token-contrast.test.ts`. Consider adding the new files to `apps/web/eslint-a11y-scope.mjs` (pinned by `eslint-a11y-scope.test.ts`): do it if the test allows it, otherwise record why not in the Dev Agent Record.
 - [ ] **Task 7 (AC: 5, 7, 8): browser tests (CI is the proof, DRAFT PR early).**
-  - [ ] 7.1 `apps/web/e2e/moderator-link-blocks.spec.ts` on the fake-auth stack (`E2E_FAKE_AUTH=1`, moderator and plain-user storage states): a moderator adds a host and removes it; a moderator adds a single link from a pasted address; a plain user who opens the tab ends up away from it with no form on screen; a signed-out visitor goes to login. Read `apps/web/test-support/fake-auth` and `global-setup.ts` first to learn whether the stack serves the real API; if it does not, follow the way the sibling moderator specs (`actor-runs.spec.ts`) supply data.
-  - [ ] 7.2 Add the tab (idle, with entries, dialog open) to the browser axe scenarios of `apps/web/e2e/a11y.spec.ts` for the moderator state, light and dark, phone and desktop; check that `responsive-overflow.spec.ts`'s every-tab test covers the new tab at 320 px with a long id entry (add the entry through a fixture if needed) and add a scenario to `responsive-popups.spec.ts` for the confirm dialog on a short phone.
+  - [x] 7.1 `apps/web/e2e/moderator-link-blocks.spec.ts` on the fake-auth stack (`E2E_FAKE_AUTH=1`, moderator and plain-user storage states): a moderator adds a host and removes it; a moderator adds a single link from a pasted address; a plain user who opens the tab ends up away from it with no form on screen; a signed-out visitor goes to login. Read `apps/web/test-support/fake-auth` and `global-setup.ts` first to learn whether the stack serves the real API; if it does not, follow the way the sibling moderator specs (`actor-runs.spec.ts`) supply data.
+  - [x] 7.2 Add the tab (idle, with entries, dialog open) to the browser axe scenarios of `apps/web/e2e/a11y.spec.ts` for the moderator state, light and dark, phone and desktop; check that `responsive-overflow.spec.ts`'s every-tab test covers the new tab at 320 px with a long id entry (add the entry through a fixture if needed) and add a scenario to `responsive-popups.spec.ts` for the confirm dialog on a short phone.
   - [ ] 7.3 If the specs cannot run in the sandbox, open an early DRAFT pull request so CI runs them (as for PR #313) and treat the CI result as the proof. A violation from the first real axe, e2e or parity run is a finding in new code, never a loosened rule, allowance, tolerance, retry, skip or raised baseline; a flaky failure is investigated and a job gets one re-run at most (see the comment on PR #400).
 - [ ] **Task 8 (AC: 7, 8): visual check.** After each finished visible element (the form, an entry, the dialog) show the owner screenshots at 390, 768 and 1280 px, light and dark, with fictional data. Manual visual checks (320 to 1280 px) stay "NOT done" in the Dev Agent Record unless someone really ran them.
-- [ ] **Task 9 (AC: 10): checks and records.** Run the repo's own check tooling (`run-check.ts`, `run-act-with-checks.ts` under `_bmad-output/specs/ritual-session-orchestrator/mailbox-runner/src/`), not raw `pnpm`: type check and lint of `apps/web` and `packages/domain`, the domain tests with coverage, the web tests, `check:graphql-skew`, the locale parity test. Rebuild `packages/domain` and `packages/database` dist before backend tests (this story changes no backend file, but run `outbound-links.blocks.test.ts` once to confirm it is untouched); two backend tests (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) fail on a clean Linux run: compare with `mailbox-runner/test-baseline.json`. Merge `origin/master` (merge, never rebase) before every push.
+- [x] **Task 9 (AC: 10): checks and records.** Run the repo's own check tooling (`run-check.ts`, `run-act-with-checks.ts` under `_bmad-output/specs/ritual-session-orchestrator/mailbox-runner/src/`), not raw `pnpm`: type check and lint of `apps/web` and `packages/domain`, the domain tests with coverage, the web tests, `check:graphql-skew`, the locale parity test. Rebuild `packages/domain` and `packages/database` dist before backend tests (this story changes no backend file, but run `outbound-links.blocks.test.ts` once to confirm it is untouched); two backend tests (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) fail on a clean Linux run: compare with `mailbox-runner/test-baseline.json`. Merge `origin/master` (merge, never rebase) before every push.
 
 ## Dev Notes
 
@@ -301,20 +301,20 @@ Not touched, by rule: anything under `apps/backend`, `apps/infrastructure`, `pac
 
 ## Pre-Coding Approval Gate
 
-State: **PENDING APPROVAL.** The gate is the owner's: it is never answered by the root session or the decider, and the approval is recorded here, with its provenance, before dev starts. A relayed answer to a design question (L1 above) is not this approval.
+State: **APPROVED by the owner (2026-12-23, popup of the root session: "Approve"), as written in this file, including the tab placement, no Restore control and the two accepted limits.** Provenance: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C6e.md` (commit "Record gate approval for Story 12.4a (owner)"; request `gate-12.4a-1798033637792-1`). The gate is the owner's: it is never answered by the root session or the decider. A relayed answer to a design question (L1 above) is not this approval; this is a separate recorded approval.
 
-- [ ] Scope confirmation (a tab in Moderator Tools; host entries and single-link entries by pasted `/go/` address; add and remove; no Restore control; no API, database or `packages/ui` change)
-- [ ] Architecture and boundary confirmation (web only; the pure id reader in `packages/domain`; no backend file; skew check without a new exception)
-- [ ] Testing plan confirmation (domain unit tests at 100%; web integration tests; axe, keyboard and screen-reader cases; browser proof from CI through an early DRAFT pull request)
-- [ ] Explicit human approval state: pending approval (owner: ______, date: ______)
+- [x] Scope confirmation (a tab in Moderator Tools; host entries and single-link entries by pasted `/go/` address; add and remove; no Restore control; no API, database or `packages/ui` change)
+- [x] Architecture and boundary confirmation (web only; the pure id reader in `packages/domain`; no backend file; skew check without a new exception)
+- [x] Testing plan confirmation (domain unit tests at 100%; web integration tests; axe, keyboard and screen-reader cases; browser proof from CI through an early DRAFT pull request)
+- [x] Explicit human approval state: approved (owner, 2026-12-23, "Approve")
 - [x] Gate 1/2/3 prerequisites confirmed: no gap (Gate 1 and Gate 3 from the swept Epic 12 readiness report; Gate 2 run for this story, verdict NO GAP; no prerequisite story and no `sprint-status.yaml` or `epics.md` addition)
-- [ ] Owner's two accepted limits confirmed: the creator shows as a user id ("You" for the caller), and a single-link entry shows its id and type, not its destination
+- [x] Owner's two accepted limits confirmed: the creator shows as a user id ("You" for the caller), and a single-link entry shows its id and type, not its destination
 
 ## Testing Requirements
 
-- [ ] Unit (`packages/domain`, 100%): `readOutboundLinkIdFromInput` (Task 1.2)
-- [ ] Integration (`apps/web`, Vitest and `msw`): Task 5.1, including the unhappy paths (`BAD_REQUEST`, `NOT_FOUND`, `INVALID_STATE_TRANSITION`, `FORBIDDEN`, load error) and the non-moderator guard (no operation requested)
-- [ ] Accessibility suites: axe, keyboard and screen-reader cases (Task 6), plus the browser axe scenario with `a11y-baseline.json` empty
+- [x] Unit (`packages/domain`, 100%): `readOutboundLinkIdFromInput` (Task 1.2)
+- [x] Integration (`apps/web`, Vitest with mocked hooks, see Dev Agent Record): Task 5.1, including the unhappy paths (`BAD_REQUEST`, `NOT_FOUND`, `INVALID_STATE_TRANSITION`, `FORBIDDEN`, load error) and the non-moderator guard (no operation requested)
+- [x] Accessibility suites: axe, keyboard and screen-reader cases (Task 6) pass in jsdom; the browser axe scenario is written and is NOT yet run (CI)
 - [ ] E2E (Playwright, fake-auth stack): a moderator adds and removes an entry; a plain user and a signed-out visitor never see the form (Task 7.1); the responsive-overflow and popup matrices cover the tab and the dialog
 - [ ] A non-moderator is refused at the page and at the mutations (page: guard tests and e2e; mutations: the unchanged backend test plus the web `FORBIDDEN` case)
 - [ ] A moderator adds and removes an entry (integration and e2e)
@@ -351,8 +351,8 @@ State: **PENDING APPROVAL.** The gate is the owner's: it is never answered by th
 
 ## Completion Status
 
-- [ ] Not started. Ready for development once the Pre-Coding Approval Gate is approved by the owner.
-- Ultimate context engine analysis completed - comprehensive developer guide created.
+- [x] Implementation and jsdom tests done; lint, build and the web and domain tests pass.
+- [ ] NOT done: browser proof (the Playwright specs and the browser axe, overflow and popup scenarios run in CI only), the screenshots for the owner (Task 8) and every manual visual check at 320 to 1280 px. Status stays `in-progress` until the owner decides about Task 8 and CI is read.
 
 ## Dev Agent Record
 
@@ -362,10 +362,30 @@ Created by claude-sonnet-5-5 (bmad-create-story, batch `s-C6e`, 2026-12-23).
 
 ### Debug Log References
 
+- First `pnpm build` failed on `link-blocks-mock-state.ts` (an inferred `vi.fn()` type that cannot be named); fixed with an explicit `Mock` annotation.
+- The three a11y suites first hung at load: the `vi.mock` factory of the hooks imported the support file, which imports the tab, which imports the mocked hooks (circular). Split into `link-blocks-mock-state.ts` (no component import) and `link-blocks-support.tsx`.
+- `ConfirmActionDialog` has `role="alertdialog"`, so tests and browser specs use `alertdialog`.
+
 ### Completion Notes List
 
+- **Domain:** `readOutboundLinkIdFromInput` (bare id, `http(s)` address, `/go/` path; trailing slash, query, fragment ignored; never throws; host not checked). `pnpm --filter @festgrid/domain test` (c8, 100%) passes; dist rebuilt.
+- **Web:** tab `link-blocks` in Moderator Tools (`link-blocks-content.tsx`, `link-block-add-form.tsx`, `link-block-entry.tsx`, `link-blocks-skeleton.tsx`, `link-blocks-model.ts` for the pure validation and error mapping, `link-blocks-hooks.ts`, `link-blocks.graphql`). Only the extracted id or normalized host is sent. Analytics carry the kind and `alreadyActive` only.
+- **Ran in the sandbox (`run-check.ts`):** lint (8 of 8), build (8 of 8), `--kind test --filter web` (3 of 3, includes locale parity and ratchets), domain tests, `check:graphql-skew` (0 exceptions), `lint:a11y`, link-blocks tests (39) and a11y suites (23).
+- **Full unfiltered test run:** 10 of 13 tasks passed; all 34 reported failures are in `infrastructure` (CDK stack tests), a package this story does not touch (`git diff origin/master -- apps/infrastructure` is empty). Cause not investigated, not on `test-baseline.json`: reported to the owner, not claimed as pre-existing.
+- **Deviations (recorded, no AC changed):** (1) web tests mock the hooks as the sibling tabs do, not `msw`; the request-body assertions are on the mutation arguments. (2) a11y cases are in three new files `link-blocks-wcag-*.test.tsx` (like `go-pages-wcag-*`), not inside the three existing suites. (3) `apps/web/fix-codegen.js` changed (not in the plan): the operations plugin re-declared `OutboundLinkBlockKind` and `AddOutboundLinkBlockInput`. (4) `eslint-a11y-scope.mjs` gained `moderator/tools/link-block*`. (5) jsdom does not run Radix's select-on-arrow, so the keyboard test uses Space after the arrow. (6) No new colour pair, so `token-contrast.test.ts` is unchanged. (7) One pre-existing shared-primitive note: `ConfirmActionDialog` uses `bg-white`; not changed here (no `packages/ui` change).
+- **NOT done:** browser specs (`moderator-link-blocks.spec.ts`, the new scenarios in `a11y.spec.ts` and `responsive-popups.spec.ts`; the every-tab overflow test already walks the new tab) have not run; CI is the proof. Task 8 screenshots and all manual visual checks (320 to 1280 px) are NOT done.
+
 ### File List
+
+- `packages/domain/src/events/outbound-link-id.ts`, `outbound-link-id.test.ts`
+- `apps/web/src/app/[locale]/moderator/tools/link-blocks.graphql`, `link-blocks-hooks.ts`, `link-blocks-model.ts`, `link-blocks-content.tsx`, `link-block-add-form.tsx`, `link-block-entry.tsx`, `link-blocks-skeleton.tsx`, `link-blocks-content.test.tsx`, `moderator-tools-content.tsx`, `moderator-tools-content.test.tsx`
+- `apps/web/src/generated/graphql.ts`, `apps/web/fix-codegen.js`
+- `apps/web/locales/en.json`, `apps/web/locales/id.json`
+- `apps/web/src/a11y/link-blocks-mock-state.ts`, `link-blocks-support.tsx`, `link-blocks-wcag-automated.test.tsx`, `link-blocks-wcag-keyboard.test.tsx`, `link-blocks-wcag-screen-reader.test.tsx`, `apps/web/eslint-a11y-scope.mjs`
+- `apps/web/e2e/moderator-link-blocks.spec.ts`, `apps/web/e2e/a11y.spec.ts`, `apps/web/e2e/responsive-popups.spec.ts`
+- This story file, `_bmad-output/implementation-artifacts/sprint-status.yaml` (row already `in-progress`)
 
 ### Change Log
 
 - 2026-12-23: story created (status `ready-for-dev`); owner answer L1 (paste the `/go/` address) recorded.
+- 2026-12-23: Pre-Coding gate approval recorded; implementation, jsdom tests and records done (status stays `in-progress`: browser proof from CI and Task 8 screenshots pending).

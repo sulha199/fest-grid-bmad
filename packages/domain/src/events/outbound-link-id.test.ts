@@ -1,6 +1,6 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
-import { parseEventLinkPublicId, parseOutboundLinkId, toEventLinkPublicId } from './outbound-link-id.js';
+import { parseEventLinkPublicId, parseOutboundLinkId, readOutboundLinkIdFromInput, toEventLinkPublicId } from './outbound-link-id.js';
 
 const UUID = '3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b';
 const HASH = 'AbCdEfGhIjKlMnOpQrSt_-';
@@ -47,6 +47,75 @@ test('parseOutboundLinkId', async (t) => {
   await t.test('anything else is null: a URL, a bare uuid, an unknown prefix and an empty string', () => {
     for (const value of ['https://example.test/x', UUID, `xx_${UUID}`, '']) {
       assert.strictEqual(parseOutboundLinkId(value), null, value);
+    }
+  });
+});
+
+test('readOutboundLinkIdFromInput', async (t) => {
+  const EL = `el_${UUID}_${HASH}`;
+  const RO = `ro_${UUID}`;
+
+  await t.test('a bare el_ or ro_ id (whitespace around is trimmed)', () => {
+    assert.deepStrictEqual(readOutboundLinkIdFromInput(`  ${EL}\n`), {
+      ok: true,
+      id: EL,
+      parsed: { kind: 'event_link', eventId: UUID, hash: HASH },
+    });
+    assert.deepStrictEqual(readOutboundLinkIdFromInput(RO), { ok: true, id: RO, parsed: { kind: 'option', optionId: UUID } });
+  });
+
+  await t.test('a full address, with ?lang=, a fragment, a trailing slash, over http, and a relative path', () => {
+    for (const value of [
+      `https://blocked.example/go/${EL}`,
+      `https://blocked.example/go/${EL}?lang=en`,
+      `https://blocked.example/go/${EL}#frag`,
+      `https://blocked.example/go/${EL}/`,
+      `http://blocked.example/go/${EL}`,
+      `HTTPS://blocked.example/go/${EL}`,
+      `/go/${EL}`,
+      `/go/${EL}/?lang=id`,
+    ]) {
+      const result = readOutboundLinkIdFromInput(value);
+      assert.strictEqual(result.ok, true, value);
+      assert.strictEqual(result.ok && result.id, EL, value);
+    }
+    const option = readOutboundLinkIdFromInput(`https://example.test/go/${RO}?lang=id`);
+    assert.deepStrictEqual(option, { ok: true, id: RO, parsed: { kind: 'option', optionId: UUID } });
+  });
+
+  await t.test('empty', () => {
+    assert.deepStrictEqual(readOutboundLinkIdFromInput(''), { ok: false, reason: 'empty' });
+    assert.deepStrictEqual(readOutboundLinkIdFromInput('  \t '), { ok: false, reason: 'empty' });
+  });
+
+  await t.test('bad_id: an upper-case uuid, a truncated id, a wrong prefix inside a /go/ address', () => {
+    for (const value of [
+      `https://blocked.example/go/el_${UUID.toUpperCase()}_${HASH}`,
+      `/go/${EL.slice(0, -1)}`,
+      `/go/xx_${UUID}`,
+      `https://blocked.example/go/${UUID}`,
+    ]) {
+      assert.deepStrictEqual(readOutboundLinkIdFromInput(value), { ok: false, reason: 'bad_id' }, value);
+    }
+  });
+
+  await t.test('not_a_go_address: another path, another scheme, plain text, a /go/ id only inside a query, a broken address', () => {
+    for (const value of [
+      'https://blocked.example/events/x',
+      'https://blocked.example/',
+      'javascript:alert(1)',
+      'mailto:someone@example.test',
+      'ftp://blocked.example/go/' + EL,
+      '/go/',
+      '/go/a/b',
+      `https://blocked.example/go/${EL}/extra`,
+      `https://blocked.example/?u=/go/${EL}`,
+      'blocked.example',
+      'just some text',
+      'https://',
+      'x'.repeat(5000),
+    ]) {
+      assert.deepStrictEqual(readOutboundLinkIdFromInput(value), { ok: false, reason: 'not_a_go_address' }, value.slice(0, 40));
     }
   });
 });

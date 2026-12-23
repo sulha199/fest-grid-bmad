@@ -2336,6 +2336,8 @@ export enum WidgetTheme {
 
 
 
+
+
 /**
  * Whether the events of a source post may be a partial list (AD-50): COMPLETE, IN_PROGRESS (a stepped extraction is still adding
  * events), or PARTIAL (it ended without reading every slide and will not be finished).
@@ -2414,6 +2416,28 @@ export type UndoEventMergeMutationVariables = Exact<{
 
 
 export type UndoEventMergeMutation = { undoEventMerge: { id: string } };
+
+export type OutboundLinkBlocksQueryVariables = Exact<{
+  includeDeleted?: boolean | null | undefined;
+}>;
+
+
+export type OutboundLinkBlocksQuery = { outboundLinkBlocks: Array<{ id: string, kind: OutboundLinkBlockKind, host: string | null, targetId: string | null, reason: string, createdByUserId: string, createdAt: string, deletedAt: string | null }> };
+
+export type AddOutboundLinkBlockMutationVariables = Exact<{
+  input: AddOutboundLinkBlockInput;
+}>;
+
+
+export type AddOutboundLinkBlockMutation = { addOutboundLinkBlock: { id: string, kind: OutboundLinkBlockKind, host: string | null, targetId: string | null, reason: string, createdByUserId: string, createdAt: string, deletedAt: string | null } };
+
+export type DeleteOutboundLinkBlockMutationVariables = Exact<{
+  id: string | number;
+  action: SoftDeleteAction;
+}>;
+
+
+export type DeleteOutboundLinkBlockMutation = { deleteOutboundLinkBlock: { id: string, kind: OutboundLinkBlockKind, host: string | null, targetId: string | null, reason: string, createdByUserId: string, createdAt: string, deletedAt: string | null } };
 
 export type QueryModeratorAccountProfilesQueryVariables = Exact<{
   filters?: ModeratorAccountProfileFilters | null | undefined;
@@ -3476,6 +3500,103 @@ export const useUndoEventMergeMutation = <
       {
     mutationKey: ['UndoEventMerge'],
     mutationFn: (variables?: UndoEventMergeMutationVariables) => fetcher<UndoEventMergeMutation, UndoEventMergeMutationVariables>(client, UndoEventMergeDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const OutboundLinkBlocksDocument = new TypedDocumentString(`
+    query OutboundLinkBlocks($includeDeleted: Boolean) {
+  outboundLinkBlocks(includeDeleted: $includeDeleted) {
+    id
+    kind
+    host
+    targetId
+    reason
+    createdByUserId
+    createdAt
+    deletedAt
+  }
+}
+    `);
+
+export const useOutboundLinkBlocksQuery = <
+      TData = OutboundLinkBlocksQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: OutboundLinkBlocksQueryVariables,
+      options?: Omit<UseQueryOptions<OutboundLinkBlocksQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<OutboundLinkBlocksQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<OutboundLinkBlocksQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['OutboundLinkBlocks'] : ['OutboundLinkBlocks', variables],
+    queryFn: fetcher<OutboundLinkBlocksQuery, OutboundLinkBlocksQueryVariables>(client, OutboundLinkBlocksDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const AddOutboundLinkBlockDocument = new TypedDocumentString(`
+    mutation AddOutboundLinkBlock($input: AddOutboundLinkBlockInput!) {
+  addOutboundLinkBlock(input: $input) {
+    id
+    kind
+    host
+    targetId
+    reason
+    createdByUserId
+    createdAt
+    deletedAt
+  }
+}
+    `);
+
+export const useAddOutboundLinkBlockMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<AddOutboundLinkBlockMutation, TError, AddOutboundLinkBlockMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<AddOutboundLinkBlockMutation, TError, AddOutboundLinkBlockMutationVariables, TContext>(
+      {
+    mutationKey: ['AddOutboundLinkBlock'],
+    mutationFn: (variables?: AddOutboundLinkBlockMutationVariables) => fetcher<AddOutboundLinkBlockMutation, AddOutboundLinkBlockMutationVariables>(client, AddOutboundLinkBlockDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const DeleteOutboundLinkBlockDocument = new TypedDocumentString(`
+    mutation DeleteOutboundLinkBlock($id: ID!, $action: SoftDeleteAction!) {
+  deleteOutboundLinkBlock(id: $id, action: $action) {
+    id
+    kind
+    host
+    targetId
+    reason
+    createdByUserId
+    createdAt
+    deletedAt
+  }
+}
+    `);
+
+export const useDeleteOutboundLinkBlockMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<DeleteOutboundLinkBlockMutation, TError, DeleteOutboundLinkBlockMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<DeleteOutboundLinkBlockMutation, TError, DeleteOutboundLinkBlockMutationVariables, TContext>(
+      {
+    mutationKey: ['DeleteOutboundLinkBlock'],
+    mutationFn: (variables?: DeleteOutboundLinkBlockMutationVariables) => fetcher<DeleteOutboundLinkBlockMutation, DeleteOutboundLinkBlockMutationVariables>(client, DeleteOutboundLinkBlockDocument, variables, headers)(),
     ...options
   }
     )};

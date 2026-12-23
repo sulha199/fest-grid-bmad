@@ -1,0 +1,38 @@
+query OutboundLinkBlocks($includeDeleted: Boolean) {
+  outboundLinkBlocks(includeDeleted: $includeDeleted) {
+    id
+    kind
+    host
+    targetId
+    reason
+    createdByUserId
+    createdAt
+    deletedAt
+  }
+}
+
+mutation AddOutboundLinkBlock($input: AddOutboundLinkBlockInput!) {
+  addOutboundLinkBlock(input: $input) {
+    id
+    kind
+    host
+    targetId
+    reason
+    createdByUserId
+    createdAt
+    deletedAt
+  }
+}
+
+mutation DeleteOutboundLinkBlock($id: ID!, $action: SoftDeleteAction!) {
+  deleteOutboundLinkBlock(id: $id, action: $action) {
+    id
+    kind
+    host
+    targetId
+    reason
+    createdByUserId
+    createdAt
+    deletedAt
+  }
+}
