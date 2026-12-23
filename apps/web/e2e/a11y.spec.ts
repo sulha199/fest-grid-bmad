@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { CONTACT_EVENT_PATH, CONTACT_NUMBER, mockContactApi } from './registration-contact-mock';
 
 import { openFilterDrawer } from './helpers/filters';
+import { removeLeftoverBlock } from './helpers/link-blocks';
 /**
  * Accessibility ratchet in a real browser (project-context.md "Accessibility", rule 8): axe-core with the WCAG 2.0,
  * 2.1 and 2.2 A and AA rules, run on the pages the commitment covers (the event list, the event detail, the navbar and
@@ -335,4 +336,52 @@ for (const theme of THEMES) {
       await audit(page, `favorites desktop ${theme}`);
     });
   });
+}
+
+// Story 12.4a: the "Link blocks" tab of Moderator Tools as a moderator, at phone and desktop width in both themes: the idle form, the form with
+// inline errors, the list with an entry (a made-up host added through the page and removed again) and the open confirm dialog.
+for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
+  for (const theme of THEMES) {
+    test.describe(`moderator link blocks (${vpName}, ${theme})`, () => {
+      const storageState = process.env.E2E_AUTH_MODERATOR_STORAGE_STATE;
+      test.skip(!storageState, 'Set E2E_FAKE_AUTH=1 to run the moderator scenarios.');
+      test.use({ viewport, storageState: storageState as string });
+
+      test('idle, with inline errors, with an entry and with the confirm dialog open', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto('/en/moderator/tools?tab=link-blocks');
+        await expect(page.getByRole('heading', { level: 2, name: 'Add a block' })).toBeVisible();
+        await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+        await audit(page, `link blocks idle ${vpName} ${theme}`);
+
+        await page.getByRole('button', { name: 'Add block' }).click();
+        await expect(page.getByText('Enter a host.')).toBeVisible();
+        await audit(page, `link blocks inline error ${vpName} ${theme}`);
+
+        await page.getByRole('radio', { name: 'One link' }).click();
+        await audit(page, `link blocks single-link form ${vpName} ${theme}`);
+        await page.getByRole('radio', { name: 'A whole host' }).click();
+
+        const host = `axe-${vpName}-${theme}-${Date.now()}.blocked.example`;
+        // Whatever fails below, the entry made here is removed again in `finally` (the seed must not keep a block after a red run).
+        let removed = false;
+        try {
+          await page.getByLabel('Host or web address').fill(host);
+          await page.getByLabel('Reason').fill('Made-up reason for the accessibility run');
+          await page.getByRole('button', { name: 'Add block' }).click();
+          await expect(page.getByTestId('link-block-entry').filter({ hasText: host })).toBeVisible();
+          await audit(page, `link blocks with an entry ${vpName} ${theme}`);
+
+          await page.getByRole('button', { name: `Remove block ${host}` }).click();
+          await expect(page.getByRole('alertdialog')).toBeVisible();
+          await audit(page, `link blocks confirm dialog ${vpName} ${theme}`);
+          await page.getByRole('alertdialog').getByRole('button', { name: 'Remove block' }).click();
+          await expect(page.getByTestId('link-block-entry').filter({ hasText: host })).toHaveCount(0);
+          removed = true;
+        } finally {
+          if (!removed) await removeLeftoverBlock(page, host);
+        }
+      });
+    });
+  }
 }

@@ -6,6 +6,7 @@ import { CONTACT_EVENT_PATH, mockContactApi } from './registration-contact-mock'
 
 import { openFilterDrawer } from './helpers/filters';
 import { profileMenuTrigger } from './helpers/profile-menu';
+import { mockGraphqlOperations } from './helpers/link-blocks';
 /**
  * Popups, dropdowns, dialogs and sheets must stay usable on small screens: the opened box fits the
  * viewport, and once scrolled to its end the last option is visible. (A popover taller than a phone
@@ -260,6 +261,24 @@ const scenarios: PopupScenario[] = [
       await expect(menu.getByRole('link', { name: /^Jobs/ })).toHaveAccessibleName('Jobs 99 jobs finished since you last looked', { timeout: 30_000 });
       // The menu's list is its scroll container (the header stays put); it is the box that must fit and reach Log Out.
       return menu.locator('ul');
+    },
+  },
+  {
+    // Story 12.4a: the destructive confirm of the "Link blocks" tab, opened for an entry with a long event-link id (the tallest and widest content).
+    // The list answer is made up (fictional host and id) so nothing depends on, or writes to, the seed; the dialog is cancelled, never confirmed.
+    name: 'moderator link blocks: Remove confirm dialog for a long id',
+    route: '/en/moderator/tools?tab=link-blocks',
+    session: 'moderator',
+    open: async (page) => {
+      const longId = 'el_3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b_AbCdEfGhIjKlMnOpQrSt_-';
+      await mockGraphqlOperations(page, {
+        OutboundLinkBlocks: () => ({
+          outboundLinkBlocks: [{ id: 'made-up-1', kind: 'LINK', host: null, targetId: longId, reason: 'Made-up reason', createdByUserId: 'made-up-user', createdAt: '2026-12-20T10:00:00.000Z', deletedAt: null }],
+        }),
+      });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: `Remove block ${longId}` }).click();
+      return page.getByRole('alertdialog').or(page.getByRole('dialog')).first();
     },
   },
 ];
