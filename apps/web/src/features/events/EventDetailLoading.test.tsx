@@ -27,15 +27,20 @@ describe("EventDetailLoading", () => {
     expect(region.className).not.toContain("pt-6")
   })
 
-  it("review round 6: the modal fallback holds the header row's place and has the footer skeleton as a sibling after the region", () => {
+  it("review round 6: the modal fallback holds the header row's place and has the bar skeleton as a sibling after the region", () => {
     render(<EventDetailLoading />)
     const header = screen.getByTestId("event-modal-loading-header")
-    expect(header).toHaveClass("h-14", "-mx-6")
+    // The loaded dialog's strip (12 px, then the floating card's h-14): the placeholder has the same two parts.
+    expect(header).toHaveClass("-mx-6", "pt-3")
+    expect(header.firstElementChild).toHaveClass("h-14", "rounded-lg", "border-2")
     const region = header.parentElement as HTMLElement
     expect(screen.getByLabelText("EventDetailsPage.loadingText").parentElement).toHaveClass("mt-4")
-    const footer = region.nextElementSibling as HTMLElement
-    expect(footer).not.toBeNull()
-    expect(footer.getAttribute("aria-label")).toBe("EventDetailsPage.actionBarLoadingLabel")
+    // The bar's skeleton at every width (`lg:block` overrides its `lg:hidden`), in a shrink-0 wrapper after the region.
+    const barWrap = region.nextElementSibling as HTMLElement
+    expect(barWrap).toHaveClass("shrink-0")
+    expect(barWrap.firstElementChild!.getAttribute("aria-label")).toBe("EventDetailsPage.actionBarLoadingLabel")
+    expect(barWrap.firstElementChild).toHaveClass("lg:block")
+    expect(barWrap.nextElementSibling).toBeNull()
   })
 
   it("renders the event-detail skeleton with the localized loading label, not the RouteLoader logo", () => {
@@ -55,7 +60,7 @@ describe("EventDetailLoading", () => {
     const shell = (child: React.ReactNode) => (
       <AppShell isAuthenticated={false} currentPath="/" renderLink={Link} labels={labels}>{child}</AppShell>
     )
-    const tabBar = (c: HTMLElement) => c.querySelector("nav > div.fixed.bottom-0")
+    const tabBar = (c: HTMLElement) => c.querySelector("nav > div[data-tab-bar]")
 
     it("claims the slot with the bar skeleton so the tab bar is not rendered", () => {
       const { container } = render(shell(<EventDetailLoading claimBottomBar />))
@@ -83,7 +88,7 @@ describe("EventDetailLoading", () => {
       expect(mockRouterPush).toHaveBeenCalledWith("/")
       // The same sticky h-14 row as the loaded page; it is not tracked by the scroll-padding effect (no data-event-page-header).
       const row = screen.getByTestId("event-page-header-loading")
-      for (const c of ["sticky", "top-0", "h-14", "bg-background", "z-overlay-sticky"]) expect(row.className).toContain(c)
+      for (const c of ["sticky", "top-3", "h-14", "bg-card", "z-overlay-sticky"]) expect(row.className).toContain(c)
       expect(row).not.toHaveAttribute("data-event-page-header")
     })
 
@@ -108,7 +113,7 @@ describe("EventDetailLoading", () => {
       expect(card.className).toContain("mb-6")
       expect(card.className).not.toMatch(/(^|\s)my-6(\s|$)/)
       expect(row.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-      for (const c of ["sticky", "top-0", "h-14", "bg-background/85", "backdrop-blur-md", "border-b", "px-4"]) expect(row.className).toContain(c)
+      for (const c of ["sticky", "top-3", "h-14", "bg-card", "border-2", "border-ink", "px-3.5"]) expect(row.className).toContain(c)
       expect(within(row).getAllByRole("button")).toHaveLength(1)
       // The separator is only drawn beside Previous and Next, so none here.
       expect(row.querySelector("span[aria-hidden='true']")).toBeNull()
@@ -119,7 +124,8 @@ describe("EventDetailLoading", () => {
       expect(screen.queryByTestId("event-page-header-loading")).toBeNull()
       expect(screen.queryByTestId("event-page-header")).toBeNull()
       expect(container.querySelector("[data-event-page-header]")).toBeNull()
-      expect(screen.queryByRole("button")).toBeNull()
+      // The shell's own sidebar fold button is not part of the page: no other button is rendered.
+      expect(screen.queryAllByRole("button").filter((button) => button.getAttribute("data-testid") !== "sidebar-toggle")).toEqual([])
     })
 
     it("uses the one-column page skeleton at lg, as the loaded page route does", () => {
@@ -132,8 +138,7 @@ describe("EventDetailLoading", () => {
     it("does not claim by default (the modal's fallbacks), so the tab bar stays", () => {
       const { container } = render(shell(<EventDetailLoading />))
       // The modal fallback has the dialog's footer skeleton (review round 6), which is not in the bottom-bar slot and claims nothing.
-      const footer = screen.getByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })
-      expect(footer.closest("[data-bottom-bar-slot]")).toBeNull()
+      for (const footer of screen.getAllByRole("status", { name: "EventDetailsPage.actionBarLoadingLabel" })) expect(footer.closest("[data-bottom-bar-slot]")).toBeNull()
       expect(tabBar(container)).not.toBeNull()
     })
   })

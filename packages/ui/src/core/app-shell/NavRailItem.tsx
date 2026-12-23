@@ -3,7 +3,7 @@
 import React from 'react';
 import { useNavRailItemInteraction } from '../../hooks/useNavRailItemInteraction';
 import { NavRailItemProps } from './NavRailItem.types';
-import { OVERLAY_MODAL_Z } from '../overlay-z';
+import { SidebarHoverLabel } from './SidebarHoverLabel';
 
 export function NavRailItem(props: NavRailItemProps) {
   const { variant, icon, label, className = '' } = props;
@@ -13,7 +13,7 @@ export function NavRailItem(props: NavRailItemProps) {
   const currentPath = props.variant === 'link' ? props.currentPath : undefined;
   const onActivate = props.variant === 'trigger' ? props.onActivate : undefined;
 
-  const { isActive, tooltipVisible, isFlashing, handlers } = useNavRailItemInteraction({
+  const { isActive, handlers } = useNavRailItemInteraction({
     variant,
     href,
     currentPath,
@@ -22,14 +22,28 @@ export function NavRailItem(props: NavRailItemProps) {
   });
 
   // Token classes from DESIGN.md (with added padding-start for sidebar mode to create space from the active indicator)
-  const hitAreaClass = 'min-h-11 min-w-11 flex items-center gap-3 justify-center xl:justify-start md:ps-3';
-  const labelClass = 'hidden xl:inline text-sm font-medium';
-  const tooltipClass = 'md:group-hover:opacity-100 md:group-focus-visible:opacity-100 xl:hidden';
-  const activeIndicatorClass = 'bg-nav-active-indicator w-1 rounded-full absolute top-0 md:inset-y-0 md:start-0 h-1 md:h-auto md:w-1';
-  const activeIconClass = 'text-nav-active-indicator';
+  // From `lg` the item is the owner prototype's (2026-12-22) chunky sidebar button: 2 px ink border, hard shadow, yellow when it is the current page.
+  const emphasis = props.emphasis === true;
+  // A collapsed sidebar shows the icon alone in a 48 px square and the label beside it on hover or focus (owner prototype 2026-12-23).
+  const collapsed = props.collapsed === true;
+  const justify = collapsed ? 'lg:justify-center' : 'lg:justify-start';
+  // One surface per state (never two `lg:bg-*` in the string: the stylesheet order, not the string order, would pick the winner).
+  const mdSurface = emphasis
+    ? 'lg:justify-center lg:bg-ink lg:text-brand lg:hover:bg-secondary lg:hover:text-secondary-foreground dark:lg:bg-brand dark:lg:text-brand-foreground dark:lg:hover:bg-secondary dark:lg:hover:text-secondary-foreground'
+    : isActive
+      ? `${justify} lg:bg-brand lg:text-brand-foreground`
+      : `${justify} lg:bg-card lg:text-foreground lg:hover:bg-brand/40`;
+  // Below `lg` the item is a tab of the floating black bar: the current one is a yellow button with a black border, the others stay bare.
+  const mobileSurface = isActive
+    ? 'max-lg:bg-brand max-lg:text-brand-foreground max-lg:border-2 max-lg:border-black'
+    : 'max-lg:text-background/90 max-lg:border-2 max-lg:border-transparent dark:max-lg:text-foreground/90';
+  // From `lg` the item is the owner prototype's (2026-12-22) chunky sidebar button: 2 px ink border, hard shadow, yellow when it is the current page.
+  const hitAreaClass = `min-h-11 min-w-11 flex items-center gap-3 justify-center max-lg:rounded-md ${mobileSurface} lg:rounded-md ${collapsed ? 'lg:size-12 lg:gap-0 lg:p-0' : 'lg:px-3.5 lg:py-2.5'} lg:border-2 lg:border-ink lg:shadow-sm lg:transition-[transform,box-shadow,background-color] lg:motion-reduce:transition-none lg:hover:shadow-md lg:active:shadow-pressed lg:motion-safe:hover:-translate-x-px lg:motion-safe:hover:-translate-y-px ${mdSurface}`;
+  const labelClass = collapsed ? 'hidden' : 'hidden lg:inline text-sm font-medium lg:font-bold';
+  const activeIconClass = 'text-inherit';
   const focusRingClass = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary';
 
-  // Base layout: group and relative are needed for tooltip and active-indicator positioning
+  // Base layout
   const baseClasses = `group relative ${hitAreaClass} ${focusRingClass} ${className}`;
 
   const renderedIcon = (
@@ -46,18 +60,8 @@ export function NavRailItem(props: NavRailItemProps) {
     </span>
   );
 
-  const renderedActiveIndicator = isActive && (
-    <span className={activeIndicatorClass} />
-  );
-
-  const renderedTooltip = (tooltipVisible || isFlashing) && (
-    <span
-      className={`absolute start-16 ${OVERLAY_MODAL_Z} rounded bg-popover text-popover-foreground px-2 py-1 text-xs border shadow-md pointer-events-none transition-opacity ${tooltipClass}`}
-      role="tooltip"
-    >
-      {label}
-    </span>
-  );
+  // The expanded sidebar shows every label and the tab bar shows them under its icons, so only a collapsed sidebar needs the hover label.
+  const hoverLabel = collapsed ? <SidebarHoverLabel>{label}</SidebarHoverLabel> : null;
 
   if (variant === 'link') {
     const { renderLink } = props;
@@ -71,10 +75,9 @@ export function NavRailItem(props: NavRailItemProps) {
         aria-current={isActive ? 'page' : undefined}
         {...handlers}
       >
-        {renderedActiveIndicator}
         {renderedIcon}
         {renderedLabel}
-        {renderedTooltip}
+        {hoverLabel}
       </LinkComponent>
     );
   }
@@ -94,7 +97,7 @@ export function NavRailItem(props: NavRailItemProps) {
     >
       {renderedIcon}
       {renderedLabel}
-      {renderedTooltip}
+      {hoverLabel}
     </button>
   );
 }

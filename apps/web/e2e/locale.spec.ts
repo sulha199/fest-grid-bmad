@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 
+import { openFilterDrawer } from './helpers/filters';
 // Proves the full layout.tsx -> ScopedLocaleProvider -> AppShell -> next-intl
 // translation-namespace chain actually works end-to-end in the real app when
 // switching locale, not just in unit tests against the locale JSON files.
@@ -18,6 +19,7 @@ test.describe('Locale switching', () => {
     await page.goto('/en');
     await expect(page.getByRole('heading', { level: 1, name: 'Discover Events' })).toBeVisible();
 
+    await openFilterDrawer(page);
     await page.getByRole('button', { name: 'Category', exact: true }).click();
     const musicButtonEn = page.getByRole('button', { name: 'Music', exact: true });
     await expect(musicButtonEn).toBeVisible();
@@ -25,6 +27,7 @@ test.describe('Locale switching', () => {
     await page.goto('/id');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
+    await openFilterDrawer(page);
     await page.getByRole('button', { name: 'Kategori', exact: true }).click();
     const musicButtonId = page.getByRole('button', { name: 'Musik', exact: true });
     await expect(musicButtonId).toBeVisible();

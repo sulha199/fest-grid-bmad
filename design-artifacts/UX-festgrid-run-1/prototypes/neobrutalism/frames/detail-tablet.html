@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<!-- Source: user-supplied neobrutalism prototype (2026-12-20), neobrutalism / event-detail-timeline. Stored as documentation; see neobrutalism/README.md.
+     Names of real events, accounts and performers were replaced with fictional ones (repo is public); layout, classes, colours, hover/scroll/animation code are unchanged. -->
+
+<!-- FRAME: detail-tablet
+     Viewport: 768 px wide (open in a window or device frame of this width; the file itself does not force it).
+     Shows: Event detail, tablet (the EVENT // 2026 pill shows from sm:).
+     Derived from: neobrutalism/event-detail-timeline.html (markup, classes, colours and behaviour unchanged).
+     Added by the frame build (frames/build-frames.mjs): this comment, box-shadow colours via --frame-ink (light value identical), an inert dark override block (html.dark / ?theme=dark; DERIVED, not user-supplied), a preset script, a hidden toast.
+     Documentation only: no parity manifest yet. Checked against the source prototype (pixels and geometry) by frames/compare-frames.mjs. Rules outrank it where they conflict (text floor, 44 px targets, contrast): see ../README.md. -->
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detail Acara - Festival Komedi Nusantara 2026 [frame: detail-tablet]</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Space Grotesk & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: #fdfcf0;
+            background-image: radial-gradient(#11111122 1px, transparent 1px);
+            background-size: 16px 16px;
+            color: #111111;
+        }
+        .font-mono-brutal {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Neobrutalism Hard Shadows & Interactive States matching reference */
+        .brutal-shadow {
+            box-shadow: 4px 4px 0px 0px var(--frame-ink);
+        }
+        .brutal-shadow-sm {
+            box-shadow: 2px 2px 0px 0px var(--frame-ink);
+        }
+        .brutal-btn {
+            transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+        }
+        .brutal-btn:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px 0px var(--frame-ink);
+        }
+        .brutal-btn:active {
+            transform: translate(1px, 1px);
+            box-shadow: 1px 1px 0px 0px var(--frame-ink);
+        }
+        .brutal-card {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .brutal-card:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0px 0px var(--frame-ink);
+        }
+        /* CTA Trait 1: Mechanical Stamp / Magnetic Press (Starts immediately at 0s) */
+        @keyframes ctaStamp {
+            0%, 100% {
+                transform: translate(0, 0);
+                box-shadow: 4px 4px 0px 0px var(--frame-ink);
+            }
+            6% {
+                transform: translate(-2px, -2px);
+                box-shadow: 6px 6px 0px 0px var(--frame-ink);
+            }
+            12% {
+                transform: translate(1px, 1px);
+                box-shadow: 1px 1px 0px 0px var(--frame-ink);
+            }
+            18% {
+                transform: translate(0, 0);
+                box-shadow: 4px 4px 0px 0px var(--frame-ink);
+            }
+        }
+        /* CTA Trait 3: Scroll-End Attention Wiggle */
+        @keyframes ctaWiggle {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(-2.5deg) scale(1.03); }
+            50% { transform: rotate(2.5deg) scale(1.03); }
+            75% { transform: rotate(-1.5deg) scale(1.01); }
+        }
+        .cta-stamp-idle {
+            animation: ctaStamp 4.2s ease-in-out infinite;
+            animation-delay: 0s;
+        }
+        .cta-stamp-idle:hover {
+            animation: none;
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px 0px var(--frame-ink);
+        }
+        .cta-wiggle-active {
+            animation: ctaWiggle 0.38s ease-in-out;
+        }
+    </style>
+
+    <style id="frame-base">
+        /* frames freeze state: the transient toast is never shown */
+        #toastBox { display: none !important; }
+    </style>
+    <style id="frame-dark">
+        /* DERIVED dark mapping (not user-supplied). Values = dark tokens of apps/web/src/app/globals.css:
+           page #121212, card #1c1c1c, text cream #f6f4e0, outline/shadow --ink #edebd4, muted #b8b8b8.
+           Yellow, coral and pastel surfaces keep their colour and ink text. */
+        :root { --frame-ink: #111111; }
+        html.dark { color-scheme: dark; --frame-ink: #edebd4; }
+        .dark body { background-color: #121212; color: #f6f4e0;
+            background-image: radial-gradient(#edebd422 1px, transparent 1px); }
+        .dark [class~="bg-white"] { background-color: #1c1c1c; }
+        .dark [class~="bg-white/95"] { background-color: rgba(28, 28, 28, 0.95); }
+        .dark [class~="bg-[#fdfcf0]"] { background-color: #121212; }
+        .dark [class~="text-[#111111]"] { color: #f6f4e0; }
+        .dark [class~="text-[#111111]/80"] { color: rgba(246, 244, 224, 0.8); }
+        .dark [class*="text-neutral-"] { color: #b8b8b8; }
+        .dark [class~="border-[#111111]"], .dark [class~="border-[#000000]"] { border-color: #edebd4; }
+        .dark [class~="border-[#111111]/15"] { border-color: rgba(237, 235, 212, 0.15); }
+        .dark [class~="border-neutral-200"] { border-color: #3d3d3d; }
+        .dark [class~="bg-[#111111]/25"] { background-color: rgba(237, 235, 212, 0.25); }
+        .dark [class~="ring-[#000000]"] { --tw-ring-color: #edebd4; }
+        .dark [class~="bg-[#ffde59]/35"] { background-color: rgba(255, 222, 89, 0.22); }
+        .dark nav > div { background-color: #1c1c1c; }
+        .dark [class~="bg-[#ffde59]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#ffd42a]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#ff8a5c]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#ff5a43]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#e04a3f]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#ff9ec7]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#cbb6ff]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#ffbe5c]"]:not([class*="text-white"]),
+        .dark [class~="bg-[#5ce1a6]"]:not([class*="text-white"]) { color: #111111; }
+        .dark [class~="bg-[#ffde59]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#ffd42a]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#ff8a5c]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#ff5a43]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#e04a3f]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#ff9ec7]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#cbb6ff]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#ffbe5c]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#5ce1a6]"] [class~="text-[#111111]"],
+        .dark [class~="bg-[#ffde59]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#ffd42a]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#ff8a5c]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#ff5a43]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#e04a3f]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#ff9ec7]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#cbb6ff]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#ffbe5c]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#5ce1a6]"] [class*="text-neutral-"],
+        .dark [class~="bg-[#ffde59]"] [class~="text-[#111111]/80"] { color: #111111; }
+        .dark [class~="bg-[#111111]"][class~="text-[#ffde59]"] { background-color: #121212; color: #ffde59; }
+    </style>
+    <script>
+        /* Frame dark switch: this file is light by default; ?theme=dark / ?theme=light overrides. */
+        (function () {
+            var q = new URLSearchParams(location.search).get('theme');
+            var dark = q ? q === 'dark' : false;
+            if (dark) document.documentElement.classList.add('dark');
+        })();
+    </script>
+</head>
+<body class="min-h-screen pb-32 antialiased selection:bg-[#ffde59] selection:text-[#111111]">
+
+    <!-- Top Floating Header Bar (Matching reference crisp white & sharp rounded-lg) -->
+    <header id="topFloatingHeader" class="fixed top-3 inset-x-0 z-40 px-3 sm:px-4 transition-transform duration-300 ease-out will-change-transform">
+        <div class="max-w-3xl mx-auto rounded-lg bg-white border-2 border-[#000000] brutal-shadow px-3.5 py-2.5 flex items-center justify-between">
+            <!-- Left: Back Button & Next/Prev Event Navigation -->
+            <div class="flex items-center gap-2">
+                <button class="w-9 h-9 rounded-md bg-white hover:bg-[#ffde59] text-[#111111] border-2 border-[#000000] brutal-shadow-sm brutal-btn flex items-center justify-center" aria-label="Kembali">
+                    <i class="fa-solid fa-arrow-left text-xs"></i>
+                </button>
+                <div class="h-5 w-[1.5px] bg-[#111111]/25 mx-0.5"></div>
+                <!-- Prev / Next Navigation -->
+                <button class="w-9 h-9 rounded-md bg-white hover:bg-[#ffde59] text-[#111111] border-2 border-[#000000] brutal-shadow-sm brutal-btn flex items-center justify-center" title="Acara Sebelumnya">
+                    <i class="fa-solid fa-chevron-left text-xs"></i>
+                </button>
+                <button class="w-9 h-9 rounded-md bg-white hover:bg-[#ffde59] text-[#111111] border-2 border-[#000000] brutal-shadow-sm brutal-btn flex items-center justify-center" title="Acara Selanjutnya">
+                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                </button>
+            </div>
+
+            <span class="font-mono-brutal text-[11px] font-bold bg-[#ff5a43] text-white border-2 border-[#000000] brutal-shadow-sm px-2.5 py-1 rounded-md -rotate-1 tracking-wider hidden sm:inline-block">
+                EVENT // 2026
+            </span>
+
+            <!-- Right: Share, Like, and More Options Dropdown -->
+            <div class="flex items-center gap-2">
+                <button class="w-9 h-9 rounded-md bg-white hover:bg-[#ffde59] text-[#111111] border-2 border-[#000000] brutal-shadow-sm brutal-btn flex items-center justify-center" aria-label="Bagikan">
+                    <i class="fa-solid fa-share-nodes text-xs"></i>
+                </button>
+                <button class="w-9 h-9 rounded-md bg-white hover:bg-[#ff8a5c] text-[#111111] border-2 border-[#000000] brutal-shadow-sm brutal-btn flex items-center justify-center" aria-label="Favorit">
+                    <i class="fa-regular fa-heart text-xs"></i>
+                </button>
+                
+                <!-- More Actions Dropdown Menu Container -->
+                <div class="relative">
+                    <button id="moreMenuBtn" onclick="toggleDropdown()" class="w-9 h-9 rounded-md bg-white hover:bg-[#ffde59] text-[#111111] border-2 border-[#000000] brutal-shadow-sm brutal-btn flex items-center justify-center" aria-label="Menu Opsi">
+                        <i class="fa-solid fa-ellipsis-vertical text-xs"></i>
+                    </button>
+
+                    <!-- Dropdown Content -->
+                    <div id="moreDropdown" class="hidden absolute right-0 mt-2 w-52 bg-white text-[#111111] rounded-lg brutal-shadow border-2 border-[#000000] py-1.5 z-50 text-xs font-bold">
+                        <a href="#" class="flex items-center gap-2.5 px-3.5 py-2.5 hover:bg-[#ffde59] transition-colors border-b border-[#111111]/15">
+                            <i class="fa-regular fa-pen-to-square text-sm"></i>
+                            <span>Correct Data (Koreksi)</span>
+                        </a>
+                        <a href="#" class="flex items-center gap-2.5 px-3.5 py-2.5 text-[#e04a3f] hover:bg-[#e04a3f]/15 transition-colors">
+                            <i class="fa-regular fa-flag text-sm"></i>
+                            <span>Report Event (Laporkan)</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-3 sm:px-4 pt-24">
+        
+        <!-- Title & Category Badges (Matching reference pastel badges & tilt) -->
+        <div class="mb-6">
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+                <span class="px-2.5 py-1 rounded-md bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm -rotate-1 text-[#111111] font-mono-brutal text-[11px] font-bold uppercase tracking-wide flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-[#e04a3f] animate-pulse"></span> Pendaftaran Dibuka
+                </span>
+                <span class="px-2.5 py-1 rounded-md bg-[#ff9ec7] border-2 border-[#111111] brutal-shadow-sm rotate-1 text-[#111111] font-mono-brutal text-[11px] font-bold uppercase">
+                    Kompetisi Budaya
+                </span>
+                <span class="px-2.5 py-1 rounded-md bg-white border-2 border-[#111111] text-xs font-bold text-[#111111]">
+                    <i class="fa-solid fa-location-dot mr-1 text-[#e04a3f]"></i> Yogyakarta
+                </span>
+            </div>
+            
+            <h1 class="text-2xl sm:text-3xl font-bold text-[#111111] tracking-tight leading-snug">
+                Festival Komedi Nusantara 2026 - Kategori Anak
+            </h1>
+            
+            <div class="flex flex-wrap gap-1.5 mt-3.5">
+                <span class="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#111111] text-[#111111] font-mono-brutal text-[11px] font-bold">#Seni&Budaya</span>
+                <span class="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#111111] text-[#111111] font-mono-brutal text-[11px] font-bold">#Keluarga&Anak</span>
+                <span class="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#111111] text-[#111111] font-mono-brutal text-[11px] font-bold">#Kompetisi</span>
+                <span class="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#111111] text-[#111111] font-mono-brutal text-[11px] font-bold">#Festival</span>
+            </div>
+        </div>
+
+        <!-- Description Box -->
+        <div class="bg-white rounded-lg p-5 border-2 border-[#111111] brutal-shadow mb-6">
+            <div class="flex items-center gap-2 mb-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#ff5a43] border border-[#111111]"></span>
+                <span class="font-mono-brutal text-[11px] font-bold uppercase tracking-wider text-neutral-700">Tentang Acara</span>
+            </div>
+            <p class="text-sm sm:text-[15px] text-neutral-800 leading-relaxed">
+                Lomba komedi kategori anak (usia 10-16 tahun) dalam rangka penyelenggaraan Festival Komedi Nusantara 2026. Acara ini bertujuan melestarikan seni komedi tradisional kepada generasi muda.
+            </p>
+        </div>
+
+        <!-- Event Resources / Quick Links Bar -->
+        <div class="mb-8">
+            <h3 class="font-mono-brutal text-[11px] font-bold text-neutral-700 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <span class="w-2 h-2 bg-[#ff5a43] inline-block border border-[#111111]"></span> Informasi & Berkas
+            </h3>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <a href="#" class="flex items-center gap-2.5 p-3 rounded-lg bg-white hover:bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[#111111]">
+                    <div class="w-7 h-7 rounded-md bg-[#fdfcf0] border border-[#111111] flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-phone text-xs"></i>
+                    </div>
+                    <span class="text-xs font-bold truncate">Kontak Info</span>
+                </a>
+                
+                <a href="#" class="flex items-center gap-2.5 p-3 rounded-lg bg-white hover:bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[#111111]">
+                    <div class="w-7 h-7 rounded-md bg-[#fdfcf0] border border-[#111111] flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-book-open text-xs"></i>
+                    </div>
+                    <span class="text-xs font-bold truncate">Panduan</span>
+                </a>
+
+                <a href="#" class="flex items-center gap-2.5 p-3 rounded-lg bg-white hover:bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[#111111]">
+                    <div class="w-7 h-7 rounded-md bg-[#fdfcf0] border border-[#111111] flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-map-location-dot text-xs"></i>
+                    </div>
+                    <span class="text-xs font-bold truncate">Denah Lokasi</span>
+                </a>
+
+                <a href="#" class="flex items-center gap-2.5 p-3 rounded-lg bg-white hover:bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[#111111]">
+                    <div class="w-7 h-7 rounded-md bg-[#fdfcf0] border border-[#111111] flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-file-pdf text-xs"></i>
+                    </div>
+                    <span class="text-xs font-bold truncate">Brosur PDF</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- TIMELINE JADWAL ACARA (FESTIVAL NEOBRUTALISM) -->
+        <section class="mb-10">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 class="text-sm font-bold text-[#111111] uppercase tracking-wider flex items-center gap-2">
+                    <span class="px-2 py-0.5 bg-[#ff5a43] text-white border-2 border-[#111111] brutal-shadow-sm rounded-md -rotate-2 text-[11px] font-mono-brutal">JADWAL</span>
+                    Tahapan Pelaksanaan
+                </h2>
+                <!-- Global Shared Location Badge (Clickable Map Link) -->
+                <a href="https://maps.google.com/?q=Ramayana+Ballet+Purawisata+Yogyakarta" target="_blank" rel="noopener noreferrer"
+                    class="text-xs font-semibold bg-white hover:bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm brutal-btn px-2.5 py-1 rounded-md flex items-center gap-1.5 text-[#111111]"
+                    title="Buka di Google Maps">
+                    <i class="fa-solid fa-location-dot text-[#e04a3f]"></i>
+                    <span>Ramayana Ballet Purawisata</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px] opacity-70"></i>
+                </a>
+            </div>
+
+            <!-- Timeline Vertical Wrapper -->
+            <div class="relative pl-7 space-y-4 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-[2px] before:bg-[#111111]">
+
+                <!-- Timeline Item 1: Periode Pendaftaran -->
+                <div class="relative">
+                    <div class="absolute -left-7 top-3.5 w-5 h-5 rounded-md bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm flex items-center justify-center">
+                        <div class="w-2 h-2 rounded-full bg-[#e04a3f] animate-pulse"></div>
+                    </div>
+
+                    <div class="bg-[#ffde59]/35 rounded-lg p-4 border-2 border-[#111111] brutal-shadow brutal-card">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <span class="inline-block px-2 py-0.5 rounded-md bg-[#ffde59] border-2 border-[#111111] text-[#111111] font-mono-brutal text-[10px] font-bold uppercase -rotate-1">
+                                    ● Sedang Berlangsung
+                                </span>
+                                <h3 class="text-base font-bold text-[#111111] mt-1.5">Periode Pendaftaran</h3>
+                                <p class="font-mono-brutal text-xs font-semibold text-[#111111] mt-1">
+                                    <i class="fa-regular fa-calendar-check mr-1 text-[#e04a3f]"></i> 16 Sep 2026 - 11 Nov 2026
+                                </p>
+                            </div>
+                            <button onclick="addToCalendar('Periode Pendaftaran', '2026-09-16', '2026-11-11')" class="px-3 py-1.5 rounded-md bg-white hover:bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[#111111] text-xs font-bold flex items-center gap-1.5 flex-shrink-0" title="Simpan Pengingat Kalender">
+                                <i class="fa-regular fa-calendar-plus"></i>
+                                <span class="hidden sm:inline">Ingatkan</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Timeline Item 2: Technical Meeting -->
+                <div class="relative">
+                    <div class="absolute -left-7 top-3.5 w-5 h-5 rounded-md bg-white border-2 border-[#111111] flex items-center justify-center">
+                        <div class="w-1.5 h-1.5 rounded-full bg-[#111111]"></div>
+                    </div>
+
+                    <div class="bg-white rounded-lg p-4 border-2 border-[#111111] brutal-shadow brutal-card">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <span class="inline-block px-2 py-0.5 rounded-md bg-[#fdfcf0] border-2 border-dashed border-[#111111] text-[#111111] font-mono-brutal text-[10px] font-bold uppercase">
+                                    Mendatang
+                                </span>
+                                <h3 class="text-base font-bold text-[#111111] mt-1.5">Technical Meeting</h3>
+                                <p class="font-mono-brutal text-xs text-neutral-700 mt-1">
+                                    <i class="fa-regular fa-calendar mr-1"></i> Kamis, 12 Nov 2026
+                                </p>
+                                <!-- Different Location Link -->
+                                <a href="https://maps.google.com/?q=Taman+Budaya+Yogyakarta" target="_blank" rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1.5 mt-2 px-2 py-0.5 rounded-md bg-[#fdfcf0] hover:bg-[#ffde59] border border-[#111111] text-[11px] font-semibold text-[#111111] transition-colors"
+                                    title="Buka di Google Maps">
+                                    <i class="fa-solid fa-location-dot text-[#e04a3f] text-[10px]"></i>
+                                    <span class="underline decoration-dotted underline-offset-2">Taman Budaya Yogyakarta</span>
+                                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                                </a>
+                            </div>
+                            <button onclick="addToCalendar('Technical Meeting', '2026-11-12')" class="px-3 py-1.5 rounded-md bg-white hover:bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[#111111] text-xs font-bold flex items-center gap-1.5 flex-shrink-0" title="Simpan Pengingat Kalender">
+                                <i class="fa-regular fa-calendar-plus"></i>
+                                <span class="hidden sm:inline">Ingatkan</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Timeline Item 3: Babak Penyisihan Pertama -->
+                <div class="relative">
+                    <div class="absolute -left-7 top-3.5 w-5 h-5 rounded-md bg-white border-2 border-[#111111] flex items-center justify-center">
+                        <div class="w-1.5 h-1.5 rounded-full bg-[#111111]"></div>
+                    </div>
+
+                    <div class="bg-white rounded-lg p-4 border-2 border-[#111111] brutal-shadow brutal-card">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <span class="inline-block px-2 py-0.5 rounded-md bg-[#fdfcf0] border-2 border-dashed border-[#111111] text-[#111111] font-mono-brutal text-[10px] font-bold uppercase">
+                                    Mendatang
+                                </span>
+                                <h3 class="text-base font-bold text-[#111111] mt-1.5">Babak Penyisihan Pertama</h3>
+                                <p class="font-mono-brutal text-xs text-neutral-700 mt-1">
+                                    <i class="fa-regular fa-calendar mr-1"></i> Minggu, 22 Nov 2026
+                                </p>
+                            </div>
+                            <button onclick="addToCalendar('Babak Penyisihan Pertama', '2026-11-22')" class="px-3 py-1.5 rounded-md bg-white hover:bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[#111111] text-xs font-bold flex items-center gap-1.5 flex-shrink-0" title="Simpan Pengingat Kalender">
+                                <i class="fa-regular fa-calendar-plus"></i>
+                                <span class="hidden sm:inline">Ingatkan</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Timeline Item 4: Grand Final -->
+                <div class="relative">
+                    <div class="absolute -left-7 top-3.5 w-5 h-5 rounded-md bg-[#ff8a5c] border-2 border-[#111111] brutal-shadow-sm flex items-center justify-center">
+                        <i class="fa-solid fa-star text-[9px] text-[#111111]"></i>
+                    </div>
+
+                    <div class="bg-white rounded-lg p-4 border-2 border-[#111111] brutal-shadow brutal-card">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <span class="inline-block px-2 py-0.5 rounded-md bg-[#ff8a5c] border-2 border-[#111111] text-[#111111] font-mono-brutal text-[10px] font-bold uppercase rotate-1">
+                                    ★ Puncak Acara
+                                </span>
+                                <h3 class="text-base font-bold text-[#111111] mt-1.5">Babak Grand Final</h3>
+                                <p class="font-mono-brutal text-xs font-semibold text-[#111111] mt-1">
+                                    <i class="fa-regular fa-calendar mr-1 text-[#e04a3f]"></i> 01 Des 2026 - 31 Des 2026
+                                </p>
+                            </div>
+                            <button onclick="addToCalendar('Grand Final', '2026-12-01', '2026-12-31')" class="px-3 py-1.5 rounded-md bg-white hover:bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[#111111] text-xs font-bold flex items-center gap-1.5 flex-shrink-0" title="Simpan Pengingat Kalender">
+                                <i class="fa-regular fa-calendar-plus"></i>
+                                <span class="hidden sm:inline">Ingatkan</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- RELATED INSTAGRAM POSTS SECTION -->
+        <section class="border-t-2 border-[#111111] pt-6 mb-10">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-mono-brutal text-xs font-bold text-[#111111] uppercase tracking-wider flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-md bg-[#ff8a5c] border-2 border-[#111111] inline-flex items-center justify-center">
+                        <i class="fa-brands fa-instagram text-xs text-[#111111]"></i>
+                    </span>
+                    Postingan Instagram Terkait
+                </h2>
+                <span class="font-mono-brutal text-[11px] font-bold bg-[#ff5a43] border-2 border-[#111111] brutal-shadow-sm -rotate-2 text-[#111111] px-2 py-0.5 rounded-md">2 POST</span>
+            </div>
+
+            <div class="space-y-3.5">
+                <!-- Instagram Card Item 1 -->
+                <div class="bg-white rounded-lg border-2 border-[#111111] brutal-shadow overflow-hidden">
+                    <!-- Compact Header Row -->
+                    <div class="p-3.5 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="relative w-12 h-12 rounded-md overflow-hidden bg-[#111111] flex-shrink-0 border-2 border-[#111111]">
+                                <img src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=200&auto=format&fit=crop&q=80" alt="Thumbnail Poster Utama" class="w-full h-full object-cover">
+                                <div class="absolute bottom-0 right-0 px-1 bg-[#e04a3f] text-white font-mono-brutal text-[8px] font-bold">
+                                    IG
+                                </div>
+                            </div>
+                            
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-xs sm:text-sm font-bold text-[#111111] truncate">@akun_kreatif_contoh</span>
+                                    <span class="px-1.5 py-0.5 bg-[#ffde59] border border-[#111111] text-[#111111] font-mono-brutal rounded text-[9px] font-bold uppercase">Poster Utama</span>
+                                </div>
+                                <p class="text-xs text-neutral-700 truncate mt-0.5">Pengumuman resmi & syarat pendaftaran Kategori Anak 2026...</p>
+                                <span class="font-mono-brutal text-[10px] text-neutral-500 block mt-0.5">27 OKT 2026</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <button onclick="toggleIgEmbed('ig-embed-1', this)" class="px-3 py-1.5 rounded-md bg-[#ffde59] text-[#111111] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-xs font-bold flex items-center gap-1.5">
+                                <i class="fa-regular fa-image"></i>
+                                <span class="btn-text hidden sm:inline">Lihat Poster</span>
+                                <i class="fa-solid fa-chevron-down text-[10px] chevron-icon transition-transform duration-200"></i>
+                            </button>
+
+                            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-md bg-white hover:bg-[#ff8a5c] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[#111111] flex items-center justify-center" title="Buka di Instagram (Tab Baru)">
+                                <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Expandable OEmbed Container (Hidden by Default) -->
+                    <div id="ig-embed-1" class="hidden border-t-2 border-[#111111] bg-[#fdfcf0] p-4">
+                        <div class="max-w-sm mx-auto bg-white rounded-lg border-2 border-[#111111] brutal-shadow overflow-hidden">
+                            <!-- Post Info -->
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-xs sm:text-sm font-bold text-[#111111] truncate">@akun_kreatif_contoh</span>
+                                    <span class="px-1.5 py-0.5 bg-[#ffde59] border border-[#111111] text-[#111111] font-mono-brutal rounded text-[9px] font-bold uppercase">Poster Utama</span>
+                                </div>
+                                <p class="text-xs text-neutral-700 truncate mt-0.5">Pengumuman resmi & syarat pendaftaran Kategori Anak 2026...</p>
+                                <span class="font-mono-brutal text-[10px] text-neutral-500 block mt-0.5">27 OKT 2026</span>
+                            </div>
+                        </div>
+
+                        <!-- 2 Action Buttons -->
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <!-- Primary Button: Expand OEmbed -->
+                            <button onclick="toggleIgEmbed('ig-embed-1', this)" class="px-3 py-1.5 rounded-lg bg-[#ffde59] text-[#111111] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-xs font-bold flex items-center gap-1.5">
+                                <i class="fa-regular fa-image"></i>
+                                <span class="btn-text hidden sm:inline">Lihat Poster</span>
+                                <i class="fa-solid fa-chevron-down text-[10px] chevron-icon transition-transform duration-200"></i>
+                            </button>
+
+                            <!-- Secondary Button: Open in New Tab -->
+                            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-lg bg-white hover:bg-[#ff8a5c] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[#111111] flex items-center justify-center" title="Buka di Instagram (Tab Baru)">
+                                <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Expandable OEmbed Container (Hidden by Default) -->
+                    <div id="ig-embed-1" class="hidden border-t-2 border-[#111111] bg-[#fdfcf0] p-4">
+                        <div class="max-w-sm mx-auto bg-white rounded-xl border-2 border-[#111111] brutal-shadow overflow-hidden">
+                            <!-- Simulated OEmbed Top Bar -->
+                            <div class="px-3 py-2.5 flex items-center justify-between border-b-2 border-[#111111] bg-[#fdfcf0]">
+                                <div class="flex items-center gap-2">
+                                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80" alt="Avatar" class="w-7 h-7 rounded-full object-cover border border-[#111111]">
+                                    <div>
+                                        <p class="text-xs font-bold text-[#111111] leading-none">akun_kreatif_contoh</p>
+                                        <p class="font-mono-brutal text-[10px] text-neutral-600 mt-0.5">Yogyakarta</p>
+                                    </div>
+                                </div>
+                                <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-[#e04a3f] text-white border border-[#111111] text-[11px] font-bold">
+                                    Profile
+                                </a>
+                            </div>
+
+                            <!-- Simulated Poster Image inside OEmbed -->
+                            <div class="relative aspect-[4/5] bg-[#111111] border-b-2 border-[#111111]">
+                                <img src="https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=800&auto=format&fit=crop&q=80" alt="Instagram Poster Full" class="w-full h-full object-cover">
+                            </div>
+
+                            <!-- Simulated OEmbed Footer -->
+                            <div class="p-3">
+                                <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="font-mono-brutal text-xs font-bold text-[#111111] underline decoration-2 decoration-[#e04a3f] block mb-2">
+                                    View more on Instagram ↗
+                                </a>
+                                <div class="flex items-center justify-between text-[#111111] text-sm pb-2 border-b border-neutral-200">
+                                    <div class="flex items-center gap-3">
+                                        <i class="fa-regular fa-heart"></i>
+                                        <i class="fa-regular fa-comment"></i>
+                                        <i class="fa-regular fa-paper-plane"></i>
+                                    </div>
+                                    <i class="fa-regular fa-bookmark"></i>
+                                </div>
+                                <p class="text-xs text-neutral-800 mt-2 line-clamp-2">
+                                    <span class="font-bold text-[#111111]">akun_kreatif_contoh</span> Halo semuanya! Pendaftaran Festival Komedi Nusantara 2026 kategori Anak resmi dibuka...
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Instagram Card Item 2 -->
+                <div class="bg-white rounded-lg border-2 border-[#111111] brutal-shadow overflow-hidden">
+                    <!-- Compact Header Row -->
+                    <div class="p-3.5 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="relative w-12 h-12 rounded-md overflow-hidden bg-[#111111] flex-shrink-0 border-2 border-[#111111]">
+                                <img src="https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=200&auto=format&fit=crop&q=80" alt="Thumbnail Juknis" class="w-full h-full object-cover">
+                                <div class="absolute bottom-0 right-0 px-1 bg-[#e04a3f] text-white font-mono-brutal text-[8px] font-bold">
+                                    IG
+                                </div>
+                            </div>
+                            
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-xs sm:text-sm font-bold text-[#111111] truncate">@akun_wisata_contoh</span>
+                                    <span class="px-1.5 py-0.5 bg-[#ff8a5c] border border-[#111111] text-[#111111] font-mono-brutal rounded text-[9px] font-bold uppercase">Info Teknis</span>
+                                </div>
+                                <p class="text-xs text-neutral-700 truncate mt-0.5">Detail ketentuan durasi tampil & kriteria penilaian juri...</p>
+                                <span class="font-mono-brutal text-[10px] text-neutral-500 block mt-0.5">02 NOV 2026</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <button onclick="toggleIgEmbed('ig-embed-2', this)" class="px-3 py-1.5 rounded-md bg-[#ffde59] text-[#111111] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-xs font-bold flex items-center gap-1.5">
+                                <i class="fa-regular fa-image"></i>
+                                <span class="btn-text hidden sm:inline">Lihat Poster</span>
+                                <i class="fa-solid fa-chevron-down text-[10px] chevron-icon transition-transform duration-200"></i>
+                            </button>
+
+                            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-md bg-white hover:bg-[#ff8a5c] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-[#111111] flex items-center justify-center" title="Buka di Instagram (Tab Baru)">
+                                <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Expandable OEmbed Container (Hidden by Default) -->
+                    <div id="ig-embed-2" class="hidden border-t-2 border-[#111111] bg-[#fdfcf0] p-4">
+                        <div class="max-w-sm mx-auto bg-white rounded-lg border-2 border-[#111111] brutal-shadow overflow-hidden">
+                    </div>
+
+                    <!-- Expandable OEmbed Container (Hidden by Default) -->
+                    <div id="ig-embed-2" class="hidden border-t-2 border-[#111111] bg-[#fdfcf0] p-4">
+                        <div class="max-w-sm mx-auto bg-white rounded-xl border-2 border-[#111111] brutal-shadow overflow-hidden">
+                            <!-- Simulated OEmbed Top Bar -->
+                            <div class="px-3 py-2.5 flex items-center justify-between border-b-2 border-[#111111] bg-[#fdfcf0]">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-7 h-7 rounded-full bg-[#ff8a5c] border border-[#111111] text-[#111111] flex items-center justify-center font-bold text-xs">AW</div>
+                                    <div>
+                                        <p class="text-xs font-bold text-[#111111] leading-none">akun_wisata_contoh</p>
+                                        <p class="font-mono-brutal text-[10px] text-neutral-600 mt-0.5">Dinas Pariwisata Contoh</p>
+                                    </div>
+                                </div>
+                                <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-[#e04a3f] text-white border border-[#111111] text-[11px] font-bold">
+                                    Profile
+                                </a>
+                            </div>
+
+                            <!-- Simulated Fallback / Rate Limit Notice inside OEmbed -->
+                            <div class="aspect-square bg-[#fdfcf0] flex flex-col items-center justify-center p-6 text-center">
+                                <div class="w-12 h-12 rounded-xl bg-[#ffde59] border-2 border-[#111111] brutal-shadow-sm flex items-center justify-center text-[#111111] text-xl mb-3">
+                                    <i class="fa-brands fa-instagram"></i>
+                                </div>
+                                <p class="text-sm font-bold text-[#111111] mb-1">Pratinjau Instagram Terbatas</p>
+                                <p class="text-xs text-neutral-600 mb-4 max-w-[230px]">Embed mungkin dibatasi oleh limit Instagram. Buka langsung di aplikasi untuk melihat detail penuh.</p>
+                                <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-lg bg-[#e04a3f] border-2 border-[#111111] brutal-shadow-sm brutal-btn text-white text-xs font-bold uppercase">
+                                    Buka di Instagram ↗
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Related Events Section -->
+        <section class="border-t-2 border-[#111111] pt-6">
+            <h2 class="font-mono-brutal text-[11px] font-bold text-neutral-700 uppercase tracking-wider mb-3.5">Acara Lain dari Penyelenggara</h2>
+            
+            <a href="#" class="block bg-white rounded-lg p-3.5 border-2 border-[#111111] brutal-shadow brutal-card group">
+                <div class="flex items-center gap-3.5">
+                    <!-- Date Badge: Coral square with small black NOV pill above bold 22 -->
+                    <div class="w-14 h-14 rounded-lg bg-[#ff5a43] border-2 border-[#111111] brutal-shadow-sm text-[#111111] flex flex-col items-center justify-center gap-0.5 flex-shrink-0">
+                        <span class="px-1.5 py-0.5 rounded-[3px] bg-[#111111] text-white font-mono-brutal text-[9px] font-bold uppercase leading-none tracking-wider">NOV</span>
+                        <span class="font-mono-brutal text-lg font-bold leading-none mt-0.5">22</span>
+                    </div>
+                    <!-- Title (2-line wrap) + Monospace location row -->
+                    <div class="flex-grow min-w-0">
+                        <h3 class="text-sm sm:text-[15px] font-bold text-[#111111] leading-snug line-clamp-2 group-hover:underline decoration-2 decoration-[#e04a3f]">
+                            Festival Komedi Nusantara 2026 - Kategori Umum
+                        </h3>
+                        <p class="font-mono-brutal text-xs text-neutral-700 truncate mt-1 flex items-center gap-1.5">
+                            <i class="fa-solid fa-location-dot text-[#e04a3f] flex-shrink-0"></i>
+                            <span>Ramayana Ballet Purawisata</span>
+                        </p>
+                    </div>
+                    <!-- Right Action Square: Sunny yellow arrow button -->
+                    <div class="w-11 h-11 rounded-lg bg-[#ffde59] group-hover:bg-[#ff8a5c] text-[#111111] border-2 border-[#111111] brutal-shadow-sm flex items-center justify-center flex-shrink-0 transition-colors">
+                        <i class="fa-solid fa-arrow-right text-sm"></i>
+                    </div>
+                </div>
+            </a>
+        </section>
+
+    </main>
+
+    <!-- Bottom Action Bar (Full-width sticky darkened coral #8f261e bar) -->
+    <div class="fixed bottom-0 inset-x-0 z-40 bg-[#8f261e] text-white border-t-2 border-[#000000] px-4 py-3.5">
+        <div class="max-w-3xl mx-auto flex items-center justify-between gap-4">
+            <div>
+                <span class="block font-mono-brutal text-[10px] font-bold uppercase tracking-wider text-white/75">Status Pendaftaran</span>
+                <span class="text-xs sm:text-sm font-bold flex items-center gap-1.5 text-white">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#ffde59] border border-[#000000] animate-pulse"></span> Terbuka s.d. 11 Nov
+                </span>
+            </div>
+            
+            <button id="bottomCtaBtn" class="cta-stamp-idle px-5 sm:px-6 py-2.5 rounded-md bg-[#ffde59] hover:bg-[#ff8a5c] border-2 border-[#000000] brutal-shadow brutal-btn text-[#111111] text-xs sm:text-sm font-bold uppercase tracking-wide flex items-center gap-2">
+                Daftar Sekarang <i class="fa-solid fa-arrow-right text-xs"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Simple JavaScript for Dropdown & OEmbed Interactivity -->
+    <script>
+        function toggleDropdown() {
+            const dropdown = document.getElementById('moreDropdown');
+            dropdown.classList.toggle('hidden');
+        }
+
+        // Close dropdown when clicking outside
+        window.addEventListener('click', function(e) {
+            const btn = document.getElementById('moreMenuBtn');
+            const dropdown = document.getElementById('moreDropdown');
+            if (btn && dropdown && !btn.contains(e.target) && !dropdown.contains(e.target)) {
+                dropdown.classList.add('hidden');
+            }
+        });
+
+        // Add to calendar placeholder function
+        function addToCalendar(title, startDate, endDate) {
+            const dateStr = endDate ? `${startDate} hingga ${endDate}` : startDate;
+            console.log(`Menambahkan ke kalender: ${title} (${dateStr})`);
+        }
+
+        // Pull top bar slightly upward while scrolling, return smoothly when scroll stops
+        // Also trigger Scroll-End Attention Wiggle on Bottom CTA
+        let scrollStopTimer;
+        let hasScrolledSinceStop = false;
+        window.addEventListener('scroll', function() {
+            const header = document.getElementById('topFloatingHeader');
+            const ctaBtn = document.getElementById('bottomCtaBtn');
+            hasScrolledSinceStop = true;
+
+            if (header && window.scrollY > 10) {
+                header.classList.add('-translate-y-7');
+            }
+
+            clearTimeout(scrollStopTimer);
+            scrollStopTimer = setTimeout(() => {
+                if (header) {
+                    header.classList.remove('-translate-y-7');
+                }
+                if (ctaBtn && hasScrolledSinceStop && window.scrollY > 40) {
+                    ctaBtn.classList.remove('cta-wiggle-active');
+                    void ctaBtn.offsetWidth; // trigger reflow to restart animation
+                    ctaBtn.classList.add('cta-wiggle-active');
+                    hasScrolledSinceStop = false;
+                }
+            }, 180);
+        }, { passive: true });
+
+        // Toggle Instagram OEmbed Expand/Collapse
+        function toggleIgEmbed(embedId, btnElement) {
+            const embedContainer = document.getElementById(embedId);
+            const btnText = btnElement.querySelector('.btn-text');
+            const chevron = btnElement.querySelector('.chevron-icon');
+            
+            const isHidden = embedContainer.classList.contains('hidden');
+            
+            if (isHidden) {
+                embedContainer.classList.remove('hidden');
+                if (btnText) btnText.textContent = 'Tutup';
+                if (chevron) chevron.classList.add('rotate-180');
+                btnElement.classList.add('bg-[#e04a3f]', 'text-white');
+                btnElement.classList.remove('bg-[#ffde59]', 'text-[#111111]');
+            } else {
+                embedContainer.classList.add('hidden');
+                if (btnText) btnText.textContent = 'Lihat Poster';
+                if (chevron) chevron.classList.remove('rotate-180');
+                btnElement.classList.remove('bg-[#e04a3f]', 'text-white');
+                btnElement.classList.add('bg-[#ffde59]', 'text-[#111111]');
+            }
+        }
+    </script>
+
+    <script id="frame-preset">
+        /* Frame preset: puts the page into the state named in the header comment. */
+        (function () {
+            var preset = {};
+            window.addEventListener('load', function () {
+                if (preset.cols === 1 && typeof toggleGridColumns === 'function') toggleGridColumns();
+                if (preset.drawer && typeof toggleFilterDrawer === 'function') toggleFilterDrawer();
+                if (preset.category && typeof setCategory === 'function') setCategory(preset.category);
+                if (preset.type && typeof setType === 'function') setType(preset.type);
+                if (preset.temporal && typeof setTemporal === 'function') {
+                    var seg = document.querySelector('.temporal-btn[data-temporal="' + preset.temporal + '"]');
+                    if (seg) setTemporal(preset.temporal, seg);
+                }
+                if (preset.accordion && typeof toggleAccordion === 'function') toggleAccordion(preset.accordion);
+                if (preset.location && typeof selectLocation === 'function') selectLocation(preset.location);
+                if (preset.popup && typeof openLocationModal === 'function') openLocationModal();
+                if (preset.search && typeof filterEvents === 'function') {
+                    document.getElementById('searchInput').value = preset.search;
+                    filterEvents();
+                }
+                if (preset.navTab) {
+                    var tab = Array.prototype.find.call(document.querySelectorAll('.nav-tab'), function (b) {
+                        return b.getAttribute('title') === preset.navTab;
+                    });
+                    if (tab) setNavTab(tab, preset.navTab);
+                }
+                if (preset.menu && typeof toggleDropdown === 'function') toggleDropdown();
+                if (preset.poster && typeof toggleIgEmbed === 'function') {
+                    var btn = document.querySelector('button[onclick*="toggleIgEmbed(\'ig-embed-1\'"]');
+                    if (btn) toggleIgEmbed('ig-embed-1', btn);
+                }
+                var toast = document.getElementById('toastBox');
+                if (toast) toast.classList.add('hidden');
+            });
+        })();
+    </script>
+</body>
+</html>

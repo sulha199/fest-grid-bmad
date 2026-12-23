@@ -20,6 +20,8 @@ import { checkColorToken } from './rules/color.js';
 import { runOverflowRule } from './rules/overflow.js';
 import { checkPlacementOrder } from './rules/placement-order.js';
 import { diffScreenshotAgainstReferencePng } from './compare/pixel-diff.js';
+import { measureAnchors } from './compare/prototype-parity-measure.js';
+import { checkParity, DEFAULT_PARITY_PROPERTIES } from './rules/prototype-parity.js';
 
 export interface RuleRunResult {
   kind: string;
@@ -175,6 +177,29 @@ export async function runManifestEntry(page: Page, name: string, options: RunMan
       );
       const result = checkPlacementOrder(leadingIndices);
       ruleResults.push({ kind: rule.kind, pass: result.pass, message: result.message, details: result });
+    } else if (rule.kind === 'prototype-parity') {
+      // The prototype is rendered on its own page (never the live page being checked), with the same
+      // CSS as the live side, so a difference can only come from markup and classes.
+      const properties = rule.properties ?? [...DEFAULT_PARITY_PROPERTIES];
+      // Measure the union once per page; each anchor is then compared on its own list.
+      const measuredProperties = Array.from(new Set([...properties, ...rule.anchors.flatMap((a) => a.properties ?? [])]));
+      const referencePage = await page.context().newPage();
+      try {
+        await mountPrototypeFile(referencePage, options.repoRoot, rule.prototypeHtmlPath, rule.referenceViewport, { parityCss: true });
+        const [liveMeasures, referenceMeasures] = await Promise.all([
+          measureAnchors(page, rule.liveRoot, rule.anchors.map((a) => ({ selector: a.selector, measure: a.measure })), measuredProperties),
+          measureAnchors(referencePage, rule.referenceRoot, rule.anchors.map((a) => ({ selector: a.referenceSelector, measure: a.measure })), measuredProperties),
+        ]);
+        const result = checkParity({
+          anchors: rule.anchors.map((a, index) => ({ name: a.name, properties: a.properties, compareBox: a.compareBox, live: liveMeasures[index], reference: referenceMeasures[index] })),
+          properties,
+          tolerancePx: rule.tolerancePx,
+          acceptedDeviations: rule.acceptedDeviations,
+        });
+        ruleResults.push({ kind: rule.kind, pass: result.pass, message: result.message, details: result });
+      } finally {
+        await referencePage.close();
+      }
     } else {
       throw new Error(`Unknown rule kind: ${(rule as { kind: string }).kind}`);
     }

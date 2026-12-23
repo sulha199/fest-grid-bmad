@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CONTACT_EVENT_PATH, CONTACT_NUMBER, mockContactApi } from './registration-contact-mock';
 
+import { openFilterDrawer } from './helpers/filters';
 /**
  * Accessibility ratchet in a real browser (project-context.md "Accessibility", rule 8): axe-core with the WCAG 2.0,
  * 2.1 and 2.2 A and AA rules, run on the pages the commitment covers (the event list, the event detail, the navbar and
@@ -140,6 +141,9 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
           await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
           await page.getByRole('button', { name: 'View poster' }).click();
           await expect(page.getByRole('button', { name: 'Hide poster' })).toHaveAttribute('aria-expanded', 'true');
+          // Opening the row scrolls a short page to its end, where the sticky page header (a fixed overlay) covers whatever control sits at the top of
+          // the viewport, and axe reports a covered target as undersized. Audit from the top, where the header covers nothing of the body.
+          await page.evaluate(() => window.scrollTo(0, 0));
           await audit(page, `detail page body ${label} sources open ${vpName} ${theme}`);
         });
       }
@@ -221,20 +225,44 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   }
 }
 
-// Story 11.22: the time dropdown ("Anytime | Next 7 days | Today"), opened, in both themes at desktop and phone width.
+// Owner prototype v3 (2026-12-22): the drawer's time toggle, the category and type accordions (open) and the location popup, in both themes at desktop and phone width.
+// (The time filter was the dropdown of Story 11.22 before.)
 for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
   for (const theme of THEMES) {
-    test.describe(`time dropdown, opened (${vpName}, ${theme})`, () => {
+    test.describe(`filter drawer (${vpName}, ${theme})`, () => {
       test.use({ viewport });
 
-      test('has no axe violations with the options visible', async ({ page }) => {
+      test('time toggle: has no axe violations with the three segments visible', async ({ page }) => {
         await useTheme(page, theme);
         await page.goto('/en');
         await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
-        await page.getByRole('button', { name: 'Anytime', exact: true }).click();
+        await openFilterDrawer(page);
         await expect(page.getByRole('radiogroup', { name: 'Filter events by time' })).toBeVisible();
         await expect(page.getByRole('radio', { name: 'Next 7 days' })).toBeVisible();
-        await audit(page, `time dropdown open ${vpName} ${theme}`);
+        await audit(page, `time toggle ${vpName} ${theme}`);
+      });
+
+      test('category and type accordions: no axe violations while open, with a chosen chip', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto('/en');
+        await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
+        await openFilterDrawer(page);
+        await page.getByRole('button', { name: 'Category', exact: true }).click();
+        await page.getByRole('button', { name: 'Music', exact: true }).click();
+        await audit(page, `category accordion open ${vpName} ${theme}`);
+        await page.getByRole('button', { name: 'Type', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Festival', exact: true })).toBeVisible();
+        await audit(page, `type accordion open ${vpName} ${theme}`);
+      });
+
+      test('sign-in prompt from the location button (signed out): no axe violations', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto('/en');
+        await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
+        await openFilterDrawer(page);
+        await page.getByTestId('location-filter-trigger').click();
+        await expect(page.getByTestId('login-prompt')).toBeVisible();
+        await audit(page, `sign-in prompt ${vpName} ${theme}`);
       });
     });
   }
@@ -265,6 +293,7 @@ test.describe('popups (desktop, light)', () => {
   test('a filter dropdown, opened', async ({ page }) => {
     await page.goto('/en');
     await expect(page.locator('article').first()).toBeVisible({ timeout: 15000 });
+    await openFilterDrawer(page);
     await page.getByRole('button', { name: 'Type', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Festival', exact: true })).toBeVisible();
     await audit(page, 'filter dropdown open desktop light');

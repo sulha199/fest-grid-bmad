@@ -5,7 +5,7 @@ import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagra
 import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
-import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
+import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
 import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, ResolvedInstagramEmbed } from "./mapper"
 import { buildEventSharePayload, shareEvent } from "./share-event"
 import { useViewerTimezoneState } from "./use-viewer-timezone"
@@ -18,7 +18,7 @@ import { useTranslations, useLocale } from "next-intl"
 import { usePostHog } from "@festgrid/analytics"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import { ChevronLeft, ChevronRight, Home, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Flag, Home, PencilLine } from "lucide-react"
 import { EventPageHeader, MODAL_LOADING_REGION_CLASS, MODAL_SCROLL_REGION_CLASS, PAGE_BODY_TOP_PADDING_CLASS, PAGE_HEADER_ROW_CLASS, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS, PAGE_ROUND_BUTTON_CLASS } from "./EventPageHeader"
 import { CorrectionDialog } from "./correction-dialog"
 import { ReportDialog } from "./report-dialog"
@@ -1140,11 +1140,20 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     open()
   }
   const kebabItems = [
-    { label: t("correctDataMenuItemLabel"), onClick: openAfterSignIn(() => setIsCorrectionDialogOpen(true)) },
-    { label: t("reportMenuItemLabel"), onClick: openAfterSignIn(() => setIsReportDialogOpen(true)) },
+    { label: t("correctDataMenuItemLabel"), onClick: openAfterSignIn(() => setIsCorrectionDialogOpen(true)), icon: <PencilLine aria-hidden="true" /> },
+    { label: t("reportMenuItemLabel"), onClick: openAfterSignIn(() => setIsReportDialogOpen(true)), icon: <Flag aria-hidden="true" />, destructive: true },
   ]
   const showKebab = !isPending && !error && !!mappedProps
   const pageKebab = showKebab ? <EventActionsMenu items={kebabItems} triggerLabel={t("moreActionsButtonLabel")} triggerClassName={PAGE_ROUND_BUTTON_CLASS} /> : null
+  // Owner prototype 2026-12-20: on phones Share and Favorite sit in the floating header (the bar is status + CTA); from `lg` the side card has them.
+  const pageHeaderActions = (
+    <>
+      {panelProps && <EventHeaderActions favorite={panelProps.favorite} onShare={panelProps.onShare} labels={panelLabels} buttonClassName={PAGE_ROUND_BUTTON_CLASS} />}
+      {pageKebab}
+    </>
+  )
+  const headerYear = mappedProps?.schedules?.[0]?.eventStartDate?.slice(0, 4)
+  const headerBadge = headerYear && /^\d{4}$/.test(headerYear) ? t("headerBadge", { year: headerYear }) : undefined
   const modalKebab = showKebab ? (
     <EventActionsMenu
       items={kebabItems}
@@ -1153,43 +1162,35 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     />
   ) : null
 
-  // Layout fix L10 (AC 17, owner request M-1): the modal's header row is the page row (sticky h-14, translucent blurred fill, tokens, 44 px hit
-  // areas) across the dialog's width (`-mx-6` cancels the scroll region's side padding). Below `md` it is the prototype's: Back (it closes the
-  // modal, `router.back()`, the same call as Close), a separator, Previous and Next with list context, and the kebab on the right, with no
-  // Close. From `md` up there is no Back: Previous and Next, the kebab and Close. The other variant is `display: none`, so only one is in
-  // the accessibility tree.
+  // The modal's header is the prototype's detail header at every width (owner 2026-12-23: "footer dan header di mode popup harus sama dengan halaman
+  // detail di prototype"): the page route's floating card (`EventPageHeader variant="modal"`) inside a sticky strip across the dialog
+  // (`PAGE_HEADER_ROW_CLASS`). Left: Back (it closes the modal, `router.back()`), a separator, Previous and Next with list context. Middle: the `EVENT // year`
+  // pill (from `sm`). Right: Favorite, Share (only for an event that has a sticky bar: an ended event carries them in the row under the title) and the
+  // kebab. There is no Close button, as in the prototype: Back and Escape close it. The footer is the prototype's bar at every width.
   const navigationHeader = isModal ? (
-    <div data-testid="event-modal-header" className={cn(PAGE_HEADER_ROW_CLASS, "-mx-6")}>
-      <button
-        type="button"
-        onClick={() => router.back()}
-        aria-label={t("backToList")}
-        className={cn(PAGE_ROUND_BUTTON_CLASS, "md:hidden")}
+    <div data-testid="event-modal-header" className={PAGE_HEADER_ROW_CLASS}>
+      <EventPageHeader
+        variant="modal"
+        backLabel={t("backToList")}
+        onBack={() => router.back()}
+        badge={headerBadge}
+        actions={
+          <>
+            {panelProps?.actions.stickyBar && <EventHeaderActions hideFrom="never" favorite={panelProps.favorite} onShare={panelProps.onShare} labels={panelLabels} buttonClassName={PAGE_ROUND_BUTTON_CLASS} />}
+            {modalKebab}
+          </>
+        }
       >
-        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-      </button>
-      {nav.hasListContext && (
-        <>
-          <span aria-hidden="true" className="mx-1 h-4 w-px bg-border md:hidden" />
-          {previousButton}
-          {nextButton}
-        </>
-      )}
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        {modalKebab}
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className={cn(PAGE_ROUND_BUTTON_CLASS, "max-md:hidden")}
-          aria-label={t("closeModal")}
-        >
-          <span className="sr-only">{t("closeModal")}</span>
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
+        {nav.hasListContext && (
+          <>
+            {previousButton}
+            {nextButton}
+          </>
+        )}
+      </EventPageHeader>
     </div>
   ) : (
-    <EventPageHeader backLabel={t("backToList")} onBack={() => router.push("/")} actions={pageKebab}>
+    <EventPageHeader backLabel={t("backToList")} onBack={() => router.push("/")} actions={pageHeaderActions} badge={headerBadge} className={showAside ? "lg:max-w-[68rem]" : "lg:max-w-[60rem]"}>
       {nav.hasListContext && (
         <>
           {previousButton}
@@ -1281,7 +1282,13 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           )}
         </div>
         {/* The footer is the last child of the dialog, after the scrolling region (not sticky). An ended event has none at any width. */}
-        {!error && (panelProps ? (panelProps.actions.stickyBar ? <EventActionPanel variant="footer" {...panelProps} /> : null) : <EventActionPanelSkeleton variant="footer" label={panelLabels.actionBarLoadingLabel} />)}
+        {/* The dialog's footer is the prototype's bar (status line + call to action, dark coral) at every width, as the header is the prototype's
+            card (owner 2026-12-23). The bar is `lg:hidden` for the page (the side card replaces it there): `lg:flex` shows it in the dialog. */}
+        {!error && (panelProps ? (panelProps.actions.stickyBar ? (
+          <div className="shrink-0"><EventActionPanel variant="bar" {...panelProps} className="lg:flex" /></div>
+        ) : null) : (
+          <div className="shrink-0"><EventActionPanelSkeleton variant="bar" label={panelLabels.actionBarLoadingLabel} className="lg:block" /></div>
+        ))}
       </>
     )
   }

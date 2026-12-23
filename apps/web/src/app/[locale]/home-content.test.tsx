@@ -10,6 +10,7 @@ import enMessages from '../../../locales/en.json';
 import idMessages from '../../../locales/id.json';
 import { HomeContent, parseNearbyBadgeThreshold } from './home-content';
 
+import { openFilterDrawer } from '@/test-utils/filter-drawer';
 const mockRouterPush = vi.fn();
 const mockPosthogCapture = vi.fn();
 
@@ -403,10 +404,8 @@ describe('HomeContent - Story 0.i5d (temporal filter)', () => {
       expect(screen.getByText('Event Home 1')).toBeInTheDocument();
     });
 
-    const choose = async (triggerName: string, optionName: string) => {
-      await act(async () => {
-        screen.getByRole('button', { name: triggerName }).click();
-      });
+    const choose = async (_from: string, optionName: string) => {
+      openFilterDrawer();
       const group = await screen.findByRole('radiogroup', { name: 'Filter events by time' });
       await act(async () => {
         within(group).getByRole('radio', { name: optionName }).click();
@@ -533,8 +532,9 @@ describe('HomeContent - Story 1.i1o (EventCard label i18n)', () => {
     });
 
     // id.json EventCard.tillLabel / statusHappeningNow -- not the English "till"/"Now" default.
-    expect(screen.getByText('s.d.')).toBeInTheDocument();
-    expect(screen.getByText('Hari ini')).toBeInTheDocument();
+    expect(screen.getByText(/^s\.d\./)).toBeInTheDocument();
+    // (the drawer's time toggle also has a "Hari ini" segment: the status badge is the plain text, the segment is a radio)
+    expect(screen.getAllByText('Hari ini').some((node) => node.getAttribute('role') !== 'radio')).toBe(true);
   });
 
   it('renders the translated "upcoming" status badge under the id locale', async () => {
@@ -606,7 +606,7 @@ describe('HomeContent - Story 1.i1o (EventCard label i18n)', () => {
     });
 
     // Indonesian comma-decimal separator (vs English's "0.0 km", asserted in nearby.test.tsx).
-    expect(screen.getByText('0,0 km')).toBeInTheDocument();
+    expect(screen.getByText(/0,0 km/)).toBeInTheDocument();
   });
 });
 

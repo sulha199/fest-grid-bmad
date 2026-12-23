@@ -1,7 +1,17 @@
 import { EventCard } from './EventCard';
 import { EventListViewItem, EventListViewProps } from './EventListView.types';
 import { GridContainer } from '../../core/grid-container';
+import { useGridColumns } from './GridColumnsContext';
 import { selectDisplaySchedule, resolveScheduleTimezone } from '@festgrid/domain/events';
+
+/** The "wide" mode of the column toggle: one column on a phone or tablet, two wide columns from `lg` (the desktop sidebar) up (module constant: GridContainer memoizes on it). */
+const WIDE_COLUMN_COUNTS = { base: 1, md: 1, lg: 2, xl: 2, twoXl: 2 };
+
+/**
+ * The multi-column mode: two columns on a phone and a tablet, then one more per breakpoint up to `xl`. From `lg` the desktop sidebar (256 px)
+ * takes the left part of the width, so the counts are lower than the viewport alone would give (owner 2026-12-22: 4 columns at 1280 px).
+ */
+const MULTI_COLUMN_COUNTS = { base: 2, md: 2, lg: 3, xl: 4, twoXl: 5 };
 
 export function EventListView<TEvent extends EventListViewItem>({
   status,
@@ -18,9 +28,16 @@ export function EventListView<TEvent extends EventListViewItem>({
   skeletonCount = 6,
   className,
 }: EventListViewProps<TEvent>) {
+  // The header's column toggle (owner prototype 2026-12-22): "wide" is one column on a phone or tablet and two wide columns from `lg` up,
+  // the other mode is the multi-column masonry that adds a column per breakpoint.
+  const columns = useGridColumns();
+  const gridProps =
+    columns === 1
+      ? { columnCounts: WIDE_COLUMN_COUNTS, className }
+      : { columnCounts: MULTI_COLUMN_COUNTS, className };
   if (status === 'loading') {
     return (
-      <GridContainer baseCols={2} colsStep={1} gap="gap-x-2 gap-y-6" layout="masonry" className={className}>
+      <GridContainer {...gridProps} gap="gap-x-2 gap-y-6" layout="masonry">
         {Array.from({ length: skeletonCount }).map((_, i) => (
           <EventCard
             key={i}
@@ -61,7 +78,7 @@ export function EventListView<TEvent extends EventListViewItem>({
       // This is stronger than excluding the sentinel alone: without it, the browser can anchor
       // to whichever card sits nearest the bottom of the viewport, not just the sentinel.
       <div className="contents [overflow-anchor:none]">
-        <GridContainer baseCols={2} colsStep={1} gap="gap-x-2 gap-y-6" layout="masonry" className={className}>
+        <GridContainer {...gridProps} gap="gap-x-2 gap-y-6" layout="masonry">
           {events.map((event) => {
             // Story 2.7 — prefer the next-upcoming schedule for display (falling
             // back to the main schedule, then the first schedule), instead of
@@ -91,6 +108,8 @@ export function EventListView<TEvent extends EventListViewItem>({
               imageFallbackUrl: event.durableImageUrl ?? undefined,
               locationName: event.location ?? undefined,
               categories: event.categories ?? [],
+              // Owner decision 2026-12-20 (neobrutalist grid card): the stored card highlight, shown in the card footer.
+              highlight: event.highlight ?? undefined,
               types: event.types ?? [],
               priceFrom:
                 displaySchedule?.ticketPrice ??

@@ -235,6 +235,8 @@ POC outcome (2026-11-20): see `_bmad-output/poc/registration-extraction/findings
 
 Prototypes (2026-11-20, from the owner mocks, real tokens and real widths): `design-artifacts/UX-festgrid-run-1/prototypes/registration-cta/` (`event-card/card-states.html`, `event-list/list-real-widths.html`, `event-detail/bar-states.html`, `registration-sheets.html`, `detail-mobile-page.html`, `detail-desktop-tablet-modal.html`). Owner decisions taken for them: the mock card replaces the masonry date-box card; distance chip on the image bottom-left; emerald "Now" / amber urgent / neutral rest. Open design calls are listed at the bottom of each file.
 
+> **Update 2026-12-20 (owner):** the look of the bar, the side card and the CTA (colour, 2 px ink borders, bold uppercase label, stamp and wiggle motion) now follows `prototypes/neobrutalism/event-detail-timeline.html`; the `registration-cta` prototypes above stay the reference for **content and states** (registration status, sheets), not for colour or markup. Epic 12 builds the registration content into the neobrutalist bar.
+
 **A. Evidence (local session)**
 - [x] Section 7A counts collected and recorded (`_bmad-output/poc/registration-extraction/out/7a-counts.txt`, summary in findings.md section 2)
 - [~] 50-100 caption sample labelled: 95 real + 5 synthetic captions, **draft labels by Claude, owner review pending** (private/labels-for-review.md)

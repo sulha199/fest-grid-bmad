@@ -5,6 +5,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { EventListView } from './EventListView';
 import { EventListViewItem } from './EventListView.types';
 import { ScopedLocaleProvider } from '../../hooks/useScopedLocale';
+import { GridColumnsProvider } from './GridColumnsContext';
 
 const mockEvents: EventListViewItem[] = [
   {
@@ -166,6 +167,66 @@ describe('EventListView', () => {
   });
 
   describe('masonry and variant behaviors', () => {
+    describe('wide mode (the header toggle at 1)', () => {
+      const props = {
+        status: 'success' as const,
+        events: mockEvents,
+        emptyState: <div>Empty</div>,
+        getCardProps: () => ({}),
+        sentinelRef: vi.fn(),
+        isFetchingNextPage: false,
+        loadingMoreLabel: 'Loading more...',
+      };
+      const originalWidth = window.innerWidth;
+      const columnsAt = (width: number, mode: 1 | 2) => {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+        const { container, unmount } = render(
+          <GridColumnsProvider value={mode}>
+            <EventListView {...props} />
+          </GridColumnsProvider>
+        );
+        const grid = container.querySelector('[data-grid-container-layout="masonry"]') as HTMLElement;
+        const template = grid.style.gridTemplateColumns;
+        unmount();
+        return template;
+      };
+      afterEach(() => {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+      });
+
+      it('is one column on a phone and a tablet and two wide columns from lg up, with no narrow wrapper', () => {
+        expect(columnsAt(390, 1)).toBe('repeat(1, 1fr)');
+        expect(columnsAt(800, 1)).toBe('repeat(1, 1fr)');
+        expect(columnsAt(1100, 1)).toBe('repeat(2, 1fr)');
+        expect(columnsAt(1280, 1)).toBe('repeat(2, 1fr)');
+        expect(columnsAt(1920, 1)).toBe('repeat(2, 1fr)');
+      });
+
+      it('multi-column mode adds a column per breakpoint, fewer than the width alone from lg up (the sidebar)', () => {
+        expect(columnsAt(390, 2)).toBe('repeat(2, 1fr)');
+        expect(columnsAt(800, 2)).toBe('repeat(2, 1fr)');
+        expect(columnsAt(1100, 2)).toBe('repeat(3, 1fr)');
+        expect(columnsAt(1280, 2)).toBe('repeat(4, 1fr)');
+        expect(columnsAt(1920, 2)).toBe('repeat(5, 1fr)');
+      });
+    });
+
+    it('keeps the two-column grid (no narrow wrapper) by default', () => {
+      const { container } = render(
+        <EventListView
+          status="success"
+          events={mockEvents}
+          emptyState={<div>Empty</div>}
+          getCardProps={() => ({})}
+          sentinelRef={vi.fn()}
+          isFetchingNextPage={false}
+          loadingMoreLabel="Loading more..."
+        />
+      );
+      const grid = container.querySelector('[data-grid-container-layout="masonry"]') as HTMLElement;
+      expect(grid.className).not.toContain('max-w-xl');
+    });
+
     it('renders masonry unconditionally with baseCols=2 and variant="masonry" for Success state', () => {
       const { container } = render(
         <EventListView
@@ -195,7 +256,7 @@ describe('EventListView', () => {
       expect(distinctColumnIndices.size).toBeGreaterThan(0);
 
       const cardTitle = screen.getByText('Summer Fest');
-      const cardContainer = cardTitle.closest('.p-3');
+      const cardContainer = cardTitle.closest('article');
       expect(cardContainer).toBeInTheDocument();
     });
 
@@ -216,7 +277,7 @@ describe('EventListView', () => {
       expect(grid).toBeInTheDocument();
       expect(grid?.className).not.toContain('grid-cols');
 
-      const skeletonImages = container.querySelectorAll('.aspect-\\[3\\/4\\]');
+      const skeletonImages = container.querySelectorAll('.aspect-\\[4\\/3\\]');
       expect(skeletonImages.length).toBe(6);
     });
   });
@@ -354,10 +415,8 @@ describe('EventListView', () => {
 
       // The fallback branch must display the earliest-start schedule (A: Jan 5),
       // never Schedule B (Feb 10) — proving the real selection reached the card.
-      // Story 1.i1k: month/day now render as separate elements (the two-tier date box),
-      // so assert each part rather than a single concatenated "Jan 5" text node.
-      expect(screen.getByText('Jan')).toBeInTheDocument();
-      expect(screen.getByText('5')).toBeInTheDocument();
+      // The neobrutalist card shows the date as one line (e.g. "Jan 5").
+      expect(screen.getByText(/Jan\s+5\b|5\s+Jan\b/)).toBeInTheDocument();
       expect(screen.queryByText('Feb')).not.toBeInTheDocument();
       expect(screen.queryByText('10')).not.toBeInTheDocument();
       expect(screen.getByText('All End Dates Passed')).toBeInTheDocument();
@@ -421,16 +480,12 @@ describe('EventListView', () => {
       const durableCard = screen.getByText('Durable Poster').closest('article');
       const notDurableCard = screen.getByText('Not Durable').closest('article');
 
-      // Story 1.i1l rule 2: the prominent poster's crop is `aspect-square`, not `aspect-[2/3]`.
-      expect(durableCard?.querySelector('.aspect-square')).toBeInTheDocument();
-      expect(durableCard?.querySelector('.aspect-\\[2\\/3\\]')).not.toBeInTheDocument();
-      expect(durableCard?.querySelector('.aspect-\\[3\\/4\\]')).not.toBeInTheDocument();
-
-      // prominentPoster=false now uses the top_row_default flex-fill thumbnail slot,
-      // not an aspect-ratio poster wrapper (Story 1.i1e AC1/AC2).
-      expect(notDurableCard?.querySelector('[data-event-card-media-slot]')).toBeInTheDocument();
-      expect(notDurableCard?.querySelector('.aspect-\\[3\\/4\\]')).not.toBeInTheDocument();
-      expect(notDurableCard?.querySelector('.aspect-\\[2\\/3\\]')).not.toBeInTheDocument();
+      // The neobrutalist card (2026-12-20) has one layout: a durable copy no longer makes the image square.
+      expect(durableCard?.querySelector('.aspect-\\[4\\/3\\]')).toBeInTheDocument();
+      expect(durableCard?.querySelector('.aspect-square')).not.toBeInTheDocument();
+      expect(notDurableCard?.querySelector('[data-event-card-media]')).toBeInTheDocument();
+      expect(notDurableCard?.querySelector('.aspect-\\[4\\/3\\]')).toBeInTheDocument();
+      expect(notDurableCard?.querySelector('.aspect-square')).not.toBeInTheDocument();
 
       // No skeleton-state equivalent is expected -- skeleton cards render no real event data.
       expect(container).toBeInTheDocument();
@@ -467,11 +522,11 @@ describe('EventListView', () => {
       const neitherCard = screen.getByText('Neither Poster').closest('article');
 
       // Story 1.i1l rule 2: the prominent poster's crop is `aspect-square`.
-      expect(thumbnailCard?.querySelector('.aspect-square')).toBeInTheDocument();
+      expect(thumbnailCard?.querySelector('.aspect-\\[4\\/3\\]')).toBeInTheDocument();
 
       // Neither durableImageUrl nor durableThumbnailUrl present -> not prominent (top_row_default
       // flex-fill thumbnail slot, Story 1.i1e AC1/AC2), confirming neither field alone is required.
-      expect(neitherCard?.querySelector('[data-event-card-media-slot]')).toBeInTheDocument();
+      expect(neitherCard?.querySelector('[data-event-card-media]')).toBeInTheDocument();
       expect(neitherCard?.querySelector('.aspect-square')).not.toBeInTheDocument();
     });
 
@@ -488,7 +543,7 @@ describe('EventListView', () => {
         />
       );
 
-      expect(screen.getByText('3 km')).toBeInTheDocument();
+      expect(screen.getByText(/3 km/)).toBeInTheDocument();
     });
 
     it('does not render a Nearby badge when getCardProps omits distanceKm', () => {

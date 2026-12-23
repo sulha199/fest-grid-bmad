@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 
+import { openFilterDrawer } from './helpers/filters';
 test.describe('Search functionality', () => {
   test('typing a query, pressing Enter filters the list and reflects in URL', async ({ page }) => {
     // 1. Go to home page
@@ -17,7 +18,8 @@ test.describe('Search functionality', () => {
     // is a reliable proxy for "the JS bundle has executed and hydrated."
     await page.waitForLoadState('networkidle');
 
-    // 2. Type a query and press Enter
+    // 2. Open the filter drawer (the search box sits in it), type a query and press Enter
+    await openFilterDrawer(page);
     const searchInput = page.getByPlaceholder('Search by name, performer, or location...');
     await searchInput.fill('Mock Event');
     await searchInput.press('Enter');

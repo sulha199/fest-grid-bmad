@@ -3,7 +3,7 @@
 import { useMemo, useState, useEffect } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query"
-import { EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui"
+import { DiscoveryTitleRow, DiscoveryEmptyState, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui"
 import { EventCategory, EventType } from "@festgrid/shared-types"
 import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
@@ -15,10 +15,9 @@ import { useRouter } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { CalendarDays, LayoutGrid } from "lucide-react"
-import { CalendarView } from "@/features/events/CalendarView"
 import { buildEventsQueryCondition } from "@festgrid/domain/events"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
-import { LoginContent } from "./login/login-content"
+import { CalendarView } from "@/features/events/CalendarView"
+import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
 import { useNearbyFilter } from "./use-nearby-filter"
 import { useAIFilter } from "@/features/events/use-ai-filter"
 import { computeDistanceKm } from "@festgrid/domain/geolocation"
@@ -82,7 +81,7 @@ export function HomeContent() {
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter()
   const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
   const queryClient = useQueryClient()
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false)
+  const { requestLogin } = useLoginPrompt()
 
   const [view] = useQueryState('view', parseAsString.withDefault('card'))
   const [liveMessage, setLiveMessage] = useState("")
@@ -150,6 +149,7 @@ export function HomeContent() {
   const tDayOfWeek = useTranslations('DayOfWeek')
   const tFilterHub = useTranslations('FilterHub')
   const tEventCard = useTranslations('EventCard')
+  const tHeader = useTranslations('DiscoveryHeader')
   const locale = useLocale()
 
   const categoryLabels = useMemo(
@@ -174,6 +174,16 @@ export function HomeContent() {
     typeLabel: tFilterHub('typeLabel'),
     categoryLabel: tFilterHub('categoryLabel'),
     clearLabel: tFilterHub('clearLabel'),
+    allCategoriesLabel: tFilterHub('allCategoriesLabel'),
+    locationDialogLabels: {
+      caption: tFilterHub('locationCaption'),
+      title: tFilterHub('locationDialogTitle'),
+      allHint: tFilterHub('locationAllHint'),
+      currentHint: tFilterHub('locationCurrentHint'),
+      reset: tFilterHub('locationReset'),
+      close: tFilterHub('locationClose'),
+      loginHint: tFilterHub('locationLoginHint'),
+    },
     aiTriggerTooltip: tFilterHub('aiTriggerTooltip'),
     aiClearLabel: tFilterHub('aiClearLabel'),
     aiExpandLabel: tFilterHub('aiExpandLabel'),
@@ -273,6 +283,16 @@ export function HomeContent() {
     })
   )
 
+  // The title row's pill and summary (owner prototype 2026-12-22): how many events match, and how many filters narrow them.
+  const matchingCount = data?.pages?.[0]?.events.totalCount
+  const activeFilterCount =
+    (q.trim() ? 1 : 0) +
+    (types.length > 0 ? 1 : 0) +
+    (categories.length > 0 ? 1 : 0) +
+    (temporalFilter ? 1 : 0) +
+    (resolvedNearby ? 1 : 0) +
+    (aiFilter.activeFilter || aiFilter.activeExpression ? 1 : 0)
+
   const handleSearchSubmit = useMemo(() => (searchQuery: string) => {
     setQ(searchQuery || '')
   }, [setQ]);
@@ -285,22 +305,36 @@ export function HomeContent() {
 
   return (
     <PageContainer>
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">{t('title')}</h1>
-      </div>
-
       <EventDiscoveryPanel
+        pageHeading={
+          <DiscoveryTitleRow
+            title={t('title')}
+            count={status === 'success' ? matchingCount : undefined}
+            countLabel={matchingCount === undefined ? undefined : t('eventCount', { count: matchingCount })}
+            summary={activeFilterCount > 0 ? t('activeFilters', { count: activeFilterCount }) : t('allEvents')}
+          />
+        }
         query={q}
         onSearchSubmit={handleSearchSubmit}
         onSearchEnter={handleSearchEnter}
         searchPlaceholder={t('searchPlaceholder')}
         searchClearLabel={t('searchClearLabel')}
         showFiltersLabel={t('showFiltersLabel')}
+        headerLabels={{
+          filterBarSummary: tHeader('filterBarSummary'),
+          columnsSwitchToOne: tHeader('columnsSwitchToOne'),
+          columnsSwitchToTwo: tHeader('columnsSwitchToTwo'),
+          columnsToastOne: tHeader('columnsToastOne'),
+          columnsToastTwo: tHeader('columnsToastTwo'),
+          resetFilters: tHeader('resetFilters'),
+          activeFilters: (count: number) => tHeader('activeFilters', { count }),
+        }}
         filterLabels={filterLabels}
         types={typesOptions}
         categories={categoriesOptions}
         onFilterChange={handleFilterChange}
         isAuthenticated={nearbyFilter.isAuthenticated}
+        onLoginRequest={requestLogin}
         isLoadingLocations={nearbyFilter.isLoadingLocations}
         locationsError={nearbyFilter.locationsError}
         savedLocations={nearbyFilter.savedLocations}
@@ -332,9 +366,11 @@ export function HomeContent() {
                 errorMessage={t('errorState')}
                 errorDetail={error?.message || JSON.stringify(error)}
                 emptyState={
-                  <div className="text-center py-10 text-muted-foreground">
-                    {q.trim() ? t('searchEmptyState') : t('emptyState')}
-                  </div>
+                  <DiscoveryEmptyState
+                    title={t('emptyTitle')}
+                    message={activeFilterCount > 0 ? t('emptyHint') : t('emptyState')}
+                    resetLabel={t('emptyReset')}
+                  />
                 }
                 cardLabels={{
                   priceFrom: t('priceFrom'),
@@ -375,7 +411,7 @@ export function HomeContent() {
                     favoriteCount: event.favoriteCount,
                     onFavoriteToggle: () => {
                       if (!session) {
-                        setIsLoginModalOpen(true)
+                        void requestLogin()
                         return
                       }
                       toggleFavorite({ eventId: event.id })
@@ -400,24 +436,20 @@ export function HomeContent() {
             icon: <CalendarDays className="w-4 h-4" />,
             content: <CalendarView q={q} types={types} categories={categories} nearby={resolvedNearby} viewerCoord={nearbyFilter.activeFilterCoord} nearbyBadgeThreshold={nearbyBadgeThreshold} onFavoriteToggle={(eventId) => {
               if (!session) {
-                setIsLoginModalOpen(true);
+                void requestLogin();
                 return;
               }
               toggleFavorite({ eventId });
             }} />
           }
         ]}
+        hideViewSwitcher
       />
 
       <div aria-live="polite" className="sr-only">
         {liveMessage}
       </div>
 
-      <Dialog open={isLoginModalOpen} onOpenChange={setIsLoginModalOpen}>
-        <DialogContent className="sm:max-w-md p-0 overflow-hidden">
-          <LoginContent />
-        </DialogContent>
-      </Dialog>
       <AIFilterOverlay {...aiFilter.overlayProps} />
       <BlockingLoader active={aiFilter.isLoading} />
 

@@ -11,6 +11,7 @@ import { HomeContent as Home } from './home-content';
 import { useNearbyFilter } from './use-nearby-filter';
 import enMessages from '../../../locales/en.json';
 
+import { openFilterDrawer } from '@/test-utils/filter-drawer';
 // Mock next-intl/server
 vi.mock('next-intl/server', () => ({
   getTranslations: async ({ locale, namespace }: any) => {
@@ -43,6 +44,10 @@ vi.mock('@/i18n/navigation', () => ({
 
 // Mock Auth
 let mockSession: any = { user: { email: 'test@example.com' } };
+const mockRequestLogin = vi.fn(async () => false);
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
 vi.mock('@/components/providers/auth-session-provider', () => ({
   useAuthSession: () => ({
     session: mockSession,
@@ -329,35 +334,30 @@ describe('Nearby Filter Integration', () => {
     expect(nearbyCondition).toBeUndefined();
 
     // Open the FilterHub popover
-    const triggers = await screen.findAllByRole('button', { name: /Nearby|km$/ });
+    openFilterDrawer();
+    const triggers = await screen.findAllByRole('button', { name: /All locations|km$/ });
     const trigger = triggers.find((btn) => btn.getAttribute('aria-haspopup') === 'dialog');
     expect(trigger).toBeDefined();
     fireEvent.click(trigger!);
 
-    // Verify select is 'off' by default
-    await waitFor(() => {
-      expect(screen.getByLabelText('Nearby')).toBeInTheDocument();
-    });
-    const select = screen.getByLabelText('Nearby') as HTMLSelectElement;
-    expect(select.value).toBe('off');
+    // Verify 'All locations' (off) is the chosen row by default
+    const dialog = await screen.findByRole('dialog', { name: 'Choose event location' });
+    expect(within(dialog).getByRole('radio', { name: /^All locations/ })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('applies nearby filter upon manual selection', async () => {
     renderWithProviders(<Home />);
 
-    const triggers = await screen.findAllByRole('button', { name: /Nearby|km$/ });
+    openFilterDrawer();
+    const triggers = await screen.findAllByRole('button', { name: /All locations|km$/ });
     const trigger = triggers.find((btn) => btn.getAttribute('aria-haspopup') === 'dialog');
     expect(trigger).toBeDefined();
     fireEvent.click(trigger!);
 
     // Verify it loads locations
-    await waitFor(() => {
-      expect(screen.getByLabelText('Nearby')).toBeInTheDocument();
-    });
-
-    const select = screen.getByLabelText('Nearby') as HTMLSelectElement;
-    // Manually select loc-1
-    fireEvent.change(select, { target: { value: 'loc-1' } });
+    const dialog = await screen.findByRole('dialog', { name: 'Choose event location' });
+    // Manually select loc-1 (the popup stays open so the radius can be set)
+    fireEvent.click(await within(dialog).findByRole('radio', { name: /^Home Base/ }));
 
     // Slider should pre-fill with 10 km (10000m)
     const slider = screen.getByLabelText('Radius') as HTMLInputElement;
@@ -378,15 +378,19 @@ describe('Nearby Filter Integration', () => {
     });
   });
 
-  it('does not offer the saved-location nearby filter UI/query to anonymous users (AC7)', async () => {
+  it('offers the location button to anonymous users but it asks for sign-in instead of opening, and never queries by location (AC7)', async () => {
     mockSession = null; // simulate anonymous
+    mockRequestLogin.mockClear();
 
     renderWithProviders(<Home />);
 
-    // Nearby filter should not be offered or rendered
-    await waitFor(() => {
-      expect(screen.queryByLabelText('Nearby')).not.toBeInTheDocument();
-    });
+    // The button is always there (owner decision 2026-12-22); for a signed-out visitor it asks to sign in and opens no popup.
+    openFilterDrawer();
+    const trigger = await screen.findByTestId('location-filter-trigger');
+    expect(trigger).toHaveAccessibleDescription(/Sign in to choose a location/);
+    fireEvent.click(trigger);
+    await waitFor(() => expect(mockRequestLogin).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog', { name: 'Choose event location' })).not.toBeInTheDocument();
 
     // Query should not contain scheduleCoordinates condition — resolvedFilter
     // (the server-side query condition) stays session-gated regardless of
@@ -407,15 +411,13 @@ describe('Nearby Filter Integration', () => {
 
 describe('Masonry distance-badge wiring (Story 1.i1f AC5-9, Task 5.4)', () => {
   async function selectSavedLocationFilter() {
-    const triggers = await screen.findAllByRole('button', { name: /Nearby|km$/ });
+    openFilterDrawer();
+    const triggers = await screen.findAllByRole('button', { name: /All locations|km$/ });
     const trigger = triggers.find((btn) => btn.getAttribute('aria-haspopup') === 'dialog');
     fireEvent.click(trigger!);
 
-    await waitFor(() => {
-      expect(screen.getByLabelText('Nearby')).toBeInTheDocument();
-    });
-    const select = screen.getByLabelText('Nearby') as HTMLSelectElement;
-    fireEvent.change(select, { target: { value: 'loc-1' } });
+    const dialog = await screen.findByRole('dialog', { name: 'Choose event location' });
+    fireEvent.click(await within(dialog).findByRole('radio', { name: /^Home Base/ }));
 
     await waitFor(() => {
       const nearbyCondition = lastQueryVariables?.query?.conditions?.find(
@@ -438,7 +440,7 @@ describe('Masonry distance-badge wiring (Story 1.i1f AC5-9, Task 5.4)', () => {
       const title = screen.getByText('Nearby Event 1');
       const card = title.closest('button') as HTMLElement;
       // BUG-049: badge shows the real distance (0km -- same coords as loc-1), not a static word.
-      expect(within(card).getByText('0.0 km')).toBeInTheDocument();
+      expect(within(card).getByText(/0\.0 km/)).toBeInTheDocument();
     });
   });
 
@@ -620,7 +622,7 @@ describe('Ambient current-location fallback (Story 0.39, wired into Story 1.i1f)
       const title = screen.getByText('Nearby Event 1');
       const card = title.closest('button') as HTMLElement;
       // BUG-049: badge shows the real distance (0km -- same coords as loc-1), not a static word.
-      expect(within(card).getByText('0.0 km')).toBeInTheDocument();
+      expect(within(card).getByText(/0\.0 km/)).toBeInTheDocument();
     });
   });
 });

@@ -6,9 +6,9 @@ process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'dummy-key';
 
 import { generateMetadata } from './layout';
 
-vi.mock('next/font/google', () => ({
-  Inter: () => ({
-    style: { fontFamily: 'Inter' },
+vi.mock('next/font/local', () => ({
+  default: () => ({
+    style: { fontFamily: 'Local Font' },
     className: 'className',
     variable: 'variable',
   }),

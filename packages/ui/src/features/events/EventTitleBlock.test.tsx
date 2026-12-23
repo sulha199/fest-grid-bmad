@@ -9,7 +9,7 @@ afterEach(cleanup);
 const base = { eventName: 'Contoh Festival', categoriesAndTypesAriaLabel: 'Categories and types' };
 
 describe('EventTitleBlock (Story 11.25, PB2)', () => {
-  it('shows the place as plain text (no border, no background, no pill), the title classes and the tiles', () => {
+  it('shows the place as a white ink-bordered chip with a pin (owner decision 2026-12-21), the title classes and the tiles', () => {
     render(
       <EventTitleBlock
         {...base}
@@ -20,16 +20,20 @@ describe('EventTitleBlock (Story 11.25, PB2)', () => {
     );
     const place = screen.getByText('Gedung Contoh');
     const line = place.closest('p') as HTMLElement;
-    expect(line).toHaveClass('text-xs', 'text-muted-foreground');
-    for (const c of ['border', 'bg-card', 'rounded-md', 'rounded-full', 'px-2.5', 'py-1']) expect(line).not.toHaveClass(c);
+    expect(line).toHaveClass('text-xs', 'font-bold', 'text-foreground', 'border-2', 'border-ink', 'bg-card', 'rounded-md', 'px-2.5', 'py-1');
+    expect(line).not.toHaveClass('rounded-full');
     expect(line.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     const h1 = screen.getByRole('heading', { level: 1, name: 'Contoh Festival' });
     for (const c of ['text-2xl', 'font-bold', 'tracking-tight', 'leading-snug', 'break-words']) expect(h1).toHaveClass(c);
     const list = screen.getByRole('list', { name: 'Categories and types' });
-    // One neutral style for category and type tiles.
+    // Stage 4 (prototype `event-detail-timeline`): ink-bordered mono pills, categories pink and types white.
     const [cat, type] = Array.from(list.querySelectorAll('span.inline-block')) as HTMLElement[];
-    expect(cat.className).toBe(type.className);
-    for (const c of ['rounded-md', 'border', 'bg-card', 'px-2.5', 'py-1', 'text-xs', 'font-medium']) expect(cat).toHaveClass(c);
+    for (const c of ['rounded-md', 'border-2', 'border-ink', 'px-2.5', 'py-1', 'font-mono', 'text-[11px]', 'font-bold']) {
+      expect(cat).toHaveClass(c);
+      expect(type).toHaveClass(c);
+    }
+    expect(cat).toHaveClass('bg-pastel-pink', 'text-pastel-foreground');
+    expect(type).toHaveClass('bg-card', 'text-foreground');
   });
 
   it('omits the place line without a place, the tiles without tags, and never draws a status chip', () => {
@@ -62,12 +66,19 @@ describe('EventTitleBlock (Story 11.25, PB2)', () => {
     expect(onTypeClick).toHaveBeenCalledWith('FESTIVAL');
     // 26 px tile + 2 x 9 px of the pseudo-element = 44 px.
     expect(music.className).toContain("after:-inset-y-[9px]");
-    expect(music).toHaveClass('rounded-md', 'border', 'bg-card', 'text-xs');
+    expect(music).toHaveClass('rounded-md', 'border-2', 'border-ink', 'bg-pastel-pink', 'rotate-1', 'font-mono');
   });
 
-  it('renders the under-title slot between the title and the tiles', () => {
+  it('renders the under-title slot right after the title', () => {
     render(<EventTitleBlock {...base} underTitle={<div data-testid="under" />} types={[{ value: 'A', label: 'A' }]} />);
     const h1 = screen.getByRole('heading', { level: 1 });
     expect(h1.compareDocumentPosition(screen.getByTestId('under')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('the badge row (tiles and place) comes before the title', () => {
+    render(<EventTitleBlock {...base} place="Gedung Contoh" types={[{ value: 'A', label: 'A' }]} />);
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.compareDocumentPosition(screen.getByRole('list')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(h1.compareDocumentPosition(screen.getByText('Gedung Contoh')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 });
