@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { FIXTURE_JOB_IDS } from '../../../packages/database/seed';
 import { mockContactApi } from './registration-contact-mock';
 import { classifyPageHealth, describeOverflow, detectPageOverflow, isOverflowing, settleLayout } from '@festgrid/visual-audit/page-overflow';
+import { profileMenuTrigger } from './helpers/profile-menu';
 
 /**
  * Responsive validation routine: no page may be wider than its viewport.
@@ -56,7 +57,7 @@ async function expectHealthyPage(page: Page, pageErrors: string[]): Promise<void
 async function expectSignedIn(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: VIEWPORT_HEIGHT });
   await expect(
-    page.locator('nav[aria-label="Main"] button[aria-expanded]').last(),
+    profileMenuTrigger(page),
     'session was not accepted: the profile menu is missing (stale storage state, or the backend does not trust the fake JWKS)'
   ).toBeVisible({ timeout: 15_000 });
 }
@@ -449,7 +450,7 @@ test.describe('signed in', () => {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       await settleLayout(page);
-      await page.locator('nav[aria-label="Main"] button[aria-expanded]:visible').last().click();
+      await profileMenuTrigger(page).click();
       const jobs = page.getByTestId('user-menu').filter({ visible: true }).getByRole('link', { name: /^Jobs/ });
       await expect(jobs).toHaveAccessibleName('Jobs 99 jobs finished since you last looked', { timeout: 30_000 });
       const result = await detectPageOverflow(page);
