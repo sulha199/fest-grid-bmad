@@ -12,6 +12,13 @@ const LABEL_STAGES = new Set(['registration', 'announcement', 'preparation', 'su
 const WINDOW_STAGES = new Set(['registration', 'submission']);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** True for a real calendar day in `YYYY-MM-DD` form ("2026-02-30" has the shape but is not a day). */
+export function isRealCalendarDay(value: string | null | undefined): value is string {
+  if (!value || !DAY.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 export interface DummyDateLabelScheduleInput {
   stage?: string | null;
   displayIsDummy?: boolean | null;
@@ -36,7 +43,9 @@ export function getDummyDateLabelParts(schedule: DummyDateLabelScheduleInput): D
   const start = schedule.displayStartDate ?? schedule.eventStartDate;
   const lastDay = schedule.displayEndDate ?? schedule.eventEndDate ?? start;
   const day = WINDOW_STAGES.has(stage) ? lastDay : start;
-  if (!DAY.test(day) || !DAY.test(lastDay)) return null;
+  if (!isRealCalendarDay(start) || !isRealCalendarDay(day) || !isRealCalendarDay(lastDay)) return null;
+  // A row whose last day is before its first day has no usable window.
+  if (lastDay < start) return null;
   return { stage, day, lastDay };
 }
 
@@ -54,6 +63,7 @@ function localDay(now: Date, timeZone: string | undefined): string | null {
 
 /** True while the local date of `now` in `timeZone` is not after `lastDay` (the label stays through the whole last day). */
 export function isDummyDateLabelActive(lastDay: string, now: Date, timeZone: string | undefined): boolean {
+  if (!isRealCalendarDay(lastDay)) return false;
   const today = localDay(now, timeZone);
   return today !== null && today <= lastDay;
 }

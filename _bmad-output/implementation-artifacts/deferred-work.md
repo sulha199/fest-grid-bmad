@@ -1298,3 +1298,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - A schedule committed, or an `event_posts` row written by `mergeEvents`, enrich or re-extract Apply, after the statement snapshot is not seen by the blank (`blank-expired-post-captions.ts:50-66`). Same millisecond window the per-story review accepted for links; the blank cannot be undone and a rescrape is no recovery for a removed post. Owner to confirm the window stays accepted.
 - The posts a stuck `extraction_cursor`, `is_extracted = false` or an unlinked post keeps are not counted or reported anywhere, so a retention rule that never fires is silent (extends the per-story deferral).
 - Rule text is stale: `project-rules/backend-database.md` still calls `buildEventWithinRetentionCondition` "the one definition the Story 12.8 sweep reuses" and does not mention the caption sweep or `posts.content = NULL` by retention (owner prunes `project-context.md`; a rule line only if the owner asks).
+
+## Deferred from: code review of story-11.14 (2026-12-23)
+
+- New parity ledger rows of the dummy-date entry pin widths measured in a sandbox with a fallback font (79.77 px, 140.41 px, 89.77 px); only CI can say whether they hold (`event-card-grid-prototype-parity.ts`).
+- The label's venue zone is used only for a RESOLVED schedule zone, else the viewer's; the archive list document requests no zone fields; a page left open across the venue midnight keeps the label until a re-render; SSR in a server zone can mismatch hydration near the boundary (`EventCard.tsx`).
+- `visual-audit` client entries import `apps/web` source and locale JSON by relative path; `localDay` relies on the `en-CA` ISO format (`dummy-date-label.ts`).

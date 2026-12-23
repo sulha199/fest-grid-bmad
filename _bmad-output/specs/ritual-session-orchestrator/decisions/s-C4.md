@@ -66,6 +66,26 @@ here without asking, and asks about everything else.
 - Answer: Yes, edit it (Recommended): only the one derived dummyDate prop and a test in EventListView.tsx, no layout, class or other behaviour change
 - Request: d009825d-f018-4d7c-8ff5-14028e2358b7
 
+### Relayed answer 2026-12-23 (delegate: root session, from a recorded source)
+
+- Question: Story 11.14 code review, finding 1 (placement): the date line with the label wraps under the status pill; accept that, or change the layout so it sits to the right of the pill?
+- Answer: Accept the wrapped placement. No layout change on the card. The owner's clip measurement was taken on the line in its own row under the pill. Not asked to the owner again.
+- Source: _bmad-output/planning-artifacts/epics.md "Story 11.14", Sync 2026-12-23, "Checked on the live card 2026-12-23": "the line sits on its own row under the pill"
+- Request: 26b0eac2-fe20-444c-b252-c01045be80c2#1
+
+### Relayed answer 2026-12-23 (owner, popups of the root session `root C4 2026-12-23`)
+
+- Question: Story 11.14 code review, finding 2: the card picks its display row by the UTC day while the label ends by the venue day, so after the venue day ends (east of UTC) the flagged date shows as a plain date until the UTC day ends. Fix in this story or defer?
+- Answer: Fix in the card now. The card re-picks the flagged row by the venue day. The server list sort stays on UTC and `selectDisplaySchedule`'s shared rule is not changed, so card and sort may disagree near midnight (accepted).
+- Also (tier 3): yes, `packages/ui/src/features/events/EventListView.tsx` may be changed once more for this fix: only the row choice for flagged rows, with tests. No layout or class change.
+- Request: 26b0eac2-fe20-444c-b252-c01045be80c2#2
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 11.14 code review: 9 patch findings are open (the two decisions are settled: wrapped placement accepted; row choice by venue day fixed in this story). The patches are: (1) pill override test is vacuous, (2) fake clock reset into afterEach, (3) real-calendar-day validation in the domain label and formatDummyDay, (4) lastDay before the printed day returns null, (5) KEY_BY_STAGE hasOwn, (6) stronger browser-proof assertions, (7) story ticks made honest, (8) the 'pins to timeline' test made real, (9) venue-day re-pick of the flagged row in EventListView.tsx. How should I handle them?
+- Answer: Apply every patch (Recommended): fix all nine now, with tests; no change to selectDisplaySchedule, the backend or any layout/class. Findings stay written in the story file.
+- Request: 68f0c0d9-d44e-430b-bfc0-be818b7589dc
+
 ## Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
 
 ### Batch rules of the 2026-12-16 run (Story 11.10 only; they do not apply to Story 11.14)

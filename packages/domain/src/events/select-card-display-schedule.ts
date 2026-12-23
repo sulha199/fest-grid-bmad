@@ -1,0 +1,53 @@
+import { selectDisplaySchedule, type SelectableSchedule } from './selectDisplaySchedule.js';
+import { getDummyDateLabelParts, isDummyDateLabelActive, type DummyDateLabelScheduleInput } from './dummy-date-label.js';
+import { resolveScheduleTimezone, type ScheduleTimezoneSource } from './resolve-schedule-timezone.js';
+
+export type CardSelectableSchedule = SelectableSchedule & DummyDateLabelScheduleInput & ScheduleTimezoneSource;
+
+/**
+ * Story 11.14 (review round 1): the schedule a GRID CARD displays. `selectDisplaySchedule` (shared with the backend sort, Story 2.7)
+ * chooses by the UTC day; the dummy-date label stays through the last day of its row in the VENUE zone. Near the day boundary the two
+ * disagree, so the card corrects the row choice for flagged label rows only; `selectDisplaySchedule` and the backend sort are unchanged.
+ *
+ *  - A chosen label row whose label is already over in its venue zone (east of UTC, the UTC day has not turned yet) is skipped: the
+ *    next row is chosen as if it did not exist (if no other row exists, it stays, and the card simply has no label).
+ *  - A label row that is still active in its venue zone but already past by the UTC day (west of UTC) is brought back: it competes
+ *    for the earliest start with the chosen row (or replaces a fallback row that is not upcoming).
+ *
+ * `fallbackTimezone` is the viewer/app zone the card itself falls back to when the row's zone is not RESOLVED.
+ */
+export function selectCardDisplaySchedule<T extends CardSelectableSchedule>(
+  schedules: T[] | null | undefined,
+  now: Date = new Date(),
+  fallbackTimezone?: string
+): T | null {
+  const zoneOf = (s: T) => resolveScheduleTimezone(s) ?? fallbackTimezone;
+  const labelOf = (s: T) => getDummyDateLabelParts(s);
+  const isActiveLabelRow = (s: T) => {
+    const parts = labelOf(s);
+    return parts !== null && isDummyDateLabelActive(parts.lastDay, now, zoneOf(s));
+  };
+  const isOverLabelRow = (s: T) => labelOf(s) !== null && !isActiveLabelRow(s);
+
+  let pool = schedules ?? [];
+  let pick = selectDisplaySchedule(pool, now);
+  const firstPick = pick;
+  while (pick && isOverLabelRow(pick)) {
+    const rest = pool.filter((s) => s !== pick);
+    if (rest.length === 0) return firstPick;
+    pool = rest;
+    pick = selectDisplaySchedule(pool, now);
+  }
+  if (!schedules || !pick) return pick;
+
+  const utcToday = now.toISOString().slice(0, 10);
+  const startOf = (s: T) => s.displayStartDate ?? s.eventStartDate;
+  const endOf = (s: T) => s.displayEndDate ?? s.eventEndDate ?? startOf(s);
+  const rescued = schedules.filter((s) => s !== pick && s.isDisplay !== false && endOf(s) < utcToday && isActiveLabelRow(s));
+  if (rescued.length === 0) return pick;
+
+  const candidates = endOf(pick) >= utcToday ? [pick, ...rescued] : rescued;
+  return [...candidates].sort(
+    (a, b) => startOf(a).localeCompare(startOf(b)) || (a.eventStartTime ?? '99').localeCompare(b.eventStartTime ?? '99')
+  )[0];
+}

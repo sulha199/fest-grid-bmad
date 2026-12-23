@@ -4127,3 +4127,11 @@ items:
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
      touches: [pkg:domain],
      note: "value: an exact core across editions, a series or a programme is a link signal, not a duplicate proof; the guarded form is IDEA-261223-roc (2026-12-23)."}
+
+  FIND-261223-53x:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: s,
+     title: "Dummy-date card label (Story 11.14) review leftovers: sandbox-pinned ledger widths, venue zone fallback, entry imports",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, pkg:visual-audit],
+     note: "Deferred from: code review of story-11.14 (2026-12-23)"}
