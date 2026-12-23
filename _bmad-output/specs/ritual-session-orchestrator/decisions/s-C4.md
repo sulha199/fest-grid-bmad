@@ -98,6 +98,12 @@ here without asking, and asks about everything else.
 - Answer: Keep all four.
 - Request: askuser-root-slice1
 
+### Relayed answer 2026-12-23 (owner, popup of the root session `root C4 2026-12-23`)
+
+- Question: the pipeline held the slice review fix round: the Story 12.4a row in `sprint-status.yaml` changed "backlog" to "in-progress" (another session's claim on master, brought in by the root's own master merge). Resume with `--accept-held 12.4a`?
+- Answer: "Accept the row". The row stays as on master; this slice did not edit it.
+- Request: askuser-root-held-12.4a
+
 ## Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
 
 ### Batch rules of the 2026-12-16 run (Story 11.10 only; they do not apply to Story 11.14)
