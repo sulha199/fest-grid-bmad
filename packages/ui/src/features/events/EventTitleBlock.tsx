@@ -25,7 +25,7 @@ export interface EventTitleBlockProps {
 const TILE = 'rounded-md border-2 border-ink px-2.5 py-1 font-mono text-[11px] font-bold uppercase';
 const CATEGORY_TILE = `${TILE} rotate-1 bg-pastel-pink text-pastel-foreground shadow-sm`;
 const TYPE_TILE = `${TILE} bg-card text-foreground`;
-const REGISTRATION_CHIP = `${TILE} inline-flex items-center gap-1.5 bg-brand text-brand-foreground shadow-sm`;
+const REGISTRATION_CHIP = `${TILE} inline-flex -rotate-1 items-center gap-1.5 bg-brand tracking-wide text-brand-foreground shadow-sm`;
 /** A filter button keeps its look and gets a 44 px hit area from a transparent pseudo-element (WCAG 2.5.8 and the project's 44 px standard). */
 const TILE_BUTTON = `relative inline-block transition-[transform,box-shadow,background-color] hover:bg-brand hover:text-pastel-foreground motion-safe:hover:-translate-y-px after:absolute after:-inset-x-1 after:-inset-y-[9px] after:content-['']`;
 
@@ -55,7 +55,7 @@ export const EventTitleBlock: React.FC<EventTitleBlockProps> = ({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
           {registrationChip && (
             <p data-registration-chip className={REGISTRATION_CHIP}>
-              <span aria-hidden="true" className="size-2 shrink-0 rounded-full border border-ink bg-secondary motion-safe:animate-pulse" />
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-secondary motion-safe:animate-pulse" />
               <span>{registrationChip.label}</span>
             </p>
           )}

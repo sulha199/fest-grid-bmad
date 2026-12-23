@@ -38,9 +38,12 @@ export function EventActionRegisterPrimary({ variant, optionId, label, hostText,
       className={cn(
         CTA_MOTION_CLASS,
         'inline-flex min-h-11 w-full min-w-0 flex-col items-center justify-center px-4 py-2 text-sm leading-4',
-        secondLine && 'gap-1 shadow',
+        // The phone bar: the prototype's side padding and type size (12 px on a phone, 14 px from `sm`).
+        secondLine && 'gap-1 px-5 text-xs sm:text-sm',
         'rounded-md bg-brand text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none',
         BUTTON_PRESS_CLASS,
+        // After the press class, which carries the small shadow: the call to action on the bar keeps the prototype's 4 px one.
+        secondLine && 'shadow',
       )}
     >
       <span className="inline-flex max-w-full min-w-0 items-center gap-2">

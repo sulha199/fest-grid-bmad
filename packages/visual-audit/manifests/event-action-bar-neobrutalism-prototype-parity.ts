@@ -114,3 +114,65 @@ export function buildActionBarNeobrutalismParityEntry(
 export const EVENT_ACTION_BAR_NEO_ENTRY_NAME = 'event-action-panel:bar-neobrutalism-mobile-live-row:390x300';
 export const actionBarNeobrutalismEntry = buildActionBarNeobrutalismParityEntry('mobile-live-row');
 registerManifestEntry(EVENT_ACTION_BAR_NEO_ENTRY_NAME, actionBarNeobrutalismEntry);
+
+/**
+ * Story 12.5a: the Register state against the same prototype bar. The owner's decision of 2026-12-23 (after the screenshots of the real app)
+ * replaced the prototype's one row (status left, button right) with a stacked bar: a full-width two-line button (the label, then the host) and
+ * the calendar control, no registration status on the bar. So the layout differs by decision; what is compared is the bar's skin and the
+ * call to action's skin (fill, border, radius, shadow, font).
+ */
+const REGISTRATION = {
+  optionId: 'ro_00000000-0000-4000-8000-000000000001',
+  buttonLabel: 'Daftar Sekarang',
+  hostText: 'Membuka tiket.contoh.example',
+  caution: null,
+  lowConfidence: null,
+  status: null,
+};
+
+const REGISTER_ANCHORS: PrototypeParityRule['anchors'] = [
+  ANCHORS[0]!,
+  { name: 'primary', selector: ':scope a[target]', referenceSelector: '#bottomCtaBtn', properties: [...PROPERTIES, 'text-transform'] },
+  { name: 'primary-label', selector: ':scope a[target] > span:first-child > span', referenceSelector: '#bottomCtaBtn', measure: 'text', compareBox: ['height'], properties: [] },
+  { name: 'primary-icon', selector: ':scope a[target] > span:first-child > svg', referenceSelector: '#bottomCtaBtn > i', compareBox: ['width', 'height'], properties: ['color'] },
+];
+
+const STACKED =
+  'Owner decision 2026-12-23 (Story 12.5a, after the screenshots of the real app): the one row of the prototype does not fit a phone with the status and the host, so the Register bar is stacked: a full-width two-line button (label, host 4 px below) beside the calendar control, at least 44 px tall, no status on the bar.';
+const STACKED_PAD =
+  'The stacked bar keeps the 10 px top and bottom padding of the app\'s stacked bar (Story 12.5), so the two-line button grows the bar only to 72 px (owner decision 2026-12-23, stacked bar).';
+const REGISTER_ICON =
+  'The live button ends in the external-link glyph (it opens in a new tab), the prototype in arrow-right: same 12 px size, different glyph, by purpose.';
+
+export const ACTION_BAR_REGISTER_LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
+  { anchor: 'bar', property: 'box.height', live: '72px', reference: '70px', reason: STACKED },
+  { anchor: 'bar', property: 'background-color', live: 'rgb(144, 34, 24)', reference: 'rgb(143, 38, 30)', reason: TOKEN },
+  { anchor: 'bar', property: 'padding-top', live: '10px', reference: '14px', reason: STACKED_PAD },
+  { anchor: 'bar', property: 'padding-bottom', live: '10px', reference: '14px', reason: STACKED_PAD },
+  { anchor: 'primary', property: 'box.x', live: '16px', reference: '186.23px', reason: STACKED },
+  { anchor: 'primary', property: 'box.y', live: '12px', reference: '16px', reason: STACKED },
+  { anchor: 'primary', property: 'box.width', live: '306px', reference: '187.77px', reason: STACKED },
+  { anchor: 'primary', property: 'box.height', live: '50px', reference: '40px', reason: STACKED },
+  { anchor: 'primary', property: 'display', live: 'inline-flex', reference: 'flex', reason: STACKED },
+  { anchor: 'primary', property: 'flex-direction', live: 'column', reference: 'row', reason: STACKED },
+  { anchor: 'primary', property: 'column-gap', live: '4px', reference: '8px', reason: STACKED },
+  { anchor: 'primary', property: 'row-gap', live: '4px', reference: '8px', reason: STACKED },
+  { anchor: 'primary', property: 'padding-top', live: '8px', reference: '10px', reason: STACKED },
+  { anchor: 'primary', property: 'padding-bottom', live: '8px', reference: '10px', reason: STACKED },
+  { anchor: 'primary', property: 'box-shadow', live: 'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 4px 4px 0px 0px', reference: 'rgb(17, 17, 17) 4px 4px 0px 0px', reason: SHADOW },
+  { anchor: 'primary-icon', property: 'box.width', live: '12px', reference: '10.81px', reason: REGISTER_ICON },
+];
+
+export const EVENT_ACTION_BAR_REGISTER_ENTRY_NAME = 'event-action-panel:bar-neobrutalism-mobile-register:390x300';
+export const actionBarRegisterEntry: ManifestEntry = (() => {
+  const entry = buildActionBarNeobrutalismParityEntry('mobile-register', ACTION_BAR_REGISTER_LEDGER);
+  return {
+    ...entry,
+    render: {
+      ...(entry.render as Extract<ManifestEntry['render'], { kind: 'client-bundle' }>),
+      beforeScript: `window.__EVENT_ACTION_PANEL__ = ${JSON.stringify({ timeState: 'UPCOMING', hasPlace: true, canAddToCalendar: true, registration: REGISTRATION, labels: LABELS })};`,
+    },
+    rules: entry.rules.map((r) => (r.kind === 'prototype-parity' ? { ...r, anchors: REGISTER_ANCHORS } : r)),
+  };
+})();
+registerManifestEntry(EVENT_ACTION_BAR_REGISTER_ENTRY_NAME, actionBarRegisterEntry);
