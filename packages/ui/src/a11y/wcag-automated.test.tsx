@@ -134,6 +134,12 @@ describe('WCAG automated ratchet', () => {
       const { container } = render(<EventCard {...base} prominentPoster imageUrl="https://example.com/p.jpg" isFavorited favoriteCount={4} onFavoriteToggle={vi.fn()} href="/en/events/summer" categories={['MUSIC']} types={['FESTIVAL']} locationName="Navy Pier" />);
       await expectNoViolations(container);
     });
+    it('card: the dummy-date label state (label on the mono line, Upcoming pill, link, favorite, distance)', async () => {
+      const flagged = { dummyDate: { stage: 'registration', day: '2999-11-06', lastDay: '2999-11-06' }, labels: { dummyDateLabel: (stage: string, date: string) => `${stage}: Reg. by ${date}` } };
+      const { container } = render(<EventCard {...base} {...flagged} distanceKm={2.4} prominentPoster imageUrl="https://example.com/p.jpg" onFavoriteToggle={vi.fn()} href="/en/events/summer" locationName="Navy Pier" />);
+      expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent('registration: Reg. by Nov 6');
+      await expectNoViolations(container);
+    });
     it('card: pending removal, loading, greyed out', async () => {
       for (const el of [<EventCard key="a" {...base} pendingRemoval onClick={vi.fn()} />, <EventCard key="b" {...base} loading />, <EventCard key="c" {...base} isGreyedOut onClick={vi.fn()} />]) {
         const { container, unmount } = render(el);

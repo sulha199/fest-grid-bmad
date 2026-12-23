@@ -24,6 +24,7 @@ import { useRouter } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
+import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
 
 const PAGE_SIZE = 10
 
@@ -209,6 +210,7 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
           statusInHours: tEventCard.raw("statusInHours"),
           statusInDays: tEventCard.raw("statusInDays"),
           statusUpcoming: tEventCard("statusUpcoming"),
+          dummyDateLabel: buildDummyDateCardLabel(tEventCard),
           tomorrow: tEventCard("tomorrow"),
           nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
         }}

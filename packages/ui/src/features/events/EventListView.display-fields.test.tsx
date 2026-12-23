@@ -104,3 +104,44 @@ describe('EventListView — display fields (Story 11.13 AC 20)', () => {
     expect(withFields).toEqual(withoutFields);
   });
 });
+
+// Story 11.14: the flagged display schedule reaches the card as `dummyDate`.
+describe('EventListView — dummyDate for the card (Story 11.14)', () => {
+  beforeEach(() => {
+    cardProps.calls.length = 0;
+  });
+
+  const eventWith = (stage: string, displayIsDummy: boolean): EventListViewItem => ({
+    id: 'd1',
+    slug: 'd1',
+    eventName: 'Fictional',
+    schedules: [
+      {
+        isMainSchedule: true,
+        isDisplay: true,
+        stage,
+        displayIsDummy,
+        eventStartDate: '2999-03-01',
+        eventEndDate: '2999-03-05',
+        displayStartDate: '2999-02-01',
+        displayEndDate: null,
+      },
+    ],
+  });
+
+  it('passes the stage, the printed day and the last day of a flagged registration row', () => {
+    render(<EventListView status="success" events={[eventWith('registration', true)]} {...baseProps} />);
+    expect(cardProps.calls[0].dummyDate).toEqual({ stage: 'registration', day: '2999-03-05', lastDay: '2999-03-05' });
+  });
+
+  it('passes null for an event row and for an unflagged row', () => {
+    render(<EventListView status="success" events={[eventWith('event', false), eventWith('registration', false)]} {...baseProps} />);
+    expect(cardProps.calls[0].dummyDate).toBeNull();
+    expect(cardProps.calls[1].dummyDate).toBeNull();
+  });
+
+  it('passes null for an event with no schedule', () => {
+    render(<EventListView status="success" events={[{ id: 'n', slug: 'n', eventName: 'N', schedules: [] }]} {...baseProps} />);
+    expect(cardProps.calls[0].dummyDate).toBeNull();
+  });
+});

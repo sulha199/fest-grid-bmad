@@ -151,6 +151,14 @@ describe('screen reader: event list', () => {
     expect(log.some((p) => p.startsWith('button, Toggle favorite') && p.includes('not pressed'))).toBe(true);
   });
 
+  it('card: with the dummy-date label the reader hears the label and the distance, "Upcoming", and never the plain date', async () => {
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-12-25" locale="en-US" timezone="UTC" dummyDate={{ stage: 'registration', day: '2999-11-06', lastDay: '2999-11-06' }} labels={{ dummyDateLabel: (_stage, date) => `Reg. by ${date}` }} distanceKm={2.4} href="/en/events/summer" />);
+    const log = await spoken(container);
+    expect(log.some((p) => p.includes('Reg. by Nov 6') && p.includes('km'))).toBe(true);
+    expect(log.some((p) => p.includes('Upcoming'))).toBe(true);
+    expect(log.some((p) => p.includes('Dec'))).toBe(false);
+  });
+
   it('filters: the time toggle is a named radio group with the chosen segment checked and the others not', async () => {
     const { container } = render(<TemporalFilterToggle value="TODAY" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time', caption: 'Time' }} />);
     const log = await spoken(container);

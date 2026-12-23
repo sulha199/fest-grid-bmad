@@ -155,6 +155,17 @@ describe('keyboard: event list', () => {
     expect(document.activeElement).toBe(screen.getByRole('link'));
   });
 
+  it('card: with the dummy-date label the link and the favorite stay reachable in order and nothing is nested', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate={new Date('2026-08-15T18:00:00Z')} dummyDate={{ stage: 'registration', day: '2999-11-06', lastDay: '2999-11-06' }} labels={{ dummyDateLabel: (_stage, date) => `Reg. by ${date}` }} onFavoriteToggle={vi.fn()} href="/en/events/summer" />);
+    expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent('Reg. by Nov 6');
+    expect(container.querySelector('a button, button a, a a')).toBeNull();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Toggle favorite' }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link'));
+  });
+
   it('search bar: Enter submits the typed query, and the clear button works from the keyboard', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();

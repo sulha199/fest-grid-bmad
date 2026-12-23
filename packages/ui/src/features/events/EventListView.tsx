@@ -2,7 +2,7 @@ import { EventCard } from './EventCard';
 import { EventListViewItem, EventListViewProps } from './EventListView.types';
 import { GridContainer } from '../../core/grid-container';
 import { useGridColumns } from './GridColumnsContext';
-import { selectDisplaySchedule, resolveScheduleTimezone } from '@festgrid/domain/events';
+import { selectDisplaySchedule, resolveScheduleTimezone, getDummyDateLabelParts } from '@festgrid/domain/events';
 
 /** The "wide" mode of the column toggle: one column on a phone or tablet, two wide columns from `lg` (the desktop sidebar) up (module constant: GridContainer memoizes on it). */
 const WIDE_COLUMN_COUNTS = { base: 1, md: 1, lg: 2, xl: 2, twoXl: 2 };
@@ -115,6 +115,8 @@ export function EventListView<TEvent extends EventListViewItem>({
                 displaySchedule?.ticketPrice ??
                 mainSchedule?.ticketPrice ??
                 undefined,
+              // Story 11.14: the flagged dummy-date label parts of the displayed schedule (`null` for an `event`/`other` or unflagged row).
+              dummyDate: displaySchedule ? getDummyDateLabelParts(displaySchedule) : null,
               // Story 1.3k (AC6) — passed through to `EventCard`'s repeat badge.
               applicableDaysOfWeek: displaySchedule?.applicableDaysOfWeek ?? undefined,
               // A durable copy (sharp) or a face-blurred durable thumbnail (Story 3.6n2) always

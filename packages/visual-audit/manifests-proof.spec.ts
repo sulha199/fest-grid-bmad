@@ -28,7 +28,9 @@ import { TIMELINE_ENTRY_NAME } from './manifests/event-schedule-timeline-prototy
 import { EVENT_SOURCE_POSTS_ENTRY_NAME } from './manifests/event-source-posts-prototype-parity.js';
 import { EVENT_TITLE_BLOCK_ENTRY_NAME } from './manifests/event-title-block-prototype-parity.js';
 import { EVENT_DETAIL_BODY_ENTRY_NAME } from './manifests/event-detail-body-prototype-parity.js';
-import { EVENT_CARD_GRID_ENTRY_NAME } from './manifests/event-card-grid-prototype-parity.js';
+import { mountManifestEntry } from './src/render.js';
+import { DUMMY_DATE_CARD_WIDTHS, DUMMY_DATE_CASES, dummyDateEntryName } from './manifests/event-card-grid-dummy-date-label.js';
+import { EVENT_CARD_GRID_ENTRY_NAME, EVENT_CARD_GRID_DUMMY_ENTRY_NAME } from './manifests/event-card-grid-prototype-parity.js';
 import { EVENT_DISCOVERY_HEADER_ENTRY_NAME } from './manifests/event-discovery-header-prototype-parity.js';
 import { filterDrawerEntries } from './manifests/event-filter-drawer-prototype-parity.js';
 import { EVENT_EMPTY_STATE_ENTRY_NAME } from './manifests/event-empty-state-prototype-parity.js';
@@ -566,6 +568,20 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     }
   });
 
+  // Story 11.14: the dummy-date label state of the grid card. No frame shows it (owner, 2026-12-23): the same frame is rendered with the flagged props and the
+  // differences that ARE the state (pill word and fill, label width) are accepted live-only entries; every other difference stays a finding.
+  test(`${EVENT_CARD_GRID_DUMMY_ENTRY_NAME}: the flagged state differs from the frame only where the owner's decision says (live-only, accepted)`, async ({ page }) => {
+    const result = await runManifestEntry(page, EVENT_CARD_GRID_DUMMY_ENTRY_NAME, { repoRoot: REPO_ROOT });
+    const parity = parityOf(result);
+    expect(result.pass, result.ruleResults.map((r) => r.message).join(' | ')).toBe(true);
+    expect(parity.findings, 'no unrecorded difference').toEqual([]);
+    expect(parity.staleDeviations, 'no stale or reason-less ledger entry').toEqual([]);
+    expect(parity.open.length, 'undecided differences only shrink').toBe(0);
+    const liveOnly = parity.accepted.filter((a) => a.reason.includes('Live-only state'));
+    expect(liveOnly.map((a) => `${a.anchor}.${a.property}`).sort()).toEqual(['meta.box.width', 'status.background-color', 'status.box.width']);
+    for (const a of liveOnly) expect(a.reason).toContain('2026-12-23');
+  });
+
   // Discovery header (neobrutalism frame `grid-mobile-2col`, 2026-12-21): `EventDiscoveryPanel`, drawer closed, 390 px. Owner decisions 2026-12-21: coral logo tile, 40 px column button and 34 px filter bar with 44 px hit areas, solid icons.
   test(`${EVENT_DISCOVERY_HEADER_ENTRY_NAME}: the discovery header matches the prototype frame, every remaining difference is in the ledger`, async ({ page }) => {
     const result = await runManifestEntry(page, EVENT_DISCOVERY_HEADER_ENTRY_NAME, { repoRoot: REPO_ROOT });
@@ -676,4 +692,59 @@ test.describe('prototype parity: EventActionPanel bar vs bar-states.html (the fi
     expect(result.pass).toBe(false);
     expect(parity.findings.some((f) => f.anchor === 'typo' && f.property === '(element)')).toBe(true);
   });
+});
+
+// Story 11.14 (owner, 2026-12-23): the dummy-date label on the grid card's mono line at card widths 175 px (390 px phone), 160 px (360 px) and 140 px (320 px).
+// No prototype frame shows this state: the owner's placement is the contract. Each case is one stacked card; the checks run in the browser.
+test.describe('grid card dummy-date label (Story 11.14, owner verification 2)', () => {
+  for (const width of DUMMY_DATE_CARD_WIDTHS) {
+    test(`${dummyDateEntryName(width)}: no overflow, label before the distance, only the distance is cut (label whole at 175 px)`, async ({ page }) => {
+      await mountManifestEntry(page, defaultRegistry.get(dummyDateEntryName(width)));
+      const measured = await page.evaluate(() => {
+        const out: Array<{
+          index: number; text: string; cardRight: number; wrapperRight: number; cardOverflows: boolean; pageOverflows: boolean;
+          labelEnd: number; labelRight: number; labelLeft: number; metaRight: number; metaLeft: number; metaClipped: boolean;
+        }> = [];
+        for (const wrapper of Array.from(document.querySelectorAll<HTMLElement>('[data-case]'))) {
+          const card = wrapper.querySelector('article') as HTMLElement;
+          const meta = wrapper.querySelector('[data-event-card-meta]') as HTMLElement;
+          const text = meta.textContent ?? '';
+          // The label is the text before the " • " that precedes the distance, or the whole text when there is no distance.
+          const labelEnd = text.includes(' • ') ? text.indexOf(' • ') : text.length;
+          const node = meta.firstChild as Text;
+          const range = document.createRange();
+          range.setStart(node, 0);
+          range.setEnd(node, labelEnd);
+          const labelBox = range.getBoundingClientRect();
+          const metaBox = meta.getBoundingClientRect();
+          out.push({
+            index: Number(wrapper.dataset.case), text,
+            cardRight: card.getBoundingClientRect().right, wrapperRight: wrapper.getBoundingClientRect().right,
+            cardOverflows: card.scrollWidth > card.clientWidth,
+            pageOverflows: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+            labelEnd, labelRight: labelBox.right, labelLeft: labelBox.left, metaRight: metaBox.right, metaLeft: metaBox.left,
+            metaClipped: meta.scrollWidth > meta.clientWidth,
+          });
+        }
+        return out;
+      });
+      expect(measured).toHaveLength(DUMMY_DATE_CASES.length);
+      for (const m of measured) {
+        const c = DUMMY_DATE_CASES[m.index];
+        const where = `${width}px case ${m.index} (${c.lang} ${c.stage}): "${m.text}"`;
+        expect(m.cardOverflows, `${where}: card scrolls horizontally`).toBe(false);
+        expect(m.pageOverflows, `${where}: page scrolls horizontally`).toBe(false);
+        expect(m.cardRight, `${where}: card is wider than its box`).toBeLessThanOrEqual(m.wrapperRight + 0.5);
+        // The label comes first: the line starts with it, and the distance (when there is one) comes after it.
+        expect(m.labelEnd, `${where}: no label text`).toBeGreaterThan(0);
+        if (c.distanceKm !== null) expect(m.text.indexOf('km'), where).toBeGreaterThan(m.labelEnd);
+        else expect(m.text, `${where}: a line without a distance is the label alone`).toBe(m.text.slice(0, m.labelEnd));
+        expect(m.labelLeft, `${where}: label starts outside its box`).toBeGreaterThanOrEqual(m.metaLeft - 0.5);
+        // Only the distance is cut: wherever the ellipsis falls, it falls after the label. At 175 px this is the owner's "label whole" guarantee,
+        // at 160 and 140 px the owner accepted that the distance loses room first (the same rule, measured).
+        expect(m.labelRight, `${where}: the label is cut by the ellipsis`).toBeLessThanOrEqual(m.metaRight + 0.5);
+        if (width === 175) expect(m.metaClipped && m.labelRight > m.metaRight + 0.5, where).toBe(false);
+      }
+    });
+  }
 });
