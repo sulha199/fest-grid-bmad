@@ -4135,3 +4135,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:ui, pkg:visual-audit],
      note: "Deferred from: code review of story-11.14 (2026-12-23)"}
+
+  FIND-261223-b26:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: m,
+     title: "Slice C4 review (Story 11.14): two clock reads and two zone sources, day rule and stage list written twice, no wiring ratchet for the six pages",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, pkg:domain],
+     note: "Deferred from: slice review of C4 (Story 11.14) (2026-12-23)"}
