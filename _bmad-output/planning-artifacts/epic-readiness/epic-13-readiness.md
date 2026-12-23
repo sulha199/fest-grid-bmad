@@ -35,6 +35,8 @@ Gate 2 (UI) stays per story, in `bmad-create-story`.
 
 **Correction (2026-12-23, `sprint-change-proposal-2026-12-23-dedup-core-name-clue.md`, CC-261223-ed3):** the row "Dedup matcher" overstates the code. `COALESCE(NULLIF(core_event_name, ''), event_name)` and the core-name trigram index are used by the race-pack search (`findRacePackMatch`, Story 11.10) only; the ordinary search (`findMatchingEvent`), the backlog drain, the AI review export and the AI floor read the raw `event_name`. Planned Story 11.30 adds the core name as a clue capped at `mid` (AD-30 Rule 7, planned rule B). Q1 for `REGISTRATION` and `ANNOUNCEMENT` events waits for Story 11.32's read-only data check (AD-63, "Dedup interaction"). The row above is kept as written (dated record).
 
+**Note (2026-12-23, `sprint-change-proposal-2026-12-23-month-only-event-dates.md`, CC-261223-j4n):** planned `schedules.date_precision` (`day | month`, Story 11.33) marks a row whose date is only a month (first to last day). For Epic 13: a month placeholder is a stub (no group until promoted, AD-63 Rule 4); the detectors, the series roll and the ACTIVITY window read `day` rows only (or the whole month as a span); the duplicate-sweep pair query pairs equal precisions only; no effect on Q1. Details in AD-63's "Month-only dates" note.
+
 ## Gate 1: architecture and infrastructure completeness
 
 **G1-1. The Discovery-only rules have no way to know the caller (13.2, 13.4).**
