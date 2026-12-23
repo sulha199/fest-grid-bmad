@@ -398,18 +398,20 @@ Domain: `tsx --test` under the c8 100% gate (lines, statements, functions, branc
 
 ## Completion Status
 
-Status: review (the one extra follow-up round, 10 round-2 patches, done 2026-12-23 by `bmad-dev-story`; a third review is next; before that: implemented 2026-12-23 by `bmad-dev-story`; review round 1 patches done 2026-12-23, round 2 of `bmad-dev-story`, see the Change Log). The Pre-Coding Approval Gate was approved by the owner on 2026-12-22 (decisions file p-11-16, section "Gate approval 2026-12-22"). Everything was built and tested offline on the local database with made-up fixtures; nothing was run against production, AWS, a writer credential, Gemini or a live Geoapify call. The three-layer review (V8) and the owner-run steps P0 to P5 are still to do; the city check is NOT to be merged before the owner has read the P2 measurement.
+Status: done (owner, 2026-12-23: merged as PR #398, deployed, owner-run steps done, see the Production run record; earlier: the one extra follow-up round, 10 round-2 patches, done 2026-12-23 by `bmad-dev-story`; a third review is next; before that: implemented 2026-12-23 by `bmad-dev-story`; review round 1 patches done 2026-12-23, round 2 of `bmad-dev-story`, see the Change Log). The Pre-Coding Approval Gate was approved by the owner on 2026-12-22 (decisions file p-11-16, section "Gate approval 2026-12-22"). Everything was built and tested offline on the local database with made-up fixtures; nothing was run against production, AWS, a writer credential, Gemini or a live Geoapify call. The three-layer review (V8) and the owner-run steps P0 to P5 are still to do; the city check is NOT to be merged before the owner has read the P2 measurement.
 
 ### Production run record (the owner's runs, after the merge; counts and ids only, never a URL, label, caption, name or place)
 
 | Step | Date | Counts / fingerprint / file path (outside the repository) | Note |
 |---|---|---|---|
-| P0 grants | | | |
-| P1 investigation finding | | | |
-| P2 measurement (only if a check was built) | | | |
-| P3 clear: dry run, apply, second dry run | | | |
-| P4 geocode (lookups spent, cap) | | | |
-| P5 re-geocode: dry run counts by outcome, apply, second dry run | | | |
+| P0 grants | 2026-12-23 | no grant needed: the writer role already had every SELECT and UPDATE right and BYPASSRLS; 0 applied corrections, so no stored form to read-check | read-only check |
+| P1 investigation finding | 2026-12-22 | cause: candidates tied at confidence 0, the first (another city) was picked; see the finding in the Dev Agent Record | done before development |
+| P2 measurement (only if a check was built) | 2026-12-23 | 1,544 active pins; `kw1` 1,150 and `kw2` 166. First rule: 455 rejected; revised rule: 104 (62 posts) | rule revised before merge (PR #398) |
+| P3 clear: dry run, apply, second dry run | 2026-12-23 | dry run: 0 active online-only pins, planned 0, fingerprint 15702b1e217b; no apply | 72 on 2026-11-24 |
+| P4 geocode (lookups spent, cap) | 2026-12-23 | 213 rows, 106 texts, 116 tuples; 130 requests (cap 500); 115 answered (kw1=11 kw2=3 fb1=94 fb2=1 none=6), 1 skipped twice | |
+| P5 re-geocode: dry run counts by outcome, apply, second dry run | 2026-12-23 | full dry run: replaced 124, cleared 14, unchanged 74, unresolved 1 (not applied). Applied subset: planned 94, applied 94 (replaced 29, unchanged 65), skipped 0, fingerprint 347542df2769; second dry run plans 0 (119 left unresolved). Rollback: `C:\Users\shulh\festgrid-data-script-rollback\regeocode-never-attempted-pins-apply-2026-12-23T110000-752Z.json` | owner chose the subset: only pins visitors see; 46 of 116 answers used |
+
+**Why only a subset was applied (owner decision 2026-12-23, option A).** The full plan would have lowered the visible pins among these rows from 120 to 99: it cleared or hid correct pins, and the Indonesia country hint moved events abroad into Indonesia. Answers visitors would not see, and a few plainly wrong ones, were set aside (the script leaves a row without an answer untouched). The restore command is `run-data-script.ts <definition> --restore <rollback file>` (dry run first). Open: 119 never-attempted pins stay as they were (FIND-261223-djy, FIND-261223-g4d).
 
 ## Dev Agent Record
 
