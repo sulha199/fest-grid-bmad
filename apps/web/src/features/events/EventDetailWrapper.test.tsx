@@ -156,7 +156,7 @@ let currentMockEvent = {
   durableImageUrl: null as string | null,
   videoUrl: null as string | null,
   sourcePostUrl: null,
-  originalPostUrl: null,
+  originalPostUrl: null as string | null,
   hashtags: null as string[] | null,
   isFavorited: false,
   favoriteCount: 3,
@@ -383,6 +383,8 @@ const handlers = [
       },
     })
   }),
+  // Story 12.5a: the one registration read (no options by default: the bar is Directions or Add to Calendar once it settles).
+  api.query("GetRegistrationContactOptions", () => HttpResponse.json({ data: { registrationOptions: [] } })),
   api.query("me", () => {
     return HttpResponse.json({
       data: {
@@ -460,8 +462,6 @@ describe("EventDetailWrapper", () => {
           location: "Stage 1",
           locationDetails: null,
           ticketPrice: null,
-          ticketUrl: null,
-          registrationUrl: null,
           isAddedToCalendar: false,
         },
         {
@@ -477,8 +477,6 @@ describe("EventDetailWrapper", () => {
           location: "Stage 2",
           locationDetails: null,
           ticketPrice: null,
-          ticketUrl: null,
-          registrationUrl: null,
           isAddedToCalendar: true,
         }
       ] as any,
@@ -2289,7 +2287,7 @@ describe("EventDetailWrapper", () => {
     const sched = (over: Record<string, unknown>) => ({
       id: "sched_x", isMainSchedule: true, eventStartDate: "2026-08-10", eventEndDate: null, eventStartTime: null, eventEndTime: null,
       timezone: "UTC", timezoneStatus: "RESOLVED", performers: [], location: "Stage 1", locationDetails: null, ticketPrice: null,
-      ticketUrl: null, registrationUrl: null, isAddedToCalendar: false, ...over,
+      isAddedToCalendar: false, ...over,
     })
     const setSchedules = (...rows: Record<string, unknown>[]) => {
       currentMockEvent.schedules = rows.map((r) => sched(r)) as any
@@ -2327,7 +2325,7 @@ describe("EventDetailWrapper", () => {
         expect(r).toBeTruthy()
         return r!
       })
-      const link = within(aside).getByRole("link", { name: /EventDetailsPage\.directionsButtonLabel/ })
+      const link = await within(aside).findByRole("link", { name: /EventDetailsPage\.directionsButtonLabel/ })
       expect(link).toHaveAttribute("href", expect.stringContaining("https://www.google.com/maps/search/?api=1&query="))
       expect(link.getAttribute("href")).not.toContain("/go/")
       expect(link).toHaveAttribute("rel", "noopener noreferrer")
@@ -2344,7 +2342,7 @@ describe("EventDetailWrapper", () => {
       renderIn()
       await screen.findByRole("heading", { name: "Test Event" })
       const aside = await waitFor(() => regions().find((el) => el.className.includes("lg:w-[352px]"))!)
-      expect(within(aside).getByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeInTheDocument()
+      expect(await within(aside).findByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeInTheDocument()
       expect(within(aside).queryByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })).toBeNull()
     })
 
@@ -2795,6 +2793,19 @@ describe("EventDetailWrapper", () => {
         await waitFor(() => expect(mockPosthogCapture).toHaveBeenCalledWith("event_shared", { eventId: "evt_1", method: "native" }))
       })
 
+      it("Story 12.5a: with a Register option on the bar the share payload and the analytics event carry none of it (no option id, host, status or chip)", async () => {
+        const share = vi.fn().mockResolvedValue(undefined)
+        stub(share)
+        upcoming()
+        server.use(api.query("GetRegistrationContactOptions", () => HttpResponse.json({ data: { registrationOptions: [{ id: "ro_00000000-0000-4000-8000-0000000000a1", type: "LINK", label: "Sign up", destinationHost: "tickets.example", lowConfidence: true, maskedPhone: null, whatsAppMessage: null }] } })))
+        renderIn()
+        await screen.findByRole("link", { name: /registerButtonLabel/ })
+        await clickShare()
+        await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
+        const sent = JSON.stringify([share.mock.calls, mockPosthogCapture.mock.calls])
+        for (const secret of ["ro_00000000", "tickets.example", "registrationStatus", "registrationChip", "registerButtonLabel", "/go/"]) expect(sent).not.toContain(secret)
+      })
+
       it("a dismissed native sheet announces nothing and captures nothing", async () => {
         stub(vi.fn().mockRejectedValue(Object.assign(new Error("x"), { name: "AbortError" })))
         live()
@@ -2974,7 +2985,7 @@ describe("EventDetailWrapper", () => {
       const findAside = () => regions().find((el) => el.className.includes("lg:w-[352px]"))
       await waitFor(() => expect(findAside()).toBeTruthy(), { timeout: 3000 })
       // STARTS_SOON is more than 24 h away here (two days), so the primary is Add to Calendar, and Calendar is not a separate control.
-      expect(within(findAside()!).getByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeInTheDocument()
+      await waitFor(() => expect(within(findAside()!).getByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeInTheDocument(), { timeout: 3000 })
       expect(within(findAside()!).queryByRole("link", { name: /directionsButtonLabel/ })).toBeNull()
       // Cross into the 24 h window: the primary becomes Directions with no reload and no other trigger than the tick.
       vi.setSystemTime(new Date("2026-08-02T12:00:30Z"))
@@ -3053,9 +3064,229 @@ describe("EventDetailWrapper", () => {
         expect(f).toBeTruthy()
         return f!
       })
+      // The primary slot is a skeleton until the registration read settles (Story 12.5a), then the one-row LIVE bar.
+      const link = await within(footer).findByRole("link", { name: /directionsButtonLabel/ })
       expect(footer.className).toContain("h-[calc(4.375rem+env(safe-area-inset-bottom))]")
-      const link = within(footer).getByRole("link", { name: /directionsButtonLabel/ })
       expect(link).toHaveTextContent("EventDetailsPage.directionsTrustLine")
+    })
+
+    describe("Story 12.5a: the Register call to action", () => {
+      const LINK_A = "ro_00000000-0000-4000-8000-0000000000a1"
+      const LINK_B = "ro_00000000-0000-4000-8000-0000000000b2"
+      const option = (over: Record<string, unknown> = {}) => ({
+        id: LINK_A, type: "LINK", label: "Sign up", destinationHost: "tickets.example", lowConfidence: false, maskedPhone: null, whatsAppMessage: null, ...over,
+      })
+      const withOptions = (options: unknown[], delayMs = 0) =>
+        server.use(api.query("GetRegistrationContactOptions", async () => {
+          if (delayMs) await new Promise((r) => setTimeout(r, delayMs))
+          return HttpResponse.json({ data: { registrationOptions: options } })
+        }))
+      const aside = async () => waitFor(() => {
+        const r = regions().find((el) => el.className.includes("lg:w-[352px]"))
+        expect(r).toBeTruthy()
+        return r!
+      })
+      const registrationRow = (over: Record<string, unknown> = {}) => ({
+        eventStartDate: "2026-07-30", eventEndDate: "2026-08-05", stage: "registration", title: "Registration", displayIsDummy: false, isDisplay: true, isMainSchedule: false, ...over,
+      })
+
+      it("pending: a skeleton (status, busy, localized label) fills the primary slot of the side card and the bar, then Register replaces it", async () => {
+        upcoming()
+        withOptions([option()], 150)
+        renderIn()
+        const card = await aside()
+        const skeletons = await screen.findAllByRole("status", { name: "EventDetailsPage.registerLoadingLabel" })
+        expect(skeletons.length).toBeGreaterThanOrEqual(1)
+        expect(skeletons[0]).toHaveAttribute("aria-busy", "true")
+        expect(within(card).queryByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" })).toBeNull()
+        const link = await within(card).findByRole("link", { name: /EventDetailsPage\.registerButtonLabel/ })
+        expect(link).toHaveAttribute("href", `/go/${LINK_A}`)
+        expect(link).toHaveAttribute("target", "_blank")
+        expect(screen.queryByRole("status", { name: "EventDetailsPage.registerLoadingLabel" })).toBeNull()
+      })
+
+      it("error is no options: the bar works as before (Add to Calendar for an upcoming event)", async () => {
+        upcoming()
+        server.use(api.query("GetRegistrationContactOptions", () => HttpResponse.json({ errors: [{ message: "boom" }] })))
+        renderIn()
+        const card = await aside()
+        expect(await within(card).findByRole("button", { name: "EventDetailsPage.addToCalendarButtonLabel" }, { timeout: 4000 })).toBeInTheDocument()
+        expect(within(card).queryByRole("link", { name: /registerButtonLabel/ })).toBeNull()
+      })
+
+      it("empty: the bar works as before (Directions for a live event with a place)", async () => {
+        live()
+        withOptions([])
+        renderIn()
+        expect(await within(await aside()).findByRole("link", { name: /directionsButtonLabel/ })).toBeInTheDocument()
+      })
+
+      it("one option: Register in the side card and the bar, the host in the name and on screen, Directions is gone", async () => {
+        live()
+        withOptions([option()])
+        renderIn({ shell: true })
+        const card = await aside()
+        const link = await within(card).findByRole("link", { name: /registerButtonLabel/ })
+        expect(link.getAttribute("aria-label")).toContain("EventDetailsPage.registerDestinationText")
+        expect(link.getAttribute("aria-label")).toContain("EventDetailsPage.linkOpensNewTabLabel")
+        expect(within(card).getByText("EventDetailsPage.registerDestinationText")).toBeInTheDocument()
+        expect(within(card).queryByRole("link", { name: /directionsButtonLabel/ })).toBeNull()
+        const bar = regions().find((el) => el.className.includes("lg:hidden"))!
+        expect(within(bar).getByRole("link", { name: /registerButtonLabel/ })).toHaveAttribute("href", `/go/${LINK_A}`)
+      })
+
+      it("the button text comes from the event type, never from the option label", async () => {
+        mockIntlMessages = enMessages as never
+        mockLocale = "en"
+        currentMockEvent.types = ["WORKSHOP"] as any
+        upcoming()
+        withOptions([option({ label: "Anything the organizer typed" })])
+        renderIn()
+        const link = await screen.findByRole("link", { name: /Join workshop/ })
+        expect(link.textContent).not.toContain("Anything the organizer typed")
+        mockIntlMessages = null
+      })
+
+      it("two options: only the primary is rendered (no second link, no kebab row, nothing in the header menu)", async () => {
+        upcoming()
+        withOptions([option({ id: LINK_B, destinationHost: "z.example", label: null }), option({ id: LINK_A })])
+        renderIn()
+        const card = await aside()
+        await within(card).findByRole("link", { name: /registerButtonLabel/ })
+        const goLinks = screen.getAllByRole("link").filter((a) => a.getAttribute("href")?.startsWith("/go/"))
+        expect(goLinks.length).toBeGreaterThan(0)
+        for (const a of goLinks) expect(a.getAttribute("href")).toBe(`/go/${LINK_A}`)
+        expect(document.body.innerHTML).not.toContain(LINK_B)
+      })
+
+      it("a low-confidence option shows the mark and a link to the original post", async () => {
+        upcoming()
+        currentMockEvent.originalPostUrl = "https://posts.example/p/1"
+        withOptions([option({ lowConfidence: true })])
+        renderIn()
+        const card = await aside()
+        expect(await within(card).findByText("EventDetailsPage.registerLowConfidenceMark")).toBeInTheDocument()
+        expect(within(card).getByRole("link", { name: "EventDetailsPage.viewOriginalPostLabel" })).toHaveAttribute("href", "https://posts.example/p/1")
+      })
+
+      it("a shortener shows the caution text where the host is shown", async () => {
+        upcoming()
+        withOptions([option({ destinationHost: "bit.ly" })])
+        renderIn()
+        const card = await aside()
+        expect(await within(card).findByText("EventDetailsPage.destinationCautionText")).toBeInTheDocument()
+        expect(within(card).queryByText("EventDetailsPage.registerDestinationText")).toBeNull()
+      })
+
+      it("a direct host shows the host line and no caution", async () => {
+        upcoming()
+        withOptions([option()])
+        renderIn()
+        const direct = await aside()
+        await within(direct).findByText("EventDetailsPage.registerDestinationText")
+        expect(within(direct).queryByText("EventDetailsPage.destinationCautionText")).toBeNull()
+      })
+
+      it("Next or Previous never shows the previous event's option: the new event starts with the skeleton", async () => {
+        upcoming()
+        server.use(api.query("GetRegistrationContactOptions", async ({ variables }) => {
+          if (variables.eventId === "evt_2") await new Promise((r) => setTimeout(r, 300))
+          return HttpResponse.json({ data: { registrationOptions: [option({ id: variables.eventId === "evt_2" ? LINK_B : LINK_A })] } })
+        }))
+        const ui = (slug: string) => (
+          <NuqsTestingAdapter>
+            <QueryClientProvider client={queryClient}>
+              <EventDetailWrapper slug={slug} isModal={false} />
+            </QueryClientProvider>
+          </NuqsTestingAdapter>
+        )
+        const { rerender } = render(ui("test-event"))
+        const card = await aside()
+        await within(card).findByRole("link", { name: /registerButtonLabel/ })
+        expect(document.body.innerHTML).toContain(LINK_A)
+        currentMockEvent = { ...currentMockEvent, id: "evt_2", slug: "other-event", eventName: "Other Event" } as any
+        rerender(ui("other-event"))
+        await screen.findByRole("heading", { name: "Other Event" })
+        expect(document.body.innerHTML).not.toContain(LINK_A)
+        expect(screen.getAllByRole("status", { name: "EventDetailsPage.registerLoadingLabel" }).length).toBeGreaterThan(0)
+        const next = await within(await aside()).findByRole("link", { name: /registerButtonLabel/ })
+        expect(next).toHaveAttribute("href", `/go/${LINK_B}`)
+      })
+
+      it("an ended event has no bar, no Register and no skeleton", async () => {
+        ended()
+        withOptions([option()])
+        renderIn()
+        await screen.findByRole("heading", { name: "Test Event" })
+        await new Promise((r) => setTimeout(r, 150))
+        expect(screen.queryByRole("link", { name: /registerButtonLabel/ })).toBeNull()
+        expect(screen.queryByRole("status", { name: "EventDetailsPage.registerLoadingLabel" })).toBeNull()
+      })
+
+      it("a running registration window gives the caption, the open-until text and the chip", async () => {
+        setSchedules({ eventStartDate: "2026-09-01" }, registrationRow())
+        withOptions([option()])
+        renderIn()
+        const card = await aside()
+        await within(card).findByRole("link", { name: /registerButtonLabel/ })
+        expect(within(card).getByText("EventDetailsPage.registrationStatusCaption")).toBeInTheDocument()
+        expect(within(card).getByText("EventDetailsPage.registrationStatusOpenUntil")).toBeInTheDocument()
+        expect(capturedEventDetailViewProps.registrationChip).toEqual({ label: "EventDetailsPage.registrationChipLabel" })
+      })
+
+      it("the chip needs a running window, never just the Register button", async () => {
+        upcoming()
+        withOptions([option()])
+        renderIn()
+        await within(await aside()).findByRole("link", { name: /registerButtonLabel/ })
+        expect(capturedEventDetailViewProps.registrationChip).toBeNull()
+      })
+
+      it("a registration row as the database serves it (displayIsDummy true) opens the window and the chip", async () => {
+        setSchedules({ eventStartDate: "2026-09-01" }, registrationRow({ displayIsDummy: true }))
+        withOptions([option()])
+        renderIn()
+        const card = await aside()
+        await within(card).findByRole("link", { name: /registerButtonLabel/ })
+        expect(within(card).getByText("EventDetailsPage.registrationStatusCaption")).toBeInTheDocument()
+        expect(capturedEventDetailViewProps.registrationChip).not.toBeNull()
+      })
+
+      it("LIVE without a registration window: the LIVE text without the caption", async () => {
+        live()
+        withOptions([option()])
+        renderIn()
+        const card = await aside()
+        await within(card).findByRole("link", { name: /registerButtonLabel/ })
+        expect(within(card).getByText("EventDetailsPage.liveStatusUntil")).toBeInTheDocument()
+        expect(within(card).queryByText("EventDetailsPage.registrationStatusCaption")).toBeNull()
+      })
+
+      it("modal: the modal bar has Register at every width (the bar with lg:flex)", async () => {
+        upcoming()
+        withOptions([option()])
+        renderIn({ modal: true })
+        const footer = await waitFor(() => {
+          const f = regions().find((el) => el.className.includes("bg-cta-bar"))
+          expect(f).toBeTruthy()
+          return f!
+        })
+        expect(footer.className).toContain("lg:flex")
+        expect(await within(footer).findByRole("link", { name: /registerButtonLabel/ })).toHaveAttribute("href", `/go/${LINK_A}`)
+      })
+
+      it("one request per event and locale is shared with the contact section", async () => {
+        upcoming()
+        let calls = 0
+        server.use(api.query("GetRegistrationContactOptions", () => {
+          calls += 1
+          return HttpResponse.json({ data: { registrationOptions: [option(), { id: "ro_00000000-0000-4000-8000-0000000000c3", type: "PHONE", label: "Contact", destinationHost: null, lowConfidence: false, maskedPhone: "+62 8** **** 01", whatsAppMessage: null }] } })
+        }))
+        renderIn()
+        await within(await aside()).findByRole("link", { name: /registerButtonLabel/ })
+        expect(await screen.findByRole("heading", { level: 2, name: "RegistrationContact.sectionHeading" })).toBeInTheDocument()
+        expect(calls).toBe(1)
+      })
     })
 
     describe("layout fix L3: the LIVE status line with the real messages", () => {
@@ -3065,15 +3296,19 @@ describe("EventDetailWrapper", () => {
       const bar = (messages: typeof enMessages = enMessages) =>
         screen.getAllByRole("region", { name: regionLabel(messages) }).find((el) => el.className.includes("lg:hidden"))!
 
+      // The line is one paragraph whose date part is its own element (a second line on phones): match the paragraph's whole text.
+      const statusLineOf = (region: HTMLElement, text: string) =>
+        within(region).getByText((_, el) => el?.tagName === "P" && el.textContent === text)
+
       it("English: 'Happening now · until <end date>' with the date formatted in the page locale", async () => {
         mockIntlMessages = enMessages as never
         mockLocale = "en"
         live()
         renderIn({ shell: true })
         const expected = `Happening now · until ${endDate("en")}`
-        await waitFor(() => expect(within(bar()).getByText(expected)).toBeInTheDocument())
+        await waitFor(() => expect(statusLineOf(bar(), expected)).toBeInTheDocument())
         expect(expected).toMatch(/Aug/)
-        expect(within(bar()).getByText(expected).closest("p")).not.toHaveAttribute("aria-live")
+        expect(statusLineOf(bar(), expected).closest("p")).not.toHaveAttribute("aria-live")
       })
 
       it("Indonesian: 'Sedang berlangsung · s/d <end date>' with the date formatted in id", async () => {
@@ -3082,7 +3317,7 @@ describe("EventDetailWrapper", () => {
         live()
         renderIn({ shell: true })
         const expected = `Sedang berlangsung · s/d ${endDate("id")}`
-        await waitFor(() => expect(within(bar(idMessages as never)).getByText(expected)).toBeInTheDocument())
+        await waitFor(() => expect(statusLineOf(bar(idMessages as never), expected)).toBeInTheDocument())
         expect(expected).toMatch(/Agu/)
       })
 
@@ -3110,7 +3345,7 @@ describe("EventDetailWrapper", () => {
         expect(bar().className).not.toContain("h-[calc(4.375rem+env(safe-area-inset-bottom))]")
         vi.setSystemTime(new Date("2026-08-01T12:00:30Z"))
         await vi.advanceTimersByTimeAsync(60_000)
-        await waitFor(() => expect(within(bar()).getByText(`Happening now · until ${endDate("en")}`)).toBeInTheDocument())
+        await waitFor(() => expect(statusLineOf(bar(), `Happening now · until ${endDate("en")}`)).toBeInTheDocument())
         expect(bar().className).toContain("h-[calc(4.375rem+env(safe-area-inset-bottom))]")
         expect(bar().className).not.toContain("h-[calc(4rem+2px+env(safe-area-inset-bottom))]")
       })

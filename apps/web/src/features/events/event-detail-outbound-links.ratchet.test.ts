@@ -11,7 +11,7 @@ import { findSinks, sinkIsFirstParty } from "@/test-support/ratchet-ast"
  *   (a) its value is a `/go/{id}` address, or a first-party route literal (starts with a single `/`, never an external URL), or
  *   (b) it is listed in `EXEMPTIONS` by file and exact value, with a reason and a story.
  * An exemption names one file and its exact value(s) and how often each may occur: a second `href={url}` in the same file is a new finding.
- * The exemption list can only shrink: a new entry needs the owner (the ceiling is pinned below: 8 approved in review round 1, 10 in round 2). A name-pattern denylist is not used.
+ * The exemption list can only shrink: a new entry needs the owner (the ceiling is pinned below: 8 approved in review round 1, 10 in round 2, 11 for Story 12.5a). A name-pattern denylist is not used.
  * The second destination-bearing anchor (the Continue link of the warning page) lives under `features/go/` and has its own scan.
  */
 
@@ -49,6 +49,12 @@ export const EXEMPTIONS: ReadonlyArray<Exemption> = [
     count: 2,
     reason: "the map link is first-party navigation built from the place by `buildLocationMapUrl` (exempt by name: calendar, share, map link)",
     story: "12.5",
+  },
+  {
+    file: "packages/ui/src/features/events/RegistrationStatusBlock.tsx",
+    value: "lowConfidence.postHref",
+    reason: "the link to the original post of a registration option read from an image: the same source-post address the Sources row already links, not an organizer destination (owner approved this one exemption at the Pre-Coding Approval Gate, 2026-12-23; moving source links onto `/go/` stays outside this story, owner answer 21 of Story 12.10)",
+    story: "12.5a",
   },
   {
     file: "packages/ui/src/features/events/EventDetailView.tsx",
@@ -96,8 +102,8 @@ export const EXEMPTIONS: ReadonlyArray<Exemption> = [
 ]
 
 // Owner, review round 2 (popup 2026-12-21, "Ceiling 10: add the 2"): the TypeScript scan sees two destinations the line scan did not; the ceiling
-// goes from 8 to 10 and can only shrink.
-const EXEMPTION_COUNT_CEILING = 10
+// goes from 8 to 10 and can only shrink. Story 12.5a (owner, Pre-Coding Approval Gate 2026-12-23): 11, for the low-confidence link to the original post.
+const EXEMPTION_COUNT_CEILING = 11
 
 type Finding = { file: string; line: number; value: string }
 

@@ -89,8 +89,6 @@ function buildEvent(
         performers: ['Artist'],
         location: 'Stage 1',
         ticketPrice: null,
-        ticketUrl: null,
-        registrationUrl: null,
         locationDetails: null,
         stage: ScheduleStage.Event,
         isDisplay: true,
@@ -597,6 +595,14 @@ describe('mapGraphQLEventToDetailViewProps sourcePosts mapping (Story 3.6u)', ()
 // the page, outside this component's `labels` prop contract, so a bidirectional check would fail
 // permanently on those pre-existing, intentional keys (see the story's Dev Notes "Check
 // direction and the allow-list").
+describe('the LIVE status line of the action bar (owner 2026-12-23)', () => {
+  it('both locales separate the date with " · ", where the phone bar breaks the line', async () => {
+    const en = (await import('../../../locales/en.json')).default
+    const id = (await import('../../../locales/id.json')).default
+    for (const messages of [en, id]) expect(messages.EventDetailsPage.liveStatusUntil).toMatch(/^[^·]+ · [^·]*\{date\}/)
+  })
+})
+
 describe('EventDetailViewLabels locale parity ratchet', () => {
   // Deliberately never localized today -- confirmed absent from both `en.json`'s and `id.json`'s
   // `EventDetailsPage` namespace:

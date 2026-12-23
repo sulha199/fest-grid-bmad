@@ -4,7 +4,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { graphql, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { selectContactOptions, toMessageLocale, useRegistrationContactOptions } from "./use-registration-contact-options";
+import { selectContactOptions, toMessageLocale, useRegisterPrimaryOption, useRegistrationContactOptions } from "./use-registration-contact-options";
 import { RegistrationOptionType } from "@/generated/graphql";
 
 // Story 12.10 part B (B1, B4.1): the public contact read. Fictional fixtures only.
@@ -23,7 +23,7 @@ function wrapper(client: QueryClient) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   };
 }
-const row = (over: Record<string, unknown>) => ({ id: "ro_00000000-0000-4000-8000-000000000001", type: "PHONE", label: "Register", maskedPhone: "+62 8** **** 01", whatsAppMessage: null, ...over });
+const row = (over: Record<string, unknown>) => ({ id: "ro_00000000-0000-4000-8000-000000000001", type: "PHONE", label: "Register", destinationHost: null, lowConfidence: false, maskedPhone: "+62 8** **** 01", whatsAppMessage: null, ...over });
 
 describe("useRegistrationContactOptions", () => {
   beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
@@ -83,14 +83,64 @@ describe("pure helpers", () => {
     expect(toMessageLocale("fr")).toBe("ID");
   });
   it("selectContactOptions never carries a number field", () => {
-    const out = selectContactOptions([{ id: "x", type: RegistrationOptionType.Phone, label: null, maskedPhone: "+62 8** 01", whatsAppMessage: null }]);
+    const out = selectContactOptions([{ id: "x", type: RegistrationOptionType.Phone, label: null, destinationHost: null, lowConfidence: false, maskedPhone: "+62 8** 01", whatsAppMessage: null }]);
     expect(Object.keys(out[0]).sort()).toEqual(["id", "label", "maskedPhone", "type", "whatsAppMessage"]);
   });
 });
 
 describe("review round 2", () => {
   it("selectContactOptions drops a WhatsApp option whose message is blank", () => {
-    const out = selectContactOptions([{ id: "x", type: RegistrationOptionType.Whatsapp, label: null, maskedPhone: "+62 8** 01", whatsAppMessage: "  " }]);
+    const out = selectContactOptions([{ id: "x", type: RegistrationOptionType.Whatsapp, label: null, destinationHost: null, lowConfidence: false, maskedPhone: "+62 8** 01", whatsAppMessage: "  " }]);
     expect(out).toEqual([]);
+  });
+});
+
+describe("useRegisterPrimaryOption (Story 12.5a)", () => {
+  beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
+  afterAll(() => server.close());
+  afterEach(() => {
+    seenVariables = [];
+    answer = () => HttpResponse.json({ data: { registrationOptions: [] } });
+  });
+  const link = (over: Record<string, unknown>) => row({ type: "LINK", maskedPhone: null, destinationHost: "tickets.example", ...over });
+
+  it("selects the primary LINK option from the one shared request (contacts and Register: one call)", async () => {
+    answer = () => HttpResponse.json({ data: { registrationOptions: [link({ id: "ro_l" }), row({ id: "ro_p", type: "PHONE" })] } });
+    const client = new QueryClient();
+    const both = renderHook(() => ({ register: useRegisterPrimaryOption("event-1", "en"), contacts: useRegistrationContactOptions("event-1", "en") }), { wrapper: wrapper(client) });
+    await waitFor(() => expect(both.result.current.register.data).toBeDefined());
+    expect(both.result.current.register.data?.optionId).toBe("ro_l");
+    expect(both.result.current.contacts.data?.map((o) => o.id)).toEqual(["ro_p"]);
+    expect(seenVariables).toHaveLength(1);
+  });
+
+  it("no LINK option or an error: no primary; an error is never thrown", async () => {
+    answer = () => HttpResponse.json({ data: { registrationOptions: [row({ type: "PHONE" })] } });
+    const none = renderHook(() => useRegisterPrimaryOption("event-1", "id"), { wrapper: wrapper(new QueryClient()) });
+    await waitFor(() => expect(none.result.current.isSuccess).toBe(true));
+    expect(none.result.current.data).toBeNull();
+    answer = () => HttpResponse.json({ errors: [{ message: "boom" }] });
+    const failed = renderHook(() => useRegisterPrimaryOption("event-2", "id"), { wrapper: wrapper(new QueryClient()) });
+    await waitFor(() => expect(failed.result.current.isError).toBe(true), { timeout: 4000 });
+    expect(failed.result.current.data).toBeUndefined();
+  });
+
+  it("another event is pending with no data (never the previous event's option); a locale switch of the same event keeps it", async () => {
+    answer = () => HttpResponse.json({ data: { registrationOptions: [link({ id: "ro_a" })] } });
+    const client = new QueryClient();
+    const { result, rerender } = renderHook(({ id, locale }) => useRegisterPrimaryOption(id, locale), { wrapper: wrapper(client), initialProps: { id: "event-a", locale: "en" } });
+    await waitFor(() => expect(result.current.data?.optionId).toBe("ro_a"));
+    answer = async () => {
+      await new Promise((r) => setTimeout(r, 100));
+      return HttpResponse.json({ data: { registrationOptions: [link({ id: "ro_b" })] } });
+    };
+    rerender({ id: "event-b", locale: "en" });
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.isPending).toBe(true);
+    await waitFor(() => expect(result.current.data?.optionId).toBe("ro_b"));
+    rerender({ id: "event-b", locale: "id" });
+    expect(result.current.data?.optionId).toBe("ro_b");
+    // Let the refetch of the new locale settle before the test ends, so no query notification fires after the environment is torn down.
+    await waitFor(() => expect(result.current.isFetching).toBe(false));
   });
 });

@@ -199,7 +199,7 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
       actionRegionLabel: ns.actionRegionLabel, actionBarLoadingLabel: ns.actionBarLoadingLabel, actionFavoriteLabel: ns.actionFavoriteLabel,
       actionCalendarLabel: ns.actionCalendarLabel, actionShareLabel: ns.actionShareLabel, addToCalendarButtonLabel: ns.addToCalendarButtonLabel,
       directionsButtonLabel: ns.directionsButtonLabel, directionsTrustLine: ns.directionsTrustLine, linkOpensNewTabLabel: ns.linkOpensNewTabLabel,
-      eventEndedLabel: ns.eventEndedLabel,
+      eventEndedLabel: ns.eventEndedLabel, registerLoadingLabel: ns.registerLoadingLabel,
     };
     const base = { directionsHref: 'https://www.google.com/maps/search/?api=1&query=Hall', favorite: { isFavorited: true, count: 2, onToggle: vi.fn() }, onAddToCalendar: vi.fn(), onShare: vi.fn(), labels };
     for (const actions of [resolveEventActions({ timeState: 'LIVE', hasPlace: true, canAddToCalendar: true }), resolveEventActions({ timeState: 'ENDED', hasPlace: true, canAddToCalendar: true })]) {

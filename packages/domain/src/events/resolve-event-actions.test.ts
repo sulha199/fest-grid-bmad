@@ -40,6 +40,23 @@ test('live without a place and nothing to add: no primary, still sticky', () => 
   assert.equal(resolveEventActions({ timeState: 'LIVE', hasPlace: false, canAddToCalendar: false }).primary, null);
 });
 
+test('register option: row 1 beats directions and add to calendar, with the calendar icon when there is a schedule', () => {
+  assert.deepEqual(resolveEventActions({ ...base, timeState: 'LIVE', hasRegisterOption: true }), { primary: 'REGISTER', icons: ['FAVORITE', 'CALENDAR', 'SHARE'], stickyBar: true });
+  assert.equal(resolveEventActions({ ...base, timeState: 'UPCOMING', hasRegisterOption: true }).primary, 'REGISTER');
+});
+
+test('register option without a schedule: no calendar icon', () => {
+  assert.deepEqual(resolveEventActions({ timeState: 'UPCOMING', hasPlace: false, canAddToCalendar: false, hasRegisterOption: true }), { primary: 'REGISTER', icons: ['FAVORITE', 'SHARE'], stickyBar: true });
+});
+
+test('register option on an ended event: ended wins, no bar', () => {
+  assert.deepEqual(resolveEventActions({ ...base, timeState: 'ENDED', hasRegisterOption: true }), { primary: null, icons: ['FAVORITE', 'SHARE'], stickyBar: false });
+});
+
+test('hasRegisterOption false is the same as omitted', () => {
+  assert.deepEqual(resolveEventActions({ ...base, timeState: 'LIVE', hasRegisterOption: false }), resolveEventActions({ ...base, timeState: 'LIVE' }));
+});
+
 test('pickDirectionsPlace: the event own place with keywords', () => {
   assert.deepEqual(pickDirectionsPlace({ location: 'Hall A', locationKeywords: ['Hall A', 'Town'], schedules: [] }), { name: 'Hall A', keywords: ['Hall A', 'Town'] });
 });
