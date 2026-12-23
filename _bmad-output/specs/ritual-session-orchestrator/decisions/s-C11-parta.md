@@ -42,3 +42,15 @@ Part B (web) is its own batch and pull request, started only after part A is mer
 - Status after review: in-progress
 - (note on the line above: it only lets the pipeline run to its end, because it accepts no other value than `in-progress` for a review that does not set `done`. The owner's instruction is that the batch stops at `review`: after the run the root sets the story file and its `sprint-status.yaml` row to `review`. Never `done`.) (root, applying the owner's instruction of the slice prompt, 2026-12-23)
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-23 (answered "Approve" to the root session's question; request gate-11.33-1798057131650-1). The approval covers the scope (13 acceptance criteria of part A), the architecture, the testing plan, the production migration note and the five assumptions of the story's Dev Notes. Record it in the story file's gate section before dev starts. It does not approve a merge.
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 11.33 AC 9 says undoEventMerge must "remove the copied row" (extend the undo journal if it does not record it). I checked: event_merges has no column for copied schedule ids, and merge-events.ts step 11 says copied schedules are deliberately never deleted on undo (Story 3.6w design). Removing them needs a new journal column, i.e. a second migration column on event_merges (in 0112 or a 0113), and its grant/ratchet updates. How should I handle it?
+- Answer: Keep current undo. Owner's decision: the clause of AC 9 that says undoEventMerge removes the copied row is deferred to Story 11.35, whose acceptance criteria in epics.md already hold it (Story 11.33's epics.md criteria have no undo requirement; it came into the story file by mistake). No journal change, no event_merges column. mergeEvents still copies datePrecision. Record this in the story file (AC 9 and the Dev Notes).
+- Request: 4c3b52ce-75a0-4096-921b-e6ce0772022d
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 11.33 AC 7 / Dev Notes "Notification trigger": after a MERGE, an organizer-authored event that just gained its first displayed day row should notify once. The moderator accept (resolveSuggestedEventMatch in resolvers.ts) can do this post-commit. The AI-review apply script (dedup-review-apply.ts) runs in a restricted write role in a locked transaction loop; adding a notify there changes its contract (the Dev Notes say stop and ask). What should I do for the AI-review apply path?
+- Answer: Skip it, record the gap. Owner's decision: in part A the AI-review apply path (dedup-review-apply) does not notify; do not change that script, its role grants or its workflow. Wire the moderator accept (resolveSuggestedEventMatch, post-commit) and the enrich path. mergeEvents returns the fact (gainedFirstDayRow) so a later story can hook the apply script. Record the gap in the story file (AC 7, the Dev Notes and assumption 2), with the narrow case: after Story 11.34, an organizer month teaser that gets its date from a roundup merged by the AI review is not notified.
+- Request: 1ffe1c38-c2ab-4ae5-adaf-af89597042e2
