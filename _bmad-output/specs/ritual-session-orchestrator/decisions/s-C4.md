@@ -116,6 +116,15 @@ here without asking, and asks about everything else.
 - Answer: "Fix all six". A fix child applies them outside the pipeline; the root runs tests, pushes and checks CI. No third review.
 - Request: askuser-root-slice2
 
+### Closing record 2026-12-23 (root session, Story 11.14)
+
+- Story 11.14 is `done` (owner). Code pull request #412, not merged; status pull request #404, merged by the script.
+- Review rounds: story review (9 patches, applied), slice review 1 (4 patches, applied), slice review 2 (6 patches, applied by a fix child outside the pipeline, not re-reviewed).
+- CI is green on 8c5ca8cb. No workflow runs the `visual-audit` browser specs or `parity:report`. Sandbox, same commit: the flagged-state checks at 140, 160 and 175 px pass; the two grid card parity tests fail on 7 icon box differences (the icon font host is blocked).
+- Manual visual checks 320 to 1280 px: NOT done.
+- Deferred: FIND-261223-53x, FIND-261223-b26, FIND-261223-6wu.
+- Parity ledger: `event-card-grid:prototype-parity-mobile-2col-dummy-date:390x300`, three accepted live-only rows, no widened tolerance.
+
 ## Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
 
 ### Batch rules of the 2026-12-16 run (Story 11.10 only; they do not apply to Story 11.14)
