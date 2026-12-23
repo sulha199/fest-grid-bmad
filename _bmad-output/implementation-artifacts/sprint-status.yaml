@@ -2611,7 +2611,7 @@ development_status:
   # Added 2026-12-23 (CC-261223-ed3, sprint-change-proposal-2026-12-23-dedup-core-name-clue.md): the core event name as a dedup name clue, capped at mid; 11.32 measures and routes the registration and announcement pairs.
   11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode: backlog
   11-31-label-a-sample-of-core-name-lifts-before-reading-the-log-decide-the-switch-then-scan-old-pairs: backlog
-  11-32-measure-core-names-and-registration-and-announcement-pairs-read-only-label-a-sample-route-the-merge-or-link-decision: backlog
+  11-32-measure-core-names-and-registration-and-announcement-pairs-read-only-label-a-sample-route-the-merge-or-link-decision: in-progress
   epic-11-retrospective: optional
   epic-12: in-progress
   12-1-store-registration-links-in-their-own-table: done
@@ -2632,7 +2632,7 @@ development_status:
   12-5b-add-a-bottom-bar-slot-to-the-app-shell-that-replaces-the-tab-bar-on-a-page: done
   12-5-show-the-event-action-bar-on-phones-and-the-side-card-on-desktop: done
   # Added 2026-12-04 (owner, Gate 2 of 12.5): the registration read and the Register button. Waits for 12.1b.
-  12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar: in-progress
+  12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar: done
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 12.6 absorbs 12.7, 12.8 absorbs 12.9, 12.10 absorbs 12.11z.
   12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons: backlog
   12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event: done

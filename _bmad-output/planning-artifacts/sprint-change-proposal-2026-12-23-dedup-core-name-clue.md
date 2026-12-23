@@ -562,6 +562,8 @@ that keeps the side event's date as a staged schedule of the main event.
 - **Q-j. The merge route's restage rule** (a merged registration or announcement event's copied schedules move from `event` or `other` to
   `registration` or `announcement`). *Recommendation:* if the route is MERGE, build it before any such merge is accepted (risk R8).
 
+**Owner answers (2026-12-23, chat, one reply):** "setuju semua rekomendasi A": Q-a to Q-j are all answered with the recommendation stated above. Q-i is already in effect (slice L11 was started the same day). Q-g (the D2 thresholds), Q-h (the 90% fill-rate gate) and Q-i are still put to the owner at the Pre-Coding Approval Gate of Story 11.32 as the pipeline requires; this note is their recorded answer. Stories 11.30 and 11.31 take Q-a, Q-b, Q-c, Q-d, Q-f and Q-j as decided.
+
 ## 10. Verification of this planning run (2026-12-23)
 
 Recorded in the run report: `mailbox-runner` `npx tsx --test src/resolve-slice.test.ts` and `scripts/backlog-check.py --only 17`

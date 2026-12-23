@@ -108,3 +108,31 @@ describe('EventTitleBlock (Story 11.25, PB2)', () => {
     expect(h1.compareDocumentPosition(screen.getByText('Gedung Contoh')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 });
+
+describe('EventTitleBlock registration chip (Story 12.5a, AC 8)', () => {
+  it('shows one yellow chip with a decorative dot, first in the badge row, as plain text (no live region)', () => {
+    const { container } = render(
+      <EventTitleBlock {...base} place="Gedung Contoh" types={[{ value: 'FESTIVAL', label: 'Festival' }]} registrationChip={{ label: 'Registration open' }} />,
+    );
+    const chip = screen.getByText('Registration open').closest('p') as HTMLElement;
+    expect(chip.className).toContain('bg-brand');
+    expect(chip.className).toContain('text-[11px]');
+    expect(chip.querySelector('[aria-hidden="true"]')?.className).toContain('motion-safe:animate-pulse');
+    expect(chip.closest('[aria-live]')).toBeNull();
+    const row = chip.parentElement as HTMLElement;
+    expect(row.firstElementChild).toBe(chip);
+    expect(container.querySelectorAll('[data-registration-chip]')).toHaveLength(1);
+  });
+
+  it('renders the row when the chip is the only badge', () => {
+    render(<EventTitleBlock {...base} registrationChip={{ label: 'Registration open' }} />);
+    expect(screen.getByText('Registration open')).toBeInTheDocument();
+  });
+
+  it('no chip when none is given or it is null', () => {
+    const { container, rerender } = render(<EventTitleBlock {...base} place="Gedung Contoh" />);
+    expect(container.querySelector('[data-registration-chip]')).toBeNull();
+    rerender(<EventTitleBlock {...base} place="Gedung Contoh" registrationChip={null} />);
+    expect(container.querySelector('[data-registration-chip]')).toBeNull();
+  });
+});
