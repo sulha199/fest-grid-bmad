@@ -104,6 +104,12 @@ here without asking, and asks about everything else.
 - Answer: "Accept the row". The row stays as on master; this slice did not edit it.
 - Request: askuser-root-held-12.4a
 
+### Relayed answer 2026-12-23 (owner, popup of the root session `root C4 2026-12-23`)
+
+- Question: the pipeline stopped with "the fix round changed nothing", because the four patches were already in the root's work-in-progress commit 31a6159f. May the root mark the fix step done in the pipeline's local state file so the second review runs? (Patches in place; domain, ui and web tests pass in the sandbox; CI green on the branch head; browser specs not rerun since the fix.)
+- Answer: "Mark done, review 2". The root edits `mailbox/pipeline/s-C4.json` (not committed). If review 2 finds more, there is no third round.
+- Request: askuser-root-fix-done
+
 ## Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
 
 ### Batch rules of the 2026-12-16 run (Story 11.10 only; they do not apply to Story 11.14)
