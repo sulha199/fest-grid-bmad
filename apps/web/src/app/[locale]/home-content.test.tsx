@@ -718,6 +718,8 @@ describe('HomeContent - Story 11.27 (held input values)', () => {
     renderWithProviders();
     await waitFor(() => expect(screen.getByText('Event Home 1')).toBeInTheDocument());
 
+    // The filters sit in the collapsed drawer of the discovery header.
+    await user.click(screen.getByTestId('filter-drawer-toggle'));
     await user.click(screen.getByRole('button', { name: /^Type/ }));
     expect(await screen.findByText('Competition')).toBeInTheDocument();
     expect(screen.queryByText('Activity')).not.toBeInTheDocument();
