@@ -107,3 +107,7 @@ The review wrote 2 decision points and 6 patches into the story file under "Revi
 - Bar: option B, the host inside the button, in a small font, "misal 8px", with space between the two lines; the registration status is the chip's only. AC 6 changed. (owner)
 - Merge conflicts with master (backlog.yaml; the title block and visual-audit package.json): resolve as unions. (owner: "Gabungkan")
 
+## Close (owner, 2026-12-23)
+
+- Story 12.5a is `done`; the root session merges PR 408 once its required checks are green. This replaces the earlier "never merge" and "never set done" lines, for this pull request and this story only. (owner, in chat: "set done dan merge sekarang")
+

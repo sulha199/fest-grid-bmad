@@ -4,7 +4,7 @@
 
 - Epic: 12 (Registration, CTA bar and prices)
 - Story ID: 12.5a
-- Status: review
+- Status: done
 - Process tier: Full
 - Created: 2026-12-23 (`bmad-create-story`, ritual pipeline batch `s-C6c`, slice C6c, holds this story only)
 - Base branch: `claude/s-C6c`, created from the neobrutalism prototype branch (PR 367), which the owner has since **merged into `master`** (merge commit `ca72bfc`, 2026-12-23; the branch `claude/eager-newton-5d9ld6` is gone). The code pull request targets **`master`**. A review of this story's diff compares against this story's own baseline commit (`24be1ee`, the `in-progress` checkpoint) or `origin/master`. Before every push merge `origin/master` into the branch (merge, never rebase) and check the merge. **No pull request is merged by an agent** (not the code pull request, not the status pull request); the owner merges. Never set `done`; the owner decides. (Created text said "not merged, targets `claude/eager-newton-5d9ld6`": superseded by the decisions file, Pre-Coding Gate item 12.)
@@ -302,6 +302,10 @@ These replace the matching text of AC 6 and AC 8, gate items 3 and 4, and the me
 ## Owner fix after the pull request (2026-12-23)
 
 The LIVE status of the one-row bar (Story 12.5, not the Register bar) was truncated on a phone ("Happening now · until Dec…"). On the owner's word the date is a second line below `md`, in this pull request. Measured: 70 px for English at 320 and 390 px and for Indonesian at 375 and 390 px; 110 px for Indonesian at 320 and 360 px, where the status takes its own row above the buttons.
+
+## Done (owner, 2026-12-23)
+
+The owner set the story `done` and asked for the merge of PR #408 ("set done dan merge sekarang"), after being told what stays unverified: manual device checks, a real screen reader, production data (whether the "Registration open" chip appears on real events), the link to the original post in a browser, and that the Vercel daily deployment limit may delay the production web deploy.
 
 ## Testing Requirements
 
