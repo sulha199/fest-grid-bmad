@@ -1,0 +1,141 @@
+---
+status: draft-for-review
+type: planning-proposal
+date: 2026-12-23
+related:
+  - https://github.com/sulha199/fest-grid-bmad/pull/87 (POC and proposal, not merged)
+  - https://github.com/sulha199/fest-grid-bmad/pull/388 (learning notes, not decisions)
+checked_against: master dd8e9cab
+---
+
+# Personalized discovery bucket: plan for step 1 and step 2
+
+A plan, not a PRD, architecture decision or story. It changes no code. New requirement, decision and story IDs are assigned by the BMad workflows, not here.
+
+## 0. What the owner has decided
+
+- Each signed-in user has a bucket of event IDs, **stored on the server**.
+- The bucket is computed when the user opens the app and it is stale. There is no fan-out after the daily scrape.
+- A seen event is moved down at the next recompute. It is not removed and does not make the bucket stale. The seen list stays on the device and is sent with the refresh; the server does not store it.
+- "Not interested" is an explicit choice and is stored on the server.
+- Search and filters ignore the bucket and use the whole catalogue.
+- Personalization uses only what the user does or chooses. No inferred age, gender, religion, health or politics.
+- Step 1 and step 2 are planned now. A separate read Lambda is not.
+
+Every number below (200 IDs, 6 hours, 60 days, 3 days, 14 days, the quotas) is an untested starting value.
+
+## 1. Step 1: two tracks that can run in parallel
+
+### 1A. PRD, then architecture, then stories
+
+| Order | Workflow (fresh session each) | Output |
+|--:|---|---|
+| 1 | `bmad-prd` (update) | A section for personalized discovery: behaviour, privacy, settings, signed-out behaviour |
+| 2 | `bmad-architecture` | Decisions on the bucket table, staleness, the ranking function's home, privacy and deletion |
+| 3 | `bmad-create-epics-and-stories` (a new epic only), then `bmad-check-implementation-readiness` | Stories for step 2 |
+
+Input for these: sections 0, 2 and 3 of this file. From pull request 87, carry over decisions, not files: its branch predates Epic 11.
+
+### 1B. Backend hygiene (`bmad-quick-dev`)
+
+**Operation name logging: already done.** Commit `2fd39f1d` (2026-12-22) added `request` and `request_watchdog` log lines with `operationName`, and `connect_timeout: 5` on the database client (`docs/infrastructure/2-backend.md`, "API request log lines"). Left to do: after it has been deployed for a few days, read the logs to see which operations time out (needs AWS access).
+
+**Lazy import of heavy SDKs: still to do.** Static imports on `master`:
+
+| SDK | File |
+|---|---|
+| `@google/genai` | `apps/backend/src/lib/ai-gateway/gemini-client.ts` |
+| `@aws-sdk/client-kms` | `apps/backend/src/lib/ai-gateway/kms.ts` |
+| `@aws-sdk/client-sqs` | `apps/backend/src/lib/aws/send-sqs-message.ts` |
+| `@aws-sdk/client-sesv2` | `apps/backend/src/lib/email/adapter.ts`, `ses-client.ts` |
+| `apify-client` | `apps/backend/src/lib/scraper/instagram-adapter.ts` |
+| `firebase-admin` | `apps/backend/src/lib/firebase-admin.ts`, `notifications/send-event-notifications.ts` |
+
+1. List which of these end up in the API Lambda bundle (esbuild metafile). Change only those.
+2. Replace with `await import()` at the point of use.
+3. Record `Init Duration` p50 and p95 before and after. The "before" in pull request 388 is 1,457 ms and 1,543 ms at 1024 MB over 14 days.
+
+Accept when the API tests pass, the bundle still starts, and the new figures are written down. The first request that needs an SDK pays its load time.
+
+## 2. Step 2: bucket version 1
+
+Version 1 needs **no prompt change**.
+
+### 2.1 Signals
+
+| Signal | Source |
+|---|---|
+| Area | saved locations, or the browser location for the session. Matched against the **venue**, which is not the same as the target audience |
+| Interest | favorites, calendar additions, subscribed accounts, event categories and types |
+| Time | event date, post age |
+| Negative | seen list (from the device), "not interested" |
+
+Interest is **derived at compute time**, so version 1 needs no interest profile table. Onboarding interest chips are left out (decision D1).
+
+### 2.2 Ranking and composition
+
+A pure function in `packages/domain`, 100% unit tested.
+
+- Candidates: events still open within 60 days, capped per source by indexed queries.
+- Mix: 60% interest and area, 20% starting soon, 10% newly posted, 10% exploration. An empty group gives its share to the others.
+- One account cannot fill the list (a per-account cap).
+- A seen event moves back the equivalent of 14 days, except when it starts within 3 days, or was opened, favorited or added to the calendar.
+- At most 200 IDs, with a stable tie-break on event ID.
+- Sensitive categories never count as interest unless the user opted in (decision D2).
+- A user with no signals gets the date order.
+
+### 2.3 Data
+
+| Change | Notes |
+|---|---|
+| `user_event_buckets` | `user_id` (primary key), `event_ids uuid[]`, `generated_at`, `algo_version`, `input_version` |
+| `user_settings` | personalization on or off |
+| "not interested" store | one row per user and event |
+
+Every new table enables row level security in its migration (`row-level-security.test.ts` fails otherwise). Turning personalization off, or resetting, deletes the bucket. No account deletion flow was found in the backend, and `users` has a soft delete, so `on delete cascade` alone does not cover it: the PRD must say what happens to these rows.
+
+### 2.4 API
+
+- `discoveryBucket`: returns all IDs, `stale`, and the first 10 events **in the same response**, to avoid an extra cold start.
+- `refreshDiscoveryBucket(seenEventIds)`: at most 200 IDs, used and not stored.
+- Stale when older than 6 hours, the viewer's day has changed, events were added since `generated_at`, or a version differs. A first-time user is computed inline.
+- Reading details drops ended and deleted events and follows merged events (`mergedIntoEventId`).
+- After the 200 IDs, the list continues in date order without IDs already shown.
+- Logic lives in its own module (`apps/backend/src/lib/discovery`); the resolver stays thin. No new queue, Lambda or vendor, so the architecture diagram does not change.
+
+### 2.5 Story outline (to be split and numbered by the BMad workflow)
+
+| # | Story | Depends on |
+|--:|---|---|
+| A | Ranking and composition function | PRD, architecture |
+| B | Tables, settings, row level security | architecture |
+| C | Bucket query and refresh mutation, with timing measured | A, B |
+| D | Discovery page uses the bucket; seen tracking; "not interested" | C; better after Story 11.14 (card) |
+| E | Settings: on or off, reset; privacy text | B |
+| F | Signed-out: date order, area first when location is granted | A |
+| G | Measurement: impressions with rank position and source, behind a PostHog flag | D |
+
+Privacy for G: send position and source, not the bucket's ID list or the user's interests.
+
+G should ship with D, not after it, otherwise there is nothing to compare against.
+
+## 3. Open decisions
+
+| ID | Question | Suggested |
+|---|---|---|
+| D1 | Onboarding interest chips in version 1? They were in the discussed design and need their own storage | Leave for version 1.1 |
+| D2 | Which categories and types are sensitive, and is there an opt-in in version 1? | Exclude them; add the opt-in later |
+| D3 | Is personalization on by default? | On, with a clear off switch; check with counsel |
+| D4 | Should story F ship in version 1? | Yes, it is small |
+
+## 4. Risks and checks before building
+
+- **Speed.** Ranking adds work to an API that had 2.8% of invocations time out (pull request 388, before the timeouts of `2fd39f1d`). Read the new logs first, and set a latency budget in the architecture step.
+- **List query.** Pull request 87 measured a slow list on synthetic data of 30,000 events and more; pull request 388 reports about 23 ms warm for about 7,700 events in production, on an older query snapshot. Re-measure before deciding whether to rework it.
+- **Moving parts.** Stories 11.16 (map pins, affects area matching), 11.27 to 11.29 (new categories and their backfill, affects interest) and 11.14 (card) are not finished.
+- **Legal.** Compliance with Indonesia's PDP Law has not been checked.
+- **Small audience.** With very few users, measurement will not say much at first.
+
+## 5. Not in this plan
+
+Target-audience area extraction (version 2), push or email digest, a separate read Lambda, a list query rewrite, and public-response caching.
