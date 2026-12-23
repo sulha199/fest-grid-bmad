@@ -6,10 +6,10 @@ here without asking, and asks about everything else. All lines are from the owne
 
 ## For every story in this batch
 
-- Base branch: `claude/s-C6c` was created from `origin/claude/eager-newton-5d9ld6` (the neobrutalism prototype branch, PR 367, NOT merged). The call to action uses the neobrutalism theme that branch has. The code pull request is opened against `claude/eager-newton-5d9ld6`, never against `master`, and waits for PR 367. (owner, 2026-12-23)
-- A review of this story's code diffs against the story's own baseline commit or `origin/claude/eager-newton-5d9ld6`, never `origin/master` (that diff is the whole prototype branch). The prototype's own changes are out of review scope. (follows from the base branch decision)
-- Never merge any pull request: not PR 367, not this batch's code pull request, not the status pull request. The owner merges. (owner, 2026-12-23; the status pull request also by the owner's popup answer of 2026-12-23)
-- Before every push merge both `origin/master` and `origin/claude/eager-newton-5d9ld6` into the branch (merge, never rebase); check that the merge succeeded. (owner, 2026-12-23)
+- Base branch (updated 2026-12-23): the owner merged PR 367 (the neobrutalism prototype branch) into `master` (merge commit ca72bfc), after `claude/s-C6c` was created from its head 1f5a293; the branch `claude/eager-newton-5d9ld6` is gone. The code pull request now targets `master`, and the theme is on `master`. (verified on GitHub; replaces the owner's stacked-base line of the slice prompt, which had nothing left to stack on)
+- A review of this story's code diffs against the story's own baseline commit or `origin/master` (which now holds the prototype). (follows from the merge of PR 367)
+- Never merge any pull request: not this batch's code pull request, not the status pull request. The owner merges. (owner, 2026-12-23; the status pull request also by the owner's popup answer of 2026-12-23)
+- Before every push merge `origin/master` into the branch (merge, never rebase); check that the merge succeeded. (owner, 2026-12-23; the second branch of that rule is gone with PR 367)
 - The status checkpoints (story file at `ready-for-dev`, then the `in-progress` row) are built from a fresh `origin/master` in their own pull request with nothing else in it. (owner, 2026-12-23; CLAUDE.md section 6)
 - The repository is public: no real post URLs, captions, account or event names, phone numbers, keys or tokens in any committed file or PR text. Fictional fixtures and prototypes only. (owner, standing rule)
 - No production database, no AWS, no writer credential, no paid scrape, no Gemini run. (owner, standing rule)
