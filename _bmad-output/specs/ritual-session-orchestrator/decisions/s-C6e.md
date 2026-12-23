@@ -50,3 +50,8 @@ here without asking, and asks about everything else.
 - Question: Story 12.4a dev finished but left the story at `in-progress` (browser specs run only in CI; Task 8 screenshots not made; 34 unrelated `apps/infrastructure` test failures uninvestigated). Resume into code review, open the draft PR first, or stop?
 - Answer: Resume into review (Recommended). (owner, popup of the root session, 2026-12-23)
 - Status after dev: in-progress
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Code review round 1 of Story 12.4a: 0 decision-needed, 16 patch items (3 medium, 13 low). Apply all 16 or a subset?
+- Answer: Apply all 16 (Recommended): the follow-up round fixes every patch; status stays at most `review`, never `done`. (owner, popup of the root session, 2026-12-23)
