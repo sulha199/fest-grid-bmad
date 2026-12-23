@@ -925,6 +925,32 @@ describe('EventDetailView', () => {
   });
 
   // Story 12.4 part B (B-AC1, B-AC2, owner decision P4): every event link is a plain anchor to `/go/{id}`; the destination is never in the page.
+  // Owner 2026-12-23 (production check): a long sentence or domain was squeezed into half a phone's width.
+  describe('EventDetailView information tiles on a phone', () => {
+    const tileOf = (text: string | RegExp) => screen.getByText(text).closest('li')!.className;
+
+    it('a long sentence, a long domain and a labelled link with a long domain take the full row below sm; short tiles stay half', () => {
+      render(
+        <EventDetailView
+          {...minimalProps}
+          hasPrivateContact
+          links={[
+            { id: 'a', label: 'Formulir pendaftaran', host: 'pmb.sample-college-of-health.example' },
+            { id: 'b', label: null, host: 'samplecollegeofhealth.example' },
+            { id: 'c', label: 'Panduan', host: null },
+          ]}
+        />,
+      );
+      for (const text of [minimalProps.labels.privateContactMessageLabel, 'Formulir pendaftaran', 'samplecollegeofhealth.example']) expect(tileOf(text)).toContain('max-sm:col-span-2');
+      expect(tileOf('Panduan')).not.toContain('col-span');
+    });
+
+    it('a short contact stays half', () => {
+      render(<EventDetailView {...minimalProps} contactInfo="0274 0000000" />);
+      expect(tileOf('0274 0000000')).not.toContain('col-span');
+    });
+  });
+
   describe('event links through /go/ (Story 12.4 part B)', () => {
     const goLinks = () => screen.queryAllByRole('link').filter((a) => (a.getAttribute('href') ?? '').startsWith('/go/'));
 
