@@ -49,7 +49,7 @@ const ANCHORS: PrototypeParityRule['anchors'] = [
   { name: 'root', selector: ':scope', referenceSelector: ':scope' },
   { name: 'logo-row', selector: ':scope > div.grid > div:first-child', referenceSelector: ':scope > div:first-child', compareBox: ['y', 'height'] },
   { name: 'logo-tile', selector: ':scope span.bg-secondary', referenceSelector: ':scope a > div:first-child', properties: [...CONTAINER_PROPERTIES] },
-  { name: 'toggle-icon', selector: ':scope button[aria-label][title] > svg.md\\:hidden', referenceSelector: '#colToggleIcon', properties: ['color'] },
+  { name: 'toggle-icon', selector: ':scope button[aria-label][title] > svg.lg\\:hidden', referenceSelector: '#colToggleIcon', properties: ['color'] },
   { name: 'filter-icon', selector: ':scope [data-testid="filter-drawer-toggle"] > span > svg', referenceSelector: '#filterToggleBtn > div > i:first-child', properties: ['color'] },
   { name: 'filter-chevron', selector: ':scope [data-testid="filter-drawer-toggle"] > svg', referenceSelector: '#filterChevron', properties: ['color'] },
   { name: 'brand', selector: ':scope span.leading-none', referenceSelector: ':scope a span.block', measure: 'text' },

@@ -99,13 +99,13 @@ describe('AppShell (Story 0.42 AC1-AC3)', () => {
   it('keeps the unclaimed classes, the tab bar, the single nav and the rail exactly as before the slot', () => {
     const { container } = renderAppShell();
     expect((container.firstChild as HTMLElement).className).toBe('min-h-screen flex flex-col bg-background text-foreground');
-    expect(screen.getByRole('main').className).toBe('flex-1 flex flex-col md:ps-64 pb-24 md:pb-0');
+    expect(screen.getByRole('main').className).toBe('flex-1 flex flex-col lg:ps-64 pb-24 lg:pb-0');
     const navs = container.querySelectorAll('nav[aria-label="Main"]');
     expect(navs).toHaveLength(1);
     expect(navs[0].hasAttribute('class')).toBe(false);
     const tabBar = container.querySelector('nav > div') as HTMLElement;
     expect(tabBar.className).toContain('fixed inset-x-3');
-    expect(tabBar.className).toContain('md:hidden');
+    expect(tabBar.className).toContain('lg:hidden');
     expect(tabBar.className).toContain('bg-ink');
     expect(container.querySelector('nav > div.fixed.inset-y-0')).not.toBeNull();
     const slot = container.querySelector('[data-bottom-bar-slot]') as HTMLElement;

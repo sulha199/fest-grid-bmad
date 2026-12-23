@@ -4,11 +4,11 @@ import { GridContainer } from '../../core/grid-container';
 import { useGridColumns } from './GridColumnsContext';
 import { selectDisplaySchedule, resolveScheduleTimezone } from '@festgrid/domain/events';
 
-/** The "wide" mode of the column toggle: one column on a phone, two wide columns from a tablet up (module constant: GridContainer memoizes on it). */
-const WIDE_COLUMN_COUNTS = { base: 1, md: 2, lg: 2, xl: 2, twoXl: 2 };
+/** The "wide" mode of the column toggle: one column on a phone or tablet, two wide columns from `lg` (the desktop sidebar) up (module constant: GridContainer memoizes on it). */
+const WIDE_COLUMN_COUNTS = { base: 1, md: 1, lg: 2, xl: 2, twoXl: 2 };
 
 /**
- * The multi-column mode: two columns on a phone and a narrow tablet, then one more per breakpoint up to `xl`. From `md` the desktop sidebar (256 px)
+ * The multi-column mode: two columns on a phone and a tablet, then one more per breakpoint up to `xl`. From `lg` the desktop sidebar (256 px)
  * takes the left part of the width, so the counts are lower than the viewport alone would give (owner 2026-12-22: 4 columns at 1280 px).
  */
 const MULTI_COLUMN_COUNTS = { base: 2, md: 2, lg: 3, xl: 4, twoXl: 5 };
@@ -28,7 +28,7 @@ export function EventListView<TEvent extends EventListViewItem>({
   skeletonCount = 6,
   className,
 }: EventListViewProps<TEvent>) {
-  // The header's column toggle (owner prototype 2026-12-22): "wide" is one column on a phone and two wide columns from a tablet up,
+  // The header's column toggle (owner prototype 2026-12-22): "wide" is one column on a phone or tablet and two wide columns from `lg` up,
   // the other mode is the multi-column masonry that adds a column per breakpoint.
   const columns = useGridColumns();
   const gridProps =

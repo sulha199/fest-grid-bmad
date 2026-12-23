@@ -105,7 +105,7 @@ export function UserMenu({
     <>
       {/* Mobile Backdrop Overlay */}
       <div
-        className="fixed inset-0 bg-background/50 z-chrome md:hidden"
+        className="fixed inset-0 bg-background/50 z-chrome lg:hidden"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -114,10 +114,10 @@ export function UserMenu({
       <div
         ref={menuRef}
         data-testid="user-menu"
-        className={`fixed inset-x-0 bottom-0 max-h-[80vh] bg-popover text-popover-foreground rounded-t-xl shadow-2xl border-t border-border ${OVERLAY_MODAL_Z} flex flex-col md:absolute md:inset-auto md:bottom-20 md:start-4 md:w-64 md:rounded-lg md:border md:py-2 md:shadow-lg transition-transform duration-200`}
+        className={`fixed inset-x-0 bottom-0 max-h-[80vh] bg-popover text-popover-foreground rounded-t-xl shadow-2xl border-t border-border ${OVERLAY_MODAL_Z} flex flex-col lg:absolute lg:inset-auto lg:bottom-20 lg:start-4 lg:w-64 lg:rounded-lg lg:border lg:py-2 lg:shadow-lg transition-transform duration-200`}
       >
         {/* Mobile Header (with Close Button) */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border md:hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border lg:hidden">
           <div className="flex-1 min-w-0 flex items-center gap-3">
             {avatarUrl ? (
               <img src={avatarUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 rounded-full object-cover flex-shrink-0" />
@@ -139,7 +139,7 @@ export function UserMenu({
         </div>
 
         {/* Desktop Header */}
-        <div className="hidden md:flex items-center gap-3 px-4 py-3 border-b border-border mb-1">
+        <div className="hidden lg:flex items-center gap-3 px-4 py-3 border-b border-border mb-1">
           {avatarUrl ? (
             <img src={avatarUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 rounded-full object-cover flex-shrink-0" />
           ) : (
@@ -151,7 +151,7 @@ export function UserMenu({
         </div>
 
         {/* Links List */}
-        <ul className="flex-1 min-h-0 overflow-y-auto px-2 md:px-1 space-y-0.5">
+        <ul className="flex-1 min-h-0 overflow-y-auto px-2 lg:px-1 space-y-0.5">
           {visibleEntries.map((entry, index) => {
             const Icon = entry.icon;
             const isFirst = index === 0;

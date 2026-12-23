@@ -97,9 +97,9 @@ describe('screen reader: bottom-bar slot (Story 12.5b)', () => {
     const log = await spoken(container);
     expect(has(log, 'region, Fixture actions')).toBe(true);
     expect(has(log, 'button, Act now')).toBe(true);
-    // jsdom has no CSS, so max-md:hidden does not remove the nav here: the DOM holds exactly one and says it is hidden below md.
+    // jsdom has no CSS, so max-lg:hidden does not remove the nav here: the DOM holds exactly one and says it is hidden below lg.
     expect(container.querySelectorAll('nav[aria-label="Main"]')).toHaveLength(1);
-    expect(container.querySelector('nav[aria-label="Main"]')?.className).toContain('max-md:hidden');
+    expect(container.querySelector('nav[aria-label="Main"]')?.className).toContain('max-lg:hidden');
     expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
   });
 

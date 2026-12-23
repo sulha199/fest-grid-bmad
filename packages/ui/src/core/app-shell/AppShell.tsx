@@ -234,10 +234,10 @@ export function AppShell({
         Single, persistent navigation landmark landmark. 
         Contains both mobile bottom bar and desktop sidenav rail. 
       */}
-      <nav aria-label="Main" className={claimed ? 'max-md:hidden' : undefined}>
-        {/* Mobile Bottom Tab Bar (< 768px): the prototype's floating black bar (owner 2026-12-22), the current tab a yellow button. Not rendered at all while a page claims the bottom-bar slot (Story 12.5b). */}
+      <nav aria-label="Main" className={claimed ? 'max-lg:hidden' : undefined}>
+        {/* Mobile Bottom Tab Bar (< 1024px, phone and tablet): the prototype's floating black bar (owner 2026-12-22), the current tab a yellow button. Not rendered at all while a page claims the bottom-bar slot (Story 12.5b). */}
         {!claimed && (
-        <div data-tab-bar className="fixed inset-x-3 sm:inset-x-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-chrome mx-auto flex h-[74px] max-w-xl items-center justify-between gap-1 rounded-lg border-2 border-black bg-ink px-2 py-2 text-background dark:border-ink dark:bg-card dark:text-foreground md:hidden [&_a]:flex-col [&_button]:flex-col [&_a]:gap-1 [&_button]:gap-1 [&_svg]:h-4 [&_svg]:w-4 [&_a_span.hidden]:inline [&_button_span.hidden]:inline [&_a_span.hidden]:text-[11px] [&_button_span.hidden]:text-[11px] [&_a_span.hidden]:font-bold [&_button_span.hidden]:font-bold [&_a_span.hidden]:leading-none [&_button_span.hidden]:leading-none [&_a]:h-full [&_button]:h-full [&_a]:flex-1 [&_button]:flex-1 [&_a]:min-w-0 [&_button]:min-w-0 [&_a]:justify-center [&_button]:justify-center">
+        <div data-tab-bar className="fixed inset-x-3 sm:inset-x-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-chrome mx-auto flex h-[74px] max-w-xl items-center justify-between gap-1 rounded-lg border-2 border-black bg-ink px-2 py-2 text-background dark:border-ink dark:bg-card dark:text-foreground lg:hidden [&_a]:flex-col [&_button]:flex-col [&_a]:gap-1 [&_button]:gap-1 [&_svg]:h-4 [&_svg]:w-4 [&_a_span.hidden]:inline [&_button_span.hidden]:inline [&_a_span.hidden]:text-[11px] [&_button_span.hidden]:text-[11px] [&_a_span.hidden]:font-bold [&_button_span.hidden]:font-bold [&_a_span.hidden]:leading-none [&_button_span.hidden]:leading-none [&_a]:h-full [&_button]:h-full [&_a]:flex-1 [&_button]:flex-1 [&_a]:min-w-0 [&_button]:min-w-0 [&_a]:justify-center [&_button]:justify-center">
           {navEntries.map((entry) => {
             const IconComponent = entry.icon;
             return (
@@ -272,8 +272,8 @@ export function AppShell({
           resolveHref={resolveHref}
         />
 
-        {/* Desktop sidebar (md = 768 px and up): the owner prototype's neobrutalist sidebar, 256 px (owner 2026-12-22; below md the floating tab bar). */}
-        <div className="fixed inset-y-0 start-0 z-chrome hidden md:flex md:flex-col md:items-stretch md:w-64 border-e-2 border-ink bg-background">
+        {/* Desktop sidebar (lg = 1024 px and up): the owner prototype's neobrutalist sidebar, 256 px (owner 2026-12-22; below lg the floating tab bar (a tablet keeps the phone layout)). */}
+        <div className="fixed inset-y-0 start-0 z-chrome hidden lg:flex lg:flex-col lg:items-stretch lg:w-64 border-e-2 border-ink bg-background">
           {/* Logo (Top pinned): on the sidebar a white brand box under a 2 px rule */}
           <div className="flex items-center justify-start px-4 border-b-2 border-ink bg-card">
             <div className="py-4">
@@ -325,16 +325,15 @@ export function AppShell({
       </nav>
 
       {/* Main Content Area with logical RTL-ready layout spacing */}
-      <main className={claimed ? 'flex-1 flex flex-col md:ps-64 md:pb-0' : 'flex-1 flex flex-col md:ps-64 pb-24 md:pb-0'}>
+      <main className={claimed ? 'flex-1 flex flex-col lg:ps-64 lg:pb-0' : 'flex-1 flex flex-col lg:ps-64 pb-24 lg:pb-0'}>
         {hasAmbientBanner && (
           // Owner 2026-12-22: the ask stays at the top while the page scrolls (screens 600 px tall or more). `z-20` is above the sticky discovery header (`z-10`) and
           // below the chrome tier (the rail and the tab bar); the height is published as `--ambient-banner-h` for sticky bars under it.
           <div
             ref={bannerRef}
             data-ambient-banner
-            // From md to lg the sidebar leaves ~512-767 px, too narrow for the banner's one-row layout (message and buttons side by side), so it stacks as on a phone.
             // The `after:` strip fills the 8 px between the banner and the sticky discovery header with the page colour, so scrolled cards do not show through it.
-            className="[@media(min-height:600px)]:sticky top-0 z-20 md:max-lg:[&>*]:!flex-col md:max-lg:[&>*]:!items-start [@media(min-height:600px)]:after:pointer-events-none [@media(min-height:600px)]:after:absolute [@media(min-height:600px)]:after:inset-x-0 [@media(min-height:600px)]:after:top-full [@media(min-height:600px)]:after:h-2 [@media(min-height:600px)]:after:bg-background [@media(min-height:600px)]:after:content-['']"
+            className="[@media(min-height:600px)]:sticky top-0 z-20 [@media(min-height:600px)]:after:pointer-events-none [@media(min-height:600px)]:after:absolute [@media(min-height:600px)]:after:inset-x-0 [@media(min-height:600px)]:after:top-full [@media(min-height:600px)]:after:h-2 [@media(min-height:600px)]:after:bg-background [@media(min-height:600px)]:after:content-['']"
           >
             {ambientBanner}
           </div>
@@ -345,7 +344,7 @@ export function AppShell({
       {/* Bottom-bar slot (Story 12.5b): in flow after <main>, so its height is reserved and never covers the last row.
           Only the newest filler is shown (`[&>:not(:last-child)]:hidden`): React does not hide portal content when a Suspense
           boundary re-suspends, so the old bar would otherwise stack beside the fallback's skeleton (owner, 2026-12-06, Story 12.5 review). */}
-      <div ref={setSlotNode} data-bottom-bar-slot className="sticky bottom-0 z-overlay-sticky md:ms-64 [&>:not(:last-child)]:hidden" />
+      <div ref={setSlotNode} data-bottom-bar-slot className="sticky bottom-0 z-overlay-sticky lg:ms-64 [&>:not(:last-child)]:hidden" />
     </div>
     </BottomBarSlotContext.Provider>
   );

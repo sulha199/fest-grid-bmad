@@ -35,12 +35,11 @@ import { combineDateTime, computeCalendarSegmentDateBoxContent, formatEventStatu
 
 // Design system styles from DESIGN.md
 const CALENDAR_BASE_CLASS = "border border-gray-200 rounded-lg";
-// `lg:` (not `md:`): from md the sidebar leaves only 512-767 px, too narrow for the title and the nav row side by side.
-const HEADER_CLASS = "flex flex-col gap-3 p-4 border-b border-gray-200 lg:flex-row lg:items-center lg:justify-between";
+const HEADER_CLASS = "flex flex-col gap-3 p-4 border-b border-gray-200 md:flex-row md:items-center md:justify-between";
 const DATE_RANGE_CLASS = "text-lg font-semibold";
 const NAV_BUTTON_CLASS = "inline-flex items-center justify-center min-h-11 min-w-11 py-1 px-3 rounded-md bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors md:min-h-0 md:min-w-0";
 /** Mobile nav row: prev / picker / Today / next share the width evenly on narrow screens. */
-const NAV_ROW_CLASS = "flex items-center justify-between gap-2 lg:justify-start";
+const NAV_ROW_CLASS = "flex items-center justify-between gap-2 md:justify-start";
 /**
  * Sticky day-header row (desktop) / day-tab strip (mobile). AD-33 Local tier: bare `z-10`, legal only
  * because each of the two wrappers that own it (`desktop-calendar-view` / `mobile-calendar-view`)

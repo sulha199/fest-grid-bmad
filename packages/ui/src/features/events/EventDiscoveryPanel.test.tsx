@@ -332,9 +332,9 @@ describe('EventDiscoveryPanel', () => {
       expect(screen.getByText('Cari, jenis, kategori')).toBeVisible();
     });
 
-    it('shows the logo row for the phone only (hidden from md up, where the app shell rail has it)', () => {
+    it('shows the logo row below lg only (a phone or tablet; from lg the app shell sidebar has it)', () => {
       const { container } = render(<EventDiscoveryPanel {...defaultProps} />);
-      const logoRow = container.querySelector('.md\\:hidden') as HTMLElement;
+      const logoRow = container.querySelector('.lg\\:hidden') as HTMLElement;
       expect(logoRow).not.toBeNull();
       expect(logoRow).toHaveTextContent('FestDaily');
     });
@@ -348,7 +348,7 @@ describe('EventDiscoveryPanel', () => {
       const bar = screen.getByTestId('filter-drawer-toggle');
       expect(bar.className.split(' ')).not.toContain('min-h-11');
       expect(bar.className).toContain("after:h-11");
-      expect(bar.className).toContain('md:min-h-11');
+      expect(bar.className).toContain('lg:min-h-11');
       const icons = bar.querySelectorAll('svg');
       expect(icons).toHaveLength(2);
       icons.forEach((icon) => expect(icon).toHaveAttribute('fill', 'currentColor'));
@@ -381,20 +381,20 @@ describe('EventDiscoveryPanel', () => {
       // A 40 px square like the owner prototype (decision 2026-12-21), with an invisible `after:` square that keeps the 44 px hit area.
       expect(toggle.className).toContain('size-10');
       expect(toggle.className).toContain("after:-inset-0.5");
-      expect(toggle.className).toContain('md:min-w-11');
+      expect(toggle.className).toContain('lg:min-w-11');
       // A solid icon (not outline): the multi-column glyph, then the grip (two wide columns) in wide mode.
       const icon = toggle.querySelector('svg') as SVGElement;
       expect(icon).toHaveAttribute('fill', 'currentColor');
-      // Two glyphs, one per layout (phone / md and up), each showing the current mode: multi-column is the large 2x2 grid on both.
+      // Two glyphs, one per layout (phone and tablet / lg and up), each showing the current mode: multi-column is the large 2x2 grid on both.
       const [phoneIcon, desktopIcon] = Array.from(toggle.querySelectorAll('svg'));
-      expect(phoneIcon).toHaveClass('md:hidden');
-      expect(desktopIcon).toHaveClass('hidden', 'md:block');
+      expect(phoneIcon).toHaveClass('lg:hidden');
+      expect(desktopIcon).toHaveClass('hidden', 'lg:block');
       const multiPath = phoneIcon.querySelector('path')!.getAttribute('d');
       expect(desktopIcon.querySelector('path')!.getAttribute('d')).toBe(multiPath);
 
       fireEvent.click(toggle);
       expect(screen.getByTestId('columns-probe')).toHaveTextContent('1');
-      // Wide mode: the list on a phone, the grip from md, both different from the multi-column glyph.
+      // Wide mode: the list on a phone, the grip from lg, both different from the multi-column glyph.
       const [widePhone, wideDesktop] = Array.from(screen.getByRole('button', { name: 'Switch to 2 columns' }).querySelectorAll('svg'));
       expect(widePhone.querySelector('path')!.getAttribute('d')).not.toBe(multiPath);
       expect(wideDesktop.querySelector('path')!.getAttribute('d')).not.toBe(multiPath);

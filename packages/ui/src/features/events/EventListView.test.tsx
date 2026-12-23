@@ -194,14 +194,15 @@ describe('EventListView', () => {
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
       });
 
-      it('is one column on a phone and two wide columns from a tablet up, with no narrow wrapper', () => {
+      it('is one column on a phone and a tablet and two wide columns from lg up, with no narrow wrapper', () => {
         expect(columnsAt(390, 1)).toBe('repeat(1, 1fr)');
-        expect(columnsAt(800, 1)).toBe('repeat(2, 1fr)');
+        expect(columnsAt(800, 1)).toBe('repeat(1, 1fr)');
+        expect(columnsAt(1100, 1)).toBe('repeat(2, 1fr)');
         expect(columnsAt(1280, 1)).toBe('repeat(2, 1fr)');
         expect(columnsAt(1920, 1)).toBe('repeat(2, 1fr)');
       });
 
-      it('multi-column mode adds a column per breakpoint, fewer than the width alone from md up (the sidebar)', () => {
+      it('multi-column mode adds a column per breakpoint, fewer than the width alone from lg up (the sidebar)', () => {
         expect(columnsAt(390, 2)).toBe('repeat(2, 1fr)');
         expect(columnsAt(800, 2)).toBe('repeat(2, 1fr)');
         expect(columnsAt(1100, 2)).toBe('repeat(3, 1fr)');

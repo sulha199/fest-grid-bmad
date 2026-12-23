@@ -103,8 +103,8 @@ export function EventDiscoveryPanel({
   const columnToggleShown = !!(headerLabels?.columnsSwitchToOne && headerLabels?.columnsSwitchToTwo);
 
   // Neobrutalist header (owner prototype 2026-12-20, frames `grid-mobile-2col` / `grid-filter-drawer-open`): one outlined card
-  // with, on a phone only, a logo row; the yellow filter bar that opens the drawer (search box and filters); the column toggle.
-  // One grid places the toggle on the logo row below `md` and at the end of the bar from `md` up, so there is one toggle in the DOM.
+  // with, on a phone or tablet (below `lg`), a logo row; the yellow filter bar that opens the drawer (search box and filters); the column toggle.
+  // One grid places the toggle on the logo row below `lg` and at the end of the bar from `lg` up, so there is one toggle in the DOM.
   const columnToggle = columnToggleShown ? (
     <button
       type="button"
@@ -116,13 +116,13 @@ export function EventDiscoveryPanel({
       }}
       aria-label={columns === 1 ? headerLabels!.columnsSwitchToTwo : headerLabels!.columnsSwitchToOne}
       title={columns === 1 ? headerLabels!.columnsSwitchToTwo : headerLabels!.columnsSwitchToOne}
-      // 40 px square like the prototype (owner decision 2026-12-21); the invisible `after:` square keeps a 44 px hit area. From `md` it is the end segment of the bar.
-      className={`relative col-start-2 row-start-1 mr-3.5 flex size-10 items-center justify-center self-center justify-self-end rounded-md border-2 border-ink text-sm text-foreground after:absolute after:-inset-0.5 after:content-[''] ${columns === 1 ? 'bg-brand text-brand-foreground' : 'bg-card'} shadow-sm transition-[transform,box-shadow,background-color] motion-reduce:transition-none hover:bg-accent hover:text-accent-foreground active:shadow-pressed motion-safe:active:translate-x-px motion-safe:active:translate-y-px md:m-0 md:size-auto md:min-h-full md:min-w-11 md:self-stretch md:justify-self-stretch md:rounded-none md:border-0 md:border-s-2 md:shadow-none md:after:hidden`}
+      // 40 px square like the prototype (owner decision 2026-12-21); the invisible `after:` square keeps a 44 px hit area. From `lg` it is the end segment of the bar.
+      className={`relative col-start-2 row-start-1 mr-3.5 flex size-10 items-center justify-center self-center justify-self-end rounded-md border-2 border-ink text-sm text-foreground after:absolute after:-inset-0.5 after:content-[''] ${columns === 1 ? 'bg-brand text-brand-foreground' : 'bg-card'} shadow-sm transition-[transform,box-shadow,background-color] motion-reduce:transition-none hover:bg-accent hover:text-accent-foreground active:shadow-pressed motion-safe:active:translate-x-px motion-safe:active:translate-y-px lg:m-0 lg:size-auto lg:min-h-full lg:min-w-11 lg:self-stretch lg:justify-self-stretch lg:rounded-none lg:border-0 lg:border-s-2 lg:shadow-none lg:after:hidden`}
     >
-      {/* The icon shows the current mode, as in the prototypes (owner 2026-12-22): on a phone the list (1 column) or the 2x2 grid (2 columns, frame
-          grid-mobile-2col); from `md` the grip (2 wide columns) or the large 2x2 grid (multi-column, frame desktop sidebar). */}
-      <SolidIcon aria-hidden="true" className="md:hidden" icon={columns === 1 ? LIST_ICON : TABLE_CELLS_LARGE_ICON} />
-      <SolidIcon aria-hidden="true" className="hidden md:block" icon={columns === 1 ? GRIP_ICON : TABLE_CELLS_LARGE_ICON} />
+      {/* The icon shows the current mode, as in the prototypes (owner 2026-12-22): on a phone or tablet the list (1 column) or the 2x2 grid (2 columns, frame
+          grid-mobile-2col); from `lg` the grip (2 wide columns) or the large 2x2 grid (multi-column, frame desktop sidebar). */}
+      <SolidIcon aria-hidden="true" className="lg:hidden" icon={columns === 1 ? LIST_ICON : TABLE_CELLS_LARGE_ICON} />
+      <SolidIcon aria-hidden="true" className="hidden lg:block" icon={columns === 1 ? GRIP_ICON : TABLE_CELLS_LARGE_ICON} />
     </button>
   ) : null;
 
@@ -131,10 +131,10 @@ export function EventDiscoveryPanel({
       <div
         ref={headerRef}
         data-testid="discovery-header"
-        className="sticky top-[calc(var(--ambient-banner-h,0px)+0.5rem)] z-10 -mt-2 rounded-lg border-2 border-ink bg-card shadow overflow-hidden will-change-transform motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:max-md:data-[nudged=true]:-translate-y-7"
+        className="sticky top-[calc(var(--ambient-banner-h,0px)+0.5rem)] z-10 -mt-2 rounded-lg border-2 border-ink bg-card shadow overflow-hidden will-change-transform motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out motion-safe:max-lg:data-[nudged=true]:-translate-y-7"
       >
         <div className="grid grid-cols-[1fr_auto]">
-          <div className="col-start-1 row-start-1 flex items-center gap-2.5 px-3.5 py-2.5 md:hidden">
+          <div className="col-start-1 row-start-1 flex items-center gap-2.5 px-3.5 py-2.5 lg:hidden">
             {/* The prototype's coral tile (40 px, ink border, hard shadow) around the mark (owner decision 2026-12-21). */}
             <span className="flex size-10 shrink-0 items-center justify-center rounded-md border-2 border-ink bg-secondary shadow-sm">
               <LogoMark className="size-5" />
@@ -150,8 +150,8 @@ export function EventDiscoveryPanel({
             aria-expanded={drawerOpen}
             aria-controls={drawerId}
             data-testid="filter-drawer-toggle"
-            className={`relative col-span-2 row-start-2 flex w-full items-center justify-between gap-2 border-t-2 border-ink bg-brand px-3.5 py-2 text-start text-brand-foreground transition-colors hover:bg-highlight hover:text-highlight-foreground motion-reduce:transition-none after:absolute after:inset-x-0 after:bottom-0 after:h-11 after:content-[''] md:min-h-11 md:after:hidden ${
-              columnToggleShown ? 'md:col-span-1 md:col-start-1 md:row-start-1 md:border-t-0' : 'md:border-t-0'
+            className={`relative col-span-2 row-start-2 flex w-full items-center justify-between gap-2 border-t-2 border-ink bg-brand px-3.5 py-2 text-start text-brand-foreground transition-colors hover:bg-highlight hover:text-highlight-foreground motion-reduce:transition-none after:absolute after:inset-x-0 after:bottom-0 after:h-11 after:content-[''] lg:min-h-11 lg:after:hidden ${
+              columnToggleShown ? 'lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:border-t-0' : 'lg:border-t-0'
             }`}
           >
             <span className="flex min-w-0 items-center gap-2">
