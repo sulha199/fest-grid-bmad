@@ -8,7 +8,7 @@ baseline_commit: b74a3da149ff7d512c1aa22a491d32e579fd9ddc
 
 - Epic: 11
 - Story ID: 11.27
-- Status: in-progress
+- Status: review
 - Process tier: Full (GraphQL schema change; extraction prompt and schema change)
 - Where: local (the replay gate runs real posts with images on the owner's key; the dev agent never makes a live call and never asks for a key)
 - Slice: L8 (this story only; it needs Story 11.2, which is `done`). Branch `claude/p-11-27`. The owner merges; no agent merges (a merge to master deploys production).
@@ -93,11 +93,11 @@ so that the Competition, Family & Kids and Science & Engineering filters show wh
   - [x] 7.2 The script, argument errors, path refusals, counts-only output; tests on the fictional recording written to a temp folder outside the checkout.
 - [x] Task 8: Documents (AC: 8, 17)
   - [x] 8.1 PRD marks, `backend-database.md` note, AD-44 marks, `project-context.md` sentence (done 2026-12-22). The AD-61 sentence was written on 2026-12-23, after the gate passed.
-- [ ] Task 9: Gate run and record (AC: 13, 14, 19), **owner-run, dev agent waits**
+- [x] Task 9: Gate run and record (AC: 13, 14, 19), **owner-run, dev agent waits**
   - [x] 9.1 The dev agent finishes Tasks 1 to 8, opens the pull request as a **draft** (the fingerprint ratchet is expected red on the main fingerprint only until 9.4) and hands the owner the steps of "The gate run".
   - [x] 9.2 The owner runs the gate and the report script. A `FAIL` stops the story and goes back to the owner (fallback in AC 14).
   - [x] 9.3 After a `PASS`: paste the `release` output into `extraction-fingerprints.ts`, the ratchet literal and the variant header; attach `gate-report.md`; AD-61 sentence.
-  - [ ] 9.4 Full checks through the repo tooling; mark the pull request ready; status `review` (never `done`).
+  - [x] 9.4 Full checks through the repo tooling; mark the pull request ready; status `review` (never `done`).
 - [ ] Task 10: Verification (AC: all)
   - [ ] 10.1 `run-check.ts` / `run-act-with-checks.ts` for lint, build and tests of `packages/shared-types`, `packages/domain`, `apps/backend`, `apps/web`, `packages/ui` (rebuild `packages/domain` and `packages/database` dist before backend tests; compare the two known local-only backend failures with `mailbox-runner/test-baseline.json` when it exists).
   - [ ] 10.2 `git diff --stat` against `baseline_commit` reviewed against AC 20.
