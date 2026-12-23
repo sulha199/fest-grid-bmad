@@ -37,3 +37,10 @@ here without asking, and asks about everything else.
 - Question: Story 12.4a: how does a moderator point at ONE link (a LINK entry)? Options: paste the `/go/{id}` address or bare id into one box; host entries only; a "Block this link" action on the event page.
 - Answer: Paste the /go/ address (Recommended): one box accepts `https://<site>/go/el_...`, `/go/ro_...` or the bare id; the page extracts the id with `parseOutboundLinkId`; an ordinary web address is refused with a clear message. Web only, no API change. (owner, popup of the root session, 2026-12-23)
 - Request: 6e0b1b1e-3d1a-4d86-85d2-23553cf4ed39
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Pre-Coding Approval Gate for Story 12.4a (tab "Link blocks" in Moderator Tools, host and pasted-/go/-address entries, Remove with confirm and no Restore control, creator shown as a user id, web only plus one pure id reader in `packages/domain`).
+- Answer: Approve
+- Request: gate-12.4a-1798033637792-1
+- Pre-Coding Approval Gate: APPROVED as written in the story file, including the tab placement, no Restore control and the two accepted limits. (owner, popup of the root session, 2026-12-23: "Approve")
