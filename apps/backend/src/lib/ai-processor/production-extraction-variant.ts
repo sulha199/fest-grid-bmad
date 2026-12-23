@@ -9,18 +9,19 @@
  * (WHAT MAKES THIS EVENT WORTH ATTENDING, SCHEDULE STAGE, SPEAKER NAMES). NEVER edit them: `extraction-fingerprint.ratchet.test.ts`
  * pins the fingerprint of the last passed gate and fails on any change; a new field never goes into the main call.
  *
- * Story 11.27 (AD-44, AD-61): the candidate adds the `ACTIVITY` type and the `PARENTING` and `NATURE_AND_ADVENTURE` categories. The text changes in
- * exactly three places, all by derivation: the `types` line (item 2) gains the rendered `EVENT_TYPE_BOUNDARIES` sentence, the category glossary gains two
- * entries, one reworded entry and three boundaries (`event-category-definitions.ts`), and the two enum arrays of the response schema gain the values.
- * It passed the Story 11.2 gate on 2026-12-23 (`db56e4398498302f+1a2ceed215b21360`, see extraction-fingerprints.ts). The type sentence is the second wording:
- * the first one, with NATURE_AND_ADVENTURE in the glossary, made a post of 8 separate competitions come back as one event.
+ * Story 11.27 (AD-44, AD-61): the `PARENTING` and `NATURE_AND_ADVENTURE` categories reach the prompt by derivation (two glossary entries, one
+ * reworded entry, the boundaries in `event-category-definitions.ts`, the category enum of the schema). The `ACTIVITY` type does NOT: it is in
+ * CODE_DERIVED_EVENT_TYPES and set from the second call's `participationMode` (owner, 2026-12-23), because with it in this prompt a post of
+ * several competitions came back as one event.
  */
-import { EventType, EventCategory, SCHEDULE_STAGES } from '@festgrid/shared-types';
+import { EventType, EventCategory, SCHEDULE_STAGES, CODE_DERIVED_EVENT_TYPES } from '@festgrid/shared-types';
 import { POST_GROUPING_REASONS, POST_PLAN_SLIDE_ROLES } from '@festgrid/domain/posts';
 import { DayOfWeek, PRIZE_KINDS, PROMO_KINDS } from '@festgrid/domain/events';
 import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
 import type { ExtractionPromptContext, ExtractionVariant } from './extraction-variant.js';
-import { renderEventTypeBoundaries } from '../ai-gateway/render-event-type-boundaries.js';
+
+// Story 11.27: the types the model may return. A code-derived type (ACTIVITY) is left out of the prompt and the schema.
+const promptEventTypes = Object.values(EventType).filter((type) => !CODE_DERIVED_EVENT_TYPES.includes(type));
 
 // Story 3.6s — per-event object nested under the post-level `events` array. Everything that
 // used to be flat on the response schema (pre-3.6s) now lives here, plus the new
@@ -31,7 +32,7 @@ const geminiEventResponseSchema = {
     eventName: { type: 'STRING' },
     types: {
       type: 'ARRAY',
-      items: { type: 'STRING', enum: Object.values(EventType) }
+      items: { type: 'STRING', enum: promptEventTypes }
     },
     categories: {
       type: 'ARRAY',
@@ -228,7 +229,7 @@ const RC_FACTS_STAGE_AND_SPEAKERS_BLOCK = [
 // the context (the builder renders the glossary once, AD-44 Rule 4: it appears in the text before the publish date).
 export function buildProductionSystemInstruction(context: ExtractionPromptContext): string {
   const { publishDate, maxEvents, categoryGlossary } = context;
-  const allowedTypes = Object.values(EventType).join(', ');
+  const allowedTypes = promptEventTypes.join(', ');
   const allowedGroupingReasons = POST_GROUPING_REASONS.join(', ');
   const allowedSlideRoles = POST_PLAN_SLIDE_ROLES.join(', ');
   const allowedDaysOfWeek = Object.values(DayOfWeek).join(', ');
@@ -249,7 +250,7 @@ ROUNDUP HANDLING: when the post is a roundup/aggregator listing (groupingReason:
 
 For EACH identified event in the events array, extract:
 1. eventName (required).
-2. types: select appropriate values from this allowed list: ${allowedTypes}. ${renderEventTypeBoundaries()}
+2. types: select appropriate values from this allowed list: ${allowedTypes}.
 3. categories: select every value that fits, using only the values below, each given as \`NAME -- definition\`. Name every category whose subject the post states for THIS event, headline subject first -- never collapse a multi-subject post into OTHER just to save tags. If the post actually lists several distinct events (different dates, venues, or independent registration pipelines -- see the GROUPING DECISION in section 0 above), extract each as its own event with its own categories, rather than stacking every subject onto a single event entry:
 ${categoryGlossary}
 4. schedules: for each schedule, isMainSchedule (boolean) and eventStartDate (YYYY-MM-DD) are required. Extract title, eventEndDate (YYYY-MM-DD), eventStartTime (HH:MM:SS), eventEndTime (HH:MM:SS), performers (array), location, ticketPrice, and applicableDaysOfWeek if available.

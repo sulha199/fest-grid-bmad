@@ -61,6 +61,10 @@ export enum EventCategory {
   OTHER = 'OTHER'
 }
 
+// Story 11.27 (owner, 2026-12-23): types the main extraction prompt and schema do not offer; code sets them after the
+// post-extraction call (`applyParticipationModeToTypes` in packages/domain).
+export const CODE_DERIVED_EVENT_TYPES: readonly string[] = [EventType.ACTIVITY];
+
 // Story 11.27 (deploy order): the web deploys 2.5 to 3 minutes BEFORE the API, so a new enum value must not be OFFERED as
 // an input (filter chip, correction option) until the API accepts it. Labels and display are never held. Every list in
 // apps/web and packages/ui that offers EventType or EventCategory values as an input reads this ONE constant through
