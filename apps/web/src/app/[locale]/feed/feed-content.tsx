@@ -42,6 +42,7 @@ export function FeedContent() {
   const tFilterHub = useTranslations("FilterHub");
   const tNearby = useTranslations("NearbyFilter");
   const tEventCard = useTranslations("EventCard");
+  const tHeader = useTranslations("DiscoveryHeader");
   const locale = useLocale();
   const posthog = usePostHog();
   const router = useRouter();
@@ -94,6 +95,15 @@ export function FeedContent() {
       typeLabel: tFilterHub("typeLabel"),
       categoryLabel: tFilterHub("categoryLabel"),
       clearLabel: tFilterHub("clearLabel"),
+      allCategoriesLabel: tFilterHub("allCategoriesLabel"),
+      locationDialogLabels: {
+        caption: tFilterHub("locationCaption"),
+        title: tFilterHub("locationDialogTitle"),
+        allHint: tFilterHub("locationAllHint"),
+        currentHint: tFilterHub("locationCurrentHint"),
+        reset: tFilterHub("locationReset"),
+        close: tFilterHub("locationClose"),
+      },
       aiTriggerTooltip: tFilterHub("aiTriggerTooltip"),
       aiClearLabel: tFilterHub("aiClearLabel"),
       aiExpandLabel: tFilterHub("aiExpandLabel"),
@@ -291,6 +301,15 @@ export function FeedContent() {
         searchPlaceholder={t("searchPlaceholder")}
         searchClearLabel={t("searchClearLabel")}
         showFiltersLabel={t("showFiltersLabel")}
+        headerLabels={{
+          filterBarSummary: tHeader("filterBarSummary"),
+          columnsSwitchToOne: tHeader("columnsSwitchToOne"),
+          columnsSwitchToTwo: tHeader("columnsSwitchToTwo"),
+          columnsToastOne: tHeader("columnsToastOne"),
+          columnsToastTwo: tHeader("columnsToastTwo"),
+          resetFilters: tHeader("resetFilters"),
+          activeFilters: (count: number) => tHeader("activeFilters", { count }),
+        }}
         filterLabels={filterLabels}
         types={typesOptions}
         categories={categoriesOptions}

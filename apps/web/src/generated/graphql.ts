@@ -2561,7 +2561,7 @@ export type GetEventsQueryVariables = Exact<{
 }>;
 
 
-export type GetEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
+export type GetEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, highlight: string | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
 
 export type GetFavoritedEventIdsQueryVariables = Exact<{
   query?: EventQueryConditionInput | null | undefined;
@@ -2650,7 +2650,7 @@ export type GetArchivedEventsQueryVariables = Exact<{
 }>;
 
 
-export type GetArchivedEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, slug: string, eventName: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, categories: Array<EventCategory> | null, types: Array<EventType> | null, deletedAt: string | null, isHiddenForCurrentUser: boolean, isExpiredForCurrentUser: boolean, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, isMainSchedule: boolean, eventStartDate: string, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null }> }> } };
+export type GetArchivedEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, slug: string, eventName: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, categories: Array<EventCategory> | null, highlight: string | null, types: Array<EventType> | null, deletedAt: string | null, isHiddenForCurrentUser: boolean, isExpiredForCurrentUser: boolean, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, isMainSchedule: boolean, eventStartDate: string, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null }> }> } };
 
 export type GetMyAiEventFiltersQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -4155,6 +4155,7 @@ export const GetEventsDocument = new TypedDocumentString(`
       locationKeywords
       types
       categories
+      highlight
       schedules {
         stage
         isDisplay
@@ -4728,6 +4729,7 @@ export const GetArchivedEventsDocument = new TypedDocumentString(`
       location
       locationKeywords
       categories
+      highlight
       types
       schedules {
         stage

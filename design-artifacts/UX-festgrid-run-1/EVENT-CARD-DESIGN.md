@@ -691,7 +691,37 @@ components:
 
 ---
 
-## Planned: grid card redesign (Epic 11, Story 11.14) [PLANNED; NOT YET BUILT]
+## Neobrutalist discovery header (owner decision 2026-12-20) [BUILT]
+
+Owner choice "A + logo di HP saja": the discovery header follows the two owner prototypes. One outlined sticky card with a phone-only logo row (from `md` the app shell rail keeps the logo), a yellow filter bar that opens a drawer with the search box and the filters, and a 1/2-column toggle that drives the grid (`GridColumnsContext`). The header slide-up nudge on scroll is built (`useScrollNudge`, owner decision 2026-12-20). Not built: the active-filter count badge in the bar and the city/year subtitle (replaced by the neutral "Search and filters" summary). Rules: `_bmad-output/project-rules/frontend-ui.md` ("Discovery header").
+
+## Neobrutalist grid card (owner decision 2026-12-20) [BUILT; supersedes the date box and badge row of `event_card_masonry`]
+
+The owner supplied the neobrutalism prototypes (`prototypes/neobrutalism/`, frames `grid-mobile-2col`, `grid-tablet-2col`,
+`grid-desktop-3col`, `grid-mobile-1col`, dark twins) and chose the full card structure including the category pill. `EventCard`
+(`packages/ui/src/features/events/EventCard.tsx`) now renders one layout for every card (the `prominentPoster` split no longer
+changes it; the prop is accepted and ignored):
+
+- **Outline:** `rounded-lg border-2 border-ink bg-card shadow`, hover lift `-translate-x-0.5 -translate-y-0.5` with `shadow-lg`
+  (`motion-safe:` only). Container-query root (`EVENT_CARD_CONTAINER_CLASS`).
+- **Image:** `aspect-[4/3]`, `aspect-[16/10]` from a 300 px card, `border-b-2 border-ink`, `bg-muted` when there is no image
+  (no large favorite control any more). **Category pill** top left (`EventCardCategoryPill`): the first category, translated
+  through `categoryLabels`, tilted `-rotate-2`, one of the four pastel fills (named for MUSIC, ARTS_AND_CULTURE, FOOD_AND_DRINK,
+  SPORTS_AND_FITNESS, a stable pick from the enum name for the rest), ink text. This reverses FIND-053 for the card only.
+- **Favorite:** `EventCardFavoriteBadge`, top right, a bordered square (`rounded-md border-2 border-ink shadow-sm`), `bg-card`;
+  favorited `bg-secondary text-secondary-foreground`. Still a sibling of the card link (never nested), `aria-pressed`.
+- **Info row:** the status pill (`EventCardStatusBadge`: tilted `-rotate-1`, 2 px ink outline, hard shadow, mono bold;
+  `happeningNow` = `bg-brand` with a decorative pulsing red dot, `endingSoon` = `bg-highlight`, `startingSoon` = `bg-pastel-mint`,
+  the rest dashed on `bg-card`), then the repeat icon, then one mono line `{till} {date} • {distance}`
+  (`[data-event-card-meta]`). The distance shows for any known non-negative `distanceKm`; the separate Nearby badge and its
+  `nearbyBadgeThreshold` gate are gone from this card (the prop is accepted and ignored).
+- **Title** `font-bold`, two lines, underline on hover (`decoration-secondary`). **Venue:** pin icon + one truncated line.
+- **Footer** (`EventCardHighlightFooter`): the stored `events.highlight` whole on `bg-brand`, ellipsis by CSS, with a trailing arrow chip
+  (decoration inside the card link). Without a highlight, a cream strip with only the arrow (no text, so no new copy).
+- **Text size:** category pill, info line, venue and footer use `text-[10px]` below a 145 px card and `text-xs` from there (A-9).
+- **Sync 2026-12-23:** the date box, the TILL tag, the footer left/right slots and the green performers area of the plan below are **superseded and will not be built** (the footer holds the highlight only; the distance sits in the date line). Only the **dummy-date label** is still planned (Story 11.14). Proposed placement, which the owner confirms at `bmad-create-story 11.14`: it replaces the date part of the mono line (`[data-event-card-meta]`), e.g. "Daftar s/d 6 Nov • 2,4 km"; the status pill and the repeat badge do not change. It shows only while the event has not started (owner, 2026-12-23). The label comes before the distance, so a narrow card (140 px at a 320 px screen) cuts the distance with the ellipsis, never the label.
+
+## Planned: grid card redesign (Epic 11, Story 11.14) [PARTLY SUPERSEDED 2026-12-23: only the dummy-date label is still planned]
 
 *Added 2026-11-27 by a headless `bmad-ux` update from `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` (backlog CC-261124-vjh, approved by the owner 2026-11-27), section 4.4. Nothing in this section exists in the code
 today. It supersedes the date box and footer of `event_card_masonry` / `event_card_date_box` (Stories 1.3b, 1.i1k) only

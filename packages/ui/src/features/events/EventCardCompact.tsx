@@ -25,7 +25,7 @@
  * Notes § Design Decisions).
  */
 import React, { useState } from 'react';
-import { CalendarPlus } from 'lucide-react';
+import { ArrowRight, CalendarPlus, MapPin } from 'lucide-react';
 import {
   EventCardMediaSlot,
   EventCardDateBox,
@@ -46,9 +46,18 @@ import {
 import type { EventCardCompactProps } from './EventCardCompact.types';
 
 /** Moved out of `WeeklyCalendarView.tsx` (Task 2a) — its only other usage there was this same list-variant branch. */
-export const EVENT_CARD_COMPACT_CLASS = "rounded-md shadow-sm p-2 bg-violet-50 border border-violet-200 text-left text-xs transition-all hover:bg-violet-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:z-10";
+export const EVENT_CARD_COMPACT_CLASS = "rounded-lg border-2 border-ink bg-card shadow p-3.5 text-left text-xs transition-all hover:bg-brand/20 motion-safe:hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:z-10";
 /** Moved out of `WeeklyCalendarView.tsx` (Task 2a) — its only other usage there was this same list-variant branch. */
-export const MULTI_DAY_EVENT_CLASS = "w-full bg-violet-50 border border-violet-200 p-1 relative text-left text-xs transition-colors hover:bg-violet-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:z-10";
+export const MULTI_DAY_EVENT_CLASS = "w-full rounded-lg border-2 border-ink bg-card p-1 relative text-left text-xs transition-colors hover:bg-brand/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:z-10";
+
+/**
+ * The favorite control's own box in the no-image row, following the prototype `event-card-calendar-row/thumbnail-fallback.html`
+ * (owner answer 2026-12-20, "ikut prototype"): 80 px (`w-20`) in the narrow row, 112 px (`w-28`) in the wide one, the same 490 px
+ * container step as the count text (`EVENT_CARD_ROW_FAVORITE_COUNT_TEXT_SIZE_CLASS`), with the prototype's `gap-0.5` -> `gap-1`.
+ * It is a class passed to this row's badge only: the shared `EventCardFavoriteBadge` (masonry, grid item) keeps `min-w-11`.
+ * Kept here, not in `event-card-media-tokens.ts`, because that file is a token source (a change there reaches every card).
+ */
+const EVENT_CARD_ROW_FAVORITE_BOX_CLASS = 'w-20 shrink-0 [@container(min-width:490px)]:w-28 [@container(min-width:490px)]:gap-1';
 
 /**
  * AC3 — loading skeleton matching the real card's layout zones (date-box block, title/
@@ -64,15 +73,15 @@ function EventCardCompactSkeleton({ className = '' }: { className?: string }) {
         aria-label="Loading event"
       >
         {/* Date-box block */}
-        <div className="w-12 shrink-0 rounded bg-gray-200" />
+        <div className="w-14 h-14 shrink-0 rounded-lg border-2 border-ink bg-muted" />
         {/* Title/location/badge-row block */}
         <div className="flex min-w-0 w-full flex-col gap-1.5 justify-center">
-          <div className="h-4 w-3/4 rounded bg-gray-200" />
-          <div className="h-3 w-1/2 rounded bg-gray-200" />
-          <div className="h-3 w-1/3 rounded bg-gray-200" />
+          <div className="h-4 w-3/4 rounded bg-muted" />
+          <div className="h-3 w-1/2 rounded bg-muted" />
+          <div className="h-3 w-1/3 rounded bg-muted" />
         </div>
         {/* Thumbnail block */}
-        <div className="w-16 h-16 shrink-0 rounded bg-gray-200" />
+        <div className="w-16 h-16 shrink-0 rounded bg-muted" />
       </div>
     </div>
   );
@@ -113,6 +122,7 @@ export function EventCardCompact({
   timezone: timezoneProp,
   onClick,
   loading = false,
+  showArrow = false,
   className = '',
 }: EventCardCompactProps) {
   // Resolved here (explicit prop -> ScopedLocaleProvider), so a caller that omits `timezone` gets
@@ -137,7 +147,7 @@ export function EventCardCompact({
   }
 
   const weightClass = isMainSchedule ? "font-bold" : "font-normal";
-  const multiDayRoundingClass = isMultiDayRun ? "rounded-md" : "";
+  const multiDayRoundingClass = "";
   const baseButtonClass = isMultiDayRun ? MULTI_DAY_EVENT_CLASS : EVENT_CARD_COMPACT_CLASS;
 
   // AC2, Design Decision #2 — computed internally, not pre-computed by the caller: this helper
@@ -180,7 +190,7 @@ export function EventCardCompact({
         <button
           type="button"
           tabIndex={0}
-          className="min-w-0 flex-1 flex items-stretch gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:z-10 rounded-md"
+          className="group min-w-0 flex-1 flex items-stretch gap-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:z-10 rounded-md"
           onClick={onClick}
           onKeyDown={tooltipHandlers.onKeyDown}
           onFocus={tooltipHandlers.onFocus}
@@ -212,15 +222,20 @@ export function EventCardCompact({
               {/* Story 1.3k (AC7) — outside the title's own `line-clamp-2` span so it is never
                   clipped; before the title text, beside the added-to-calendar icon. */}
               {repeatBadge}
-              <span className={`${weightClass} line-clamp-2 block`}>{eventName}</span>
+              {/* `text-sm`: `event_card_compact.title` in EVENT-CARD-DESIGN.md is `text-sm font-bold line-clamp-2` (revised 2026-09-14, "was text-xs").
+                  The 2-line clamp above was applied by Story 1.i1l, the size was not, so the title inherited the card's `text-xs`.
+                  Found by the prototype-parity triage of 2026-12-19 (`_bmad-output/specs/prototype-parity-triage/`).
+                  No `block` here: it sets `display: block` after `line-clamp-2`'s `-webkit-box`, which switched the clamp off (a long title ran to 3 or more lines). */}
+              <span className={`${weightClass} text-sm leading-snug line-clamp-2 decoration-red-600 decoration-2 group-hover:underline dark:decoration-red-400`}>{eventName}</span>
             </span>
             {/* User feedback (2026-09-27): "should show location-name in one line, break-word:
                 all" -- single line (`line-clamp-1`) with mid-word breaking (`break-all`) if a
                 single long word overflows, matching masonry's own locationName treatment
                 (minus the centering, which wasn't asked for here). */}
             {locationText && (
-              <span className="text-xs text-muted-foreground line-clamp-1 break-all mt-0.5">
-                {locationText}
+              <span className="mt-1 flex min-w-0 items-start gap-1.5 font-mono text-xs text-muted-foreground">
+                <MapPin className="mt-0.5 h-3 w-3 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+                <span className="line-clamp-1 break-all">{locationText}</span>
               </span>
             )}
             {/* AC2/AC3/AC4 (Story 1.i1j) — status + nearby badges, appended as the content
@@ -235,6 +250,15 @@ export function EventCardCompact({
               />
             </span>
           </span>
+          {showArrow && (
+            <span
+              aria-hidden="true"
+              data-event-card-compact-arrow=""
+              className="ms-auto flex h-11 w-11 shrink-0 items-center justify-center self-center rounded-lg border-2 border-ink bg-brand text-brand-foreground shadow-sm transition-colors group-hover:bg-highlight"
+            >
+              <ArrowRight className="h-4 w-4" />
+            </span>
+          )}
         </button>
         <EventCardMediaSlot
           layout="fixed-square"
@@ -279,6 +303,7 @@ export function EventCardCompact({
             labels={{ favoriteToggle: favoriteToggleLabel }}
             iconSizeStyle={eventCardRowFavoriteIconGrowingStyle()}
             largeTextSizeClassName={EVENT_CARD_ROW_FAVORITE_COUNT_TEXT_SIZE_CLASS}
+            className={EVENT_CARD_ROW_FAVORITE_BOX_CLASS}
           />
         )}
       </div>

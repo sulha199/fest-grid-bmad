@@ -3,38 +3,61 @@
 @tailwind utilities;
 
 @layer base {
+  /*
+   * Neobrutalist theme (owner-supplied prototypes, 2026-12-20; design-artifacts/UX-festgrid-run-1/prototypes/neobrutalism/).
+   * Cream page, white cards, ink (#111) outlines and hard offset shadows, yellow brand fill, coral and pastel accents.
+   * `--primary` stays the ink of text and links (`text-primary`, `bg-primary/10`): the yellow call-to-action is `--brand`
+   * (the Button default variant). `--border` is the soft divider, `--ink` the strong outline of controls and cards.
+   * Every pair is held by apps/web/src/a11y/token-contrast.test.ts, in both themes.
+   */
   :root {
-    --background: 210 20% 98%; /* #F9FAFB */
-    --foreground: 221 39% 11%; /* #111827 */
+    --background: 55 76% 96.7%; /* #FDFCF0 cream */
+    --foreground: 0 0% 6.7%; /* #111111 ink */
 
     --card: 0 0% 100%;
-    --card-foreground: 221 39% 11%;
+    --card-foreground: 0 0% 6.7%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 221 39% 11%;
+    --popover-foreground: 0 0% 6.7%;
 
-    --primary: 217 33% 17%; /* #1E293B */
-    --primary-foreground: 210 40% 98%;
+    --primary: 0 0% 6.7%; /* ink: dark buttons, links and tints */
+    --primary-foreground: 55 76% 96.7%;
 
-    --secondary: 238 82% 65%; /* #5D61EF, was 67% / #6366F1: white text 4.5:1 (a11y proposal 2026-11-27) */
-    --secondary-foreground: 210 40% 98%;
+    --brand: 48 100% 67.5%; /* #FFDE59 yellow: the call-to-action fill (Button default) */
+    --brand-foreground: 0 0% 6.7%; /* ink on yellow 14.3:1 */
 
-    --accent: 358 100% 68%; /* #FF5A5F */
-    --accent-foreground: 222.2 47.4% 11.2%; /* dark text on the coral: 5.9:1 (white was 2.9:1) */
+    --highlight: 17 100% 68%; /* #FF8A5C orange: hover of a brand fill, star and climax pills */
+    --highlight-foreground: 0 0% 6.7%; /* 8.1:1 */
+
+    --cta-bar: 5 71% 33%; /* #8F261E dark coral: the event action bar (phone) behind the yellow call-to-action; the same in both themes */
+    --cta-bar-foreground: 0 0% 100%; /* white on it 9.6:1 */
+
+    --secondary: 7 100% 63.1%; /* #FF5A43 coral */
+    --secondary-foreground: 0 0% 6.7%; /* ink on coral 6.1:1 (white was 2.9:1) */
+
+    --accent: 48 100% 67.5%; /* yellow: the hover surface of menu items, ghost and outline controls */
+    --accent-foreground: 0 0% 6.7%;
+
+    --pastel-pink: 335 100% 81%; /* #FF9EC7 category pill */
+    --pastel-violet: 257 100% 85.7%; /* #CBB6FF */
+    --pastel-amber: 36 100% 68%; /* #FFBE5C */
+    --pastel-mint: 153 69% 62.2%; /* #5CE1A6 */
+    --pastel-foreground: 0 0% 6.7%; /* ink on every pastel: 9.9:1 or more */
 
     --success: 160 84% 28%; /* #0B835B, was 39% / #10B981: white text 4.5:1 */
     --success-foreground: 210 40% 98%;
 
-    --destructive: 0 84% 46%; /* error: #D81313, was 60% / #EF4444: text on white and on hover surfaces 4.5:1 */
+    --destructive: 0 84% 46%; /* error: #D81313, white text 4.5:1 (the prototype's #E04A3F gives 4.0:1, so it stays an icon colour only) */
     --destructive-foreground: 210 40% 98%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 45.5%; /* was 46.9%: 4.5:1 on the muted surface */
+    --muted: 55 40% 92%;
+    --muted-foreground: 0 0% 25.1%; /* #404040 */
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --field-border: 214.3 31.8% 58%; /* border of text-entry controls, 3:1 vs the page (WCAG 1.4.11) */
-    --ring: 221.2 83.2% 53.3%;
+    --border: 55 14% 80%; /* soft divider */
+    --ink: 0 0% 6.7%; /* strong outline and hard shadow colour */
+    --input: 0 0% 6.7%;
+    --field-border: 0 0% 6.7%; /* border of text-entry controls, 3:1 vs the page (WCAG 1.4.11) */
+    --ring: 0 0% 6.7%;
 
     --wizard-primary: 217 91% 60%; /* #3B82F6 */
     --wizard-secondary: 220 9% 46%; /* #6B7280 */
@@ -45,42 +68,58 @@
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
+    --background: 0 0% 7.1%; /* #121212 */
+    --foreground: 55 55% 92.2%; /* #F6F4E0 cream */
 
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
+    --card: 0 0% 11%;
+    --card-foreground: 55 55% 92.2%;
 
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 0 0% 11%;
+    --popover-foreground: 55 55% 92.2%;
 
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+    --primary: 55 55% 92.2%; /* cream */
+    --primary-foreground: 0 0% 7.1%;
 
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
+    --brand: 48 100% 67.5%; /* the same yellow: ink text on it, 14.3:1 */
+    --brand-foreground: 0 0% 6.7%;
 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --highlight: 17 100% 68%;
+    --highlight-foreground: 0 0% 6.7%;
 
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
+    --cta-bar: 5 71% 33%;
+    --cta-bar-foreground: 0 0% 100%;
+
+    --secondary: 7 100% 63.1%;
+    --secondary-foreground: 0 0% 6.7%;
+
+    --accent: 48 100% 67.5%;
+    --accent-foreground: 0 0% 6.7%;
+
+    --pastel-pink: 335 100% 81%;
+    --pastel-violet: 257 100% 85.7%;
+    --pastel-amber: 36 100% 68%;
+    --pastel-mint: 153 69% 62.2%;
+    --pastel-foreground: 0 0% 6.7%;
 
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
 
     --success: 160 84% 28%; /* same as light: white text 4.5:1 */
     --success-foreground: 210 40% 98%;
-    
+
+    --muted: 0 0% 17%;
+    --muted-foreground: 0 0% 72%;
+
     --wizard-primary: 217 91% 60%;
-    --wizard-secondary: 220 9% 49%; /* was 46%: 4.5:1 on the dark page */
+    --wizard-secondary: 220 9% 54%; /* 4.5:1 on the dark page (#121212); was 49% on the old darker page */
 
     --nav-active-indicator: 358 72% 57%; /* #E04347 — reuse light-mode HSL for dark-mode placeholder */
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --field-border: 217.2 32.6% 41%; /* border of text-entry controls, 3:1 vs the page (WCAG 1.4.11) */
-    --ring: 212.7 26.8% 83.9%;
+    --border: 0 0% 24%; /* soft divider */
+    --ink: 55 40% 88%; /* the outline and hard shadow turn light on the dark page */
+    --input: 55 40% 88%;
+    --field-border: 55 40% 88%;
+    --ring: 48 100% 67.5%; /* yellow focus ring on the dark page */
   }
 }
 
@@ -90,6 +129,9 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Neobrutalist dot grid: 1px ink dots every 16px, scrolls with the page (prototype). */
+    background-image: radial-gradient(hsl(var(--ink) / 0.13) 1px, transparent 1px);
+    background-size: 16px 16px;
     /* BUG-046: BUG-038's overflow-anchor:none fix was scoped to EventDiscoveryPanel's own
        subtree (cards + sentinel), which correctly excludes them from being picked as a scroll
        anchor -- but live production measurement showed the browser was still anchoring to

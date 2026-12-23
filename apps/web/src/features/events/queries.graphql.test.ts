@@ -138,12 +138,30 @@ describe('Event documents request the display fields (Story 11.13 AC 20)', () =>
     for (const field of SCHEDULE_FIELDS) expect(names).toContain(field);
   });
 
-  it.each(LIST_VIEW_QUERY_NAMES)('%s does not request highlight or highlightItems', (name) => {
+  // Owner decision 2026-12-20 (neobrutalist grid card, takes over the card text of Story 11.14): the two documents that feed the
+  // grid card request the stored `highlight` column (cheap: a physical column, no batched read). The detail list
+  // (`highlightItems`, `highlightEntries`) is still never requested by a list document (AC 17), and the calendar documents,
+  // whose cards show no highlight, still do not request `highlight`.
+  const CARD_QUERY_NAMES = ['getEvents', 'getArchivedEvents'] as const;
+
+  it.each(LIST_VIEW_QUERY_NAMES)('%s does not request highlightItems or highlightEntries', (name) => {
     const names = collectSelectedFieldNames(findOperation(documentNode, name)!.selectionSet);
-    expect(names).not.toContain('highlight');
     expect(names).not.toContain('highlightItems');
     expect(names).not.toContain('highlightEntries');
   });
+
+  it.each(CARD_QUERY_NAMES)('%s requests the stored card highlight', (name) => {
+    const names = collectSelectedFieldNames(findOperation(documentNode, name)!.selectionSet);
+    expect(names).toContain('highlight');
+  });
+
+  it.each(LIST_VIEW_QUERY_NAMES.filter((n) => !(CARD_QUERY_NAMES as readonly string[]).includes(n)))(
+    '%s (a calendar document) does not request highlight',
+    (name) => {
+      const names = collectSelectedFieldNames(findOperation(documentNode, name)!.selectionSet);
+      expect(names).not.toContain('highlight');
+    },
+  );
 
   it('getEventBySlug requests highlight, highlightItems and highlightEntries (Story 11.25, decision HA)', () => {
     const names = collectSelectedFieldNames(findOperation(documentNode, 'getEventBySlug')!.selectionSet);

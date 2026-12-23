@@ -8,6 +8,7 @@ import enMessages from '../../../../locales/en.json';
 import { FeedContent } from './feed-content';
 import { graphqlClient } from '@/lib/graphql-client';
 
+import { openFilterDrawer } from '@/test-utils/filter-drawer';
 const mockRouterPush = vi.fn();
 const mockPosthogCapture = vi.fn();
 
@@ -292,7 +293,8 @@ describe('FeedContent', () => {
 
     // AC#1/#2 wiring: the nearby-location popover trigger and the AI filter trigger now
     // render in the authenticated feed (no longer permanently absent as before 1.3l).
-    expect(screen.getByText(/Nearby/)).toBeInTheDocument();
+    expect(screen.getByTestId('location-filter-trigger')).toBeInTheDocument();
+    openFilterDrawer();
     expect(screen.getByRole('button', { name: 'Filter with AI' })).toBeInTheDocument();
   });
 

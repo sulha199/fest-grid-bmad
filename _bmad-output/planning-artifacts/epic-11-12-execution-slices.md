@@ -29,7 +29,7 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | C6d Caption blanking | cloud | 12.8a | C6b | done 2026-12-22: Story 12.8a merged (PR #387, API only, no migration, deploy green); the first production sweep after the deploy blanked 2696 captions (counts only; the owner checked it in local session `session_017B8j2ZyiNnXUvWCdue1dzP` on 2026-12-22); the owner set `done`; deferred items are backlog rows FIND-261222-qf4 and FIND-261222-gfo; added 2026-12-22 by the owner |
 | C4a Tier merge shadow | cloud | 11.23 | L3 | done (PR #335, 2026-12-16); the switch `TIER_MERGE_ENABLED` is off; 4 deferred findings are backlog row FIND-261216-vpd |
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 | done at merge (11.11: PR #355, 11.15: PR #358, 2026-12-19); 11.11 production backfill applied 2026-12-19 (3612 writes, drift 0; race-pack dry run found 0 to act on); 11.15 production run done 2026-12-19 (804 posts read for about US$36; 412 writes applied; drift 0); the race-pack dry run stays at 0 events to act on |
-| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.10 done and merged (2026-12-17, PR #347); 11.14 still waits for the owner to approve the updated grid card prototype |
+| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.10 done and merged (2026-12-17, PR #347); 11.14 is much smaller since 2026-12-23: the neobrutalist card (PR #367) took over its card part, and the owner's choice of the neobrutalism prototypes counts as the approved card prototype; what is left is the short dummy-date label, whose placement the owner confirms at `bmad-create-story` (see the sync note under Story 11.14 in `epics.md`) |
 | C6 Registration rest | cloud | 12.4a, 12.6 | C6a, C6c, L3 | waits for C6a and C6c (12.6 waits for 12.5a); 12.8 and 12.10 moved to C6b on 2026-12-17 |
 | L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | ready (local); owner go-ahead per apply |
 | L2 Replay gate | local | 11.2 | before any new prompt change | done 2026-12-22: Story 11.2 merged (PR #382, deploy green) and the owner set `done`; the tool is proven offline on a synthetic set, the live steps (Gemini key, fresh caption set, labels) belong to the first release it gates (L8); split on 2026-12-22 by the owner: Story 12.2 moved to L2b |
@@ -45,7 +45,7 @@ Notes:
 - **Row order = working order** (proposal Part D): done slices first, then the running one, then the next ones in the order they should be started. A row's place is not a dependency; `Needs` is. The manifest below keeps its own order.
 - Slices that need nothing (C6a, L6, C5b, L3, C3, L1, L2) can start at once; run cloud slices one at a time anyway: they share `sprint-status.yaml` and `epics.md`.
 - **Process tiers** (owner P1): every story carries Full, Light or Small in `epics.md`; Light or Small escalates to Full on a database write, a GraphQL schema change or auth.
-- **11.14 precondition:** the grid card prototype is updated to the current colour tokens and approved by the owner before `bmad-create-story 11.14`.
+- **11.14 precondition (updated 2026-12-23):** met by the neobrutalism prototypes (owner decision 2026-12-20, built in PR #367) for everything except the dummy-date label, which no frame shows; the owner confirms the label's placement at `bmad-create-story 11.14`.
 - Stories that add a sweep step or a library (11.13, 11.11, 12.8, 12.2) update `docs/infrastructure/` in the same change.
 - 12.4 derives link ids with a keyed hash. Its secret is a CDK-created placeholder like the existing seven (owner decision, 2026-12-02): no local step and nobody creates it by hand first.
 - **Taxonomy change (2026-12-21, `sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`, CC-261221-kjd):** slices L8, C9 and L9 add the `ACTIVITY` type and the `PARENTING` and `NATURE_AND_ADVENTURE` categories. L8 waits for L2 (Story 11.2, the gate only; Story 12.2 is the slice L2b since 2026-12-22) because adding an enum value changes the main prompt and schema (the gate rule); C9 and L9 wait for L8's deploy, which the board cannot check.
@@ -159,7 +159,7 @@ slices:
   C4:
     where: cloud
     needs: [C3, L3]
-    note: the grid card prototype is updated and approved by the owner before bmad-create-story 11.14
+    note: the neobrutalism prototypes are the approved card prototype (2026-12-20); the owner confirms the dummy-date label placement at bmad-create-story 11.14
     steps:
       - { story: "11.14" }
       - { story: "11.10" }

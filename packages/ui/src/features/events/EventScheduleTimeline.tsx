@@ -1,9 +1,10 @@
 import React from 'react';
-import { AlertCircle, CalendarPlus, DollarSign, MapPin, User } from 'lucide-react';
+import { AlertCircle, Calendar, CalendarCheck, CalendarPlus, DollarSign, MapPin, Star, User } from 'lucide-react';
 import { isOnlineOnlyPlace } from '@festgrid/domain/events';
 import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
 import type { EventDetailViewLabels, ScheduleDetail } from './EventDetailView.types';
 import { LocationLink } from '../../core/LocationLink';
+import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 import { getScheduleTimeState, type ScheduleTimeState } from './schedule-time-state';
 
 /**
@@ -73,22 +74,28 @@ function dummyDay(schedule: ScheduleDetail): string | null | undefined {
   return windowStage ? end : start;
 }
 
+// The status badge of the owner prototype (`neobrutalism/event-detail-timeline.html`, 2026-12-20): mono capitals with a 2 px ink border; the
+// running one is a yellow pill tilted -1deg, an upcoming one is a dashed outline, an ended one is muted. Always words, never colour alone.
 const BADGE_CLASS: Record<ScheduleTimeState, string> = {
-  NOW: 'bg-emerald-700 text-white border-transparent',
-  UPCOMING: 'bg-muted text-foreground border-border',
+  NOW: 'bg-brand text-brand-foreground border-ink -rotate-1',
+  UPCOMING: 'bg-background text-foreground border-dashed border-ink',
   ENDED: 'bg-muted text-muted-foreground border-border',
 };
 
 /**
  * Story 11.25 (PB7): "Schedule and stages". A vertical rail; one card per schedule with the time badge (text, not colour alone), the
  * stored stage label, the title, the date line (the full dummy-date sentence when `displayIsDummy`), the existing location, performers,
- * price and timezone-clarification content, and the per-schedule calendar toggle (the visible word "Remind me" at 10 px by rule A-11, name "Remind me: Add to Calendar", `aria-pressed`). The running card has no tint.
+ * price and timezone-clarification content, and the per-schedule calendar toggle (the visible word "Remind me", name "Remind me: Add to Calendar", `aria-pressed`).
+ *
+ * Look (owner prototype `neobrutalism/event-detail-timeline.html`, 2026-12-20, detail page stage 3): a 2 px ink rail with square nodes (the running
+ * one yellow with a pulsing dot, the climax a star on the highlight orange), outlined cards with the hard shadow, the running card tinted yellow
+ * (this replaces the "no tint" of PB7 / Z3), mono date lines, a boxed place chip, and a pressed-in "Remind me" button.
  */
 export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
   schedules,
   labels,
   place,
-  hasEventLocation,
+
   location,
   locationKeywords,
   now,
@@ -116,17 +123,25 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-foreground">{labels.scheduleHeading}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          {/* Outside the heading: its text stays exactly the heading label (a heading's name is its text, and tests and tools read it). */}
+          {labels.schedulePillLabel && (
+            <span aria-hidden="true" className="shrink-0 -rotate-2 rounded-md border-2 border-ink bg-secondary px-2 py-0.5 font-mono text-[11px] font-bold text-secondary-foreground shadow-sm">
+              {labels.schedulePillLabel}
+            </span>
+          )}
+          <h2 className="min-w-0 text-sm font-bold uppercase tracking-wider text-foreground">{labels.scheduleHeading}</h2>
+        </div>
         {place ? (
-          <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-            <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="flex min-w-0 items-center gap-1.5 rounded-md border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold text-card-foreground shadow-sm">
+            <MapPin className="h-3 w-3 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
             <span className="truncate">{place}</span>
           </span>
         ) : null}
       </div>
       {schedules.length > 0 ? (
-        <ul className="relative flex flex-col gap-5 ps-6 before:absolute before:bottom-2 before:start-[7px] before:top-2 before:w-0.5 before:bg-border before:content-['']">
+        <ul className="relative flex flex-col gap-4 ps-7 before:absolute before:bottom-3 before:start-2.5 before:top-3 before:w-0.5 before:bg-ink before:content-['']">
           {schedules.map((schedule, idx) => {
             const scheduleAsHeader = !schedule.title && schedules.length === 1;
             const state = getScheduleTimeState(schedule, now, viewerTimezone);
@@ -134,29 +149,47 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
             const dummyDayText = isDummyRow(schedule) ? formatDisplayDay(locale, dummyDay(schedule)) : null;
             const dummySentence = dummyDayText ? (labels.dummyDateSentence?.(schedule.stage as string, dummyDayText) ?? null) : null;
             const dateText = dummySentence ?? formatScheduleDate(schedule);
+            // The climax: the main event of an event that has other stages (registration, submission...), the prototype's star row.
+            const isClimax = schedule.stage === 'event' && hasOtherStages;
+            const emphasis = state === 'NOW' || isClimax;
             return (
               <li
                 key={schedule.id ?? idx}
-                className={`relative flex flex-col gap-3 rounded-xl border p-4 ${
-                  state === 'NOW' ? 'border-primary/30 bg-card' : 'bg-card'
+                className={`relative flex flex-col gap-2.5 rounded-lg border-2 border-ink p-4 text-card-foreground shadow ${
+                  state === 'NOW' ? 'bg-brand/35 dark:bg-brand/20' : 'bg-card'
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className={`absolute -start-6 top-5 h-4 w-4 rounded-full border-2 ${
-                    state === 'NOW' ? 'border-primary bg-primary' : 'border-border bg-background'
+                  className={`absolute -start-7 top-3.5 flex h-5 w-5 items-center justify-center rounded-md border-2 border-ink ${
+                    isClimax ? 'bg-highlight shadow-sm' : state === 'NOW' ? 'bg-brand shadow-sm' : 'bg-card'
                   }`}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded border px-2 py-0.5 text-xs font-bold uppercase ${BADGE_CLASS[state]}`}>{badgeText[state]}</span>
-                  {stageLabel && (
-                    <span className="rounded border border-border bg-background px-2 py-0.5 text-xs font-semibold text-foreground">{stageLabel}</span>
+                >
+                  {isClimax ? (
+                    <Star className="h-2.5 w-2.5 fill-current text-highlight-foreground" />
+                  ) : state === 'NOW' ? (
+                    <span className="h-2 w-2 rounded-full bg-secondary motion-safe:animate-pulse" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-ink" />
                   )}
-                </div>
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="min-w-0 break-words text-sm font-bold text-foreground">
-                    {scheduleAsHeader ? dateText : schedule.title || `${labels.defaultScheduleTitle} ${idx + 1}`}
-                  </h3>
+                </span>
+                {/* Compact like the owner's markup: the state and stage pills sit on one line beside the remind button and only wrap onto a second line when they do not fit; the title, the date line and the place chip then use the full card width below. */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-start gap-1.5">
+                    {/* The climax row of a not yet started stage shows only its "Main event" pill (the prototype's star row); a running or ended one keeps its state. */}
+                    {!(isClimax && stageLabel && state === 'UPCOMING') && (
+                      <span className={`rounded-md border-2 px-1.5 py-px font-mono text-[11px] font-bold uppercase leading-4 ${BADGE_CLASS[state]}`}>{badgeText[state]}</span>
+                    )}
+                    {stageLabel && (
+                      <span
+                        className={`rounded-md border-2 border-ink px-1.5 py-px font-mono text-[11px] font-bold uppercase leading-4 ${
+                          isClimax ? 'rotate-1 bg-highlight text-highlight-foreground' : 'bg-background text-foreground'
+                        }`}
+                      >
+                        {stageLabel}
+                      </span>
+                    )}
+                  </div>
                   {onAddToCalendar && (
                     <button
                       type="button"
@@ -168,20 +201,66 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                           schedule.isAddedToCalendar ? addedIds.filter((id) => id !== schedule.id) : [...addedIds, schedule.id],
                         );
                       }}
-                      className="-my-2 -me-2 inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full px-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={`${BUTTON_PRESS_CLASS} -my-1 inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md bg-card px-3 text-xs font-bold text-card-foreground transition-[transform,box-shadow,background-color] hover:bg-brand hover:text-brand-foreground aria-pressed:bg-brand aria-pressed:text-brand-foreground motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
                       aria-label={`${labels.scheduleRemindLabel}: ${labels.addToCalendarButtonLabel}`}
                       aria-pressed={!!schedule.isAddedToCalendar}
                     >
-                      <CalendarPlus
-                        className={`h-5 w-5 ${schedule.isAddedToCalendar ? 'fill-primary text-primary' : 'text-muted-foreground'}`}
-                        aria-hidden="true"
-                      />
-                      {/* Rule A-11 (owner decision 2026-12-18): the one 10 px text, a control label; its words are inside the accessible name (WCAG 2.5.3). */}
-                      <span className="text-[10px] font-medium leading-none text-muted-foreground">{labels.scheduleRemindLabel}</span>
+                      <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+                      {/* The visible word stays at every width (owner decision 2026-12-18; the prototype hides it on phones); it is the start of the accessible name (WCAG 2.5.3). 12 px now, so rule A-11's 10 px exception is not used here any more. */}
+                      <span className="leading-none">{labels.scheduleRemindLabel}</span>
                     </button>
                   )}
                 </div>
+                <div className="flex flex-col gap-1">
+                  <h3 className="min-w-0 break-words text-base font-bold leading-6 text-foreground">
+                    {scheduleAsHeader ? dateText : schedule.title || `${labels.defaultScheduleTitle} ${idx + 1}`}
+                  </h3>
+                  {!scheduleAsHeader && (
+                    <p className={`flex items-center gap-1.5 font-mono text-xs text-foreground ${emphasis ? 'font-semibold' : 'font-normal'}`}>
+                      {emphasis ? (
+                        <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+                      ) : (
+                        <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{dateText}</span>
+                    </p>
+                  )}
+                </div>
+                {(schedule.location && schedule.location !== location) || schedule.performers || schedule.ticketPrice ? (
+                  <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+                    {/* A place chip only when the stage is somewhere else: the event's own place is already in the heading row (prototype), repeating it on every card says nothing. On its own row, as wide as its text and never wider than the card. */}
+                    {schedule.location && schedule.location !== location ? (
+                      <address className="not-italic flex w-fit max-w-full items-start gap-1.5 rounded-md border border-ink bg-background px-2 py-0.5 text-[11px] font-semibold leading-normal text-foreground">
+                        <span className="sr-only">{labels.locationLabel}:</span>
+                        <LocationLine
+                          name={schedule.location}
+                          keywords={schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords}
+                          ownKeywords={schedule.locationKeywords}
+                        />
+                      </address>
+                    ) : null}
 
+                    {schedule.performers && (
+                      <div className="flex items-start gap-2">
+                        <User className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <div>
+                          <span className="sr-only">{labels.performersLabel}:</span>
+                          <span>{schedule.performers}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {schedule.ticketPrice && (
+                      <div className="flex items-start gap-2">
+                        <DollarSign className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <div>
+                          <span className="sr-only">{labels.ticketPriceLabel}:</span>
+                          <span>{schedule.ticketPrice}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
                 {schedule.timezoneStatus === 'NEEDS_CLARIFICATION' && onResolveScheduleTimezone && (
                   <div className="flex items-start gap-2 rounded border border-yellow-200 bg-yellow-50 p-3 dark:border-yellow-800 dark:bg-yellow-900/20">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-yellow-600 dark:text-yellow-500" />
@@ -214,45 +293,6 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                   </div>
                 )}
 
-                <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-                  {!scheduleAsHeader && <p className="font-medium text-foreground">{dateText}</p>}
-
-                  {schedule.location ? (
-                    <address className="not-italic flex items-start gap-2">
-                      <span className="sr-only">{labels.locationLabel}:</span>
-                      <LocationLine
-                        name={schedule.location}
-                        keywords={schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords}
-                        ownKeywords={schedule.locationKeywords}
-                      />
-                    </address>
-                  ) : hasEventLocation ? (
-                    <address className="not-italic flex items-start gap-2">
-                      <span className="sr-only">{labels.locationLabel}:</span>
-                      <LocationLine name={location} keywords={locationKeywords} ownKeywords={locationKeywords} />
-                    </address>
-                  ) : null}
-
-                  {schedule.performers && (
-                    <div className="flex items-start gap-2">
-                      <User className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                      <div>
-                        <span className="sr-only">{labels.performersLabel}:</span>
-                        <span>{schedule.performers}</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {schedule.ticketPrice && (
-                    <div className="flex items-start gap-2">
-                      <DollarSign className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                      <div>
-                        <span className="sr-only">{labels.ticketPriceLabel}:</span>
-                        <span>{schedule.ticketPrice}</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
               </li>
             );
           })}

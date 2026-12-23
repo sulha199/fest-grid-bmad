@@ -92,13 +92,13 @@ describe('EventDetailView', () => {
   };
 
   it('renders minimal guaranteed fields correctly', () => {
-    render(<EventDetailView {...minimalProps} />);
+    const { container } = render(<EventDetailView {...minimalProps} />);
     
     expect(screen.getByRole('heading', { name: 'Test Event' })).toBeInTheDocument();
     expect(screen.getByText('Mon, Aug 10, 2026')).toBeInTheDocument(); // fallback header when single schedule
-    // The place shows in the place line, at the right of the schedule heading and in the schedule card.
-    expect(screen.getAllByText('Test Location')).toHaveLength(3);
-    expect(screen.getByText('Test Location', { selector: 'address *' })).toBeInTheDocument();
+    // The place shows in the place line and at the right of the schedule heading; a schedule at the event's own place gets no chip (prototype).
+    expect(screen.getAllByText('Test Location')).toHaveLength(2);
+    expect(container.querySelector('address')).toBeNull();
   });
 
   it('renders full data including multiple schedules and fallback location', () => {
@@ -129,11 +129,11 @@ describe('EventDetailView', () => {
   });
 
   // Story 1.6e AC1: schedule title no longer competes visually with the event's own title.
-  it('keeps the schedule title small: a bold text-sm heading, never text-lg (AC1, Story 11.25 PB7)', () => {
+  it('the schedule title is a bold text-base heading, never text-lg (owner prototype 2026-12-20, replaces the text-sm of Story 11.25 PB7)', () => {
     render(<EventDetailView {...fullProps} />);
     const title = screen.getByText('Morning Session').closest('h3')!;
     expect(title).toHaveClass('font-bold');
-    expect(title).toHaveClass('text-sm');
+    expect(title).toHaveClass('text-base');
     expect(title).not.toHaveClass('text-lg');
   });
 
@@ -249,16 +249,16 @@ describe('EventDetailView', () => {
       const props = {
         ...fullProps,
         locationKeywords: ['Test Venue', 'Test City'],
-        schedules: [{ id: 'sched-2', eventStartDate: '2026-08-11T14:00:00Z', title: 'Afternoon Session' }],
+        schedules: [{ id: 'sched-2', eventStartDate: '2026-08-11T14:00:00Z', title: 'Afternoon Session', location: 'Stage 9' }],
       };
       render(<EventDetailView {...props} />);
-      expect(screen.getByRole('link', { name: /Test Location/i })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: /Stage 9/i })).toHaveAttribute(
         'href',
         'https://www.google.com/maps/search/?api=1&query=Test%20Venue%20Test%20City'
       );
     });
 
-    it('renders a LocationLink (name-only map query) when schedule.location is blank but the event-level location is not', () => {
+    it('renders no place chip when schedule.location is blank (the event-level place is not repeated on the card)', () => {
       const testProps = {
         ...fullProps,
         schedules: [
@@ -266,15 +266,12 @@ describe('EventDetailView', () => {
             id: 'sched-2',
             eventStartDate: '2026-08-11T14:00:00Z',
             title: 'Afternoon Session',
-            // location omitted -- falls back to event-level `location` ("Test Location")
+            // location omitted -- the event-level `location` ("Test Location") stays in the heading row only
           },
         ],
       };
-      render(<EventDetailView {...testProps} />);
-      const link = screen.getByRole('link', { name: /Test Location/i });
-      expect(link).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=Test%20Location');
-      // MapPin + trailing ExternalLink icon
-      expect(link.querySelectorAll('svg').length).toBe(2);
+      const { container } = render(<EventDetailView {...testProps} />);
+      expect(container.querySelector('address')).toBeNull();
     });
 
     it('renders no location block at all when both schedule.location and event-level location are blank', () => {
@@ -320,8 +317,10 @@ describe('EventDetailView', () => {
     });
 
     it('a normal event-level place is unchanged', () => {
-      render(<EventDetailView {...fullProps} location="Gedung Y" schedules={textless} />);
-      expect(screen.getByRole('link', { name: /Gedung Y/i })).toBeInTheDocument();
+      const { container } = render(<EventDetailView {...fullProps} location="Gedung Y" schedules={textless} />);
+      // Shown in the place line and the schedule heading row; the cards do not repeat it as a chip.
+      expect(screen.getAllByText('Gedung Y').length).toBeGreaterThanOrEqual(1);
+      expect(container.querySelector('address')).toBeNull();
     });
 
     it('a blank event-level location is unchanged (no address)', () => {
@@ -346,11 +345,10 @@ describe('EventDetailView', () => {
       expect(container.querySelector('a[href*="google.com/maps"]')).toBeNull();
     });
 
-    it('renders an online-only event-level location as plain text when the schedule has none', () => {
-      render(<EventDetailView {...fullProps} location="Online" schedules={scheduleWith()} />);
-      const address = screen.getByText('Online', { selector: 'address *' }).closest('address')!;
-      expect(address.querySelector('a')).toBeNull();
-      expect(address.querySelector('svg')).toBeNull();
+    it('shows an online-only event-level location as plain text, never a map link, when the schedule has none', () => {
+      const { container } = render(<EventDetailView {...fullProps} location="Online" schedules={scheduleWith()} />);
+      expect(container.querySelector('address')).toBeNull();
+      expect(container.querySelector('a[href*="google.com/maps"]')).toBeNull();
     });
 
     it('keeps the map link for a hybrid text', () => {
@@ -650,7 +648,7 @@ describe('EventDetailView', () => {
     const heading = screen.getByRole('heading', { name: 'Test Event' });
     expect(heading.closest('header')).toContainElement(screen.getByTestId('under'));
     const notice = screen.getByText('This event has ended.');
-    expect(notice.closest('p')).toHaveClass('bg-muted', 'text-muted-foreground', 'ph-no-capture');
+    expect(notice.closest('p')).toHaveClass('bg-muted', 'text-foreground', 'border-ink', 'ph-no-capture');
     expect(notice.closest('p')).not.toHaveAttribute('role');
     expect(notice.closest('p')!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -1336,7 +1334,7 @@ describe('EventDetailView', () => {
       );
 
       // The existing single-post Attributions link is present (fullProps' own originalPostUrl).
-      expect(screen.getByText('View original post')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'View original post' })).toBeInTheDocument();
       // The flat coauthors list renders, not a per-post structure.
       const list = screen.getByRole('list', { name: 'Co-authors' });
       expect(within(list).getAllByTestId('subscribe-toggle')).toHaveLength(1);

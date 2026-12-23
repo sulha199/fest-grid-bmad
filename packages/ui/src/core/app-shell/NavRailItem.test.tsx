@@ -72,7 +72,7 @@ describe('NavRailItem component', () => {
 
     // Should contain active icon swap class
     const iconContainer = screen.getByTestId('test-icon').parentElement;
-    expect(iconContainer).toHaveClass('text-nav-active-indicator');
+    expect(iconContainer).toHaveClass('text-inherit');
 
     // Focus ring class should be present on the link
     expect(link).toHaveClass('focus-visible:outline-secondary');
@@ -103,7 +103,7 @@ describe('NavRailItem component', () => {
     expect(onActivate).toHaveBeenCalledTimes(1);
   });
 
-  it('shows tooltip on hover or focus and hides on escape (AC1)', () => {
+  it('renders no tooltip on hover or focus (owner 2026-12-22: the sidebar and the tab bar already show every label)', () => {
     render(
       <NavRailItem
         variant="link"
@@ -115,28 +115,26 @@ describe('NavRailItem component', () => {
       />
     );
 
-    // Initially tooltip shouldn't be rendered or visible
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-
     const link = screen.getByTestId('mock-link');
-
-    // Hover
     fireEvent.pointerEnter(link, { pointerType: 'mouse' });
-    let tooltip = screen.getByRole('tooltip');
-    expect(tooltip).toBeInTheDocument();
-    expect(tooltip).toHaveTextContent('Favorites');
-
-    // Leave
-    fireEvent.pointerLeave(link, { pointerType: 'mouse' });
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-
-    // Focus
     fireEvent.focus(link);
-    tooltip = screen.getByRole('tooltip');
-    expect(tooltip).toBeInTheDocument();
-
-    // Escape key
-    fireEvent.keyDown(link, { key: 'Escape' });
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    fireEvent.pointerDown(link, { pointerType: 'touch' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('collapsed: the label word leaves the layout and a decorative hover label takes its place; expanded has none', () => {
+    const { rerender } = render(
+      <NavRailItem variant="link" icon={testIcon} label="Favorites" href="/favorites" currentPath="/" renderLink={mockRenderLink} collapsed />
+    );
+    const link = screen.getByTestId('mock-link');
+    expect(link).toHaveAttribute('aria-label', 'Favorites');
+    expect(link.className).toContain('lg:size-12');
+    const hover = screen.getByTestId('sidebar-hover-label');
+    expect(hover).toHaveTextContent('Favorites');
+    expect(hover).toHaveAttribute('aria-hidden', 'true');
+    rerender(<NavRailItem variant="link" icon={testIcon} label="Favorites" href="/favorites" currentPath="/" renderLink={mockRenderLink} />);
+    expect(screen.queryByTestId('sidebar-hover-label')).not.toBeInTheDocument();
   });
 });

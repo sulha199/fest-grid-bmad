@@ -339,6 +339,7 @@
     "unknownAccountLabel": "Unknown account",
     "unsubscribeSuccessAnnouncement": "Unsubscribed from account",
     "unsubscribeErrorAnnouncement": "Something went wrong. Please try again.",
+    "headerBadge": "EVENT // {year}",
     "moreActionsButtonLabel": "More actions",
     "correctDataMenuItemLabel": "Correct Data",
     "reportMenuItemLabel": "Report",
@@ -365,6 +366,7 @@
     "highlightsHeading": "Highlights",
     "aboutHeading": "About this event",
     "informationHeading": "Information and files",
+    "schedulePillLabel": "SCHEDULE",
     "scheduleHeading": "Schedule and stages",
     "sourcesHeading": "Sources",
     "sourcesCount": "{count, plural, one {# post} other {# posts}}",
@@ -453,6 +455,14 @@
   "FilterHub": {
     "typeLabel": "Type",
     "categoryLabel": "Category",
+    "allCategoriesLabel": "All",
+    "locationCaption": "Location",
+    "locationDialogTitle": "Choose event location",
+    "locationAllHint": "Everywhere",
+    "locationCurrentHint": "Uses your device position",
+    "locationReset": "Reset location",
+    "locationClose": "Close",
+    "locationLoginHint": "Sign in to choose a location",
     "clearLabel": "Clear filters",
     "aiTriggerTooltip": "Filter with AI",
     "aiClearLabel": "Clear",
@@ -591,7 +601,22 @@
     "gatedAwaitingApprovalDescription": "This account is pending moderation review.",
     "nulledContentPlaceholder": "[Caption cleared for privacy compliance]"
   },
+  "DiscoveryHeader": {
+    "filterBarSummary": "Category, type, time, location",
+    "columnsSwitchToOne": "Switch to wide columns",
+    "columnsSwitchToTwo": "Switch to multiple columns",
+    "columnsToastOne": "Wide columns",
+    "columnsToastTwo": "Multi-column view",
+    "resetFilters": "Reset",
+    "activeFilters": "{count, plural, one {# filter active} other {# filters active}}"
+  },
   "DiscoveryPage": {
+    "eventCount": "{count, plural, one {# event} other {# events}}",
+    "allEvents": "All events",
+    "activeFilters": "{count, plural, one {# active filter} other {# active filters}}",
+    "emptyTitle": "No events found",
+    "emptyHint": "Try another keyword or reset the filters.",
+    "emptyReset": "Reset filters",
     "title": "Discover Events",
     "errorState": "Failed to load events. Please try again later.",
     "emptyState": "No events found.",
@@ -619,7 +644,8 @@
     "temporalFilterAnytimeLabel": "Anytime",
     "temporalFilterNext7DaysLabel": "Next 7 days",
     "temporalFilterTodayLabel": "Today",
-    "temporalFilterGroupLabel": "Filter events by time"
+    "temporalFilterGroupLabel": "Filter events by time",
+    "temporalFilterCaption": "Time"
   },
   "FeedPage": {
     "title": "My Feed",
@@ -650,6 +676,12 @@
   },
   "FavoritesPage": {
     "title": "My Favorites",
+    "eventCount": "{count} events",
+    "savedEvents": "Favorite events",
+    "activeFilters": "{count} Active filters",
+    "emptyTitle": "No favorites found",
+    "emptyHint": "Try another keyword or reset the filters.",
+    "emptyReset": "Reset filters",
     "errorState": "Failed to load favorited events. Please try again later.",
     "emptyState": "You have no favorited events yet.",
     "searchEmptyState": "No favorited events match your search.",
@@ -772,9 +804,14 @@
     "googleButtonLabel": "Sign in with Google",
     "authFailedError": "Authentication failed. Please try signing in again.",
     "logoutSuccess": "You have been logged out successfully.",
-    "loading": "Processing authentication..."
+    "loading": "Processing authentication...",
+    "popupWaiting": "Finish signing in in the window that opened. This page stays as it is.",
+    "popupCancel": "Cancel"
   },
   "Nav": {
+    "menuHeading": "Main menu",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
     "discover": "Discover",
     "feed": "Feed",
     "favorites": "Favorites",

@@ -105,6 +105,11 @@ export interface EventCardFavoriteBadgeProps {
    */
   className?: string;
   /**
+   * Colours of the small badge while it is favorited (default `bg-secondary text-secondary-foreground`, ink on coral).
+   * The grid card passes white on coral, as the owner prototype (2026-12-21). Only the small scale reads it.
+   */
+  favoritedClassName?: string;
+  /**
    * Story 1.i1m AC5: overrides this badge's own icon size, replacing the ratio-derived
    * `eventCardBadgeIconSizeStyle(scale)` this component computes internally. The two fixed
    * ratios that function expresses (`EVENT_CARD_BADGE_ICON_SCALE_LARGE`/`_DEFAULT`) cannot
@@ -174,6 +179,8 @@ export interface EventCardStatusBadgeProps {
   variant?: 'default' | 'happeningNow' | 'endingSoon' | 'startingSoon';
   /** Extra classes appended to the badge root. */
   className?: string;
+  /** The font-size class; defaults to `text-xs`. The grid card passes the prototype's 9 / 11 px step. */
+  textSizeClassName?: string;
 }
 
 /** Label overrides for `EventCardNearbyBadge` (AC3 — matches `EventCardLabels.nearbyBadge`). */

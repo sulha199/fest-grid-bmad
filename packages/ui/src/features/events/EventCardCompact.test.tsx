@@ -105,6 +105,21 @@ describe('EventCardCompact (Story 3.6ua)', () => {
       expect(screen.getByText('Summer Music Festival')).toHaveClass('font-normal');
     });
 
+    it('sizes the title text-sm (event_card_compact.title), not the card\'s inherited text-xs', () => {
+      render(<EventCardCompact {...defaultProps} />);
+      const title = screen.getByText('Summer Music Festival');
+      expect(title).toHaveClass('text-sm', 'line-clamp-2');
+      expect(title).not.toHaveClass('text-xs');
+      // `block` would override line-clamp's `-webkit-box` and turn the 2-line clamp off (Rule 6, Story 1.i1l).
+      expect(title).not.toHaveClass('block');
+    });
+
+    it('gives the no-image favorite the prototype box (80 px, 112 px from the 490 px container step) without touching the shared badge default', () => {
+      render(<EventCardCompact {...defaultProps} imageUrl={undefined} favoriteCount={4} onFavoriteToggle={() => undefined} />);
+      const favorite = screen.getByRole('button', { name: /favorite/i });
+      expect(favorite).toHaveClass('w-20', 'shrink-0', '[@container(min-width:490px)]:w-28', 'min-w-11');
+    });
+
     it('renders the date box content passed in by the caller', () => {
       render(<EventCardCompact {...defaultProps} />);
       expect(document.querySelector('[data-event-card-date-box-month]')).toHaveTextContent('AUG');
@@ -176,17 +191,32 @@ describe('EventCardCompact (Story 3.6ua)', () => {
     it('applies MULTI_DAY_EVENT_CLASS and rounded corners when isMultiDayRun is true', () => {
       render(<EventCardCompact {...defaultProps} isMultiDayRun />);
       const chrome = screen.getByTestId('event-card-compact');
-      expect(chrome).toHaveClass('rounded-md');
+      expect(chrome).toHaveClass('rounded-lg', 'border-2', 'border-ink');
       // Differentiating tokens unique to MULTI_DAY_EVENT_CLASS vs. EVENT_CARD_COMPACT_CLASS.
       expect(chrome).toHaveClass('p-1', 'transition-colors');
-      expect(chrome).not.toHaveClass('p-2', 'shadow-sm', 'transition-all');
+      expect(chrome).not.toHaveClass('p-3.5', 'shadow', 'transition-all');
     });
 
     it('applies EVENT_CARD_COMPACT_CLASS (single-day chrome) when isMultiDayRun is false/omitted', () => {
       render(<EventCardCompact {...defaultProps} />);
       const chrome = screen.getByTestId('event-card-compact');
-      expect(chrome).toHaveClass('p-2', 'shadow-sm', 'transition-all');
+      // Owner prototype 2026-12-20 (related-event card): white card, 2 px ink outline, hard shadow.
+      expect(chrome).toHaveClass('rounded-lg', 'border-2', 'border-ink', 'bg-card', 'p-3.5', 'shadow', 'transition-all');
       expect(chrome).not.toHaveClass('p-1', 'transition-colors');
+    });
+
+    it('shows the place with a decorative pin, and the yellow arrow square only when showArrow is set', () => {
+      const { rerender } = render(<EventCardCompact {...defaultProps} locationName="Gedung Contoh" />);
+      expect(document.querySelector('[data-event-card-compact-arrow]')).toBeNull();
+      const place = screen.getByText('Gedung Contoh');
+      expect(place.parentElement).toHaveClass('font-mono');
+      expect(place.parentElement!.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+      rerender(<EventCardCompact {...defaultProps} locationName="Gedung Contoh" showArrow />);
+      const arrow = document.querySelector('[data-event-card-compact-arrow]') as HTMLElement;
+      expect(arrow).toHaveAttribute('aria-hidden', 'true');
+      expect(arrow).toHaveClass('h-11', 'w-11', 'bg-brand', 'border-2', 'border-ink');
+      // Inside the clickable area, so tapping the arrow opens the event.
+      expect(arrow.closest('button')).not.toBeNull();
     });
   });
 

@@ -5,6 +5,10 @@ persistent_facts = [
   "Token and relay efficiency: to read or search files use the Read, Grep and Glob tools, not cat/sed/grep through Bash. Keep each Bash call to one plain command with no `$( )`, variable assignment, loop or heredoc: a compound command is more likely to need a human approval, which in an orchestrated run costs several turns in the supervising session. For large files (PRD, epics.md, sprint-status.yaml, long story files) grep for the section first and read only that range, except where this workflow requires a complete read.",
 ]
 
+activation_steps_append = [
+  "Prototype fast path. If the intent builds or changes UI from an HTML prototype (a path under `design-artifacts/**/prototypes/`, a prototype frame, or the words 'follow the prototype'), use the Read tool on `.claude/skills/prototype-parity/SKILL.md` and `.claude/skills/prototype-parity/references/protocol.md` now and follow it for this whole run: the prototype is the contract (a `prototype-parity` manifest entry per frame, red first), scope is classified with `pnpm --filter @festgrid/visual-audit scope:classify` before each file is edited, tier 3 and 4 changes stop for the owner, and every remaining difference goes in the ledger pinned to its values. It adds to this workflow and removes nothing: the lint/build/test gate and the adversarial review run as written. If the intent is not UI from a prototype, skip this entry and do not read the file.",
+]
+
 on_complete = """
 If this run wrote anything to `deferred-work.md` — from planning, from the review step,
 or from the oneshot path — register it on the backlog board before exiting. The rule is

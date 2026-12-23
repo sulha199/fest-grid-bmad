@@ -18,14 +18,15 @@ import { EventCardCompact } from '../features/events/EventCardCompact';
 import { EventListView } from '../features/events/EventListView';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel, EventActionPanelSkeleton } from '../features/events/EventActionPanel';
+import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { LocationNotSpecifiedLabelProvider } from '../features/events/LocationNotSpecifiedLabel';
 import { SearchBar } from '../features/events/SearchBar';
-import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
+import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
-import { LocationRadiusFilter } from '../features/events/LocationRadiusFilter';
+import { LocationFilterDialog } from '../features/events/LocationFilterDialog';
 import { FilterHub } from '../features/events/FilterHub';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { describeViolations, wcagViolations } from './axe-helper';
@@ -182,36 +183,41 @@ describe('WCAG automated ratchet', () => {
         unmount();
       }
     });
-    it('time dropdown (closed and open) and calendar range filter (pressed buttons)', async () => {
-      // No nested interactive element in the trigger (axe `nested-interactive`), closed then open.
-      const dropdown = render(<TemporalFilterDropdown value="NEXT_7_DAYS" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />);
-      await expectNoViolations(dropdown.container);
-      fireEvent.click(screen.getByRole('button', { name: 'Next 7 days' }));
-      expect(screen.getByRole('radiogroup', { name: 'Filter events by time' })).toBeInTheDocument();
-      await expectNoViolations(document.body);
-      dropdown.unmount();
+    it('time toggle (three radios) and calendar range filter (pressed buttons)', async () => {
+      const toggleLabels = { anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time', caption: 'Time' };
       const { container } = render(
         <div>
-          <TemporalFilterDropdown value="TODAY" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />
+          <TemporalFilterToggle value="TODAY" onChange={vi.fn()} labels={toggleLabels} />
           <CalendarRangeFilterToggle value={{ start: true, end: false }} onChange={vi.fn()} labels={{ groupLabel: 'Filter by date range', startsWeek: 'Starts this week', endsWeek: 'Ends this week', startsDay: 'Starts today', endsDay: 'Ends today' }} />
         </div>,
       );
       await expectNoViolations(container);
     });
-    it('nearby filter (selects, radius)', async () => {
-      const { container } = render(<LocationRadiusFilter {...locationProps} />);
+    const dialogLabels = { ...locationProps.labels, caption: 'Location', title: 'Choose event location', allHint: 'Everywhere', currentHint: 'Uses your device position', reset: 'Reset location', close: 'Close' };
+    const locationDialogProps = { ...locationProps, isAuthenticated: undefined, labels: undefined };
+    it('location button and its popup (choices, radius slider, footer)', async () => {
+      const { container } = render(<LocationFilterDialog {...locationDialogProps} labels={dialogLabels} />);
       await expectNoViolations(container);
+      fireEvent.click(screen.getByRole('button', { name: 'Home · 5 km' }));
+      expect(screen.getByRole('dialog', { name: 'Choose event location' })).toBeInTheDocument();
+      await expectNoViolations(document.body);
     });
-    it('filter hub with the nearby popover open', async () => {
+    it('filter hub: accordions collapsed, category open with a chosen chip, type open, and with the location popup', async () => {
       render(
         <FilterHub
-          labels={{ typeLabel: 'Types', categoryLabel: 'Categories', clearLabel: 'Clear all', locationFilterLabels: locationProps.labels }}
-          types={[{ value: 'festival', label: 'Festival' }]} categories={[{ value: 'music', label: 'Music' }]}
+          labels={{ typeLabel: 'Types', categoryLabel: 'Categories', clearLabel: 'Clear all', allCategoriesLabel: 'All', locationFilterLabels: locationProps.labels }}
+          types={[{ value: 'festival', label: 'Festival' }, { value: 'concert', label: 'Concert' }]} categories={[{ value: 'MUSIC', label: 'Music' }, { value: 'ARTS_AND_CULTURE', label: 'Arts' }]}
           isAuthenticated isLoadingLocations={false} locationsError={false} savedLocations={[]} selectedValue="off" radiusKm={5}
           isCapturingCurrentLocation={false} currentLocationError={null} onSelectLocation={vi.fn()} onRadiusChange={vi.fn()}
         />,
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Nearby' }));
+      await expectNoViolations(document.body);
+      fireEvent.click(screen.getByRole('button', { name: 'Categories' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+      await expectNoViolations(document.body);
+      fireEvent.click(screen.getByRole('button', { name: 'Types' }));
+      await expectNoViolations(document.body);
+      fireEvent.click(screen.getByRole('button', { name: 'All locations' }));
       await expectNoViolations(document.body);
     });
     it('AI filter overlay (dialog)', async () => {
@@ -386,11 +392,18 @@ describe('WCAG automated ratchet', () => {
     });
     it('F7: the visible count is not text in the favorite button, so its name matches its visible text (label in name, WCAG 2.5.3)', () => {
       // The browser rule is axe label-content-name-mismatch (apps/web/e2e/a11y.spec.ts); jsdom cannot compute it, so pin the cause.
-      for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
+      for (const variant of ['aside', 'footer', 'row'] as const) {
         const { unmount } = render(<EventActionPanel {...base} variant={variant} actions={actionsFor.live} />);
         const fav = screen.getByRole('button', { name: 'Favorite' });
         expect(fav.textContent).not.toMatch(/\d/);
         expect(fav.querySelector('[data-count]')).toHaveAttribute('aria-hidden', 'true');
+        unmount();
+      }
+    });
+    it('the floating header actions (Share and Favorite on phones) have no axe violations, pressed and with a count', async () => {
+      for (const favorite of [{ isFavorited: false, count: 3, onToggle: vi.fn() }, { isFavorited: true, count: 0, onToggle: vi.fn() }, { isFavorited: false, onToggle: vi.fn() }]) {
+        const { container, unmount } = render(<EventHeaderActions favorite={favorite} onShare={vi.fn()} labels={base.labels} buttonClassName="h-10 w-10 border-2 border-ink" />);
+        await expectNoViolations(container);
         unmount();
       }
     });

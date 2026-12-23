@@ -90,15 +90,15 @@ const full: EventDetailViewProps = {
 const view = (over: Partial<EventDetailViewProps> = {}) => render(<EventDetailView {...full} {...over} />);
 
 describe('EventDetailView page body (Story 11.25)', () => {
-  it('PB1: renders one column in the order title, highlight, organizer, About, hashtags, Information, Schedule, Sources, related', () => {
+  it('PB1: renders one column in the order title, hashtags (owner decision 2026-12-21), highlight, organizer, About, Information, Schedule, Sources, related', () => {
     view({ endedNotice: 'This event has ended.' });
     const order = [
       screen.getByText('This event has ended.'),
       screen.getByRole('heading', { level: 1 }),
+      screen.getByRole('list', { name: 'Hashtags' }),
       screen.getByRole('region', { name: 'Highlights' }),
       screen.getByTestId('subscribe-toggle'),
       screen.getByRole('heading', { name: 'About this event' }),
-      screen.getByRole('list', { name: 'Hashtags' }),
       screen.getByRole('heading', { name: 'Information and files' }),
       screen.getByRole('heading', { name: 'Schedule and stages' }),
       screen.getByRole('heading', { name: 'Sources' }),
@@ -182,7 +182,10 @@ describe('EventDetailView page body (Story 11.25)', () => {
     const heading = screen.getByRole('heading', { name: 'About this event' });
     const text = screen.getByText(/Line one\./);
     expect(heading.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(text).toHaveClass('whitespace-pre-wrap', 'text-sm', 'text-muted-foreground', 'leading-relaxed');
+    expect(text).toHaveClass('whitespace-pre-wrap', 'text-sm', 'text-foreground', 'leading-relaxed');
+    // Stage 4: the heading sits inside the neobrutalist card (ink border and shadow) with the text.
+    expect(heading.closest('div')).toHaveClass('rounded-lg', 'border-2', 'border-ink', 'shadow', 'bg-card');
+    expect(heading.closest('div')).toContainElement(text);
     expect(text.textContent).toBe('Line one.\nLine two.');
   });
 
@@ -249,10 +252,11 @@ describe('EventDetailView page body (Story 11.25)', () => {
         dummyDateSentence: (_stage, date) => `Registration until ${date}`,
       },
     });
-    const [reg, show] = within(screen.getByRole('heading', { name: 'Schedule and stages' }).parentElement!.parentElement as HTMLElement).getAllByRole('listitem');
+    const [reg, show] = within(screen.getByRole('heading', { name: 'Schedule and stages' }).closest('section') as HTMLElement).getAllByRole('listitem');
     expect(reg).toHaveTextContent('Ended');
     expect(reg).toHaveTextContent('Registration until December 5, 2026');
-    expect(show).toHaveTextContent('Upcoming');
+    // The climax row of a not yet started stage shows only its "Main event" pill (the prototype's star row), no state badge.
+    expect(show).not.toHaveTextContent('Upcoming');
     expect(show).toHaveTextContent('Main event');
   });
 

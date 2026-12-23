@@ -4,8 +4,10 @@ import * as React from 'react';
 import { CalendarPlus, ExternalLink, Heart, Navigation, Share2 } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
-import { Button } from '../../core/ui/button';
+import { BUTTON_PRESS_CLASS, Button } from '../../core/ui/button';
 import { IconButton, ToggleIconButton } from '../../core/ui/icon-button';
+import { useScrollEndWiggle } from '../../hooks/useScrollEndWiggle';
+import { SolidIcon, EXTERNAL_LINK_ICON, CALENDAR_PLUS_ICON } from './SolidIcon';
 import type { EventActionPanelProps, EventActionPanelSkeletonProps } from './EventActionPanel.types';
 
 // The bar's filler (owner fix 4, 2026-12-16, G2 option A): 10 px + a 44 px control + 10 px = 64 px of content plus the 1 px top border
@@ -13,29 +15,37 @@ import type { EventActionPanelProps, EventActionPanelSkeletonProps } from './Eve
 // for every primary (the Directions trust line is the second line INSIDE the primary, so it never adds a row). The skeleton has the
 // same class, so the swap shifts nothing. It follows the slot's contract (Story 12.5b): in flow, own height/background/top border,
 // lg:hidden, never fixed/ms-*/bottom-*. The line's distance to the bottom edge is the 10 px padding plus the inset.
-const BAR_BASE_CLASS = 'lg:hidden flex flex-col justify-center pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] bg-background border-t border-border px-3';
-// The two heights (layout fix L3, owner-accepted deviation from AC 11, phone bar only): 64 px of content without the live status line,
-// 90 px = 10 + 16 + 10 + 44 + 10 with it, each plus the 1 px border and the inset. The skeleton keeps the 64 px class, so a LIVE bar
-// grows by 26 px when it replaces the skeleton; a test pins both classes.
-export const BAR_HEIGHT_CLASS = 'h-[calc(4rem+1px+env(safe-area-inset-bottom))]';
-export const BAR_LIVE_HEIGHT_CLASS = 'h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]';
+// Side inset 16 px and 8 px between the primary and the icon buttons (owner answer, 2026-12-18: follow the prototype `bar-states.html`, `px-4` / `gap-2`;
+// `prototype-parity` in packages/visual-audit pins it). The modal footer keeps its own 24 px inset and 4 px gap.
+const BAR_BASE_CLASS = 'lg:hidden flex flex-col justify-center pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] bg-cta-bar text-cta-bar-foreground border-t-2 border-ink px-4';
+// The two heights (phone bar only): 64 px of content (+ the 2 px top border and the inset) without a status line, one row of 70 px
+// (14 + a 40 px control + 14, the owner prototype's bar, decision 2026-12-21) with it. The skeleton keeps the 64 px class, so a bar with a
+// status line grows by 4 px when it replaces the skeleton; a test pins both classes.
+export const BAR_HEIGHT_CLASS = 'h-[calc(4rem+2px+env(safe-area-inset-bottom))]';
+export const BAR_LIVE_HEIGHT_CLASS = 'h-[calc(4.375rem+env(safe-area-inset-bottom))]';
+// With a status line the bar is ONE row, as the owner prototype (`detail-mobile`, decision 2026-12-21): the status on the left, the call to action on
+// the right at the width of its content. Without one the call to action stays full width.
+const BAR_ROW_CLASS = `lg:hidden flex items-center justify-between gap-4 bg-cta-bar text-cta-bar-foreground border-t-2 border-ink px-4 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] ${BAR_LIVE_HEIGHT_CLASS}`;
 const BAR_CLASS = `${BAR_BASE_CLASS} ${BAR_HEIGHT_CLASS}`;
 // The footer (layout fix L4, L11): one row, py-3 (1.5 rem) + the 44 px row + the 1 px border = 4.3125 rem plus the inset, for every primary
 // (the Directions trust line is the second line inside the primary, as in the bar; the 10 px below it is the footer's own 12 px
 // padding plus the inset). Skeleton: same height. Layout fix L11 (AC 10): the footer is the last row of the dialog's flex column, not
 // `sticky` and with no negative margins: the dialog has no padding, so it sits on the dialog's bottom edge at every scroll position,
 // and its rounded bottom corners follow the dialog's (`rounded-b-xl`, the dialog is `rounded-xl`).
-const FOOTER_HEIGHT_CLASS = 'h-[calc(4.3125rem+env(safe-area-inset-bottom))]';
-const FOOTER_BASE_CLASS = `shrink-0 rounded-b-xl ${FOOTER_HEIGHT_CLASS} bg-background border-t border-border`;
+const FOOTER_HEIGHT_CLASS = 'h-[calc(4.375rem+env(safe-area-inset-bottom))]';
+const FOOTER_BASE_CLASS = `shrink-0 rounded-b-xl ${FOOTER_HEIGHT_CLASS} bg-background border-t-2 border-ink`;
 const FOOTER_CLASS = `${FOOTER_BASE_CLASS} px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-col justify-center`;
-const ASIDE_CLASS = 'hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky rounded-2xl border bg-card text-card-foreground p-4 space-y-3';
+const ASIDE_CLASS = 'hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky rounded-lg border-2 border-ink bg-card text-card-foreground shadow p-4 space-y-3';
 
 // The card's skeleton height, border-box: border 2 + p-4 32 + primary 44 + 12 + the 44 px secondary row = 134 px (the common case,
 // a calendar primary). The card is taller for a Directions primary (trust line, 162 px) and shorter for an ended event (114 px); the
 // shape is not known while the event loads, so the swap can shift by 28 px or 20 px there (accepted, review of 2026-12-16).
-const ASIDE_SKELETON_HEIGHT_CLASS = 'h-[8.375rem]';
+const ASIDE_SKELETON_HEIGHT_CLASS = 'h-[8.5rem]';
 
 const PRIMARY_CLASS = 'min-h-11 w-full';
+// The call-to-action of the owner prototype (event detail, 2026-12-20): bold capitals, it presses itself like a stamp every few seconds
+// (off on hover and for `prefers-reduced-motion`) and wiggles once when scrolling stops (`useScrollEndWiggle` sets `data-wiggle`).
+const CTA_MOTION_CLASS = 'font-bold uppercase tracking-wide motion-safe:animate-cta-stamp hover:animate-none motion-safe:data-[wiggle=true]:animate-cta-wiggle';
 
 /**
  * The event action panel: the primary action plus favorite, calendar and share. Presentation only, props only (no fetching, no
@@ -55,6 +65,19 @@ export function EventActionPanel({
   className,
 }: EventActionPanelProps) {
   const countId = React.useId();
+  const primaryRef = React.useRef<HTMLElement | null>(null);
+  useScrollEndWiggle(primaryRef);
+  const setPrimaryRef = (node: HTMLElement | null) => {
+    primaryRef.current = node;
+  };
+  // The phone bar follows the prototype `bar-states.html` (owner answer 2026-12-18, "samakan ikon dan border"; `prototype-parity` in packages/visual-audit
+  // pins it): 20 px icons and a 1 px border on the icon buttons. The shared Button forces every icon to 16 px with `[&_svg]:size-4`, which beats an
+  // `h-5 w-5` on the svg itself, so the bar overrides it on the button (a local override, the primitive stays as it is). Other variants are unchanged.
+  const isBar = variant === 'bar';
+  // A bar with a status line is one row: the status, then the call to action at the width of its content (owner decision 2026-12-21).
+  const rowMode = isBar && !!statusLine;
+  const barIconSize = isBar ? 'h-5 w-5' : 'h-4 w-4';
+  const barIconButton = isBar ? `${BUTTON_PRESS_CLASS} bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground [&_svg]:size-5` : undefined;
   const ended = !actions.stickyBar;
   const hasCount = favorite.count !== undefined;
 
@@ -80,35 +103,57 @@ export function EventActionPanel({
     if (actions.primary === 'DIRECTIONS' && directionsHref) {
       // G2 option A (bar) and layout fix L4 (footer): the trust line is the second line inside the 44 px primary (primary text colour, full opacity).
       if (variant === 'bar' || variant === 'footer') {
+        // One anchor for both bar layouts (the outbound-link ratchet counts `href={directionsHref}` per file): the one-row look is the prototype's call to
+        // action (label and a 12 px icon, px-5 py-2.5, 40 px tall, a 48 px hit area); the trust line of the two-line button is read, not shown, in that row.
         return (
           <a
+            ref={setPrimaryRef}
             href={directionsHref}
             target="_blank"
             rel="noopener noreferrer"
             onClick={onDirectionsOpen}
             className={cn(
-              'inline-flex h-11 flex-col items-center justify-center rounded-md bg-primary px-4 text-sm font-medium leading-4 text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-              PRIMARY_CLASS,
+              CTA_MOTION_CLASS,
+              rowMode
+                ? "relative inline-flex shrink-0 items-center gap-2 px-5 py-2.5 text-xs leading-4 after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"
+                : 'inline-flex h-11 flex-col items-center justify-center px-4 text-sm leading-4',
+              'rounded-md bg-brand text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none',
+              BUTTON_PRESS_CLASS,
+              !rowMode && PRIMARY_CLASS,
+              rowMode && 'shadow',
             )}
           >
+            {rowMode ? (
+              <>
+                <span>{labels.directionsButtonLabel}</span>
+                <span className="sr-only"> {labels.directionsTrustLine} {labels.linkOpensNewTabLabel}</span>
+                <SolidIcon icon={EXTERNAL_LINK_ICON} className="shrink-0 text-xs" />
+              </>
+            ) : (
+              <>
             <span className="inline-flex max-w-full min-w-0 items-center gap-2">
-              <Navigation className="h-4 w-4" aria-hidden="true" />
+              <Navigation className={barIconSize} aria-hidden="true" />
               <span className="min-w-0 truncate">{labels.directionsButtonLabel}</span>
               <span className="sr-only"> {labels.linkOpensNewTabLabel}</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <span className="max-w-full truncate text-xs font-normal leading-4">{labels.directionsTrustLine}</span>
+              </>
+            )}
           </a>
         );
       }
       return (
         <a
+          ref={setPrimaryRef}
           href={directionsHref}
           target="_blank"
           rel="noopener noreferrer"
           onClick={onDirectionsOpen}
           className={cn(
-            'inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+            CTA_MOTION_CLASS,
+            'inline-flex items-center justify-center gap-2 rounded-md bg-brand px-4 py-2 text-sm text-brand-foreground hover:bg-highlight hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none',
+            BUTTON_PRESS_CLASS,
             PRIMARY_CLASS,
           )}
         >
@@ -120,9 +165,22 @@ export function EventActionPanel({
       );
     }
     if (actions.primary === 'ADD_TO_CALENDAR' && onAddToCalendar) {
+      if (rowMode) {
+        return (
+          <Button
+            ref={setPrimaryRef}
+            type="button"
+            onClick={(e) => onAddToCalendar(e.currentTarget)}
+            className={cn(CTA_MOTION_CLASS, "relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']", 'h-auto w-auto shrink-0 gap-2 px-5 py-2.5 text-xs leading-4 shadow [&_svg]:size-auto')}
+          >
+            {labels.addToCalendarButtonLabel}
+            <SolidIcon icon={CALENDAR_PLUS_ICON} className="shrink-0 text-xs" />
+          </Button>
+        );
+      }
       return (
-        <Button type="button" onClick={(e) => onAddToCalendar(e.currentTarget)} className={PRIMARY_CLASS}>
-          <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+        <Button ref={setPrimaryRef} type="button" onClick={(e) => onAddToCalendar(e.currentTarget)} className={cn(CTA_MOTION_CLASS, PRIMARY_CLASS, isBar && '[&_svg]:size-5')}>
+          <CalendarPlus className={barIconSize} aria-hidden="true" />
           {labels.addToCalendarButtonLabel}
         </Button>
       );
@@ -208,36 +266,52 @@ export function EventActionPanel({
     );
   }
 
+  if (rowMode) {
+    return (
+      <div role="region" aria-label={labels.actionRegionLabel} className={cn('ph-no-capture', BAR_ROW_CLASS, className)}>
+        {/* Plain text before the call to action, in reading order; not a live region. The prototype's small caption above it ("Registration status") belongs to the registration status story (12.5a). */}
+        <p className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-cta-bar-foreground">
+          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full border border-ink bg-brand motion-safe:animate-pulse" />
+          <span className="min-w-0 truncate">{statusLine}</span>
+        </p>
+        <div className="flex shrink-0 items-center gap-2">
+          {primary}
+          {showCalendarControl && (
+            <IconButton label={labels.actionCalendarLabel} icon={<CalendarPlus className="h-5 w-5" />} className={barIconButton} onClick={(e) => onAddToCalendar(e.currentTarget)} />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   // bar | footer: the primary full width, the icon buttons after it.
   return (
     <div
       role="region"
       aria-label={labels.actionRegionLabel}
-      className={cn('ph-no-capture', variant === 'bar' ? (statusLine ? `${BAR_BASE_CLASS} ${BAR_LIVE_HEIGHT_CLASS}` : BAR_CLASS) : FOOTER_CLASS, className)}
+      className={cn('ph-no-capture', variant === 'bar' ? BAR_CLASS : FOOTER_CLASS, className)}
     >
-      {/* Layout fix L3 (AC 18): plain text above the buttons, LIVE only, in reading order before the primary; not a live region. */}
-      {variant === 'bar' && statusLine && (
-        <p className="mb-2.5 flex h-4 items-center gap-1.5 text-xs font-semibold leading-4 text-emerald-700 dark:text-emerald-400">
-          <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-          <span className="min-w-0 truncate">{statusLine}</span>
-        </p>
-      )}
-      <div className="flex h-11 items-center gap-1">
+      <div className={cn('flex h-11 items-center', variant === 'bar' ? 'gap-2' : 'gap-1')}>
         {primary && <div className="min-w-0 flex-1">{primary}</div>}
-        <div className={cn('flex items-center gap-1', !primary && 'flex-1 justify-end')}>
-          <ToggleIconButton
-            label={labels.actionFavoriteLabel}
-            icon={heartWithCount}
-            className={favoriteButtonClass}
-            pressed={favorite.isFavorited}
-            onPressedChange={favorite.onToggle}
-            aria-describedby={describedBy}
-          />
-          {countDescription}
-          {showCalendarControl && (
-            <IconButton label={labels.actionCalendarLabel} icon={<CalendarPlus className="h-5 w-5" />} onClick={(e) => onAddToCalendar(e.currentTarget)} />
+        <div className={cn('flex items-center', variant === 'bar' ? 'gap-2' : 'gap-1', !primary && 'flex-1 justify-end')}>
+          {/* The phone bar has no Favorite and no Share (owner prototype 2026-12-20): they sit in the floating header (`EventHeaderActions`). */}
+          {variant === 'footer' && (
+            <>
+              <ToggleIconButton
+                label={labels.actionFavoriteLabel}
+                icon={heartWithCount}
+                className={favoriteButtonClass}
+                pressed={favorite.isFavorited}
+                onPressedChange={favorite.onToggle}
+                aria-describedby={describedBy}
+              />
+              {countDescription}
+            </>
           )}
-          <IconButton label={labels.actionShareLabel} icon={<Share2 className="h-5 w-5" />} onClick={onShare} />
+          {showCalendarControl && (
+            <IconButton label={labels.actionCalendarLabel} icon={<CalendarPlus className="h-5 w-5" />} className={barIconButton} onClick={(e) => onAddToCalendar(e.currentTarget)} />
+          )}
+          {variant === 'footer' && <IconButton label={labels.actionShareLabel} icon={<Share2 className="h-5 w-5" />} onClick={onShare} />}
         </div>
       </div>
     </div>
@@ -247,6 +321,6 @@ export function EventActionPanel({
 /** Same height as the real variant (no layout shift), `role="status"`, no text. The bar's skeleton is `lg:hidden` too. */
 export function EventActionPanelSkeleton({ variant, label, className }: EventActionPanelSkeletonProps) {
   const sizeClass =
-    variant === 'bar' ? BAR_CLASS : variant === 'footer' ? FOOTER_BASE_CLASS : `hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky ${ASIDE_SKELETON_HEIGHT_CLASS} rounded-2xl border bg-card`;
+    variant === 'bar' ? BAR_CLASS : variant === 'footer' ? FOOTER_BASE_CLASS : `hidden lg:block lg:w-[352px] sticky top-6 self-start z-overlay-sticky ${ASIDE_SKELETON_HEIGHT_CLASS} rounded-lg border-2 border-ink bg-card shadow`;
   return <div role="status" aria-busy="true" aria-label={label} className={cn('ph-no-capture', sizeClass, className)} />;
 }

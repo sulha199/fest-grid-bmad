@@ -1934,8 +1934,8 @@ describe('WeeklyCalendarView', () => {
           expect(badges).toHaveLength(1);
           badges.forEach((badge) => {
             expect(badge).toHaveTextContent('Now');
-            expect(badge).toHaveClass('bg-emerald-700');
-            expect(badge).toHaveClass('text-white');
+            expect(badge).toHaveClass('bg-brand');
+            expect(badge).toHaveClass('text-brand-foreground');
           });
         });
       });
@@ -1965,9 +1965,9 @@ describe('WeeklyCalendarView', () => {
         const badge = container.querySelector('[data-event-card-status-badge]') as HTMLElement;
         expect(badge).not.toBeNull();
         expect(badge).toHaveTextContent('Ended');
-        expect(badge).toHaveClass('bg-muted');
-        expect(badge).toHaveClass('text-muted-foreground');
-        expect(badge).not.toHaveClass('bg-emerald-700');
+        expect(badge).toHaveClass('bg-card');
+        expect(badge).toHaveClass('text-card-foreground');
+        expect(badge).not.toHaveClass('bg-brand');
       });
 
       it('renders the Upcoming status badge for a schedule starting 14+ days out (AC1/AC2)', () => {

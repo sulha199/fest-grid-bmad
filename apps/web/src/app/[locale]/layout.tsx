@@ -1,9 +1,10 @@
 import { ReactNode } from 'react';
-import { Inter } from 'next/font/google';
+import localFont from 'next/font/local';
 import '../globals.css';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { AuthSessionProvider } from '@/components/providers/auth-session-provider';
+import { LoginPromptProvider } from '@/components/providers/login-prompt-provider';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { PostHogProvider } from '@festgrid/analytics';
 import { NextIntlClientProvider } from 'next-intl';
@@ -15,7 +16,21 @@ import { AppShellWrapper } from '@/components/layout/AppShellWrapper';
 import { buildPageMetadata } from '@/lib/metadata';
 import { JobAnnouncerProvider } from '@/features/jobs/job-announcer-provider';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+// Neobrutalist theme fonts (tailwind.config.ts: `font-sans` and `font-mono`). Self-hosted variable fonts (SIL OFL, Latin subset,
+// weights 500-700) instead of `next/font/google`: CI's `next build` failed in the Google font loader when Google served
+// extension-less font URLs to the runner ("Cannot read properties of null (reading '1')"), and a build must not depend on a font CDN.
+const spaceGrotesk = localFont({
+  src: './../fonts/SpaceGrotesk-latin-variable.woff2',
+  weight: '500 700',
+  display: 'swap',
+  variable: '--font-space-grotesk',
+});
+const jetbrainsMono = localFont({
+  src: './../fonts/JetBrainsMono-latin-variable.woff2',
+  weight: '500 700',
+  display: 'swap',
+  variable: '--font-jetbrains-mono',
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }>; children?: ReactNode; modal?: ReactNode }) {
   const resolvedParams = await params;
@@ -83,7 +98,7 @@ export default async function RootLayout({
 
   return (
     <html lang={locale} dir={dir} suppressHydrationWarning>
-      <body className={`${inter.variable} font-sans antialiased bg-background text-foreground`}>
+      <body className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} font-sans antialiased bg-background text-foreground`}>
         <NextIntlClientProvider messages={messages} locale={locale}>
           <PostHogProvider>
             <ThemeProvider
@@ -95,6 +110,7 @@ export default async function RootLayout({
               <QueryProvider>
                 <NuqsAdapter>
                   <AuthSessionProvider>
+                    <LoginPromptProvider>
                     <ScopedLocaleProvider
                       locale={localeIntlTagMap[locale] ?? locale}
                       timezone={timezoneIntlMap[locale]}
@@ -109,6 +125,7 @@ export default async function RootLayout({
                       </LocationNotSpecifiedProvider>
                       <SoftDeleteToaster />
                     </ScopedLocaleProvider>
+                    </LoginPromptProvider>
                   </AuthSessionProvider>
                 </NuqsAdapter>
               </QueryProvider>

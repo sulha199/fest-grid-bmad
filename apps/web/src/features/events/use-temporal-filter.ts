@@ -48,6 +48,7 @@ export function useTemporalFilter() {
       next7Days: t("temporalFilterNext7DaysLabel"),
       today: t("temporalFilterTodayLabel"),
       groupLabel: t("temporalFilterGroupLabel"),
+      caption: t("temporalFilterCaption"),
     }),
     [t]
   )

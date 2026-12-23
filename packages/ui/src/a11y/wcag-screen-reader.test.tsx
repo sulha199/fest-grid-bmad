@@ -16,11 +16,12 @@ import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { EventCard } from '../features/events/EventCard';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
+import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
 import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
 import { EventDetailSkeleton } from '../features/events/EventDetailSkeleton';
-import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
+import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
 import { SearchBar } from '../features/events/SearchBar';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
@@ -96,9 +97,9 @@ describe('screen reader: bottom-bar slot (Story 12.5b)', () => {
     const log = await spoken(container);
     expect(has(log, 'region, Fixture actions')).toBe(true);
     expect(has(log, 'button, Act now')).toBe(true);
-    // jsdom has no CSS, so max-md:hidden does not remove the nav here: the DOM holds exactly one and says it is hidden below md.
+    // jsdom has no CSS, so max-lg:hidden does not remove the nav here: the DOM holds exactly one and says it is hidden below lg.
     expect(container.querySelectorAll('nav[aria-label="Main"]')).toHaveLength(1);
-    expect(container.querySelector('nav[aria-label="Main"]')?.className).toContain('max-md:hidden');
+    expect(container.querySelector('nav[aria-label="Main"]')?.className).toContain('max-lg:hidden');
     expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
   });
 
@@ -150,16 +151,15 @@ describe('screen reader: event list', () => {
     expect(log.some((p) => p.startsWith('button, Toggle favorite') && p.includes('not pressed'))).toBe(true);
   });
 
-  it('filters: the time dropdown trigger is named by its visible label, and its popup is a named radio group with the selected option checked', async () => {
-    const { container } = render(<TemporalFilterDropdown value="TODAY" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />);
-    const closed = await spoken(container);
-    expect(closed.some((p) => p.startsWith('button, Today'))).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
-    const log = await spoken(document.body);
+  it('filters: the time toggle is a named radio group with the chosen segment checked and the others not', async () => {
+    const { container } = render(<TemporalFilterToggle value="TODAY" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time', caption: 'Time' }} />);
+    const log = await spoken(container);
     expect(log.some((p) => p.includes('radiogroup') && p.includes('Filter events by time'))).toBe(true);
     expect(log.some((p) => p.includes('radio, Today') && p.includes('checked') && !p.includes('not checked'))).toBe(true);
     expect(log.some((p) => p.includes('radio, Next 7 days') && p.includes('not checked'))).toBe(true);
     expect(log.some((p) => p.includes('radio, Anytime') && p.includes('not checked'))).toBe(true);
+    // the visible caption is decoration: the group already has its name
+    expect(log.some((p) => p === 'Time')).toBe(false);
   });
 
   it('filters: the date-range toggles are a named group of pressed or unpressed buttons', async () => {
@@ -283,7 +283,7 @@ describe('screen reader: event detail', () => {
       onAddToCalendar: undefined,
       accountId: '123', accountUsername: 'festorganizer', accountPlatform: 'instagram',
       isSubscribedToAccount: true, onUnsubscribeFromAccount: vi.fn(),
-      schedules: [{ id: 's1', title: 'Sign-up', eventStartDate: '2026-08-01', eventEndDate: '2026-08-05', stage: 'registration' }, { id: 's2', title: 'Show', eventStartDate: '2026-09-01', stage: 'event' }],
+      schedules: [{ id: 's1', title: 'Sign-up', eventStartDate: '2026-08-01', eventEndDate: '2026-08-05', stage: 'registration' }, { id: 's2', title: 'Show', eventStartDate: '2026-09-01', stage: 'event' }, { id: 's3', title: 'Submit', eventStartDate: '2026-08-20', stage: 'submission' }],
       now: new Date('2026-08-10T00:00:00Z'),
       viewerTimezone: 'UTC',
       labels: { ...detailLabels, stageLabels: { registration: 'Registration', event: 'Main event' }, scheduleStatusEnded: 'Ended', scheduleStatusUpcoming: 'Upcoming' },
@@ -342,7 +342,7 @@ describe('screen reader: event detail', () => {
   describe('event action panel (Story 12.5)', () => {
     const base = { directionsHref: 'https://www.google.com/maps/search/?api=1&query=Hall', onAddToCalendar: vi.fn(), onShare: vi.fn(), labels: panelLabels };
     it('speaks the region, a fixed-name favorite with its state and the count once, calendar and share', async () => {
-      const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.live} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);
+      const { container } = render(<EventActionPanel {...base} variant="footer" actions={actionsFor.live} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);
       const log = await spoken(container, 80);
       expect(log.some((p) => p.includes('region') && p.includes('Event actions'))).toBe(true);
       expect(log.some((p) => p.startsWith('link, Directions'))).toBe(true);
@@ -356,6 +356,23 @@ describe('screen reader: event detail', () => {
       expect(log.join(' | ')).not.toContain('graphics-document');
       // The count is a description, so it is spoken once, not inside the name.
       expect(fav[0].match(/3/g)).toHaveLength(1);
+    });
+    it('bar: speaks the region, the primary and Calendar; Favorite and Share are in the header', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.live} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);
+      const log = await spoken(container, 80);
+      expect(log.some((p) => p.startsWith('link, Directions'))).toBe(true);
+      expect(has(log, 'button, Calendar')).toBe(true);
+      expect(has(log, 'button, Favorite')).toBe(false);
+      expect(has(log, 'button, Share')).toBe(false);
+    });
+    it('header actions: Favorite is spoken once, pressed, with the count as its description; then Share', async () => {
+      const { container } = render(<EventHeaderActions favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} onShare={vi.fn()} labels={panelLabels} buttonClassName="h-10 w-10" />);
+      const log = await spoken(container, 40);
+      const fav = [...new Set(log.filter((p) => p.startsWith('button, Favorite')))];
+      expect(fav).toHaveLength(1);
+      expect(fav[0]).toContain('pressed');
+      expect(fav[0].match(/3/g)).toHaveLength(1);
+      expect(has(log, 'button, Share')).toBe(true);
     });
     it('L3: the live status line is spoken once, before the Directions link', async () => {
       const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.live} statusLine="Happening now · until 12 Dec" favorite={{ isFavorited: false, onToggle: vi.fn() }} />);
@@ -387,7 +404,7 @@ describe('screen reader: event detail', () => {
       expect(pass.filter((p) => p.startsWith('end of link'))).toHaveLength(1);
       expect(log.join(' | ')).not.toContain('graphics-document');
     });
-    it.each(['bar', 'footer', 'row'] as const)('%s: the favorite beside the heart is spoken once with the count as description and the figure is not read as text (L2)', async (variant) => {
+    it.each(['footer', 'row'] as const)('%s: the favorite beside the heart is spoken once with the count as description and the figure is not read as text (L2)', async (variant) => {
       const actions = variant === 'row' ? actionsFor.ended : actionsFor.live;
       const { container } = render(<EventActionPanel {...base} variant={variant} actions={actions} favorite={{ isFavorited: false, count: 7, onToggle: vi.fn() }} />);
       const log = await spoken(container, 80);
