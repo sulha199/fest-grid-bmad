@@ -4089,3 +4089,41 @@ items:
      ref: [apps/backend/src/lib/accounts/backfill-account-profile-and-infer-location.ts, apps/backend/src/lib/accounts/apply-default-location-change.ts],
      touches: [app:backend, web:accounts],
      note: "Found 2026-12-23 after Story 11.16: 14 of 47 accounts with a default were clearly wrong (10 abroad), all from AI inference, none reviewed. The default biases and filters geocoding (300 km). Data fixed the same day; accounts cleared to empty can be inferred wrongly again."}
+
+  CC-261223-ed3:
+    {type: proposal, status: triaged, created: 2026-12-23,
+     impact: internal, effort: m,
+     title: "Core event name as a dedup name clue, capped at mid, in shadow first; read-only data check for registration and announcement posts",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
+     touches: [pkg:domain, app:backend, app:infrastructure, cross:prd, cross:architecture],
+     note: "Moderate: stories 11.32 (slice L11, read-only measurement and the merge-or-link route), 11.30 (C10, shadow mode, switch DEDUP_CORE_NAME_CLUE off), 11.31 (L10, blind sample, switch, old-pair scan); no migration, no prompt change."}
+
+  IDEA-261223-roc:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-ed3,
+     impact: latent, effort: s,
+     title: "Stage 2 of the core-name clue: promote an exact same core name to high under extra conditions",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
+     touches: [pkg:domain, app:backend],
+     note: "Only if at least 10 real duplicates stay stuck at mid after Story 11.31. Extra conditions: same start date, positive venue match, same account or link, same activity type, raw name not an Umbrella - Activity title with another subtitle, additive link."}
+
+  IDEA-261223-7pt:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-ed3,
+     impact: latent, effort: m,
+     title: "Correct wrong code-rule core names of old events (layer 2 fills only empty ones)",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
+     touches: [app:backend, pkg:domain],
+     note: "Decide after Story 11.32's M1 counts (share of cores equal to the raw name, cores under two tokens)."}
+
+  IDEA-261223-yll:
+    {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-ed3,
+     title: "Replace the raw event name with the core name everywhere in dedup",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
+     touches: [pkg:domain],
+     note: "value: loses the raw discriminator of programme siblings and the digit and bracket rules; the model rewrote plain names in 6 of 13 POC controls (2026-12-23)."}
+
+  IDEA-261223-7d6:
+    {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-ed3,
+     title: "An exact-core-name auto-merge rule like the stub repeat",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
+     touches: [pkg:domain],
+     note: "value: an exact core across editions, a series or a programme is a link signal, not a duplicate proof; the guarded form is IDEA-261223-roc (2026-12-23)."}
