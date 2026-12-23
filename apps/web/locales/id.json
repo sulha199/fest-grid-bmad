@@ -807,6 +807,8 @@
   },
   "Nav": {
     "menuHeading": "Menu Utama",
+    "collapseSidebar": "Ciutkan sidebar",
+    "expandSidebar": "Bentangkan sidebar",
     "discover": "Temukan",
     "feed": "Umpan",
     "favorites": "Favorit",

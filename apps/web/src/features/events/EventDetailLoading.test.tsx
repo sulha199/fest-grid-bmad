@@ -119,7 +119,8 @@ describe("EventDetailLoading", () => {
       expect(screen.queryByTestId("event-page-header-loading")).toBeNull()
       expect(screen.queryByTestId("event-page-header")).toBeNull()
       expect(container.querySelector("[data-event-page-header]")).toBeNull()
-      expect(screen.queryByRole("button")).toBeNull()
+      // The shell's own sidebar fold button is not part of the page: no other button is rendered.
+      expect(screen.queryAllByRole("button").filter((button) => button.getAttribute("data-testid") !== "sidebar-toggle")).toEqual([])
     })
 
     it("uses the one-column page skeleton at lg, as the loaded page route does", () => {

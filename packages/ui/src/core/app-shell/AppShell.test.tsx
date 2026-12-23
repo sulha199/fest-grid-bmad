@@ -1,6 +1,6 @@
 /// <reference types="@testing-library/jest-dom" />
 import React from 'react';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { AppShell } from './AppShell';
 
@@ -99,7 +99,7 @@ describe('AppShell (Story 0.42 AC1-AC3)', () => {
   it('keeps the unclaimed classes, the tab bar, the single nav and the rail exactly as before the slot', () => {
     const { container } = renderAppShell();
     expect((container.firstChild as HTMLElement).className).toBe('min-h-screen flex flex-col bg-background text-foreground');
-    expect(screen.getByRole('main').className).toBe('flex-1 flex flex-col lg:ps-64 pb-24 lg:pb-0');
+    expect(screen.getByRole('main').className).toBe('flex-1 flex flex-col pb-24 lg:pb-0 lg:ps-64');
     const navs = container.querySelectorAll('nav[aria-label="Main"]');
     expect(navs).toHaveLength(1);
     expect(navs[0].hasAttribute('class')).toBe(false);
@@ -118,5 +118,65 @@ describe('AppShell (Story 0.42 AC1-AC3)', () => {
     unmount();
     renderAppShell({ isAuthenticated: true, displayName: 'Tester' });
     expect(screen.getAllByRole('button', { name: 'Tester' })[0]).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+// Owner prototype 2026-12-23: the desktop sidebar folds to an icon rail, the labels show on hover, the choice is kept in the browser.
+describe('AppShell collapsible sidebar', () => {
+  const sidebarOf = (container: HTMLElement) => container.querySelector('nav > div.fixed.inset-y-0') as HTMLElement;
+  afterEach(() => {
+    cleanup();
+    window.localStorage.clear();
+  });
+
+  it('starts expanded: 256 px, the toggle offers to collapse, no hover labels', () => {
+    const { container } = renderAppShell({ menuHeading: 'Main menu' });
+    const sidebar = sidebarOf(container);
+    expect(sidebar).toHaveAttribute('data-sidebar-collapsed', 'false');
+    expect(sidebar.className).toContain('lg:w-64');
+    expect(screen.getByRole('main').className).toContain('lg:ps-64');
+    const toggle = screen.getByTestId('sidebar-toggle');
+    expect(toggle).toHaveAccessibleName('Collapse sidebar');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(within(sidebar).getByText('Main menu')).toBeInTheDocument();
+    expect(screen.queryAllByTestId('sidebar-hover-label')).toHaveLength(0);
+  });
+
+  it('collapses to a 76 px icon rail: the page makes room, every item and the login get a hover label, the choice is stored', () => {
+    const { container } = renderAppShell({ menuHeading: 'Main menu', expandSidebarLabel: 'Bentangkan sidebar' });
+    fireEvent.click(screen.getByTestId('sidebar-toggle'));
+    const sidebar = sidebarOf(container);
+    expect(sidebar).toHaveAttribute('data-sidebar-collapsed', 'true');
+    expect(sidebar.className).toContain('lg:w-[76px]');
+    expect(screen.getByRole('main').className).toContain('lg:ps-[76px]');
+    expect((container.querySelector('[data-bottom-bar-slot]') as HTMLElement).className).toContain('lg:ms-[76px]');
+    expect(within(sidebar).queryByText('Main menu')).not.toBeInTheDocument();
+    expect(within(sidebar).queryByText('FestDaily')).not.toBeInTheDocument();
+    const toggle = screen.getByTestId('sidebar-toggle');
+    expect(toggle).toHaveAccessibleName('Bentangkan sidebar');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // Four nav items, the login item and the toggle each carry their label for hover and focus; the labels are hidden from a screen reader.
+    const hoverLabels = within(sidebar).getAllByTestId('sidebar-hover-label');
+    expect(hoverLabels.map((el) => el.textContent)).toEqual(['Discover', 'Feed', 'Favorites', 'Calendar', 'Bentangkan sidebar', 'Login']);
+    hoverLabels.forEach((el) => expect(el).toHaveAttribute('aria-hidden', 'true'));
+    // The mobile tab bar is untouched by the sidebar state.
+    expect(within(container.querySelector('[data-tab-bar]') as HTMLElement).queryAllByTestId('sidebar-hover-label')).toHaveLength(0);
+    expect(window.localStorage.getItem('festgrid_sidebar_collapsed')).toBe('1');
+  });
+
+  it('expands again and stores that', () => {
+    const { container } = renderAppShell();
+    fireEvent.click(screen.getByTestId('sidebar-toggle'));
+    fireEvent.click(screen.getByTestId('sidebar-toggle'));
+    expect(sidebarOf(container)).toHaveAttribute('data-sidebar-collapsed', 'false');
+    expect(screen.getByRole('main').className).toContain('lg:ps-64');
+    expect(window.localStorage.getItem('festgrid_sidebar_collapsed')).toBe('0');
+  });
+
+  it('restores a stored collapsed choice on load', () => {
+    window.localStorage.setItem('festgrid_sidebar_collapsed', '1');
+    const { container } = renderAppShell();
+    expect(sidebarOf(container)).toHaveAttribute('data-sidebar-collapsed', 'true');
+    expect(screen.getByRole('main').className).toContain('lg:ps-[76px]');
   });
 });

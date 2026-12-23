@@ -2,10 +2,11 @@
 
 import * as React from 'react';
 import { ReactNode, ComponentType } from 'react';
-import { LogIn, UserCircle } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, LogIn, UserCircle } from 'lucide-react';
 import { Logo } from './Logo';
 import { navEntries } from './nav-entries';
 import { NavRailItem } from './NavRailItem';
+import { SidebarHoverLabel } from './SidebarHoverLabel';
 
 export type NavKey = 'discover' | 'feed' | 'favorites' | 'calendar' | 'login';
 
@@ -32,6 +33,9 @@ export interface AppShellProps {
   labels: Record<NavKey, string>;
   /** The small caption above the sidebar's links ("Main menu"), already localized. Shown from `lg` up only; omitted, no caption. */
   menuHeading?: string;
+  /** The sidebar toggle's names ("Collapse sidebar" / "Expand sidebar"), already localized. */
+  collapseSidebarLabel?: string;
+  expandSidebarLabel?: string;
   role?: string;
   /** Combined pending-item count (PRD Section 3.9.3) -- badges the avatar when closed, and the "Moderator Items" entry when open. */
   moderatorPendingItemCount?: number;
@@ -48,6 +52,9 @@ export interface AppShellProps {
 /** The banner sticks only on a screen at least this tall (keep in step with the `[@media(min-height:600px)]:` classes on its wrapper). */
 const AMBIENT_BANNER_STICKY_QUERY = '(min-height: 600px)';
 
+/** The desktop sidebar's collapsed choice is kept in this browser (owner prototype 2026-12-23). */
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'festgrid_sidebar_collapsed';
+
 export function AppShell({
   children,
   ambientBanner,
@@ -59,6 +66,8 @@ export function AppShell({
   renderLink,
   labels,
   menuHeading,
+  collapseSidebarLabel = 'Collapse sidebar',
+  expandSidebarLabel = 'Expand sidebar',
   role,
   moderatorPendingItemCount = 0,
   jobsBadgeCount = 0,
@@ -70,6 +79,32 @@ export function AppShell({
 }: AppShellProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   const [activeTrigger, setActiveTrigger] = React.useState<'mobile' | 'desktop' | null>(null);
+
+  // The desktop sidebar can fold to an icon rail (`lg` and up). The choice is restored before the first paint of the client; the width
+  // transition starts only after that restore, so a saved "collapsed" does not slide shut on every page load.
+  const [collapsed, setCollapsed] = React.useState(false);
+  const [sidebarAnimates, setSidebarAnimates] = React.useState(false);
+  useIsomorphicLayoutEffect(() => {
+    try {
+      if (window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === '1') setCollapsed(true);
+    } catch {
+      // Storage can be blocked (private mode): the sidebar simply starts expanded.
+    }
+    const frame = window.requestAnimationFrame(() => setSidebarAnimates(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+  const toggleCollapsed = () => {
+    setCollapsed((previous) => {
+      const next = !previous;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Not persisted; the choice still holds for this visit.
+      }
+      return next;
+    });
+    setIsOpen(false);
+  };
 
   const mobileTriggerRef = React.useRef<HTMLButtonElement>(null);
   const desktopTriggerRef = React.useRef<HTMLButtonElement>(null);
@@ -208,6 +243,7 @@ export function AppShell({
           renderLink={renderLink}
           className={className}
           emphasis={emphasis}
+          collapsed={triggerType === 'desktop' && collapsed}
         />
       );
     }
@@ -223,6 +259,7 @@ export function AppShell({
         buttonRef={triggerType === 'mobile' ? mobileTriggerRef : desktopTriggerRef}
         className={className}
         emphasis={emphasis}
+        collapsed={triggerType === 'desktop' && collapsed}
       />
     );
   };
@@ -273,17 +310,19 @@ export function AppShell({
         />
 
         {/* Desktop sidebar (lg = 1024 px and up): the owner prototype's neobrutalist sidebar, 256 px (owner 2026-12-22; below lg the floating tab bar (a tablet keeps the phone layout)). */}
-        <div className="fixed inset-y-0 start-0 z-chrome hidden lg:flex lg:flex-col lg:items-stretch lg:w-64 border-e-2 border-ink bg-background">
+        <div data-sidebar-collapsed={collapsed ? 'true' : 'false'}
+          className={`fixed inset-y-0 start-0 z-chrome hidden lg:flex lg:flex-col lg:items-stretch ${collapsed ? 'lg:w-[76px]' : 'lg:w-64'} ${sidebarAnimates ? 'lg:transition-[width] lg:duration-200 lg:motion-reduce:transition-none' : ''} border-e-2 border-ink bg-background`}>
           {/* Logo (Top pinned): on the sidebar a white brand box under a 2 px rule */}
-          <div className="flex items-center justify-start px-4 border-b-2 border-ink bg-card">
+          <div className={`flex items-center border-b-2 border-ink bg-card ${collapsed ? 'justify-center px-0' : 'justify-start px-4'}`}>
             <div className="py-4">
-              <Logo />
+              <Logo compact={collapsed} />
             </div>
           </div>
 
           {/* Links (Middle) */}
-          <div className="flex flex-col items-stretch flex-1 gap-2.5 overflow-y-auto p-4">
-            {menuHeading && (
+          {/* Collapsed, the hover labels sit outside the 76 px column, so the list must not clip them (it never overflows: four short items). */}
+          <div className={`flex flex-col flex-1 gap-2.5 ${collapsed ? 'items-center overflow-visible px-[14px] py-4' : 'items-stretch overflow-y-auto p-4'}`}>
+            {menuHeading && !collapsed && (
               <span className="px-1 font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">{menuHeading}</span>
             )}
             {navEntries.map((entry) => {
@@ -297,15 +336,31 @@ export function AppShell({
                   label={labels[entry.labelKey as NavKey] || entry.labelKey}
                   currentPath={currentPath}
                   renderLink={renderLink}
+                  collapsed={collapsed}
                 />
               );
             })}
+            {/* The fold / unfold button under a dashed rule (owner prototype 2026-12-23): a small black square with a double chevron. */}
+            <div className={`mt-1 border-t border-dashed border-ink/40 pt-3 ${collapsed ? 'flex justify-center self-stretch' : ''}`}>
+              <button
+                type="button"
+                data-testid="sidebar-toggle"
+                onClick={toggleCollapsed}
+                aria-label={collapsed ? expandSidebarLabel : collapseSidebarLabel}
+                aria-expanded={!collapsed}
+                className="group relative flex size-10 items-center justify-center rounded-md border-2 border-ink bg-ink text-background shadow-sm transition-[transform,box-shadow] motion-reduce:transition-none hover:shadow-md active:shadow-pressed motion-safe:hover:-translate-x-px motion-safe:hover:-translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
+              >
+                {collapsed ? <ChevronsRight aria-hidden="true" className="size-4" /> : <ChevronsLeft aria-hidden="true" className="size-4" />}
+                {collapsed && <SidebarHoverLabel>{expandSidebarLabel}</SidebarHoverLabel>}
+              </button>
+            </div>
           </div>
 
           {/* Profile (Bottom pinned): on the sidebar the black "Masuk" button under a 2 px rule */}
-          <div className="flex flex-col items-stretch relative border-t-2 border-ink bg-card p-4">
+          <div className={`flex flex-col relative border-t-2 border-ink bg-card ${collapsed ? 'items-center px-[14px] py-4' : 'items-stretch p-4'}`}>
             {renderProfileItem('desktop', undefined, true)}
             <UserMenu
+              collapsed={collapsed}
               isOpen={isOpen && activeTrigger === 'desktop'}
               onClose={() => setIsOpen(false)}
               triggerRef={desktopTriggerRef}
@@ -325,7 +380,7 @@ export function AppShell({
       </nav>
 
       {/* Main Content Area with logical RTL-ready layout spacing */}
-      <main className={claimed ? 'flex-1 flex flex-col lg:ps-64 lg:pb-0' : 'flex-1 flex flex-col lg:ps-64 pb-24 lg:pb-0'}>
+      <main className={`${claimed ? 'flex-1 flex flex-col lg:pb-0' : 'flex-1 flex flex-col pb-24 lg:pb-0'} ${collapsed ? 'lg:ps-[76px]' : 'lg:ps-64'}${sidebarAnimates ? ' lg:transition-[padding] lg:duration-200 lg:motion-reduce:transition-none' : ''}`}>
         {hasAmbientBanner && (
           // Owner 2026-12-22: the ask stays at the top while the page scrolls (screens 600 px tall or more). `z-20` is above the sticky discovery header (`z-10`) and
           // below the chrome tier (the rail and the tab bar); the height is published as `--ambient-banner-h` for sticky bars under it.
@@ -344,7 +399,7 @@ export function AppShell({
       {/* Bottom-bar slot (Story 12.5b): in flow after <main>, so its height is reserved and never covers the last row.
           Only the newest filler is shown (`[&>:not(:last-child)]:hidden`): React does not hide portal content when a Suspense
           boundary re-suspends, so the old bar would otherwise stack beside the fallback's skeleton (owner, 2026-12-06, Story 12.5 review). */}
-      <div ref={setSlotNode} data-bottom-bar-slot className="sticky bottom-0 z-overlay-sticky lg:ms-64 [&>:not(:last-child)]:hidden" />
+      <div ref={setSlotNode} data-bottom-bar-slot className={`sticky bottom-0 z-overlay-sticky ${collapsed ? 'lg:ms-[76px]' : 'lg:ms-64'} [&>:not(:last-child)]:hidden`} />
     </div>
     </BottomBarSlotContext.Provider>
   );

@@ -123,4 +123,18 @@ describe('NavRailItem component', () => {
     fireEvent.pointerDown(link, { pointerType: 'touch' });
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
+
+  it('collapsed: the label word leaves the layout and a decorative hover label takes its place; expanded has none', () => {
+    const { rerender } = render(
+      <NavRailItem variant="link" icon={testIcon} label="Favorites" href="/favorites" currentPath="/" renderLink={mockRenderLink} collapsed />
+    );
+    const link = screen.getByTestId('mock-link');
+    expect(link).toHaveAttribute('aria-label', 'Favorites');
+    expect(link.className).toContain('lg:size-12');
+    const hover = screen.getByTestId('sidebar-hover-label');
+    expect(hover).toHaveTextContent('Favorites');
+    expect(hover).toHaveAttribute('aria-hidden', 'true');
+    rerender(<NavRailItem variant="link" icon={testIcon} label="Favorites" href="/favorites" currentPath="/" renderLink={mockRenderLink} />);
+    expect(screen.queryByTestId('sidebar-hover-label')).not.toBeInTheDocument();
+  });
 });

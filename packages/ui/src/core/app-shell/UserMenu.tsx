@@ -7,6 +7,8 @@ import { CountBadge } from '../count-badge';
 import { OVERLAY_MODAL_Z } from '../overlay-z';
 
 export interface UserMenuProps {
+  /** From `lg`, in a collapsed sidebar: the menu opens beside the 76 px sidebar instead of over it. */
+  collapsed?: boolean;
   isOpen: boolean;
   onClose: () => void;
   triggerRef: React.RefObject<HTMLElement | null>;
@@ -32,6 +34,7 @@ export interface UserMenuProps {
 }
 
 export function UserMenu({
+  collapsed = false,
   isOpen,
   onClose,
   triggerRef,
@@ -114,7 +117,7 @@ export function UserMenu({
       <div
         ref={menuRef}
         data-testid="user-menu"
-        className={`fixed inset-x-0 bottom-0 max-h-[80vh] bg-popover text-popover-foreground rounded-t-xl shadow-2xl border-t border-border ${OVERLAY_MODAL_Z} flex flex-col lg:absolute lg:inset-auto lg:bottom-20 lg:start-4 lg:w-64 lg:rounded-lg lg:border lg:py-2 lg:shadow-lg transition-transform duration-200`}
+        className={`fixed inset-x-0 bottom-0 max-h-[80vh] bg-popover text-popover-foreground rounded-t-xl shadow-2xl border-t border-border ${OVERLAY_MODAL_Z} flex flex-col lg:absolute lg:inset-auto ${collapsed ? 'lg:bottom-3 lg:start-[calc(100%+0.75rem)]' : 'lg:bottom-20 lg:start-4'} lg:w-64 lg:rounded-lg lg:border lg:py-2 lg:shadow-lg transition-transform duration-200`}
       >
         {/* Mobile Header (with Close Button) */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-border lg:hidden">

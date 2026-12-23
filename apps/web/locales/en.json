@@ -807,6 +807,8 @@
   },
   "Nav": {
     "menuHeading": "Main menu",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
     "discover": "Discover",
     "feed": "Feed",
     "favorites": "Favorites",
