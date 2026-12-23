@@ -110,6 +110,12 @@ here without asking, and asks about everything else.
 - Answer: "Mark done, review 2". The root edits `mailbox/pipeline/s-C4.json` (not committed). If review 2 finds more, there is no third round.
 - Request: askuser-root-fix-done
 
+### Relayed answer 2026-12-23 (owner, popup of the root session `root C4 2026-12-23`)
+
+- Question: slice review 2 left 6 patches and the script has no third round (`slice-ledgers/C4-review-2.md`): home page distance row uses the UTC rule; no card test with `lastDay` after `day`; a11y pill checks that cannot fail; story file contradictions; an overpromising code comment; stale sentences in `EVENT-CARD-DESIGN.md`. All source files are tier 1 by `scope:classify`.
+- Answer: "Fix all six". A fix child applies them outside the pipeline; the root runs tests, pushes and checks CI. No third review.
+- Request: askuser-root-slice2
+
 ## Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
 
 ### Batch rules of the 2026-12-16 run (Story 11.10 only; they do not apply to Story 11.14)
