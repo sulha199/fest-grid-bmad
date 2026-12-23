@@ -8,7 +8,7 @@ baseline_commit: e65d9573afd320cea4160778b4ad281ab7a01a1a
 
 - Epic: 11
 - Story ID: 11.14
-- Status: review
+- Status: done
 - Process tier: **Light** (escalates to Full on a GraphQL schema change, a database write or auth; none is planned: stage, `displayIsDummy` and the display dates are already exposed by Story 11.13 and requested by the list documents)
 - Where: cloud. Slice and batch: **C4** (batch `s-C4`); Story 11.10 of the slice is done and merged (PR #347).
 - Depends on: Story 11.13 (done), Story 11.25 (done: the detail-page sentence, a different surface), PR #367 (the neobrutalist grid card, built).
@@ -307,5 +307,7 @@ Claude Sonnet 5.5 (story creation; implementation by `bmad-dev-story`)
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
 
 ### Change Log
+
+- 2026-12-23: Status `review` to `done` by the root session on the owner's answer (popup of `root C4 2026-12-23`: "Set done, finish"), after the nine review patches. Still open at that time: manual checks 320 to 1280 px NOT done; the visual-audit browser specs ran in the sandbox only; no merge.
 
 - 2026-12-23: Story 11.14 implemented: short dummy-date label by stage on the grid card (domain rule, card, list derivation, EN and ID copy, shared resolver helper at six call sites), a11y cases, visual-audit browser check at 140, 160 and 175 px, live-only parity ledger entry, design and rules docs. Status `ready-for-dev` to `review`.

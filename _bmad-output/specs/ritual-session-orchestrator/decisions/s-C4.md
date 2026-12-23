@@ -86,6 +86,12 @@ here without asking, and asks about everything else.
 - Answer: Apply every patch (Recommended): fix all nine now, with tests; no change to selectDisplaySchedule, the backend or any layout/class. Findings stay written in the story file.
 - Request: 68f0c0d9-d44e-430b-bfc0-be818b7589dc
 
+### Relayed answer 2026-12-23 (owner, popup of the root session `root C4 2026-12-23`)
+
+- Question: may the root set Story 11.14 to `done` so the pipeline can finish? (Review patches applied, CI green on c644215c; visual-audit specs sandbox only; manual checks not done.)
+- Answer: "Set done, finish". The root sets `done` for Story 11.14 only, in the story file and its `sprint-status.yaml` row. This replaces "never set a story to `done`" for this story only. Merging the code pull request stays with the owner.
+- Request: askuser-root-done
+
 ## Story 11.10 (Match new race-pack posts into the main event through the dedup scoring)
 
 ### Batch rules of the 2026-12-16 run (Story 11.10 only; they do not apply to Story 11.14)
