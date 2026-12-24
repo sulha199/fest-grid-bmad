@@ -58,6 +58,8 @@ None. `sprint-status.yaml` and the slice manifest are unchanged.
 - 15.2: the deploy job passes `DISCOVERY_PERSONALIZATION_ENABLED`.
 - 15.4: shared visibility module; the same candidate fields; `stale: false`; one file per bucket kind.
 - 15.6: a missing anonymous row is built by the read.
+
+**After the sweep (owner 2026-12-24):** Discovery is read through a new `Query.discovery` instead of an argument of `Query.events` (15.4), and every stored bucket, user and anonymous, accumulates up to 600 (15.1, 15.5, 15.6).
 - 15.7: flag helper in `@festgrid/analytics`; one visibility hook.
 
 The slices file got two notes (wave 1 contract, wave 3 merge order). No table row or manifest entry changed.
