@@ -64,6 +64,14 @@
     "./features/events/RegistrationSheet": {
       "types": "./src/features/events/RegistrationSheet.tsx",
       "default": "./src/features/events/RegistrationSheet.tsx"
+    },
+    "./features/events/RegistrationContactSection": {
+      "types": "./src/features/events/RegistrationContactSection.tsx",
+      "default": "./src/features/events/RegistrationContactSection.tsx"
+    },
+    "./features/events/RegistrationContactPreviewDialog": {
+      "types": "./src/features/events/RegistrationContactPreviewDialog.tsx",
+      "default": "./src/features/events/RegistrationContactPreviewDialog.tsx"
     }
   },
   "dependencies": {
