@@ -214,7 +214,7 @@ function referenceScore(i: CoreNameMatchInput, venueMatch: boolean, similarity: 
 function referenceTokens(name: string): number {
   return name
     .toLowerCase()
-    .replace(/[(\[][^)\]]*[)\]]/g, ' ')
+    .replace(/[([][^)\]]*[)\]]/g, ' ')
     .replace(/\b(19|20)\d{2}\b/g, ' ')
     .split(/[^a-z0-9]+/)
     .filter((token) => token !== '').length;
