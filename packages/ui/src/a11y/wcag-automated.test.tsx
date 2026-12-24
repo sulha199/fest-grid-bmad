@@ -112,6 +112,19 @@ describe('WCAG automated ratchet', () => {
     });
   });
 
+  describe('navbar profile trigger, label in name (Story 12.4a CI finding)', () => {
+    it('the avatar count is not DOM text, so the visible text is the name and the spoken name carries the count (WCAG 2.5.3)', () => {
+      // The browser rule is axe label-content-name-mismatch (apps/web/e2e/a11y.spec.ts); jsdom cannot compute it, so pin the cause.
+      render(<AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels} moderatorPendingItemCount={3} moderatorPendingLabel="3 moderator items waiting"><h1>Page</h1></AppShell>);
+      const triggers = screen.getAllByRole('button', { name: /^Shulha, 3 moderator items waiting$/ });
+      expect(triggers.length).toBeGreaterThan(0);
+      for (const trigger of triggers) {
+        expect(trigger.textContent).not.toMatch(/\d/);
+        expect(trigger.querySelector('[data-count="3"]')).toHaveAttribute('aria-hidden', 'true');
+      }
+    });
+  });
+
   describe('navbar with the bottom-bar slot claimed (Story 12.5b)', () => {
     const filler = (
       <BottomBarSlot>
@@ -133,6 +146,18 @@ describe('WCAG automated ratchet', () => {
     const base = { eventName: 'Summer Music Festival', startDate: new Date('2026-08-15T18:00:00Z') };
     it('card: poster, favorited, link, badges', async () => {
       const { container } = render(<EventCard {...base} prominentPoster imageUrl="https://example.com/p.jpg" isFavorited favoriteCount={4} onFavoriteToggle={vi.fn()} href="/en/events/summer" categories={['MUSIC']} types={['FESTIVAL']} locationName="Navy Pier" />);
+      await expectNoViolations(container);
+    });
+    it('card: the dummy-date label state (label on the mono line, Upcoming pill, link, favorite, distance)', async () => {
+      const flagged = { dummyDate: { stage: 'registration', day: '2999-11-06', lastDay: '2999-11-06' }, labels: { dummyDateLabel: (stage: string, date: string) => `${stage}: Reg. by ${date}` } };
+      // 3 days out (a window of days): without the override the normal pill names the weekday, so "Upcoming" proves the override.
+      const start = new Date(Date.now() + 3 * 86_400_000);
+      const weekday = start.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+      const { container } = render(<EventCard {...base} {...flagged} startDate={start.toISOString().slice(0, 10)} timezone="UTC" locale="en-US" distanceKm={2.4} prominentPoster imageUrl="https://example.com/p.jpg" onFavoriteToggle={vi.fn()} href="/en/events/summer" locationName="Navy Pier" />);
+      expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent('registration: Reg. by Nov 6');
+      const pill = container.querySelector('[data-event-card-status-badge]');
+      expect(pill).toHaveTextContent(/^Upcoming$/);
+      expect(pill).not.toHaveTextContent(weekday);
       await expectNoViolations(container);
     });
     it('card: pending removal, loading, greyed out', async () => {

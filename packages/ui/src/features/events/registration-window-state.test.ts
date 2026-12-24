@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { computeDisplayFlags } from '@festgrid/domain/events';
+import type { ScheduleStage } from '@festgrid/shared-types';
 import { getOpenRegistrationWindow, type RegistrationWindowSchedule } from './registration-window-state';
 
 const NOW = new Date('2026-06-10T12:00:00Z');
@@ -53,10 +55,28 @@ describe('getOpenRegistrationWindow', () => {
     expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { isDisplay: true, displayIsDummy: true })], NOW, 'UTC')).not.toBeNull();
   });
 
-  it('a hidden row (isDisplay false) gives no window; null or true counts', () => {
-    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { isDisplay: false })], NOW, 'UTC')).toBeNull();
-    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { isDisplay: null })], NOW, 'UTC')).not.toBeNull();
-    expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, { isDisplay: true })], NOW, 'UTC')).not.toBeNull();
+  // `isDisplay` is "this row's date is the card date" (`computeDisplayFlags`), so these rows are shaped by that function, not by hand.
+  it.each([
+    ['an event with an event date', [], 'event', true],
+    ['a competition with a submission window', ['COMPETITION'], 'submission', true],
+  ] as const)('%s: the registration row is flagged false and still opens the window', (_name, types, stage, open) => {
+    const registration = row(-HOUR, 30 * HOUR, null);
+    const other = row(40 * HOUR, 50 * HOUR, null, { stage, title: 'Main' });
+    const flags = computeDisplayFlags({
+      types,
+      rows: [registration, other].map((s, i) => ({ id: String(i), stage: s.stage as ScheduleStage, title: s.title ?? null, startDate: s.eventStartDate, endDate: s.eventEndDate ?? null })),
+    });
+    const served = [registration, other].map((s, i) => ({ ...s, isDisplay: flags[i]!.isDisplay }));
+    expect(served[0]!.isDisplay).toBe(false);
+    expect(getOpenRegistrationWindow(served, NOW, 'UTC') !== null).toBe(open);
+  });
+
+  it('a registration row the flag rule blocked (vendor or sponsor audience, no other row carries the date) gives no window', () => {
+    const registration = row(-HOUR, 30 * HOUR, null);
+    const [flag] = computeDisplayFlags({ registrationAudience: 'VENDOR', rows: [{ id: '0', stage: 'registration', title: 'Registration', startDate: registration.eventStartDate, endDate: null }] });
+    expect(flag!.isDisplay).toBe(false);
+    expect(getOpenRegistrationWindow([{ ...registration, isDisplay: false }], NOW, 'UTC')).toBeNull();
+    for (const isDisplay of [null, true]) expect(getOpenRegistrationWindow([{ ...registration, isDisplay }], NOW, 'UTC')).not.toBeNull();
   });
 
   it('a vendor, tenant, booth or sponsor call gives no window; a missing title is fine', () => {

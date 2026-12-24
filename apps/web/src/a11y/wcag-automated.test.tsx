@@ -8,6 +8,8 @@ import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { EventCard } from '@festgrid/ui';
+import { buildDummyDateCardLabel } from '../features/events/dummy-date-card-label';
 import { ReportDialog } from '../features/events/report-dialog';
 import { EventActionPanel, EventActionPanelSkeleton, EventDetailView, type EventActionPanelLabels } from '@festgrid/ui';
 import { useEventDetailViewLabels } from '../features/events/mapper';
@@ -116,13 +118,46 @@ const BodyWithRealLabels = () => {
 };
 
 describe('WCAG automated ratchet (apps/web popups)', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   it.each(['en', 'id'] as const)('first-party "link no longer available" page of /go/ (Story 12.4 part B), %s', async (locale) => {
     const { container } = render(await LinkUnavailablePage({ params: Promise.resolve({ locale }) }));
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const violations = await wcagViolations(container);
     expect(violations, '\n' + describeViolations(violations)).toEqual([]);
+  });
+
+  // Story 11.14: the grid card's dummy-date label with the shipped EN and ID strings (the resolver and the message files, not test stand-ins).
+  it.each([
+    ['en', 'en-US', 'Due Nov 12', 'Tuesday'],
+    ['id', 'id-ID', 'Submit s/d 12 Nov', 'Selasa'],
+  ] as const)('grid card with the dummy-date label (Story 11.14), real %s strings: zero axe violations', async (locale, intlLocale, label, countdown) => {
+    const messages = (locale === 'en' ? enMessages : idMessages).EventCard as Record<string, string>;
+    const dummyDateLabel = buildDummyDateCardLabel((key, values) => messages[key].replace('{date}', values?.date ?? ''));
+    // A fixed clock (Time in Tests rule), the start 3 days out: without the override the pill names the weekday in the card's locale.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T05:00:00Z'));
+    const { container } = render(
+      <EventCard
+        eventName="Fictional Fest"
+        startDate="2026-12-15"
+        locale={intlLocale}
+        timezone="UTC"
+        dummyDate={{ stage: 'submission', day: '2999-11-12', lastDay: '2999-11-12' }}
+        labels={{ dummyDateLabel, statusUpcoming: messages.statusUpcoming }}
+        distanceKm={2.4}
+        onFavoriteToggle={vi.fn()}
+        href="/events/fictional"
+      />
+    );
+    expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent(label);
+    const pill = container.querySelector('[data-event-card-status-badge]');
+    expect(pill?.textContent).toBe(messages.statusUpcoming);
+    expect(pill).not.toHaveTextContent(countdown);
+    expect(describeViolations(await wcagViolations(container))).toBe('');
   });
 
   // Story 11.25 (File Change Plan, review patch): the page body with the real EN and ID wording, collapsed and with the poster row open.

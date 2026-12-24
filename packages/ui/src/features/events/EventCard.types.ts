@@ -27,6 +27,12 @@ export interface EventCardLabels {
   statusInDays?: string;
   /** Status badge (masonry variant) — event starts 14+ days out. Default: "Upcoming". */
   statusUpcoming?: string;
+  /**
+   * Story 11.14: the short dummy-date label of a flagged schedule ("Reg. by Nov 6" / "Daftar s/d 6 Nov"), resolved by the caller from its translations like
+   * `EventDetailView`'s `dummyDateSentence`: `(stage, date)` where `date` is the card's own short day and month for the locale. Returns `null` for a stage with no label.
+   * Absent: the card has no English text of its own for it and shows its normal date line.
+   */
+  dummyDateLabel?: (stage: string, date: string) => string | null;
   /** TILL sub-badge (masonry variant) prefix, e.g. "till 6:00 PM" or bare "till". Default: "till". */
   tillLabel?: string;
   /**
@@ -95,6 +101,13 @@ export interface EventCardProps {
 
   /** The event's category enum members. The grid card shows the first one as a tilted pastel pill on the image (neobrutalist redesign, owner decision 2026-12-20, reversing FIND-053); the label comes from `labels.categoryLabels`. */
   categories?: string[];
+
+  /**
+   * Story 11.14: set when the displayed schedule is a flagged dummy date (`getDummyDateLabelParts` of `@festgrid/domain/events`; `EventListView` derives it).
+   * While `labels.dummyDateLabel` yields a label and the last day (`lastDay`, `YYYY-MM-DD`, venue zone) is not over, the label replaces the date part of the
+   * mono line and the status pill says "Upcoming". After the last day the card shows its normal date line and pill.
+   */
+  dummyDate?: { stage: string; day: string; lastDay: string } | null;
 
   /** The stored card highlight (`events.highlight`, Story 11.13), shown whole in the card footer with an ellipsis when it does not fit. Absent: the footer shows only the arrow. */
   highlight?: string | null;

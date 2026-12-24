@@ -4,6 +4,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { EventScheduleTimeline, type EventScheduleTimelineProps } from './EventScheduleTimeline';
 import type { EventDetailViewLabels, ScheduleDetail } from './EventDetailView.types';
+import { getDummyDateLabelParts } from '@festgrid/domain/events';
 
 afterEach(cleanup);
 
@@ -172,6 +173,22 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
   it('shows no "Main event" label while every stored row is `event` (nothing to distinguish)', () => {
     renderTimeline([run(), run({ id: 's2', title: 'Day two' })]);
     expect(screen.queryByText('Main event')).toBeNull();
+  });
+
+  // Story 11.14 review: the grid card's label day (domain `getDummyDateLabelParts`) and this timeline's sentence day use the same day rule for a valid window of a known stage; this compares the two real ones on one such window.
+  it.each(['registration', 'submission', 'announcement', 'preparation'])('on one valid window the %s sentence names the same day as the grid card label', (stage) => {
+    const row = {
+      stage,
+      displayIsDummy: true,
+      eventStartDate: '2026-12-01',
+      eventEndDate: '2026-12-05',
+      displayStartDate: '2026-12-02',
+      displayEndDate: '2026-12-05',
+    };
+    renderTimeline([run(row), run({ id: 's2', title: 'Other', stage: 'event' })]);
+    const day = getDummyDateLabelParts(row)?.day as string;
+    const spoken = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
+    expect(screen.getAllByRole('listitem')[0].textContent).toContain(spoken);
   });
 
   it.each([

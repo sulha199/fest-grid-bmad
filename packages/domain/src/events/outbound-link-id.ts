@@ -32,3 +32,43 @@ export function parseOutboundLinkId(id: string): ParsedOutboundLinkId | null {
   const eventLink = parseEventLinkPublicId(id);
   return eventLink === null ? null : { kind: 'event_link', ...eventLink };
 }
+
+export type OutboundLinkInputResult =
+  | { ok: true; id: string; parsed: ParsedOutboundLinkId }
+  | { ok: false; reason: 'empty' | 'not_a_go_address' | 'bad_id' };
+
+const GO_PATH_PATTERN = /^\/go\/([^/]+)\/?$/;
+/** An optional `http(s)://<authority>` (never checked), then the raw path, then an optional query or fragment. */
+const ADDRESS_PATTERN = /^(?:https?:\/\/[^/?#]+)?(\/[^?#]*)(?:[?#].*)?$/i;
+/** Text that starts like an id (any case) was meant as one: when it is not exactly valid the truthful message is `bad_id`. */
+const ID_PREFIX_PATTERN = /^(?:el|ro)_/i;
+
+/**
+ * Reads the outbound link id from what a moderator pastes (Story 12.4a): the bare id (`el_...` or `ro_...`), a full `http(s)` address
+ * `https://<site>/go/<id>` or a path `/go/<id>`, each with an optional trailing slash, query or fragment. Pure and never throws; the host
+ * of a pasted address is not checked (the API checks that the id exists). The raw path is matched as written and never normalized by a URL
+ * parser, so the id read is always text the moderator saw: a tab or newline inside the text, a backslash (`/go\<id>`), a dot segment
+ * (`/go/x/../<id>`) and a percent-encoded id all fail (`not_a_go_address`, or `bad_id` for an id-shaped segment). Anything that is not one
+ * of those forms is `not_a_go_address`; a `/go/` address whose id is not exactly a valid id (strict, lower case) is `bad_id`, and so is
+ * a bare text that starts with `el_` or `ro_` (any case) and is not a valid id.
+ */
+export function readOutboundLinkIdFromInput(input: string): OutboundLinkInputResult {
+  const text = input.trim();
+  if (text === '') {
+    return { ok: false, reason: 'empty' };
+  }
+  const bare = parseOutboundLinkId(text);
+  if (bare !== null) {
+    return { ok: true, id: text, parsed: bare };
+  }
+  if (ID_PREFIX_PATTERN.test(text)) {
+    return { ok: false, reason: 'bad_id' };
+  }
+  const address = /\s/.test(text) ? null : ADDRESS_PATTERN.exec(text);
+  const match = address === null ? null : GO_PATH_PATTERN.exec(address[1]);
+  if (match === null) {
+    return { ok: false, reason: 'not_a_go_address' };
+  }
+  const parsed = parseOutboundLinkId(match[1]);
+  return parsed === null ? { ok: false, reason: 'bad_id' } : { ok: true, id: match[1], parsed };
+}

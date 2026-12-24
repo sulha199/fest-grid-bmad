@@ -9,6 +9,9 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { EventCard } from '@festgrid/ui/event-card';
+import { buildDummyDateCardLabel } from '../../../../apps/web/src/features/events/dummy-date-card-label';
+import en from '../../../../apps/web/locales/en.json';
+import id from '../../../../apps/web/locales/id.json';
 
 export interface EventCardHarnessInput {
   props: Record<string, unknown>;
@@ -40,11 +43,14 @@ class FrozenDate extends RealDate {
 globalThis.Date = FrozenDate as unknown as DateConstructor;
 
 const noop = (): void => undefined;
+// Story 11.14: the real resolver over the shipped strings, for a state that sets `dummyDate` (no effect on a state that does not).
+const dummyMessages = (String(input.props.locale ?? '').startsWith('id') ? id.EventCard : en.EventCard) as Record<string, string>;
+const dummyDateLabel = buildDummyDateCardLabel((key, values) => (dummyMessages[key] ?? '').replace('{date}', values?.date ?? ''));
 const props = {
   ...input.props,
   onClick: noop,
   onFavoriteToggle: noop,
-  labels: { ...(input.props.labels as object), nearbyBadge: (km: number) => `${km.toFixed(1)} km` },
+  labels: { ...(input.props.labels as object), dummyDateLabel, nearbyBadge: (km: number) => `${km.toFixed(1)} km` },
 } as unknown as Parameters<typeof EventCard>[0];
 
 createRoot(document.getElementById('root') as HTMLElement).render(React.createElement(EventCard, props));

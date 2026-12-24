@@ -17,6 +17,8 @@ export const a11yFiles = [
   "src/app/[[]locale]/link-call/**/*.{ts,tsx}",
   "src/app/[[]locale]/link-warning/**/*.{ts,tsx}",
   "src/features/go/**/*.{ts,tsx}",
+  // Story 12.4a: the "Link blocks" tab of Moderator Tools (its files all start with `link-block`).
+  "src/app/[[]locale]/moderator/tools/link-block*.{ts,tsx}",
 ];
 export const a11yIgnores = ["**/*.test.{ts,tsx}"];
 

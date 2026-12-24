@@ -33,6 +33,10 @@ vi.mock('./moderator-accounts-content', () => ({
   ModeratorAccountsContent: () => <div data-testid="moderator-accounts-content">Moderator Accounts Content Panel</div>,
 }));
 
+vi.mock('./link-blocks-content', () => ({
+  LinkBlocksContent: () => <div data-testid="link-blocks-content">Link Blocks Content Panel</div>,
+}));
+
 let mockTab = 'actor-runs';
 const mockSetTab = vi.fn((val) => { mockTab = typeof val === 'function' ? val(mockTab) : val; });
 
@@ -128,5 +132,27 @@ describe('ModeratorToolsContent Integration', () => {
     expect(screen.queryByTestId('actor-runs-content')).not.toBeInTheDocument();
     expect(screen.queryByTestId('unprocessed-payloads-content')).not.toBeInTheDocument();
     expect(screen.getByTestId('moderator-accounts-content')).toBeInTheDocument();
+  });
+
+  it('has a Link Blocks tab that opens through ?tab=link-blocks', async () => {
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={mergedMessages}>
+          <ModeratorToolsContent />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Link Blocks' }));
+    expect(mockSetTab).toHaveBeenCalledWith('link-blocks');
+    mockTab = 'link-blocks';
+    rerender(
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={mergedMessages}>
+          <ModeratorToolsContent />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    expect(screen.getByTestId('link-blocks-content')).toBeInTheDocument();
+    expect(screen.queryByTestId('actor-runs-content')).not.toBeInTheDocument();
   });
 });
