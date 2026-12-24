@@ -113,6 +113,8 @@ Every new table enables row level security in its migration (`row-level-security
 
 ### 2.4 API
 
+**Superseded by AD-64 to AD-68 of `festgrid-architecture-spine.md` (2026-12-24):** there is no `discoveryBucket` query; the bucket is read through `Query.events` (AD-2).
+
 - `discoveryBucket`: returns all IDs, `stale`, and the first 10 events **in the same response**, to avoid an extra cold start.
 - `refreshDiscoveryBucket(seenEventIds)`: at most 200 IDs, used and not stored.
 - Stale when older than 6 hours, the viewer's day has changed, events were added since `generated_at`, or a version differs. A first-time user is computed inline.
