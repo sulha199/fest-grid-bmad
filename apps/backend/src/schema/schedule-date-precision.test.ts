@@ -145,6 +145,50 @@ test('month-only schedules: calendar refusals and the correction path (Story 11.
     assert.strictEqual(changed.datePrecision, 'day', 'a typed end date states a day');
   });
 
+  await t.test('submitCorrection that sends a time with the month row\'s own first and last day turns it into a `day` row; a month row never keeps a time', async () => {
+    const mutation = `mutation($eventId: ID!, $proposedData: ProposedEventCorrectionInput!) { submitCorrection(eventId: $eventId, proposedData: $proposedData, source: manual) { id status validationErrors { field message } } }`;
+    for (const typed of [{ eventStartTime: '18:00' }, { eventEndTime: '22:00' }]) {
+      const { eventId, rows } = await seed([{ start: '2093-05-01', end: '2093-05-31', precision: 'month' }]);
+      const result = await run(mutation, {
+        eventId,
+        proposedData: {
+          eventName: 'Date precision correction 4',
+          types: ['FESTIVAL'],
+          categories: ['MUSIC'],
+          location: 'Test City',
+          schedules: [{ id: rows[0].id, isMainSchedule: true, eventStartDate: '2093-05-01', eventEndDate: '2093-05-31', ...typed }],
+        },
+      });
+      assert.ok(!result.errors, JSON.stringify(result.errors));
+      assert.strictEqual(result.data.submitCorrection.status, 'applied', JSON.stringify(result.data.submitCorrection.validationErrors));
+      const [after] = await db.select().from(schedules).where(eq(schedules.id, rows[0].id));
+      assert.strictEqual(after.datePrecision, 'day', `a typed time (${Object.keys(typed)[0]}) states a day`);
+      assert.ok(after.eventStartTime !== null || after.eventEndTime !== null, 'the typed time was stored (so the row had to become day)');
+    }
+  });
+
+  await t.test('submitCorrection that sends the stored times back (none) keeps a month row `month` with null times', async () => {
+    const { eventId, rows } = await seed([{ start: '2093-05-01', end: '2093-05-31', precision: 'month' }]);
+    const result = await run(
+      `mutation($eventId: ID!, $proposedData: ProposedEventCorrectionInput!) { submitCorrection(eventId: $eventId, proposedData: $proposedData, source: manual) { id status validationErrors { field message } } }`,
+      {
+        eventId,
+        proposedData: {
+          eventName: 'Date precision correction 5',
+          types: ['FESTIVAL'],
+          categories: ['MUSIC'],
+          location: 'Test City',
+          schedules: [{ id: rows[0].id, isMainSchedule: true, eventStartDate: '2093-05-01', eventEndDate: '2093-05-31', title: 'Only a title' }],
+        },
+      }
+    );
+    assert.strictEqual(result.data.submitCorrection.status, 'applied', JSON.stringify(result.data.submitCorrection.validationErrors));
+    const [after] = await db.select().from(schedules).where(eq(schedules.id, rows[0].id));
+    assert.strictEqual(after.datePrecision, 'month');
+    assert.strictEqual(after.eventStartTime, null);
+    assert.strictEqual(after.eventEndTime, null);
+  });
+
   await t.test('submitCorrection adds a new row as day', async () => {
     const { eventId } = await seed([{ start: '2093-05-01', end: '2093-05-31', precision: 'month' }]);
     const result = await run(

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
 import { readFileSync, readdirSync, statSync, existsSync } from 'fs';
-import { join, relative, resolve } from 'path';
+import { dirname, join, relative, resolve } from 'path';
 
 // Story 11.33 (AC 2), AD-58 planned amendment 1. `schedules.date_precision = 'month'` is written by ONE future producer: the extraction of
 // Story 11.34, through `normalizeMonthSchedule`. Until that story releases, no production code writes the value, so every stored row stays
@@ -24,7 +24,24 @@ export function findMonthPrecisionWrites(content: string): string[] {
   return [...content.matchAll(OBJECT_WRITE), ...content.matchAll(SQL_WRITE)].map((m) => m[0]);
 }
 
-const REPO_ROOT = resolve(process.cwd(), '..', '..');
+/**
+ * The repository root, found by walking up from the working directory to the folder that holds `pnpm-workspace.yaml`, so the scan works
+ * from the package folder, the repository root or a turbo task. It throws when there is none: a scan that cannot find its roots must fail,
+ * never pass having read nothing (Story 11.33, review round 2).
+ */
+export function findRepoRoot(from: string = process.cwd()): string {
+  let dir = resolve(from);
+  for (;;) {
+    if (existsSync(join(dir, 'pnpm-workspace.yaml'))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) throw new Error(`pnpm-workspace.yaml not found above ${from}: the month-write scan has no repository root`);
+    dir = parent;
+  }
+}
+
+const REPO_ROOT = findRepoRoot();
+/** A floor on the production files the scan reads (the five roots hold about 580 today): fewer means a root went missing. */
+const MIN_SCANNED_FILES = 300;
 const SCAN_ROOTS = [
   join(REPO_ROOT, 'apps', 'backend', 'src'),
   join(REPO_ROOT, 'apps', 'backend', 'scripts'),
@@ -51,14 +68,18 @@ function collect(dir: string): string[] {
 test('no production code writes a month precision before Story 11.34 (AC 2)', () => {
   const allowed = new Set(ALLOWED_WRITERS.map((w) => w.file));
   const offenders: string[] = [];
+  let scanned = 0;
   for (const root of SCAN_ROOTS) {
+    assert.ok(existsSync(root), `scan root missing: ${relative(REPO_ROOT, root)}`);
     for (const file of collect(root)) {
+      scanned++;
       const rel = relative(REPO_ROOT, file).split('\\').join('/');
       if (allowed.has(rel)) continue;
       const found = findMonthPrecisionWrites(readFileSync(file, 'utf8'));
       if (found.length > 0) offenders.push(`${rel}: ${found.join(' | ')}`);
     }
   }
+  assert.ok(scanned >= MIN_SCANNED_FILES, `the scan read only ${scanned} production files (floor ${MIN_SCANNED_FILES}): a scan root is missing or the working directory is wrong`);
   assert.deepStrictEqual(offenders, [], `a month precision is written outside ALLOWED_WRITERS:\n${offenders.join('\n')}`);
   for (const writer of ALLOWED_WRITERS) assert.ok(writer.reason.length > 0, `${writer.file} needs a reason`);
 });
@@ -75,4 +96,10 @@ test('negative control: the scan sees every write shape and allows the reads and
   assert.deepStrictEqual(findMonthPrecisionWrites(`.values({ datePrecision: loserSchedule.datePrecision })`), []);
   assert.deepStrictEqual(findMonthPrecisionWrites(`.set({ datePrecision: DATE_PRECISIONS[0] })`), []);
   assert.deepStrictEqual(findMonthPrecisionWrites(`const datePrecision: DatePrecision = 'day';`), []);
+});
+
+test('the repository root is found from any folder below it, and a folder outside any repository fails loudly (the scan cannot pass having read nothing)', () => {
+  assert.strictEqual(findRepoRoot(join(REPO_ROOT, 'apps', 'backend', 'src')), REPO_ROOT);
+  assert.strictEqual(findRepoRoot(REPO_ROOT), REPO_ROOT);
+  assert.throws(() => findRepoRoot(resolve('/')), /pnpm-workspace\.yaml not found/);
 });

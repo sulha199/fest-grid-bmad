@@ -7,6 +7,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { resolvers } from './resolvers.js';
 import { db } from '../db/client.js';
 import { users, events, schedules, eventMatchCandidates, eventMerges, eventSlugAliases, posts, socialMediaAccountProfiles, postAccountAssociations } from '@festgrid/database';
+import { normalizeMonthSchedule } from '@festgrid/domain/events';
 import { refreshEventDerivedFields } from '../lib/events/refresh-event-derived-fields.js';
 import { sendEventNotificationsSeam, setSendEventNotificationsSeam } from '../lib/notifications/send-event-notifications.js';
 
@@ -83,7 +84,11 @@ test('moderator accept notifies the winner only for a month-only to first-day-ro
     await refreshEventDerivedFields(db, event.id);
     return event;
   }
-  const month = (m = '05') => ({ start: `2093-${m}-01`, end: `2093-${m}-28`, precision: 'month' as const });
+  // A whole month through the production function (never a hand-typed last day: `isWholeMonthRange` would reject 05-01..05-28).
+  const month = (m = '05') => {
+    const whole = normalizeMonthSchedule(`2093-${m}-15`);
+    return { start: whole.startDate, end: whole.endDate, precision: 'month' as const };
+  };
   const day = (date: string) => ({ start: date, end: null, precision: 'day' as const });
 
   /** The suggestion pairs `loser` (eventId) with `winner` (candidateEventId); ACCEPT merges the loser into the winner. */

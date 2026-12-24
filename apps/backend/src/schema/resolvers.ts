@@ -1832,10 +1832,12 @@ export const resolvers: Resolvers = {
             await tx.update(schedules)
               .set({
                 ...fields,
-                // Story 11.33 (AC 11, review round): a user who TYPES a date states a day, so the precision becomes `day` only when the
-                // start or the end date differs from the stored row. A title or location edit of a `month` row (the form sends back its
-                // first and last day) leaves it `month`. A new row gets `day` from the column default.
-                datePrecision: sql`CASE WHEN ${schedules.eventStartDate} IS DISTINCT FROM ${fields.eventStartDate}::date OR ${schedules.eventEndDate} IS DISTINCT FROM ${fields.eventEndDate}::date THEN ${DATE_PRECISIONS[0]} ELSE ${schedules.datePrecision} END`,
+                // Story 11.33 (AC 11, review rounds): a user who TYPES a date or a time states a day, so the precision becomes `day` only
+                // when the start date, the end date, the start time or the end time differs from the stored row (a `month` row stores both
+                // times null, so any typed time differs: the invariant "a month row has null times" cannot be broken by a correction). A
+                // title or location edit of a `month` row (the form sends back its first and last day) leaves it `month`. A new row gets
+                // `day` from the column default.
+                datePrecision: sql`CASE WHEN ${schedules.eventStartDate} IS DISTINCT FROM ${fields.eventStartDate}::date OR ${schedules.eventEndDate} IS DISTINCT FROM ${fields.eventEndDate}::date OR ${schedules.eventStartTime} IS DISTINCT FROM ${fields.eventStartTime}::time OR ${schedules.eventEndTime} IS DISTINCT FROM ${fields.eventEndTime}::time THEN ${DATE_PRECISIONS[0]} ELSE ${schedules.datePrecision} END`,
                 // Same rule as the event-level keywords above: cleared when this schedule's location text changes.
                 locationKeywords: sql`CASE WHEN lower(btrim(${schedules.location})) IS DISTINCT FROM lower(btrim(${s.location || null})) THEN NULL ELSE ${schedules.locationKeywords} END`,
               })
@@ -4150,7 +4152,10 @@ export const resolvers: Resolvers = {
         }).from(schedules)
           .innerJoin(events, eq(schedules.eventId, events.id))
           .leftJoin(posts, eq(events.postId, posts.id))
-          .where(and(whereClause ?? sql`true`, eq(schedules.isDisplay, true)))
+          // Story 11.33 (AC 4, review round 2): `whereClause` matches an EVENT (an `exists` over its rows), but this select lists every
+          // displayed row of a matched event, so a `month` row that sits beside the day row of the week would come back as a multi-day,
+          // `perDayLimit`-exempt occurrence. A month row is never a calendar occurrence (a week never contains a whole month).
+          .where(and(whereClause ?? sql`true`, eq(schedules.isDisplay, true), sql`${schedules.datePrecision} IS DISTINCT FROM 'month'`))
           .as('calendar_window_candidates');
 
         // The cutoff lives in an outer WHERE because Postgres cannot reference a window

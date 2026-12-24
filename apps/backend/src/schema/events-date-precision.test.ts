@@ -9,7 +9,7 @@ import { resolvers } from './resolvers.js';
 import { db } from '../db/client.js';
 import { events, schedules, users, userSettings } from '@festgrid/database';
 import { buildEventsQueryCondition } from '@festgrid/domain/events';
-import type { DatePrecision } from '@festgrid/shared-types';
+import type { DatePrecision, ScheduleStage } from '@festgrid/shared-types';
 import { refreshEventDerivedFields } from '../lib/events/refresh-event-derived-fields.js';
 
 /**
@@ -43,7 +43,7 @@ async function gql<T>(query: string, variables: Record<string, unknown> = {}): P
 const PREFIX = 'date-precision ';
 const createdEventIds: string[] = [];
 
-async function createEvent(name: string, rows: { start: string; end?: string | null; precision?: DatePrecision }[]): Promise<string> {
+async function createEvent(name: string, rows: { start: string; end?: string | null; precision?: DatePrecision; stage?: ScheduleStage }[]): Promise<string> {
   const [event] = await db.insert(events).values({ eventName: `${PREFIX}${name}`, location: 'Test City', hasPrivateContact: false }).returning();
   createdEventIds.push(event.id);
   await db.insert(schedules).values(
@@ -53,6 +53,7 @@ async function createEvent(name: string, rows: { start: string; end?: string | n
       eventStartDate: row.start,
       eventEndDate: row.end ?? null,
       datePrecision: row.precision ?? ('day' as const),
+      ...(row.stage ? { stage: row.stage } : {}),
     }))
   );
   await refreshEventDerivedFields(db, event.id);
@@ -87,31 +88,65 @@ test('Query.events keeps a month-only date out of day windows (Story 11.33)', as
   const dayToday = await createEvent('day today', [{ start: '2093-05-12' }]);
   const ids = [month, dayLate, dayEarly, dayJune, dayToday];
 
-  await t.test('excluded by TODAY, NEXT_7_DAYS, THIS_WEEK, a weekday filter, a 10-day range and a single day', async () => {
+  await t.test('excluded by TODAY, NEXT_7_DAYS, THIS_WEEK, a weekday filter, a 10-day range and a single day (each with a positive control)', async () => {
     mockNow = new Date('2093-05-12T12:00:00.000Z');
-    // Not vacuous: the day event of today is listed by the same filters that leave the month event out.
-    assert.deepStrictEqual(await listed(ids, { filter: { temporalFilter: 'TODAY' } }), [dayToday]);
-    assert.ok(!(await listed(ids, { filter: { temporalFilter: 'TODAY' } })).includes(month), 'ids, { filter: { temporalFilter: TODAY } }');
-    assert.ok(!(await listed(ids, { filter: { temporalFilter: 'NEXT_7_DAYS' } })).includes(month), 'ids, { filter: { temporalFilter: NEXT_7_DAYS } }');
-    assert.ok(!(await listed(ids, { query: buildEventsQueryCondition({ filter: { dateRange: { anchor: 'THIS_WEEK', offsetAmount: 0, offsetUnit: 'DAY' } }, currentDate: mockNow }) })).includes(month), 'ids, { filter: { dateRange: { anchor: THIS_WEEK, offsetAmount: 0, offs');
-    assert.ok(!(await listed(ids, { filter: { dayOfWeek: ['TUE'] } })).includes(month), 'ids, { filter: { dayOfWeek: [TUE] } }');
-    assert.ok(!(await listed(ids, overlapsOn('2093-05-10', '2093-05-19'))).includes(month), 'ids, overlapsOn(2093-05-10, 2093-05-19)');
-    assert.ok(!(await listed(ids, overlapsOn('2093-05-12'))).includes(month), 'ids, overlapsOn(2093-05-12)');
+    // Positive control per filter: the same filter must LIST a day event, so an empty answer cannot pass the exclusion.
+    const cases: { name: string; variables: Record<string, unknown>; mustList: string }[] = [
+      { name: 'TODAY', variables: { filter: { temporalFilter: 'TODAY' } }, mustList: dayToday },
+      { name: 'NEXT_7_DAYS', variables: { filter: { temporalFilter: 'NEXT_7_DAYS' } }, mustList: dayToday },
+      {
+        name: 'THIS_WEEK range',
+        variables: { query: buildEventsQueryCondition({ filter: { dateRange: { anchor: 'THIS_WEEK', offsetAmount: 0, offsetUnit: 'DAY' } }, currentDate: mockNow }) },
+        mustList: dayToday,
+      },
+      { name: 'weekday filter (Tuesday)', variables: { filter: { dayOfWeek: ['TUE'] } }, mustList: dayToday },
+      { name: '10-day custom range', variables: overlapsOn('2093-05-10', '2093-05-19'), mustList: dayToday },
+      { name: 'single day', variables: overlapsOn('2093-05-12'), mustList: dayToday },
+    ];
+    for (const c of cases) {
+      const result = await listed(ids, c.variables);
+      assert.ok(result.includes(c.mustList), `${c.name}: positive control, the filter lists the day event of the window`);
+      assert.ok(!result.includes(month), `${c.name}: the month-only event is kept out`);
+    }
     // The day rows still behave as before.
-    assert.ok((await listed(ids, overlapsOn('2093-05-20'))).includes(dayLate), 'ids, overlapsOn(2093-05-20)');
+    assert.ok((await listed(ids, overlapsOn('2093-05-20'))).includes(dayLate), 'a single-day window on 2093-05-20 lists the day event of that day');
   });
 
-  await t.test('excluded by the weekly calendar fetch (a week window with perDayLimit)', async () => {
-    assert.ok(!(await listed(ids, { ...overlapsOn('2093-05-10', '2093-05-16'), perDayLimit: 5 })).includes(month), 'ids, { ...overlapsOn(2093-05-10, 2093-05-16), perDayLimit: 5 }');
+  await t.test('excluded by the weekly calendar fetch (a week window with perDayLimit), also when the event has a day row in the week', async () => {
+    mockNow = new Date('2093-05-12T12:00:00.000Z');
+    const week = { ...overlapsOn('2093-05-10', '2093-05-16'), perDayLimit: 5 };
+    const result = await listed(ids, week);
+    assert.ok(result.includes(dayToday), 'positive control: the weekly fetch lists the day event of that week');
+    assert.ok(!result.includes(month), 'the month-only event is not a calendar occurrence');
+
+    // A mixed event: a displayed day row in the week AND a displayed month row of the same month that rule 0 does not hide (its stage
+    // differs from the day row's and the day row's is not `event`). Stage 1 of the fetch used to list the month row as a multi-day,
+    // perDayLimit-exempt occurrence beside the day row.
+    const mixed = await createEvent('mixed week', [
+      { start: '2093-05-01', end: '2093-05-31', precision: 'month', stage: 'registration' },
+      { start: '2093-05-12', stage: 'announcement' },
+    ]);
+    const mixedRows = await db.select().from(schedules).where(eq(schedules.eventId, mixed));
+    const monthRow = mixedRows.find((r) => r.datePrecision === 'month');
+    assert.ok(monthRow?.isDisplay, 'precondition: the month row is displayed (rule 0 does not hide it), or this test would prove nothing');
+    const data = await gql<{ events: { items: { id: string; schedules: { id: string; datePrecision: string }[] }[] } }>(
+      `query W($query: EventQueryConditionInput, $perDayLimit: Int) { events(query: $query, perDayLimit: $perDayLimit, limit: 1000) { items { id schedules { id datePrecision } } } }`,
+      week
+    );
+    const occurrences = data.events.items.filter((item) => item.id === mixed);
+    assert.ok(occurrences.length >= 1, 'positive control: the mixed event is listed through its day row');
+    for (const occurrence of occurrences) {
+      assert.ok(occurrence.schedules.every((row) => row.datePrecision === 'day'), 'no occurrence of the weekly fetch carries the month row');
+    }
   });
 
   await t.test('included by Anytime (the default), UPCOMING, a THIS_MONTH range and a custom range covering the month', async () => {
     mockNow = new Date('2093-05-12T12:00:00.000Z');
-    assert.ok((await listed(ids)).includes(month), 'ids');
-    assert.ok((await listed(ids, { filter: { temporalFilter: 'UPCOMING' } })).includes(month), 'ids, { filter: { temporalFilter: UPCOMING } }');
-    assert.ok((await listed(ids, { query: buildEventsQueryCondition({ filter: { dateRange: { anchor: 'THIS_MONTH', offsetAmount: 0, offsetUnit: 'DAY' } }, currentDate: mockNow }) })).includes(month), 'ids, { filter: { dateRange: { anchor: THIS_MONTH, offsetAmount: 0, off');
-    assert.ok((await listed(ids, overlapsOn('2093-05-01', '2093-05-31'))).includes(month), 'ids, overlapsOn(2093-05-01, 2093-05-31)');
-    assert.ok((await listed(ids, overlapsOn('2093-04-15', '2093-06-15'))).includes(month), 'ids, overlapsOn(2093-04-15, 2093-06-15)');
+    assert.ok((await listed(ids)).includes(month), 'Anytime (the default) lists the month event');
+    assert.ok((await listed(ids, { filter: { temporalFilter: 'UPCOMING' } })).includes(month), 'UPCOMING lists the month event');
+    assert.ok((await listed(ids, { query: buildEventsQueryCondition({ filter: { dateRange: { anchor: 'THIS_MONTH', offsetAmount: 0, offsetUnit: 'DAY' } }, currentDate: mockNow }) })).includes(month), 'a THIS_MONTH range lists the month event');
+    assert.ok((await listed(ids, overlapsOn('2093-05-01', '2093-05-31'))).includes(month), 'a custom range of exactly the month lists it');
+    assert.ok((await listed(ids, overlapsOn('2093-04-15', '2093-06-15'))).includes(month), 'a custom range that covers the whole month lists it');
     assert.ok(!(await listed(ids, overlapsOn('2093-06-01', '2093-06-30'))).includes(month), 'another month: no overlap at all');
     assert.ok(!(await listed(ids, overlapsOn('2093-05-02', '2093-05-31'))).includes(month), 'a window that misses the 1st does not contain the month');
   });
@@ -144,7 +179,7 @@ test('Query.events keeps a month-only date out of day windows (Story 11.33)', as
     mockNow = new Date('2093-06-02T12:00:00.000Z');
     assert.ok((await listed(ids)).includes(month), 'two days of grace after the last day');
     mockNow = new Date('2093-06-03T12:00:00.000Z');
-    assert.ok(!(await listed(ids)).includes(month), 'ids');
+    assert.ok(!(await listed(ids)).includes(month), 'three days after the last day, with two days of grace, it is past');
     mockUser = null;
   });
 
