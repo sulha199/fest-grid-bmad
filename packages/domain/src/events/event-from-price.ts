@@ -5,9 +5,12 @@
 
 import type { EventTier } from './event-tiers.js';
 
+// Same shape the extraction accepts for a tier date (`DATE_RE` in event-tiers.ts).
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 /**
  * The lowest positive price among every tier except `VENDOR` and `SPONSOR`, skipping a tier whose `endDate` is before `todayISO` (a tier that
- * ends today still counts; a tier with no end date counts). A free or unpriced tier never sets it. `null` when no tier qualifies.
+ * ends today still counts; a tier with no end date, or one that is not `YYYY-MM-DD`, counts). A free or unpriced tier never sets it. `null` when no tier qualifies.
  * `todayISO` is a `YYYY-MM-DD` date in the event's own timezone; dates compare as strings.
  */
 export function computeDisplayFromPrice(
@@ -18,7 +21,7 @@ export function computeDisplayFromPrice(
   for (const tier of tiers ?? []) {
     if (tier.audience === 'VENDOR' || tier.audience === 'SPONSOR') continue;
     if (typeof tier.price !== 'number' || !(tier.price > 0)) continue;
-    if (typeof tier.endDate === 'string' && tier.endDate < todayISO) continue;
+    if (typeof tier.endDate === 'string' && ISO_DATE_RE.test(tier.endDate) && tier.endDate < todayISO) continue;
     if (lowest === null || tier.price < lowest) lowest = tier.price;
   }
   return lowest;

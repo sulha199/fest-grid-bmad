@@ -80,8 +80,9 @@ export function getRequestedFieldNames(
 
   for (const typeName of Object.keys(parsedInfo.fieldsByTypeName)) {
     const fields = parsedInfo.fieldsByTypeName[typeName];
-    for (const fieldName of Object.keys(fields)) {
-      requested.add(fieldName);
+    // The keys of `fields` are response aliases (`{ cheapest: fromPrice }`); the schema field is `ResolveTree.name`.
+    for (const [responseKey, node] of Object.entries(fields)) {
+      requested.add((node as ResolveTree).name || responseKey);
     }
   }
 

@@ -34,7 +34,7 @@ export function documentsRequestingFields(files: readonly ScannedFile[], fields:
 test('no document of apps/web requests Event.eventTiers or Event.fromPrice outside the allowed list', () => {
   const files = collectFiles([join(REPO_ROOT, 'apps/web/src')], (name) => name.endsWith('.graphql'));
   assert.ok(files.length > 3, `the scan found only ${files.length} .graphql files: the root is wrong`);
-  const offenders = documentsRequestingFields(files).filter((id) => !(id.split('#')[1] in ALLOWED_DOCUMENTS));
+  const offenders = documentsRequestingFields(files).filter((id) => !Object.hasOwn(ALLOWED_DOCUMENTS, id.split('#')[1]));
   assert.deepStrictEqual(offenders, [], `These web documents request Event.eventTiers or Event.fromPrice: ${offenders.join(', ')}`);
 });
 

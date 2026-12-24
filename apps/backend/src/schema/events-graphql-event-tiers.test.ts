@@ -23,7 +23,9 @@ const typeDefs = fs
   .join('\n');
 const sdl = `${typeDefs}\n type Query { health: Boolean }`;
 const schema = createSchema({ typeDefs: sdl, resolvers: resolvers as any });
-const yoga = createYoga({ schema, context: () => ({ user: null, now: new Date(), clientIp: { address: null, source: 'none' } }) as any });
+// `now` is pinned per test (the resolver reads it through `resolveRequestNow`, honoured under NODE_ENV=test; testing.md, Time in Tests).
+let contextNow = new Date('2026-06-15T12:00:00.000Z');
+const yoga = createYoga({ schema, context: () => ({ user: null, now: contextNow, clientIp: { address: null, source: 'none' } }) as any });
 
 async function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const response = await yoga.fetch('http://yoga/graphql', {
@@ -144,60 +146,73 @@ test('Event.eventTiers and Event.fromPrice (Story 12.6 Part B)', async (t) => {
   });
 
   await t.test('a tier that ends today in the event timezone still counts, one that ended yesterday does not', async () => {
-    // The clock is read inside the resolver, so the test brackets the call and retries if the day changed in between (midnight).
     const zone = 'Pacific/Kiritimati';
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const before = resolveTodayISO(new Date(), zone);
-      const yesterday = new Date(`${before}T00:00:00.000Z`);
-      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-      const yesterdayISO = yesterday.toISOString().slice(0, 10);
-      const e = await createEvent(`today ${attempt}`, [
-        { label: 'Hari ini', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 20000, endDate: before, lowConfidence: false },
-        { label: 'Kemarin', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 10000, endDate: yesterdayISO, lowConfidence: false },
-        { label: 'Biasa', kind: 'VARIANT', audience: 'PUBLIC', price: 50000, lowConfidence: false },
-      ], { zone, status: 'RESOLVED' });
-      const row = await detail(e.slug);
-      if (resolveTodayISO(new Date(), zone) !== before) continue;
-      assert.strictEqual(row.fromPrice, 20000);
-      return;
-    }
-    assert.fail('the day changed on every attempt');
+    contextNow = new Date('2026-06-15T12:00:00.000Z');
+    const today = resolveTodayISO(contextNow, zone);
+    const yesterday = new Date(`${today}T00:00:00.000Z`);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const e = await createEvent('today', [
+      { label: 'Hari ini', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 20000, endDate: today, lowConfidence: false },
+      { label: 'Kemarin', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 10000, endDate: yesterday.toISOString().slice(0, 10), lowConfidence: false },
+      { label: 'Biasa', kind: 'VARIANT', audience: 'PUBLIC', price: 50000, lowConfidence: false },
+    ], { zone, status: 'RESOLVED' });
+    assert.strictEqual((await detail(e.slug)).fromPrice, 20000);
   });
 
   await t.test('an unresolved timezone is not trusted: the default zone is used', async () => {
-    // The clock is read inside the resolver: bracket the call and retry when the Jakarta day changed in between (testing.md, Time in Tests).
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const todayJakarta = resolveTodayISO(new Date(), 'Asia/Jakarta');
-      const e = await createEvent(`unresolved zone ${attempt}`, [
-        { label: 'Hari ini', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 20000, endDate: todayJakarta, lowConfidence: false },
-        { label: 'Biasa', kind: 'VARIANT', audience: 'PUBLIC', price: 50000, lowConfidence: false },
-      ], { zone: 'Pacific/Kiritimati', status: 'NEEDS_CLARIFICATION' });
-      const row = await detail(e.slug);
-      if (resolveTodayISO(new Date(), 'Asia/Jakarta') !== todayJakarta) continue;
-      assert.strictEqual(row.fromPrice, 20000);
-      return;
-    }
-    assert.fail('the day changed on every attempt');
+    contextNow = new Date('2026-06-15T12:00:00.000Z');
+    const todayJakarta = resolveTodayISO(contextNow, 'Asia/Jakarta');
+    const e = await createEvent('unresolved zone', [
+      { label: 'Hari ini', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 20000, endDate: todayJakarta, lowConfidence: false },
+      { label: 'Biasa', kind: 'VARIANT', audience: 'PUBLIC', price: 50000, lowConfidence: false },
+    ], { zone: 'Pacific/Kiritimati', status: 'NEEDS_CLARIFICATION' });
+    assert.strictEqual((await detail(e.slug)).fromPrice, 20000);
   });
 
   await t.test('the timezone comes from the first usable zone: an empty zone is skipped, and the event stage beats an auxiliary one', async () => {
     // Pacific/Kiritimati (UTC+14) is always a calendar day ahead of Pacific/Pago_Pago (UTC-11): a tier that ended on the Pago day is over in Kiritimati.
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const pagoToday = resolveTodayISO(new Date(), 'Pacific/Pago_Pago');
-      const tiers = [
-        { label: 'Berakhir di Pago', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 10000, endDate: pagoToday, lowConfidence: false },
-        { label: 'Biasa', kind: 'VARIANT', audience: 'PUBLIC', price: 50000, lowConfidence: false },
-      ];
-      // (a) the main schedule has an empty zone; the next one is Kiritimati. (b) the main schedule is a registration stage in Pago Pago, the event stage is Kiritimati.
-      const empty = await createEvent(`zone empty ${attempt}`, tiers, { zone: '', status: 'RESOLVED' }, [{ zone: 'Pacific/Kiritimati', start: '2099-06-02' }]);
-      const aux = await createEvent(`zone aux ${attempt}`, tiers, { zone: 'Pacific/Pago_Pago', status: 'RESOLVED', stage: 'registration' }, [{ zone: 'Pacific/Kiritimati', start: '2099-06-03' }]);
-      const [emptyRow, auxRow] = [await detail(empty.slug), await detail(aux.slug)];
-      if (resolveTodayISO(new Date(), 'Pacific/Pago_Pago') !== pagoToday) continue;
-      assert.strictEqual(emptyRow.fromPrice, 50000, 'an empty zone is skipped for the next usable one');
-      assert.strictEqual(auxRow.fromPrice, 50000, 'the event stage beats a registration-stage main schedule');
-      return;
-    }
-    assert.fail('the day changed on every attempt');
+    contextNow = new Date('2026-06-15T12:00:00.000Z');
+    const pagoToday = resolveTodayISO(contextNow, 'Pacific/Pago_Pago');
+    const tiers = [
+      { label: 'Berakhir di Pago', kind: 'TIME_WINDOW', audience: 'PUBLIC', price: 10000, endDate: pagoToday, lowConfidence: false },
+      { label: 'Biasa', kind: 'VARIANT', audience: 'PUBLIC', price: 50000, lowConfidence: false },
+    ];
+    // (a) the main schedule has an empty zone; the next one is Kiritimati. (b) the main schedule is a registration stage in Pago Pago, the event stage is Kiritimati.
+    const empty = await createEvent('zone empty', tiers, { zone: '', status: 'RESOLVED' }, [{ zone: 'Pacific/Kiritimati', start: '2099-06-02' }]);
+    const aux = await createEvent('zone aux', tiers, { zone: 'Pacific/Pago_Pago', status: 'RESOLVED', stage: 'registration' }, [{ zone: 'Pacific/Kiritimati', start: '2099-06-03' }]);
+    assert.strictEqual((await detail(empty.slug)).fromPrice, 50000, 'an empty zone is skipped for the next usable one');
+    assert.strictEqual((await detail(aux.slug)).fromPrice, 50000, 'the event stage beats a registration-stage main schedule');
+  });
+
+  await t.test('an aliased fromPrice still selects its dependencies (the alias is not the field)', async () => {
+    const e = await createEvent('alias', TIERS);
+    const data = await gql<{ eventBySlug: { cheapest: number } }>(`query($slug: String!) { eventBySlug(slug: $slug) { cheapest: fromPrice } }`, { slug: e.slug });
+    assert.strictEqual(data.eventBySlug.cheapest, 90000);
+  });
+
+  await t.test('values come through the flat list, the windowed list and event(id), not only eventBySlug', async () => {
+    const e = await createEvent('values', TIERS);
+    const wanted = (items: Array<{ id: string; eventTiers: unknown[]; fromPrice: number | null }>) => items.find((item) => item.id === e.id);
+    const flat = await gql<{ events: { items: Array<{ id: string; eventTiers: unknown[]; fromPrice: number | null }> } }>(
+      `query { events(limit: 500) { items { id eventTiers { label } fromPrice } } }`,
+    );
+    const flatRow = wanted(flat.events.items);
+    assert.ok(flatRow, 'the created event is in the flat list');
+    assert.strictEqual(flatRow.eventTiers.length, TIERS.length);
+    assert.strictEqual(flatRow.fromPrice, 90000);
+    const windowed = await gql<{ events: { items: Array<{ id: string; eventTiers: unknown[]; fromPrice: number | null }> } }>(
+      `query { events(limit: 500, perDayLimit: 500) { items { id eventTiers { label } fromPrice } } }`,
+    );
+    const windowedRow = wanted(windowed.events.items);
+    assert.ok(windowedRow, 'the created event is in the windowed list');
+    assert.strictEqual(windowedRow.eventTiers.length, TIERS.length);
+    assert.strictEqual(windowedRow.fromPrice, 90000);
+    const single = await gql<{ event: { eventTiers: unknown[]; fromPrice: number | null } }>(
+      `query($id: ID!) { event(id: $id) { eventTiers { label } fromPrice } }`,
+      { id: e.id },
+    );
+    assert.strictEqual(single.event.eventTiers.length, TIERS.length);
+    assert.strictEqual(single.event.fromPrice, 90000);
   });
 
   await t.test('a price GraphQL Int cannot carry does not null the list: it is served as no price and never sets fromPrice', async () => {
@@ -262,8 +277,15 @@ test('every events select in resolvers.ts carries the fromPrice dependencies (Re
   const calls = [...source.matchAll(/buildOptimizedDrizzleSelect\(\s*events\b/g)];
   assert.ok(calls.length >= 6, `expected the events selects to be found, got ${calls.length}`);
   for (const call of calls) {
-    const start = call.index ?? 0;
-    const body = source.slice(start, start + 600);
-    assert.ok(/EVENT_SELECT_OPTIONS|dependencies:\s*EVENT_FIELD_DEPENDENCIES/.test(body), `an events select without the field dependencies at offset ${start}: eventTiers and fromPrice would silently be empty there`);
+    const start = (call.index ?? 0) + call[0].length;
+    // The arguments of THIS call: from its opening parenthesis to the matching closing one (a later call cannot satisfy it).
+    let depth = 1;
+    let end = start;
+    for (; end < source.length && depth > 0; end += 1) {
+      if (source[end] === '(') depth += 1;
+      else if (source[end] === ')') depth -= 1;
+    }
+    const args = source.slice(start, end);
+    assert.ok(/EVENT_SELECT_OPTIONS|dependencies:\s*EVENT_FIELD_DEPENDENCIES/.test(args), `an events select without the field dependencies at offset ${call.index}: eventTiers and fromPrice would silently be empty there`);
   }
 });

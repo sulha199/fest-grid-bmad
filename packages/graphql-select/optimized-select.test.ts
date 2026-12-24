@@ -204,6 +204,33 @@ test('buildOptimizedDrizzleSelect', async (t) => {
     assert.strictEqual(alreadyThere.content, eventItems.content, 'a column asked for directly is not replaced');
   });
 
+  await t.test('dependencies follow the field name, not the response alias', async () => {
+    const run = async (source: string): Promise<any> => {
+      let selectResult: any = null;
+      await graphql({
+        schema,
+        source,
+        rootValue: {
+          eventFeed: (_args: any, _context: any, info: any) => {
+            selectResult = buildOptimizedDrizzleSelect(eventItems, info, {
+              path: 'items',
+              dependencies: { likes: { content: eventItems.content } },
+            });
+            return { items: [] };
+          },
+        },
+      });
+      return selectResult;
+    };
+
+    const aliased = await run('{ eventFeed { items { cheapest: likes } } }');
+    assert.ok(aliased.content, 'an aliased derived field still selects its dependency');
+
+    const otherFieldAliased = await run('{ eventFeed { items { likes: title } } }');
+    assert.strictEqual(otherFieldAliased.content, undefined, 'another field aliased as the derived name selects nothing for it');
+    assert.ok(otherFieldAliased.title, 'the aliased field itself is selected by its real name');
+  });
+
   await t.test('traverses a nested two-level path array to a child type', async () => {
     let selectResult: any = null;
 

@@ -27,6 +27,12 @@ test('an ended tier is skipped, a tier ending today counts, no end date counts',
   assert.equal(computeDisplayFromPrice([{ audience: 'PUBLIC', price: 10000, endDate: '2026-12-31' }], TODAY), 10000);
 });
 
+test('an endDate that is not YYYY-MM-DD is treated as no end date', () => {
+  for (const endDate of ['', '2026-12-5', '30/12/2026', 'soon', '2026-12-23T00:00:00Z']) {
+    assert.equal(computeDisplayFromPrice([{ audience: 'PUBLIC', price: 10000, endDate }, { audience: 'PUBLIC', price: 20000 }], TODAY), 10000, JSON.stringify(endDate));
+  }
+});
+
 test('null when there are no tiers or none qualifies', () => {
   assert.equal(computeDisplayFromPrice(null, TODAY), null);
   assert.equal(computeDisplayFromPrice(undefined, TODAY), null);

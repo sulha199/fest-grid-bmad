@@ -5328,7 +5328,8 @@ export const resolvers: Resolvers = {
     // Story 12.6 Part B: the stored tiers through the one parser that accepts the jsonb-string form (BUG-063); `coreEventName` is never a field.
     eventTiers: (parent) => toServedEventTiers(parent.eventTiers),
     // Story 12.6 Part B (owner gate 2026-12-24): the display rule, counted from "today" in the event's timezone.
-    fromPrice: (parent) => computeDisplayFromPrice(toServedEventTiers(parent.eventTiers), resolveFromPriceToday(new Date(), parent.fromPriceTimezone)),
+    fromPrice: (parent, _args, context) =>
+      computeDisplayFromPrice(toServedEventTiers(parent.eventTiers), resolveFromPriceToday(resolveRequestNow(context), parent.fromPriceTimezone)),
     links: (parent) =>
       parent.links === null || parent.links === undefined
         ? null
