@@ -62,3 +62,8 @@ test('isStale: the 6 hours come from the config when one is passed', () => {
   assert.equal(isStale({ ...base, config }), true);
   assert.equal(isStale({ ...base, config: DEFAULT_DISCOVERY_CONFIG }), false);
 });
+
+test('isStale: an unreadable generatedAt or an invalid now is stale, never fresh', () => {
+  assert.equal(isStale({ ...base, row: { ...FRESH, generatedAt: 'garbage' } }), true);
+  assert.equal(isStale({ ...base, now: new Date(Number.NaN) }), true);
+});

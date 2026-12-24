@@ -1438,3 +1438,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `computeFromPrice` (merge rule, PUBLIC only) and `computeDisplayFromPrice` (shown rule) share a concept name with different results; PRD 4.23 and `epics.md` Stories 11.4 and 11.8 still describe only the PUBLIC rule (the gate named the spine only: owner to say whether to add a pointer).
 - `EventTier.label` and `conditions` are free caption text served by an uncached public field with no phone-number check and no retention window; not verified that extraction can put a number there.
 - `slice-ledgers/C6.md` entry for batch s-C6-partb-api omits `packages/graphql-select` from "Shared surfaces touched" and ends before commit `56b141b1` (the pipeline writes the ledger; fix in the pipeline).
+
+## Deferred from: code review of story-15.1 (2026-12-24)
+
+- `DiscoveryConfig` is not validated: an empty `slots*` array throws on `CHAINS[undefined]`, and `maxListSize` of 0 or `lowering.marks` below 2 misbehave silently. Only a caller-supplied config can do it.
+- `boundary.test.ts` is a regex over source text: it misses `require()`, dynamic `import()`, `performance.now` and subfolders, and accepts `../events/buildEventsQueryCondition.js` without checking it is itself pure.
+- The golden test pins the `buildBucket` signal path only; the anonymous and no-signal paths, `accumulateBucket`, `mergeBuckets` and `orderByProximity` can change order without bumping `DISCOVERY_ALGO_VERSION`.
+- `ListFiller.pickAllowed` rescans from the cursor start for each slot: worst case (thousands of candidates from one account) is O(slots x candidates); no worst-case fixture.
+- `selectDemotedIds`: a READ signal of a Not-interested event is dropped from interest but still exempts that event from demotion.
+- `seededHash` hashes UTF-16 code units, not UTF-8 bytes, and `|` is ambiguous between seed and id; harmless for uuids, relevant only if the order is ported to SQL.

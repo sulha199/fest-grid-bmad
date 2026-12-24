@@ -42,6 +42,13 @@ interface RankContext {
   browserLocation: BuildBucketInput['browserLocation'];
 }
 
+/** An unparseable time sorts like a missing one, so the comparator stays a total order. */
+function parsePostedAt(postedAt: string | null): number | null {
+  if (postedAt === null) return null;
+  const ms = Date.parse(postedAt);
+  return Number.isNaN(ms) ? null : ms;
+}
+
 function matchTier(item: Item): number {
   if (item.interest > 0) return item.inArea ? 0 : 1;
   return 2;
@@ -172,7 +179,7 @@ function rankList(raw: readonly DiscoveryCandidate[], ctx: RankContext): string[
       interest,
       inArea: ctx.path !== 'ANONYMOUS' && isInArea(candidate, ctx.areas, ctx.browserLocation, config),
       neutral: candidate.categories.some((category) => neutralCategories.has(category)),
-      postedMs: candidate.postedAt === null ? null : Date.parse(candidate.postedAt),
+      postedMs: parsePostedAt(candidate.postedAt),
       exploreKey: interest === 0 ? seededHash(ctx.seed, ctx.today, candidate.id) : 0,
     });
   }
@@ -223,8 +230,9 @@ export function buildBucket(input: BuildBucketInput): DiscoveryLists<string[]> {
     today: resolveTodayISO(input.now, input.timeZone),
     seed: input.userSeed,
     config,
-    discoveredIds: input.discoveredIds,
-    signalEventIds: anonymous ? [] : input.signals.map((signal) => signal.eventId),
+    // The anonymous list keeps no record of discovered events (FR152).
+    discoveredIds: anonymous ? [] : input.discoveredIds,
+    signalEventIds: anonymous ? [] : [...input.signals.map((signal) => signal.eventId), ...(input.openedIds ?? [])],
     interestOf: model.interestOf,
     areas: anonymous ? [] : input.areas,
     browserLocation: anonymous ? null : input.browserLocation,

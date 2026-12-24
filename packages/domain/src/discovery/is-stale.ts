@@ -28,6 +28,8 @@ export function isStale(input: {
     config = DEFAULT_DISCOVERY_CONFIG,
   } = input;
   const generated = Date.parse(row.generatedAt);
+  // A row or a clock that cannot be read is never served as fresh.
+  if (Number.isNaN(generated) || Number.isNaN(now.getTime())) return true;
   return (
     hoursBetween(row.generatedAt, now.toISOString()) > config.staleAfterHours ||
     row.forDay !== resolveTodayISO(now, timeZone) ||

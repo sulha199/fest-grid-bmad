@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.1
 - Story key: `15-1-rank-and-merge-discovery-buckets-in-one-pure-module`
-- Status: review
+- Status: done
 - Process tier: Light (epics.md, Epic 15 "Order")
 - Depends on: none. Built in parallel with Story 15.4 (slice C14); the two meet only through the `DiscoveryCandidate` type (AC 6).
 - Slice: C13 (one story, one pull request)
@@ -60,6 +60,20 @@ Numbers below are for the tasks. AC 1, 3, 4, 5 and 6 are the five bullets of `ep
 - [x] Task 7: Housekeeping (AC: 9)
   - [x] 7.1 `pnpm coverage:badge`; commit `docs/badges/domain-coverage.json` if it changed
   - [x] 7.2 Search the repo for any list of domain sub-paths other than `package.json` `exports` (a bundler or test alias) and add `./discovery` there if one exists
+
+### Review Findings
+
+Code review 2026-12-24 (Blind Hunter, Edge Case Hunter, Acceptance Auditor). Decisions answered by the owner in this run; 0 high findings.
+
+- [x] [Review][Decision] Caps vs demotion: kept as built. Discovered ranks below every undiscovered, even when that breaks a cap (AD-64 rule 6); reading recorded here and pinned by a test (owner, 2026-12-24, review question).
+- [x] [Review][Decision] Opened events: an `openedIds` input exempts any open from demotion, as FR152 says; a later story supplies it from the caller (owner, 2026-12-24, review question).
+- [x] [Review][Patch] `openedIds` added to `BuildBucketInput` and used in `buildBucket` (ignored for ANONYMOUS) [packages/domain/src/discovery/build-bucket.ts, types.ts]
+- [x] [Review][Patch] ANONYMOUS ignores `discoveredIds` (FR152, AC 2) [build-bucket.ts]
+- [x] [Review][Patch] `isStale` returns stale for an unparseable `generatedAt` or an invalid `now`; an unparseable `postedAt` sorts as null [is-stale.ts, build-bucket.ts]
+- [x] [Review][Patch] `DEFAULT_DISCOVERY_CONFIG` deep-frozen [config.ts, config.test.ts]
+- [x] [Review][Defer] Config validation, boundary-test reach, golden-test reach, `pickAllowed` worst case, read-of-refused exemption, FNV UTF-16 and `|` separator [packages/domain/src/discovery] — deferred, see `deferred-work.md` "Deferred from: code review of story-15.1 (2026-12-24)", row `FIND-261224-h6a`
+
+Dismissed (10): accumulate/merge carry no caps (ids only, by design); newly-posted group not time-bounded (story pins it); duplicate Not-interested rows (one row per event from the loader); `builtBy DAILY` always stale (AD-66); unknown signal kind; unused `DiscoveryList` type; float offsets in `signals.test.ts`; owner-answer date wording; missing `public-api` and badge changes (gate and `coverage-badge --check` pass); `restore` signal for a refused event.
 
 ## Dev Notes
 
@@ -184,6 +198,11 @@ Every value is an untested start value (epic: "every number is an untested start
 - [Source: `_bmad-output/planning-artifacts/discovery-bucket-plan-2026-12-23.md` section 0 (decisions), for background only; its sections 2.2 to 2.5 are superseded by the spine]
 - [Source: `_bmad-output/project-context.md` "Code Organization (Domain vs UI)"; `_bmad-output/project-rules/testing.md` "Unit Test Requirement", "Time in Tests"]
 - [Source: decisions of slice C13, `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C13.md`]
+
+### Review decisions (2026-12-24)
+
+- Caps give way inside the undiscovered pool before the discovered pool is tried: a discovered card never takes a slot from an undiscovered one, even if that undiscovered card breaks an account or religion/holiday cap (AD-64 rule 6 over rule 8). Test: "a discovered event ranks below every undiscovered one even when that breaks a cap".
+- `openedIds` (optional, any open length) exempts from demotion like a signal event; the caller supplies it from the history (FR156).
 
 ## Global Rules References
 

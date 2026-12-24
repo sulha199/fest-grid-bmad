@@ -75,6 +75,11 @@ export interface BuildBucketInput {
   signals: DiscoverySignal[];
   notInterested: DiscoveryNotInterested[];
   discoveredIds: readonly string[];
+  /**
+   * Events the user opened at any length (history, FR156), also under 5 s: like a signal event they
+   * are not demoted (FR152). Ignored for `ANONYMOUS`.
+   */
+  openedIds?: readonly string[];
   areas: DiscoveryArea[];
   browserLocation?: { latitude: number; longitude: number } | null;
   /** The user id; 'anonymous' for the anonymous bucket. */

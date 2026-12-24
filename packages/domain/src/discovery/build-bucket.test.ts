@@ -151,6 +151,38 @@ test('a discovered event that was opened, favorited or added to the calendar is 
   assert.deepEqual(ids, ['opened', 'other']);
 });
 
+test('an event opened for any length (openedIds) is not demoted, like a signal event', () => {
+  const candidates = [candidate('opened', { startDate: inDays(10) }), candidate('other', { startDate: inDays(20) })];
+  const input = buildInput({ candidates: sameLists(candidates), discoveredIds: ['opened'] });
+  assert.deepEqual(anytime(input), ['other', 'opened']);
+  assert.deepEqual(anytime({ ...input, openedIds: ['opened'] }), ['opened', 'other']);
+  assert.deepEqual(anytime({ ...input, mode: 'ANONYMOUS', openedIds: ['opened'] }), ['opened', 'other']);
+});
+
+test('the anonymous list keeps no discovered record: discoveredIds is ignored', () => {
+  const candidates = [candidate('near', { startDate: inDays(10) }), candidate('far', { startDate: inDays(20) })];
+  const input = buildInput({ candidates: sameLists(candidates), mode: 'ANONYMOUS', userSeed: 'anonymous' });
+  assert.deepEqual(anytime({ ...input, discoveredIds: ['near'] }), anytime(input));
+  assert.deepEqual(anytime({ ...input, discoveredIds: ['near'] }), ['near', 'far']);
+});
+
+test('a discovered event ranks below every undiscovered one even when that breaks a cap (AD-64 rule 6)', () => {
+  const account = (id: string, accountId: string, day: number) =>
+    candidate(id, { accountId, startDate: inDays(day) });
+  const candidates = [account('u1', 'acc', 10), account('u2', 'acc', 11), account('u3', 'acc', 12), account('d1', 'other', 13)];
+  const ids = anytime(buildInput({ candidates: sameLists(candidates), discoveredIds: ['d1'] }));
+  assert.deepEqual(ids, ['u1', 'u2', 'u3', 'd1'], 'u3 is the third of one account in 10 cards, yet it leads the discovered d1');
+});
+
+test('an unparseable postedAt sorts like a missing one', () => {
+  const candidates = [
+    candidate('bad', { postedAt: 'not a date', startDate: inDays(10) }),
+    candidate('good', { postedAt: '2026-12-20T00:00:00.000Z', startDate: inDays(20) }),
+  ];
+  const ids = anytime(buildInput({ candidates: sameLists(candidates), config: anonymousWithSlots(['N']), mode: 'ANONYMOUS', userSeed: 'anonymous' }));
+  assert.deepEqual(ids, ['good', 'bad']);
+});
+
 test('example 9: no signal gives in area by start date, then the rest by start date, no slot mix', () => {
   assert.deepEqual(anytime(example1({ signals: [] })), ['E', 'G', 'D', 'A', 'B', 'F', 'C']);
 });

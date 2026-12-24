@@ -49,7 +49,15 @@ export interface DiscoveryConfig {
   staleAfterHours: number;
 }
 
-export const DEFAULT_DISCOVERY_CONFIG: DiscoveryConfig = {
+function deepFreeze<T extends object>(value: T): T {
+  for (const child of Object.values(value)) {
+    if (typeof child === 'object' && child !== null) deepFreeze(child);
+  }
+  return Object.freeze(value);
+}
+
+/** Frozen so a consumer cannot change the ranking without bumping `DISCOVERY_ALGO_VERSION`. */
+export const DEFAULT_DISCOVERY_CONFIG: DiscoveryConfig = deepFreeze({
   maxNewIdsPerList: 200,
   maxListSize: 600,
   slotsBuild: ['M', 'M', 'S', 'M', 'N', 'M', 'S', 'M', 'X', 'M'],
@@ -68,4 +76,4 @@ export const DEFAULT_DISCOVERY_CONFIG: DiscoveryConfig = {
   lowering: { marks: 3, windowDays: 7, durationDays: 14, factor: 0.5 },
   areaNearKm: 30,
   staleAfterHours: 6,
-};
+});
