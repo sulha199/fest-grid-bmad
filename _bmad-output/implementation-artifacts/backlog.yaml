@@ -4286,3 +4286,9 @@ items:
      ref: [implementation-artifacts/11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate.md],
      touches: [app:backend],
      note: "Seen in Story 11.27 gates, in the production prompt too. A maxItems limit made a multi-event post collapse; any change needs the replay gate."}
+
+  IDEA-261224-td8:
+    {type: idea, status: backlog, created: 2026-12-24,
+     impact: user-visible, effort: m,
+     title: "A Public Service event type for announcements: mobile SIM service, road closures, vehicle tax discounts, toll road openings",
+     note: "Owner's idea. Set it from the second call, not the main prompt (see Story 11.27). Open product question: shown mixed with events or apart. Few such posts found in production by keyword."}
