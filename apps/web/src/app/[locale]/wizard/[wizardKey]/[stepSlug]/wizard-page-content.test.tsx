@@ -13,6 +13,7 @@ import enMessages from '../../../../../../locales/en.json';
 
 // Mock Router
 const mockRouterPush = vi.fn();
+vi.mock('@/components/providers/auth-session-provider', () => ({ useAuthSession: () => ({ session: { access_token: 't' } }) }));
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({
     push: mockRouterPush,

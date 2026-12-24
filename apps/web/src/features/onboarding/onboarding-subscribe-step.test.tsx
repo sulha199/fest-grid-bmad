@@ -5,6 +5,7 @@ import { ClientError } from 'graphql-request';
 import { OnboardingSubscribeStep } from './onboarding-subscribe-step';
 
 // Mock next-intl
+vi.mock('@/components/providers/auth-session-provider', () => ({ useAuthSession: () => ({ session: { access_token: 't' } }) }));
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
