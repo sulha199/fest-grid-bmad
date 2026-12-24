@@ -4294,7 +4294,7 @@ items:
      note: "Owner's idea. Set it from the second call, not the main prompt (see Story 11.27). Open product question: shown mixed with events or apart. Few such posts found in production by keyword."}
 
   BUG-261224-bo3:
-    {type: bug, status: backlog, created: 2026-12-24,
+    {type: bug, status: done, created: 2026-12-24,
      impact: user-visible, effort: s,
      title: "Event popup three-dot menu cannot be clicked or focused: no Report or Correct data there",
      ref: [implementation-artifacts/deferred-work.md],

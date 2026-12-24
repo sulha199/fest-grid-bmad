@@ -2,7 +2,8 @@
 title: 'Menus and selects inside a dialog work again'
 type: 'bugfix'
 created: '2026-12-24'
-status: 'draft'
+status: 'in-progress'
+baseline_commit: 'fe70855'
 review_loop_iteration: 0
 context:
   - '{project-root}/_bmad-output/project-rules/frontend-ui.md'

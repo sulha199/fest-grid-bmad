@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test"
+import { test, expect, type Page } from "@playwright/test"
 
 const storageStatePath = process.env.E2E_AUTH_STORAGE_STATE
 if (storageStatePath) {
@@ -90,6 +90,59 @@ test.describe("Event Details", () => {
       // The sign-in popup opens over the event; the page stays where it is
       await expect(page.getByTestId("login-prompt")).toBeVisible()
       await expect(page).not.toHaveURL(/\/login/)
+    })
+  })
+
+  // BUG-261224-bo3: the menu inside the event popup took neither a click nor a key, because the popup and the menu
+  // loaded two copies of the Radix overlay internals.
+  test.describe("the More actions menu in the event popup", () => {
+    const openEventPopup = async (page: Page) => {
+      await page.goto("/en")
+      await page.locator("article", { hasText: "Ongoing Culture Fest" }).first().click()
+      await expect(page).toHaveURL(/\/en\/events\/[a-z0-9-]+/)
+      const kebab = page.getByRole("button", { name: "More actions" })
+      await expect(kebab).toBeVisible()
+      return kebab
+    }
+
+    test.describe("signed out", () => {
+      test.use({ storageState: { cookies: [], origins: [] } })
+
+      test("is picked with the mouse", async ({ page }) => {
+        const kebab = await openEventPopup(page)
+        await kebab.click()
+        await page.getByRole("menuitem", { name: "Report" }).click()
+        await expect(page.getByTestId("login-prompt")).toBeVisible()
+        await page.keyboard.press("Escape")
+        await expect(page.getByTestId("login-prompt")).toHaveCount(0)
+        await expect(kebab).toBeFocused()
+      })
+
+      test("is used with the keyboard, and Escape closes the menu only", async ({ page }) => {
+        const kebab = await openEventPopup(page)
+        await kebab.focus()
+        await page.keyboard.press("Enter")
+        await expect(page.getByRole("menuitem", { name: "Correct Data" })).toBeFocused()
+        await page.keyboard.press("ArrowDown")
+        await expect(page.getByRole("menuitem", { name: "Report" })).toBeFocused()
+        await page.keyboard.press("Escape")
+        await expect(page.getByRole("menu")).toHaveCount(0)
+        await expect(kebab).toBeFocused()
+        await expect(page).toHaveURL(/\/en\/events\//)
+      })
+    })
+
+    test.describe("signed in", () => {
+      const userState = process.env.E2E_AUTH_USER_STORAGE_STATE ?? storageStatePath
+      test.skip(!userState, "Set E2E_FAKE_AUTH=1 (or E2E_AUTH_USER_STORAGE_STATE) to run the signed-in menu flow.")
+      test.use({ storageState: userState as string })
+
+      test("Report opens its dialog above the event popup", async ({ page }) => {
+        const kebab = await openEventPopup(page)
+        await kebab.click()
+        await page.getByRole("menuitem", { name: "Report" }).click()
+        await expect(page.getByRole("dialog", { name: /report/i })).toBeVisible()
+      })
     })
   })
 
