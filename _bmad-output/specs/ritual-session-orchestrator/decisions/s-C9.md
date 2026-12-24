@@ -76,3 +76,7 @@ These settle the two questions that were open, and replace the slice prompt's re
 - (e)2: the empty-state button "Try AI Filtering" is not shown while the entry is closed. (owner, 2026-12-24)
 - (e)3: the settings-page message is a static note with no close button. (owner, 2026-12-24)
 - (e)4: the API is not changed; `resolvePromptToEventFilter` and `saveAIEventFilter` stay callable directly, only the web entry is closed. (owner, 2026-12-24)
+
+### Gate approval 2026-12-24
+
+- Pre-Coding Approval Gate: approved by the owner on 2026-12-24.
