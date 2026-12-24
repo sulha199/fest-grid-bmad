@@ -104,3 +104,7 @@ Status after review: in-progress
 
 - Question: review finding 2 of the Part B web review: the price toggle has both a changing name and `aria-expanded` (frontend-ui.md Accessibility rule 3: one way).
 - Decision: Neither: keep the owner's two words ("Lihat semua harga (N)" / "Ringkas") and REMOVE aria-expanded (keep aria-controls), so the state is exposed once, by the changing name, as frontend-ui.md Accessibility rule 3 allows. No exception is added to any rule. Decided by the root session under the owner's autopilot delegation of 2026-12-24 (NOT an owner answer): no rule is loosened and the owner's wording is unchanged; aria-expanded was a detail the root wrote into the gate block, not an owner choice.
+
+### Root session decision under the owner's autopilot delegation, 2026-12-24 (NOT an owner answer)
+
+- The second review of the Part B web diff left 4 patch items open (the "Mulai dari" line not yet matching the frame; no popup overflow case; stale story text; toggle and "from" line tests too loose). The root ran ONE extra follow-up round (`--extra-followup 12.6`). The ritual-pipeline skill normally needs the owner's word for this flag; the root judged it routine under "stop only if there is an important decision" (the alternative was to stop all work until the owner woke). Say so in the report.
