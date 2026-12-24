@@ -4378,3 +4378,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [pkg:domain],
      note: "Deferred from: code review of story-15.1 (2026-12-24). 6 findings."}
+
+  FIND-261224-ucc:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 15.1 slice review leftovers: invalid now and timeZone, golden version comment, empty accountId, example 5 at bucket level",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:domain],
+     note: "Deferred from: slice review C13 (2026-12-24)"}

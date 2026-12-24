@@ -1447,3 +1447,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `ListFiller.pickAllowed` rescans from the cursor start for each slot: worst case (thousands of candidates from one account) is O(slots x candidates); no worst-case fixture.
 - `selectDemotedIds`: a READ signal of a Not-interested event is dropped from interest but still exempts that event from demotion.
 - `seededHash` hashes UTF-16 code units, not UTF-8 bytes, and `|` is ambiguous between seed and id; harmless for uuids, relevant only if the order is ported to SQL.
+
+## Deferred from: slice review C13 (2026-12-24)
+
+- `buildBucket` throws a RangeError for `now = new Date(NaN)` (`resolveTodayISO` formats it), while `isStale` returns stale for the same input; an invalid or empty `timeZone` silently falls back to the UTC day.
+- `config.ts` comment says the golden test fails until `DISCOVERY_ALGO_VERSION` is bumped; it does not (the golden file holds its own hand-typed version). Only the failure message asks for the bump. Reword the comment or store a hash with the version.
+- Golden fixture has venues at exactly 10 and 30 km (`venueAt`, 111.195 km per degree); the golden order depends on last-ulp `Math.acos` behaviour.
+- `accountId: ''` counts as an account for the 2-in-10 and 20-per-list caps; only `null` is exempt. Religion or holiday cap treats a card with any neutral category as neutral (stricter than the signals side); undocumented.
+- Fallback chains (`CHAINS` in `build-bucket.ts`) and tier ordinals are code, not config; `orderByProximity` uses `Infinity - Infinity` (NaN) as an accidental tie fall-through for two null dates.
+- Example 5 ("A still leads" after lowering) is pinned at signals level only, not through `buildBucket` on the example-1 candidates.
