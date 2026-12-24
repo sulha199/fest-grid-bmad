@@ -51,6 +51,14 @@ describe('RegistrationSheet', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  it('loading: the caption of frame sheet-phone-states is drawn, hidden from assistive tech (the container carries the one spoken name)', () => {
+    render(<RegistrationSheet open loading onOpenChange={() => {}} rows={[]} labels={labels} />);
+    const status = screen.getByRole('status', { name: 'Loading registration options' });
+    const caption = status.querySelector('p');
+    expect(caption).toHaveTextContent('Loading registration options');
+    expect(caption).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('Escape asks to close', async () => {
     const onOpenChange = vi.fn();
     render(<RegistrationSheet open onOpenChange={onOpenChange} rows={[row('a', 'A')]} labels={labels} />);
