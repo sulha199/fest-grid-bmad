@@ -387,6 +387,16 @@ State: **APPROVED by the owner** (answer "Approve") for Task B1, the API pull re
 - `fromPrice`: the lowest positive price among every tier except `VENDOR` and `SPONSOR`, skipping tiers whose `endDate` has passed in the event's timezone (ending today still counts; no end date counts); free never sets it; null when none. A separate display rule: `computeFromPrice` and the extraction merge keep their behaviour. Amend the architecture spine wording.
 - `coreEventName` is never exposed. No migration, no extraction change, no web change.
 
+### Part B (web) gate (owner, popups of the root session, 2026-12-24; recorded in `decisions/s-C6-partb-web.md`)
+
+State: **APPROVED by the owner** (answer "A: 2 baris") for Task B2. These add to AC 16:
+
+- A new "Harga" section on the event page and popup, between "Tentang Acara" and the schedule; the sheet shows only "Mulai dari". "Mulai dari Rp X" (the API's `fromPrice`) also in the side card.
+- Collapsed by default: two rows and a full-width 44 px toggle "Lihat semua harga (N)" / "Ringkas" with `aria-expanded`; with two tiers or fewer, no toggle. Hidden rows are neither focusable nor read.
+- Order: active public tiers cheapest first (unpriced last among them), then "Untuk vendor & sponsor", then ended tiers ("Sudah berakhir", struck label, "BERAKHIR") at the very bottom.
+- Each row: label, conditions, price chip; a tier without a price shows its label only; a low-confidence tier carries the mark. Token colours; no opacity-faded text.
+- `ticketPrice` as today; buttons carry no price; no API, schema or database change.
+
 ## Testing Requirements
 
 - [x] Unit (domain, 100 %): `orderRegistrationOptions` (each tie-break step, no `LINK` option, input not mutated), `pickPrimaryRegistrationOption` unchanged.

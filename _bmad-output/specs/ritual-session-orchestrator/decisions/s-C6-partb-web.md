@@ -1,0 +1,58 @@
+# Decisions for batch s-C6-partb-web (slice C6, Story 12.6 Part B, pull request 2 of 2: web)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else. Continues `decisions/s-C6.md`, `s-C6-partc.md` and `s-C6-partb-api.md`
+(the API half is pull request #438, merged 2026-12-24 as `61cb31b7`).
+
+## For every story in this batch
+
+- Never merge a code pull request; never pass `--merge`. A merge to master deploys production and the owner approves each one. Never set a story to `done`: the owner decides. (owner, standing rules; slice prompt 2026-12-23)
+- Status pull request (story file and `in-progress` row only): the script of this slice run merges it itself when its required checks are green. (owner, slice prompt 2026-12-23; CLAUDE.md section 6)
+- The Pre-Coding Approval Gate is the owner's: never answered by the root or the decider; the approval is recorded in the story file before dev starts. After each review round the root asks the owner about open patches and records the answer with its provenance. (owner, standing rules)
+- No production database, no AWS, no writer credential, no paid scrape, no Gemini run. Local Postgres from `scripts/cloud-db-setup.sh` only. (owner, standing rule)
+- Browser proof comes from CI. If parity, e2e or a11y specs cannot run in the sandbox, open an early DRAFT pull request so CI runs them and treat the CI result as the proof. A violation from the first real axe, e2e or parity run is a finding in new code, never a loosened rule, allowance, tolerance, retry, skip or raised baseline. A failure that is red on `master` too is shown as in the comment on PR #400; a job gets one re-run at most. Manual device checks (320 to 1280 px) stay "NOT done" unless someone really ran them. (owner, slice prompt 2026-12-23)
+- After each finished visible element the owner is shown screenshots (the sheet and its states, bar and side card; 390, 768 and 1280 px; light and dark; page and popup) next to the frame, with fictional data. (owner, slice prompt 2026-12-23)
+- The repository is public: no real captions, post URLs, account or event names, hosts of organizers or phone numbers in any committed file, PR text or decisions file. Fictional fixtures only (the frames use `daftar.contoh.id`, `bit.ly` as a shortener example and masked numbers). Stage named files only, never a directory. (owner, standing rule)
+- UI rules: token colours only (no `slate-400`, no white on `emerald-600`); touch targets 44 px (24 px minimum) and the text floors of `frontend-ui.md`; named z-index tiers only; Radix `Dialog`/`Sheet` for the overlays (focus trap, Escape, focus return, a title); EN + ID copy in the same change (locale parity ratchet); no new colour pair without `token-contrast.test.ts`; every changed control has a case in the axe, keyboard and screen-reader suites and `a11y-baseline.json` stays empty. (owner, slice prompt 2026-12-23)
+- Use the repo's own check tooling (`run-check.ts`, `run-act-with-checks.ts`). Rebuild `packages/domain` and `packages/database` dist before backend tests. Two backend tests (`returns CAPACITY_EXHAUSTED when capacity unavailable`, `trigger-brightdata-for-target`) fail on a clean Linux run: compare with `mailbox-runner/test-baseline.json`. (owner, slice prompt 2026-12-23)
+- Merge `origin/master` (merge, never rebase) into the branch before every push. A `sprint-status.yaml` conflict on `last_updated` or neighbouring rows: later time, higher status per row; any other conflict goes to the owner. A conflict in `en.json` or `id.json`: keep both sides' keys in file order, then run the locale parity test. (owner, slice prompt 2026-12-23)
+- Out of scope, never touch: Story 12.4a (done), Story 12.2 and the QR decoding, Stories 11.27, 11.28, 11.29 (taxonomy), extraction code, any API change other than Part B's tier and `fromPrice` fields, the `/go/` endpoint itself, `design-artifacts/` prototype files (the frames are the contract; a difference is recorded in the parity ledger or put to the owner, never "fixed" in the frame), local slices L2b, L7, L8, L9. (owner, slice prompt 2026-12-23)
+- Questions to the owner go through the root session, one at a time, each with its own context and table. (owner, slice prompt 2026-12-23)
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/epics.md`, "Story 12.6" (with the "Revision 2026-12-23" paragraph), "Story 12.7 (merged into Story 12.6)", "Story 12.5a", "Story 12.10", "Story 12.3a"
+- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-17-registration-link-rule.md`
+- `_bmad-output/planning-artifacts/event-registration-cta-handoff-2026-11-20.md` (the state table, the sheets, D3 and D5)
+- `_bmad-output/planning-artifacts/epic-readiness/epic-12-readiness.md` (carry its corrections into the story)
+- `design-artifacts/UX-festgrid-run-1/prototypes/neobrutalism/README.md`, "Registration sheet" (frame list and eight differences) and the frames `frames/sheet-*.html` (the visual contract, never prose)
+- `_bmad-output/project-context.md`, block "Planned changes in flight: Epic 11 and Epic 12", and `_bmad-output/project-rules/frontend-ui.md`, `testing.md`, `security.md` (outbound links, AD-57); `backend-database.md` for Part B (the AD-17 field map)
+- Story 12.5a story file `_bmad-output/implementation-artifacts/12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar.md` (decisions and open items)
+- Skill `prototype-parity` and `packages/visual-audit`
+
+## Story 12.6 (Open a sheet for several registration options and show the tiers and the "from" price beside the buttons), part B, web
+
+Status after dev: in-progress
+Status after review: in-progress
+
+- This run implements Task B2 only (web). It starts only after the API's `deploy-infrastructure` job is green. `check:graphql-skew` passes with no new exception; the web queries only fields the API serves (`Event.eventTiers`, `Event.fromPrice`). (owner, slice prompt 2026-12-23; epics.md "Story 12.7")
+- Already decided: "Mulai dari Rp X" in the sheet header and the side card, locale-formatted; buttons carry no price; `ticketPrice` stays as today; a tier without a price shows its label only; a low-confidence tier carries the mark; `VENDOR`/`SPONSOR` tiers show only on the detail page. The "from" value is the API's `fromPrice`; the web never recomputes it. (epics.md; owner, 2026-12-23/24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Where is the tier list shown (no frame draws it)?
+- Answer: A new "Harga" section on the event page and popup (Recommended); the sheet shows only "Mulai dari". (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Instruction (answer to the gate with mockups): the "Harga" section needs an expand/collapse mode, so a visitor who wants the schedule can scroll straight to it; inactive items at the bottom; when collapsed show 1.5 items, or a suggestion. (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Collapsed state: A, two full rows and a "Lihat semua harga (N)" button, or B, 1.5 rows? For both: default collapsed; active prices sorted cheapest first; vendor/sponsor after them; ended tiers at the very bottom; with 2 tiers or fewer no button. Choosing approves the Part B web gate with that form (frames do not draw the section: follow the existing card patterns and token colours; "Mulai dari" also in the sheet header and side card; tests, accessibility, parity, CI, preview on `claude/s-C6-preview`; the root merges when CI is green, then the story is set to `done`).
+- Answer: A: 2 rows (Recommended)
+- Pre-Coding Approval Gate: APPROVED for Story 12.6 Part B (web); recorded in the story file. (owner, popup of the root session, 2026-12-24: "A: 2 baris")
+
+## The mockup the gate saw (a sketch, not a design contract)
+
+- Section card titled with a "HARGA" badge and "Mulai dari Rp X"; each row: tier label (bold), its conditions below, price chip right; low-confidence mark "Dibaca dari gambar, mohon dicek" as a dashed chip; group "Untuk vendor & sponsor"; group "Sudah berakhir" with struck label and "BERAKHIR"; full-width 44 px toggle button ("Lihat semua harga (N)" / "Ringkas", `aria-expanded`). Placed between "Tentang Acara" and the schedule. Hidden rows are not focusable or read when collapsed.
