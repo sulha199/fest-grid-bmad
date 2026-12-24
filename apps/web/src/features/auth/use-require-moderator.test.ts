@@ -9,7 +9,13 @@ const mockPush = vi.fn();
 vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({
     push: mockPush,
+    replace: vi.fn(),
   }),
+}));
+
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
 }));
 
 // Mock useAuthSession
@@ -78,7 +84,8 @@ describe('useRequireModerator', () => {
     const { result } = renderHook(() => useRequireModerator());
 
     expect(result.current.status).toBe('unauthenticated');
-    expect(mockPush).toHaveBeenCalledWith('/login');
+    expect(mockRequestLogin).toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('handles session present, me role is user (unauthorized)', () => {

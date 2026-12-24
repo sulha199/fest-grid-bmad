@@ -35,6 +35,11 @@ vi.mock('@/components/providers/auth-session-provider', () => ({
     isLoading: mockAuthLoading,
   }),
 }));
+
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
 vi.mock('nuqs', () => {
   const React = require('react');
   const store: Record<string, any> = {};
@@ -249,13 +254,13 @@ function renderWithProviders() {
 }
 
 describe('ArchiveContent', () => {
-  it('redirects unauthenticated users to /login and does not fetch data', async () => {
+  it('asks signed-out visitors to sign in, without leaving the page, and fetches nothing', async () => {
     mockSession = null;
 
     renderWithProviders();
 
     await waitFor(() => {
-      expect(mockRouterPush).toHaveBeenCalledWith('/login');
+      expect(mockRequestLogin).toHaveBeenCalled();
     });
 
     expect(archivedEventsCalls).toHaveLength(0);

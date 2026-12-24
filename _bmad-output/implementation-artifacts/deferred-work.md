@@ -1379,3 +1379,19 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `env.ts` `BackendEnv.dedupCoreNameClue` is never read in production (dead surface).
 - `7-event-dedup.md` Logs Insights query for `coreLift` and `coreGate` is not verified to run.
 - AC 9 is proven only by CI (infrastructure test did not run in the sandbox, `dev` stage only; `ci.yml` passes the variable on the prod deploy only).
+
+## Deferred from: quick-dev login-gates popup (2026-12-24)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-login-gates-popup.md`
+  summary: In the event popup (`@modal`) the three-dot menu cannot be clicked or reached by keyboard, so Report and Correct data only work on the full event page.
+  evidence: Headless Chromium on a local production build, phone and desktop, signed in and signed out, before and after the change: the open menu computes `pointer-events: none` and a click lands on the dialog under it. Cause not verified; two versions of `@radix-ui/react-dismissable-layer` are installed (1.1.17 and 1.1.19).
+  **Resolved 2026-12-24 (BUG-261224-bo3):** cause verified; `react-dialog` 1.1.21 pinned older copies of the overlay internals. It is 1.1.23 now (`spec-bug-261224-bo3-overlay-single-copy.md`).
+
+## Deferred from: quick-dev overlay single copy (2026-12-24)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-bug-261224-bo3-overlay-single-copy.md`
+  summary: After the Report or Correct data dialog closes, focus drops to the page body instead of the "More actions" button, now also in the event popup.
+  evidence: A reviewer reproduced it in headless Chromium with the real `EventActionsMenu` and web `DialogContent`; both dialogs are controlled with no `Dialog.Trigger`. Also noted under the story-12-5 code review, without a board row.
+- source_spec: `_bmad-output/implementation-artifacts/spec-bug-261224-bo3-overlay-single-copy.md`
+  summary: After a report sent from the event popup, the "hidden" card's only button goes to the home page, so a popup opened over a filtered list or an account page loses that place.
+  evidence: `EventDetailWrapper.tsx` calls `router.push("/")` on that card, which the popup can reach now that its menu works. Read from the code, not run.
