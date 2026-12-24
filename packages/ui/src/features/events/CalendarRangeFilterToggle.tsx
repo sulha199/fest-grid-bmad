@@ -29,7 +29,7 @@ export interface CalendarRangeFilterToggleProps {
 }
 
 // Segmented-control tokens from DESIGN.md components.temporal_filter (the temporal toggle that
-// shared them became `TemporalFilterDropdown`, Story 11.22): full width on mobile, content width from `sm`.
+// shared them became `TemporalFilterToggle`, Story 11.22): full width on mobile, content width from `sm`.
 const BASE_CLASS =
   'inline-flex items-center rounded-md border border-gray-200 p-0.5 gap-0.5 w-full sm:w-auto';
 const OPTION_CLASS =

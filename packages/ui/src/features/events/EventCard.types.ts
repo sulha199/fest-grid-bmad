@@ -27,6 +27,12 @@ export interface EventCardLabels {
   statusInDays?: string;
   /** Status badge (masonry variant) — event starts 14+ days out. Default: "Upcoming". */
   statusUpcoming?: string;
+  /**
+   * Story 11.14: the short dummy-date label of a flagged schedule ("Reg. by Nov 6" / "Daftar s/d 6 Nov"), resolved by the caller from its translations like
+   * `EventDetailView`'s `dummyDateSentence`: `(stage, date)` where `date` is the card's own short day and month for the locale. Returns `null` for a stage with no label.
+   * Absent: the card has no English text of its own for it and shows its normal date line.
+   */
+  dummyDateLabel?: (stage: string, date: string) => string | null;
   /** TILL sub-badge (masonry variant) prefix, e.g. "till 6:00 PM" or bare "till". Default: "till". */
   tillLabel?: string;
   /**
@@ -93,9 +99,24 @@ export interface EventCardProps {
   /** Optional location name to display */
   locationName?: string;
 
-  /** Accepted for backward compatibility, currently unused: FIND-053 removed `variant='standard'`
-   * (its only renderer) without removing the prop itself -- see the deferred-work entry. */
+  /** The event's category enum members. The grid card shows the first one as a tilted pastel pill on the image (neobrutalist redesign, owner decision 2026-12-20, reversing FIND-053); the label comes from `labels.categoryLabels`. */
   categories?: string[];
+
+  /**
+   * Story 11.14: set when the displayed schedule is a flagged dummy date (`getDummyDateLabelParts` of `@festgrid/domain/events`; `EventListView` derives it).
+   * While `labels.dummyDateLabel` yields a label and the last day (`lastDay`, `YYYY-MM-DD`, venue zone) is not over, the label replaces the date part of the
+   * mono line and the status pill says "Upcoming". After the last day the card shows its normal date line and pill.
+   */
+  dummyDate?: { stage: string; day: string; lastDay: string } | null;
+
+  /** The stored card highlight (`events.highlight`, Story 11.13), shown whole in the card footer with an ellipsis when it does not fit. Absent: the footer shows only the arrow. */
+  highlight?: string | null;
+  /**
+   * The kind of the stored highlight (`HighlightKind`: `PRIZE`, `PROMO`, `FREE`, ...), which picks the icon before the footer text like the owner prototype's
+   * per-event icon (a trophy for a prize, a ticket for a free entry, a microphone for performers). Absent or unknown: the neutral sparkle. The list
+   * documents do not request the kind yet (it needs a stored column), so until they do every card shows the neutral icon.
+   */
+  highlightKind?: string | null;
 
   /** Accepted for backward compatibility, currently unused: FIND-053 removed `variant='standard'`
    * (its only renderer) without removing the prop itself -- see the deferred-work entry. */
@@ -137,13 +158,13 @@ export interface EventCardProps {
   /** Optional end time of the primary schedule */
   endTime?: string | null;
 
-  /** When true (masonry variant only), renders the enlarged/prominent poster treatment per PRD §3.16. Caller derives this from `durableImageUrl != null` — EventCard does not know about the opt-in concept itself. */
+  /** Accepted for callers, no longer changes the card: the neobrutalist redesign (2026-12-20) has one layout for every card. Was the enlarged-poster treatment of PRD §3.16. */
   prominentPoster?: boolean;
 
-  /** Caller-computed distance in kilometers from the viewer to this event (client-side geolocation math — EventCard performs no location/distance logic itself). A "Nearby" badge renders only when this is non-null and < nearbyBadgeThreshold. Omit/null when the viewer has not granted location permission. */
+  /** Caller-computed distance in kilometers from the viewer to this event (client-side geolocation math — EventCard performs no location/distance logic itself). The grid card shows it as text in the date row ("4.8 km") whenever it is a known, non-negative number. Omit/null when the viewer has not granted location permission. */
   distanceKm?: number | null;
 
-  /** Distance threshold (km) below which the "Nearby" badge renders. Default: 8. Caller-supplied — EventCard reads no env vars itself (framework-agnostic package). */
+  /** Accepted for callers, currently unused: the grid card no longer has a separate Nearby badge (the distance is plain text in the date row). */
   nearbyBadgeThreshold?: number;
 
   /**

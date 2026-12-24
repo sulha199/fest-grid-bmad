@@ -6,6 +6,12 @@ export interface SavedLocationOption {
 
 export interface LocationRadiusFilterProps {
   isAuthenticated: boolean;
+  /**
+   * Asks a signed-out visitor to sign in (a popup, the page stays). When given, the location button is shown to signed-out visitors too:
+   * pressing it calls this instead of opening the popup, and the location popup opens once it resolves `true`. Without it a signed-out
+   * visitor sees no location button (pages that cannot sign in, the embeddable widget).
+   */
+  onLoginRequest?: () => Promise<boolean>;
   isLoadingLocations: boolean;
   locationsError: boolean;
   savedLocations: SavedLocationOption[];

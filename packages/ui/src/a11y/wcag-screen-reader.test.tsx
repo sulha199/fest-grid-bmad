@@ -16,18 +16,23 @@ import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { EventCard } from '../features/events/EventCard';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
+import { EventTitleBlock } from '../features/events/EventTitleBlock';
+import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness } from './event-action-support';
 import { EventDetailSkeleton } from '../features/events/EventDetailSkeleton';
-import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
+import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
 import { SearchBar } from '../features/events/SearchBar';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
 import { bodyTestLabels } from '../features/events/test-body-labels';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 /** Everything the virtual cursor speaks while it walks `container` from start to end. */
 async function spoken(container: HTMLElement, steps = 80): Promise<string[]> {
@@ -96,9 +101,9 @@ describe('screen reader: bottom-bar slot (Story 12.5b)', () => {
     const log = await spoken(container);
     expect(has(log, 'region, Fixture actions')).toBe(true);
     expect(has(log, 'button, Act now')).toBe(true);
-    // jsdom has no CSS, so max-md:hidden does not remove the nav here: the DOM holds exactly one and says it is hidden below md.
+    // jsdom has no CSS, so max-lg:hidden does not remove the nav here: the DOM holds exactly one and says it is hidden below lg.
     expect(container.querySelectorAll('nav[aria-label="Main"]')).toHaveLength(1);
-    expect(container.querySelector('nav[aria-label="Main"]')?.className).toContain('max-md:hidden');
+    expect(container.querySelector('nav[aria-label="Main"]')?.className).toContain('max-lg:hidden');
     expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
   });
 
@@ -150,16 +155,27 @@ describe('screen reader: event list', () => {
     expect(log.some((p) => p.startsWith('button, Toggle favorite') && p.includes('not pressed'))).toBe(true);
   });
 
-  it('filters: the time dropdown trigger is named by its visible label, and its popup is a named radio group with the selected option checked', async () => {
-    const { container } = render(<TemporalFilterDropdown value="TODAY" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />);
-    const closed = await spoken(container);
-    expect(closed.some((p) => p.startsWith('button, Today'))).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
-    const log = await spoken(document.body);
+  it('card: with the dummy-date label the reader hears the label and the distance, "Upcoming", and never the plain date', async () => {
+    // A fixed clock (Time in Tests rule), the start 3 days out: without the override the pill reads "Tuesday" and the plain date "Dec 15".
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T05:00:00Z'));
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2026-12-15" locale="en-US" timezone="UTC" dummyDate={{ stage: 'registration', day: '2999-11-06', lastDay: '2999-11-06' }} labels={{ dummyDateLabel: (_stage, date) => `Reg. by ${date}` }} distanceKm={2.4} href="/en/events/summer" />);
+    const log = await spoken(container);
+    expect(log.some((p) => p.includes('Reg. by Nov 6') && p.includes('km'))).toBe(true);
+    expect(log.some((p) => p.includes('Upcoming'))).toBe(true);
+    expect(log.some((p) => p.includes('Tuesday'))).toBe(false);
+    expect(log.some((p) => p.includes('Dec 15'))).toBe(false);
+  });
+
+  it('filters: the time toggle is a named radio group with the chosen segment checked and the others not', async () => {
+    const { container } = render(<TemporalFilterToggle value="TODAY" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time', caption: 'Time' }} />);
+    const log = await spoken(container);
     expect(log.some((p) => p.includes('radiogroup') && p.includes('Filter events by time'))).toBe(true);
     expect(log.some((p) => p.includes('radio, Today') && p.includes('checked') && !p.includes('not checked'))).toBe(true);
     expect(log.some((p) => p.includes('radio, Next 7 days') && p.includes('not checked'))).toBe(true);
     expect(log.some((p) => p.includes('radio, Anytime') && p.includes('not checked'))).toBe(true);
+    // the visible caption is decoration: the group already has its name
+    expect(log.some((p) => p === 'Time')).toBe(false);
   });
 
   it('filters: the date-range toggles are a named group of pressed or unpressed buttons', async () => {
@@ -205,7 +221,7 @@ describe('screen reader: event detail', () => {
     expect(log.join(' | ')).not.toMatch(/https?:/);
   });
 
-  it('page body (Story 11.25): the sections are spoken in order as named headings, the highlight as a region, Follow with its pressed state, each name once', async () => {
+  it('page body (Story 11.25): the sections are spoken in order as named headings, the highlight as a region, the place as a map link, no Follow button, each name once', async () => {
     const props = {
       ...detailProps,
       onAddToCalendar: undefined,
@@ -223,10 +239,12 @@ describe('screen reader: event detail', () => {
     const { container } = render(<EventDetailView {...props} />);
     const log = await spoken(container, 400);
     const at = (needle: string) => log.findIndex((p) => p.includes(needle));
-    const order = ['heading, Test Event, level 1', 'region, Highlights', 'button, Follow', 'heading, About this event', 'heading, Information and files', 'heading, Schedule and stages', 'heading, Sources'];
+    const order = ['heading, Test Event, level 1', 'region, Highlights', 'heading, About this event', 'heading, Information and files', 'heading, Schedule and stages', 'heading, Sources'];
     for (const needle of order) expect(at(needle), needle).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < order.length; i++) expect(at(order[i]), order[i]).toBeGreaterThan(at(order[i - 1]));
-    expect(log.some((p) => p.startsWith('button, Follow') && p.includes('not pressed'))).toBe(true);
+    // Owner 2026-12-23: the place is a link whose name starts with the visible text and says it opens Google Maps; the organizer row is gone.
+    expect(log.some((p) => p.startsWith('link, Test Location') && p.includes('Opens Google Maps') && p.includes('opens in a new tab'))).toBe(true);
+    expect(log.some((p) => p.includes('Follow'))).toBe(false);
     expect(log.some((p) => p.startsWith('button, View poster') && p.includes('not expanded'))).toBe(true);
     expect(log.some((p) => p.includes('Follow Follow'))).toBe(false);
     expect(log.filter((p) => p.includes('graphics-document'))).toEqual([]);
@@ -277,20 +295,20 @@ describe('screen reader: event detail', () => {
     }
   });
 
-  it('page body: a following account is spoken as a pressed Following button; the schedule badge and stage are spoken as text', async () => {
+  it('page body: the schedule badge and stage are spoken as text', async () => {
     const props = {
       ...detailProps,
       onAddToCalendar: undefined,
       accountId: '123', accountUsername: 'festorganizer', accountPlatform: 'instagram',
       isSubscribedToAccount: true, onUnsubscribeFromAccount: vi.fn(),
-      schedules: [{ id: 's1', title: 'Sign-up', eventStartDate: '2026-08-01', eventEndDate: '2026-08-05', stage: 'registration' }, { id: 's2', title: 'Show', eventStartDate: '2026-09-01', stage: 'event' }],
+      schedules: [{ id: 's1', title: 'Sign-up', eventStartDate: '2026-08-01', eventEndDate: '2026-08-05', stage: 'registration' }, { id: 's2', title: 'Show', eventStartDate: '2026-09-01', stage: 'event' }, { id: 's3', title: 'Submit', eventStartDate: '2026-08-20', stage: 'submission' }],
       now: new Date('2026-08-10T00:00:00Z'),
       viewerTimezone: 'UTC',
       labels: { ...detailLabels, stageLabels: { registration: 'Registration', event: 'Main event' }, scheduleStatusEnded: 'Ended', scheduleStatusUpcoming: 'Upcoming' },
     } as unknown as DetailProps;
     const { container } = render(<EventDetailView {...props} />);
     const log = await spoken(container, 400);
-    expect(log.some((p) => p.startsWith('button, Following') && p.includes('pressed') && !p.includes('not pressed'))).toBe(true);
+    expect(log.some((p) => p.includes('Following'))).toBe(false);
     const text = log.join(' | ');
     for (const word of ['Ended', 'Registration', 'Upcoming', 'Main event']) expect(text).toContain(word);
   });
@@ -339,10 +357,87 @@ describe('screen reader: event detail', () => {
     expect(has(log, 'menuitem, Add to Calendar')).toBe(false);
   });
 
+  describe('registration options sheet (Story 12.6)', () => {
+    it.each(['bar', 'aside'] as const)('the %s trigger is a collapsed popup button named by its text, never a link', async (variant) => {
+      const { container } = render(<EventActionPanel onAddToCalendar={vi.fn()} onShare={vi.fn()} labels={panelLabels} favorite={{ isFavorited: false, onToggle: vi.fn() }} onOpenRegistrationSheet={vi.fn()} variant={variant} actions={registerActions} registration={multiRegistration} />);
+      const log = await spoken(container, 40);
+      expect(log.some((p) => p.startsWith('button, Choose registration (2)') && p.includes('has popup dialog') && p.includes('not expanded'))).toBe(true);
+      expect(log.some((p) => p.startsWith('link, Register'))).toBe(false);
+    });
+    it('the open sheet speaks its title, the close button, each row\'s own link name, the closed text and the caution', async () => {
+      render(<RegistrationSheetHarness />);
+      fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Choose registration' });
+      const log = await spoken(dialog, 120);
+      expect(log.some((p) => p.includes('Choose registration'))).toBe(true);
+      expect(log.some((p) => p.startsWith('button, Close'))).toBe(true);
+      const links = log.filter((p) => p.startsWith('link, '));
+      // The virtual cursor says a link once on entering it and once for its text, so compare the distinct names: one per row, all different.
+      const distinctNames = new Set(links.filter((p) => /(Register|Open link anyway) /.test(p)));
+      expect(distinctNames.size).toBe(4);
+      expect(links.some((p) => p.startsWith('link, Register Early bird Opens daftar.contoh.id'))).toBe(true);
+      expect(links.some((p) => p.startsWith('link, Open link anyway Late'))).toBe(true);
+      expect(log.some((p) => p.includes('Registration closed'))).toBe(true);
+      expect(log.some((p) => p.includes('Opens another page via bit.ly'))).toBe(true);
+    });
+    it('the loading state is one status with a localized label and no links', async () => {
+      render(<RegistrationSheetHarness loading />);
+      fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 40);
+      expect(log.some((p) => p.includes('Loading registration options'))).toBe(true);
+      expect(log.some((p) => p.startsWith('link, '))).toBe(false);
+    });
+  });
+
+  describe('event action panel: Register (Story 12.5a)', () => {
+    const base = { onAddToCalendar: vi.fn(), onShare: vi.fn(), labels: panelLabels, favorite: { isFavorited: false, onToggle: vi.fn() } };
+    it('side card: the link name has the label, the host and "opens in a new tab", and the status lines follow it', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="aside" actions={registerActions} registration={registrations.plain} />);
+      const log = await spoken(container, 80);
+      const status = log.findIndex((p) => p.includes('Open until 11 Nov'));
+      const link = log.findIndex((p) => p.startsWith('link, Register'));
+      expect(link).toBeGreaterThan(-1);
+      expect(status).toBeGreaterThan(link);
+      expect(log.some((p) => p.startsWith('link, Register') && p.includes('Opens tickets.example') && p.includes('opens in a new tab'))).toBe(true);
+      expect(log.some((p) => p.includes('alert') || p.includes('live'))).toBe(false);
+    });
+    it('bar: the low-confidence mark and post link are spoken before the Register link; the link names the host; no registration status', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="bar" actions={registerActions} registration={registrations.lowConfidence} />);
+      const log = await spoken(container, 80);
+      const mark = log.findIndex((p) => p.includes('Read from an image'));
+      const link = log.findIndex((p) => p.startsWith('link, Register'));
+      expect(mark).toBeGreaterThan(-1);
+      expect(mark).toBeLessThan(link);
+      expect(log[link]).toContain('Opens tickets.example');
+      expect(has(log, 'Open until 11 Nov')).toBe(false);
+    });
+    it('a shortener: the caution text names the host; a low-confidence option: the mark text and the post link', async () => {
+      const a = render(<EventActionPanel {...base} variant="aside" actions={registerActions} registration={registrations.caution} />);
+      expect(has(await spoken(a.container, 80), 'Opens another page via short.example')).toBe(true);
+      a.unmount();
+      const b = render(<EventActionPanel {...base} variant="aside" actions={registerActions} registration={registrations.lowConfidence} />);
+      const log = await spoken(b.container, 80);
+      expect(has(log, 'Read from an image')).toBe(true);
+      expect(has(log, 'link, View original post')).toBe(true);
+    });
+    it('the pending skeleton is a busy status with its label', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.upcoming} registrationPending />);
+      const log = await spoken(container, 40);
+      expect(has(log, 'Loading registration')).toBe(true);
+    });
+    it('the registration chip is plain text in the badge row', async () => {
+      const { container } = render(<EventTitleBlock eventName="Contoh Festival" place="Gedung Contoh" placeLabels={{ mapTrustLabel: 'Opens Google Maps', newTabLabel: 'opens in a new tab' }} categoriesAndTypesAriaLabel="Categories and types" registrationChip={{ label: 'Registration open' }} />);
+      const log = await spoken(container, 40);
+      expect(has(log, 'Registration open')).toBe(true);
+      expect(log.some((p) => p.startsWith('alert') || p.startsWith('status'))).toBe(false);
+    });
+  });
+
   describe('event action panel (Story 12.5)', () => {
     const base = { directionsHref: 'https://www.google.com/maps/search/?api=1&query=Hall', onAddToCalendar: vi.fn(), onShare: vi.fn(), labels: panelLabels };
     it('speaks the region, a fixed-name favorite with its state and the count once, calendar and share', async () => {
-      const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.live} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);
+      const { container } = render(<EventActionPanel {...base} variant="footer" actions={actionsFor.live} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);
       const log = await spoken(container, 80);
       expect(log.some((p) => p.includes('region') && p.includes('Event actions'))).toBe(true);
       expect(log.some((p) => p.startsWith('link, Directions'))).toBe(true);
@@ -356,6 +451,23 @@ describe('screen reader: event detail', () => {
       expect(log.join(' | ')).not.toContain('graphics-document');
       // The count is a description, so it is spoken once, not inside the name.
       expect(fav[0].match(/3/g)).toHaveLength(1);
+    });
+    it('bar: speaks the region, the primary and Calendar; Favorite and Share are in the header', async () => {
+      const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.live} favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} />);
+      const log = await spoken(container, 80);
+      expect(log.some((p) => p.startsWith('link, Directions'))).toBe(true);
+      expect(has(log, 'button, Calendar')).toBe(true);
+      expect(has(log, 'button, Favorite')).toBe(false);
+      expect(has(log, 'button, Share')).toBe(false);
+    });
+    it('header actions: Favorite is spoken once, pressed, with the count as its description; then Share', async () => {
+      const { container } = render(<EventHeaderActions favorite={{ isFavorited: true, count: 3, onToggle: vi.fn() }} onShare={vi.fn()} labels={panelLabels} buttonClassName="h-10 w-10" />);
+      const log = await spoken(container, 40);
+      const fav = [...new Set(log.filter((p) => p.startsWith('button, Favorite')))];
+      expect(fav).toHaveLength(1);
+      expect(fav[0]).toContain('pressed');
+      expect(fav[0].match(/3/g)).toHaveLength(1);
+      expect(has(log, 'button, Share')).toBe(true);
     });
     it('L3: the live status line is spoken once, before the Directions link', async () => {
       const { container } = render(<EventActionPanel {...base} variant="bar" actions={actionsFor.live} statusLine="Happening now · until 12 Dec" favorite={{ isFavorited: false, onToggle: vi.fn() }} />);
@@ -387,7 +499,7 @@ describe('screen reader: event detail', () => {
       expect(pass.filter((p) => p.startsWith('end of link'))).toHaveLength(1);
       expect(log.join(' | ')).not.toContain('graphics-document');
     });
-    it.each(['bar', 'footer', 'row'] as const)('%s: the favorite beside the heart is spoken once with the count as description and the figure is not read as text (L2)', async (variant) => {
+    it.each(['footer', 'row'] as const)('%s: the favorite beside the heart is spoken once with the count as description and the figure is not read as text (L2)', async (variant) => {
       const actions = variant === 'row' ? actionsFor.ended : actionsFor.live;
       const { container } = render(<EventActionPanel {...base} variant={variant} actions={actions} favorite={{ isFavorited: false, count: 7, onToggle: vi.fn() }} />);
       const log = await spoken(container, 80);

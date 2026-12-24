@@ -89,8 +89,6 @@ function buildEvent(
         performers: ['Artist'],
         location: 'Stage 1',
         ticketPrice: null,
-        ticketUrl: null,
-        registrationUrl: null,
         locationDetails: null,
         stage: ScheduleStage.Event,
         isDisplay: true,
@@ -597,6 +595,14 @@ describe('mapGraphQLEventToDetailViewProps sourcePosts mapping (Story 3.6u)', ()
 // the page, outside this component's `labels` prop contract, so a bidirectional check would fail
 // permanently on those pre-existing, intentional keys (see the story's Dev Notes "Check
 // direction and the allow-list").
+describe('the LIVE status line of the action bar (owner 2026-12-23)', () => {
+  it('both locales separate the date with " · ", where the phone bar breaks the line', async () => {
+    const en = (await import('../../../locales/en.json')).default
+    const id = (await import('../../../locales/id.json')).default
+    for (const messages of [en, id]) expect(messages.EventDetailsPage.liveStatusUntil).toMatch(/^[^·]+ · [^·]*\{date\}/)
+  })
+})
+
 describe('EventDetailViewLabels locale parity ratchet', () => {
   // Deliberately never localized today -- confirmed absent from both `en.json`'s and `id.json`'s
   // `EventDetailsPage` namespace:
@@ -696,6 +702,24 @@ describe('EventDetailViewLabels locale parity ratchet', () => {
     expect(findMissingKeys(panelKeys, idLocale.EventDetailsPage)).toEqual([]);
     const mapperSource = readFileSync(join(__dirname, 'mapper.ts'), 'utf-8');
     for (const key of panelKeys) expect(mapperSource).toContain(`${key}: t('${key}')`);
+  });
+
+  // Story 12.6: the sheet's own label interface follows the same rule; the wrapper-only keys exist in both locales too.
+  it('every RegistrationSheetLabels key exists in both locales and is read by useRegistrationSheetLabels', () => {
+    const source = readFileSync(join(__dirname, '../../../../../packages/ui/src/features/events/RegistrationSheet.types.ts'), 'utf-8');
+    const keys = extractInterfacePropertyNames(source, 'RegistrationSheetLabels');
+    expect(keys.length).toBe(4);
+    expect(findMissingKeys(keys, enLocale.EventDetailsPage)).toEqual([]);
+    expect(findMissingKeys(keys, idLocale.EventDetailsPage)).toEqual([]);
+    const mapperSource = readFileSync(join(__dirname, 'mapper.ts'), 'utf-8');
+    for (const key of keys) expect(mapperSource).toContain(`${key}: t('${key}')`);
+    const wrapperKeys = ['registrationChooseButton', 'registrationOptionFallbackTitle', 'registrationOptionAction', 'registrationOptionUntilChip', 'registrationOptionOpenChip', 'registrationOptionClosedChip', 'registrationOptionClosedText', 'registrationOptionClosedAction'];
+    for (const key of wrapperKeys) {
+      expect(enLocale.EventDetailsPage, `en.json ${key}`).toHaveProperty(key);
+      expect(idLocale.EventDetailsPage, `id.json ${key}`).toHaveProperty(key);
+    }
+    expect(enLocale.EventDetailsPage.registrationChooseButton).toContain('{count}');
+    expect(idLocale.EventDetailsPage.registrationChooseButton).toContain('{count}');
   });
 
   // Story 11.25: the page-body keys that the label interface reaches through a resolver or a map.

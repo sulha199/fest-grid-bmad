@@ -108,7 +108,7 @@ export function ConfirmActionDialog({
             previouslyFocusedElementRef.current?.focus();
           }}
           className={cn(
-            `fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${OVERLAY_MODAL_Z} bg-white rounded-lg shadow-xl p-6 w-full max-w-md`,
+            `fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${OVERLAY_MODAL_Z} bg-card text-card-foreground rounded-lg shadow-xl p-6 w-full max-w-md`,
             className
           )}
         >

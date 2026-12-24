@@ -4,15 +4,19 @@ import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '../../lib/utils';
 
+/** The neobrutalist press effect (2px ink border, hard shadow that grows on hover and shrinks when pressed). A hand-built link that must look like the default Button uses it with `bg-brand` (see `EventActionPanel`). */
+export const BUTTON_PRESS_CLASS =
+  'border-2 border-ink shadow-sm hover:shadow-md active:shadow-pressed motion-safe:hover:-translate-x-px motion-safe:hover:-translate-y-px motion-safe:active:translate-x-px motion-safe:active:translate-y-px';
+
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold ring-offset-background transition-[transform,box-shadow,background-color,color] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
-        outline: 'border border-input bg-background hover:bg-accent hover:text-accent-foreground',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+        default: BUTTON_PRESS_CLASS + ' bg-brand text-brand-foreground hover:bg-highlight hover:text-highlight-foreground',
+        destructive: BUTTON_PRESS_CLASS + ' bg-destructive text-destructive-foreground hover:bg-destructive/90',
+        outline: BUTTON_PRESS_CLASS + ' bg-card text-card-foreground hover:bg-accent hover:text-accent-foreground',
+        secondary: BUTTON_PRESS_CLASS + ' bg-secondary text-secondary-foreground hover:bg-highlight hover:text-highlight-foreground',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
       },

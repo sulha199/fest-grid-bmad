@@ -5,11 +5,11 @@ import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagra
 import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
-import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
-import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, ResolvedInstagramEmbed } from "./mapper"
+import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, getOpenRegistrationWindow, getRegistrationWindowStatus, RegistrationSheet, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
+import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, useRegistrationSheetLabels, ResolvedInstagramEmbed } from "./mapper"
 import { buildEventSharePayload, shareEvent } from "./share-event"
 import { useViewerTimezoneState } from "./use-viewer-timezone"
-import { pickDirectionsPlace, resolveEventActions } from "@festgrid/domain/events"
+import { getRegisterButtonLabelKey, pickDirectionsPlace, resolveEventActions } from "@festgrid/domain/events"
 import { buildLocationMapUrl, buildLocationSearchQuery } from "@festgrid/domain/geolocation"
 import { useListNavigationForEvent } from "./navigation-hook"
 import { useRouter } from "@/i18n/navigation"
@@ -18,7 +18,7 @@ import { useTranslations, useLocale } from "next-intl"
 import { usePostHog } from "@festgrid/analytics"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import { ChevronLeft, ChevronRight, Home, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Flag, Home, PencilLine } from "lucide-react"
 import { EventPageHeader, MODAL_LOADING_REGION_CLASS, MODAL_SCROLL_REGION_CLASS, PAGE_BODY_TOP_PADDING_CLASS, PAGE_HEADER_ROW_CLASS, PAGE_HEADER_SCROLL_PADDING, PAGE_HEADER_SELECTOR, PAGE_NAV_BUTTON_CLASS, PAGE_ROUND_BUTTON_CLASS } from "./EventPageHeader"
 import { CorrectionDialog } from "./correction-dialog"
 import { ReportDialog } from "./report-dialog"
@@ -26,6 +26,8 @@ import { ModeratorSourcePostsPanel } from "@/features/moderation/moderator-sourc
 import { Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext, type CarouselApi } from "@/components/ui/carousel"
 import { EventPreviewCard } from "./event-preview-card"
 import { RegistrationContacts } from "./RegistrationContacts"
+import { useRegisterOptions } from "./use-registration-contact-options"
+import { buildDestinationCaution } from "./destination-caution"
 import { getPlatformSlug } from "@festgrid/domain/scraper"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { ClientError } from "graphql-request"
@@ -97,12 +99,17 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const [pendingCoauthorAccountId, setPendingCoauthorAccountId] = useState<string | null>(null)
   const [isCalendarDialogOpen, setIsCalendarDialogOpen] = useState(false)
   const calendarTriggerRef = useRef<HTMLButtonElement | null>(null)
+  // Story 12.6: the sheet of registration options is mounted ONCE here (three panels, one visible), like the calendar dialog. Its open flag
+  // holds the event id it was opened for, so it can never show another event's options; the opener is kept for the focus return.
+  const [registrationSheetEventId, setRegistrationSheetEventId] = useState<string | null>(null)
+  const registrationOpenerRef = useRef<HTMLButtonElement | null>(null)
   const nowMs = useSyncExternalStore(subscribeToNowTick, getNowSnapshot, getServerNowSnapshot)
   const viewerTimezone = useViewerTimezoneState()
   const posthog = usePostHog()
   const t = useTranslations("EventDetailsPage")
   const labels = useEventDetailViewLabels()
   const panelLabels = useEventActionPanelLabels()
+  const sheetLabels = useRegistrationSheetLabels()
   // The page route's header row is sticky (h-14): keep a focused control from being hidden under it (WCAG 2.4.11), as AppShell does
   // for the bottom. Set while the page route is mounted and restored on unmount.
   useEffect(() => {
@@ -649,6 +656,19 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     ]
   )
 
+  // Story 12.5a: the Register call to action. The one registration read starts after hydration for the loaded event (the contact section
+  // shares its request) and never carries another event's option across Next and Previous (see `useRegisterOptions`). An error is
+  // "no option": the bar works as before. Declared above the early returns (Rules of Hooks).
+  const registerRead = useRegisterOptions(eventId, locale === "en" ? "en" : "id")
+  // Story 12.6: the sheet closes by itself when the event changes (Next, Previous, a swipe), and when the options drop below two.
+  const registerOptionCount = registerRead.data?.length ?? 0
+  useEffect(() => {
+    setRegistrationSheetEventId(null)
+  }, [eventId])
+  useEffect(() => {
+    if (registerOptionCount < 2) setRegistrationSheetEventId(null)
+  }, [registerOptionCount])
+
   // Story 0.38 (AC1, AC2) — register the dedicated, locale-scoped Instagram
   // embed.js caching service worker. Deliberately NOT
   // `apps/web/public/firebase-messaging-sw.js` (stays root-scoped, unrelated
@@ -817,8 +837,10 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const directionsHref = directionsPlace
     ? buildLocationMapUrl(buildLocationSearchQuery({ keywords: directionsPlace.keywords, name: directionsPlace.name }) || directionsPlace.name)
     : null
+  const registerOptions = registerRead.data ?? []
+  const registerPrimary = registerOptions[0] ?? null
   const panelActions = timeState
-    ? resolveEventActions({ timeState, hasPlace: directionsHref !== null, canAddToCalendar: detailSchedules.length > 0 })
+    ? resolveEventActions({ timeState, hasPlace: directionsHref !== null, canAddToCalendar: detailSchedules.length > 0, hasRegisterOption: registerPrimary !== null })
     : null
   // "Loading": the event query is pending, or the event is here but `now` or the viewer zone is not settled yet. An error is neither.
   const isPanelLoading = !error && (isPending || (!!mappedEventDetailProps && panelActions === null))
@@ -846,6 +868,40 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     setIsCalendarDialogOpen(true)
   }
 
+  const handleOpenRegistrationSheet = (trigger: HTMLButtonElement) => {
+    registrationOpenerRef.current = trigger
+    setRegistrationSheetEventId(eventId)
+  }
+
+  // Focus returns to the control that opened the sheet when it is still on screen; the bar and the side card swap at `lg`, so a hidden opener
+  // hands focus to the visible sibling, then to the page heading, never to <body> (Safari does not focus a button on click).
+  const handleRegistrationSheetCloseAutoFocus = (event: Event) => {
+    event.preventDefault()
+    const isVisible = (el: HTMLElement | null): el is HTMLElement => !!el && el.isConnected && el.getClientRects().length > 0
+    const opener = registrationOpenerRef.current
+    if (isVisible(opener)) {
+      opener.focus()
+      return
+    }
+    // Only this event's own buttons (they carry its id), and only its own heading (the popup's scrolling region, else the page's <main>): a
+    // trigger or an h1 of the page BEHIND the popup, or of another mounted wrapper, is never a focus target (review 2026-12-24).
+    const sibling = Array.from(document.querySelectorAll<HTMLElement>("[data-registration-options-trigger]")).find((el) => el.getAttribute("data-registration-options-trigger") === eventId && isVisible(el))
+    if (sibling) {
+      sibling.focus()
+      return
+    }
+    const scope: ParentNode = modalScrollRef.current ?? document.querySelector("main") ?? document
+    const heading = scope.querySelector<HTMLElement>("h1")
+    if (heading) {
+      const hadTabIndex = heading.hasAttribute("tabindex")
+      if (!hadTabIndex) {
+        heading.tabIndex = -1
+        heading.addEventListener("blur", () => heading.removeAttribute("tabindex"), { once: true })
+      }
+      heading.focus()
+    }
+  }
+
   const handleShare = async () => {
     const event = data?.eventBySlug
     if (!event) return
@@ -862,7 +918,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     }
   }
 
-  // Layout fix L3 (AC 18): the LIVE status line, phone bar only; no line for any other state. Plain text, no registration text.
+  // Layout fix L3 (AC 18): the LIVE status line, phone bar only; no line for any other state. Plain text. With Register as the primary it is the fallback of the status block (Story 12.5a).
   const liveEnd = timeState === "LIVE" && nowMs !== null ? getEventActionLiveEnd(detailSchedules, new Date(nowMs), viewerTimezone.timezone) : null
   const statusLine = timeState === "LIVE"
     ? liveEnd?.endDate
@@ -872,9 +928,93 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       : t("liveStatusNow")
     : null
 
+  // Story 12.5a: the registration window that is running now (the chip and the bar's status text come from the same helper). Not settled
+  // (no clock or zone yet) means no window, as for `timeState`.
+  const registrationWindow =
+    mappedEventDetailProps && nowMs !== null && viewerTimezone.settled
+      ? getOpenRegistrationWindow(detailSchedules, new Date(nowMs), viewerTimezone.timezone)
+      : null
+  const formatStatusDate = (date: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))
+  const windowStatus =
+    mappedEventDetailProps && nowMs !== null && viewerTimezone.settled
+      ? getRegistrationWindowStatus(detailSchedules, new Date(nowMs), viewerTimezone.timezone)
+      : { status: "UNKNOWN" as const }
+  const registrationChip = registrationWindow && timeState !== "ENDED" ? { label: t("registrationChipLabel") } : null
+  const registerStatus = registrationWindow
+    ? {
+        caption: t("registrationStatusCaption"),
+        text: registrationWindow.endDate ? t("registrationStatusOpenUntil", { date: formatStatusDate(registrationWindow.endDate) }) : t("registrationStatusOpen"),
+      }
+    : statusLine
+      ? { caption: null, text: statusLine }
+      : null
+  const registration = registerPrimary
+    ? {
+        optionCount: registerOptions.length,
+        optionsButtonLabel: t("registrationChooseButton", { count: registerOptions.length }),
+        optionId: registerPrimary.optionId,
+        buttonLabel: t(getRegisterButtonLabelKey(data?.eventBySlug?.types)),
+        hostText: registerPrimary.host ? t("registerDestinationText", { host: registerPrimary.host }) : null,
+        caution: buildDestinationCaution(registerPrimary.kind, registerPrimary.host, (key: "destinationCautionText", values: { host: string }) => t(key, values)),
+        lowConfidence: registerPrimary.lowConfidence
+          ? { markText: t("registerLowConfidenceMark"), postHref: data?.eventBySlug?.originalPostUrl ?? null, postLinkLabel: t("viewOriginalPostLabel") }
+          : null,
+        status: registerStatus,
+      }
+    : null
+  // Pending: the event is here but its options are not (a new event after Next or Previous is pending again, never the old option).
+  const registrationPending = !!mappedEventDetailProps && registerRead.isPending
+
+  // Story 12.6: rows of the sheet. The window chip is the event's and the same on every row; a closed event dims every row and keeps every
+  // link (owner answer 2026-12-23). The sheet never opens while the options are pending and shows only this event's options.
+  const sheetClosed = windowStatus.status === "CLOSED"
+  const sheetChip =
+    windowStatus.status === "OPEN"
+      ? { tone: "open" as const, text: windowStatus.endDate ? t("registrationOptionUntilChip", { date: formatStatusDate(windowStatus.endDate) }) : t("registrationOptionOpenChip") }
+      : sheetClosed
+        ? { tone: "closed" as const, text: t("registrationOptionClosedChip") }
+        : null
+  const sheetRows = registerOptions.map((option, index) => ({
+    optionId: option.optionId,
+    title: option.title ?? t("registrationOptionFallbackTitle", { n: index + 1 }),
+    chip: sheetChip,
+    hostText: option.host ? t("registerDestinationText", { host: option.host }) : null,
+    caution: buildDestinationCaution(option.kind, option.host, (key: "destinationCautionText", values: { host: string }) => t(key, values)),
+    lowConfidence: option.lowConfidence
+      ? { markText: t("registerLowConfidenceMark"), postHref: data?.eventBySlug?.originalPostUrl ?? null, postLinkLabel: t("viewOriginalPostLabel") }
+      : null,
+    closed: sheetClosed,
+    closedText: t("registrationOptionClosedText"),
+    actionLabel: sheetClosed ? t("registrationOptionClosedAction") : t("registrationOptionAction"),
+    linkOpensNewTabLabel: panelLabels.linkOpensNewTabLabel,
+  }))
+  // A guard that turns false (the event ends on the clock tick, or the read goes pending) clears the stored id, so the sheet never reopens
+  // by itself when the guard turns true again. Set during render (the stored id is this component's own state): `timeState` is only known
+  // below the early returns, where an effect cannot be declared (Rules of Hooks).
+  if (registrationSheetEventId !== null && (registrationPending || timeState === "ENDED")) setRegistrationSheetEventId(null)
+  const sheetOpen =
+    registrationSheetEventId !== null && registrationSheetEventId === eventId && !registrationPending && sheetRows.length >= 2 && timeState !== "ENDED"
+  const registrationSheet = (
+    <RegistrationSheet
+      open={sheetOpen}
+      onOpenChange={(next) => {
+        if (!next) setRegistrationSheetEventId(null)
+      }}
+      onCloseAutoFocus={handleRegistrationSheetCloseAutoFocus}
+      loading={registrationPending}
+      rows={sheetRows}
+      labels={sheetLabels}
+    />
+  )
+
   const panelProps = panelActions
     ? {
         statusLine,
+        registration,
+        registrationPending,
+        onOpenRegistrationSheet: handleOpenRegistrationSheet,
+        registrationSheetExpanded: sheetOpen,
+        registrationTriggerKey: eventId,
         actions: panelActions,
         directionsHref,
         favorite: {
@@ -1140,11 +1280,20 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     open()
   }
   const kebabItems = [
-    { label: t("correctDataMenuItemLabel"), onClick: openAfterSignIn(() => setIsCorrectionDialogOpen(true)) },
-    { label: t("reportMenuItemLabel"), onClick: openAfterSignIn(() => setIsReportDialogOpen(true)) },
+    { label: t("correctDataMenuItemLabel"), onClick: openAfterSignIn(() => setIsCorrectionDialogOpen(true)), icon: <PencilLine aria-hidden="true" /> },
+    { label: t("reportMenuItemLabel"), onClick: openAfterSignIn(() => setIsReportDialogOpen(true)), icon: <Flag aria-hidden="true" />, destructive: true },
   ]
   const showKebab = !isPending && !error && !!mappedProps
   const pageKebab = showKebab ? <EventActionsMenu items={kebabItems} triggerLabel={t("moreActionsButtonLabel")} triggerClassName={PAGE_ROUND_BUTTON_CLASS} /> : null
+  // Owner prototype 2026-12-20: on phones Share and Favorite sit in the floating header (the bar is status + CTA); from `lg` the side card has them.
+  const pageHeaderActions = (
+    <>
+      {panelProps && <EventHeaderActions favorite={panelProps.favorite} onShare={panelProps.onShare} labels={panelLabels} buttonClassName={PAGE_ROUND_BUTTON_CLASS} />}
+      {pageKebab}
+    </>
+  )
+  const headerYear = mappedProps?.schedules?.[0]?.eventStartDate?.slice(0, 4)
+  const headerBadge = headerYear && /^\d{4}$/.test(headerYear) ? t("headerBadge", { year: headerYear }) : undefined
   const modalKebab = showKebab ? (
     <EventActionsMenu
       items={kebabItems}
@@ -1153,43 +1302,35 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     />
   ) : null
 
-  // Layout fix L10 (AC 17, owner request M-1): the modal's header row is the page row (sticky h-14, translucent blurred fill, tokens, 44 px hit
-  // areas) across the dialog's width (`-mx-6` cancels the scroll region's side padding). Below `md` it is the prototype's: Back (it closes the
-  // modal, `router.back()`, the same call as Close), a separator, Previous and Next with list context, and the kebab on the right, with no
-  // Close. From `md` up there is no Back: Previous and Next, the kebab and Close. The other variant is `display: none`, so only one is in
-  // the accessibility tree.
+  // The modal's header is the prototype's detail header at every width (owner 2026-12-23: "footer dan header di mode popup harus sama dengan halaman
+  // detail di prototype"): the page route's floating card (`EventPageHeader variant="modal"`) inside a sticky strip across the dialog
+  // (`PAGE_HEADER_ROW_CLASS`). Left: Back (it closes the modal, `router.back()`), a separator, Previous and Next with list context. Middle: the `EVENT // year`
+  // pill (from `sm`). Right: Favorite, Share (only for an event that has a sticky bar: an ended event carries them in the row under the title) and the
+  // kebab. There is no Close button, as in the prototype: Back and Escape close it. The footer is the prototype's bar at every width.
   const navigationHeader = isModal ? (
-    <div data-testid="event-modal-header" className={cn(PAGE_HEADER_ROW_CLASS, "-mx-6")}>
-      <button
-        type="button"
-        onClick={() => router.back()}
-        aria-label={t("backToList")}
-        className={cn(PAGE_ROUND_BUTTON_CLASS, "md:hidden")}
+    <div data-testid="event-modal-header" className={PAGE_HEADER_ROW_CLASS}>
+      <EventPageHeader
+        variant="modal"
+        backLabel={t("backToList")}
+        onBack={() => router.back()}
+        badge={headerBadge}
+        actions={
+          <>
+            {panelProps?.actions.stickyBar && <EventHeaderActions hideFrom="never" favorite={panelProps.favorite} onShare={panelProps.onShare} labels={panelLabels} buttonClassName={PAGE_ROUND_BUTTON_CLASS} />}
+            {modalKebab}
+          </>
+        }
       >
-        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-      </button>
-      {nav.hasListContext && (
-        <>
-          <span aria-hidden="true" className="mx-1 h-4 w-px bg-border md:hidden" />
-          {previousButton}
-          {nextButton}
-        </>
-      )}
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        {modalKebab}
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className={cn(PAGE_ROUND_BUTTON_CLASS, "max-md:hidden")}
-          aria-label={t("closeModal")}
-        >
-          <span className="sr-only">{t("closeModal")}</span>
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
+        {nav.hasListContext && (
+          <>
+            {previousButton}
+            {nextButton}
+          </>
+        )}
+      </EventPageHeader>
     </div>
   ) : (
-    <EventPageHeader backLabel={t("backToList")} onBack={() => router.push("/")} actions={pageKebab}>
+    <EventPageHeader backLabel={t("backToList")} onBack={() => router.push("/")} actions={pageHeaderActions} badge={headerBadge} className={showAside ? "lg:max-w-[68rem]" : "lg:max-w-[60rem]"}>
       {nav.hasListContext && (
         <>
           {previousButton}
@@ -1209,6 +1350,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         <EventDetailView
           key={slug}
           {...mappedProps}
+          registrationChip={registrationChip}
           registrationContacts={data?.eventBySlug?.id ? <RegistrationContacts key={data.eventBySlug.id} eventId={data.eventBySlug.id} /> : undefined}
         />
       ) : null}
@@ -1281,7 +1423,15 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
           )}
         </div>
         {/* The footer is the last child of the dialog, after the scrolling region (not sticky). An ended event has none at any width. */}
-        {!error && (panelProps ? (panelProps.actions.stickyBar ? <EventActionPanel variant="footer" {...panelProps} /> : null) : <EventActionPanelSkeleton variant="footer" label={panelLabels.actionBarLoadingLabel} />)}
+        {/* The dialog's footer is the prototype's bar (status line + call to action, dark coral) at every width, as the header is the prototype's
+            card (owner 2026-12-23). The bar is `lg:hidden` for the page (the side card replaces it there): `lg:flex` shows it in the dialog. */}
+        {!error && (panelProps ? (panelProps.actions.stickyBar ? (
+          <div className="shrink-0"><EventActionPanel variant="bar" {...panelProps} className="lg:flex" /></div>
+        ) : null) : (
+          <div className="shrink-0"><EventActionPanelSkeleton variant="bar" label={panelLabels.actionBarLoadingLabel} className="lg:block" /></div>
+        ))}
+        {/* Story 12.6: inside this tree, so inside the popup's DialogContent: Escape closes the sheet only (Radix layer stack). */}
+        {registrationSheet}
       </>
     )
   }
@@ -1333,6 +1483,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       </div>
       {asideNode && <div className="mb-6 lg:self-stretch">{asideNode}</div>}
       </div>
+      {registrationSheet}
     </PageContainer>
     </>
   )

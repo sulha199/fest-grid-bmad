@@ -35,7 +35,9 @@
  * @see EventCardMediaPrimitives.types.ts — exported prop interfaces
  */
 import React, { useState, useEffect } from 'react';
-import { Heart, Navigation, Repeat } from 'lucide-react';
+import { ArrowRight, Heart, Navigation, Repeat } from 'lucide-react';
+import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
+import { SolidIcon, highlightKindSolidIcon } from './SolidIcon';
 import {
   eventCardBadgeIconSizeStyle,
   badgeFontSizeStyleFor,
@@ -86,14 +88,14 @@ export const EVENT_CARD_BADGE_TEXT_SIZE_CLASS =
  * slot) — so, unlike the removed fixed cap, the title now has real headroom to grow at wider
  * columns instead of staying pinned at its narrowest-slot size.
  *
- * `text-sm` (14px, today's shipped value) below 200px, stepping to `text-base` (16px) at/above
+ * `text-xs` (12px, the owner prototype's size, owner decision 2026-12-21; it was `text-sm` / 14px before) below 200px, stepping to `text-base` (16px) at/above
  * it — the same 200px threshold `EVENT_CARD_BADGE_TEXT_SIZE_CLASS` already uses (there is no
  * DESIGN.md token for this pairing to derive a different threshold from; reusing the established
  * one keeps every masonry-card container-query step consistent rather than inventing a second
  * breakpoint).
  */
 export const EVENT_CARD_TITLE_TEXT_SIZE_CLASS =
-  'text-sm [@container(min-width:200px)]:text-base';
+  'text-xs [@container(min-width:200px)]:text-base';
 
 /**
  * Marks an element as the query container the badge font-size steps against.
@@ -272,6 +274,7 @@ export function EventCardFavoriteBadge({
   onFavoriteToggle,
   labels = {},
   className = '',
+  favoritedClassName = 'bg-secondary text-secondary-foreground',
   iconSizeStyle: iconSizeStyleOverride,
   largeTextSizeClassName = 'text-sm',
 }: EventCardFavoriteBadgeProps) {
@@ -305,9 +308,9 @@ export function EventCardFavoriteBadge({
       className={
         isLarge
           ? `flex flex-col items-center justify-center gap-0.5 min-h-11 min-w-11 ${largeTextSizeClassName} font-medium text-foreground ${className}`
-          : `flex items-center justify-center rounded-full bg-background/80 backdrop-blur-sm shadow-sm hover:bg-background transition-colors ${EVENT_CARD_BADGE_TEXT_SIZE_CLASS} ${
-              favoriteCount !== undefined ? 'px-1.5 py-1 gap-1.5' : 'p-2'
-            } ${className}`
+          : `flex items-center justify-center rounded-md ${BUTTON_PRESS_CLASS} ${
+              isFavorited ? favoritedClassName : 'bg-card text-foreground hover:bg-accent hover:text-accent-foreground'
+            } ${EVENT_CARD_BADGE_TEXT_SIZE_CLASS} ${favoriteCount !== undefined ? 'px-1.5 py-1 gap-1.5' : 'p-2'} ${className}`
       }
     >
       <Heart
@@ -317,14 +320,12 @@ export function EventCardFavoriteBadge({
         className={
           isLarge
             ? 'text-rose-500'
-            : isFavorited
-              ? 'fill-red-600 text-red-600'
-              : 'text-black'
+            : undefined
         }
         fill={isFavorited ? 'currentColor' : 'none'}
       />
       {favoriteCount !== undefined && (
-        <span className="font-semibold select-none">{favoriteCount}</span>
+        <span className="font-mono font-bold select-none">{favoriteCount}</span>
       )}
     </button>
   );
@@ -338,7 +339,8 @@ export function EventCardFavoriteBadge({
  * (`DESIGN.md` § event_card_date_box.base_default / § event_card_compact.date_box).
  */
 export function EventCardDateBox({ size, month, day, tillLabel, className = '' }: EventCardDateBoxProps) {
-  const paddingClasses = size === 'compact' ? 'px-3 py-2' : 'px-4 py-3';
+  // The TILL tag floats over the box's top-left corner; with it the compact box starts its month pill lower so the tag never covers it.
+  const paddingClasses = size === 'compact' ? (tillLabel ? 'min-h-14 w-14 px-1 pt-5 pb-1' : 'h-14 w-14 p-0') : 'px-4 py-3';
   // User feedback (2026-09-27): month/day looked pushed toward the right edge once masonry
   // `size='default'`'s box grew much wider (flex-1, matching the thumbnail's own share of the
   // row) -- the flex column's default cross-axis alignment (`align-items: stretch`) stretched
@@ -351,7 +353,7 @@ export function EventCardDateBox({ size, month, day, tillLabel, className = '' }
   // off-center against the day number below it.
   const monthClasses =
     size === 'compact'
-      ? 'text-sm font-bold uppercase tracking-wide text-center'
+      ? 'rounded-[3px] bg-ink px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-center text-background'
       : 'text-lg font-bold uppercase tracking-wide text-center';
   // BUG-047 (Event-Card family consolidation, AC-DATE-1): the day slot is numeric-only by
   // construction now -- both content sources (`computeEventCardDateBoxParts`,
@@ -369,7 +371,7 @@ export function EventCardDateBox({ size, month, day, tillLabel, className = '' }
   // needed the identical invariant.
   const dayClasses =
     size === 'compact'
-      ? 'inline-block text-center tabular-nums min-w-[2ch] text-3xl font-extrabold leading-none'
+      ? 'inline-block text-center tabular-nums min-w-[2ch] font-mono text-lg font-bold leading-none mt-0.5'
       : 'inline-block text-center tabular-nums min-w-[2ch] text-5xl font-extrabold leading-none';
 
   // AC-DATE-5 (masonry `size='default'` only): empirically confirmed (Playwright, real render)
@@ -392,7 +394,7 @@ export function EventCardDateBox({ size, month, day, tillLabel, className = '' }
   // match instead of keeping its own fixed, content-driven height. `self-start` overrides that
   // stretch, keeping the box's own intrinsic height regardless of how tall its siblings grow.
   const sizingClasses = size === 'default' ? 'w-full h-full' : 'shrink-0 self-start';
-  const roundingClass = size === 'compact' ? 'rounded-md' : '';
+  const roundingClass = size === 'compact' ? 'rounded-lg' : '';
   // User feedback (2026-09-27): `items-center` extended to `size='compact'` too, matching the
   // `text-center` extension above -- centers month/day horizontally within the box.
   const alignClasses = 'items-center';
@@ -405,7 +407,9 @@ export function EventCardDateBox({ size, month, day, tillLabel, className = '' }
       className={[
         'relative flex flex-col justify-center gap-0.5',
         paddingClasses,
-        'bg-slate-800 text-white shadow-sm leading-none',
+        // Owner prototype 2026-12-20 (`neobrutalism/event-detail-timeline.html`, related event): a coral square with an ink outline
+        // and a hard shadow; ink text (6.1:1 on coral, a pair of `token-contrast.test.ts`), the month in a small ink pill.
+        'bg-secondary text-secondary-foreground border-2 border-ink shadow-sm leading-none',
         roundingClass,
         sizingClasses,
         alignClasses,
@@ -442,27 +446,32 @@ const EVENT_CARD_STATUS_BADGE_VARIANT_CLASS: Record<
   NonNullable<EventCardStatusBadgeProps['variant']>,
   string
 > = {
-  default: 'bg-muted text-muted-foreground',
-  happeningNow: 'bg-emerald-700 text-white',
-  // "Ending soon" (statusEndsAt/statusEndsToday) — reuses the masonry TILL tag's own amber-700
-  // (verified ~5.03:1 contrast on white, DESIGN.md's event_card_till_badge note), so amber reads
-  // as one consistent "end-time" color across the card family.
-  endingSoon: 'bg-amber-700 text-white',
-  // "Starting soon" (statusInHours) — distinct from amber (ending) and emerald (live now);
-  // sky rather than indigo/violet since the calendar card's own chrome already uses violet-50/200.
-  startingSoon: 'bg-sky-700 text-white',
+  // Neobrutalist pills (owner prototype 2026-12-20, `prototypes/neobrutalism/`): every state is an opaque
+  // pill with a 2 px ink outline, so the text pair is a token pair listed in `token-contrast.test.ts`
+  // (ink on brand 14:1, ink on highlight, ink on a pastel, card on card).
+  default: 'border-dashed bg-card text-card-foreground',
+  // Live now: the brand yellow with a pulsing red dot (the dot is decoration, the text says "Now").
+  happeningNow: 'bg-brand text-brand-foreground',
+  // "Ending soon" (statusEndsAt/statusEndsToday): the orange hover tone.
+  endingSoon: 'bg-highlight text-highlight-foreground',
+  // "Starting soon" (statusInHours).
+  startingSoon: 'bg-pastel-mint text-pastel-foreground',
 };
 
 export function EventCardStatusBadge({
   text,
   variant = 'default',
   className = '',
+  textSizeClassName = 'text-xs',
 }: EventCardStatusBadgeProps) {
   return (
     <span
       data-event-card-status-badge=""
-      className={`inline-flex items-center text-xs px-2 py-0.5 rounded font-medium shrink-0 ${EVENT_CARD_STATUS_BADGE_VARIANT_CLASS[variant]} ${className}`}
+      className={`inline-flex items-center gap-1 ${textSizeClassName} px-2 py-0.5 rounded-md border-2 border-ink shadow-sm font-mono font-bold shrink-0 -rotate-1 ${EVENT_CARD_STATUS_BADGE_VARIANT_CLASS[variant]} ${className}`}
     >
+      {variant === 'happeningNow' && (
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-secondary motion-safe:animate-pulse" />
+      )}
       {text}
     </span>
   );
@@ -611,5 +620,87 @@ export function EventCardNearbyBadge({
       <Navigation className="w-3 h-3" />
       {defaultLabels.nearbyBadge(distanceKm)}
     </span>
+  );
+}
+
+
+/**
+ * The text size of the grid card's small text (category pill, date row, footer): 10 px on a card narrower than 145 px,
+ * 12 px from 145 px up (rule A-9, owner decision 2026-11-28, the one exception to the 11 px badge floor). A card
+ * declares no container of its own query here: `EVENT_CARD_CONTAINER_CLASS` on the card root is the container.
+ */
+export const EVENT_CARD_SMALL_TEXT_SIZE_CLASS = 'text-[10px] [@container(min-width:200px)]:text-xs';
+/**
+ * The grid card's pill and meta text, sized like the owner prototype (owner decision 2026-12-21, "koreksi font size setiap item di kartu grid agar sesuai prototype",
+ * which replaces the 145 px step of A-9): the category pill is 9 px below a 200 px card and 10 px from there, the status pill and the date and distance line 9 px
+ * and 11 px. The prototype steps at the `sm:` viewport breakpoint; the card steps on its own width, the same 200 px as the title.
+ */
+export const EVENT_CARD_PILL_TEXT_SIZE_CLASS = 'text-[9px] [@container(min-width:200px)]:text-[10px]';
+export const EVENT_CARD_META_TEXT_SIZE_CLASS = 'text-[9px] [@container(min-width:200px)]:text-[11px]';
+
+const CATEGORY_PASTEL_CLASSES = ['bg-pastel-pink', 'bg-pastel-violet', 'bg-pastel-amber', 'bg-pastel-mint'] as const;
+const CATEGORY_PASTEL_BY_ENUM: Record<string, (typeof CATEGORY_PASTEL_CLASSES)[number]> = {
+  ARTS_AND_CULTURE: 'bg-pastel-pink',
+  MUSIC: 'bg-pastel-violet',
+  SPORTS_AND_FITNESS: 'bg-pastel-amber',
+  FOOD_AND_DRINK: 'bg-pastel-mint',
+};
+
+/** One of the four pastel fills for a category: the named ones above, else a stable pick from the enum name so a category never changes colour between renders. */
+export function eventCardCategoryPastelClass(category: string): string {
+  const named = CATEGORY_PASTEL_BY_ENUM[category];
+  if (named) return named;
+  let sum = 0;
+  for (let i = 0; i < category.length; i++) sum += category.charCodeAt(i);
+  return CATEGORY_PASTEL_CLASSES[sum % CATEGORY_PASTEL_CLASSES.length];
+}
+
+/**
+ * The tilted pastel category pill in the top-left corner of the grid card's image (owner prototype 2026-12-20,
+ * `prototypes/neobrutalism/frames/grid-mobile-2col.html`). Decoration with text: ink on a pastel fill
+ * (`token-contrast.test.ts`). `label` is the translated name (the caller resolves the enum through `categoryLabels`).
+ */
+export function EventCardCategoryPill({ category, label, className = '' }: { category: string; label: string; className?: string }) {
+  return (
+    <span
+      data-event-card-category-pill=""
+      className={`absolute top-2 left-2 z-10 max-w-[60%] truncate rounded border-2 border-ink px-2 py-0.5 shadow-sm -rotate-2 font-mono font-bold uppercase tracking-wide text-pastel-foreground ${eventCardCategoryPastelClass(category)} ${EVENT_CARD_PILL_TEXT_SIZE_CLASS} ${className}`}
+    >
+      {label}
+    </span>
+  );
+}
+
+/**
+ * The grid card's footer: the stored card highlight on the brand yellow with a trailing arrow chip, or, when the event has
+ * no highlight, an empty cream strip with only the arrow. The arrow is decoration inside the card's own link, never a
+ * second control (axe `nested-interactive`). The text is shown as stored, ellipsis when it does not fit (Story 11.14 rule:
+ * no length limit in the component, no count appended).
+ */
+export function EventCardHighlightFooter({ highlight, highlightKind }: { highlight?: string | null; highlightKind?: string | null }) {
+  const text = highlight?.trim();
+  return (
+    <div
+      data-event-card-footer=""
+      className={`flex items-center justify-between gap-2 border-t-2 border-ink px-2.5 py-2 ${text ? 'bg-brand text-brand-foreground' : 'bg-background text-foreground'}`}
+    >
+      {text ? (
+        // A solid icon (not outline), 1em tall and as wide as its glyph (the trophy is 1.125em, like the prototype's), 6 px before the text, as the prototype's footer.
+        <div className={`flex min-w-0 flex-1 items-center gap-1.5 ${EVENT_CARD_SMALL_TEXT_SIZE_CLASS}`}>
+          <SolidIcon icon={highlightKindSolidIcon(highlightKind)} data-event-card-highlight-icon="" className="shrink-0 text-destructive" />
+          <span data-event-card-highlight="" className="min-w-0 truncate font-bold">
+            {text}
+          </span>
+        </div>
+      ) : (
+        <span className="flex-1" />
+      )}
+      <span
+        aria-hidden="true"
+        className="flex size-6 shrink-0 items-center justify-center rounded-md border border-ink bg-ink text-white transition-colors group-hover:bg-secondary group-hover:text-secondary-foreground dark:text-background"
+      >
+        <ArrowRight className="size-3" strokeWidth={3} />
+      </span>
+    </div>
   );
 }

@@ -52,8 +52,8 @@ test.describe("Event Details", () => {
     const modalTitle = page.getByRole("dialog").getByRole("heading", { level: 1 })
     await expect(modalTitle).toHaveText(eventName)
 
-    // Verify close modal button dismisses the modal and restores URL
-    const closeBtn = page.getByRole("button", { name: "Close modal" })
+    // Verify the header's Back button (the prototype's header has no Close) dismisses the modal and restores URL
+    const closeBtn = page.getByRole("dialog").getByRole("button", { name: "Back to Events" })
     await expect(closeBtn).toBeVisible()
     await closeBtn.click()
 

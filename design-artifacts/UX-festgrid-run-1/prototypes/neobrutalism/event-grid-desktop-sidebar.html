@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<!-- Source: user-supplied neobrutalism prototype ("Desktop Brutal Sidebar", 2026-12-22), neobrutalism / event-grid-desktop-sidebar. Stored as documentation; see neobrutalism/README.md.
+     Names of real events, accounts and performers were replaced with fictional ones (repo is public); layout, classes, colours, hover/scroll/animation code are unchanged. -->
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FestDaily - Temukan Acara (Desktop Brutal Sidebar)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Space Grotesk & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: #fdfcf0;
+            background-image: radial-gradient(#11111118 1px, transparent 1px);
+            background-size: 16px 16px;
+            color: #111111;
+        }
+        .font-mono-brutal {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Neobrutalism Hard Shadows & Interactive States */
+        .brutal-shadow {
+            box-shadow: 4px 4px 0px 0px #111111;
+        }
+        .brutal-shadow-sm {
+            box-shadow: 2px 2px 0px 0px #111111;
+        }
+        .brutal-btn {
+            transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+        }
+        .brutal-btn:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px 0px #111111;
+        }
+        .brutal-btn:active {
+            transform: translate(1px, 1px);
+            box-shadow: 1px 1px 0px 0px #111111;
+        }
+        .brutal-card {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .brutal-card:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0px 0px #111111;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-[#ffde59] selection:text-[#111111]">
+
+    <div class="flex min-h-screen">
+
+        <!-- Desktop Sidebar Navigation (Enhanced Neobrutalism Style) -->
+        <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-[#fdfcf0] border-r-2 border-[#000000] z-30">
+            <!-- Brand Logo Header Box -->
+            <div class="p-4 border-b-2 border-[#000000] bg-white">
+                <a href="#" onclick="resetFilters(); return false;" class="flex items-center gap-3 group">
+                    <div class="w-10 h-10 rounded-md bg-[#ff5a43] border-2 border-[#000000] brutal-shadow-sm flex items-center justify-center group-hover:bg-[#ffde59] transition-colors flex-shrink-0">
+                        <span class="grid grid-cols-2 gap-1 w-4 h-4 items-center justify-center">
+                            <span class="w-1.5 h-1.5 rounded-sm bg-[#111111]"></span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#111111]"></span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#111111]"></span>
+                            <span class="w-1.5 h-1.5 rounded-sm bg-[#111111]"></span>
+                        </span>
+                    </div>
+                    <div class="min-w-0">
+                        <span class="block text-xl font-bold leading-none tracking-tight text-[#111111]">FestDaily</span>
+                        <span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-[#ffde59] border border-[#000000] font-mono-brutal text-[9px] font-bold uppercase leading-none">
+                            Yogyakarta // 2026
+                        </span>
+                    </div>
+                </a>
+            </div>
+
+            <!-- Main Sidebar Menu Items (Chunky Neobrutalism Buttons) -->
+            <nav class="flex-1 p-4 space-y-2.5 overflow-y-auto">
+                <span class="block px-1 font-mono-brutal text-[10px] font-bold uppercase tracking-wider text-neutral-500">Menu Utama</span>
+
+                <button onclick="setSidebarTab(this, 'Temukan')" data-tab="Temukan"
+                    class="sidebar-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md bg-[#ffde59] text-[#111111] border-2 border-[#000000] brutal-shadow-sm text-sm font-bold transition-all">
+                    <i class="fa-regular fa-compass text-base w-5 text-center"></i>
+                    <span>Temukan</span>
+                </button>
+
+                <button onclick="setSidebarTab(this, 'Umpan')" data-tab="Umpan"
+                    class="sidebar-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md bg-white hover:bg-[#ffde59]/40 text-[#111111] border-2 border-[#000000] brutal-shadow-sm brutal-btn text-sm font-bold transition-all">
+                    <i class="fa-solid fa-rss text-base w-5 text-center"></i>
+                    <span>Umpan</span>
+                </button>
+
+                <button onclick="setSidebarTab(this, 'Favorit')" data-tab="Favorit"
+                    class="sidebar-tab w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-md bg-white hover:bg-[#ffde59]/40 text-[#111111] border-2 border-[#000000] brutal-shadow-sm brutal-btn text-sm font-bold transition-all">
+                    <span class="flex items-center gap-3">
+                        <i class="fa-regular fa-heart text-base w-5 text-center"></i>
+                        <span>Favorit</span>
+                    </span>
+                    <span id="sidebarSavedBadge" class="px-1.5 py-0.5 rounded bg-[#ff5a43] text-white border border-[#000000] font-mono-brutal text-[10px] font-bold leading-none">1</span>
+                </button>
+
+                <button onclick="setSidebarTab(this, 'Kalender')" data-tab="Kalender"
+                    class="sidebar-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md bg-white hover:bg-[#ffde59]/40 text-[#111111] border-2 border-[#000000] brutal-shadow-sm brutal-btn text-sm font-bold transition-all">
+                    <i class="fa-regular fa-calendar text-base w-5 text-center"></i>
+                    <span>Kalender</span>
+                </button>
+            </nav>
+
+            <!-- Bottom Action: Masuk (Brutal Button) -->
+            <div class="p-4 border-t-2 border-[#000000] bg-white">
+                <button onclick="showToast('Membuka halaman Masuk akun')"
+                    class="w-full flex items-center justify-center gap-2.5 px-3 py-2.5 rounded-md bg-[#111111] hover:bg-[#ff5a43] text-[#ffde59] hover:text-white border-2 border-[#000000] brutal-shadow-sm brutal-btn text-sm font-bold transition-colors">
+                    <i class="fa-solid fa-arrow-right-to-bracket text-sm"></i>
+                    <span>Masuk</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Right Main Content Area -->
+        <div class="flex-1 lg:pl-64 flex flex-col min-w-0 pb-24 lg:pb-12">
+
+            <!-- Top Location Permission Banner (Matching Reference) -->
+            <div id="locationBanner" class="bg-[#f1efff] border-b-2 border-[#000000] px-4 sm:px-6 lg:px-8 py-2.5">
+                <div class="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                    <p class="text-xs sm:text-sm font-semibold text-[#111111]">
+                        Aktifkan lokasi Anda untuk melihat seberapa jauh jarak acara.
+                    </p>
+                    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <button onclick="activateNearestLocation()"
+                            class="px-3.5 py-1.5 rounded-md bg-[#ffde59] hover:bg-[#ffd42a] border-2 border-[#000000] brutal-shadow-sm brutal-btn text-xs font-bold text-[#111111]">
+                            Aktifkan jarak terdekat
+                        </button>
+                        <button onclick="dismissBanner('Nanti saja')"
+                            class="px-3.5 py-1.5 rounded-md bg-white hover:bg-[#fdfcf0] border-2 border-[#000000] text-xs font-bold text-[#111111] transition-colors">
+                            Nanti saja
+                        </button>
+                        <button onclick="dismissBanner('Pengingat dijadwalkan dalam 2 minggu')"
+                            class="text-xs font-bold text-[#5b21b6] underline hover:text-[#4c1d95] transition-colors">
+                            Ingatkan saya dalam 2 minggu
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Content Container -->
+            <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+
+                <!-- Mobile Brand Header (Shown only below lg breakpoint) -->
+                <div class="flex lg:hidden items-center justify-between mb-4">
+                    <a href="#" onclick="resetFilters(); return false;" class="inline-flex items-center gap-2">
+                        <span class="grid grid-cols-2 gap-0.5 w-5 h-5 items-center justify-center">
+                            <span class="w-2 h-2 rounded-sm bg-[#111111]"></span>
+                            <span class="w-2 h-2 rounded-full bg-[#111111]"></span>
+                            <span class="w-2 h-2 rounded-full bg-[#111111]"></span>
+                            <span class="w-2 h-2 rounded-sm bg-[#111111]"></span>
+                        </span>
+                        <span class="text-lg font-bold tracking-tight text-[#111111]">FestDaily</span>
+                    </a>
+                    <span class="font-mono-brutal text-[10px] font-bold text-neutral-600">YOGYAKARTA // 2026</span>
+                </div>
+
+                <!-- Unified Neobrutalism Filter Bar + Column Toggle -->
+                <div class="rounded-lg bg-white border-2 border-[#000000] brutal-shadow overflow-hidden mb-6">
+                    <div class="flex items-stretch">
+                        <!-- Yellow Expandable Filter Toggle Button -->
+                        <button id="filterToggleBtn" onclick="toggleFilterDrawer()" aria-expanded="false"
+                            class="flex-1 px-4 py-3 bg-[#ffde59] hover:bg-[#ffd42a] flex items-center justify-between gap-2 text-left transition-colors min-w-0">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <i class="fa-solid fa-sliders text-xs text-[#111111]"></i>
+                                <span class="text-xs sm:text-sm font-bold text-[#111111] whitespace-nowrap">Tampilkan filter</span>
+                                <span class="text-xs font-medium text-[#111111]/75 truncate hidden sm:inline">Kategori, tipe, waktu, lokasi</span>
+                                <span id="filterActiveIndicator" class="hidden items-center justify-center px-1.5 py-0.5 rounded bg-[#e04a3f] text-white border border-[#000000] font-mono-brutal text-[10px] font-bold leading-none">
+                                    1
+                                </span>
+                            </div>
+                            <i id="filterChevron" class="fa-solid fa-chevron-down text-xs text-[#111111] transition-transform duration-200 flex-shrink-0"></i>
+                        </button>
+
+                        <!-- Column Layout Switcher Button -->
+                        <button id="colToggleBtn" onclick="toggleGridColumns()" aria-label="Ganti Jumlah Kolom" title="Mode Grid 3 Kolom (Klik untuk 2 Kolom)"
+                            class="w-12 bg-white hover:bg-[#fdfcf0] border-l-2 border-[#000000] flex items-center justify-center text-[#111111] transition-colors flex-shrink-0 active:scale-95">
+                            <i id="colToggleIcon" class="fa-solid fa-table-cells-large text-sm"></i>
+                        </button>
+                    </div>
+
+                    <!-- Expandable Filter & Search Drawer -->
+                    <div id="filterDrawer" class="hidden border-t-2 border-[#000000] bg-white px-4 py-4 space-y-4">
+                        <!-- Search Input + Reset -->
+                        <div class="flex items-center gap-2">
+                            <div class="relative flex-1">
+                                <i class="fa-solid fa-magnifying-glass text-xs text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                                <input type="text" id="searchInput" oninput="filterEvents()" placeholder="Cari acara, venue, hadiah, atau penampil..."
+                                    class="w-full pl-8 pr-3 py-2 rounded-md bg-[#fdfcf0] border-2 border-[#000000] text-xs font-semibold focus:outline-none focus:bg-[#ffde59]/25">
+                            </div>
+                            <button id="resetFilterBtn" onclick="resetFilters()" class="hidden px-3 py-2 rounded-md bg-[#e04a3f] text-white border-2 border-[#000000] brutal-shadow-sm brutal-btn font-mono-brutal text-[11px] font-bold uppercase whitespace-nowrap">
+                                Reset
+                            </button>
+                        </div>
+
+                        <!-- Temporal Toggle (3 Options) + Location Popup Button -->
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                            <div class="sm:col-span-7">
+                                <span class="block font-mono-brutal text-[10px] font-bold uppercase text-neutral-500 mb-1">Waktu</span>
+                                <div class="grid grid-cols-3 rounded-md border-2 border-[#000000] overflow-hidden bg-[#fdfcf0] brutal-shadow-sm">
+                                    <button onclick="setTemporal('today', this)" data-temporal="today"
+                                        class="temporal-btn py-1.5 px-2 text-xs font-bold text-[#111111] hover:bg-[#ffde59]/40 transition-colors border-r-2 border-[#000000]">
+                                        Hari ini
+                                    </button>
+                                    <button onclick="setTemporal('7days', this)" data-temporal="7days"
+                                        class="temporal-btn py-1.5 px-2 text-xs font-bold text-[#111111] hover:bg-[#ffde59]/40 transition-colors border-r-2 border-[#000000]">
+                                        7 hari
+                                    </button>
+                                    <button onclick="setTemporal('all', this)" data-temporal="all"
+                                        class="temporal-btn py-1.5 px-2 text-xs font-bold bg-[#111111] text-[#ffde59] transition-colors">
+                                        Semua
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="sm:col-span-5">
+                                <span class="block font-mono-brutal text-[10px] font-bold uppercase text-neutral-500 mb-1">Lokasi</span>
+                                <button onclick="openLocationModal()" type="button"
+                                    class="w-full py-1.5 px-3 rounded-md bg-white hover:bg-[#ffde59] border-2 border-[#000000] brutal-shadow-sm brutal-btn text-xs font-bold flex items-center justify-between gap-2 text-[#111111]">
+                                    <span class="flex items-center gap-1.5 truncate">
+                                        <i class="fa-solid fa-location-dot text-[#e04a3f] flex-shrink-0"></i>
+                                        <span id="selectedLocationLabel" class="truncate">Semua Lokasi</span>
+                                    </span>
+                                    <i class="fa-solid fa-chevron-right text-[10px] text-neutral-600 flex-shrink-0"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Accordion Filters Side-by-Side on Desktop -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <!-- Accordion Filter: Kategori (10 opsi) -->
+                            <div class="border-2 border-[#000000] rounded-md bg-[#fdfcf0] overflow-hidden">
+                                <button type="button" onclick="toggleAccordion('category')"
+                                    class="w-full px-3 py-2 flex items-center justify-between gap-2 text-left bg-white hover:bg-[#fdfcf0] transition-colors">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="font-mono-brutal text-[10px] font-bold uppercase text-neutral-600">Kategori</span>
+                                        <span id="categoryCollapsedPreview" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#111111] text-[#ffde59] border border-[#000000] font-mono-brutal text-[10px] font-bold truncate">
+                                            <span>Semua</span>
+                                        </span>
+                                    </div>
+                                    <i id="categoryAccChevron" class="fa-solid fa-chevron-down text-[11px] text-[#111111] transition-transform duration-200 flex-shrink-0"></i>
+                                </button>
+                                <div id="categoryAccBody" class="hidden border-t-2 border-[#000000] p-2.5 bg-[#fdfcf0]">
+                                    <div id="categoryChips" class="flex flex-wrap gap-1.5"></div>
+                                </div>
+                            </div>
+
+                            <!-- Accordion Filter: Tipe (10 opsi) -->
+                            <div class="border-2 border-[#000000] rounded-md bg-[#fdfcf0] overflow-hidden">
+                                <button type="button" onclick="toggleAccordion('type')"
+                                    class="w-full px-3 py-2 flex items-center justify-between gap-2 text-left bg-white hover:bg-[#fdfcf0] transition-colors">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="font-mono-brutal text-[10px] font-bold uppercase text-neutral-600">Tipe</span>
+                                        <span id="typeCollapsedPreview" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#111111] text-[#ffde59] border border-[#000000] font-mono-brutal text-[10px] font-bold truncate">
+                                            <span>Semua</span>
+                                        </span>
+                                    </div>
+                                    <i id="typeAccChevron" class="fa-solid fa-chevron-down text-[11px] text-[#111111] transition-transform duration-200 flex-shrink-0"></i>
+                                </button>
+                                <div id="typeAccBody" class="hidden border-t-2 border-[#000000] p-2.5 bg-[#fdfcf0]">
+                                    <div id="typeChips" class="flex flex-wrap gap-1.5"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section Heading with Tilted Counter Badge -->
+                <div class="flex items-center justify-between gap-2 mb-5">
+                    <h1 class="text-2xl font-bold tracking-tight text-[#111111] flex items-center gap-2.5">
+                        <span id="pageTitle">Temukan Acara</span>
+                        <span id="eventCounter" class="font-mono-brutal text-xs font-bold bg-[#ff5a43] text-[#111111] border-2 border-[#111111] brutal-shadow-sm px-2 py-0.5 rounded-md -rotate-3 inline-block">6</span>
+                    </h1>
+                    <span id="activeFilterSummary" class="font-mono-brutal text-[11px] font-bold text-neutral-600 uppercase truncate">Semua Acara</span>
+                </div>
+
+                <!-- Event Grid -->
+                <div id="eventGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 transition-all duration-300 ease-out">
+                    <!-- Rendered dynamically via JS -->
+                </div>
+
+                <!-- Empty Search State -->
+                <div id="emptyState" class="hidden bg-white rounded-lg border-2 border-[#111111] brutal-shadow p-10 text-center my-8">
+                    <div class="w-12 h-12 rounded-md bg-[#ffde59] border-2 border-[#111111] mx-auto flex items-center justify-center mb-3">
+                        <i class="fa-regular fa-face-meh text-xl"></i>
+                    </div>
+                    <h2 class="text-base font-bold text-[#111111]">Acara Tidak Ditemukan</h2>
+                    <p class="text-xs text-neutral-600 mt-1 mb-4">Coba kata kunci lain atau atur ulang kategori filter.</p>
+                    <button onclick="resetFilters()" class="px-4 py-2 rounded-md bg-[#e04a3f] text-white border-2 border-[#111111] brutal-shadow-sm brutal-btn text-xs font-bold uppercase">
+                        Reset Filter
+                    </button>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- Mobile Bottom Navigation Bar (Visible only below lg breakpoint, no shadow) -->
+    <nav class="lg:hidden fixed bottom-3 inset-x-0 z-40 px-3">
+        <div class="max-w-md mx-auto rounded-lg bg-[#111111] text-white border-2 border-[#000000] px-2 py-2 flex items-center justify-between gap-1">
+            <button onclick="setMobileTab(this, 'Temukan')" data-tab="Temukan"
+                class="mobile-tab flex-1 flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md bg-[#ffde59] text-[#111111] border-2 border-[#000000] font-bold text-[10px] leading-none">
+                <i class="fa-regular fa-compass text-base"></i>
+                <span>Temukan</span>
+            </button>
+            <button onclick="setMobileTab(this, 'Umpan')" data-tab="Umpan"
+                class="mobile-tab flex-1 flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md text-white/90 font-bold text-[10px] leading-none">
+                <i class="fa-solid fa-rss text-base"></i>
+                <span>Umpan</span>
+            </button>
+            <button onclick="setMobileTab(this, 'Favorit')" data-tab="Favorit"
+                class="mobile-tab relative flex-1 flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md text-white/90 font-bold text-[10px] leading-none">
+                <div class="relative inline-flex">
+                    <i class="fa-regular fa-heart text-base"></i>
+                    <span id="mobileSavedBadge" class="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 flex items-center justify-center bg-[#ff5a43] text-white border border-[#000000] rounded-full font-mono-brutal text-[9px] font-bold">1</span>
+                </div>
+                <span>Favorit</span>
+            </button>
+            <button onclick="setMobileTab(this, 'Kalender')" data-tab="Kalender"
+                class="mobile-tab flex-1 flex flex-col items-center justify-center gap-1 py-1.5 px-2 rounded-md text-white/90 font-bold text-[10px] leading-none">
+                <i class="fa-regular fa-calendar text-base"></i>
+                <span>Kalender</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Location Filter Popup Modal -->
+    <div id="locationModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#111111]/60 backdrop-blur-[2px]">
+        <div class="w-full max-w-sm rounded-lg bg-white border-2 border-[#000000] brutal-shadow overflow-hidden">
+            <div class="px-4 py-3 bg-[#ffde59] border-b-2 border-[#000000] flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-[#111111] flex items-center gap-2">
+                    <i class="fa-solid fa-location-dot text-[#e04a3f]"></i>
+                    Pilih Lokasi Acara
+                </h3>
+                <button onclick="closeLocationModal()" aria-label="Tutup"
+                    class="w-7 h-7 rounded-md bg-white hover:bg-[#ff5a43] hover:text-white border-2 border-[#000000] flex items-center justify-center text-xs font-bold transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="locationOptionsList" class="p-3.5 space-y-2 max-h-72 overflow-y-auto bg-[#fdfcf0]"></div>
+            <div class="px-4 py-2.5 bg-white border-t-2 border-[#000000] flex justify-end gap-2">
+                <button onclick="selectLocation('all')" class="px-3 py-1.5 rounded-md bg-white hover:bg-[#fdfcf0] border-2 border-[#000000] text-xs font-bold">
+                    Reset Lokasi
+                </button>
+                <button onclick="closeLocationModal()" class="px-3 py-1.5 rounded-md bg-[#111111] text-[#ffde59] border-2 border-[#000000] text-xs font-bold">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Non-blocking Toast Notification -->
+    <div id="toastBox" class="fixed bottom-20 lg:bottom-6 right-6 z-50 hidden transform transition-all duration-200">
+        <div class="bg-[#111111] text-white border-2 border-[#000000] brutal-shadow-sm rounded-md px-4 py-2.5 flex items-center gap-2.5 text-xs font-bold">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#ffde59]"></span>
+            <span id="toastMessage">Notifikasi</span>
+        </div>
+    </div>
+
+    <script>
+        const categoryOptions = [
+            "Budaya", "Musik", "Kompetisi", "Pameran", "Kuliner",
+            "Teknologi", "Olahraga", "Pendidikan", "Keluarga", "Kreatif"
+        ];
+
+        const typeOptions = [
+            "Festival", "Konser", "Lomba", "Seminar", "Workshop",
+            "Bazar", "Pertunjukan", "Talkshow", "Komunitas", "Pesta Rakyat"
+        ];
+
+        const locationOptions = [
+            { value: "all", label: "Semua Lokasi", sub: "Seluruh wilayah DIY" },
+            { value: "Purawisata", label: "Purawisata", sub: "Mergangsan, Kota Yogyakarta" },
+            { value: "Taman Budaya", label: "Taman Budaya Yogyakarta", sub: "Gondomanan, Kota Yogyakarta" },
+            { value: "Kridosono", label: "Stadion Kridosono", sub: "Kotabaru, Kota Yogyakarta" },
+            { value: "Titik Nol", label: "Titik Nol Kilometer", sub: "Malioboro, Kota Yogyakarta" },
+            { value: "Sonobudoyo", label: "Museum Sonobudoyo", sub: "Alun-alun Utara, Yogyakarta" },
+            { value: "Prambanan", label: "Panggung Prambanan", sub: "Sleman, DIY" }
+        ];
+
+        const categoryBadgeMap = {
+            Budaya: 'bg-[#ff9ec7] text-[#111111]',
+            Pameran: 'bg-[#5ce1a6] text-[#111111]',
+            Musik: 'bg-[#cbb6ff] text-[#111111]',
+            Kompetisi: 'bg-[#ffbe5c] text-[#111111]'
+        };
+
+        const eventsData = [
+            {
+                id: 1,
+                title: "Festival Dagelan Mataram Milenial 2026 - Dagelan Cilik",
+                category: "Budaya",
+                type: "Festival",
+                daysAway: 0,
+                status: "Berlangsung",
+                statusType: "live",
+                highlighted: true,
+                highlightIcon: "fa-trophy",
+                highlightText: "Total Hadiah Rp 15 Juta",
+                dateRange: "s.d. 11 Nov",
+                distance: "2.4 km",
+                venue: "Ramayana Ballet Purawisata",
+                image: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=700&auto=format&fit=crop&q=80",
+                liked: true
+            },
+            {
+                id: 2,
+                title: "Pasar Kangen & Kuliner Tradisional Yogyakarta",
+                category: "Pameran",
+                type: "Bazar",
+                daysAway: 0,
+                status: "Berlangsung",
+                statusType: "live",
+                highlighted: true,
+                highlightIcon: "fa-utensils",
+                highlightText: "120+ Tenant • Gratis",
+                dateRange: "s.d. 18 Des",
+                distance: "3.1 km",
+                venue: "Taman Budaya Yogyakarta",
+                image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=700&auto=format&fit=crop&q=80",
+                liked: false
+            },
+            {
+                id: 3,
+                title: "Jogja Indie Soundwave: Malam Akustik Taman",
+                category: "Musik",
+                type: "Konser",
+                daysAway: 3,
+                status: "Akhir Pekan",
+                statusType: "upcoming",
+                highlighted: true,
+                highlightIcon: "fa-microphone-lines",
+                highlightText: "Band A, Band B, Band C",
+                dateRange: "20 Des 2026",
+                distance: "4.8 km",
+                venue: "Stadion Kridosono",
+                image: "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=700&auto=format&fit=crop&q=80",
+                liked: false
+            },
+            {
+                id: 4,
+                title: "Kompetisi Mural & Seni Jalanan Nusantara",
+                category: "Kompetisi",
+                type: "Lomba",
+                daysAway: 5,
+                status: "Pendaftaran",
+                statusType: "accent",
+                highlighted: true,
+                highlightIcon: "fa-trophy",
+                highlightText: "Total Hadiah Rp 25 Juta",
+                dateRange: "s.d. 24 Des",
+                distance: "1.9 km",
+                venue: "Titik Nol Kilometer",
+                image: "https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=700&auto=format&fit=crop&q=80",
+                liked: false
+            },
+            {
+                id: 5,
+                title: "Pameran Arsip & Fotografi Klasik Mataram",
+                category: "Pameran",
+                type: "Pertunjukan",
+                daysAway: 0,
+                status: "Berlangsung",
+                statusType: "live",
+                highlighted: false,
+                highlightIcon: "fa-ticket",
+                highlightText: "HTM Rp 10.000",
+                dateRange: "s.d. 30 Des",
+                distance: "3.5 km",
+                venue: "Museum Sonobudoyo",
+                image: "https://images.unsplash.com/photo-1518998053901-5348d3961a04?w=700&auto=format&fit=crop&q=80",
+                liked: false
+            },
+            {
+                id: 6,
+                title: "Gelar Tari Kontemporer & Wayang Milenial",
+                category: "Budaya",
+                type: "Pertunjukan",
+                daysAway: 10,
+                status: "Segera",
+                statusType: "upcoming",
+                highlighted: true,
+                highlightIcon: "fa-masks-theater",
+                highlightText: "Penampil tamu",
+                dateRange: "31 Des 2026",
+                distance: "5.2 km",
+                venue: "Panggung Terbuka Prambanan",
+                image: "https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?w=700&auto=format&fit=crop&q=80",
+                liked: false
+            }
+        ];
+
+        let activeCategory = 'all';
+        let activeType = 'all';
+        let activeTemporal = 'all';
+        let activeLocation = 'all';
+        let onlySaved = false;
+        let sortByNearest = false;
+        let isCompactTwoCol = false;
+
+        function activateNearestLocation() {
+            sortByNearest = true;
+            document.getElementById('locationBanner').classList.add('hidden');
+            showToast('Lokasi aktif: acara diurutkan dari jarak terdekat');
+            renderGrid();
+        }
+
+        function dismissBanner(msg) {
+            document.getElementById('locationBanner').classList.add('hidden');
+            showToast(msg);
+        }
+
+        function renderFilterOptions() {
+            const catContainer = document.getElementById('categoryChips');
+            const typeContainer = document.getElementById('typeChips');
+
+            const catAllBtn = `<button type="button" onclick="setCategory('all')" class="px-2.5 py-1 rounded-md border-2 border-[#000000] font-mono-brutal text-[11px] font-bold transition-colors ${activeCategory === 'all' ? 'bg-[#111111] text-[#ffde59]' : 'bg-white hover:bg-[#ffde59] text-[#111111]'}">Semua</button>`;
+            catContainer.innerHTML = catAllBtn + categoryOptions.map(cat => {
+                const isActive = activeCategory === cat;
+                const pastel = categoryBadgeMap[cat] || 'bg-white text-[#111111]';
+                return `<button type="button" onclick="setCategory('${cat}')" class="px-2.5 py-1 rounded-md border-2 border-[#000000] font-mono-brutal text-[11px] font-bold transition-colors ${isActive ? 'bg-[#111111] text-[#ffde59]' : `${pastel} hover:brightness-95`}">${cat}</button>`;
+            }).join('');
+
+            const typeAllBtn = `<button type="button" onclick="setType('all')" class="px-2.5 py-1 rounded-md border-2 border-[#000000] font-mono-brutal text-[11px] font-bold transition-colors ${activeType === 'all' ? 'bg-[#111111] text-[#ffde59]' : 'bg-white hover:bg-[#ffde59] text-[#111111]'}">Semua</button>`;
+            typeContainer.innerHTML = typeAllBtn + typeOptions.map(t => {
+                const isActive = activeType === t;
+                return `<button type="button" onclick="setType('${t}')" class="px-2.5 py-1 rounded-md border-2 border-[#000000] font-mono-brutal text-[11px] font-bold transition-colors ${isActive ? 'bg-[#111111] text-[#ffde59]' : 'bg-white hover:bg-[#ffde59] text-[#111111]'}">${t}</button>`;
+            }).join('');
+
+            const catPreview = document.getElementById('categoryCollapsedPreview');
+            catPreview.innerHTML = activeCategory === 'all'
+                ? '<span>Semua</span>'
+                : `<span>${activeCategory}</span><span role="button" aria-label="Hapus kategori" onclick="clearCategoryFilter(event)" class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-sm hover:bg-[#ff5a43] hover:text-white transition-colors"><i class="fa-solid fa-xmark text-[9px]"></i></span>`;
+
+            const typePreview = document.getElementById('typeCollapsedPreview');
+            typePreview.innerHTML = activeType === 'all'
+                ? '<span>Semua</span>'
+                : `<span>${activeType}</span><span role="button" aria-label="Hapus tipe" onclick="clearTypeFilter(event)" class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-sm hover:bg-[#ff5a43] hover:text-white transition-colors"><i class="fa-solid fa-xmark text-[9px]"></i></span>`;
+        }
+
+        function clearCategoryFilter(e) {
+            e.stopPropagation();
+            setCategory('all');
+        }
+
+        function clearTypeFilter(e) {
+            e.stopPropagation();
+            setType('all');
+        }
+
+        function toggleAccordion(target) {
+            const catBody = document.getElementById('categoryAccBody');
+            const catChev = document.getElementById('categoryAccChevron');
+            const typeBody = document.getElementById('typeAccBody');
+            const typeChev = document.getElementById('typeAccChevron');
+
+            if (target === 'category') {
+                const willOpen = catBody.classList.contains('hidden');
+                catBody.classList.toggle('hidden', !willOpen);
+                catChev.classList.toggle('rotate-180', willOpen);
+                if (willOpen) {
+                    typeBody.classList.add('hidden');
+                    typeChev.classList.remove('rotate-180');
+                }
+            } else {
+                const willOpen = typeBody.classList.contains('hidden');
+                typeBody.classList.toggle('hidden', !willOpen);
+                typeChev.classList.toggle('rotate-180', willOpen);
+                if (willOpen) {
+                    catBody.classList.add('hidden');
+                    catChev.classList.remove('rotate-180');
+                }
+            }
+        }
+
+        function renderLocationOptions() {
+            const list = document.getElementById('locationOptionsList');
+            list.innerHTML = locationOptions.map(loc => {
+                const isSelected = activeLocation === loc.value;
+                return `
+                <button type="button" onclick="selectLocation('${loc.value}')"
+                    class="w-full p-2.5 rounded-md border-2 border-[#000000] brutal-shadow-sm flex items-center justify-between gap-2 text-left transition-colors ${isSelected ? 'bg-[#ffde59] text-[#111111]' : 'bg-white hover:bg-[#ffde59]/40 text-[#111111]'}">
+                    <div>
+                        <span class="block text-xs font-bold">${loc.label}</span>
+                        <span class="block font-mono-brutal text-[10px] text-neutral-600">${loc.sub}</span>
+                    </div>
+                    ${isSelected ? '<i class="fa-solid fa-circle-check text-[#e04a3f] text-sm"></i>' : '<i class="fa-regular fa-circle text-neutral-400 text-sm"></i>'}
+                </button>`;
+            }).join('');
+        }
+
+        function openLocationModal() {
+            renderLocationOptions();
+            const modal = document.getElementById('locationModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLocationModal() {
+            const modal = document.getElementById('locationModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function selectLocation(val) {
+            activeLocation = val;
+            const found = locationOptions.find(x => x.value === val);
+            document.getElementById('selectedLocationLabel').textContent = found ? found.label : 'Semua Lokasi';
+            closeLocationModal();
+            renderGrid();
+        }
+
+        document.getElementById('locationModal').addEventListener('click', function(e) {
+            if (e.target === this) closeLocationModal();
+        });
+
+        function setTemporal(val, btnEl) {
+            activeTemporal = val;
+            document.querySelectorAll('.temporal-btn').forEach(btn => {
+                btn.classList.remove('bg-[#111111]', 'text-[#ffde59]');
+                btn.classList.add('text-[#111111]');
+            });
+            btnEl.classList.add('bg-[#111111]', 'text-[#ffde59]');
+            renderGrid();
+        }
+
+        function toggleGridColumns() {
+            isCompactTwoCol = !isCompactTwoCol;
+            const grid = document.getElementById('eventGrid');
+            const icon = document.getElementById('colToggleIcon');
+            const btn = document.getElementById('colToggleBtn');
+
+            grid.classList.add('opacity-60', 'scale-[0.99]');
+            setTimeout(() => {
+                if (isCompactTwoCol) {
+                    grid.classList.remove('lg:grid-cols-3');
+                    grid.classList.add('lg:grid-cols-2');
+                    icon.classList.remove('fa-table-cells-large');
+                    icon.classList.add('fa-grip');
+                    btn.setAttribute('title', 'Mode Grid 2 Kolom (Klik untuk 3 Kolom)');
+                    showToast('Mode 2 Kolom');
+                } else {
+                    grid.classList.remove('lg:grid-cols-2');
+                    grid.classList.add('lg:grid-cols-3');
+                    icon.classList.remove('fa-grip');
+                    icon.classList.add('fa-table-cells-large');
+                    btn.setAttribute('title', 'Mode Grid 3 Kolom (Klik untuk 2 Kolom)');
+                    showToast('Mode 3 Kolom');
+                }
+                grid.classList.remove('opacity-60', 'scale-[0.99]');
+            }, 100);
+        }
+
+        function toggleFilterDrawer() {
+            const drawer = document.getElementById('filterDrawer');
+            const chevron = document.getElementById('filterChevron');
+            const btn = document.getElementById('filterToggleBtn');
+            const isHidden = drawer.classList.contains('hidden');
+
+            drawer.classList.toggle('hidden', !isHidden);
+            chevron.classList.toggle('rotate-180', isHidden);
+            btn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+        }
+
+        function updateFilterIndicator() {
+            const query = (document.getElementById('searchInput')?.value || '').trim();
+            const indicator = document.getElementById('filterActiveIndicator');
+            const resetBtn = document.getElementById('resetFilterBtn');
+            const summary = document.getElementById('activeFilterSummary');
+
+            let activeCount = 0;
+            if (activeCategory !== 'all') activeCount++;
+            if (activeType !== 'all') activeCount++;
+            if (activeTemporal !== 'all') activeCount++;
+            if (activeLocation !== 'all') activeCount++;
+            if (query.length > 0) activeCount++;
+
+            if (activeCount > 0) {
+                indicator.textContent = activeCount;
+                indicator.classList.remove('hidden');
+                indicator.classList.add('inline-flex');
+                resetBtn.classList.remove('hidden');
+                summary.textContent = `${activeCount} Filter Aktif`;
+            } else {
+                indicator.classList.add('hidden');
+                indicator.classList.remove('inline-flex');
+                resetBtn.classList.add('hidden');
+                summary.textContent = onlySaved ? 'Acara Favorit' : 'Semua Acara';
+            }
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('eventGrid');
+            const emptyState = document.getElementById('emptyState');
+            const counter = document.getElementById('eventCounter');
+            const query = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
+
+            updateFilterIndicator();
+
+            let filtered = eventsData.filter(item => {
+                const matchCat = activeCategory === 'all' || item.category === activeCategory;
+                const matchType = activeType === 'all' || item.type === activeType;
+                const matchTemporal = activeTemporal === 'all' ||
+                    (activeTemporal === 'today' && item.daysAway === 0) ||
+                    (activeTemporal === '7days' && item.daysAway <= 7);
+                const matchLoc = activeLocation === 'all' || item.venue.toLowerCase().includes(activeLocation.toLowerCase());
+                const matchSaved = !onlySaved || item.liked;
+                const matchQuery = !query ||
+                    item.title.toLowerCase().includes(query) ||
+                    item.venue.toLowerCase().includes(query) ||
+                    item.category.toLowerCase().includes(query) ||
+                    item.type.toLowerCase().includes(query) ||
+                    (item.highlightText && item.highlightText.toLowerCase().includes(query));
+                return matchCat && matchType && matchTemporal && matchLoc && matchSaved && matchQuery;
+            });
+
+            if (sortByNearest) {
+                filtered = [...filtered].sort((a, b) => parseFloat(a.distance) - parseFloat(b.distance));
+            }
+
+            counter.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = filtered.map(ev => {
+                const catBadgeColor = categoryBadgeMap[ev.category] || 'bg-white text-[#111111]';
+                let statusBadgeStyle = 'bg-white text-[#111111] border-2 border-dashed border-[#111111] -rotate-1';
+                let dotHtml = '';
+                if (ev.statusType === 'live') {
+                    statusBadgeStyle = 'bg-[#ffde59] text-[#111111] border-2 border-[#111111] brutal-shadow-sm -rotate-1';
+                    dotHtml = '<span class="w-1.5 h-1.5 rounded-full bg-[#e04a3f] animate-pulse"></span>';
+                } else if (ev.statusType === 'accent') {
+                    statusBadgeStyle = 'bg-[#ff8a5c] text-[#111111] border-2 border-[#111111] brutal-shadow-sm rotate-1';
+                }
+
+                return `
+                <article class="bg-white rounded-lg border-2 border-[#111111] brutal-shadow brutal-card overflow-hidden flex flex-col justify-between group transition-all duration-300 ease-out">
+                    <div>
+                        <div class="relative aspect-[16/10] bg-[#111111] border-b-2 border-[#111111] overflow-hidden">
+                            <img src="${ev.image}" alt="${ev.title}" loading="lazy"
+                                onerror="this.src='https://placehold.co/600x375/fdfcf0/111111?text=FestDaily+2026'"
+                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                            <span class="absolute top-3 left-3 px-2.5 py-0.5 rounded ${catBadgeColor} border-2 border-[#111111] brutal-shadow-sm -rotate-2 font-mono-brutal text-[10px] font-bold uppercase tracking-wide">
+                                ${ev.category}
+                            </span>
+                            <button onclick="toggleLike(${ev.id}, event)" aria-label="Simpan Acara"
+                                class="absolute top-3 right-3 w-8 h-8 rounded-md ${ev.liked ? 'bg-[#ff5a43] text-white' : 'bg-white/95 hover:bg-[#ffde59] text-[#111111]'} border-2 border-[#111111] brutal-shadow-sm brutal-btn flex items-center justify-center">
+                                <i class="${ev.liked ? 'fa-solid' : 'fa-regular'} fa-heart text-xs"></i>
+                            </button>
+                        </div>
+                        <div class="px-4 pt-3.5 pb-1 flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono-brutal font-bold">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md ${statusBadgeStyle}">
+                                ${dotHtml} ${ev.status}
+                            </span>
+                            <span class="text-neutral-700 truncate">${ev.dateRange} • ${ev.distance}</span>
+                        </div>
+                        <div class="px-4 pb-1">
+                            <h2 class="text-base font-bold text-[#111111] leading-snug line-clamp-2 group-hover:underline decoration-2 decoration-[#e04a3f]">
+                                ${ev.title}
+                            </h2>
+                        </div>
+                        <div class="px-4 pb-3.5 flex items-center gap-1.5 text-xs font-semibold text-neutral-700">
+                            <i class="fa-solid fa-location-dot text-[#e04a3f] flex-shrink-0"></i>
+                            <span class="truncate">${ev.venue}</span>
+                        </div>
+                    </div>
+                    <div class="px-4 py-2.5 ${ev.highlighted ? 'bg-[#ffde59]' : 'bg-[#fdfcf0]'} border-t-2 border-[#111111] flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 min-w-0 text-xs font-bold text-[#111111]">
+                            <i class="fa-solid ${ev.highlightIcon} text-[#e04a3f] flex-shrink-0"></i>
+                            <span class="truncate">${ev.highlightText || 'Info Lengkap'}</span>
+                        </div>
+                        <button onclick="openDetail('${ev.title.replace(/'/g, "\\'")}')" class="w-7 h-7 rounded-md bg-[#111111] text-white group-hover:bg-[#e04a3f] border border-[#111111] flex items-center justify-center flex-shrink-0 transition-colors" title="Lihat Detail">
+                            <i class="fa-solid fa-arrow-right text-[11px]"></i>
+                        </button>
+                    </div>
+                </article>
+                `;
+            }).join('');
+
+            updateSavedCount();
+        }
+
+        function setCategory(cat) {
+            activeCategory = cat;
+            renderFilterOptions();
+            renderGrid();
+        }
+
+        function setType(type) {
+            activeType = type;
+            renderFilterOptions();
+            renderGrid();
+        }
+
+        function toggleLike(id, e) {
+            e.stopPropagation();
+            const item = eventsData.find(x => x.id === id);
+            if (item) {
+                item.liked = !item.liked;
+                showToast(item.liked ? 'Disimpan ke daftar favorit' : 'Dihapus dari favorit');
+                renderGrid();
+            }
+        }
+
+        function updateSavedCount() {
+            const count = eventsData.filter(x => x.liked).length;
+            const sBadge = document.getElementById('sidebarSavedBadge');
+            const mBadge = document.getElementById('mobileSavedBadge');
+            if (sBadge) sBadge.textContent = count;
+            if (mBadge) mBadge.textContent = count;
+        }
+
+        function setSidebarTab(btnEl, label) {
+            document.querySelectorAll('.sidebar-tab').forEach(tab => {
+                tab.classList.remove('bg-[#ffde59]');
+                tab.classList.add('bg-white', 'hover:bg-[#ffde59]/40', 'brutal-btn');
+            });
+            btnEl.classList.remove('bg-white', 'hover:bg-[#ffde59]/40', 'brutal-btn');
+            btnEl.classList.add('bg-[#ffde59]');
+
+            handleTabSwitch(label);
+        }
+
+        function setMobileTab(btnEl, label) {
+            document.querySelectorAll('.mobile-tab').forEach(tab => {
+                tab.classList.remove('bg-[#ffde59]', 'text-[#111111]', 'border-2', 'border-[#000000]');
+                tab.classList.add('text-white/90');
+            });
+            btnEl.classList.add('bg-[#ffde59]', 'text-[#111111]', 'border-2', 'border-[#000000]');
+            btnEl.classList.remove('text-white/90');
+
+            handleTabSwitch(label);
+        }
+
+        function handleTabSwitch(label) {
+            onlySaved = (label === 'Favorit');
+            const pageTitle = document.getElementById('pageTitle');
+            if (label === 'Temukan') pageTitle.textContent = 'Temukan Acara';
+            else if (label === 'Umpan') pageTitle.textContent = 'Umpan Acara';
+            else if (label === 'Favorit') pageTitle.textContent = 'Acara Favorit';
+            else if (label === 'Kalender') pageTitle.textContent = 'Kalender Acara';
+
+            if (label === 'Umpan') showToast('Menampilkan umpan acara terbaru');
+            if (label === 'Kalender') showToast('Menampilkan jadwal acara 2026');
+            renderGrid();
+        }
+
+        function filterEvents() {
+            renderGrid();
+        }
+
+        function resetFilters() {
+            activeCategory = 'all';
+            activeType = 'all';
+            activeTemporal = 'all';
+            activeLocation = 'all';
+            onlySaved = false;
+            sortByNearest = false;
+            document.getElementById('searchInput').value = '';
+            document.getElementById('selectedLocationLabel').textContent = 'Semua Lokasi';
+            document.getElementById('pageTitle').textContent = 'Temukan Acara';
+
+            document.querySelectorAll('.temporal-btn').forEach(btn => {
+                const isAll = btn.getAttribute('data-temporal') === 'all';
+                btn.classList.toggle('bg-[#111111]', isAll);
+                btn.classList.toggle('text-[#ffde59]', isAll);
+            });
+
+            renderFilterOptions();
+            renderGrid();
+        }
+
+        function openDetail(title) {
+            showToast(`Membuka detail: ${title}`);
+        }
+
+        let toastTimer;
+        function showToast(msg) {
+            const box = document.getElementById('toastBox');
+            const message = document.getElementById('toastMessage');
+            if (!box || !message) return;
+            message.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 2200);
+        }
+
+        // Initial Render
+        renderFilterOptions();
+        renderGrid();
+    </script>
+</body>
+</html>

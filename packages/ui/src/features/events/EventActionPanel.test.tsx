@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { resolveEventActions } from '@festgrid/domain/events';
 import { BAR_HEIGHT_CLASS, BAR_LIVE_HEIGHT_CLASS, EventActionPanel, EventActionPanelSkeleton } from './EventActionPanel';
@@ -19,6 +19,7 @@ const labels: EventActionPanelLabels = {
   directionsTrustLine: 'Opens Google Maps',
   linkOpensNewTabLabel: '(opens in a new tab)',
   eventEndedLabel: 'Ended',
+  registerLoadingLabel: 'Loading registration',
 };
 
 const live = resolveEventActions({ timeState: 'LIVE', hasPlace: true, canAddToCalendar: true });
@@ -63,7 +64,7 @@ describe('EventActionPanel', () => {
         expect(link).toContainElement(trust);
         expect(link).toHaveAccessibleName(/Directions.*Opens Google Maps/);
         expect(link.className).toContain('h-11');
-        expect(link.className).toContain('text-primary-foreground');
+        expect(link.className).toContain('text-brand-foreground');
         expect(trust.className).not.toContain('text-muted-foreground');
       } else {
         // The card keeps the line below the primary, muted.
@@ -97,24 +98,24 @@ describe('EventActionPanel', () => {
   });
 
   it('icon variants carry the same names', () => {
-    setup({ variant: 'bar' });
+    setup({ variant: 'footer' });
     for (const name of ['Favorite', 'Calendar', 'Share']) {
       expect(screen.getByRole('button', { name }).className).toContain('min-h-11');
     }
   });
 
   it('favorite has a fixed name and aria-pressed that flips; the count is aria-hidden and described once', () => {
-    const { rerender, props } = setup({ variant: 'bar' });
+    const { rerender, props } = setup({ variant: 'footer' });
     const btn = screen.getByRole('button', { name: 'Favorite' });
     expect(btn).toHaveAttribute('aria-pressed', 'false');
     expect(btn).toHaveAccessibleDescription('3');
     expect(btn.querySelector('[data-count]')).toHaveAttribute('data-count', '3');
-    rerender(<EventActionPanel {...props} variant="bar" favorite={{ ...props.favorite, isFavorited: true }} />);
+    rerender(<EventActionPanel {...props} variant="footer" favorite={{ ...props.favorite, isFavorited: true }} />);
     expect(screen.getByRole('button', { name: 'Favorite' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('favorite and share handlers fire on every variant', async () => {
-    for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
+  it('favorite and share handlers fire on every variant that carries them (the phone bar has neither: they are in the header)', async () => {
+    for (const variant of ['aside', 'footer', 'row'] as const) {
       const { props, unmount } = setup({ variant });
       await userEvent.click(screen.getByRole('button', { name: 'Favorite' }));
       await userEvent.click(screen.getByRole('button', { name: 'Share' }));
@@ -124,7 +125,7 @@ describe('EventActionPanel', () => {
     }
   });
 
-  for (const variant of ['bar', 'aside', 'footer', 'row'] as const) {
+  for (const variant of ['aside', 'footer', 'row'] as const) {
     it(`${variant}: the favorite count is drawn inside the button from a data attribute, not as text (F7)`, () => {
       setup({ variant });
       const btn = screen.getByRole('button', { name: 'Favorite' });
@@ -151,7 +152,7 @@ describe('EventActionPanel', () => {
     const card = screen.getByRole('button', { name: 'Favorite' });
     expect(card.textContent?.trim()).toBe('Favorite');
     expect(card.lastElementChild).toHaveAttribute('data-count', '3');
-    for (const variant of ['bar', 'footer', 'row'] as const) {
+    for (const variant of ['footer', 'row'] as const) {
       cleanup();
       setup({ variant, actions: variant === 'row' ? ended : live });
       const btn = screen.getByRole('button', { name: 'Favorite' });
@@ -172,7 +173,7 @@ describe('EventActionPanel', () => {
   });
 
   it('L2: a count of 0 is a real count: drawn beside the heart and described as 0, never as text in the button', () => {
-    for (const variant of ['bar', 'footer', 'row'] as const) {
+    for (const variant of ['footer', 'row'] as const) {
       setup({ variant, actions: variant === 'row' ? ended : live, favorite: { isFavorited: false, count: 0, onToggle: vi.fn() } });
       const btn = screen.getByRole('button', { name: 'Favorite' });
       expect(btn.querySelector('[data-count]')).toHaveAttribute('data-count', '0');
@@ -183,19 +184,40 @@ describe('EventActionPanel', () => {
     }
   });
 
-  it('L3: the LIVE status line sits above the buttons inside the bar region, plain text, two pinned heights', () => {
+  it('L3: the LIVE status line is the left of one row with the call to action (owner prototype 2026-12-21), plain text, two pinned heights', () => {
     setup({ variant: 'bar', statusLine: 'Happening now · until 12 Dec' });
     const region = screen.getByRole('region', { name: 'Event actions' });
-    const line = within(region).getByText('Happening now · until 12 Dec');
-    expect(line.closest('p')!.className).toContain('text-emerald-700');
-    expect(line.closest('p')!.className).toContain('dark:text-emerald-400');
+    const line = region.querySelector('p')!.lastElementChild as HTMLElement;
+    // Below `md` the date is its own line and nothing is truncated; from `md` one line with the separator.
+    const [head, separator, tail] = Array.from(line.children) as HTMLElement[];
+    expect([head!.textContent, tail!.textContent]).toEqual(['Happening now', 'until 12 Dec']);
+    expect([head!.className, tail!.className]).toEqual(['block md:inline', 'block md:inline']);
+    expect(separator!.className).toBe('hidden md:inline');
+    expect(line.className.split(/\s+/)).not.toContain('truncate');
+    expect(line.closest('p')!.className).toContain('text-cta-bar-foreground');
+    expect(line.closest('p')!.className).toContain('font-bold'); // as the prototype: bold sentence case, not uppercase mono
+    expect(line.closest('p')!.className).not.toContain('uppercase');
     expect(line.closest('p')!.className).not.toContain('animate-pulse');
     expect(line.closest('[aria-live]')).toBeNull();
+    // One row: the line first, then the call to action, at the width of its content (it does not fill the bar).
+    expect(region.className).toContain('justify-between');
+    const link = screen.getByRole('link', { name: /Directions/ });
+    expect(link.className).toContain('shrink-0');
+    // The 40 px button keeps a 48 px touch target through an invisible ::after (the owner chose the prototype size, 2026-12-21).
+    expect(link.className).toContain('after:-inset-y-1');
+    expect(link.className).not.toContain('w-full');
+    expect(link).toHaveAccessibleName(/Opens Google Maps/); // the trust line is read, not shown, in the row
+    expect(link.className).not.toContain('h-11'); // 40 px: px-5 py-2.5 around a 16 px line and the 2 px borders
     // Reading order: the line, then the primary.
     expect(line.compareDocumentPosition(screen.getByRole('link', { name: /Directions/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(region.className).toContain(BAR_LIVE_HEIGHT_CLASS);
     expect(region.className).not.toContain(BAR_HEIGHT_CLASS);
-    expect(BAR_LIVE_HEIGHT_CLASS).toBe('h-[calc(5.625rem+1px+env(safe-area-inset-bottom))]');
+    expect(BAR_LIVE_HEIGHT_CLASS).toBe('h-[calc(4.375rem+env(safe-area-inset-bottom))]');
+    // Narrow phones: the status never shrinks below its longer line and takes its own row; the call to action tightens.
+    expect(region.className).toContain('max-md:flex-wrap');
+    expect(line.closest('p')!.className).toContain('max-md:min-w-max');
+    expect(line.closest('p')!.className).toContain('max-[374px]:w-full');
+    expect(screen.getByRole('link', { name: /Directions/ }).className).toContain('max-md:px-3');
     cleanup();
     // The skeleton keeps the 64 px class: the owner-accepted AC 11 deviation, pinned.
     render(<EventActionPanelSkeleton variant="bar" label="x" />);
@@ -218,7 +240,7 @@ describe('EventActionPanel', () => {
   it('L11: the footer and its skeleton are the last row of a flex column: shrink-0, rounded bottom corners, not sticky, no negative margins', () => {
     setup({ variant: 'footer', actions: live });
     const footer = screen.getByRole('region', { name: 'Event actions' });
-    for (const c of ['shrink-0', 'rounded-b-xl', 'bg-background', 'border-t', 'border-border', 'px-6']) expect(footer.className).toContain(c);
+    for (const c of ['shrink-0', 'rounded-b-xl', 'bg-background', 'border-t-2', 'border-ink', 'px-6']) expect(footer.className).toContain(c);
     expect(footer.className).not.toMatch(/sticky|-mb-6|-mx-6|mt-6|bg-background\//);
     cleanup();
     render(<EventActionPanelSkeleton variant="footer" label="x" />);
@@ -227,17 +249,17 @@ describe('EventActionPanel', () => {
     expect(skeleton.className).not.toMatch(/sticky|-mb-6|-mx-6|mt-6/);
   });
 
-  it('L4: the footer is one 69 px row for every primary, with the same height as its skeleton', () => {
+  it('L4: the footer is one 70 px row for every primary, with the same height as its skeleton', () => {
     for (const actions of [live, upcoming]) {
       setup({ variant: 'footer', actions });
       const footer = screen.getByRole('region', { name: 'Event actions' });
-      expect(footer.className).toContain('h-[calc(4.3125rem+env(safe-area-inset-bottom))]');
+      expect(footer.className).toContain('h-[calc(4.375rem+env(safe-area-inset-bottom))]');
       expect(footer.querySelector('p')).toBeNull();
       cleanup();
       render(<EventActionPanelSkeleton variant="footer" label="x" />);
       const skeleton = screen.getByRole('status');
-      expect(skeleton.className).toContain('h-[calc(4.3125rem+env(safe-area-inset-bottom))]');
-      expect(skeleton.className).toContain(footer.className.match(/h-\[calc\(4\.3125rem[^\]]*\]/)![0]);
+      expect(skeleton.className).toContain('h-[calc(4.375rem+env(safe-area-inset-bottom))]');
+      expect(skeleton.className).toContain(footer.className.match(/h-\[calc\(4\.375rem[^\]]*\]/)![0]);
       cleanup();
     }
   });
@@ -271,7 +293,7 @@ describe('EventActionPanel', () => {
   });
 
   it('no primary and no calendar handler: only favorite and share', () => {
-    setup({ variant: 'bar', actions: resolveEventActions({ timeState: 'UPCOMING', hasPlace: false, canAddToCalendar: false }), onAddToCalendar: undefined });
+    setup({ variant: 'footer', actions: resolveEventActions({ timeState: 'UPCOMING', hasPlace: false, canAddToCalendar: false }), onAddToCalendar: undefined });
     expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Favorite', 'Share']);
   });
 
@@ -291,7 +313,7 @@ describe('EventActionPanel', () => {
     const { container, unmount } = render(<EventActionPanelSkeleton variant="bar" label="Loading event actions" />);
     const sk = screen.getByRole('status', { name: 'Loading event actions' });
     expect(sk).toHaveAttribute('aria-busy', 'true');
-    expect(sk.className).toContain('h-[calc(4rem+1px+env(safe-area-inset-bottom))]');
+    expect(sk.className).toContain('h-[calc(4rem+2px+env(safe-area-inset-bottom))]');
     expect(sk.className).toContain('lg:hidden');
     unmount();
     expect(container).toBeEmptyDOMElement();
@@ -335,9 +357,9 @@ describe('EventActionPanel', () => {
     expect(screen.getByRole('status').className).toContain('lg:w-[352px]');
   });
 
-  it('the aside skeleton has the common-case card height (calendar primary, 134 px)', () => {
+  it('the aside skeleton has the common-case card height (calendar primary, 136 px)', () => {
     render(<EventActionPanelSkeleton variant="aside" label="x" />);
-    expect(screen.getByRole('status').className).toContain('h-[8.375rem]');
+    expect(screen.getByRole('status').className).toContain('h-[8.5rem]');
   });
 
   it('source: uses the z-overlay-sticky token and no raw tier, no fixed/bottom/ms offsets', () => {
@@ -345,6 +367,56 @@ describe('EventActionPanel', () => {
     expect(src).toContain('z-overlay-sticky');
     expect(src).not.toMatch(/z-(40|45|50)\b/);
     expect(BAR_SRC(src)).not.toMatch(/\bfixed\b|\bms-|bottom-\d|\bm[bt]?-\d/);
+  });
+  describe('neobrutalist look (owner prototype event-detail-timeline, 2026-12-20)', () => {
+    it('the phone bar is the dark coral bar with a 2px ink top border', () => {
+      setup({ variant: 'bar' });
+      const region = screen.getByRole('region', { name: 'Event actions' });
+      for (const c of ['bg-cta-bar', 'text-cta-bar-foreground', 'border-t-2', 'border-ink']) expect(region.className).toContain(c);
+    });
+
+    it('the desktop side card is an outlined card with a hard shadow', () => {
+      setup({ variant: 'aside' });
+      const region = screen.getByRole('region', { name: 'Event actions' });
+      for (const c of ['rounded-lg', 'border-2', 'border-ink', 'shadow', 'bg-card']) expect(region.className).toContain(c);
+    });
+
+    it.each(['bar', 'aside', 'footer'] as const)('the %s primary is a bold capital call-to-action that stamps, and wiggles when scrolling stops', (variant) => {
+      setup({ variant, actions: upcoming, directionsHref: undefined });
+      const primary = screen.getByRole('button', { name: /add to calendar/i });
+      for (const c of ['uppercase', 'font-bold', 'motion-safe:animate-cta-stamp', 'hover:animate-none', 'motion-safe:data-[wiggle=true]:animate-cta-wiggle']) {
+        expect(primary.className).toContain(c);
+      }
+    });
+
+    it('the primary gets data-wiggle when the page stops scrolling', () => {
+      vi.useFakeTimers();
+      try {
+        setup({ variant: 'bar', actions: upcoming, directionsHref: undefined });
+        const primary = screen.getByRole('button', { name: /add to calendar/i });
+        act(() => {
+          Object.defineProperty(window, 'scrollY', { value: 300, writable: true, configurable: true });
+          window.dispatchEvent(new Event('scroll'));
+          vi.advanceTimersByTime(200);
+        });
+        expect(primary).toHaveAttribute('data-wiggle', 'true');
+      } finally {
+        vi.useRealTimers();
+        Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true });
+      }
+    });
+
+    it('the bar icon button (Calendar, when it is not the primary) is an ink-outlined square on the dark bar', () => {
+      setup({ variant: 'bar', actions: live });
+      const calendar = screen.getByRole('button', { name: 'Calendar' });
+      for (const c of ['border-2', 'border-ink', 'bg-card']) expect(calendar.className).toContain(c);
+    });
+
+    it('the phone bar has neither Favorite nor Share: they live in the floating header (EventHeaderActions)', () => {
+      setup({ variant: 'bar', actions: live });
+      expect(screen.queryByRole('button', { name: 'Favorite' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+    });
   });
 });
 

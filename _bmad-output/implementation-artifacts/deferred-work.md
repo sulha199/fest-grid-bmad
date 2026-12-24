@@ -1298,3 +1298,66 @@ Not implemented here per this investigation's explicit scope (investigation only
 - A schedule committed, or an `event_posts` row written by `mergeEvents`, enrich or re-extract Apply, after the statement snapshot is not seen by the blank (`blank-expired-post-captions.ts:50-66`). Same millisecond window the per-story review accepted for links; the blank cannot be undone and a rescrape is no recovery for a removed post. Owner to confirm the window stays accepted.
 - The posts a stuck `extraction_cursor`, `is_extracted = false` or an unlinked post keeps are not counted or reported anywhere, so a retention rule that never fires is silent (extends the per-story deferral).
 - Rule text is stale: `project-rules/backend-database.md` still calls `buildEventWithinRetentionCondition` "the one definition the Story 12.8 sweep reuses" and does not mention the caption sweep or `posts.content = NULL` by retention (owner prunes `project-context.md`; a rule line only if the owner asks).
+
+## Deferred from: code review of story-11.14 (2026-12-23)
+
+- New parity ledger rows of the dummy-date entry pin widths measured in a sandbox with a fallback font (79.77 px, 140.41 px, 89.77 px); only CI can say whether they hold (`event-card-grid-prototype-parity.ts`).
+- The label's venue zone is used only for a RESOLVED schedule zone, else the viewer's; the archive list document requests no zone fields; a page left open across the venue midnight keeps the label until a re-render; SSR in a server zone can mismatch hydration near the boundary (`EventCard.tsx`).
+- `visual-audit` client entries import `apps/web` source and locale JSON by relative path; `localDay` relies on the `en-CA` ISO format (`dummy-date-label.ts`).
+
+## Deferred from: slice review of C4 (Story 11.14) (2026-12-23)
+
+- `packages/ui/src/features/events/EventListView.tsx:88` and `EventCard.tsx:218`: the row choice and the label/pill read the clock twice (`new Date()` in the list, another in the card), and the zone of the choice (`resolveScheduleTimezone` else `useScopedTimezone()`) can differ from the card's (`timezone` prop first). Near the venue midnight, or with a caller passing `timezone`, the list picks one row and the card judges another. No current caller passes `timezone`. Fix idea: the list passes one `now` and the zone to the card.
+- `packages/ui/src/features/events/EventScheduleTimeline.tsx:53-75` against `packages/domain/src/events/dummy-date-label.ts` and `apps/web/src/features/events/dummy-date-card-label.ts:6`: the day rule is written twice and the stage list three times; the comment says card and detail page "never disagree", but they differ for an inverted window and for an unknown stage, and one test pins one fixture. Fix idea: the timeline calls `getDummyDateLabelParts`; one stage list in `packages/domain`.
+- `apps/web` six list pages: nothing checks that each passes `dummyDateLabel: buildDummyDateCardLabel(...)`; a page that loses it shows the real date. Fix idea: a source-scan ratchet.
+- `packages/domain/src/events/select-card-display-schedule.ts` parameter `select`: a test seam in a production signature; `EventListView` passes the default explicitly.
+- `EventListView.display-fields.test.tsx` fixture ("passes the stage, the printed day and the last day"): `displayStartDate`/`displayEndDate` do not follow the stored column rule of migration 0106.
+
+## Deferred from: slice review 2 of C4 (Story 11.14) (2026-12-23)
+
+- `packages/domain/src/events/select-card-display-schedule.ts` skip loop: when the chosen flagged row is over in its venue zone and every other row has ended, the card flips to an ended main row although the backend sort placed the flagged row first; and the rescue branch sorts a venue-active flagged row ahead of a running real event, so a live event can show "Reg. by ..." with an "Upcoming" pill. Both follow the owner's pill answer and the venue-day rule; whether to show the ended row or keep the flagged row is a product question. (Edge Case Hunter 4, 5; Blind Hunter 8.)
+- `packages/domain/src/events/dummy-date-label.ts:30-33`: a row with `displayStartDate` and no `displayEndDate` takes `eventEndDate` as its last day, so a single-day announcement row can keep its label to the end of the real event. It is the fallback the AC and the detail timeline both use; changing it is a change of both. (Edge Case Hunter 7.)
+- `packages/domain/src/events/select-card-display-schedule.ts` and `EventCard.tsx`: `getDummyDateLabelParts`, `localDay` and `Intl.DateTimeFormat('en-CA')` are rebuilt per row per render with no cache (Blind Hunter 7); the card's `labels` object changes identity per render at six call sites (Blind Hunter 14).
+- `packages/visual-audit/manifests-proof.spec.ts` ("only the distance is cut" check is conditional on `metaClipped`; no negative canary for the new entry) and `event-card-grid-dummy-date-label.ts` has `rules: []`, so only the spec proves anything and CI has not yet run it (Blind Hunter 10, Acceptance Auditor 4). The sandbox-pinned widths stay in FIND-261223-53x.
+- Stale planned-text outside the diff: `EXPERIENCE.md:455-472` ("PLANNED, draft [ASSUMPTION]"), PRD FR136 (EN "Register by 6 Nov", shipped "Reg. by Nov 6"), `epics.md` lines "planned, not yet built" (about 1504, 2210), `docs/infrastructure/3-database.md` lines 60 and 67. The PRD and the UX source are the owner's documents; the next `bmad-ux` / PRD run syncs them. (Acceptance Auditor)
+
+## Deferred from: code review of story 12-6 Part A (2026-12-24)
+
+- `EventDetailWrapper.tsx:329`: the low-confidence post link is the event's `originalPostUrl`, not the option's own source (no per-option source in the descriptor). Pre-existing from Story 12.5a.
+- `registration-window-state.ts` and `formatStatusDate`: an unparseable date counts as running or can throw a `RangeError`; the API serves ISO dates only today.
+- `EventDetailWrapper.tsx:985`: the sheet's `loading` skeleton cannot show in the app (`sheetOpen` needs `!registrationPending`); decide in Part B.
+- `EventDetailWrapper.tsx:931`: the window status is `UNKNOWN` until timezone and `nowMs` settle, and a vendor-audience event can show every row closed (the web cannot read `registrationAudience`).
+- Parity entries use missing-element canary selectors (`[data-no-status-on-the-bar]`, `[data-from-price]`) and inconsistent `secondary` anchors; revisit in Part B.
+- `packages/ui/package.json` export `./features/events/RegistrationSheet` exists for the visual-audit harness only.
+
+## Deferred from: slice review of C6, story 12-6 Part A (2026-12-24)
+
+- `packages/ui/src/core/responsive-sheet.tsx:49-54`: the overlay stops touch events only; mouse or pen pointermove and pointerup still bubble through the React tree to the wrapper (AC 3 names pointer and touch). Deliberate trade-off so an overlay click closes the sheet; no test pins it.
+- `apps/web/e2e/registration-sheet-mock.ts` and `responsive-popups.spec.ts:247-257`: no closed-event case (the dimmed row and "Open link anyway" are never axe-checked in a browser), no source post (the low-confidence post link is never painted), and the sheet inside the popup is not measured at 320 x 568. CI is the proof (owner rule); the browser suites have not run on the final code after the review patches.
+- `packages/ui/src/core/responsive-sheet.tsx` (`headerTone` card branch, `subtitle`): props no Part A caller uses (Part C and Part B scaffolding); only the library test covers them.
+- `apps/web/src/features/events/EventDetailWrapper.tsx:690-698`: the focus-return fallback adds `tabindex=-1` and a blur listener to the h1; if `focus()` is refused the attribute stays.
+- `apps/web/src/features/events/EventDetailWrapper.test.tsx`: the whole file is re-indented into a `describe` (about 2,600 lines of diff), which hides the real changes from review; avoid wrapping existing tests in a new block.
+- `apps/web/src/features/events/registration-primary.test.ts:48-60`: destructured names `[a, b]` are the reverse of the order asserted.
+- `registration-window-state.ts`: one ended registration row plus one not yet started gives UNKNOWN (no chip, no hint); a registration row with no start date counts as qualifying.
+
+## Deferred from: code review of story-11.30 (2026-12-24)
+
+- Clue gate list has no venue-conflict gate (organizer match at a different venue queues a `mid`); promotion and the AI floor both refuse venue conflicts. Spec question for the Story 11.31 sample.
+- Evaluation mode (`core-name-shadow-evaluation.ts` `listPairs`) self-joins `events` with `similarity()` as a function (no trigram index) and its cap keeps the oldest pairs; fix before the first production run.
+- `evaluateStoredPair` reads `DEDUP_CORE_NAME_CLUE` from the script's own environment; once Story 11.31 switches the Lambdas on, a clue-queued pair exports as `tier: low` and the floor answers `low-tier` before `core-name-only`.
+- Core input trimmed three ways (SQL `btrim`, the `%` leg's `= ''`, JS `.trim()`): a whitespace-only core can differ between admission and scoring.
+- `dedup-tier-single-derivation.ratchet.test.ts` is shallow (regex comment strip, `process.cwd()`, only `apps/backend/src`, misses a destructured env read).
+- Spine AD-30 amended paragraph still names `buildRacePackNameCondition` (now `buildCoreNameCondition`).
+
+## Deferred from: slice review 1 of C10 (Story 11.30) (2026-12-24)
+
+- `match-event-to-existing.ts` `runCoreNameShadow`: with the switch off every ingest opens a nested transaction and evaluates every core-only candidate (about 4 round trips each, up to 20); bound or batch before the shadow runs at volume.
+- `core-name-match.ts` `coreTokenCount`: a core in a script without spaces, or one normalising to one token, is always `short-core`; measure in the Story 11.31 sample.
+- `coreNameSimilarity` (a float) sits in `evidenceHash`: a core-name backfill between export and apply makes a pair `stale-evidence`; `coreLift` alone would serve the floor.
+- `core-name-shadow-evaluation.ts`: `NAME_SIMILARITY_FLOOR`, the core expression, the organizer and stub logic and `TIER_RANK` are written a second time; one derivation, one constant.
+- `core-name-shadow-evaluation.test.ts`: `listPairs` cap (`LIMIT 5001`, oldest first) makes the test environment-dependent; add a `statement_timeout` before the first owner run.
+- The shadow error goes to `console.error` with the error class name only, not to the decision line; a SQLSTATE code would tell failures apart; document the line.
+- `dedup_report.py` `validate_signals`: `coreNameSimilarity` has no 0..1 or finiteness check.
+- `env.ts` `BackendEnv.dedupCoreNameClue` is never read in production (dead surface).
+- `7-event-dedup.md` Logs Insights query for `coreLift` and `coreGate` is not verified to run.
+- AC 9 is proven only by CI (infrastructure test did not run in the sandbox, `dev` stage only; `ci.yml` passes the variable on the prod deploy only).

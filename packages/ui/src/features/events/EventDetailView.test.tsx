@@ -92,13 +92,13 @@ describe('EventDetailView', () => {
   };
 
   it('renders minimal guaranteed fields correctly', () => {
-    render(<EventDetailView {...minimalProps} />);
+    const { container } = render(<EventDetailView {...minimalProps} />);
     
     expect(screen.getByRole('heading', { name: 'Test Event' })).toBeInTheDocument();
     expect(screen.getByText('Mon, Aug 10, 2026')).toBeInTheDocument(); // fallback header when single schedule
-    // The place shows in the place line, at the right of the schedule heading and in the schedule card.
-    expect(screen.getAllByText('Test Location')).toHaveLength(3);
-    expect(screen.getByText('Test Location', { selector: 'address *' })).toBeInTheDocument();
+    // The place shows in the place line and at the right of the schedule heading; a schedule at the event's own place gets no chip (prototype).
+    expect(screen.getAllByText('Test Location')).toHaveLength(2);
+    expect(container.querySelector('address')).toBeNull();
   });
 
   it('renders full data including multiple schedules and fallback location', () => {
@@ -129,11 +129,11 @@ describe('EventDetailView', () => {
   });
 
   // Story 1.6e AC1: schedule title no longer competes visually with the event's own title.
-  it('keeps the schedule title small: a bold text-sm heading, never text-lg (AC1, Story 11.25 PB7)', () => {
+  it('the schedule title is a bold text-base heading, never text-lg (owner prototype 2026-12-20, replaces the text-sm of Story 11.25 PB7)', () => {
     render(<EventDetailView {...fullProps} />);
     const title = screen.getByText('Morning Session').closest('h3')!;
     expect(title).toHaveClass('font-bold');
-    expect(title).toHaveClass('text-sm');
+    expect(title).toHaveClass('text-base');
     expect(title).not.toHaveClass('text-lg');
   });
 
@@ -249,16 +249,16 @@ describe('EventDetailView', () => {
       const props = {
         ...fullProps,
         locationKeywords: ['Test Venue', 'Test City'],
-        schedules: [{ id: 'sched-2', eventStartDate: '2026-08-11T14:00:00Z', title: 'Afternoon Session' }],
+        schedules: [{ id: 'sched-2', eventStartDate: '2026-08-11T14:00:00Z', title: 'Afternoon Session', location: 'Stage 9' }],
       };
       render(<EventDetailView {...props} />);
-      expect(screen.getByRole('link', { name: /Test Location/i })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: /Stage 9/i })).toHaveAttribute(
         'href',
         'https://www.google.com/maps/search/?api=1&query=Test%20Venue%20Test%20City'
       );
     });
 
-    it('renders a LocationLink (name-only map query) when schedule.location is blank but the event-level location is not', () => {
+    it('renders no place chip when schedule.location is blank (the event-level place is not repeated on the card)', () => {
       const testProps = {
         ...fullProps,
         schedules: [
@@ -266,15 +266,12 @@ describe('EventDetailView', () => {
             id: 'sched-2',
             eventStartDate: '2026-08-11T14:00:00Z',
             title: 'Afternoon Session',
-            // location omitted -- falls back to event-level `location` ("Test Location")
+            // location omitted -- the event-level `location` ("Test Location") stays in the heading row only
           },
         ],
       };
-      render(<EventDetailView {...testProps} />);
-      const link = screen.getByRole('link', { name: /Test Location/i });
-      expect(link).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=Test%20Location');
-      // MapPin + trailing ExternalLink icon
-      expect(link.querySelectorAll('svg').length).toBe(2);
+      const { container } = render(<EventDetailView {...testProps} />);
+      expect(container.querySelector('address')).toBeNull();
     });
 
     it('renders no location block at all when both schedule.location and event-level location are blank', () => {
@@ -320,8 +317,10 @@ describe('EventDetailView', () => {
     });
 
     it('a normal event-level place is unchanged', () => {
-      render(<EventDetailView {...fullProps} location="Gedung Y" schedules={textless} />);
-      expect(screen.getByRole('link', { name: /Gedung Y/i })).toBeInTheDocument();
+      const { container } = render(<EventDetailView {...fullProps} location="Gedung Y" schedules={textless} />);
+      // Shown in the place line and the schedule heading row; the cards do not repeat it as a chip.
+      expect(screen.getAllByText('Gedung Y').length).toBeGreaterThanOrEqual(1);
+      expect(container.querySelector('address')).toBeNull();
     });
 
     it('a blank event-level location is unchanged (no address)', () => {
@@ -337,20 +336,18 @@ describe('EventDetailView', () => {
     ];
 
     it('renders an online-only schedule location as plain text: no link, no icon, sr-only prefix kept', () => {
-      const { container } = render(<EventDetailView {...fullProps} schedules={scheduleWith('Zoom Meeting')} />);
+      render(<EventDetailView {...fullProps} schedules={scheduleWith('Zoom Meeting')} />);
       const address = screen.getByText('Zoom Meeting').closest('address')!;
       expect(address.querySelector('a')).toBeNull();
       expect(address.querySelector('svg')).toBeNull();
       expect(address.querySelector('.sr-only')).toHaveTextContent('Location:');
       expect(address).toHaveTextContent('Location:Zoom Meeting');
-      expect(container.querySelector('a[href*="google.com/maps"]')).toBeNull();
     });
 
-    it('renders an online-only event-level location as plain text when the schedule has none', () => {
-      render(<EventDetailView {...fullProps} location="Online" schedules={scheduleWith()} />);
-      const address = screen.getByText('Online', { selector: 'address *' }).closest('address')!;
-      expect(address.querySelector('a')).toBeNull();
-      expect(address.querySelector('svg')).toBeNull();
+    it('shows an online-only event-level location as plain text, never a map link, when the schedule has none', () => {
+      const { container } = render(<EventDetailView {...fullProps} location="Online" schedules={scheduleWith()} />);
+      expect(container.querySelector('address')).toBeNull();
+      expect(container.querySelector('a[href*="google.com/maps"]')).toBeNull();
     });
 
     it('keeps the map link for a hybrid text', () => {
@@ -650,7 +647,7 @@ describe('EventDetailView', () => {
     const heading = screen.getByRole('heading', { name: 'Test Event' });
     expect(heading.closest('header')).toContainElement(screen.getByTestId('under'));
     const notice = screen.getByText('This event has ended.');
-    expect(notice.closest('p')).toHaveClass('bg-muted', 'text-muted-foreground', 'ph-no-capture');
+    expect(notice.closest('p')).toHaveClass('bg-muted', 'text-foreground', 'border-ink', 'ph-no-capture');
     expect(notice.closest('p')).not.toHaveAttribute('role');
     expect(notice.closest('p')!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -928,6 +925,32 @@ describe('EventDetailView', () => {
   });
 
   // Story 12.4 part B (B-AC1, B-AC2, owner decision P4): every event link is a plain anchor to `/go/{id}`; the destination is never in the page.
+  // Owner 2026-12-23 (production check): a long sentence or domain was squeezed into half a phone's width.
+  describe('EventDetailView information tiles on a phone', () => {
+    const tileOf = (text: string | RegExp) => screen.getByText(text).closest('li')!.className;
+
+    it('a long sentence, a long domain and a labelled link with a long domain take the full row below sm; short tiles stay half', () => {
+      render(
+        <EventDetailView
+          {...minimalProps}
+          hasPrivateContact
+          links={[
+            { id: 'a', label: 'Formulir pendaftaran', host: 'pmb.sample-college-of-health.example' },
+            { id: 'b', label: null, host: 'samplecollegeofhealth.example' },
+            { id: 'c', label: 'Panduan', host: null },
+          ]}
+        />,
+      );
+      for (const text of [minimalProps.labels.privateContactMessageLabel, 'Formulir pendaftaran', 'samplecollegeofhealth.example']) expect(tileOf(text)).toContain('max-sm:col-span-2');
+      expect(tileOf('Panduan')).not.toContain('col-span');
+    });
+
+    it('a short contact stays half', () => {
+      render(<EventDetailView {...minimalProps} contactInfo="0274 0000000" />);
+      expect(tileOf('0274 0000000')).not.toContain('col-span');
+    });
+  });
+
   describe('event links through /go/ (Story 12.4 part B)', () => {
     const goLinks = () => screen.queryAllByRole('link').filter((a) => (a.getAttribute('href') ?? '').startsWith('/go/'));
 
@@ -1044,121 +1067,31 @@ describe('EventDetailView', () => {
     });
   });
 
-  // AC16 Tests
-  it('renders SubscribedAccountCard when accountId, platform, and username are present', () => {
-    const onSubscribe = vi.fn();
-    render(<EventDetailView {...minimalProps} accountName="Org" accountPlatformIconUrl="http://icon" accountHref="/link" accountId="123" accountPlatform="instagram" accountUsername="org" isSubscribedToAccount={false} onSubscribeToAccount={onSubscribe} />);
-    const link = screen.getByRole('link', { name: /@org/i });
-    expect(link).toBeInTheDocument();
-    expect(link).toHaveAttribute('href', '/link');
-    const subscribeBtn = screen.getByTestId('subscribe-toggle');
-    expect(subscribeBtn).toBeInTheDocument();
-    fireEvent.click(subscribeBtn);
-    expect(onSubscribe).toHaveBeenCalled();
-  });
-
-  it('omits SubscribedAccountCard entirely only when accountId is missing; disables (not hides) the toggle when platform/username is missing', () => {
-    // Missing accountId: no attribution to show at all — card omitted entirely.
-    const { rerender } = render(<EventDetailView {...minimalProps} accountPlatform="instagram" accountUsername="org" />);
+  // Owner 2026-12-23: the organizer row (PB4, SubscribedAccountCard) below the highlight was removed. The props stay accepted and are not read.
+  it('draws no organizer row: no follow toggle and no account link, even when the account props are passed', () => {
+    render(
+      <EventDetailView
+        {...minimalProps}
+        accountName="Org"
+        accountPlatformIconUrl="http://icon"
+        accountHref="/link"
+        accountId="123"
+        accountPlatform="instagram"
+        accountUsername="org"
+        isSubscribedToAccount={false}
+        onSubscribeToAccount={vi.fn()}
+        onUnsubscribeFromAccount={vi.fn()}
+      />
+    );
     expect(screen.queryByTestId('subscribe-toggle')).not.toBeInTheDocument();
-
-    // Missing accountPlatform: card still renders (accountId present), but there
-    // isn't enough data to act on the subscription, so the toggle is disabled.
-    rerender(<EventDetailView {...minimalProps} accountId="123" accountUsername="org" />);
-    expect(screen.getByTestId('subscribe-toggle')).toBeDisabled();
-
-    // Missing accountUsername: same disabled-not-hidden behavior.
-    rerender(<EventDetailView {...minimalProps} accountId="123" accountPlatform="instagram" />);
-    expect(screen.getByTestId('subscribe-toggle')).toBeDisabled();
+    expect(screen.queryByRole('link', { name: /@org/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /follow/i })).not.toBeInTheDocument();
   });
 
-  it('renders both SubscribedAccountCard and source post links simultaneously', () => {
+  it('keeps the source post links', () => {
     render(<EventDetailView {...fullProps} />);
-    expect(screen.getByRole('link', { name: /@festorganizer/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /View original post/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /View source/i })).toBeInTheDocument();
-  });
-
-  // Story 0.i6e: accountLocation prop threading onto SubscribedAccountCard's location prop.
-  describe('accountLocation prop threading (Story 0.i6e)', () => {
-    it('threads accountLocation to SubscribedAccountCard, rendering a location link instead of @username when trustworthy', () => {
-      render(
-        <EventDetailView
-          {...minimalProps}
-          accountName="Org"
-          accountPlatformIconUrl="http://icon"
-          accountHref="/link"
-          accountId="123"
-          accountPlatform="instagram"
-          accountUsername="org"
-          isSubscribedToAccount={false}
-          accountLocation={{
-            name: 'The Grand Hall',
-            coordinates: { lat: 41.8758, lng: -87.6245 },
-            confidence: 0.9,
-            matchType: 'full_match',
-          }}
-        />
-      );
-
-      expect(screen.getByText('The Grand Hall')).toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /@org/i })).not.toBeInTheDocument();
-    });
-
-    it('remains green with accountLocation omitted (existing tests regression check)', () => {
-      render(<EventDetailView {...fullProps} />);
-      expect(screen.getByRole('link', { name: /@festorganizer/i })).toBeInTheDocument();
-    });
-  });
-
-  it('shows the subscribed toggle state (aria-pressed true) when already subscribed', () => {
-    render(<EventDetailView {...fullProps} isSubscribedToAccount={true} onUnsubscribeFromAccount={vi.fn()} />);
-    const toggle = screen.getByTestId('subscribe-toggle');
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('threads isSubscriptionStatusLoading/onUnsubscribeFromAccount/isUnsubscribingFromAccount to SubscribedAccountCard', () => {
-    const onUnsubscribe = vi.fn();
-    const { rerender } = render(
-      <EventDetailView
-        {...fullProps}
-        isSubscribedToAccount={true}
-        isSubscriptionStatusLoading={true}
-        onUnsubscribeFromAccount={onUnsubscribe}
-      />
-    );
-    let toggle = screen.getByTestId('subscribe-toggle');
-    expect(toggle).not.toHaveAttribute('aria-pressed');
-    expect(toggle).toHaveAttribute('aria-busy', 'true');
-
-    rerender(
-      <EventDetailView
-        {...fullProps}
-        isSubscribedToAccount={true}
-        isSubscriptionStatusLoading={false}
-        onUnsubscribeFromAccount={onUnsubscribe}
-      />
-    );
-    toggle = screen.getByTestId('subscribe-toggle');
-    fireEvent.click(toggle);
-    expect(onUnsubscribe).toHaveBeenCalledTimes(1);
-  });
-
-  it('isTogglePending is the OR of isSubscribingToAccount and isUnsubscribingFromAccount', () => {
-    const { rerender } = render(
-      <EventDetailView {...fullProps} isSubscribingToAccount={true} onUnsubscribeFromAccount={vi.fn()} />
-    );
-    expect(screen.getByTestId('subscribe-toggle')).toHaveAttribute('aria-busy', 'true');
-
-    rerender(
-      <EventDetailView {...fullProps} isSubscribingToAccount={false} isUnsubscribingFromAccount={true} onUnsubscribeFromAccount={vi.fn()} />
-    );
-    expect(screen.getByTestId('subscribe-toggle')).toHaveAttribute('aria-busy', 'true');
-
-    rerender(
-      <EventDetailView {...fullProps} isSubscribingToAccount={false} isUnsubscribingFromAccount={false} onUnsubscribeFromAccount={vi.fn()} />
-    );
-    expect(screen.getByTestId('subscribe-toggle')).toHaveAttribute('aria-busy', 'false');
   });
 
   describe('coauthors (Story 0.i6g)', () => {
@@ -1336,7 +1269,7 @@ describe('EventDetailView', () => {
       );
 
       // The existing single-post Attributions link is present (fullProps' own originalPostUrl).
-      expect(screen.getByText('View original post')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'View original post' })).toBeInTheDocument();
       // The flat coauthors list renders, not a per-post structure.
       const list = screen.getByRole('list', { name: 'Co-authors' });
       expect(within(list).getAllByTestId('subscribe-toggle')).toHaveLength(1);

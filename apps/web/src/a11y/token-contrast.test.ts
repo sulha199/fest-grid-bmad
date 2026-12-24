@@ -31,7 +31,7 @@ const TEXT = 4.5;
 const UI = 3;
 const PAIRS: Pair[] = [
   { fg: 'foreground', bg: 'background', min: TEXT, what: 'body text' },
-  { fg: 'card-foreground', bg: 'card', min: TEXT, what: 'card text' },
+  { fg: 'card-foreground', bg: 'card', min: TEXT, what: 'card text, also the side card\'s status and low-confidence lines (Story 12.5a)' },
   { fg: 'popover-foreground', bg: 'popover', min: TEXT, what: 'popover and menu text' },
   { fg: 'primary-foreground', bg: 'primary', min: TEXT, what: 'primary button text, the Directions trust line inside the phone bar primary and the modal footer primary (Story 12.5, G2 and L4)' },
   { fg: 'secondary-foreground', bg: 'secondary', min: TEXT, what: 'secondary button text' },
@@ -40,6 +40,22 @@ const PAIRS: Pair[] = [
   { fg: 'destructive-foreground', bg: 'destructive', min: TEXT, what: 'destructive button text' },
   { fg: 'muted-foreground', bg: 'muted', min: TEXT, what: 'muted text on a muted surface' },
   { fg: 'muted-foreground', bg: 'background', min: TEXT, what: 'muted text on the page' },
+  // Neobrutalist theme (2026-12-20): the yellow call-to-action, its hover, and the pastel category pills all carry ink text.
+  { fg: 'brand-foreground', bg: 'brand', min: TEXT, what: 'Button default (yellow) text' },
+  { fg: 'highlight-foreground', bg: 'highlight', min: TEXT, what: 'hover of the yellow button, star and climax pills' },
+  { fg: 'cta-bar-foreground', bg: 'cta-bar', min: TEXT, what: 'text on the event action bar (phone, detail page, modal): the 12 px registration caption and status, the host line, the caution text and the low-confidence line (Story 12.5a)' },
+  // Story 12.6 Part A: the sheet of registration options adds no new colour pair. A closed row's chip is `bg-muted text-muted-foreground`
+  // (the `muted-foreground` on `muted` pair above), the chip of an open row is `bg-background` with `text-foreground` (`foreground` on
+  // `background`, already listed), the caution box is `bg-pastel-amber` with `text-pastel-foreground` (the pair above), and the row's
+  // action is `bg-brand` with `text-brand-foreground` (open row) or `bg-card` with `text-card-foreground` (closed row; both pairs above).
+  { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'the side card\'s host line and caution text (Story 12.5a)' },
+  { fg: 'pastel-foreground', bg: 'pastel-pink', min: TEXT, what: 'category pill on pink' },
+  { fg: 'pastel-foreground', bg: 'pastel-violet', min: TEXT, what: 'category pill on violet' },
+  { fg: 'pastel-foreground', bg: 'pastel-amber', min: TEXT, what: 'category pill on amber' },
+  { fg: 'pastel-foreground', bg: 'pastel-mint', min: TEXT, what: 'category pill on mint' },
+  { fg: 'ink', bg: 'background', min: UI, what: 'ink outline and hard shadow against the page' },
+  { fg: 'ink', bg: 'card', min: UI, what: 'ink outline and hard shadow against a card or dialog' },
+  { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent hover surface text (yellow)' },
   { fg: 'wizard-secondary', bg: 'background', min: TEXT, what: 'wizard secondary text' },
   { fg: 'wizard-primary', bg: 'background', min: UI, what: 'wizard primary as a UI colour' },
   { fg: 'ring', bg: 'background', min: UI, what: 'focus ring' },

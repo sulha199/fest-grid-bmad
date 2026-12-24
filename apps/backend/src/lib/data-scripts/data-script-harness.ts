@@ -122,6 +122,11 @@ export interface PlannedUpdate {
   after: Record<string, unknown>;
   /** Other columns of the row the new value was computed from, with their current values. Checked, never written. */
   guard?: Record<string, unknown>;
+  /**
+   * A row of another table (a `readTables` table) the new value was computed from, with its current values. Checked inside the same UPDATE
+   * statement (an EXISTS over that row), never written; a restore does not use it (it guards on the values the apply wrote).
+   */
+  sourceGuard?: { table: string; id: string; guard: Record<string, unknown> };
   /** A short label counted in the output, for example `replaced` or `cleared`. */
   outcome?: string;
 }
@@ -238,6 +243,7 @@ interface PreparedUpdate {
   before: Record<string, unknown>;
   after: Record<string, unknown>;
   guard: Record<string, unknown>;
+  sourceGuard?: PreparedParent;
   outcome?: string;
 }
 
@@ -324,6 +330,18 @@ function checkParentValue(columns: Record<string, PgColumn>, table: string, colu
   if (isJsonb(columns[column]) && value instanceof Date) throw new HarnessUsageError(`"${where}" is jsonb: pass null, a string, an object or an array`);
 }
 
+/** A `readTables` row a change was computed from (an insert's parent, an update's source guard): declared, with an id, guard values checkable. */
+function prepareParent(definition: DataScriptDefinition, raw: { table: string; id: string; guard: Record<string, unknown> }, owner: string): PreparedParent {
+  const parentDef = definition.readTables && Object.prototype.hasOwnProperty.call(definition.readTables, raw.table) ? definition.readTables[raw.table] : undefined;
+  if (!parentDef) throw new HarnessUsageError(`${owner} names a parent table the script did not declare in readTables ("${raw.table}")`);
+  const parentColumns = columnsOf(parentDef);
+  if (!is(parentColumns.id, PgColumn)) throw new HarnessUsageError(`parent table "${raw.table}" has no id column`);
+  if (typeof raw.id !== 'string' || raw.id === '') throw new HarnessUsageError(`${owner} has a parent without an id`);
+  const guard = raw.guard ?? {};
+  for (const column of Object.keys(guard)) checkParentValue(parentColumns, raw.table, column, guard[column]);
+  return { table: raw.table, tableDef: parentDef, id: raw.id, guard };
+}
+
 function prepareInsert(definition: DataScriptDefinition, change: PlannedInsert, tableDef: PgTable): PreparedInsert {
   const columns = columnsOf(tableDef);
   if (typeof change.id !== 'string' || !isUuidText(change.id)) throw new HarnessUsageError(`an insert into "${change.table}" needs an id that is UUID text`);
@@ -346,17 +364,7 @@ function prepareInsert(definition: DataScriptDefinition, change: PlannedInsert, 
       throw new HarnessUsageError(`an insert into "${change.table}" lacks the required column "${name}"`);
     }
   }
-  let parent: PreparedParent | undefined;
-  if (change.parent !== undefined) {
-    const parentDef = definition.readTables && Object.prototype.hasOwnProperty.call(definition.readTables, change.parent.table) ? definition.readTables[change.parent.table] : undefined;
-    if (!parentDef) throw new HarnessUsageError(`an insert names a parent table the script did not declare in readTables ("${change.parent.table}")`);
-    const parentColumns = columnsOf(parentDef);
-    if (!is(parentColumns.id, PgColumn)) throw new HarnessUsageError(`parent table "${change.parent.table}" has no id column`);
-    if (typeof change.parent.id !== 'string' || change.parent.id === '') throw new HarnessUsageError(`an insert into "${change.table}" has a parent without an id`);
-    const guard = change.parent.guard ?? {};
-    for (const column of Object.keys(guard)) checkParentValue(parentColumns, change.parent.table, column, guard[column]);
-    parent = { table: change.parent.table, tableDef: parentDef, id: change.parent.id, guard };
-  }
+  const parent = change.parent !== undefined ? prepareParent(definition, change.parent, `an insert into "${change.table}"`) : undefined;
   return { kind: 'insert', table: change.table, tableDef, id: change.id, values: change.values, parent, outcome: change.outcome };
 }
 
@@ -415,7 +423,8 @@ export function prepareChanges(
       unchanged++;
       continue;
     }
-    changes.push({ kind: 'update', table: change.table, tableDef, id: change.id, before: change.before, after: change.after, guard, outcome: change.outcome });
+    const sourceGuard = change.sourceGuard !== undefined ? prepareParent(definition, change.sourceGuard, `an update of "${change.table}"`) : undefined;
+    changes.push({ kind: 'update', table: change.table, tableDef, id: change.id, before: change.before, after: change.after, guard, sourceGuard, outcome: change.outcome });
   }
   return { changes, unchanged };
 }
@@ -459,6 +468,7 @@ function toRollbackChanges(changes: PreparedChange[]): RollbackChange[] {
         ])
       ),
       ...(guard.length > 0 ? { guard: Object.fromEntries(guard) } : {}),
+      ...(change.sourceGuard ? { sourceGuard: { table: change.sourceGuard.table, id: change.sourceGuard.id, guard: encodeRecord(change.sourceGuard.guard, change.sourceGuard.table) } } : {}),
       ...(change.outcome !== undefined ? { outcome: change.outcome } : {}),
     };
   });
@@ -552,6 +562,7 @@ function guardCondition(change: PreparedUpdate) {
   const columns = columnsOf(change.tableDef);
   return and(
     eq(columns.id, change.id),
+    ...(change.sourceGuard ? [sql`exists (select 1 from ${change.sourceGuard.tableDef} where ${parentCondition(change.sourceGuard)})`] : []),
     ...Object.entries({ ...change.guard, ...change.before }).map(([name, value]) => {
       if (value === null) return isNull(columns[name]);
       return isJsonb(columns[name]) ? jsonbGuard(columns[name], value) : eq(columns[name], value);

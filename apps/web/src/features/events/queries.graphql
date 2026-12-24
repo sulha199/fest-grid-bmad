@@ -13,6 +13,7 @@ query getEvents($limit: Int, $offset: Int, $query: EventQueryConditionInput, $ti
       location
       locationKeywords      types
       categories
+      highlight
       schedules {
         stage
         isDisplay
@@ -168,8 +169,6 @@ query getEventBySlug($slug: String!) {
         matchType
       }
       ticketPrice
-      ticketUrl
-      registrationUrl
       applicableDaysOfWeek
     }
   }
@@ -352,6 +351,7 @@ query getArchivedEvents($limit: Int, $offset: Int, $timezone: String) {
       durableThumbnailUrl
       location
       locationKeywords      categories
+      highlight
       types
       schedules {
         stage

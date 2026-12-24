@@ -1,26 +1,22 @@
 import { db } from '../../db/client.js';
 import { socialMediaAccountProfiles } from '@festgrid/database';
 import { eq } from 'drizzle-orm';
-import { Coordinates, LocationDetails, LocationResolution } from '@festgrid/shared-types';
+import { LocationDetails, LocationResolution } from '@festgrid/shared-types';
 import { GeminiSchedulePayload } from '@festgrid/domain';
 import { scrubContactData } from '@festgrid/domain/contact';
-import { isOnlineOnlyPlace, normalizeLocationKeywords } from '@festgrid/domain/events';
+import { isOnlineOnlyPlace } from '@festgrid/domain/events';
 import {
-  buildFallbackLocationQueries,
-  buildKeywordQueries,
   buildLocationCacheKey,
-  planLocationLookups,
-  resolveCountryHint,
   shouldInheritAccountDefaultLocation,
-  type CountryHint,
+  type AccountForLocationInheritance,
   type GeolocationQuery,
-  type LocationLadderStep,
 } from '@festgrid/domain/geolocation';
 import { resolveLocation as defaultResolveLocation } from '../geolocation/adapter.js';
 import { GeolocationNotFoundError } from '../geolocation/geoapify-client.js';
 import { createGeocodeSession, GeocodeBudgetExhaustedError, type GeocodeSession } from '../geolocation/geocode-session.js';
 import { loadBackendEnv } from '../../env.js';
 import { resolveDecidingAccount } from './resolve-deciding-account.js';
+import { resolveLocationSource, type AddressSource } from './resolve-location-source.js';
 
 export let resolveLocationSeam = defaultResolveLocation;
 
@@ -40,24 +36,6 @@ export interface ResolveLocationsOptions {
    * default location is the post's PUBLISHER, else the `accountId` profile; without it, the `accountId` profile decides.
    */
   postId?: string;
-}
-
-interface AddressSource {
-  text: string;
-  keywords?: string[];
-  countryCode?: string;
-}
-
-/**
- * The account default location only helps (proximity bias and the 300 km plausibility filter) when it is in the same country as
- * the text's hint: a wrong default (Poland, Pennsylvania) would otherwise discard correct matches. No hint = used as before; a
- * default whose country is unknown is not trusted against a hint.
- */
-function proximityFor(defaultLocation: LocationDetails | undefined, hint: CountryHint): Coordinates | undefined {
-  const coordinates = defaultLocation?.coordinates;
-  if (!coordinates) return undefined;
-  if (!hint.code) return coordinates;
-  return defaultLocation?.countryCode?.toUpperCase() === hint.code ? coordinates : undefined;
 }
 
 export async function resolveAccountAndLocations(
@@ -95,11 +73,17 @@ export async function resolveAccountAndLocations(
 
   const profile = rows[0];
   const sourceSocialMediaAccountId = profile.accountId;
-  const defaultLocation = profile.defaultLocation || undefined;
+  // The stored default of an account counts only when that account is a confirmed organizer or venue (FR139 predicate, owner
+  // decision 2026-12-23); for any other account it is not read as a default, a proximity point or a timezone tier.
+  const usableDefault = (account: AccountForLocationInheritance & { defaultLocation?: LocationDetails | null }): LocationDetails | undefined =>
+    shouldInheritAccountDefaultLocation(account) ? account.defaultLocation || undefined : undefined;
+  const defaultLocation = usableDefault(profile);
 
   // Who decides whether a place-less schedule takes an account default (Story 11.19): the post's PUBLISHER, else this profile.
   // The bias, timezone tier and inference backfill keep reading `defaultLocation` of this profile (Design Decision 4).
   const decidingAccount = (options?.postId ? await resolveDecidingAccount(options.postId, accountId) : null) ?? profile;
+  // The geocoding bias (proximity point and 300 km plausibility filter) follows the DECIDING account, as the pin repair does.
+  const biasLocation = usableDefault(decidingAccount);
   const inheritedDefaultLocation =
     shouldInheritAccountDefaultLocation(decidingAccount) && decidingAccount.defaultLocation?.coordinates
       ? decidingAccount.defaultLocation
@@ -126,7 +110,7 @@ export async function resolveAccountAndLocations(
 
   // The text is geocoded as one query while the kill switch is off.
   const resolveText = async (address: string, index: number): Promise<LocationDetails | undefined> => {
-    const proximity = defaultLocation?.coordinates;
+    const proximity = biasLocation?.coordinates;
     try {
       return await lookup({ kind: 'ADDRESS', address, ...(proximity ? { proximity } : {}) });
     } catch (error) {
@@ -135,33 +119,15 @@ export async function resolveAccountAndLocations(
     }
   };
 
-  const resolveSource = async (
-    source: AddressSource,
-    index: number
-  ): Promise<{ details?: LocationDetails; resolution: LocationResolution; hint: CountryHint }> => {
-    const hint = resolveCountryHint({ stringCountryCode: source.countryCode, platformDefault: defaultCountryCode });
-    const keywords = normalizeLocationKeywords(source.keywords);
-    let steps: LocationLadderStep[] = keywords ? buildKeywordQueries(keywords) : buildFallbackLocationQueries(source.text, hint.code);
-    if (steps.length === 0) steps = [{ step: 'fb1', query: source.text }];
-    const proximity = proximityFor(defaultLocation, hint);
-    for (const attempt of planLocationLookups(steps, hint)) {
-      const query: GeolocationQuery = {
-        kind: 'ADDRESS',
-        address: attempt.query,
-        ...(attempt.countryFilter ? { countryFilter: attempt.countryFilter } : {}),
-        ...(proximity ? { proximity } : {}),
-      };
-      try {
-        return { details: await lookup(query), resolution: attempt.step, hint };
-      } catch (error) {
-        // "Not found" moves down the ladder; anything else (an outage, a spent budget) ends it: nothing was learned about the place.
-        if (error instanceof GeolocationNotFoundError) continue;
-        logFailure(attempt.query, index, error);
-        return { resolution: 'skipped', hint };
-      }
-    }
-    return { resolution: 'none', hint };
-  };
+  // The ladder itself is `resolveLocationSource` (shared with the pin-repair script, Story 11.16).
+  const resolveSource = (source: AddressSource, index: number) =>
+    resolveLocationSource(source, {
+      lookup,
+      defaultLocation: biasLocation,
+      defaultCountryCode,
+      onFailure: (address, error) => logFailure(address, index, error),
+      onCityRejected: (step) => console.info(`[resolveLocations] schedule=${index} step=${step} rejected=city-mismatch`),
+    });
 
   // 2. Resolve schedule locations
   const resolvedScheduleLocations = new Map<number, LocationDetails>();

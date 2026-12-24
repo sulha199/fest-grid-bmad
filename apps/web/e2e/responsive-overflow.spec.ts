@@ -2,6 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { FIXTURE_JOB_IDS } from '../../../packages/database/seed';
 import { mockContactApi } from './registration-contact-mock';
 import { classifyPageHealth, describeOverflow, detectPageOverflow, isOverflowing, settleLayout } from '@festgrid/visual-audit/page-overflow';
+import { profileMenuTrigger } from './helpers/profile-menu';
+import { mockGraphqlOperations } from './helpers/link-blocks';
 
 /**
  * Responsive validation routine: no page may be wider than its viewport.
@@ -56,7 +58,7 @@ async function expectHealthyPage(page: Page, pageErrors: string[]): Promise<void
 async function expectSignedIn(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: VIEWPORT_HEIGHT });
   await expect(
-    page.locator('nav[aria-label="Main"] button[aria-expanded]').last(),
+    profileMenuTrigger(page),
     'session was not accepted: the profile menu is missing (stale storage state, or the backend does not trust the fake JWKS)'
   ).toBeVisible({ timeout: 15_000 });
 }
@@ -227,13 +229,14 @@ test.describe('event page owner fixes (phone bar 64 px, sticky header)', () => {
       const bar = page.getByRole('region', { name: 'Event actions' });
       await expect(bar).toBeVisible();
       const box = await bar.boundingBox();
-      // 64 px of content + the 1 px top border (border-box) + the safe-area inset (0 in a desktop browser; a device with an inset is taller).
-      expect(box?.height, 'bar: 64 px content + 1 px border + inset (0 here)').toBeCloseTo(65, 0);
+      // 64 px of content + the 2 px ink top border (border-box, neobrutalist look 2026-12-20) + the safe-area inset (0 in a desktop browser; a device with an inset is taller).
+      expect(box?.height, 'bar: 64 px content + 2 px border + inset (0 here)').toBeCloseTo(66, 0);
       const directions = bar.getByRole('link', { name: /Directions/ });
       if (await directions.count()) {
         const d = await directions.boundingBox();
-        expect(d!.height).toBeGreaterThanOrEqual(44);
-        await expect(directions.getByText('Opens Google Maps')).toBeVisible();
+        // The one-row bar (a status line is shown) draws a 40 px button with an invisible 48 px hit area and reads the trust line instead of showing it.
+        expect(d!.height).toBeGreaterThanOrEqual(36);
+        await expect(directions).toHaveAccessibleName(/Opens Google Maps/);
       } else {
         // This fixture is an upcoming event, so its primary is Add to Calendar: the Directions-in-the-primary layout (G2) is NOT proven
         // here. Say so in the report instead of passing silently (a fixture that starts within 24 hours with a place would prove it).
@@ -243,6 +246,8 @@ test.describe('event page owner fixes (phone bar 64 px, sticky header)', () => {
       const before = await back.boundingBox();
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await settleLayout(page);
+      // The header slides up while the page scrolls (prototype 2026-12-20) and settles 180 ms after the last scroll event: measure after it.
+      await expect(page.getByRole('main').getByTestId('event-page-header')).toHaveAttribute('data-nudged', 'false');
       const after = await back.boundingBox();
       expect(after!.y, 'the sticky header row stays at the top of the viewport').toBeLessThanOrEqual(before!.y + 1);
       expect(after!.y).toBeGreaterThanOrEqual(0);
@@ -253,30 +258,37 @@ test.describe('event page owner fixes (phone bar 64 px, sticky header)', () => {
   }
 });
 
-// Story 12.5 layout fixes L1, L3, L4 (written, not yet run in a browser): the LIVE phone bar is 90 px of content (a status line above the
-// 44 px row; 91 px with the 1 px border, plus the inset, 0 here), the modal footer is one 69 px row (border-box, plus the inset), and the
+// Story 12.5 layout fixes L1, L3, L4 (written, not yet run in a browser): the LIVE phone bar is one 70 px row since 2026-12-21 (status left, call to action right; border-box, plus the inset, 0 here), the modal footer is one 69 px row (border-box, plus the inset), and the
 // sticky page header row spans the page column above the card. The seeded 'Ongoing Culture Fest 2026-2027' is the live fixture.
 const LAYOUT_WIDTHS = [320, 390, 768, 1023];
 const LIVE_ROUTE = EVENT_ROUTE;
 
-test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky header row)', () => {
+test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky header row)', () => {
   for (const width of LAYOUT_WIDTHS) {
-    test(`the LIVE bar is 90 px with its status line and clears the last content row at ${width}px`, async ({ page }) => {
+    // Owner 2026-12-23: below 375 px the two-line status takes its own row above the buttons (110 px instead of 70 px).
+    const liveBarHeight = width < 375 ? 110 : 70;
+
+    test(`the LIVE bar is ${liveBarHeight} px with its status line and clears the last content row at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       await page.goto(LIVE_ROUTE);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const bar = page.getByRole('region', { name: 'Event actions' }).and(page.locator('.lg\\:hidden'));
       await expect(bar).toBeVisible();
-      // 90 px of content (10 + 16 line + 10 + 44 row + 10) + the 1 px top border + the inset (0 in a desktop browser).
-      expect((await bar.boundingBox())!.height, 'LIVE bar: 90 px content + 1 px border + inset (0 here)').toBeCloseTo(91, 0);
+      // One row (14 + 42 + 14, the 2 px top border inside the 70 px box), or two rows below 375 px, + the inset (0 in a desktop browser).
+      expect((await bar.boundingBox())!.height, `LIVE bar: ${liveBarHeight} px + inset (0 here)`).toBeCloseTo(liveBarHeight, 0);
       const line = bar.getByText(/Happening now/);
       await expect(line).toBeVisible();
       const lineBox = (await line.boundingBox())!;
       const directions = bar.getByRole('link', { name: /Directions/ });
       await expect(directions).toBeVisible();
       const directionsBox = (await directions.boundingBox())!;
-      expect(lineBox.y + lineBox.height, 'the status line sits above the primary').toBeLessThanOrEqual(directionsBox.y + 1);
-      expect(directionsBox.height).toBeGreaterThanOrEqual(44);
+      if (width < 375) {
+        expect(lineBox.y + lineBox.height, 'the status sits above the primary (two rows)').toBeLessThanOrEqual(directionsBox.y + 1);
+      } else {
+        expect(lineBox.x + lineBox.width, 'the status line sits left of the primary (one row)').toBeLessThanOrEqual(directionsBox.x + 1);
+      }
+      // The prototype's 40 px button (an invisible ::after makes the touch target 48 px).
+      expect(directionsBox.height).toBeGreaterThanOrEqual(36);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await settleLayout(page);
       const gap = await page.evaluate(() => {
@@ -288,7 +300,7 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
         return slot.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
       });
       expect(gap, 'the slot and the last content element must both exist').not.toBeNull();
-      expect(gap as number, 'the 90 px bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
+      expect(gap as number, 'the bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
@@ -310,12 +322,13 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
       const back = page.getByRole('button', { name: 'Back to Events' });
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await settleLayout(page);
+      await expect(row).toHaveAttribute('data-nudged', 'false');
       const after = (await back.boundingBox())!;
       expect(after.y, 'the row stays at the top of the viewport').toBeGreaterThanOrEqual(0);
       expect(after.y).toBeLessThanOrEqual(rowBox.y + 1);
     });
 
-    test(`the modal footer of a live event is one 69 px row with the trust line inside Directions at ${width}px`, async ({ page }) => {
+    test(`the modal footer of a live event is the prototype's ${liveBarHeight} px bar with the trust line read inside Directions at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       await page.goto('/en');
       // Event cards are <article> elements with no anchor: found by the seeded event's name; a missing fixture fails the run.
@@ -328,10 +341,10 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
       const footer = page.getByRole('dialog').getByRole('region', { name: 'Event actions' });
       await expect(footer).toBeVisible({ timeout: 15000 });
       // The dialog opens with a 200 ms zoom-in-95 animation, and `boundingBox()` includes the transform, so a
-      // read taken near its end is up to about 0.7 % short (68.49 instead of 69). Wait for the fonts and for the
+      // read taken near its end is up to about 0.7 % short (about 0.7 % short). Wait for the fonts and for the
       // FINITE animations inside the dialog (never-ending ones, such as a spinner, are skipped: awaiting their
       // `finished` hangs), capped at 3 s so this wait can never run to the test timeout; then measure until two
-      // reads agree. The 69 px and its tolerance stay as they were.
+      // reads agree. The 70 px (69 before the 2 px border of 2026-12-20) and its tolerance stay as they were.
       await page.getByRole('dialog').evaluate(async (dialog) => {
         const cap = new Promise<void>((resolve) => setTimeout(resolve, 3000));
         const settle = (async () => {
@@ -351,13 +364,15 @@ test.describe('event page layout fixes (LIVE bar 90 px, footer 69 px, sticky hea
           return first === second ? second : -1;
         }, { message: 'footer height is stable' })
         .toBeGreaterThan(0);
-      // 12 + 44 + 12 + 1 px border = 69 px, plus the inset (0 here); the same for every primary.
-      expect((await footer.boundingBox())!.height, 'footer: one 69 px row').toBeCloseTo(69, 0);
+      // 12 + 44 + 12 + 2 px border = 70 px (2026-12-20: the border is 2 px), plus the inset (0 here); the same for every primary.
+      expect((await footer.boundingBox())!.height, `footer: ${liveBarHeight} px`).toBeCloseTo(liveBarHeight, 0);
       const directions = footer.getByRole('link', { name: /Directions/ });
       await expect(directions).toBeVisible();
       await expect(directions.getByText('Opens Google Maps')).toBeVisible();
-      expect((await directions.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      expect(await footer.locator('p').count(), 'no separate trust-line row in the footer').toBe(0);
+      // The prototype's call to action is 40 px tall (its hit area is 48 px, an `after:` pseudo-element); the footer is that bar at every width
+      // (owner 2026-12-23), so the 44 px of the old two-line button no longer applies. The trust line is read (sr-only), never a row of its own.
+      expect((await directions.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+      await expect(footer.locator('p', { hasText: 'Opens Google Maps' }), 'no separate trust-line row in the footer').toHaveCount(0);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
@@ -443,7 +458,7 @@ test.describe('signed in', () => {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       await settleLayout(page);
-      await page.locator('nav[aria-label="Main"] button[aria-expanded]:visible').last().click();
+      await profileMenuTrigger(page).click();
       const jobs = page.getByTestId('user-menu').filter({ visible: true }).getByRole('link', { name: /^Jobs/ });
       await expect(jobs).toHaveAccessibleName('Jobs 99 jobs finished since you last looked', { timeout: 30_000 });
       const result = await detectPageOverflow(page);
@@ -522,6 +537,17 @@ test.describe('moderator', () => {
 
   test('moderator: every /en/moderator/tools tab has no page-level horizontal overflow', async ({ page }) => {
     const pageErrors = trackPageErrors(page);
+    // Story 12.4a (review round 1): the "Link blocks" tab is measured with a long event-link id (the widest, wrapping row) and a long host, not an
+    // empty list. The answer is made up (fictional host and ids), so nothing depends on, or writes to, the seed. Other operations pass through.
+    const base = { host: null, targetId: null, createdByUserId: 'made-up-user-with-a-long-identifier-0000-1111-2222-3333', createdAt: '2026-12-20T10:00:00.000Z', deletedAt: null };
+    await mockGraphqlOperations(page, {
+      OutboundLinkBlocks: () => ({
+        outboundLinkBlocks: [
+          { ...base, id: 'made-up-1', kind: 'LINK', targetId: 'el_3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b_AbCdEfGhIjKlMnOpQrSt_-', reason: 'Made-up reason that is long enough to wrap onto several lines on a narrow phone screen' },
+          { ...base, id: 'made-up-2', kind: 'HOST', host: 'a-really-long-subdomain-name-for-wrapping-checks.blocked.example', reason: 'Made-up reason' },
+        ],
+      }),
+    });
     await gotoRoute(page, '/en/moderator/tools');
     await settleLayout(page);
     await expectSignedIn(page);
@@ -539,6 +565,8 @@ test.describe('moderator', () => {
       const tab = tabs.nth(i);
       const name = ((await tab.innerText()) || `#${i}`).trim();
       await tab.click();
+      // The long-id rows must be on screen when the tab is measured, or the check proves nothing about them (innerText follows text-transform).
+      if (/link blocks/i.test(name)) await expect(page.getByTestId('link-block-entry')).toHaveCount(2);
       await settleLayout(page);
       failures.push(...(await overflowAtEveryWidth(page, `/en/moderator/tools [tab "${name}"]`)));
     }
@@ -653,7 +681,15 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
     expect(bodyBox.y - (rowBox.y + rowBox.height)).toBeCloseTo(16, 0);
   });
 
-  test('L10: below md the modal header is Back, Previous, Next and the kebab with no Close; Back closes the modal', async ({ page }) => {
+  // The dialog has a 2 px ink border (the neobrutalist theme, `border-2` in dialog.tsx). Its row and footer fill the PADDING box, inside the
+  // border, so every "spans the dialog" check measures the inner box (`clientLeft`/`clientTop`/`clientWidth`/`clientHeight`), not the outer one.
+  const innerBox = (dialog: import('@playwright/test').Locator) =>
+    dialog.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + el.clientLeft, y: r.top + el.clientTop, width: el.clientWidth, height: el.clientHeight };
+    });
+
+  test('L10: the modal header is the prototype card (Back, Previous, Next, Favorite, Share, kebab, no Close) at 390px; Back closes the modal', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: VIEWPORT_HEIGHT });
     const dialog = await openLiveEventModal(page);
     const row = dialog.getByTestId('event-modal-header');
@@ -661,8 +697,13 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
     await expect(back).toBeVisible();
     await expect(row.getByRole('button', { name: 'Close modal' })).toBeHidden();
     const rowBox = (await row.boundingBox())!;
-    expect(rowBox.height, 'h-14 row').toBeCloseTo(56, 0);
-    expect(Math.abs(rowBox.x - (await dialog.boundingBox())!.x), 'the row spans the dialog').toBeLessThanOrEqual(1);
+    // Owner 2026-12-23: the strip is 12 px of padding plus the floating card (h-14, as the page route's header).
+    expect(rowBox.height, 'strip: 12 px + the h-14 card').toBeCloseTo(68, 0);
+    expect((await row.getByTestId('event-modal-header-card').boundingBox())!.height, 'h-14 card').toBeCloseTo(56, 0);
+    // The card carries Favorite and Share at every width, as the prototype's header does.
+    await expect(row.getByRole('button', { name: /Favorite/ })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Share' })).toBeVisible();
+    expect(Math.abs(rowBox.x - (await innerBox(dialog)).x), 'the row spans the dialog').toBeLessThanOrEqual(1);
     const kebab = row.getByRole('button', { name: 'More actions' });
     await expect(kebab).toBeVisible();
     expect((await back.boundingBox())!.x, 'Back is the left-most control').toBeLessThan((await kebab.boundingBox())!.x);
@@ -673,12 +714,14 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('L10: from md the modal header has Close and no Back', async ({ page }) => {
+  test('L10: from md the modal header is the same card: Back and no Close, with Favorite and Share', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: VIEWPORT_HEIGHT });
     const dialog = await openLiveEventModal(page);
     const row = dialog.getByTestId('event-modal-header');
-    await expect(row.getByRole('button', { name: 'Close modal' })).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Back to Events' })).toBeHidden();
+    await expect(row.getByRole('button', { name: 'Close modal' })).toHaveCount(0);
+    await expect(row.getByRole('button', { name: 'Back to Events' })).toBeVisible();
+    await expect(row.getByRole('button', { name: /Favorite/ })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Share' })).toBeVisible();
   });
 
   for (const width of [320, 768, 1280]) {
@@ -688,7 +731,7 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
       const footer = dialog.getByRole('region', { name: 'Event actions' });
       const scroll = dialog.getByTestId('event-modal-scroll');
       const probe = async (label: string) => {
-        const dialogBox = (await dialog.boundingBox())!;
+        const dialogBox = await innerBox(dialog);
         const footerBox = (await footer.boundingBox())!;
         expect(Math.abs(footerBox.y + footerBox.height - (dialogBox.y + dialogBox.height)), `${label}: the footer's bottom edge is the dialog's`).toBeLessThanOrEqual(1);
         expect(Math.abs(footerBox.x - dialogBox.x), `${label}: the footer spans the dialog`).toBeLessThanOrEqual(1);
@@ -715,7 +758,7 @@ test.describe('event page and modal layout fixes L9, L10 and L11 (written, not r
       await scroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
       await probe('end');
       const header = dialog.getByTestId('event-modal-header');
-      // The dialog has a 1 px border (`border` in dialog.tsx), and a sticky row sticks to the scrollport, which is inside the border: the row's
+      // The dialog has a border (`border-2` in dialog.tsx), and a sticky row sticks to the scrollport, which is inside the border: the row's
       // top is the dialog's top plus its border (`clientTop`), measured in the same layout, not the dialog's outer top.
       const dialogInnerTop = await dialog.evaluate((el) => el.getBoundingClientRect().top + el.clientTop);
       expect((await header.boundingBox())!.y, 'the sticky header stays at the dialog top, inside its border').toBeCloseTo(dialogInnerTop, 0);

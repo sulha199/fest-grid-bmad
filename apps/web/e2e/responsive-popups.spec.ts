@@ -3,7 +3,11 @@ import { checkPopupContainment, measurePopup, settleLayout } from '@festgrid/vis
 import { FIXTURE_JOB_IDS } from '../../../packages/database/seed';
 import { blockReextractWrites } from './reextract-guard';
 import { CONTACT_EVENT_PATH, mockContactApi } from './registration-contact-mock';
+import { SHEET_EVENT_PATH, mockRegistrationSheetApi } from './registration-sheet-mock';
 
+import { openFilterDrawer } from './helpers/filters';
+import { profileMenuTrigger } from './helpers/profile-menu';
+import { mockGraphqlOperations } from './helpers/link-blocks';
 /**
  * Popups, dropdowns, dialogs and sheets must stay usable on small screens: the opened box fits the
  * viewport, and once scrolled to its end the last option is visible. (A popover taller than a phone
@@ -59,43 +63,26 @@ async function routeCapRefusal(page: Page): Promise<void> {
   });
 }
 
-/** Presses the source account's toggle of the event page (never when it would unsubscribe a real subscription) and returns the cap dialog. */
-async function openEventCapDialog(page: Page): Promise<Locator> {
-  await routeCapRefusal(page);
-  const toggle = page.getByTestId('subscribe-toggle').first();
-  await expect(toggle).toBeVisible({ timeout: 30_000 });
-  await expect(toggle, 'the seeded user must not hold this account (a click would unsubscribe)').toHaveAttribute('aria-pressed', 'false');
-  await toggle.click();
-  const dialog = page.getByTestId('subscription-cap-dialog');
-  await expect(dialog.getByTestId('subscription-cap-notice')).toBeVisible();
-  return dialog;
-}
-
 const scenarios: PopupScenario[] = [
+  // Since 2026-12-22 (owner prototype v3) the time filter is a three-way toggle and Category and Type are accordions inside the drawer
+  // (no popups; their layout is covered by a11y.spec.ts and filter.spec.ts). The location filter is a popup dialog.
   {
-    name: 'discovery: time dropdown popover',
-    route: '/en',
+    name: 'discovery: sign-in prompt from the location button',
+    route: '/en', // signed out: the location button asks to sign in
     open: async (page) => {
-      await page.getByRole('button', { name: 'Anytime', exact: true }).click();
-      // The last option must be reachable inside the viewport-capped popover.
-      await page.getByRole('radio', { name: 'Today' }).scrollIntoViewIfNeeded();
-      return page.locator(POPOVER);
+      await openFilterDrawer(page);
+      await page.getByTestId('location-filter-trigger').click();
+      return page.getByTestId('login-prompt');
     },
   },
   {
-    name: 'discovery: Type filter popover',
+    name: 'discovery: location popup',
     route: '/en',
+    session: 'user', // the location filter is only offered to signed-in viewers
     open: async (page) => {
-      await page.getByRole('button', { name: 'Type', exact: true }).click();
-      return page.locator(POPOVER);
-    },
-  },
-  {
-    name: 'discovery: Category filter popover',
-    route: '/en',
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Category', exact: true }).click();
-      return page.locator(POPOVER);
+      await openFilterDrawer(page);
+      await page.getByTestId('location-filter-trigger').click();
+      return page.locator(DIALOG).last();
     },
   },
   {
@@ -103,6 +90,7 @@ const scenarios: PopupScenario[] = [
     route: '/en',
     session: 'user', // the AI filter is only offered to signed-in viewers
     open: async (page) => {
+      await openFilterDrawer(page);
       await page.getByRole('button', { name: 'Filter with AI' }).click();
       return page.locator(DIALOG).last();
     },
@@ -198,23 +186,8 @@ const scenarios: PopupScenario[] = [
       return dialog;
     },
   },
-  {
-    // Story 10.3a: the small cap dialog of the event page toggle, on the direct page and in the modal a card click opens.
-    name: 'event detail page: cap dialog from the subscribe toggle (direct page)',
-    route: EVENT_ROUTE,
-    session: 'user',
-    open: openEventCapDialog,
-  },
-  {
-    name: 'event detail modal: cap dialog from the subscribe toggle',
-    route: '/en',
-    session: 'user',
-    open: async (page) => {
-      await page.locator('article h3').first().click();
-      await page.waitForURL(/\/en\/events\//);
-      return openEventCapDialog(page);
-    },
-  },
+  // The cap dialog of the event page's source-account toggle (Story 10.3a) had two scenarios here (direct page and modal). The organizer row that held that toggle was
+  // removed from the event page (owner 2026-12-23), and the e2e data has no coauthors, so neither can be opened any more. The dialog stays covered by the scenario above and by `subscription-cap.spec.ts`.
   {
     // Story 10.6a (show the Re-extract progress, the missing-images banner and Retry): the Re-extract dialog is opened from the chip of a SEEDED job
     // (the tallest content: the banner with the missing images, the cause, Retry and the preview). The old scenario clicked Re-extract, which would start a
@@ -272,6 +245,18 @@ const scenarios: PopupScenario[] = [
     },
   },
   {
+    // Story 12.6 Part A: the sheet of registration options with three rows (one low-confidence) and a long fictional label; it must fit the
+    // viewport (a bottom sheet below lg, a dialog from lg) and scroll inside itself so the last row is reachable on 320 x 568.
+    name: 'event page: the registration sheet (three options, long label)',
+    route: SHEET_EVENT_PATH,
+    open: async (page) => {
+      await mockRegistrationSheetApi(page, { lowConfidence: true, longLabel: true });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: /^Choose registration \(3\)/ }).filter({ visible: true }).first().click();
+      return page.getByRole('dialog', { name: 'Choose registration' });
+    },
+  },
+  {
     // Story 10.13 (notify when a job finishes): the profile menu with the Jobs badge. The count is routed (99 ended jobs, the largest the server
     // returns) so the "9+" bubble and the longest sentence are measured whatever the seed's watermark is; nothing reaches the server for it.
     name: 'profile menu (user): the Jobs entry with a badge',
@@ -284,11 +269,29 @@ const scenarios: PopupScenario[] = [
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { jobsFinishedSinceLastOpened: 99 } }) });
       });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.locator('nav[aria-label="Main"] button[aria-expanded]:visible').last().click();
+      await profileMenuTrigger(page).click();
       const menu = page.getByTestId('user-menu').filter({ visible: true });
       await expect(menu.getByRole('link', { name: /^Jobs/ })).toHaveAccessibleName('Jobs 99 jobs finished since you last looked', { timeout: 30_000 });
       // The menu's list is its scroll container (the header stays put); it is the box that must fit and reach Log Out.
       return menu.locator('ul');
+    },
+  },
+  {
+    // Story 12.4a: the destructive confirm of the "Link blocks" tab, opened for an entry with a long event-link id (the tallest and widest content).
+    // The list answer is made up (fictional host and id) so nothing depends on, or writes to, the seed; the dialog is cancelled, never confirmed.
+    name: 'moderator link blocks: Remove confirm dialog for a long id',
+    route: '/en/moderator/tools?tab=link-blocks',
+    session: 'moderator',
+    open: async (page) => {
+      const longId = 'el_3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b_AbCdEfGhIjKlMnOpQrSt_-';
+      await mockGraphqlOperations(page, {
+        OutboundLinkBlocks: () => ({
+          outboundLinkBlocks: [{ id: 'made-up-1', kind: 'LINK', host: null, targetId: longId, reason: 'Made-up reason', createdByUserId: 'made-up-user', createdAt: '2026-12-20T10:00:00.000Z', deletedAt: null }],
+        }),
+      });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: `Remove block ${longId}` }).click();
+      return page.getByRole('alertdialog').or(page.getByRole('dialog')).first();
     },
   },
 ];

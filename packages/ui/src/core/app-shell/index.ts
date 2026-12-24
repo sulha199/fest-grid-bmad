@@ -4,6 +4,7 @@ export * from './LogoMark';
 export * from './nav-entries';
 export * from './NavRailItem';
 export * from './NavRailItem.types';
+export * from './SidebarHoverLabel';
 export * from './profile-menu-entries';
 export * from './UserMenu';
 export * from './bottom-bar-slot';

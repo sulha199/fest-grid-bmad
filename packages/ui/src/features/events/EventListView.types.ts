@@ -39,6 +39,8 @@ export interface EventListViewItem {
   durableThumbnailUrl?: string | null;
   location?: string | null;
   categories?: string[] | null;
+  /** The stored card highlight (`events.highlight`), shown in the card footer. */
+  highlight?: string | null;
   types?: string[] | null;
   schedules: EventListViewScheduleShape[];
 }

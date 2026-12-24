@@ -2336,6 +2336,8 @@ export enum WidgetTheme {
 
 
 
+
+
 /**
  * Whether the events of a source post may be a partial list (AD-50): COMPLETE, IN_PROGRESS (a stepped extraction is still adding
  * events), or PARTIAL (it ended without reading every slide and will not be finished).
@@ -2414,6 +2416,28 @@ export type UndoEventMergeMutationVariables = Exact<{
 
 
 export type UndoEventMergeMutation = { undoEventMerge: { id: string } };
+
+export type OutboundLinkBlocksQueryVariables = Exact<{
+  includeDeleted?: boolean | null | undefined;
+}>;
+
+
+export type OutboundLinkBlocksQuery = { outboundLinkBlocks: Array<{ id: string, kind: OutboundLinkBlockKind, host: string | null, targetId: string | null, reason: string, createdByUserId: string, createdAt: string, deletedAt: string | null }> };
+
+export type AddOutboundLinkBlockMutationVariables = Exact<{
+  input: AddOutboundLinkBlockInput;
+}>;
+
+
+export type AddOutboundLinkBlockMutation = { addOutboundLinkBlock: { id: string, kind: OutboundLinkBlockKind, host: string | null, targetId: string | null, reason: string, createdByUserId: string, createdAt: string, deletedAt: string | null } };
+
+export type DeleteOutboundLinkBlockMutationVariables = Exact<{
+  id: string | number;
+  action: SoftDeleteAction;
+}>;
+
+
+export type DeleteOutboundLinkBlockMutation = { deleteOutboundLinkBlock: { id: string, kind: OutboundLinkBlockKind, host: string | null, targetId: string | null, reason: string, createdByUserId: string, createdAt: string, deletedAt: string | null } };
 
 export type QueryModeratorAccountProfilesQueryVariables = Exact<{
   filters?: ModeratorAccountProfileFilters | null | undefined;
@@ -2558,7 +2582,7 @@ export type GetEventsQueryVariables = Exact<{
 }>;
 
 
-export type GetEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
+export type GetEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, eventName: string, slug: string, isFavorited: boolean, favoriteCount: number, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, highlight: string | null, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, eventStartDate: string, eventStartTime: string | null, eventEndDate: string | null, eventEndTime: string | null, ticketPrice: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { coordinates: { lat: number, lng: number } } | null }> }> } };
 
 export type GetFavoritedEventIdsQueryVariables = Exact<{
   query?: EventQueryConditionInput | null | undefined;
@@ -2573,7 +2597,7 @@ export type GetEventBySlugQueryVariables = Exact<{
 }>;
 
 
-export type GetEventBySlugQuery = { eventBySlug: { id: string, eventName: string, slug: string, description: string | null, highlight: string | null, highlightItems: Array<string>, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, videoUrl: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, publishedAt: string | null, hashtags: Array<string> | null, organizerName: string | null, contactInfo: string | null, hasPrivateContact: boolean, isFavorited: boolean, favoriteCount: number, isHiddenForCurrentUser: boolean, highlightEntries: Array<{ kind: HighlightKind, text: string }>, links: Array<{ id: string, label: string | null, host: string | null }> | null, sourceSocialMediaAccountProfile: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null, accountType: string | null, defaultLocation: { placeName: string | null, formattedAddress: string | null, city: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }>, sourcePosts: Array<{ postId: string, isPrimary: boolean, groupingReason: PostGroupingReason | null, extractedEventCount: number | null, title: string | null, postedAt: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, platformPostId: string | null, postType: string | null, account: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }> }>, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, title: string | null, eventStartDate: string, isAddedToCalendar: boolean, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, performers: Array<string> | null, location: string | null, locationKeywords: Array<string> | null, ticketPrice: string | null, ticketUrl: string | null, registrationUrl: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { placeName: string | null, placeId: string | null, formattedAddress: string | null, timezone: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null }> } | null };
+export type GetEventBySlugQuery = { eventBySlug: { id: string, eventName: string, slug: string, description: string | null, highlight: string | null, highlightItems: Array<string>, location: string | null, locationKeywords: Array<string> | null, types: Array<EventType> | null, categories: Array<EventCategory> | null, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, videoUrl: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, publishedAt: string | null, hashtags: Array<string> | null, organizerName: string | null, contactInfo: string | null, hasPrivateContact: boolean, isFavorited: boolean, favoriteCount: number, isHiddenForCurrentUser: boolean, highlightEntries: Array<{ kind: HighlightKind, text: string }>, links: Array<{ id: string, label: string | null, host: string | null }> | null, sourceSocialMediaAccountProfile: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null, accountType: string | null, defaultLocation: { placeName: string | null, formattedAddress: string | null, city: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }>, sourcePosts: Array<{ postId: string, isPrimary: boolean, groupingReason: PostGroupingReason | null, extractedEventCount: number | null, title: string | null, postedAt: string | null, sourcePostUrl: string | null, originalPostUrl: string | null, platformPostId: string | null, postType: string | null, account: { accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null } | null, coauthors: Array<{ accountId: string, platform: string, username: string, displayName: string, profileImageUrl: string | null }> }>, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, id: string, isMainSchedule: boolean, title: string | null, eventStartDate: string, isAddedToCalendar: boolean, eventEndDate: string | null, eventStartTime: string | null, eventEndTime: string | null, timezone: string | null, timezoneStatus: ScheduleTimezoneStatus | null, performers: Array<string> | null, location: string | null, locationKeywords: Array<string> | null, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null, locationDetails: { placeName: string | null, placeId: string | null, formattedAddress: string | null, timezone: string | null, confidence: number | null, matchType: string | null, coordinates: { lat: number, lng: number } } | null }> } | null };
 
 export type GetRelatedEventIdsQueryVariables = Exact<{
   eventId: string | number;
@@ -2647,7 +2671,7 @@ export type GetArchivedEventsQueryVariables = Exact<{
 }>;
 
 
-export type GetArchivedEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, slug: string, eventName: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, categories: Array<EventCategory> | null, types: Array<EventType> | null, deletedAt: string | null, isHiddenForCurrentUser: boolean, isExpiredForCurrentUser: boolean, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, isMainSchedule: boolean, eventStartDate: string, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null }> }> } };
+export type GetArchivedEventsQuery = { events: { hasMore: boolean, totalCount: number, items: Array<{ id: string, slug: string, eventName: string, imageUrl: string | null, durableImageUrl: string | null, durableThumbnailUrl: string | null, location: string | null, locationKeywords: Array<string> | null, categories: Array<EventCategory> | null, highlight: string | null, types: Array<EventType> | null, deletedAt: string | null, isHiddenForCurrentUser: boolean, isExpiredForCurrentUser: boolean, schedules: Array<{ stage: ScheduleStage, isDisplay: boolean, displayStartDate: string | null, displayEndDate: string | null, displayIsDummy: boolean, isMainSchedule: boolean, eventStartDate: string, ticketPrice: string | null, applicableDaysOfWeek: Array<DayOfWeek> | null }> }> } };
 
 export type GetMyAiEventFiltersQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -2660,7 +2684,7 @@ export type GetRegistrationContactOptionsQueryVariables = Exact<{
 }>;
 
 
-export type GetRegistrationContactOptionsQuery = { registrationOptions: Array<{ id: string, type: RegistrationOptionType, label: string | null, maskedPhone: string | null, whatsAppMessage: string | null }> };
+export type GetRegistrationContactOptionsQuery = { registrationOptions: Array<{ id: string, type: RegistrationOptionType, label: string | null, destinationHost: string | null, lowConfidence: boolean, maskedPhone: string | null, whatsAppMessage: string | null }> };
 
 export type RevealRegistrationContactMutationVariables = Exact<{
   optionId: string | number;
@@ -3480,6 +3504,103 @@ export const useUndoEventMergeMutation = <
   }
     )};
 
+export const OutboundLinkBlocksDocument = new TypedDocumentString(`
+    query OutboundLinkBlocks($includeDeleted: Boolean) {
+  outboundLinkBlocks(includeDeleted: $includeDeleted) {
+    id
+    kind
+    host
+    targetId
+    reason
+    createdByUserId
+    createdAt
+    deletedAt
+  }
+}
+    `);
+
+export const useOutboundLinkBlocksQuery = <
+      TData = OutboundLinkBlocksQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: OutboundLinkBlocksQueryVariables,
+      options?: Omit<UseQueryOptions<OutboundLinkBlocksQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<OutboundLinkBlocksQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<OutboundLinkBlocksQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['OutboundLinkBlocks'] : ['OutboundLinkBlocks', variables],
+    queryFn: fetcher<OutboundLinkBlocksQuery, OutboundLinkBlocksQueryVariables>(client, OutboundLinkBlocksDocument, variables, headers),
+    ...options
+  }
+    )};
+
+export const AddOutboundLinkBlockDocument = new TypedDocumentString(`
+    mutation AddOutboundLinkBlock($input: AddOutboundLinkBlockInput!) {
+  addOutboundLinkBlock(input: $input) {
+    id
+    kind
+    host
+    targetId
+    reason
+    createdByUserId
+    createdAt
+    deletedAt
+  }
+}
+    `);
+
+export const useAddOutboundLinkBlockMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<AddOutboundLinkBlockMutation, TError, AddOutboundLinkBlockMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<AddOutboundLinkBlockMutation, TError, AddOutboundLinkBlockMutationVariables, TContext>(
+      {
+    mutationKey: ['AddOutboundLinkBlock'],
+    mutationFn: (variables?: AddOutboundLinkBlockMutationVariables) => fetcher<AddOutboundLinkBlockMutation, AddOutboundLinkBlockMutationVariables>(client, AddOutboundLinkBlockDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+export const DeleteOutboundLinkBlockDocument = new TypedDocumentString(`
+    mutation DeleteOutboundLinkBlock($id: ID!, $action: SoftDeleteAction!) {
+  deleteOutboundLinkBlock(id: $id, action: $action) {
+    id
+    kind
+    host
+    targetId
+    reason
+    createdByUserId
+    createdAt
+    deletedAt
+  }
+}
+    `);
+
+export const useDeleteOutboundLinkBlockMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<DeleteOutboundLinkBlockMutation, TError, DeleteOutboundLinkBlockMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<DeleteOutboundLinkBlockMutation, TError, DeleteOutboundLinkBlockMutationVariables, TContext>(
+      {
+    mutationKey: ['DeleteOutboundLinkBlock'],
+    mutationFn: (variables?: DeleteOutboundLinkBlockMutationVariables) => fetcher<DeleteOutboundLinkBlockMutation, DeleteOutboundLinkBlockMutationVariables>(client, DeleteOutboundLinkBlockDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
 export const QueryModeratorAccountProfilesDocument = new TypedDocumentString(`
     query QueryModeratorAccountProfiles($filters: ModeratorAccountProfileFilters, $first: Int, $after: String) {
   queryModeratorAccountProfiles(filters: $filters, first: $first, after: $after) {
@@ -4152,6 +4273,7 @@ export const GetEventsDocument = new TypedDocumentString(`
       locationKeywords
       types
       categories
+      highlight
       schedules {
         stage
         isDisplay
@@ -4349,8 +4471,6 @@ export const GetEventBySlugDocument = new TypedDocumentString(`
         matchType
       }
       ticketPrice
-      ticketUrl
-      registrationUrl
       applicableDaysOfWeek
     }
   }
@@ -4725,6 +4845,7 @@ export const GetArchivedEventsDocument = new TypedDocumentString(`
       location
       locationKeywords
       categories
+      highlight
       types
       schedules {
         stage
@@ -4862,6 +4983,8 @@ export const GetRegistrationContactOptionsDocument = new TypedDocumentString(`
     id
     type
     label
+    destinationHost
+    lowConfidence
     maskedPhone
     whatsAppMessage(locale: $locale)
   }

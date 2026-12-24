@@ -435,7 +435,7 @@ onReset: () => {
 
 *Added 2026-11-27 by a headless `bmad-ux` update from `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` (backlog CC-261124-vjh, approved by the owner 2026-11-27), section 4.4. Built on 2026-12-01 by Story 11.22, which replaced the old Today /
 Upcoming / All toggle with `TemporalFilterDropdown` (a `Popover` with a core
-`RadioGroup`; arrow keys move focus, Enter, Space or a click select and close).*
+`RadioGroup`; arrow keys move focus, Enter, Space or a click select and close). Since 2026-12-22 (owner prototype v3) it is the always-visible three-segment `TemporalFilterToggle` (Today | Next 7 days | Anytime) in the filter drawer; see `_bmad-output/project-rules/frontend-ui.md`.*
 
 - A dropdown **Kapan saja | 7 hari ke depan | Hari ini** (EN **Anytime | Next 7 days | Today**) replaces the toggle on
   the home, feed, favorites and account pages. It sits first in the facet row and uses the existing facet trigger

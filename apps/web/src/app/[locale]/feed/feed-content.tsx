@@ -21,6 +21,7 @@ import { useAIFilter } from "@/features/events/use-ai-filter";
 import { useNearbyFilter } from "../use-nearby-filter";
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping";
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events";
+import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
 
 function buildEnumLabels(values: string[], translate: (key: string) => string) {
   return Object.fromEntries(
@@ -42,6 +43,7 @@ export function FeedContent() {
   const tFilterHub = useTranslations("FilterHub");
   const tNearby = useTranslations("NearbyFilter");
   const tEventCard = useTranslations("EventCard");
+  const tHeader = useTranslations("DiscoveryHeader");
   const locale = useLocale();
   const posthog = usePostHog();
   const router = useRouter();
@@ -94,6 +96,15 @@ export function FeedContent() {
       typeLabel: tFilterHub("typeLabel"),
       categoryLabel: tFilterHub("categoryLabel"),
       clearLabel: tFilterHub("clearLabel"),
+      allCategoriesLabel: tFilterHub("allCategoriesLabel"),
+      locationDialogLabels: {
+        caption: tFilterHub("locationCaption"),
+        title: tFilterHub("locationDialogTitle"),
+        allHint: tFilterHub("locationAllHint"),
+        currentHint: tFilterHub("locationCurrentHint"),
+        reset: tFilterHub("locationReset"),
+        close: tFilterHub("locationClose"),
+      },
       aiTriggerTooltip: tFilterHub("aiTriggerTooltip"),
       aiClearLabel: tFilterHub("aiClearLabel"),
       aiExpandLabel: tFilterHub("aiExpandLabel"),
@@ -291,6 +302,15 @@ export function FeedContent() {
         searchPlaceholder={t("searchPlaceholder")}
         searchClearLabel={t("searchClearLabel")}
         showFiltersLabel={t("showFiltersLabel")}
+        headerLabels={{
+          filterBarSummary: tHeader("filterBarSummary"),
+          columnsSwitchToOne: tHeader("columnsSwitchToOne"),
+          columnsSwitchToTwo: tHeader("columnsSwitchToTwo"),
+          columnsToastOne: tHeader("columnsToastOne"),
+          columnsToastTwo: tHeader("columnsToastTwo"),
+          resetFilters: tHeader("resetFilters"),
+          activeFilters: (count: number) => tHeader("activeFilters", { count }),
+        }}
         filterLabels={filterLabels}
         types={typesOptions}
         categories={categoriesOptions}
@@ -357,6 +377,7 @@ export function FeedContent() {
                   statusInHours: tEventCard.raw("statusInHours"),
                   statusInDays: tEventCard.raw("statusInDays"),
                   statusUpcoming: tEventCard("statusUpcoming"),
+                  dummyDateLabel: buildDummyDateCardLabel(tEventCard),
                   tomorrow: tEventCard("tomorrow"),
                   nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
                 }}

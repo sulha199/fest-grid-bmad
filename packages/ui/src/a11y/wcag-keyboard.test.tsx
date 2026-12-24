@@ -15,15 +15,17 @@ import { AppShell } from '../core/app-shell/AppShell';
 import { BottomBarSlot } from '../core/app-shell/bottom-bar-slot';
 import { EventCard } from '../features/events/EventCard';
 import { SearchBar } from '../features/events/SearchBar';
-import { TemporalFilterDropdown } from '../features/events/TemporalFilterDropdown';
+import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
 import { FilterHub } from '../features/events/FilterHub';
+import { LocationFilterDialog } from '../features/events/LocationFilterDialog';
 import { AIFilterOverlay } from '../features/events/AIFilterOverlay';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel } from '../features/events/EventActionPanel';
+import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, RegistrationSheetHarness } from './event-action-support';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
 import { bodyTestLabels } from '../features/events/test-body-labels';
@@ -37,7 +39,10 @@ vi.mock('nuqs', async () => {
   };
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function TestLink({ href, children, className, ...rest }: { href: string; className?: string; children: React.ReactNode }) {
   return <a href={href} className={className} {...rest}>{children}</a>;
@@ -109,7 +114,7 @@ describe('keyboard: bottom-bar slot (Story 12.5b)', () => {
   it('while claimed Tab goes through the page content and then the bar, and reaches no tab-bar entry after the rail', async () => {
     const user = userEvent.setup();
     const { container } = render(<Page on />);
-    expect(container.querySelector('nav > div.fixed.bottom-0')).toBeNull();
+    expect(container.querySelector('nav > div[data-tab-bar]')).toBeNull();
     const order = await tabOrder(user, 14);
     // The rail (hidden by CSS only below md) comes first in the DOM; the content and the bar follow, the bar after the content.
     const [content, one, two] = ['Content control', 'Bar one', 'Bar two'].map((n) => order.indexOf(n));
@@ -123,7 +128,7 @@ describe('keyboard: bottom-bar slot (Story 12.5b)', () => {
     const user = userEvent.setup();
     const { container, rerender } = render(<Page on />);
     rerender(<Page on={false} />);
-    expect(container.querySelector('nav > div.fixed.bottom-0')).not.toBeNull();
+    expect(container.querySelector('nav > div[data-tab-bar]')).not.toBeNull();
     const order = await tabOrder(user, 14);
     expect(order).not.toContain('Bar one');
     expect(order).toContain('Content control');
@@ -153,6 +158,21 @@ describe('keyboard: event list', () => {
     expect(document.activeElement).toBe(screen.getByRole('link'));
   });
 
+  it('card: with the dummy-date label the link and the favorite stay reachable in order and nothing is nested', async () => {
+    // A fixed clock (Time in Tests rule), the start 3 days out: without the override the pill reads "Tuesday".
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T05:00:00Z'));
+    const user = userEvent.setup();
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2026-12-15" locale="en-US" timezone="UTC" dummyDate={{ stage: 'registration', day: '2999-11-06', lastDay: '2999-11-06' }} labels={{ dummyDateLabel: (_stage, date) => `Reg. by ${date}` }} onFavoriteToggle={vi.fn()} href="/en/events/summer" />);
+    expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent('Reg. by Nov 6');
+    expect(container.querySelector('[data-event-card-status-badge]')).toHaveTextContent(/^Upcoming$/);
+    expect(container.querySelector('a button, button a, a a')).toBeNull();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Toggle favorite' }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link'));
+  });
+
   it('search bar: Enter submits the typed query, and the clear button works from the keyboard', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
@@ -166,76 +186,40 @@ describe('keyboard: event list', () => {
     expect(onChange).toHaveBeenCalledWith('');
   });
 
-  it('time dropdown: Enter opens it with focus on the selected option, arrows move focus, Enter selects and focus returns to the trigger', async () => {
+  it('time toggle: one tab stop on the chosen segment, arrows move the choice and commit it, Tab leaves the group', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(
       <div>
-        <TemporalFilterDropdown value="NEXT_7_DAYS" onChange={onChange} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />
+        <TemporalFilterToggle value="NEXT_7_DAYS" onChange={onChange} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />
         <button type="button">after</button>
       </div>,
     );
-    const trigger = screen.getByRole('button', { name: 'Next 7 days' });
     await user.tab();
-    expect(trigger).toHaveFocus();
-    await user.keyboard('{Enter}');
-    const selected = await screen.findByRole('radio', { name: 'Next 7 days' });
-    expect(selected).toHaveFocus();
-    await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('radio', { name: 'Today' })).toHaveFocus();
-    expect(onChange).not.toHaveBeenCalled();
-    await user.keyboard('{Enter}');
-    expect(onChange).toHaveBeenCalledWith('TODAY');
-    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
-  });
-
-  it('time dropdown: Space selects, re-selecting the selected option closes, Escape closes, focus returns to the trigger each time', async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    render(<TemporalFilterDropdown value="TODAY" onChange={onChange} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />);
-    const trigger = screen.getByRole('button', { name: 'Today' });
-    trigger.focus();
-
-    await user.keyboard('{Enter}');
-    await screen.findByRole('radiogroup');
-    await user.keyboard('{ArrowUp}');
     expect(screen.getByRole('radio', { name: 'Next 7 days' })).toHaveFocus();
-    await user.keyboard(' ');
-    expect(onChange).toHaveBeenLastCalledWith('NEXT_7_DAYS');
-    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
-
-    onChange.mockClear();
-    await user.keyboard('{Enter}');
-    expect(await screen.findByRole('radio', { name: 'Today' })).toHaveFocus();
-    await user.keyboard(' ');
-    expect(onChange).not.toHaveBeenCalled();
-    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
-
-    await user.keyboard('{Enter}');
-    await screen.findByRole('radiogroup');
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
+    // Radix focuses the next radio a tick after the key goes down and checks it only while the arrow key is still held,
+    // so the key is held until the move is done (a real key press lasts longer than a tick; user-event's default releases at once).
+    await user.keyboard('{ArrowLeft>}');
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Today' })).toHaveFocus());
+    await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith('TODAY'));
+    await user.keyboard('{/ArrowLeft}');
+    await user.keyboard('{ArrowRight>}');
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Next 7 days' })).toHaveFocus());
+    await user.keyboard('{/ArrowRight}{ArrowRight>}');
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: 'Anytime' })).toHaveFocus());
+    await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith(null));
+    await user.keyboard('{/ArrowRight}');
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'after' })).toHaveFocus();
   });
 
-  it('time dropdown: Tab from an open popover moves focus to a real control and never strands it', async () => {
+  it('time toggle: Space chooses the focused segment', async () => {
     const user = userEvent.setup();
-    render(
-      <div>
-        <TemporalFilterDropdown value="NEXT_7_DAYS" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />
-        <button type="button">after</button>
-      </div>,
-    );
-    screen.getByRole('button', { name: 'Next 7 days' }).focus();
-    await user.keyboard('{Enter}');
-    await screen.findByRole('radiogroup');
-    await user.tab();
-    expect(document.body).not.toHaveFocus();
-    expect(document.activeElement).toBeInstanceOf(HTMLElement);
-    expect(document.activeElement).not.toBe(document.body);
+    const onChange = vi.fn();
+    render(<TemporalFilterToggle value={null} onChange={onChange} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time' }} />);
+    screen.getByRole('radio', { name: 'Today' }).focus();
+    await user.keyboard(' ');
+    expect(onChange).toHaveBeenLastCalledWith('TODAY');
   });
 
   it('calendar range filter: Space and Enter toggle each pressed button', async () => {
@@ -251,20 +235,86 @@ describe('keyboard: event list', () => {
     expect(onChange).toHaveBeenLastCalledWith({ start: false, end: true });
   });
 
-  it('filter hub: Enter opens the nearby popover, Escape closes it and focus returns to the trigger', async () => {
+  const hubLocationLabels = { filterLabel: 'Nearby', offOptionLabel: 'All locations', currentLocationOptionLabel: 'Current location', radiusLabel: 'Radius', radiusUnit: (n: number) => `${n} km`, detectingLocationLabel: 'Detecting...', permissionDeniedLabel: 'Denied', unavailableLabel: 'Unavailable', locationsErrorLabel: 'Error', noSavedLocationsHint: 'Hint' };
+  const hubProps = { isLoadingLocations: false, locationsError: false, savedLocations: [], selectedValue: 'off', radiusKm: 5, isCapturingCurrentLocation: false, currentLocationError: null, onSelectLocation: vi.fn(), onRadiusChange: vi.fn() };
+
+  it('filter hub: Enter and Space open an accordion, opening one closes the other, a chip is chosen with Space', async () => {
     const user = userEvent.setup();
-    const locationFilterLabels = { filterLabel: 'Nearby', offOptionLabel: 'All locations', currentLocationOptionLabel: 'Current location', radiusLabel: 'Radius', radiusUnit: (n: number) => `${n} km`, detectingLocationLabel: 'Detecting...', permissionDeniedLabel: 'Denied', unavailableLabel: 'Unavailable', locationsErrorLabel: 'Error', noSavedLocationsHint: 'Hint' };
     render(
-      <FilterHub labels={{ typeLabel: 'Types', categoryLabel: 'Categories', clearLabel: 'Clear all', locationFilterLabels }} types={[{ value: 'festival', label: 'Festival' }]} categories={[{ value: 'music', label: 'Music' }]}
-        isAuthenticated isLoadingLocations={false} locationsError={false} savedLocations={[]} selectedValue="off" radiusKm={5} isCapturingCurrentLocation={false} currentLocationError={null} onSelectLocation={vi.fn()} onRadiusChange={vi.fn()} />,
+      <FilterHub labels={{ typeLabel: 'Types', categoryLabel: 'Categories', clearLabel: 'Clear all', locationFilterLabels: hubLocationLabels }} types={[{ value: 'festival', label: 'Festival' }]} categories={[{ value: 'music', label: 'Music' }]}
+        isAuthenticated={false} {...hubProps} />,
     );
-    const trigger = screen.getByRole('button', { name: 'Nearby' });
+    const category = screen.getByRole('button', { name: 'Categories' });
+    const type = screen.getByRole('button', { name: 'Types' });
+    await user.tab();
+    expect(category).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(category).toHaveAttribute('aria-expanded', 'true');
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'All' })).toHaveFocus();
+    await user.tab();
+    const music = screen.getByRole('button', { name: 'Music' });
+    expect(music).toHaveFocus();
+    await user.keyboard(' ');
+    expect(music).toHaveAttribute('aria-pressed', 'true');
+    type.focus();
+    await user.keyboard(' ');
+    expect(type).toHaveAttribute('aria-expanded', 'true');
+    expect(category).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('filter hub: with a chosen category the preview x is the next tab stop after its header', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <FilterHub labels={{ typeLabel: 'Types', categoryLabel: 'Categories', clearLabel: 'Clear all', locationFilterLabels: hubLocationLabels }} types={[{ value: 'festival', label: 'Festival' }]} categories={[{ value: 'music', label: 'Music' }]}
+        onChange={onChange} isAuthenticated={false} {...hubProps} />,
+    );
+    const category = screen.getByRole('button', { name: 'Categories' });
+    await user.click(category);
+    await user.click(screen.getByRole('button', { name: 'Music' }));
+    await user.click(category); // collapse
+    category.focus();
+    await user.tab();
+    const clear = screen.getByRole('button', { name: 'Clear all Categories' });
+    expect(clear).toHaveFocus();
+    // (clearing itself is covered in FilterHub.test.tsx: this file's nuqs stub cannot hold a null state)
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Types' })).toHaveFocus();
+  });
+
+  it('location popup: Enter opens it with focus inside, Tab stays inside, Escape closes it and focus returns to the trigger', async () => {
+    const user = userEvent.setup();
+    render(
+      <LocationFilterDialog {...hubProps} savedLocations={[{ id: 'loc-1', name: 'Home', radiusKm: 10 }]} labels={{ ...hubLocationLabels, caption: 'Location', title: 'Choose event location', allHint: 'Everywhere', currentHint: 'Device position', reset: 'Reset location', close: 'Close' }} />,
+    );
+    const trigger = screen.getByRole('button', { name: 'All locations' });
     trigger.focus();
     await user.keyboard('{Enter}');
-    expect(screen.getByLabelText('Nearby')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Choose event location' });
+    await vi.waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    for (let i = 0; i < 8; i++) {
+      await user.tab();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    }
     await user.keyboard('{Escape}');
-    expect(screen.queryByLabelText('Nearby')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  it('location popup: arrows move between the choices and a choice is reported', async () => {
+    const user = userEvent.setup();
+    const onSelectLocation = vi.fn();
+    render(
+      <LocationFilterDialog {...hubProps} onSelectLocation={onSelectLocation} savedLocations={[{ id: 'loc-1', name: 'Home', radiusKm: 10 }]} labels={{ ...hubLocationLabels, caption: 'Location', title: 'Choose event location', allHint: 'Everywhere', currentHint: 'Device position', reset: 'Reset location', close: 'Close' }} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'All locations' }));
+    const all = await screen.findByRole('radio', { name: /^All locations/ });
+    all.focus();
+    await user.keyboard('{ArrowDown>}');
+    await vi.waitFor(() => expect(screen.getByRole('radio', { name: /^Home/ })).toHaveFocus());
+    await vi.waitFor(() => expect(onSelectLocation).toHaveBeenLastCalledWith('loc-1'));
+    await user.keyboard('{/ArrowDown}');
   });
 
   it('AI filter dialog: focus moves inside, Tab stays inside, Escape closes', async () => {
@@ -440,7 +490,7 @@ describe('keyboard: event detail', () => {
     expect(followed).toEqual(['/go/el_a', '/go/el_b']);
   });
 
-  it('page body (Story 11.25): Enter and Space on the follow button and on the poster button; focus stays on the poster button', async () => {
+  it('page body (Story 11.25): Enter and Space on the poster button; focus stays on the poster button', async () => {
     const user = userEvent.setup();
     const onSubscribe = vi.fn();
     const props = {
@@ -452,11 +502,9 @@ describe('keyboard: event detail', () => {
       imageUrl: 'https://example.com/image.jpg', imageAlt: 'Poster',
     } as unknown as DetailProps;
     render(<EventDetailView {...props} />);
-    const follow = screen.getByRole('button', { name: 'Follow' });
-    follow.focus();
-    await user.keyboard('{Enter}');
-    await user.keyboard(' ');
-    expect(onSubscribe).toHaveBeenCalledTimes(2);
+    // The organizer row was removed (owner 2026-12-23): there is no follow button to act on.
+    expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
+    expect(onSubscribe).not.toHaveBeenCalled();
     const poster = screen.getByRole('button', { name: 'View poster' });
     poster.focus();
     await user.keyboard('{Enter}');
@@ -469,7 +517,7 @@ describe('keyboard: event detail', () => {
     expect(screen.getByRole('button', { name: 'View poster' })).toHaveFocus();
   });
 
-  it('page body: Tab visits the follow button, then the source link and the poster button, and no control sits outside the reading order', async () => {
+  it('page body: Tab visits the place map link first, then the poster button and the source link, with no follow button and no control outside the reading order', async () => {
     const user = userEvent.setup();
     const props = {
       ...detailProps,
@@ -485,19 +533,23 @@ describe('keyboard: event detail', () => {
       await user.tab();
       const el = document.activeElement as HTMLElement | null;
       if (!el || el === document.body) break;
-      seen.push(el.getAttribute('data-testid') === 'subscribe-toggle' ? 'follow' : (el.textContent ?? '').trim());
+      seen.push(el.getAttribute('data-testid') === 'subscribe-toggle' ? 'follow' : (el.getAttribute('aria-label') ?? el.textContent ?? '').trim());
     }
-    const followAt = seen.indexOf('follow');
+    expect(seen).not.toContain('follow');
+    // The place chip of the title block is the first tab stop (owner 2026-12-23: a link to the map, 'target=_blank').
+    const placeAt = seen.findIndex((t) => t.includes('Test Location'));
+    const followAt = placeAt;
     const linkAt = seen.findIndex((t) => t.includes('View original post'));
     const posterAt = seen.findIndex((t) => t.includes('View poster'));
-    expect(followAt).toBeGreaterThanOrEqual(0);
-    expect(linkAt).toBeGreaterThan(followAt);
-    expect(posterAt).toBeGreaterThan(linkAt);
+    expect(followAt).toBe(0);
+    // One compact row: the poster button comes first, then the icon-only source link (its name is its aria-label).
+    expect(posterAt).toBeGreaterThan(followAt);
+    expect(linkAt).toBeGreaterThan(posterAt);
   });
 
   it('an online-only location is not a tab stop', async () => {
     const user = userEvent.setup();
-    const props = { ...detailProps, location: 'Online', schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z' }] } as unknown as DetailProps;
+    const props = { ...detailProps, schedules: [{ id: 's1', eventStartDate: '2026-08-10T10:00:00Z', location: 'Online' }] } as unknown as DetailProps;
     const { container } = render(<EventDetailView {...props} />);
     const address = container.querySelector('address') as HTMLElement;
     expect(address).toHaveTextContent('Online');
@@ -604,25 +656,128 @@ const correctionLabels = {
   });
 });
 
+describe('keyboard: the sheet of registration options (Story 12.6)', () => {
+  describe.each(['bar', 'aside'] as const)('trigger on the %s variant', (variant) => {
+    it(`Enter opens it, focus moves into it, Tab stays inside, Escape closes it and focus returns to the button`, async () => {
+      const user = userEvent.setup();
+      render(<RegistrationSheetHarness variant={variant} />);
+      const button = screen.getByRole('button', { name: 'Choose registration (2)' });
+      button.focus();
+      await user.keyboard('{Enter}');
+      const dialog = await screen.findByRole('dialog', { name: 'Choose registration' });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      for (let i = 0; i < 14; i += 1) {
+        await user.tab();
+        expect(dialog.contains(document.activeElement)).toBe(true);
+      }
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveFocus();
+    });
+    it(`Space opens it; the close button closes it and focus returns`, async () => {
+      const user = userEvent.setup();
+      render(<RegistrationSheetHarness variant={variant} />);
+      const button = screen.getByRole('button', { name: 'Choose registration (2)' });
+      button.focus();
+      await user.keyboard(' ');
+      await user.click(await screen.findByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveFocus();
+    });
+  });
+  it('Tab order inside: the close button, then each row in order (the post link before its action), closed rows keep their link', async () => {
+    const user = userEvent.setup();
+    render(<RegistrationSheetHarness />);
+    await user.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+    const dialog = await screen.findByRole('dialog');
+    const stops = [] as HTMLElement[];
+    for (let i = 0; i < 6; i += 1) {
+      await user.tab();
+      stops.push(document.activeElement as HTMLElement);
+    }
+    expect(stops.every((el) => dialog.contains(el))).toBe(true);
+    // The order itself: focus opens on Close, then each row top to bottom (the post link of a low-confidence row before that row's action),
+    // then the trap wraps back to Close (review 2026-12-24).
+    expect(stops.map((el) => el.getAttribute('href'))).toEqual([
+      '/go/ro_00000000-0000-4000-8000-000000000001',
+      '/go/ro_00000000-0000-4000-8000-000000000002',
+      'https://posts.example/p/1',
+      '/go/ro_00000000-0000-4000-8000-000000000003',
+      '/go/ro_00000000-0000-4000-8000-000000000004',
+      null,
+    ]);
+    expect(stops[2]).toHaveAccessibleName(/View original post/);
+    expect(stops[4].getAttribute('aria-label')).toMatch(/^Open link anyway/);
+    expect(stops[5]).toHaveAccessibleName('Close');
+    const names = stops.map((el) => el.getAttribute('aria-label') ?? el.textContent);
+    expect(names.some((n) => n?.startsWith('Open link anyway'))).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
+    expect(dialog.querySelectorAll('a[href^="/go/"]')).toHaveLength(4);
+  });
+});
+
+describe('keyboard: Register call to action (Story 12.5a)', () => {
+  const base = { onShare: vi.fn(), onAddToCalendar: vi.fn(), labels: panelLabels, favorite: { isFavorited: false, onToggle: vi.fn() } };
+  it('bar: Tab order is the low-confidence post link, then Register, then Calendar; the anchor is a new-tab link to /go/{id}', async () => {
+    const user = userEvent.setup();
+    render(<EventActionPanel {...base} variant="bar" actions={registerActions} registration={registrations.lowConfidence} />);
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'View original post' })).toHaveFocus();
+    await user.tab();
+    const register = screen.getByRole('link', { name: /Register/ });
+    expect(register).toHaveFocus();
+    expect(register).toHaveAttribute('href', '/go/ro_00000000-0000-4000-8000-000000000001');
+    expect(register).toHaveAttribute('target', '_blank');
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Calendar' })).toHaveFocus();
+  });
+  it('the skeleton has no tab stop, and focus stays on the primary slot when Register replaces it', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<EventActionPanel {...base} variant="aside" actions={actionsFor.upcoming} registrationPending />);
+    expect(screen.getByRole('status', { name: 'Loading registration' })).not.toHaveAttribute('tabindex');
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Favorite' })).toHaveFocus();
+    rerender(<EventActionPanel {...base} variant="aside" actions={registerActions} registration={registrations.plain} />);
+    const stops = [] as HTMLElement[];
+    for (let i = 0; i < 4; i += 1) {
+      await user.tab();
+      stops.push(document.activeElement as HTMLElement);
+    }
+    expect(stops.some((el) => el.textContent?.includes('Register'))).toBe(true);
+  });
+});
+
 describe('keyboard: event action panel (Story 12.5)', () => {
   const base = { directionsHref: 'https://www.google.com/maps/search/?api=1&query=Hall', onShare: vi.fn(), onAddToCalendar: vi.fn(), labels: panelLabels };
-  it('Tab order is the primary, then favorite, calendar, share; Enter and Space activate', async () => {
+  it('bar: Tab order is the primary, then Calendar (Share and Favorite are in the header); Enter and Space activate', async () => {
+    const user = userEvent.setup();
+    const onAddToCalendar = vi.fn();
+    render(<EventActionPanel {...base} onAddToCalendar={onAddToCalendar} variant="bar" actions={actionsFor.live} favorite={{ isFavorited: false, onToggle: vi.fn() }} />);
+    expect(screen.queryByRole('button', { name: 'Favorite' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+    await user.tab();
+    expect(screen.getByRole('link', { name: /Directions/ })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Calendar' })).toHaveFocus();
+    await user.keyboard(' ');
+    expect(onAddToCalendar).toHaveBeenCalledTimes(1);
+  });
+
+  it('header actions: Tab order is Favorite, then Share; Enter and Space activate, the count adds no tab stop', async () => {
     const user = userEvent.setup();
     const onToggle = vi.fn();
     const onShare = vi.fn();
-    render(<EventActionPanel {...base} onShare={onShare} variant="bar" actions={actionsFor.live} favorite={{ isFavorited: false, onToggle }} />);
-    await user.tab();
-    expect(screen.getByRole('link', { name: /Directions/ })).toHaveFocus();
+    render(<EventHeaderActions favorite={{ isFavorited: false, count: 3, onToggle }} onShare={onShare} labels={panelLabels} buttonClassName="h-10 w-10" />);
     await user.tab();
     expect(screen.getByRole('button', { name: 'Favorite' })).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(onToggle).toHaveBeenCalledTimes(1);
     await user.tab();
-    expect(screen.getByRole('button', { name: 'Calendar' })).toHaveFocus();
-    await user.tab();
     expect(screen.getByRole('button', { name: 'Share' })).toHaveFocus();
     await user.keyboard(' ');
     expect(onShare).toHaveBeenCalledTimes(1);
+    await user.tab();
+    expect(document.body).toHaveFocus();
   });
 
   for (const variant of ['aside', 'footer'] as const) {
@@ -652,7 +807,7 @@ describe('keyboard: event action panel (Story 12.5)', () => {
     });
   }
 
-  it.each(['bar', 'footer', 'row'] as const)('%s: a favorite with a count keeps the same Tab order, and the count adds no tab stop (L2, F7)', async (variant) => {
+  it.each(['footer', 'row'] as const)('%s: a favorite with a count keeps the same Tab order, and the count adds no tab stop (L2, F7)', async (variant) => {
     const user = userEvent.setup();
     const onToggle = vi.fn();
     const actions = variant === 'row' ? actionsFor.ended : actionsFor.live;

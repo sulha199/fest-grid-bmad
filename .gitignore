@@ -69,6 +69,9 @@ extraction-eval-recorded.json
 apps/backend/.data-script-rollback/
 # Story 11.15: answer files of the layer 2 re-read (facts only, local)
 apps/backend/.layer2-answers/
+# Story 11.16: answer files of the pin-repair geocoding (provider answers hold real addresses, local only)
+apps/backend/.pin-repair-answers/
 
 # Local-only working notes and reports (never commit: may hold real post URLs and account names)
 private/
+/packages/visual-audit/.parity-report/
