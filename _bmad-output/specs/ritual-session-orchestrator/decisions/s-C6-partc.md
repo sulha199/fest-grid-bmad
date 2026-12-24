@@ -61,3 +61,13 @@ Status after review: in-progress
 
 - Question: Part C gate item 3: the trust line (the number row is deleted 1 day after the event, Story 12.8; the post text is blanked after 30 days, Story 12.8a)?
 - Answer: At most 30 days (Recommended): "Nomor dari postingan publik penyelenggara. Dihapus dari FestDaily paling lambat 30 hari setelah acara." (and the EN equivalent). (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Pre-Coding Approval Gate for Story 12.6 Part C (web only; "Kontak (N)" button opening a sheet; rows as drawn; preview still ends in `/go/{id}`; number only on press; trust line "at most 30 days"; unit, accessibility and parity tests with CI on an early draft pull request; only the owner merges)?
+- Answer: Approve
+- Pre-Coding Approval Gate: APPROVED for Story 12.6 Part C; recorded in the story file. (owner, popup of the root session, 2026-12-24: "Approve")
+
+## Task scope of this run
+
+- This run implements Part C only (Tasks C1 to C3 and the "Part C gate" block of the story file). Leave the Part B tasks unchecked and the status `in-progress`. The parity entries and screenshots of the contact sheet and message preview are part of this run (Task C1, AC 12, 13): use the `prototype-parity` skill; a registered entry is never red; `parity:report` ends with no unrecorded difference for every registration-sheet entry, Part A's included. Screenshots of the built app go to the session scratchpad `/tmp/claude-0/s/065528010540/scratchpad/shots-c/`, never committed. (owner, slice prompt 2026-12-23)

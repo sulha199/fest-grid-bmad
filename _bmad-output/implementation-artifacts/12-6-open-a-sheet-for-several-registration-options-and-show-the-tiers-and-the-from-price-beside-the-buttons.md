@@ -342,6 +342,16 @@ Points put to the owner at this gate (recommendations from this creation, kept f
 8. **Story defaults to confirm:** N counts `LINK` options only (WhatsApp and phone stay in 12.10's section until Part C); with N ≥ 2 the bar and the side card show no host, caution or low-confidence line; the drag handle is decorative; only the owner's desktop layout is built.
 9. Pull request flow: Part A's code pull request targets `master` and is opened early as a DRAFT so CI runs the browser suites; nobody but the owner merges it; Part C starts after Part A is merged, Part B after Part C.
 
+### Part C gate (owner, popups of the root session, 2026-12-24; recorded in `decisions/s-C6-partc.md`)
+
+State: **APPROVED by the owner** (answer "Approve") for Part C dev. These replace what AC 14 and Tasks C1 to C3 say where they differ:
+
+1. **A button opens a sheet.** The "Contact the organizer" section shows a "Kontak (N)" button (EN "Contacts (N)") that opens the contact rows in a sheet on Part A's `ResponsiveSheet` (bottom sheet below `lg`, 480 px dialog from `lg`). This is the one behaviour change of Part C; AC 14's "no behaviour change" holds for everything else.
+2. **Row names as drawn:** "Pendaftaran via WhatsApp" marked "Utama", then "Kontak 2", "Kontak 3"; a phone-only first row reads "Pendaftaran via telepon". "Utama" goes to a registration contact first, WhatsApp before phone. A phone-only row gets no WhatsApp button.
+3. **Trust line:** "Nomor dari postingan publik penyelenggara. Dihapus dari FestDaily paling lambat 30 hari setelah acara." with the EN equivalent.
+4. Unchanged: the number is requested only by a press, kept only in the row's state, shown only in `RevealedNumberBlock`; the message preview keeps visible placeholders, gets the yellow header and still ends in the plain `/go/{id}` anchor, never `wa.me`. Token colours, not opacity; the side card keeps Story 12.5's three buttons.
+5. Web only: no API, schema or database change. Parity entries for the contact and message preview frames; CI on an early draft pull request; only the owner merges, or on the owner's word.
+
 ## Testing Requirements
 
 - [x] Unit (domain, 100 %): `orderRegistrationOptions` (each tie-break step, no `LINK` option, input not mutated), `pickPrimaryRegistrationOption` unchanged.
