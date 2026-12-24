@@ -8,7 +8,7 @@ baseline_commit: b74a3da149ff7d512c1aa22a491d32e579fd9ddc
 
 - Epic: 11
 - Story ID: 11.27
-- Status: in-progress
+- Status: review
 - Process tier: Full (GraphQL schema change; extraction prompt and schema change)
 - Where: local (the replay gate runs real posts with images on the owner's key; the dev agent never makes a live call and never asks for a key)
 - Slice: L8 (this story only; it needs Story 11.2, which is `done`). Branch `claude/p-11-27`. The owner merges; no agent merges (a merge to master deploys production).
@@ -487,3 +487,9 @@ Changed after the gate (2026-12-23): `apps/backend/src/lib/ai-processor/extracti
 
 - The 3-competition post, 1 event instead of 3: with `maxItems: 20` on `slideRoles` 15 of 24 runs, then 10 of 12; without the limit 1 of 15 earlier and 1 of 13 in the concurrent round; without `slideRoles` at all 4 of 12; the production prompt 13 of 40. The concurrent round was cut short by the daily quota.
 - `events` is written before `slideRoles` in the answer, so the effect comes from the schema, not from the list's length. A limit must not be added without a gate; neither variant is a fix.
+
+#### Owner decision (2026-12-24): accept the second set's failure
+
+- Source: the owner, in chat ("ya lakukan sesuai saranmu"), on the proposal to drop the limit, keep the gated prompt, record the fingerprint despite the second set's `FAIL`, file the `slideRoles` runaway as a bug and mark the pull request ready.
+- Fingerprint recorded: `9d0bca31a0eac8e0+bb15322e8ab17692` (release of the passed 22-post set). The gate tool issues no release for the failed set.
+- The defect is `BUG-261224-tqr`.

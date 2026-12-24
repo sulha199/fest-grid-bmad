@@ -4278,3 +4278,11 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:domain],
      note: "Deferred from: slice review 1 of C10 (Story 11.30) (2026-12-24). 10 findings."}
+
+  BUG-261224-tqr:
+    {type: bug, status: backlog, created: 2026-12-24,
+     impact: user-visible, effort: s,
+     title: "Main extraction can repeat one slideRoles value until the output cap, losing the whole answer",
+     ref: [implementation-artifacts/11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate.md],
+     touches: [app:backend],
+     note: "Seen in Story 11.27 gates, in the production prompt too. A maxItems limit made a multi-event post collapse; any change needs the replay gate."}

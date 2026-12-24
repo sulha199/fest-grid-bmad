@@ -12,7 +12,8 @@
  * Story 11.27 (AD-44, AD-61): the `PARENTING` and `NATURE_AND_ADVENTURE` categories reach the prompt by derivation (two glossary entries, one
  * reworded entry, the boundaries in `event-category-definitions.ts`, the category enum of the schema). The `ACTIVITY` type does NOT: it is in
  * CODE_DERIVED_EVENT_TYPES and set from the second call's `participationMode` (owner, 2026-12-23), because with it in this prompt a post of
- * several competitions came back as one event.
+ * several competitions came back as one event. Gate recorded 2026-12-24 as
+ * `9d0bca31a0eac8e0+bb15322e8ab17692`; verdicts in extraction-fingerprints.ts.
  */
 import { EventType, EventCategory, SCHEDULE_STAGES, CODE_DERIVED_EVENT_TYPES } from '@festgrid/shared-types';
 import { POST_GROUPING_REASONS, POST_PLAN_SLIDE_ROLES } from '@festgrid/domain/posts';
