@@ -7140,6 +7140,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **If the owner had answered the proposal's Q-l "day-precision only" (NOT TAKEN: the owner answered reading 1 on 2026-12-23):** this story is dropped whole.
 
+**Note (2026-12-24, story created; the story file is `11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m.md`; two owner answers given while it was created):** (1) **one migration is allowed for this story**, replacing "no migration" for this one column only: `event_merges.copied_schedule_ids jsonb NOT NULL DEFAULT '[]'` (ids only), written by `mergeEvents` and read by `undoEventMerge`, which then removes the copied month row (the undo clause above and Story 11.33's deferral); copied `day` rows keep today's behaviour; (2) **the AI-review evidence also carries each schedule's `datePrecision`** beside `startDate` (closes the Story 11.33 review deferral), in the same pull request as `monthRule` and `monthNameOnly`. Found at creation, not built here: the moderator duplicate-events dialog says the new extraction merges into the existing event, which the winner rule makes wrong for M1 pairs (backlog `IDEA-261224-src`, copy only).
+
 ### Story 11.36: Measure month-range rows, invented first-of-month days and roundup name quality read-only
 
 **Added 2026-12-23** (`CC-261223-j4n`). **Process tier:** Small (read-only script; no database write, no schema, no prompt). **Where:** local (production read through the read-only route); slice L13.
