@@ -53,6 +53,12 @@ Status after review: in-progress
 - Answer: A: 2 rows (Recommended)
 - Pre-Coding Approval Gate: APPROVED for Story 12.6 Part B (web); recorded in the story file. (owner, popup of the root session, 2026-12-24: "A: 2 baris")
 
+### Root session decision under the owner's autopilot delegation, 2026-12-24 (NOT an owner answer)
+
+- Question: Story 12.6 Part B web, review finding 1 of 3. The 'Harga' section decides which tiers are 'ended' using the VIEWER's time zone, while the API's `fromPrice` ("Mulai dari Rp X") skips ended tiers by the EVENT's zone. For a few hours a day the page can show 'Mulai dari' taken from a tier it draws struck as ended. Also, until the clock and zone settle after load, nothing counts as ended, so rows re-sort after first paint and can move in or out of the two collapsed rows. Which way?
+- Answer: Event zone + hold until settled (Recommended). Decided by the root session under the owner's autopilot delegation of 2026-12-24, from the recorded rule that a tier ending today still counts in the EVENT's timezone (the Part B API gate the owner approved), so the section and fromPrice agree. Use the event's RESOLVED zone with the viewer zone as fallback.
+- Request: 70a486d9-c317-44f6-bad9-2ffecc5a2840
+
 ## The mockup the gate saw (a sketch, not a design contract)
 
 - Section card titled with a "HARGA" badge and "Mulai dari Rp X"; each row: tier label (bold), its conditions below, price chip right; low-confidence mark "Dibaca dari gambar, mohon dicek" as a dashed chip; group "Untuk vendor & sponsor"; group "Sudah berakhir" with struck label and "BERAKHIR"; full-width 44 px toggle button ("Lihat semua harga (N)" / "Ringkas", `aria-expanded`). Placed between "Tentang Acara" and the schedule. Hidden rows are not focusable or read when collapsed.
@@ -69,3 +75,8 @@ Status after review: in-progress
 ### Root session decision under the owner's autopilot delegation, 2026-12-24
 
 - HOLD after dev: rows of Stories 11.28 and 15.1 to 15.12 differ from the run's snapshot. Checked: this branch does not edit them; they arrived through the required merges of `origin/master`. Accepted with `--accept-held`, under the owner's rule of 2026-12-24 for rows that change because of other sessions on master (also 11.33 and 11.36, which moved on master since).
+
+### Root session decision under the owner's autopilot delegation, 2026-12-24 (NOT an owner answer)
+
+- Question: review finding 2 of the Part B web review: the price toggle has both a changing name and `aria-expanded` (frontend-ui.md Accessibility rule 3: one way).
+- Decision: Neither: keep the owner's two words ("Lihat semua harga (N)" / "Ringkas") and REMOVE aria-expanded (keep aria-controls), so the state is exposed once, by the changing name, as frontend-ui.md Accessibility rule 3 allows. No exception is added to any rule. Decided by the root session under the owner's autopilot delegation of 2026-12-24 (NOT an owner answer): no rule is loosened and the owner's wording is unchanged; aria-expanded was a detail the root wrote into the gate block, not an owner choice.
