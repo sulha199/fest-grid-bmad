@@ -7,7 +7,7 @@ import type { DiscoveryCandidate } from './types.js';
  * `orderByProximity` (AD-65 rule 6): the anonymous list with a browser location. Sort key: ISO
  * week of the start date (Monday first, null last), a month-only date after the day-precision
  * ones, events not within `areaNearKm` of the location after those within it, then the original
- * position. The week comes from the date-only string, so the viewer's zone does not enter.
+ * position. A repeated id keeps its first occurrence only. The week comes from the date-only string, so the viewer's zone does not enter.
  */
 export function orderByProximity(input: {
   items: readonly DiscoveryCandidate[];
@@ -15,7 +15,9 @@ export function orderByProximity(input: {
   config?: DiscoveryConfig;
 }): string[] {
   const { items, location, config = DEFAULT_DISCOVERY_CONFIG } = input;
-  const keyed = items.map((item, position) => ({
+  const seen = new Set<string>();
+  const unique = items.filter((item) => !seen.has(item.id) && seen.add(item.id));
+  const keyed = unique.map((item, position) => ({
     id: item.id,
     week: item.startDate === null ? Infinity : isoWeekStart(item.startDate),
     month: item.datePrecision === 'month' ? 1 : 0,

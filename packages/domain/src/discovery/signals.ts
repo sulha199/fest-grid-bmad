@@ -45,6 +45,7 @@ export function loweredCategories(
   for (const signal of signals) {
     if (signal.kind !== 'FAVORITE' && signal.kind !== 'CALENDAR') continue;
     const at = Date.parse(signal.at);
+    if (Number.isNaN(at)) continue;
     for (const category of signal.categories) {
       if (at > (restoredAt.get(category) ?? -Infinity)) restoredAt.set(category, at);
     }
@@ -53,6 +54,7 @@ export function loweredCategories(
   const markTimes = new Map<string, number[]>();
   for (const mark of notInterested) {
     const at = Date.parse(mark.markedAt);
+    if (Number.isNaN(at)) continue;
     for (const category of mark.categories) {
       if (neutral.has(category)) continue;
       if (at <= (restoredAt.get(category) ?? -Infinity)) continue;

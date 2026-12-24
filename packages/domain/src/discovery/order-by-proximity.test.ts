@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { orderByProximity } from './order-by-proximity.js';
 import { DEFAULT_DISCOVERY_CONFIG } from './config.js';
+import { computeDistanceKm } from '../geolocation/computeDistanceKm.js';
 import { CENTRE, candidate, venueAt } from './__tests__/fixtures.js';
 
 test('example 8: week first, then within 30 km, then the original position (Q, S, P, R)', () => {
@@ -20,6 +21,25 @@ test('exactly 30 km is near, a little more is not', () => {
     candidate('near', { startDate: '2026-12-29', venues: [venueAt(29.9)] }),
   ];
   assert.deepEqual(orderByProximity({ items, location: CENTRE }), ['near', 'far']);
+});
+
+test('a venue at exactly the near distance is near (<= is inclusive)', () => {
+  const edge = venueAt(30);
+  const config = { ...DEFAULT_DISCOVERY_CONFIG, areaNearKm: computeDistanceKm(edge, CENTRE) };
+  const items = [
+    candidate('far', { startDate: '2026-12-29', venues: [venueAt(31)] }),
+    candidate('edge', { startDate: '2026-12-29', venues: [edge] }),
+  ];
+  assert.deepEqual(orderByProximity({ items, location: CENTRE, config }), ['edge', 'far']);
+});
+
+test('a repeated id is kept once, at its first position', () => {
+  const items = [
+    candidate('a', { startDate: '2027-01-05' }),
+    candidate('b', { startDate: '2026-12-29' }),
+    candidate('a', { startDate: '2026-12-29' }),
+  ];
+  assert.deepEqual(orderByProximity({ items, location: null }), ['b', 'a']);
 });
 
 test('without a location the original position decides inside a week', () => {

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildInterestModel, isInArea, loweredCategories, selectDemotedIds } from './signals.js';
 import { DEFAULT_DISCOVERY_CONFIG as config } from './config.js';
+import { computeDistanceKm } from '../geolocation/computeDistanceKm.js';
 import {
   CENTRE,
   EXAMPLE_SIGNALS,
@@ -164,6 +165,24 @@ test('isInArea: a saved radius, the 30 km browser location, any venue, no venue'
   assert.equal(isInArea(venueCandidate(31), [], CENTRE, config), false);
   assert.equal(isInArea(venueCandidate(25), [], null, config), false);
   assert.equal(isInArea(venueCandidate(25), [{ ...CENTRE, radiusKm: 1 }], CENTRE, config), true);
+});
+
+test('isInArea: a venue at exactly the radius or the near distance is in (<= is inclusive)', () => {
+  const edge = venueAt(7);
+  const exact = computeDistanceKm(edge, CENTRE);
+  const edgeCandidate = candidate('c', { venues: [edge] });
+  assert.equal(isInArea(edgeCandidate, [{ ...CENTRE, radiusKm: exact }], null, config), true);
+  assert.equal(isInArea(edgeCandidate, [], CENTRE, { ...config, areaNearKm: exact }), true);
+});
+
+test('loweredCategories skips marks and additions with an unparseable time', () => {
+  const marks = [
+    ...musicMarks(1, 2, 3),
+    notInterested('bad', ['MUSIC'], 'not-a-date'),
+  ];
+  assert.deepEqual([...loweredCategories([], marks, NOW, config)], ['MUSIC']);
+  const badFav = [fav('x', ['MUSIC'], [], 'not-a-date')];
+  assert.deepEqual([...loweredCategories(badFav, musicMarks(1, 2, 3), NOW, config)], ['MUSIC']);
 });
 
 test('selectDemotedIds: discovered ids minus starts within 3 days (day precision) and signal events', () => {

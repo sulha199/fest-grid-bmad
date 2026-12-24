@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { seededHash } from './seeded-order.js';
+import { fnv1a32, seededHash } from './seeded-order.js';
 
 test('seededHash is a pure function of seed, day and event id', () => {
   const first = seededHash('user-1', '2026-12-24', 'event-a');
@@ -15,12 +15,12 @@ test('seededHash changes with each part of the key', () => {
   assert.notEqual(seededHash('user-1', '2026-12-24', 'event-b'), base);
 });
 
-test('seededHash matches the published FNV-1a value for a known input', () => {
-  // FNV-1a 32-bit of "a||" is computed by hand from the published constants.
-  let expected = 0x811c9dc5;
-  for (const code of Buffer.from('a||')) {
-    expected ^= code;
-    expected = Math.imul(expected, 0x01000193) >>> 0;
-  }
-  assert.equal(seededHash('a', '', ''), expected);
+test('fnv1a32 matches the published FNV-1a 32-bit test vectors', () => {
+  assert.equal(fnv1a32(''), 0x811c9dc5);
+  assert.equal(fnv1a32('a'), 0xe40c292c);
+  assert.equal(fnv1a32('foobar'), 0xbf9cf968);
+});
+
+test('seededHash is the FNV-1a of "seed|day|id"', () => {
+  assert.equal(seededHash('a', 'b', 'c'), fnv1a32('a|b|c'));
 });
