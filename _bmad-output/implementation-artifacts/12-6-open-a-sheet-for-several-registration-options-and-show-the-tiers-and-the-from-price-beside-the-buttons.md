@@ -1,0 +1,372 @@
+# Story 12.6: Open a sheet for several registration options and show the tiers and the "from" price beside the buttons
+
+## Story Details
+
+- Epic: 12 (Registration, CTA bar and prices)
+- Story ID: 12.6
+- Status: ready-for-dev
+- Process tier: Full (GraphQL schema change in Part B)
+- Created: 2026-12-23 (`bmad-create-story`, ritual pipeline batch `s-C6`, slice C6, holds this story only). It absorbs Story 12.7 (no key of its own).
+- Base branch: `claude/s-C6`. Every code pull request targets **`master`**. Before every push merge `origin/master` into the branch (merge, never rebase). **No pull request is merged by an agent** (never `--merge` on a code pull request): a merge to `master` deploys production and the owner approves each one. The status pull request (this file and the `in-progress` row, no code) is merged by the slice run's own script once its required checks are green (decisions file, "For every story in this batch"). Never set `done`; the owner decides.
+- **Three parts, one story, one status row, each part its own pull request opened after the previous one is merged** (owner, slice prompt 2026-12-23): **A** (web: the sheet of options), **C** (web: contact sheet and message preview retheme), **B** (API, then web: tiers and the "from" price). **Delivery order A, C, B** (owner answer, 2026-12-23). The status stays `in-progress` until every part is merged; never `done`.
+- **This run implements Part A only.** The file holds the tasks of all three parts, grouped in the delivery order; the dev of this run does Part A, leaves the tasks of Parts C and B **unchecked**, and leaves the status `in-progress`; the code review is of the Part A diff.
+- Deploy order: Part A web only (no `.graphql` document changes, no schema change, no migration; `pnpm --filter web run check:graphql-skew` passes with no new exception). Part B: two pull requests, API first, web only after the API's `deploy-infrastructure` job is green (epic readiness G1-1).
+- Sources of the owner's decisions: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C6.md` (decisions file of the batch, sections "For every story in this batch", "Story 12.6" and the two "Relayed answer 2026-12-23"), and one more owner answer at this creation (section "Owner decisions at creation").
+
+## Story
+
+As a visitor,
+I want to choose between several ways to register, and see what each tier costs next to the buttons,
+so that I pick the channel and the ticket that suit me before I leave the page.
+
+## Acceptance Criteria
+
+Numbered so that tasks can cite them. "The bar" means the phone bar **and** the event popup's bar (since 2026-12-23 the popup uses `EventActionPanel variant="bar"` with `className="lg:flex"` at every width). "The side card" means the `aside` variant (page route, from `lg`). "An option" in Part A means a registration option of type `LINK` (the contact options WhatsApp and phone stay in Story 12.10's section until Part C).
+
+### Part A (web): the sheet of options (this run)
+
+1. **The call to action (epic Part A, owner).** With **two or more** `LINK` options the primary action of the bar, the popup's bar and the side card reads **"Pilih pendaftaran (N)"** (EN "Choose registration (N)", N = the number of `LINK` options) and **opens the sheet**; with exactly one option nothing changes (Story 12.5a's Register anchor); with none nothing changes. It is a `<button type="button">` (not an anchor, it opens a dialog) with `aria-haspopup="dialog"` and `aria-expanded`, its accessible name equals its visible text (WCAG 2.5.3), a 44 px target, the same look as the Register primary (`bg-brand`, bold capitals, `BUTTON_PRESS_CLASS`, the stamp and wiggle motion through the same `setPrimaryRef`), and a decorative arrow icon (not the external-link icon: it does not leave the page). **With N ≥ 2 the bar and the side card show no host line, no caution line and no low-confidence line under or above the button** (those belong to the rows; there is no single host), the button is one line and the bar keeps its stacked layout and its minimum height; the side card keeps the registration status text (caption and "Terbuka s.d. {date}") as in 12.5a. While the read is pending the skeleton of 12.5a shows; an error or an empty read means no option, as before.
+2. **The sheet (frames `sheet-*`, Radix `Dialog`).** A shared dialog titled **"Pilih pendaftaran"** (EN "Choose registration"; `Dialog.Title`, `Dialog.Description` sr-only) with a close button (an `IconButton` named "Tutup" / "Close", 44 px). Below `lg` it is a **bottom sheet** (frames `sheet-phone-*`: top-rounded, full width up to `max-w-lg`, at most 85 % of the dynamic viewport height, a decorative yellow drag-handle row that is **not** draggable (`aria-hidden`; Escape, the close button and a click on the overlay close it)); from `lg` it is the **dialog or the drawer the owner picks** at the Pre-Coding Approval Gate (item 1); the tablet width (768 to 1023 px) follows the owner's pick (item 2). **The header (and the handle row) is yellow `#ffde59`** (the token `bg-brand`, which is that colour in both themes) with ink text (`text-brand-foreground`), also in dark mode (owner, 2026-12-23). Layout switches by CSS (`lg:` classes) only, never by a JavaScript media query (a rotation must not remount the sheet and lose its focus). Only the layout the owner picks is built (no dead second layout, no prop for the other one). The body scrolls inside the sheet, the header stays, the last row is reachable on a 320 x 568 px screen (`responsive-popups.spec.ts`), nothing is wider than its own box.
+3. **Open state, focus and layering (Gate 2).** The sheet is mounted **once** in `EventDetailWrapper` (its open state is a `useState` there, the same pattern as the calendar dialog) and each of the three panel instances gets `onOpenRegistrationOptions(trigger)` (the clicked control, like `onAddToCalendar`). Radix `Dialog.Trigger` is **not** used (three triggers, one visible). The opener element is kept in a ref; `onCloseAutoFocus` prevents the default and focuses the stored opener when it is still connected and visible, else the visible sibling instance (the bar and the side card swap at `lg`), never `<body>` (Safari does not focus a button on click). The sheet is rendered **inside the wrapper's React tree**, so in the event popup it is a child of the popup's `DialogContent` and Radix's layer stack applies: **Escape or a click outside closes the sheet only**, `router.back()` is **not** called and the popup stays open; the scroll lock is released when the sheet closes and the popup's scroll region still scrolls. Its overlay and content use `OVERLAY_MODAL_Z` (named tier, no raw `z-*`). The sheet's events do not reach the page's swipe navigation or `useVisibleOnce` handlers (React events bubble through the tree: the content stops propagation of pointer and touch events). The sheet never opens while the options are pending.
+4. **The rows (served data only; owner answer 2026-12-23).** One row per `LINK` option, in the order of one pure rule in `packages/domain` (the same comparator as `pickPrimaryRegistrationOption`: not low-confidence first, then a safe label, then the host ascending, then the id). A row shows: (a) the title, the option's own safe label, else the localized fallback "Pilihan {n}" / "Option {n}"; (b) **one chip from the event's registration window** (the same on every row): "s.d. {date}" while a window runs and ends on a date, "Terbuka" while it runs with no end date, the closed chip while it is closed, no chip when the window is unknown; (c) the **destination host, always** (a globe icon and "Membuka {host}" text; a row whose option has no host shows no host line); (d) for a shortener or link hub the caution (`DestinationCaution`, Story 12.3a, text "Membuka halaman lain lewat {host}", never colour alone); (e) for a low-confidence option the mark and the link to the original post; (f) the action. **No per-row price, eligibility or per-option deadline chip** (the API serves none; the difference from the frames is an accepted parity entry citing the owner answer of 2026-12-23; per-option price, eligibility and deadline are in the backlog, handoff D3 slice 3). **No "Mulai dari" line until Part B.**
+5. **The action is a plain anchor (AD-57).** Each row's action is `<a href="/go/{optionId}" target="_blank" rel="noopener noreferrer">`, never `next/link`, never an organizer or scraped address, built inside the row component from the opaque id (the template makes rule (a) of `event-detail-outbound-links.ratchet.test.ts` pass without an exemption). Its visible text is "Daftar" (EN "Register"); its accessible name starts with the visible text and continues with the row title, the host and "opens in a new tab" (WCAG 2.5.3), so the names of two rows differ. **A-5 (no nesting):** the option action is the row's one link; the low-confidence post link is a **sibling** under the action, rendered by `RegistrationStatusBlock` (the file that already holds the one exempt post-link anchor, `lowConfidence.postHref`), so **no new exemption and the ceiling of 11 does not move**. A row is not one anchor wrapping other links.
+6. **The closed state (owner answer 2026-12-23: keep the link).** "Closed" = the event has at least one registration-stage row that is not a call for vendors or sponsors, and **every** such row has ended (no row running, none still to start); no such row means "unknown", never closed. When closed, **every row is dimmed (never hidden) with the closed chip and the closed text, and its `/go/{id}` anchor is kept** (the same rule as Story 12.5a's Register-stays deviation), so a wrong guess never blocks a registration. The dimmed look is built from token pairs (`bg-muted`, `text-muted-foreground`, a `bg-card` outline action), **never `opacity-*` on text** (A-2); where the frame's `opacity-55` cannot be reproduced the difference is a ledger entry, decided at the gate (item 5). The exact wording of the closed text is gate item 6. **Gate answer (owner, 2026-12-24):** a closed row's action reads "Tetap buka tautan" (EN "Open link anyway"), not "Daftar"; its accessible name starts with that text (AC 5's naming rule).
+7. **The loading state.** The sheet has a loading state of the same size as its rows (three skeleton rows, `role="status"`, `aria-busy="true"`, a localized label, frame `sheet-phone-states`): props-only, covered by unit and parity cases. It is wired to the read's pending flag; because the sheet cannot open while the read is pending and a locale switch keeps the same event's options, it is rarely reachable at run time (recorded, not hidden).
+8. **Lifecycle.** The sheet closes by itself when the event changes (Next, Previous, a swipe), when the event is ended, and when the options drop below two; it never shows another event's options (the read is keyed by event id and `useRegisterPrimaryOption`'s rule of 12.5a, not carrying data across events, is kept for the new reader).
+9. **The window status (pure).** `registration-window-state.ts` (`packages/ui`, beside `getOpenRegistrationWindow`, same `combineDateTime` dependency) gains `getRegistrationWindowStatus(schedules, now, viewerTimezone)` returning `OPEN` (with the latest end date or null), `CLOSED` or `UNKNOWN` by the rule in AC 6 and the same row filters as `getOpenRegistrationWindow` (stage `registration`, `isDisplay` rule, vendor title, resolved zone, a date with no time is 00:00 in that zone); `getOpenRegistrationWindow` keeps its behaviour (the chip and the status text are unchanged).
+10. **Data and boundaries.** The one existing request (`GetRegistrationContactOptions`: `label`, `destinationHost`, `lowConfidence` are already selected) serves the sheet through a second selector on the **same query key**; **no `.graphql` document changes and `apps/web/src/generated/graphql.ts` does not change**. Descriptor field names stay in `apps/web/src/features/events/registration-primary.ts` and the hook (the read ratchet's regex); `packages/ui` props use `optionId`, `host`, `caution`, `lowConfidence`, `title`. Any new file that still matches the regex is added to `ALLOWED_READERS` of `apps/backend/src/schema/registration-options.read.ratchet.test.ts` with its reason and story, in this pull request, and the pinned list is updated.
+11. **Quality gates.** EN + ID copy for every new word (closed list in Dev Notes); tokens only (no `slate-400`, no white on `emerald-600`, no hex); text floor 11 px for badges and 12 px for other small text (no new exception); 44 px targets; named z tiers; dark mode; no new colour pair without `apps/web/src/a11y/token-contrast.test.ts`; `ph-no-capture` on the sheet's root, overlay and content (epic readiness G1-10); **no new analytics event** (AD-55 rule 4); every changed control has a case in the axe, keyboard and screen-reader suites (`packages/ui/src/a11y/`), the real-browser axe run (`apps/web/e2e/a11y.spec.ts`, light and dark, desktop and phone, page and popup) and `responsive-popups.spec.ts`, and `apps/web/e2e/a11y-baseline.json` stays **empty**. A violation from the first real axe, e2e or parity run is a finding in new code, never a loosened rule, allowance, tolerance, retry, skip or raised baseline.
+12. **Prototype parity.** The frames are registered with the `prototype-parity` skill as entries of `packages/visual-audit`, **one family at a time** (`parity:new`, never a draft entry that is red by design): phone sheet (`sheet-phone-options`, `-two-options`, `-four-options`, `-states` and the dark twins, `sheet-phone-bar`), the desktop frame the owner picks, `sheet-popup`, and `sheet-tablet-options` as the source's own responsive rule if the owner picks it. Run `scope:classify` before editing each file (tier 3 or 4: stop and ask the owner). Each ledger entry is `accepted` only with a cited rule or owner decision (the price and eligibility chips and the "Mulai dari" line: the owner answers of 2026-12-23, the latter an **open** entry until Part B; `/go/{id}` anchors: AD-57 and A-8; z tiers: AD-33; opacity: A-2; the closed anchor: the owner answer of this creation), pinned to `live` and `reference` values; **never widen a tolerance or drop an anchor**; `parity:report` ends with no unrecorded difference.
+13. **Evidence.** After the sheet and its states are finished, screenshots of the sheet and its states, the bar and the side card, at 390, 768 and 1280 px, light and dark, page and popup, with **fictional** data (`daftar.contoh.id`, `bit.ly` as a shortener, masked numbers), are shown to the owner next to the frame (in chat, never committed). Browser proof comes from CI: if parity, e2e or a11y specs cannot run in the sandbox, open an **early DRAFT pull request** so CI runs them and treat the CI result as the proof; a failure that is red on `master` too is shown as in the comment on PR #400; a job gets one re-run at most. Manual device checks (320 to 1280 px) and a real screen reader stay **NOT done** unless someone really ran them.
+
+### Part C (web, not built in this run): the contact sheet and the message preview
+
+14. **Retheme, no behaviour change.** `RegistrationContactTile` (Story 12.10) and `RegistrationContactPreviewDialog` take the look of frames `sheet-phone-contacts`, `sheet-desktop-contacts`, `sheet-phone-message-preview` and `sheet-desktop-message-preview`: masked numbers, the "Utama" mark on the first contact and "Kontak 2" / "Kontak 3", the trust line ("Nomor dari postingan publik penyelenggara…", the retention wording of Story 12.8 decides the days), the message preview with **visible placeholders** and a **yellow `#ffde59` header** (owner), and the preview still ends in the plain `/go/{id}` anchor, **never `wa.me`**; the number is still requested only by a press, kept only in the tile's `useState`, shown only in `RevealedNumberBlock`. The side card's "Kontak" and "Ingatkan" buttons are decided at the gate (item 4). The shared sheet shell of Part A is reused where a contact sheet is opened.
+
+### Part B (API, then web, not built in this run): tiers and the "from" price (Story 12.7's criteria)
+
+15. **API (pull request 1).** `Event` gains the tiers (`EventTier`: label, kind, audience, conditions, price, startDate, endDate, `lowConfidence`; read through `readStoredEventTiers`, which accepts the jsonb-string form, BUG-063) and `fromPrice` (derived, never stored, by the domain rule of the gate's item 3) **through the AD-17 field map** (the column `events.event_tiers` exists; not in the GraphQL schema today); `coreEventName` is **never** exposed (a test); `VENDOR` and `SPONSOR` tiers never count in `fromPrice`; no migration; additive only. The first pull request is merged and its `deploy-infrastructure` job green before the web one is opened.
+16. **Web (pull request 2).** The event query selects the new fields **only after** the API is deployed (never a field the API does not serve; `check:graphql-skew` passes with no new exception). The sheet's header and the side card show "Mulai dari Rp X" (formatted with `Intl.NumberFormat`, locale-aware); the tiers sit beside the buttons; **buttons carry no price**; a tier without a price shows its label only; a low-confidence tier carries the mark; `VENDOR` and `SPONSOR` tiers show only on the detail page, never beside the public buttons; `ticketPrice` stays as today (the displayed string of Story 0.35; `fromPrice` is shown beside it only where tiers exist). The open parity entry for "Mulai dari" closes here.
+
+## Tasks / Subtasks
+
+### Part A (this run)
+
+- [ ] **Task 1: pure rules (AC: 4, 9)**
+  - [ ] 1.1 `packages/domain/src/events/order-registration-options.ts`: `orderRegistrationOptions(options)` over `LINK` options only, using the same comparator as `pickPrimaryRegistrationOption` (export the comparator from its file or move it to the new one; `pickPrimaryRegistrationOption` becomes the first of the ordered list); never mutates the input; no React, no DB import; exports through `index.ts`; `public-api.test.ts` loads it; 100 % coverage (`pnpm --filter @festgrid/domain test`); regenerate `docs/badges/domain-coverage.json` with `pnpm coverage:badge` if coverage moves.
+  - [ ] 1.2 `registration-window-state.ts`: `getRegistrationWindowStatus` (AC 9) with tests: running row, not started only, ended only, two rows one ended one running, two rows both ended, a vendor-title row never counts, `isDisplay` rules as `getOpenRegistrationWindow`, a row with no time, zones across UTC-11 to UTC+14, no registration rows is `UNKNOWN`; `getOpenRegistrationWindow` tests unchanged and green.
+- [ ] **Task 2: the shared sheet shell (AC: 2, 3, 11)** `packages/ui/src/core/responsive-sheet.tsx` (+ `.types.ts`, test): a domain-agnostic shell on `@radix-ui/react-dialog` (title, optional sr-only description, optional subtitle slot used by Part B, a header tone, the `IconButton` close, a body slot, `onCloseAutoFocus` pass-through, the chosen desktop layout by `lg:` classes, `OVERLAY_MODAL_Z` on overlay and content, `ph-no-capture`, `max-h` in `dvh`, `grid-cols-[minmax(0,1fr)]` so nothing stretches). Exported from the `packages/ui` barrel. Part C reuses it (record in the Dev Agent Record).
+- [ ] **Task 3: the row and the sheet (AC: 4, 5, 6, 7, 11)** `packages/ui/src/features/events/`
+  - [ ] 3.1 `RegistrationOptionRow.tsx` + `.types.ts` (props only, no `next-intl`, no descriptor field names): the structure of AC 4 and 5, the anchor built inside, the caution, the sibling post link through `RegistrationStatusBlock` (add a `sheet` variant if needed), the closed look from tokens, the same-size skeleton row `RegistrationOptionRowSkeleton`.
+  - [ ] 3.2 `RegistrationOptionsSheet.tsx` + `.types.ts`: composes `ResponsiveSheet`, the rows and the loading state; the sheet's own labels object (every key equals its `EventDetailsPage` locale key, parity ratchet in `mapper.test.ts`).
+  - [ ] 3.3 Tests: rows (one option kinds: plain, caution, low-confidence, closed, no host, no label), anchor target and `rel`, the accessible names differ per row, no `href` other than `/go/`, skeleton size equals a row's, `ph-no-capture`.
+- [ ] **Task 4: the trigger and the panel (AC: 1, 3)**
+  - [ ] 4.1 `EventActionRegisterOptionsButton.tsx` (next to `EventActionRegisterPrimary`, which stays the single-anchor case) with `aria-haspopup`, `aria-expanded`, the count in the text.
+  - [ ] 4.2 `EventActionPanel.tsx` and `.types.ts`: `registration` gains the option count (N ≥ 2 selects the button; the host, caution and low-confidence lines are not rendered for N ≥ 2, bar and side card), new prop `onOpenRegistrationOptions(trigger: HTMLElement)` and the `expanded` state; N = 1 renders exactly what 12.5a rendered (its tests stay green and unchanged); `EventActionPanel.register.test.tsx` and `EventActionPanel.test.tsx` cases for N = 2, N = 3, bar, popup bar (`lg:flex`), side card, skeleton unchanged (64 px, accepted shift recorded), `ph-no-capture`.
+- [ ] **Task 5: the read and the wrapper (AC: 3, 8, 10)** `apps/web/src/features/events/`
+  - [ ] 5.1 `registration-primary.ts`: `selectRegisterOptions(options)` returns the ordered list in `packages/ui` names (`optionId`, `host`, `kind`, `lowConfidence`, `title`); `selectRegisterPrimary` stays (N = 1 path) or becomes its first item; tests (order, no URL or number ever in the result, an option with no host or no label).
+  - [ ] 5.2 `use-registration-contact-options.ts`: the Register reader exposes the list through the same query key; `keepAcrossEvents` stays **false** for it (another event's options must never show); the contact section's reader is untouched.
+  - [ ] 5.3 `EventDetailWrapper.tsx` (read it again at the start, line numbers drift): `useState` for the open flag, the opener ref, `onCloseAutoFocus`, mount the sheet once inside the same tree as the popup, pass `onOpenRegistrationOptions` to the three panels, close on event change, ended event and count below two; the sheet's labels, the title fallback, the window status chip text, `buildDestinationCaution` per row (called directly, as in 12.5a; if `useDestinationCaution` is used instead, add its test and drop its cast: backlog `FIND-261220-mnl`). Say in the Dev Agent Record which one was used.
+  - [ ] 5.4 Tests in `EventDetailWrapper.test.tsx`: N = 1 unchanged; N = 2 opens the sheet from the bar, from the side card and from the popup's bar; the rows and their `/go/` anchors; Escape closes only the sheet and `router.back()` is not called (popup); focus returns to the opener, and to the visible sibling when the opener is hidden; Next and Previous close it and never carry options; an ended event; the sheet does not trigger the swipe navigation; one request only (asserted).
+- [ ] **Task 6: locale keys (AC: 1, 2, 4, 6, 7, 11)** EN and ID in `apps/web/locales/en.json` and `id.json`, namespace `EventDetailsPage`, flat; the label types and the key-parity ratchet in `mapper.test.ts`; no English word in `packages/ui`; a locale-parity test run after any merge conflict in the two files (keep both sides' keys in file order).
+- [ ] **Task 7: ratchets and suites (AC: 5, 10, 11)**
+  - [ ] 7.1 `ALLOWED_READERS` and its pinned list only if a new file matches the regex (AC 10); `event-detail-outbound-links.ratchet.test.ts` stays green with **no new exemption**.
+  - [ ] 7.2 `apps/web/src/a11y/token-contrast.test.ts`: every new pair in both themes (the yellow header is the existing `brand-foreground` on `brand` pair; the dimmed row, the closed chip, the caution bar and the chips are new pairs if their tokens differ).
+  - [ ] 7.3 Cases in `packages/ui/src/a11y/wcag-automated*.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx` (the trigger button with `aria-expanded`, the open sheet: title, close name, row names, Tab stays inside, Escape closes, focus returns, the closed rows, the skeleton) and scenarios in `apps/web/e2e/a11y.spec.ts` and `responsive-popups.spec.ts` (page and popup, light and dark, desktop and phone, 320 x 568); the e2e needs a seeded event with two `LINK` options (fictional) in the test support.
+- [ ] **Task 8: parity and evidence (AC: 12, 13)** the `prototype-parity` skill, one family at a time as listed in AC 12; open an early DRAFT pull request so CI runs the browser suites; screenshots for the owner (chat only).
+- [ ] **Task 9: documents (AC: 1 to 6)** `_bmad-output/project-rules/frontend-ui.md`: the action-panel bullet (the sheet, the "Pilih pendaftaran (N)" button, the closed rule, the focus return) and the "only the primary option is shown until Story 12.6" sentence; `epics.md` Story 12.6 note (written at creation; correct it if the gate changes a decision); `design-artifacts/` is **not** edited (the next `bmad-ux` run). `docs/infrastructure/` unchanged (no service, queue or library is added).
+- [ ] **Task 10: verification before each report (AC: 11)** `packages/ui` and `apps/web` vitest and eslint (`pnpm --filter web lint` includes `lint:a11y`), `apps/web` `tsc --noEmit` (baseline 51 errors, **no new one**), `pnpm --filter @festgrid/domain test`, `pnpm run test:a11y`, the backend ratchet from `apps/backend`, `packages/visual-audit` lint and manifests, then CI on the pushed commit. Use the repo's own check tooling (`run-check.ts`, `run-act-with-checks.ts`); rebuild `packages/domain` and `packages/database` dist before backend tests; the two backend tests that fail on a clean Linux run are compared with `mailbox-runner/test-baseline.json`.
+
+### Part C (a later pull request; **not built in this run, leave unchecked**)
+
+- [ ] **Task C1:** frames registered in the parity entries (`sheet-phone-contacts`, `-message-preview`, desktop twins and dark twins), one family at a time (AC 12, 14).
+- [ ] **Task C2:** `RegistrationContactTile` and `RegistrationContactPreviewDialog` retheme on the shared shell (masked numbers, "Utama", "Kontak 2/3", the trust line, visible placeholders, yellow header); the side card's "Kontak" and "Ingatkan" as the owner decided (gate item 4); no behaviour change (the number-reveal tests, the `/go/` anchor and the ratchets stay green) (AC 14).
+- [ ] **Task C3:** locale keys, a11y cases (the preview dialog already has some: extend), contrast pairs, screenshots, documents (AC 11, 13, 14).
+
+### Part B (two later pull requests; **not built in this run, leave unchecked**)
+
+- [ ] **Task B1 (API pull request):** `events.graphql` (`EventTier`, `Event.eventTiers`, `Event.fromPrice`), the AD-17 field map and `buildOptimizedDrizzleSelect` for the column, the resolver through `readStoredEventTiers` and the domain `fromPrice` rule decided at the gate (`computeFromPrice` exists: it counts only `PUBLIC` tiers with a positive price; the gate decides whether closed or free options count and whether other audiences do), generated resolver types, tests (jsonb array and jsonb string forms, `VENDOR` and `SPONSOR` never in `fromPrice`, `coreEventName` never reachable, no extra query per list row, the list documents do not request the new fields), no migration (AC 15).
+- [ ] **Task B2 (web pull request, only after B1's `deploy-infrastructure` job is green):** the event query, the "Mulai dari" line in the sheet header and the side card, the tier lines, the mark, the detail-page tiers for `VENDOR` and `SPONSOR`, EN + ID, a11y, parity (close the open entry), `check:graphql-skew` (AC 16).
+
+## Dev Notes
+
+### Owner decisions at creation (2026-12-23)
+
+All from the decisions file (`decisions/s-C6.md`) unless marked.
+
+1. **Rows show served data only** (relayed answer): label, host, shortener caution, low-confidence mark; the deadline chip and the closed state come from the event's registration window (the same on every row); no per-row price or eligibility; the difference is an accepted parity ledger entry citing that answer; per-option price, eligibility and deadline go to the backlog (handoff D3 slice 3).
+2. **Delivery order A, C, B** (relayed answer): until Part B the sheet and the side card have no "Mulai dari" line, recorded as an open parity entry.
+3. **The sheet header and the message preview header are yellow `#ffde59`.**
+4. **Closed rows keep their link** (owner, popup of the root session, 2026-12-23, answer A): dimmed, the closed text, the `/go/{id}` anchor kept; the difference from the frame is an accepted parity entry citing this answer; the exact wording stays open for the gate (item 6).
+5. Part A lifts the 12.5a rule "only the primary option is shown" (owner, 2026-12-23).
+6. **Story defaults the dev must not reverse without the owner** (written at creation, listed as gate item 8): N counts `LINK` options only; WhatsApp and phone stay in the 12.10 section until Part C; with N ≥ 2 the bar and the side card show no host, caution or low-confidence line (they are in the rows); the drag handle is decorative; only the owner's desktop layout is built.
+
+### Current code state, what this story changes, what must be preserved
+
+Read in full while creating this story (the UPDATE files; line numbers drift, re-read before editing):
+
+- **`packages/ui/src/features/events/EventActionPanel.tsx`** (414 lines, props only): variants `bar`, `aside`, `footer`, `row`; `registerMode = isBar && !pending && actions.primary === 'REGISTER' && !!registration` selects the stacked Register bar (`BAR_REGISTER_CLASS`, `BAR_REGISTER_MIN_HEIGHT_CLASS`); the `primary` IIFE picks the skeleton, `EventActionRegisterPrimary` (anchor, 8 px second line, A-12), Directions or Calendar; the aside renders the primary then `RegistrationStatusBlock variant="aside"` for Register; the low-confidence block sits above the button in the bar. **Preserve:** the single-option rendering byte for byte, every other primary, the fixed-name favorite with `aria-pressed`, `ph-no-capture` on every root, the `lg:hidden`/`lg:flex` pair, the 64 px skeleton, `useScrollEndWiggle(primaryRef)` (typed on `HTMLElement`, a button works), the LIVE one-row bar.
+- **`EventActionPanel.types.ts`**: `EventActionRegistration` holds one option (`optionId`, `buttonLabel`, `hostText`, `caution`, `lowConfidence`, `status`). Extend it with the count (and what the button needs); do not model N options inside the panel's props beyond that, the sheet gets its own props.
+- **`EventActionRegisterPrimary.tsx`**: the single `/go/{id}` anchor and the pending skeleton (`EventActionRegisterSkeleton`). Unchanged.
+- **`RegistrationStatusBlock.tsx`**: variants `bar` and `aside`, the status block, the host line, `DestinationCaution`, the low-confidence line with the one exempt post-link anchor (hit area reaches upward on the bar). The row reuses it for the low-confidence line so the exemption count is unchanged.
+- **`DestinationCaution.tsx`** (`tone`: `default | onBar`) and **`apps/web/.../destination-caution.ts`** (`buildDestinationCaution`; the hook `useDestinationCaution` is unused and cast: backlog `FIND-261220-mnl`).
+- **`registration-window-state.ts`**: `getOpenRegistrationWindow` (chip and bar status); `displayIsDummy` is **not** read (owner, 2026-12-23: the database sets it on every displayed registration row); `isDisplay` means "this row's date is the card date", not "hidden". The new status function follows the same filters.
+- **`apps/web/.../registration-primary.ts`** (`selectRegisterPrimary` through `pickPrimaryRegistrationOption`, `classifyDestinationHost`), **`use-registration-contact-options.ts`** (one request, key `["registrationContactOptions", { eventId, locale }]`, 8 s timeout, one retry, `throwOnError: false`; the Register reader uses `keepAcrossEvents = false` so another event's option never shows), **`registration-contact.graphql`** (already selects `id type label destinationHost lowConfidence maskedPhone whatsAppMessage`).
+- **`EventDetailWrapper.tsx`** (1,388 lines): computes `timeState`, `registrationWindow`, `registration` (the primary's strings), `registrationPending`, `panelProps`; mounts the bar in `BottomBarSlot`, the aside on the page route, the popup's bar (`lg:flex`), the kebab, `RegistrationContacts` (keyed by event id). `originalPostUrl` is the post link of a low-confidence option (the same address for every row: it is the event's own source post). **Preserve:** the page/modal split, the ended-event behaviour, the slot rules of Story 12.5b, the swipe navigation.
+- **`RegistrationContactPreviewDialog.tsx`** is a Radix Dialog rendered inside the wrapper's tree with `OVERLAY_MODAL_Z`, so nested dialogs already work inside the popup; the sheet follows it. It is a Part C file (not touched in Part A).
+- `packages/ui/src/core/ui/` has no dialog or sheet primitive; `apps/web/src/components/ui/{dialog,sheet}.tsx` cannot be imported from `packages/ui`. Hence the new core shell (Gate 2, Task 2).
+
+### Design decisions that are the owner's (Pre-Coding Approval Gate, never a child's or the decider's)
+
+**Answered by the owner on 2026-12-24: see "Gate answers" under Pre-Coding Approval Gate.** The list below is what was open at creation:
+
+1. Desktop: the **480 px centred dialog** (`sheet-desktop-dialog`) or the **420 px right drawer** (`sheet-desktop-drawer`). Recommendation: the dialog (the side card stays visible and the sheet is a short, modal choice; the drawer suggests a long form).
+2. Tablet 768 to 1023 px (no frame; `sheet-tablet-options` is the source's own responsive rule: the bar is shown, the bottom sheet is `max-w-lg`). Recommendation: keep the bottom sheet at `max-w-lg` centred, as the frame shows.
+3. The **"from" price rule** (Part B; decide now, no code in Part A): does a closed option count, does a free option count, do audiences other than `PUBLIC` (student, child, member) count? The prototype's three-option sheet says "Mulai dari Rp 50.000" beside an open Rp 25.000 option, a defect of the prototype, not a rule. `computeFromPrice` today: lowest positive price among `PUBLIC` tiers. Recommendation: lowest positive price among tiers that are not `VENDOR` or `SPONSOR` and not closed (a tier whose `endDate` is past); free never sets it (a free tier is shown by its label).
+4. The side card: keep "Kontak" and "Ingatkan" as drawn, or map to the three short labelled buttons of Story 12.5 ("Favorit", "Kalender", "Bagikan"). Recommendation: keep Story 12.5's three buttons (no reminder backend exists; "Ingatkan" is its own epic, handoff D9); "Kontak" is Part C's question.
+5. The opacity-faded texts and the dimmed closed row (`opacity-55`, `opacity-80/85/90`): token pairs, or `accepted` ledger entries. Recommendation: token pairs everywhere (A-2); the dimmed row as `bg-muted` with `text-muted-foreground`; the only ledger entries are the unavoidable shade differences.
+6. The bar's label "Pilih pendaftaran (N)" and the closed-option wording. Recommendation: EN "Choose registration (N)", closed text "Pendaftaran ditutup" / "Registration closed".
+
+### The window status and the closed rule
+
+`getRegistrationWindowStatus` reads the same rows as `getOpenRegistrationWindow` (stored `stage = registration`, not a vendor or sponsor title, the `isDisplay` rule, resolved zone else viewer zone). `OPEN`: at least one row has started and not ended (carry the latest end date of the running rows, or null). `CLOSED`: at least one qualifying row exists and every one has ended. Everything else (no qualifying row, or a row not yet started with none running) is `UNKNOWN`. The web cannot read `registrationAudience`, so a vendor-audience event whose neutral title slips through can show closed: this is why the link is kept (owner answer A). `now` and the viewer zone come from the wrapper's `nowMs` and `viewerTimezone`; not settled means `UNKNOWN`.
+
+### The sheet, focus and nesting (Gate 2, binding)
+
+- Mount once, `useState` open flag, opener in a ref, `onCloseAutoFocus` prevents the default and focuses the opener when it is connected and visible (`offsetParent !== null` or a bounding-box check), else the visible sibling instance, else the page's first heading; never `<body>`.
+- Inside the popup the sheet is a child of the popup's `DialogContent` (Radix layering): Escape and an outside click close the top layer only; test that `router.back()` is not called. Nested dialogs lock body scroll once: assert the popup's scroll region still scrolls after close.
+- CSS-only layout switch (`lg:`). Stop propagation of pointer and touch events at the content (the swipe navigation and `useVisibleOnce` live above it in the React tree).
+- The three triggers share one open state; the one that is hidden by `lg:hidden` / `hidden lg:block` is not focusable.
+
+### Locale keys (EN and ID, `EventDetailsPage`, flat; the English values are proposals for gate item 6)
+
+| Key | EN | ID |
+| --- | --- | --- |
+| `registrationOptionsButton` (`{count}`) | Choose registration ({count}) | Pilih pendaftaran ({count}) |
+| `registrationSheetTitle` | Choose registration | Pilih pendaftaran |
+| `registrationSheetDescription` | Pick the way to register. Each option opens in a new tab. | Pilih cara mendaftar. Setiap pilihan terbuka di tab baru. |
+| `registrationSheetClose` | Close | Tutup |
+| `registrationSheetLoadingLabel` | Loading registration options | Memuat pilihan pendaftaran |
+| `registrationOptionFallbackTitle` (`{n}`) | Option {n} | Pilihan {n} |
+| `registrationOptionAction` | Register | Daftar |
+| `registrationOptionUntilChip` (`{date}`) | until {date} | s.d. {date} |
+| `registrationOptionOpenChip` | Open | Terbuka |
+| `registrationOptionClosedChip` | Closed | Ditutup |
+| `registrationOptionClosedText` | Registration closed | Pendaftaran ditutup |
+| `registrationOptionClosedAction` | Open link anyway | Tetap buka tautan |
+
+Reused: `registerDestinationText`, `destinationCautionText`, `registerLowConfidenceMark`, `viewOriginalPostLabel`, `linkOpensNewTabLabel`. The count text is built in `apps/web` (no `next-intl` in `packages/ui`); ICU plural is not needed (two or more). Dates through `Intl.DateTimeFormat` in the UI locale on a noon-UTC anchor as the wrapper does.
+
+### Analytics (AD-5)
+
+**No new analytics event** (AD-55 rule 4 excludes registration options from analytics events); `ph-no-capture` on the sheet's overlay, content and trigger roots (autocapture would record the text and the `href`). If the owner wants a sheet-open count it is a new AD-5 Rule 3 entry in its own decision.
+
+### State, loaders, i18n, packages
+
+- **State:** Server State (React Query) for the read, one request; the open flag is ephemeral component state (`useState` in the wrapper): not `nuqs` (not shareable) and not `zustand` (no cross-component need). The window status is derived at render time.
+- **Loader:** Non-Blocking: a skeleton of rows of the same size inside the sheet; the primary slot skeleton of 12.5a is unchanged; no overlay, no spinner.
+- **Reusable pieces:** the shell `ResponsiveSheet` in `packages/ui/src/core/`, the row and the sheet in `packages/ui/src/features/events/`, the ordering rule in `packages/domain/src/events/` (pure, no React, no DB), the window status next to `getOpenRegistrationWindow` in `packages/ui` (needs `combineDateTime`, same precedent as 12.5a's Gate finding).
+- **Packages:** no new dependency (`@radix-ui/react-dialog` is already used in `packages/ui`); React Query and `graphql-request` stay in `apps/web`.
+- **Cloud and infra:** none in Part A; no `SETUP_WALKTHROUGH.md` change and no infra doc change (CLAUDE.md section 4 does not trigger; Part B adds a field, not a service).
+
+### Architecture & UX Gate Findings
+
+**No blocking gap found** (Gate 1, Gate 2, Gate 3). Gate 1 and Gate 3 were **not run again**: the Epic 12 readiness report is swept (`epic-12-readiness.md`, `swept: true`). Cited findings: **G1-1** (Deploy order: Part A is web only; Part B API first, web after `deploy-infrastructure` is green); **G1-8** (`price_tiers` stored as a jsonb string: the tiers are read through one parser that accepts both forms, `readStoredEventTiers`, built in Story 11.4); **G1-9** (the registration read is already a `PUBLIC_ROOT_FIELDS` entry, nothing new); **G1-10** (`ph-no-capture` on the sheet); "D4 moves to 12.8" (carried). Lightweight guard: nothing in Part A is a new external service, data entity or infra dependency (no new field, table or queue); Part B adds fields to `Event`, which the sweep saw (G1-1, "12.7"); `coreEventName` is never exposed (Epic 11 G1-1).
+
+**Gate 2** (UI complexity and reusability, Freya persona, 2026-12-23) found:
+- **OK, absorbed here:** a domain-agnostic sheet shell `ResponsiveSheet` in `packages/ui/src/core/` (no overlay primitive exists in `packages/ui`; Part C's preview dialog is a second consumer, so it is shared, not a feature-private copy); `RegistrationOptionRow` as its own props-only component with a skeleton row (Part B's tier lines slot into it); the trigger as a sibling component `EventActionRegisterOptionsButton`.
+- **ADJUST, applied as binding ACs:** one open state in the wrapper, mounted once, three triggers, opener ref and `onCloseAutoFocus` (AC 3); the CSS-only layout switch (AC 2); a button with `aria-haspopup` and `aria-expanded`, no host, caution or low-confidence line on the bar for N ≥ 2 (AC 1); the **A-5 row structure**: one action link per row, the post link a sibling, rendered by the file that already holds the exempt anchor (AC 5); the nesting rules inside the popup (AC 3); auto-close on event change (AC 8); a second selector on the same query key with the no-carry rule (AC 10).
+- **No split suggested.** The three parts are already the owner's delivery order; the shared shell is built in Part A and reused by Part C.
+
+### Data Type Compatibility & Migration Requirements
+
+- Compatibility finding: **No mismatch found for Part A.** The descriptor fields it reads (`id`, `type`, `label`, `destinationHost`, `lowConfidence`) are already served and selected; `label` and `destinationHost` are nullable, `lowConfidence` is non-null; the schedule fields of the window status (`stage`, `isDisplay`, dates, times, `timezone`, `timezoneStatus`, `title`) are already in `ScheduleDetail`.
+- Impacted fields/contracts: none in Part A (no `.graphql` document changes, `apps/web/src/generated/graphql.ts` unchanged). **Part B:** `Event.eventTiers` and `Event.fromPrice` are new GraphQL fields; the column `events.event_tiers` is jsonb typed `EventTier[]` in `packages/database/schema.ts` (it can hold a jsonb string, BUG-063, read through `readStoredEventTiers`); `price` is a number of rupiah (`Int` in GraphQL, no cents; format with `Intl.NumberFormat` and `IDR`), dates are `YYYY-MM-DD` strings, `audience` and `kind` are closed enums that must match `EVENT_TIER_AUDIENCES` and `EVENT_TIER_KINDS` exactly (pin by a test), `lowConfidence` is non-null.
+- Required DB migration changes: **No changes required** (the column exists since Story 11.4's migration 0110).
+- Required TypeScript type changes: Part A: `EventActionRegistration` (count), `EventActionPanelProps` (`onOpenRegistrationOptions`), the new sheet and row props, the labels types. Part B: the generated types (codegen only) and a web `EventTier` mapping.
+- Backward compatibility and rollout notes: Part A is web only and ships in any order (the API already serves everything). Part B is additive: the API pull request deploys first; the web never queries a field the API does not serve yet; stale tabs keep working (a field is added, none removed).
+- Verification checks: `pnpm --filter web codegen` leaves no diff in Part A; `check:graphql-skew` passes with no new exception; the read ratchet and the label-parity ratchet are green; Part B adds a schema test that the two enums equal the domain lists and a test that `coreEventName` is not in the schema.
+
+### Previous story intelligence
+
+- **Story 12.5a** (done, 80 KB file, read by sections: decisions, UPDATE files, gate, "Owner decisions after the screenshots"): every layout change there needed the skeleton, the aside and the popup checked together, and review findings were mostly a surface missing from a change (popup vs page vs skeleton): the tests of this story cover page, popup and skeleton in every task. The real-app runs found three things the unit tests had missed (`displayIsDummy` never true in production, a two-line button failing `label-content-name-mismatch`, a status truncated on a phone): run the real browser early (draft pull request) and check names with axe. The owner's rule: the Register bar is **stacked**, 8 px second line (A-12), `RegistrationStatusBlock` for the low-confidence line.
+- **Story 12.10 part B**: the preview dialog is a Radix Dialog inside the tree; the outbound-link ratchet is default-deny with a reasoned list that can only shrink; the number is never logged or stored.
+- **Story 12.3a**: "nothing calls a link safe": the host line says "Opens {host}", never "Safe link".
+- **Story 12.5** (the bar, side card, popup bar): one variant visible per width, skeleton swaps shift by an accepted amount, recorded not hidden.
+
+### Git intelligence
+
+Recent commits on the branch (`git log`): `66cf862` the decisions file of this slice; `303aa56` and `573f625` (slice C6e, `ConfirmActionDialog` card surface tokens for dark-mode contrast: a fixed white dialog surface failed in dark mode, so the sheet and any dialog here use `bg-card`); `7300ed4` slice C4. The 12.5a work (PR #408, merged) changed the panel, the wrapper and the ratchets this story edits: re-read them, do not trust line numbers here.
+
+### Latest technical information
+
+No new library and no version change. Existing: Next.js 15, React 19, `@radix-ui/react-dialog` (nested dialogs and layering are standard Radix behaviour), `@tanstack/react-query` and `graphql-request` in `apps/web`, `lucide-react` 0.473 (decorative icons need `aria-hidden`), Tailwind with the project tokens. Web research was not needed.
+
+### Project Structure Notes
+
+Pure domain logic in `packages/domain/src/events/`; the shared shell in `packages/ui/src/core/`; feature components in `packages/ui/src/features/events/`; web data code in `apps/web/src/features/events/`. File ownership of this slice: `EventDetailWrapper.tsx`, `EventActionPanel*`, the new sheet files, the registration hook and mapper, locales, `ALLOWED_READERS`, the a11y suites, the parity manifests. A change to any other file stays minimal and is **named in the report**. Not touched: Story 12.4a (done), Story 12.2 and the QR decoding, Stories 11.27, 11.28, 11.29 (taxonomy), extraction code, any API change other than Part B's tier and `fromPrice` fields, the `/go/` endpoint itself, `design-artifacts/` prototype files (the frames are the contract; a difference goes to the parity ledger or the owner, never into the frame), local slices L2b, L7, L8, L9.
+
+### References
+
+- [Source: `_bmad-output/planning-artifacts/epics.md` "Story 12.6" (Revision 2026-12-23), "Story 12.7 (merged into Story 12.6)", "Story 12.5a", "Story 12.10", "Story 12.3a"]
+- [Source: `_bmad-output/planning-artifacts/event-registration-cta-handoff-2026-11-20.md` section 2 (D3, D5, D9) and section 4 (state table)]
+- [Source: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-17-registration-link-rule.md`]
+- [Source: `_bmad-output/planning-artifacts/epic-readiness/epic-12-readiness.md` G1-1, G1-8, G1-9, G1-10, "AC corrections for 12.6 and 12.7"]
+- [Source: `_bmad-output/project-context.md` "Planned changes in flight: Epic 11 and Epic 12"; `_bmad-output/project-rules/frontend-ui.md` (action panel, outbound links, layering, accessibility A-12, neobrutalist tokens), `testing.md` (prototype parity gate), `security.md` (outbound links), `backend-database.md` (Part B)]
+- [Source: `_bmad-output/planning-artifacts/festgrid-architecture-spine.md` AD-17 (field map), AD-33 (layering), AD-55 (rules 3 and 4), AD-57 (rule 1)]
+- [Source: `design-artifacts/UX-festgrid-run-1/EXPERIENCE.md` "Planned: Event Registration and Call to Action" and A-1 to A-10; `DESIGN.md` "Planned components"; `prototypes/neobrutalism/README.md` "Registration sheet" and `event-registration-sheet.html`, frames `frames/sheet-*.html`]
+- [Source: `_bmad-output/implementation-artifacts/12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar.md`]
+- [Source: `packages/domain/src/events/event-tiers.ts` (`EventTier`, `computeFromPrice`, `readStoredEventTiers`); `packages/database/schema.ts` `events.event_tiers`]
+
+## Global Rules References
+
+- [x] `_bmad-output/project-context.md` (core, index, "Planned changes in flight") and the area files `frontend-ui.md`, `testing.md`, `security.md` (outbound links, AD-57) and `backend-database.md` (Part B, AD-17)
+- [x] `_bmad-output/planning-artifacts/story-content-structure.md` (section order, status vocabulary)
+- [x] Architecture spine: AD-55 (read shape, exclusions), AD-57 (links through `/go/`), AD-33 (layering tiers), AD-17 (field map, Part B), AD-5 (analytics, none added)
+- [x] Infrastructure docs: `docs/infrastructure/index.md` read; no backend compute, queue, API Gateway or database provisioning change, so no shard needed
+
+## Implementation Plan (Rule-Compliant)
+
+### File Change Plan
+
+Part A, new:
+- `packages/domain/src/events/order-registration-options.ts` (+ test)
+- `packages/ui/src/core/responsive-sheet.tsx`, `responsive-sheet.types.ts` (+ test)
+- `packages/ui/src/features/events/RegistrationOptionRow.tsx`, `.types.ts` (+ test)
+- `packages/ui/src/features/events/RegistrationOptionsSheet.tsx`, `.types.ts` (+ test)
+- `packages/ui/src/features/events/EventActionRegisterOptionsButton.tsx` (+ test)
+- `packages/visual-audit/manifests/registration-sheet-prototype-parity.ts` (and client entries as the skill scaffolds them)
+
+Part A, updated:
+- `packages/domain/src/events/pick-primary-registration-option.ts`, `index.ts` (+ tests, `public-api.test.ts`), `docs/badges/domain-coverage.json` if coverage moves
+- `packages/ui/src/features/events/registration-window-state.ts` (+ test), `EventActionPanel.tsx`, `EventActionPanel.types.ts`, `RegistrationStatusBlock.tsx` / `.types.ts` (a `sheet` variant if needed), `DestinationCaution.tsx` (a tone for the caution bar if needed), the `packages/ui` barrels, their tests
+- `apps/web/src/features/events/registration-primary.ts`, `use-registration-contact-options.ts`, `EventDetailWrapper.tsx`, `mapper.ts` (labels) (+ tests)
+- `apps/web/locales/en.json`, `apps/web/locales/id.json`
+- `apps/backend/src/schema/registration-options.read.ratchet.test.ts` only if a new file matches the regex
+- `apps/web/src/a11y/token-contrast.test.ts`, `packages/ui/src/a11y/wcag-*.test.tsx`, `apps/web/e2e/a11y.spec.ts`, `apps/web/e2e/responsive-popups.spec.ts`, the e2e test support for a seeded event with two options
+- `packages/visual-audit` build list for the parity Tailwind (`build:vendor-parity-tailwind` content glob gets the new component files)
+- `_bmad-output/project-rules/frontend-ui.md` (the action-panel bullet), `_bmad-output/planning-artifacts/epics.md` (Story 12.6 note)
+
+Parts C and B (listed so the later pull requests start from the same plan): `RegistrationContactTile.tsx`, `RegistrationContactPreviewDialog.tsx` and their types and tests, the parity entries of the contact frames; `apps/backend/src/schema/events.graphql`, `resolvers.ts`, `packages/graphql-select` (field map), generated resolver types and tests, then the web event query, the sheet header, the side card and the detail page.
+
+Not touched: `/go/` itself, extraction code, Story 12.4a, 12.2, 11.27 to 11.29, `design-artifacts/`, any migration.
+
+### Rule Mapping
+
+| Decision | Rule |
+| --- | --- |
+| ordering rule in `packages/domain` | pure logic in domain, 100 % coverage; no React, no DB (project-context, Code Organization) |
+| window status in `packages/ui` | needs `combineDateTime` (UI package); precedent `getOpenRegistrationWindow` (12.5a Gate finding) |
+| `ResponsiveSheet` in `packages/ui/src/core/` | reusable UI in `packages/ui`, core primitives by role; Radix primitives for overlays (frontend-ui, Accessibility rule 4) |
+| one request, a second selector | State Management: Server State (React Query); AD-55 rule 3 (uncached read); one request per event and locale |
+| `/go/{id}` anchor built inside the row | AD-57 rule 1; the default-deny outbound-link ratchet (rule (a)); no new exemption |
+| post link rendered by `RegistrationStatusBlock` | A-5 no nesting; the one exempt anchor stays the one exempt anchor (ceiling 11 unchanged) |
+| no descriptor names in `packages/ui` | the read ratchet's regex; `ALLOWED_READERS` lists the rest |
+| named tiers `OVERLAY_MODAL_Z` | AD-33; no raw `z-40`/`z-50` |
+| closed rows keep the link, dimmed by tokens | owner answer 2026-12-23; A-2 (no `opacity-*` on text); 12.5a deviation |
+| no new analytics event, `ph-no-capture` | AD-55 rule 4, AD-5; epic readiness G1-10 |
+| EN + ID keys, props-only labels | i18n rule (no English fallback in components), RTL logical classes |
+| prototype parity ledger | testing.md "Prototype parity gate": pinned values, never a widened tolerance, owner answers cited |
+| Part B through the AD-17 field map, API first | AD-17; epic readiness G1-1; `check:graphql-skew` |
+
+### Verification Plan
+
+- Domain: `pnpm --filter @festgrid/domain test` (100 % gate), the badge file.
+- UI and web: `pnpm --filter @festgrid/ui test`, `pnpm --filter web test`, eslint of both (`pnpm --filter web lint` includes `lint:a11y`), `pnpm --filter web exec tsc --noEmit` (baseline 51, no new error), `pnpm run test:a11y`.
+- Backend ratchet: `registration-options.read.ratchet.test.ts` from `apps/backend`; `event-detail-outbound-links.ratchet.test.ts` (no new exemption); the z-index ratchet `ad33-z-index-layering.ratchet.test.ts`.
+- GraphQL: `pnpm --filter web codegen` leaves no diff; `pnpm --filter web run check:graphql-skew` with no new exception.
+- Visual: `pnpm --filter @festgrid/visual-audit` lint and manifests, `scope:classify -- --diff` before each file, `parity:report`; screenshots at 390, 768 and 1280 px, light and dark, page and popup, fictional data.
+- CI on a pushed (draft) pull request: the real-browser axe, e2e and parity specs are the proof; a violation is a finding in new code. Not done unless run: manual device checks, real-data checks, a real screen reader.
+
+## Pre-Coding Approval Gate
+
+State: **APPROVED by the owner, 2026-12-24** (popup of the root session, answer "Approve"). The Pre-Coding Approval Gate is the owner's: it is never answered by the root session or the decider, and the approval is recorded here **before dev starts**. After each review round the root asks the owner about open patches and records the answer with its provenance.
+
+- [x] Scope confirmation: Part A web only (the sheet, the trigger, the rows, the closed rule, the lifecycle, the parity entries); Parts C and B are later pull requests, their tasks stay unchecked in this run; nothing of 12.4a, 12.2, extraction, the `/go/` endpoint or `design-artifacts/`.
+- [x] Architecture and boundary confirmation: pure rules in `packages/domain`; the shell and the sheet in `packages/ui`; one shared query; no schema, database or infra change in Part A.
+- [x] Testing plan confirmation: Tasks 1 to 10 and the verification plan above, with CI on an early draft pull request as the browser proof.
+- [x] Explicit human approval state: approved (owner, 2026-12-24)
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: Gate 1 and Gate 3 from the swept readiness report, Gate 2 found no blocking gap; no prerequisite story was added to `sprint-status.yaml`.
+
+### Gate answers (owner, popups of the root session, 2026-12-24; recorded in `decisions/s-C6.md`; they replace the recommendations below)
+
+1. Desktop: the **480 px centred dialog** (`sheet-desktop-dialog`). The drawer is not built.
+2. Tablet 768 to 1023 px: the **bottom sheet** at `max-w-lg` (`sheet-tablet-options`); the dialog starts at 1024 px.
+3. "From" price (Part B, no code in Part A): the lowest positive price among **every tier except `VENDOR` and `SPONSOR`**, skipping tiers whose `endDate` has passed (no end date counts); free never sets it. This changes the recorded `PUBLIC`-only rule for the shown price, in AC 15 too. (Root session note, not an owner decision: `computeFromPrice` is also used by `tier-merge.ts`, out of scope, so Part B adds a display rule and amends the architecture wording.)
+4. Side card: **keep Story 12.5's three buttons** (Favorit, Kalender, Bagikan); the frame difference goes in the ledger.
+5. Faded text and dimmed row: **token colours**; shade differences are accepted ledger entries.
+6. Wording: the Locale keys table, **except that a CLOSED row's button reads "Tetap buka tautan" (EN "Open link anyway")** instead of "Daftar" / "Register" (key `registrationOptionClosedAction`). The link itself is unchanged (`/go/{id}`); its accessible name starts with that visible text.
+7. Story defaults (N counts `LINK` only; no host, caution or low-confidence line on the bar and side card when N >= 2; decorative drag handle; only the owner's desktop layout): **confirmed**.
+8. Pull request flow: Part A's code pull request targets `master`, opened early as a draft; only the owner merges.
+
+Points put to the owner at this gate (recommendations from this creation, kept for the record):
+
+1. Desktop layout: the 480 px dialog or the 420 px drawer (recommended: the dialog).
+2. Tablet 768 to 1023 px (recommended: the bottom sheet at `max-w-lg`, as `sheet-tablet-options`).
+3. The "from" price rule (decided now, built in Part B; recommended: lowest positive price among tiers that are not `VENDOR` or `SPONSOR` and not closed; free never sets it).
+4. The side card: Story 12.5's three labelled buttons, or "Kontak" and "Ingatkan" as drawn (recommended: the three buttons; "Kontak" is Part C's question).
+5. Opacity-faded texts and the dimmed closed row: token pairs or `accepted` ledger entries (recommended: token pairs).
+6. The bar's label "Pilih pendaftaran (N)" and the closed-option wording ("Pendaftaran ditutup"; the proposed words are in "Locale keys").
+7. **Recorded, not open:** closed rows keep their link (owner, 2026-12-23).
+8. **Story defaults to confirm:** N counts `LINK` options only (WhatsApp and phone stay in 12.10's section until Part C); with N ≥ 2 the bar and the side card show no host, caution or low-confidence line; the drag handle is decorative; only the owner's desktop layout is built.
+9. Pull request flow: Part A's code pull request targets `master` and is opened early as a DRAFT so CI runs the browser suites; nobody but the owner merges it; Part C starts after Part A is merged, Part B after Part C.
+
+## Testing Requirements
+
+- [ ] Unit (domain, 100 %): `orderRegistrationOptions` (each tie-break step, no `LINK` option, input not mutated), `pickPrimaryRegistrationOption` unchanged.
+- [ ] Unit (ui): `getRegistrationWindowStatus` (all cases of Task 1.2), `ResponsiveSheet`, `RegistrationOptionRow` (plain, caution, low-confidence, closed, no host, no label), the skeleton row, `RegistrationOptionsSheet`, `EventActionRegisterOptionsButton`, `EventActionPanel` (N = 1 unchanged, N ≥ 2 button, bar, popup bar, side card, skeleton).
+- [ ] Integration (web, Vitest + msw): one request; N = 1 and N = 2; the sheet from the bar, the side card and the popup's bar; the rows and their `/go/` anchors; Escape closes only the sheet and `router.back()` is not called; focus return (opener, and the visible sibling); Next and Previous never carry options and close the sheet; an ended event; the swipe handlers do not fire inside the sheet; the 12.10 contact section still works from the shared request.
+- [ ] Accessibility suites: axe, keyboard (Tab stays in the sheet, Escape, focus return), screen reader (trigger state, title, close name, differing row names, the closed text, the skeleton).
+- [ ] Ratchets: `registration-options.read.ratchet.test.ts`, `event-detail-outbound-links.ratchet.test.ts` (no new exemption), the z-index ratchet, the label-parity ratchet in `mapper.test.ts`, `token-contrast.test.ts`, `queries.graphql.test.ts` (unchanged).
+- [ ] E2E (Playwright, run by CI): `a11y.spec.ts` (page and popup, light and dark, desktop and phone, `a11y-baseline.json` empty), `responsive-popups.spec.ts` (320 x 568), a seeded event with two options.
+- [ ] Prototype parity: the entries of AC 12, 0 unrecorded differences.
+
+## Deliverables Checklist
+
+- [ ] Domain ordering rule and the window status, with tests
+- [ ] `ResponsiveSheet`, `RegistrationOptionRow`, `RegistrationOptionsSheet`, the trigger button
+- [ ] Panel and wrapper wiring for the bar, the popup's bar and the side card
+- [ ] EN and ID locale keys
+- [ ] `ALLOWED_READERS` updated only if needed; no outbound-link exemption added
+- [ ] Accessibility, contrast and ratchet cases; e2e scenarios
+- [ ] Parity entries and ledger; screenshots (fictional data) for the owner, not committed
+- [ ] `frontend-ui.md` and the `epics.md` note amended
+- [ ] Dev Agent Record with the files changed outside the owned list, the measured heights, which caution helper was used
+- [ ] (Part C and Part B deliverables stay open in this run)
+
+## Out of Scope
+
+- Part C and Part B in this run (their tasks stay unchecked; they are their own pull requests).
+- Per-option price, eligibility and deadline chips (the API serves none; backlog child row of this story's row, handoff D3 slice 3).
+- Story 12.4a (done), Story 12.2 and the QR decoding, Stories 11.27, 11.28, 11.29 (taxonomy), extraction code, any API change other than Part B's tier and `fromPrice` fields, the `/go/` endpoint itself, `design-artifacts/` prototype files, local slices L2b, L7, L8, L9.
+- A draggable bottom sheet (the handle is decorative), a reminder ("Ingatkan") feature, a new analytics event, changing the temporary title-rule step of `getEventActionTimeState`, hiding Register when registration has closed (open point of 12.5a), moving source links onto `/go/`.
+- Editing `design-artifacts/` (the next `bmad-ux` run writes the sheet's entries).
+
+## Definition of Done
+
+- [ ] AC satisfaction (Part A: AC 1 to 13; Parts C and B stay open and are not part of this run's review)
+- [ ] Required tests passing
+- [ ] Lint and type checks passing for touched packages
+- [ ] Accessibility (the story adds a control and a popup): each new or changed control has a case in the three suites under `packages/ui/src/a11y/` (axe, keyboard, screen reader; `pnpm run test:a11y`), uses `IconButton` / `ToggleIconButton` where it is an icon-only control, and meets `_bmad-output/project-rules/frontend-ui.md` "Accessibility" rules 1 to 8
+- [ ] `check:graphql-skew` passes with no new exception; no loosened rule, tolerance, skip, retry or raised baseline; `a11y-baseline.json` empty
+- [ ] Story status is **not** set to `done` (the owner decides); manual device and real-data checks stay "NOT done" unless really run
+
+## Completion Status
+
+- [x] Story file created, status `ready-for-dev` (2026-12-23). Ultimate context engine analysis completed - comprehensive developer guide created.
+- [ ] Pre-Coding Approval Gate: pending the owner.
+- [ ] Part A implemented, code review of the Part A diff, owner's merge of its pull request.
+- [ ] Part C, then Part B (API, then web): later pull requests.
+- [ ] **NOT done, left for the owner or CI:** CI on the pushed commits, manual device and real-data checks, a real screen reader.
+
+## Dev Agent Record
+
+### Agent Model Used
+
+Sonnet 5.5 (`claude-sonnet-5-5`), `bmad-create-story`, 2026-12-23
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
