@@ -10,6 +10,7 @@ import { PostHogProvider } from '@festgrid/analytics';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale, getTranslations } from 'next-intl/server';
 import { LocationNotSpecifiedProvider } from '@/components/providers/location-not-specified-provider';
+import { ViewerCoordinateStoreProvider } from '@/components/providers/viewer-coordinate-provider';
 import { routing } from '../../i18n/routing';
 import { ScopedLocaleProvider, SoftDeleteToaster } from '@festgrid/ui';
 import { AppShellWrapper } from '@/components/layout/AppShellWrapper';
@@ -116,12 +117,14 @@ export default async function RootLayout({
                       timezone={timezoneIntlMap[locale]}
                     >
                       <LocationNotSpecifiedProvider>
-                        <JobAnnouncerProvider>
-                          <AppShellWrapper>
-                            {children}
-                            {modal}
-                          </AppShellWrapper>
-                        </JobAnnouncerProvider>
+                        <ViewerCoordinateStoreProvider>
+                          <JobAnnouncerProvider>
+                            <AppShellWrapper>
+                              {children}
+                              {modal}
+                            </AppShellWrapper>
+                          </JobAnnouncerProvider>
+                        </ViewerCoordinateStoreProvider>
                       </LocationNotSpecifiedProvider>
                       <SoftDeleteToaster />
                     </ScopedLocaleProvider>

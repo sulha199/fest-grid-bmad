@@ -50,6 +50,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   schedules,
   location,
   locationKeywords,
+  locationCoordinates,
   types,
   categories,
   onTypeClick,
@@ -161,7 +162,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
     }
   };
 
-  const hasHashtags = hashtags && hashtags.length > 0;
   const place = hasEventLocation ? location : null;
   const hasInformation = !!hasPrivateContact || !!contactInfo || (!!links && links.length > 0);
 
@@ -174,13 +174,14 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         </p>
       )}
 
-      {/* Title block and hashtags (owner decision 2026-12-21, follows the prototype): the hashtag row sits directly under the title block, before the highlight and the About card. */}
+      {/* Title block. The hashtag chips left it on 2026-12-24 (owner request): they sit in the Sources section, under its header. */}
       <div className="flex flex-col gap-3.5">
         <EventTitleBlock
           eventName={eventName}
           place={place}
           placeKeywords={locationKeywords}
-          placeLabels={{ mapTrustLabel: labels.directionsTrustLine, newTabLabel: labels.linkOpensNewTabLabel }}
+          placeLabels={{ mapTrustLabel: labels.directionsTrustLine, newTabLabel: labels.linkOpensNewTabLabel, distanceFromYouLabel: labels.distanceFromYouLabel }}
+          placeCoordinate={locationCoordinates}
           categories={categories}
           types={types}
           onCategoryClick={onCategoryClick}
@@ -189,27 +190,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           registrationChip={registrationChip}
           categoriesAndTypesAriaLabel={labels.categoriesAndTypesAriaLabel}
         />
-        {hasHashtags && (
-          <ul className="flex flex-wrap gap-x-1.5 gap-y-3" aria-label={labels.hashtagsListAriaLabel}>
-            {hashtags!.map((tag, idx) => (
-              <li key={`hashtag-${idx}`}>
-                {onHashtagClick ? (
-                  <button
-                    type="button"
-                    onClick={() => onHashtagClick(tag)}
-                    className="relative rounded-md border-2 border-ink bg-card px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground transition-[transform,background-color] hover:bg-brand hover:text-pastel-foreground motion-safe:hover:-translate-y-px after:absolute after:-inset-x-1 after:-inset-y-[11px] after:content-['']"
-                  >
-                    #{tag}
-                  </button>
-                ) : (
-                  <span className="inline-block rounded-md border-2 border-ink bg-card px-2.5 py-0.5 font-mono text-[11px] font-bold text-foreground">
-                    #{tag}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
 
       <EventHighlightCallout highlightEntries={highlightEntries} highlight={highlight} highlightItems={highlightItems} regionLabel={labels.highlightsHeading} />
@@ -315,6 +295,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         schedules={schedules}
         labels={labels}
         place={place}
+        placeCoordinate={locationCoordinates}
         hasEventLocation={hasEventLocation}
         location={location}
         locationKeywords={locationKeywords}
@@ -352,6 +333,8 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           instagramEmbedPending,
         }}
         onExpandPrimarySource={onExpandPrimarySource}
+        hashtags={hashtags}
+        onHashtagClick={onHashtagClick}
         labels={labels}
         locale={locale}
       />

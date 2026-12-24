@@ -4,6 +4,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { EventScheduleTimeline, type EventScheduleTimelineProps } from './EventScheduleTimeline';
 import type { EventDetailViewLabels, ScheduleDetail } from './EventDetailView.types';
+import { ViewerCoordinateProvider } from '../../hooks/useViewerCoordinate';
 import { getDummyDateLabelParts } from '@festgrid/domain/events';
 
 afterEach(cleanup);
@@ -330,5 +331,41 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
     expect(text).toContain('plain date row');
     expect(text).not.toContain('undefined');
     expect(text).not.toContain('Registration until');
+  });
+});
+
+describe('place pills show the distance (owner request 2026-12-24)', () => {
+  const viewer = { latitude: -7.8, longitude: 110.36 };
+  const withViewer = (ui: React.ReactElement) => <ViewerCoordinateProvider coordinate={viewer}>{ui}</ViewerCoordinateProvider>;
+  const timeline = (schedules: ScheduleDetail[], over: Partial<EventScheduleTimelineProps> = {}) => (
+    <EventScheduleTimeline
+      schedules={schedules}
+      labels={{ ...labels, distanceFromYouLabel: 'from your location' }}
+      hasEventLocation
+      location="Balai Contoh Yogyakarta"
+      place="Balai Contoh Yogyakarta"
+      now={NOW}
+      viewerTimezone="UTC"
+      locale="en-US"
+      formatScheduleDate={() => '9 Dec'}
+      {...over}
+    />
+  );
+
+  it('the heading chip shows the event place distance and an item in another place shows its own', () => {
+    const other = run({ id: 's2', location: 'Gedung Contoh B', locationDetails: { coordinates: { lat: -7.8 + 0.0432, lng: 110.36 } } });
+    render(withViewer(timeline([other], { placeCoordinate: { lat: -7.8 + 0.0108, lng: 110.36 } })));
+    const distances = Array.from(document.querySelectorAll('[data-place-distance]')).map((el) => el.textContent?.replace(/\s*from your location$/, ''));
+    expect(distances).toEqual(['1.2 km', '5 km']);
+  });
+
+  it('without the viewer position, or without a coordinate, nothing is added', () => {
+    const other = run({ id: 's2', location: 'Gedung Contoh B', locationDetails: { coordinates: null } });
+    render(withViewer(timeline([other])));
+    expect(document.querySelector('[data-place-distance]')).toBeNull();
+    cleanup();
+    const located = run({ id: 's3', location: 'Gedung Contoh B', locationDetails: { coordinates: { lat: -7.8, lng: 110.4 } } });
+    render(timeline([located], { placeCoordinate: { lat: -7.8, lng: 110.4 } }));
+    expect(document.querySelector('[data-place-distance]')).toBeNull();
   });
 });
