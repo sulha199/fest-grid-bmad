@@ -454,12 +454,12 @@ Each time a signed-in user opens the app, the default Discovery list shows a sel
     *   Next and Previous on the detail page follow the bucket order (Section 3.12).
 *   **Signals (FR149):**
     *   **Area:** the user's saved locations (Section 3.3), or the browser location for the session when granted. It is compared with where the event is held, not with who the event is for.
-    *   **Interest:** the categories and types of the events the user favorited or added to their calendar.
+    *   **Interest:** the categories and types of the events the user favorited or added to their calendar, or **read on the detail page**: the page stayed open and in the foreground for at least 10 seconds. A read counts less than a favorite or a calendar addition `[ASSUMPTION]`, counts once per event, does not count when the event is marked Not interested, and takes effect at the next rebuild.
     *   **Time:** the event date and how recently its post was published.
     *   `RELIGION_AND_SPIRITUALITY` and `HOLIDAY` are **neutral**: a favorite or calendar addition never raises other events through these two categories, because neither says which religion and `HOLIDAY` holds both Christmas and Eid. The event's other categories still count. No category is treated as sensitive beyond this, and there is no opt-in. No sub-category per religion is added.
     *   **Subscriptions are not an interest signal** until an account that reveals a sensitive matter (for example a single religious institution) can be detected and left out. The subscribed feed is unchanged.
     *   No age, gender, religion, health or political view of the user is asked or derived.
-    *   A user with no favorites or calendar additions gets order by area and date; with no area either, by date.
+    *   A user with no favorites, calendar additions or reads gets order by area and date; with no area either, by date.
 *   **Composition and Order (FR150):**
     *   Candidates are events still open within the next 60 days (today, and the next 7 days, for the other two lists). The shares and caps below apply to each list.
     *   About 60% match interest and area, 20% start soon, 10% were newly posted and 10% are outside the user's usual interests (exploration). A group with nothing to offer gives its share to the others.
@@ -487,7 +487,7 @@ Each time a signed-in user opens the app, the default Discovery list shows a sel
 
 *   **What Is Recorded:** when a signed-in user opens an event's detail page, by any route (a list, Next or Previous, or a direct link), the event and the time are saved on the server. There is one entry per event, moved to the top when the event is opened again. A card that only appeared in a list is not recorded here (that is the device-only "seen" list of FR152). Nothing is recorded for signed-out visitors.
 *   **History Page:** reached from the user menu, for signed-in users only. It lists viewed events, latest view first, with infinite scroll, skeleton loading and the usual detail navigation (Section 3.12). Ended events stay listed. Deleted or hidden events are left out, and a merged event shows as the event it was merged into.
-*   **Independent of Personalization:** history is recorded whether personalization is on or off, and a personalization reset does not clear it `[ASSUMPTION]`. It is not an interest signal for the bucket `[ASSUMPTION]`.
+*   **Independent of Personalization:** history is recorded whether personalization is on or off, and a personalization reset does not clear it `[ASSUMPTION]`. A view of at least 10 seconds is an interest signal for the bucket (FR149); a shorter one is only history. Only whether the threshold was reached is saved, not the duration.
 *   **Control and Retention:** the user can clear the whole history `[ASSUMPTION]`. No automatic expiry `[ASSUMPTION]`.
 *   **Data:** readable only by its owner, never sent to analytics or logs as a list, never part of sellable data (Section 5). On account deletion it follows the account's own rule: kept while the account is only soft-deleted, deleted when the account is permanently deleted.
 
