@@ -54,7 +54,7 @@ describe('EventListView — display schedule selection (Story 2.7)', () => {
     expect(selectDisplaySchedule).toHaveBeenCalledWith([
       { isMainSchedule: true, eventStartDate: '2026-08-16', ticketPrice: 50 },
       { isMainSchedule: false, eventStartDate: '2026-09-20', ticketPrice: 40 },
-    ]);
+    ], expect.any(Date));
     expect(screen.getByText('One')).toBeInTheDocument();
   });
 

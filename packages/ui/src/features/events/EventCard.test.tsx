@@ -1,7 +1,7 @@
 /// <reference types="@testing-library/jest-dom" />
 import React from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach, beforeEach } from 'vitest';
 import { EventCard } from './EventCard';
 import { ScopedLocaleProvider } from '../../hooks/useScopedLocale';
 import type { ComponentProps } from 'react';
@@ -1154,4 +1154,151 @@ describe('EventCard', () => {
 
   });
 
+});
+
+// Story 11.14: the short dummy-date label on the mono line, with the pill saying "Upcoming" while it shows.
+describe('EventCard dummy-date label (Story 11.14)', () => {
+  const TEMPLATES: Record<string, Record<string, string>> = {
+    en: { registration: 'Reg. by {date}', announcement: 'Notice {date}', preparation: 'Pickup {date}', submission: 'Due {date}' },
+    id: { registration: 'Daftar s/d {date}', announcement: 'Pengumuman {date}', preparation: 'Ambil kit {date}', submission: 'Submit s/d {date}' },
+  };
+  const resolver = (lang: string) => (stage: string, date: string) => TEMPLATES[lang][stage]?.replace('{date}', date) ?? null;
+  const meta = (c: HTMLElement) => c.querySelector('[data-event-card-meta]');
+  const pill = (c: HTMLElement) => c.querySelector('[data-event-card-status-badge]');
+  const renderCard = (extra: Partial<ComponentProps<typeof EventCard>> = {}, lang = 'en', locale = 'en-US') =>
+    render(
+      <EventCard
+        eventName="Fictional Fest"
+        startDate="2026-11-06"
+        locale={locale}
+        timezone="Asia/Jakarta"
+        dummyDate={{ stage: 'registration', day: '2026-11-06', lastDay: '2026-11-06' }}
+        labels={{ dummyDateLabel: resolver(lang) }}
+        {...extra}
+      />,
+    );
+
+  // The clock is reset around every test, so a failed assertion cannot leak a moved clock into the next one.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-20T05:00:00Z'));
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('shows the English label in the card format and the "Upcoming" pill, with no countdown', () => {
+    const { container } = renderCard();
+    expect(meta(container)).toHaveTextContent('Reg. by Nov 6');
+    expect(meta(container)).toHaveTextContent(/^Reg\. by Nov 6$/);
+    expect(pill(container)).toHaveTextContent('Upcoming');
+  });
+
+  it('shows every stage in English and Indonesian', () => {
+    const cases: Array<[string, string, string]> = [
+      ['registration', 'Reg. by Nov 6', 'Daftar s/d 6 Nov'],
+      ['announcement', 'Notice Nov 6', 'Pengumuman 6 Nov'],
+      ['preparation', 'Pickup Nov 6', 'Ambil kit 6 Nov'],
+      ['submission', 'Due Nov 6', 'Submit s/d 6 Nov'],
+    ];
+    for (const [stage, en, idText] of cases) {
+      const dummyDate = { stage, day: '2026-11-06', lastDay: '2026-11-06' };
+      const a = renderCard({ dummyDate });
+      expect(meta(a.container)).toHaveTextContent(en);
+      a.unmount();
+      const b = renderCard({ dummyDate }, 'id', 'id-ID');
+      expect(meta(b.container)).toHaveTextContent(idText);
+      expect(pill(b.container)).toHaveTextContent('Upcoming');
+      b.unmount();
+    }
+  });
+
+  it('puts the label before the distance, and shows the label alone without one', () => {
+    const withDistance = renderCard({ distanceKm: 2.4 });
+    expect(meta(withDistance.container)?.textContent).toMatch(/^Reg\. by Nov 6 • .*km$/);
+    withDistance.unmount();
+    const alone = renderCard({ distanceKm: null });
+    expect(meta(alone.container)?.textContent).toBe('Reg. by Nov 6');
+  });
+
+  it('does not repeat the plain date beside the label', () => {
+    const { container } = renderCard({ startDate: '2026-12-25', dummyDate: { stage: 'registration', day: '2026-11-06', lastDay: '2026-11-06' } });
+    expect(meta(container)?.textContent).not.toMatch(/Dec/);
+  });
+
+  it('still shows the label through the whole last day in the venue zone', () => {
+    vi.setSystemTime(new Date('2026-11-06T16:59:00Z')); // 23:59 on Nov 6 in Jakarta
+    const { container } = renderCard();
+    expect(meta(container)).toHaveTextContent('Reg. by Nov 6');
+  });
+
+  it('after the last day the card shows its normal date line and normal pill', () => {
+    vi.setSystemTime(new Date('2026-11-06T17:00:00Z')); // Nov 7 in Jakarta
+    const { container } = renderCard({ startDate: '2026-11-20' });
+    expect(meta(container)?.textContent).not.toMatch(/Reg\./);
+    expect(meta(container)).toHaveTextContent(/Nov/);
+    expect(meta(container)).toHaveTextContent('20');
+    expect(pill(container)).toHaveTextContent('In 13 days');
+  });
+
+  it('a multi-day row prints its start day and keeps the label through its last day', () => {
+    const dummyDate = { stage: 'announcement', day: '2026-11-06', lastDay: '2026-11-10' };
+    vi.setSystemTime(new Date('2026-11-08T05:00:00Z'));
+    const between = renderCard({ dummyDate, endDate: '2026-11-10' });
+    expect(meta(between.container)?.textContent).toBe('Notice Nov 6');
+    expect(pill(between.container)).toHaveTextContent(/^Upcoming$/);
+    between.unmount();
+    vi.setSystemTime(new Date('2026-11-10T17:00:00Z')); // Nov 11 in Jakarta
+    const after = renderCard({ dummyDate, endDate: '2026-11-10' });
+    expect(meta(after.container)?.textContent).not.toMatch(/Notice/);
+    expect(pill(after.container)).toHaveTextContent(/^Ended$/);
+  });
+
+  it('uses the venue zone, not the viewer zone, for the last day', () => {
+    vi.setSystemTime(new Date('2026-11-06T20:00:00Z')); // Nov 6 in Los Angeles, Nov 7 in Jakarta
+    const la = renderCard({ timezone: 'America/Los_Angeles' });
+    expect(meta(la.container)).toHaveTextContent('Reg. by Nov 6');
+    la.unmount();
+    const jkt = renderCard({ startDate: '2026-11-20' });
+    expect(meta(jkt.container)?.textContent).not.toMatch(/Reg\./);
+  });
+
+  it('keeps the normal line without a resolver, without dummyDate, or when the resolver has no label', () => {
+    const noResolver = renderCard({ labels: {} });
+    expect(meta(noResolver.container)?.textContent).not.toMatch(/Reg\./);
+    expect(meta(noResolver.container)).toHaveTextContent(/Nov/);
+    noResolver.unmount();
+    const noDummy = renderCard({ dummyDate: null });
+    expect(meta(noDummy.container)?.textContent).not.toMatch(/Reg\./);
+    noDummy.unmount();
+    const nullLabel = renderCard({ labels: { dummyDateLabel: () => null } });
+    expect(meta(nullLabel.container)).toHaveTextContent(/Nov/);
+  });
+
+  it('the pill is "Upcoming", not the weekday or a countdown, while the label shows, and the normal pill returns without it', () => {
+    // 3 days out: without the override the normal pill reads "Friday" (Upcoming is the pill only beyond 14 days; within a week it names the weekday).
+    const withLabel = renderCard({ startDate: '2026-10-23' });
+    expect(pill(withLabel.container)).toHaveTextContent(/^Upcoming$/);
+    expect(pill(withLabel.container)).not.toHaveTextContent('Friday');
+    withLabel.unmount();
+    const nullLabel = renderCard({ startDate: '2026-10-23', labels: { dummyDateLabel: () => null } });
+    expect(pill(nullLabel.container)).toHaveTextContent('Friday');
+  });
+
+  it('a day on the calendar shape but not on the calendar falls back to the normal line', () => {
+    const { container } = renderCard({ dummyDate: { stage: 'registration', day: '2026-02-30', lastDay: '2026-11-06' } });
+    expect(meta(container)?.textContent).not.toMatch(/Reg\.|Mar/);
+  });
+
+  it('a day that is not a date falls back to the normal line', () => {
+    const { container } = renderCard({ dummyDate: { stage: 'registration', day: 'soon', lastDay: '2026-11-06' } });
+    expect(meta(container)?.textContent).not.toMatch(/Reg\./);
+  });
+
+  it('keeps the card link and the favorite button as siblings', () => {
+    const { container } = renderCard({ href: '/events/fictional', onFavoriteToggle: () => {} });
+    expect(container.querySelector('a button')).toBeNull();
+    expect(container.querySelector('button a')).toBeNull();
+  });
 });

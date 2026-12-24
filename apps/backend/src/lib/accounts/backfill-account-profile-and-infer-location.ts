@@ -2,6 +2,7 @@ import { db } from '../../db/client.js';
 import { socialMediaAccountProfiles } from '@festgrid/database';
 import { eq } from 'drizzle-orm';
 import { ScrapedPost } from '@festgrid/domain';
+import { shouldInheritAccountDefaultLocation } from '@festgrid/domain/geolocation';
 import {
   computeProfileBackfillPatch,
   selectOwnPostForBackfill,
@@ -77,7 +78,12 @@ export async function backfillAccountProfileAndInferDefaultLocation(
       }
     }
 
-    // 3. Location inference (AC3-AC9)
+    // 3. Location inference (AC3-AC9). Only a CONFIRMED organizer/venue/event account gets a default location inferred (owner
+    // decision 2026-12-23, same predicate as the FR139 inheritance): a curator's, a personal, an unclassified or an awaiting-approval
+    // account gets no Gemini call, no geocode and no default or change request. The name backfill above runs for every account.
+    if (!shouldInheritAccountDefaultLocation(profile)) {
+      return;
+    }
     if (profile.defaultLocation !== null) {
       return; // AC8: do not call Gemini if default location is already set
     }

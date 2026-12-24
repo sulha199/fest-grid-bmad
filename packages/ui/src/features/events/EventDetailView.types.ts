@@ -85,6 +85,8 @@ export interface EventDetailViewLabels {
   publishedLabel: string;
   /** Visually hidden suffix of every event link (Story 12.4 part B). English default "opens in a new tab". */
   linkOpensNewTabLabel: string;
+  /** "Opens Google Maps": part of the place chip link's accessible name (the same text as the action bar's Directions trust line). */
+  directionsTrustLine: string;
   /** Link text when an event link has neither a label nor a host (Story 12.4 part B). English default "Event link". */
   linkFallbackLabel: string;
   today?: string;
@@ -114,10 +116,6 @@ export interface EventDetailViewLabels {
   sourcesCountLabel: (count: number) => string;
   viewPosterButton: string;
   hidePosterButton: string;
-  /** The visible text of the follow button when not subscribed (PB4). */
-  followShortLabel: string;
-  /** The visible text of the follow button when subscribed (PB4). */
-  followingShortLabel: string;
   scheduleStatusNow: string;
   scheduleStatusUpcoming: string;
   scheduleStatusEnded: string;
@@ -278,6 +276,8 @@ export interface EventDetailViewProps {
   accountName?: string | null;
   accountUsername?: string | null;
   accountPlatform?: string | null;
+  // The organizer row below the highlight was removed (owner 2026-12-23). The props below are no longer read by `EventDetailView`; they stay accepted because
+  // `EventDetailWrapper` (owned by slice C6c) and `mapper.ts` still pass them. Follow-up: remove them together with those callers.
   accountId?: string | null;
   accountPlatformIconUrl?: string | null;
   accountHref?: string | null;
@@ -347,6 +347,8 @@ export interface EventDetailViewProps {
   endedNoticeClassName?: string;
   /** Static content under the `<h1>` (the favorite and share row of an ended event). */
   underTitle?: ReactNode;
+  /** Story 12.5a: the yellow "Registration open" chip of the title block (null or omitted: none). */
+  registrationChip?: { label: string } | null;
   /**
    * Story 11.25 (PB8): called once when the visitor first expands the primary source row, so the caller can start the Instagram embed
    * queries. Nothing about the embed is fetched or rendered before that (AD-16 Rule 7).

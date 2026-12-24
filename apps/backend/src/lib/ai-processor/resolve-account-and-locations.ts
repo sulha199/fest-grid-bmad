@@ -5,7 +5,12 @@ import { LocationDetails, LocationResolution } from '@festgrid/shared-types';
 import { GeminiSchedulePayload } from '@festgrid/domain';
 import { scrubContactData } from '@festgrid/domain/contact';
 import { isOnlineOnlyPlace } from '@festgrid/domain/events';
-import { buildLocationCacheKey, shouldInheritAccountDefaultLocation, type GeolocationQuery } from '@festgrid/domain/geolocation';
+import {
+  buildLocationCacheKey,
+  shouldInheritAccountDefaultLocation,
+  type AccountForLocationInheritance,
+  type GeolocationQuery,
+} from '@festgrid/domain/geolocation';
 import { resolveLocation as defaultResolveLocation } from '../geolocation/adapter.js';
 import { GeolocationNotFoundError } from '../geolocation/geoapify-client.js';
 import { createGeocodeSession, GeocodeBudgetExhaustedError, type GeocodeSession } from '../geolocation/geocode-session.js';
@@ -68,11 +73,17 @@ export async function resolveAccountAndLocations(
 
   const profile = rows[0];
   const sourceSocialMediaAccountId = profile.accountId;
-  const defaultLocation = profile.defaultLocation || undefined;
+  // The stored default of an account counts only when that account is a confirmed organizer or venue (FR139 predicate, owner
+  // decision 2026-12-23); for any other account it is not read as a default, a proximity point or a timezone tier.
+  const usableDefault = (account: AccountForLocationInheritance & { defaultLocation?: LocationDetails | null }): LocationDetails | undefined =>
+    shouldInheritAccountDefaultLocation(account) ? account.defaultLocation || undefined : undefined;
+  const defaultLocation = usableDefault(profile);
 
   // Who decides whether a place-less schedule takes an account default (Story 11.19): the post's PUBLISHER, else this profile.
   // The bias, timezone tier and inference backfill keep reading `defaultLocation` of this profile (Design Decision 4).
   const decidingAccount = (options?.postId ? await resolveDecidingAccount(options.postId, accountId) : null) ?? profile;
+  // The geocoding bias (proximity point and 300 km plausibility filter) follows the DECIDING account, as the pin repair does.
+  const biasLocation = usableDefault(decidingAccount);
   const inheritedDefaultLocation =
     shouldInheritAccountDefaultLocation(decidingAccount) && decidingAccount.defaultLocation?.coordinates
       ? decidingAccount.defaultLocation
@@ -99,7 +110,7 @@ export async function resolveAccountAndLocations(
 
   // The text is geocoded as one query while the kill switch is off.
   const resolveText = async (address: string, index: number): Promise<LocationDetails | undefined> => {
-    const proximity = defaultLocation?.coordinates;
+    const proximity = biasLocation?.coordinates;
     try {
       return await lookup({ kind: 'ADDRESS', address, ...(proximity ? { proximity } : {}) });
     } catch (error) {
@@ -112,7 +123,7 @@ export async function resolveAccountAndLocations(
   const resolveSource = (source: AddressSource, index: number) =>
     resolveLocationSource(source, {
       lookup,
-      defaultLocation,
+      defaultLocation: biasLocation,
       defaultCountryCode,
       onFailure: (address, error) => logFailure(address, index, error),
       onCityRejected: (step) => console.info(`[resolveLocations] schedule=${index} step=${step} rejected=city-mismatch`),

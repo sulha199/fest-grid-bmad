@@ -76,6 +76,8 @@ function pair(overrides: Partial<DedupReviewExportPair> = {}, signals: Partial<D
       minDayDiff: 0,
       organizerMatch: true,
       sharedLink: false,
+      coreNameSimilarity: 0.4,
+      coreLift: false,
       ...signals,
     },
     sameAccount: true,
@@ -279,6 +281,8 @@ test('checkDedupReviewFloor - each rule refuses on its own, in order', () => {
   const rows: Array<[string, DedupReviewFreshPair, string]> = [
     ['high tier', fresh({ pair: pair({}, { tier: 'high' }) }), 'already-high'],
     ['low tier', fresh({ pair: pair({}, { tier: 'low' }) }), 'low-tier'],
+    ['a mid that only the core-name clue made', fresh({ pair: pair({}, { coreLift: true }) }), 'core-name-only'],
+    ['a low tier is refused as low-tier even when the clue lifts', fresh({ pair: pair({}, { tier: 'low', coreLift: true }) }), 'low-tier'],
     ['an earlier undo', fresh({ pair: pair({ undoneMergeCount: 1 }) }), 'undone-before'],
     ['no anchor at all', fresh({ pair: pair({}, { organizerMatch: false }) }), 'no-anchor'],
     ['a shared link without a venue match', fresh({ pair: pair({}, { organizerMatch: false, sharedLink: true, venueMatch: false }) }), 'no-anchor'],

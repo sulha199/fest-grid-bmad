@@ -7,7 +7,6 @@ import { EventTitleBlock } from './EventTitleBlock';
 import { EventHighlightCallout } from './EventHighlightCallout';
 import { EventScheduleTimeline } from './EventScheduleTimeline';
 import { EventSourcePosts } from './EventSourcePosts';
-import { SubscribedAccountCard } from '../subscriptions';
 import { computeRelatedEventDateBox, selectAndSortRelatedEvents } from './format-event-date';
 import { EventCardCompact } from './EventCardCompact';
 import { OVERLAY_MODAL_Z } from '../../core/overlay-z';
@@ -19,6 +18,14 @@ const INFO_TILE = 'flex min-h-11 items-center gap-2.5 rounded-lg border-2 border
 const INFO_TILE_LINK = `${INFO_TILE} transition-[transform,box-shadow,background-color] hover:bg-brand hover:text-pastel-foreground hover:shadow-md active:shadow-pressed motion-safe:hover:-translate-x-px motion-safe:hover:-translate-y-px motion-safe:active:translate-x-px motion-safe:active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`;
 /** The small square behind a tile's icon. */
 const INFO_ICON_BOX = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-ink bg-background';
+/**
+ * A tile is half the width on a phone (two columns, as the prototype). A sentence becomes a very tall column there and a long word (a
+ * domain, a URL, an e-mail address) breaks in the middle, so such a tile takes the full row below `sm` (owner, 2026-12-23).
+ */
+function infoTileSpan(...texts: (string | null | undefined)[]): string {
+  const text = texts.filter(Boolean).join(' ');
+  return text.length > 40 || text.split(/\s+/).some((word) => word.length > 12) ? 'min-w-0 max-sm:col-span-2' : 'min-w-0';
+}
 
 /** Story 3.6u (AC6) — how many events render inline per Related Events group before the
  * "See all N" link takes over. Not a prop: EXPERIENCE.md §3 fixes this at 5, same as the
@@ -67,16 +74,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   accountName,
   accountUsername,
   accountPlatform,
-  accountId,
-  accountPlatformIconUrl,
-  accountHref,
-  accountLocation,
-  isSubscribedToAccount,
-  onSubscribeToAccount,
-  isSubscribingToAccount,
   isSubscriptionStatusLoading,
-  onUnsubscribeFromAccount,
-  isUnsubscribingFromAccount,
   coauthors,
   onSubscribeToCoauthor,
   onUnsubscribeFromCoauthor,
@@ -95,6 +93,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   endedNotice,
   endedNoticeClassName,
   underTitle,
+  registrationChip,
   onExpandPrimarySource,
   now: nowProp,
   viewerTimezone: viewerTimezoneProp,
@@ -162,8 +161,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
     }
   };
 
-  const isTogglePending = isSubscribingToAccount || isUnsubscribingFromAccount;
-  const canActOnSubscription = !!(accountPlatform && accountUsername);
   const hasHashtags = hashtags && hashtags.length > 0;
   const place = hasEventLocation ? location : null;
   const hasInformation = !!hasPrivateContact || !!contactInfo || (!!links && links.length > 0);
@@ -182,11 +179,14 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         <EventTitleBlock
           eventName={eventName}
           place={place}
+          placeKeywords={locationKeywords}
+          placeLabels={{ mapTrustLabel: labels.directionsTrustLine, newTabLabel: labels.linkOpensNewTabLabel }}
           categories={categories}
           types={types}
           onCategoryClick={onCategoryClick}
           onTypeClick={onTypeClick}
           underTitle={underTitle}
+          registrationChip={registrationChip}
           categoriesAndTypesAriaLabel={labels.categoriesAndTypesAriaLabel}
         />
         {hasHashtags && (
@@ -214,38 +214,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
 
       <EventHighlightCallout highlightEntries={highlightEntries} highlight={highlight} highlightItems={highlightItems} regionLabel={labels.highlightsHeading} />
 
-      {/* Organizer row (PB4): below the highlight; the follow control is a labelled button at the right end. */}
-      {accountId && (
-        <div className="border-b pb-5">
-          <SubscribedAccountCard
-            account={{
-              accountId,
-              platform: accountPlatform,
-              username: accountUsername,
-              displayName: accountName,
-              profileImageUrl: accountPlatformIconUrl,
-            }}
-            accountHref={accountHref}
-            isSubscribed={!!isSubscribedToAccount}
-            onSubscribe={canActOnSubscription ? onSubscribeToAccount : undefined}
-            onUnsubscribe={canActOnSubscription ? onUnsubscribeFromAccount : undefined}
-            isStatusLoading={isSubscriptionStatusLoading}
-            isTogglePending={isTogglePending}
-            location={accountLocation}
-            variant="detail"
-            labels={{
-              subscribeLabel: labels.subscribeButtonLabel,
-              unsubscribeLabel: labels.unsubscribeButtonLabel,
-              checkingSubscriptionLabel: labels.checkingSubscriptionLabel,
-              unknownAccountLabel: labels.unknownAccountLabel,
-              followLabel: labels.followShortLabel,
-              followingLabel: labels.followingShortLabel,
-            }}
-            size="md"
-          />
-        </div>
-      )}
-
       {/* About this event (PB5) */}
       {description && (
         <section className="flex flex-col gap-3">
@@ -272,7 +240,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           </h2>
           <ul className="grid grid-cols-2 gap-2.5">
             {(hasPrivateContact || contactInfo) && (
-              <li className="min-w-0">
+              <li className={infoTileSpan(hasPrivateContact ? labels.privateContactMessageLabel : contactInfo)}>
                 {hasPrivateContact ? (
                   (() => {
                     const privateContactLinkUrl = originalPostUrl || sourcePostUrl;
@@ -315,7 +283,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
               const showHostBesideLabel = label !== null && host !== null && label.toLowerCase() !== host.toLowerCase();
               return (
                 // The index stays in the key: two identical stored URLs derive the same id.
-                <li key={`${link.id}-${index}`} className="min-w-0">
+                <li key={`${link.id}-${index}`} className={infoTileSpan(label ?? host ?? labels.linkFallbackLabel, showHostBesideLabel ? host : null)}>
                   <a href={`/go/${link.id}`} target="_blank" rel="noopener noreferrer" className={INFO_TILE_LINK}>
                     <span className={INFO_ICON_BOX} aria-hidden="true">
                       <LinkIcon className="h-3.5 w-3.5" aria-hidden="true" />

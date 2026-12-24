@@ -50,6 +50,13 @@ test('buildDedupDecisionLog', async (t) => {
       racePack: false,
       racePackLink: false,
       windowDays: 2,
+      coreNameClue: 'off',
+      shadowTier: 'high',
+      shadowCandidateEventId: null,
+      coreNameSimilarity: null,
+      coreAdmitted: false,
+      coreLift: false,
+      coreGate: null,
     });
   });
 
@@ -116,5 +123,59 @@ test('buildDedupDecisionLog', async (t) => {
     assert.ok(line.startsWith('{"event":"event_dedup_decision"'));
     assert.ok(!line.includes('A Private Event Name'));
     assert.ok(!line.includes('\n'));
+  });
+
+  await t.test('Story 11.30: the seven core-name fields come from the clue data and carry numbers, ids and codes only', () => {
+    const log = buildDedupDecisionLog(matchResult({ tier: 'low' }), 'new-id', 'post-1', false, {
+      coreNameClue: 'off',
+      shadowTier: 'mid',
+      shadowCandidateEventId: 'shadow-candidate-id',
+      coreNameSimilarity: 0.82,
+      coreAdmitted: true,
+      coreLift: true,
+      coreGate: null,
+    });
+    assert.strictEqual(log.coreNameClue, 'off');
+    assert.strictEqual(log.shadowTier, 'mid');
+    assert.strictEqual(log.shadowCandidateEventId, 'shadow-candidate-id');
+    assert.strictEqual(log.coreNameSimilarity, 0.82);
+    assert.strictEqual(log.coreAdmitted, true);
+    assert.strictEqual(log.coreLift, true);
+    assert.strictEqual(log.coreGate, null);
+    for (const gate of ['short-core', 'contradiction', 'activity-mismatch', 'no-anchor', 'outside-window', 'shadow-error'] as const) {
+      assert.strictEqual(buildDedupDecisionLog(null, 'new-id', 'p', false, { coreNameClue: 'on', shadowTier: 'none', shadowCandidateEventId: null, coreNameSimilarity: null, coreAdmitted: false, coreLift: false, coreGate: gate }).coreGate, gate);
+    }
+  });
+
+  await t.test('Story 11.30 (AD-60 Rule 5): no name, core name or account id appears in the line', () => {
+    const match = matchResult();
+    (match.candidate as unknown as Record<string, unknown>).coreEventName = 'Unmistakable Core Name Zeta';
+    (match.candidate as unknown as Record<string, unknown>).sourceSocialMediaAccountId = 'acct-unmistakable-9f3';
+    const line = JSON.stringify(
+      buildDedupDecisionLog(match, 'new-id', 'post-1', false, {
+        coreNameClue: 'on',
+        shadowTier: 'mid',
+        shadowCandidateEventId: 'event-id-2',
+        coreNameSimilarity: 0.9,
+        coreAdmitted: false,
+        coreLift: true,
+        coreGate: null,
+      })
+    );
+    for (const forbidden of ['A Private Event Name', 'Unmistakable Core Name Zeta', 'acct-unmistakable-9f3']) {
+      assert.ok(!line.includes(forbidden), forbidden);
+    }
+    assert.deepStrictEqual(
+      Object.keys(JSON.parse(line) as object).filter((key) => /name$/i.test(key) && key !== 'coreNameClue' && key !== 'coreNameSimilarity'),
+      [],
+      'no field of the line holds a name'
+    );
+  });
+
+  await t.test('Story 11.30: without clue data the line reports the switch off and no clue', () => {
+    const log = buildDedupDecisionLog(matchResult({ tier: 'mid' }), 'new-id', 'p');
+    assert.strictEqual(log.coreNameClue, 'off');
+    assert.strictEqual(log.shadowTier, 'mid');
+    assert.strictEqual(buildDedupDecisionLog(null, null, 'p').shadowTier, 'none');
   });
 });

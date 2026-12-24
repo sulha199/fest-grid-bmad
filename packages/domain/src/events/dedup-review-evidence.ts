@@ -84,6 +84,10 @@ export interface DedupReviewSignals {
   minDayDiff: number | null;
   organizerMatch: boolean;
   sharedLink: boolean;
+  /** Story 11.30: similarity of the two events' core inputs, a number in 0..1 (never the core text). */
+  coreNameSimilarity: number;
+  /** Story 11.30: true when the name clue lifts the pair above what today's rules give; a `mid` that is only this is refused by the floor (`core-name-only`) until Story 11.31 lifts it. */
+  coreLift: boolean;
 }
 
 /** Everything a reviewer sees about one pending suggestion; the evidence hash is taken over all of it. */

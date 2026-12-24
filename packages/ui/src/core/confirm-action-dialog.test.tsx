@@ -50,6 +50,15 @@ function Harness({
 }
 
 describe('ConfirmActionDialog (Story 0.47)', () => {
+  it('the surface is the card token with the card text colour, never a fixed white (dark mode contrast, Story 12.4a CI finding)', async () => {
+    const user = userEvent.setup();
+    render(<Harness onConfirm={vi.fn()} onCancel={vi.fn()} />);
+    await user.click(screen.getByTestId('trigger'));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.className).toContain('bg-card');
+    expect(dialog.className).toContain('text-card-foreground');
+    expect(dialog.className).not.toContain('bg-white');
+  });
   it('AC1: opening moves focus into the dialog', async () => {
     const user = userEvent.setup();
     render(<Harness onConfirm={vi.fn()} onCancel={vi.fn()} />);

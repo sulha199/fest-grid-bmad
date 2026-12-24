@@ -18,10 +18,11 @@ import { EventCardCompact } from '../features/events/EventCardCompact';
 import { EventListView } from '../features/events/EventListView';
 import { EventDetailView } from '../features/events/EventDetailView';
 import { EventActionPanel, EventActionPanelSkeleton } from '../features/events/EventActionPanel';
+import { EventTitleBlock } from '../features/events/EventTitleBlock';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness, sheetRows } from './event-action-support';
 import { LocationNotSpecifiedLabelProvider } from '../features/events/LocationNotSpecifiedLabel';
 import { SearchBar } from '../features/events/SearchBar';
 import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
@@ -111,6 +112,19 @@ describe('WCAG automated ratchet', () => {
     });
   });
 
+  describe('navbar profile trigger, label in name (Story 12.4a CI finding)', () => {
+    it('the avatar count is not DOM text, so the visible text is the name and the spoken name carries the count (WCAG 2.5.3)', () => {
+      // The browser rule is axe label-content-name-mismatch (apps/web/e2e/a11y.spec.ts); jsdom cannot compute it, so pin the cause.
+      render(<AppShell isAuthenticated displayName="Shulha" currentPath="/" renderLink={TestLink} labels={navLabels} moderatorPendingItemCount={3} moderatorPendingLabel="3 moderator items waiting"><h1>Page</h1></AppShell>);
+      const triggers = screen.getAllByRole('button', { name: /^Shulha, 3 moderator items waiting$/ });
+      expect(triggers.length).toBeGreaterThan(0);
+      for (const trigger of triggers) {
+        expect(trigger.textContent).not.toMatch(/\d/);
+        expect(trigger.querySelector('[data-count="3"]')).toHaveAttribute('aria-hidden', 'true');
+      }
+    });
+  });
+
   describe('navbar with the bottom-bar slot claimed (Story 12.5b)', () => {
     const filler = (
       <BottomBarSlot>
@@ -132,6 +146,18 @@ describe('WCAG automated ratchet', () => {
     const base = { eventName: 'Summer Music Festival', startDate: new Date('2026-08-15T18:00:00Z') };
     it('card: poster, favorited, link, badges', async () => {
       const { container } = render(<EventCard {...base} prominentPoster imageUrl="https://example.com/p.jpg" isFavorited favoriteCount={4} onFavoriteToggle={vi.fn()} href="/en/events/summer" categories={['MUSIC']} types={['FESTIVAL']} locationName="Navy Pier" />);
+      await expectNoViolations(container);
+    });
+    it('card: the dummy-date label state (label on the mono line, Upcoming pill, link, favorite, distance)', async () => {
+      const flagged = { dummyDate: { stage: 'registration', day: '2999-11-06', lastDay: '2999-11-06' }, labels: { dummyDateLabel: (stage: string, date: string) => `${stage}: Reg. by ${date}` } };
+      // 3 days out (a window of days): without the override the normal pill names the weekday, so "Upcoming" proves the override.
+      const start = new Date(Date.now() + 3 * 86_400_000);
+      const weekday = start.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+      const { container } = render(<EventCard {...base} {...flagged} startDate={start.toISOString().slice(0, 10)} timezone="UTC" locale="en-US" distanceKm={2.4} prominentPoster imageUrl="https://example.com/p.jpg" onFavoriteToggle={vi.fn()} href="/en/events/summer" locationName="Navy Pier" />);
+      expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent('registration: Reg. by Nov 6');
+      const pill = container.querySelector('[data-event-card-status-badge]');
+      expect(pill).toHaveTextContent(/^Upcoming$/);
+      expect(pill).not.toHaveTextContent(weekday);
       await expectNoViolations(container);
     });
     it('card: pending removal, loading, greyed out', async () => {
@@ -271,7 +297,7 @@ describe('WCAG automated ratchet', () => {
       expect(container.querySelectorAll('a[href^="/go/"]')).toHaveLength(3);
       await expectNoViolations(container);
     });
-    it('page body (Story 11.25): highlight, labelled follow button, About, Information tiles, schedule badges and dummy sentence, Sources collapsed and expanded', async () => {
+    it('page body (Story 11.25): highlight, the place chip as a map link, About, Information tiles, schedule badges and dummy sentence, Sources collapsed and expanded', async () => {
       const props = {
         ...detailFull,
         highlight: 'Free entry',
@@ -300,14 +326,18 @@ describe('WCAG automated ratchet', () => {
       };
       const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
       expect(screen.getByRole('region', { name: 'Highlights' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Follow' })).toHaveAttribute('aria-pressed', 'false');
+      // Two place chips: the title block's and the schedule heading's.
+      const placeLinks = screen.getAllByRole('link', { name: /^Test Location\. Opens Google Maps/ });
+      expect(placeLinks).toHaveLength(2);
+      for (const link of placeLinks) expect(link).toHaveAttribute('target', '_blank');
+      expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
       expect(container).toHaveTextContent('Registration until August 5, 2026');
       await expectNoViolations(container);
       fireEvent.click(screen.getByRole('button', { name: 'View poster' }));
       expect(screen.getByRole('button', { name: 'Hide poster' })).toHaveAttribute('aria-expanded', 'true');
       await expectNoViolations(container);
     });
-    it('page body: subscribed state (Following) and an event with no optional block have no violations', async () => {
+    it('page body: account props passed (no organizer row) and an event with no optional block have no violations', async () => {
       for (const props of [
         { ...detailFull, isSubscribedToAccount: true, onUnsubscribeFromAccount: vi.fn() },
         { eventName: 'Test Event', location: '', schedules: [], labels: detailLabels },
@@ -369,6 +399,62 @@ describe('WCAG automated ratchet', () => {
       render(<EventActionsMenu items={[items[1]!]} triggerLabel="More actions" />);
       fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
       await expectNoViolations(document.body);
+    });
+  });
+
+  describe('registration options sheet (Story 12.6)', () => {
+    const base = { favorite: { isFavorited: false, count: 3, onToggle: vi.fn() }, onAddToCalendar: vi.fn(), onShare: vi.fn(), labels: panelLabels, onOpenRegistrationSheet: vi.fn() };
+    it('the "Choose registration (N)" button on the bar, the side card and the footer, closed and expanded', async () => {
+      for (const expanded of [false, true]) {
+        for (const variant of ['bar', 'aside', 'footer'] as const) {
+          const { container, unmount } = render(<EventActionPanel {...base} variant={variant} actions={registerActions} registration={multiRegistration} registrationSheetExpanded={expanded} />);
+          await expectNoViolations(container);
+          unmount();
+        }
+      }
+    });
+    it('the open sheet with every row kind (plain, shortener, low-confidence, closed)', async () => {
+      render(<RegistrationSheetHarness />);
+      fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+      await screen.findByRole('dialog', { name: 'Choose registration' });
+      await expectNoViolations(document.body);
+    });
+    it('each row kind on its own, and the loading state', async () => {
+      for (const row of Object.values(sheetRows)) {
+        const { unmount } = render(<RegistrationSheetHarness rows={[row]} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+        await screen.findByRole('dialog');
+        await expectNoViolations(document.body);
+        unmount();
+      }
+      render(<RegistrationSheetHarness loading />);
+      fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+      expect(await screen.findByRole('status', { name: 'Loading registration options' })).toBeInTheDocument();
+      await expectNoViolations(document.body);
+    });
+  });
+
+  describe('event action panel: Register (Story 12.5a)', () => {
+    const base = { favorite: { isFavorited: false, count: 3, onToggle: vi.fn() }, onAddToCalendar: vi.fn(), onShare: vi.fn(), labels: panelLabels };
+    it('the bar, the side card and the footer: plain, caution and low-confidence layouts', async () => {
+      for (const registration of Object.values(registrations)) {
+        for (const variant of ['bar', 'aside', 'footer'] as const) {
+          const { container, unmount } = render(<EventActionPanel {...base} variant={variant} actions={registerActions} registration={registration} />);
+          await expectNoViolations(container);
+          unmount();
+        }
+      }
+    });
+    it('pending: the skeleton in the primary slot of the bar and the side card', async () => {
+      for (const variant of ['bar', 'aside'] as const) {
+        const { container, unmount } = render(<EventActionPanel {...base} variant={variant} actions={actionsFor.upcoming} registrationPending />);
+        await expectNoViolations(container);
+        unmount();
+      }
+    });
+    it('the registration chip in the badge row', async () => {
+      const { container } = render(<EventTitleBlock eventName="Contoh Festival" place="Gedung Contoh" placeLabels={{ mapTrustLabel: 'Opens Google Maps', newTabLabel: 'opens in a new tab' }} categoriesAndTypesAriaLabel="Categories and types" registrationChip={{ label: 'Registration open' }} />);
+      await expectNoViolations(container);
     });
   });
 

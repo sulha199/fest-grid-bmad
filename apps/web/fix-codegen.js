@@ -95,7 +95,7 @@ content = content.replace(/export type JobWaitingFor =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type JobsScope =[\s\S]*?;\r?\n/g, '');
 content = content.replace(/export type RetryJobOutcome =[\s\S]*?;\r?\n/g, '');
 // Same for the two Job input object types: keep the schema's first declaration, drop the operations plugin's copy.
-for (const name of ['JobSubjectInput', 'JobsFilter']) {
+for (const name of ['JobSubjectInput', 'JobsFilter', 'AddOutboundLinkBlockInput']) {
   const re = new RegExp(`export type ${name} = \\{[\\s\\S]*?\\r?\\n\\};\\r?\\n`, 'g');
   const found = content.match(re) ?? [];
   if (found.length > 1) {
@@ -118,6 +118,9 @@ content = content.replace(/export type PostGroupingReason =[\s\S]*?;\r?\n/g, '')
 content = content.replace(/export type RegistrationOptionType =[\s\S]*?;\r?\n/g, '');
 // Replace duplicate OutboundLinkOutcome (Story 12.4 part B: the `/go/` route document selects it, so the operations plugin re-declares the enum above as a union type)
 content = content.replace(/export type OutboundLinkOutcome =[\s\S]*?;\r?\n/g, '');
+
+// Replace duplicate OutboundLinkBlockKind (Story 12.4a: the link-blocks documents select it, so the operations plugin re-declares the enum above as a union type; the input object is deduplicated in the loop above)
+content = content.replace(/export type OutboundLinkBlockKind =[\s\S]*?;\r?\n/g, '');
 
 // Replace duplicate ReportOutcome, ReportReason and ReportStatus
 content = content.replace(/export type ReportOutcome =[\s\S]*?;\r?\n/g, '');

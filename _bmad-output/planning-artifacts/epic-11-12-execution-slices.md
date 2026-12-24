@@ -25,20 +25,29 @@ Each slice is one batch and one pull request. A slice starts only when the slice
 | L6 Registration backfill | local | 12.1b | nothing | done 2026-12-18: 12.1b merged (PR #340); after Story 12.1c the dry run planned 116 inserts and the owner applied them (116 applied, 0 skipped; fingerprint `db782635b5da`); the second dry run planned 0; the run record is in the story file; nothing left to run |
 | C5b Registration rule | cloud | 12.1c, 12.3a | nothing | done 2026-12-20: Story 12.1c merged 2026-12-17 (PR #352); Story 12.3a shipped as two pull requests, part A (API, PR #365, deploy green) and part B (web, PR #368, deploy green); the caution mark has no screen yet (the owner chose "mark only, no reader"): Stories 12.5a and 12.6 must show it (backlog row FIND-261220-mnl); the 12.1b apply (L6) stays the owner's step; added 2026-12-17 by CC-261217-njt |
 | C6b WhatsApp and phone | cloud | 12.8, 12.10 | C6a | done 2026-12-22: Story 12.8 (PR #371) and Story 12.10 in three pull requests, part A (API, PR #373), part A2 (API, tiered budget, PR #375) and part B (web, PR #377), deploys green; the owner decided `done` for both stories on 2026-12-22 with open items kept in the story files and the backlog (12.8: 11 action items and backlog FIND-261220-x9l; 12.10: the 7 allow-list hosts to confirm, the `sourceIp` check FIND-261211-23c, and manual keyboard, visual, device and replay checks, all still not done); added 2026-12-17 by CC-261217-njt |
-| C6c Register button | cloud | 12.5a | C6a, C5b, C6b, L6 | C6a, C5b, C6b and L6 are done (C6b on 2026-12-22, the 12.1b apply on 2026-12-18), so this slice can start; added 2026-12-17 by CC-261217-njt |
+| C6c Register button | cloud | 12.5a | C6a, C5b, C6b, L6 | done 2026-12-23: Story 12.5a (PR #408, web only); the owner set `done`; not verified: device and screen-reader checks and production data; added 2026-12-17 by CC-261217-njt |
 | C6d Caption blanking | cloud | 12.8a | C6b | done 2026-12-22: Story 12.8a merged (PR #387, API only, no migration, deploy green); the first production sweep after the deploy blanked 2696 captions (counts only; the owner checked it in local session `session_017B8j2ZyiNnXUvWCdue1dzP` on 2026-12-22); the owner set `done`; deferred items are backlog rows FIND-261222-qf4 and FIND-261222-gfo; added 2026-12-22 by the owner |
 | C4a Tier merge shadow | cloud | 11.23 | L3 | done (PR #335, 2026-12-16); the switch `TIER_MERGE_ENABLED` is off; 4 deferred findings are backlog row FIND-261216-vpd |
 | L4 Backfill | local | 11.11, then 11.15 | L3, C3 | done at merge (11.11: PR #355, 11.15: PR #358, 2026-12-19); 11.11 production backfill applied 2026-12-19 (3612 writes, drift 0; race-pack dry run found 0 to act on); 11.15 production run done 2026-12-19 (804 posts read for about US$36; 412 writes applied; drift 0); the race-pack dry run stays at 0 events to act on |
-| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.10 done and merged (2026-12-17, PR #347); 11.14 is much smaller since 2026-12-23: the neobrutalist card (PR #367) took over its card part, and the owner's choice of the neobrutalism prototypes counts as the approved card prototype; what is left is the short dummy-date label, whose placement the owner confirmed on 2026-12-23 (see the sync note under Story 11.14 in `epics.md`); the status pill for a flagged date is still open at creation |
-| C6 Registration rest | cloud | 12.4a, 12.6 | C6a, C6c, L3 | waits for C6a and C6c (12.6 waits for 12.5a); 12.8 and 12.10 moved to C6b on 2026-12-17 |
-| L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | ready (local); owner go-ahead per apply |
+| C4 Card and race pack | cloud | 11.14, 11.10 | C3 (for the card), L3 (for the race pack) | 11.10 done and merged (2026-12-17, PR #347); 11.14 is much smaller since 2026-12-23: the neobrutalist card (PR #367) took over its card part, and the owner's choice of the neobrutalism prototypes counts as the approved card prototype; what is left is the short dummy-date label, whose placement the owner confirmed on 2026-12-23; **running since 2026-12-23** (Story 11.14 `in-progress`, status checkpoint merged) (see the sync note under Story 11.14 in `epics.md`); the status pill for a flagged date is still open at creation |
+| C6e Blocklist moderator page | cloud | 12.4a | C5 | split off slice C6 on 2026-12-23 (owner): it depends only on Story 12.4 (done, slice C5) and does not block Story 12.5; process tier Full (auth); can start at once |
+| C6 Registration rest | cloud | 12.6 | C6a, C6c, L3 | waits for C6a and C6c (12.6 waits for 12.5a); 12.4a moved to slice C6e on 2026-12-23 (owner); 12.8 and 12.10 moved to C6b on 2026-12-17 |
+| L1 Pin repair | local | 11.16 | nothing; owner go-ahead per apply | done 2026-12-23: Story 11.16 is `done` in sprint-status (pull requests #398, #399 and #403; the production run record is in the story file); nothing left to run |
 | L2 Replay gate | local | 11.2 | before any new prompt change | done 2026-12-22: Story 11.2 merged (PR #382, deploy green) and the owner set `done`; the tool is proven offline on a synthetic set, the live steps (Gemini key, fresh caption set, labels) belong to the first release it gates (L8); split on 2026-12-22 by the owner: Story 12.2 moved to L2b |
 | L2b QR decoding | local | 12.2 | L2 | L2 is done; the memory gate is the owner's; ships last in Epic 12 |
-| E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | waits for L4, duplicate sweep, AD-63 and the readiness check |
+| E13 Event Groups | cloud | 13.1, 13.2, 13.3, 13.4, 13.5 (Epic 13 in `epics.md`; the split of multi-place events and the pre-step of the first story run locally) | L4, duplicate sweep, AD-63, readiness check | L4 is done. AD-63 written 2026-12-23 (PLANNED) with 9 OPEN owner questions (Q1 to Q9); readiness check done 2026-12-23 (`epic-readiness/epic-13-readiness.md`, no new story, AC corrections for every story). Duplicate sweep: state unknown on master; the 80% reachable-pair gate is defined only on the PR 87 branch and was last measured 2026-10-20 (14%); proposed (Q8) that it blocks only 13.3 and that the 13.1 pre-step re-states and counts it. UX: no design exists for the series card, the "part of" label, the group page or the moderator group actions; it blocks 13.4 and the 13.1 moderator screen, not the epic. **Cannot start yet:** the owner answers Q1 to Q9 (Q4, Q7 and Q8 before 13.1 is created), then the Small local pre-step of 13.1 sets the AD-63 constants |
 | L7 Shadow decision | local | 11.24 | C4a plus a sample of 10 would-merge decisions | waits for a sample of 10 would-merge decisions (C4a is done) |
 | L8 Taxonomy release | local | 11.27 | L2 | L2 is done, so this slice can start; one pull request with the gate report; the web keeps the new values out of its inputs; added 2026-12-21 by CC-261221-kjd |
 | C9 Taxonomy in the web | cloud | 11.28 | L8, after its deploy-infrastructure job is green | waits for L8 and its deploy (the board checks the merge, not the deploy); added 2026-12-21 by CC-261221-kjd |
 | L9 Taxonomy backfill | local | 11.29 | L8, merged and deployed | waits for L8 and its deploy (not checked by the board); owner go-ahead per apply; added 2026-12-21 by CC-261221-kjd |
+| C10 Core-name clue in shadow | cloud | 11.30 | nothing | can start now; ships dark (switch DEDUP_CORE_NAME_CLUE off, the decision used is identical to today); no file overlap with the card or the taxonomy slices; added 2026-12-23 by CC-261223-ed3 |
+| L11 Core-name and activity-pair measurement | local | 11.32 | nothing | can start now; read-only production run through the read-only route with the owner's go-ahead per step; the owner labels the sample before opening the scores; its route decides merge or link for registration and announcement posts; added 2026-12-23 by CC-261223-ed3 |
+| L10 Core-name switch decision | local | 11.31 | C10, L11, plus one to two weeks of shadow log after that deploy | waits for C10 deployed, L11 done and the shadow period (not checked by the board); the owner labels before reading the log; the old-pair scan needs a go-ahead per apply; the labelling can share the session of the tier-merge shadow decision; added 2026-12-23 by CC-261223-ed3 |
+| L13 Month-date measurement | local | 11.36 | nothing | can start now; read-only production run through the read-only route with the owner's go-ahead per step; the owner labels the samples before opening the counts; it picks the name rule for month-only roundup items; added 2026-12-23 by CC-261223-j4n |
+| C11 Month precision column and readers | cloud | 11.33 (part A API, part B web) | nothing | part A can start now (migration and GraphQL field; every row stays `day`, so nothing visible changes); part B starts after part A's deploy is green and after slice C4 has merged Story 11.14's date line (not checked by the board); added 2026-12-23 by CC-261223-j4n |
+| C12 Month rule in shadow | cloud | 11.35 | C10, C11 | after C10 (Story 11.30's core leg) and C11 part A are merged; ships dark (switch DEDUP_MONTH_PLACEHOLDER off, the decision used is identical to today); no prompt change; added 2026-12-23 by CC-261223-j4n |
+| L12 Month-only extraction release | local | 11.34 | L8, C11, L13 | starts only after L8 is merged and deployed (one prompt change at a time; not checked by the board), C11 part A is deployed and L13 has picked the name rule; one pull request with the gate report and the new main fingerprint; added 2026-12-23 by CC-261223-j4n |
+| L14 Month rule switch decision | local | 11.37 | C12, L12, L10 | waits for C12 deployed, L12 released, L10 decided and two to four weeks of shadow log with month items (not checked by the board); the owner labels before reading the log; the stored-pair scan needs a go-ahead per apply; added 2026-12-23 by CC-261223-j4n |
 
 Notes:
 - **Status column:** as of 2026-12-16, for people. The program reads `where`, `needs` and the stories from the manifest and `sprint-status.yaml`, not this column; update it when a slice starts or ends.
@@ -49,6 +58,8 @@ Notes:
 - Stories that add a sweep step or a library (11.13, 11.11, 12.8, 12.2) update `docs/infrastructure/` in the same change.
 - 12.4 derives link ids with a keyed hash. Its secret is a CDK-created placeholder like the existing seven (owner decision, 2026-12-02): no local step and nobody creates it by hand first.
 - **Taxonomy change (2026-12-21, `sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`, CC-261221-kjd):** slices L8, C9 and L9 add the `ACTIVITY` type and the `PARENTING` and `NATURE_AND_ADVENTURE` categories. L8 waits for L2 (Story 11.2, the gate only; Story 12.2 is the slice L2b since 2026-12-22) because adding an enum value changes the main prompt and schema (the gate rule); C9 and L9 wait for L8's deploy, which the board cannot check.
+- **Dedup core-name clue (2026-12-23, `sprint-change-proposal-2026-12-23-dedup-core-name-clue.md`, CC-261223-ed3):** slices C10, L11 and L10. C10 (Story 11.30) and L11 (Story 11.32) need nothing and can run beside the card and taxonomy slices (no prompt change, so no replay gate); L10 (Story 11.31) waits for both and for a shadow log of one to two weeks after the C10 deploy, which the board cannot check. All three come before the duplicate sweep of E13 is measured and before or together with Story 13.1.
+- **Month-only dates (2026-12-23, `sprint-change-proposal-2026-12-23-month-only-event-dates.md`, CC-261223-j4n):** slices L13, C11, C12, L12 and L14. L13 (Story 11.36, read-only) and C11 part A (Story 11.33) need nothing; C11 part B waits for its own part A deploy and for C4 (the same card date line); C12 (Story 11.35) waits for C10 and C11; L12 (Story 11.34) changes the main prompt, so it waits for L8's deploy as well as C11 and L13; L14 (Story 11.37) waits for C12, L12, L10 and a shadow period. None of them blocks E13 (AD-63 note).
 - 11.5 and 11.7 port POC rules. The hand-labelled sets are not in the repository, so cloud tests use made-up fixtures. A re-check on the real labels is a local step in L2.
 
 ## Slice manifest (read by a program)
@@ -169,12 +180,17 @@ slices:
     note: each apply needs the owner's go-ahead and the writer role
     steps:
       - { story: "11.16" }
+  C6e:
+    where: cloud
+    needs: [C5]
+    note: split off slice C6 on 2026-12-23 (owner "Pisahkan 12.4a"); Story 12.4a depends only on Story 12.4 (slice C5, done) and does not block Story 12.5; process tier Full (auth)
+    steps:
+      - { story: "12.4a" }
   C6:
     where: cloud
     needs: [C6a, C6c, L3]
-    note: 12.6 waits for 12.5a (slice C6c); 12.8 and 12.10 moved to C6b on 2026-12-17
+    note: 12.6 waits for 12.5a (slice C6c); 12.4a moved to slice C6e on 2026-12-23; 12.8 and 12.10 moved to C6b on 2026-12-17
     steps:
-      - { story: "12.4a" }
       - { story: "12.6" }
   L2:
     where: local
@@ -197,7 +213,7 @@ slices:
   E13:
     where: cloud
     needs: [L4]
-    note: the table cell is prose; needs lists the slices that cover it, and the duplicate sweep, AD-63 and the Epic 13 readiness check are checked by the owner; 13.3 and the 13.1 pre-step run locally
+    note: the table cell is prose; needs lists the slices that cover it, and the duplicate sweep, AD-63 and the Epic 13 readiness check are checked by the owner; 13.3 and the 13.1 pre-step run locally. 2026-12-23 AD-63 written (PLANNED, 9 OPEN owner questions Q1 to Q9), readiness report epic-readiness/epic-13-readiness.md (no new story); duplicate sweep state unknown on master, its 80 percent gate lives only on the PR 87 branch, last measured 2026-10-20 at 14 percent, proposed to block only 13.3; no UX exists for the series card, the part-of label, the group page or the moderator group actions (blocks 13.4 and the 13.1 moderator screen); E13 cannot start until the owner answers the OPEN questions and the 13.1 pre-step sets the AD-63 constants
     steps:
       - { story: "13.1" }
       - { story: "13.2" }
@@ -222,6 +238,54 @@ slices:
     note: added 2026-12-21 (CC-261221-kjd); starts only after L8 is deployed (the reader builds the production request); each apply needs the owner's go-ahead after the counts and the fingerprint are shown
     steps:
       - { story: "11.29" }
+  C10:
+    where: cloud
+    needs: []
+    note: added 2026-12-23 (CC-261223-ed3); the core-name clue ships in shadow mode behind DEDUP_CORE_NAME_CLUE, off; with it off the decision used is identical to today (ratchet); no prompt or schema change, so no replay gate
+    steps:
+      - { story: "11.30" }
+  L11:
+    where: local
+    needs: []
+    note: added 2026-12-23 (CC-261223-ed3); read-only production measurement run by the owner through the read-only route, go-ahead per step; the owner labels the sample before opening the scores; the route decides merge or link for registration and announcement posts
+    steps:
+      - { story: "11.32" }
+  L10:
+    where: local
+    needs: [C10, L11]
+    note: added 2026-12-23 (CC-261223-ed3); starts after C10 is deployed and the shadow log has run one to two weeks (not checked by the board); the switch goes on by the repository variable after the blind sample and the owner's go-ahead; the old-pair scan needs a go-ahead per apply
+    steps:
+      - { story: "11.31" }
+  L13:
+    where: local
+    needs: []
+    note: added 2026-12-23 (CC-261223-j4n); read-only production measurement run by the owner through the read-only route, go-ahead per step; the owner labels the samples before opening the counts; it picks the name rule that Story 11.34 applies
+    steps:
+      - { story: "11.36" }
+  C11:
+    where: cloud
+    needs: []
+    note: added 2026-12-23 (CC-261223-j4n); two batches and pull requests, part A (API, migration, GraphQL field) and part B (web label) after part A's deploy-infrastructure job is green and after C4 has merged Story 11.14 (not checked by the board)
+    steps:
+      - { story: "11.33", parts: [A, B] }
+  C12:
+    where: cloud
+    needs: [C10, C11]
+    note: added 2026-12-23 (CC-261223-j4n); rule M ships in shadow mode behind DEDUP_MONTH_PLACEHOLDER, off; with it off the decision used is identical to today (ratchet); no prompt or schema change
+    steps:
+      - { story: "11.35" }
+  L12:
+    where: local
+    needs: [L8, C11, L13]
+    note: added 2026-12-23 (CC-261223-j4n); starts only after L8 is merged and deployed (not checked by the board); the prompt and schema change, the replay gate run, the new main fingerprint and the request-lock fixtures ship in one pull request
+    steps:
+      - { story: "11.34" }
+  L14:
+    where: local
+    needs: [C12, L12, L10]
+    note: added 2026-12-23 (CC-261223-j4n); starts after C12 is deployed, L12 is released and two to four weeks of shadow log with month items (not checked by the board); the switch is set by the repository variable after the blind sample and the owner's go-ahead; the stored-pair scan needs a go-ahead per apply
+    steps:
+      - { story: "11.37" }
 ```
 
 ## Running a cloud slice

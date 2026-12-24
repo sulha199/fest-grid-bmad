@@ -37,6 +37,9 @@ test('selectPinRows (local database)', async (t) => {
   const curatorPost = await fx.post(curator);
   await fx.publisher(curatorPost, org);
   await fx.event({ key: 'curated', name: 'curated', location: 'Curated text', postId: curatorPost, schedules: [{ key: 'curated', start: '2033-04-20', location: 'Curated text', details: { value: PIN, form: 'string' } }] });
+  // Owner decision 2026-12-23: a deciding account that is not a confirmed organizer gives no bias, whatever default it stores.
+  const curatorOnlyPost = await fx.post(curator);
+  await fx.event({ key: 'curator-only', name: 'curator-only', location: 'Curator only text', postId: curatorOnlyPost, schedules: [{ key: 'curator-only', start: '2033-04-20', location: 'Curator only text', details: { value: PIN, form: 'string' } }] });
   await fx.correction('prot-own', { schedules: [{ id: fx.idOf('prot-own'), location: 'Moderator text' }] });
   // Whole-event protection (owner 2026-12-23): a schedule entry WITHOUT an id, and a correction naming only the keywords, protect every schedule of the event.
   await fx.correction('prot-noid', { schedules: [{ location: 'Moderator text without an id' }] });
@@ -140,6 +143,12 @@ test('selectPinRows (local database)', async (t) => {
     const curated = row('curated');
     assert.equal(curated?.decidingAccount?.id, org);
     assert.deepEqual(curated?.accountDefaultLocation?.coordinates, { latitude: -6, longitude: 109 });
+  });
+
+  await t.test('a curator deciding account gives no bias, although it stores a default (owner decision 2026-12-23)', () => {
+    const only = row('curator-only');
+    assert.equal(only?.decidingAccount?.id, curator);
+    assert.equal(only?.accountDefaultLocation, null);
   });
 
   await t.test('an account default stored as a jsonb string is read as an object for the bias AND the decision; an out-of-range default is none (review round 3)', () => {

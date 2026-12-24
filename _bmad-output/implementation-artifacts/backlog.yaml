@@ -4,7 +4,7 @@
 # `impact`/`effort` are required on open un-promoted rows only. No stored priority —
 # rank at read time with a named lens from backlog-spec.md §11.
 generated: 2026-09-04
-last_updated: "2026-12-21"
+last_updated: "2026-12-23"
 
 # ── tag registry ── every `touches` entry MUST resolve here
 tags:
@@ -3149,7 +3149,7 @@ items:
      impact: user-visible, effort: l,
      title: "Registration options, CTA bar, composed highlight, honest dates and the extraction update",
      ref: [planning-artifacts/registration-extraction-correct-course-input-2026-11-24.md, planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md],
-     stories: [11-9-skip-geocoding-for-online-only-locations, 11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it, 0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps, 11-1-add-a-prompt-seam-to-the-extraction-request-builder, 11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package, 11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns, 12-1-store-registration-links-in-their-own-table, 12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only, 12-1a-show-registration-options-in-the-moderator-re-extract-preview, 12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it, 11-13-derive-display-flags-and-the-highlight-on-every-write-path-expose-them-and-ratchet-them, 11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet, 11-23-tier-merge-in-shadow-mode, 11-10-match-new-race-pack-posts-into-the-main-event-through-the-dedup-scoring, 12-1b-backfill-registration-options-for-existing-active-events, 11-11-backfill-active-events-from-stored-data-with-the-healing-sweep, 11-15-backfill-active-events-by-re-reading-captions-in-a-local-session-layer-2, 12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event, 12-10-add-whatsapp-and-phone-actions-with-a-message-preview-revealed-on-action-and-the-go-ratchet, 11-2-build-the-replay-release-gate-with-a-fresh-caption-set-per-release, 11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins],
+     stories: [11-9-skip-geocoding-for-online-only-locations, 11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it, 0-55-add-one-active-event-selector-and-one-data-script-harness-for-backfills-and-sweeps, 11-1-add-a-prompt-seam-to-the-extraction-request-builder, 11-5-port-title-rule-v2-with-its-three-fixes-to-the-domain-package, 11-3-add-stage-display-flag-display-dates-fact-highlight-core-name-and-tier-columns, 12-1-store-registration-links-in-their-own-table, 12-3-read-registration-options-through-a-separate-uncached-query-that-returns-safe-descriptors-only, 12-1a-show-registration-options-in-the-moderator-re-extract-preview, 12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it, 11-13-derive-display-flags-and-the-highlight-on-every-write-path-expose-them-and-ratchet-them, 11-4-port-the-frozen-extraction-prompts-to-production-with-the-fingerprint-ratchet, 11-23-tier-merge-in-shadow-mode, 11-10-match-new-race-pack-posts-into-the-main-event-through-the-dedup-scoring, 12-1b-backfill-registration-options-for-existing-active-events, 11-11-backfill-active-events-from-stored-data-with-the-healing-sweep, 11-15-backfill-active-events-by-re-reading-captions-in-a-local-session-layer-2, 12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event, 12-10-add-whatsapp-and-phone-actions-with-a-message-preview-revealed-on-action-and-the-go-ratchet, 11-2-build-the-replay-release-gate-with-a-fresh-caption-set-per-release, 11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins, 12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar, 12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons],
      touches: [cross:ai-extraction, cross:prd, cross:architecture, web:events, pkg:domain, pkg:database, pkg:ui, app:backend],
      note: "Approved 2026-11-27; PRD, UX, spine (AD-55..AD-61), epics.md and sprint-status keys applied; Epics 11 and 12 (32 stories) in sprint-status. Story files are created one by one, `stories:` lists those created so far (11.9 first, 2026-11-28; then 11.19); the rest are tracked in sprint-status."}
 
@@ -4042,3 +4042,214 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [app:backend, pkg:graphql-select],
      note: "Deferred from: slice code review of C6d (Story 12.8a) (2026-12-22)"}
+
+  FIND-261223-djy:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: user-visible, effort: m,
+     title: "The Indonesia country hint geocodes places abroad into Indonesia: a foreign event's text gets an Indonesian pin",
+     ref: [implementation-artifacts/11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins.md],
+     touches: [app:backend, web:locations],
+     note: "Seen in the Story 11.16 re-geocode dry run (2026-12-23): correct stored pins abroad would have moved to Indonesia. The same hint is in the live ladder (not verified on new posts)."}
+
+  FIND-261223-g4d:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: user-visible, effort: m,
+     title: "Never-attempted pins left after Story 11.16: 119 rows whose new lookup is missing, low-confidence or wrong",
+     ref: [implementation-artifacts/11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins.md],
+     touches: [app:backend, web:locations],
+     note: "About half the lookups fall to the fb1 step with a confidence visitors do not see, and some named venues get no result although the old pin was right."}
+
+  FIND-261223-wfs:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: xs,
+     title: "Ritual pipeline cannot start pnpm on Windows: the setup build step dies with spawn ENOENT",
+     ref: [specs/ritual-session-orchestrator/mailbox-runner/src/run-pipeline.ts],
+     touches: [cross:process],
+     note: "Seen in the local run of Story 11.16 (2026-12-23). `exec(\"pnpm\", ...)` runs without a shell and pnpm is a .cmd shim; run-check.ts already uses shell: true. Workaround used: build by hand and pass --no-setup."}
+
+  FIND-261223-zwg:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: m,
+     title: "Local Windows test runs fail about 50 tests on a clean master, so the pipeline's Linux baseline calls them new",
+     ref: [specs/ritual-session-orchestrator/mailbox-runner/test-baseline.json],
+     touches: [cross:process, app:backend, app:infrastructure],
+     note: "Measured 2026-12-23 while running Story 11.16: CRLF checkout, path separators and missing cloud credentials are the likely causes (not verified per test). Under low memory some web tests also time out. Workaround used: a machine-local baseline passed with --baseline."}
+
+  FIND-261223-ypl:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: xs,
+     title: "Second code review leaves the story at review, so the owner-approved extra follow-up round cannot start",
+     ref: [specs/ritual-session-orchestrator/mailbox-runner/src/pipeline-core.ts],
+     touches: [cross:process],
+     note: "Seen in Story 11.16 (2026-12-23): the owner had chosen to leave patches as action items, yet the story stayed at review; --extra-followup needs in-progress. Workaround used: set the status back with sprint-status-tool.py and resume."}
+
+  FIND-261223-a9i:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: user-visible, effort: s,
+     title: "AI-inferred account default locations are applied without a country filter or a geocoder confidence check",
+     ref: [apps/backend/src/lib/accounts/backfill-account-profile-and-infer-location.ts, apps/backend/src/lib/accounts/apply-default-location-change.ts],
+     touches: [app:backend, web:accounts],
+     note: "Found 2026-12-23: 14 of 47 default locations wrong, all AI-inferred. 2026-12-23 fix (branch claude/account-default-location-confirmed-organizers): inference and use limited to confirmed organizers. Open: no country filter, no geocoder confidence check. Owner step: clear curator defaults in prod."}
+
+  CC-261223-ed3:
+    {type: proposal, status: promoted, created: 2026-12-23,
+     impact: internal, effort: m,
+     title: "Core event name as a dedup name clue, capped at mid, in shadow first; read-only data check for registration and announcement posts",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
+     stories: [11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode, 11-32-measure-core-names-and-registration-and-announcement-pairs-read-only-label-a-sample-route-the-merge-or-link-decision],
+     touches: [pkg:domain, app:backend, app:infrastructure, cross:prd, cross:architecture],
+     note: "Moderate: stories 11.32 (slice L11, read-only measurement and the merge-or-link route), 11.30 (C10, shadow mode, switch DEDUP_CORE_NAME_CLUE off), 11.31 (L10, blind sample, switch, old-pair scan); no migration, no prompt change."}
+
+  IDEA-261223-roc:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-ed3,
+     impact: latent, effort: s,
+     title: "Stage 2 of the core-name clue: promote an exact same core name to high under extra conditions",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
+     touches: [pkg:domain, app:backend],
+     note: "Only if at least 10 real duplicates stay stuck at mid after Story 11.31. Extra conditions: same start date, positive venue match, same account or link, same activity type, raw name not an Umbrella - Activity title with another subtitle, additive link."}
+
+  IDEA-261223-7pt:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-ed3,
+     impact: latent, effort: m,
+     title: "Correct wrong code-rule core names of old events (layer 2 fills only empty ones)",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
+     touches: [app:backend, pkg:domain],
+     note: "Decide after Story 11.32's M1 counts (share of cores equal to the raw name, cores under two tokens)."}
+
+  IDEA-261223-yll:
+    {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-ed3,
+     title: "Replace the raw event name with the core name everywhere in dedup",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
+     touches: [pkg:domain],
+     note: "value: loses the raw discriminator of programme siblings and the digit and bracket rules; the model rewrote plain names in 6 of 13 POC controls (2026-12-23)."}
+
+  IDEA-261223-7d6:
+    {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-ed3,
+     title: "An exact-core-name auto-merge rule like the stub repeat",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
+     touches: [pkg:domain],
+     note: "value: an exact core across editions, a series or a programme is a link signal, not a duplicate proof; the guarded form is IDEA-261223-roc (2026-12-23)."}
+
+  FIND-261223-53x:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: s,
+     title: "Dummy-date card label (Story 11.14) review leftovers: sandbox-pinned ledger widths, venue zone fallback, entry imports",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, pkg:visual-audit],
+     note: "Deferred from: code review of story-11.14 (2026-12-23)"}
+
+  FIND-261223-b26:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: m,
+     title: "Slice C4 review (Story 11.14): two clock reads and two zone sources, day rule and stage list written twice, no wiring ratchet for the six pages",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, pkg:domain],
+     note: "Deferred from: slice review of C4 (Story 11.14) (2026-12-23)"}
+
+  FIND-261223-6wu:
+    {type: finding, status: backlog, created: 2026-12-23,
+     impact: internal, effort: s,
+     title: "Slice C4 review 2 (Story 11.14): flagged-row edge choices, per-render label cost, unproven visual-audit entry, stale planned text outside the diff",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui, pkg:domain, pkg:visual-audit],
+     note: "Deferred from: slice review 2 of C4 (Story 11.14) (2026-12-23). 5 findings."}
+
+  CC-261223-j4n:
+    {type: proposal, status: triaged, created: 2026-12-23,
+     impact: user-visible, effort: l,
+     title: "Month-only event dates: a precision marker on schedules, kept out of day filters, matched to the real post later",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [pkg:database, pkg:domain, pkg:graphql-select, pkg:ui, app:backend, app:infrastructure, web:events, cross:ai-extraction, cross:prd, cross:architecture],
+     note: "Moderate: stories 11.36 (L13), 11.33 (C11, column and readers), 11.34 (L12, prompt via replay gate after L8), 11.35 (C12, rule M shadow), 11.37 (L14, switch). Owner: option A; daily and weekly recurring items not stored, monthly ones are; Q-l answered (month counts as a date). Open: Q-a name rule, Q-m monthly pattern storage."}
+
+  IDEA-261223-mmq:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
+     impact: latent, effort: s,
+     title: "Owner-run labelled check of stored first-to-last-day rows; relabel only confirmed month-only ones",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [app:backend, pkg:database],
+     note: "Never by a code guess (a real month-long event looks the same). Through the data-script harness: dry run, rollback copy, go-ahead. Size from Story 11.36 D1."}
+
+  IDEA-261223-sgv:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
+     impact: latent, effort: m,
+     title: "Wider date precision: a span of months, a quarter or a season",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [cross:ai-extraction, pkg:domain, app:backend],
+     note: "Skipped as unreadable dates in stage 1 (proposal Q-i); revisit if Story 11.34's gate report shows many such items."}
+
+  IDEA-261223-2w9:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
+     impact: latent, effort: s,
+     title: "Show month-only events on the weekly calendar as a 'date to be confirmed this month' strip",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [web:events, pkg:ui],
+     note: "Story 11.33 keeps month rows out of the weekly calendar (the week window does not contain the month)."}
+
+  IDEA-261223-kwd:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
+     impact: latent, effort: s,
+     title: "Rule M stage 2: attach a later roundup month item to the dated event as a link only, at high",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [pkg:domain, app:backend],
+     note: "No placeholder would be created. Only after Story 11.37's labels show at least 10 M2 pairs with zero wrong ones."}
+
+  IDEA-261223-rkx:
+    {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-j4n,
+     title: "Month-only dates as a null start date plus a month text",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [pkg:database],
+     note: "value: too many readers of the start date (calendar, sort, expiry, indexes, generated display columns); owner chose option A (2026-12-23)."}
+
+  IDEA-261223-xd0:
+    {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-j4n,
+     title: "A separate table of tentative month-only events promoted when the real post arrives",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [pkg:database, app:backend],
+     note: "value: two stores, and visitors could not see the tentative events; owner chose option A (2026-12-23)."}
+
+  IDEA-261223-a7c:
+    {type: idea, status: skipped, created: 2026-12-23, parent: CC-261223-j4n,
+     title: "Skip month-only items of roundup posts",
+     ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
+     touches: [cross:ai-extraction],
+     note: "value: loses most items of a calendar post and the dedup goal; owner chose option A (2026-12-23) and confirmed that month-only items are stored (Q-l answered)."}
+
+  IDEA-261223-p6s:
+    {type: idea, status: backlog, created: 2026-12-23, parent: CC-261124-vjh,
+     impact: user-visible, effort: l,
+     title: "Per-option price, eligibility and deadline on the registration options (handoff D3 slice 3)",
+     ref: [planning-artifacts/event-registration-cta-handoff-2026-11-20.md, planning-artifacts/epics.md],
+     touches: [pkg:database, app:backend, web:events, cross:ai-extraction],
+     note: "Carved out of Story 12.6 (owner, 2026-12-23): registration_options holds no price, eligibility or deadline, so the sheet rows omit the frames' chips. Needs a column per option, the extraction (replay gate), the API and the row chips."}
+
+  FIND-261224-c2x:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: latent, effort: s,
+     title: "Story 12.6 Part A review leftovers: per-option source link, window guesses, loading state, parity canaries",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: code review of story 12-6 Part A (2026-12-24). 6 findings."}
+
+  FIND-261224-sd3:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: latent, effort: s,
+     title: "Story 12.6 Part A slice review leftovers: pointer isolation, browser coverage of closed and popup sheet, unused sheet props, test noise",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: slice review of C6, story 12-6 Part A (2026-12-24), section 'Deferred from: slice review of C6, story 12-6 Part A (2026-12-24)'. 7 findings."}
+  FIND-261224-lmd:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 11.30 review deferrals: clue venue-conflict gate, evaluation-mode cost, ratchet depth",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Deferred from: code review of story-11.30 (2026-12-24). 6 findings."}
+
+  FIND-261224-nqz:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 11.30 slice review deferrals: shadow cost bound, evidence float, duplicated constants, reader range check",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Deferred from: slice review 1 of C10 (Story 11.30) (2026-12-24). 10 findings."}

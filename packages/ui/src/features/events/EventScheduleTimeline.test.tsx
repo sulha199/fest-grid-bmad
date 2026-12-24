@@ -4,6 +4,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { EventScheduleTimeline, type EventScheduleTimelineProps } from './EventScheduleTimeline';
 import type { EventDetailViewLabels, ScheduleDetail } from './EventDetailView.types';
+import { getDummyDateLabelParts } from '@festgrid/domain/events';
 
 afterEach(cleanup);
 
@@ -23,6 +24,8 @@ const labels = {
   scheduleStatusUpcoming: 'Upcoming',
   scheduleStatusEnded: 'Ended',
   scheduleRemindLabel: 'Remind me',
+  directionsTrustLine: 'Opens Google Maps',
+  linkOpensNewTabLabel: 'opens in a new tab',
   stageLabels: {
     event: 'Main event',
     registration: 'Registration',
@@ -71,6 +74,21 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
       <EventScheduleTimeline schedules={[run()]} labels={labels} place={null} hasEventLocation={false} location="" now={NOW} locale="en-US" formatScheduleDate={() => 'x'} />,
     );
     expect(screen.queryByText('Gedung Contoh')).toBeNull();
+  });
+
+  it('the heading chip is a map link: short text, full address in the query and the name (owner 2026-12-23); online-only stays text', () => {
+    const full = 'Balai Contoh Yogyakarta, Jalan Contoh No. 1, Kecamatan Contoh 55000, Daerah Istimewa Yogyakarta, Indonesia';
+    const { rerender } = renderTimeline([run()], { place: full });
+    const link = screen.getByRole('link', { name: `${full}. Opens Google Maps, opens in a new tab` });
+    expect(link.querySelector('span.truncate')).toHaveTextContent(/^Balai Contoh Yogyakarta$/);
+    expect(link).toHaveAttribute('href', `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(full)}`);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    rerender(
+      <EventScheduleTimeline schedules={[run()]} labels={labels} place="Zoom Meeting" hasEventLocation location="Zoom Meeting" now={NOW} locale="en-US" formatScheduleDate={() => 'x'} />,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Zoom Meeting')).toBeInTheDocument();
   });
 
   it.each([
@@ -155,6 +173,22 @@ describe('EventScheduleTimeline (Story 11.25, PB7)', () => {
   it('shows no "Main event" label while every stored row is `event` (nothing to distinguish)', () => {
     renderTimeline([run(), run({ id: 's2', title: 'Day two' })]);
     expect(screen.queryByText('Main event')).toBeNull();
+  });
+
+  // Story 11.14 review: the grid card's label day (domain `getDummyDateLabelParts`) and this timeline's sentence day use the same day rule for a valid window of a known stage; this compares the two real ones on one such window.
+  it.each(['registration', 'submission', 'announcement', 'preparation'])('on one valid window the %s sentence names the same day as the grid card label', (stage) => {
+    const row = {
+      stage,
+      displayIsDummy: true,
+      eventStartDate: '2026-12-01',
+      eventEndDate: '2026-12-05',
+      displayStartDate: '2026-12-02',
+      displayEndDate: '2026-12-05',
+    };
+    renderTimeline([run(row), run({ id: 's2', title: 'Other', stage: 'event' })]);
+    const day = getDummyDateLabelParts(row)?.day as string;
+    const spoken = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
+    expect(screen.getAllByRole('listitem')[0].textContent).toContain(spoken);
   });
 
   it.each([

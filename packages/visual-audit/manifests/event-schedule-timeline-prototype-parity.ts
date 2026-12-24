@@ -32,6 +32,8 @@ const PROPS: Record<string, unknown> = {
     { id: 's4', title: 'Babak Grand Final', stage: 'event', eventStartDate: '2026-12-01', eventEndDate: '2026-12-31' },
   ],
   labels: {
+    directionsTrustLine: 'Membuka Google Maps',
+    linkOpensNewTabLabel: 'terbuka di tab baru',
     scheduleHeading: 'Tahapan Pelaksanaan',
     schedulePillLabel: 'JADWAL',
     scheduleStatusNow: 'Sedang Berlangsung',
@@ -88,7 +90,7 @@ const ANCHORS: PrototypeParityRule['anchors'] = [
   { name: 'root', selector: ':scope', referenceSelector: ':scope', properties: [] },
   { name: 'pill', selector: ':scope > div:first-child span[aria-hidden="true"]', referenceSelector: ':scope > div:first-child h2 > span' },
   { name: 'heading', selector: ':scope h2', referenceSelector: ':scope h2', measure: 'text', properties: [] },
-  { name: 'place-chip', selector: ':scope > div:first-child > span:last-child', referenceSelector: ':scope > div:first-child > a' },
+  { name: 'place-chip', selector: ':scope > div:first-child > a:last-child', referenceSelector: ':scope > div:first-child > a' },
   ...cardAnchors(1, 'running'),
   ...cardAnchors(2, 'upcoming'),
   ...cardAnchors(4, 'climax'),

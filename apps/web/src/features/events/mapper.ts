@@ -1,5 +1,5 @@
 import { GetEventBySlugQuery, GetMySubscriptionsQuery } from '@/generated/graphql';
-import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventActionPanelLabels, EventDetailViewCoauthor, EventDetailViewSourcePost } from '@festgrid/ui';
+import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventActionPanelLabels, RegistrationSheetLabels, EventDetailViewCoauthor, EventDetailViewSourcePost } from '@festgrid/ui';
 import { useTranslations } from 'next-intl';
 import { buildAccountHref } from '@festgrid/domain/scraper';
 
@@ -16,6 +16,18 @@ export function useEventActionPanelLabels(): EventActionPanelLabels {
     directionsTrustLine: t('directionsTrustLine'),
     linkOpensNewTabLabel: t('linkOpensNewTabLabel'),
     eventEndedLabel: t('eventEndedLabel'),
+    registerLoadingLabel: t('registerLoadingLabel'),
+  };
+}
+
+/** Story 12.6: the sheet of registration options. Every key equals its `EventDetailsPage` locale key (parity test in `mapper.test.ts`). */
+export function useRegistrationSheetLabels(): RegistrationSheetLabels {
+  const t = useTranslations('EventDetailsPage');
+  return {
+    registrationSheetTitle: t('registrationSheetTitle'),
+    registrationSheetDescription: t('registrationSheetDescription'),
+    registrationSheetClose: t('registrationSheetClose'),
+    registrationSheetLoadingLabel: t('registrationSheetLoadingLabel'),
   };
 }
 
@@ -53,6 +65,7 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     unsubscribeErrorAnnouncement: t('unsubscribeErrorAnnouncement'),
     publishedLabel: t('publishedLabel'),
     linkOpensNewTabLabel: t('linkOpensNewTabLabel'),
+    directionsTrustLine: t('directionsTrustLine'),
     linkFallbackLabel: t('linkFallbackLabel'),
     today: t('today'),
     tomorrow: t('tomorrow'),
@@ -73,8 +86,6 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     sourcesCountLabel: (count: number) => t('sourcesCount', { count }),
     viewPosterButton: t('viewPosterButton'),
     hidePosterButton: t('hidePosterButton'),
-    followShortLabel: t('followShortLabel'),
-    followingShortLabel: t('followingShortLabel'),
     scheduleStatusNow: t('scheduleStatusNow'),
     scheduleStatusUpcoming: t('scheduleStatusUpcoming'),
     scheduleStatusEnded: t('scheduleStatusEnded'),

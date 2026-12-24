@@ -434,6 +434,9 @@ export class FestgridBackendStack extends cdk.Stack {
         // Story 11.4 (AD-58, AC 19): the stage switch. The API Lambda reads it for a schedule row a correction inserts and for the moderator Apply.
         // Unset or any value but "true" is off; the owner switches stage writes on by setting the repository variable and redeploying.
         STAGE_WRITES_ENABLED: process.env.STAGE_WRITES_ENABLED || 'false',
+        // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
+        // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
+        DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
         GEMINI_FILTER_MODEL: process.env.GEMINI_FILTER_MODEL,
         API_KEY_INVALID_ATTEMPTS_THRESHOLD: process.env.API_KEY_INVALID_ATTEMPTS_THRESHOLD,
         GEMINI_POSTS_PER_KEY_PER_CYCLE: process.env.GEMINI_POSTS_PER_KEY_PER_CYCLE,
@@ -672,6 +675,9 @@ export class FestgridBackendStack extends cdk.Stack {
         // Story 11.23 (AD-62): the tier-merge switch, default off, this Lambda only (it runs the post-extraction call; the API Lambda never merges).
         // Off: the merge is decided and logged per multi-event post (shadow mode) and no event changes. The owner turns it on in Story 11.24.
         TIER_MERGE_ENABLED: process.env.TIER_MERGE_ENABLED || 'false',
+        // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
+        // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
+        DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
       },
     });
 
@@ -688,6 +694,9 @@ export class FestgridBackendStack extends cdk.Stack {
         ...firebaseEnv,
         ...mailEnv,
         ...systemAlertEnv,
+        // Story 11.30 (AD-30 Rule 7, planned rule B): the core-name dedup clue switch, default off ('false'), on every Lambda that runs the matcher
+        // (the Ingestor, the AI-processor's re-extract preview, the API's re-extract Apply). Off: the clue is computed and logged, today's decision is used.
+        DEDUP_CORE_NAME_CLUE: process.env.DEDUP_CORE_NAME_CLUE || 'false',
         SECRETS_SYNCED_AT: secretsSyncedAt,
       },
     });
