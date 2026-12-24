@@ -961,8 +961,11 @@ export interface PairingRun {
 }
 
 export async function loadPairing(executor: DbExecutor, now: Date, includeEnded = false): Promise<PairingRun> {
-  const activeBase = includeEnded ? await readLiveActivityEvents(executor) : await readActiveEvents(executor, now);
-  const activity = activeBase.filter((row) => ACTIVITY_PAIR_TYPES.includes(canonicalActivityType(row.activityType) ?? ''));
+  const active = await readActiveEvents(executor, now);
+  // TEST run: ended registration and announcement events are added to the active ones, so the other types' totals stay as in a normal run
+  const activeIds = new Set(active.map((row) => row.id));
+  const ended = includeEnded ? (await readLiveActivityEvents(executor)).filter((row) => !activeIds.has(row.id)) : [];
+  const activity = [...active, ...ended].filter((row) => ACTIVITY_PAIR_TYPES.includes(canonicalActivityType(row.activityType) ?? ''));
   const main = await readMainEvents(executor, activity);
   const hydrated = await hydrateEvents(executor, [...activity, ...main]);
   const byId = new Map(hydrated.map((row) => [row.id, row]));

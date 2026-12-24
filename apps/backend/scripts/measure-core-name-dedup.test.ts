@@ -687,8 +687,10 @@ test('integration: readers, pairing, counts, sample and the privacy of the outpu
     const names = (run: M.PairingRun) => new Set(run.pairs.filter((p) => keyOf.has(p.a.id)).map((p) => keyOf.get(p.a.id)));
     assert.ok(!names(normal).has('pastA'));
     assert.ok(names(withEnded).has('pastSchedA') && names(withEnded).has('reg'));
-    assert.ok(![...names(withEnded)].includes('awarding')); // still only REGISTRATION and ANNOUNCEMENT as A
-    for (const key of names(normal)) if (key !== 'awarding') assert.ok(names(withEnded).has(key), key);
+    for (const key of names(normal)) assert.ok(names(withEnded).has(key), key); // the other activity types stay (their totals must not drop to 0)
+    const normalKeys = new Set(normal.pairs.map((p) => M.candidateKey(p.a, p.m)));
+    const added = withEnded.pairs.filter((p) => !normalKeys.has(M.candidateKey(p.a, p.m)));
+    assert.ok(added.every((p) => p.aType === 'REGISTRATION' || p.aType === 'ANNOUNCEMENT')); // only these two gain ended events
     const ended = await db.transaction((tx) => M.readLiveActivityEvents(tx), { isolationLevel: 'repeatable read', accessMode: 'read only' });
     const endedKeys = ended.map((r) => keyOf.get(r.id)).filter(Boolean);
     assert.ok(endedKeys.includes('pastA') && !endedKeys.includes('deletedMain') && !endedKeys.includes('mergedMain'));
