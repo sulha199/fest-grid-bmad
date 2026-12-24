@@ -28,6 +28,9 @@ A plan, not a PRD, architecture decision or story. It changes no code. New requi
 - **D4 (2026-12-23):** the signed-out mode (story F) is in version 1.
 - **Time filter (2026-12-24):** Today and Next 7 days are personalized too. The bucket holds three ordered lists (Anytime, Today, Next 7 days), built in one run.
 - **Pull-to-refresh (2026-12-24)** must be built; it does not exist today. A stale bucket is shown first and rebuilt in the background.
+- **Not interested (2026-12-24):** stored per event; after 3 in one category that category is lowered (not hidden), restored by a new favorite; religion and holiday are never lowered.
+- **Reset** keeps favorites and calendar additions. **Account deletion:** bucket data follows the account's own rule (kept while soft-deleted).
+- **Starting targets:** personalized at least 10% better than date order; fewer than 5% turn it off.
 - Step 1 and step 2 are planned now. A separate read Lambda is not.
 
 Every number below (200 IDs, 6 hours, 60 days, 3 days, 14 days, the quotas) is an untested starting value.
@@ -101,7 +104,7 @@ A pure function in `packages/domain`, 100% unit tested.
 | `user_settings` | personalization on or off |
 | "not interested" store | one row per user and event |
 
-Every new table enables row level security in its migration (`row-level-security.test.ts` fails otherwise). Turning personalization off, or resetting, deletes the bucket. No account deletion flow was found in the backend, and `users` has a soft delete, so `on delete cascade` alone does not cover it: the PRD must say what happens to these rows.
+Every new table enables row level security in its migration (`row-level-security.test.ts` fails otherwise). Turning personalization off, or resetting, deletes the bucket. No account deletion flow was found in the backend, and `users` has a soft delete. The rows follow the account's rule: `on delete cascade` on permanent deletion.
 
 ### 2.4 API
 
