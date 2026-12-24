@@ -2,7 +2,7 @@
 title: 'Menus and selects inside a dialog work again'
 type: 'bugfix'
 created: '2026-12-24'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'fe70855'
 review_loop_iteration: 0
 context:
@@ -71,3 +71,32 @@ context:
 
 **Manual checks:**
 - Browser, phone and desktop: menu in the event popup; one select inside a dialog; screenshot.
+
+## Suggested Review Order
+
+**The fix**
+
+- One version bump puts Dialog, Popover and Select on the same internals.
+  [`package.json:23`](../../apps/web/package.json#L23)
+
+- The same bump for the shared UI package.
+  [`package.json:68`](../../packages/ui/package.json#L68)
+
+**Found in review**
+
+- The carousel no longer takes arrow keys from a portal above it.
+  [`carousel.tsx:90`](../../apps/web/src/components/ui/carousel.tsx#L90)
+
+**Guards and tests**
+
+- Counts installed copies, peer variants included.
+  [`overlay-single-copy.ratchet.test.ts:12`](../../packages/ui/src/core/ui/overlay-single-copy.ratchet.test.ts#L12)
+
+- The popup menu on phone and desktop, signed in and out.
+  [`event-details.spec.ts:96`](../../apps/web/e2e/event-details.spec.ts#L96)
+
+- A select inside a dialog.
+  [`responsive-popups.spec.ts:326`](../../apps/web/e2e/responsive-popups.spec.ts#L326)
+
+- Menu accessibility scans wait for the fade-in.
+  [`a11y.spec.ts:321`](../../apps/web/e2e/a11y.spec.ts#L321)

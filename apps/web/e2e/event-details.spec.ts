@@ -177,6 +177,9 @@ test.describe("Event Details", () => {
           await page.keyboard.press("Enter")
           const correction = page.getByRole("dialog", { name: "Correct Event Data" })
           await expect(correction).toBeVisible()
+          // As above: Escape is the dialog's once the menu has faded out and the dialog holds focus.
+          await expect(page.getByRole("menu")).toHaveCount(0)
+          await expect.poll(() => correction.evaluate((node) => node.contains(document.activeElement))).toBe(true)
           await page.keyboard.press("Escape")
           await expect(correction).toHaveCount(0)
           await expect(popup).toBeVisible()
