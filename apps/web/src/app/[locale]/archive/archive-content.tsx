@@ -19,6 +19,7 @@ import { graphqlClient } from "@/lib/graphql-client"
 import { usePostHog } from "@festgrid/analytics"
 import { useRouter } from "@/i18n/navigation"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { useRequireSession } from "@/features/auth/use-require-session"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events"
 import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
@@ -63,12 +64,8 @@ export function ArchiveContent() {
     [tDayOfWeek]
   )
 
-  // AC6: unauthenticated visitors are redirected to /login
-  useEffect(() => {
-    if (!isLoading && !session) {
-      router.push("/login")
-    }
-  }, [isLoading, session, router])
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession()
 
   const timezone = useViewerTimezone()
   const {

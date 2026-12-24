@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { ArrowLeft } from 'lucide-react';
 import { JobProgressView, PageContainer, PageHeader, getJobSignature, useJobClock } from '@festgrid/ui';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
+import { useRequireSession } from '@/features/auth/use-require-session';
 import { Link, useRouter } from '@/i18n/navigation';
 import { JobType, useRetryJobMutation } from '@/generated/graphql';
 import { graphqlClient } from '@/lib/graphql-client';
@@ -34,9 +35,8 @@ export function JobDetailContent({ jobId }: { jobId: string }) {
   const retryMutation = useRetryJobMutation(graphqlClient);
   const [retryFailure, setRetryFailure] = useState<JobStartFailure | null>(null);
 
-  useEffect(() => {
-    if (!authLoading && !session) router.push('/login');
-  }, [authLoading, session, router]);
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession();
 
   const detail = useJobDetail(session ? jobId : null);
   const { job, raw, state } = detail;

@@ -89,6 +89,8 @@ export interface EventDetailViewLabels {
   linkOpensNewTabLabel: string;
   /** "Opens Google Maps": part of the place chip link's accessible name (the same text as the action bar's Directions trust line). */
   directionsTrustLine: string;
+  /** "from your location": follows a place pill's distance in its accessible name ("2,4 km from your location"). Optional: without it the distance is still shown, but not spoken with the words. */
+  distanceFromYouLabel?: string;
   /** Link text when an event link has neither a label nor a host (Story 12.4 part B). English default "Event link". */
   linkFallbackLabel: string;
   today?: string;
@@ -251,6 +253,8 @@ export interface EventDetailViewProps {
   location: string;
   /** Event-level place-name keywords; used when a schedule has none. */
   locationKeywords?: string[] | null;
+  /** Owner request 2026-12-24: the coordinate of the event's own place (the title block pill and the schedule heading chip show the distance to it). `null` or omitted: those pills show no distance. */
+  locationCoordinates?: { lat: number; lng: number } | null;
   
   // Optional meta
   types?: EventDetailViewTagOption[];

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import ts from 'typescript';
-import { mapGraphQLEventToDetailViewProps } from './mapper';
+import { mapGraphQLEventToDetailViewProps, eventPlaceCoordinates } from './mapper';
 import { DatePrecision, GetEventBySlugQuery, PostGroupingReason, ScheduleStage } from '@/generated/graphql';
 import { EventDetailViewLabels } from '@festgrid/ui';
 
@@ -847,5 +847,23 @@ describe('mapGraphQLEventToDetailViewProps display fields and highlight (Story 1
     expect(props.highlightItems).toEqual(['Pilihan (3): 3K, 5K, 10K']);
     const empty = mapGraphQLEventToDetailViewProps({ ...buildEvent({}), highlight: null }, LABELS, 'en', (k) => k, (k) => k);
     expect(empty.highlight).toBeNull();
+  });
+});
+
+describe('eventPlaceCoordinates (owner request 2026-12-24, distance in the place pills)', () => {
+  const at = (lat: number, lng: number) => ({ coordinates: { lat, lng } });
+  it('takes the first schedule that has no place of its own, or the event place, and a coordinate', () => {
+    expect(
+      eventPlaceCoordinates('Balai Contoh', [
+        { id: 'a', eventStartDate: '2026-12-01', location: 'Gedung Lain', locationDetails: at(1, 1) },
+        { id: 'b', eventStartDate: '2026-12-01', location: 'Balai Contoh', locationDetails: at(-7.8, 110.4) },
+      ]),
+    ).toEqual({ lat: -7.8, lng: 110.4 });
+    expect(eventPlaceCoordinates('Balai Contoh', [{ id: 'a', eventStartDate: '2026-12-01', location: null, locationDetails: at(2, 3) }])).toEqual({ lat: 2, lng: 3 });
+  });
+  it('is null without an event place, without a coordinate, or when only another place is located', () => {
+    expect(eventPlaceCoordinates('', [{ id: 'a', eventStartDate: '2026-12-01', locationDetails: at(2, 3) }])).toBeNull();
+    expect(eventPlaceCoordinates('Balai Contoh', [{ id: 'a', eventStartDate: '2026-12-01', locationDetails: null }])).toBeNull();
+    expect(eventPlaceCoordinates('Balai Contoh', [{ id: 'a', eventStartDate: '2026-12-01', location: 'Gedung Lain', locationDetails: at(2, 3) }])).toBeNull();
   });
 });

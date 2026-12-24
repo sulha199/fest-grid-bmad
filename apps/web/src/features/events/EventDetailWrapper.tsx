@@ -5,6 +5,7 @@ import { useGetEventBySlugQuery, useGetInstagramEmbedBySlugQuery, useGetInstagra
 import { graphqlClient } from "@/lib/graphql-client"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
 import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, getOpenRegistrationWindow, getRegistrationWindowStatus, RegistrationSheet, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
 import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, useRegistrationSheetLabels, ResolvedInstagramEmbed } from "./mapper"
 import { buildEventSharePayload, shareEvent } from "./share-event"
@@ -91,6 +92,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const searchParams = useSearchParams()
   const queryClient = useQueryClient()
   const { session } = useAuthSession()
+  const { requestLogin } = useLoginPrompt()
   const [liveMessage, setLiveMessage] = useState("")
   const [isCorrectionDialogOpen, setIsCorrectionDialogOpen] = useState(false)
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false)
@@ -847,9 +849,21 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const isEndedEvent = !!panelActions && !panelActions.stickyBar
   const showAside = !isModal && !error
 
+  // Opens a dialog that needs a session: at once when signed in, else after the sign-in popup succeeds (closing it changes nothing).
+  const openAfterSignIn = (open: () => void) => {
+    if (session) {
+      open()
+      return
+    }
+    void requestLogin().then((signedIn) => {
+      if (signedIn) open()
+    })
+  }
+
   const handleFavoriteToggle = () => {
+    // A toggle: sign in only. The signed-out page does not know whether it is already a favorite, so the visitor presses again.
     if (!session) {
-      router.push("/login")
+      void requestLogin()
       return
     }
     if (eventId) {
@@ -858,14 +872,10 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   }
 
   const handleCalendarOpen = (trigger: HTMLButtonElement) => {
-    if (!session) {
-      router.push("/login")
-      return
-    }
     // Focus returns to the control that opened the dialog: the bar, the card and the footer share this one dialog, and only the
     // visible one can be clicked (the others are display:none).
     calendarTriggerRef.current = trigger
-    setIsCalendarDialogOpen(true)
+    openAfterSignIn(() => setIsCalendarDialogOpen(true))
   }
 
   const handleOpenRegistrationSheet = (trigger: HTMLButtonElement) => {
@@ -1030,8 +1040,11 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     : null
 
   const handleAddToCalendar = async (selectedIds: string[]) => {
+    // The schedule's Remind button (a toggle, like the heart: sign in only), or a session that ended while the dialog was open.
     if (!session) {
-      router.push("/login")
+      void requestLogin()
+      // The dialog closes on success: reject so that it stays open.
+      if (isCalendarDialogOpen) throw new Error("add to calendar needs a session")
       return
     }
 
@@ -1198,7 +1211,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         isSubscribingToAccount: isSubscribingToAccount,
         onSubscribeToAccount: () => {
           if (!session) {
-            router.push("/login")
+            void requestLogin()
             return
           }
           handleSubscribeToAccount()
@@ -1207,21 +1220,21 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
         isUnsubscribingFromAccount,
         onUnsubscribeFromAccount: () => {
           if (!session) {
-            router.push("/login")
+            void requestLogin()
             return
           }
           handleUnsubscribeFromAccount()
         },
         onSubscribeToCoauthor: (accountId: string) => {
           if (!session) {
-            router.push("/login")
+            void requestLogin()
             return
           }
           handleSubscribeToCoauthor(accountId)
         },
         onUnsubscribeFromCoauthor: (accountId: string) => {
           if (!session) {
-            router.push("/login")
+            void requestLogin()
             return
           }
           handleUnsubscribeFromCoauthor(accountId)
@@ -1272,17 +1285,19 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   )
 
   // Layout fix L8: the "More actions" kebab sits in the top header row (the page's sticky row, the modal's header before Close). The
-  // wrapper owns the two flows: a signed-out visitor goes to /login, otherwise the dialog opens. Only a loaded event shows it.
-  const openAfterSignIn = (open: () => void) => () => {
+  // wrapper owns the two flows: a signed-out visitor gets the sign-in popup first, then the dialog. Only a loaded event shows it.
+  const openFromKebab = (open: () => void) => () => {
+    // The menu item unmounts with the menu: the kebab is what a closed sign-in popup hands focus back to.
     if (!session) {
-      router.push("/login")
-      return
+      // The event popup can sit on top of the event page: its kebab is the last one in the document.
+      const kebabs = document.querySelectorAll<HTMLElement>("[data-event-actions-menu]")
+      kebabs[kebabs.length - 1]?.focus()
     }
-    open()
+    openAfterSignIn(open)
   }
   const kebabItems = [
-    { label: t("correctDataMenuItemLabel"), onClick: openAfterSignIn(() => setIsCorrectionDialogOpen(true)), icon: <PencilLine aria-hidden="true" /> },
-    { label: t("reportMenuItemLabel"), onClick: openAfterSignIn(() => setIsReportDialogOpen(true)), icon: <Flag aria-hidden="true" />, destructive: true },
+    { label: t("correctDataMenuItemLabel"), onClick: openFromKebab(() => setIsCorrectionDialogOpen(true)), icon: <PencilLine aria-hidden="true" /> },
+    { label: t("reportMenuItemLabel"), onClick: openFromKebab(() => setIsReportDialogOpen(true)), icon: <Flag aria-hidden="true" />, destructive: true },
   ]
   const showKebab = !isPending && !error && !!mappedProps
   const pageKebab = showKebab ? <EventActionsMenu items={kebabItems} triggerLabel={t("moreActionsButtonLabel")} triggerClassName={PAGE_ROUND_BUTTON_CLASS} /> : null

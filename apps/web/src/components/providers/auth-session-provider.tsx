@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { graphqlClient } from '@/lib/graphql-client';
 import { useMeQuery, useUpdateUserTimezoneMutation } from '@/generated/graphql';
@@ -14,12 +15,55 @@ interface AuthSessionContextType {
   signOut: () => Promise<void>;
 }
 
+/**
+ * First half of emptying the in-memory query cache of the previous user (a shared device must not show their answers to the next
+ * visitor). Runs synchronously inside the auth event; the second half, `resetQueries`, runs in an effect after the render that carries
+ * the new session (see `dropEpoch`).
+ *
+ * Why everything and not "the user-specific keys": the cache has no marker for which answers belong to a user. The discovery lists are
+ * public queries that carry per-user fields (`isFavorited`), so a key list would miss exactly the leak that matters, and every new query
+ * would have to remember to join it.
+ *
+ * Why cancel + remove the unobserved + RESET the observed, and not `clear()`: `clear()` drops the queries from the cache, but a mounted
+ * observer keeps pointing at its removed query (and keeps showing its data, hearts included) until its component happens to render
+ * again. `resetQueries` empties each observed query in place, tells its observers, and refetches only the ones that are enabled: a public
+ * list reloads as the signed-out visitor, while a query that needs a user is `enabled: !!session` and stays idle (no token, no
+ * UNAUTHENTICATED answer, no "Session expired" toast, nothing fetched on a protected page).
+ *
+ * `cancelQueries` runs first so a request that was in flight for the old user cannot write its late answer into the emptied cache.
+ */
+function discardCache(queryClient: QueryClient): void {
+  void queryClient.cancelQueries();
+  queryClient.getMutationCache().clear();
+  // No observer at all: nobody holds it. (`type: 'inactive'` would also match a query whose observer is merely disabled, e.g. a protected page.)
+  queryClient.removeQueries({ predicate: (query) => query.getObserversCount() === 0 });
+}
+
 const AuthSessionContext = createContext<AuthSessionContextType | undefined>(undefined);
 
 export function AuthSessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const posthog = usePostHog();
+  const queryClient = useQueryClient();
+  // Counts the cache discards. The `resetQueries` half waits for the render that has the new session: inside the auth event the mounted
+  // observers still say `enabled: true`, so a reset there would refetch a protected page's queries with no token (UNAUTHENTICATED).
+  const [dropEpoch, setDropEpoch] = useState(0);
+  // The last signed-in user of this tab; kept through a sign-out. Only the different-account-without-SIGNED_OUT case (a sign-in finished
+  // in another tab, which shares the cookies but not this tab's memory) needs it: every sign-out in this tab empties the cache itself.
+  const lastUserId = useRef<string | null>(null);
+  const forgetOtherAccount = useCallback(
+    (next: Session | null) => {
+      const userId = next?.user?.id;
+      if (!userId) return;
+      if (lastUserId.current && lastUserId.current !== userId) {
+        discardCache(queryClient);
+        setDropEpoch((n) => n + 1);
+      }
+      lastUserId.current = userId;
+    },
+    [queryClient],
+  );
   const { mutateAsync: updateUserTimezone } = useUpdateUserTimezoneMutation(graphqlClient);
 
   const captureTimezone = useCallback(async () => {
@@ -36,6 +80,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
 
     // Fetch initial session
     supabase.auth.getSession().then(({ data: { session: initialSession } }: { data: { session: Session | null } }) => {
+      forgetOtherAccount(initialSession);
       setSession(initialSession);
       if (initialSession) {
         graphqlClient.setHeader('Authorization', `Bearer ${initialSession.access_token}`);
@@ -49,6 +94,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
 
     // Listen to changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, currentSession: Session | null) => {
+      forgetOtherAccount(currentSession);
       setSession(currentSession);
       if (currentSession) {
         graphqlClient.setHeader('Authorization', `Bearer ${currentSession.access_token}`);
@@ -87,6 +133,11 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
         graphqlClient.setHeader('Authorization', '');
         if (event === 'SIGNED_OUT') {
           localStorage.removeItem('festgrid_has_session');
+          // The one place all three ways out end: the navbar's signOut(), the automatic one when the API answers UNAUTHENTICATED
+          // (graphql-client.ts) and a sign-out in another tab.
+          lastUserId.current = null;
+          discardCache(queryClient);
+          setDropEpoch((n) => n + 1);
         }
       }
       setIsLoading(false);
@@ -95,7 +146,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
     return () => {
       subscription.unsubscribe();
     };
-  }, [posthog, captureTimezone]);
+  }, [posthog, captureTimezone, forgetOtherAccount, queryClient]);
 
   // Set up me query. Variables must be `undefined` (not `{}`) to share the ['me']
   // cache key with AppShellWrapper/useRequireModerator/EventDetailWrapper — passing
@@ -110,6 +161,11 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
       retry: false,
     }
   );
+
+  // Children's effects (which hand their new `enabled` to their observers) run before this one, and so does `useMeQuery` above: it must stay above this effect.
+  useEffect(() => {
+    if (dropEpoch > 0) void queryClient.resetQueries();
+  }, [dropEpoch, queryClient]);
 
   // Re-run query whenever session token changes
   useEffect(() => {

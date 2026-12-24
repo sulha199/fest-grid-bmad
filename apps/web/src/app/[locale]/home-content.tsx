@@ -4,7 +4,7 @@ import { useMemo, useState, useEffect } from "react"
 import { useTranslations, useLocale } from "next-intl"
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query"
 import { DiscoveryTitleRow, DiscoveryEmptyState, EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AIFilterOverlay, BlockingLoader, useListPaginationController, usePrefersReducedMotion, formatLocalizedNearbyBadgeDistance, useScopedTimezone } from "@festgrid/ui"
-import { EventCategory, EventType } from "@festgrid/shared-types"
+import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types"
 import { GetEventsDocument, GetEventsQuery, EventQueryConditionInput, useToggleFavoriteMutation } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
 import { useTemporalFilter } from "@/features/events/use-temporal-filter"
@@ -207,12 +207,12 @@ export function HomeContent() {
     }
   }), [tFilterHub, tNearby])
 
-  const typesOptions = useMemo(() => Object.values(EventType).map(value => ({
+  const typesOptions = useMemo(() => withoutHeldInputValues(Object.values(EventType)).map(value => ({
     value,
     label: typeLabels[value] || value
   })), [typeLabels])
 
-  const categoriesOptions = useMemo(() => Object.values(EventCategory).map(value => ({
+  const categoriesOptions = useMemo(() => withoutHeldInputValues(Object.values(EventCategory)).map(value => ({
     value,
     label: categoryLabels[value] || value
   })), [categoryLabels])

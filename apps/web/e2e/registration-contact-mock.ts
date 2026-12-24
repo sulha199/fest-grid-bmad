@@ -16,10 +16,14 @@ export interface ContactMockOptions {
   delayMs?: number;
   /** Delays the reveal answer, so the busy state can be observed. */
   revealDelayMs?: number;
-  /** A long fictional label and message (overflow check). The closed labels `Register` and `Contact` are the normal case. */
-  longLabel?: boolean;
+  /**
+   * A long fictional message and a long masked number (overflow check). The labels stay `Register` and `Contact`: the first row must stay the
+   * main row (mark chip, mint icon, yellow action), which is the widest variant, and the label is not rendered anyway.
+   */
+  longContent?: boolean;
 }
 
+const LONG_MASK = '+62 8** **** ' + '** '.repeat(24) + '01';
 const LONG = 'Registration and enquiries desk for the sample night market organizers ' + 'x'.repeat(120);
 
 export async function mockContactApi(page: Page, opts: ContactMockOptions = {}): Promise<void> {
@@ -36,16 +40,16 @@ export async function mockContactApi(page: Page, opts: ContactMockOptions = {}):
                 __typename: 'RegistrationOptionDescriptor',
                 id: CONTACT_WHATSAPP_ID,
                 type: 'WHATSAPP',
-                label: opts.longLabel ? LONG : 'Register',
-                maskedPhone: '+62 8** **** 01',
-                whatsAppMessage: opts.longLabel ? `${CONTACT_MESSAGE} ${LONG}` : CONTACT_MESSAGE,
+                label: 'Register',
+                maskedPhone: opts.longContent ? LONG_MASK : '+62 8** **** 01',
+                whatsAppMessage: opts.longContent ? `${CONTACT_MESSAGE} ${LONG}` : CONTACT_MESSAGE,
               },
               {
                 __typename: 'RegistrationOptionDescriptor',
                 id: CONTACT_PHONE_ID,
                 type: 'PHONE',
-                label: opts.longLabel ? LONG : 'Contact',
-                maskedPhone: '+62 8** **** 01',
+                label: 'Contact',
+                maskedPhone: opts.longContent ? LONG_MASK : '+62 8** **** 01',
                 whatsAppMessage: null,
               },
             ],

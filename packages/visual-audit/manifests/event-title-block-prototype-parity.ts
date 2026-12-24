@@ -2,7 +2,7 @@
  * Prototype parity for EventTitleBlock: the real component against `design-artifacts/UX-festgrid-run-1/prototypes/neobrutalism/frames/detail-mobile.html`, the title block (badge row, `<h1>`).
  *
  * Registered 2026-12-21. Owner decision of the same day ("Ikuti prototype penuh"): the badge row (category and type tiles, then the place as a white ink-bordered chip) sits above the title; rule Z7 (plain-text place) is withdrawn for the detail page.
- * The category tile took the prototype's tilt (`rotate-1`) and its letter-spacing; the hashtag row is not part of this component. The registration chip (Story 12.5a) is compared since 2026-12-23.
+ * The category tile took the prototype's tilt (`rotate-1`) and its letter-spacing; the hashtag row is not part of this component (it left the prototype's title block on 2026-12-24 and is in the Sources section). The registration chip (Story 12.5a) is compared since 2026-12-23.
  * Protocol: `.claude/skills/prototype-parity/SKILL.md`.
  */
 
@@ -23,6 +23,8 @@ function documentTemplate(bodyHtml: string): string {
 const PROPS: Record<string, unknown> = {
   eventName: 'Festival Komedi Nusantara 2026 - Kategori Anak',
   place: 'Yogyakarta',
+  // 0.0108 degrees of latitude from the viewer: 1.2 km, the prototype's fictional distance.
+  placeCoordinate: { lat: -7.8 + 0.0108, lng: 110.36 },
   categories: [{ label: 'Kompetisi Budaya', value: 'kompetisi-budaya' }],
   types: [],
   categoriesAndTypesAriaLabel: 'Kategori dan jenis',
@@ -60,7 +62,9 @@ const BLOCKIFY =
 const SUBPX =
   "Sub-pixel (0.36 px) on the rotated bounding box of a tile with identical classes, text and fallback font; the rotation (rotate-1, as the prototype) widens the measured box and the two roots lay the text out at a different x (rule 4).";
 const ROOTH =
-  "Markup: the prototype's frame includes the hashtag row under the title; in the app that row belongs to the page body (EventDetailView), not to EventTitleBlock. Hashtags are compared in their own frame; the registration chip is built (Story 12.5a) and compared below (rule 5).";
+  "Derived from the badge row: the root holds the same badge row and title; it is 4 px taller live only because the live row gap is 12 px (the second row sits 4 px lower, entry `place` and `title`). Since the owner revision of 2026-12-24 the prototype's hashtag row is no longer under the title, so nothing else differs (rule 5).";
+const DISTANCE =
+  "Owner revision 2026-12-24 (distance beside the place name, `[pin] name • 1.2 km`): the width differs only by the pin (12 px SVG with a 4 px gap live, an inline FontAwesome icon with a space in the prototype, not loaded in the harness) and the bullet gaps (live: two 4 px flex gaps; prototype: two text spaces plus `mx-0.5`) (rule 4).";
 const PLACEMARK =
   "Markup: the live place chip is an `inline-flex` paragraph with a 4 px gap and an SVG pin; the prototype's is a block span with an inline FontAwesome icon (not loaded in the harness). Same visible chip (rule 4).";
 const ROWGAP =
@@ -71,13 +75,14 @@ const DOT =
   "Token: the dot takes the theme's coral `secondary`, the prototype hand-writes #e04a3f; tokens only (owner 2026-12-23, Story 12.5a, rule 2).";
 
 const LEDGER: NonNullable<PrototypeParityRule['acceptedDeviations']> = [
-  { anchor: 'root', property: 'box.height', live: '146.5px', reference: '211.5px', reason: ROOTH },
+  { anchor: 'root', property: 'box.height', live: '146.5px', reference: '142.5px', reason: ROOTH },
   { anchor: 'category', property: 'box.width', live: '130.45px', reference: '130.09px', reason: SUBPX },
   { anchor: 'category', property: 'display', live: 'inline-block', reference: 'block', reason: BLOCKIFY },
   { anchor: 'category', property: 'background-color', live: 'rgb(255, 158, 198)', reference: 'rgb(255, 158, 199)', reason: TOKEN },
   { anchor: 'category', property: 'box-shadow', live: 'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(17, 17, 17) 2px 2px 0px 0px', reference: 'rgb(17, 17, 17) 2px 2px 0px 0px', reason: SHADOW },
   { anchor: 'category', property: 'box.x', live: '169.92px', reference: '169.51px', reason: CHIPW },
   { anchor: 'place', property: 'box.y', live: '40.5px', reference: '36.5px', reason: ROWGAP },
+  { anchor: 'place', property: 'box.width', live: '153.38px', reference: '156.17px', reason: DISTANCE },
   { anchor: 'place', property: 'display', live: 'flex', reference: 'block', reason: PLACEMARK },
   { anchor: 'place', property: 'column-gap', live: '4px', reference: 'normal', reason: PLACEMARK },
   { anchor: 'place', property: 'row-gap', live: '4px', reference: 'normal', reason: PLACEMARK },
@@ -97,7 +102,7 @@ export function buildEventTitleBlockParityEntry(id: string, acceptedDeviations: 
     render: {
       kind: 'client-bundle',
       entryFile: ENTRY_FILE,
-      beforeScript: `window.__EVENT_TITLE_BLOCK__ = ${JSON.stringify({ props: PROPS })};`,
+      beforeScript: `window.__EVENT_TITLE_BLOCK__ = ${JSON.stringify({ props: PROPS, viewer: { latitude: -7.8, longitude: 110.36 } })};`,
       waitForSelector: 'body[data-ready]',
       documentTemplate,
     },

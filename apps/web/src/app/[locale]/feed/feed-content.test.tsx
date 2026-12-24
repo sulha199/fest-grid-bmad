@@ -36,6 +36,11 @@ vi.mock('@/components/providers/auth-session-provider', () => ({
   }),
 }));
 
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
+
 // Feed wires useAIFilter (via EventDiscoveryPanel's showAITrigger). Mock the API-key
 // gate so the AI trigger actually renders under the same conditions Discovery's does.
 vi.mock('@/features/onboarding/use-has-api-key', () => ({
@@ -244,13 +249,13 @@ function renderWithProviders() {
 }
 
 describe('FeedContent', () => {
-  it('redirects unauthenticated users to /login and does not render content', async () => {
+  it('asks signed-out visitors to sign in, without leaving the page', async () => {
     mockSession = null;
 
     const { container } = renderWithProviders();
 
     await waitFor(() => {
-      expect(mockRouterPush).toHaveBeenCalledWith('/login');
+      expect(mockRequestLogin).toHaveBeenCalled();
     });
 
     expect(mockRequestSpy).not.toHaveBeenCalled();

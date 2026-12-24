@@ -3,6 +3,25 @@ import { EventDetailViewProps, ScheduleDetail, EventDetailViewLabels, EventActio
 import { useTranslations } from 'next-intl';
 import { buildAccountHref } from '@festgrid/domain/scraper';
 
+/**
+ * The coordinate of the event's own place (owner request 2026-12-24, distance in the place pills). The event has no coordinate of its own: it is the
+ * first schedule that has none of its own place text, or the same text as the event's, and a resolved coordinate. `null` when none.
+ */
+export function eventPlaceCoordinates(
+  eventLocation: string | null | undefined,
+  schedules: ScheduleDetail[],
+): { lat: number; lng: number } | null {
+  const own = (eventLocation ?? '').trim();
+  if (own === '') return null;
+  for (const schedule of schedules) {
+    const scheduleLocation = (schedule.location ?? '').trim();
+    if (scheduleLocation !== '' && scheduleLocation !== own) continue;
+    const coordinates = schedule.locationDetails?.coordinates;
+    if (coordinates && Number.isFinite(coordinates.lat) && Number.isFinite(coordinates.lng)) return { lat: coordinates.lat, lng: coordinates.lng };
+  }
+  return null;
+}
+
 export function useEventActionPanelLabels(): EventActionPanelLabels {
   const t = useTranslations('EventDetailsPage');
   return {
@@ -66,6 +85,7 @@ export function useEventDetailViewLabels(): EventDetailViewLabels {
     publishedLabel: t('publishedLabel'),
     linkOpensNewTabLabel: t('linkOpensNewTabLabel'),
     directionsTrustLine: t('directionsTrustLine'),
+    distanceFromYouLabel: t('distanceFromYouLabel'),
     linkFallbackLabel: t('linkFallbackLabel'),
     today: t('today'),
     tomorrow: t('tomorrow'),
@@ -243,6 +263,7 @@ export function mapGraphQLEventToDetailViewProps(
     schedules: mappedSchedules,
     location: event.location || '',
     locationKeywords: event.locationKeywords ?? null,
+    locationCoordinates: eventPlaceCoordinates(event.location, mappedSchedules),
     types: mappedTypes,
     categories: mappedCategories,
     imageUrl: event.imageUrl,

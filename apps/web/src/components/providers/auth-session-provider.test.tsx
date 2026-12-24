@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { describe, it, expect, vi, beforeAll, afterEach, beforeEach } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { render, waitFor, act } from '@testing-library/react';
 import { graphql, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -268,5 +268,29 @@ describe('AuthSessionProvider timezone capture', () => {
 
     // Verify mutation was not called excessively during re-render
     expect(updateUserTimezoneCallCount).toBe(callCountAfterInitial);
+  });
+
+  it('drops the cached answers when a different account signs in without a sign-out here, not when the same one comes back', async () => {
+    mockGetSession.mockResolvedValue({ data: { session: null } });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthSessionProvider>
+          <div>Test</div>
+        </AuthSessionProvider>
+      </QueryClientProvider>
+    );
+    const sessionOf = (id: string) => ({ access_token: id, user: { id } });
+    await act(async () => authStateChangeCallback('SIGNED_IN', sessionOf('user-1')));
+    queryClient.setQueryData(['mine'], 'of user-1');
+
+    // Same account again, no sign-out in between (a token refresh or another tab): the cache stays.
+    await act(async () => authStateChangeCallback('SIGNED_IN', sessionOf('user-1')));
+    expect(queryClient.getQueryData(['mine'])).toBe('of user-1');
+
+    // A different account arrives without a SIGNED_OUT event here (sign-in finished in another tab): the cache goes.
+    // (A SIGNED_OUT in this tab empties the cache by itself: auth-session-provider.signout.test.tsx.)
+    await act(async () => authStateChangeCallback('SIGNED_IN', sessionOf('user-2')));
+    expect(queryClient.getQueryData(['mine'])).toBeUndefined();
   });
 });

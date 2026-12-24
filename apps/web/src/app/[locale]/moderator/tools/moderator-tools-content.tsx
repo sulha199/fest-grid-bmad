@@ -2,6 +2,8 @@
 
 import { useQueryState, parseAsStringEnum } from "nuqs"
 import { useTranslations } from "next-intl"
+import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { useRequireSession } from "@/features/auth/use-require-session"
 import { TabbedShell } from "@festgrid/ui"
 import { ActorRunsContent } from "./actor-runs-content"
 import { UnprocessedPayloadsContent } from "./unprocessed-payloads-content"
@@ -15,6 +17,8 @@ const tabEnum = parseAsStringEnum(['actor-runs', 'unprocessed-payloads', 'accoun
 export function ModeratorToolsContent() {
   const t = useTranslations("ModeratorToolsPage")
   const [tab, setTab] = useQueryState("tab", tabEnum)
+  const { session, isLoading: authLoading } = useAuthSession()
+  useRequireSession()
 
   const tabs = [
     {
@@ -48,6 +52,9 @@ export function ModeratorToolsContent() {
       Component: LinkBlocksContent,
     },
   ]
+
+  // Signed out: the sign-in popup sits over an empty page.
+  if (!authLoading && !session) return null
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8">

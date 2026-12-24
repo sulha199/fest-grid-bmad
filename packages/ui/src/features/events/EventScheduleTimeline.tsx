@@ -4,6 +4,8 @@ import { isOnlineOnlyPlace, getMonthDateParts, getMonthRowStatus, resolveSchedul
 import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
 import type { EventDetailViewLabels, ScheduleDetail } from './EventDetailView.types';
 import { EventPlaceChip } from './EventPlaceChip';
+import { formatPlaceDistance, type PlaceCoordinate } from './place-distance';
+import { useViewerCoordinate } from '../../hooks/useViewerCoordinate';
 import { LocationLink } from '../../core/LocationLink';
 import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 import { getScheduleTimeState, type ScheduleTimeState } from './schedule-time-state';
@@ -20,13 +22,33 @@ function LocationLine({
   name,
   keywords,
   ownKeywords,
+  distance,
+  distanceFromYouLabel,
 }: {
   name: string;
   keywords?: readonly string[] | null;
   ownKeywords?: readonly string[] | null;
+  /** The formatted distance ("2,4 km") of this place; shown after the name, never cut. */
+  distance?: string | null;
+  distanceFromYouLabel?: string;
 }) {
   if (isOnlineOnlyPlace(name, ownKeywords)) return <span>{name}</span>;
-  return <LocationLink name={name} searchQuery={buildLocationSearchQuery({ keywords, name })} />;
+  return (
+    <>
+      <LocationLink name={name} searchQuery={buildLocationSearchQuery({ keywords, name })} />
+      {distance ? (
+        <>
+          <span aria-hidden="true" className="shrink-0">
+            •
+          </span>
+          <span data-place-distance className="shrink-0 whitespace-nowrap">
+            {distance}
+            {distanceFromYouLabel ? <span className="sr-only"> {distanceFromYouLabel}</span> : null}
+          </span>
+        </>
+      ) : null}
+    </>
+  );
 }
 
 type LabelledStage = 'event' | 'registration' | 'submission' | 'announcement' | 'preparation';
@@ -37,6 +59,8 @@ export interface EventScheduleTimelineProps {
   labels: EventDetailViewLabels;
   /** The event's place, shown at the right of the heading when filled. */
   place?: string | null;
+  /** The event's own place coordinate (distance on the heading chip). */
+  placeCoordinate?: PlaceCoordinate | null;
   /** True when the event-level `location` is filled; a schedule without its own location falls back to it. */
   hasEventLocation: boolean;
   location: string;
@@ -107,7 +131,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
   schedules,
   labels,
   place,
-
+  placeCoordinate,
   location,
   locationKeywords,
   now,
@@ -117,6 +141,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
   onAddToCalendar,
   onResolveScheduleTimezone,
 }) => {
+  const viewer = useViewerCoordinate();
   const [timezoneStates, setTimezoneStates] = React.useState<Record<string, { value: string }>>({});
   const badgeText: Record<ScheduleTimeState, string> = {
     NOW: labels.scheduleStatusNow,
@@ -148,7 +173,8 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
         <EventPlaceChip
           place={place}
           keywords={locationKeywords}
-          labels={{ mapTrustLabel: labels.directionsTrustLine, newTabLabel: labels.linkOpensNewTabLabel }}
+          labels={{ mapTrustLabel: labels.directionsTrustLine, newTabLabel: labels.linkOpensNewTabLabel, distanceFromYouLabel: labels.distanceFromYouLabel }}
+          coordinate={placeCoordinate}
           className="flex min-w-0 items-center gap-1.5 rounded-md border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold text-card-foreground shadow-sm"
         />
       </div>
@@ -268,6 +294,8 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                           name={schedule.location}
                           keywords={schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords}
                           ownKeywords={schedule.locationKeywords}
+                          distance={formatPlaceDistance(locale, viewer, schedule.locationDetails?.coordinates)}
+                          distanceFromYouLabel={labels.distanceFromYouLabel}
                         />
                       </address>
                     ) : null}

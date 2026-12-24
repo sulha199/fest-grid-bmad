@@ -7,6 +7,7 @@ import { useWizardStep } from '@festgrid/ui';
 import { usePostHog } from '@festgrid/analytics';
 import { Switch } from '@/components/ui/switch';
 import { graphqlClient } from '@/lib/graphql-client';
+import { useAuthSession } from '@/components/providers/auth-session-provider';
 import {
   useGetMySettingsQuery,
   useUpdateUserSettingsMutation,
@@ -28,7 +29,8 @@ export function OnboardingNotificationStep() {
   }, [setStepCompleted]);
 
   // Query settings
-  const { data, isLoading } = useGetMySettingsQuery(graphqlClient);
+  const { session } = useAuthSession();
+  const { data, isLoading } = useGetMySettingsQuery(graphqlClient, undefined, { enabled: !!session });
 
   const { mutateAsync: updateUserSettings } = useUpdateUserSettingsMutation(graphqlClient);
   const { mutateAsync: registerFcmToken } = useRegisterFcmTokenMutation(graphqlClient);

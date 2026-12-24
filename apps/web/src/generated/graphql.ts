@@ -392,7 +392,9 @@ export enum EventCategory {
   Holiday = 'HOLIDAY',
   HomeAndLiving = 'HOME_AND_LIVING',
   Music = 'MUSIC',
+  NatureAndAdventure = 'NATURE_AND_ADVENTURE',
   Other = 'OTHER',
+  Parenting = 'PARENTING',
   ReligionAndSpirituality = 'RELIGION_AND_SPIRITUALITY',
   ScienceAndEngineering = 'SCIENCE_AND_ENGINEERING',
   SportsAndFitness = 'SPORTS_AND_FITNESS',
@@ -471,6 +473,7 @@ export type EventSourcePost = {
 };
 
 export enum EventType {
+  Activity = 'ACTIVITY',
   Civic = 'CIVIC',
   Competition = 'COMPETITION',
   Exhibition = 'EXHIBITION',

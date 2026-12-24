@@ -40,6 +40,9 @@ export const timestamps = {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 };
 
+// UNUSED: no column is backed by this Postgres type (`events.types` is `text[]`) and it does not list ACTIVITY (Story 11.27).
+// It is NOT the source of truth: that is `EventType` in @festgrid/shared-types. Do not add values here (drizzle-kit would
+// emit an ALTER TYPE migration for nothing). Retirement: backlog IDEA-261221-4o1.
 export const eventTypeEnum = pgEnum('event_type', [
   'EXHIBITION', 'COMPETITION', 'FESTIVAL', 'PERFORMANCE', 'WORKSHOP', 
   'SEMINAR', 'MARKET', 'GATHERING', 'PROMOTION', 'FUNDRAISER', 'CIVIC', 'OTHER'
@@ -500,7 +503,8 @@ export const events = pgTable('events', {
   // source post, and existing hex-slugged events are never backfilled (AC3).
   slug: text('slug').$defaultFn(generateSlug).unique().notNull(),
   eventName: text('event_name').notNull(),
-  // Drizzle doesn't perfectly support enum arrays, so we use text arrays but expect values from eventTypeEnum
+  // Drizzle doesn't perfectly support enum arrays, so this is a text array. The source of truth for the values is
+  // `EventType` in @festgrid/shared-types, NOT `eventTypeEnum` (unused, see its comment; Story 11.27).
   types: text('types').array(),
   // Expect values from EventCategory (@festgrid/shared-types) -- never backed by a pgEnum;
   // the event_category Postgres type was retired as unused (Story 0.53, AD-44 Rule 6/8).

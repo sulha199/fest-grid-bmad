@@ -8,10 +8,13 @@
 
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { ViewerCoordinateProvider } from '@festgrid/ui/viewer-coordinate';
 import { EventScheduleTimeline } from '@festgrid/ui/event-schedule-timeline';
 
 export interface EventScheduleTimelineHarnessInput {
   props: Record<string, unknown>;
+  /** The viewer's position (owner request 2026-12-24: the place pills show a distance when both it and the place coordinate are known). Omitted: unknown. */
+  viewer?: { latitude: number; longitude: number } | null;
   nowIso: string;
   /** The date line shown for each schedule id (the prototype's own wording). */
   dateText: Record<string, string>;
@@ -36,7 +39,9 @@ const props = {
   onAddToCalendar: noop,
 } as unknown as Parameters<typeof EventScheduleTimeline>[0];
 
-createRoot(document.getElementById('root') as HTMLElement).render(React.createElement(EventScheduleTimeline, props));
+createRoot(document.getElementById('root') as HTMLElement).render(
+  React.createElement(ViewerCoordinateProvider, { coordinate: input.viewer ?? null, children: React.createElement(EventScheduleTimeline, props) }),
+);
 
 const flagWhenMounted = (): void => {
   const root = document.getElementById('root');

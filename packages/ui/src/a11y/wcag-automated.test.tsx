@@ -557,24 +557,31 @@ describe('axe: destination caution mark (Story 12.3a part B)', () => {
 describe('contact the organizer (Story 12.10 part B): axe, every state', () => {
   afterEach(cleanup);
   it('idle, both option types, both locales', async () => {
+    // The rows live in a modal sheet (a portal): the audit covers the whole document, not only the render container.
     const en = render(<ContactSectionHarness />);
-    await expectNoViolations(en.container);
+    await screen.findByRole('dialog', { name: 'Contact the organizer' });
+    await expectNoViolations(document.body);
     en.unmount();
-    const id = render(<ContactSectionHarness labels={contactLabelsId} messageLang="id" />);
-    await expectNoViolations(id.container);
+    render(<ContactSectionHarness labels={contactLabelsId} messageLang="id" />);
+    await screen.findByRole('dialog', { name: 'Hubungi penyelenggara' });
+    await expectNoViolations(document.body);
+  });
+  it('closed: the "Contacts (N)" button with its dialog state', async () => {
+    const { container } = render(<ContactSectionHarness open={false} />);
+    await expectNoViolations(container);
   });
   it('idle on a coarse pointer', async () => {
-    const { container } = render(<ContactSectionHarness isCoarsePointer />);
-    await expectNoViolations(container);
+    render(<ContactSectionHarness isCoarsePointer />);
+    await expectNoViolations(document.body);
   });
   it.each([
     ['revealed on a fine pointer', false],
     ['revealed on a coarse pointer', true],
   ])('%s', async (_name, coarse) => {
-    const { container } = render(<ContactSectionHarness options={[phoneOption]} isCoarsePointer={coarse} />);
+    render(<ContactSectionHarness options={[phoneOption]} isCoarsePointer={coarse} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show number' }));
     await screen.findByText(FIXTURE_NUMBER);
-    await expectNoViolations(container);
+    await expectNoViolations(document.body);
   });
   it.each([
     ['rate limited with a wait', { outcome: 'RATE_LIMITED', retryAfterSeconds: 30 }],
@@ -582,15 +589,15 @@ describe('contact the organizer (Story 12.10 part B): axe, every state', () => {
     ['unavailable', { outcome: 'UNAVAILABLE' }],
     ['error with Try again', { outcome: 'ERROR' }],
   ] as const)('%s notice', async (_name, result) => {
-    const { container } = render(<ContactSectionHarness options={[phoneOption]} reveal={async () => result} />);
+    render(<ContactSectionHarness options={[phoneOption]} reveal={async () => result} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show number' }));
-    await waitFor(() => expect(container.querySelector('[role="status"]:not(:empty), [role="alert"]')).not.toBeNull());
-    await expectNoViolations(container);
+    await waitFor(() => expect(document.body.querySelector('[role="status"]:not(:empty), [role="alert"]')).not.toBeNull());
+    await expectNoViolations(document.body);
   });
   it('the open preview dialog, with and without the revealed number', async () => {
     render(<ContactSectionHarness options={[whatsAppOption]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Preview your message' });
     await expectNoViolations(dialog);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Show number' }));
     await within(dialog).findByText(FIXTURE_NUMBER);
