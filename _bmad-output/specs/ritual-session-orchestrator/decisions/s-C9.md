@@ -104,3 +104,8 @@ These settle the two questions that were open, and replace the slice prompt's re
 - Question: The second review left patch items. Run one extra follow-up round?
 - Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
 - Request: extra-followup-11.28
+
+### Owner answers after the third review, 2026-12-24 (owner)
+
+- Merge conflict in `deferred-work.md` with `origin/master`: keep both sections. Standing rule for this slice: a later conflict in an `_bmad-output` file where each side only added its own new block is also resolved by keeping both, without asking, and reported. Any other conflict still goes to the owner. Answer "Simpan keduanya, jadi aturan". (owner, 2026-12-24)
+- The five patch items of the third review are fixed by one dev child, with no further review; CI on the draft pull request verifies them. Answer "Perbaiki, tanpa review lagi". (owner, 2026-12-24)
