@@ -1,8 +1,9 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { eventMatchCandidates, schedules } from '@festgrid/database';
+import { eventMatchCandidates, events, schedules } from '@festgrid/database';
 import { isMonthOnlySchedules, parseDedupDecisionClues, parseDedupDecisionNote, type DedupDecisionClue } from '@festgrid/domain/events';
 import { assertResolutionSource, mergeEvents, type ResolutionSource } from './merge-events.js';
 import type { DbExecutor } from './set-event-primary-post.js';
+import { isOrganizerAuthoredPost } from '../posts/is-organizer-authored-post.js';
 
 /**
  * AD-30 Rule 9 -- the one place a pending `event_match_candidates` suggestion is accepted or
@@ -11,10 +12,12 @@ import type { DbExecutor } from './set-event-primary-post.js';
  *
  * ACCEPT merges the suggestion's `eventId` (the newly ingested event, the loser) into its
  * `candidateEventId` (the existing event, the winner) through `mergeEvents()`, which also flips the
- * suggestion to `accepted` and journals the merge. **Winner rule (Story 11.35, no switch):** when exactly one side of the pair is a
- * month-only event (every schedule row `month`), the other side wins, so a dated event keeps its primary post, slug, `detail_level` and
- * `notified_at` and absorbs the placeholder (the new event wins an M1 pair); otherwise the candidate wins as before. `winnerEventId` in
- * the result is the real winner. REJECT records a dismissal and nothing else.
+ * suggestion to `accepted` and journals the merge. **Winner rule (Story 11.35, no switch; narrowed by the owner 2026-12-25):** the dated side wins only when
+ * exactly one side of the pair is month-only (every schedule row `month`) AND that month-only side is a stub: its primary post is not
+ * organizer-authored (roundup- or curator-sourced) or it has none. Then a dated event keeps its primary post, slug, `detail_level` and
+ * `notified_at` and absorbs the placeholder (the new event wins an M1 pair). A month-only event that IS organizer-authored stays the
+ * winner as before (it receives the date and notifies, Story 11.33), and in every other combination the candidate wins as before.
+ * `winnerEventId` in the result is the real winner. REJECT records a dismissal and nothing else.
  *
  * The caller owns the transaction (as `drainMatchBacklog` does): this function never opens one, so
  * a caller can roll the whole thing back (a dry run) or wrap several decisions. The suggestion row
@@ -66,7 +69,11 @@ export class SuggestedMatchNotPendingError extends Error {}
 /** The action is neither ACCEPT nor REJECT. Checked after the pending check, as the resolver always did. */
 export class SuggestedMatchInvalidActionError extends Error {}
 
-/** The merge winner of an accepted pair: the side that is not month-only when exactly one side is, else the candidate (today's rule). */
+/**
+ * The merge winner of an accepted pair: the new (dated) event only when the candidate is a month-only STUB and the new event is not
+ * month-only; otherwise the candidate (today's rule). A month-only side is a stub when its primary post is missing or is not organizer-authored
+ * (`isOrganizerAuthoredPost`, the predicate the notification eligibility uses).
+ */
 async function chooseWinnerEventId(tx: DbExecutor, candidateEventId: string, newEventId: string): Promise<string> {
   const rows = await tx
     .select({ eventId: schedules.eventId, datePrecision: schedules.datePrecision })
@@ -74,7 +81,10 @@ async function chooseWinnerEventId(tx: DbExecutor, candidateEventId: string, new
     .where(inArray(schedules.eventId, [candidateEventId, newEventId]));
   const candidateMonthOnly = isMonthOnlySchedules(rows.filter((row) => row.eventId === candidateEventId));
   const newMonthOnly = isMonthOnlySchedules(rows.filter((row) => row.eventId === newEventId));
-  return candidateMonthOnly && !newMonthOnly ? newEventId : candidateEventId;
+  if (!candidateMonthOnly || newMonthOnly) return candidateEventId;
+  const [candidate] = await tx.select({ postId: events.postId }).from(events).where(eq(events.id, candidateEventId)).limit(1);
+  const candidateIsStub = !candidate?.postId || !(await isOrganizerAuthoredPost(candidate.postId, tx));
+  return candidateIsStub ? newEventId : candidateEventId;
 }
 
 export async function resolveSuggestedMatch(tx: DbExecutor, input: ResolveSuggestedMatchInput): Promise<ResolveSuggestedMatchResult> {
