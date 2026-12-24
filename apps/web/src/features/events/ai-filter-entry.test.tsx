@@ -52,7 +52,7 @@ describe('AI_FILTER_ENTRY_AVAILABLE is the one switch of both entry points (Stor
   it('false: the drawer hook carries the coming-soon props and opens nothing; the settings page shows the note and no call to action', () => {
     mockAvailable = false;
     const { result } = renderHook(() => useAIFilter(), { wrapper: NuqsTestingAdapter });
-    expect(result.current.filterHubProps.aiComingSoonMessage).toBe('aiComingSoonMessage');
+    expect(result.current.filterHubProps.aiComingSoon).toEqual({ message: 'aiComingSoonMessage', closeLabel: 'aiComingSoonClose' });
     act(() => result.current.filterHubProps.onAITriggerClick());
     expect(result.current.overlayProps.isOpen).toBe(false);
 
@@ -64,8 +64,7 @@ describe('AI_FILTER_ENTRY_AVAILABLE is the one switch of both entry points (Stor
   it('true: the hook carries no coming-soon props and its trigger opens the overlay; the settings page shows the call to action and no note', () => {
     mockAvailable = true;
     const { result } = renderHook(() => useAIFilter(), { wrapper: NuqsTestingAdapter });
-    expect(result.current.filterHubProps.aiComingSoonMessage).toBeUndefined();
-    expect(result.current.filterHubProps.aiComingSoonCloseLabel).toBeUndefined();
+    expect(result.current.filterHubProps.aiComingSoon).toBeUndefined();
     act(() => result.current.filterHubProps.onAITriggerClick());
     expect(result.current.overlayProps.isOpen).toBe(true);
 

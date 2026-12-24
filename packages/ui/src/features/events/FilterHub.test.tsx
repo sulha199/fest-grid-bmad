@@ -343,8 +343,7 @@ describe('FilterHub', () => {
           onRadiusChange={vi.fn()}
           showAITrigger={true}
           onAITriggerClick={onAITriggerClick}
-          aiComingSoonMessage="AI filters are coming soon."
-          aiComingSoonCloseLabel="Close"
+          aiComingSoon={{ message: "AI filters are coming soon.", closeLabel: "Close" }}
         />
       );
 
@@ -362,6 +361,7 @@ describe('FilterHub', () => {
       expect(screen.getByText('AI filters are coming soon.')).toBeInTheDocument();
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
       expect(screen.getByRole('dialog', { name: 'Filter with AI' })).toBeInTheDocument();
+      expect(screen.getByRole('dialog')).toHaveAccessibleDescription('AI filters are coming soon.');
       expect(onAITriggerClick).not.toHaveBeenCalled();
     });
 

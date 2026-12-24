@@ -27,6 +27,7 @@ import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilte
 import { SearchBar } from '../features/events/SearchBar';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
+import { FilterHub } from '../features/events/FilterHub';
 import { bodyTestLabels } from '../features/events/test-body-labels';
 
 afterEach(() => {
@@ -35,6 +36,15 @@ afterEach(() => {
 });
 
 /** Everything the virtual cursor speaks while it walks `container` from start to end. */
+vi.mock('nuqs', async () => {
+  const ReactMock = await vi.importActual<typeof import('react')>('react');
+  return {
+    useQueryState: (_key: string, options?: { defaultValue?: unknown }) => ReactMock.useState(options?.defaultValue ?? ''),
+    parseAsString: { withDefault: (val: unknown) => ({ defaultValue: val }) },
+    parseAsArrayOf: () => ({ withDefault: (val: unknown) => ({ defaultValue: val }) }),
+  };
+});
+
 async function spoken(container: HTMLElement, steps = 80): Promise<string[]> {
   await virtual.start({ container });
   for (let i = 0; i < steps; i++) {
@@ -574,6 +584,27 @@ const correctionLabels = {
     expect(has(log, 'group, Links, Loading current links…, disabled')).toBe(true);
     // The hint is its own polite status, spoken once as text.
     expect(log.filter((p) => p === 'Loading current links…').length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('screen reader: coming-soon AI button of the filter hub (Story 11.28)', () => {
+  const hubLocationLabels = { filterLabel: 'Nearby', offOptionLabel: 'All locations', currentLocationOptionLabel: 'Current location', radiusLabel: 'Radius', radiusUnit: (n: number) => `${n} km`, detectingLocationLabel: 'Detecting...', permissionDeniedLabel: 'Denied', unavailableLabel: 'Unavailable', locationsErrorLabel: 'Error', noSavedLocationsHint: 'Hint' };
+
+  it('speaks the trigger as a collapsed popup button and, once open, the dialog with the message as its description', async () => {
+    const { container } = render(
+      <FilterHub labels={{ typeLabel: 'Types', categoryLabel: 'Categories', clearLabel: 'Clear all', locationFilterLabels: hubLocationLabels }} types={[{ value: 'festival', label: 'Festival' }]} categories={[{ value: 'music', label: 'Music' }]}
+        isAuthenticated={false} isLoadingLocations={false} locationsError={false} savedLocations={[]} selectedValue="off" radiusKm={5} isCapturingCurrentLocation={false} currentLocationError={null}
+        onSelectLocation={vi.fn()} onRadiusChange={vi.fn()} showAITrigger onAITriggerClick={vi.fn()} aiComingSoon={{ message: 'AI filters are coming soon.', closeLabel: 'Close' }} />,
+    );
+    let log = await spoken(container);
+    expect(log.some((p) => p.startsWith('button, Filter with AI') && p.includes('not expanded'))).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter with AI' }));
+    // The content is portalled to the body: read the whole document.
+    log = await spoken(document.body, 120);
+    expect(has(log, 'AI filters are coming soon.')).toBe(true);
+    expect(has(log, 'button, Close')).toBe(true);
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('AI filters are coming soon.');
   });
 });
 

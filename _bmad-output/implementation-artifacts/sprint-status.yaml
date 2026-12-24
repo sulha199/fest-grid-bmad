@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-24T15:33:47Z
+last_updated: 2026-12-24T15:59:00Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2606,7 +2606,7 @@ development_status:
   11-25-show-the-event-detail-page-body-description-highlight-list-dummy-date-sentence-and-stage-labels: done
   # Added 2026-12-21 (CC-261221-kjd, sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md): the ACTIVITY type and the PARENTING and NATURE_AND_ADVENTURE categories. 11.26 stays unused.
   11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate: done
-  11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form: in-progress
+  11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form: review
   11-29-backfill-the-type-and-categories-of-active-events-by-a-targeted-re-read: backlog
   # Added 2026-12-23 (CC-261223-ed3, sprint-change-proposal-2026-12-23-dedup-core-name-clue.md): the core event name as a dedup name clue, capped at mid; 11.32 measures and routes the registration and announcement pairs.
   11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode: done

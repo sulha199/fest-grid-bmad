@@ -253,7 +253,7 @@ describe('WCAG automated ratchet', () => {
           types={[{ value: 'festival', label: 'Festival' }]} categories={[{ value: 'MUSIC', label: 'Music' }]}
           isAuthenticated isLoadingLocations={false} locationsError={false} savedLocations={[]} selectedValue="off" radiusKm={5}
           isCapturingCurrentLocation={false} currentLocationError={null} onSelectLocation={vi.fn()} onRadiusChange={vi.fn()}
-          showAITrigger onAITriggerClick={vi.fn()} aiComingSoonMessage="AI filters are coming soon." aiComingSoonCloseLabel="Close"
+          showAITrigger onAITriggerClick={vi.fn()} aiComingSoon={{ message: "AI filters are coming soon.", closeLabel: "Close" }}
         />,
       );
       await expectNoViolations(document.body);

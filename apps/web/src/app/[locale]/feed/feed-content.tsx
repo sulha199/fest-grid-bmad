@@ -328,8 +328,7 @@ export function FeedContent() {
         aiCaveatsText={aiFilter.filterHubProps.aiCaveatsText}
         onAIClear={aiFilter.filterHubProps.onAIClear}
         onAIExpand={aiFilter.filterHubProps.onAIExpand}
-        aiComingSoonMessage={aiFilter.filterHubProps.aiComingSoonMessage}
-        aiComingSoonCloseLabel={aiFilter.filterHubProps.aiComingSoonCloseLabel}
+        aiComingSoon={aiFilter.filterHubProps.aiComingSoon}
         views={[
           {
             id: "card",

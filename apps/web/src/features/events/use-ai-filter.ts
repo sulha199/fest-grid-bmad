@@ -351,8 +351,9 @@ export function useAIFilter() {
     filterHubProps: {
       showAITrigger: hasApiKey && !isLoadingKey,
       // Story 11.28: while the entry is closed the drawer shows a "coming soon" popover and the click never reaches this handler.
-      aiComingSoonMessage: AI_FILTER_ENTRY_AVAILABLE ? undefined : tFilterHub('aiComingSoonMessage'),
-      aiComingSoonCloseLabel: AI_FILTER_ENTRY_AVAILABLE ? undefined : tFilterHub('aiComingSoonClose'),
+      aiComingSoon: AI_FILTER_ENTRY_AVAILABLE
+        ? undefined
+        : { message: tFilterHub('aiComingSoonMessage'), closeLabel: tFilterHub('aiComingSoonClose') },
       onAITriggerClick: () => {
         if (!AI_FILTER_ENTRY_AVAILABLE) return;
         setError(null);

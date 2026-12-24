@@ -46,7 +46,10 @@ export function mentionsHold(source: string, names: RegExp): boolean {
 describe("held input enum values (Story 11.27, lifted by Story 11.28)", () => {
   it("the web hold is lifted: the constant is empty", () => {
     // Holding a value again is a deploy-order decision the owner takes (the web deploys before the API); it is not an edit to make a test pass.
-    expect(HELD_INPUT_ENUM_VALUES).toEqual([])
+    expect(
+      HELD_INPUT_ENUM_VALUES,
+      "HELD_INPUT_ENUM_VALUES must stay empty. Holding a value again is a deploy-order decision for the owner (the web deploys before the API): do not edit this list to make a test pass.",
+    ).toEqual([])
   })
 
   it("with the constant empty every type and category is offered, in declaration order, and `keep` adds nothing", () => {
@@ -64,7 +67,10 @@ describe("held input enum values (Story 11.27, lifted by Story 11.28)", () => {
   })
 
   it("the AI-filter prompt keeps its own hold of the three values, separate from the web's", () => {
-    expect([...AI_FILTER_HELD_ENUM_VALUES].sort()).toEqual([EventType.ACTIVITY, EventCategory.NATURE_AND_ADVENTURE, EventCategory.PARENTING].sort())
+    expect(
+      [...AI_FILTER_HELD_ENUM_VALUES].sort(),
+      "AI_FILTER_HELD_ENUM_VALUES keeps the three values until the Story 11.29 backfill has run. Changing it is a deploy-order decision for the owner (follow-up IDEA-261224-oac): do not edit this list to make a test pass.",
+    ).toEqual([EventType.ACTIVITY, EventCategory.NATURE_AND_ADVENTURE, EventCategory.PARENTING].sort())
     expect(AI_FILTER_HELD_ENUM_VALUES).not.toBe(HELD_INPUT_ENUM_VALUES)
   })
 

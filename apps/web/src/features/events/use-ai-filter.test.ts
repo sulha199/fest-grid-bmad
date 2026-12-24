@@ -509,8 +509,7 @@ describe('useAIFilter hook - coming soon (Story 11.28)', () => {
 
   it('carries the coming-soon message and close label (FilterHub namespace keys)', () => {
     const { result } = renderHook(() => useAIFilter(), { wrapper: NuqsTestingAdapter });
-    expect(result.current.filterHubProps.aiComingSoonMessage).toBe('aiComingSoonMessage');
-    expect(result.current.filterHubProps.aiComingSoonCloseLabel).toBe('aiComingSoonClose');
+    expect(result.current.filterHubProps.aiComingSoon).toEqual({ message: 'aiComingSoonMessage', closeLabel: 'aiComingSoonClose' });
     expect(result.current.filterHubProps.showAITrigger).toBe(true);
   });
 

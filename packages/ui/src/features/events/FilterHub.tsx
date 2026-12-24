@@ -60,9 +60,7 @@ export interface FilterHubProps extends Omit<LocationRadiusFilterProps, 'labels'
    * Story 11.28: when set, the AI trigger does not call `onAITriggerClick`; it opens a small popover with this text ("coming soon").
    * The caller owns the decision (one constant in apps/web) and the translated text. Omit it and the trigger behaves as before.
    */
-  aiComingSoonMessage?: string;
-  /** Accessible name of the popover's close button. Required with `aiComingSoonMessage`; no string lives in this package. */
-  aiComingSoonCloseLabel?: string;
+  aiComingSoon?: { message: string; closeLabel: string };
 }
 
 export function FilterHub({
@@ -92,8 +90,7 @@ export function FilterHub({
   onAIClear,
   onAIExpand,
   aiTriggerTooltip,
-  aiComingSoonMessage,
-  aiComingSoonCloseLabel,
+  aiComingSoon,
   aiClearLabel,
   aiExpandLabel,
 }: FilterHubProps) {
@@ -318,7 +315,7 @@ export function FilterHub({
           {showAITrigger && (() => {
             const triggerName = aiTriggerTooltip || labels.aiTriggerTooltip || 'Filter with AI';
             const triggerClassName = "w-10 h-10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900 hover:bg-blue-50 dark:hover:bg-blue-950/40 shrink-0";
-            if (aiComingSoonMessage) {
+            if (aiComingSoon) {
               return (
                 <Popover>
                   <PopoverTrigger asChild>
@@ -326,10 +323,10 @@ export function FilterHub({
                       <Sparkles className="w-4 h-4" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent align="start" aria-label={triggerName} data-testid="ai-coming-soon-popover" className="flex items-start gap-2 p-3">
-                    <p className="flex-1 text-sm font-medium break-words">{aiComingSoonMessage}</p>
+                  <PopoverContent align="start" aria-label={triggerName} aria-describedby="ai-coming-soon-message" data-testid="ai-coming-soon-popover" className="flex items-start gap-2 p-3">
+                    <p id="ai-coming-soon-message" className="flex-1 text-sm font-medium break-words">{aiComingSoon.message}</p>
                     <PopoverClose asChild>
-                      <IconButton label={aiComingSoonCloseLabel ?? 'Close'} icon={<X className="w-4 h-4" />} variant="outline" className="shrink-0" />
+                      <IconButton label={aiComingSoon.closeLabel} icon={<X className="w-4 h-4" />} variant="outline" className="shrink-0" />
                     </PopoverClose>
                   </PopoverContent>
                 </Popover>
