@@ -116,3 +116,12 @@ Status after review: in-progress
 
 - Question: PR #429 conflicts with master in `backlog.yaml` only (both sides added rows: ours two Part C review rows, master two rows from #393). Keep all four?
 - Answer: Keep all four (Recommended). (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Instruction: "merge PR when CI is green", then "saya serahkan merge PR ke kamu" (the root session merges the code pull requests of this slice once CI is green; the Part B web pull request only after the API deploy is green). (owner, chat, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: PR #429 conflicts with master again in `deferred-work.md` only (both sides added entries). Keep both sides, and for later conflicts too?
+- Answer: Yes, and from now on: for added-lines conflicts in `backlog.yaml` and `deferred-work.md`, keep both sides without asking. (owner, popup of the root session, 2026-12-24)
