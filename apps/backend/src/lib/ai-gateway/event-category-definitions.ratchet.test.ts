@@ -2,7 +2,7 @@ import test from 'node:test';
 import * as assert from 'node:assert';
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { resolve, join } from 'path';
-import { EventCategory, EventType, EVENT_CATEGORY_DEFINITIONS, CATEGORY_BOUNDARIES, EVENT_TYPE_BOUNDARIES, HELD_INPUT_ENUM_VALUES } from '@festgrid/shared-types';
+import { EventCategory, EventType, EVENT_CATEGORY_DEFINITIONS, CATEGORY_BOUNDARIES, EVENT_TYPE_BOUNDARIES, AI_FILTER_HELD_ENUM_VALUES } from '@festgrid/shared-types';
 import { renderEventCategoryGlossary } from './render-event-category-glossary.js';
 import { buildGeminiExtractionRequest } from '../ai-processor/build-gemini-request.js';
 import { buildFilterExtractionSystemInstruction } from '../ai-event-filters/build-filter-extraction-request.js';
@@ -234,7 +234,7 @@ test('Check C/D: both built prompts embed renderEventCategoryGlossary() output v
   );
 
   // The filter prompt does not offer the held values (Story 11.27), so its glossary is the same renderer without them.
-  const filterGlossary = renderEventCategoryGlossary(HELD_INPUT_ENUM_VALUES);
+  const filterGlossary = renderEventCategoryGlossary(AI_FILTER_HELD_ENUM_VALUES);
   const filterPrompt = buildFilterExtractionSystemInstruction();
   const filterOccurrences = filterPrompt.split(filterGlossary).length - 1;
   assert.strictEqual(filterOccurrences, 1, `Expected buildFilterExtractionSystemInstruction's prompt to contain the glossary exactly once, found ${filterOccurrences}`);
