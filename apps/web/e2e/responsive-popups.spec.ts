@@ -240,8 +240,20 @@ const scenarios: PopupScenario[] = [
     open: async (page) => {
       await mockContactApi(page, { longLabel: true });
       await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
       await page.getByRole('button', { name: 'Message on WhatsApp' }).click();
       return page.getByRole('dialog', { name: 'Preview your message' });
+    },
+  },
+  {
+    // Story 12.6 Part C: the contact sheet (a long fictional label); a bottom sheet below lg, a dialog from lg, scrolling inside itself.
+    name: 'event page: the contact sheet (long label)',
+    route: CONTACT_EVENT_PATH,
+    open: async (page) => {
+      await mockContactApi(page, { longLabel: true });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
+      return page.getByRole('dialog', { name: 'Contact the organizer' });
     },
   },
   {

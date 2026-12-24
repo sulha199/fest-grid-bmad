@@ -173,11 +173,15 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         const section = page.getByRole('region', { name: 'Contact the organizer' });
         await expect(section).toBeVisible({ timeout: 15000 });
         await audit(page, `contact section idle page ${vpName} ${theme}`);
-        await section.getByRole('button', { name: 'Show number' }).last().click();
-        await expect(section.getByText(CONTACT_NUMBER)).toBeVisible();
+        await section.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Contact the organizer' });
+        await expect(sheet).toBeVisible();
+        await audit(page, `contact sheet idle page ${vpName} ${theme}`);
+        await sheet.getByRole('button', { name: 'Show number' }).last().click();
+        await expect(sheet.getByText(CONTACT_NUMBER)).toBeVisible();
         await audit(page, `contact section revealed page ${vpName} ${theme}`);
-        await section.getByRole('button', { name: 'Message on WhatsApp' }).click();
-        await expect(page.getByRole('dialog')).toBeVisible();
+        await sheet.getByRole('button', { name: 'Message on WhatsApp' }).click();
+        await expect(page.getByRole('dialog', { name: 'Preview your message' })).toBeVisible();
         await audit(page, `contact preview dialog page ${vpName} ${theme}`);
       });
 
@@ -194,10 +198,14 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         const section = page.getByRole('dialog').getByRole('region', { name: 'Contact the organizer' });
         await expect(section).toBeVisible({ timeout: 15000 });
         await audit(page, `contact section idle modal ${vpName} ${theme}`);
-        await section.getByRole('button', { name: 'Show number' }).last().click();
-        await expect(section.getByText(CONTACT_NUMBER)).toBeVisible();
+        await section.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Contact the organizer' });
+        await expect(sheet).toBeVisible();
+        await audit(page, `contact sheet idle modal ${vpName} ${theme}`);
+        await sheet.getByRole('button', { name: 'Show number' }).last().click();
+        await expect(sheet.getByText(CONTACT_NUMBER)).toBeVisible();
         await audit(page, `contact section revealed modal ${vpName} ${theme}`);
-        await section.getByRole('button', { name: 'Message on WhatsApp' }).click();
+        await sheet.getByRole('button', { name: 'Message on WhatsApp' }).click();
         await expect(page.getByRole('dialog', { name: 'Preview your message' })).toBeVisible();
         await audit(page, `contact preview dialog modal ${vpName} ${theme}`);
       });

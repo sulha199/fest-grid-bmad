@@ -41,7 +41,7 @@ const PAIRS: Pair[] = [
   { fg: 'muted-foreground', bg: 'muted', min: TEXT, what: 'muted text on a muted surface' },
   { fg: 'muted-foreground', bg: 'background', min: TEXT, what: 'muted text on the page' },
   // Neobrutalist theme (2026-12-20): the yellow call-to-action, its hover, and the pastel category pills all carry ink text.
-  { fg: 'brand-foreground', bg: 'brand', min: TEXT, what: 'Button default (yellow) text' },
+  { fg: 'brand-foreground', bg: 'brand', min: TEXT, what: 'Button default (yellow) text, the contact sheet and message preview headers, the "Main" mark and the bracket placeholders (Story 12.6 Part C)' },
   { fg: 'highlight-foreground', bg: 'highlight', min: TEXT, what: 'hover of the yellow button, star and climax pills' },
   { fg: 'cta-bar-foreground', bg: 'cta-bar', min: TEXT, what: 'text on the event action bar (phone, detail page, modal): the 12 px registration caption and status, the host line, the caution text and the low-confidence line (Story 12.5a)' },
   // Story 12.6 Part A: the sheet of registration options adds no new colour pair. A closed row's chip is `bg-muted text-muted-foreground`
@@ -52,7 +52,7 @@ const PAIRS: Pair[] = [
   { fg: 'pastel-foreground', bg: 'pastel-pink', min: TEXT, what: 'category pill on pink' },
   { fg: 'pastel-foreground', bg: 'pastel-violet', min: TEXT, what: 'category pill on violet' },
   { fg: 'pastel-foreground', bg: 'pastel-amber', min: TEXT, what: 'category pill on amber' },
-  { fg: 'pastel-foreground', bg: 'pastel-mint', min: TEXT, what: 'category pill on mint' },
+  { fg: 'pastel-foreground', bg: 'pastel-mint', min: TEXT, what: 'category pill on mint, the main contact row\'s icon tile and the preview\'s Open WhatsApp button (Story 12.6 Part C)' },
   { fg: 'ink', bg: 'background', min: UI, what: 'ink outline and hard shadow against the page' },
   { fg: 'ink', bg: 'card', min: UI, what: 'ink outline and hard shadow against a card or dialog' },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent hover surface text (yellow)' },
@@ -67,7 +67,7 @@ const PAIRS: Pair[] = [
   { fg: 'field-border', bg: 'card', min: UI, what: 'text-entry control border on a card or dialog' },
   // Story 11.25 (page body): the highlight callout (title and list), the About card, the Information tiles, the source rows, the chips,
   // the schedule badges (Upcoming, Ended) and the ended notice.
-  { fg: 'foreground', bg: 'muted', min: TEXT, what: 'highlight callout title, Upcoming badge and ended notice text on a muted surface (Story 11.25)' },
+  { fg: 'foreground', bg: 'muted', min: TEXT, what: 'highlight callout title, Upcoming badge and ended notice text on a muted surface (Story 11.25), the contact row\'s phone icon tile and the message preview box (Story 12.6 Part C)' },
   { fg: 'foreground', bg: 'card', min: TEXT, what: 'tag and place chips, Information tiles, source row names, labelled follow button (Story 11.25)' },
   { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'About text, schedule details and source dates on a card (Story 11.25)' },
   { fg: 'primary', bg: 'card', min: TEXT, what: 'source-post links as text on a card (Story 11.25)' },

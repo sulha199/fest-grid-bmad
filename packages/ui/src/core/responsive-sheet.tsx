@@ -81,7 +81,7 @@ export function ResponsiveSheet({
           >
             <div className="min-w-0">
               <Dialog.Title className="text-lg font-bold leading-tight">{title}</Dialog.Title>
-              {subtitle && <div className="mt-0.5 font-mono text-xs font-bold">{subtitle}</div>}
+              {subtitle && <div className="mt-0.5 font-mono text-xs font-bold leading-normal">{subtitle}</div>}
             </div>
             <Dialog.Close asChild>
               <IconButton

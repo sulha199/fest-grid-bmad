@@ -5,7 +5,7 @@
  * See project-context.md "Accessibility" for what this cannot see (contrast, target size, focus order, screen readers).
  */
 import React from 'react';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { EventCard } from '@festgrid/ui';
@@ -289,12 +289,16 @@ describe('WCAG automated ratchet (apps/web popups)', () => {
         <RegistrationContacts eventId="e1" />
       </QueryClientProvider>
     );
+    await screen.findByRole('button', { name: /^Contacts \(\d+\)$/ });
     expect(describeViolations(await wcagViolations(container))).toBe('');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Show number' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /^Contacts \(\d+\)$/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Contact the organizer' });
+    expect(describeViolations(await wcagViolations(document.body))).toBe('');
+    fireEvent.click(within(sheet).getAllByRole('button', { name: 'Show number' })[0]);
     await screen.findAllByRole('group', { name: /phone number/i });
-    expect(describeViolations(await wcagViolations(container))).toBe('');
+    expect(describeViolations(await wcagViolations(document.body))).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'Message on WhatsApp' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: /preview your message/i });
     expect(describeViolations(await wcagViolations(dialog))).toBe('');
     realMessagesLocale = null;
   });

@@ -107,8 +107,14 @@ test.describe('event page contact section (Story 12.10 part B)', () => {
     await expect(section).toBeVisible({ timeout: 15_000 });
     await settleLayout(page);
     expect(await overflowAtEveryWidth(page, `${EVENT_ROUTE} contact (idle)`), 'overflowing widths, idle').toEqual([]);
-    await section.getByRole('button', { name: 'Show number' }).last().click();
-    await expect(section.getByRole('group', { name: 'Phone number' }).last()).toBeVisible();
+    // The rows are in a sheet since Story 12.6 Part C: open it, then check it idle and revealed.
+    await section.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Contact the organizer' });
+    await expect(sheet).toBeVisible();
+    await settleLayout(page);
+    expect(await overflowAtEveryWidth(page, `${EVENT_ROUTE} contact sheet (idle)`), 'overflowing widths, sheet idle').toEqual([]);
+    await sheet.getByRole('button', { name: 'Show number' }).last().click();
+    await expect(sheet.getByRole('group', { name: 'Phone number' }).last()).toBeVisible();
     await settleLayout(page);
     expect(await overflowAtEveryWidth(page, `${EVENT_ROUTE} contact (revealed)`), 'overflowing widths, revealed').toEqual([]);
     await expectHealthyPage(page, pageErrors);

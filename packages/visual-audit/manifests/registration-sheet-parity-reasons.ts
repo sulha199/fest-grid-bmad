@@ -62,4 +62,21 @@ export const R = {
     'From 640 px the bar\'s call to action is 14 px (`text-xs sm:text-sm`), the same as the Register primary of the bar (`EventActionRegisterPrimary`; Story 12.6 AC 1: the options button has the same look); the popup frame draws 12 px at every width. The label box height follows from the size (Who-wins rule 5).',
   BAR_ICON:
     'The popup frame draws the button without the arrow that the phone-bar frame of the same file draws (arrow-right, 14 px). The live button keeps the arrow of the phone bar at every width; the two frames of the owner disagree. Owner answer 2026-12-24 (decisions/s-C6.md, "Match #2 only": keep this as built; the dashed low-confidence box is the one difference matched).',
+  // Story 12.6 Part C (the contact sheet and the message preview). Owner answers: decisions/s-C6-partc.md (the Part C gate of 2026-12-24).
+  C_FONTSTACK:
+    'The live mono font is the project token `font-mono`, whose stack lists fallbacks after "JetBrains Mono" (tailwind.config.ts); the first family and the glyph box are the frame\'s. A format difference of the stack, not of the face (Who-wins rule 4).',
+  C_MUTED:
+    'Secondary text (the masked number, the trust line, the dark-theme subtitle) is the token `text-muted-foreground`; the frame draws it in ink and fades it with `opacity-80` or `opacity-85`. Owner decision 2026-12-24 (Part C gate item 4: token colours, not opacity; Part A gate item 5) and EXPERIENCE.md A-2 (no `opacity-*` on text); the measured colours are the tokens\' in each theme.',
+  C_MINT:
+    'The main contact icon tile is the token `pastel-mint` (hsl 153 69% 62.2%); the frame hard-codes #5CE1A6. One unit of one channel from the hsl rounding, invisible (Who-wins rule 2: tokens only, owner decision 2026-12-20).',
+  C_SECOND:
+    'The second action of a row is the text button "Tampilkan nomor" (the number is requested only by a press, kept only in the row, shown only in `RevealedNumberBlock`: Part C gate item 4, owner 2026-12-24; AD-55 rule 3). The frame draws a button that calls or copies at once, icon only on a phone ("Salin nomor" from 640 px), which would need the number without a press. A text button also keeps its accessible name equal to its visible text (WCAG 2.5.3) and is 44 px tall.',
+  C_SECOND_DERIVED:
+    'Follows from the second action being a text button (root cause: the C_SECOND entry; Who-wins rule 5): the first action takes the remaining width and the second starts where it ends.',
+  C_DESKTOP:
+    'At 1280 px the frame `sheet-desktop-contacts` is the source\'s own contacts frame, which always opens its bottom-sheet layout (`setFrame("contacts")` calls `openSheet("contacts", "phone")`): a 512 px panel with a drag handle at the bottom of the window. The live sheet is the 480 px centred dialog from `lg` on the shared shell, no handle (Part A gate answer 1, owner 2026-12-24, and Part C gate item 1: "480 px dialog from `lg`"). The box differences follow from that layout (Who-wins rule 2 for the root, rule 5 for the rest).',
+  C_PREVIEW_COPY:
+    'The dialog text is the released locale copy of Story 12.10 ("Pratinjau pesanmu", the description, "Pesan"); the frame\'s strings are sample copy. Copy is not compared by the gate; only boxes and type metrics are, and they are listed where they differ.',
+  C_PREVIEW_DESC:
+    'The description line is the released copy of Story 12.10 part B ("WhatsApp terbuka dengan pesan ini sudah terisi. Kamu bisa mengubahnya sebelum mengirim."), longer than the frame\'s sentence, so it wraps on two lines against one in the frame: the height difference follows from the copy (Who-wins rule 4; copy is the owner\'s locale file, Part C changes no copy of the preview).',
 } as const;

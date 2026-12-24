@@ -11,8 +11,10 @@ import type { RegistrationContactTileProps } from './RegistrationContactTile.typ
 type Notice = null | { kind: 'rateLimited'; retryAfterSeconds: number | null } | { kind: 'unavailable' } | { kind: 'error' };
 type Origin = 'primary' | 'secondary' | 'dialog';
 
-const TILE =
-  'min-h-11 min-w-0 rounded-xl border bg-card p-3 text-xs font-semibold text-foreground flex flex-col gap-2';
+// Story 12.6 Part C (frames `sheet-phone-contacts`, `sheet-desktop-contacts`): the row is the sheet's card (2 px ink border, hard shadow).
+const TILE = 'flex min-w-0 flex-col gap-2.5 rounded-lg border-2 border-ink bg-card p-3.5 text-foreground shadow';
+// The action look of the frames: 44 px, 13 px bold. The first registration contact's main action is the yellow brand fill.
+const ACTION = 'min-h-11 text-[13px] font-bold leading-normal';
 
 /**
  * One WhatsApp or phone option (Story 12.10 part B, B3.1, U3). The number lives only in this component's `useState`: it is cleared by
@@ -28,6 +30,8 @@ export function RegistrationContactTile({
   isCoarsePointer,
   onUnavailable,
   messageLang,
+  title,
+  mark,
   className,
 }: RegistrationContactTileProps) {
   const [number, setNumber] = React.useState<string | null>(null);
@@ -43,8 +47,6 @@ export function RegistrationContactTile({
   const lineId = React.useId();
   const isWhatsApp = option.type === 'WHATSAPP';
   const hasMessage = isWhatsApp && option.whatsAppMessage !== null && option.whatsAppMessage.trim() !== '';
-  const roleWord =
-    option.label === 'Register' ? labels.labelRegister : option.label === 'Contact' ? labels.labelContact : isWhatsApp ? labels.typeWhatsApp : labels.typePhone;
   const typeName = isWhatsApp ? labels.typeWhatsApp : labels.typePhone;
   const Icon = isWhatsApp ? MessageCircle : Phone;
   // A WhatsApp tile whose message is missing cannot offer the preview: it falls back to the plain reveal control (number only) on ANY pointer,
@@ -100,7 +102,9 @@ export function RegistrationContactTile({
     setBusy(false);
     // Do not steal focus (frontend-ui rule 5): it moves only while it is still on the pressed control or has fallen to <body>.
     const active = document.activeElement;
-    const focusIsFree = active === null || active === document.body || active.closest('[data-reveal-origin]') !== null;
+    // The preview dialog's close button is where Radix puts focus on open, untouched by the visitor: it counts as free like the pressed control.
+    const focusIsFree =
+      active === null || active === document.body || active.closest('[data-reveal-origin]') !== null || active.hasAttribute('data-dialog-initial-focus');
     if (result.outcome === 'REVEALED') {
       focusTarget.current = focusIsFree ? 'block' : null;
       setNumber(result.phoneE164);
@@ -136,7 +140,7 @@ export function RegistrationContactTile({
       aria-busy={busy}
       aria-describedby={lineId}
       data-reveal-origin={from}
-      className="min-h-11"
+      className={cn(ACTION, 'text-xs leading-normal', from === 'primary' && 'w-full')}
       onClick={() => void press(from)}
     >
       {busy && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}
@@ -186,27 +190,41 @@ export function RegistrationContactTile({
   return (
     <li ref={rootRef} className={cn('min-w-0', className)}>
       <div role="group" aria-labelledby={`${lineId}-role`} className={TILE}>
-        <div className="flex items-start gap-3">
-          <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <div id={lineId} className="min-w-0 flex-1">
-            <p id={`${lineId}-role`} className="break-words">
-              {roleWord}
-            </p>
-            <p className="break-words font-normal text-muted-foreground">
-              {typeName}
-              {number === null && (
-                <>
-                  {' '}
-                  <span aria-hidden="true">{option.maskedPhone}</span>
-                  <span className="sr-only">{labels.numberHidden}</span>
-                </>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              aria-hidden="true"
+              className={cn(
+                'flex h-8 w-8 shrink-0 items-center justify-center rounded-md border-2 border-ink',
+                mark !== null ? 'bg-pastel-mint text-pastel-foreground' : 'bg-background text-foreground',
               )}
-            </p>
+            >
+              <Icon className="h-4 w-4" />
+            </span>
+            <div id={lineId} className="min-w-0">
+              <h3 id={`${lineId}-role`} className="break-words text-sm font-bold leading-tight">
+                {title}
+              </h3>
+              <p className="mt-0.5 break-words font-mono text-xs font-normal leading-normal text-muted-foreground">
+                <span className="sr-only">{typeName} </span>
+                {number === null && (
+                  <>
+                    <span aria-hidden="true">{option.maskedPhone}</span>
+                    <span className="sr-only">{labels.numberHidden}</span>
+                  </>
+                )}
+              </p>
+            </div>
           </div>
+          {mark !== null && (
+            <span className="shrink-0 rounded border border-ink bg-brand px-2 py-0.5 font-mono text-[11px] font-bold leading-normal text-brand-foreground">
+              {mark}
+            </span>
+          )}
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start">
+        <div className="flex flex-wrap items-start gap-2">
           {showMainReveal && (
-            <div className="flex min-w-0 flex-1 flex-col gap-2">{revealControls('primary', 'default')}</div>
+            <div className="flex min-w-0 flex-1 basis-full flex-col gap-2">{revealControls('primary', mark !== null ? 'default' : 'outline')}</div>
           )}
           {isWhatsApp && hasMessage && (
             <RegistrationContactPreviewDialog
@@ -214,7 +232,12 @@ export function RegistrationContactTile({
               open={dialogOpen}
               onOpenChange={setDialogOpen}
               trigger={
-                <Button type="button" className="min-h-11" aria-describedby={lineId}>
+                <Button
+                  type="button"
+                  variant={mark !== null ? 'default' : 'outline'}
+                  className={cn(ACTION, 'min-w-0 flex-1 basis-40')}
+                  aria-describedby={lineId}
+                >
                   {labels.whatsAppAction}
                 </Button>
               }
@@ -227,6 +250,7 @@ export function RegistrationContactTile({
               openWhatsAppLabel={labels.openWhatsApp}
               opensInNewTabLabel={labels.opensInNewTab}
               cancelLabel={labels.cancel}
+              closeLabel={labels.closeDialog}
             >
               {showSecondary && dialogOpen && (
                 <div className="flex flex-col gap-2">{revealControls('dialog', 'outline')}</div>
@@ -234,7 +258,9 @@ export function RegistrationContactTile({
             </RegistrationContactPreviewDialog>
           )}
           {showSecondary && (
-            <div className="flex min-w-0 flex-col gap-2">{!dialogOpen && revealControls('secondary', 'outline')}</div>
+            <div className={cn('flex min-w-0 flex-col gap-2', number !== null && 'basis-full')}>
+              {!dialogOpen && revealControls('secondary', 'outline')}
+            </div>
           )}
         </div>
         {loadingStatus}

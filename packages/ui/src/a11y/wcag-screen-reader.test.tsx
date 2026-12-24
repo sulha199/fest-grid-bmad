@@ -590,9 +590,14 @@ describe('screen reader: destination caution mark (Story 12.3a part B)', () => {
 
 describe('screen reader: contact the organizer (Story 12.10 part B)', () => {
   it('reads the section heading, the tile name and the hidden number in EN without the mask characters', async () => {
-    const { container } = render(<ContactSectionHarness options={[phoneOption]} />);
-    const log = await spoken(container);
+    render(<ContactSectionHarness options={[phoneOption]} />);
+    const sheet = await screen.findByRole('dialog', { name: 'Contact the organizer' });
+    const log = await spoken(sheet);
     expect(has(log, 'Contact the organizer')).toBe(true);
+    expect(has(log, 'Registration by phone')).toBe(true);
+    expect(has(log, 'Main')).toBe(true);
+    // The virtual reader stops at the two identical "status" phrases before the trust line, so that line is checked in the DOM text.
+    expect(sheet).toHaveTextContent(contactLabelsEn.trustLine);
     expect(has(log, 'Show number')).toBe(true);
     expect(has(log, 'Number hidden')).toBe(true);
     expect(log.some((p) => p.includes('**'))).toBe(false);

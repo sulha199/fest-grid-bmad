@@ -3695,7 +3695,10 @@ describe("EventDetailWrapper", () => {
       contactOptions([phone])
       const { container } = renderPage(isModal)
       expect(await screen.findByRole("heading", { level: 2, name: "RegistrationContact.sectionHeading" })).toBeInTheDocument()
-      expect(screen.getByRole("button", { name: "RegistrationContact.showNumber" })).toBeInTheDocument()
+      // The rows are in a sheet that is closed until its button is pressed: no row, no number in the page.
+      const button = screen.getByRole("button", { name: "RegistrationContact.contactsButton" })
+      expect(button).toHaveAttribute("aria-expanded", "false")
+      expect(screen.queryByRole("button", { name: "RegistrationContact.showNumber" })).toBeNull()
       expect(container.innerHTML).not.toContain("62800000001")
     })
 
