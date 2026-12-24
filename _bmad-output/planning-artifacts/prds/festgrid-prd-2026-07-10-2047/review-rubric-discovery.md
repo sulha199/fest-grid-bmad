@@ -31,6 +31,10 @@ The behaviour, the privacy choices and what is left out are stated as decisions 
 - **L3.** FR148 to FR156 are not in the FR inventory of `epics.md`.
 - **L4.** FR156 carries the marker "Personalized Discovery" although History works with personalization off.
 
+## Resolution (2026-12-24)
+
+H1 to H4 are fixed in the PRD. H1: the owner added a rebuild of all buckets after the daily scrape and extraction; a day change also builds Today and Next 7 days before showing them. H2: shares hold in every 10 cards. H3: card and detail, removed at once, with Undo. H4: read under 500 ms, build under 2 s (95%, not measured). Medium and low findings are open. The verdicts below describe the text before these fixes.
+
 ## By dimension
 
 | Dimension | Verdict |

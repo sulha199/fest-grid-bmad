@@ -15,7 +15,7 @@ A plan, not a PRD, architecture decision or story. It changes no code. New requi
 ## 0. What the owner has decided
 
 - Each signed-in user has a bucket of event IDs, **stored on the server**.
-- The bucket is computed when the user opens the app and it is stale. There is no fan-out after the daily scrape.
+- The bucket is rebuilt for every user with personalization on after each daily scrape and its extraction finish (owner, 2026-12-24; replaces the earlier no-fan-out decision), and also when the user opens the app and it is stale. The daily run has no seen list or browser location, so its result counts as stale at the next open. After a day change, Today and Next 7 days are built before they are shown.
 - A seen event is moved down at the next recompute. It is not removed and does not make the bucket stale. The seen list stays on the device and is sent with the refresh; the server does not store it.
 - "Not interested" is an explicit choice and is stored on the server.
 - Search and filters ignore the bucket and use the whole catalogue.
@@ -114,7 +114,8 @@ Every new table enables row level security in its migration (`row-level-security
 - Stale when older than 6 hours, the viewer's day has changed, events were added since `generated_at`, or a version differs. A first-time user is computed inline.
 - Reading details drops ended and deleted events and follows merged events (`mergedIntoEventId`).
 - After the 200 IDs, the list continues in date order without IDs already shown.
-- Logic lives in its own module (`apps/backend/src/lib/discovery`); the resolver stays thin. No new queue, Lambda or vendor, so the architecture diagram does not change.
+- Logic lives in its own module (`apps/backend/src/lib/discovery`); the resolver stays thin. The daily rebuild is new background work: the architecture step decides how it is triggered and run, and the architecture diagram is updated if it adds a queue or Lambda.
+- Speed, 95% of requests: read under 500 ms, build while the user waits under 2 s.
 
 ### 2.5 Story outline (to be split and numbered by the BMad workflow)
 
@@ -128,6 +129,7 @@ Every new table enables row level security in its migration (`row-level-security
 | F | Signed-out: date order, area first when location is granted | A |
 | G | Measurement: impressions with rank position and source, behind a PostHog flag | D |
 | H | Viewed events history: table with row level security, record on detail page, History page in the user menu | architecture |
+| I | Daily rebuild of all buckets after scrape and extraction finish, with its cost measured | A, B, C |
 
 Privacy for G: send position and source, not the bucket's ID list or the user's interests.
 
