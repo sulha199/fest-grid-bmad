@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-24T07:57:53Z
+last_updated: 2026-12-24T10:53:45Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2613,7 +2613,7 @@ development_status:
   11-31-label-a-sample-of-core-name-lifts-before-reading-the-log-decide-the-switch-then-scan-old-pairs: backlog
   11-32-measure-core-names-and-registration-and-announcement-pairs-read-only-label-a-sample-route-the-merge-or-link-decision: done
   # Added 2026-12-23 (CC-261223-j4n, sprint-change-proposal-2026-12-23-month-only-event-dates.md): month-only dates stored with schedules.date_precision, kept out of day filters, matched later by rule M (capped at mid).
-  11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications: review
+  11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications: in-progress
   11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate: backlog
   11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m: backlog
   11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only: backlog

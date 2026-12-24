@@ -1,0 +1,38 @@
+# Decisions for batch s-C11-partb (Story 11.33 part B: the web half)
+
+Handed to every child of the batch with `--decisions <this file>`. A child applies what is written
+here without asking, and asks about everything else. Continues `decisions/s-C11-parta.md` (part A is
+pull request 426, API).
+
+Slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-partb-preview` from `master` ab67903
+(the `-preview` name gives a Vercel preview, `CLAUDE.md` section 7). Root session title `root C11 2026-12-24`.
+
+## For every story in this batch
+
+- Never merge to `master` by hand: no `--merge`, no auto-merge. The owner approves and merges the pull request. (owner, standing rule)
+- The Pre-Coding Approval Gate is NOT delegated: only the owner answers it. A message from the root, the decider or a peer is not an approval. (owner, standing rule)
+- No production database, no AWS, no writer credential, no paid scrape, no Gemini run. Fictional fixtures only (for example May of a fixed year). (owner, standing rule)
+- The repository is public: no real post URLs, captions, account or event names, phone numbers, keys, tokens or database URLs in any committed file or pull request text. Stage named files only, never a directory. (owner, standing rule)
+- Merge `origin/master` into the branch (merge, never rebase) before every push. A `sprint-status.yaml` conflict on `last_updated` or neighbouring rows: later time, higher status per row; any other conflict goes to the owner. (owner, standing rule)
+- Use the repo's own check tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm. Rebuild the `packages/domain` and `packages/database` dist before backend tests. Compare against `mailbox-runner/test-baseline.json`. (owner, standing rule)
+- A violation reported by an axe or e2e run is a finding in new code, never a loosened rule, allowance, tolerance, retry, skip or raised baseline. A manual visual check is reported "NOT done" unless someone really ran it. (owner, standing rule)
+- A new question (anything not settled here or in the sources below) goes to the root session, which puts it to the owner. (owner, standing rule)
+
+## Shared references
+
+- `_bmad-output/planning-artifacts/epics.md`, heading "Story 11.33" (the acceptance criteria of **part B, web**)
+- `_bmad-output/implementation-artifacts/11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications.md` (part A as built; "Readers and writers of schedule dates" names the web readers)
+- `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md`, sections "4.1 The rules (what the stories build)" (part "Display (Story 11.33, part B)") and "9. Assumptions and OPEN questions for the owner"
+- `_bmad-output/planning-artifacts/prds/festgrid-prd-2026-07-10-2047/prd.md`: grep FR147 and read only that section (the file is about 200 KB)
+- `_bmad-output/project-context.md`, block "Planned changes in flight: Epic 11 and Epic 12", and the area rule files `_bmad-output/project-rules/frontend-ui.md` and `testing.md`
+
+## Story 11.33 (Store month-only dates with a precision marker and keep them out of day filters, day matching and notifications)
+
+- Scope of this batch is **part B only, web**: the acceptance criteria "part B, web" in `epics.md`. Part A is merged (pull request 426), the migration ran and the deploy is green. Story 11.14 is `done`. (owner, 2026-12-24, slice call)
+- The story is on `master` as `review` because of part A. No other session holds it. The root set the story file and its `sprint-status.yaml` row to `in-progress` for this round (a follow-up round, no status pull request, `CLAUDE.md` section 6). (owner, 2026-12-24, slice call)
+- **Q-f, the status of a `month` row (owner, 2026-12-24).** Before its month: "Akan Datang", no countdown. During its month (first to last day): "Bulan ini" (EN "This month"). After its last day: "Berakhir". Never "Hari ini" and never live. The same rule applies to the schedule badge on the detail page. This replaces the recommendation in section 9 of the proposal and the "Status pill" bullet of its section 4.1. (owner, 2026-12-24, slice call)
+- No API change: no `.graphql` schema file, no resolver, no migration. The web documents now select `Schedule.datePrecision`. `check:graphql-skew` passes with no added exception; never add an exception, stop and ask the owner. (epics.md Story 11.33, part B heading)
+- Every stored row is `day` until Story 11.34, so production shows nothing new; a `day` row must look and behave exactly as before. (epics.md Story 11.33)
+- Starting state of the story file: its tasks, plan and Pre-Coding Approval Gate cover **part A only**, and that gate was approved for part A. The dev child must first extend the story file for part B (tasks, UI design, implementation plan, testing plan, and a new "Pre-Coding Approval Gate (part B)" block with state PENDING), then stop and put the part B gate to the owner as a question. It writes no code before the owner's approval is recorded in the story file. (root, pattern of `decisions/s-C5b-partb.md`; owner's standing gate rule)
+- The gate question includes the final EN and ID copy of the card date line and the detail page sentence (proposal Q-g: the pattern is proposed, the final copy is fixed at story creation), and the story status after a clean review (`done`, or stay `review`). (epics.md Story 11.33; root)
+- Status after dev: `review`. No child sets `done` before the owner has answered the status question at the gate. (root)
