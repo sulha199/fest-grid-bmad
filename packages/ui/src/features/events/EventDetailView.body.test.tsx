@@ -111,7 +111,7 @@ describe('EventDetailView page body (Story 11.25)', () => {
     const tiersSection = {
       rows: [{ id: '0', label: 'Early bird', conditions: null, priceText: 'Rp50.000', lowConfidence: false, group: 'active' as const }],
       fromPriceText: 'From Rp50.000',
-      labels: { pricesHeading: 'Price', pricesVendorGroup: 'V', pricesEndedGroup: 'E', pricesEndedBadge: 'B', pricesLowConfidenceMark: 'M', pricesShowAll: (n: number) => `All ${n}`, pricesShowLess: 'Less' },
+      labels: { pricesHeading: 'Price', pricesVendorGroup: 'V', pricesEndedGroup: 'E', pricesEndedBadge: 'B', pricesFree: 'F', pricesLowConfidenceMark: 'M', pricesShowAll: (n: number) => `All ${n}`, pricesShowLess: 'Less' },
     };
     view({ tiersSection });
     const order = [screen.getByRole('heading', { name: 'About this event' }), screen.getByRole('heading', { name: 'Price' }), screen.getByRole('heading', { name: 'Information and files' }), screen.getByRole('heading', { name: 'Schedule and stages' })];

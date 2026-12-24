@@ -118,7 +118,7 @@ export const sheetRows: Record<'plain' | 'caution' | 'lowConfidence' | 'closed',
 };
 
 /** Stands in for the page host (Story 12.6): the panel's button opens the sheet, and focus returns to the opener on close. */
-export function RegistrationSheetHarness({ rows = Object.values(sheetRows), loading = false, variant = 'aside' }: { rows?: RegistrationOptionRowProps[]; loading?: boolean; variant?: 'bar' | 'aside' }) {
+export function RegistrationSheetHarness({ rows = Object.values(sheetRows), loading = false, variant = 'aside', fromPriceText = 'From Rp50.000' }: { rows?: RegistrationOptionRowProps[]; loading?: boolean; variant?: 'bar' | 'aside'; fromPriceText?: string | null }) {
   const [open, setOpen] = React.useState(false);
   const opener = React.useRef<HTMLButtonElement | null>(null);
   return (
@@ -127,6 +127,7 @@ export function RegistrationSheetHarness({ rows = Object.values(sheetRows), load
         variant={variant}
         actions={registerActions}
         registration={multiRegistration}
+        fromPriceText={fromPriceText}
         registrationSheetExpanded={open}
         onOpenRegistrationSheet={(trigger) => {
           opener.current = trigger;
@@ -145,6 +146,7 @@ export function RegistrationSheetHarness({ rows = Object.values(sheetRows), load
         }}
         loading={loading}
         rows={rows}
+        fromPriceText={fromPriceText}
         labels={sheetLabels}
       />
     </>
@@ -159,6 +161,7 @@ export const tiersSectionProps: EventTiersSectionProps = {
     pricesVendorGroup: 'For vendors & sponsors',
     pricesEndedGroup: 'Ended',
     pricesEndedBadge: 'Over',
+    pricesFree: 'Free',
     pricesLowConfidenceMark: 'Read from the image, please check',
     pricesShowAll: (count) => `Show all prices (${count})`,
     pricesShowLess: 'Show less',

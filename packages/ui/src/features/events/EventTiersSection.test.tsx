@@ -7,11 +7,12 @@ import type { EventTierRowProps, EventTiersSectionLabels } from './EventTiersSec
 
 afterEach(cleanup);
 
-export const tiersLabels: EventTiersSectionLabels = {
+const tiersLabels: EventTiersSectionLabels = {
   pricesHeading: 'Price',
   pricesVendorGroup: 'For vendors & sponsors',
   pricesEndedGroup: 'Ended',
   pricesEndedBadge: 'Over',
+  pricesFree: 'Free',
   pricesLowConfidenceMark: 'Read from the image, please check',
   pricesShowAll: (count) => `Show all prices (${count})`,
   pricesShowLess: 'Show less',
@@ -52,14 +53,15 @@ describe('EventTiersSection', () => {
     const rows = [row('0', 'A', { priceText: 'Rp1' }), row('1', 'B'), row('2', 'C'), row('3', 'D', { group: 'vendor' }), row('4', 'E', { group: 'ended' })];
     render(<EventTiersSection rows={rows} labels={tiersLabels} />);
     const toggle = screen.getByRole('button', { name: 'Show all prices (5)' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).not.toHaveAttribute('aria-expanded');
+    expect(toggle).toHaveAttribute('aria-controls');
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(screen.queryByText('C')).toBeNull();
 
     await user.click(toggle);
     const open = screen.getByRole('button', { name: 'Show less' });
-    expect(open).toHaveAttribute('aria-expanded', 'true');
-    expect(open).toHaveAttribute('aria-controls', screen.getByRole('list').id);
+    expect(open).not.toHaveAttribute('aria-expanded');
+    expect(document.getElementById(open.getAttribute('aria-controls') ?? '')).toContainElement(screen.getAllByRole('list')[0]);
     expect(screen.getAllByRole('listitem')).toHaveLength(5);
 
     await user.click(open);
@@ -75,7 +77,8 @@ describe('EventTiersSection', () => {
     expect(toggle).toHaveFocus();
     expect(toggle.className).toContain('min-h-11');
     await user.keyboard('{Enter}');
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAccessibleName('Show less');
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('groups: a caption above the first vendor row and the first ended row, an ended row is struck with a badge in words', () => {
@@ -83,20 +86,29 @@ describe('EventTiersSection', () => {
     render(<EventTiersSection rows={rows} labels={tiersLabels} collapsedCount={4} />);
     expect(screen.getAllByText('For vendors & sponsors')).toHaveLength(1);
     expect(screen.getAllByText('Ended')).toHaveLength(1);
+    // The caption names its own list; it is not inside a row.
+    expect(screen.getByRole('list', { name: 'For vendors & sponsors' })).toHaveTextContent(/V1.*V2/);
+    expect(screen.getByRole('list', { name: 'Ended' })).toHaveTextContent('Old');
+    expect(screen.getByRole('list', { name: 'Ended' }).querySelectorAll('li')).toHaveLength(1);
+    expect(screen.getAllByRole('list')[0]).not.toHaveAccessibleName();
+    expect(screen.getAllByRole('listitem')[0]).not.toHaveTextContent('For vendors');
     expect(screen.getByText('Old').className).toContain('line-through');
     expect(screen.getByText('Over')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('a low-confidence tier carries the dashed mark', () => {
+  it('a low-confidence tier carries the dashed mark, a sentence at 12 px', () => {
     render(<EventTiersSection rows={[row('0', 'Poster price', { priceText: 'Rp10', lowConfidence: true })]} labels={tiersLabels} />);
     const mark = screen.getByText('Read from the image, please check');
     expect(mark.className).toContain('border-dashed');
+    expect(mark.className).toContain('text-xs');
   });
 
   it('no opacity class on any text and no raw colour', () => {
     const { container } = render(<EventTiersSection rows={[row('0', 'A', { group: 'ended', priceText: 'Rp1', lowConfidence: true }), row('1', 'B'), row('2', 'C')]} labels={tiersLabels} collapsedCount={3} />);
     expect(container.innerHTML).not.toMatch(/opacity-|slate-|#[0-9a-f]{3,6}/i);
+    // The slash form (`text-foreground/70`) fades text too; a border may use it (`border-ink/60`), a text colour may not.
+    expect(container.innerHTML).not.toMatch(/\btext-[a-z-]+\/\d+/);
   });
 
   it('a long unbroken label wraps instead of widening the card', () => {

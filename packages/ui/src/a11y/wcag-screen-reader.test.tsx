@@ -391,6 +391,20 @@ describe('screen reader: event detail', () => {
       expect(log.some((p) => p.includes('Registration closed'))).toBe(true);
       expect(log.some((p) => p.includes('Opens another page via bit.ly'))).toBe(true);
     });
+    it('the "from" line is spoken once in the side card (before the button) and under the sheet title, and the bar never speaks it', async () => {
+      const { container, unmount } = render(<RegistrationSheetHarness />);
+      const sideLog = await spoken(container, 40);
+      expect(sideLog.filter((p) => p.includes('From Rp50.000'))).not.toHaveLength(0);
+      expect(sideLog.findIndex((p) => p.includes('From Rp50.000'))).toBeLessThan(sideLog.findIndex((p) => p.startsWith('button, Choose registration (2)')));
+      fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Choose registration' });
+      const sheetLog = await spoken(dialog, 40);
+      expect(sheetLog.some((p) => p.includes('From Rp50.000'))).toBe(true);
+      unmount();
+      const bar = render(<RegistrationSheetHarness variant="bar" />);
+      const barLog = await spoken(bar.container, 40);
+      expect(barLog.some((p) => p.includes('From Rp50.000'))).toBe(false);
+    });
     it('the loading state is one status with a localized label and no links', async () => {
       render(<RegistrationSheetHarness loading />);
       fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
@@ -700,7 +714,7 @@ describe('screen reader: the price section (Story 12.6 Part B)', () => {
     expect(log.some((p) => p.includes('Regular'))).toBe(true);
     expect(log.some((p) => p.includes('Read from the image, please check'))).toBe(true);
     expect(log.some((p) => p.includes('Booth') || p.includes('Pre-sale'))).toBe(false);
-    expect(log.some((p) => p.startsWith('button, Show all prices (5)') && p.includes('not expanded'))).toBe(true);
+    expect(log.some((p) => p.startsWith('button, Show all prices (5)') && !p.includes('expanded'))).toBe(true);
   });
   it('expanded: the vendor and ended rows are spoken with their captions and the ended badge in words', async () => {
     const { container } = render(<EventTiersSection {...tiersSectionProps} />);
@@ -710,6 +724,6 @@ describe('screen reader: the price section (Story 12.6 Part B)', () => {
     expect(log.some((p) => p.includes('Booth'))).toBe(true);
     expect(log.some((p) => p.includes('Pre-sale'))).toBe(true);
     expect(log.some((p) => p.includes('Over'))).toBe(true);
-    expect(log.some((p) => p.startsWith('button, Show less') && p.includes('expanded'))).toBe(true);
+    expect(log.some((p) => p.startsWith('button, Show less') && !p.includes('expanded'))).toBe(true);
   });
 });

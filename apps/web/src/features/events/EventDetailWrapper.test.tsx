@@ -1450,7 +1450,6 @@ describe("EventDetailWrapper", () => {
         expect(all[3]).toContain("Pre-sale")
         expect(all[3]).toContain("Ended")
         expect(within(section).getByText(/^From Rp\s50,000$/)).toBeInTheDocument()
-        mockIntlMessages = null
       })
 
       it("Indonesian: 'Harga', 'Mulai dari Rp 50.000' in the side card, and no button carries a price", async () => {
@@ -1464,7 +1463,6 @@ describe("EventDetailWrapper", () => {
         const card = await realAside()
         expect(within(card).getByText(/Mulai dari\s+Rp\s*50\.000/)).toBeInTheDocument()
         for (const control of [...within(card).queryAllByRole("button"), ...within(card).queryAllByRole("link")]) expect(control.textContent).not.toMatch(/Rp/)
-        mockIntlMessages = null
       })
 
       it("no tiers: no section and no line; the served fromPrice is shown as it is (never recomputed)", async () => {
@@ -1486,7 +1484,6 @@ describe("EventDetailWrapper", () => {
         expect(within(section).getByText("Open to all")).toBeInTheDocument()
         expect(within(section).getByText("Read from the image, please check")).toBeInTheDocument()
         expect(within(section).queryByRole("button")).toBeNull()
-        mockIntlMessages = null
       })
 
       it("the sheet header shows the served 'from' price under the title", async () => {
@@ -1502,7 +1499,6 @@ describe("EventDetailWrapper", () => {
         expect(within(dialog).getByText(/^From Rp\s50,000$/)).toBeInTheDocument()
         await userEvent.keyboard("{Escape}")
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-        mockIntlMessages = null
       })
 
       // Story 12.6 Part A (lifts the 12.5a rule "only the primary option is shown", owner 2026-12-23).

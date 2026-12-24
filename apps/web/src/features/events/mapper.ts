@@ -58,6 +58,7 @@ export function useEventTiersSectionLabels(): EventTiersSectionLabels {
     pricesVendorGroup: t('pricesVendorGroup'),
     pricesEndedGroup: t('pricesEndedGroup'),
     pricesEndedBadge: t('pricesEndedBadge'),
+    pricesFree: t('pricesFree'),
     pricesLowConfidenceMark: t('pricesLowConfidenceMark'),
     pricesShowAll: (count: number) => t('pricesShowAll', { count }),
     pricesShowLess: t('pricesShowLess'),

@@ -23,6 +23,8 @@ export interface EventTiersSectionLabels {
   pricesEndedGroup: string;
   /** The word on an ended row's badge. */
   pricesEndedBadge: string;
+  /** The chip of a tier whose price is 0 ("Free" / "Gratis"). */
+  pricesFree: string;
   /** The dashed mark of a tier whose price was read from the image. */
   pricesLowConfidenceMark: string;
   /** "Show all prices (5)". */

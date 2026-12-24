@@ -1,4 +1,4 @@
-import { orderEventTiersForDisplay } from '@festgrid/domain/events';
+import { orderEventTiersForDisplay, resolveScheduleTimezone } from '@festgrid/domain/events';
 import type { EventTiersSectionProps, EventTiersSectionLabels } from '@festgrid/ui';
 
 /** The tier as the event query serves it (Story 12.6 Part B). */
@@ -11,22 +11,49 @@ export interface ServedEventTier {
   lowConfidence: boolean;
 }
 
-/** "Rp 150.000" (id) or "Rp150,000" (en): rupiah have no cents, so no fraction digits. */
+/** "Rp 150.000" (id) or "Rp 150,000" (en): rupiah have no cents, so no fraction digits. */
 export function formatRupiah(amount: number, locale: string): string {
   return new Intl.NumberFormat(locale, { style: 'currency', currency: 'IDR', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(amount);
 }
 
-/** `YYYY-MM-DD` of the instant in the zone (the zone of the viewer; the API's `fromPrice` uses the event's own zone, so the two can differ for a few hours around midnight). */
+/** `YYYY-MM-DD` of the instant in the zone (the event's own zone when it has one, as the API's `fromPrice` does, else the viewer's). */
 export function todayIsoInZone(nowMs: number, timeZone: string): string {
+  // `timeZone` is always a valid IANA name (`resolveScheduleTimezone` or `resolveViewerTimezone` validate it).
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(nowMs));
 }
 
-/** Before the clock and the zone settle nothing counts as ended: the string sorts before every real date. */
-export const NO_TODAY = '0000-00-00';
+/** The schedule fields the zone choice reads. */
+export interface TierZoneSchedule {
+  id?: string | null;
+  stage?: string | null;
+  isDisplay?: boolean | null;
+  isMainSchedule?: boolean | null;
+  eventStartDate?: string | null;
+  timezone?: string | null;
+  timezoneStatus?: string | null;
+}
+
+/**
+ * The event's own zone, chosen the way the API chooses the zone of `fromPrice` (`fromPriceTimezone` in `resolvers.ts`: only a RESOLVED zone, the
+ * display row first, then the `event` stage, then the main schedule, then the earliest date, then the id), so "ended" here and the "from" line
+ * agree. `undefined` when no schedule has a trustworthy zone; the caller then uses the viewer's zone.
+ */
+export function pickEventTierZone(schedules: readonly TierZoneSchedule[] | null | undefined): string | undefined {
+  const usable = (schedules ?? []).filter((s) => resolveScheduleTimezone(s) !== undefined);
+  usable.sort(
+    (a, b) =>
+      Number(!!b.isDisplay) - Number(!!a.isDisplay) ||
+      Number(b.stage === 'event') - Number(a.stage === 'event') ||
+      Number(!!b.isMainSchedule) - Number(!!a.isMainSchedule) ||
+      (a.eventStartDate ?? '9999-12-31').localeCompare(b.eventStartDate ?? '9999-12-31') ||
+      (a.id ?? '').localeCompare(b.id ?? ''),
+  );
+  return resolveScheduleTimezone(usable[0]);
+}
 
 /**
  * Builds the props of the "Harga" section from the served tiers: the domain order and groups, the price text in the UI locale, the "from"
- * line from the API's `fromPrice` (never recomputed). `null` when the event has no tier (the section is omitted).
+ * line from the API's `fromPrice` (never recomputed). `null` when the event has no tier (the section is omitted). `todayISO` is a real date: the caller holds the section until it is known.
  */
 export function buildEventTiersSection(
   tiers: readonly ServedEventTier[] | null | undefined,
@@ -44,7 +71,7 @@ export function buildEventTiersSection(
       id: String(tier.index),
       label: tier.label,
       conditions: tier.conditions?.trim() || null,
-      priceText: typeof tier.price === 'number' ? formatRupiah(tier.price, locale) : null,
+      priceText: typeof tier.price !== 'number' ? null : tier.price === 0 ? labels.pricesFree : formatRupiah(tier.price, locale),
       lowConfidence: tier.lowConfidence,
       group,
     })),

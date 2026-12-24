@@ -9,7 +9,7 @@ const DEFAULT_COLLAPSED_COUNT = 2;
 /**
  * Story 12.6 Part B (owner gate 2026-12-24): the "Harga" (price) section of the event page and popup. Props only.
  *
- * Collapsed by default: the first `collapsedCount` rows and a full-width 44 px toggle ("Show all prices (N)" / "Show less", `aria-expanded`,
+ * Collapsed by default: the first `collapsedCount` rows and a full-width 44 px toggle ("Show all prices (N)" / "Show less": the changing name is the one signal of the state, so no `aria-expanded`;
  * `aria-controls`). The hidden rows are not rendered, so they are neither focusable nor read. With `collapsedCount` rows or fewer there is no toggle.
  * Token colours only; an ended row is struck and carries a badge (text, never colour alone); a tier without a price shows its label only.
  */
@@ -21,6 +21,13 @@ export const EventTiersSection: React.FC<EventTiersSectionProps> = ({ rows, from
   const collapsible = rows.length > collapsedCount;
   const visible = collapsible && !expanded ? rows.slice(0, collapsedCount) : rows;
 
+  const groups: { group: EventTierRowProps['group']; rows: EventTierRowProps[] }[] = [];
+  for (const row of visible) {
+    const last = groups[groups.length - 1];
+    if (last && last.group === row.group) last.rows.push(row);
+    else groups.push({ group: row.group, rows: [row] });
+  }
+
   return (
     <section className="flex flex-col gap-3" data-event-tiers-section>
       <div className="rounded-lg border-2 border-ink bg-card p-5 shadow">
@@ -30,15 +37,14 @@ export const EventTiersSection: React.FC<EventTiersSectionProps> = ({ rows, from
           </h2>
           {fromPriceText && <p className="font-mono text-xs font-bold text-foreground">{fromPriceText}</p>}
         </div>
-        <ul id={listId} className="flex flex-col gap-2.5">
-          {visible.map((row, index) => (
-            <TierRow key={row.id} row={row} firstOfGroup={index === 0 || visible[index - 1].group !== row.group} labels={labels} />
+        <div id={listId} className="flex flex-col gap-2.5">
+          {groups.map((block) => (
+            <TierGroup key={block.group} group={block.group} rows={block.rows} labels={labels} />
           ))}
-        </ul>
+        </div>
         {collapsible && (
           <button
             type="button"
-            aria-expanded={expanded}
             aria-controls={listId}
             onClick={() => setExpanded((value) => !value)}
             className={cn(
@@ -55,18 +61,36 @@ export const EventTiersSection: React.FC<EventTiersSectionProps> = ({ rows, from
   );
 };
 
-const TierRow: React.FC<{ row: EventTierRowProps; firstOfGroup: boolean; labels: EventTiersSectionProps['labels'] }> = ({ row, firstOfGroup, labels }) => {
+/** One list per group; the caption of the vendor and ended groups names its list (not part of the first row). */
+const TierGroup: React.FC<{ group: EventTierRowProps['group']; rows: EventTierRowProps[]; labels: EventTiersSectionProps['labels'] }> = ({ group, rows, labels }) => {
+  const captionId = React.useId();
+  const caption = group === 'vendor' ? labels.pricesVendorGroup : group === 'ended' ? labels.pricesEndedGroup : null;
+  return (
+    <div className="flex min-w-0 flex-col gap-2.5">
+      {caption && (
+        <p id={captionId} className="pt-1 font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          {caption}
+        </p>
+      )}
+      <ul aria-labelledby={caption ? captionId : undefined} className="flex flex-col gap-2.5">
+        {rows.map((row) => (
+          <TierRow key={row.id} row={row} labels={labels} />
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+const TierRow: React.FC<{ row: EventTierRowProps; labels: EventTiersSectionProps['labels'] }> = ({ row, labels }) => {
   const ended = row.group === 'ended';
-  const groupCaption = firstOfGroup ? (row.group === 'vendor' ? labels.pricesVendorGroup : ended ? labels.pricesEndedGroup : null) : null;
   return (
     <li className="flex min-w-0 flex-col gap-1.5">
-      {groupCaption && <p className="pt-1 font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{groupCaption}</p>}
       <div className={cn('flex min-w-0 items-start justify-between gap-3 rounded-md border-2 p-3', ended ? 'border-ink/60 bg-muted text-muted-foreground' : 'border-ink bg-background text-foreground')}>
         <div className="flex min-w-0 flex-col gap-1">
           <p className={cn('break-words text-sm font-bold [overflow-wrap:anywhere]', ended && 'line-through')}>{row.label}</p>
           {row.conditions && <p className="break-words text-xs [overflow-wrap:anywhere]">{row.conditions}</p>}
           {row.lowConfidence && (
-            <p className="w-fit rounded-md border-2 border-dashed border-ink bg-background px-1.5 py-0.5 text-[11px] font-bold text-foreground">{labels.pricesLowConfidenceMark}</p>
+            <p className="w-fit rounded-md border-2 border-dashed border-ink bg-background px-1.5 py-0.5 text-xs font-bold text-foreground">{labels.pricesLowConfidenceMark}</p>
           )}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">

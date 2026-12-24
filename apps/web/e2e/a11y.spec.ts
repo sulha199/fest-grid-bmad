@@ -254,9 +254,30 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await expect(toggle).toBeVisible({ timeout: 15000 });
         await toggle.scrollIntoViewIfNeeded();
         await toggle.click();
-        await expect(page.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
         await expect(page.getByText('Pre-sale')).toBeVisible();
         await audit(page, `price section expanded page ${vpName} ${theme}`);
+      });
+
+      // Story 12.6 Part B (review): the same section inside the popup (the seeded, unmocked event), collapsed and then expanded. Written for CI.
+      test('event detail modal (price section: collapsed, expanded)', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto('/en');
+        const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
+        await expect(card).toBeVisible({ timeout: 15000 });
+        await expect(async () => {
+          if (!(await page.getByRole('dialog').isVisible())) await card.click();
+          await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
+        }).toPass({ timeout: 40000 });
+        const popup = page.getByRole('dialog').first();
+        const toggle = popup.getByRole('button', { name: 'Show all prices (5)' });
+        await expect(toggle).toBeVisible({ timeout: 15000 });
+        await toggle.scrollIntoViewIfNeeded();
+        await audit(page, `price section collapsed modal ${vpName} ${theme}`);
+        await toggle.click();
+        await expect(popup.getByRole('button', { name: 'Show less' })).toBeVisible();
+        await expect(popup.getByText('Pre-sale')).toBeVisible();
+        await audit(page, `price section expanded modal ${vpName} ${theme}`);
       });
 
       test('event detail modal (registration sheet: button, open sheet)', async ({ page }) => {

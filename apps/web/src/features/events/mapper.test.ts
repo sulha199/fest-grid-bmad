@@ -726,7 +726,7 @@ describe('EventDetailViewLabels locale parity ratchet', () => {
   it('every EventTiersSectionLabels key exists in both locales and is read by useEventTiersSectionLabels', () => {
     const source = readFileSync(join(__dirname, '../../../../../packages/ui/src/features/events/EventTiersSection.types.ts'), 'utf-8');
     const keys = extractInterfacePropertyNames(source, 'EventTiersSectionLabels');
-    expect(keys.length).toBe(7);
+    expect(keys.length).toBe(8);
     expect(findMissingKeys(keys, enLocale.EventDetailsPage)).toEqual([]);
     expect(findMissingKeys(keys, idLocale.EventDetailsPage)).toEqual([]);
     const mapperSource = readFileSync(join(__dirname, 'mapper.ts'), 'utf-8');

@@ -714,6 +714,20 @@ describe('keyboard: the sheet of registration options (Story 12.6)', () => {
       expect(button).toHaveFocus();
     });
   });
+  it('the "from" line (side card and sheet header) is text, not a Tab stop: the first Tab from the side card reaches its button', async () => {
+    const user = userEvent.setup();
+    render(<RegistrationSheetHarness />);
+    expect(screen.getByText('From Rp50.000')).toBeInTheDocument();
+    await user.tab();
+    expect(document.activeElement).not.toBe(screen.getByText('From Rp50.000'));
+    expect(document.activeElement?.tagName).toBe('BUTTON');
+    await user.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('From Rp50.000')).toBeInTheDocument();
+    await user.tab();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(within(dialog).getByText('From Rp50.000'));
+  });
   it('Tab order inside: the close button, then each row in order (the post link before its action), closed rows keep their link', async () => {
     const user = userEvent.setup();
     render(<RegistrationSheetHarness />);

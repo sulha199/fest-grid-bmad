@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildEventTiersSection, buildFromPriceText, formatRupiah, todayIsoInZone, NO_TODAY, type ServedEventTier } from './event-tiers-section';
+import { buildEventTiersSection, buildFromPriceText, formatRupiah, todayIsoInZone, pickEventTierZone, type ServedEventTier } from './event-tiers-section';
 
 const labels = {
   pricesHeading: 'Price',
   pricesVendorGroup: 'V',
   pricesEndedGroup: 'E',
   pricesEndedBadge: 'B',
+  pricesFree: 'F',
   pricesLowConfidenceMark: 'M',
   pricesShowAll: (n: number) => `All ${n}`,
   pricesShowLess: 'Less',
@@ -53,9 +54,22 @@ describe('event-tiers-section', () => {
     expect(new Set(section.rows.map((r) => r.id)).size).toBe(5);
   });
 
-  it('before the clock settles nothing counts as ended', () => {
-    const section = buildEventTiersSection([tier({ label: 'Old', price: 1, endDate: '2020-01-01' })], null, NO_TODAY, 'en', labels, from)!;
-    expect(section.rows[0].group).toBe('active');
+  it('a price of 0 is the "Free" chip, sorts with the priced rows by price, and the "from" line stays the served value', () => {
+    const section = buildEventTiersSection([tier({ label: 'Paid', price: 5000 }), tier({ label: 'Free entry', price: 0 })], 5000, '2026-12-24', 'en', labels, from)!;
+    expect(section.rows.map((r) => [r.label, r.priceText?.replace(/\s/g, ' ')])).toEqual([['Free entry', 'F'], ['Paid', 'Rp 5,000']]);
+    expect(section.fromPriceText?.replace(/\s/g, ' ')).toBe('From Rp 5,000');
+  });
+
+  it('the event zone is chosen like the API does: resolved only, display row, event stage, main schedule, earliest date, id', () => {
+    const s = (over: object) => ({ id: 'b', stage: 'other', isDisplay: false, isMainSchedule: false, eventStartDate: '2026-12-01', timezone: 'Asia/Jayapura', timezoneStatus: 'RESOLVED', ...over });
+    expect(pickEventTierZone(null)).toBeUndefined();
+    expect(pickEventTierZone([s({ timezoneStatus: 'NEEDS_CLARIFICATION' }), s({ timezone: 'Not/AZone' })])).toBeUndefined();
+    expect(pickEventTierZone([s({ timezone: 'Asia/Jakarta' }), s({ timezone: 'Asia/Makassar', isDisplay: true })])).toBe('Asia/Makassar');
+    expect(pickEventTierZone([s({ timezone: 'Asia/Jakarta' }), s({ timezone: 'Asia/Makassar', stage: 'event' })])).toBe('Asia/Makassar');
+    expect(pickEventTierZone([s({ timezone: 'Asia/Jakarta' }), s({ timezone: 'Asia/Makassar', isMainSchedule: true })])).toBe('Asia/Makassar');
+    expect(pickEventTierZone([s({ timezone: 'Asia/Jakarta' }), s({ timezone: 'Asia/Makassar', eventStartDate: '2026-11-01' })])).toBe('Asia/Makassar');
+    expect(pickEventTierZone([s({ id: 'z', timezone: 'Asia/Jakarta' }), s({ id: 'a', timezone: 'Asia/Makassar' })])).toBe('Asia/Makassar');
+    expect(pickEventTierZone([s({ id: null, eventStartDate: null, timezone: 'Asia/Jakarta' })])).toBe('Asia/Jakarta');
   });
 
   it('no "from" line for a null, zero or negative served price', () => {

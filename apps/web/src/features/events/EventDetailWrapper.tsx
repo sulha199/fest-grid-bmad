@@ -8,7 +8,7 @@ import { useAuthSession } from "@/components/providers/auth-session-provider"
 import { useLoginPrompt } from "@/components/providers/login-prompt-provider"
 import { BottomBarSlot, EventActionPanel, EventActionsMenu, EventHeaderActions, EventActionPanelSkeleton, EventDetailView, PageContainer, getEventActionTimeState, getEventActionLiveEnd, getOpenRegistrationWindow, getRegistrationWindowStatus, RegistrationSheet, formatScheduleDateRange, useVisibleOnce, type EventDetailViewRelatedEvent, type EventDetailViewRelatedEventGroup } from "@festgrid/ui"
 import { mapGraphQLEventToDetailViewProps, useEventDetailViewLabels, useEventActionPanelLabels, useRegistrationSheetLabels, useEventTiersSectionLabels, ResolvedInstagramEmbed } from "./mapper"
-import { buildEventTiersSection, buildFromPriceText, todayIsoInZone, NO_TODAY } from "./event-tiers-section"
+import { buildEventTiersSection, buildFromPriceText, todayIsoInZone, pickEventTierZone } from "./event-tiers-section"
 import { buildEventSharePayload, shareEvent } from "./share-event"
 import { useViewerTimezoneState } from "./use-viewer-timezone"
 import { getRegisterButtonLabelKey, pickDirectionsPlace, resolveEventActions } from "@festgrid/domain/events"
@@ -1037,12 +1037,17 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   const registrationPending = !!mappedEventDetailProps && registerRead.isPending
 
   // Story 12.6 Part B (owner gate 2026-12-24): the "Harga" section and the "from" line. The API's `fromPrice` is shown as served, never recomputed;
-  // until the clock and the viewer zone settle no tier counts as ended.
+  // "ended" is read in the event's own zone (the API's rule for `fromPrice`), else the viewer's. The section waits until the clock and the zone
+  // are known, so its rows never re-sort after first paint.
   const servedFromPrice = data?.eventBySlug?.fromPrice ?? null
   const fromPriceFormat = (price: string) => t("priceFromText", { price })
   const fromPriceText = buildFromPriceText(servedFromPrice, locale, fromPriceFormat)
-  const tiersToday = nowMs !== null && viewerTimezone.settled ? todayIsoInZone(nowMs, viewerTimezone.timezone) : NO_TODAY
-  const tiersSection = buildEventTiersSection(data?.eventBySlug?.eventTiers, servedFromPrice, tiersToday, locale, tiersLabels, fromPriceFormat)
+  const tiersToday =
+    nowMs !== null && viewerTimezone.settled
+      ? todayIsoInZone(nowMs, pickEventTierZone(data?.eventBySlug?.schedules) ?? viewerTimezone.timezone)
+      : null
+  const tiersSection =
+    tiersToday === null ? null : buildEventTiersSection(data?.eventBySlug?.eventTiers, servedFromPrice, tiersToday, locale, tiersLabels, fromPriceFormat)
 
   // Story 12.6: rows of the sheet. The window chip is the event's and the same on every row; a closed event dims every row and keeps every
   // link (owner answer 2026-12-23). The sheet never opens while the options are pending and shows only this event's options.
