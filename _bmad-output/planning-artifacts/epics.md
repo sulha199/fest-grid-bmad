@@ -7640,7 +7640,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **FRs covered:** FR148, FR149, FR150, FR151, FR152, FR153, FR154, FR155, FR156.
 **UX:** `planning-artifacts/ux-designs/ux-festgrid-2026-12-24/` (approved by the owner 2026-12-24); every UI story follows it.
 **Prerequisites:** the personalization switch stays off until the counsel review under the PDP Law (AD-69); history and the anonymous bucket are not under it. `bmad-ux` before every UI story (15.3 first): History page and keep switch, Settings switches and reset, "Not interested" with Undo, pull-to-refresh, the title row, loading during a build, signed-out location. Story 11.14 (event card) before 15.7 is preferred.
-**Order:** 15.1 to 15.12 in number order. History (15.3) comes early (owner): it is useful without personalization and collects the read signals. Every story is Process tier Full except 15.1 (Standard).
+**Order:** 15.1 to 15.12 in number order. History (15.3) comes early (owner): it is useful without personalization and collects the read signals. Every story is Process tier Full except 15.1 (Light).
 **For every story:** new tables enable row level security; new UI meets WCAG 2.2 AA with the three suites and exists in English and Indonesian; a story that adds a schedule or changes infrastructure updates `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md`; AWS use stays within the free quota.
 
 ### Story 15.1: Rank and merge Discovery buckets in one pure module
@@ -7651,7 +7651,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** candidates, signals, the current time and a `config`, **then** `buildBucket` returns the Anytime, Today and Next 7 days lists (at most 200 each) by the rules of AD-64 rules 3 to 8, with a worked example per rule confirmed by the owner before development.
 *   **And** shares are 6/2/1/1 in every 10 cards; at most 2 of one account in 10 and 20 per list; at most 20% religion or holiday; religion-only and holiday-only events add no interest; scores 5, 2, 1, each event once; a read does not count once the event is Not interested; 3 marks in 7 days halve a category for 2 weeks, restored by a favorite or a calendar addition; seen events rank below unseen ones except the PRD FR152 cases; no signal gives area and date order, then date order.
-*   **And** `mergeBuckets` (4 old, 6 anonymous in every 10, at most 200, no repeats), `orderByProximity` and `isStale` are pure; 100% test coverage with fictional fixtures.
+*   **And** `mergeBuckets` (4 old, 6 anonymous in every 10, at most 200, no repeats), `orderByProximity` and `isStale` are pure; caps give way only when no other event can take the place (AD-64 rule 8); 100% test coverage with fictional fixtures.
 
 **Depends on:** none.
 
@@ -7674,8 +7674,8 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 *   **Given** the keep switch on, **when** a detail page opens, **then** `recordEventView` stores one row per event at level 0, plus at most one further call (at 10 foreground seconds, or on leaving after 5).
 *   **And** the History page in the user menu lists the last 90 days, latest first, through `Query.events(history: true)` with a cursor: ended events included, deleted and hidden out, a merged pair once; Next and Previous use the order frozen for the visit; no id in any URL; the page carries `ph-no-capture`.
-*   **And** the keep switch (Settings, with its API field), clear all, and the question "Also delete the saved history?" work; signed-out visitors record nothing.
-*   **And** in the same release: the privacy text for history, and the 90-day delete in the existing daily notifier sweep, both independent of the server switch.
+*   **And** the keep switch (Settings, with its API field), clear all, and the question "Also delete the saved history?" (with entries kept, the page shows the off notice above the list and keeps "Clear all"; clearing sets `inputs_changed_at`) work; signed-out visitors record nothing.
+*   **And** in the same release: the privacy text for history, and the 90-day delete in the existing daily notifier sweep, both independent of the server switch; the text is the owner-approved one in the UX.
 
 **Depends on:** 15.2; UX.
 
@@ -7685,7 +7685,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** `Query.events` with a `discovery` input, **then** the AD-65 contract holds for sources `OWN` and `DATE`: input limits, `personalized: false`, ids, later slices, the date continuation with `excludeIds`, the total count of the time window, and the AD-64 rule 1 pipeline including the time window.
+*   **Given** `Query.events` with a `discovery` input, **then** the AD-65 contract holds for sources `OWN` and `DATE`: input limits, `personalized: false`, ids, later slices, the date continuation with `excludeIds` (at most 1,000), `mySettings.personalizationAvailable`, the total count of the time window, and the AD-64 rule 1 pipeline including the time window.
 *   **And** signed-out callers, the switch off and personalization off get `DATE`; a ratchet test pins the pipeline.
 
 **Depends on:** 15.2.
@@ -7697,7 +7697,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** no row, or a stale row, **then** the inline build and `refreshDiscoveryBucket` behave as AD-66, within one on-demand budget (30 minutes, 6 per day, day and input changes skipping the 30 minutes only); when refused the old row or date order is served.
-*   **And** the saved-location and settings writers set `inputs_changed_at`, and a first Discovery call writes `open_days` once a day.
+*   **And** the saved-location writers set `inputs_changed_at`, and with the switch and personalization on, a first Discovery call writes `open_days` once a day.
 *   **And** server durations are logged, and the time of one build and the 500 ms and 2 s budgets are measured.
 
 **Depends on:** 15.1, 15.3, 15.4.
@@ -7719,7 +7719,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** the default list or the Today or Next 7 days filter, **then** the page shows the served order and the total count; search and other filters behave as today; shown cards never move; after a rebuild later pages use the new ids; ids appear in no URL, analytics property or log.
-*   **And** Next and Previous follow the same order; pull-to-refresh (stiff and cancellable) and the title-row menu item "Segarkan" show the new order from the top; off, reset, sign-in and sign-out clear the pinned list, which has its own query key.
+*   **And** Next and Previous follow the same order; pull-to-refresh (stiff and cancellable) and the title-row menu item "Segarkan" always apply the returned ids from the top (the "Belum ada yang baru" toast only when they equal the list on screen); off, reset, sign-in and sign-out clear the pinned list, which has its own query key while favorite changes still update it; pull-to-refresh is off while the filter drawer or a menu is open and its browser rule is removed on leaving Discovery; card menu and refresh show only on the default list and its time filter; location is used only when already granted.
 *   **And** impressions, favorite and calendar events carry position and source, and the PostHog control arm works (AD-69).
 
 **Depends on:** 15.5, 15.6; UX.
@@ -7730,7 +7730,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** the three-dot menu of a card (no box around the icon) or of the detail page, **then** the event leaves at once with an Undo, stays out of every Discovery read including the control arm, and remains in search, filters and direct links; the control is hidden while the switch is off.
+*   **Given** the three-dot menu of a card on the default list or its time filter (at the right of the status-pill row, a sibling of the card link, `EventActionsMenu`, parity prototype and `frontend-ui.md` updated) or of the detail page, **then** the event leaves at once with an Undo (from the detail page the user returns to the list it came from), stays out of every Discovery read including the control arm, and remains in search, filters and direct links; the control is hidden while the switch is off.
 
 **Depends on:** 15.7; UX.
 
@@ -7751,7 +7751,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** Settings with the server switch on, **then** the personalization switch (on by default, with its API field) turns it off, deletes the bucket in the same change and records the opt-out event.
+*   **Given** Settings with the server switch on (`personalizationAvailable`), **then** the personalization switch (on by default, with its API field) turns it off, deletes the bucket in the same change and records the opt-out event; the settings writer sets `inputs_changed_at`.
 *   **And** "Reset personalization" deletes the bucket, the "Not interested" rows and this device's seen list; favorites, calendar and history stay; the page and privacy text say what is used.
 
 **Depends on:** 15.5, 15.8; UX.
