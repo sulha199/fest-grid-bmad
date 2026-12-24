@@ -40,6 +40,11 @@ here without asking, and asks about everything else.
 - Reuse: `pickPrimaryRegistrationOption` (`packages/domain`), `destination-caution.ts` and `DestinationCaution.tsx`, `RegistrationStatusBlock` and `registration-window-state.ts`, `RegistrationContacts.tsx` and `use-registration-contact-options.ts`, `RegistrationContactPreviewDialog`, `EventActionPanel` (`bar` variant, also the popup's footer, and `aside`). Files that read `registrationOptions` or the descriptor type go into `ALLOWED_READERS` of `apps/backend/src/schema/registration-options.read.ratchet.test.ts`. (owner, slice prompt 2026-12-23)
 - Parity: register the frames as entries (`parity:new`, one family at a time), run `scope:classify` before editing each file (tier 3 or 4: stop and ask the owner), ledger entries `accepted` only with a cited rule or owner decision, never widen a tolerance or drop an anchor, never register a draft entry that is red by design. (owner, slice prompt 2026-12-23)
 - Decided by the owner AT THE PRE-CODING APPROVAL GATE, each as its own question, never by a child or the decider. The story file lists them as open: (1) desktop: the 480 px centred dialog (`sheet-desktop-dialog`) or the 420 px right drawer (`sheet-desktop-drawer`); (2) tablet 768 to 1023 px (no frame; `sheet-tablet-options` is the source's own responsive rule); (3) the "from" price rule: does a closed or free option count; (4) the side card: keep "Kontak" and "Ingatkan" as drawn, or map to the three short labelled buttons of Story 12.5; (5) the opacity-faded texts and the dimmed closed row (`opacity-55`, `opacity-80/85/90`): token pairs or `accepted` ledger entries; (6) the bar's label "Pilih pendaftaran (N)" and the closed-option wording. (owner, slice prompt 2026-12-23)
+Status after dev: in-progress
+Status after review: in-progress
+
+(The two status lines restate the owner's rule that the story stays `in-progress` until every part is merged; owner, slice prompt 2026-12-23.)
+
 - This run implements Part A only. The story file holds the tasks of all parts, grouped in the delivery order; the dev of this run does Part A, leaves the tasks of Parts C and B unchecked, and leaves the status `in-progress`; the code review is of the Part A diff. (owner, slice prompt 2026-12-23 and the answers below)
 
 ### Relayed answer 2026-12-23 (owner)
