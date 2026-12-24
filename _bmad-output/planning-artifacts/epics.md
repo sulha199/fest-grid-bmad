@@ -7638,6 +7638,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Capability:** Opening the app shows a Discovery list ordered for the user from what they do (favorites, calendar, detail reads, saved areas), kept as a stored list of event ids so the first screen does not wait. Users get a viewed-events history, "Not interested", controls in Settings and pull-to-refresh. Signed-out visitors get a shared anonymous order.
 **FRs covered:** FR148, FR149, FR150, FR151, FR152, FR153, FR154, FR155, FR156.
+**UX:** `planning-artifacts/ux-designs/ux-festgrid-2026-12-24/` (approved by the owner 2026-12-24); every UI story follows it.
 **Prerequisites:** the personalization switch stays off until the counsel review under the PDP Law (AD-69); history and the anonymous bucket are not under it. `bmad-ux` before every UI story (15.3 first): History page and keep switch, Settings switches and reset, "Not interested" with Undo, pull-to-refresh, the title row, loading during a build, signed-out location. Story 11.14 (event card) before 15.7 is preferred.
 **Order:** 15.1 to 15.12 in number order. History (15.3) comes early (owner): it is useful without personalization and collects the read signals. Every story is Process tier Full except 15.1 (Standard).
 **For every story:** new tables enable row level security; new UI meets WCAG 2.2 AA with the three suites and exists in English and Indonesian; a story that adds a schedule or changes infrastructure updates `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md`; AWS use stays within the free quota.
@@ -7718,7 +7719,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** the default list or the Today or Next 7 days filter, **then** the page shows the served order and the total count; search and other filters behave as today; shown cards never move; after a rebuild later pages use the new ids; ids appear in no URL, analytics property or log.
-*   **And** Next and Previous follow the same order; pull-to-refresh and its button show the new order from the top; off, reset, sign-in and sign-out clear the pinned list, which has its own query key.
+*   **And** Next and Previous follow the same order; pull-to-refresh (stiff and cancellable) and the title-row menu item "Segarkan" show the new order from the top; off, reset, sign-in and sign-out clear the pinned list, which has its own query key.
 *   **And** impressions, favorite and calendar events carry position and source, and the PostHog control arm works (AD-69).
 
 **Depends on:** 15.5, 15.6; UX.
@@ -7729,7 +7730,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Acceptance Criteria:**
 
-*   **Given** a card or detail page, **then** the event leaves at once with an Undo, stays out of every Discovery read including the control arm, and remains in search, filters and direct links; the control is hidden while the switch is off.
+*   **Given** the three-dot menu of a card (no box around the icon) or of the detail page, **then** the event leaves at once with an Undo, stays out of every Discovery read including the control arm, and remains in search, filters and direct links; the control is hidden while the switch is off.
 
 **Depends on:** 15.7; UX.
 

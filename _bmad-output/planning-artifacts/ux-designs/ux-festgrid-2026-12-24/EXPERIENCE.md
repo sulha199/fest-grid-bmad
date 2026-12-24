@@ -1,5 +1,5 @@
 ---
-status: draft
+status: final
 updated: 2026-12-24
 sources:
   - ../../prds/festgrid-prd-2026-07-10-2047/prd.md (3.21, 3.22)
@@ -18,8 +18,8 @@ Mobile-first web app. Visual identity: [DESIGN.md](DESIGN.md). Indonesian and En
 | Surface | Reached from |
 |---|---|
 | Discovery title row and card menus | Discovery |
-| Riwayat dilihat (History) | user menu `[ASSUMPTION]` |
-| Privasi dan personalisasi (new tab) | account settings `[ASSUMPTION]` |
+| Riwayat dilihat (History) | user menu |
+| Privasi dan personalisasi (new tab) | account settings |
 
 ## Component Patterns
 - **Not interested:** three dots on the card, one item "Tidak tertarik"; on the detail page the same item in the existing three-dot menu. The card leaves at once; toast "Disembunyikan dari Temukan" with "Urungkan" (at least 5 s, stays while focused or hovered). Undo puts the card back in place. Focus moves to the next card, or to "Urungkan" for keyboard users.

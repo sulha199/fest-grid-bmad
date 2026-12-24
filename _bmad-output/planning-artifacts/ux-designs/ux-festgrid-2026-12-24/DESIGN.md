@@ -1,5 +1,5 @@
 ---
-status: draft
+status: final
 updated: 2026-12-24
 inherits: design-artifacts/UX-festgrid-run-1/DESIGN.md
 components:
