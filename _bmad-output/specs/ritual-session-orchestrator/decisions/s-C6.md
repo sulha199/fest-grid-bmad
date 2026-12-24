@@ -57,3 +57,19 @@ here without asking, and asks about everything else.
 - Question: Story 12.6 Part A, the sheet's closed state. The decisions file says a closed option is "dimmed, never hidden" and that closed comes from the EVENT's registration window (the same on every row). The frame replaces the row's Register button with a dead "Ditutup" block, but Story 12.5a kept an owner deviation (2026-12-04): the single Register button stays when the registration has closed, because the web's window is only a guess (it cannot read the registration audience). If the window says closed, all rows of the sheet are closed together. What should a closed row do? | Choice | Row when the event's window is closed | Effect | | --- | --- | --- | | A (recommended) | dimmed, a text "Pendaftaran ditutup" / "Registration closed", the /go/{id} link is KEPT | consistent with 12.5a (Register stays); a wrong guess never blocks a real registration | | B | dimmed, the link is REPLACED by the dead "Ditutup" block as in the frame | matches the frame; if the window guess is wrong, the visitor cannot register | "Closed" means: the event has registration rows (not a vendor call), none is running now, and all have ended; no registration rows means "unknown", not closed.
 - Answer: A: keep the link (Recommended): closed rows are dimmed, say the closed text and stay a plain /go/{id} anchor (same rule as the single Register button of Story 12.5a); the difference from the frame is an accepted parity entry citing this answer. The exact wording stays open for the Pre-Coding Approval Gate (item 6). (owner, popup of the root session, 2026-12-23)
 - Request: 4bcb02ec-6d25-4a21-8ebf-32f2cbba3427
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 12.6 Pre-Coding Approval Gate item 1: desktop layout (from 1024 px), 480 px centred dialog or 420 px right drawer (frames `sheet-desktop-dialog`, `sheet-desktop-drawer`)?
+- Answer: 480 px dialog (Recommended). Only the dialog is built. (owner, popup of the root session, 2026-12-23)
+
+### Relayed answer 2026-12-23 (owner)
+
+- Question: Story 12.6 Pre-Coding Approval Gate item 2: tablet 768 to 1023 px (no frame): bottom sheet at `max-w-lg` (`sheet-tablet-options`) or the centred dialog from 768 px?
+- Answer: Bottom sheet (Recommended): as in `sheet-tablet-options`; the dialog starts at 1024 px. (owner, popup of the root session, 2026-12-23)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Story 12.6 Pre-Coding Approval Gate item 3: the rule for "Mulai dari Rp X" (Part B). Recorded before: the lowest positive `PUBLIC` amount (architecture spine tier rule; epics.md tier story). Public with ended tiers skipped, public counting all, or also count student, child, group and member prices?
+- Answer: Also count students etc.: the lowest positive price among every tier except `VENDOR` and `SPONSOR`, skipping tiers whose `endDate` has passed (a tier with no end date counts); free never sets it. The owner was told this changes the recorded `PUBLIC`-only rule for the shown price. (owner, popup of the root session, 2026-12-24)
+- Note of the root session, not an owner decision: `computeFromPrice` (`packages/domain`) is also used by `tier-merge.ts` (extraction merging, out of scope), so Part B should add the display rule without changing that behaviour, and amend the architecture spine wording for the shown `fromPrice`.
