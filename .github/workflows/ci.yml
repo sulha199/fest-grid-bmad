@@ -88,6 +88,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # A test or build that reads a file outside its package must declare it in the package's turbo.json, or turbo
+      # replays a cached pass after that file changes. Run with node, not through turbo, so it is never cached itself.
+      - name: Check that turbo sees every file a task reads outside its package
+        run: node --test scripts/turbo-inputs.test.mjs
+
       - name: Run lint
         run: pnpm run lint
 
@@ -107,7 +112,8 @@ jobs:
         if: github.event_name == 'pull_request'
         run: pnpm --filter web run check:graphql-skew --require-merge-commit
 
-  # Every workspace test except apps/backend (which is sharded below and is 99% of the old 27 minute test step):
+  # Every workspace test except apps/backend (sharded below, 99% of the old 27 minute test step) and
+  # apps/infrastructure (its own job below):
   # `turbo run test` for the other packages, the accessibility audit and the domain coverage badge check. Own
   # Postgres service: packages/database tests use it, and no other job shares this database.
   workspace-tests:
@@ -159,10 +165,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The seed imports the built `dist` of the database package's dependencies, and the infrastructure tests
-      # bundle the backend Lambdas with esbuild, which needs the built `dist` of everything the backend imports
-      # (a dependency turbo does not see from the infrastructure package). The old single job had built the lot.
-      - name: Build workspace packages the seed and the infrastructure tests need
+      # The seed imports the built `dist` of the database package's dependencies. The old single job had built the lot.
+      - name: Build workspace packages the seed needs
         run: pnpm exec turbo run build --filter='@festgrid/database^...' --filter='backend^...'
 
       - name: Run Database Migrations (test DB)
@@ -173,11 +177,11 @@ jobs:
 
       # Same filter as the root `test` script minus the backend. `^build` of each package is built by turbo itself.
       # packages/domain fails here if it drops below 100% coverage (packages/domain/.c8rc.json).
-      - name: Run tests (all packages except backend)
+      - name: Run tests (all packages except backend and infrastructure)
         env:
           BACKEND_PORT: '4001'
           GEOAPIFY_API_KEY: 'test-geoapify-key'
-        run: pnpm exec turbo run test --filter='!backend' --filter='!@festgrid/ai-dev-orchestrator'
+        run: pnpm exec turbo run test --filter='!backend' --filter='!infrastructure' --filter='!@festgrid/ai-dev-orchestrator'
 
       # Accessibility audit (project-context.md "Accessibility", PRD Section 5): axe-core (WCAG 2.2 A/AA), keyboard
       # and virtual screen-reader suites for the navbar, the event list and the event detail. The test step already
@@ -190,6 +194,50 @@ jobs:
       # coverage the domain test step just measured.
       - name: Verify coverage badge is current
         run: node scripts/coverage-badge.mjs --check
+
+  # apps/infrastructure tests, apart from the other workspace tests: they synthesize the stack and bundle every
+  # Lambda (about 9 minutes), and run whenever the backend or a package it imports changes (see its turbo.json).
+  # No database.
+  infrastructure-tests:
+    name: Infrastructure tests
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24' # pinned: Node 26 breaks apps/web tests (localStorage), see FIND-261126-lxi
+          cache: 'pnpm'
+
+      - name: Turbo Cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: ${{ runner.os }}-turbo-infrastructure-tests-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turbo-infrastructure-tests-
+            ${{ runner.os }}-turbo-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # esbuild bundles the backend Lambdas, which needs the built `dist` of everything the backend imports
+      # (a dependency turbo does not see from the infrastructure package).
+      - name: Build workspace packages the backend depends on
+        run: pnpm exec turbo run build --filter='backend^...'
+
+      - name: Run infrastructure tests
+        run: pnpm exec turbo run test --filter=infrastructure
 
   # apps/backend tests, 4 shards in parallel. Each shard has its OWN Postgres service, migrated and seeded, and runs
   # the unchanged row-count-ratchet wrapper on its share of the test files (TEST_SHARD, see
@@ -271,7 +319,7 @@ jobs:
   # `changes` decided this is a documentation-only pull request; otherwise skipped, cancelled and failed all fail it.
   ci:
     name: Continuous Integration
-    needs: [changes, lint-build, workspace-tests, backend-tests]
+    needs: [changes, lint-build, workspace-tests, infrastructure-tests, backend-tests]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -302,11 +350,17 @@ jobs:
   # the frontend, which Vercel deploys from Git on its own: gate that with Vercel's Deployment Checks
   # (SETUP_WALKTHROUGH.md), which reads the aggregator job `e2e` below by its name `End-to-End Tests`, so do not rename that one.
   e2e-run:
-    name: End-to-End Tests (run)
+    name: End-to-End Tests (run ${{ matrix.shard }}/3)
     needs: [changes]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
+    # 3 shards, each with its OWN Postgres service and servers (apps/web/e2e/shard-plan.ts splits the spec files by
+    # measured time). fail-fast is off so one red shard does not hide failures in the others.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     services:
       postgres:
         image: postgres:16
@@ -374,14 +428,16 @@ jobs:
             || pnpm exec playwright install-deps chromium
 
       # global-setup seeds the database before the first spec.
-      - name: Run end-to-end tests
+      - name: Run end-to-end tests (shard ${{ matrix.shard }} of 3)
+        env:
+          E2E_SHARD: ${{ matrix.shard }}/3
         run: pnpm --filter web run test:e2e
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             apps/web/playwright-report
             apps/web/test-results
@@ -449,7 +505,7 @@ jobs:
 
   db-migrate:
     name: Database Migrations
-    needs: [ci, e2e, changes, lint-build, workspace-tests, backend-tests, e2e-run]
+    needs: [ci, e2e, changes, lint-build, workspace-tests, infrastructure-tests, backend-tests, e2e-run]
     runs-on: ubuntu-latest
     environment: production
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'
@@ -491,7 +547,7 @@ jobs:
 
   deploy-infrastructure:
     name: Deploy Infrastructure to AWS
-    needs: [ci, e2e, db-migrate, changes, lint-build, workspace-tests, backend-tests, e2e-run]
+    needs: [ci, e2e, db-migrate, changes, lint-build, workspace-tests, infrastructure-tests, backend-tests, e2e-run]
     runs-on: ubuntu-latest
     environment: production
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'

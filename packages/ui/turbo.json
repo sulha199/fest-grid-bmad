@@ -1,8 +1,15 @@
 {
-  "extends": ["//"],
+  "extends": [
+    "//"
+  ],
   "tasks": {
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "../../pnpm-lock.yaml"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../../pnpm-lock.yaml",
+        "$TURBO_ROOT$/apps/web/src/**",
+        "$TURBO_ROOT$/design-artifacts/UX-festgrid-run-1/DESIGN.md"
+      ]
     }
   }
 }
