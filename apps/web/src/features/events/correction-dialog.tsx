@@ -60,8 +60,8 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
 
   const { mutateAsync: submitCorrection, isPending } = useSubmitCorrectionMutation(graphqlClient);
 
-  // Map option list. Story 11.27 (deploy order): values held back by HELD_INPUT_ENUM_VALUES are not offered, except a held
-  // value the event already carries, which stays an option so a moderator can see and remove it (Pre-Coding Gate item e).
+  // Map option list. Story 11.28: HELD_INPUT_ENUM_VALUES is empty, so nothing is held and every enum value is offered; the second
+  // argument (a value the event already carries) is a no-op while nothing is held, kept so a held value could come back (AC 1).
   const typeOptions = withoutHeldInputValues(Object.values(EventType), event.types ?? []).map((val) => ({
     value: val,
     label: tType(val) || val,

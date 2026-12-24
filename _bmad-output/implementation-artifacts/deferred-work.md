@@ -1423,6 +1423,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - A `month` row of stage `event` shows two pills ("Upcoming" and "Main event") on an event that also has a registration row, where a `day` row shows "Main event" alone (`EventScheduleTimeline.tsx`). A visual and owner call for Story 11.34. (round 3)
 - Readers test a month row differently: the registration window and the action state look at `datePrecision` alone, the timeline and cards need `getMonthDateParts` to accept the row; the two modules also read `eventStartDate`/`eventEndDate` where the label rule reads the display dates first. Story 11.34 picks one shared predicate. (round 3)
 
+## Deferred from: code review of story-11.28 (2026-12-24)
+
+- The AI trigger button of the filter drawer keeps the old 40 px box (`w-10 h-10`), under the 44 px standard; inherited from the old button (`FilterHub.tsx`).
+- The hold-separation ratchet in `held-input-enum-values.ratchet.test.ts` scans only three AI-side roots, so a reader of either hold elsewhere is not seen.
+- The caveat text for a dropped value ("not supported") is misleading for a value the web offers while the AI prompt hold stays; fold into the re-enable story `IDEA-261224-oac`.
+
 ## Deferred from: slice review 1 of C6 (Story 12.6 Part B API) (2026-12-24)
 
 - `resolvers.ts` `EVENT_FIELD_DEPENDENCIES.fromPrice` / `events-graphql-event-tiers` ratchet: the only guard against `fromPrice` on `Query.events` (1000 rows, one correlated `schedules` subquery each) is a scan of `apps/web/src/**/*.graphql`; inline `gql` strings and `packages/ui` are not scanned and the server accepts the field on any list. Consider a server-side guard or a wider scan. Also not checked: an index on `schedules (event_id)`.

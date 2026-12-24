@@ -8,7 +8,7 @@ baseline_commit: e05cae24841205904481ea142a914a55d876a852
 
 - Epic: 11
 - Story ID: 11.33
-- Status: review
+- Status: done
 - Process tier: Full (a migration and a GraphQL schema change). Where: cloud. Slice C11. Part A (API) was built on branch `claude/s-C11-parta` (pull request 426, merged and deployed); the part A criteria below describe that run. **Part B (web: card label, detail sentence, EN and ID keys) was built in the round of 2026-12-24 (section "Part B (web)" below), a second pull request.**
 - Source: `sprint-change-proposal-2026-12-23-month-only-event-dates.md` (section 4.1 "Storage", "Display rule 0", "Readers", "Dedup safety rule", "Notifications", "GraphQL"; section 9 for the assumptions), backlog `CC-261223-j4n`, PRD FR147, architecture spine AD-58 planned amendment (1) to (5), AD-30 planned amendment items (1) and (5), AD-17.
 - Owner decisions for this run: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C11-parta.md` (tracked source; the extract is not in git). Schema option A (`date_precision` on `schedules`, a month stored as its first to last day). The extraction side (Story 11.34), rule M and the switch `DEDUP_MONTH_PLACEHOLDER` (Story 11.35) are NOT part of this story.
@@ -340,6 +340,7 @@ Approved by the owner on 2026-12-23 (answered "Approve" to the root session's qu
 
 ## Completion Status
 
+- [x] `done` (owner, 2026-12-24, with the part B pull request; the last review was not clean and its 3 patch items were fixed by hand, no fourth review). Checks on the tree merged with `master`: unfiltered test (13 of 13 tasks), lint, build, `check:graphql-skew`, `packages/ui` `test:tz` and the coverage badge all passed. NOT done: the manual visual check of the card and the rail card.
 - [x] Last patch round of part B (2026-12-24, by hand, after the third review): the 3 patch items fixed, no fourth review (owner). Still NOT done: the manual visual check of the card and the rail card.
 - [x] Part B follow-up round done (2026-12-24, the one round): the 8 patch items fixed; Task B6b and gaps 1 and 2 of the search record closed (owner decisions of 2026-12-24); status `review`, `done` only after a clean review (owner, at the gate). Still NOT done: the manual visual check of the card and the rail card (nobody looked at it).
 - [x] Part B (web) implemented, status `review` (2026-12-24); the part B Pre-Coding Approval Gate was approved by the owner on 2026-12-24.
