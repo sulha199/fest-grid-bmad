@@ -4338,3 +4338,11 @@ items:
      ref: [implementation-artifacts/11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form.md],
      touches: [web:events, pkg:ui, pkg:shared-types, pkg:domain, app:backend, cross:ai-extraction, cross:i18n],
      note: "Owner paused AI filters 2026-12-24 (Story 11.28: drawer button and settings page say coming soon). Do after Story 11.29 and the owner's check of its counts; one switch, steps in Story 11.28 AC 14."}
+
+  FIND-261224-uef:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: cosmetic, effort: s,
+     title: "Story 11.28 review deferrals: 40 px AI trigger, narrow hold ratchet roots, misleading dropped-value caveat",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [web:events, pkg:ui],
+     note: "Deferred from: code review of story-11.28 (2026-12-24)"}

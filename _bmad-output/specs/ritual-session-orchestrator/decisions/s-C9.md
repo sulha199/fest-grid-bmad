@@ -80,3 +80,10 @@ These settle the two questions that were open, and replace the slice prompt's re
 ### Gate approval 2026-12-24
 
 - Pre-Coding Approval Gate: approved by the owner on 2026-12-24.
+
+### Relayed answer 2026-12-24 (delegate: root)
+
+- Question: Code review of Story 11.28 (branch claude/s-C9-preview) is done: 0 decision-needed, 7 patch, 3 defer, 12 dismissed. The findings are written to the story file under 'Review Findings'. The 7 patches: (1) required message and close-label pair in the FilterHub popover, no English fallback; (2) aria-describedby on the popover message; (3) keyboard, screen-reader and settings-note a11y suite cases; (4) failure message on the pinned-empty hold assertion; (5) a pick test for feed or favorites; (6) record PopoverClose in the File Change Plan; (7) check the settings empty-state sentence. How do you want to handle the patches?
+- Answer: Leave as action items (Recommended)
+- Source: _bmad-output/specs/ritual-session-orchestrator/root-consultant-spec.md, heading "11.1 Follow-up round (replaces \"stop\" for patch items only, one round)": the reviewer never applies patches (owner, 2026-12-04)
+- Request: 9d6b44e9-087e-42fb-b318-bcb8fcfb0bca

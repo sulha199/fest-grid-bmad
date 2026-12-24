@@ -1414,3 +1414,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-bug-261224-bo3-overlay-single-copy.md`
   summary: After a report sent from the event popup, the "hidden" card's only button goes to the home page, so a popup opened over a filtered list or an account page loses that place.
   evidence: `EventDetailWrapper.tsx` calls `router.push("/")` on that card, which the popup can reach now that its menu works. Read from the code, not run.
+
+## Deferred from: code review of story-11.28 (2026-12-24)
+
+- The AI trigger button of the filter drawer keeps the old 40 px box (`w-10 h-10`), under the 44 px standard; inherited from the old button (`FilterHub.tsx`).
+- The hold-separation ratchet in `held-input-enum-values.ratchet.test.ts` scans only three AI-side roots, so a reader of either hold elsewhere is not seen.
+- The caveat text for a dropped value ("not supported") is misleading for a value the web offers while the AI prompt hold stays; fold into the re-enable story `IDEA-261224-oac`.
