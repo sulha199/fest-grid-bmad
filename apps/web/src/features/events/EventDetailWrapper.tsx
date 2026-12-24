@@ -1054,6 +1054,9 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
     const addedIds: string[] = []
 
     ;(data?.eventBySlug?.schedules || []).forEach((s) => {
+      // A month row is not in the dialog and the API refuses its id, so its stored addition is left as it is: sending the
+      // removal would make the API refuse the whole batch (Story 11.33, part B review round 3).
+      if (s.datePrecision === "month") return
       const isCurrentlyAdded = !!s.isAddedToCalendar
       const isNewlySelected = selectedIds.includes(s.id)
       if (isCurrentlyAdded !== isNewlySelected) {

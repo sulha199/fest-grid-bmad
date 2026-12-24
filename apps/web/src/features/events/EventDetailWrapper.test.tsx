@@ -596,6 +596,20 @@ describe("EventDetailWrapper", () => {
       expect(within(aside).queryByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })).toBeNull()
     })
 
+    it("saving the calendar sends nothing for a month row marked as added (Story 11.33 part B review)", async () => {
+      // The API refuses a month id, and one refused id fails the whole batch.
+      setSchedules(
+        { id: "sched_day", eventStartDate: "2026-09-01" },
+        { id: "sched_month", eventStartDate: "2026-09-01", eventEndDate: "2026-09-30", datePrecision: "month", isAddedToCalendar: true },
+      )
+      renderIn()
+      await screen.findByRole("heading", { name: "Test Event" })
+      await waitFor(() => expect(capturedEventDetailViewProps.onAddToCalendar).toBeDefined())
+      await capturedEventDetailViewProps.onAddToCalendar(["sched_day"])
+      await waitFor(() => expect(setCalendarAdditionsCalls).toHaveLength(1))
+      expect(setCalendarAdditionsCalls[0].changes).toEqual([{ scheduleId: "sched_day", isAddedToCalendar: true }])
+    })
+
     it("directions open is captured with the event id only", async () => {
       live()
       renderIn()

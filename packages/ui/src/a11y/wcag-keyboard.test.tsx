@@ -398,8 +398,10 @@ describe('keyboard: the schedule rail with a month row (Story 11.33 part B revie
     // No stop sits inside the month row (its list item holds the sentence).
     const monthItem = screen.getByText('The exact date has not been announced; planned for May 2999.').closest('li') as HTMLElement;
     expect(stops.filter((el) => monthItem.contains(el))).toEqual([]);
-    // The guards are the toggle count (one, the day row's) and that no Tab stop sits in the month row: a month toggle cannot be reached.
-    expect(onAddToCalendar).not.toHaveBeenCalled();
+    // Enter on the one toggle that exists sends the day id only.
+    toggles[0].focus();
+    await user.keyboard('{Enter}');
+    expect(onAddToCalendar.mock.calls).toEqual([[['s1']]]);
   });
 });
 
