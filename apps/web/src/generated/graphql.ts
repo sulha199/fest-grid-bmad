@@ -246,6 +246,11 @@ export enum DateOffsetUnit {
   Week = 'WEEK'
 }
 
+export enum DatePrecision {
+  Day = 'day',
+  Month = 'month'
+}
+
 export type DateRangeFilter = {
   __typename?: 'DateRangeFilter';
   anchor: DateAnchor;
@@ -1958,6 +1963,7 @@ export type Schedule = {
   __typename?: 'Schedule';
   applicableDaysOfWeek?: Maybe<Array<DayOfWeek>>;
   createdAt: Scalars['String']['output'];
+  datePrecision: DatePrecision;
   displayEndDate?: Maybe<Scalars['String']['output']>;
   displayIsDummy: Scalars['Boolean']['output'];
   displayStartDate?: Maybe<Scalars['String']['output']>;

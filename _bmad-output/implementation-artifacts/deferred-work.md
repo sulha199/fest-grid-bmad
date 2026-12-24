@@ -1321,6 +1321,24 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `packages/visual-audit/manifests-proof.spec.ts` ("only the distance is cut" check is conditional on `metaClipped`; no negative canary for the new entry) and `event-card-grid-dummy-date-label.ts` has `rules: []`, so only the spec proves anything and CI has not yet run it (Blind Hunter 10, Acceptance Auditor 4). The sandbox-pinned widths stay in FIND-261223-53x.
 - Stale planned-text outside the diff: `EXPERIENCE.md:455-472` ("PLANNED, draft [ASSUMPTION]"), PRD FR136 (EN "Register by 6 Nov", shipped "Reg. by Nov 6"), `epics.md` lines "planned, not yet built" (about 1504, 2210), `docs/infrastructure/3-database.md` lines 60 and 67. The PRD and the UX source are the owner's documents; the next `bmad-ux` / PRD run syncs them. (Acceptance Auditor)
 
+## Deferred from: code review of story-11.33 (2026-12-24)
+
+- AI-review evidence (`dedup-review-export.ts`) has no date precision; adding it changes `evidenceHash`. Owner: belongs to Story 11.35.
+- Call sites that omit `datePrecision` or compare start dates alone (`tier-merge.ts` `mainRowOf`, re-extract preview, `apply-post-reextraction.ts` pairing, `shouldNewPostBecomePrimary` completeness, `withoutSupersededMonthRows` month-only comparison): harmless while every row is `day`; Story 11.34 closes them when it writes the first month rows.
+- A negated date filter includes month rows (the exclusion is inside the positive `overlaps` only): Story 11.34, owner decides.
+- Paths that give a month-only organizer event its first day row but never notify (`submitCorrection`, moderator date edit, re-extract apply): accepted gap.
+- The month-write ratchet is a regex scan with known blind spots; the extraction story owns the one allowed writer.
+
+## Deferred from: code review of story-11.33, round 2 (2026-12-24)
+
+- Latent edge cases for Story 11.34 (no `month` row exists until it writes one): `normalizeMonthSchedule` / `isWholeMonthRange` accept malformed dates; `compareRows` ranks a month row by its first day (can become the main row over a precise day row); a blocked vendor-registration day row supersedes a public month row in rule 0; `readIsMonthOnly` blocks a new event with a month row and an undisplayed day row that notified before; `compose-highlight.ts` programme places a titled month row at the 1st; the calendar toggle also refuses removing an existing addition of a month row; the drain, the stub scan and `merge-events-by-slug` never notify an organizer teaser that gains its first day row; a merge undone after a notification keeps the copied month row (undo clause is Story 11.35).
+
+## Deferred from: code review of story-11.33, round 3 (2026-12-24)
+
+- Registration-stage month row passes the whole-month containment on its last day alone (`display_start_date` of a `registration` row is its end date): Differences item 3 of the story, Story 11.34 (read `event_start_date`/`event_end_date` for a month row).
+- Notification is transition-only: a month teaser whose first day row comes from a non-organizer post, `submitCorrection`, the re-extract apply, the drain, the stub scan or the AI-review apply is never announced later; the moderator-accept send after commit swallows errors. Assumption 1 and the owner's AI-review decision; Stories 11.34 / 11.35.
+- Month rows in scoring and primary selection, latent until 11.34 writes them: two month rows of one month score 0 days (a full date-proximity weight; AC 8 text, a 11.35 scoring question); `hasCompleteDateAndLocation` counts a month row as a complete date; a month-only post inserts month rows beside a stored same-month day row on every enrich; `normalizeMonthSchedule` accepts `2027-13-05`.
+
 ## Deferred from: code review of story 12-6 Part A (2026-12-24)
 
 - `EventDetailWrapper.tsx:329`: the low-confidence post link is the event's `originalPostUrl`, not the option's own source (no per-option source in the descriptor). Pre-existing from Story 12.5a.

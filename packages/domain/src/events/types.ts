@@ -4,7 +4,7 @@ import type { RegistrationOptionDraft } from './select-registration-options.js';
 import type { PrizeFact, PromoFact } from './highlight-facts.js';
 import type { EventTier } from './event-tiers.js';
 import type { ActivityType } from './extraction-facts.js';
-import type { ParticipationModeValue, RegistrationAudienceValue, ScheduleStage } from '@festgrid/shared-types';
+import type { ParticipationModeValue, RegistrationAudienceValue, ScheduleStage, DatePrecision } from '@festgrid/shared-types';
 
 /** Story 11.4: where a written stage came from by an extraction (a person's stage is never written by the extraction). */
 export type ExtractionStageSource = 'model' | 'rule_v2';
@@ -276,6 +276,8 @@ export interface ScheduleInsertValues {
   /** Story 11.4: present only when the extraction decided a stage (switch on); omitted so the column defaults (`event`, `default`) fire. */
   stage?: ScheduleStage;
   stageSource?: ExtractionStageSource;
+  /** Story 11.33: omitted so the column defaults to `day`; only a copy of a stored `month` row carries `month` (nothing in extraction sets it before Story 11.34). */
+  datePrecision?: DatePrecision;
   eventStartDate: string;
   eventEndDate?: string | null;
   eventStartTime?: string | null;

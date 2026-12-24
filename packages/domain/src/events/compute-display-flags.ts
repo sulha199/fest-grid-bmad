@@ -1,4 +1,4 @@
-import type { ScheduleStage } from '@festgrid/shared-types';
+import type { DatePrecision, ScheduleStage } from '@festgrid/shared-types';
 import { ACTIVITY_TYPE_RACE_PACK_COLLECTION } from './extraction-facts.js';
 import { isVendorRegistrationTitle } from './registration-audience-label.js';
 
@@ -16,6 +16,8 @@ export interface DisplayFlagRow {
   title: string | null;
   startDate: string;
   endDate: string | null;
+  /** Story 11.33: absent means `day`. A `month` row runs from the first to the last day of its month. */
+  datePrecision?: DatePrecision;
 }
 
 export interface DisplayFlagInput {
@@ -38,9 +40,24 @@ function isBlockedRegistration(row: DisplayFlagRow, audience: RegistrationAudien
   return row.stage === 'registration' && (audience === 'VENDOR' || audience === 'SPONSOR' || isVendorRegistrationTitle(row.title));
 }
 
+/**
+ * Rule 0 (AD-58 planned amendment 2, Story 11.33): a `month` row is dropped before rules 1 to 5 when the event has a `day` row whose start
+ * date is in that month and whose stage is `event` or equals the month row's stage (the dated row says the same thing more precisely).
+ */
+function withoutSupersededMonthRows(rows: readonly DisplayFlagRow[]): readonly DisplayFlagRow[] {
+  const dayRows = rows.filter((row) => row.datePrecision !== 'month');
+  if (dayRows.length === rows.length) return rows;
+  return rows.filter(
+    (row) =>
+      row.datePrecision !== 'month' ||
+      !dayRows.some(
+        (day) => day.startDate.slice(0, 7) === row.startDate.slice(0, 7) && (day.stage === 'event' || day.stage === row.stage),
+      ),
+  );
+}
+
 /** The rows flagged by the first rule that flags at least one row (rules 1 to 5 of AD-58); empty when no rule does. */
-function flaggedIds(input: DisplayFlagInput): Set<string> {
-  const { rows } = input;
+function flaggedIds(input: DisplayFlagInput, rows: readonly DisplayFlagRow[]): Set<string> {
   const isCompetition = (input.types ?? []).includes('COMPETITION');
   const blocked = (row: DisplayFlagRow) => isBlockedRegistration(row, input.registrationAudience);
   const pick = (predicate: (row: DisplayFlagRow) => boolean): Set<string> =>
@@ -85,8 +102,9 @@ function compareRows(a: DisplayFlagRow, b: DisplayFlagRow): number {
 export function computeDisplayFlags(input: DisplayFlagInput): DisplayFlags[] {
   const { rows } = input;
   if (rows.length === 0) return [];
-  const flagged = flaggedIds(input);
-  const candidates = flagged.size > 0 ? rows.filter((row) => flagged.has(row.id)) : rows;
+  const ruleRows = withoutSupersededMonthRows(rows);
+  const flagged = flaggedIds(input, ruleRows);
+  const candidates = flagged.size > 0 ? ruleRows.filter((row) => flagged.has(row.id)) : ruleRows;
   const main = [...candidates].sort(compareRows)[0];
   return rows.map((row) => ({ id: row.id, isDisplay: flagged.has(row.id), isMainSchedule: row.id === main.id }));
 }
