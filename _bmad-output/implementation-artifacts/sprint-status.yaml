@@ -2658,7 +2658,7 @@ development_status:
   15-1-rank-and-merge-discovery-buckets-in-one-pure-module: backlog
   15-2-add-the-discovery-tables-settings-and-the-server-switch: backlog
   15-3-record-viewed-events-and-show-them-on-a-history-page: backlog
-  15-4-read-discovery-through-the-event-query: backlog
+  15-4-read-discovery-through-the-discovery-query: backlog
   15-5-build-and-refresh-a-personal-bucket-within-limits: backlog
   15-6-give-signed-out-visitors-a-shared-fresh-order: backlog
   15-7-show-the-personal-order-on-the-discovery-page: backlog

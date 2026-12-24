@@ -44,3 +44,6 @@ In area by start date, then the rest by start date. With no area: start date onl
 
 ## 10. Month-only date (FR147, AD-64 rule 9)
 H "May 2027" is stored as 1 May with month precision. On 28 April it is not "starting soon". In the week order it comes after the events that have a real day in that week.
+
+## 11. The anonymous list accumulates (AD-64 rule 2)
+Yesterday `A B C D`. A has ended. Today's build is `E C F B`. New list: `E F B C D` (new ones E and F on top, then the earlier order without A), cut at 600.

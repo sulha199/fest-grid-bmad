@@ -7657,7 +7657,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** candidates, signals, the current time and a `config`, **then** `buildBucket` returns the Anytime, Today and Next 7 days lists (at most 200 each) by the rules of AD-64 rules 3 to 8, following the worked examples the owner approved (`discovery-ranking-examples-2026-12-24.md`), which the tests reproduce.
 *   **And** month-only events follow AD-64 rule 9 (FR147): not "starting soon", not moved by the 3-day rule, after dated events of the same week or date; tested.
 *   **And** shares are 6/2/1/1 in every 10 cards; at most 2 of one account in 10 and 20 per list; at most 20% religion or holiday; religion-only and holiday-only events add no interest; scores 5, 2, 1, each event once; a read does not count once the event is Not interested; 3 marks in 7 days halve a category for 2 weeks, restored by a favorite or a calendar addition; seen events rank below unseen ones except the PRD FR152 cases; no signal gives area and date order, then date order.
-*   **And** `mergeBuckets` (4 old, 6 anonymous in every 10, at most 200, no repeats), `orderByProximity` and `isStale` are pure; caps give way only when no other event can take the place (AD-64 rule 8); 100% test coverage with fictional fixtures.
+*   **And** `mergeBuckets` (4 old, 6 anonymous in every 10, at most 200, no repeats), `accumulateAnonymous` (AD-64 rule 2: new ids on top, the earlier list below, at most 600), `orderByProximity` and `isStale` are pure; caps give way only when no other event can take the place (AD-64 rule 8); 100% test coverage with fictional fixtures.
 *   **And** the module is exported as `@festgrid/domain/discovery`, and its candidate input type `DiscoveryCandidate` has exactly these fields, so that the loader of Story 15.4, built in parallel, fits it without mapping: `id`, `categories`, `types`, `accountId` (the primary post's account, or null), `postedAt` (ISO post date, or null), `startDate` (`yyyy-mm-dd`, the display start date the list sorts by), `datePrecision` (`'day' | 'month'`) and `venues` (`{ latitude, longitude }[]`).
 
 **Depends on:** none.
@@ -7687,13 +7687,13 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 
 **Depends on:** 15.2; UX.
 
-### Story 15.4: Read Discovery through the event query
+### Story 15.4: Read Discovery through the discovery query
 
 **As a** signed-in user, **I want** the list served from a stored order, **so that** paging is stable.
 
 **Acceptance Criteria:**
 
-*   **Given** `Query.events` with a `discovery` input, **then** the AD-65 contract holds for sources `OWN` and `DATE`: input limits, `personalized: false`, ids, later slices, the date continuation with `excludeIds` (at most 1,000), `mySettings.personalizationAvailable`, the total count of the time window, and the AD-64 rule 1 pipeline including the time window, reusing the list query's date condition (AD-64 rule 9).
+*   **Given** the new `Query.discovery` (AD-65; `Query.events` stays for search and gets no `discovery` argument), **then** the AD-65 contract holds for sources `OWN` and `DATE`: input limits, `personalized: false`, ids, later slices, the date continuation with `excludeIds` (at most 1,000), `mySettings.personalizationAvailable`, the total count of the time window, and the AD-64 rule 1 pipeline including the time window, reusing the list query's date condition (AD-64 rule 9).
 *   **And** signed-out callers, the switch off and personalization off get `DATE`; a ratchet test pins the pipeline.
 *   **And** the visibility rules, the date condition and the field map they need move out of the `events` resolver into a shared module that the list query and `apps/backend/src/lib/discovery` both call; they are not copied, and list results do not change.
 *   **And** the candidate loader returns objects with exactly the fields of `DiscoveryCandidate` (Story 15.1): `id`, `categories`, `types`, `accountId` (the primary post's account, or null), `postedAt` (ISO post date, or null), `startDate` (`yyyy-mm-dd`, the display start date the list sorts by), `datePrecision` (`'day' | 'month'`) and `venues` (`{ latitude, longitude }[]`). This story adds nothing under `packages/domain/src/discovery` and returns `stale: false`; Story 15.5 wires `isStale`.
@@ -7720,6 +7720,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 **Acceptance Criteria:**
 
 *   **Given** a signed-out visitor, **then** the one anonymous bucket is served (`ANONYMOUS`), built without personal signals, rebuilt on read after a day change, whatever the server switch says; with a location, events within 30 km come first within each week; nothing is kept per visitor.
+*   **And** each rebuild accumulates through `accumulateAnonymous` (AD-64 rule 2), tested over two builds.
 *   **And** a missing anonymous row is treated as one built for an earlier day: the read that claims it builds it (the daily run of Story 15.11 may not have run yet).
 
 **Depends on:** 15.1, 15.4.
