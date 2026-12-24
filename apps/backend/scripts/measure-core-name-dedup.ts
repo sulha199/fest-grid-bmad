@@ -52,6 +52,8 @@ export const SAMPLE_TOTAL = 20;
 export const SAMPLE_PER_TYPE = 10;
 export const NOT_MATERIAL_BELOW = 5;
 export const MIN_CLASS_LABELS = 5;
+/** Fewest decidable labels (without UNSURE) a route needs (owner, 2026-12-24, review of Story 11.32). */
+export const MIN_DECIDABLE_LABELS = 5;
 const CHUNK = 500;
 const SIMILARITY_CHUNK = 1000;
 const DAY_MS = 86_400_000;
@@ -578,7 +580,7 @@ export function isAllowedOutputDirectory(directory: string, repoRoot: string): b
   const target = nearestExistingRealpath(directory);
   const root = nearestExistingRealpath(repoRoot);
   const relative = path.relative(root, target);
-  if (relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))) {
+  if (relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))) {
     return relative.split(path.sep).includes('private');
   }
   return true;
@@ -595,7 +597,13 @@ export function writeSampleFiles(directory: string, files: { labels: string; sco
   }
   fs.mkdirSync(directory, { recursive: true });
   fs.writeFileSync(labelsPath, files.labels, { flag: 'wx' });
-  fs.writeFileSync(scoresPath, files.scores, { flag: 'wx' });
+  try {
+    fs.writeFileSync(scoresPath, files.scores, { flag: 'wx' });
+  } catch (error) {
+    // never leave an orphan labels file: a rerun would be refused until it is deleted by hand
+    fs.rmSync(labelsPath, { force: true });
+    throw error;
+  }
   const sha = (text: string) => createHash('sha256').update(text).digest('hex');
   return { labelsSha: sha(files.labels), scoresSha: sha(files.scores) };
 }
@@ -625,7 +633,7 @@ export interface ScoresFile {
 }
 
 export function parseLabelsFile(text: string): Map<number, Label> {
-  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '');
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.trim() !== '');
   if (lines.length === 0 || lines[0].split('\t').map((c) => c.trim()).join('\t') !== LABELS_HEADER.join('\t')) throw new RefusalError('Refused: the labels file header is not the expected one.');
   const out = new Map<number, Label>();
   for (const line of lines.slice(1)) {
@@ -643,7 +651,7 @@ export function parseLabelsFile(text: string): Map<number, Label> {
 }
 
 export function parseScoresFile(text: string): ScoresFile {
-  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '');
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.trim() !== '');
   const meta = /^# seed=(\d+) eligible=(\d+) sampled=(\d+) generated=\S+$/.exec(lines[0] ?? '');
   if (!meta) throw new RefusalError('Refused: the scores file first line is not the expected one.');
   if (lines[1] !== SCORES_HEADER.join('\t')) throw new RefusalError('Refused: the scores file header is not the expected one.');
@@ -658,6 +666,11 @@ export function parseScoresFile(text: string): ScoresFile {
     rows.push({ index, aType: c[3], cls: c[4], account: c[5], post: c[6], gap: c[7], position: c[8], place: c[9], redundant: c[10], matcherRow: c[11] });
   }
   if (rows.length !== Number(meta[3])) throw new RefusalError('Refused: the scores file row count does not match its first line.');
+  const eligibleCount = Number(meta[2]);
+  const sampledCount = Number(meta[3]);
+  if (sampledCount > eligibleCount || sampledCount !== Math.min(eligibleCount, SAMPLE_TOTAL)) {
+    throw new RefusalError('Refused: the scores file first line is inconsistent (sampled does not follow from eligible).');
+  }
   return { seed: Number(meta[1]), eligible: Number(meta[2]), sampled: Number(meta[3]), rows };
 }
 
@@ -713,7 +726,7 @@ export function decideD2Route(labelled: readonly LabelledPair[], eligible: numbe
   const n = labelled.length - counts.UNSURE;
   const done = (route: Route, table: ClassCounts[] = [], splitColumn: ClassCounts['column'] | null = null): RouteDecision => ({ route, n, counts, table, splitColumn });
   if (eligible < NOT_MATERIAL_BELOW) return done('NOT MATERIAL');
-  if (n === 0) return done('NO ROUTE');
+  if (n < MIN_DECIDABLE_LABELS) return done('NO ROUTE');
   if (counts.UNRELATED * 100 >= 30 * n) return done('LEAVE SEPARATE');
   if (counts.SAME * 100 >= 80 * n && counts.UNRELATED === 0) return done('MERGE');
   if (counts.ACTIVITY * 100 >= 50 * n) return done('LINK');
@@ -764,7 +777,7 @@ export function formatRoute(decision: RouteDecision, eligible: number): string[]
     `eligible pairs on production (scores header): ${eligible}`,
     `labels: SAME ${decision.counts.SAME}, ACTIVITY ${decision.counts.ACTIVITY}, UNRELATED ${decision.counts.UNRELATED}, UNSURE ${decision.counts.UNSURE}; n (without UNSURE) = ${decision.n}`,
   ];
-  if (decision.route === 'NO ROUTE') return [...lines, 'NO ROUTE: no decidable labels'];
+  if (decision.route === 'NO ROUTE') return [...lines, `NO ROUTE: no decidable labels (fewer than ${MIN_DECIDABLE_LABELS} labels without UNSURE; floor ${MIN_DECIDABLE_LABELS})`];
   lines.push(`ROUTE: ${decision.route}${decision.splitColumn ? ` (split by ${decision.splitColumn}; classes that qualify take MERGE, every other class takes LINK)` : ''}`);
   if (decision.table.length > 0) {
     lines.push('classes (column, value, labelled n, SAME, ACTIVITY, UNRELATED, route the class takes):');
@@ -913,7 +926,7 @@ export async function hydrateEvents(executor: DbExecutor, base: readonly BaseEve
   }));
 }
 
-/** The database `similarity()` over the NEAR candidates (the number `findMatchingEvent` sees), in chunks; keyed by `candidateKey`. */
+/** The database `similarity()` over the NEAR candidates (the same database function `findMatchingEvent` uses, applied as AC 1 specifies to the core-else-name text, where the matcher itself reads `events.eventName`), in chunks; keyed by `candidateKey`. */
 export async function readSimilarities(executor: DbExecutor, candidates: readonly CandidatePair[]): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   for (const part of chunked(candidates, SIMILARITY_CHUNK)) {
@@ -1008,7 +1021,7 @@ export function parseArgs(argv: readonly string[]): Command {
   if (mode === 'counts') return { mode: 'counts' };
   if (mode === 'sample') {
     const seed = flags.get('--seed')!;
-    if (!/^-?\d{1,15}$/.test(seed)) throw new UsageError('--seed must be an integer.');
+    if (!/^\d{1,10}$/.test(seed) || Number(seed) > 4294967295) throw new UsageError('--seed must be an integer from 0 to 4294967295.');
     return { mode: 'sample', seed: Number(seed), out: flags.get('--out')! };
   }
   return { mode: 'route', labels: flags.get('--labels')!, scores: flags.get('--scores')! };
@@ -1033,7 +1046,12 @@ export async function runCounts(executor: DbExecutor, now: Date): Promise<string
     now
   );
   const pairing = await loadPairing(executor, now);
-  const activeByType = new Map(core.activityActive.map(([key, n]) => [key, n]));
+  // keyed by the canonical (trim, upper-case) type, as the pair totals beside it are, so spelling variants are included
+  const activeByType = new Map<string, number>();
+  for (const [key, n] of core.activityActive) {
+    const type = /^variant of ([A-Z_]+):/.exec(key)?.[1] ?? key;
+    activeByType.set(type, (activeByType.get(type) ?? 0) + n);
+  }
   return [...formatCoreContent(core), ...formatLedger(ledger), ...formatPairCounts(countPairs(pairing.pairs), activeByType)];
 }
 

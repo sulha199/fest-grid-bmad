@@ -247,6 +247,14 @@ test('decideD2Route: every branch, boundary and the order of the rule', () => {
   assert.strictEqual(route([], 4), 'NOT MATERIAL');
   assert.strictEqual(route([], 10), 'NO ROUTE');
   assert.strictEqual(route(many(5, 'UNSURE'), 10), 'NO ROUTE');
+  // the floor of 5 decidable labels (owner, 2026-12-24): n = 4 no route, n = 5 routes; NOT MATERIAL still wins first
+  assert.strictEqual(route([...many(1, 'SAME'), ...many(4, 'UNSURE')], 10), 'NO ROUTE');
+  assert.strictEqual(route(many(4, 'SAME'), 10), 'NO ROUTE');
+  assert.strictEqual(route([...many(4, 'UNRELATED'), ...many(6, 'UNSURE')], 10), 'NO ROUTE'); // not LEAVE SEPARATE below the floor
+  assert.strictEqual(route(many(5, 'SAME'), 10), 'MERGE');
+  assert.strictEqual(route(many(4, 'SAME'), 4), 'NOT MATERIAL');
+  assert.ok(M.formatRoute(M.decideD2Route(many(4, 'SAME'), 10), 10).join('\n').includes('floor 5'));
+  assert.ok(!M.formatRoute(M.decideD2Route(many(4, 'SAME'), 10), 10).join('\n').includes('ROUTE: MERGE'));
   // LEAVE SEPARATE at exactly 30%, not at 29%
   assert.strictEqual(route([...many(3, 'UNRELATED'), ...many(7, 'SAME')]), 'LEAVE SEPARATE');
   assert.strictEqual(route([...many(29, 'UNRELATED'), ...many(71, 'SAME')]), 'NO SEPARATING COLUMN'); // not LEAVE SEPARATE at 29%
@@ -296,7 +304,7 @@ test('the sample files, their parsers and the directory rule (AC 2, AC 3)', () =
   pair.a.name = `${MARK}\tName\nWith\rBreaks`;
   const sample = [pair, fakePair('2', 'ANNOUNCEMENT')];
   const info = { url: new Map([['a-1', `https://example.test/p/${MARK}-1`]]), matcher: new Map([[M.candidateKey(pair.a, pair.m), 'rejected']]) };
-  const files = M.buildSampleFiles(sample, info, { seed: 42, eligible: 9, generated: NOW });
+  const files = M.buildSampleFiles(sample, info, { seed: 42, eligible: 2, generated: NOW });
   const labelLines = files.labels.replace(/\n$/, '').split('\n');
   assert.deepStrictEqual(labelLines[0].split('\t'), ['index', 'a_post_url', 'a_event_name', 'm_post_url', 'm_event_name', 'label']);
   assert.strictEqual(labelLines.length, 3);
@@ -304,13 +312,13 @@ test('the sample files, their parsers and the directory rule (AC 2, AC 3)', () =
   assert.ok(labelLines[1].includes(`${MARK} Name With Breaks`) && labelLines[1].includes('(no post)'));
   for (const token of ['EXACT', 'NEAR', 'SAME_ACCOUNT', 'REGISTRATION', 'ANNOUNCEMENT', '2090', 'a-1', 'rejected']) assert.ok(!files.labels.includes(token), token);
   const scoreLines = files.scores.replace(/\n$/, '').split('\n');
-  assert.strictEqual(scoreLines[0], '# seed=42 eligible=9 sampled=2 generated=2090-06-05T00:00:00.000Z');
+  assert.strictEqual(scoreLines[0], '# seed=42 eligible=2 sampled=2 generated=2090-06-05T00:00:00.000Z');
   assert.deepStrictEqual(scoreLines[1].split('\t'), [...M.SCORES_HEADER]);
   assert.ok(scoreLines[2].endsWith('\trejected') && scoreLines[3].endsWith('\tnone'));
   assert.ok(!files.scores.includes('https://'));
 
   const scores = M.parseScoresFile(files.scores);
-  assert.deepStrictEqual([scores.seed, scores.eligible, scores.sampled, scores.rows.length], [42, 9, 2, 2]);
+  assert.deepStrictEqual([scores.seed, scores.eligible, scores.sampled, scores.rows.length], [42, 2, 2, 2]);
   const filled = (labels: string[]) => files.labels.replace(/\n$/, '').split('\n').map((line, i) => (i === 0 ? line : `${line}${labels[i - 1]}`)).join('\r\n');
   const parsed = M.parseLabelsFile(filled(['same', 'UNSURE']));
   assert.deepStrictEqual([...parsed.entries()], [[1, 'SAME'], [2, 'UNSURE']]);
@@ -324,6 +332,11 @@ test('the sample files, their parsers and the directory rule (AC 2, AC 3)', () =
   assert.throws(() => M.joinLabels(new Map([[1, 'SAME'], [2, 'SAME'], [3, 'SAME']]), scores), /not in the scores file/);
   assert.throws(() => M.parseScoresFile(files.scores.replace('sampled=2', 'sampled=3')), /row count/);
   assert.throws(() => M.parseScoresFile(files.scores.replace('# seed', '# sed')), /first line/);
+  // review patches (2026-12-24): header consistency, byte order mark, negative seed
+  assert.throws(() => M.parseScoresFile(files.scores.replace('eligible=2 sampled=2', 'eligible=1 sampled=2')), /inconsistent/);
+  assert.throws(() => M.parseScoresFile(files.scores.replace('eligible=2 sampled=2', 'eligible=30 sampled=2')), /inconsistent/);
+  assert.strictEqual(M.parseScoresFile(`\uFEFF${files.scores}`).sampled, 2);
+  assert.strictEqual(M.parseLabelsFile(`\uFEFF${filled(['SAME', 'ACTIVITY'])}`).get(2), 'ACTIVITY');
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'm32-files-'));
   try {
@@ -332,6 +345,14 @@ test('the sample files, their parsers and the directory rule (AC 2, AC 3)', () =
     assert.ok(!M.isAllowedOutputDirectory(path.join(REPO_ROOT, 'apps', 'backend', 'scripts', 'zz-m32'), REPO_ROOT));
     assert.ok(!M.isAllowedOutputDirectory(REPO_ROOT, REPO_ROOT));
     assert.ok(!M.isAllowedOutputDirectory(path.join(REPO_ROOT, 'docs', 'private-ish'), REPO_ROOT));
+    assert.ok(!M.isAllowedOutputDirectory(path.join(REPO_ROOT, '..x', 'o'), REPO_ROOT)); // a repository folder named like '..x' is inside the repository
+    assert.ok(!M.isAllowedOutputDirectory(path.join(REPO_ROOT, '..cache'), REPO_ROOT));
+    // a failed second write leaves no orphan labels file
+    const half = path.join(tmp, 'half');
+    fs.mkdirSync(half);
+    fs.symlinkSync(path.join(half, 'nowhere'), path.join(half, M.SCORES_FILE)); // a dangling link: existsSync is false, the wx write fails
+    assert.throws(() => M.writeSampleFiles(half, files, REPO_ROOT));
+    assert.ok(!fs.existsSync(path.join(half, M.LABELS_FILE)));
     const out = path.join(tmp, 'nested');
     const shas = M.writeSampleFiles(out, files, REPO_ROOT);
     const sha = (file: string) => crypto.createHash('sha256').update(fs.readFileSync(path.join(out, file))).digest('hex');
@@ -377,6 +398,8 @@ test('argument validation and refusals happen before any connection; failures pr
       [['sample', '--out', tmp], env],
       [['sample', '--seed', 'x', '--out', tmp], env],
       [['sample', '--seed', '1.5', '--out', tmp], env],
+      [['sample', '--seed', '-5', '--out', tmp], env],
+      [['sample', '--seed', '4294967296', '--out', tmp], env],
       [['sample', '--seed', '1'], env],
       [['sample', '--seed', '1', '--out', path.join(REPO_ROOT, 'apps')], env],
       [['sample', '--seed', '1', '--out', tmp, '--seed', '2'], env],
