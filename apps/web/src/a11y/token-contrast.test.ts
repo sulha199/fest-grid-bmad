@@ -44,6 +44,10 @@ const PAIRS: Pair[] = [
   { fg: 'brand-foreground', bg: 'brand', min: TEXT, what: 'Button default (yellow) text' },
   { fg: 'highlight-foreground', bg: 'highlight', min: TEXT, what: 'hover of the yellow button, star and climax pills' },
   { fg: 'cta-bar-foreground', bg: 'cta-bar', min: TEXT, what: 'text on the event action bar (phone, detail page, modal): the 12 px registration caption and status, the host line, the caution text and the low-confidence line (Story 12.5a)' },
+  // Story 12.6 Part A (review 2026-12-24): the sheet of registration options. A closed row is `bg-muted` with `text-muted-foreground` (pair above),
+  // its chip is `bg-background` / `bg-muted`, the caution box is `bg-pastel-amber` with `text-pastel-foreground` (pair above), and the row's
+  // action is `bg-brand` with `text-brand-foreground` (open row) or `bg-card` with `text-card-foreground` (closed row; both pairs above).
+  { fg: 'foreground', bg: 'muted', min: TEXT, what: 'text of a row chip on a muted fill (sheet of registration options, Story 12.6)' },
   { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'the side card\'s host line and caution text (Story 12.5a)' },
   { fg: 'pastel-foreground', bg: 'pastel-pink', min: TEXT, what: 'category pill on pink' },
   { fg: 'pastel-foreground', bg: 'pastel-violet', min: TEXT, what: 'category pill on violet' },

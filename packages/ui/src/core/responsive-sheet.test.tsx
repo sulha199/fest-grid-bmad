@@ -8,10 +8,10 @@ import { OVERLAY_MODAL_Z } from './overlay-z';
 
 afterEach(() => cleanup());
 
-function Harness({ onSwipe, onCloseAutoFocus, tone }: { onSwipe?: () => void; onCloseAutoFocus?: (e: Event) => void; tone?: 'brand' | 'plain' }) {
+function Harness({ onSwipe, onKey, onCloseAutoFocus, tone }: { onSwipe?: () => void; onKey?: () => void; onCloseAutoFocus?: (e: Event) => void; tone?: 'brand' | 'plain' }) {
   const [open, setOpen] = React.useState(false);
   return (
-    <div onPointerDown={onSwipe} onTouchStart={onSwipe}>
+    <div onPointerDown={onSwipe} onTouchStart={onSwipe} onKeyDown={onKey} onClick={onKey}>
       <button type="button" data-testid="opener" onClick={() => setOpen(true)}>
         Open
       </button>
@@ -113,5 +113,36 @@ describe('ResponsiveSheet', () => {
     onSwipe.mockClear();
     await user.pointer({ keys: '[MouseLeft]', target: screen.getByRole('button', { name: 'First' }) });
     expect(onSwipe).not.toHaveBeenCalled();
+  });
+
+  it('a click on the overlay closes it (the overlay does not stop the pointerdown Radix reads on the document)', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByTestId('opener'));
+    await screen.findByRole('dialog');
+    await user.pointer({ keys: '[MouseLeft]', target: document.querySelector('.fixed.inset-0') as Element });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('arrow keys and clicks inside the sheet do not reach the page behind it, Tab still moves focus inside', async () => {
+    const user = userEvent.setup();
+    const onKey = vi.fn();
+    render(<Harness onKey={onKey} />);
+    await user.click(screen.getByTestId('opener'));
+    const dialog = await screen.findByRole('dialog');
+    onKey.mockClear();
+    await user.click(screen.getByRole('button', { name: 'First' }));
+    await user.keyboard('{ArrowRight}{Home}{End}');
+    expect(onKey).not.toHaveBeenCalled();
+    await user.tab();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it('the scrolling body keeps the bottom safe-area inset', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByTestId('opener'));
+    await screen.findByRole('dialog');
+    expect(document.querySelector('[data-sheet-body]')!.className).toContain('safe-area-inset-bottom');
   });
 });

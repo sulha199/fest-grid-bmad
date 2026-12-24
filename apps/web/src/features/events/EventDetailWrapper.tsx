@@ -657,7 +657,7 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
   )
 
   // Story 12.5a: the Register call to action. The one registration read starts after hydration for the loaded event (the contact section
-  // shares its request) and never carries another event's option across Next and Previous (see `useRegisterPrimaryOption`). An error is
+  // shares its request) and never carries another event's option across Next and Previous (see `useRegisterOptions`). An error is
   // "no option": the bar works as before. Declared above the early returns (Rules of Hooks).
   const registerRead = useRegisterOptions(eventId, locale === "en" ? "en" : "id")
   // Story 12.6: the sheet closes by itself when the event changes (Next, Previous, a swipe), and when the options drop below two.
