@@ -38,19 +38,43 @@ export function getOpenRegistrationWindow(
   now: Date,
   viewerTimezone: string | undefined,
 ): OpenRegistrationWindow | null {
+  const result = getRegistrationWindowStatus(schedules, now, viewerTimezone);
+  return result.status === 'OPEN' ? { endDate: result.endDate } : null;
+}
+
+export type RegistrationWindowStatus = { status: 'OPEN'; endDate: string | null } | { status: 'CLOSED' } | { status: 'UNKNOWN' };
+
+/**
+ * Story 12.6 (AC 9): the same rows and filters as `getOpenRegistrationWindow`, with a third answer. `OPEN`: at least one row has started and
+ * not ended (with the latest end date of the running rows, or null). `CLOSED`: at least one qualifying row exists and every one of them has
+ * ended. Everything else (no qualifying row, or a row still to start with none running) is `UNKNOWN`, never closed: the web cannot read the
+ * registration audience, so the sheet keeps every link on a closed event (owner answer 2026-12-23). `now` is passed in (no clock here).
+ */
+export function getRegistrationWindowStatus(
+  schedules: readonly RegistrationWindowSchedule[],
+  now: Date,
+  viewerTimezone: string | undefined,
+): RegistrationWindowStatus {
   const otherRowCarriesTheDate = schedules.some((s) => (s.stage === 'event' || s.stage === 'submission') && s.isDisplay !== false);
   let running = false;
+  let qualifying = 0;
+  let ended = 0;
   let latest: { at: number; date: string } | null = null;
   for (const s of schedules) {
     if (s.stage !== 'registration' || (s.isDisplay === false && !otherRowCarriesTheDate)) continue;
     if (isVendorRegistrationTitle(s.title ?? null)) continue;
+    qualifying += 1;
     const zone = resolveScheduleTimezone(s) ?? viewerTimezone;
-    if (isEventEnded(now, zone, s.eventStartDate, s.eventStartTime, s.eventEndDate, s.eventEndTime)) continue;
+    if (isEventEnded(now, zone, s.eventStartDate, s.eventStartTime, s.eventEndDate, s.eventEndTime)) {
+      ended += 1;
+      continue;
+    }
     if (combineDateTime(s.eventStartDate, s.eventStartTime, zone).getTime() > now.getTime()) continue;
     running = true;
     if (!s.eventEndDate) continue;
     const at = combineDateTime(s.eventEndDate, s.eventEndTime, zone).getTime();
     if (latest === null || at > latest.at) latest = { at, date: s.eventEndDate };
   }
-  return running ? { endDate: latest?.date ?? null } : null;
+  if (running) return { status: 'OPEN', endDate: latest?.date ?? null };
+  return qualifying > 0 && ended === qualifying ? { status: 'CLOSED' } : { status: 'UNKNOWN' };
 }

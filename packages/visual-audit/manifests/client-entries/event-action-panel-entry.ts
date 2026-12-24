@@ -66,6 +66,8 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     onShare: noop,
     statusLine: input.statusLine ?? null,
     registration: input.registration ?? null,
+    // Story 12.6: a registration with two or more options renders the "Choose registration (N)" button, which needs the opener.
+    onOpenRegistrationSheet: noop,
     registrationPending: input.registrationPending ?? false,
     labels: { registerLoadingLabel: 'Memuat pendaftaran', ...input.labels },
   })

@@ -25,7 +25,7 @@ import { EventActionPanel } from '../features/events/EventActionPanel';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, RegistrationSheetHarness } from './event-action-support';
 import { ReextractOptionList } from '../features/moderation/ReextractOptionList';
 import { CorrectionForm } from '../features/events/CorrectionForm';
 import { bodyTestLabels } from '../features/events/test-body-labels';
@@ -653,6 +653,66 @@ const correctionLabels = {
     }
     expect(stops.some((el) => el.id === 'eventName')).toBe(true);
     expect(stops.some((el) => el.textContent === 'Add link')).toBe(false);
+  });
+});
+
+describe('keyboard: the sheet of registration options (Story 12.6)', () => {
+  describe.each(['bar', 'aside'] as const)('trigger on the %s variant', (variant) => {
+    it(`Enter opens it, focus moves into it, Tab stays inside, Escape closes it and focus returns to the button`, async () => {
+      const user = userEvent.setup();
+      render(<RegistrationSheetHarness variant={variant} />);
+      const button = screen.getByRole('button', { name: 'Choose registration (2)' });
+      button.focus();
+      await user.keyboard('{Enter}');
+      const dialog = await screen.findByRole('dialog', { name: 'Choose registration' });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      for (let i = 0; i < 14; i += 1) {
+        await user.tab();
+        expect(dialog.contains(document.activeElement)).toBe(true);
+      }
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveFocus();
+    });
+    it(`Space opens it; the close button closes it and focus returns`, async () => {
+      const user = userEvent.setup();
+      render(<RegistrationSheetHarness variant={variant} />);
+      const button = screen.getByRole('button', { name: 'Choose registration (2)' });
+      button.focus();
+      await user.keyboard(' ');
+      await user.click(await screen.findByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveFocus();
+    });
+  });
+  it('Tab order inside: the close button, then each row in order (the post link before its action), closed rows keep their link', async () => {
+    const user = userEvent.setup();
+    render(<RegistrationSheetHarness />);
+    await user.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+    const dialog = await screen.findByRole('dialog');
+    const stops = [] as HTMLElement[];
+    for (let i = 0; i < 6; i += 1) {
+      await user.tab();
+      stops.push(document.activeElement as HTMLElement);
+    }
+    expect(stops.every((el) => dialog.contains(el))).toBe(true);
+    // The order itself: focus opens on Close, then each row top to bottom (the post link of a low-confidence row before that row's action),
+    // then the trap wraps back to Close (review 2026-12-24).
+    expect(stops.map((el) => el.getAttribute('href'))).toEqual([
+      '/go/ro_00000000-0000-4000-8000-000000000001',
+      '/go/ro_00000000-0000-4000-8000-000000000002',
+      'https://posts.example/p/1',
+      '/go/ro_00000000-0000-4000-8000-000000000003',
+      '/go/ro_00000000-0000-4000-8000-000000000004',
+      null,
+    ]);
+    expect(stops[2]).toHaveAccessibleName(/View original post/);
+    expect(stops[4].getAttribute('aria-label')).toMatch(/^Open link anyway/);
+    expect(stops[5]).toHaveAccessibleName('Close');
+    const names = stops.map((el) => el.getAttribute('aria-label') ?? el.textContent);
+    expect(names.some((n) => n?.startsWith('Open link anyway'))).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
+    expect(dialog.querySelectorAll('a[href^="/go/"]')).toHaveLength(4);
   });
 });
 

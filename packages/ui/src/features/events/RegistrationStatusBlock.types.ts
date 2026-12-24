@@ -15,8 +15,9 @@ export interface RegistrationLowConfidence {
 }
 
 export interface RegistrationStatusBlockProps {
-  /** `bar`: on the dark coral bar, left of the button; `aside`: under the button of the side card. */
-  variant: 'bar' | 'aside';
+  /** `bar`: on the dark coral bar, left of the button; `aside`: under the button of the side card; `sheet`: a row of the sheet of options
+   *  (Story 12.6, owner 2026-12-24): the low-confidence line only, as the frame's dashed box, the mark at the start and the link at the end. */
+  variant: 'bar' | 'aside' | 'sheet';
   status: RegistrationStatusText | null;
   hostText: string | null;
   caution: DestinationCautionProps | null;

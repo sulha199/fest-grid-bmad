@@ -9,6 +9,7 @@ import { IconButton, ToggleIconButton } from '../../core/ui/icon-button';
 import { useScrollEndWiggle } from '../../hooks/useScrollEndWiggle';
 import { SolidIcon, EXTERNAL_LINK_ICON, CALENDAR_PLUS_ICON } from './SolidIcon';
 import { EventActionRegisterPrimary, EventActionRegisterSkeleton } from './EventActionRegisterPrimary';
+import { EventActionRegisterOptionsButton } from './EventActionRegisterOptionsButton';
 import { RegistrationStatusBlock } from './RegistrationStatusBlock';
 import type { EventActionPanelProps, EventActionPanelSkeletonProps } from './EventActionPanel.types';
 
@@ -70,6 +71,9 @@ export function EventActionPanel({
   statusLine,
   registration,
   registrationPending = false,
+  onOpenRegistrationSheet,
+  registrationSheetExpanded = false,
+  registrationTriggerKey,
   labels,
   className,
 }: EventActionPanelProps) {
@@ -89,6 +93,9 @@ export function EventActionPanel({
   // always stacked (the host is the second line inside the button).
   const pending = registrationPending && !ended;
   const registerMode = isBar && !pending && actions.primary === 'REGISTER' && !!registration;
+  // Story 12.6: two or more options: the primary opens the sheet, and the host, caution and low-confidence lines are in the rows, not here.
+  // The button needs a visible name: without a label it is never drawn (the single Register anchor stays).
+  const multiOptions = (registration?.optionCount ?? 1) >= 2 && !!onOpenRegistrationSheet && !!registration?.optionsButtonLabel;
   const rowMode = isBar && !!statusLine && !pending && !registerMode;
   const barIconSize = isBar ? 'h-5 w-5' : 'h-4 w-4';
   // A two-line status (see the row layout below) needs the width: the call to action loses side padding on a phone.
@@ -117,6 +124,18 @@ export function EventActionPanel({
   const primary = (() => {
     if (pending) {
       return <EventActionRegisterSkeleton label={labels.registerLoadingLabel} />;
+    }
+    if (actions.primary === 'REGISTER' && registration && multiOptions) {
+      return (
+        <EventActionRegisterOptionsButton
+          variant={variant === 'bar' || variant === 'aside' ? variant : 'footer'}
+          label={registration.optionsButtonLabel!}
+          expanded={registrationSheetExpanded}
+          onOpen={onOpenRegistrationSheet!}
+          triggerKey={registrationTriggerKey}
+          setRef={setPrimaryRef}
+        />
+      );
     }
     if (actions.primary === 'REGISTER' && registration) {
       return (
@@ -282,9 +301,9 @@ export function EventActionPanel({
               <RegistrationStatusBlock
                 variant="aside"
                 status={registration.status}
-                hostText={registration.hostText}
-                caution={registration.caution}
-                lowConfidence={registration.lowConfidence}
+                hostText={multiOptions ? null : registration.hostText}
+                caution={multiOptions ? null : registration.caution}
+                lowConfidence={multiOptions ? null : registration.lowConfidence}
               />
             )}
           </>
@@ -324,7 +343,7 @@ export function EventActionPanel({
     return (
       <div role="region" aria-label={labels.actionRegionLabel} className={cn('ph-no-capture', BAR_REGISTER_CLASS, className)}>
         {/* An option read from an image: the mark and the post link sit above the call to action (a link cannot nest inside it). */}
-        {registration.lowConfidence && (
+        {registration.lowConfidence && !multiOptions && (
           <RegistrationStatusBlock variant="bar" status={null} hostText={null} caution={null} lowConfidence={registration.lowConfidence} />
         )}
         <div className="flex items-center gap-2">

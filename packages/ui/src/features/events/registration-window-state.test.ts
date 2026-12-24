@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeDisplayFlags } from '@festgrid/domain/events';
 import type { ScheduleStage } from '@festgrid/shared-types';
-import { getOpenRegistrationWindow, type RegistrationWindowSchedule } from './registration-window-state';
+import { getOpenRegistrationWindow, getRegistrationWindowStatus, type RegistrationWindowSchedule } from './registration-window-state';
 
 const NOW = new Date('2026-06-10T12:00:00Z');
 const HOUR = 3600 * 1000;
@@ -114,4 +114,62 @@ describe('getOpenRegistrationWindow', () => {
     expect(getOpenRegistrationWindow([row(-HOUR, 30 * HOUR, null, {}, 'Pacific/Kiritimati')], NOW, 'Pacific/Kiritimati')).not.toBeNull();
     expect(getOpenRegistrationWindow([row(HOUR, 30 * HOUR, null, {}, 'Pacific/Pago_Pago')], NOW, 'Pacific/Pago_Pago')).toBeNull();
   });
+});
+
+describe('getRegistrationWindowStatus', () => {
+  it('no registration row: UNKNOWN', () => {
+    expect(getRegistrationWindowStatus([], NOW, 'UTC')).toEqual({ status: 'UNKNOWN' });
+    expect(getRegistrationWindowStatus([row(-HOUR, HOUR, null, { stage: 'event' })], NOW, 'UTC')).toEqual({ status: 'UNKNOWN' });
+  });
+
+  it('a running row: OPEN with its end date, or null without one', () => {
+    const r = row(-HOUR, 30 * HOUR, null);
+    expect(getRegistrationWindowStatus([r], NOW, 'UTC')).toEqual({ status: 'OPEN', endDate: r.eventEndDate });
+    expect(getRegistrationWindowStatus([row(-HOUR, null, null, { eventEndDate: null })], NOW, 'UTC')).toEqual({ status: 'OPEN', endDate: null });
+  });
+
+  it('a row that has not started only: UNKNOWN (never closed)', () => {
+    expect(getRegistrationWindowStatus([row(HOUR, 30 * HOUR, null)], NOW, 'UTC')).toEqual({ status: 'UNKNOWN' });
+  });
+
+  it('an ended row only: CLOSED', () => {
+    expect(getRegistrationWindowStatus([row(-30 * HOUR, -HOUR, null)], NOW, 'UTC')).toEqual({ status: 'CLOSED' });
+  });
+
+  it('one ended and one running: OPEN; both ended: CLOSED; one ended and one still to start: UNKNOWN', () => {
+    const ended = row(-30 * HOUR, -HOUR, null);
+    const running = row(-HOUR, 30 * HOUR, null);
+    expect(getRegistrationWindowStatus([ended, running], NOW, 'UTC').status).toBe('OPEN');
+    expect(getRegistrationWindowStatus([ended, row(-48 * HOUR, -24 * HOUR, null)], NOW, 'UTC')).toEqual({ status: 'CLOSED' });
+    expect(getRegistrationWindowStatus([ended, row(HOUR, 30 * HOUR, null)], NOW, 'UTC')).toEqual({ status: 'UNKNOWN' });
+  });
+
+  it('a vendor-title row never counts', () => {
+    const vendor = row(-30 * HOUR, -HOUR, null, { title: 'Vendor registration' });
+    expect(getRegistrationWindowStatus([vendor], NOW, 'UTC')).toEqual({ status: 'UNKNOWN' });
+    expect(getRegistrationWindowStatus([vendor, row(-HOUR, 30 * HOUR, null)], NOW, 'UTC').status).toBe('OPEN');
+  });
+
+  it('the isDisplay rule is the one of getOpenRegistrationWindow', () => {
+    const blocked = row(-30 * HOUR, -HOUR, null, { isDisplay: false });
+    expect(getRegistrationWindowStatus([blocked], NOW, 'UTC')).toEqual({ status: 'UNKNOWN' });
+    const eventRow = row(HOUR, 2 * HOUR, null, { stage: 'event', isDisplay: true });
+    expect(getRegistrationWindowStatus([blocked, eventRow], NOW, 'UTC')).toEqual({ status: 'CLOSED' });
+  });
+
+  it('a row with no time: 00:00 in the zone', () => {
+    const today = '2026-06-10';
+    const yesterday = '2026-06-09';
+    const base = { title: 'Registration', stage: 'registration', eventStartTime: null, eventEndTime: null };
+    expect(getRegistrationWindowStatus([{ ...base, eventStartDate: yesterday, eventEndDate: yesterday }], NOW, 'UTC')).toEqual({ status: 'CLOSED' });
+    expect(getRegistrationWindowStatus([{ ...base, eventStartDate: today, eventEndDate: today }], NOW, 'UTC').status).toBe('OPEN');
+  });
+
+  for (const tz of ['Pacific/Pago_Pago', 'Asia/Jakarta', 'America/New_York', 'Pacific/Kiritimati']) {
+    it(`reads the row in its own resolved zone ${tz}`, () => {
+      expect(getRegistrationWindowStatus([row(-HOUR, 30 * HOUR, tz)], NOW, 'Asia/Tokyo').status).toBe('OPEN');
+      expect(getRegistrationWindowStatus([row(HOUR, 30 * HOUR, tz)], NOW, 'Asia/Tokyo').status).toBe('UNKNOWN');
+      expect(getRegistrationWindowStatus([row(-30 * HOUR, -HOUR, tz)], NOW, 'Asia/Tokyo').status).toBe('CLOSED');
+    });
+  }
 });
