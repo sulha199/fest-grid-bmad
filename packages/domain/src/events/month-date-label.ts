@@ -1,5 +1,5 @@
 /**
- * Story 11.33 part B: the display rule of a `month` schedule row (`datePrecision: 'month'`, a whole month stored as its first to last day).
+ * Story 11.33 part B: the display rule of a `month` schedule row (month precision: a whole month stored as its first to last day).
  * Pure rule, no clock, no React, no DB: `getMonthDateParts` says which month a row stands for (or `null`, so a `day` row and a malformed
  * `month` row keep the normal date line); `getMonthRowStatus` says where `now` stands against that month in the venue zone.
  *

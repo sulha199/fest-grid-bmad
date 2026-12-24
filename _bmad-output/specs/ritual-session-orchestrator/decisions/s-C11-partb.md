@@ -66,3 +66,9 @@ Slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-partb-preview
 - Question: After a clean review, should Story 11.33 become `done`, or stay `review`? (Status after this dev round is `review` either way.)
 - Answer: done after a clean review
 - Request: d4675456-9721-44c9-9ce1-82210fa88e4d#2
+
+### Relayed answer 2026-12-24 (owner): the month-write ratchet after dev
+
+- Question: the pipeline stopped after dev with one new backend test failure, the Story 11.33 month-write ratchet. It matched `datePrecision: 'month'` in a header comment of the new `packages/domain/src/events/month-date-label.ts`; nothing writes the value. How to go on?
+- Answer: "Ubah komentar, lanjut": reword only that comment (the ratchet test is not touched), commit, resume the pipeline.
+- Request: askuser-root-partb-ratchet-comment
