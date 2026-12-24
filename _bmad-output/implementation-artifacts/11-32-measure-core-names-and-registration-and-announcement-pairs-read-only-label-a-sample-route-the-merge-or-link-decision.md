@@ -97,10 +97,99 @@ The first four are the criteria of `epics.md`. AC 5 to 10 fix meanings the epic 
 
 ### Owner steps (not for the dev agent; the local root session with the owner's per-step go-ahead; production)
 
-- [ ] **O1. Counts run** (`counts` mode): run from the owner's machine with the `backup_ro` login as `DATABASE_URL` for that one command, after the owner's go-ahead for this step; record every M1 and M2 count (M1 item 8, the already-merged registration and announcement events by type, included) and the fill-rate gate (PASS / FAIL / NO DATA) in the story file (counts only; never a URL, name or id).- [ ] **O2. Sample run** (`sample --seed <n> --out private/...`, from the owner's machine with the `backup_ro` login as `DATABASE_URL` for that one command), after a second go-ahead. Record the seed.
+- [x] **O1. Counts run** (`counts` mode): run from the owner's machine with the `backup_ro` login as `DATABASE_URL` for that one command, after the owner's go-ahead for this step; record every M1 and M2 count (M1 item 8, the already-merged registration and announcement events by type, included) and the fill-rate gate (PASS / FAIL / NO DATA) in the story file (counts only; never a URL, name or id).
+- [x] **O2. Sample run** (`sample --seed <n> --out private/...`, from the owner's machine with the `backup_ro` login as `DATABASE_URL` for that one command), after a second go-ahead. Record the seed.
 - [ ] **O3. Blind labelling.** The owner fills the `label` column of the labels file **without opening the scores file**. Record the labels file's sha256 (printed by O2 and recomputed after labelling) in this story **before** O4.
 - [ ] **O4. Route** (`route --labels ... --scores ...`): record the route, the label counts and the printed document changes in the story file.
 - [ ] **O5. Hand-off.** Name the follow-ups the route needs (Section 7's table) and who runs them (planning: `bmad-correct-course` or `bmad-architecture`, not this story); tell the creator of Story 13.1 that the D2 route is recorded; tell Story 11.31 the fill-rate gate result and the route (its AC 5).
+
+#### Owner run record (2026-12-24)
+
+The owner ran O1 and O2 on 2026-12-24 from their machine (`backup_ro`, read only, seed 20261224). The O1 block below is a **re-run of `counts` on the same day**, made by the session on the owner's request with the same login, so its figures can differ slightly from the first run. No database write.
+
+**O1. `counts` (re-run).** Fill-rate gate: **PASS** (live events and active events). Eligible pairs: **0**.
+
+```text
+M1 core-name content
+  active events: 1268
+  active events with a null or blank core: 0
+  non-blank cores: 1268
+  core equal to the raw name, E1 (lower case, trim, whitespace collapsed): 1151
+  core equal to the raw name, E2 (after normalizeEventNameForMatch on both): 1166
+  non-blank cores with fewer than 2 tokens after normalizeEventNameForMatch: 37
+M1 events created since 2026-12-16 and in the last 7 days
+  since 2026-12-16, live events: 912 events, blank core 2, filled 99.8%
+  since 2026-12-16, active events: 490 events, blank core 0, filled 100.0%
+  last 7 days, live events: 688 events, blank core 2, filled 99.7%
+  last 7 days, active events: 376 events, blank core 0, filled 100.0%
+fill-rate gate (core filled on at least 90% of events created in the last 7 days): PASS (live events); active-events base: PASS
+E2 share of active events with a core: 92.0%; expected benefit on old events is low
+M1 activity_type over active events
+  ANNOUNCEMENT: 2
+  NONE: 805
+  OTHER: 34
+  REGISTRATION: 7
+  SIDE_ACTIVITY: 24
+  null: 396
+M1 activity_type over active events created in the last 7 days
+  NONE: 319
+  OTHER: 33
+  REGISTRATION: 3
+  SIDE_ACTIVITY: 21
+M1 ground-truth volume (rows created in the window)
+  event_match_candidates, last 30 days: 487
+    status=pending resolved_via=none: 487
+  event_merges not undone, last 30 days: 0
+  event_match_candidates, last 90 days: 1237
+    status=accepted resolved_via=moderator: 56
+    status=rejected resolved_via=ai_skill: 18
+    status=accepted resolved_via=ai_skill: 16
+    status=pending resolved_via=none: 947
+    status=expired resolved_via=none: 200
+  event_merges not undone, last 90 days: 170
+M1 already-merged registration and announcement events (merged into another event, merge not undone, all time, counted once per event)
+  REGISTRATION: 0
+  ANNOUNCEMENT: 0
+M2 registration and announcement pairs (EXACT and NEAR)
+  by class, A type, account, post and date position
+  EXACT ANNOUNCEMENT NEITHER DIFFERENT_POSTS AFTER: 1
+  NEAR ANNOUNCEMENT NEITHER DIFFERENT_POSTS AFTER: 2
+  NEAR ANNOUNCEMENT SAME_ACCOUNT DIFFERENT_POSTS AFTER: 1
+  NEAR REGISTRATION NEITHER DIFFERENT_POSTS BEFORE: 2
+  NEAR REGISTRATION SAME_ACCOUNT DIFFERENT_POSTS AFTER: 4
+  NEAR REGISTRATION SAME_ACCOUNT DIFFERENT_POSTS BEFORE: 19
+  by class and gap bucket (days)
+  EXACT 15-90: 1
+  NEAR 15-90: 21
+  NEAR 3-14: 1
+  NEAR over-90: 6
+  by class and place
+  EXACT UNKNOWN: 1
+  NEAR DIFFERENT: 25
+  NEAR UNKNOWN: 3
+  by class and redundant
+  EXACT NO: 1
+  NEAR NO: 28
+eligible pairs (EXACT, account not NEITHER, DIFFERENT_POSTS): 0
+EXACT pairs on the SAME_POST (an extraction issue, not labelled): 0
+A events with more than one eligible pair: 0
+M2 other activity types (counts only, no decision; RACE_PACK_COLLECTION is for reference, Story 11.10 handles it)
+  TECHNICAL_MEETING: active events 0, EXACT pairs 0, NEAR pairs 0
+  AWARDING: active events 0, EXACT pairs 0, NEAR pairs 0
+  SIDE_ACTIVITY: active events 24, EXACT pairs 8, NEAR pairs 5
+  OTHER: active events 34, EXACT pairs 10, NEAR pairs 54
+  RACE_PACK_COLLECTION: active events 0, EXACT pairs 0, NEAR pairs 0
+```
+
+**O2. `sample --seed 20261224` (the owner's run).** Eligible 0, sampled 0; the labels file holds its header only.
+
+- labels file sha256: `0fe7af19c2d3f2fbffa499747ebcd257f1af24bafc196ac3fcbd3d859c4a1187`
+- scores file sha256: `6307788ac7bf22f45ab76245260bb5e7956a0026357b67b6deebf93a2b480102`
+
+With 0 eligible pairs there is nothing to label. `route` on these two files (run by the session, local files only) printed **NOT MATERIAL**: AD-30 no change; AD-63 counts in Status, Q1 recommendation stands; PRD none; follow-up none. O3 to O5 stay unticked: they are the owner's.
+
+**TEST run of the `--include-ended` path (2026-12-24, not part of the measurement).** `counts`, `sample` and `route` completed; `route` printed `TEST RUN` and `NO ROUTE`. It gave 0 eligible and 0 sampled pairs, so labelling was not exercised: the live REGISTRATION and ANNOUNCEMENT events (7 and 2) are all still active, so there was no ended one to add. Seen in this mode only: the EXACT and NEAR totals of the five other activity types print 0, because the ended-included pair base holds REGISTRATION and ANNOUNCEMENT events only. Not fixed.
+
 
 ## Dev Notes
 
@@ -345,6 +434,7 @@ pnpm exec tsx scripts/measure-core-name-dedup.ts route --labels <repo>\private\c
 
 - 2026-12-23: story created from `sprint-change-proposal-2026-12-23-dedup-core-name-clue.md` Section 7 (bmad-create-story).
 - 2026-12-23: built `measure-core-name-dedup.ts` (counts, sample, route) and its 19 tests; status `review` (bmad-dev-story). Owner steps and the review of the production-reading script remain open.
+- 2026-12-24: O1 and O2 recorded (counts only) and the `--include-ended` path run once on production, read only; route on the O2 files: NOT MATERIAL (0 eligible pairs). Status stays `review`.
 - 2026-12-24: code review (3 layers): route floor of 5 labels (owner) and 7 patches applied; status stays `review`; owner steps O1 to O5 open.
 - 2026-12-24: after O1 and O2 gave 0 eligible pairs (NOT MATERIAL), the owner asked for a TEST switch: `counts` and `sample` accept `--include-ended`, which puts ended (live, not deleted, not merged) registration and announcement events into the pair base so the sample, labelling and route flow can be exercised on real shapes. The scores header gets ` scope=ended-included`, and `route` on such a file prints the label counts, `TEST RUN` and `NO ROUTE` (never a route, never document changes). M1 stays on the active base. It is not part of the D2 measurement; the real O1 to O5 stay as written. (owner, typed in the cloud session, 2026-12-24)
 
