@@ -7,7 +7,7 @@ import { socialMediaAccountProfiles, posts, events, eventPosts, eventMatchCandid
 import { normalizeMonthSchedule, type EventInsertValues, type ScheduleInsertValues } from '@festgrid/domain/events';
 import type { DatePrecision } from '@festgrid/shared-types';
 import { insertEventWithPrimaryPost } from './set-event-primary-post.js';
-import { findMatchingEvent, buildDateAndLinkAdmission } from './match-event-to-existing.js';
+import { findMatchingEvent, buildDateAndLinkAdmission, buildCoreNameRowsQuery } from './match-event-to-existing.js';
 
 // Story 11.33 (AC 8): the +/-2-day admission pairs a new row only with candidate rows of the same precision, for the ordinary window and
 // the race-pack window. Fictional names and fixed May 2093 dates; every row a test creates is deleted in `t.after`.
@@ -113,5 +113,17 @@ test('findMatchingEvent: date precision (Story 11.33)', async (t) => {
     assert.deepStrictEqual(await admitted([row('2093-12-01', 'month'), row('2093-12-01', 'day')]), [monthCand.id, dayCand.id].sort(), 'one leg per new row');
     assert.deepStrictEqual(await admitted([row('2093-12-10', 'day')]), [], 'outside the window nothing is admitted');
     assert.deepStrictEqual(await admitted([row('2093-12-04')], 14), [dayCand.id], 'the race-pack window keeps the precision leg');
+  });
+
+  await t.test('the core-name query (Story 11.30) pairs by precision too', async () => {
+    const core = `Dp Delta Lantern Parade ${suffix}`;
+    const monthCand = await makeStored('k-month', `${core} Month`, '2093-03-01', 'month', { coreEventName: core });
+    const incoming = newEvent(core, { coreEventName: core });
+    const admitted = async (rows: ScheduleInsertValues[]) => {
+      const found = await buildCoreNameRowsQuery(db, incoming, rows, source as never, false)!;
+      return found.some((f) => f.eventId === monthCand.id);
+    };
+    assert.strictEqual(await admitted([row('2093-03-01', 'month')]), true, 'month against month');
+    assert.strictEqual(await admitted([row('2093-03-01')]), false, 'day against month: not admitted by the core leg');
   });
 });

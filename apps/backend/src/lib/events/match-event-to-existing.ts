@@ -181,7 +181,7 @@ export async function findMatchingEventWithClue(
   const scoring = { windowDays: DATE_WINDOW_DAYS, markRacePackLink: racePackNew };
 
   if (clueOn) {
-    const rows = await selectCoreNameRows(tx, newEvent, usableNewDates, sourcePost, true);
+    const rows = await selectCoreNameRows(tx, newEvent, newSchedules, sourcePost, true);
     const evaluated = await evaluateCandidates(context, rows);
     const used = pickBest(evaluated, 'withClue');
     // "Today's" candidate, read from the rows the raw leg admitted (an approximation: the log is diagnostic, the used decision is exact).
@@ -227,7 +227,7 @@ export async function findMatchingEventWithClue(
   );
   const todayBest = pickBest(todayEvaluated, 'today');
   const match = todayBest ? toMatchResult(todayBest, 'today', scoring) : null;
-  const clue = await runCoreNameShadow(context, usableNewDates, todayEvaluated, match);
+  const clue = await runCoreNameShadow(context, todayEvaluated, match);
   return { match, clue };
 }
 
@@ -524,11 +524,11 @@ async function evaluateCandidates(
 export async function selectCoreNameRows(
   tx: DbExecutor,
   newEvent: EventInsertValues,
-  usableNewDates: string[],
+  newSchedules: ScheduleInsertValues[],
   sourcePost: MatchSourcePost,
   includeRawLeg: boolean
 ): Promise<CandidateRow[]> {
-  const query = buildCoreNameRowsQuery(tx, newEvent, usableNewDates, sourcePost, includeRawLeg);
+  const query = buildCoreNameRowsQuery(tx, newEvent, newSchedules, sourcePost, includeRawLeg);
   if (query === null) return [];
   const rows = await query;
   return rows.map((row) => ({ eventId: row.eventId, rawSim: Number(row.rawSim), coreSim: Number(row.coreSim) }));
@@ -538,7 +538,7 @@ export async function selectCoreNameRows(
 export function buildCoreNameRowsQuery(
   tx: DbExecutor,
   newEvent: EventInsertValues,
-  usableNewDates: string[],
+  newSchedules: ScheduleInsertValues[],
   sourcePost: MatchSourcePost,
   includeRawLeg: boolean
 ) {
@@ -562,7 +562,7 @@ export function buildCoreNameRowsQuery(
         activeOnly(events),
         isNull(events.mergedIntoEventId),
         includeRawLeg ? or(rawLeg, coreLeg) : coreLeg,
-        buildDateAndLinkAdmission(newEvent, usableNewDates, DATE_WINDOW_DAYS),
+        buildDateAndLinkAdmission(newEvent, newSchedules, DATE_WINDOW_DAYS),
         buildSameSourcePostGuard(sourcePost.postId)
       )
     )
@@ -631,15 +631,14 @@ function describeClue(evaluated: EvaluatedCandidate[], todayMatch: MatchResult |
  */
 async function runCoreNameShadow(
   context: EvaluationContext,
-  usableNewDates: string[],
   todayEvaluated: EvaluatedCandidate[],
   usedMatch: MatchResult | null
 ): Promise<CoreNameClueData> {
-  const { newEvent, sourcePost } = context;
+  const { newEvent, newSchedules, sourcePost } = context;
   try {
     return await (context.tx as unknown as { transaction: <T>(fn: (inner: DbExecutor) => Promise<T>) => Promise<T> }).transaction(async (inner) => {
       // The same query the switch-on path runs (both legs, the same limit), so the shadow sees the candidates the used decision would.
-      const coreRows = await selectCoreNameRows(inner, newEvent, usableNewDates, sourcePost, true);
+      const coreRows = await selectCoreNameRows(inner, newEvent, newSchedules, sourcePost, true);
       const coreById = new Map(coreRows.map((row) => [row.eventId, row]));
       const union: EvaluatedCandidate[] = todayEvaluated.map((candidate) => {
         const row = coreById.get(candidate.event.id);
