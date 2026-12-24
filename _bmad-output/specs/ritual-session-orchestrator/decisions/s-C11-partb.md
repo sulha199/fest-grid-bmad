@@ -104,3 +104,9 @@ Slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-partb-preview
 - Answer: "Perbaiki semua + review 3": one extra follow-up round (`--extra-followup 11.33`) fixes all three, then a third review. Clean means `done` (the gate answer). There is no round after that; anything left open goes to the owner.
 - Request: askuser-root-partb-extra-followup
 - The root set the story file line and its `sprint-status.yaml` row back to `in-progress` so the extra round can run (as in `decisions/s-C6b-partb.md`). (root)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: The second review left patch items. Run one extra follow-up round?
+- Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
+- Request: extra-followup-11.33
