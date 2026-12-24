@@ -999,6 +999,8 @@ export const eventViews = pgTable('event_views', {
   historyIdx: index('idx_event_views_user_history').on(t.userId, t.lastViewedAt, t.eventId),
   // The 90-day delete of the daily sweep never scans the table.
   lastViewedIdx: index('idx_event_views_last_viewed_at').on(t.lastViewedAt),
+  // The cascade of a permanent event delete finds its rows without scanning the log (as idx_favorites_event_id, BUG-034).
+  eventIdIdx: index('idx_event_views_event_id').on(t.eventId),
 }));
 
 /** AD-68: the events a user marked "Not interested" (owner-only; inserted or deleted, never updated). */
@@ -1011,6 +1013,8 @@ export const eventNotInterested = pgTable('event_not_interested', {
   unq: unique('event_not_interested_user_id_event_id_unique').on(t.userId, t.eventId),
   // The "3 marks in 7 days" rule of AD-64 rule 8 reads it at build time.
   userCreatedIdx: index('idx_event_not_interested_user_created').on(t.userId, t.createdAt),
+  // The cascade of a permanent event delete finds its rows without a scan.
+  eventIdIdx: index('idx_event_not_interested_event_id').on(t.eventId),
 }));
 
 export const calendarAdditions = pgTable('calendar_additions', {

@@ -5,7 +5,7 @@
 - Epic: 15 (Personalized Discovery)
 - Story ID: 15.2
 - Story key: `15-2-add-the-discovery-tables-settings-and-the-server-switch`
-- Status: review
+- Status: done
 - Process tier: Full
 - Slice: C14 (wave 1, lane B, with Story 15.4); the only migration of the epic
 - Depends on: none (Story 15.1 runs in slice C13 at the same time; nothing here touches `packages/domain/src/discovery`)
@@ -52,6 +52,16 @@ Source: `epics.md`, "Story 15.2" (AC 1 to 4 are its four criteria word for word 
   - [x] 6.2 `docs/infrastructure/3-database.md`: the four tables in the "no policy, server-only" list, and a short section "Personalized Discovery tables (Story 15.2)" (columns, constraints, who writes each later, cascade, no soft delete)
   - [x] 6.3 `architecture-diagram.md` and `high-level-overview.md` are NOT changed: no service, queue, Lambda, schedule, scraper, database or library is added (Story 15.11 adds the cron rules). Say so in the Completion Notes
 - [x] Task 7: Verify (AC: all): `pnpm --filter @festgrid/database test`, `pnpm --filter backend test` (with the row-count ratchet, see "Testing Requirements"), `pnpm --filter infrastructure test`, type check and lint of the three packages, `pnpm --filter web build` (shared-types changed)
+
+### Review Findings
+
+Code review 2026-12-24 (range `6704851..HEAD`; Blind Hunter, Edge Case Hunter, Acceptance Auditor: no acceptance-criterion violation). 18 raw findings; 11 dismissed (migration is one transaction and every statement is guarded; `user_settings_select_own` is SELECT-only; switch is `=== 'true'` by AC 2; retention delete and the readers belong to later stories; the index and CHECK limits of drizzle-kit are the documented precedent).
+
+- [x] [Review][Decision] (owner: add the indexes now; fixed: `idx_event_views_event_id` and `idx_event_not_interested_event_id` in 0113, schema.ts, snapshot, schema test, 3-database.md) No index on `event_id` of `event_views` and `event_not_interested` — a permanent delete of an event scans both tables for the cascade (`favorites` has one, BUG-034); the spec lists only the `user_id` and `last_viewed_at` indexes, so adding `(event_id)` changes the migration's index list [packages/database/migrations/0113_tricky_umar.sql:104-106]
+- [x] [Review][Patch] (fixed) Run-on sentence in the RLS list: a comma is missing before "the four Personalized Discovery tables" [docs/infrastructure/3-database.md:116]
+- [x] [Review][Defer] Anonymous bucket upsert has no typed conflict target (Story 15.6) [packages/database/schema.ts:948] — deferred, forward note
+- [x] [Review][Defer] Array CHECKs reject, not trim; no de-duplication or NULL guard (Stories 15.5, 15.9) [0113_tricky_umar.sql:20-22,60-61] — deferred, forward note
+- [x] [Review][Defer] Counters are not paired with their day columns (Stories 15.5, 15.9, 15.11) [0113_tricky_umar.sql:62-63] — deferred, forward note
 
 ## Dev Notes
 
@@ -324,4 +334,5 @@ Story created by claude-sonnet-5-5 (bmad-create-story). Implemented by claude-so
 
 ## Change Log
 
+- 2026-12-24: Code review: two `event_id` indexes added to migration 0113 (owner decision), docs comma fixed; three forward notes deferred (`FIND-261224-9en`). Status `done`.
 - 2026-12-24: Story 15.2 implemented: migration 0113 (four server-only discovery tables with RLS and CHECKs, two `user_settings` columns), `readDiscoverySettings`, the `DISCOVERY_PERSONALIZATION_ENABLED` switch on the API and Notifier Lambdas with its `ci.yml` line, tests and docs. Status `review`.

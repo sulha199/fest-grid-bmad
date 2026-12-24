@@ -103,7 +103,9 @@ END $$;
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "idx_event_not_interested_user_created" ON "event_not_interested" ("user_id","created_at");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "idx_event_views_user_history" ON "event_views" ("user_id","last_viewed_at" DESC,"event_id");--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "idx_event_views_last_viewed_at" ON "event_views" ("last_viewed_at");
+CREATE INDEX IF NOT EXISTS "idx_event_views_last_viewed_at" ON "event_views" ("last_viewed_at");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "idx_event_views_event_id" ON "event_views" ("event_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "idx_event_not_interested_event_id" ON "event_not_interested" ("event_id");
 --> statement-breakpoint
 -- One anonymous bucket (AD-64 rule 2): a unique constraint on the nullable user_id lets any number of null rows in.
 CREATE UNIQUE INDEX IF NOT EXISTS "discovery_buckets_one_anonymous_idx" ON "discovery_buckets" ((1)) WHERE "user_id" IS NULL;

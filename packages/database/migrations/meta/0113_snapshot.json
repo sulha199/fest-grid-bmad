@@ -1799,6 +1799,13 @@
             "created_at"
           ],
           "isUnique": false
+        },
+        "idx_event_not_interested_event_id": {
+          "name": "idx_event_not_interested_event_id",
+          "columns": [
+            "event_id"
+          ],
+          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -2068,6 +2075,13 @@
           "name": "idx_event_views_last_viewed_at",
           "columns": [
             "last_viewed_at"
+          ],
+          "isUnique": false
+        },
+        "idx_event_views_event_id": {
+          "name": "idx_event_views_event_id",
+          "columns": [
+            "event_id"
           ],
           "isUnique": false
         }

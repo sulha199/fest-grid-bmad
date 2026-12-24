@@ -254,6 +254,8 @@ test('the indexes of the History page, the 90-day delete and the "3 marks in 7 d
   expect(def('idx_event_views_user_history')).toContain('(user_id, last_viewed_at DESC, event_id)');
   expect(def('idx_event_views_last_viewed_at')).toContain('(last_viewed_at)');
   expect(def('idx_event_not_interested_user_created')).toContain('(user_id, created_at)');
+  expect(def('idx_event_views_event_id')).toContain('(event_id)');
+  expect(def('idx_event_not_interested_event_id')).toContain('(event_id)');
   expect(def('discovery_buckets_one_anonymous_idx')).toMatch(/UNIQUE INDEX.*WHERE \(user_id IS NULL\)/);
 });
 

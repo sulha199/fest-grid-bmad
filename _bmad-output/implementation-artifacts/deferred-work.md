@@ -1438,3 +1438,9 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `computeFromPrice` (merge rule, PUBLIC only) and `computeDisplayFromPrice` (shown rule) share a concept name with different results; PRD 4.23 and `epics.md` Stories 11.4 and 11.8 still describe only the PUBLIC rule (the gate named the spine only: owner to say whether to add a pointer).
 - `EventTier.label` and `conditions` are free caption text served by an uncached public field with no phone-number check and no retention window; not verified that extraction can put a number there.
 - `slice-ledgers/C6.md` entry for batch s-C6-partb-api omits `packages/graphql-select` from "Shared surfaces touched" and ends before commit `56b141b1` (the pipeline writes the ledger; fix in the pipeline).
+
+## Deferred from: code review of story-15.2 (2026-12-24)
+
+- Story 15.6: the anonymous bucket row has no Drizzle-typed conflict target. `user_id` is nullable and unique, so `ON CONFLICT (user_id)` never fires for NULL; the upsert must target the partial index (`ON CONFLICT ((1)) WHERE user_id IS NULL`, raw SQL) or two concurrent first builds raise 23505. The index is hand-written and `schema.ts` does not model it.
+- Stories 15.5 and 15.9: the array CHECKs (600 per bucket list, `open_days` 7, `discovered_ids` 2,000) reject an over-long write (23514) instead of trimming, and nothing stops duplicate days in `open_days` or duplicate or NULL ids in the `uuid[]` columns. Writers must de-duplicate and trim in the same statement.
+- Stories 15.5, 15.9 and 15.11: `on_demand_count` and `daily_run_failure_count` are only constrained to `>= 0`; nothing pairs a counter with its day column, so a writer that does not reset the count when the day changes carries yesterday's count forward.
