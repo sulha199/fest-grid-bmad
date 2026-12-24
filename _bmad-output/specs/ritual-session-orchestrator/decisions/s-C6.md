@@ -88,3 +88,10 @@ here without asking, and asks about everything else.
 
 - Question: Story 12.6 Pre-Coding Approval Gate item 6: the wording (button "Pilih pendaftaran (N)" / "Choose registration (N)", title "Pilih pendaftaran" / "Choose registration", row button "Daftar" / "Register", open chip "s.d. {date}" or "Terbuka" / "until {date}" or "Open", closed chip "Ditutup" / "Closed", closed text "Pendaftaran ditutup" / "Registration closed", fallback title "Pilihan {n}" / "Option {n}")?
 - Answer: Different button on closed rows: the table as written, but a CLOSED row's button reads "Tetap buka tautan" / "Open link anyway" instead of "Daftar" / "Register". (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Pre-Coding Approval Gate for Story 12.6, approval to start dev of Part A (scope web only; the six answers above; story defaults: N counts `LINK` options only, no host or caution line on the bar and side card when N >= 2, decorative drag handle; tests and CI on an early draft pull request; only the owner merges)?
+- Answer: Approve
+- Request: gate-12.6-1798058764535-1
+- Pre-Coding Approval Gate: APPROVED for Story 12.6 Part A; recorded in the story file. (owner, popup of the root session, 2026-12-24: "Approve")
