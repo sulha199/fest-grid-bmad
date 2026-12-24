@@ -7,7 +7,7 @@
 
 ## Which branches deploy
 
-Vercel deploys only `master` (production) and branches whose name ends in `-preview` (`git.deploymentEnabled` in `apps/web/vercel.json`), because the Hobby plan allows 100 deployments a day and a build skipped by the Ignored Build Step still counts. To get a preview of a branch, push a copy of it: `git push origin HEAD:refs/heads/<branch>-preview`. The rule for agents is section 7 of `CLAUDE.md`.
+Vercel deploys only `master` (production) and branches whose name ends in `-preview` (`git.deploymentEnabled` in `apps/web/vercel.json`), because the Hobby plan allows 100 deployments a day and a build skipped by the Ignored Build Step still counts. To get previews, end the branch name with `-preview`. A commit already pushed to another branch deploys nothing when it is pushed again. The rule for agents is section 7 of `CLAUDE.md`.
 
 ## Web and API deploy order
 
