@@ -95,3 +95,9 @@ Part B (web) is its own batch and pull request, started only after part A is mer
 - Answer: Restore old rule (Recommended)
 - Source: _bmad-output/specs/ritual-session-orchestrator/decisions/s-C11-parta.md#Story 11.33 (Store month-only dates with a precision marker and keep them out of day filters, day matching and notifications)
 - Request: 4289fe63-69a9-4542-ac8b-d7c273d57da2
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: the third and last review of Story 11.33 left 4 patch items (the enrich-path notification changed with every row `day`; the dedup diagram and doc do not say "same precision"; some document sentences say more than the code; the failing scraper tests were never measured on a clean `master`). The decider had answered "Restore old rule" for the first one. How does the batch end?
+- Answer: "Pulihkan, lalu PR" (restore, then the pull request). The owner confirms the restore: the `becameOrganizerAuthored` notification trigger behaves as before this story (still not for a month-only event); the stub, `notified_at` and organizer-authored checks apply only to the new month-origin trigger. Fix the documents, measure the failing scraper tests on a clean `master`, run lint, build and tests, then open the pull request. No fourth review and no end-of-slice review; the pull request text says so.
+- Request: askuser-root-final-patches
