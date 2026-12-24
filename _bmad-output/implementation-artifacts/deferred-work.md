@@ -1379,3 +1379,38 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `env.ts` `BackendEnv.dedupCoreNameClue` is never read in production (dead surface).
 - `7-event-dedup.md` Logs Insights query for `coreLift` and `coreGate` is not verified to run.
 - AC 9 is proven only by CI (infrastructure test did not run in the sandbox, `dev` stage only; `ci.yml` passes the variable on the prod deploy only).
+
+## Deferred from: code review of story 12-6 Part C (2026-12-24)
+
+- `RegistrationContactSection.tsx:77`: focus falls to `<body>` when the list empties without an UNAVAILABLE answer (a refetch returns `[]`); the section returns `null`. The page version had the same gap.
+- `RegistrationContactPreviewDialog.tsx` `MessageText`: the placeholder rule `\[[^\]\n]+\]` also marks bracketed text such as "[1]"; no negative test (nested, empty, newline). The API message has no placeholder today.
+- `RegistrationContactSection.tsx:122`: row names are positional and the main row is found by the untranslated label `'Register'`; a row removed mid-session renumbers the others and a renamed API label would drop "Utama" silently.
+- `wcag-screen-reader.test.tsx`: the trust line is asserted in the DOM, not in the spoken log (the virtual reader stops at two identical status phrases).
+
+## Deferred from: slice review 1 of C6 (Story 12.6 Part C) (2026-12-24)
+
+- `RegistrationContactTile.tsx` `press` / `inFlight`: the in-flight guard lives in the tile, and the sheet unmounts tiles on close, so close, reopen and a second "Show number" press can send a second reveal for the same option while the first runs (two counted against the rate limit; a RATE_LIMITED or ERROR notice of the first is lost).
+- `RegistrationContactTile.tsx`: a late UNAVAILABLE answer from an unmounted tile still calls `onUnavailable` with a stale index and count; after Next or Previous it can set the "no longer available" state for the new event.
+- `RegistrationContactPreviewDialog.tsx`: Cancel and Open WhatsApp moved from a fixed footer into the scrolling body; on a short viewport with a long message the action can scroll out of view.
+- `registration-contact-sheet-ledgers.ts`: the desktop frame is the prototype's phone sheet, so about 40 accepted deviations pin offsets (`box.y` +20, widths +32); a real dialog layout regression can hide behind them. The sheet `box-shadow` entry (ink hard shadow against `none`) is filed under the "format difference" reason. No dark desktop variants. Pinned fractional values depend on font metrics.
+- `registration-contact-sheet-prototype-parity.ts` LABELS are hard-coded copies of `id.json` that differ from it (truncated description, "membuka tab baru"); the audit measures text production never renders.
+- Both contact parity manifests use positional selectors (`nth-child`, `nth-of-type`): a wrapper added in the tile fails every anchor like a selector typo.
+- `apps/web/e2e/responsive-popups.spec.ts`: the contact-sheet scenario runs on the event page only, not in the popup route (AC 11 asks for both). `responsive-overflow.spec.ts` measures the revealed state inside the modal sheet only, not the section on the page.
+- `registration-sheet-parity-reasons.ts` cites internal decision-file paths (`decisions/s-C6*.md`) in committed reasons (process leakage, no personal data).
+- `RegistrationContactPreviewDialog.tsx` `MessageText` placeholder rule and `RegistrationContactSection.tsx` `'Register'` label match: already deferred by the Part C code review (see the section above); the slice review found no new facts.
+
+## Deferred from: quick-dev login-gates popup (2026-12-24)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-login-gates-popup.md`
+  summary: In the event popup (`@modal`) the three-dot menu cannot be clicked or reached by keyboard, so Report and Correct data only work on the full event page.
+  evidence: Headless Chromium on a local production build, phone and desktop, signed in and signed out, before and after the change: the open menu computes `pointer-events: none` and a click lands on the dialog under it. Cause not verified; two versions of `@radix-ui/react-dismissable-layer` are installed (1.1.17 and 1.1.19).
+  **Resolved 2026-12-24 (BUG-261224-bo3):** cause verified; `react-dialog` 1.1.21 pinned older copies of the overlay internals. It is 1.1.23 now (`spec-bug-261224-bo3-overlay-single-copy.md`).
+
+## Deferred from: quick-dev overlay single copy (2026-12-24)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-bug-261224-bo3-overlay-single-copy.md`
+  summary: After the Report or Correct data dialog closes, focus drops to the page body instead of the "More actions" button, now also in the event popup.
+  evidence: A reviewer reproduced it in headless Chromium with the real `EventActionsMenu` and web `DialogContent`; both dialogs are controlled with no `Dialog.Trigger`. Also noted under the story-12-5 code review, without a board row.
+- source_spec: `_bmad-output/implementation-artifacts/spec-bug-261224-bo3-overlay-single-copy.md`
+  summary: After a report sent from the event popup, the "hidden" card's only button goes to the home page, so a popup opened over a filtered list or an account page loses that place.
+  evidence: `EventDetailWrapper.tsx` calls `router.push("/")` on that card, which the popup can reach now that its menu works. Read from the code, not run.

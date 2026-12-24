@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from "react"
 import { useTranslations } from "next-intl"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
-import { useRouter } from "@/i18n/navigation"
+import { useRequireSession } from "@/features/auth/use-require-session"
 import { graphqlClient } from "@/lib/graphql-client"
 import {
   useGetMySettingsQuery,
@@ -20,7 +20,6 @@ import { usePwaInstallPrompt } from "@/lib/hooks/usePwaInstallPrompt"
 export function NotificationsContent() {
   const t = useTranslations("NotificationsSettingsPage")
   const tPwaInstallPrompt = useTranslations("PwaInstallPrompt")
-  const router = useRouter()
   const posthog = usePostHog()
   const { session, isLoading: authLoading } = useAuthSession()
 
@@ -44,12 +43,8 @@ export function NotificationsContent() {
     }
   }
 
-  // Redirect if unauthenticated
-  useEffect(() => {
-    if (!authLoading && !session) {
-      router.push("/login")
-    }
-  }, [authLoading, session, router])
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession()
 
   // Query settings
   const { data, isLoading, error, refetch } = useGetMySettingsQuery(
@@ -189,6 +184,9 @@ export function NotificationsContent() {
       toast.error(t("saveErrorToast"))
     }
   }
+
+  // Signed out: the page stays empty behind the sign-in popup.
+  if (!authLoading && !session) return null
 
   if (authLoading || isLoading) {
     return (

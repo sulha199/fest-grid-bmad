@@ -38,6 +38,11 @@ vi.mock('@/components/providers/auth-session-provider', () => ({
   }),
 }));
 
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
+
 // Favorites wires useAIFilter (via EventDiscoveryPanel's showAITrigger). Mock the
 // API-key gate so the AI trigger actually renders under the same conditions Discovery's does.
 vi.mock('@/features/onboarding/use-has-api-key', () => ({
@@ -249,13 +254,13 @@ function renderWithProviders() {
 }
 
 describe('FavoritesContent', () => {
-  it('redirects unauthenticated users to /login and does not fetch data', async () => {
+  it('asks signed-out visitors to sign in, without leaving the page, and fetches nothing', async () => {
     mockSession = null;
 
     renderWithProviders();
 
     await waitFor(() => {
-      expect(mockRouterPush).toHaveBeenCalledWith('/login');
+      expect(mockRequestLogin).toHaveBeenCalled();
     });
 
     expect(snapshotCalls).toHaveLength(0);

@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useTranslations } from "next-intl"
 import { useSoftDeleteWithUndo, PageContainer, PageHeader, StatusBadge } from "@festgrid/ui"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
-import { useRouter, Link } from "@/i18n/navigation"
+import { useRequireSession } from "@/features/auth/use-require-session"
+import { Link } from "@/i18n/navigation"
 import { graphqlClient } from "@/lib/graphql-client"
 import { useGetMyApiKeysQuery, useDeleteApiKeyMutation, SoftDeleteAction } from "@/generated/graphql"
 import { ApiKeyFormDialog } from "./api-key-form-dialog"
@@ -23,18 +24,13 @@ import {
 export function ApiKeysContent() {
   const t = useTranslations("ApiKeysSettingsPage")
   const tQueue = useTranslations("QueueStatusPage")
-  const router = useRouter()
   const queryClient = useQueryClient()
   const { session, isLoading: authLoading } = useAuthSession()
 
   const [isDialogOpen, setIsDialogOpen] = useState(false)
 
-  // Redirect if unauthenticated
-  useEffect(() => {
-    if (!authLoading && !session) {
-      router.push("/login")
-    }
-  }, [authLoading, session, router])
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession()
 
   // Query api keys
   const { data, isLoading, error, refetch } = useGetMyApiKeysQuery(
@@ -104,6 +100,9 @@ export function ApiKeysContent() {
       toast.error(t("addErrorToast") || "Failed to revoke api key")
     }
   }
+
+  // Signed out: the page stays empty behind the sign-in popup.
+  if (!authLoading && !session) return null
 
   if (authLoading || isLoading) {
     return (

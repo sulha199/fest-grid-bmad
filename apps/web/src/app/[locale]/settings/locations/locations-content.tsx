@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useTranslations } from "next-intl"
 import { SwipeToReveal, useSoftDeleteWithUndo, PageContainer, PageHeader } from "@festgrid/ui"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
-import { useRouter } from "@/i18n/navigation"
+import { useRequireSession } from "@/features/auth/use-require-session"
 import { graphqlClient } from "@/lib/graphql-client"
 import { useGetMyLocationsQuery, useDeleteUserLocationMutation, SoftDeleteAction } from "@/generated/graphql"
 import { LocationFormDialog, UserLocation } from "./location-form-dialog"
@@ -13,19 +13,14 @@ import { useQueryClient } from "@tanstack/react-query"
 
 export function LocationsContent() {
   const t = useTranslations("SavedLocationsPage")
-  const router = useRouter()
   const queryClient = useQueryClient()
   const { session, isLoading: authLoading } = useAuthSession()
 
   const [isDialogOpen, setIsDropdownOpen] = useState(false)
   const [editingLocation, setEditingLocation] = useState<UserLocation | undefined>(undefined)
 
-  // Redirect if unauthenticated
-  useEffect(() => {
-    if (!authLoading && !session) {
-      router.push("/login")
-    }
-  }, [authLoading, session, router])
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession()
 
   // Query saved locations
   const { data, isLoading, error, refetch } = useGetMyLocationsQuery(
@@ -104,6 +99,9 @@ export function LocationsContent() {
       toast.error(t("locationSaveErrorAnnouncement") || "Failed to delete location")
     }
   }
+
+  // Signed out: the page stays empty behind the sign-in popup.
+  if (!authLoading && !session) return null
 
   if (authLoading || isLoading) {
     return (

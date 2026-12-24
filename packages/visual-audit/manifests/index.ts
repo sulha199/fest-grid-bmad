@@ -23,6 +23,8 @@ import './event-empty-state-prototype-parity.js';
 import './registration-sheet-phone-prototype-parity.js';
 import './registration-sheet-bar-prototype-parity.js';
 import './registration-sheet-aside-prototype-parity.js';
+import './registration-contact-sheet-prototype-parity.js';
+import './registration-contact-preview-prototype-parity.js';
 
 export { entry as eventCardMasonryThumbnailFallback } from './event-card-masonry-thumbnail-fallback.js';
 export { entry as masonryColumnWidthInvariant } from './masonry-column-width-invariant.js';
@@ -52,3 +54,5 @@ export { EVENT_EMPTY_STATE_ENTRY_NAME as eventEmptyStateParityName } from './eve
 export { registrationSheetPhoneEntries } from './registration-sheet-phone-prototype-parity.js';
 export { registrationSheetBarEntries } from './registration-sheet-bar-prototype-parity.js';
 export { registrationSheetAsideEntries } from './registration-sheet-aside-prototype-parity.js';
+export { registrationContactSheetEntries } from './registration-contact-sheet-prototype-parity.js';
+export { registrationContactPreviewEntries } from './registration-contact-preview-prototype-parity.js';

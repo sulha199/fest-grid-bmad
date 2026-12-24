@@ -17,7 +17,7 @@ in CI, so a flaky end-to-end test leaves the run green and shows only as "N flak
 
 | Cause | What showed it | Fix |
 |---|---|---|
-| axe read a control during its 150 ms hover transition (`color-contrast`) | the category and type drawer test (phone, dark): 68 flaky and 10 failed runs on 14 branches, also on `master` | `audit()` in `a11y.spec.ts` parks the pointer and waits for every finite transition and animation first. Before: 14 of 60 local runs failed. After: 0 of 120 for this cause |
+| axe read a control during its 150 ms hover transition (`color-contrast`) | the category and type drawer test (phone, dark): 68 flaky and 10 failed runs on 14 branches, also on `master` | `audit()` in `a11y.spec.ts` (`settleTransitions`) parks the pointer and waits for every finite transition and animation first. Before: 14 of 60 local runs failed. After: 0 of 120 for this cause |
 | A second, hidden copy of the Discovery header while the streamed page is swapped in | `strict mode violation: filter-drawer-toggle resolved to 2 elements`, 9 runs, several specs | `openFilterDrawer` looks at the visible one only |
 | A 40 px button measured 39.99993896484375 px | the live-event modal footer test, 4 runs | the height is rounded to 1/100 px before the comparison |
 | A 50 ms vendor timeout (100 ms overall) that also had to cover the lease claim in the database | `adapter.test.ts` test 5, `callCount` 0 instead of 1 | the test uses 1 s |
@@ -29,8 +29,8 @@ in CI, so a flaky end-to-end test leaves the run green and shows only as "N flak
 - Hover motion test and the favorites snapshot test: `6661b3c`.
 - 5 s / 1 s web test budgets on a loaded runner: `f3a6533`.
 - "labels each group" in `EventDetailWrapper.test.tsx`: it waits inside `waitFor` now.
-- Registration contact dialog and contact-section contrast: on the Story 12.6 Part C branch (pull request 429, commit `179c30c`), which adds
-  the same settling to the contact scenarios. After it merges, its `settleTransitions` / `auditSettled` repeat what `audit()` does and can go.
+- Registration contact dialog and contact-section contrast: Story 12.6 Part C (pull request 429, commit `179c30c`), which added
+  `settleTransitions` for the contact scenarios. That helper is now called by `audit()` itself, so `auditSettled` is gone.
 
 ## Not flakes
 

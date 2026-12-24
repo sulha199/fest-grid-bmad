@@ -42,18 +42,7 @@ async function useTheme(page: Page, theme: (typeof THEMES)[number]) {
 }
 
 async function audit(page: Page, scenario: string, include?: string) {
-  // axe reads the colours of the moment. A control that ends up under the pointer (an accordion's chips, a button a click just revealed) gets
-  // `:hover` a little after it appears, and its colours then move for 150 ms: read mid-way it fails contrast in a state nobody rests in
-  // (FIND-261224-tm2). So park the pointer on an empty corner, force the style update that starts the transitions this causes, and wait for every
-  // finite transition and animation to end (not for a time). Infinite ones (spinner, pulse) never end and are not waited for.
-  await page.mouse.move(0, 0);
-  await page.evaluate(async () => {
-    const running = () => {
-      void getComputedStyle(document.body).color;
-      return document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
-    };
-    for (let list = running(); list.length > 0; list = running()) await Promise.all(list.map((a) => a.finished.catch(() => undefined)));
-  });
+  await settleTransitions(page);
   let builder = new AxeBuilder({ page }).withTags(TAGS);
   if (include) builder = builder.include(include);
   const { violations } = await builder.analyze();
@@ -68,6 +57,25 @@ async function audit(page: Page, scenario: string, include?: string) {
     }
   }
   expect(problems, `\n${scenario}\n${problems.join('\n')}`).toEqual([]);
+}
+
+/**
+ * Bring the page to its resting colours before axe reads it (every `audit`, FIND-261224-tm2). A control that appears under the pointer (an
+ * accordion's chips, the sheet's "Show number", the preview's Cancel) gets `:hover` a moment after it appears, and its colours then move for
+ * 150 ms (`transition-[...background-color,color]`): axe reading the page mid-way sees light card text on a half-yellow fill (1.6:1), a state
+ * nobody rests in. Both resting states pass. So: park the pointer on an empty page corner (the hover goes away at once, in the event), force the
+ * style recalculation (a computed-style read), and wait for the transitions and finite animations themselves to finish (`Animation.finished`),
+ * not for a time. Infinite animations (spinner, pulse) never end and are not waited for.
+ */
+async function settleTransitions(page: Page) {
+  await page.mouse.move(0, 0);
+  await page.evaluate(async () => {
+    const running = () => {
+      void getComputedStyle(document.body).color; // forces the style update that starts the transitions the pointer move caused
+      return document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
+    };
+    for (let list = running(); list.length > 0; list = running()) await Promise.all(list.map((a) => a.finished.catch(() => undefined)));
+  });
 }
 
 for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
@@ -185,11 +193,15 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         const section = page.getByRole('region', { name: 'Contact the organizer' });
         await expect(section).toBeVisible({ timeout: 15000 });
         await audit(page, `contact section idle page ${vpName} ${theme}`);
-        await section.getByRole('button', { name: 'Show number' }).last().click();
-        await expect(section.getByText(CONTACT_NUMBER)).toBeVisible();
+        await section.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Contact the organizer' });
+        await expect(sheet).toBeVisible();
+        await audit(page, `contact sheet idle page ${vpName} ${theme}`);
+        await sheet.getByRole('button', { name: 'Show number' }).last().click();
+        await expect(sheet.getByText(CONTACT_NUMBER)).toBeVisible();
         await audit(page, `contact section revealed page ${vpName} ${theme}`);
-        await section.getByRole('button', { name: 'Message on WhatsApp' }).click();
-        await expect(page.getByRole('dialog')).toBeVisible();
+        await sheet.getByRole('button', { name: 'Message on WhatsApp' }).click();
+        await expect(page.getByRole('dialog', { name: 'Preview your message' })).toBeVisible();
         await audit(page, `contact preview dialog page ${vpName} ${theme}`);
       });
 
@@ -206,10 +218,14 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         const section = page.getByRole('dialog').getByRole('region', { name: 'Contact the organizer' });
         await expect(section).toBeVisible({ timeout: 15000 });
         await audit(page, `contact section idle modal ${vpName} ${theme}`);
-        await section.getByRole('button', { name: 'Show number' }).last().click();
-        await expect(section.getByText(CONTACT_NUMBER)).toBeVisible();
+        await section.getByRole('button', { name: /^Contacts \(\d+\)$/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Contact the organizer' });
+        await expect(sheet).toBeVisible();
+        await audit(page, `contact sheet idle modal ${vpName} ${theme}`);
+        await sheet.getByRole('button', { name: 'Show number' }).last().click();
+        await expect(sheet.getByText(CONTACT_NUMBER)).toBeVisible();
         await audit(page, `contact section revealed modal ${vpName} ${theme}`);
-        await section.getByRole('button', { name: 'Message on WhatsApp' }).click();
+        await sheet.getByRole('button', { name: 'Message on WhatsApp' }).click();
         await expect(page.getByRole('dialog', { name: 'Preview your message' })).toBeVisible();
         await audit(page, `contact preview dialog modal ${vpName} ${theme}`);
       });
@@ -329,6 +345,8 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await page.getByRole('button', { name: 'More actions' }).click();
         await expect(page.getByRole('menu')).toBeVisible();
+        // The menu fades in: a scan in the middle of it measures blended colours.
+        await expect(page.getByRole('menu')).toHaveCSS('opacity', '1');
         await audit(page, `more actions menu open ${vpName} ${theme}`);
       });
     });
@@ -354,6 +372,8 @@ test.describe('popups (desktop, light)', () => {
     test.skip((await more.count()) === 0, 'no actions are offered to this viewer');
     await more.click();
     await expect(page.getByRole('menu')).toBeVisible();
+    // The menu fades in: a scan in the middle of it measures blended colours.
+    await expect(page.getByRole('menu')).toHaveCSS('opacity', '1');
     await audit(page, 'more actions menu open desktop light');
   });
 });

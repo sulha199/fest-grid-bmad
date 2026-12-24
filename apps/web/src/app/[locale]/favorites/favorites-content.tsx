@@ -32,6 +32,7 @@ import { usePostHog } from "@festgrid/analytics"
 import { useRouter } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { useRequireSession } from "@/features/auth/use-require-session"
 import { buildEventsQueryCondition, EventFilterInput, NearbyFilterInput, DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events"
 import type { FilterNode } from "@festgrid/domain/ai-event-filters"
 import { useAIFilter } from "@/features/events/use-ai-filter"
@@ -186,12 +187,8 @@ export function FavoritesContent() {
   const { temporalFilter, panelProps: temporalFilterPanelProps } = useTemporalFilter()
   const { timezone, settled: timezoneSettled } = useViewerTimezoneState()
 
-  // AC1: do not fetch any data if user is unauthenticated.
-  useEffect(() => {
-    if (!isLoading && !session) {
-      router.push("/login")
-    }
-  }, [isLoading, session, router])
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession()
 
   const prefersReducedMotion = usePrefersReducedMotion()
   const pagination = useListPaginationController({

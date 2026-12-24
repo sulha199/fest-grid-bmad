@@ -64,12 +64,20 @@
     "./features/events/RegistrationSheet": {
       "types": "./src/features/events/RegistrationSheet.tsx",
       "default": "./src/features/events/RegistrationSheet.tsx"
+    },
+    "./features/events/RegistrationContactSection": {
+      "types": "./src/features/events/RegistrationContactSection.tsx",
+      "default": "./src/features/events/RegistrationContactSection.tsx"
+    },
+    "./features/events/RegistrationContactPreviewDialog": {
+      "types": "./src/features/events/RegistrationContactPreviewDialog.tsx",
+      "default": "./src/features/events/RegistrationContactPreviewDialog.tsx"
     }
   },
   "dependencies": {
     "@festgrid/domain": "workspace:*",
     "@festgrid/shared-types": "workspace:*",
-    "@radix-ui/react-dialog": "^1.1.21",
+    "@radix-ui/react-dialog": "^1.1.23",
     "@radix-ui/react-popover": "^1.1.7",
     "@radix-ui/react-radio-group": "^1.4.7",
     "@radix-ui/react-slot": "^1.1.2",

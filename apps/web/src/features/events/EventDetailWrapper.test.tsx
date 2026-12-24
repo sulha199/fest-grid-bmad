@@ -96,16 +96,25 @@ vi.mock("@/components/providers/auth-session-provider", () => ({
   }),
 }))
 
+const mockRequestLogin = vi.fn((): Promise<boolean> => Promise.resolve(false));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
+
 // Mock next-intl
 // When `mockIntlMessages` is set (a test that needs the real strings) the mock reads the real locale file and fills `{name}` values;
 // otherwise it returns `Namespace.key` as before. `mockLocale` drives `useLocale`.
 let mockIntlMessages: Record<string, Record<string, unknown>> | null = null
 let mockLocale = "en"
 vi.mock("next-intl", () => ({
-  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) => {
-    const message = mockIntlMessages?.[namespace]?.[key]
-    if (typeof message === "string") return message.replace(/\{(\w+)\}/g, (_m, name: string) => String(values?.[name] ?? ""))
-    return `${namespace}.${key}`
+  useTranslations: (namespace: string) => {
+    const translate = (key: string, values?: Record<string, unknown>) => {
+      const message = mockIntlMessages?.[namespace]?.[key]
+      if (typeof message === "string") return message.replace(/\{(\w+)\}/g, (_m, name: string) => String(values?.[name] ?? ""))
+      return `${namespace}.${key}`
+    }
+    // The correction dialog formats one message with markup.
+    return Object.assign(translate, { rich: (key: string) => `${namespace}.${key}` })
   },
   useLocale: () => mockLocale,
 }))
@@ -591,12 +600,34 @@ describe("EventDetailWrapper", () => {
       expect(await screen.findByRole("dialog")).toBeInTheDocument()
     })
 
-    it("the calendar control redirects a signed-out visitor to /login", async () => {
+    it("the calendar control opens the dialog once a signed-out visitor signs in", async () => {
+      live()
+      mockSession = null
+      mockRequestLogin.mockResolvedValueOnce(true)
+      renderIn()
+      fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.actionCalendarLabel" }))
+      expect(await screen.findByRole("dialog")).toBeInTheDocument()
+    })
+
+    it("a session that ends while the calendar dialog is open keeps the dialog open on confirm", async () => {
+      live()
+      renderIn()
+      const calendar = await screen.findByRole("button", { name: "EventDetailsPage.actionCalendarLabel" })
+      // The click opens the dialog with the session of the last render; the render after it sees none.
+      mockSession = null
+      fireEvent.click(calendar)
+      expect(await screen.findByRole("dialog")).toBeInTheDocument()
+      await expect(capturedEventDetailViewProps.onAddToCalendar(["sched_1"])).rejects.toThrow()
+      expect(mockRequestLogin).toHaveBeenCalled()
+      expect(setCalendarAdditionsCalls).toHaveLength(0)
+    })
+
+    it("the calendar control asks a signed-out visitor to sign in", async () => {
       live()
       mockSession = null
       renderIn()
       fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.actionCalendarLabel" }))
-      expect(mockRouterPush).toHaveBeenCalledWith("/login")
+      expect(mockRequestLogin).toHaveBeenCalled()
       expect(screen.queryByRole("dialog")).toBeNull()
     })
 
@@ -2202,7 +2233,7 @@ describe("EventDetailWrapper", () => {
     expect(screen.queryAllByText("4")).toHaveLength(0)
   })
 
-  it("redirects unauthenticated users to /login and does not fire mutation", async () => {
+  it("asks unauthenticated users to sign in and does not fire the mutation", async () => {
     mockSession = null
     
     renderComponent()
@@ -2212,8 +2243,8 @@ describe("EventDetailWrapper", () => {
     const favBtn = (await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0]
     fireEvent.click(favBtn)
 
-    // Verify router pushed to login
-    expect(mockRouterPush).toHaveBeenCalledWith("/login")
+    // The sign-in prompt is asked for
+    expect(mockRequestLogin).toHaveBeenCalled()
     
     // UI remains unfavorited (no optimistic update)
     expect(favBtn).toHaveAttribute("aria-pressed", "false")
@@ -2499,7 +2530,31 @@ describe("EventDetailWrapper", () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
-  it("unauthenticated calendar click redirects to /login and does not open dialog", async () => {
+  // A toggle is never run by itself after sign-in (it could undo a favorite the signed-out page did not know about).
+  it("a signed-out favorite press does not toggle even when the sign-in succeeds", async () => {
+    mockSession = null
+    mockRequestLogin.mockResolvedValueOnce(true)
+    renderComponent()
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    const favBtn = (await screen.findAllByRole("button", { name: "EventDetailsPage.actionFavoriteLabel" }))[0]
+    await act(async () => { fireEvent.click(favBtn) })
+    expect(mockRequestLogin).toHaveBeenCalledTimes(1)
+    expect(favBtn).toHaveAttribute("aria-pressed", "false")
+    expect(mockPosthogCapture).not.toHaveBeenCalledWith("event_favorited", expect.anything())
+  })
+
+  it.each(["correctDataMenuItemLabel", "reportMenuItemLabel"])("a signed-out %s pick opens its dialog once the sign-in succeeds", async (item) => {
+    mockSession = null
+    mockRequestLogin.mockResolvedValueOnce(true)
+    renderComponent()
+    expect(await screen.findByRole("heading", { name: "Test Event" })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole("button", { name: "EventDetailsPage.moreActionsButtonLabel" }))
+    fireEvent.click(await screen.findByRole("menuitem", { name: `EventDetailsPage.${item}` }))
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+    expect(mockRouterPush).not.toHaveBeenCalled()
+  })
+
+  it("unauthenticated calendar click asks to sign in and opens no dialog when the popup is closed", async () => {
     mockSession = null
     renderComponent()
 
@@ -2507,14 +2562,14 @@ describe("EventDetailWrapper", () => {
 
     // Directly invoke onAddToCalendar (Story 1.6f Task 7) instead of driving the
     // removed button/dialog UI -- handleAddToCalendar's own unauthenticated
-    // shortcut (redirect, no mutation) is unchanged by Task 6's relocation.
+    // shortcut (sign-in prompt, no mutation) is unchanged by Task 6's relocation.
     await capturedEventDetailViewProps.onAddToCalendar(["sched_1"])
 
-    expect(mockRouterPush).toHaveBeenCalledWith("/login")
+    expect(mockRequestLogin).toHaveBeenCalled()
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
-  it("unauthenticated correct data click redirects to /login and does not open dialog", async () => {
+  it("unauthenticated correct data click asks to sign in and opens no dialog when the popup is closed", async () => {
     mockSession = null
     renderComponent()
 
@@ -2526,11 +2581,11 @@ describe("EventDetailWrapper", () => {
     const correctBtn = await screen.findByRole("menuitem", { name: "EventDetailsPage.correctDataMenuItemLabel" })
     fireEvent.click(correctBtn)
 
-    expect(mockRouterPush).toHaveBeenCalledWith("/login")
+    expect(mockRequestLogin).toHaveBeenCalled()
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
-  it("unauthenticated report click redirects to /login and does not open dialog", async () => {
+  it("unauthenticated report click asks to sign in and opens no dialog when the popup is closed", async () => {
     mockSession = null
     renderComponent()
 
@@ -2542,7 +2597,7 @@ describe("EventDetailWrapper", () => {
     const reportBtn = await screen.findByRole("menuitem", { name: "EventDetailsPage.reportMenuItemLabel" })
     fireEvent.click(reportBtn)
 
-    expect(mockRouterPush).toHaveBeenCalledWith("/login")
+    expect(mockRequestLogin).toHaveBeenCalled()
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
@@ -2573,7 +2628,7 @@ describe("EventDetailWrapper", () => {
       "EventDetailsPage.reportMenuItemLabel",
     ])
     fireEvent.click(screen.getByRole("menuitem", { name: "EventDetailsPage.reportMenuItemLabel" }))
-    expect(mockRouterPush).not.toHaveBeenCalledWith("/login")
+    expect(mockRequestLogin).not.toHaveBeenCalled()
     expect(await screen.findByRole("dialog")).toBeInTheDocument()
   })
 
@@ -3695,7 +3750,10 @@ describe("EventDetailWrapper", () => {
       contactOptions([phone])
       const { container } = renderPage(isModal)
       expect(await screen.findByRole("heading", { level: 2, name: "RegistrationContact.sectionHeading" })).toBeInTheDocument()
-      expect(screen.getByRole("button", { name: "RegistrationContact.showNumber" })).toBeInTheDocument()
+      // The rows are in a sheet that is closed until its button is pressed: no row, no number in the page.
+      const button = screen.getByRole("button", { name: "RegistrationContact.contactsButton" })
+      expect(button).toHaveAttribute("aria-expanded", "false")
+      expect(screen.queryByRole("button", { name: "RegistrationContact.showNumber" })).toBeNull()
       expect(container.innerHTML).not.toContain("62800000001")
     })
 

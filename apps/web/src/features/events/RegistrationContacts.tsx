@@ -3,7 +3,7 @@
 import { useCallback, useMemo } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { useQueryClient } from "@tanstack/react-query"
-import { RegistrationContactSection, useCoarsePointer, type RegistrationContactLabels } from "@festgrid/ui"
+import { RegistrationContactSection, useCoarsePointer, type RegistrationContactSectionLabels } from "@festgrid/ui"
 import { registrationContactOptionsKey, useRegistrationContactOptions } from "./use-registration-contact-options"
 import { useRevealRegistrationContact } from "./use-reveal-registration-contact"
 
@@ -32,11 +32,19 @@ export function RegistrationContacts({ eventId }: { eventId: string }) {
     void queryClient.invalidateQueries({ queryKey: registrationContactOptionsKey(eventId, uiLocale) })
   }, [queryClient, eventId, uiLocale])
 
-  const labels = useMemo<RegistrationContactLabels & { sectionHeading: string }>(
+  const labels = useMemo<RegistrationContactSectionLabels>(
     () => ({
       sectionHeading: t("sectionHeading"),
-      labelRegister: t("labelRegister"),
-      labelContact: t("labelContact"),
+      contactsButton: (count: number) => t("contactsButton", { count }),
+      sheetSubtitle: (count: number) => t("sheetSubtitle", { count }),
+      sheetDescription: t("sheetDescription"),
+      sheetClose: t("sheetClose"),
+      closeDialog: t("sheetClose"),
+      primaryMark: t("primaryMark"),
+      primaryWhatsApp: t("primaryWhatsApp"),
+      primaryPhone: t("primaryPhone"),
+      numbered: (n: number) => t("numbered", { n }),
+      trustLine: t("trustLine"),
       typeWhatsApp: t("typeWhatsApp"),
       typePhone: t("typePhone"),
       numberHidden: t("numberHidden"),
