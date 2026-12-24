@@ -48,7 +48,7 @@ export interface EventActionRegistration {
 
 export interface EventActionPanelProps {
   variant: EventActionPanelVariant;
-  /** Story 12.6 Part B: "From Rp 50,000", finished text from the API's `fromPrice` (never recomputed). Drawn above the call to action in the side card (`aside`) only; null or absent: no line. */
+  /** Story 12.6 Part B: "From Rp 50,000", finished text from the API's `fromPrice` (never recomputed). Drawn under the call to action in the side card (`aside`) only, inside the registration status block (alone where that block is not drawn); null or absent: no line. */
   fromPriceText?: string | null;
   /** From `resolveEventActions` (packages/domain). */
   actions: ResolvedEventActions;

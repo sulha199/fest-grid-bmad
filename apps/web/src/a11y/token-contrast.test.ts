@@ -55,6 +55,7 @@ const PAIRS: Pair[] = [
   { fg: 'pastel-foreground', bg: 'pastel-mint', min: TEXT, what: 'category pill on mint, the main contact row\'s icon tile and the preview\'s Open WhatsApp button (Story 12.6 Part C)' },
   { fg: 'ink', bg: 'background', min: UI, what: 'ink outline and hard shadow against the page' },
   { fg: 'ink', bg: 'card', min: UI, what: 'ink outline and hard shadow against a card or dialog' },
+  { fg: 'ink', bg: 'muted', min: UI, what: 'ink outline of an ended row and its price chip on the muted surface (Story 12.6 Part B)' },
   { fg: 'accent-foreground', bg: 'accent', min: TEXT, what: 'accent hover surface text (yellow)' },
   { fg: 'wizard-secondary', bg: 'background', min: TEXT, what: 'wizard secondary text' },
   { fg: 'wizard-primary', bg: 'background', min: UI, what: 'wizard primary as a UI colour' },

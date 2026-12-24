@@ -254,4 +254,17 @@ describe('EventActionPanel: several registration options (Story 12.6)', () => {
     setup({ variant: 'aside', actions: ended, fromPriceText: 'From Rp50.000' });
     expect(screen.queryByText('From Rp50.000')).toBeNull();
   });
+
+  // Story 12.6 slice review 1: the standalone "from" line (no status block) is drawn exactly once.
+  it('side card: a pending read, a failed read and a non-REGISTER primary each draw the "from" line exactly once', () => {
+    setup({ variant: 'aside', registrationPending: true, registration: null, fromPriceText: 'From Rp50.000' });
+    expect(document.querySelectorAll('[data-from-price]')).toHaveLength(1);
+    cleanup();
+    setup({ variant: 'aside', registration: null, fromPriceText: 'From Rp50.000' });
+    expect(document.querySelectorAll('[data-from-price]')).toHaveLength(1);
+    cleanup();
+    setup({ variant: 'aside', actions: live, registration: null, fromPriceText: 'From Rp50.000' });
+    expect(document.querySelectorAll('[data-from-price]')).toHaveLength(1);
+    expect(screen.getAllByText('From Rp50.000')).toHaveLength(1);
+  });
 });

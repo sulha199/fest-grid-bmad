@@ -85,7 +85,7 @@ const TierRow: React.FC<{ row: EventTierRowProps; labels: EventTiersSectionProps
   const ended = row.group === 'ended';
   return (
     <li className="flex min-w-0 flex-col gap-1.5">
-      <div className={cn('flex min-w-0 items-start justify-between gap-3 rounded-md border-2 p-3', ended ? 'border-ink/60 bg-muted text-muted-foreground' : 'border-ink bg-background text-foreground')}>
+      <div className={cn('flex min-w-0 items-start justify-between gap-3 rounded-md border-2 p-3', ended ? 'border-ink bg-muted text-muted-foreground' : 'border-ink bg-background text-foreground')}>
         <div className="flex min-w-0 flex-col gap-1">
           <p className={cn('break-words text-sm font-bold [overflow-wrap:anywhere]', ended && 'line-through')}>{row.label}</p>
           {row.conditions && <p className="break-words text-xs [overflow-wrap:anywhere]">{row.conditions}</p>}

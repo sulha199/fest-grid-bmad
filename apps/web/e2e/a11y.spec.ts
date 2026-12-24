@@ -35,10 +35,6 @@ const VIEWPORTS = {
 const THEMES = ['light', 'dark'] as const;
 
 /**
- * next-themes reads the `theme` key from localStorage before the first paint and rewrites the <html> class on hydration,
- * so a class added after load is lost. Set the key before any navigation instead.
- */
-/**
  * Opens the event popup of the seeded fictional event the way `responsive-popups.spec.ts` opens its modal scenarios: wait for hydration, ONE click on
  * the card title, wait for the intercepted route. (A click repeated inside `toPass` can toggle or navigate twice; Story 12.6 review round 2.)
  */
@@ -53,6 +49,10 @@ async function openSeededEventModal(page: Page) {
   return popup;
 }
 
+/**
+ * next-themes reads the `theme` key from localStorage before the first paint and rewrites the <html> class on hydration,
+ * so a class added after load is lost. Set the key before any navigation instead.
+ */
 async function useTheme(page: Page, theme: (typeof THEMES)[number]) {
   await page.addInitScript((t) => window.localStorage.setItem('theme', t), theme);
 }
