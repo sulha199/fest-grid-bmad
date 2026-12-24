@@ -2616,7 +2616,7 @@ development_status:
   11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications: review
   11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate: backlog
   11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m: backlog
-  11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only: backlog
+  11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only: in-progress
   11-37-label-a-sample-of-month-rule-pairs-before-reading-the-log-decide-the-switch-scan-stored-pairs: backlog
   epic-11-retrospective: optional
   epic-12: in-progress

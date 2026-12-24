@@ -237,16 +237,26 @@ query getEventForIcsExport($id: ID!) {
     eventName
     slug
     description
+    highlight
+    organizerName
     location
-    locationKeywords    schedules {
+    schedules {
       id
+      title
+      stage
       eventStartDate
       eventEndDate
       eventStartTime
       eventEndTime
       timezone
+      timezoneStatus
+      datePrecision
+      displayIsDummy
+      performers
+      ticketPrice
+      applicableDaysOfWeek
       location
-      locationKeywords      locationDetails {
+      locationDetails {
         formattedAddress
       }
     }
