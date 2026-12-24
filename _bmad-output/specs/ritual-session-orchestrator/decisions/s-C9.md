@@ -53,7 +53,12 @@ Owner's words in chat: "tunda dulu filter AI. atau untuk saat ini, tombol itu ji
 - The addition is not part of the acceptance criteria in `epics.md`: record it in the story file as "Sync 2026-12-24" with the owner's quote. Do not change the `epics.md` acceptance criteria beyond that Sync note. (owner, 2026-12-24)
 - At the end, the report says that Story 11.29 (slice L9, backfill) is the next step, and that re-enabling the AI button and the new values in the AI prompt needs its own story: add a backlog row for it if none exists. (owner, 2026-12-24)
 
-### OPEN, asked at the gate (owner answers; no child and not the root picks)
+### Owner answers at the gate (2026-12-24, popups of the root session `root C9 2026-12-25`)
 
-- Settings > AI filters (`apps/web/src/app/[locale]/settings/ai-filters/`), the "AI filters" entry of the user menu (`AppShellWrapper.tsx`), and the AI button on other pages (`feed-content.tsx`, `favorites-content.tsx`): the owner named only "that button". The slice prompt's recommendation, NOT yet approved: the AI button of the filter drawer on ALL pages that use it shows the same message (one change in the shared place if `FilterHub` draws the button), and the settings page and the menu entry do not change (a user can still see and delete saved filters). The story is written on this recommendation and marks it as waiting for the gate. (owner, 2026-12-24)
-- The message text. Proposed, NOT yet approved: ID "Fitur filter AI akan segera hadir.", EN "AI filters are coming soon.". (owner, 2026-12-24)
+These settle the two questions that were open, and replace the slice prompt's recommendation that the settings page stays unchanged.
+
+- **Which AI entry points close:** the AI button of the filter drawer on all pages that draw it, AND the "AI filters" user-menu entry / Settings > AI filters page. The owner chose "Termasuk menu/settings". (owner, 2026-12-24)
+- **Treatment of menu and settings:** "Pesan, daftar tetap". The menu entry stays. The settings page (`apps/web/src/app/[locale]/settings/ai-filters/`) shows the coming-soon message at the top; saved filters can still be seen and deleted; there is no way to create a new one (nothing on that page may call the AI). (owner, 2026-12-24)
+- **Message text, approved:** ID "Fitur filter AI akan segera hadir.", EN "AI filters are coming soon."; close label ID "Tutup", EN "Close". (owner, 2026-12-24)
+- Approved with the gate: the web hold constant is kept and empty (not removed); the drawer message is a small popover; the button keeps the name "Filter with AI"; no analytics event; the PRD section 3.1 gets one sentence that the entry is paused. (owner, 2026-12-24)
+- The gate answer was "Approve" for the scope as shown (filter drawer only), together with the scope change above that needs a revision first. The revised story goes to the owner's gate again before dev. (owner, 2026-12-24)
