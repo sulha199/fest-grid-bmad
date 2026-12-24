@@ -71,6 +71,12 @@ Status after review: in-progress
 - Answer: Neither: a price of 0 is drawn as the chip "Gratis" (EN "Free", new locale keys), the chip frame `sheet-phone-options` already uses for a free entry; it keeps its place under "cheapest first" and still never sets "Mulai dari". No "Rp 0". Decided by the root session under the owner's autopilot delegation of 2026-12-24 (NOT an owner answer).
 - Request: fb8a16a7-429a-4ab2-a602-35c81f9969db
 
+### Root session decision under the owner's autopilot delegation, 2026-12-24 (NOT an owner answer)
+
+- Question: Story 12.6 Part B web code review: 3 decisions are resolved (event zone and hold until settled; toggle without aria-expanded; price 0 as a 'Gratis'/'Free' chip) and become patches, so 13 patches are open (parity entries for 'Mulai dari', sheet/side-card a11y cases, popup and 320 px browser cases, group captions as separate items, stronger opacity test, stale text, test cleanup in afterEach, 12 px low-confidence mark, plus the 3 decisions). Findings are in the story file under 'Review Findings (Part B, Task B2, web)'. How should they be handled?
+- Answer: Apply every patch (Recommended): all 13. Decided by the root session under the owner's autopilot delegation of 2026-12-24 (NOT an owner answer): the owner chose "apply all" at every earlier review round of this slice. Story status stays in-progress until the web pull request. Never loosen a test, rule or limit to do it.
+- Request: 2d76c1a7-49b9-4f11-84ab-16bb1a2772a8
+
 ## The mockup the gate saw (a sketch, not a design contract)
 
 - Section card titled with a "HARGA" badge and "Mulai dari Rp X"; each row: tier label (bold), its conditions below, price chip right; low-confidence mark "Dibaca dari gambar, mohon dicek" as a dashed chip; group "Untuk vendor & sponsor"; group "Sudah berakhir" with struck label and "BERAKHIR"; full-width 44 px toggle button ("Lihat semua harga (N)" / "Ringkas", `aria-expanded`). Placed between "Tentang Acara" and the schedule. Hidden rows are not focusable or read when collapsed.
