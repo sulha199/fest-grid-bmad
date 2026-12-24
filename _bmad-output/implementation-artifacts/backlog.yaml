@@ -4095,7 +4095,7 @@ items:
      impact: internal, effort: m,
      title: "Core event name as a dedup name clue, capped at mid, in shadow first; read-only data check for registration and announcement posts",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-dedup-core-name-clue.md],
-     stories: [11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode],
+     stories: [11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode, 11-32-measure-core-names-and-registration-and-announcement-pairs-read-only-label-a-sample-route-the-merge-or-link-decision],
      touches: [pkg:domain, app:backend, app:infrastructure, cross:prd, cross:architecture],
      note: "Moderate: stories 11.32 (slice L11, read-only measurement and the merge-or-link route), 11.30 (C10, shadow mode, switch DEDUP_CORE_NAME_CLUE off), 11.31 (L10, blind sample, switch, old-pair scan); no migration, no prompt change."}
 
