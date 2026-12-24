@@ -2989,7 +2989,7 @@ This document defines the core architectural invariants for the FestDaily applic
         stored events to re-extract). "Innovation" is an alias, deliberately **not** in the label:
         every startup pitch claims it and it would become a catch-all. `TECHNOLOGY` keeps its name,
         label and definition. Not a sensitive category under AD-42 Rule 8.
-        **Sixth and seventh additions, `[ADOPTED, owner-directed 2026-12-21; PLANNED: Story 11.27]`**
+        **Sixth and seventh additions, `[ADOPTED, owner-directed 2026-12-21; BUILT: Story 11.27]`**
         (`sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md`, CC-261221-kjd):
         `PARENTING` (EN "Parenting", ID "Parenting") and `NATURE_AND_ADVENTURE` (EN "Nature & Adventure",
         ID "Alam & Petualangan"), after `SCIENCE_AND_ENGINEERING` and before `OTHER`, taking the set from
@@ -3070,7 +3070,7 @@ This document defines the core architectural invariants for the FestDaily applic
         carries both `EDUCATION` (an academic contest) and `SCIENCE_AND_ENGINEERING` (its subject is
         science) `[AMENDED 2026-10-25, owner-directed]` while non-science academic contests stay
         `EDUCATION` only, and machinery sold to factories stays `BUSINESS_AND_NETWORKING`;
-        `[PLANNED: Story 11.27, owner-directed 2026-12-21]` content for parents or parents-to-be →
+        `[BUILT: Story 11.27, owner-directed 2026-12-21]` content for parents or parents-to-be →
         `PARENTING`, events for children themselves stay `FAMILY_AND_KIDS`, a family event with a talk
         for parents may carry both; hiking, camping, caving, bird watching, nature walks, stargazing and
         nature or environment education → `NATURE_AND_ADVENTURE`, while a competitive or scheduled sport
@@ -3140,11 +3140,13 @@ This document defines the core architectural invariants for the FestDaily applic
         is committed as fixtures; running it against live Gemini is a manual or nightly step reported
         in the story, never a CI gate, and re-run whenever a definition or boundary line changes.
     11. **`EventType` is the closed form taxonomy; `ACTIVITY` is added `[ADOPTED, owner-directed
-        2026-12-21; PLANNED: Story 11.27]`.** The form of an event (Rule 1) is `EventType`; an event may
+        2026-12-21; BUILT: Story 11.27]`.** The form of an event (Rule 1) is `EventType`; an event may
         carry several types. `ACTIVITY` (EN "Activity", ID "Aktivitas"): participants take part in the
-        activity itself and no winners are ranked (fun run, fun bike, mass workout or senam, hiking,
-        camping, clean-up). A race or contest with ranked results, prizes for winners or race categories
-        stays `COMPETITION`; an event with both may carry both. It is deliberately broad (not a sport-only
+        activity itself with no ranked winners (fun run, fun walk, fun bike, senam, hiking, camping,
+        clean-up); when winners are ranked, `COMPETITION` is used. The shipped wording (replaced by the owner
+        on 2026-12-23 after the first wording collapsed a multi-event post in the Story 11.2 gate) no longer
+        says whether an event with both parts may carry both types; that is left to the model and is open
+        (see Story 11.27, review round 2). It is deliberately broad (not a sport-only
         type) and has no indoor or outdoor split (a venue attribute). Its definition and its boundary with
         `COMPETITION` live in one export beside the category definitions, `EVENT_TYPE_BOUNDARIES`, rendered
         into the types line of both prompts (never into the category glossary) and scanned by ratchet
@@ -3156,6 +3158,7 @@ This document defines the core architectural invariants for the FestDaily applic
         enums reach the main extraction prompt and schema by derivation, adding any value is a prompt
         change and passes the AD-61 gate with a new main fingerprint; the web offers a new value as an
         input only after the API deploy (Story 11.28).
+        **Amended 2026-12-23 (owner):** the main extraction prompt and schema do not offer `ACTIVITY` (`CODE_DERIVED_EVENT_TYPES`). Code sets it from the post-extraction call's `participationMode` (`applyParticipationModeToTypes`, `packages/domain`): `move` makes the event `ACTIVITY` and removes `COMPETITION`; `compete` makes it `COMPETITION` and never `ACTIVITY`; another mode, or a failed call, leaves the types. Reason: with the type in the main prompt a post of several competitions came back as one event. The `EVENT_TYPE_BOUNDARIES` sentence stays for the AI-filter prompt only.
 *   **Alternatives considered:** a `GADGET_AND_LIFESTYLE` category (unbounded name; overlaps
     `TECHNOLOGY`); a bare `TOOL` or `TOOLS_AND_HARDWARE` now (ambiguous, no demand evidence in the
     seed data); `SHOPPING_AND_RETAIL` (form, not subject); a separate `PROPERTY` category (property is an
@@ -4136,7 +4139,7 @@ This document defines the core architectural invariants for the FestDaily applic
 *   **Binds:** every change to the extraction prompt or response schema (Stories 11.4, 11.6, 11.8, 12.2 and later); a prompt seam in the extraction request builder (Story 11.1).
 *   **Prevents:** a prompt change that collapses events or schedules; a composer precision judged on captions already read; an output-cap regression.
 *   **Rule:** interleaved A/B on real posts with images, six or more runs, events and schedules counted against production; a fresh, never-read caption set per release with labels written first. Pass: the new arm loses events or schedules on no gate post more often than the production arm; first-look composer precision not worse than the previous release on its own fresh set (the first release with the no-limit composer sets a new baseline); zero output-cap hits. Reported, not gated: performer and prize variance; image ticket prices of 40 fresh posts read by eye that the extraction missed (two or more trigger the images variant, backlog IDEA-261124-ofm); events with a missing or extra tier on multi-event posts; the core name inside the merged call against the separate-call POC figures; for Story 12.2 the AI-processor peak memory with and without QR decoding.
-*   **First release and fingerprint ratchet (amended 2026-12-12, `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** the first production release of the main prompt RC (`85f1129049f7bb5d+7df66da1030dea3f`, model `gemini-3.5-flash-lite`, `maxOutputTokens` 8192) and of the post-extraction call v4 with the per-event tier call v3 (AD-60 amendment) is gated by the POC gates (findings 12.17 and 12.24). From Story 11.4 on, a ratchet test fails when the system text, the response schema, the model ID (where production reads it: the `GEMINI_MODEL` default and the value the infrastructure sets) or `maxOutputTokens` of any of the four calls differs from the fingerprint recorded by the last passed gate. A code rule that leaves prompt text and schema identical needs no gate. The gate tool (Story 11.2) is built (2026-12-22); it prints the new fingerprints and the gate reference for the story that changes a prompt to record in its own pull request, and the owner runs it.
+*   **First release and fingerprint ratchet (amended 2026-12-12, `sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md`):** the first production release of the main prompt RC (`85f1129049f7bb5d+7df66da1030dea3f`, model `gemini-3.5-flash-lite`, `maxOutputTokens` 8192) and of the post-extraction call v4 with the per-event tier call v3 (AD-60 amendment) is gated by the POC gates (findings 12.17 and 12.24). From Story 11.4 on, a ratchet test fails when the system text, the response schema, the model ID (where production reads it: the `GEMINI_MODEL` default and the value the infrastructure sets) or `maxOutputTokens` of any of the four calls differs from the fingerprint recorded by the last passed gate. A code rule that leaves prompt text and schema identical needs no gate. The fingerprint recorded since Story 11.27 (2026-12-24) is `9d0bca31a0eac8e0+bb15322e8ab17692` for the main call: one gate set passed, a second failed on the runaway `slideRoles` list and was accepted by the owner (`BUG-261224-tqr`). The gate tool (Story 11.2) is built (2026-12-22); it prints the new fingerprints and the gate reference for the story that changes a prompt to record in its own pull request, and the owner runs it.
 *   **Enforced by:** the fingerprint ratchet; the Story 11.2 gate report attached to every later change.
 
 ### AD-62: The Tier Merge Runs in Code After the Post-Extraction Call, Behind a Switch Decided by a Shadow Run [Epic 11: Story 11.23 BUILT in shadow mode, switch off; Story 11.24 (the switch decision) NOT YET DONE]

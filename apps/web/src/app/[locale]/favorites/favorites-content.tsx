@@ -16,7 +16,7 @@ import {
   useListPaginationController,
   usePrefersReducedMotion,
 } from "@festgrid/ui"
-import { EventCategory, EventType } from "@festgrid/shared-types"
+import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types"
 import {
   EventQueryConditionInput,
   GetEventsDocument,
@@ -168,7 +168,7 @@ export function FavoritesContent() {
 
   const typesOptions = useMemo(
     () =>
-      Object.values(EventType).map((value) => ({
+      withoutHeldInputValues(Object.values(EventType)).map((value) => ({
         value,
         label: typeLabels[value] || value,
       })),
@@ -177,7 +177,7 @@ export function FavoritesContent() {
 
   const categoriesOptions = useMemo(
     () =>
-      Object.values(EventCategory).map((value) => ({
+      withoutHeldInputValues(Object.values(EventCategory)).map((value) => ({
         value,
         label: categoryLabels[value] || value,
       })),

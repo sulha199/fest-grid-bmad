@@ -12,13 +12,15 @@ import { EventCategory, EVENT_CATEGORY_DEFINITIONS, CATEGORY_BOUNDARIES } from '
  * Uses ASCII ` -- ` (not U+2014 em dash) to match this codebase's existing prompt-prose dash
  * convention (see `build-gemini-request.ts`'s "-- the most common real-world case").
  */
-export function renderEventCategoryGlossary(): string {
-  const categoryLines = Object.values(EventCategory).map((category) => {
+export function renderEventCategoryGlossary(exclude: readonly string[] = []): string {
+  // `exclude` (the AI-filter prompt's held values) drops those categories and every boundary rule that names one.
+  const offered = Object.values(EventCategory).filter((category) => !exclude.includes(category));
+  const categoryLines = offered.map((category) => {
     const { definition, aliases } = EVENT_CATEGORY_DEFINITIONS[category];
     return `  - ${category} -- ${definition} (also: ${aliases.join(', ')})`;
   });
 
-  const boundaryLines = CATEGORY_BOUNDARIES.map((boundary) => `  - ${boundary.rule}`);
+  const boundaryLines = CATEGORY_BOUNDARIES.filter((boundary) => !exclude.some((value) => new RegExp(`\\b${value}\\b`).test(boundary.rule))).map((boundary) => `  - ${boundary.rule}`);
 
   return [...categoryLines, ...boundaryLines].join('\n');
 }
