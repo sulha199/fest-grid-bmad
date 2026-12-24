@@ -33,7 +33,7 @@ The behaviour, the privacy choices and what is left out are stated as decisions 
 
 ## Resolution (2026-12-24)
 
-H1 to H4 are fixed in the PRD. H1: the owner added a rebuild of all buckets after the daily scrape and extraction; a day change also builds Today and Next 7 days before showing them. H2: shares hold in every 10 cards. H3: card and detail, removed at once, with Undo. H4: read under 500 ms, build under 2 s (95%, not measured). Medium and low findings are open. The verdicts below describe the text before these fixes.
+H1 to H4 are fixed in the PRD. H1: the owner added a rebuild of all buckets after the daily scrape and extraction; a day change also builds Today and Next 7 days before showing them. H2: shares hold in every 10 cards. H3: card and detail, removed at once, with Undo. H4: read under 500 ms, build under 2 s (95%, not measured). M1 to M6 are also resolved with the owner. M3: a keep-history switch was chosen; History was not added to the counsel review text. Low findings are open. The verdicts below describe the text before these fixes.
 
 ## By dimension
 

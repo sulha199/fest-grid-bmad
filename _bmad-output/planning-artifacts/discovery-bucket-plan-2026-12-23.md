@@ -32,6 +32,7 @@ A plan, not a PRD, architecture decision or story. It changes no code. New requi
 - **Reset** keeps favorites and calendar additions. **Account deletion:** bucket data follows the account's own rule (kept while soft-deleted).
 - **Starting targets:** personalized at least 10% better than date order; fewer than 5% turn it off.
 - **Viewed events history (2026-12-24, PRD 3.22):** for signed-in users, events opened on the detail page are saved on the server and listed on a History page in the user menu. Separate from the device-only seen list. A detail page open in the foreground is also an interest signal at two levels (5 seconds, and 10 seconds which scores more; starting scores favorite/calendar 5, 10 s 2, 5 s 1). History entries are deleted 90 days after the last view; the user can also clear it.
+- **Review decisions (2026-12-24):** 3 Not interested in one category within 7 days halves its score for 2 weeks. Seen events move down (start: 30 positions; architecture may change the measure). Keep-history switch in Settings. History page blocked from session replay. Signed-out: within each week, events within 30 km first. New surfaces meet WCAG 2.2 AA; pull-to-refresh also has a button.
 - Step 1 and step 2 are planned now. A separate read Lambda is not.
 
 Every number below (200 IDs, 6 hours, 60 days, 3 days, 14 days, the quotas) is an untested starting value.
