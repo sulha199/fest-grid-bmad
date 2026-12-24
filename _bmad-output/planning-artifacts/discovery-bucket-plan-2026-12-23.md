@@ -15,7 +15,7 @@ A plan, not a PRD, architecture decision or story. It changes no code. New requi
 ## 0. What the owner has decided
 
 - Each signed-in user has a bucket of event IDs, **stored on the server**.
-- The bucket is rebuilt for every active user (opened the app in the last 14 days) with personalization on after each daily scrape and its extraction finish (owner, 2026-12-24; replaces the earlier no-fan-out decision), and also when the user opens the app and it is stale. The daily run has no seen list or browser location, so its result counts as stale at the next open. After a day change, Today and Next 7 days are built before they are shown.
+- The bucket is rebuilt after each daily scrape for frequent users only (opened on 3 of the last 7 days, at most 500 per run), with personalization on, after each daily scrape and its extraction finish (owner, 2026-12-24; replaces the earlier no-fan-out decision), and also when the user opens the app and it is stale. The daily run has no seen list or browser location, so its result counts as stale at the next open. After a day change, Today and Next 7 days are built before they are shown.
 - A seen event is moved down at the next recompute. It is not removed and does not make the bucket stale. The seen list stays on the device and is sent with the refresh; the server does not store it.
 - "Not interested" is an explicit choice and is stored on the server.
 - Search and filters ignore the bucket and use the whole catalogue.
@@ -34,7 +34,7 @@ A plan, not a PRD, architecture decision or story. It changes no code. New requi
 - **Viewed events history (2026-12-24, PRD 3.22):** for signed-in users, events opened on the detail page are saved on the server and listed on a History page in the user menu. Separate from the device-only seen list. A detail page open in the foreground is also an interest signal at two levels (5 seconds, and 10 seconds which scores more; starting scores favorite/calendar 5, 10 s 2, 5 s 1). History entries are deleted 90 days after the last view; the user can also clear it.
 - **Review decisions (2026-12-24):** 3 Not interested in one category within 7 days halves its score for 2 weeks. Seen events move down (start: 30 positions; architecture may change the measure). Keep-history switch in Settings. History page blocked from session replay. Signed-out: within each week, events within 30 km first. New surfaces meet WCAG 2.2 AA; pull-to-refresh also has a button.
 - **Anonymous bucket (2026-12-24):** one shared list for signed-out visitors, always rebuilt after the daily scrape. A returning user with no fresh bucket gets the old bucket combined with the anonymous one (start: 6 and 4 of every 10) while the new one is built.
-- **AWS:** stay within the free quota; which users get a daily prebuild is being narrowed.
+- **AWS:** stay within the free quota. Daily prebuild: users who opened the app on 3 of the last 7 days, at most 500 per run. The app's open days are not stored today and must be.
 - Step 1 and step 2 are planned now. A separate read Lambda is not.
 
 Every number below (200 IDs, 6 hours, 60 days, 3 days, 14 days, the quotas) is an untested starting value.
@@ -132,7 +132,7 @@ Every new table enables row level security in its migration (`row-level-security
 | F | Signed-out: date order, area first when location is granted | A |
 | G | Measurement: impressions with rank position and source, behind a PostHog flag | D |
 | H | Viewed events history: table with row level security, record on detail page, History page in the user menu | architecture |
-| I | Daily rebuild of active users' buckets after scrape and extraction finish, with its cost measured | A, B, C |
+| I | Daily rebuild of the anonymous bucket and frequent users' buckets, open-day record, merge fallback after scrape and extraction finish, with its cost measured | A, B, C |
 
 Privacy for G: send position and source, not the bucket's ID list or the user's interests.
 
