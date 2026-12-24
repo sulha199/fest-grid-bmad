@@ -98,3 +98,9 @@ These settle the two questions that were open, and replace the slice prompt's re
 - The draft pull request is opened after that round, so that `master` commits do not enter the review diff. (owner, 2026-12-24, the option text of the same answer)
 - Merge conflict in `backlog.yaml` with `origin/master`: keep all three rows (`IDEA-261224-oac`, `FIND-261224-uef` of this branch and `FIND-261224-tm2` of `master`), then run `backlog-check.py`. Answer "Simpan ketiganya". (owner, 2026-12-24)
 - A review child leaves the story `in-progress`, in the story file and in `sprint-status.yaml`, never `review` or `done`: only the root moves it to `review`, after the run. (root, applying the owner's instruction of the slice prompt and the note on "Status after review" above, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: The second review left patch items. Run one extra follow-up round?
+- Answer: Yes, one extra follow-up round and a third review, then stop (owner, --extra-followup).
+- Request: extra-followup-11.28

@@ -35,7 +35,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Everything the virtual cursor speaks while it walks `container` from start to end. */
 vi.mock('nuqs', async () => {
   const ReactMock = await vi.importActual<typeof import('react')>('react');
   return {
@@ -45,6 +44,7 @@ vi.mock('nuqs', async () => {
   };
 });
 
+/** Everything the virtual cursor speaks while it walks `container` from start to end. */
 async function spoken(container: HTMLElement, steps = 80): Promise<string[]> {
   await virtual.start({ container });
   for (let i = 0; i < steps; i++) {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { FilterHub } from './FilterHub';
 import * as nuqs from 'nuqs';
 
@@ -363,6 +364,38 @@ describe('FilterHub', () => {
       expect(screen.getByRole('dialog', { name: 'Filter with AI' })).toBeInTheDocument();
       expect(screen.getByRole('dialog')).toHaveAccessibleDescription('AI filters are coming soon.');
       expect(onAITriggerClick).not.toHaveBeenCalled();
+    });
+
+    it('gives each hub instance its own message id (no duplicate id when two hubs are on one page)', () => {
+      render(
+        <>
+          {[1, 2].map((n) => (
+            <FilterHub key={n} labels={defaultLabels} types={mockTypes} categories={mockCategories} isAuthenticated={false}
+              isLoadingLocations={false} savedLocations={[]} selectedValue="off" radiusKm={5} isCapturingCurrentLocation={false}
+              currentLocationError={null} onSelectLocation={vi.fn()} onRadiusChange={vi.fn()} showAITrigger={true}
+              onAITriggerClick={vi.fn()} aiComingSoon={{ message: 'AI filters are coming soon.', closeLabel: 'Close' }} />
+          ))}
+        </>
+      );
+      const [first, second] = screen.getAllByRole('button', { name: 'Filter with AI' });
+      fireEvent.click(first);
+      const firstId = screen.getByRole('dialog').getAttribute('aria-describedby');
+      expect(firstId).toBeTruthy();
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+      fireEvent.click(second);
+      const secondId = screen.getByRole('dialog').getAttribute('aria-describedby');
+      expect(secondId).toBeTruthy();
+      expect(secondId).not.toBe(firstId);
+      expect(document.querySelectorAll(`[id="${secondId}"]`)).toHaveLength(1);
+    });
+
+    it('clicking outside the popover closes it (AC 8)', async () => {
+      renderComingSoon();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Filter with AI' }));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      await user.click(document.body);
+      await waitFor(() => expect(screen.queryByText('AI filters are coming soon.')).not.toBeInTheDocument());
     });
 
     it('moves focus into the popover; Escape closes it and returns focus to the trigger', async () => {

@@ -95,6 +95,8 @@ export function FilterHub({
   aiExpandLabel,
 }: FilterHubProps) {
   const [isSummaryExpanded, setIsSummaryExpanded] = React.useState(false);
+  // Unique per instance: two hubs on one page must not share the popover message id (a11y rule 4).
+  const aiComingSoonMessageId = React.useId();
   // Which accordion is open (only one at a time). Declared with the other hooks, above the AI-summary early return.
   const [openFacet, setOpenFacet] = React.useState<'category' | 'type' | null>(null);
 
@@ -323,8 +325,8 @@ export function FilterHub({
                       <Sparkles className="w-4 h-4" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent align="start" aria-label={triggerName} aria-describedby="ai-coming-soon-message" data-testid="ai-coming-soon-popover" className="flex items-start gap-2 p-3">
-                    <p id="ai-coming-soon-message" className="flex-1 text-sm font-medium break-words">{aiComingSoon.message}</p>
+                  <PopoverContent align="start" aria-label={triggerName} aria-describedby={aiComingSoonMessageId} data-testid="ai-coming-soon-popover" className="flex items-start gap-2 p-3">
+                    <p id={aiComingSoonMessageId} className="flex-1 text-sm font-medium break-words">{aiComingSoon.message}</p>
                     <PopoverClose asChild>
                       <IconButton label={aiComingSoon.closeLabel} icon={<X className="w-4 h-4" />} variant="outline" className="shrink-0" />
                     </PopoverClose>
