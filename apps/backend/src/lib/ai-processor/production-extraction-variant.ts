@@ -7,13 +7,22 @@
  * 2026-12-10, findings 12.17): six stage values, typed facts (`prizes`, `promos`, `inclusions`, `isFree`), the speaker-name item
  * and a request-level `maxOutputTokens` of 8192. They are the production prompt plus ONE block of new instructions at the end
  * (WHAT MAKES THIS EVENT WORTH ATTENDING, SCHEDULE STAGE, SPEAKER NAMES). NEVER edit them: `extraction-fingerprint.ratchet.test.ts`
- * pins their fingerprint (`85f1129049f7bb5d+7df66da1030dea3f`) and fails on any change; a new field never goes into the main call.
+ * pins the fingerprint of the last passed gate and fails on any change; a new field never goes into the main call.
+ *
+ * Story 11.27 (AD-44, AD-61): the `PARENTING` and `NATURE_AND_ADVENTURE` categories reach the prompt by derivation (two glossary entries, one
+ * reworded entry, the boundaries in `event-category-definitions.ts`, the category enum of the schema). The `ACTIVITY` type does NOT: it is in
+ * CODE_DERIVED_EVENT_TYPES and set from the second call's `participationMode` (owner, 2026-12-23), because with it in this prompt a post of
+ * several competitions came back as one event. Gate recorded 2026-12-24 as
+ * `9d0bca31a0eac8e0+bb15322e8ab17692`; verdicts in extraction-fingerprints.ts.
  */
-import { EventType, EventCategory, SCHEDULE_STAGES } from '@festgrid/shared-types';
+import { EventType, EventCategory, SCHEDULE_STAGES, CODE_DERIVED_EVENT_TYPES } from '@festgrid/shared-types';
 import { POST_GROUPING_REASONS, POST_PLAN_SLIDE_ROLES } from '@festgrid/domain/posts';
 import { DayOfWeek, PRIZE_KINDS, PROMO_KINDS } from '@festgrid/domain/events';
 import { extractedEventSchema } from '../../validation/extracted-event.schema.js';
 import type { ExtractionPromptContext, ExtractionVariant } from './extraction-variant.js';
+
+// Story 11.27: the types the model may return. A code-derived type (ACTIVITY) is left out of the prompt and the schema.
+const promptEventTypes = Object.values(EventType).filter((type) => !CODE_DERIVED_EVENT_TYPES.includes(type));
 
 // Story 3.6s — per-event object nested under the post-level `events` array. Everything that
 // used to be flat on the response schema (pre-3.6s) now lives here, plus the new
@@ -24,7 +33,7 @@ const geminiEventResponseSchema = {
     eventName: { type: 'STRING' },
     types: {
       type: 'ARRAY',
-      items: { type: 'STRING', enum: Object.values(EventType) }
+      items: { type: 'STRING', enum: promptEventTypes }
     },
     categories: {
       type: 'ARRAY',
@@ -221,7 +230,7 @@ const RC_FACTS_STAGE_AND_SPEAKERS_BLOCK = [
 // the context (the builder renders the glossary once, AD-44 Rule 4: it appears in the text before the publish date).
 export function buildProductionSystemInstruction(context: ExtractionPromptContext): string {
   const { publishDate, maxEvents, categoryGlossary } = context;
-  const allowedTypes = Object.values(EventType).join(', ');
+  const allowedTypes = promptEventTypes.join(', ');
   const allowedGroupingReasons = POST_GROUPING_REASONS.join(', ');
   const allowedSlideRoles = POST_PLAN_SLIDE_ROLES.join(', ');
   const allowedDaysOfWeek = Object.values(DayOfWeek).join(', ');

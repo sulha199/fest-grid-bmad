@@ -800,6 +800,7 @@
     "PROMOTION": "Promosi",
     "FUNDRAISER": "Penggalangan Dana",
     "CIVIC": "Kemasyarakatan",
+    "ACTIVITY": "Aktivitas",
     "OTHER": "Lainnya"
   },
   "EventCategory": {
@@ -825,6 +826,8 @@
     "FINANCE_AND_INVESTMENT": "Keuangan & Investasi",
     "GADGETS_AND_DEVICES": "Gadget & Perangkat",
     "SCIENCE_AND_ENGINEERING": "Sains & Teknik",
+    "PARENTING": "Parenting",
+    "NATURE_AND_ADVENTURE": "Alam & Petualangan",
     "OTHER": "Lainnya"
   },
   "EventCard": {

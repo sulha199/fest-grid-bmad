@@ -2,7 +2,7 @@ import test from 'node:test';
 import * as assert from 'node:assert';
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { resolve, join } from 'path';
-import { EventCategory, EventType, EVENT_CATEGORY_DEFINITIONS, CATEGORY_BOUNDARIES } from '@festgrid/shared-types';
+import { EventCategory, EventType, EVENT_CATEGORY_DEFINITIONS, CATEGORY_BOUNDARIES, EVENT_TYPE_BOUNDARIES, HELD_INPUT_ENUM_VALUES } from '@festgrid/shared-types';
 import { renderEventCategoryGlossary } from './render-event-category-glossary.js';
 import { buildGeminiExtractionRequest } from '../ai-processor/build-gemini-request.js';
 import { buildFilterExtractionSystemInstruction } from '../ai-event-filters/build-filter-extraction-request.js';
@@ -92,7 +92,8 @@ test('Check B: no unknown ALL_CAPS tokens in any definition or boundary rule', (
     }
   }
 
-  for (const boundary of CATEGORY_BOUNDARIES) {
+  // Story 11.27: the type boundaries (rendered into the `types` line of both prompts) are scanned too.
+  for (const boundary of [...CATEGORY_BOUNDARIES, ...EVENT_TYPE_BOUNDARIES]) {
     const unknown = findUnknownTokens(boundary.rule);
     if (unknown.length > 0) {
       offenders.push(`boundary ${boundary.id}: ${unknown.join(', ')}`);
@@ -168,6 +169,35 @@ test('Check B positive confirmation (Story 0.54): SCIENCE_AND_ENGINEERING appear
   assert.deepStrictEqual(findUnknownTokens(token), [], `Expected ${token} to no longer be flagged as an unknown token`);
 });
 
+test('Check B (Story 11.27): the taxonomy has 25 categories and 13 types; EVENT_TYPE_BOUNDARIES is non-empty, single-line, and scanned', () => {
+  assert.strictEqual(Object.values(EventCategory).length, 25);
+  assert.strictEqual(Object.values(EventType).length, 13);
+  assert.ok(EVENT_TYPE_BOUNDARIES.length >= 1);
+  for (const boundary of EVENT_TYPE_BOUNDARIES) {
+    assert.ok(boundary.rule.length > 0 && !boundary.rule.includes('\n'), `type boundary ${boundary.id} must be non-empty and single-line`);
+  }
+});
+
+test('Check B negative control (Story 11.27): a synthetic forward-reference token in an EVENT_TYPE_BOUNDARIES-shaped input is flagged', () => {
+  const synthetic: readonly { id: string; rule: string }[] = [
+    { id: 'synthetic', rule: 'ACTIVITY: take part. A run with ranked results is COMPETITION, a mass walk is GROUP_EXERCISE_EVENT.' }
+  ];
+  const offenders = synthetic.flatMap((b) => findUnknownTokens(b.rule));
+  assert.deepStrictEqual(offenders, ['GROUP_EXERCISE_EVENT']);
+});
+
+test('Check B positive confirmation (Story 11.27): PARENTING, NATURE_AND_ADVENTURE and ACTIVITY appear in real definitions and boundaries, unflagged', () => {
+  const definitionText = Object.values(EVENT_CATEGORY_DEFINITIONS).map((entry) => entry.definition).join(' ');
+  const categoryBoundaryText = CATEGORY_BOUNDARIES.map((b) => b.rule).join(' ');
+  const typeBoundaryText = EVENT_TYPE_BOUNDARIES.map((b) => b.rule).join(' ');
+  for (const token of ['PARENTING', 'NATURE_AND_ADVENTURE']) {
+    assert.ok(`${definitionText} ${categoryBoundaryText}`.includes(token), `Expected ${token} in real definitions/boundaries`);
+    assert.deepStrictEqual(findUnknownTokens(token), [], `Expected ${token} to be a known token`);
+  }
+  assert.ok(typeBoundaryText.includes('ACTIVITY'));
+  assert.ok(typeBoundaryText.includes('COMPETITION'));
+});
+
 // ---------------------------------------------------------------------------------------------
 // Check C/D: render-and-assert on the ACTUAL built prompts (not a source grep).
 // ---------------------------------------------------------------------------------------------
@@ -203,10 +233,12 @@ test('Check C/D: both built prompts embed renderEventCategoryGlossary() output v
     `Expected fewer than 3 distinct EventCategory names outside the glossary block in the extraction prompt, found: ${[...geminiOutsideCategories].join(', ')}`
   );
 
+  // The filter prompt does not offer the held values (Story 11.27), so its glossary is the same renderer without them.
+  const filterGlossary = renderEventCategoryGlossary(HELD_INPUT_ENUM_VALUES);
   const filterPrompt = buildFilterExtractionSystemInstruction();
-  const filterOccurrences = filterPrompt.split(glossary).length - 1;
+  const filterOccurrences = filterPrompt.split(filterGlossary).length - 1;
   assert.strictEqual(filterOccurrences, 1, `Expected buildFilterExtractionSystemInstruction's prompt to contain the glossary exactly once, found ${filterOccurrences}`);
-  const filterOutside = occurrencesOutsideGlossary(filterPrompt, glossary);
+  const filterOutside = occurrencesOutsideGlossary(filterPrompt, filterGlossary);
   const filterOutsideCategories = countDistinctCategoryMentions(filterOutside);
   assert.ok(
     filterOutsideCategories.size < 3,

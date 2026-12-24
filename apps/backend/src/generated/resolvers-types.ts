@@ -369,7 +369,9 @@ export type EventCategory =
   | 'HOLIDAY'
   | 'HOME_AND_LIVING'
   | 'MUSIC'
+  | 'NATURE_AND_ADVENTURE'
   | 'OTHER'
+  | 'PARENTING'
   | 'RELIGION_AND_SPIRITUALITY'
   | 'SCIENCE_AND_ENGINEERING'
   | 'SPORTS_AND_FITNESS'
@@ -453,6 +455,7 @@ export type EventSourcePost = {
 };
 
 export type EventType =
+  | 'ACTIVITY'
   | 'CIVIC'
   | 'COMPETITION'
   | 'EXHIBITION'
