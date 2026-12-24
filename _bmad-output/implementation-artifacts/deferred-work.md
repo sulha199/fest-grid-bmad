@@ -1379,3 +1379,10 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `env.ts` `BackendEnv.dedupCoreNameClue` is never read in production (dead surface).
 - `7-event-dedup.md` Logs Insights query for `coreLift` and `coreGate` is not verified to run.
 - AC 9 is proven only by CI (infrastructure test did not run in the sandbox, `dev` stage only; `ci.yml` passes the variable on the prod deploy only).
+
+## Deferred from: code review of story 12-6 Part C (2026-12-24)
+
+- `RegistrationContactSection.tsx:77`: focus falls to `<body>` when the list empties without an UNAVAILABLE answer (a refetch returns `[]`); the section returns `null`. The page version had the same gap.
+- `RegistrationContactPreviewDialog.tsx` `MessageText`: the placeholder rule `\[[^\]\n]+\]` also marks bracketed text such as "[1]"; no negative test (nested, empty, newline). The API message has no placeholder today.
+- `RegistrationContactSection.tsx:122`: row names are positional and the main row is found by the untranslated label `'Register'`; a row removed mid-session renumbers the others and a renamed API label would drop "Utama" silently.
+- `wcag-screen-reader.test.tsx`: the trust line is asserted in the DOM, not in the spoken log (the virtual reader stops at two identical status phrases).
