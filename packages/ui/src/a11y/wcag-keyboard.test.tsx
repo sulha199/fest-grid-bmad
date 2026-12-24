@@ -159,6 +159,19 @@ describe('keyboard: event list', () => {
     expect(document.activeElement).toBe(screen.getByRole('link'));
   });
 
+  it('card: with the month-date line the link and the favorite stay reachable in order and nothing is nested (Story 11.33 part B)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+    const user = userEvent.setup();
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-05-01" endDate="2999-05-31" locale="en-US" timezone="UTC" monthDate={{ stage: 'event', month: '2999-05-01', lastDay: '2999-05-31' }} labels={{ monthDateLabel: (_stage, m) => `${m} · date TBC`, monthDateSentence: (m) => `The exact date has not been announced; planned for ${m}.`, statusThisMonth: 'This month' }} onFavoriteToggle={vi.fn()} href="/en/events/summer" />);
+    expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent('May 2999 · date TBC');
+    expect(container.querySelector('a button, button a, a a')).toBeNull();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Toggle favorite' }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link'));
+  });
+
   it('card: with the dummy-date label the link and the favorite stay reachable in order and nothing is nested', async () => {
     // A fixed clock (Time in Tests rule), the start 3 days out: without the override the pill reads "Tuesday".
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -381,6 +394,43 @@ describe('keyboard: schedule calendar toggle (Story 11.25, rule A-11)', () => {
     await user.keyboard(' ');
     expect(onAddToCalendar).toHaveBeenCalledTimes(2);
     expect(toggle).toHaveFocus();
+  });
+});
+
+describe('keyboard: the schedule rail with a month row (Story 11.33 part B review)', () => {
+  it('only the day row has a calendar toggle in the Tab order; the month row adds no stop', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-12T05:00:00Z'));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const onAddToCalendar = vi.fn();
+    const props = {
+      ...detailProps,
+      onAddToCalendar,
+      labels: { ...detailLabels, scheduleRemindLabel: 'Remind me', scheduleStatusUpcoming: 'Upcoming', scheduleStatusMonthUpcoming: 'Upcoming', scheduleStatusThisMonth: 'This month', scheduleStatusMonthEnded: 'Ended', monthDateSentence: (m: string) => `The exact date has not been announced; planned for ${m}.` },
+      schedules: [
+        { id: 's1', eventStartDate: '2999-05-10T10:00:00Z', title: 'Morning Session', isAddedToCalendar: false },
+        { id: 'm1', title: 'Month plan', eventStartDate: '2999-05-01', eventEndDate: '2999-05-31', datePrecision: 'month', stage: 'event' },
+      ],
+    } as unknown as DetailProps;
+    render(<EventDetailView {...props} />);
+    expect(screen.getByText('The exact date has not been announced; planned for May 2999.')).toBeInTheDocument();
+    const toggles = screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' });
+    expect(toggles).toHaveLength(1);
+    const stops: Element[] = [];
+    for (let i = 0; i < 20; i++) {
+      await user.tab();
+      const el = document.activeElement;
+      if (!el || el === document.body || stops.includes(el)) break;
+      stops.push(el);
+    }
+    expect(stops).toContain(toggles[0]);
+    // No stop sits inside the month row (its list item holds the sentence).
+    const monthItem = screen.getByText('The exact date has not been announced; planned for May 2999.').closest('li') as HTMLElement;
+    expect(stops.filter((el) => monthItem.contains(el))).toEqual([]);
+    // Enter on the one toggle that exists sends the day id only.
+    toggles[0].focus();
+    await user.keyboard('{Enter}');
+    expect(onAddToCalendar.mock.calls).toEqual([[['s1']]]);
   });
 });
 

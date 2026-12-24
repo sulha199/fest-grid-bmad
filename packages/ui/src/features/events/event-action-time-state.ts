@@ -10,6 +10,8 @@ export interface EventActionTimeStateSchedule {
   eventEndTime?: string | null;
   timezone?: string | null;
   timezoneStatus?: string | null;
+  /** Story 11.33: a `month` row states only a month, never a running day. Absent means `day`. */
+  datePrecision?: string | null;
 }
 
 const STARTS_SOON_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -18,12 +20,14 @@ const STARTS_SOON_WINDOW_MS = 24 * 60 * 60 * 1000;
  * TEMPORARY (owner, 2026-12-04, Story 12.5 AC 4): only rows the title rule classifies as stage `event` may make the state LIVE or
  * STARTS_SOON, because the web cannot read the stored schedule stage yet (Story 11.4) and every stored row is still `event`.
  * Remove this step, and the `classifyEventStages` call, with the story that lets the web read the stored stage.
+ * Story 11.33 (owner, 2026-12-24): a `month` row never makes the state LIVE or STARTS_SOON (its first day is a placeholder, not a start),
+ * so it is left out here; it still counts for ENDED (after its last day) and otherwise reads UPCOMING, like the "This month" badge.
  */
 function selectEventStageRows<T extends EventActionTimeStateSchedule>(schedules: readonly T[]): T[] {
   const stages = classifyEventStages(
     schedules.map((s) => ({ title: s.title ?? null, startDate: s.eventStartDate, endDate: s.eventEndDate ?? null })),
   );
-  return schedules.filter((_, index) => stages[index] === 'event');
+  return schedules.filter((s, index) => stages[index] === 'event' && s.datePrecision !== 'month');
 }
 
 /**

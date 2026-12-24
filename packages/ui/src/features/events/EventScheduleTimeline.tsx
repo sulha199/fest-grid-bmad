@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertCircle, Calendar, CalendarCheck, CalendarPlus, DollarSign, Star, User } from 'lucide-react';
-import { isOnlineOnlyPlace } from '@festgrid/domain/events';
+import { isOnlineOnlyPlace, getMonthDateParts, getMonthRowStatus, resolveScheduleTimezone } from '@festgrid/domain/events';
 import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
 import type { EventDetailViewLabels, ScheduleDetail } from './EventDetailView.types';
 import { EventPlaceChip } from './EventPlaceChip';
@@ -77,6 +77,17 @@ export interface EventScheduleTimelineProps {
 /** A dummy date: a flagged row whose stage is neither `event` nor `other` (PRD FR136). */
 function isDummyRow(schedule: ScheduleDetail): boolean {
   return !!schedule.displayIsDummy && !!schedule.stage && schedule.stage !== 'event' && schedule.stage !== 'other';
+}
+
+/** Story 11.33 part B: "May 2027" / "Mei 2027" from the first day of a month; `null` when the value is not a date. */
+function formatMonthYear(locale: string, month: string): string | null {
+  const date = new Date(`${month}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
+  } catch {
+    return null;
+  }
 }
 
 /** The long day, or `null` when the value is missing or not a date (the dummy sentence then falls back to the plain date row). */
@@ -171,11 +182,30 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
         <ul className="relative flex flex-col gap-4 ps-7 before:absolute before:bottom-3 before:start-2.5 before:top-3 before:w-0.5 before:bg-ink before:content-['']">
           {schedules.map((schedule, idx) => {
             const scheduleAsHeader = !schedule.title && schedules.length === 1;
-            const state = getScheduleTimeState(schedule, now, viewerTimezone);
+            // Story 11.33 part B: a `month` row has no day to run against. Its badge says upcoming before the month, "this month" during it
+            // (first to last day) and ended after; it is never NOW (no live highlight), its sentence says the date is not announced and
+            // it has no calendar toggle. A `day` row, or a malformed `month` row, takes the normal path below.
+            const monthParts = getMonthDateParts(schedule);
+            const monthStatus = monthParts ? getMonthRowStatus(monthParts, now, resolveScheduleTimezone(schedule) ?? viewerTimezone) : null;
+            const monthLong = monthParts ? formatMonthYear(locale, monthParts.month) : null;
+            const monthSentence = monthLong ? (labels.monthDateSentence?.(monthLong) ?? null) : null;
+            const isMonthRow = monthStatus !== null && monthSentence !== null;
+            const monthBadgeText = isMonthRow
+              ? {
+                  UPCOMING: labels.scheduleStatusMonthUpcoming ?? labels.scheduleStatusUpcoming,
+                  THIS_MONTH: labels.scheduleStatusThisMonth ?? labels.scheduleStatusUpcoming,
+                  ENDED: labels.scheduleStatusMonthEnded ?? labels.scheduleStatusEnded,
+                }[monthStatus]
+              : null;
+            const state: ScheduleTimeState = isMonthRow
+              ? monthStatus === 'ENDED'
+                ? 'ENDED'
+                : 'UPCOMING'
+              : getScheduleTimeState(schedule, now, viewerTimezone);
             const stageLabel = stageLabelOf(schedule);
             const dummyDayText = isDummyRow(schedule) ? formatDisplayDay(locale, dummyDay(schedule)) : null;
             const dummySentence = dummyDayText ? (labels.dummyDateSentence?.(schedule.stage as string, dummyDayText) ?? null) : null;
-            const dateText = dummySentence ?? formatScheduleDate(schedule);
+            const dateText = monthSentence && isMonthRow ? monthSentence : (dummySentence ?? formatScheduleDate(schedule));
             // The climax: the main event of an event that has other stages (registration, submission...), the prototype's star row.
             const isClimax = schedule.stage === 'event' && hasOtherStages;
             const emphasis = state === 'NOW' || isClimax;
@@ -204,8 +234,8 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-1 flex-wrap items-start gap-1.5">
                     {/* The climax row of a not yet started stage shows only its "Main event" pill (the prototype's star row); a running or ended one keeps its state. */}
-                    {!(isClimax && stageLabel && state === 'UPCOMING') && (
-                      <span className={`rounded-md border-2 px-1.5 py-px font-mono text-[11px] font-bold uppercase leading-4 ${BADGE_CLASS[state]}`}>{badgeText[state]}</span>
+                    {(isMonthRow || !(isClimax && stageLabel && state === 'UPCOMING')) && (
+                      <span className={`rounded-md border-2 px-1.5 py-px font-mono text-[11px] font-bold uppercase leading-4 ${BADGE_CLASS[state]}`}>{monthBadgeText ?? badgeText[state]}</span>
                     )}
                     {stageLabel && (
                       <span
@@ -217,7 +247,8 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                       </span>
                     )}
                   </div>
-                  {onAddToCalendar && (
+                  {/* A `month` row has no day to remind about; the API refuses its id (Story 11.33 part A), so the control is not shown even for a malformed one. */}
+                  {onAddToCalendar && schedule.datePrecision !== 'month' && (
                     <button
                       type="button"
                       onClick={() => {

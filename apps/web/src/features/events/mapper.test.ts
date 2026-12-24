@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import ts from 'typescript';
 import { mapGraphQLEventToDetailViewProps, eventPlaceCoordinates } from './mapper';
-import { GetEventBySlugQuery, PostGroupingReason, ScheduleStage } from '@/generated/graphql';
+import { DatePrecision, GetEventBySlugQuery, PostGroupingReason, ScheduleStage } from '@/generated/graphql';
 import { EventDetailViewLabels } from '@festgrid/ui';
 
 /**
@@ -95,6 +95,7 @@ function buildEvent(
         displayStartDate: '2026-09-20',
         displayEndDate: '2026-09-20',
         displayIsDummy: false,
+        datePrecision: DatePrecision.Day,
         ...scheduleOverrides,
       },
     ],
@@ -837,6 +838,11 @@ describe('mapGraphQLEventToDetailViewProps display fields and highlight (Story 1
   it('passes the display fields of each schedule on', () => {
     const schedule = toSchedule(buildEvent({ isDisplay: false, displayStartDate: null, displayEndDate: null, displayIsDummy: true }));
     expect(schedule).toMatchObject({ isDisplay: false, displayStartDate: null, displayEndDate: null, displayIsDummy: true, stage: 'event' });
+  });
+
+  it('passes the date precision of each schedule on (Story 11.33 part B)', () => {
+    expect(toSchedule(buildEvent({}))).toMatchObject({ datePrecision: 'day' });
+    expect(toSchedule(buildEvent({ datePrecision: DatePrecision.Month }))).toMatchObject({ datePrecision: 'month' });
   });
 
   it('passes highlightEntries on with their kinds (a whitelist copy), and null when the server sent none (Story 11.25, decision HA)', () => {

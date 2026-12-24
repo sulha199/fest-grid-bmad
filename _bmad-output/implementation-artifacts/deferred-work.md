@@ -1415,6 +1415,14 @@ Not implemented here per this investigation's explicit scope (investigation only
   summary: After a report sent from the event popup, the "hidden" card's only button goes to the home page, so a popup opened over a filtered list or an account page loses that place.
   evidence: `EventDetailWrapper.tsx` calls `router.push("/")` on that card, which the popup can reach now that its menu works. Read from the code, not run.
 
+## Deferred from: code review of story-11.33 part B, rounds 2 and 3 (2026-12-24)
+
+- A malformed `month` row (not one whole month) or a month row with no `monthDateSentence` label is read differently by different readers: the card, the timeline badge and the compact card use `getMonthDateParts` (null gives the normal day line, so a "Now" badge), while the action panel, the remind button and the calendar dialog test `datePrecision !== 'month'` alone. No malformed row can be written; Story 11.34 decides whether such a row reads as `day` everywhere or `month` everywhere.
+- `selectAndSortRelatedEvents` sorts a `month` row by its placeholder first day (before a real day row later in the month), and `EventDetailView` builds the related box from the event's main row, not the displayed row. The same undecided question as the mixed-list difference of the part B follow-up; Story 11.34, owner decides.
+- The two calendar documents select `datePrecision`, but `WeeklyCalendarView.tsx` and `useWeeklyCalendarController.ts` do not read it: a `month` row that reached a view would be drawn as a day on the 1st. Not reachable today (the weekly fetch excludes `month` rows and one cannot be added to "my calendar"). Story 11.34 either records the server guarantee or gives the views the month rule. (round 3)
+- A `month` row of stage `event` shows two pills ("Upcoming" and "Main event") on an event that also has a registration row, where a `day` row shows "Main event" alone (`EventScheduleTimeline.tsx`). A visual and owner call for Story 11.34. (round 3)
+- Readers test a month row differently: the registration window and the action state look at `datePrecision` alone, the timeline and cards need `getMonthDateParts` to accept the row; the two modules also read `eventStartDate`/`eventEndDate` where the label rule reads the display dates first. Story 11.34 picks one shared predicate. (round 3)
+
 ## Deferred from: code review of story-11.28 (2026-12-24)
 
 - The AI trigger button of the filter drawer keeps the old 40 px box (`w-10 h-10`), under the 44 px standard; inherited from the old button (`FilterHub.tsx`).

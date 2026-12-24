@@ -1,3 +1,5 @@
+import { isRealCalendarDay } from '@festgrid/domain/events';
+
 export const DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
   month: 'short',
   day: 'numeric',
@@ -229,6 +231,8 @@ export interface EventStatusLabels {
   statusInHours?: string;
   statusInDays?: string;
   statusUpcoming?: string;
+  /** Story 11.33: the pill of a `month` row during its month (`EventCardCompact` with a `monthDate`). */
+  statusThisMonth?: string;
 }
 
 /**
@@ -664,7 +668,26 @@ export function computeRelatedEventDateBox(
   return { month, day, tillLabel: started && endDayDiff > 0 ? tillLabel : '' };
 }
 
+/**
+ * Story 11.33 part B: the date box of a `month` row on the compact card: the short month name and the year ("MEI" / "2027"), never the
+ * first day of the month as if it were a day. `null` for a value that is not a real day (the caller then keeps the normal date box).
+ */
+export function computeMonthDateBox(locale: string, month: string | null | undefined): { month: string; day: string } | null {
+  if (!isRealCalendarDay(month)) return null;
+  try {
+    const date = new Date(`${month}T00:00:00Z`);
+    return {
+      month: new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(date),
+      day: new Intl.DateTimeFormat(locale, { year: 'numeric', timeZone: 'UTC' }).format(date),
+    };
+  } catch {
+    return null;
+  }
+}
+
 interface RelatedEventSchedule {
+  /** Story 11.33: a `month` row is never "happening now" (its first day is a placeholder). Absent means `day`. */
+  datePrecision?: string | null;
   eventStartDate: string;
   eventStartTime?: string | null;
   eventEndDate?: string | null;
@@ -687,7 +710,7 @@ export function selectAndSortRelatedEvents<T extends RelatedEventSchedule>(
       const start = combineDateTime(event.eventStartDate, event.eventStartTime, timezone);
       const end = combineDateTime(event.eventEndDate ?? event.eventStartDate, event.eventEndTime, timezone);
       const ended = getCalendarDayDifference(today, getLocalDateInTimezone(end, timezone)) < 0;
-      const happening = !ended && now.getTime() >= start.getTime();
+      const happening = !ended && event.datePrecision !== 'month' && now.getTime() >= start.getTime();
       return { event, start: start.getTime(), end: end.getTime(), ended, happening };
     })
     .filter((row) => !row.ended);

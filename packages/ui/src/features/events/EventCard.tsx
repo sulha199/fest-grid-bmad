@@ -12,7 +12,7 @@ import { SolidIcon, LOCATION_DOT_ICON } from './SolidIcon';
 import { useScopedLocale, useEventTimezone, useHoverFocusTooltip } from '../../hooks';
 import { useLocationDisplayText } from './LocationNotSpecifiedLabel';
 import type { EventCardProps } from './EventCard.types';
-import { isDummyDateLabelActive, isRealCalendarDay } from '@festgrid/domain/events';
+import { isDummyDateLabelActive, isRealCalendarDay, getMonthRowStatus } from '@festgrid/domain/events';
 import {
   formatEventCardDateBoxLine,
   formatEventStatus,
@@ -39,6 +39,16 @@ function formatDummyDay(locale: string, day: string | undefined): string | null 
   const date = new Date(`${day}T00:00:00Z`);
   try {
     return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
+  } catch {
+    return null;
+  }
+}
+
+/** Story 11.33 part B: "May 2027" / "Mei 2027" from the first day of a month (`YYYY-MM-01`), short or long month name; `null` for a bad value. */
+function formatMonthYear(locale: string, month: string | undefined, style: 'short' | 'long'): string | null {
+  if (!isRealCalendarDay(month)) return null;
+  try {
+    return new Intl.DateTimeFormat(locale, { month: style, year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}T00:00:00Z`));
   } catch {
     return null;
   }
@@ -97,6 +107,7 @@ export function EventCard({
   highlightKind,
   applicableDaysOfWeek,
   dummyDate,
+  monthDate,
 }: EventCardProps) {
   const defaultLabels = {
     loading: 'Loading event details',
@@ -110,6 +121,7 @@ export function EventCard({
     statusInHours: 'In {n} hour(s)',
     statusInDays: 'In {n} days',
     statusUpcoming: 'Upcoming',
+    statusThisMonth: 'This month',
     tillLabel: 'till',
     ...labels,
     // BUG-049 review finding: set after the spread with `??`, not spread-after-default, so an
@@ -285,9 +297,23 @@ export function EventCard({
     dummyDate && dummyDayText && isDummyDateLabelActive(dummyDate.lastDay, now, activeTimezone)
       ? (labels.dummyDateLabel?.(dummyDate.stage, dummyDayText) ?? null)
       : null;
-  const { text: statusText, variant: statusVariant } = dummyDateLabelText
-    ? { text: defaultLabels.statusUpcoming, variant: 'default' as const }
-    : eventStatus;
+  // Story 11.33 part B: a `month` row (the date is only a month) has priority over the dummy-date label. The line says the month and a
+  // text marker ("May 2027 · date TBC"), the accessible text is the full sentence. Pill (owner Q-f, 2026-12-24): before the month "Upcoming",
+  // during it (first to last day) "This month", after its last day "Ended"; never a countdown, never "Today", never live.
+  // A `lastDay` that is not a real day (like a bad `month`) gives the normal line and pill: a string compare against it would read "This month" for ever.
+  const monthShort = monthDate && labels.monthDateLabel && isRealCalendarDay(monthDate.lastDay) ? formatMonthYear(activeLocale, monthDate.month, 'short') : null;
+  const monthDateLabelText = monthShort ? (labels.monthDateLabel?.(monthDate?.stage ?? 'event', monthShort) ?? null) : null;
+  const monthLong = monthDateLabelText && monthDate ? formatMonthYear(activeLocale, monthDate.month, 'long') : null;
+  const monthSentence = monthLong ? (labels.monthDateSentence?.(monthLong) ?? null) : null;
+  const monthStatus = monthDateLabelText && monthDate ? getMonthRowStatus(monthDate, now, activeTimezone) : null;
+  const { text: statusText, variant: statusVariant } = monthStatus
+    ? {
+        text: { UPCOMING: defaultLabels.statusUpcoming, THIS_MONTH: defaultLabels.statusThisMonth, ENDED: defaultLabels.statusEnded }[monthStatus],
+        variant: 'default' as const,
+      }
+    : dummyDateLabelText
+      ? { text: defaultLabels.statusUpcoming, variant: 'default' as const }
+      : eventStatus;
 
   // AC5 (Story 1.i1f) / AC2 (Story 1.i1i) — the nearby badge's `< nearbyBadgeThreshold` gate
   // now lives inside `EventCardNearbyBadge` itself (Architecture Spine AD-24 Rule 2), so this
@@ -305,7 +331,10 @@ export function EventCard({
   const primaryCategoryLabel = primaryCategory ? (labels.categoryLabels?.[primaryCategory] ?? primaryCategory) : undefined;
   const distanceKnown = distanceKm != null && Number.isFinite(distanceKm) && distanceKm >= 0;
   const dateLine = [tillBadgeText, dateBoxLine].filter(Boolean).join(' ');
-  const metaLine = [dummyDateLabelText ?? dateLine, distanceKnown ? defaultLabels.nearbyBadge(distanceKm as number) : ''].filter(Boolean).join(' • ');
+  const nearbyText = distanceKnown ? defaultLabels.nearbyBadge(distanceKm as number) : '';
+  const metaLine = [monthDateLabelText ?? dummyDateLabelText ?? dateLine, nearbyText].filter(Boolean).join(' • ');
+  // A month row's line is read as the full sentence, not as the short label.
+  const metaLineSpoken = monthSentence ? [monthSentence, nearbyText].filter(Boolean).join(' • ') : null;
 
   // Neobrutalist grid card (owner prototype 2026-12-20, `prototypes/neobrutalism/frames/grid-mobile-2col.html`;
   // supersedes the date-box layout of Stories 1.3b/1.i1k, see EVENT-CARD-DESIGN.md). One layout for every card: the
@@ -375,8 +404,20 @@ export function EventCard({
             />
           </div>
           {metaLine && (
-            <span data-event-card-meta="" className={`min-w-0 truncate font-mono font-bold text-muted-foreground ${EVENT_CARD_META_TEXT_SIZE_CLASS}`}>
-              {metaLine}
+            // `relative` only for a spoken month line: its `sr-only` span is absolutely positioned and would otherwise sit at the end of the cut
+            // line, outside the card, and give the card a horizontal scroll width (found by the 140 px width check, Story 11.33 part B).
+            <span
+              data-event-card-meta=""
+              className={`min-w-0 truncate font-mono font-bold text-muted-foreground ${metaLineSpoken ? 'relative ' : ''}${EVENT_CARD_META_TEXT_SIZE_CLASS}`}
+            >
+              {metaLineSpoken ? (
+                <>
+                  <span aria-hidden="true">{metaLine}</span>
+                  <span className="sr-only">{metaLineSpoken}</span>
+                </>
+              ) : (
+                metaLine
+              )}
             </span>
           )}
         </div>

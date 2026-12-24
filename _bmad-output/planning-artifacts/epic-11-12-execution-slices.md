@@ -62,6 +62,28 @@ Notes:
 - **Month-only dates (2026-12-23, `sprint-change-proposal-2026-12-23-month-only-event-dates.md`, CC-261223-j4n):** slices L13, C11, C12, L12 and L14. L13 (Story 11.36, read-only) and C11 part A (Story 11.33) need nothing; C11 part B waits for its own part A deploy and for C4 (the same card date line); C12 (Story 11.35) waits for C10 and C11; L12 (Story 11.34) changes the main prompt, so it waits for L8's deploy as well as C11 and L13; L14 (Story 11.37) waits for C12, L12, L10 and a shadow period. None of them blocks E13 (AD-63 note).
 - 11.5 and 11.7 port POC rules. The hand-labelled sets are not in the repository, so cloud tests use made-up fixtures. A re-check on the real labels is a local step in L2.
 
+## Epic 15 (Personalized Discovery): two parallel lanes
+
+Added 2026-12-24. Three waves of two slices; the two slices of a wave have no `needs` between them and run in two root sessions at the same time. A wave starts when both slices it needs are merged and their stories are `done`.
+
+| Slice | Where | Stories, in order | Needs | Status |
+|---|---|---|---|---|
+| C13 Ranking module | cloud | 15.1 | nothing | can start now; pure domain code |
+| C14 Tables and read contract | cloud | 15.2, 15.4 | nothing | can start now; the only migration of the epic |
+| C15 History and personal build | cloud | 15.3, 15.5 | C13, C14 | two pull requests (API, then web); 15.3 edits the event page, so start after the web pull request of Story 12.6 is merged |
+| C16 Anonymous order and daily run | cloud | 15.6, 15.11 | C13, C14 | backend and infrastructure only |
+| C17 Discovery screens | cloud | 15.7, 15.8, 15.9, 15.10 | C15, C16 | API pull request first, then web; start after Story 12.6 is merged |
+| C18 Frequent users and merged list | cloud | 15.12 | C15, C16 | backend only |
+
+Notes for Epic 15:
+- **Before wave 1:** run `bmad-epic-readiness-check` for Epic 15 once, in one session, and merge its report. Both lanes read it.
+- **Shared code:** C14 (Story 15.4) creates `apps/backend/src/lib/discovery` with the candidate loader, the bucket writer and the read pipeline, so that wave 2 adds to it and does not create it twice. The two wave 1 slices share one contract by text only: the candidate fields in Stories 15.1 and 15.4.
+- **Wave 2 overlaps:** both slices edit `resolvers.ts`, that folder and the Notifier Lambda. Merge C15 first; C16 then merges `origin/master`. In C16 the Story 15.11 job stays in its own branch of the Notifier and does not touch the daily sweep that Story 15.3 edits.
+- **Wave 3 overlaps:** both slices edit `resolvers.ts` and `apps/backend/src/lib/discovery`. C18 is small: merge it before the API pull request of C17 when it is ready first; the later one merges `origin/master`.
+- **Merge one at a time:** every merge to `master` deploys. The API is deployed before the web that uses it (AD-69 rule 5).
+- **UI stories** (15.3, 15.7 to 15.10) use a `-preview` working branch (`CLAUDE.md` section 7).
+- **Owner steps outside the slices:** create the PostHog flag (15.7); after release, record the build time and the Lambda GB-seconds from production (15.5, 15.11, 15.12); turn the server switch on only after the legal review.
+
 ## Slice manifest (read by a program)
 
 The table above is for people. This block is what `mailbox-runner/src/resolve-slice.ts` reads before a root session starts a slice: it
@@ -286,6 +308,48 @@ slices:
     note: added 2026-12-23 (CC-261223-j4n); starts after C12 is deployed, L12 is released and two to four weeks of shadow log with month items (not checked by the board); the switch is set by the repository variable after the blind sample and the owner's go-ahead; the stored-pair scan needs a go-ahead per apply
     steps:
       - { story: "11.37" }
+  C13:
+    where: cloud
+    needs: []
+    note: Epic 15 wave 1, lane A
+    steps:
+      - { story: "15.1" }
+  C14:
+    where: cloud
+    needs: []
+    note: Epic 15 wave 1, lane B; Story 15.4 creates apps/backend/src/lib/discovery with the loader, writer and read pipeline
+    steps:
+      - { story: "15.2" }
+      - { story: "15.4" }
+  C15:
+    where: cloud
+    needs: [C13, C14]
+    note: Epic 15 wave 2, lane A; API pull request before the web one; start after the web pull request of Story 12.6 (not checked by the board)
+    steps:
+      - { story: "15.3" }
+      - { story: "15.5" }
+  C16:
+    where: cloud
+    needs: [C13, C14]
+    note: Epic 15 wave 2, lane B; merge after C15; CDK and Notifier changes update the infrastructure docs
+    steps:
+      - { story: "15.6" }
+      - { story: "15.11" }
+  C17:
+    where: cloud
+    needs: [C15, C16]
+    note: Epic 15 wave 3, lane A; API pull request before the web one; start after Story 12.6 (not checked by the board)
+    steps:
+      - { story: "15.7" }
+      - { story: "15.8" }
+      - { story: "15.9" }
+      - { story: "15.10" }
+  C18:
+    where: cloud
+    needs: [C15, C16]
+    note: Epic 15 wave 3, lane B
+    steps:
+      - { story: "15.12" }
 ```
 
 ## Running a cloud slice

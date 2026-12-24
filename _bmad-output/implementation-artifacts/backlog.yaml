@@ -4160,9 +4160,9 @@ items:
      impact: user-visible, effort: l,
      title: "Month-only event dates: a precision marker on schedules, kept out of day filters, matched to the real post later",
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
-     stories: [11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications],
+     stories: [11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications, 11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only],
      touches: [pkg:database, pkg:domain, pkg:graphql-select, pkg:ui, app:backend, app:infrastructure, web:events, cross:ai-extraction, cross:prd, cross:architecture],
-     note: "Stories 11.36 (L13), 11.33 (C11, column and readers), 11.34 (L12, prompt via gate), 11.35 (C12, rule M shadow), 11.37 (L14). Owner: option A; daily and weekly patterns not stored; Q-l answered. Open: Q-a, Q-m. 11.33 file made 2026-12-23."}
+     note: "Stories 11.36 (L13), 11.33 (C11, column and readers), 11.34 (L12, prompt via gate), 11.35 (C12, rule M shadow), 11.37 (L14). Owner: option A; daily and weekly patterns not stored; Q-l answered. Open: Q-a, Q-m. 11.33 file made 2026-12-23; 11.36 file made 2026-12-24."}
 
   IDEA-261223-mmq:
     {type: idea, status: backlog, created: 2026-12-23, parent: CC-261223-j4n,
@@ -4240,6 +4240,14 @@ items:
      touches: [app:backend, pkg:domain],
      impact: internal, effort: s,
      note: "Deferred from: code review of story-11.33, round 3 (2026-12-24). Latent until 11.34 writes month rows; 1 batched row."}
+
+  FIND-261224-dk3:
+    {type: finding, status: backlog, created: 2026-12-24,
+     title: "Story 11.33 part B review deferrals: month rows read differently by readers (predicate, related-events order, calendar views, two pills)",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [pkg:ui],
+     impact: internal, effort: s,
+     note: "Deferred from: code review of story-11.33 part B, rounds 2 and 3 (2026-12-24). Latent until 11.34 writes month rows; 5 findings."}
 
   IDEA-261223-p6s:
     {type: idea, status: backlog, created: 2026-12-23, parent: CC-261124-vjh,
@@ -4369,3 +4377,10 @@ items:
      ref: [backlog/FIND-261224-tm2-ci-flakes-of-the-week-2026-12-17-to-24.md],
      touches: [web:events, app:backend, cross:process],
      note: "Five causes fixed (axe mid-transition, doubled header, sub-pixel height, 100 ms test budget, focus timer)."}
+
+  BUG-261224-wu4:
+    {type: bug, status: backlog, created: 2026-12-24,
+     impact: user-visible, effort: xs,
+     title: "Related-event cards on the detail page show English status words (Upcoming, In 7 days) on the /id page",
+     ref: [], touches: [web:events, pkg:ui, cross:i18n],
+     note: "Missed by BUG-044: EventDetailView sends statusLabels to the compact card only for month rows."}

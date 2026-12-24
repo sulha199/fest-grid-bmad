@@ -147,3 +147,32 @@ test('a caller can pass its own base chooser', () => {
   const rows = [flagged('x', 'event', '2026-11-20', '2026-11-20'), flagged('y', 'event', '2026-11-21', '2026-11-21')];
   assert.strictEqual(selectCardDisplaySchedule(rows, new Date('2026-11-01T00:00:00Z'), undefined, (list) => list?.[1] ?? null)?.id, 'y');
 });
+
+test('Story 11.33 part B: month rows do not change the choice of a list with only day rows, and a month-only event shows its month row', () => {
+  const dayRows = [
+    { id: 'a', isMainSchedule: true, eventStartDate: '2027-05-10', eventEndDate: '2027-05-10' },
+    { id: 'b', isMainSchedule: false, eventStartDate: '2027-05-20', eventEndDate: '2027-05-20' },
+  ];
+  const now = new Date('2027-05-05T00:00:00Z');
+  assert.strictEqual(selectCardDisplaySchedule(dayRows, now, 'UTC')?.id, 'a');
+  const monthOnly = [{ id: 'm', isMainSchedule: true, eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', datePrecision: 'month' }];
+  assert.strictEqual(selectCardDisplaySchedule(monthOnly, now, 'UTC')?.id, 'm');
+});
+
+test('Story 11.33 part B review: a mixed list, a month row beside a day row of the same event', () => {
+  const day = { id: 'd', isMainSchedule: true, isDisplay: true, eventStartDate: '2027-05-20', eventEndDate: '2027-05-20', datePrecision: 'day' };
+  const month = { id: 'm', isMainSchedule: false, isDisplay: true, stage: 'registration', eventStartDate: '2027-05-01', eventEndDate: '2027-05-31', datePrecision: 'month' };
+  const now = new Date('2027-05-05T00:00:00Z');
+  // Rule 0 (part A) hides a month row that a day row of the month supersedes (`isDisplay: false`): the day row keeps the card, in either order.
+  assert.strictEqual(selectCardDisplaySchedule([day, { ...month, isDisplay: false }], now, 'UTC')?.id, 'd');
+  assert.strictEqual(selectCardDisplaySchedule([{ ...month, isDisplay: false }, day], now, 'UTC')?.id, 'd');
+  // A month row that stays displayed (a stage rule 0 does not supersede) competes like any displayed row, by the earliest start (the shared
+  // `selectDisplaySchedule` rule and the backend sort key): the first of its month is earlier than day 20, whatever the list order.
+  assert.strictEqual(selectCardDisplaySchedule([day, month], now, 'UTC')?.id, 'm');
+  assert.strictEqual(selectCardDisplaySchedule([month, day], now, 'UTC')?.id, 'm');
+  // A day row that starts before the month wins; so does the day row once the month row is over.
+  const early = { ...day, id: 'e', eventStartDate: '2027-04-20', eventEndDate: '2027-04-20' };
+  assert.strictEqual(selectCardDisplaySchedule([month, early], new Date('2027-04-10T00:00:00Z'), 'UTC')?.id, 'e');
+  const laterDay = { ...day, id: 'l', eventStartDate: '2027-06-10', eventEndDate: '2027-06-10' };
+  assert.strictEqual(selectCardDisplaySchedule([month, laterDay], new Date('2027-06-02T00:00:00Z'), 'UTC')?.id, 'l');
+});

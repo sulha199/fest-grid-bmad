@@ -178,6 +178,48 @@ describe('screen reader: event list', () => {
     expect(log.some((p) => p.includes('Dec 15'))).toBe(false);
   });
 
+  it('card: a month row is read as the full sentence and the distance, with "This month", and the short marker is hidden from the reader (Story 11.33 part B)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-05-01" endDate="2999-05-31" locale="en-US" timezone="UTC" monthDate={{ stage: 'event', month: '2999-05-01', lastDay: '2999-05-31' }} labels={{ monthDateLabel: (_stage, m) => `${m} · date TBC`, monthDateSentence: (m) => `The exact date has not been announced; planned for ${m}.`, statusThisMonth: 'This month' }} distanceKm={2.4} href="/en/events/summer" />);
+    expect(container.querySelector('[data-event-card-meta] [aria-hidden="true"]')).toHaveTextContent('May 2999 · date TBC');
+    const log = await spoken(container);
+    expect(log.some((p) => p.includes('The exact date has not been announced; planned for May 2999.') && p.includes('km'))).toBe(true);
+    expect(log.some((p) => p.includes('This month'))).toBe(true);
+    expect(log.some((p) => p.includes('date TBC'))).toBe(false);
+  });
+
+  it('card: a registration-stage month row is spoken as the stage-less sentence, the visible stage word is hidden (Story 11.33 part B, round 2)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+    const { container } = render(<EventCard eventName="Summer Music Festival" startDate="2999-05-01" endDate="2999-05-31" locale="en-US" timezone="UTC" monthDate={{ stage: 'registration', month: '2999-05-01', lastDay: '2999-05-31' }} labels={{ monthDateLabel: (_stage, m) => `Reg. ${m} · date TBC`, monthDateSentence: (m) => `The exact date has not been announced; planned for ${m}.`, statusThisMonth: 'This month' }} href="/en/events/summer" />);
+    expect(container.querySelector('[data-event-card-meta] [aria-hidden="true"]')).toHaveTextContent('Reg. May 2999 · date TBC');
+    const log = await spoken(container);
+    expect(log.some((p) => p.includes('The exact date has not been announced; planned for May 2999.'))).toBe(true);
+    expect(log.some((p) => p.includes('Reg.') || p.includes('date TBC'))).toBe(false);
+  });
+
+  it('schedule rail: a month row is spoken as the sentence and the "This month" badge, with no day and no calendar toggle for it (Story 11.33 part B review)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2999-05-12T05:00:00Z'));
+    const props = {
+      ...detailProps,
+      onAddToCalendar: vi.fn(),
+      labels: { ...detailLabels, scheduleRemindLabel: 'Remind me', scheduleStatusUpcoming: 'Upcoming', scheduleStatusMonthUpcoming: 'Upcoming', scheduleStatusThisMonth: 'This month', scheduleStatusMonthEnded: 'Ended', monthDateSentence: (m: string) => `The exact date has not been announced; planned for ${m}.` },
+      schedules: [
+        { id: 's1', eventStartDate: '2999-05-10T10:00:00Z', title: 'Morning Session', isAddedToCalendar: false },
+        { id: 'm1', title: 'Month plan', eventStartDate: '2999-05-01', eventEndDate: '2999-05-31', datePrecision: 'month', stage: 'event' },
+      ],
+    } as unknown as DetailProps;
+    const { container } = render(<EventDetailView {...props} />);
+    const log = await spoken(container, 160);
+    expect(log.some((p) => p.includes('The exact date has not been announced; planned for May 2999.'))).toBe(true);
+    expect(log.some((p) => p.includes('This month'))).toBe(true);
+    expect(log.some((p) => p.includes('Remind me: Add to Calendar'))).toBe(true);
+    expect(screen.getAllByRole('button', { name: 'Remind me: Add to Calendar' })).toHaveLength(1);
+    expect(log.some((p) => p.includes('Month plan') && p.includes('May 1'))).toBe(false);
+  });
+
   it('filters: the time toggle is a named radio group with the chosen segment checked and the others not', async () => {
     const { container } = render(<TemporalFilterToggle value="TODAY" onChange={vi.fn()} labels={{ anytime: 'Anytime', next7Days: 'Next 7 days', today: 'Today', groupLabel: 'Filter events by time', caption: 'Time' }} />);
     const log = await spoken(container);

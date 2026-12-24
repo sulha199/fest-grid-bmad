@@ -201,3 +201,51 @@ describe('EventListView — row choice by the venue day (Story 11.14 review)', (
     expect(cardProps.calls[0].dummyDate).toEqual({ stage: 'registration', day: '2026-11-06', lastDay: '2026-11-06' });
   });
 });
+
+// Story 11.33 part B: a `month` display row reaches the card as `monthDate`; a `day` row passes null.
+describe('EventListView — monthDate for the card (Story 11.33 part B)', () => {
+  beforeEach(() => {
+    cardProps.calls.length = 0;
+  });
+
+  const monthEvent = (over: Record<string, unknown> = {}): EventListViewItem => ({
+    id: 'm1',
+    slug: 'm1',
+    eventName: 'Fictional month',
+    schedules: [
+      {
+        isMainSchedule: true,
+        isDisplay: true,
+        stage: 'event',
+        datePrecision: 'month',
+        eventStartDate: '2999-05-01',
+        eventEndDate: '2999-05-31',
+        displayStartDate: '2999-05-01',
+        displayEndDate: '2999-05-31',
+        ...over,
+      },
+    ],
+  });
+
+  it('passes the stage, the first day and the last day of a month row, and no dummy label', () => {
+    render(<EventListView status="success" events={[monthEvent()]} {...baseProps} />);
+    expect(cardProps.calls[0].monthDate).toEqual({ stage: 'event', month: '2999-05-01', lastDay: '2999-05-31' });
+    expect(cardProps.calls[0].dummyDate).toBeNull();
+  });
+
+  it('passes null for a day row, a missing precision, a malformed month row and an event with no schedule', () => {
+    render(
+      <EventListView
+        status="success"
+        events={[
+          monthEvent({ datePrecision: 'day' }),
+          monthEvent({ datePrecision: undefined }),
+          monthEvent({ eventEndDate: '2999-05-20', displayEndDate: '2999-05-20' }),
+          { id: 'n', slug: 'n', eventName: 'N', schedules: [] },
+        ]}
+        {...baseProps}
+      />,
+    );
+    for (const call of cardProps.calls) expect(call.monthDate).toBeNull();
+  });
+});

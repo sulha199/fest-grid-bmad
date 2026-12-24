@@ -1302,3 +1302,162 @@ describe('EventCard dummy-date label (Story 11.14)', () => {
     expect(container.querySelector('button a')).toBeNull();
   });
 });
+
+describe('EventCard month-date line and pill (Story 11.33 part B)', () => {
+  const LABEL: Record<string, Record<string, string>> = {
+    en: { event: '{m} · date TBC', registration: 'Reg. {m} · date TBC' },
+    id: { event: '{m} · tgl menyusul', registration: 'Daftar {m} · tgl menyusul' },
+  };
+  const SENTENCE: Record<string, string> = {
+    en: 'The exact date has not been announced; planned for {m}.',
+    id: 'Tanggal pastinya belum diumumkan; dijadwalkan {m}.',
+  };
+  const labelsFor = (lang: string) => ({
+    monthDateLabel: (stage: string, m: string) => (LABEL[lang][stage] ?? LABEL[lang].event).replace('{m}', m),
+    monthDateSentence: (m: string) => SENTENCE[lang].replace('{m}', m),
+    statusThisMonth: lang === 'id' ? 'Bulan ini' : 'This month',
+    statusUpcoming: lang === 'id' ? 'Akan Datang' : 'Upcoming',
+    statusEnded: lang === 'id' ? 'Berakhir' : 'Ended',
+  });
+  const MAY = { stage: 'event', month: '2027-05-01', lastDay: '2027-05-31' };
+  const meta = (c: HTMLElement) => c.querySelector('[data-event-card-meta]') as HTMLElement;
+  const pill = (c: HTMLElement) => c.querySelector('[data-event-card-status-badge]');
+  const renderCard = (extra: Partial<ComponentProps<typeof EventCard>> = {}, lang = 'en', locale = 'en-US') =>
+    render(
+      <EventCard
+        eventName="Fictional Fest"
+        startDate="2027-05-01"
+        endDate="2027-05-31"
+        locale={locale}
+        timezone="Asia/Jakarta"
+        monthDate={MAY}
+        labels={labelsFor(lang)}
+        {...extra}
+      />,
+    );
+  const at = (iso: string) => {
+    vi.setSystemTime(new Date(iso));
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    at('2027-04-10T05:00:00Z');
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('shows the month and the text marker in English and Indonesian, and reads the full sentence', () => {
+    const en = renderCard();
+    expect(meta(en.container).querySelector('[aria-hidden="true"]')).toHaveTextContent('May 2027 · date TBC');
+    expect(meta(en.container).querySelector('.sr-only')).toHaveTextContent('The exact date has not been announced; planned for May 2027.');
+    en.unmount();
+    const id = renderCard({}, 'id', 'id-ID');
+    expect(meta(id.container).querySelector('[aria-hidden="true"]')).toHaveTextContent('Mei 2027 · tgl menyusul');
+    expect(meta(id.container).querySelector('.sr-only')).toHaveTextContent('Tanggal pastinya belum diumumkan; dijadwalkan Mei 2027.');
+  });
+
+  it('puts the stage word first for a stage row and does not repeat the date', () => {
+    const { container } = renderCard({ monthDate: { ...MAY, stage: 'registration' } }, 'id', 'id-ID');
+    expect(meta(container).querySelector('[aria-hidden="true"]')).toHaveTextContent(/^Daftar Mei 2027 · tgl menyusul$/);
+    expect(meta(container).textContent).not.toMatch(/\b1\b|\b31\b/);
+    // The spoken text for a stage row is the stage-less sentence (the owner-approved copy; the visible stage word is `aria-hidden`).
+    expect(meta(container).querySelector('.sr-only')).toHaveTextContent(/^Tanggal pastinya belum diumumkan; dijadwalkan Mei 2027\.$/);
+  });
+
+  it('has priority over a dummy-date label and keeps the distance after it', () => {
+    const { container } = renderCard({
+      dummyDate: { stage: 'registration', day: '2027-05-06', lastDay: '2027-05-06' },
+      labels: { ...labelsFor('en'), dummyDateLabel: () => 'Reg. by May 6' },
+      distanceKm: 2.4,
+    });
+    expect(meta(container).querySelector('[aria-hidden="true"]')).toHaveTextContent('May 2027 · date TBC • 2 km');
+    expect(meta(container).textContent).not.toContain('Reg. by');
+    expect(meta(container).querySelector('.sr-only')).toHaveTextContent('planned for May 2027. • 2 km');
+  });
+
+  it('pill: the day before the month reads Upcoming, with no countdown', () => {
+    at('2027-04-30T05:00:00Z');
+    const { container } = renderCard();
+    expect(pill(container)).toHaveTextContent('Upcoming');
+  });
+
+  it('pill: the first day (venue zone) reads This month, never Today or live', () => {
+    at('2027-04-30T20:00:00Z'); // 1 May 03:00 in Jakarta
+    const { container } = renderCard();
+    expect(pill(container)).toHaveTextContent('This month');
+    expect(pill(container)?.textContent).not.toMatch(/today|now/i);
+  });
+
+  it('pill: the last day reads This month, and the day after reads Ended', () => {
+    at('2027-05-31T10:00:00Z');
+    const last = renderCard();
+    expect(pill(last.container)).toHaveTextContent('This month');
+    last.unmount();
+    at('2027-05-31T20:00:00Z'); // 1 June 03:00 in Jakarta
+    const after = renderCard();
+    expect(pill(after.container)).toHaveTextContent('Ended');
+  });
+
+  it('pill words in Indonesian: Akan Datang, Bulan ini, Berakhir', () => {
+    const a = renderCard({}, 'id', 'id-ID');
+    expect(pill(a.container)).toHaveTextContent('Akan Datang');
+    a.unmount();
+    at('2027-05-15T05:00:00Z');
+    const b = renderCard({}, 'id', 'id-ID');
+    expect(pill(b.container)).toHaveTextContent('Bulan ini');
+    b.unmount();
+    at('2027-06-02T05:00:00Z');
+    const c = renderCard({}, 'id', 'id-ID');
+    expect(pill(c.container)).toHaveTextContent('Berakhir');
+  });
+
+  it('pill uses its own English default for "This month" when the caller gives no word', () => {
+    at('2027-05-15T05:00:00Z');
+    const { container } = renderCard({ labels: { monthDateLabel: labelsFor('en').monthDateLabel, monthDateSentence: labelsFor('en').monthDateSentence } });
+    expect(pill(container)).toHaveTextContent('This month');
+  });
+
+  it('a day row, a card with no resolver, or a bad month keeps the normal line and pill', () => {
+    at('2027-05-15T05:00:00Z');
+    const none = renderCard({ monthDate: null });
+    expect(meta(none.container).textContent).not.toContain('date TBC');
+    none.unmount();
+    const noResolver = renderCard({ labels: {} });
+    expect(meta(noResolver.container).textContent).not.toContain('TBC');
+    noResolver.unmount();
+    const bad = renderCard({ monthDate: { stage: 'event', month: 'nope', lastDay: 'nope' } });
+    expect(meta(bad.container).textContent).not.toContain('TBC');
+    bad.unmount();
+    const nullLabel = renderCard({ labels: { ...labelsFor('en'), monthDateLabel: () => null } });
+    expect(meta(nullLabel.container).textContent).not.toContain('TBC');
+  });
+
+  it('a malformed lastDay gives the normal line and pill, never "This month" for ever (review)', () => {
+    at('2027-09-15T05:00:00Z');
+    for (const lastDay of ['soon', '2027-02-31', '', undefined as unknown as string]) {
+      const { container, unmount } = renderCard({ monthDate: { stage: 'event', month: '2027-05-01', lastDay } });
+      expect(meta(container).textContent).not.toContain('TBC');
+      expect(pill(container)).not.toHaveTextContent('This month');
+      unmount();
+    }
+  });
+
+  it('uses the short month name on the line and the long one in the sentence (August: Aug / August, Agu / Agustus)', () => {
+    const aug = { stage: 'event', month: '2027-08-01', lastDay: '2027-08-31' };
+    const en = renderCard({ monthDate: aug, startDate: '2027-08-01', endDate: '2027-08-31' });
+    expect(meta(en.container).querySelector('[aria-hidden="true"]')).toHaveTextContent('Aug 2027 · date TBC');
+    expect(meta(en.container).querySelector('.sr-only')).toHaveTextContent('planned for August 2027.');
+    en.unmount();
+    const id = renderCard({ monthDate: aug, startDate: '2027-08-01', endDate: '2027-08-31' }, 'id', 'id-ID');
+    expect(meta(id.container).querySelector('[aria-hidden="true"]')).toHaveTextContent('Agu 2027 · tgl menyusul');
+    expect(meta(id.container).querySelector('.sr-only')).toHaveTextContent('dijadwalkan Agustus 2027.');
+  });
+
+  it('without a sentence resolver the short label is the text and there is no sr-only duplicate', () => {
+    const { container } = renderCard({ labels: { monthDateLabel: labelsFor('en').monthDateLabel } });
+    expect(meta(container)).toHaveTextContent('May 2027 · date TBC');
+    expect(meta(container).querySelector('.sr-only')).toBeNull();
+  });
+});

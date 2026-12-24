@@ -33,6 +33,16 @@ export interface EventCardLabels {
    * Absent: the card has no English text of its own for it and shows its normal date line.
    */
   dummyDateLabel?: (stage: string, date: string) => string | null;
+  /** Story 11.33 part B: the pill text while the month of a `month` row is running ("This month" / "Bulan ini"). Default: "This month". */
+  statusThisMonth?: string;
+  /**
+   * Story 11.33 part B: the short label of a `month` row ("May 2027 · date TBC" / "Mei 2027 · tgl menyusul"; a stage other than `event` and `other`
+   * puts its stage word first), resolved by the caller from its translations: `(stage, month)` where `month` is the short month and year for the locale.
+   * Absent: the card shows its normal date line.
+   */
+  monthDateLabel?: (stage: string, month: string) => string | null;
+  /** Story 11.33 part B: the full sentence read to a screen reader for a `month` row; `month` is the long month and year ("May 2027"). */
+  monthDateSentence?: (month: string) => string;
   /** TILL sub-badge (masonry variant) prefix, e.g. "till 6:00 PM" or bare "till". Default: "till". */
   tillLabel?: string;
   /**
@@ -108,6 +118,13 @@ export interface EventCardProps {
    * mono line and the status pill says "Upcoming". After the last day the card shows its normal date line and pill.
    */
   dummyDate?: { stage: string; day: string; lastDay: string } | null;
+
+  /**
+   * Story 11.33 part B: set when the displayed schedule is a `month` row (`getMonthDateParts` of `@festgrid/domain/events`; `EventListView` derives it):
+   * `month` is its first day (`YYYY-MM-01`), `lastDay` its last. While `labels.monthDateLabel` yields a label it replaces the date part of the mono line
+   * (before a dummy-date label) and the pill follows `getMonthRowStatus`. A `day` row passes nothing.
+   */
+  monthDate?: { stage: string; month: string; lastDay: string } | null;
 
   /** The stored card highlight (`events.highlight`, Story 11.13), shown whole in the card footer with an ellipsis when it does not fit. Absent: the footer shows only the arrow. */
   highlight?: string | null;

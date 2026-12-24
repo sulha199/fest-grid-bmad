@@ -8,7 +8,7 @@ baseline_commit: 6f81e3117ccb703cd8a55d49e61d3609cac4ea14
 
 - **Epic:** 11 (Extraction and honest dates)
 - **Story ID:** 11.36 (sprint-status key `11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only`)
-- **Status:** ready-for-dev
+- **Status:** done
 - **Process tier:** Small (a read-only script; no database write, no schema, no prompt). **Where:** local (slice L13; the production read is run by the owner, never by the pipeline session). **Depends on:** nothing (Story 11.33 part A is on `master` and supplies `isWholeMonthRange`; the script does not read the new column, see Meaning 9).
 - **Created:** 2026-12-24 (bmad-create-story, `claude-sonnet-5-5`). Decisions file (tracked source): `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-36.md` (sections "For every story in this batch", "Shared references", "Story 11.36").
 - **Source documents:** `epics.md` "Story 11.36"; `sprint-change-proposal-2026-12-23-month-only-event-dates.md` (backlog `CC-261223-j4n`) **Section 7 (the specification of this story)**, Section 4.1 (the name rule inputs, rule M terms, "Extraction" name rule), Section 1 (finding 2 and the owner decision), Section 9 (Q-a, Q-j, Q-l, A14, A15); `measure-core-name-dedup.ts` (Story 11.32, the pattern). Read only, never edited here: AD-30, AD-58, AD-63, the PRD, the dedup matcher (`match-event-to-existing.ts`, `match-scoring.ts`), the extraction prompt, schema and fingerprint.
@@ -72,32 +72,87 @@ AC 1 to 4 are the four criteria of `epics.md`. AC 5 to 11 fix meanings the epic 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 1: The pure counting core (AC 1, 5, 7)**
-  - [ ] 1.1 In `apps/backend/scripts/measure-month-dates.ts`, define plain row types (`MonthEventRow`: id, name, core, created at, source kind, active flag, primary post id and url, post ids, schedules with start, end, start time, stage, location, latitude, longitude) and the pure functions over arrays of them: `sourceKindOf(groupingReason, detailLevel)` (Meaning 3), `nameKey(row)` (`normalizeEventNameForMatch` of core else raw), `tokenBucket(key)`, `passesNameRule(rule, tokens, ownLocation)` for R1 to R4, `countWholeMonthRows(rows)` (D1, with `isWholeMonthRange` and the multi-month test), `countFirstDayExcess(rows)` (D2), `countNameQuality(rows)` (D3), `countShare(...)` (D6).
-  - [ ] 1.2 `findMonthProxies(rows)` (Meaning 4), `isStrongName(keyA, keyB)` (Meaning 5), `buildMonthPairs(proxies, datedEvents)` (D4 and D5, the case by `created_at` with the id as the tie-break, `place_anchor` through `hasVenueMatch` / `venueTextsSamePlace`), `countPairs(pairs, ledger)`.
-  - [ ] 1.3 `formatMeasurement(...)` returns the printed lines (counts only); no function returns or logs a name, id or URL except the file writers of Task 3.
-- [ ] **Task 2: The readers (AC 1, 4, 8)**
-  - [ ] 2.1 Reader functions taking a `DbExecutor` (type from `apps/backend/src/lib/events/set-event-primary-post.ts`), all written with the Drizzle table objects: the active event ids (`buildActiveEventCondition`); the not-deleted, not-merged events with their primary post's `grouping_reason`, `detail_level`, `core_event_name`, `created_at` (a left join to `posts`); the schedules of the roundup-/curator-sourced events and the whole-month and multi-month candidate rows (SQL prefilter: start on day 1, end not null and the day after it day 1, end after start; the classification itself stays in `isWholeMonthRange`); the dated candidate events inside the proxies' months (one date-range read, then the pure month test); `event_posts` (shared-post test); the existing `event_match_candidates` and `event_merges` rows between the pair events (D4 and D5 ledger; sample step also reads the primary and oldest linked post URLs). One query per table over the ids, in chunks of 500 (`inArray`). The query lists name the columns they need; **none selects `schedules.date_precision`** (Meaning 9).
-- [ ] **Task 3: The sample step and the files (AC 2, 6, 7, 9, 11)**
-  - [ ] 3.1 `drawEventSample(candidates, seed)` and `drawPairSample(pairs, seed)` (the balance of AC 9, `seededRandom`, the final shuffle, the index).
-  - [ ] 3.2 `writeSampleFiles(dir, files, repoRoot)`: the directory rule (`isAllowedOutputDirectory`), `wx` writes for the three files, cleanup of the earlier ones when a later write fails, every cell with tabs, CR and LF replaced by a space, the sha256 of each file returned.
-- [ ] **Task 4: The decision (AC 3, 10)**
-  - [ ] 4.1 `parseEventLabels`, `parsePairLabels`, `parseCountsFile` (strict, a leading byte order mark stripped, the label spelling `NOT AN EVENT` accepted in any case and with single spaces, underscores or hyphens).
-  - [ ] 4.2 `decideNameRule(labelled)` implementing AC 3 with integer tests, the tie order R2, R1, R4, R3, the `n < 10` default and the `NO RULE MEETS THE LIMIT` branch; `formatDecision(...)` (counts only); `reportPairLabels(...)`.
-- [ ] **Task 5: The entry point (AC 4, 5, 6)**
-  - [ ] 5.1 `parseArgs` (`counts`, `sample --seed --out`, `decide --events-labels --pairs-labels --counts-file`; unknown input exits 2) before any connection, `DATABASE_URL` from the environment only, `runMonthDates(io)` with injected `readOnly`, `now`, `log`, `error`, the real connection (`openProductionConnection`, the same wiring as `measure-core-name-dedup.ts`, which does not export it) only under `require.main === module`, `process.exit` at the end. Imports from `./measure-core-name-dedup.js`: `isAllowedOutputDirectory`, `seededRandom`, `pickPostUrl`, `EXIT_OK`, `EXIT_FAILED`, `EXIT_REFUSED`, `UsageError`, `RefusalError` (that file is **not edited**).
-- [ ] **Task 6: Tests (AC 1 to 11)** in `apps/backend/scripts/measure-month-dates.test.ts`, as the Testing Requirements list. Run through the repository's check tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm; rebuild the `packages/domain` and `packages/database` dist first.
-- [ ] **Task 7: Dev notes and records.** Record in the Dev Agent Record the exact command lines the owner runs (all three modes), the output shape, and any meaning the code had to fix beyond this story's list. Do **not** edit AD-30, AD-58, AD-63, the PRD, `epics.md`, the proposal or any other file.
+- [x] **Task 1: The pure counting core (AC 1, 5, 7)**
+  - [x] 1.1 In `apps/backend/scripts/measure-month-dates.ts`, define plain row types (`MonthEventRow`: id, name, core, created at, source kind, active flag, primary post id and url, post ids, schedules with start, end, start time, stage, location, latitude, longitude) and the pure functions over arrays of them: `sourceKindOf(groupingReason, detailLevel)` (Meaning 3), `nameKey(row)` (`normalizeEventNameForMatch` of core else raw), `tokenBucket(key)`, `passesNameRule(rule, tokens, ownLocation)` for R1 to R4, `countWholeMonthRows(rows)` (D1, with `isWholeMonthRange` and the multi-month test), `countFirstDayExcess(rows)` (D2), `countNameQuality(rows)` (D3), `countShare(...)` (D6).
+  - [x] 1.2 `findMonthProxies(rows)` (Meaning 4), `isStrongName(keyA, keyB)` (Meaning 5), `buildMonthPairs(proxies, datedEvents)` (D4 and D5, the case by `created_at` with the id as the tie-break, `place_anchor` through `hasVenueMatch` / `venueTextsSamePlace`), `countPairs(pairs, ledger)`.
+  - [x] 1.3 `formatMeasurement(...)` returns the printed lines (counts only); no function returns or logs a name, id or URL except the file writers of Task 3.
+- [x] **Task 2: The readers (AC 1, 4, 8)**
+  - [x] 2.1 Reader functions taking a `DbExecutor` (type from `apps/backend/src/lib/events/set-event-primary-post.ts`), all written with the Drizzle table objects: the active event ids (`buildActiveEventCondition`); the not-deleted, not-merged events with their primary post's `grouping_reason`, `detail_level`, `core_event_name`, `created_at` (a left join to `posts`); the schedules of the roundup-/curator-sourced events and the whole-month and multi-month candidate rows (SQL prefilter: start on day 1, end not null and the day after it day 1, end after start; the classification itself stays in `isWholeMonthRange`); the dated candidate events inside the proxies' months (one date-range read, then the pure month test); `event_posts` (shared-post test); the existing `event_match_candidates` and `event_merges` rows between the pair events (D4 and D5 ledger; sample step also reads the primary and oldest linked post URLs). One query per table over the ids, in chunks of 500 (`inArray`). The query lists name the columns they need; **none selects `schedules.date_precision`** (Meaning 9).
+- [x] **Task 3: The sample step and the files (AC 2, 6, 7, 9, 11)**
+  - [x] 3.1 `drawEventSample(candidates, seed)` and `drawPairSample(pairs, seed)` (the balance of AC 9, `seededRandom`, the final shuffle, the index).
+  - [x] 3.2 `writeSampleFiles(dir, files, repoRoot)`: the directory rule (`isAllowedOutputDirectory`), `wx` writes for the three files, cleanup of the earlier ones when a later write fails, every cell with tabs, CR and LF replaced by a space, the sha256 of each file returned.
+- [x] **Task 4: The decision (AC 3, 10)**
+  - [x] 4.1 `parseEventLabels`, `parsePairLabels`, `parseCountsFile` (strict, a leading byte order mark stripped, the label spelling `NOT AN EVENT` accepted in any case and with single spaces, underscores or hyphens).
+  - [x] 4.2 `decideNameRule(labelled)` implementing AC 3 with integer tests, the tie order R2, R1, R4, R3, the `n < 10` default and the `NO RULE MEETS THE LIMIT` branch; `formatDecision(...)` (counts only); `reportPairLabels(...)`.
+- [x] **Task 5: The entry point (AC 4, 5, 6)**
+  - [x] 5.1 `parseArgs` (`counts`, `sample --seed --out`, `decide --events-labels --pairs-labels --counts-file`; unknown input exits 2) before any connection, `DATABASE_URL` from the environment only, `runMonthDates(io)` with injected `readOnly`, `now`, `log`, `error`, the real connection (`openProductionConnection`, the same wiring as `measure-core-name-dedup.ts`, which does not export it) only under `require.main === module`, `process.exit` at the end. Imports from `./measure-core-name-dedup.js`: `isAllowedOutputDirectory`, `seededRandom`, `pickPostUrl`, `EXIT_OK`, `EXIT_FAILED`, `EXIT_REFUSED`, `UsageError`, `RefusalError` (that file is **not edited**).
+- [x] **Task 6: Tests (AC 1 to 11)** in `apps/backend/scripts/measure-month-dates.test.ts`, as the Testing Requirements list. Run through the repository's check tooling (`run-check.ts`, `run-act-with-checks.ts`), not raw pnpm; rebuild the `packages/domain` and `packages/database` dist first.
+- [x] **Task 7: Dev notes and records.** Record in the Dev Agent Record the exact command lines the owner runs (all three modes), the output shape, and any meaning the code had to fix beyond this story's list. Do **not** edit AD-30, AD-58, AD-63, the PRD, `epics.md`, the proposal or any other file.
+
+### Review Findings
+
+Code review round 1 (2026-12-25): Blind Hunter, Edge Case Hunter and Acceptance Auditor all ran; no layer failed. Rules read: this session and all three layers read `backend-database.md`, `security.md` and `testing.md`. No write path to production was found; privacy and scope held. 5 decision-needed and 9 patch, all resolved; 1 more recorded as dismissed; 6 further findings dismissed in triage.
+
+- [x] [Review][Decision] Negative D2 day-1 excess lowers the D6 numerator, so the 1% AD-63 verdict can read "not above" — `countShare` adds `d2ActiveExcess` as is (Meaning 6 calls it a "lower bound"). Options: clamp at 0 / keep literal and print the term / other. [measure-month-dates.ts:296]
+- [x] [Review][Decision] Blind labelling is discipline only: `decide` takes labels and counts file without checking the printed sha256 or that both come from one sample run. Options: require the hashes as `decide` arguments / embed seed and row count in each file and compare / leave as documented discipline. [measure-month-dates.ts:878]
+- [x] [Review][Decision] Name-rule drops are counted unweighted over a sample stratified by token count (10 per stratum), so R1-R4 may look better or worse than on the real population; the counts file carries no stratum population. Options: add stratum populations and report weighted and per-stratum drops / print per-stratum drops only / accept. [measure-month-dates.ts:821]
+- [x] [Review][Decision] A multi-month whole-month-shaped row counts as a dated day in D4/D5 (`datedMonthsOf` skips only single-month ranges); the Dev Agent Record calls it the literal reading of Meaning 4. Options: skip any `classifyMonthRange` hit / keep. [measure-month-dates.ts:344]
+- [x] [Review][Decision] D2 counts every roundup or curator day-1 row with no time and no end whatever its stage; a registration-deadline row on the 1st may be real, yet it enters the day-1 excess and the 1% share. Options: filter by stage (name which stages) / keep and print the stage split. [measure-month-dates.ts:155]
+- [x] [Review][Patch] The same event pair is emitted twice, as (a,b) and (b,a), when both are month proxies with a dated day in the other's month; D4/D5 counts and the 20-pair sample double count it. Key the pair set by the unordered pair [measure-month-dates.ts:391]
+- [x] [Review][Patch] `sample` prints the candidate and pair counts before the owner labels, beyond the AC 2 list (seed, sizes, hashes); remove them from the `sample` output and pin it with a test [measure-month-dates.ts:runSample]
+- [x] [Review][Patch] TSV cells that start with `=`, `+`, `-` or `@` run as formulas when the owner opens the label file in a spreadsheet; prefix with `'` and strip U+2028 and U+0085 [measure-month-dates.ts:614]
+- [x] [Review][Patch] `process.exit(code)` right after `console.log` can truncate piped stdout on Windows (the sha256 lines the owner must record); set `process.exitCode` instead [measure-month-dates.ts:1164]
+- [x] [Review][Patch] The production connection has no `statement_timeout`, `idle_in_transaction_session_timeout` or `search_path`, and `--out` is validated only after the long read; check the output directory first and set the timeouts [measure-month-dates.ts:1138]
+- [x] [Review][Patch] `runDecide` lets a missing or unreadable labels or counts file fall to the generic handler (exit 1) instead of a refusal (exit 2) [measure-month-dates.ts:878]
+- [x] [Review][Patch] The integration `sample` test asserts the fixture rows appear in the sampled files, but the sample draws from every local active roundup or curator event, so it fails on a populated local database; isolate the sample call to the fixtures [measure-month-dates.test.ts:899]
+- [x] [Review][Patch] The "write inside the read-only transaction" test accepts any rejection; assert SQLSTATE 25006 or the read-only message [measure-month-dates.test.ts:935]
+- [x] [Review][Patch] `decideNameRule` labels the R2 default as `most-dropped` when no rule drops anything (n >= 10 but zero NOT AN EVENT); report a `no-evidence` reason [measure-month-dates.ts:821]
+- [x] [Review][Dismiss] Reads load every live event, schedule and post link without chunking (Task 2.1 asked for prefilters and chunks): the Dev Agent Record already documents the departure and no count changes; not deferred.
+
+Round 1 resolution (2026-12-25): the owner answered the decisions in the review session (AskUserQuestion; the decisions file for this story did not cover them): (1) clamp the D6 day-1 excess at 0; (2) `decide` prints the sha256 of the three files it reads, no file format change for it; (3) per-stratum drops plus a population-weighted view, the rule is still chosen by the unweighted rule of section 7 (the counts file first line gains an optional `strata=a,b,c`); (4) multi-month rows stay counted as dated, the literal reading of Meaning 4; (5) D2 and D6 unchanged, plus a day-1 split by stage. Patch handling: "Apply every patch" (owner, same session). Patches applied in `measure-month-dates.ts` and its test; the test file passes 32 of 32 through `run-check.ts`, and `tsc --noEmit` of the backend reports no error. The full suite is verified by CI on the pull request (decisions file, owner 2026-12-25).
 
 ### Owner steps (not for the dev agent; the local root session with the owner's per-step go-ahead; production, read only)
 
 The order is the proposal's: **no count is opened before the labels exist.**
 
-- [ ] **O1. Sample run** (`sample --seed <n> --out <repo>\private\month-dates`, from the owner's machine with the `backup_ro` login as `DATABASE_URL` for that one command), after the owner's go-ahead. Record the seed, the two sample sizes and **the sha256 of the two labels files and of the counts file** printed by the run (counts only; no URL, name or id in this file).
-- [ ] **O2. Blind labelling.** The owner fills the `label` column of **both labels files without opening the counts file** and without running `counts`. Recompute the two labels hashes after labelling and record them in this story **before** O3.
-- [ ] **O3. Counts run** (`counts`, same login and route, after a second go-ahead): record D1 to D6 (counts only) in this story.
-- [ ] **O4. Decide** (`decide --events-labels ... --pairs-labels ... --counts-file ...`, local files only): record the chosen name rule (or `NO RULE MEETS THE LIMIT` and the owner's decision), the label counts and the pair label report in this story.
-- [ ] **O5. Hand-off.** Tell Story 11.34's creator the rule (its `monthNameDropped` default R2 is replaced by it); give the D6 share to the AD-63 note; give D1's size to `IDEA-261223-mmq` (the labelled check of the precedent rows) and the pair label report to Story 11.37 as prior evidence only. No document is edited by this story.
+- [x] **O1. Sample run** (`sample --seed <n> --out <repo>\private\month-dates`, from the owner's machine with the `backup_ro` login as `DATABASE_URL` for that one command), after the owner's go-ahead. Record the seed, the two sample sizes and **the sha256 of the two labels files and of the counts file** printed by the run (counts only; no URL, name or id in this file).
+- [x] **O2. Blind labelling.** The owner fills the `label` column of **both labels files without opening the counts file** and without running `counts`. Recompute the two labels hashes after labelling and record them in this story **before** O3.
+- [x] **O3. Counts run** (`counts`, same login and route, after a second go-ahead): record D1 to D6 (counts only) in this story.
+- [x] **O4. Decide** (`decide --events-labels ... --pairs-labels ... --counts-file ...`, local files only): record the chosen name rule (or `NO RULE MEETS THE LIMIT` and the owner's decision), the label counts and the pair label report in this story.
+- [x] **O5. Hand-off.** Tell Story 11.34's creator the rule (its `monthNameDropped` default R2 is replaced by it); give the D6 share to the AD-63 note; give D1's size to `IDEA-261223-mmq` (the labelled check of the precedent rows) and the pair label report to Story 11.37 as prior evidence only. No document is edited by this story.
+
+## Production run record
+
+Counts, hashes and ids only. Read only, run from the owner's machine with the `backup_ro` login, one go-ahead per step (run by the local root session on the owner's word).
+
+- **O1, sample (2026-12-25, commit `3de58798`, go-ahead given in the root session):** seed `20261225`; sampled events 30, sampled pairs 20; exit 0; about 15 seconds.
+  - `month-dates-events-labels.tsv` sha256 `5f0a06f62a30ce841102aac01c1f0e8413c8241938fa63ef03f985d2ff316f45`
+  - `month-dates-pairs-labels.tsv` sha256 `74e6517d2d861f9b588ba3cb0b25d13af3a572418307bc275f0a4ab26e081ff7`
+  - `month-dates-sample-counts.tsv` sha256 `9b29dfc50624c75cd41608af93a4a16f03f8b8e8c91e08d588b0b4196ea81b7a` (not opened before labelling)
+- **O2, labelling (2026-12-25, before `counts` was run; the counts file was not opened).** Deviation from the blind owner labelling of AC 2, on the owner's instruction in the root session ("label first, send me only those you are unsure of"):
+  - events 1 to 18: labelled by the owner; events 19 to 30: labelled by the root Claude session from the post captions and slides;
+  - pairs 3 and 11: labelled by the owner (the two the session was unsure of); the other 18: labelled by the session from the post captions and shown to the owner in chat. One post of pair 7 was deleted, so that pair was judged from the event names.
+  - Result: events 29 EVENT, 0 NOT AN EVENT, 1 UNSURE; pairs 19 SAME, 1 DIFFERENT.
+  - sha256 after labelling: events `52145c14377eba9a96ee8e8bab04ff6c1bb32659f83ea7c5dcb6fc32e68a33c4`, pairs `3e268a2fd662eb9f18b51083ef522841335e7859e49eeff6b67b50a828761ab8`.
+- **O3, counts (2026-12-25, commit `b1e46958`, autopilot go-ahead of the owner):** exit 0, read only. A first run from the commit before the precision fix was made by mistake and its figures were discarded (read only, nothing changed). Counts:
+  - live events 7910, active events 1421.
+  - D1, whole-month rows stored as `day`, single month: rows 145, events 136 (active rows 65, events 60; past rows 80, events 76); by source roundup 5 / curator 32 / other 108 rows; by stage event 137, registration 8; with a start time 5, without 140. Multi month: rows 26, events 26 (active 21, past 5; roundup 2, curator 10, other 14; all stage event, no start time).
+  - D1, rows already marked `month`: rows 106, events 106, all active.
+  - D2, all not deleted: day 1 has 132 rows, mean of days 2 to 28 is 70.7, excess 61.3 (by stage: event 127, announcement 4, preparation 1). Active base: day 1 has 65 rows, mean 25.6, excess 39.4 (event 60, announcement 4, preparation 1).
+  - D3, active base: roundup 221 events, curator 721; events dropped by R1 / R2 / R3 / R4: roundup 13 / 11 / 42 / 192, curator 28 / 12 / 50 / 358. All not deleted: roundup 494, curator 2697; dropped: roundup 35 / 19 / 69 / 285, curator 129 / 53 / 174 / 1141.
+  - D4 and D5: 374 month proxies; strong-name pairs 52 (D4 34, D5 18); place anchor D4 yes 11 / no 23, D5 yes 3 / no 15; name relation D4 EQUAL 21 / CONTAINMENT 13, D5 EQUAL 10 / CONTAINMENT 8; existing suggestion none 50, pending 2; existing merge none 52.
+  - **D6:** month-only look-alikes **7.0%** (60 active events with a whole-month `day` row + excess 39.4, over 1421); with the events already marked `month` added **14.5%** (166 + 39.4). AD-63 note threshold 1%: above on both.
+- **O4, decide (2026-12-25, local files only):** input sha256 equal to the recorded ones (events `52145c14377eba9a96ee8e8bab04ff6c1bb32659f83ea7c5dcb6fc32e68a33c4`, pairs `3e268a2fd662eb9f18b51083ef522841335e7859e49eeff6b67b50a828761ab8`, counts `9b29dfc50624c75cd41608af93a4a16f03f8b8e8c91e08d588b0b4196ea81b7a`).
+  - Event labels: EVENT 29, NOT AN EVENT 0, UNSURE 1 (n = 29). By stratum 0-1: 10 / 0 / 0; 2: 9 / 0 / 1; 3+: 10 / 0 / 0. By source: roundup 8 / 0 / 0, curator 21 / 0 / 1.
+  - EVENT items dropped in the sample: R1 10, R2 4, R3 8, R4 20; NOT AN EVENT dropped: 0 for every rule. Population-weighted (frame 942, indicative): R1 4.4%, R2 1.7%, R3 7.4%, R4 59.8% of EVENT items lost.
+  - Script result: `NO RULE MEETS THE LIMIT` (R2 named as the default, not chosen).
+  - **Owner decision (2026-12-25, root session): no name filter.** Every item is kept whatever its name. The owner saw the four sampled events R2 would drop, and that the choice changes the plan of Story 11.34.
+  - Pair labels, prior evidence for Story 11.37 only: D4 anchor yes SAME 4, no SAME 6; D5 anchor yes SAME 1, no SAME 8 and DIFFERENT 1; all SAME 19, DIFFERENT 1. Labelled as described in O2.
+- **O5, hand-off (recorded here; no other document edited):**
+  - **Story 11.34:** apply **no name rule** to month-only items of roundup and curator posts. This replaces the planned default R2 (`monthNameDropped`), which the proposal (Section 4.1 and Section 7) and `epics.md` still describe; its creator follows this record.
+  - **AD-63 note:** D6 is 7.0% (look-alikes only) and 14.5% (with marked `month` events).
+  - **`IDEA-261223-mmq`:** 145 single-month rows stored as `day` (136 events), plus 26 multi-month rows.
+  - **Story 11.37:** the pair labels above, as prior evidence only.
 
 ## Dev Notes
 
@@ -124,7 +179,7 @@ Each one is a place where Section 7 is short of a fully testable definition. Non
 6. **D6 units.** D1 counts schedule rows, D6 counts events: the first term is the number of **distinct active events** with at least one single-month whole-month row (multi-month rows are not month-only proxies); the second term is the D2 day-1 excess on the active base (rows, a lower bound); an event with both terms is counted twice. The two terms and the share are printed so the owner can read the error. The "1%" line is the AD-63 note's, quoted by the proposal.
 7. **The labelled samples are unweighted.** The events sample is stratified by token count with equal allocation, and the decision rule of Section 7 counts labelled items as drawn (no weighting by stratum size), exactly as written. `decide` prints the label counts by stratum and source kind so the owner can see how much a small stratum drives the result.
 8. **No rule meets the limit.** Section 7 does not cover the case where every rule drops more than 1 in 10 of the labelled `EVENT` items. The script prints `NO RULE MEETS THE LIMIT`, the four rows of the table, and names R2 as the proposal's default **without choosing it**; the owner decides (Story 11.34's default R2 stands until then). It never picks a rule that breaks the limit.
-9. **The `date_precision` column is not read.** Story 11.36 runs **before** Story 11.34 writes any `month` row, so every stored row is `day`, and the queries name their columns so they work whether the production deploy of Story 11.33 part A has happened or not. If the script is re-run after Story 11.34's release, `month` rows would be counted in D1 as "stored as `day`"; the header comment says so and the story names it as a limit. (Reading the column is a later change.)
+9. **The `date_precision` column is not read.** Story 11.36 runs **before** Story 11.34 writes any `month` row, so every stored row is `day`, and the queries name their columns so they work whether the production deploy of Story 11.33 part A has happened or not. If the script is re-run after Story 11.34's release, `month` rows would be counted in D1 as "stored as `day`"; the header comment says so and the story names it as a limit. (Reading the column is a later change.) **Replaced 2026-12-25 (owner, root session):** Story 11.33 part A was followed by a write of `month` rows to production on 2026-12-24 (a calendar roundup), so the assumption above no longer holds. The script now reads the column: D1 counts only whole-month rows stored as `day` and prints the `month` rows apart, and D6 is printed twice (look-alikes only, and with the events already marked `month`), each with its own 1% verdict. D2 to D5 and the name rule are unchanged.
 10. **"Own location text" of a stored event** = any schedule with a non-blank `location`. The stored text of a roundup or curator event is not an inherited account default: inheritance applies only when the publisher is a confirmed organizer or venue (`shouldInheritAccountDefaultLocation`, `resolve-account-and-locations.ts`), which a roundup or curator post's publisher is not in the usual case. A roundup post published by a confirmed organizer account could still carry an inherited text; the labelled sample is the check on that.
 11. **The counts file is one file with two blocks** (the epic says "a counts file"); the labels files are two (events, pairs).
 12. **Run order.** The epic lists D1 to D6 first and the sample second; the proposal says labels come "before any count is opened". The Owner steps follow the proposal: sample, label, then counts. (Story 11.32 ran counts first because its counts did not describe the labelled items.)
@@ -232,13 +287,13 @@ Nothing else. In particular **not** `measure-core-name-dedup.ts`, `match-event-t
 
 This gate belongs to the owner and is **not delegated**; a message from a peer session or a sub-agent is never the owner's approval.
 
-- [ ] Scope confirmed: one read-only script and its test; no write, no schema, no prompt, no change to the matcher, the spine, the PRD, `epics.md` or any other file under `apps/`; no relabelling of the precedent rows.
-- [ ] Architecture and boundary confirmed: the script lives in `apps/backend/scripts/`, reuses the domain functions, the read-only wrapper and the 11.32 helpers (a cross-import, not an edit), adds nothing to `packages/`; every production run is from the owner's machine with the `backup_ro` login, one go-ahead per step, no GitHub runner workflow.
-- [ ] The twelve "Meanings fixed at story creation" confirmed (in particular 2: the sample is drawn from active events; 4 and 5: the proxies and the strong-name test; 6: the D6 units; 8: no rule meets the limit; 9: `date_precision` not read; 12: the run order sample, label, counts).
-- [ ] Testing plan confirmed (local Postgres, fictional fixtures, every count, both samples, the decision rule, source-scan, read-only proof, privacy markers).
-- [ ] The owner steps O1 to O5 and their order confirmed.
-- [ ] Gate 1/2/3 prerequisites confirmed done or gap accepted: no gap found, no prerequisite story added (Architecture & UX Gate Findings); Story 11.33 part A (`isWholeMonthRange`) is on `master` at `review`, accepted as a prerequisite.
-- **Explicit human approval state: PENDING** (default for a newly created story; the owner sets it).
+- [x] Scope confirmed: one read-only script and its test; no write, no schema, no prompt, no change to the matcher, the spine, the PRD, `epics.md` or any other file under `apps/`; no relabelling of the precedent rows.
+- [x] Architecture and boundary confirmed: the script lives in `apps/backend/scripts/`, reuses the domain functions, the read-only wrapper and the 11.32 helpers (a cross-import, not an edit), adds nothing to `packages/`; every production run is from the owner's machine with the `backup_ro` login, one go-ahead per step, no GitHub runner workflow.
+- [x] The twelve "Meanings fixed at story creation" confirmed (in particular 2: the sample is drawn from active events; 4 and 5: the proxies and the strong-name test; 6: the D6 units; 8: no rule meets the limit; 9: `date_precision` not read; 12: the run order sample, label, counts).
+- [x] Testing plan confirmed (local Postgres, fictional fixtures, every count, both samples, the decision rule, source-scan, read-only proof, privacy markers).
+- [x] The owner steps O1 to O5 and their order confirmed.
+- [x] Gate 1/2/3 prerequisites confirmed done or gap accepted: no gap found, no prerequisite story added (Architecture & UX Gate Findings); Story 11.33 part A (`isWholeMonthRange`) is on `master` at `review`, accepted as a prerequisite.
+- **Explicit human approval state: APPROVED** by the owner on 2026-12-24 (source: the decisions file `_bmad-output/specs/ritual-session-orchestrator/decisions/p-11-36.md`, section "Gate approval 2026-12-24"; Meanings 2, 4, 5, 6, 8 and 12 and the production route are confirmed there, gate questions 1 to 4 of 5; the other meanings stand as written).
 
 ## Testing Requirements
 
@@ -257,11 +312,11 @@ All tests in `apps/backend/scripts/measure-month-dates.test.ts` (`node:test`, as
 
 ## Deliverables Checklist
 
-- [ ] `apps/backend/scripts/measure-month-dates.ts` with the three modes (`counts`, `sample`, `decide`)
-- [ ] `apps/backend/scripts/measure-month-dates.test.ts`
-- [ ] The exact command lines for the owner's runs recorded in the Dev Agent Record
+- [x] `apps/backend/scripts/measure-month-dates.ts` with the three modes (`counts`, `sample`, `decide`)
+- [x] `apps/backend/scripts/measure-month-dates.test.ts`
+- [x] The exact command lines for the owner's runs recorded in the Dev Agent Record
 - [ ] Review done (acceptance, edge cases, blind pass, claims reproduced) and its patches recorded
-- [ ] `sprint-status.yaml` row set by the workflow (never `done` by an agent)
+- [x] `sprint-status.yaml` row set by the workflow (never `done` by an agent)
 - [ ] Owner steps O1 to O5 (the owner's, after the build; recorded by the owner)
 
 ## Out of Scope
@@ -285,21 +340,58 @@ All tests in `apps/backend/scripts/measure-month-dates.test.ts` (`node:test`, as
 
 ## Completion Status
 
-- Created 2026-12-24; status `ready-for-dev`. Ultimate context engine analysis completed - comprehensive developer guide created.
-- The status moves to `in-progress` through the early status pull request (CLAUDE.md section 6) before any code, to `review` with the code, and never to `done` by an agent.
+- Created 2026-12-24 (`ready-for-dev`); claimed `in-progress` through the early status pull request (CLAUDE.md section 6); built 2026-12-24 by `bmad-dev-story` and set to `review` with the code. The owner's instruction of 2026-12-25 (root session): set `done` once all the work is finished. Steps O1 to O5 were run that day; the story is `done`.
+- Build tasks 1 to 7, the build deliverables, the review (findings and resolution above) and the steps O1 to O5 are done. Merged by pull requests #444 (script) and #451 (rows marked `month` counted apart).
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-claude-sonnet-5-5 (bmad-create-story, 2026-12-24)
+claude-sonnet-5-5 (bmad-create-story, 2026-12-24); claude-sonnet-5-5 (bmad-dev-story, 2026-12-24)
 
 ### Debug Log References
 
+- Local database: a throwaway Postgres cluster on port 55432 (113 migrations applied), `DATABASE_URL` set for the command only; the native service was stopped.
+- A test-runner quirk: with `tsx --test` the printed source line of a failed assertion can name the wrong test; the failing test was found by running it alone with `--test-name-pattern`.
+
+### Implementation Plan
+
+The script follows the Story 11.32 shape: pure functions over plain rows (D1 to D6, proxies, pairs, samples, parsers, the decision), thin readers over a `DbExecutor`, `runMonthDates(io)` with injected `readOnly`, `now`, `log`, `error`, and the real connection opened only under `require.main === module`. Helpers imported from `measure-core-name-dedup.ts` (not edited): `isAllowedOutputDirectory`, `seededRandom`, `pickPostUrl`, `NO_POST`, exit codes, `UsageError`, `RefusalError`.
+
+**Owner command lines** (production steps run from the owner's machine, `backup_ro` URL as `DATABASE_URL` for that one command, from `apps/backend`, one go-ahead per step):
+
+1. O1: `DATABASE_URL=<backup_ro url> npx tsx scripts/measure-month-dates.ts sample --seed <integer> --out <repo>\private\month-dates`
+2. O2: label both labels files (`month-dates-events-labels.tsv`: `EVENT` / `NOT AN EVENT` / `UNSURE`; `month-dates-pairs-labels.tsv`: `SAME` / `DIFFERENT` / `UNSURE`), without opening `month-dates-sample-counts.tsv`; recompute the two sha256 values and record them here.
+3. O3: `DATABASE_URL=<backup_ro url> npx tsx scripts/measure-month-dates.ts counts`
+4. O4: `npx tsx scripts/measure-month-dates.ts decide --events-labels <file> --pairs-labels <file> --counts-file <file>` (local files only, outside the repository or under `private/`).
+
+**Output shape.** `sample`: seed, candidate and sample sizes, three `sha256` lines. `counts`: live and active event totals; D1 (single and multi month, rows and distinct events by total, state, source, each stage, start time); D2 (counts by day of month 1 to 31, mean of days 2 to 28, excess on day 1, on the all-not-deleted and the active base); D3 (events by source, token bucket, own location, geocoded, and the events each of R1 to R4 would drop, on both bases); D4/D5 pair counts by case, anchor, name relation, existing suggestion status and merge; D6 share with the "AD-63 note threshold: 1%: above | not above" line. `decide`: label counts (by stratum and source kind), the R1 to R4 table, `NAME RULE: Rn` or `NO RULE MEETS THE LIMIT`, and the pair label report by case and anchor.
+
+**Where the build departs from the story text (none changes an AC meaning):**
+- Task 2.1 describes SQL prefilters and per-table chunked reads. The readers instead read all live events, all their schedules and all their post links with three joined queries (`activeOnly` plus `merged_into_event_id IS NULL`), and the whole-month and dated tests run in the pure functions. Same counts, simpler; chunking (500) is used for the ledger and URL reads. The queries name their columns and none selects the precision column.
+- AC 1 D4/D5 "by status, either direction": a pair with several suggestion rows is counted once, under its newest status (`suggestionOf`); `other` stands for a status outside the closed list.
+- Meaning 4: a multi-month row is not a proxy and is not a whole-month row, so a multi-month schedule starting in the month counts as a dated schedule of the dated side (literal reading).
+- Meaning 6: "active events" in D6 is the number of live rows flagged active by the one active-event condition.
+- `writeSampleFiles` has an optional fourth argument (the file writer, default `fs.writeFileSync`) so the test can force a failure on the third file.
+- Task 1.2 names: `buildMonthPairs(proxies, rows)` takes all live rows as the dated side; `countShare` takes the three numbers.
+
 ### Completion Notes List
 
+- Verification run through `mailbox-runner/src/run-check.ts` from the repository root: `--kind lint` (includes `lint:invariants`): 8 of 8 tasks passed; `--kind build`: 8 of 8 passed; `--kind test` (unfiltered, local throwaway Postgres): the backend task passed, 15 failures in `infrastructure` (nine CI-wiring tests that read workflow files), `web` (one test) and `@festgrid/ui` (five dependency-name entries). This story changes no workflow, web or UI file (two new files under `apps/backend/scripts/`), so the failures are not caused by it; they were not compared against a clean `master` run and are not in the old `test-baseline.json` (recorded 2026-12-01), so the owner or the review should confirm they are pre-existing.
+- `apps/backend/scripts/measure-month-dates.test.ts`: 27 tests (23 top level, the integration one with 4 subtests), all passing; run alone through `run-tests-with-row-count-ratchet.ts` with `GEOAPIFY_API_KEY=test-geoapify-key`, exit 0 (no rows left).
+- Covered: every count (D1 to D6) with fictional fixtures (2090 active, 2020 past), month lengths including leap February, both samples with every balancing branch and determinism, the three files and the directory rule, `wx` and cleanup, the parsers, every branch of the decision rule, the refusals (exit 2 before any connection), the RLS refusal, the database failure message (class and SQLSTATE only), privacy markers on stdout, the read-only proof (a write in the transaction fails), a source scan (no write, no writer import, no client import, no `.env.local`, no precision column).
+- No production connection was made, `.env.local` was not read, nothing outside the two new files and the story bookkeeping changed.
+- The owner steps O1 to O5 are unticked and not the dev agent's. The review deliverable is open.
+
 ### File List
+
+- `apps/backend/scripts/measure-month-dates.ts` (new)
+- `apps/backend/scripts/measure-month-dates.test.ts` (new)
+- `_bmad-output/implementation-artifacts/11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only.md` (this file: tasks, gate state, Status, Dev Agent Record)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (status row)
 
 ### Change Log
 
 - 2026-12-24: story created from `sprint-change-proposal-2026-12-23-month-only-event-dates.md` Section 7 (bmad-create-story).
+- 2026-12-24: built (bmad-dev-story): `measure-month-dates.ts` with `counts`, `sample` and `decide`, and its test; Pre-Coding Approval Gate state recorded from the decisions file; status `review`.
+- 2026-12-25: script reads `date_precision` (#451); steps O1 to O5 run and recorded; owner decision: no name filter; status `done`.

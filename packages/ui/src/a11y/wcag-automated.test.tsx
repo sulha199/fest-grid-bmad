@@ -161,6 +161,18 @@ describe('WCAG automated ratchet', () => {
       expect(pill).not.toHaveTextContent(weekday);
       await expectNoViolations(container);
     });
+    it('card: the month-date state (month and text marker, "This month" pill, full sentence for readers, link, favorite, distance) (Story 11.33 part B)', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2999-05-10T05:00:00Z'));
+      try {
+        const { container } = render(<EventCard {...base} startDate="2999-05-01" endDate="2999-05-31" timezone="UTC" locale="en-US" monthDate={{ stage: 'event', month: '2999-05-01', lastDay: '2999-05-31' }} labels={{ monthDateLabel: (_stage, m) => `${m} · date TBC`, monthDateSentence: (m) => `The exact date has not been announced; planned for ${m}.`, statusThisMonth: 'This month' }} distanceKm={2.4} prominentPoster imageUrl="https://example.com/p.jpg" onFavoriteToggle={vi.fn()} href="/en/events/summer" locationName="Navy Pier" />);
+        expect(container.querySelector('[data-event-card-meta]')).toHaveTextContent('May 2999 · date TBC');
+        expect(container.querySelector('[data-event-card-status-badge]')).toHaveTextContent(/^This month$/);
+        await expectNoViolations(container);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
     it('card: pending removal, loading, greyed out', async () => {
       for (const el of [<EventCard key="a" {...base} pendingRemoval onClick={vi.fn()} />, <EventCard key="b" {...base} loading />, <EventCard key="c" {...base} isGreyedOut onClick={vi.fn()} />]) {
         const { container, unmount } = render(el);
@@ -298,6 +310,21 @@ describe('WCAG automated ratchet', () => {
       const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
       const toggles = within(container).queryAllByRole('button', { name: 'Remind me: Add to Calendar' });
       expect(toggles.length).toBeGreaterThan(0);
+      await expectNoViolations(container);
+    });
+    it('the schedule rail with a month row (Story 11.33 part B): sentence instead of a date, badge in words, no calendar toggle for it', async () => {
+      const props = {
+        ...detailFull,
+        onAddToCalendar: vi.fn(),
+        labels: { ...detailFull.labels, scheduleRemindLabel: 'Remind me', scheduleStatusUpcoming: 'Upcoming', scheduleStatusMonthUpcoming: 'Upcoming', scheduleStatusThisMonth: 'This month', scheduleStatusMonthEnded: 'Ended', monthDateSentence: (m: string) => `The exact date has not been announced; planned for ${m}.` },
+        schedules: [
+          detailFull.schedules[0],
+          { id: 'm1', title: 'Month plan', eventStartDate: '2999-05-01', eventEndDate: '2999-05-31', datePrecision: 'month', stage: 'event' },
+        ],
+      };
+      const { container } = render(<EventDetailView {...(props as unknown as DetailProps)} />);
+      expect(screen.getByText('The exact date has not been announced; planned for May 2999.')).toBeInTheDocument();
+      expect(within(container).getAllByRole('button', { name: 'Remind me: Add to Calendar' })).toHaveLength(1);
       await expectNoViolations(container);
     });
     it('event links through /go/ (Story 12.4 part B): a label with its host, the host alone, and the generic text', async () => {

@@ -20,6 +20,7 @@ query getEvents($limit: Int, $offset: Int, $query: EventQueryConditionInput, $ti
         displayStartDate
         displayEndDate
         displayIsDummy
+        datePrecision
         id
         isMainSchedule
         eventStartDate
@@ -155,6 +156,7 @@ query getEventBySlug($slug: String!) {
       displayStartDate
       displayEndDate
       displayIsDummy
+      datePrecision
       id
       isMainSchedule
       title
@@ -294,6 +296,7 @@ query getEventsForCalendar($limit: Int, $offset: Int, $perDayLimit: Int, $query:
         displayStartDate
         displayEndDate
         displayIsDummy
+        datePrecision
         id
         isMainSchedule
         eventStartDate
@@ -337,6 +340,7 @@ query getEventsForMyCalendar($limit: Int, $offset: Int, $query: EventQueryCondit
         displayStartDate
         displayEndDate
         displayIsDummy
+        datePrecision
         id
         isMainSchedule
         eventStartDate
@@ -380,6 +384,7 @@ query getArchivedEvents($limit: Int, $offset: Int, $timezone: String) {
         displayStartDate
         displayEndDate
         displayIsDummy
+        datePrecision
         isMainSchedule
         eventStartDate
         ticketPrice

@@ -25,6 +25,7 @@ import { useSearchParams } from "next/navigation"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
 import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
+import { buildMonthDateCardLabels } from '@/features/events/month-date-card-label'
 
 function buildEnumLabels(values: string[], translate: (key: string) => string) {
   return Object.fromEntries(
@@ -213,6 +214,7 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
           statusInDays: tEventCard.raw("statusInDays"),
           statusUpcoming: tEventCard("statusUpcoming"),
           dummyDateLabel: buildDummyDateCardLabel(tEventCard),
+          ...buildMonthDateCardLabels(tEventCard),
           tomorrow: tEventCard("tomorrow"),
           nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
         }}
