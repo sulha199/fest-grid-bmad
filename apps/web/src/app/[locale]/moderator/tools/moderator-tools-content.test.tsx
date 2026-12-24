@@ -22,6 +22,13 @@ vi.mock('@/features/auth/use-require-moderator', () => ({
   useRequireModerator: () => ({ status: 'authorized' }),
 }));
 
+let mockSession: { user: { id: string } } | null = { user: { id: 'u1' } };
+vi.mock('@/components/providers/auth-session-provider', () => ({
+  useAuthSession: () => ({ session: mockSession, isLoading: false }),
+}));
+const mockRequireSession = vi.fn();
+vi.mock('@/features/auth/use-require-session', () => ({ useRequireSession: () => mockRequireSession() }));
+
 // Mock sub-components so we don't need to mock all their internal queries/hooks
 vi.mock('./actor-runs-content', () => ({
   ActorRunsContent: () => <div data-testid="actor-runs-content">Actor Runs Content Panel</div>,
@@ -62,6 +69,20 @@ describe('ModeratorToolsContent Integration', () => {
   afterEach(() => {
     cleanup();
     mockTab = 'actor-runs';
+    mockSession = { user: { id: 'u1' } };
+  });
+
+  it('signed out: asks for a sign-in and leaves the page empty', () => {
+    mockSession = null;
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={mergedMessages}>
+          <ModeratorToolsContent />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+    expect(mockRequireSession).toHaveBeenCalled();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('renders all three tab triggers, matches active tab, and updates URL on tab switch', async () => {

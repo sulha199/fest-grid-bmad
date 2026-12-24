@@ -141,7 +141,9 @@ export function ModeratorItemsContent() {
     return () => unsubscribe()
   }, [queryClient, changesData, posthog, t])
 
-  if (authStatus === "loading" || authStatus === "unauthenticated" || authStatus === "unauthorized") {
+  // Signed out: the sign-in popup sits over an empty page.
+  if (authStatus === "unauthenticated") return null
+  if (authStatus === "loading" || authStatus === "unauthorized") {
     return <RouteLoader />
   }
 
