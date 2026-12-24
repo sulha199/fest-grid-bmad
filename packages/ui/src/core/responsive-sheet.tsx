@@ -23,6 +23,12 @@ const CONTENT_CLASS = [
 // The sheet is rendered inside the host's React tree, so React events bubble to the page's swipe navigation and visibility handlers.
 // The content stops them here (Gate 2): the page behind the sheet never sees a gesture made inside it.
 const stop = (event: React.SyntheticEvent) => event.stopPropagation();
+// Keys and clicks made inside the sheet (arrow keys, Home, End, a click on a row) must not reach the page's Next/Previous or card handlers
+// either. Tab is left alone: Radix's focus trap listens on the content element and needs it. Escape is read by Radix on the document in the
+// capture phase, so it is not affected. Review 2026-12-24.
+const stopKey = (event: React.KeyboardEvent) => {
+  if (event.key !== 'Tab') event.stopPropagation();
+};
 
 export function ResponsiveSheet({
   open,
@@ -40,8 +46,9 @@ export function ResponsiveSheet({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
+        {/* No `onPointerDown` stop here: Radix closes the sheet on a pointerdown outside it, read on `document`; stopping the event at the
+            portal container would keep an overlay click from closing it. Review 2026-12-24. */}
         <Dialog.Overlay
-          onPointerDown={stop}
           onTouchStart={stop}
           onTouchMove={stop}
           onTouchEnd={stop}
@@ -64,6 +71,8 @@ export function ResponsiveSheet({
           </div>
           <div
             data-sheet-header=""
+            onKeyDown={stopKey}
+            onClick={stop}
             className={cn(
               'flex shrink-0 items-center justify-between gap-3 border-b-2 border-ink px-4 py-3',
               brand ? 'bg-brand text-brand-foreground' : 'bg-card text-card-foreground',
@@ -83,7 +92,12 @@ export function ResponsiveSheet({
             </Dialog.Close>
           </div>
           <Dialog.Description className="sr-only">{description}</Dialog.Description>
-          <div data-sheet-body="" className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4">
+          <div
+            data-sheet-body=""
+            onKeyDown={stopKey}
+            onClick={stop}
+            className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          >
             {children}
           </div>
         </Dialog.Content>

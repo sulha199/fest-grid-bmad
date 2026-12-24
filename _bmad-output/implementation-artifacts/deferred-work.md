@@ -1320,3 +1320,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `packages/domain/src/events/select-card-display-schedule.ts` and `EventCard.tsx`: `getDummyDateLabelParts`, `localDay` and `Intl.DateTimeFormat('en-CA')` are rebuilt per row per render with no cache (Blind Hunter 7); the card's `labels` object changes identity per render at six call sites (Blind Hunter 14).
 - `packages/visual-audit/manifests-proof.spec.ts` ("only the distance is cut" check is conditional on `metaClipped`; no negative canary for the new entry) and `event-card-grid-dummy-date-label.ts` has `rules: []`, so only the spec proves anything and CI has not yet run it (Blind Hunter 10, Acceptance Auditor 4). The sandbox-pinned widths stay in FIND-261223-53x.
 - Stale planned-text outside the diff: `EXPERIENCE.md:455-472` ("PLANNED, draft [ASSUMPTION]"), PRD FR136 (EN "Register by 6 Nov", shipped "Reg. by Nov 6"), `epics.md` lines "planned, not yet built" (about 1504, 2210), `docs/infrastructure/3-database.md` lines 60 and 67. The PRD and the UX source are the owner's documents; the next `bmad-ux` / PRD run syncs them. (Acceptance Auditor)
+
+## Deferred from: code review of story 12-6 Part A (2026-12-24)
+
+- `EventDetailWrapper.tsx:329`: the low-confidence post link is the event's `originalPostUrl`, not the option's own source (no per-option source in the descriptor). Pre-existing from Story 12.5a.
+- `registration-window-state.ts` and `formatStatusDate`: an unparseable date counts as running or can throw a `RangeError`; the API serves ISO dates only today.
+- `EventDetailWrapper.tsx:985`: the sheet's `loading` skeleton cannot show in the app (`sheetOpen` needs `!registrationPending`); decide in Part B.
+- `EventDetailWrapper.tsx:931`: the window status is `UNKNOWN` until timezone and `nowMs` settle, and a vendor-audience event can show every row closed (the web cannot read `registrationAudience`).
+- Parity entries use missing-element canary selectors (`[data-no-status-on-the-bar]`, `[data-from-price]`) and inconsistent `secondary` anchors; revisit in Part B.
+- `packages/ui/package.json` export `./features/events/RegistrationSheet` exists for the visual-audit harness only.

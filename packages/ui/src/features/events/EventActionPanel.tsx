@@ -93,7 +93,8 @@ export function EventActionPanel({
   const pending = registrationPending && !ended;
   const registerMode = isBar && !pending && actions.primary === 'REGISTER' && !!registration;
   // Story 12.6: two or more options: the primary opens the sheet, and the host, caution and low-confidence lines are in the rows, not here.
-  const multiOptions = (registration?.optionCount ?? 1) >= 2 && !!onOpenRegistrationSheet;
+  // The button needs a visible name: without a label it is never drawn (the single Register anchor stays).
+  const multiOptions = (registration?.optionCount ?? 1) >= 2 && !!onOpenRegistrationSheet && !!registration?.optionsButtonLabel;
   const rowMode = isBar && !!statusLine && !pending && !registerMode;
   const barIconSize = isBar ? 'h-5 w-5' : 'h-4 w-4';
   // A two-line status (see the row layout below) needs the width: the call to action loses side padding on a phone.
@@ -127,7 +128,7 @@ export function EventActionPanel({
       return (
         <EventActionRegisterOptionsButton
           variant={variant === 'bar' || variant === 'aside' ? variant : 'footer'}
-          label={registration.optionsButtonLabel ?? ''}
+          label={registration.optionsButtonLabel!}
           expanded={registrationSheetExpanded}
           onOpen={onOpenRegistrationSheet!}
           setRef={setPrimaryRef}

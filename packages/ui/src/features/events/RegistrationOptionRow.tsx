@@ -33,7 +33,7 @@ export function RegistrationOptionRow({
       data-closed={closed ? 'true' : undefined}
       className={cn(ROW_BOX_CLASS, closed ? 'bg-muted text-muted-foreground' : 'bg-card text-card-foreground')}
     >
-      <h3 className="text-[15px] font-bold leading-snug">{title}</h3>
+      <h3 className="min-w-0 text-[15px] font-bold leading-snug [overflow-wrap:anywhere]">{title}</h3>
       {(chip || closed) && (
         <div className="flex flex-wrap items-center gap-1.5">
           {chip && (

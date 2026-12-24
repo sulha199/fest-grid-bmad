@@ -883,14 +883,22 @@ export const EventDetailWrapper: React.FC<EventDetailWrapperProps> = ({ slug, is
       opener.focus()
       return
     }
-    const sibling = Array.from(document.querySelectorAll<HTMLElement>("[data-registration-options-trigger]")).find(isVisible)
+    // Scoped to this event's own surface (the popup's dialog, the scrolling region, else the page's <main>): a trigger or an h1 of the page
+    // BEHIND the popup, or of another mounted wrapper, is never a focus target (review 2026-12-24).
+    const scope: ParentNode =
+      (opener?.isConnected ? opener.closest<HTMLElement>('[role="dialog"], main') : null) ?? modalScrollRef.current?.closest<HTMLElement>('[role="dialog"]') ?? document.querySelector("main") ?? document
+    const sibling = Array.from(scope.querySelectorAll<HTMLElement>("[data-registration-options-trigger]")).find(isVisible)
     if (sibling) {
       sibling.focus()
       return
     }
-    const heading = document.querySelector<HTMLElement>("h1")
+    const heading = scope.querySelector<HTMLElement>("h1")
     if (heading) {
-      heading.tabIndex = -1
+      const hadTabIndex = heading.hasAttribute("tabindex")
+      if (!hadTabIndex) {
+        heading.tabIndex = -1
+        heading.addEventListener("blur", () => heading.removeAttribute("tabindex"), { once: true })
+      }
       heading.focus()
     }
   }

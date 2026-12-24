@@ -1,4 +1,4 @@
-import { classifyDestinationHost, orderRegistrationOptions, pickPrimaryRegistrationOption, type DestinationKind } from "@festgrid/domain/events";
+import { classifyDestinationHost, orderRegistrationOptions, type DestinationKind } from "@festgrid/domain/events";
 import type { GetRegistrationContactOptionsQuery } from "@/generated/graphql";
 
 /**
@@ -30,7 +30,7 @@ export function selectRegisterOptions(options: RegistrationOptionsRead): Registe
     options.map((o) => ({ id: o.id, type: o.type, label: o.label ?? null, destinationHost: o.destinationHost ?? null, lowConfidence: o.lowConfidence })),
   ).map((o) => ({
     optionId: o.id,
-    title: o.label === '' ? null : o.label,
+    title: o.label && o.label.trim() !== '' ? o.label.trim() : null,
     host: o.destinationHost,
     kind: classifyDestinationHost(o.destinationHost),
     lowConfidence: o.lowConfidence,
@@ -38,13 +38,10 @@ export function selectRegisterOptions(options: RegistrationOptionsRead): Registe
 }
 
 /**
- * The primary `LINK` option by the pure rule of `packages/domain` (the read's order is not meaningful), or `null` when there is none.
- * It is the one option the bar shows when there is exactly one (Story 12.5a); with two or more the sheet lists them all (Story 12.6).
+ * The primary `LINK` option, or `null` when there is none: the first of `selectRegisterOptions`, so the bar's single Register button and the
+ * sheet's first row can never disagree (one ordering path). With exactly one `LINK` option it is the one option the bar shows (Story 12.5a).
  */
 export function selectRegisterPrimary(options: RegistrationOptionsRead): RegisterPrimaryOption | null {
-  const picked = pickPrimaryRegistrationOption(
-    options.map((o) => ({ id: o.id, type: o.type, label: o.label ?? null, destinationHost: o.destinationHost ?? null, lowConfidence: o.lowConfidence })),
-  );
-  if (!picked) return null;
-  return { optionId: picked.id, host: picked.destinationHost, kind: classifyDestinationHost(picked.destinationHost), lowConfidence: picked.lowConfidence };
+  const first = selectRegisterOptions(options)[0];
+  return first ? { optionId: first.optionId, host: first.host, kind: first.kind, lowConfidence: first.lowConfidence } : null;
 }

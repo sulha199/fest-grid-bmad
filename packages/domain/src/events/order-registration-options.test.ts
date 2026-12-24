@@ -45,3 +45,8 @@ test('the input is not mutated and the first item is the primary option', () => 
   assert.equal(ordered[0], pickPrimaryRegistrationOption(input));
   assert.deepEqual(ids(ordered), ['ro_m', 'ro_z', 'ro_a']);
 });
+
+test('a whitespace-only label counts as no label', () => {
+  const ordered = orderRegistrationOptions([opt({ id: 'ro_a', label: '   ', destinationHost: 'a.example' }), opt({ id: 'ro_b', label: 'Early bird', destinationHost: 'z.example' })]);
+  assert.deepEqual(ids(ordered), ['ro_b', 'ro_a']);
+});

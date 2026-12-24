@@ -22,8 +22,8 @@ export function compareRegistrationOptions(a: PrimaryRegistrationOptionCandidate
   if (a.lowConfidence !== b.lowConfidence) {
     return a.lowConfidence ? 1 : -1;
   }
-  const aHasLabel = a.label !== null && a.label !== '';
-  const bHasLabel = b.label !== null && b.label !== '';
+  const aHasLabel = a.label !== null && a.label.trim() !== '';
+  const bHasLabel = b.label !== null && b.label.trim() !== '';
   if (aHasLabel !== bHasLabel) {
     return aHasLabel ? -1 : 1;
   }
