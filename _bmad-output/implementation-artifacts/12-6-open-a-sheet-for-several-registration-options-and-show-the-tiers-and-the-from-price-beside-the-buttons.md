@@ -371,6 +371,14 @@ State: **APPROVED by the owner** (answer "Approve") for Part C dev. These replac
 4. Unchanged: the number is requested only by a press, kept only in the row's state, shown only in `RevealedNumberBlock`; the message preview keeps visible placeholders, gets the yellow header and still ends in the plain `/go/{id}` anchor, never `wa.me`. Token colours, not opacity; the side card keeps Story 12.5's three buttons.
 5. Web only: no API, schema or database change. Parity entries for the contact and message preview frames; CI on an early draft pull request; only the owner merges, or on the owner's word.
 
+### Part B (API) gate (owner, popup of the root session, 2026-12-24; recorded in `decisions/s-C6-partb-api.md`)
+
+State: **APPROVED by the owner** (answer "Approve") for Task B1, the API pull request.
+
+- `Event.eventTiers` (label, kind, audience, conditions, price, startDate, endDate, lowConfidence; `VENDOR` and `SPONSOR` included, shown only on the detail page) and `Event.fromPrice`.
+- `fromPrice`: the lowest positive price among every tier except `VENDOR` and `SPONSOR`, skipping tiers whose `endDate` has passed in the event's timezone (ending today still counts; no end date counts); free never sets it; null when none. A separate display rule: `computeFromPrice` and the extraction merge keep their behaviour. Amend the architecture spine wording.
+- `coreEventName` is never exposed. No migration, no extraction change, no web change.
+
 ## Testing Requirements
 
 - [x] Unit (domain, 100 %): `orderRegistrationOptions` (each tie-break step, no `LINK` option, input not mutated), `pickPrimaryRegistrationOption` unchanged.
