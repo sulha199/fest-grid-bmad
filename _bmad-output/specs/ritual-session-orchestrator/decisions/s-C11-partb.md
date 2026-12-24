@@ -84,3 +84,10 @@ Slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-partb-preview
 - Question: (a) the event action panel/bar (`getEventActionTimeState`) reads a month row as a day range, so a month-only event reads LIVE from the 1st; (b) `EventCardCompact` (related events) prints the 1st of the month as a date box. Fix in 11.33 or defer to 11.34?
 - Answer: "Perbaiki sekarang" (the child's option "Fix both in 11.33 now"). A month row never reads live in the action panel/bar, and the compact card shows the month, not a day; with tests. This ADDS scope to part B (owner's decision); `epics.md` holds it as a part B criterion.
 - Request: 2f267555-1893-42c2-9510-dddfd586277e#2
+
+### Relayed answer 2026-12-24 (delegate: decider)
+
+- Question: Story 11.33 part B review: both decisions are answered (build the parity ledger entry + narrow-card width check in this round; fix the LIVE action-panel state and EventCardCompact for month rows in 11.33). That leaves 7 patches, all written to the story file (section 'Review Findings (part B, web)'): (1) parity manifest entry + width check of the longest ID line, (2) action panel/bar never LIVE for a month row, (3) EventCardCompact month label, (4) canAddToCalendar ignores month rows, (5) .ics route 404 when no dated row and no scheduleId, (6) memoize the filtered schedules in EventDetailView, (7) rail card keyboard + screen-reader a11y cases, plus lastDay guard on EventCard and the August/mixed-row tests. How do you want to handle them?
+- Answer: Leave as action items
+- Source: _bmad-output/specs/ritual-session-orchestrator/root-consultant-spec.md#11.1 Follow-up round (replaces "stop" for patch items only, one round)
+- Request: cec6eda6-3926-407c-bda7-1090a697ce04
