@@ -118,3 +118,8 @@ Status after review: in-progress
 ### Root session decision under the owner's autopilot delegation, 2026-12-24 (NOT an owner answer)
 
 - The third review left 3 patch items (stale wording against the gate; no wrapper test for the event-zone choice and the hold; the side card's "Mulai dari" position accepted in the ledger without a citable decision). The pipeline has no further round. The root ran ONE separate fix pass for these three (routine; no acceptance criterion, scope or architecture change: AC 16 is only marked as amended by the owner-approved gate). For the third item: the "Mulai dari" line follows the frame's order INSIDE the status block under the button (the frames are the visual contract; the button-above-status order stays as the owner decided on 2026-12-23), and the `accepted` position entries are removed or re-measured. No review runs after this pass: say so in the report.
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Part B web is ready; merging master has three small conflicts (two import lines in `EventDetailView.tsx`, the generated `graphql.ts`, `last_updated`), already tried locally (build and UI and web tests pass, skew check passes). Commit the merge, open the pull request, merge when CI is green, then set Story 12.6 `done`?
+- Answer: Lanjutkan (Recommended). (owner, popup of the root session, 2026-12-25 local; recorded 2026-12-24 UTC)
