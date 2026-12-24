@@ -38,6 +38,16 @@ test('evaluateStoredPair and rule M (Story 11.35)', async (t) => {
   // A pair that no month case describes (two dated events of one name a month apart: not rule M).
   const farDay = await make('Quarry Moon Trail Fest', { start: '2096-10-14', end: null, precision: 'day' }, 'full');
 
+  await t.test('monthTodayTier is the tier the decision used before rule M (the clue included when it is on), and with the mode off it is the decision', async () => {
+    for (const clue of [false, true]) {
+      for (const [newer, older] of [[dated, placeholder], [datedNoPlace, placeholderNoPlace]] as const) {
+        const result = await evaluateStoredPair(db, newer, older, false, { coreNameClueOn: clue, monthPlaceholderMode: 'off' });
+        assert.strictEqual(result.monthTodayTier, clue ? result.withClueTier : result.todayTier, `clue ${clue}`);
+        assert.strictEqual(result.monthTodayTier, result.decision.tier, `clue ${clue}: the mode off decides with today's used tier`);
+        assert.strictEqual(result.monthTier, 'mid');
+      }
+    }
+  });
   await t.test('the mode off reports rule M but keeps today\'s tier (low), with the lift still reported', async () => {
     const result = await evaluateStoredPair(db, dated, placeholder, false, { coreNameClueOn: false, monthPlaceholderMode: 'off' });
     assert.strictEqual(result.monthCase, 'm1');

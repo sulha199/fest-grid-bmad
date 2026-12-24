@@ -214,8 +214,81 @@ test('findMatchingEventWithClue: rule M, the month-placeholder match (Story 11.3
     assert.strictEqual(repeat.match?.signals.promotionRule, 'stub-repeat');
   });
 
+  // --- M3 reading, "similar name with a place anchor": the core similarity is measured at ingestion, clue off or on ---------------
+  await t.test('M3: a similar (not strong) name with the same venue lifts at ingestion with the core clue off and on, as in the backlog', async () => {
+    const placeholder = await stored({ name: name('Heron Cove Harvest Run'), month: '2037-03', location: 'Cove Hall', detailLevel: 'stub' });
+    // Not whole-token containment (Run against Day), but one core name away: similar, and the same place. Today's own query finds it (the
+    // clue-off candidate query measures no core similarity), so the measurement in the rule-M step is what lets it lift.
+    const incoming = newEvent('Heron Cove Harvest Day');
+    const stubSource = { isStub: true, accountId: undefined };
+    for (const clue of [false, true]) {
+      const off = await run(incoming, monthRow('2037-03', 'Cove Hall'), 'off', { clue, source: stubSource });
+      assert.strictEqual(off.month.monthRule, 'm3', `clue ${clue}`);
+      assert.strictEqual(off.month.monthGate, null, `clue ${clue}: the similar name with a place anchor passes (name-weak without the measurement)`);
+      assert.strictEqual(off.month.monthNameOnly, false);
+      assert.strictEqual(off.month.monthPlaceAnchor, true);
+      assert.strictEqual(off.month.monthShadowTier, 'mid');
+      const acting = await run(incoming, monthRow('2037-03', 'Cove Hall'), 'place', { clue, source: stubSource });
+      assert.strictEqual(acting.match?.candidate.id, placeholder.id, `clue ${clue}`);
+      assert.strictEqual(acting.match?.tier, 'mid');
+    }
+    // Without the place anchor a similar name is not enough, measured or not.
+    const noPlace = await run(incoming, monthRow('2037-03'), 'all', { clue: false, source: stubSource });
+    assert.strictEqual(noPlace.month.monthGate, 'name-weak');
+  });
+
   // --- the ratchet: the switch off is today's decision, field by field ------------------------------------
-  await t.test('the switch off: the decision used equals the path with rule M failing (today\'s), field by field, with the core clue off and on', async () => {
+  // Two references. (1) A golden of today's decision over the fixture set, recorded from the code before rule M existed (candidate by name,
+  // tier, score, the scored signals): it fails when the restructure of today's path changes any field. (2) The same call with the rule-M
+  // admission query failed, picked out by the query's own shape (it is the only query that compares `schedules.date_precision` with a literal), never by call order.
+  const failMonthAdmission = (target: typeof db): typeof db =>
+    new Proxy(target, {
+      get(inner, prop, receiver) {
+        if (prop === 'select') {
+          return (fields?: Record<string, unknown>) => {
+            // Every builder step is wrapped, so the query is judged by its finished SQL when it is awaited.
+            const wrapBuilder = (builder: object): object =>
+              new Proxy(builder, {
+                get(b, key, r) {
+                  if (key === 'then') {
+                    const text = (b as { toSQL: () => { sql: string } }).toSQL().sql;
+                    if (/"schedules"\."date_precision" = '(month|day)'/.test(text)) {
+                      return (_resolve: unknown, reject: (e: unknown) => void) => reject(new Error('injected: rule-M admission query'));
+                    }
+                  }
+                  const value = Reflect.get(b, key, r);
+                  if (typeof value !== 'function') return value;
+                  return (...args: unknown[]) => {
+                    const out = (value as (...a: unknown[]) => unknown).apply(b, args);
+                    return out && typeof out === 'object' && 'toSQL' in out ? wrapBuilder(out) : out;
+                  };
+                },
+              });
+            return wrapBuilder((inner.select as (f?: unknown) => object).call(inner, fields));
+          };
+        }
+        if (prop === 'transaction') return (fn: (nested: typeof db) => Promise<unknown>) => (inner.transaction as (f: unknown) => Promise<unknown>).call(inner, (nested: typeof db) => fn(failMonthAdmission(nested)));
+        const value = Reflect.get(inner, prop, receiver);
+        return typeof value === 'function' ? value.bind(inner) : value;
+      },
+    });
+  const pickMatch = async (result: MatchWithClue) => {
+    if (!result.match) return null;
+    const [candidate] = await db.select({ eventName: events.eventName }).from(events).where(inArray(events.id, [result.match.candidate.id]));
+    return { candidate: candidate!.eventName.replace(` ${TAG}`, ''), score: result.match.score, tier: result.match.tier, signals: result.match.signals };
+  };
+
+  // Recorded from today's path (the decision before rule M existed): candidate, score, tier, the scored signals. The clue-on column is the same here.
+  const sig = (over: Record<string, unknown>) => ({ scoredTier: 'low', promotedByRule: false, promotionRule: null, stubRepeat: false, nameSimilarity: 1, minDayDiff: 0, organizerMatch: false, sharedLink: false, venueMatch: false, venueConflict: false, racePackLink: false, windowDays: 2, ...over });
+  const GOLDEN = [
+    null,
+    { candidate: 'Cobalt Mill Market', score: 0.25, tier: 'low', signals: sig({}) },
+    { candidate: 'Dune Garden Bazaar', score: 0.4, tier: 'high', signals: sig({ promotedByRule: true, promotionRule: 'stub-repeat', stubRepeat: true, venueMatch: true }) },
+    { candidate: 'Brook Side Jazz Night', score: 0.8, tier: 'high', signals: sig({ scoredTier: 'high', organizerMatch: true, venueMatch: true }) },
+    null,
+  ];
+
+  await t.test('the switch off: the decision used is today\'s, field by field (golden), with the core clue off and on', async () => {
     const cases: Array<[EventInsertValues, ScheduleInsertValues[], Record<string, unknown>]> = [
       [newEvent('Cedar Ridge Night Run'), dayRow('2033-05-14', 'Ridge Hall'), {}],
       [newEvent('Cobalt Mill Market'), monthRow('2033-11'), { isStub: true, accountId: undefined }],
@@ -223,33 +296,18 @@ test('findMatchingEventWithClue: rule M, the month-placeholder match (Story 11.3
       [newEvent('Brook Side Jazz Night'), dayRow('2033-10-08', 'Brook Hall'), {}],
       [newEvent('Nothing Like Anything Else'), dayRow('2033-10-08'), {}],
     ];
+    let index = 0;
     for (const clue of [false, true]) {
       for (const [event, rows, src] of cases) {
         const off = await run(event, rows, 'off', { clue, source: src });
-        const today = await db.transaction(async (tx) => {
-          let selects = 0;
-          const wrap = (target: typeof db): typeof db =>
-            new Proxy(target, {
-              get(inner, prop, receiver) {
-                if (prop === 'select') {
-                  return (fields: Record<string, unknown>) => {
-                    // The month admission is the select that carries both similarities after the core shadow's: fail the last one only.
-                    if (fields && 'coreSim' in fields && 'rawSim' in fields && ++selects === 2) {
-                      return (inner.select as (f?: unknown) => unknown).call(inner, { ...fields, rawSim: sql`1 / 0` });
-                    }
-                    return (inner.select as (f?: unknown) => unknown).call(inner, fields);
-                  };
-                }
-                if (prop === 'transaction') return (fn: (nested: typeof db) => Promise<unknown>) => (inner.transaction as (f: unknown) => Promise<unknown>).call(inner, (nested: typeof db) => fn(wrap(nested)));
-                const value = Reflect.get(inner, prop, receiver);
-                return typeof value === 'function' ? value.bind(inner) : value;
-              },
-            });
-          return findMatchingEventWithClue(wrap(tx as unknown as typeof db), event, rows, source(src) as never, undefined, { coreNameClueOn: clue, monthPlaceholderMode: 'off' });
-        });
-        assert.strictEqual(today.month.monthGate, 'shadow-error', 'the failure was injected into the rule-M query');
-        const pick = (result: MatchWithClue) => result.match && { id: result.match.candidate.id, score: result.match.score, tier: result.match.tier, signals: result.match.signals };
-        assert.deepStrictEqual(pick(off), pick(today), `clue ${clue}: ${event.eventName}`);
+        const failed = await db.transaction((tx) =>
+          findMatchingEventWithClue(failMonthAdmission(tx as unknown as typeof db), event, rows, source(src) as never, undefined, { coreNameClueOn: clue, monthPlaceholderMode: 'off' })
+        );
+        assert.strictEqual(failed.month.monthGate, 'shadow-error', 'the failure was injected into the rule-M admission query');
+        assert.notStrictEqual(failed.clue.coreGate, 'shadow-error', 'the core-name shadow query was not the one failed');
+        assert.deepStrictEqual(await pickMatch(off), await pickMatch(failed), `clue ${clue}: ${event.eventName}`);
+        assert.deepStrictEqual(await pickMatch(off), GOLDEN[index % GOLDEN.length], `golden, clue ${clue}: ${event.eventName}`);
+        index++;
       }
     }
   });

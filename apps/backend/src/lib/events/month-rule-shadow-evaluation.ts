@@ -107,8 +107,9 @@ export async function evaluateMonthRuleShadow(executor: DbExecutor, options: { c
     if (evaluation.monthCase === null) continue; // listed by the SQL shape but not a rule-M case (the helper decides)
     bump(report.byCase, evaluation.monthCase);
     bump(report.byGate, evaluation.monthGate ?? 'none');
-    // Today's tier is the one the decision gives with rule M not acting: the used tier of `evaluateStoredPair` with the mode `all` is rule M's.
-    const todayTier = evaluation.todayTier;
+    // "Today" is the tier the decision gives with rule M not acting, the core-name clue included when it is on (`monthTodayTier`), not the
+    // clue-free `todayTier`: a pair the clue already made `mid` is `mid->mid`, never `low->mid`.
+    const todayTier = evaluation.monthTodayTier;
     bump(report.byTierChange, `${todayTier}->${evaluation.monthTier}`);
     if (evaluation.monthLift && TIER_RANK[evaluation.monthTier] > TIER_RANK[todayTier]) {
       report.lifted.push({

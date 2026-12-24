@@ -262,6 +262,16 @@ function toMonthRuleSchedule(row: ScheduleInsertValues | ScheduleRow): MonthRule
   };
 }
 
+/** The pg_trgm core-name similarity of the new event and a stored one: the same expression `evaluateStoredPair` reads. */
+async function measureCoreSimilarity(tx: DbExecutor, newEvent: EventInsertValues, candidate: EventRow): Promise<number> {
+  const newInput = selectRacePackNameInput(newEvent);
+  const candidateInput = selectRacePackNameInput(candidate);
+  const [row] = (await tx.execute(sql`SELECT similarity(${newInput}, ${candidateInput}) AS core_similarity`)) as unknown as Array<{
+    core_similarity: number | string;
+  }>;
+  return Number(row?.core_similarity ?? 0);
+}
+
 interface MonthRuleEntry {
   id: string;
   createdAt: Date;
@@ -317,12 +327,13 @@ async function runMonthRule(
         schedules: newSchedules.map(toMonthRuleSchedule),
         createdAt: new Date(),
       };
-      const entries: MonthRuleEntry[] = [
+      const entries: MonthRuleEntry[] = [];
+      for (const { candidate, admissionOnly } of [
         ...evaluated.map((candidate) => ({ candidate, admissionOnly: false })),
         ...added.map((candidate) => ({ candidate, admissionOnly: true })),
-      ].map(({ candidate, admissionOnly }) => {
+      ]) {
         const kind: DecisionKind = clueOn && !admissionOnly ? 'withClue' : 'today';
-        const decision = decideMonthPlaceholderMatch({
+        const input = {
           today: { tier: tierOf(candidate, kind), score: scoreOf(candidate, kind) },
           newSide,
           candidate: {
@@ -334,9 +345,17 @@ async function runMonthRule(
             createdAt: candidate.event.createdAt,
           },
           coreNameSimilarity: candidate.coreSim,
-        });
-        return { id: candidate.event.id, createdAt: candidate.event.createdAt, decision, evaluated: candidate, admissionOnly };
-      });
+        };
+        let decision = decideMonthPlaceholderMatch(input);
+        // "Similar name with a place anchor" (M3) needs a measured core similarity. The clue-off candidate query and the admission query
+        // measure none, so when every gate held and only the name was short ('name-weak') it is measured here, the way `evaluateStoredPair`
+        // does, and the helper decides again: the same pair then lifts at ingestion, in the backlog and in the export.
+        if (decision.gate === 'name-weak' && candidate.coreSim === null) {
+          const coreNameSimilarity = await measureCoreSimilarity(inner, newEvent, candidate.event);
+          decision = decideMonthPlaceholderMatch({ ...input, coreNameSimilarity });
+        }
+        entries.push({ id: candidate.event.id, createdAt: candidate.event.createdAt, decision, evaluated: candidate, admissionOnly });
+      }
       const withCase = entries.filter((entry) => entry.decision.case !== null);
       const data = dataOf(pickMonthPlaceholderCandidate(withCase), monthMode);
       if (monthMode === 'off') return { match: usedMatch, data };

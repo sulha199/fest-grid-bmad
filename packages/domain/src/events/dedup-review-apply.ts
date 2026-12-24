@@ -268,7 +268,7 @@ function dayNumber(isoDate: string): number {
  * cannot match) and strict where an injected or mistaken reviewer could do damage. Returns the first
  * failing reason, or null.
  *
- * - tier `mid` only: `high` belongs to the drain, `low` was never queued;, not a `mid` that only the core-name clue made (`coreLift`) and not one that only rule M made (`monthRule`).
+ * - tier `mid` only: `high` belongs to the drain, `low` was never queued, and not a `mid` that only the core-name clue made (`coreLift`) or that only rule M made (`monthRule`).
  * - an anchor a public post cannot fake on its own: the organizer, or a shared link together with a
  *   venue match. `sameAccount` is not used: it ignores the stub and curator discount.
  * - the day gap is 0 (the promotion rule's own limit) unless a link is shared (then up to 90 days),

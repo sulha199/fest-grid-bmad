@@ -66,7 +66,9 @@ export interface BacklogEvaluation {
   monthPlaceAnchor: boolean;
   /** Rule M lifted the pair above the tier today's decision (with the clue, when it is on) gives, whatever the mode. A pair is a rule-M lift only when this is true. */
   monthLift: boolean;
-  /** The tier rule M gives after the cap, `max(todayTier, min(rule M, mid))`; `decision.tier` is this only when the mode acts. */
+  /** The tier today's decision used before rule M: with the core-name clue on it is the with-clue tier, else `todayTier`. Rule M's tier is measured against this one. */
+  monthTodayTier: MatchTier;
+  /** The tier rule M gives after the cap, `max(monthTodayTier, min(rule M, mid))`; `decision.tier` is this only when the mode acts. */
   monthTier: MatchTier;
   /** The mode the evaluation read from its own process environment (`off`, `place`, `all`). */
   monthMode: DedupMonthPlaceholderMode;
@@ -183,6 +185,7 @@ export async function evaluateStoredPair(
     monthNameOnly: month.nameOnly,
     monthPlaceAnchor: month.placeAnchor,
     monthLift: month.lift && TIER_RANK[month.final] > TIER_RANK[todayUsed.tier],
+    monthTodayTier: todayUsed.tier,
     monthTier: month.final,
     monthMode,
   };
