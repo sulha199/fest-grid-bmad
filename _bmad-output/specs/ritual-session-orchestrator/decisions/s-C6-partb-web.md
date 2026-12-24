@@ -65,3 +65,7 @@ Status after review: in-progress
 
 - "Run autopilot, I am going to sleep. Stop only if there is an important decision. When the work is finished, open the pull request and merge the pull request when it is green." (owner, chat, 2026-12-24)
 - How the root session applies it (not an owner decision): review patches are all applied, as the owner chose at every earlier round; a routine question is answered from the recorded decisions and marked as decided by the root under this delegation. It STOPS and asks for: a change to an acceptance criterion, scope or architecture; anything touching data, migrations, infrastructure, auth or privacy; a merge conflict in a hand-written file; a red or newly flaky check that cannot be fixed without loosening a test, rule or limit. Story 12.6 is set to `done` in the web pull request (CLAUDE.md section 6), per the approved web gate.
+
+### Root session decision under the owner's autopilot delegation, 2026-12-24
+
+- HOLD after dev: rows of Stories 11.28 and 15.1 to 15.12 differ from the run's snapshot. Checked: this branch does not edit them; they arrived through the required merges of `origin/master`. Accepted with `--accept-held`, under the owner's rule of 2026-12-24 for rows that change because of other sessions on master (also 11.33 and 11.36, which moved on master since).
