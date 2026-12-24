@@ -157,7 +157,7 @@ describe('transformGeminiResponseToEventFilter', () => {
   });
 });
 
-describe('held values', () => it('a held value is dropped with a caveat (Story 11.27; Story 11.28 lifts the hold)', () => {
+describe('held values', () => it('a held value is dropped with a caveat (Story 11.27; the AI-filter hold ends with the Story 11.29 backfill and its follow-up story, not Story 11.28)', () => {
   const messages: string[] = [];
   const result = transformGeminiResponseToEventFilter({ types: ['ACTIVITY'], categories: ['PARENTING', 'MUSIC'] }, (m) => messages.push(m));
   assert.strictEqual(result.types, undefined);

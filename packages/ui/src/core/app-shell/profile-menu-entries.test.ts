@@ -17,3 +17,9 @@ describe('profileMenuEntries: Jobs (Story 10.4)', () => {
     expect(navEntries.some((e) => 'href' in e && String(e.href).includes('/jobs'))).toBe(false);
   });
 });
+
+describe('profileMenuEntries: AI filters (Story 11.28)', () => {
+  it('keeps the AI filters entry pointing at the settings page (the page shows the coming-soon note; the entry is not removed)', () => {
+    expect(profileMenuEntries.find((e) => e.id === 'ai-filters')).toMatchObject({ labelKey: 'aiFilters', href: '/settings/ai-filters' });
+  });
+});

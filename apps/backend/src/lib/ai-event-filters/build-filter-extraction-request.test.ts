@@ -4,7 +4,7 @@ import { EventCategory } from '@festgrid/shared-types';
 import { buildFilterExtractionResponseSchema, buildFilterExtractionSystemInstruction } from './build-filter-extraction-request.js';
 import { measureGeminiSchemaComplexity } from '../ai-gateway/gemini-schema-complexity.js';
 import { renderEventTypeBoundaries } from '../ai-gateway/render-event-type-boundaries.js';
-import { HELD_INPUT_ENUM_VALUES, withoutHeldInputValues } from '@festgrid/shared-types';
+import { AI_FILTER_HELD_ENUM_VALUES, withoutAIFilterHeldValues } from '@festgrid/shared-types';
 
 // The largest filter schema Gemini is known to have accepted: nightly eval run 11 (2026-10-24, 18
 // EventCategory values, 7 unrolled node copies) = 345 enum values. From run 12 on, 380 values (23
@@ -43,7 +43,7 @@ test('the response schema leaves categories open, because the glossary in the pr
   // With no enum to constrain the model, the prompt is the only place it learns the vocabulary.
   const instruction = buildFilterExtractionSystemInstruction();
   // The held values are not offered (Story 11.27).
-  for (const category of withoutHeldInputValues(Object.values(EventCategory))) {
+  for (const category of withoutAIFilterHeldValues(Object.values(EventCategory))) {
     assert.ok(instruction.includes(`${category} --`), `the system instruction must define ${category}`);
   }
 });
@@ -100,12 +100,13 @@ test('the prompt and the response schema offer only TODAY and UPCOMING as tempor
   for (const e of temporalEnums) assert.deepEqual(e, ['TODAY', 'UPCOMING']);
 });
 
-// Story 11.27 (owner, 2026-12-23): the held values are not offered to a filter prompt until Story 11.28 empties the constant,
-// and the ACTIVITY / COMPETITION sentence waits with them. Measured enum count while held: 219 of the 345 ceiling.
+// Story 11.27 (owner, 2026-12-23): the held values are not offered to a filter prompt until the Story 11.29 backfill has run and
+// the follow-up story (backlog IDEA-261224-oac) empties `AI_FILTER_HELD_ENUM_VALUES`; the ACTIVITY / COMPETITION sentence waits with them.
+// Story 11.28 lifted the WEB hold only (`HELD_INPUT_ENUM_VALUES`, a different constant); this prompt did not change. Measured enum count while held: 219 of the 345 ceiling.
 test('the held values are not offered to the filter prompt, and the ceiling is unchanged', () => {
   const instruction = buildFilterExtractionSystemInstruction();
   const schema = JSON.stringify(buildFilterExtractionResponseSchema());
-  for (const value of HELD_INPUT_ENUM_VALUES) {
+  for (const value of AI_FILTER_HELD_ENUM_VALUES) {
     assert.doesNotMatch(instruction, new RegExp(`\\b${value}\\b`));
     assert.ok(!schema.includes(`"${value}"`), value);
   }

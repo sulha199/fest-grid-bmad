@@ -264,6 +264,34 @@ describe('keyboard: event list', () => {
     expect(category).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('filter hub: the coming-soon AI button opens with Enter and with Space, focus enters the popover, Tab stays inside, Escape closes it and focus returns to the button (Story 11.28)', async () => {
+    const user = userEvent.setup();
+    const onAITriggerClick = vi.fn();
+    render(
+      <FilterHub labels={{ typeLabel: 'Types', categoryLabel: 'Categories', clearLabel: 'Clear all', locationFilterLabels: hubLocationLabels }} types={[{ value: 'festival', label: 'Festival' }]} categories={[{ value: 'music', label: 'Music' }]}
+        isAuthenticated={false} {...hubProps} showAITrigger onAITriggerClick={onAITriggerClick} aiComingSoon={{ message: 'AI filters are coming soon.', closeLabel: 'Close' }} />,
+    );
+    const trigger = screen.getByRole('button', { name: 'Filter with AI' });
+    for (const key of ['{Enter}', ' ']) {
+      trigger.focus();
+      await user.keyboard(key);
+      const dialog = await screen.findByRole('dialog');
+      await vi.waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+      expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+      await user.tab();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      await user.keyboard('{Escape}');
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(trigger).toHaveFocus();
+    }
+    // The Close button is a real button: Enter closes the popover as well.
+    await user.keyboard('{Enter}');
+    await screen.findByRole('dialog');
+    await user.keyboard('{Enter}');
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onAITriggerClick).not.toHaveBeenCalled();
+  });
+
   it('filter hub: with a chosen category the preview x is the next tab stop after its header', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

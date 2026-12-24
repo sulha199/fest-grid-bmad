@@ -10,14 +10,16 @@ import * as path from 'node:path';
 //     (SETUP_WALKTHROUGH.md: "so do not rename it") stay, now on AGGREGATOR jobs (`ci`, `e2e`) that run
 //     always and pass only if every job they need succeeded (a skipped one counts only for a
 //     documentation-only pull request); a rename silently drops the requirement;
-//   - the tests are split over parallel jobs (lint-build, workspace-tests, 4 backend shards, e2e-run) and
+//   - the tests are split over parallel jobs (lint-build, workspace-tests, infrastructure-tests, 4 backend
+//     shards, 3 e2e-run shards) and
 //     together still cover every package, including this package's tests (the invariant sweep, the
 //     Lambda-timeout check, the IAM-grant walker);
 //   - the workspace `test` script does not exclude this package;
 //   - a pull request to master triggers the workflow, so the checks exist on a PR to be required;
 //   - the database migration and the AWS deploy wait for the aggregators AND every test job, and a push to
 //     master is never treated as documentation-only;
-//   - the backend shard plan covers every backend test file exactly once.
+//   - the backend shard plan covers every backend test file exactly once;
+//   - turbo's undeclared-input guard runs outside turbo (scripts/turbo-inputs.test.mjs).
 //
 // What it cannot pin: whether GitHub refuses to MERGE a pull request while those checks are red.
 // That is the `protect-master` ruleset's "Require status checks to pass" rule, a repository setting.
@@ -56,7 +58,7 @@ function needsOf(jobId: string): string[] {
 }
 
 /** Every job a green deploy must have waited for. */
-const TEST_JOBS = ['changes', 'lint-build', 'workspace-tests', 'backend-tests', 'e2e-run'];
+const TEST_JOBS = ['changes', 'lint-build', 'workspace-tests', 'infrastructure-tests', 'backend-tests', 'e2e-run'];
 
 test('CI wiring (Story 0.i3z): the checks keep the names a ruleset and Vercel match by', () => {
   assert.match(jobBlock('ci'), /^ {4}name: Continuous Integration$/m);
@@ -70,7 +72,7 @@ test('CI wiring (Story 0.i3z): a pull request to master triggers the workflow', 
 
 test('CI wiring (CI speed-up): the aggregators run always and fail unless every needed job succeeded', () => {
   for (const [jobId, needed] of [
-    ['ci', ['changes', 'lint-build', 'workspace-tests', 'backend-tests']],
+    ['ci', ['changes', 'lint-build', 'workspace-tests', 'infrastructure-tests', 'backend-tests']],
     ['e2e', ['changes', 'e2e-run']],
   ] as const) {
     const job = jobBlock(jobId);
@@ -86,7 +88,7 @@ test('CI wiring (CI speed-up): the aggregators run always and fail unless every 
 });
 
 test('CI wiring (CI speed-up): the test jobs are skipped only through the change detector', () => {
-  for (const jobId of ['lint-build', 'workspace-tests', 'backend-tests', 'e2e-run']) {
+  for (const jobId of ['lint-build', 'workspace-tests', 'infrastructure-tests', 'backend-tests', 'e2e-run']) {
     const job = jobBlock(jobId);
     assert.match(job, /^ {4}needs: \[changes\]$/m, `${jobId} must wait for change detection`);
     assert.match(job, /^ {4}if: needs\.changes\.outputs\.code == 'true'$/m, `${jobId} may be skipped only when change detection says documentation-only`);
@@ -108,10 +110,14 @@ test('CI wiring (CI speed-up): lint, build and the skew check live in the Lint a
   assert.match(job, /^ {8}run: pnpm run build$/m, 'the lint-build job must run `pnpm run build`');
 });
 
-test('CI wiring (CI speed-up): every package except the backend is tested in one job, with the gates kept', () => {
+test('CI wiring (CI speed-up): every package except the backend is tested in two jobs, with the gates kept', () => {
   const job = jobBlock('workspace-tests');
-  assert.match(job, /run: pnpm exec turbo run test --filter='!backend' --filter='!@festgrid\/ai-dev-orchestrator'$/m);
-  assert.ok(!job.includes(`!${infraPackage.name}`), 'the workspace job must not exclude the infrastructure package');
+  assert.match(job, /run: pnpm exec turbo run test --filter='!backend' --filter='!infrastructure' --filter='!@festgrid\/ai-dev-orchestrator'$/m);
+  // The infrastructure package (about 9 minutes) is excluded here only because its own job runs it.
+  const infra = jobBlock('infrastructure-tests');
+  assert.match(infra, new RegExp(`^ {8}run: pnpm exec turbo run test --filter=${infraPackage.name}$`, 'm'));
+  assert.match(infra, /turbo run build --filter='backend\^\.\.\.'/, 'esbuild bundles the backend, which needs its built dependencies');
+  assert.ok(infra.indexOf("turbo run build --filter='backend^...'") < infra.indexOf(`turbo run test --filter=${infraPackage.name}`));
   assert.match(job, /^ {8}run: pnpm run test:a11y$/m, 'the accessibility audit must stay');
   assert.match(job, /^ {8}run: node scripts\/coverage-badge\.mjs --check$/m, 'the coverage badge check must stay');
   assert.match(job, /postgres:16/, 'the workspace job has its own database');
@@ -120,7 +126,7 @@ test('CI wiring (CI speed-up): every package except the backend is tested in one
   assert.ok(
     job.indexOf("turbo run build --filter='@festgrid/database^...' --filter='backend^...'") > 0 &&
       job.indexOf("turbo run build --filter='@festgrid/database^...' --filter='backend^...'") < job.indexOf('run seed'),
-    'the seed and the infrastructure tests (esbuild bundles the backend) need built workspace packages, so they must be built before the seed',
+    'the seed needs built workspace packages, so they must be built before it',
   );
 });
 
@@ -196,6 +202,10 @@ test('CI wiring (Story 0.i3z): a red check stops the database migration and the 
   assert.match(jobBlock('deploy-infrastructure'), /^ {6}group: deploy-infrastructure$/m);
 });
 
+test('CI wiring (turbo inputs): the undeclared-input guard runs on every code change and never from turbo cache', () => {
+  assert.match(jobBlock('lint-build'), /^ {8}run: node --test scripts\/turbo-inputs\.test\.mjs$/m);
+});
+
 // ---- Backend shard plan (apps/backend/scripts/shard-plan.ts) ----
 
 interface ShardPlan {
@@ -243,4 +253,16 @@ test('backend shard plan: a bad TEST_SHARD fails loudly instead of running every
   for (const bad of ['', '0/4', '5/4', '2', 'a/b', '2/0', '1/4/4']) {
     assert.throws(() => shardPlan.parseShardSpec(bad), `"${bad}" must be rejected`);
   }
+});
+
+// ---- End-to-end matrix. The shard plan itself is checked in apps/web/test-support/e2e-shard-plan.test.ts. ----
+
+test('CI wiring (CI speed-up): the end-to-end run is a matrix of shards, each with its own database and report', () => {
+  const job = jobBlock('e2e-run');
+  assert.match(job, /^ {8}shard: \[1, 2, 3\]$/m, `the matrix must be shards 1 to 3`);
+  assert.match(job, /^ {6}fail-fast: false$/m, 'one red shard must not cancel the others');
+  assert.match(job, /^ {10}E2E_SHARD: \$\{\{ matrix\.shard \}\}\/3$/m, 'the shard count in E2E_SHARD must equal the matrix size');
+  assert.match(job, /^ {8}run: pnpm --filter web run test:e2e$/m);
+  assert.match(job, /^ {6}postgres:$/m, 'each shard needs its own Postgres service');
+  assert.match(job, /^ {10}name: playwright-report-\$\{\{ matrix\.shard \}\}$/m, 'two shards must not upload the same artifact name');
 });

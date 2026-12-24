@@ -35,6 +35,11 @@ vi.mock('@festgrid/analytics', () => ({
   }),
 }));
 
+vi.mock('@/features/onboarding/use-has-api-key', () => ({
+  useApiKeyStatus: () => ({ hasApiKey: mockHasApiKey, isLoading: false }),
+}));
+let mockHasApiKey = false;
+
 let mockSession: any = null;
 vi.mock('@/components/providers/auth-session-provider', () => ({
   useAuthSession: () => ({
@@ -184,6 +189,7 @@ afterEach(() => {
   mockRouterPush.mockReset();
   mockPosthogCapture.mockReset();
   mockSession = null;
+  mockHasApiKey = false;
   mockEventsItems = [
     {
       id: 'evt-1',
@@ -789,22 +795,57 @@ describe('HomeContent - Story 9.4a (AI filter expression wiring)', () => {
   });
 });
 
-describe('HomeContent - Story 11.27 (held input values)', () => {
-  it('offers neither Activity, Parenting nor Nature & Adventure as a filter option, but still offers the old ones', async () => {
-    const user = userEvent.setup();
+describe('HomeContent - Story 11.28 (the three new values are offered)', () => {
+  async function openAccordion(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
     renderWithProviders();
     await waitFor(() => expect(screen.getByText('Event Home 1')).toBeInTheDocument());
-
     // The filters sit in the collapsed drawer of the discovery header.
     await user.click(screen.getByTestId('filter-drawer-toggle'));
-    await user.click(screen.getByRole('button', { name: /^Type/ }));
+    await user.click(screen.getByRole('button', { name }));
+  }
+
+  it('offers Activity, Parenting and Nature & Adventure next to the old values', async () => {
+    const user = userEvent.setup();
+    await openAccordion(user, /^Type/);
     expect(await screen.findByText('Competition')).toBeInTheDocument();
-    expect(screen.queryByText('Activity')).not.toBeInTheDocument();
+    expect(screen.getByText('Activity')).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
     await user.click(screen.getByRole('button', { name: /^Category/ }));
     expect(await screen.findByText('Family & Kids')).toBeInTheDocument();
-    expect(screen.queryByText('Parenting')).not.toBeInTheDocument();
-    expect(screen.queryByText('Nature & Adventure')).not.toBeInTheDocument();
+    expect(screen.getByText('Parenting')).toBeInTheDocument();
+    expect(screen.getByText('Nature & Adventure')).toBeInTheDocument();
+  });
+
+  it('picking the type Activity reaches the query', async () => {
+    const user = userEvent.setup();
+    await openAccordion(user, /^Type/);
+    mockRequestSpy.mockClear();
+    await user.click(await screen.findByRole('button', { name: 'Activity' }));
+    await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1]?.query)).toContain('ACTIVITY'));
+  });
+
+  it.each([
+    ['Parenting', 'PARENTING'],
+    ['Nature & Adventure', 'NATURE_AND_ADVENTURE'],
+  ])('picking the category %s reaches the query', async (label, value) => {
+    const user = userEvent.setup();
+    await openAccordion(user, /^Category/);
+    mockRequestSpy.mockClear();
+    await user.click(await screen.findByRole('button', { name: label }));
+    await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1]?.query)).toContain(value));
+  });
+});
+
+describe('HomeContent - Story 11.28 (the AI button says coming soon)', () => {
+  it('shows the message on click and sends no resolvePromptToEventFilter request', async () => {
+    mockHasApiKey = true;
+    const user = userEvent.setup();
+    renderWithProviders();
+    await waitFor(() => expect(screen.getByText('Event Home 1')).toBeInTheDocument());
+    await user.click(screen.getByTestId('filter-drawer-toggle'));
+    await user.click(screen.getByRole('button', { name: 'Filter with AI' }));
+    expect(await screen.findByText('AI filters are coming soon.')).toBeInTheDocument();
+    expect(mockRequestSpy.mock.calls.some((args: any[]) => /resolvePromptToEventFilter/.test(String(args[0])))).toBe(false);
   });
 });

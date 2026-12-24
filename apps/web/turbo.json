@@ -1,0 +1,22 @@
+{
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/backend/src/schema/**",
+        "$TURBO_ROOT$/apps/backend/src/lib/ai-event-filters/**",
+        "$TURBO_ROOT$/apps/backend/src/lib/ai-gateway/**",
+        "$TURBO_ROOT$/packages/database/*.ts"
+      ]
+    },
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/database/*.ts"
+      ]
+    }
+  }
+}

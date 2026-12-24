@@ -1,4 +1,7 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { specsForShard } from './e2e/shard-plan';
 import { fakeAuthServerEnv, isFakeAuthEnabled } from './test-support/fake-auth';
 import { fakeGeoapifyServerEnv } from './test-support/fake-geoapify/env';
 
@@ -8,8 +11,17 @@ const fakeAuthEnv = isFakeAuthEnabled() ? fakeAuthServerEnv() : undefined;
 // need neither a real API key nor network access.
 const fakeBackendEnv = fakeAuthEnv ? { ...fakeAuthEnv, ...fakeGeoapifyServerEnv() } : undefined;
 
+// CI runs the suite as a matrix: E2E_SHARD="2/3" runs only that shard's spec files (e2e/shard-plan.ts). Unset runs all.
+const shardTestMatch = process.env.E2E_SHARD
+  ? specsForShard(
+      (readdirSync(join(__dirname, 'e2e'), { recursive: true }) as string[]).filter((file) => /\.(spec|test)\.ts$/.test(file)),
+      process.env.E2E_SHARD,
+    ).map((file) => `**/e2e/${file}`)
+  : undefined;
+
 export default defineConfig({
   testDir: './e2e',
+  ...(shardTestMatch ? { testMatch: shardTestMatch } : {}),
   globalSetup: './e2e/global-setup.ts',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
