@@ -40,6 +40,10 @@ function MessageText({ message }: { message: string }) {
  * shown as text, byte for byte as received, with square-bracket placeholders marked. "Open WhatsApp" is a plain anchor to the first-party
  * `/go/{id}` address (never next/link, never `wa.me`, no text in the address).
  */
+function clearInitialFocusMark(event: React.SyntheticEvent<HTMLElement>) {
+  event.currentTarget.querySelector('[data-dialog-initial-focus]')?.removeAttribute('data-dialog-initial-focus');
+}
+
 export function RegistrationContactPreviewDialog({
   contentRef,
   open,
@@ -68,6 +72,10 @@ export function RegistrationContactPreviewDialog({
         <Dialog.Content
           ref={contentRef}
           data-registration-contact-dialog=""
+          // The close button is "free" for the reveal's focus move only while it still holds Radix's own initial focus: the first key or pointer
+          // press inside the dialog is the visitor's, so the marker goes (review of Part C).
+          onKeyDownCapture={clearInitialFocusMark}
+          onPointerDownCapture={clearInitialFocusMark}
           className={`ph-no-capture fixed start-1/2 top-1/2 ${OVERLAY_MODAL_Z} flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[420px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border-2 border-ink bg-card text-card-foreground shadow rtl:translate-x-1/2`}
         >
           <div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-ink bg-brand px-4 py-3 text-brand-foreground">

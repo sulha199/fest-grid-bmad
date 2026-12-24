@@ -52,6 +52,12 @@ export function RegistrationContactSection({ options, labels, onUnavailable, ...
   // Closed by itself when the last row goes (the button and the rows are gone with it).
   const open = sheetOpen && options.length > 0;
 
+  // The sheet's own state follows the list: an emptied list (the last row went, or Next/Previous) closes it for good, so a refill never opens it
+  // unasked (review of Part C).
+  React.useEffect(() => {
+    if (options.length === 0) setSheetOpen(false);
+  }, [options.length]);
+
   React.useEffect(() => {
     const refilled = options.length > 0 && previousCount.current === 0;
     previousCount.current = options.length;

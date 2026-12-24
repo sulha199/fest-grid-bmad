@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ContactSectionHarness, phoneOption, whatsAppOption } from '../../a11y/registration-contact-support';
@@ -87,8 +87,52 @@ describe('RegistrationContactSection: review round 2, last tile gone', () => {
     act(() => shrink());
     (document.activeElement as HTMLElement | null)?.blur();
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
-    // Radix's trap may park focus on the sheet itself; what must not happen is a pull into a row.
+    // Radix's trap may park focus on the sheet itself or leave it on <body>; nothing else: no pull into a row, the heading or the opener.
+    expect([document.body, screen.getByRole('dialog')]).toContain(document.activeElement);
+  });
+
+  it('a visitor who focused another control keeps focus there when a background refetch shrinks the list', async () => {
+    const user = userEvent.setup();
+    let shrink: () => void = () => undefined;
+    function Probe() {
+      const [options, setOptions] = React.useState([phoneOption, whatsAppOption]);
+      shrink = () => setOptions([phoneOption]);
+      return <ContactSectionHarness options={options} />;
+    }
+    render(<Probe />);
+    // The visitor puts focus on the sheet's title (a control other than a row).
+    await user.click(within(screen.getByRole('dialog')).getByRole('heading', { level: 2 }));
+    act(() => shrink());
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
     expect(screen.getByRole('list').contains(document.activeElement)).toBe(false);
+  });
+
+  it('after the list emptied (Next/Previous or the last row gone) a refill does not open the sheet by itself', async () => {
+    const { rerender } = render(<ContactSectionHarness options={[phoneOption, whatsAppOption]} />);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    rerender(<ContactSectionHarness options={[]} open={false} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(<ContactSectionHarness options={[phoneOption, whatsAppOption]} open={false} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: /Contacts \(2\)/ })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('an UNAVAILABLE answer that arrives after the sheet was closed still reaches onUnavailable', async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => undefined;
+    const onUnavailable = vi.fn();
+    render(
+      <ContactSectionHarness
+        options={[phoneOption]}
+        reveal={() => new Promise((resolve) => (release = () => resolve({ outcome: 'UNAVAILABLE' })))}
+        onUnavailable={onUnavailable}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Show number' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await act(async () => release());
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
   });
 
   it('after an UNAVAILABLE a refetch that later empties the list for another reason does not raise a false notice once refilled', async () => {

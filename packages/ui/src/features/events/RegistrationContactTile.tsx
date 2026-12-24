@@ -14,7 +14,10 @@ type Origin = 'primary' | 'secondary' | 'dialog';
 // Story 12.6 Part C (frames `sheet-phone-contacts`, `sheet-desktop-contacts`): the row is the sheet's card (2 px ink border, hard shadow).
 const TILE = 'flex min-w-0 flex-col gap-2.5 rounded-lg border-2 border-ink bg-card p-3.5 text-foreground shadow';
 // The action look of the frames: 44 px, 13 px bold. The first registration contact's main action is the yellow brand fill.
-const ACTION = 'min-h-11 text-[13px] font-bold leading-normal';
+const ACTION_BASE = 'min-h-11 font-bold leading-normal';
+const ACTION = `${ACTION_BASE} text-[13px]`;
+// The reveal control ("Show number") is 12 px as in the frames (owner 2026-12-24, review of Part C): no 13 px to merge away.
+const REVEAL_ACTION = `${ACTION_BASE} text-xs`;
 
 /**
  * One WhatsApp or phone option (Story 12.10 part B, B3.1, U3). The number lives only in this component's `useState`: it is cleared by
@@ -97,8 +100,12 @@ export function RegistrationContactTile({
       result = { outcome: 'ERROR' as const };
     }
     inFlight.current = false;
-    // The tile can be gone (Next, Previous, the modal closed) while the request ran: set nothing, show nothing.
-    if (!mounted.current) return;
+    // The tile can be gone (Next, Previous, the modal closed, the sheet closed) while the request ran: set nothing, show nothing. An UNAVAILABLE
+    // answer is still passed on (the section outlives the tile), so the dead option leaves the count and the next reopen does not offer it.
+    if (!mounted.current) {
+      if (result.outcome === 'UNAVAILABLE') onUnavailable();
+      return;
+    }
     setBusy(false);
     // Do not steal focus (frontend-ui rule 5): it moves only while it is still on the pressed control or has fallen to <body>.
     const active = document.activeElement;
@@ -140,7 +147,7 @@ export function RegistrationContactTile({
       aria-busy={busy}
       aria-describedby={lineId}
       data-reveal-origin={from}
-      className={cn(ACTION, 'text-xs leading-normal', from === 'primary' && 'w-full')}
+      className={cn(REVEAL_ACTION, from === 'primary' && 'w-full')}
       onClick={() => void press(from)}
     >
       {busy && <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />}

@@ -68,6 +68,28 @@ Status after review: in-progress
 - Answer: Approve
 - Pre-Coding Approval Gate: APPROVED for Story 12.6 Part C; recorded in the story file. (owner, popup of the root session, 2026-12-24: "Approve")
 
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Story 12.6 Part C code review, decision 1 of 1: the second action of a contact row (e.g. the 'Show number' / 'Copy' text button in RegistrationContactTile.tsx line 143) sets `text-xs` (12 px) on top of the shared ACTION class `text-[13px]`; the class merge keeps 12 px, so the 13 px is dead and the parity ledger may assume 13 px. Which size should the second action have?
+- Answer: Keep 12 px (Recommended): the second action stays 12 px as built and as in the frame; remove the dead 13 px override. (owner, popup of the root session, 2026-12-24)
+- Request: f90c514f-1ecd-49c3-821b-91ca3898b170#1
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: After that: 7 patch findings (sheet reopens by itself after empty-then-refill; late UNAVAILABLE after close is dropped; preview close-button focus counts as free; one weakened focus test; harness global querySelector; ledger reason mix-ups and dead keys; token-contrast labels) are written in the story file under 'Review Findings (Part C)'. How should they be handled? (4 deferred, 14 dismissed.)
+- Answer: Apply every patch (owner, popup of the root session, 2026-12-24). Story status stays in-progress.
+- Request: f90c514f-1ecd-49c3-821b-91ca3898b170#2
+
 ## Task scope of this run
 
 - This run implements Part C only (Tasks C1 to C3 and the "Part C gate" block of the story file). Leave the Part B tasks unchecked and the status `in-progress`. The parity entries and screenshots of the contact sheet and message preview are part of this run (Task C1, AC 12, 13): use the `prototype-parity` skill; a registered entry is never red; `parity:report` ends with no unrecorded difference for every registration-sheet entry, Part A's included. Screenshots of the built app go to the session scratchpad `/tmp/claude-0/s/065528010540/scratchpad/shots-c/`, never committed. (owner, slice prompt 2026-12-23)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Part C code review, decision: the second action of a contact row is 12 px (a dead 13 px class under it). Keep 12 px or make it 13 px?
+- Answer: Keep 12 px (Recommended); remove the dead 13 px. (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: Part C code review, round 1: 7 patches (4 deferred, 14 dismissed). Apply, leave, or walk through?
+- Answer: Apply every patch. Story status stays `in-progress`. (owner, popup of the root session, 2026-12-24)

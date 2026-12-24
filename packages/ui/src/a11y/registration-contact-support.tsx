@@ -113,7 +113,7 @@ export function ContactSectionHarness({
   open?: boolean;
 }) {
   React.useLayoutEffect(() => {
-    if (open) document.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"][aria-expanded="false"]')?.click();
+    if (open) document.querySelector<HTMLButtonElement>('section[aria-labelledby] > button[aria-haspopup="dialog"][aria-expanded="false"]')?.click();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the first render opens the sheet
   }, []);
   return (

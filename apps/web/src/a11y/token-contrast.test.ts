@@ -30,7 +30,7 @@ interface Pair {
 const TEXT = 4.5;
 const UI = 3;
 const PAIRS: Pair[] = [
-  { fg: 'foreground', bg: 'background', min: TEXT, what: 'body text' },
+  { fg: 'foreground', bg: 'background', min: TEXT, what: 'body text, the contact row\'s phone icon tile and the message preview box (Story 12.6 Part C)' },
   { fg: 'card-foreground', bg: 'card', min: TEXT, what: 'card text, also the side card\'s status and low-confidence lines (Story 12.5a)' },
   { fg: 'popover-foreground', bg: 'popover', min: TEXT, what: 'popover and menu text' },
   { fg: 'primary-foreground', bg: 'primary', min: TEXT, what: 'primary button text, the Directions trust line inside the phone bar primary and the modal footer primary (Story 12.5, G2 and L4)' },
@@ -67,7 +67,7 @@ const PAIRS: Pair[] = [
   { fg: 'field-border', bg: 'card', min: UI, what: 'text-entry control border on a card or dialog' },
   // Story 11.25 (page body): the highlight callout (title and list), the About card, the Information tiles, the source rows, the chips,
   // the schedule badges (Upcoming, Ended) and the ended notice.
-  { fg: 'foreground', bg: 'muted', min: TEXT, what: 'highlight callout title, Upcoming badge and ended notice text on a muted surface (Story 11.25), the contact row\'s phone icon tile and the message preview box (Story 12.6 Part C)' },
+  { fg: 'foreground', bg: 'muted', min: TEXT, what: 'highlight callout title, Upcoming badge and ended notice text on a muted surface (Story 11.25)' },
   { fg: 'foreground', bg: 'card', min: TEXT, what: 'tag and place chips, Information tiles, source row names, labelled follow button (Story 11.25)' },
   { fg: 'muted-foreground', bg: 'card', min: TEXT, what: 'About text, schedule details and source dates on a card (Story 11.25)' },
   { fg: 'primary', bg: 'card', min: TEXT, what: 'source-post links as text on a card (Story 11.25)' },

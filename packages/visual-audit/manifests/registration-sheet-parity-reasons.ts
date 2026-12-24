@@ -75,8 +75,4 @@ export const R = {
     'Follows from the second action being a text button (root cause: the C_SECOND entry; Who-wins rule 5): the first action takes the remaining width and the second starts where it ends.',
   C_DESKTOP:
     'At 1280 px the frame `sheet-desktop-contacts` is the source\'s own contacts frame, which always opens its bottom-sheet layout (`setFrame("contacts")` calls `openSheet("contacts", "phone")`): a 512 px panel with a drag handle at the bottom of the window. The live sheet is the 480 px centred dialog from `lg` on the shared shell, no handle (Part A gate answer 1, owner 2026-12-24, and Part C gate item 1: "480 px dialog from `lg`"). The box differences follow from that layout (Who-wins rule 2 for the root, rule 5 for the rest).',
-  C_PREVIEW_COPY:
-    'The dialog text is the released locale copy of Story 12.10 ("Pratinjau pesanmu", the description, "Pesan"); the frame\'s strings are sample copy. Copy is not compared by the gate; only boxes and type metrics are, and they are listed where they differ.',
-  C_PREVIEW_DESC:
-    'The description line is the released copy of Story 12.10 part B ("WhatsApp terbuka dengan pesan ini sudah terisi. Kamu bisa mengubahnya sebelum mengirim."), longer than the frame\'s sentence, so it wraps on two lines against one in the frame: the height difference follows from the copy (Who-wins rule 4; copy is the owner\'s locale file, Part C changes no copy of the preview).',
 } as const;
