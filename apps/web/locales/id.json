@@ -569,6 +569,8 @@
     "locationLoginHint": "Masuk untuk memilih lokasi",
     "clearLabel": "Hapus filter",
     "aiTriggerTooltip": "Filter dengan AI",
+    "aiComingSoonMessage": "Fitur filter AI akan segera hadir.",
+    "aiComingSoonClose": "Tutup",
     "aiClearLabel": "Hapus",
     "aiExpandLabel": "Edit / Perluas",
     "aiOverlayTitle": "Filter dengan AI",
@@ -1050,7 +1052,8 @@
     "deleteButtonLabel": "Hapus",
     "ctaLabel": "Coba Filter AI",
     "removedToast": "Filter AI dihapus",
-    "undoLabel": "Urungkan"
+    "undoLabel": "Urungkan",
+    "comingSoonMessage": "Fitur filter AI akan segera hadir."
   },
   "MyCalendarPage": {
     "title": "Kalender Saya",

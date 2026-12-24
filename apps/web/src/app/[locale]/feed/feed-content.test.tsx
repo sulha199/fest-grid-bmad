@@ -303,6 +303,35 @@ describe('FeedContent', () => {
     expect(screen.getByRole('button', { name: 'Filter with AI' })).toBeInTheDocument();
   });
 
+  // Story 11.28 (AC 6, 11): the AI button says "coming soon" and sends no mutation.
+  it('shows the coming-soon message when the AI button is clicked and sends no resolvePromptToEventFilter request', async () => {
+    renderWithProviders();
+    await waitFor(() => {
+      expect(screen.getByText('Event Feed 1')).toBeInTheDocument();
+    });
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter with AI' }));
+    expect(await screen.findByText('AI filters are coming soon.')).toBeInTheDocument();
+    expect(mockRequestSpy.mock.calls.some((args: any[]) => /resolvePromptToEventFilter/.test(String(args[0])))).toBe(false);
+  });
+
+  // Story 11.28 (Task 3.4, review patch): the new values are offered by the feed's lists and a pick reaches the feed query.
+  it.each([
+    [/^Type/, 'Activity', 'ACTIVITY'],
+    [/^Category/, 'Parenting', 'PARENTING'],
+    [/^Category/, 'Nature & Adventure', 'NATURE_AND_ADVENTURE'],
+  ])('offers %s option "%s" and picking it reaches the feed query as %s', async (accordion, label, value) => {
+    renderWithProviders();
+    await waitFor(() => {
+      expect(screen.getByText('Event Feed 1')).toBeInTheDocument();
+    });
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: accordion }));
+    mockRequestSpy.mockClear();
+    fireEvent.click(await screen.findByRole('button', { name: label }));
+    await waitFor(() => expect(JSON.stringify(mockRequestSpy.mock.calls.at(-1)?.[1]?.query)).toContain(value));
+  });
+
   it('renders empty feed state with subscribe CTA when feed query returns no events', async () => {
     mockEventsItems = [];
 

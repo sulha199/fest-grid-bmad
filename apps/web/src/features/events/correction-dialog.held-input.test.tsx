@@ -3,7 +3,9 @@ import { render } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
-// Story 11.27 (AC 16, Pre-Coding Gate item e): the correction dialog does not offer the held values, except one the event already carries.
+// Story 11.27 (AC 16, Pre-Coding Gate item e) held three values out of the correction dialog, except one the event already carried.
+// Story 11.28 lifted that hold (HELD_INPUT_ENUM_VALUES is empty): all three are offered and can be picked. The `keep` argument stays as the
+// mechanism for the next held value; today it is a no-op.
 const captured: { typeOptions: { value: string }[]; categoryOptions: { value: string }[] } = { typeOptions: [], categoryOptions: [] }
 
 vi.mock("@festgrid/ui", async (importOriginal) => ({
@@ -35,21 +37,19 @@ function open(event: Record<string, unknown>) {
   )
 }
 
-describe("CorrectionDialog options with held values (Story 11.27)", () => {
-  it("offers none of the three held values when the event carries none", () => {
+describe("CorrectionDialog options (Story 11.28: the hold is lifted)", () => {
+  it("offers Activity, Parenting and Nature & Adventure when the event carries none of them, next to the old values", () => {
     open({ types: ["FESTIVAL"], categories: ["MUSIC"] })
-    const values = [...captured.typeOptions, ...captured.categoryOptions].map((o) => o.value)
-    expect(values).not.toContain("ACTIVITY")
-    expect(values).not.toContain("PARENTING")
-    expect(values).not.toContain("NATURE_AND_ADVENTURE")
-    expect(captured.typeOptions.map((o) => o.value)).toContain("COMPETITION")
-    expect(captured.categoryOptions.map((o) => o.value)).toContain("OTHER")
+    expect(captured.typeOptions.map((o) => o.value)).toEqual(expect.arrayContaining(["ACTIVITY", "COMPETITION"]))
+    expect(captured.categoryOptions.map((o) => o.value)).toEqual(expect.arrayContaining(["PARENTING", "NATURE_AND_ADVENTURE", "OTHER"]))
+    expect(captured.typeOptions).toHaveLength(13)
+    expect(captured.categoryOptions).toHaveLength(25)
   })
 
-  it("keeps a held value the event already carries (so it shows and can be removed), and only that one", () => {
+  it("offers each value once when the event already carries it (keep is a no-op while nothing is held)", () => {
     open({ types: ["ACTIVITY"], categories: ["PARENTING"] })
-    expect(captured.typeOptions.map((o) => o.value)).toContain("ACTIVITY")
-    expect(captured.categoryOptions.map((o) => o.value)).toContain("PARENTING")
-    expect(captured.categoryOptions.map((o) => o.value)).not.toContain("NATURE_AND_ADVENTURE")
+    expect(captured.typeOptions.filter((o) => o.value === "ACTIVITY")).toHaveLength(1)
+    expect(captured.categoryOptions.filter((o) => o.value === "PARENTING")).toHaveLength(1)
+    expect(captured.categoryOptions.map((o) => o.value)).toContain("NATURE_AND_ADVENTURE")
   })
 })
