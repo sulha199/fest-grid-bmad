@@ -25,6 +25,12 @@ export interface OptimizedDrizzleSelectOptions {
    * when the corresponding GraphQL field is actually requested in `info`.
    */
   virtualFields?: Record<string, SQL>;
+  /**
+   * Story 12.6 Part B (AD-17 field map): for a GraphQL field that a field resolver derives from other values (it is neither a column nor a
+   * single SQL expression), the columns or expressions the resolver reads from its parent row, keyed by the select alias they are returned
+   * under. Added to the select only when that GraphQL field is requested, so a document that does not ask for it pays nothing.
+   */
+  dependencies?: Record<string, Record<string, PgColumn | SQL>>;
 }
 
 /**
@@ -105,6 +111,12 @@ export function buildOptimizedDrizzleSelect<TTable extends PgTable>(
       select[fieldName] = column;
     } else if (options?.virtualFields?.[fieldName]) {
       select[fieldName] = options.virtualFields[fieldName];
+    }
+    const dependencies = options?.dependencies?.[fieldName];
+    if (dependencies) {
+      for (const [alias, source] of Object.entries(dependencies)) {
+        if (!(alias in select)) select[alias] = source;
+      }
     }
   }
 

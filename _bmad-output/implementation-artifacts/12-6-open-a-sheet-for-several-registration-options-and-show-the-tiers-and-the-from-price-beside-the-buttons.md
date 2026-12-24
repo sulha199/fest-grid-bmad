@@ -4,7 +4,7 @@
 
 - Epic: 12 (Registration, CTA bar and prices)
 - Story ID: 12.6
-- Status: in-progress (Part A built and merged as pull request #423; Part C built 2026-12-24; the status stays `in-progress` until every part is merged, owner rule; never `done`; the decisions file sets "Status after dev: in-progress" for Part C, so this run does not set `review`)
+- Status: in-progress (Part A built and merged as pull request #423; Part C built 2026-12-24; Part B's API pull request (Task B1) built 2026-12-24, its web pull request (Task B2) is still to do; the status stays `in-progress` until every part is merged, owner rule; never `done`; the decisions file sets "Status after dev: in-progress" for Part B's API run, so this run does not set `review`)
 - Process tier: Full (GraphQL schema change in Part B)
 - Created: 2026-12-23 (`bmad-create-story`, ritual pipeline batch `s-C6`, slice C6, holds this story only). It absorbs Story 12.7 (no key of its own).
 - Base branch: `claude/s-C6`. Every code pull request targets **`master`**. Before every push merge `origin/master` into the branch (merge, never rebase). **No pull request is merged by an agent** (never `--merge` on a code pull request): a merge to `master` deploys production and the owner approves each one. The status pull request (this file and the `in-progress` row, no code) is merged by the slice run's own script once its required checks are green (decisions file, "For every story in this batch"). Never set `done`; the owner decides.
@@ -135,7 +135,7 @@ Dismissed (14): the blanket `C_DESKTOP` acceptance (the 512 px frame against the
 
 ### Part B (two later pull requests; **not built in this run, leave unchecked**)
 
-- [ ] **Task B1 (API pull request):** `events.graphql` (`EventTier`, `Event.eventTiers`, `Event.fromPrice`), the AD-17 field map and `buildOptimizedDrizzleSelect` for the column, the resolver through `readStoredEventTiers` and the domain `fromPrice` rule decided at the gate (`computeFromPrice` exists: it counts only `PUBLIC` tiers with a positive price; the gate decides whether closed or free options count and whether other audiences do), generated resolver types, tests (jsonb array and jsonb string forms, `VENDOR` and `SPONSOR` never in `fromPrice`, `coreEventName` never reachable, no extra query per list row, the list documents do not request the new fields), no migration (AC 15).
+- [x] **Task B1 (API pull request)** *(built 2026-12-24; see the Part B notes in the Dev Agent Record; the gate's "from" rule replaced the PUBLIC-only one):* `events.graphql` (`EventTier`, `Event.eventTiers`, `Event.fromPrice`), the AD-17 field map and `buildOptimizedDrizzleSelect` for the column, the resolver through `readStoredEventTiers` and the domain `fromPrice` rule decided at the gate (`computeFromPrice` exists: it counts only `PUBLIC` tiers with a positive price; the gate decides whether closed or free options count and whether other audiences do), generated resolver types, tests (jsonb array and jsonb string forms, `VENDOR` and `SPONSOR` never in `fromPrice`, `coreEventName` never reachable, no extra query per list row, the list documents do not request the new fields), no migration (AC 15).
 - [ ] **Task B2 (web pull request, only after B1's `deploy-infrastructure` job is green):** the event query, the "Mulai dari" line in the sheet header and the side card, the tier lines, the mark, the detail-page tiers for `VENDOR` and `SPONSOR`, EN + ID, a11y, parity (close the open entry), `check:graphql-skew` (AC 16).
 
 ## Dev Notes
@@ -236,6 +236,14 @@ Reused: `registerDestinationText`, `destinationCautionText`, `registerLowConfide
 - Required TypeScript type changes: Part A: `EventActionRegistration` (count), `EventActionPanelProps` (`onOpenRegistrationSheet`), the new sheet and row props, the labels types. Part B: the generated types (codegen only) and a web `EventTier` mapping.
 - Backward compatibility and rollout notes: Part A is web only and ships in any order (the API already serves everything). Part B is additive: the API pull request deploys first; the web never queries a field the API does not serve yet; stale tabs keep working (a field is added, none removed).
 - Verification checks: `pnpm --filter web codegen` leaves no diff in Part A; `check:graphql-skew` passes with no new exception; the read ratchet and the label-parity ratchet are green; Part B adds a schema test that the two enums equal the domain lists and a test that `coreEventName` is not in the schema.
+
+### Part B API as built (Task B1, 2026-12-24)
+
+- **Rule:** `computeDisplayFromPrice(tiers, todayISO)` in `packages/domain/src/events/event-from-price.ts` (pure, 100 % covered): the lowest positive price among every audience except `VENDOR` and `SPONSOR`, skipping a tier whose `endDate` is before `todayISO` (a tier ending today counts; no end date counts); free and unpriced never set it; `null` when none. `computeFromPrice` is unchanged (the extraction merge keeps it). The architecture spine (AD-60 text, both places that quoted the PUBLIC-only rule) and the `epics.md` Story 12.6 block carry the amended wording.
+- **Event timezone:** `events` has no timezone column, so "today in the event's timezone" is the first `RESOLVED` schedule timezone (main schedule first, then the earliest start date), else `Asia/Jakarta` (`DEFAULT_VIEWER_TIMEZONE`, the project's default zone); a `NEEDS_CLARIFICATION` zone is not trusted (the rule of `resolveScheduleTimezone`). This reading of "the event's timezone" is the dev's; the owner's gate text says only "in the event's timezone".
+- **Field map (AD-17):** a new option `dependencies` of `buildOptimizedDrizzleSelect` (`packages/graphql-select`, with its own test) adds the columns or expressions a derived field reads from its parent row, only when that field is requested. `EVENT_FIELD_DEPENDENCIES` in `resolvers.ts` maps `fromPrice` to `events.eventTiers` and a correlated sub-select for the timezone (`fromPriceTimezone`); every `events` select takes it (`EVENT_SELECT_OPTIONS`, the list select, the batch reader). `eventTiers` is a plain column of `events`, so it needs no dependency. No new query per row (asserted on `events`, `event` and `eventBySlug`).
+- **Schema:** `EventTierKind` and `EventTierAudience` enums (pinned equal to `EVENT_TIER_KINDS` and `EVENT_TIER_AUDIENCES` by a test), `EventTier` (label, kind, audience, conditions, price `Int`, startDate, endDate, lowConfidence), `Event.eventTiers: [EventTier!]!` (empty when none, the jsonb-string form is read too, BUG-063) and `Event.fromPrice: Int`. `coreEventName` and the other matching inputs are not fields (test, plus the existing `event-matching-inputs-not-exposed` ratchet).
+- **Boundaries:** no migration, no extraction change, no web code and no `.graphql` document. The web's generated types file (`apps/web/src/generated/graphql.ts`) is the codegen output of the backend schema, so `pnpm --filter web codegen` added the two enums and `EventTier` there (33 lines, types only; a document that requests nothing new). `event-tiers-list-documents.ratchet.test.ts` fails if any web document requests `eventTiers` or `fromPrice` (its allowed list is empty; Task B2 adds `getEventBySlug` after the API's `deploy-infrastructure` job is green).
 
 ### Previous story intelligence
 
@@ -401,7 +409,8 @@ State: **APPROVED by the owner** (answer "Approve") for Task B1, the API pull re
 - [x] `frontend-ui.md` and the `epics.md` note amended
 - [x] Dev Agent Record with the files changed outside the owned list, the measured heights, which caution helper was used
 - [x] Part C deliverables (see the Part C notes in the Dev Agent Record)
-- [ ] Part B deliverables stay open
+- [x] Part B, API pull request (Task B1): `Event.eventTiers`, `Event.fromPrice`, the display rule, the field map, tests, ratchet, spine and epics wording (built 2026-12-24)
+- [ ] Part B, web pull request (Task B2) deliverables stay open
 
 ## Out of Scope
 
@@ -427,14 +436,15 @@ State: **APPROVED by the owner** (answer "Approve") for Task B1, the API pull re
 - [x] Part A implemented (2026-12-24, Sonnet 5.5, `bmad-dev-story`); status stays `in-progress`.
 - [ ] Code review of the Part A diff, owner's merge of its pull request.
 - [x] Part C implemented (2026-12-24, Sonnet 5.5, `bmad-dev-story`); status stays `in-progress`.
-- [ ] Code review of the Part C diff, owner's merge of its pull request; then Part B (API, then web).
+- [ ] Code review of the Part C diff, owner's merge of its pull request.
+- [x] Part B API pull request (Task B1) implemented (2026-12-24, Sonnet 5.5, `bmad-dev-story`); status stays `in-progress`. Not yet done: the code review of its diff, the owner's merge and the green `deploy-infrastructure` job, then Task B2 (web).
 - [ ] **NOT done, left for the owner or CI:** the six open parity questions for the owner and the entries that wait for Part B (Completion Notes), showing the screenshots to the owner, the loading state of the sheet in the built app, the real-browser axe, e2e and responsive runs (written, never run here), CI on the pushed commits, manual device and real-data checks, a real screen reader, the measured bar heights.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-Sonnet 5.5 (`claude-sonnet-5-5`): `bmad-create-story` 2026-12-23; `bmad-dev-story` (Part A) 2026-12-24; `bmad-dev-story` (Part C) 2026-12-24.
+Sonnet 5.5 (`claude-sonnet-5-5`): `bmad-create-story` 2026-12-23; `bmad-dev-story` (Part A) 2026-12-24; `bmad-dev-story` (Part C) 2026-12-24; `bmad-dev-story` (Part B, Task B1, API) 2026-12-24.
 
 ### Debug Log References
 
@@ -514,6 +524,16 @@ Sonnet 5.5 (`claude-sonnet-5-5`): `bmad-create-story` 2026-12-23; `bmad-dev-stor
 
 *NOT done:* real-browser axe, e2e and responsive runs (CI), manual device checks, a real screen reader, showing the screenshots to the owner, an early draft pull request and CI for Part C (the root session opens it; nothing was pushed), the Part C code review.
 
+**Part B, API pull request (Task B1, third `bmad-dev-story` run, 2026-12-24):**
+
+*Built.* The display rule (`computeDisplayFromPrice`, 100 % domain coverage, badge current), `Event.eventTiers` and `Event.fromPrice` in the GraphQL schema and resolvers, the `dependencies` option of `buildOptimizedDrizzleSelect` for the AD-17 field map, the regenerated resolver types and the web's regenerated schema types, the list-document ratchet, the spine, `epics.md` and `backend-database.md` wording. Only Task B1 was implemented; Task B2 (web) is untouched and unchecked. See "Part B API as built" in the Dev Notes for the rule, the timezone reading and the field map.
+
+*Tests.* `event-from-price.test.ts` (domain: every audience, ended, today, no end date, free, none, `computeFromPrice` unchanged); `optimized-select.test.ts` (the `dependencies` option: added only when requested, never replaces a column asked for directly); `events-graphql-event-tiers.test.ts` on real Postgres (enums equal the domain lists, `EventTier` field list, no matching input is a field, stored array and jsonb-string forms, `VENDOR` and `SPONSOR` served but never in `fromPrice`, null, garbage and unusable items give `[]` and `null`, each field alone, the day boundary in `Pacific/Kiritimati` (bracketed by the clock with a retry at midnight, per the Time in Tests rule), an unresolved zone falls back to Jakarta, no extra SELECT for `events`, `event` and `eventBySlug`); `event-tiers-list-documents.ratchet.test.ts` (with negative controls).
+
+*Verification commands run (2026-12-24):* `pnpm --filter @festgrid/domain test` (100 % coverage) and `node scripts/coverage-badge.mjs --check` (current); `packages/graphql-select` tests (11 pass); the new backend tests and `event-matching-inputs-not-exposed`, `auth-surface` ratchets (pass); `apps/backend` `tsc --noEmit` clean; `pnpm codegen` (backend and web); `pnpm --filter web check:graphql-skew` (passes, 0 exceptions); `run-check.ts --kind lint` and `--kind build`, unfiltered: all 8 tasks pass; `run-check.ts --kind test`, unfiltered: see the Debug Log line below.
+
+*NOT done:* the code review of this diff; the owner's merge (the root session merges after CI, per the decisions file) and the green `deploy-infrastructure` job that Task B2 waits for; the real API deployed (nothing was run against production, no production database or AWS was touched); a check of the timezone reading against real prod events.
+
 ### File List
 
 New:
@@ -546,6 +566,12 @@ Second pass, modified:
 - `packages/ui/src/core/responsive-sheet.tsx`, `packages/ui/src/features/events/RegistrationSheet.tsx`, `RegistrationSheet.test.tsx`, `RegistrationOptionRow.tsx`, `EventActionRegisterOptionsButton.tsx` (parity fixes, see the Completion Notes)
 - This story file. Screenshots are outside the repository.
 
+Part B, API (Task B1, 2026-12-24):
+- New: `packages/domain/src/events/event-from-price.ts`, `event-from-price.test.ts`; `apps/backend/src/schema/events-graphql-event-tiers.test.ts`, `event-tiers-list-documents.ratchet.test.ts`
+- Modified: `packages/domain/src/events/index.ts`, `event-tiers.ts` (a comment); `packages/graphql-select/optimized-select.ts`, `optimized-select.test.ts`; `apps/backend/src/schema/events.graphql`, `resolvers.ts`; `apps/backend/src/lib/graphql-mappers.ts`; `apps/backend/src/generated/resolvers-types.ts` and `apps/web/src/generated/graphql.ts` (codegen output, types only)
+- Documents: `_bmad-output/planning-artifacts/festgrid-architecture-spine.md`, `_bmad-output/planning-artifacts/epics.md`, `_bmad-output/project-rules/backend-database.md`, this story file
+- `sprint-status.yaml` is not changed (the row stays `in-progress`).
+
 Files outside the owned list of the story: none beyond the above (`index.ts` barrels and `registration-primary.ts` are the usual wiring).
 
 
@@ -561,6 +587,7 @@ Part C (2026-12-24):
 
 ### Change Log
 
+- 2026-12-24 (Part B, Task B1, `bmad-dev-story`): `Event.eventTiers` and `Event.fromPrice` (display rule `computeDisplayFromPrice`: every audience except `VENDOR` and `SPONSOR`, ended tiers skipped by the event's timezone, free never counts), the `dependencies` option of `buildOptimizedDrizzleSelect`, tests and a list-document ratchet, regenerated types, spine, `epics.md` and `backend-database.md` wording. API only: no migration, no web code. Status stays `in-progress`; Task B2 untouched.
 - 2026-12-24 (Part A, second `bmad-dev-story` pass, Task 8): 16 parity entries registered and recorded (351 accepted, 117 open ledger entries), app-code fixes toward the frames (chip, line heights, caution box, drag handle in dark, dialog shadow and height, button arrow, loading caption and skeleton), 60 screenshots of the built app outside the repo. Draft pull request not opened (not allowed in this pass). Status stays `in-progress`.
 - 2026-12-24 (Part A, `bmad-dev-story`): ordering rule and window status (pure), `ResponsiveSheet`, the row, the sheet, the trigger button, the panel and wrapper wiring for the bar, the popup's bar and the side card, 12 locale keys, a11y suite cases, e2e scenarios (unrun), docs. Status stays `in-progress`; Task 8 and Task 10 open; Parts C and B untouched.
 - 2026-12-24 (Part C, `bmad-dev-story`): "Kontak (N)" button and contact sheet on `ResponsiveSheet`, rows named and ordered as drawn ("Utama", "Kontak n"), trust line (30 days), message preview retheme (yellow header, close button, marked placeholders), 9 locale keys added and 2 removed, tests and e2e scenarios updated, 6 parity entries (162 accepted ledger entries), 48 screenshots outside the repo. Status stays `in-progress`; Part B untouched.

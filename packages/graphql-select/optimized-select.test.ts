@@ -171,6 +171,39 @@ test('buildOptimizedDrizzleSelect', async (t) => {
     assert.strictEqual(selectResult.likes, undefined, 'virtual field `likes` should be omitted when not requested');
   });
 
+  await t.test('dependencies: adds the columns a derived field reads only when that field is requested', async () => {
+    const zoneExpr = sql`(SELECT 'x')`;
+    const run = async (source: string): Promise<any> => {
+      let selectResult: any = null;
+      await graphql({
+        schema,
+        source,
+        rootValue: {
+          eventFeed: (_args: any, _context: any, info: any) => {
+            selectResult = buildOptimizedDrizzleSelect(eventItems, info, {
+              path: 'items',
+              dependencies: { likes: { content: eventItems.content, zone: zoneExpr } },
+            });
+            return { items: [] };
+          },
+        },
+      });
+      return selectResult;
+    };
+
+    const asked = await run('{ eventFeed { items { id likes } } }');
+    assert.ok(asked.content, 'the dependency column is selected');
+    assert.strictEqual(asked.zone, zoneExpr, 'the dependency expression is selected under its alias');
+    assert.strictEqual(asked.likes, undefined, 'the derived field itself is not a select entry');
+
+    const notAsked = await run('{ eventFeed { items { id title } } }');
+    assert.strictEqual(notAsked.content, undefined);
+    assert.strictEqual(notAsked.zone, undefined);
+
+    const alreadyThere = await run('{ eventFeed { items { content likes } } }');
+    assert.strictEqual(alreadyThere.content, eventItems.content, 'a column asked for directly is not replaced');
+  });
+
   await t.test('traverses a nested two-level path array to a child type', async () => {
     let selectResult: any = null;
 
