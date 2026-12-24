@@ -119,6 +119,8 @@ export async function planRacePackLinks(executor: DbExecutor, now: Date, onlyEve
     const newSchedules: ScheduleInsertValues[] = scheduleRows.map((row) => ({
       isMainSchedule: row.isMainSchedule,
       eventStartDate: row.eventStartDate,
+      // Story 11.33: the stored precision, so the admission pairs month with month and day with day.
+      datePrecision: row.datePrecision,
       eventEndDate: row.eventEndDate,
       title: row.title,
       location: row.location,

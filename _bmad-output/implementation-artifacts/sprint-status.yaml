@@ -41,7 +41,7 @@
 # - Retrospective appends its action items to action_items; sprint-status surfaces open ones
 
 generated: 2026-07-29T02:58:30Z
-last_updated: 2026-12-22T16:16:20Z
+last_updated: 2026-12-24T13:51:51Z
 project: festgrid
 project_key: NOKEY
 tracking_system: file-system
@@ -2591,10 +2591,10 @@ development_status:
   # 11.12 merged into 11.11 (2026-12-12).
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.13 absorbs 11.7 and 11.18z.
   11-13-derive-display-flags-and-the-highlight-on-every-write-path-expose-them-and-ratchet-them: done
-  11-14-redesign-the-grid-card-card-part-only: backlog
+  11-14-redesign-the-grid-card-card-part-only: done
   11-15-backfill-active-events-by-re-reading-captions-in-a-local-session-layer-2: done
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 11.16 absorbs 11.20 and 11.21.
-  11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins: in-progress
+  11-16-pin-repair-investigate-wrong-city-matches-clear-online-only-pins-re-geocode-never-attempted-pins: done
   # 11.18z merged into 11.13 (2026-12-12).
   11-19-inherit-the-account-default-location-only-for-organizer-and-venue-accounts-and-mark-it: done
   # 11.20 merged into 11.16 (2026-12-12).
@@ -2605,9 +2605,19 @@ development_status:
   11-24-shadow-run-label-a-sample-before-reading-the-log-decide-the-tier-merge-switch: backlog
   11-25-show-the-event-detail-page-body-description-highlight-list-dummy-date-sentence-and-stage-labels: done
   # Added 2026-12-21 (CC-261221-kjd, sprint-change-proposal-2026-12-21-activity-type-and-parenting-nature-categories.md): the ACTIVITY type and the PARENTING and NATURE_AND_ADVENTURE categories. 11.26 stays unused.
-  11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate: in-progress
+  11-27-add-the-activity-type-and-the-parenting-and-nature-and-adventure-categories-through-the-replay-gate: done
   11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form: backlog
   11-29-backfill-the-type-and-categories-of-active-events-by-a-targeted-re-read: backlog
+  # Added 2026-12-23 (CC-261223-ed3, sprint-change-proposal-2026-12-23-dedup-core-name-clue.md): the core event name as a dedup name clue, capped at mid; 11.32 measures and routes the registration and announcement pairs.
+  11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode: done
+  11-31-label-a-sample-of-core-name-lifts-before-reading-the-log-decide-the-switch-then-scan-old-pairs: backlog
+  11-32-measure-core-names-and-registration-and-announcement-pairs-read-only-label-a-sample-route-the-merge-or-link-decision: done
+  # Added 2026-12-23 (CC-261223-j4n, sprint-change-proposal-2026-12-23-month-only-event-dates.md): month-only dates stored with schedules.date_precision, kept out of day filters, matched later by rule M (capped at mid).
+  11-33-store-month-only-dates-with-a-precision-marker-and-keep-them-out-of-day-filters-day-matching-and-notifications: review
+  11-34-extract-month-only-dates-as-month-precision-through-the-replay-gate: backlog
+  11-35-match-month-placeholders-and-real-dates-in-shadow-mode-rule-m: backlog
+  11-36-measure-month-range-rows-invented-first-of-month-days-and-roundup-name-quality-read-only: backlog
+  11-37-label-a-sample-of-month-rule-pairs-before-reading-the-log-decide-the-switch-scan-stored-pairs: backlog
   epic-11-retrospective: optional
   epic-12: in-progress
   12-1-store-registration-links-in-their-own-table: done
@@ -2623,14 +2633,14 @@ development_status:
   12-3a-mark-a-registration-option-whose-destination-hides-its-target: done
   12-4-add-the-first-party-link-endpoint-and-move-the-existing-event-links-onto-it: done
   # Added 2026-12-01 (owner answer Q3): moderator page for the blocklist and kill switch. Does not block 12.5.
-  12-4a-add-a-moderator-page-for-the-destination-blocklist-and-kill-switch: backlog
+  12-4a-add-a-moderator-page-for-the-destination-blocklist-and-kill-switch: done
   # Added 2026-12-04 (owner, Pre-Coding Gate of 12.5): the app-shell bottom-bar slot that 12.5 needs. 12.5 waits for it.
   12-5b-add-a-bottom-bar-slot-to-the-app-shell-that-replaces-the-tab-bar-on-a-page: done
   12-5-show-the-event-action-bar-on-phones-and-the-side-card-on-desktop: done
   # Added 2026-12-04 (owner, Gate 2 of 12.5): the registration read and the Register button. Waits for 12.1b.
-  12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar: in-progress
+  12-5a-read-the-registration-options-and-show-the-register-call-to-action-in-the-bar: done
   # Resliced 2026-12-12 (sprint-change-proposal-2026-12-12-epic-11-12-reslice-and-event-groups.md): 12.6 absorbs 12.7, 12.8 absorbs 12.9, 12.10 absorbs 12.11z.
-  12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons: backlog
+  12-6-open-a-sheet-for-several-registration-options-and-show-the-tiers-and-the-from-price-beside-the-buttons: in-progress
   12-8-detect-registration-phones-deterministically-scrub-free-text-and-delete-them-after-the-event: done
   # Added 2026-12-20 (owner, Gate 1 of Story 12.8): the 30-day caption blank, which the epic called existing.
   12-8a-blank-post-captions-30-days-after-their-events-end: done

@@ -1,7 +1,7 @@
 'use client';
 
 import { MapPin, ExternalLink } from 'lucide-react';
-import { buildLocationMapUrl } from '@festgrid/domain/geolocation';
+import { MapSearchAnchor } from './MapSearchAnchor';
 
 /**
  * Props for {@link LocationLink}.
@@ -45,19 +45,12 @@ export function LocationLink({ name, searchQuery, ariaLabel }: LocationLinkProps
   }
 
   const query = searchQuery?.trim() || name;
-  const href = buildLocationMapUrl(query);
 
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={ariaLabel}
-      className="inline-flex items-center gap-1"
-    >
+    <MapSearchAnchor query={query} aria-label={ariaLabel} className="inline-flex items-center gap-1">
       <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span>{name}</span>
       <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-    </a>
+    </MapSearchAnchor>
   );
 }

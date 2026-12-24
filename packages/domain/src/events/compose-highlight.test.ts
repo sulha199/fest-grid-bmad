@@ -456,3 +456,59 @@ test('composeHighlightEntries: the kind follows the ladder head and the rung', (
   assert.deepStrictEqual(composeHighlightEntries(facts()), []);
   assert.deepStrictEqual([...HIGHLIGHT_KINDS], ['TIERS', 'PROGRAMME', 'PRIZE', 'PERFORMERS', 'PROMO', 'FREE', 'PRICE_HOOK', 'INCLUSIONS']);
 });
+
+// ---- Story 11.27: the ACTIVITY row (fictional fixtures)
+const PIN_FACTS: Partial<HighlightFacts> = {
+  prizes: [{ kind: 'MONEY', value: 'Rp 10.000.000', isTotal: true }, { kind: 'DOORPRIZE', value: 'Sepeda' }, { kind: 'ITEM', value: 'Trofi' }],
+  promos: [{ kind: 'PERCENT_OFF', value: '20%' }],
+  inclusions: ['Jersey', 'Voucher kuliner'],
+  isFree: true,
+  performers: ['Mia', 'Ari'],
+};
+const PINNED_OUTPUT: Record<string, { card: string; detail: string[] }> = {
+  PROMOTION: { card: 'Diskon: 20%', detail: ['Diskon: 20%', 'Total hadiah: Rp 10.000.000', 'Gratis (2): Jersey, Voucher kuliner', 'Gratis', 'Bintang tamu (2): Mia, Ari'] },
+  COMPETITION: { card: 'Total hadiah: Rp 10.000.000', detail: ['Total hadiah: Rp 10.000.000', 'Pendaftaran gratis', 'Peserta dapat: Voucher kuliner', 'Diskon: 20%'] },
+  PERFORMANCE: { card: 'Penampil (2): Mia, Ari', detail: ['Penampil (2): Mia, Ari', 'Diskon: 20%', 'Gratis masuk', 'Total hadiah: Rp 10.000.000', 'Termasuk (2): Jersey, Voucher kuliner'] },
+  SEMINAR: { card: 'Pembicara (2): Mia, Ari', detail: ['Pembicara (2): Mia, Ari', 'Dapat (2): Jersey, Voucher kuliner', 'Gratis', 'Diskon: 20%', 'Total hadiah: Rp 10.000.000'] },
+  WORKSHOP: { card: 'Sudah termasuk (2): Jersey, Voucher kuliner', detail: ['Sudah termasuk (2): Jersey, Voucher kuliner', 'Instruktur (2): Mia, Ari', 'Gratis', 'Diskon: 20%', 'Doorprize: Sepeda'] },
+  FUNDRAISER: { card: 'Penampil (2): Mia, Ari', detail: ['Penampil (2): Mia, Ari', 'Total hadiah: Rp 10.000.000', 'Termasuk (2): Jersey, Voucher kuliner', 'Diskon: 20%', 'Gratis masuk'] },
+  FESTIVAL: { card: 'Lineup (2): Mia, Ari', detail: ['Lineup (2): Mia, Ari', 'Gratis masuk', 'Diskon: 20%', 'Total hadiah: Rp 10.000.000', 'Termasuk (2): Jersey, Voucher kuliner'] },
+  EXHIBITION: { card: 'Gratis masuk', detail: ['Gratis masuk', 'Seniman (2): Mia, Ari', 'Diskon: 20%', 'Termasuk (2): Jersey, Voucher kuliner', 'Doorprize: Sepeda'] },
+  MARKET: { card: 'Gratis masuk', detail: ['Gratis masuk', 'Diskon: 20%', 'Total hadiah: Rp 10.000.000', 'Hiburan (2): Mia, Ari', 'Termasuk (2): Jersey, Voucher kuliner'] },
+  CIVIC: { card: 'Gratis', detail: ['Gratis', 'Narasumber (2): Mia, Ari', 'Dapat (2): Jersey, Voucher kuliner'] },
+  GATHERING: { card: 'Gratis masuk', detail: ['Gratis masuk', 'Bersama (2): Mia, Ari', 'Total hadiah: Rp 10.000.000', 'Diskon: 20%', 'Termasuk (2): Jersey, Voucher kuliner'] },
+  OTHER: { card: 'Total hadiah: Rp 10.000.000', detail: ['Total hadiah: Rp 10.000.000', 'Diskon: 20%', 'Penampil (2): Mia, Ari', 'Gratis', 'Termasuk (2): Jersey, Voucher kuliner'] },
+};
+
+test('Story 11.27: every type that existed before ACTIVITY composes the same output (pinned)', () => {
+  for (const [type, expected] of Object.entries(PINNED_OUTPUT)) {
+    assert.strictEqual(card({ ...PIN_FACTS, types: [type] }), expected.card, `${type} card`);
+    assert.deepStrictEqual(detail({ ...PIN_FACTS, types: [type] }), expected.detail, `${type} detail`);
+  }
+  assert.strictEqual(Object.keys(PINNED_OUTPUT).length, TYPE_PRECEDENCE.length - 1);
+});
+
+test('Story 11.27: ACTIVITY precedence sits after COMPETITION and before PERFORMANCE', () => {
+  assert.deepStrictEqual([...TYPE_PRECEDENCE], ['PROMOTION', 'COMPETITION', 'ACTIVITY', 'PERFORMANCE', 'SEMINAR', 'WORKSHOP', 'FUNDRAISER', 'FESTIVAL', 'EXHIBITION', 'MARKET', 'CIVIC', 'GATHERING', 'OTHER']);
+  assert.strictEqual(ruleTypeOf(['ACTIVITY', 'PERFORMANCE']), 'ACTIVITY');
+  assert.strictEqual(ruleTypeOf(['ACTIVITY', 'COMPETITION']), 'COMPETITION');
+  assert.strictEqual(ruleTypeOf(['ACTIVITY', 'PROMOTION']), 'PROMOTION');
+  assert.deepStrictEqual(TYPE_RULES.ACTIVITY, { ladder: ['inclusions', 'prize', 'free', 'promo', 'performers'], people: 'Bersama', free: 'Gratis', includes: 'Peserta dapat', prizeRank: { DOORPRIZE: 4, ITEM: 3, MONEY: 2 } });
+});
+
+test('Story 11.27 ACTIVITY: what participants receive leads, then doorprize, then free', () => {
+  assert.strictEqual(card({ types: ['ACTIVITY'], inclusions: ['Jersey', 'Medali'], isFree: true }), 'Peserta dapat (2): Jersey, Medali');
+  assert.deepStrictEqual(detail({ types: ['ACTIVITY'], inclusions: ['Jersey'], prizes: [{ kind: 'DOORPRIZE', value: 'Sepeda' }], isFree: true, performers: ['Instruktur Mia'] }), ['Peserta dapat: Jersey', 'Doorprize: Sepeda', 'Gratis', 'Bersama: Instruktur Mia']);
+});
+
+test('Story 11.27 ACTIVITY: only a doorprize; free; nothing', () => {
+  assert.strictEqual(card({ types: ['ACTIVITY'], prizes: [{ kind: 'DOORPRIZE', value: 'Sepeda' }] }), 'Doorprize: Sepeda');
+  assert.strictEqual(card({ types: ['ACTIVITY'], isFree: true }), 'Gratis');
+  assert.strictEqual(card({ types: ['ACTIVITY'] }), null);
+});
+
+test('Story 11.27: typed ACTIVITY and COMPETITION, the competition row wins', () => {
+  const both: Partial<HighlightFacts> = { types: ['ACTIVITY', 'COMPETITION'], inclusions: ['Jersey', 'Voucher kuliner'], prizes: [{ kind: 'MONEY', value: 'Rp 5.000.000', isTotal: true }] };
+  assert.deepStrictEqual(detail(both), detail({ ...both, types: ['COMPETITION'] }));
+  assert.strictEqual(card(both), 'Total hadiah: Rp 5.000.000');
+});

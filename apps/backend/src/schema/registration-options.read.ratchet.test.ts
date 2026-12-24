@@ -46,14 +46,20 @@ export const ALLOWED_READERS: ReadonlyArray<{ file: string; reason: string; stor
   {
     file: 'apps/web/src/features/events/registration-contact.graphql',
     reason:
-      'the public contact read of Story 12.10 part B: id, type, safe label, masked phone and the server-composed WhatsApp message of WHATSAPP and PHONE options (no URL, no number; the number leaves only through the reveal mutation)',
+      'the public contact read of Story 12.10 part B: id, type, safe label, masked phone and the server-composed WhatsApp message of WHATSAPP and PHONE options (no URL, no number; the number leaves only through the reveal mutation); Story 12.5a adds the destination host and the low-confidence flag for the Register call to action, in the same one request',
     story: '12.10 part B'
   },
   {
     file: 'apps/web/src/features/events/use-registration-contact-options.ts',
     reason:
-      'the one client query hook over that document (after hydration, never in the cached event read, no analytics or share use); Story 12.5a reuses it',
+      'the one client query hook over that document (after hydration, never in the cached event read, no analytics or share use); Story 12.5a adds the Register reader of the bar over the same request',
     story: '12.10 part B'
+  },
+  {
+    file: 'apps/web/src/features/events/registration-primary.ts',
+    reason:
+      'the pure mapper from the descriptors of the one read to the Register primary of the bar (opaque id, host, kind from the host, low-confidence flag; never a URL, a label or a number); it reads no query and sends nothing to analytics, meta tags or share payloads',
+    story: '12.5a'
   }
 ];
 
@@ -121,7 +127,8 @@ test('registration options are excluded from the web, UI and analytics sources',
         { file: 'apps/web/src/features/moderation/reextract-preview-result.tsx', story: '12.1a' },
         { file: 'apps/web/src/features/events/destination-caution.ts', story: '12.3a' },
         { file: 'apps/web/src/features/events/registration-contact.graphql', story: '12.10 part B' },
-        { file: 'apps/web/src/features/events/use-registration-contact-options.ts', story: '12.10 part B' }
+        { file: 'apps/web/src/features/events/use-registration-contact-options.ts', story: '12.10 part B' },
+        { file: 'apps/web/src/features/events/registration-primary.ts', story: '12.5a' }
       ]
     );
     for (const entry of ALLOWED_READERS) assert.ok(entry.reason.trim().length > 0, entry.file);

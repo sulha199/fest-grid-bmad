@@ -1,0 +1,23 @@
+import type * as React from 'react';
+
+/** The header colour: `brand` is the yellow `bg-brand` (the same colour in both themes, ink text), `plain` is the card surface. */
+export type ResponsiveSheetHeaderTone = 'brand' | 'plain';
+
+export interface ResponsiveSheetProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The visible title (`Dialog.Title`). Localized by the caller. */
+  title: string;
+  /** Read by a screen reader, never shown (`Dialog.Description`, sr-only). */
+  description: string;
+  /** The spoken name of the close button ("Close"). */
+  closeLabel: string;
+  /** An optional line under the title (Story 12.6 Part B: the "from" price). */
+  subtitle?: React.ReactNode;
+  headerTone?: ResponsiveSheetHeaderTone;
+  /** Radix passes the event: the host decides where focus goes (it should prevent the default). */
+  onCloseAutoFocus?: (event: Event) => void;
+  /** The sheet's body, scrolls inside the sheet; the header stays. */
+  children: React.ReactNode;
+  className?: string;
+}

@@ -16,9 +16,13 @@ import './event-source-posts-prototype-parity.js';
 import './event-title-block-prototype-parity.js';
 import './event-detail-body-prototype-parity.js';
 import './event-card-grid-prototype-parity.js';
+import './event-card-grid-dummy-date-label.js';
 import './event-discovery-header-prototype-parity.js';
 import './event-filter-drawer-prototype-parity.js';
 import './event-empty-state-prototype-parity.js';
+import './registration-sheet-phone-prototype-parity.js';
+import './registration-sheet-bar-prototype-parity.js';
+import './registration-sheet-aside-prototype-parity.js';
 
 export { entry as eventCardMasonryThumbnailFallback } from './event-card-masonry-thumbnail-fallback.js';
 export { entry as masonryColumnWidthInvariant } from './masonry-column-width-invariant.js';
@@ -40,6 +44,11 @@ export { sourcePostsEntry as eventSourcePostsParity } from './event-source-posts
 export { titleBlockEntry as eventTitleBlockParity } from './event-title-block-prototype-parity.js';
 export { detailBodyEntry as eventDetailBodyParity } from './event-detail-body-prototype-parity.js';
 export { gridCardEntry as eventCardGridParity } from './event-card-grid-prototype-parity.js';
+export { gridCardDummyDateEntry as eventCardGridDummyDateParity } from './event-card-grid-prototype-parity.js';
+export { DUMMY_DATE_CARD_WIDTHS as eventCardGridDummyDateWidths } from './event-card-grid-dummy-date-label.js';
 export { discoveryHeaderEntry as eventDiscoveryHeaderParity } from './event-discovery-header-prototype-parity.js';
 export { filterDrawerEntries as eventFilterDrawerParityEntries } from './event-filter-drawer-prototype-parity.js';
 export { EVENT_EMPTY_STATE_ENTRY_NAME as eventEmptyStateParityName } from './event-empty-state-prototype-parity.js';
+export { registrationSheetPhoneEntries } from './registration-sheet-phone-prototype-parity.js';
+export { registrationSheetBarEntries } from './registration-sheet-bar-prototype-parity.js';
+export { registrationSheetAsideEntries } from './registration-sheet-aside-prototype-parity.js';

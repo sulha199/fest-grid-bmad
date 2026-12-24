@@ -26,6 +26,7 @@ export enum EventType {
   PROMOTION = 'PROMOTION',          // Product launches, sales events
   FUNDRAISER = 'FUNDRAISER',         // Charity events, galas, auctions (New)
   CIVIC = 'CIVIC',              // Town halls, public forums (New)
+  ACTIVITY = 'ACTIVITY',          // Fun runs, mass workouts, hikes: take part, no ranked winners (Story 11.27)
   OTHER = 'OTHER'
 }
 
@@ -55,7 +56,33 @@ export enum EventCategory {
   FINANCE_AND_INVESTMENT = 'FINANCE_AND_INVESTMENT',
   GADGETS_AND_DEVICES = 'GADGETS_AND_DEVICES',
   SCIENCE_AND_ENGINEERING = 'SCIENCE_AND_ENGINEERING',
+  PARENTING = 'PARENTING',
+  NATURE_AND_ADVENTURE = 'NATURE_AND_ADVENTURE',
   OTHER = 'OTHER'
+}
+
+// Story 11.27 (owner, 2026-12-23): types the main extraction prompt and schema do not offer; code sets them after the
+// post-extraction call (`applyParticipationModeToTypes` in packages/domain).
+export const CODE_DERIVED_EVENT_TYPES: readonly string[] = [EventType.ACTIVITY];
+
+// Story 11.27 (deploy order): the web deploys 2.5 to 3 minutes BEFORE the API, so a new enum value must not be OFFERED as
+// an input (filter chip, correction option) until the API accepts it. Labels and display are never held. Every list in
+// apps/web and packages/ui that offers EventType or EventCategory values as an input reads this ONE constant through
+// `withoutHeldInputValues` (a source-scan ratchet in apps/web fails otherwise). Story 11.28 lifts the hold (empties or removes
+// it) after Story 11.27's `deploy-infrastructure` job on master is green; it keeps the ratchet.
+export const HELD_INPUT_ENUM_VALUES: readonly string[] = [
+  EventType.ACTIVITY,
+  EventCategory.PARENTING,
+  EventCategory.NATURE_AND_ADVENTURE
+];
+
+/**
+ * The values a list may offer as an input: `values` without the held ones, except any value in `keep` (a held value the
+ * edited event already carries, so a moderator can see and remove it). Compares by string value: the generated GraphQL enums
+ * and these enums hold the same strings.
+ */
+export function withoutHeldInputValues<T extends string>(values: readonly T[], keep: readonly string[] = []): T[] {
+  return values.filter((value) => !HELD_INPUT_ENUM_VALUES.includes(value) || keep.includes(value));
 }
 
 export interface Coordinates {
@@ -89,6 +116,13 @@ export type ScheduleStageSource = 'default' | 'model' | 'rule_v2' | 'moderator';
 
 /** The six stage values of the frozen main prompt (RC) and of the `schedules.stage` CHECK (AD-58). */
 export const SCHEDULE_STAGES = ['event', 'registration', 'submission', 'announcement', 'preparation', 'other'] as const;
+
+/**
+ * Story 11.33 (AD-58 planned amendment 1): how exact a schedule's date is. `month` rows run from the first to the last day of one month
+ * (`schedules.date_precision` CHECK). Only the extraction story (11.34) writes `month`; every row is `day` until then.
+ */
+export const DATE_PRECISIONS = ['day', 'month'] as const;
+export type DatePrecision = (typeof DATE_PRECISIONS)[number];
 
 /**
  * Who a registration is open to (AD-60, Story 11.4): the closed list of the `events.registration_audience` CHECK. Matching input only,

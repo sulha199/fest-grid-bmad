@@ -1,10 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { render, screen, waitFor, cleanup, act, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NextIntlClientProvider } from 'next-intl';
+import { ScopedLocaleProvider } from '@festgrid/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import enMessages from '../../../locales/en.json';
 import idMessages from '../../../locales/id.json';
@@ -212,7 +214,7 @@ afterEach(() => {
 
 let lastQueryClient: QueryClient | undefined;
 
-function renderWithProviders(locale: 'en' | 'id' = 'en') {
+function renderWithProviders(locale: 'en' | 'id' = 'en', cardTimezone?: string) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -227,13 +229,14 @@ function renderWithProviders(locale: 'en' | 'id' = 'en') {
   const messages = locale === 'id' ? idMessages : enMessages;
 
   lastQueryClient = queryClient;
-  return render(
+  const page = (
     <NextIntlClientProvider locale={locale} messages={messages}>
       <QueryClientProvider client={queryClient}>
         <HomeContent />
       </QueryClientProvider>
     </NextIntlClientProvider>
   );
+  return render(cardTimezone ? <ScopedLocaleProvider locale="en-US" timezone={cardTimezone}>{page}</ScopedLocaleProvider> : page);
 }
 
 describe('HomeContent', () => {
@@ -610,6 +613,81 @@ describe('HomeContent - Story 1.i1o (EventCard label i18n)', () => {
   });
 });
 
+// Story 11.14: the distance after the bullet comes from the row the card shows, which follows the venue day for a flagged dummy date.
+describe('HomeContent - Story 11.14 (distance from the displayed row)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // The registration row (closing day Nov 6) sits on the viewer, the event row about 11 km south of it.
+  function mockFlaggedEvent(timezoneStatus: 'RESOLVED' | 'NEEDS_CLARIFICATION') {
+    mockCoordinate = { latitude: -6.2, longitude: 106.8 };
+    const zone = { timezone: 'Asia/Jakarta', timezoneStatus };
+    mockEventsItems = [
+      {
+        id: 'evt-flagged',
+        eventName: 'Flagged Event',
+        slug: 'event-flagged',
+        isFavorited: false,
+        imageUrl: null,
+        location: 'Location Flagged',
+        types: ['FESTIVAL'],
+        categories: ['MUSIC'],
+        schedules: [
+          {
+            id: 'evt-flagged-registration',
+            ...zone,
+            isMainSchedule: false,
+            isDisplay: true,
+            stage: 'registration',
+            displayIsDummy: true,
+            eventStartDate: '2026-11-01',
+            eventEndDate: '2026-11-06',
+            displayStartDate: '2026-11-06',
+            displayEndDate: null,
+            locationDetails: { coordinates: { lat: -6.2, lng: 106.8 } },
+          },
+          {
+            id: 'evt-flagged-main',
+            ...zone,
+            isMainSchedule: true,
+            isDisplay: true,
+            stage: 'event',
+            displayIsDummy: false,
+            eventStartDate: '2026-11-20',
+            displayStartDate: '2026-11-20',
+            locationDetails: { coordinates: { lat: -6.3, lng: 106.8 } },
+          },
+        ],
+      },
+    ];
+  }
+
+  async function metaLineAt(instant: string, timezoneStatus: 'RESOLVED' | 'NEEDS_CLARIFICATION', cardTimezone?: string) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(instant));
+    mockFlaggedEvent(timezoneStatus);
+    const { container } = renderWithProviders('en', cardTimezone);
+    await waitFor(() => {
+      expect(screen.getByText('Flagged Event')).toBeInTheDocument();
+    });
+    return container.querySelector('[data-event-card-meta]')?.textContent;
+  }
+
+  // Both instants are on Nov 6 in UTC; the second one is already Nov 7 at the venue.
+  it.each([
+    ['23:59 on the closing day at the venue', '2026-11-06T16:59:00Z', 'Reg. by Nov 6 • 0.0 km'],
+    ['00:00 the next day at the venue', '2026-11-06T17:00:00Z', 'Nov 20 • 11 km'],
+  ])('at %s the date and the distance come from one row', async (_when, instant, line) => {
+    expect(await metaLineAt(instant, 'RESOLVED')).toBe(line);
+  });
+
+  it('a row without a resolved zone is picked in the card zone, as the list picks it', async () => {
+    // Nov 7 in the card zone (UTC+14), still Nov 6 in the zone of the test runner.
+    expect(await metaLineAt('2026-11-06T12:00:00Z', 'NEEDS_CLARIFICATION', 'Pacific/Kiritimati')).toBe('Nov 20 • 11 km');
+  });
+});
+
 // Story 1.i1f review finding 7 — the env-var threshold parser is a pure function,
 // so it is asserted directly rather than through a full HomeContent render.
 describe('parseNearbyBadgeThreshold (Story 1.i1f review finding 7)', () => {
@@ -708,5 +786,25 @@ describe('HomeContent - Story 9.4a (AI filter expression wiring)', () => {
 
     const secondQuery = mockRequestSpy.mock.calls[mockRequestSpy.mock.calls.length - 1][1].query;
     expect(secondQuery).not.toEqual(firstQuery);
+  });
+});
+
+describe('HomeContent - Story 11.27 (held input values)', () => {
+  it('offers neither Activity, Parenting nor Nature & Adventure as a filter option, but still offers the old ones', async () => {
+    const user = userEvent.setup();
+    renderWithProviders();
+    await waitFor(() => expect(screen.getByText('Event Home 1')).toBeInTheDocument());
+
+    // The filters sit in the collapsed drawer of the discovery header.
+    await user.click(screen.getByTestId('filter-drawer-toggle'));
+    await user.click(screen.getByRole('button', { name: /^Type/ }));
+    expect(await screen.findByText('Competition')).toBeInTheDocument();
+    expect(screen.queryByText('Activity')).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: /^Category/ }));
+    expect(await screen.findByText('Family & Kids')).toBeInTheDocument();
+    expect(screen.queryByText('Parenting')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nature & Adventure')).not.toBeInTheDocument();
   });
 });

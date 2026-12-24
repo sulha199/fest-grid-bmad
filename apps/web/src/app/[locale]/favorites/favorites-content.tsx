@@ -16,7 +16,7 @@ import {
   useListPaginationController,
   usePrefersReducedMotion,
 } from "@festgrid/ui"
-import { EventCategory, EventType } from "@festgrid/shared-types"
+import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types"
 import {
   EventQueryConditionInput,
   GetEventsDocument,
@@ -39,6 +39,7 @@ import { useTemporalFilter } from "@/features/events/use-temporal-filter"
 import { useViewerTimezoneState } from "@/features/events/use-viewer-timezone"
 import { useNearbyFilter } from "../use-nearby-filter"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
+import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
 
 const PAGE_SIZE = 10
 
@@ -166,7 +167,7 @@ export function FavoritesContent() {
 
   const typesOptions = useMemo(
     () =>
-      Object.values(EventType).map((value) => ({
+      withoutHeldInputValues(Object.values(EventType)).map((value) => ({
         value,
         label: typeLabels[value] || value,
       })),
@@ -175,7 +176,7 @@ export function FavoritesContent() {
 
   const categoriesOptions = useMemo(
     () =>
-      Object.values(EventCategory).map((value) => ({
+      withoutHeldInputValues(Object.values(EventCategory)).map((value) => ({
         value,
         label: categoryLabels[value] || value,
       })),
@@ -463,6 +464,7 @@ export function FavoritesContent() {
                   statusInHours: tEventCard.raw("statusInHours"),
                   statusInDays: tEventCard.raw("statusInDays"),
                   statusUpcoming: tEventCard("statusUpcoming"),
+                  dummyDateLabel: buildDummyDateCardLabel(tEventCard),
                   tomorrow: tEventCard("tomorrow"),
                   nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
                 }}

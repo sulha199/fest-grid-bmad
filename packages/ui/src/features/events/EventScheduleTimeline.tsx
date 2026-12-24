@@ -1,8 +1,11 @@
 import React from 'react';
-import { AlertCircle, Calendar, CalendarCheck, CalendarPlus, DollarSign, MapPin, Star, User } from 'lucide-react';
+import { AlertCircle, Calendar, CalendarCheck, CalendarPlus, DollarSign, Star, User } from 'lucide-react';
 import { isOnlineOnlyPlace } from '@festgrid/domain/events';
 import { buildLocationSearchQuery } from '@festgrid/domain/geolocation';
 import type { EventDetailViewLabels, ScheduleDetail } from './EventDetailView.types';
+import { EventPlaceChip } from './EventPlaceChip';
+import { formatPlaceDistance, type PlaceCoordinate } from './place-distance';
+import { useViewerCoordinate } from '../../hooks/useViewerCoordinate';
 import { LocationLink } from '../../core/LocationLink';
 import { BUTTON_PRESS_CLASS } from '../../core/ui/button';
 import { getScheduleTimeState, type ScheduleTimeState } from './schedule-time-state';
@@ -19,13 +22,33 @@ function LocationLine({
   name,
   keywords,
   ownKeywords,
+  distance,
+  distanceFromYouLabel,
 }: {
   name: string;
   keywords?: readonly string[] | null;
   ownKeywords?: readonly string[] | null;
+  /** The formatted distance ("2,4 km") of this place; shown after the name, never cut. */
+  distance?: string | null;
+  distanceFromYouLabel?: string;
 }) {
   if (isOnlineOnlyPlace(name, ownKeywords)) return <span>{name}</span>;
-  return <LocationLink name={name} searchQuery={buildLocationSearchQuery({ keywords, name })} />;
+  return (
+    <>
+      <LocationLink name={name} searchQuery={buildLocationSearchQuery({ keywords, name })} />
+      {distance ? (
+        <>
+          <span aria-hidden="true" className="shrink-0">
+            •
+          </span>
+          <span data-place-distance className="shrink-0 whitespace-nowrap">
+            {distance}
+            {distanceFromYouLabel ? <span className="sr-only"> {distanceFromYouLabel}</span> : null}
+          </span>
+        </>
+      ) : null}
+    </>
+  );
 }
 
 type LabelledStage = 'event' | 'registration' | 'submission' | 'announcement' | 'preparation';
@@ -36,6 +59,8 @@ export interface EventScheduleTimelineProps {
   labels: EventDetailViewLabels;
   /** The event's place, shown at the right of the heading when filled. */
   place?: string | null;
+  /** The event's own place coordinate (distance on the heading chip). */
+  placeCoordinate?: PlaceCoordinate | null;
   /** True when the event-level `location` is filled; a schedule without its own location falls back to it. */
   hasEventLocation: boolean;
   location: string;
@@ -95,7 +120,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
   schedules,
   labels,
   place,
-
+  placeCoordinate,
   location,
   locationKeywords,
   now,
@@ -105,6 +130,7 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
   onAddToCalendar,
   onResolveScheduleTimezone,
 }) => {
+  const viewer = useViewerCoordinate();
   const [timezoneStates, setTimezoneStates] = React.useState<Record<string, { value: string }>>({});
   const badgeText: Record<ScheduleTimeState, string> = {
     NOW: labels.scheduleStatusNow,
@@ -133,12 +159,13 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
           )}
           <h2 className="min-w-0 text-sm font-bold uppercase tracking-wider text-foreground">{labels.scheduleHeading}</h2>
         </div>
-        {place ? (
-          <span className="flex min-w-0 items-center gap-1.5 rounded-md border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold text-card-foreground shadow-sm">
-            <MapPin className="h-3 w-3 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
-            <span className="truncate">{place}</span>
-          </span>
-        ) : null}
+        <EventPlaceChip
+          place={place}
+          keywords={locationKeywords}
+          labels={{ mapTrustLabel: labels.directionsTrustLine, newTabLabel: labels.linkOpensNewTabLabel, distanceFromYouLabel: labels.distanceFromYouLabel }}
+          coordinate={placeCoordinate}
+          className="flex min-w-0 items-center gap-1.5 rounded-md border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold text-card-foreground shadow-sm"
+        />
       </div>
       {schedules.length > 0 ? (
         <ul className="relative flex flex-col gap-4 ps-7 before:absolute before:bottom-3 before:start-2.5 before:top-3 before:w-0.5 before:bg-ink before:content-['']">
@@ -236,6 +263,8 @@ export const EventScheduleTimeline: React.FC<EventScheduleTimelineProps> = ({
                           name={schedule.location}
                           keywords={schedule.locationKeywords?.length ? schedule.locationKeywords : locationKeywords}
                           ownKeywords={schedule.locationKeywords}
+                          distance={formatPlaceDistance(locale, viewer, schedule.locationDetails?.coordinates)}
+                          distanceFromYouLabel={labels.distanceFromYouLabel}
                         />
                       </address>
                     ) : null}

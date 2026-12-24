@@ -26,7 +26,7 @@ test('the four frozen calls match the recorded fingerprints, model and output ca
   const observed = await observeExtractionCalls();
   assert.deepStrictEqual(compareToRecorded(observed), []);
   // The recorded values are the ones of the findings: the three-part print is `system+schema`.
-  assert.strictEqual(fingerprintOf(observed.mainSystem, observed.mainSchema), '85f1129049f7bb5d+7df66da1030dea3f');
+  assert.strictEqual(fingerprintOf(observed.mainSystem, observed.mainSchema), '9d0bca31a0eac8e0+bb15322e8ab17692');
   assert.strictEqual(fingerprintOf(observed.secondSSystem, observed.secondSSchema), '3bd6da4070ff18cb+159dd9255bc2d937');
   assert.strictEqual(fingerprintOf(observed.secondXSystem, observed.secondXSchema), 'fcab594fe65d8479+198d082ed20a5fa7');
   assert.strictEqual(fingerprintOf(observed.tierSystem, observed.tierSchema), 'b1c3e3ce67c8617f+bfacd2f54dd6ec37');

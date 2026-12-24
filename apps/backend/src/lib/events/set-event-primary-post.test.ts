@@ -1,6 +1,6 @@
 import test from 'node:test';
 import * as assert from 'node:assert';
-import { eq, and, inArray } from 'drizzle-orm';
+import { eq, and, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import {
   socialMediaAccountProfiles,
@@ -542,6 +542,25 @@ test('enrichAndPromoteEvent integration tests', async (t) => {
     assert.strictEqual(result.event.location, 'Protected Original Location'); // never overwritten
   });
 
+  await t.test('a correction stored as a double-encoded jsonb string now protects its fields in enrichment too; an unreadable one and a null schedule entry protect nothing and never throw (Story 11.16 round 3)', async () => {
+    // `getProtectedFields` is shared with the pin-repair scripts, which read both stored forms; enrichment (a Lambda path) now does too.
+    const stored = async (candidateId: string, value: unknown) =>
+      db.execute(sql`update corrections set proposed_data = ${JSON.stringify(value)}::jsonb where event_id = ${candidateId}`);
+    const cases: Array<{ key: string; payload: unknown; expected: string }> = [
+      { key: 'string-form', payload: JSON.stringify({ location: 'Moderator String Location', schedules: [] }), expected: 'Moderator String Location' },
+      { key: 'garbled', payload: 'this is not json', expected: 'Attempted Overwrite Location' },
+      { key: 'null-entry', payload: { schedules: [null, 5], location: 'Moderator Entry Location' }, expected: 'Moderator Entry Location' },
+    ];
+    for (const { key, payload, expected } of cases) {
+      const { event: candidate } = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: `corr-${key}`, location: expected === 'Attempted Overwrite Location' ? 'Garbled Original Location' : expected });
+      const newPost = await makePost(curatorAccount.id, `corr-${key}-new`);
+      await db.insert(corrections).values({ eventId: candidate.id, submittedByUserId: testUser.id, status: 'applied', source: 'manual', proposedData: { eventName: 'placeholder', types: [], categories: [], location: 'placeholder', schedules: [] } });
+      await stored(candidate.id, payload);
+      const result = await enrichAndPromoteEvent(db, candidate, newEventValues({ location: 'Attempted Overwrite Location' }), [], newPost.id, 0);
+      assert.strictEqual(result.event.location, expected, key);
+    }
+  });
+
   await t.test('a schedule referenced by calendar_additions is never deleted even when absent from the new extraction', async () => {
     const { event: candidate, schedule } = await makeCandidate({
       accountId: organizerAccount.id,
@@ -903,6 +922,39 @@ test('enrichAndPromoteEvent integration tests', async (t) => {
     const allFalse = await run(false, 'main-false');
     assert.deepStrictEqual(allTrue, allFalse);
     assert.strictEqual(allTrue.filter((row) => row[1] === true).length, 1, 'exactly one main row, decided by the refresh');
+  });
+
+  await t.test('Story 11.33 (owner 2026-12-24): a month-only post never deletes a stored day row; a day post replaces a stored month row it does not mention; a month and a day row on one start date stay two rows', async () => {
+    const enrichWith = async (candidateId: string, key: string, rows: ScheduleInsertValues[]) => {
+      const [fresh] = await db.select().from(events).where(eq(events.id, candidateId));
+      const post = await makePost(curatorAccount.id, key);
+      await enrichAndPromoteEvent(db, fresh, newEventValues({ location: 'Original Location' }), rows, post.id, 0);
+      return (await db.select().from(schedules).where(eq(schedules.eventId, candidateId))).map((r) => `${r.eventStartDate}:${r.datePrecision}`).sort();
+    };
+    const monthRow = (start = '2093-05-01', end = '2093-05-31'): ScheduleInsertValues => ({ isMainSchedule: false, eventStartDate: start, eventEndDate: end, datePrecision: 'month', location: 'Original Location' });
+    const dayRow = (start: string): ScheduleInsertValues => ({ isMainSchedule: false, eventStartDate: start, location: 'Original Location' });
+
+    // (a) stored day row 2093-05-20, a post that names only the month of June: the day row survives and the month row is added.
+    const a = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'prec-a', scheduleDate: '2093-05-20' });
+    assert.deepStrictEqual(await enrichWith(a.event.id, 'prec-a-new', [monthRow('2093-06-01', '2093-06-30')]), ['2093-05-20:day', '2093-06-01:month']);
+
+    // (b) stored day row on the 1st (the case where a month row and a day row share a start date): a month post of that month keeps BOTH.
+    const b = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'prec-b', scheduleDate: '2093-05-01' });
+    assert.deepStrictEqual(await enrichWith(b.event.id, 'prec-b-new', [monthRow()]), ['2093-05-01:day', '2093-05-01:month'], 'the same start date does not match across precisions, and the confirmed day row is not deleted');
+
+    // (c) stored month row, a day post that does not mention it: the month row is replaced (day rows are replaced the same way).
+    const c = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'prec-c', scheduleDate: '2093-05-20' });
+    await db.update(schedules).set({ eventStartDate: '2093-05-01', eventEndDate: '2093-05-31', datePrecision: 'month' }).where(eq(schedules.id, c.schedule.id));
+    assert.deepStrictEqual(await enrichWith(c.event.id, 'prec-c-new', [dayRow('2093-05-20')]), ['2093-05-20:day']);
+
+    // (d) a month post with the same month as the stored month row: matched and kept, not duplicated.
+    const d = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'prec-d', scheduleDate: '2093-05-20' });
+    await db.update(schedules).set({ eventStartDate: '2093-05-01', eventEndDate: '2093-05-31', datePrecision: 'month' }).where(eq(schedules.id, d.schedule.id));
+    assert.deepStrictEqual(await enrichWith(d.event.id, 'prec-d-new', [monthRow()]), ['2093-05-01:month']);
+
+    // (e) a mixed post (a day row and a month row) is a post that names a day: it still replaces what it does not mention.
+    const e = await makeCandidate({ accountId: organizerAccount.id, postIdSuffix: 'prec-e', scheduleDate: '2093-05-20' });
+    assert.deepStrictEqual(await enrichWith(e.event.id, 'prec-e-new', [dayRow('2093-07-04'), monthRow('2093-08-01', '2093-08-31')]), ['2093-07-04:day', '2093-08-01:month']);
   });
 
   await t.test('facts and names on enrich: a new value replaces, a correction-named field is protected, additive only fills', async () => {

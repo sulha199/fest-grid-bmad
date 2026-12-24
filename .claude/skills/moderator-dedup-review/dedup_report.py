@@ -62,7 +62,7 @@ EXIT_POSTED_DIFFERS = 10
 # DESIGN.md section 6: the fixed set of pattern tags.
 PATTERNS = ('name-language', 'venue-alias', 'deadline-vs-race-day', 'date-drift', 'link-only', 'other')
 # Floor refusals (packages/domain/src/events/dedup-review-apply.ts) plus the reviewer's own "unsure".
-FLOOR_REASONS = ('already-high', 'low-tier', 'undone-before', 'no-anchor', 'venue-conflict',
+FLOOR_REASONS = ('already-high', 'low-tier', 'core-name-only', 'undone-before', 'no-anchor', 'venue-conflict',
                  'outside-window', 'schedule-uncovered', 'name-mismatch')
 ESCALATION_REASONS = FLOOR_REASONS + ('unsure',)
 OTHER_REASONS = ('stale-evidence', 'not-pending', 'stale-pair', 'unknown-suggestion', 'per-run-cap',
@@ -439,9 +439,9 @@ def validate_event(event, side):
 
 def validate_signals(signals):
     require(isinstance(signals, dict) and signals.get('tier') in TIERS, 'a pair has bad signals')
-    for key in ('promotedByRule', 'stubRepeat', 'venueMatch', 'organizerMatch', 'sharedLink'):
+    for key in ('promotedByRule', 'stubRepeat', 'venueMatch', 'organizerMatch', 'sharedLink', 'coreLift'):
         require(isinstance(signals.get(key), bool), 'a pair has a bad signal %s' % key)
-    for key in ('score', 'nameSimilarity'):
+    for key in ('score', 'nameSimilarity', 'coreNameSimilarity'):
         require(is_number(signals.get(key)), 'a pair has a bad signal %s' % key)
     require('minDayDiff' in signals and (signals['minDayDiff'] is None or is_number(signals['minDayDiff'])), 'a pair needs the signal minDayDiff (a number or null)')
     require(signals['minDayDiff'] is None or 0 <= signals['minDayDiff'] <= 100000, 'the signal minDayDiff must be between 0 and 100000 days (or null)')
@@ -1058,6 +1058,8 @@ def build_brief(pair, issue_numbers, offer=('accept',)):
     clues = ['day gap: %s' % day_gap_text(signals['minDayDiff']),
              'venue match: %s, organizer match: %s, shared link: %s, same account: %s' % tuple(
                  'yes' if flag else 'no' for flag in (signals['venueMatch'], signals['organizerMatch'], signals['sharedLink'], pair['sameAccount']))]
+    if signals['coreLift']:
+        clues.append('the mid tier came only from the core-name clue (core-name similarity %s)' % round(signals['coreNameSimilarity'], 2))
     if pair['undoneMergeCount']:
         clues.append('a merge of this pair was undone %d time(s) before' % pair['undoneMergeCount'])
     clues += name_clues(pair['candidate']['name'], pair['newEvent']['name'])  # the short, fixed clues come first: a cut would reach the word lists
@@ -1542,6 +1544,7 @@ def build_issue(payload, args):
         '- **Pattern:** `%s`' % args.pattern,
         '- **Tier:** `%s`, score %s, name similarity %s, day gap %s' % (signals['tier'], signals['score'], signals['nameSimilarity'], gap),
         '- **Organizer match:** %s, **shared link:** %s, **venue match:** %s' % tuple('yes' if signals[key] else 'no' for key in ('organizerMatch', 'sharedLink', 'venueMatch')),
+        '- **Core-name clue:** similarity %s, lifted the tier: %s' % (round(signals['coreNameSimilarity'], 2), 'yes' if signals['coreLift'] else 'no'),
         '- **Earlier undone merges:** %d' % pair['undoneMergeCount'],
         '- **Texts or lists cut for length:** %d' % (cut_a + cut_b),
         '- **Evidence hash:** `%s`' % pair['evidenceHash'],

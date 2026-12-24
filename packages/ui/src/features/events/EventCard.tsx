@@ -12,6 +12,7 @@ import { SolidIcon, LOCATION_DOT_ICON } from './SolidIcon';
 import { useScopedLocale, useEventTimezone, useHoverFocusTooltip } from '../../hooks';
 import { useLocationDisplayText } from './LocationNotSpecifiedLabel';
 import type { EventCardProps } from './EventCard.types';
+import { isDummyDateLabelActive, isRealCalendarDay } from '@festgrid/domain/events';
 import {
   formatEventCardDateBoxLine,
   formatEventStatus,
@@ -31,6 +32,17 @@ import {
   EVENT_CARD_META_TEXT_SIZE_CLASS,
   EVENT_CARD_TITLE_TEXT_SIZE_CLASS,
 } from './EventCardMediaPrimitives';
+
+/** The card's short day and month of a `YYYY-MM-DD` calendar day ("Nov 6", "6 Nov"); the day is not an instant, so it is read in UTC. `null` when unusable. */
+function formatDummyDay(locale: string, day: string | undefined): string | null {
+  if (!isRealCalendarDay(day)) return null;
+  const date = new Date(`${day}T00:00:00Z`);
+  try {
+    return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * EventCard is a reusable, framework-agnostic presentation component for displaying
@@ -84,6 +96,7 @@ export function EventCard({
   highlight,
   highlightKind,
   applicableDaysOfWeek,
+  dummyDate,
 }: EventCardProps) {
   const defaultLabels = {
     loading: 'Loading event details',
@@ -253,7 +266,7 @@ export function EventCard({
   // AC15 — status badge (masonry only): always one of 8 states. Story 1.i1i AC4 — the same
   // single computation now also surfaces the `happeningNow` discriminant that
   // `EventCardStatusBadge` renders as DESIGN.md's one sanctioned emerald exception.
-  const { text: statusText, variant: statusVariant } = formatEventStatus(
+  const eventStatus = formatEventStatus(
     activeLocale,
     activeTimezone,
     now,
@@ -263,6 +276,18 @@ export function EventCard({
     endTime,
     defaultLabels
   );
+
+  // Story 11.14: a flagged dummy date (registration closing day, announcement, pickup, submission deadline) is not the event's date.
+  // While the row's last day is not over (venue zone, the same `now` and zone as the pill), the mono line carries the short label of
+  // its stage and the pill says "Upcoming" with no countdown. No resolver prop or no label: the normal line and pill, as always.
+  const dummyDayText = dummyDate && labels.dummyDateLabel ? formatDummyDay(activeLocale, dummyDate.day) : null;
+  const dummyDateLabelText =
+    dummyDate && dummyDayText && isDummyDateLabelActive(dummyDate.lastDay, now, activeTimezone)
+      ? (labels.dummyDateLabel?.(dummyDate.stage, dummyDayText) ?? null)
+      : null;
+  const { text: statusText, variant: statusVariant } = dummyDateLabelText
+    ? { text: defaultLabels.statusUpcoming, variant: 'default' as const }
+    : eventStatus;
 
   // AC5 (Story 1.i1f) / AC2 (Story 1.i1i) — the nearby badge's `< nearbyBadgeThreshold` gate
   // now lives inside `EventCardNearbyBadge` itself (Architecture Spine AD-24 Rule 2), so this
@@ -280,7 +305,7 @@ export function EventCard({
   const primaryCategoryLabel = primaryCategory ? (labels.categoryLabels?.[primaryCategory] ?? primaryCategory) : undefined;
   const distanceKnown = distanceKm != null && Number.isFinite(distanceKm) && distanceKm >= 0;
   const dateLine = [tillBadgeText, dateBoxLine].filter(Boolean).join(' ');
-  const metaLine = [dateLine, distanceKnown ? defaultLabels.nearbyBadge(distanceKm as number) : ''].filter(Boolean).join(' • ');
+  const metaLine = [dummyDateLabelText ?? dateLine, distanceKnown ? defaultLabels.nearbyBadge(distanceKm as number) : ''].filter(Boolean).join(' • ');
 
   // Neobrutalist grid card (owner prototype 2026-12-20, `prototypes/neobrutalism/frames/grid-mobile-2col.html`;
   // supersedes the date-box layout of Stories 1.3b/1.i1k, see EVENT-CARD-DESIGN.md). One layout for every card: the

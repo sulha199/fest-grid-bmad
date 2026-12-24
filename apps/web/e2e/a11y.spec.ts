@@ -3,8 +3,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CONTACT_EVENT_PATH, CONTACT_NUMBER, mockContactApi } from './registration-contact-mock';
+import { SHEET_EVENT_PATH, mockRegistrationSheetApi } from './registration-sheet-mock';
 
 import { openFilterDrawer } from './helpers/filters';
+import { removeLeftoverBlock } from './helpers/link-blocks';
 /**
  * Accessibility ratchet in a real browser (project-context.md "Accessibility", rule 8): axe-core with the WCAG 2.0,
  * 2.1 and 2.2 A and AA rules, run on the pages the commitment covers (the event list, the event detail, the navbar and
@@ -200,6 +202,40 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await audit(page, `contact preview dialog modal ${vpName} ${theme}`);
       });
 
+      // Story 12.6 Part A: the "Choose registration (N)" button and the open sheet (rows: plain, shortener caution, low-confidence mark), on the page and
+      // in the modal (API mocked at the network layer, fictional hosts). Written for CI; never run by the agent that wrote it. A violation is a
+      // finding in the new code, never a baseline entry.
+      test('event detail page (registration sheet: button, open sheet)', async ({ page }) => {
+        await useTheme(page, theme);
+        await mockRegistrationSheetApi(page, { lowConfidence: true });
+        await page.goto(SHEET_EVENT_PATH);
+        const button = page.getByRole('button', { name: /^Choose registration \(3\)/ }).filter({ visible: true }).first();
+        await expect(button).toBeVisible({ timeout: 15000 });
+        await audit(page, `registration sheet button page ${vpName} ${theme}`);
+        await button.click();
+        await expect(page.getByRole('dialog', { name: 'Choose registration' })).toBeVisible();
+        await audit(page, `registration sheet open page ${vpName} ${theme}`);
+      });
+
+      test('event detail modal (registration sheet: button, open sheet)', async ({ page }) => {
+        await useTheme(page, theme);
+        await mockRegistrationSheetApi(page, { lowConfidence: true });
+        await page.goto('/en');
+        const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
+        await expect(card).toBeVisible({ timeout: 15000 });
+        await expect(async () => {
+          if (!(await page.getByRole('dialog').isVisible())) await card.click();
+          await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
+        }).toPass({ timeout: 40000 });
+        const popup = page.getByRole('dialog').first();
+        const button = popup.getByRole('button', { name: /^Choose registration \(3\)/ }).filter({ visible: true }).first();
+        await expect(button).toBeVisible({ timeout: 15000 });
+        await audit(page, `registration sheet button modal ${vpName} ${theme}`);
+        await button.click();
+        await expect(page.getByRole('dialog', { name: 'Choose registration' })).toBeVisible();
+        await audit(page, `registration sheet open modal ${vpName} ${theme}`);
+      });
+
       // The three first-party `/go/` pages. The rate-limited page takes its wait from the internal header the `/go/` route sets; the call and
       // warning pages need a signed token or a real id, so only their content for a missing token / an unknown id (the unavailable content that
       // every refused request gets) is reachable without server secrets.
@@ -335,4 +371,52 @@ for (const theme of THEMES) {
       await audit(page, `favorites desktop ${theme}`);
     });
   });
+}
+
+// Story 12.4a: the "Link blocks" tab of Moderator Tools as a moderator, at phone and desktop width in both themes: the idle form, the form with
+// inline errors, the list with an entry (a made-up host added through the page and removed again) and the open confirm dialog.
+for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
+  for (const theme of THEMES) {
+    test.describe(`moderator link blocks (${vpName}, ${theme})`, () => {
+      const storageState = process.env.E2E_AUTH_MODERATOR_STORAGE_STATE;
+      test.skip(!storageState, 'Set E2E_FAKE_AUTH=1 to run the moderator scenarios.');
+      test.use({ viewport, storageState: storageState as string });
+
+      test('idle, with inline errors, with an entry and with the confirm dialog open', async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto('/en/moderator/tools?tab=link-blocks');
+        await expect(page.getByRole('heading', { level: 2, name: 'Add a block' })).toBeVisible();
+        await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
+        await audit(page, `link blocks idle ${vpName} ${theme}`);
+
+        await page.getByRole('button', { name: 'Add block' }).click();
+        await expect(page.getByText('Enter a host.')).toBeVisible();
+        await audit(page, `link blocks inline error ${vpName} ${theme}`);
+
+        await page.getByRole('radio', { name: 'One link' }).click();
+        await audit(page, `link blocks single-link form ${vpName} ${theme}`);
+        await page.getByRole('radio', { name: 'A whole host' }).click();
+
+        const host = `axe-${vpName}-${theme}-${Date.now()}.blocked.example`;
+        // Whatever fails below, the entry made here is removed again in `finally` (the seed must not keep a block after a red run).
+        let removed = false;
+        try {
+          await page.getByLabel('Host or web address').fill(host);
+          await page.getByLabel('Reason').fill('Made-up reason for the accessibility run');
+          await page.getByRole('button', { name: 'Add block' }).click();
+          await expect(page.getByTestId('link-block-entry').filter({ hasText: host })).toBeVisible();
+          await audit(page, `link blocks with an entry ${vpName} ${theme}`);
+
+          await page.getByRole('button', { name: `Remove block ${host}` }).click();
+          await expect(page.getByRole('alertdialog')).toBeVisible();
+          await audit(page, `link blocks confirm dialog ${vpName} ${theme}`);
+          await page.getByRole('alertdialog').getByRole('button', { name: 'Remove block' }).click();
+          await expect(page.getByTestId('link-block-entry').filter({ hasText: host })).toHaveCount(0);
+          removed = true;
+        } finally {
+          if (!removed) await removeLeftoverBlock(page, host);
+        }
+      });
+    });
+  }
 }

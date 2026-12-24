@@ -49,6 +49,9 @@ export interface ResolveSuggestedMatchInput {
 export interface ResolveSuggestedMatchResult {
   /** The `event_merges` journal id for ACCEPT (for `undoEventMerge`); null for REJECT. */
   mergeId: string | null;
+  /** Story 11.33: for ACCEPT, the winner and whether the merge gave it its first displayed `day` row (the moderator accept notifies post-commit). */
+  winnerEventId?: string;
+  gainedFirstDisplayedDayRow?: boolean;
 }
 
 /** No suggestion has this id. */
@@ -75,11 +78,11 @@ export async function resolveSuggestedMatch(tx: DbExecutor, input: ResolveSugges
   }
 
   if (action === 'ACCEPT') {
-    const { merge } = await mergeEvents(tx, suggestion.candidateEventId, suggestion.eventId, moderatorId, suggestion.id, via);
+    const { merge, gainedFirstDisplayedDayRow } = await mergeEvents(tx, suggestion.candidateEventId, suggestion.eventId, moderatorId, suggestion.id, via);
     // `mergeEvents` flips the suggestion to accepted; the reason is written right after, in the same transaction.
     // Always written, null included: a row the owner reopened by SQL must not keep a stale reason into its new resolution.
     await tx.update(eventMatchCandidates).set({ resolutionClues: clues, resolutionNote: note }).where(and(eq(eventMatchCandidates.id, id), eq(eventMatchCandidates.status, 'accepted')));
-    return { mergeId: merge.id };
+    return { mergeId: merge.id, winnerEventId: suggestion.candidateEventId, gainedFirstDisplayedDayRow };
   }
 
   if (action === 'REJECT') {

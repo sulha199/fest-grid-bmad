@@ -92,7 +92,7 @@ export async function scanStubRepeats(executor: DbExecutor, options: StubScanOpt
   const pairRows = (await executor.execute(sql`
     SELECT DISTINCT ea.id AS a_id, eb.id AS b_id
     FROM schedules sa
-    JOIN schedules sb ON sb.event_start_date = sa.event_start_date AND sb.event_id > sa.event_id
+    JOIN schedules sb ON sb.event_start_date = sa.event_start_date AND sb.date_precision = sa.date_precision AND sb.event_id > sa.event_id
     JOIN events ea ON ea.id = sa.event_id
     JOIN events eb ON eb.id = sb.event_id
     WHERE ea.detail_level = 'stub' AND eb.detail_level = 'stub'

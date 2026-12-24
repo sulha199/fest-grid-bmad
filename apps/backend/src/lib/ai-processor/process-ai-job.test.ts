@@ -1175,6 +1175,8 @@ test('processAiJob orchestrator tests', async (t) => {
     await db
       .update(socialMediaAccountProfiles)
       .set({
+        accountType: 'ORGANIZER_VENUE_EVENT',
+        accountTypeStatus: "CONFIRMED",
         defaultLocation: { id: 'loc-k', name: 'Venue K' } as any
       })
       .where(eq(socialMediaAccountProfiles.id, profile.id));

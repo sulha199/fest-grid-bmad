@@ -21,6 +21,12 @@ export interface EventActionPanelHarnessInput {
   statusLine?: string | null;
   favoriteCount?: number;
   isFavorited?: boolean;
+  /** Story 12.5a: the Register state (fictional data), `variant` defaults to `bar`. */
+  registration?: React.ComponentProps<typeof EventActionPanel>['registration'];
+  registrationPending?: boolean;
+  variant?: 'bar' | 'aside';
+  /** The modal mounts the bar with `lg:flex` (it overrides the bar's `lg:hidden`). */
+  className?: string;
   labels: {
     actionRegionLabel: string;
     actionBarLoadingLabel: string;
@@ -32,6 +38,7 @@ export interface EventActionPanelHarnessInput {
     directionsTrustLine: string;
     linkOpensNewTabLabel: string;
     eventEndedLabel: string;
+    registerLoadingLabel?: string;
   };
 }
 
@@ -50,14 +57,19 @@ const noop = (): void => undefined;
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   React.createElement(EventActionPanel, {
-    variant: 'bar',
-    actions: resolveEventActions({ timeState: input.timeState, hasPlace: input.hasPlace, canAddToCalendar: input.canAddToCalendar }),
+    variant: input.variant ?? 'bar',
+    className: input.className,
+    actions: resolveEventActions({ timeState: input.timeState, hasPlace: input.hasPlace, canAddToCalendar: input.canAddToCalendar, hasRegisterOption: !!input.registration }),
     directionsHref: input.hasPlace ? 'https://www.google.com/maps/search/?api=1&query=Hall' : null,
     favorite: { isFavorited: input.isFavorited ?? false, count: input.favoriteCount, onToggle: noop },
     onAddToCalendar: noop,
     onShare: noop,
     statusLine: input.statusLine ?? null,
-    labels: input.labels,
+    registration: input.registration ?? null,
+    // Story 12.6: a registration with two or more options renders the "Choose registration (N)" button, which needs the opener.
+    onOpenRegistrationSheet: noop,
+    registrationPending: input.registrationPending ?? false,
+    labels: { registerLoadingLabel: 'Memuat pendaftaran', ...input.labels },
   })
 );
 

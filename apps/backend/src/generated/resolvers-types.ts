@@ -229,6 +229,10 @@ export type DateOffsetUnit =
   | 'MONTH'
   | 'WEEK';
 
+export type DatePrecision =
+  | 'day'
+  | 'month';
+
 export type DateRangeFilter = {
   __typename?: 'DateRangeFilter';
   anchor: DateAnchor;
@@ -365,7 +369,9 @@ export type EventCategory =
   | 'HOLIDAY'
   | 'HOME_AND_LIVING'
   | 'MUSIC'
+  | 'NATURE_AND_ADVENTURE'
   | 'OTHER'
+  | 'PARENTING'
   | 'RELIGION_AND_SPIRITUALITY'
   | 'SCIENCE_AND_ENGINEERING'
   | 'SPORTS_AND_FITNESS'
@@ -449,6 +455,7 @@ export type EventSourcePost = {
 };
 
 export type EventType =
+  | 'ACTIVITY'
   | 'CIVIC'
   | 'COMPETITION'
   | 'EXHIBITION'
@@ -1911,6 +1918,7 @@ export type Schedule = {
   __typename?: 'Schedule';
   applicableDaysOfWeek?: Maybe<Array<DayOfWeek>>;
   createdAt: Scalars['String']['output'];
+  datePrecision: DatePrecision;
   displayEndDate?: Maybe<Scalars['String']['output']>;
   displayIsDummy: Scalars['Boolean']['output'];
   displayStartDate?: Maybe<Scalars['String']['output']>;
@@ -2332,6 +2340,7 @@ export type ResolversTypes = ResolversObject<{
   CreateWidgetInput: CreateWidgetInput;
   DateAnchor: DateAnchor;
   DateOffsetUnit: DateOffsetUnit;
+  DatePrecision: DatePrecision;
   DateRangeFilter: ResolverTypeWrapper<DateRangeFilter>;
   DateRangeFilterInput: DateRangeFilterInput;
   DateTime: ResolverTypeWrapper<Scalars['DateTime']['output']>;
@@ -3468,6 +3477,7 @@ export type RetryJobResultResolvers<ContextType = GraphQLContext, ParentType ext
 export type ScheduleResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Schedule'] = ResolversParentTypes['Schedule']> = ResolversObject<{
   applicableDaysOfWeek?: Resolver<Maybe<Array<ResolversTypes['DayOfWeek']>>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  datePrecision?: Resolver<ResolversTypes['DatePrecision'], ParentType, ContextType>;
   displayEndDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   displayIsDummy?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   displayStartDate?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;

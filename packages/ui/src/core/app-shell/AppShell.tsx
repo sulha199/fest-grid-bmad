@@ -11,7 +11,6 @@ import { SidebarHoverLabel } from './SidebarHoverLabel';
 export type NavKey = 'discover' | 'feed' | 'favorites' | 'calendar' | 'login';
 
 import { UserMenu } from './UserMenu';
-import { CountBadge } from '../count-badge';
 import { BottomBarSlotContext, useIsomorphicLayoutEffect, type BottomBarSlotContextValue } from './bottom-bar-slot';
 
 export interface AppShellProps {
@@ -213,9 +212,13 @@ export function AppShell({
   const profileIcon = moderatorPendingItemCount > 0 && !isOpen ? (
     <span className="relative inline-flex">
       {bareProfileIcon}
-      <CountBadge
-        count={moderatorPendingItemCount}
-        className="absolute -top-1 -end-1"
+      {/* Not DOM text (owner answer F7, same as the favorite count): the count is drawn by CSS from `data-count`, because a visible
+          digit before the label made the visible text ("3Name") differ from the spoken name ("Name, 3 ...", WCAG 2.5.3, axe
+          label-content-name-mismatch). The count is already in the spoken name (`profileAccessibleLabel`). Same look and cap as `CountBadge`. */}
+      <span
+        aria-hidden="true"
+        data-count={moderatorPendingItemCount > 9 ? '9+' : String(moderatorPendingItemCount)}
+        className="absolute -top-1 -end-1 inline-flex items-center justify-center min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-semibold leading-none after:content-[attr(data-count)]"
       />
     </span>
   ) : bareProfileIcon;

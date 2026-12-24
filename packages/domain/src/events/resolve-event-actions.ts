@@ -1,11 +1,11 @@
 import { isOnlineOnlyPlace } from './normalize-location-keywords.js';
 import { isUnfilledValue, LOCATION_NOT_SPECIFIED } from './unfilled.js';
 
-// Story 12.5. Pure: no React, no clock (the caller precomputes `timeState`). Extension points, as comments only:
-// row 1 (Register) arrives with Story 12.5a and row 3 (Join online) is deferred; neither is a placeholder here.
+// Story 12.5, row 1 added by Story 12.5a. Pure: no React, no clock (the caller precomputes `timeState`). Extension point, as a comment
+// only: row 3 (Join online) is deferred and is not a placeholder here.
 
 export type EventActionTimeState = 'ENDED' | 'LIVE' | 'STARTS_SOON' | 'UPCOMING';
-export type EventPrimaryAction = 'DIRECTIONS' | 'ADD_TO_CALENDAR';
+export type EventPrimaryAction = 'REGISTER' | 'DIRECTIONS' | 'ADD_TO_CALENDAR';
 export type EventIconAction = 'FAVORITE' | 'CALENDAR' | 'SHARE';
 
 export interface ResolvedEventActions {
@@ -19,12 +19,24 @@ export interface ResolveEventActionsInput {
   timeState: EventActionTimeState;
   hasPlace: boolean;
   canAddToCalendar: boolean;
+  /** At least one registration option of type LINK exists (Story 12.5a). Defaults to false (also while the read is pending or failed). */
+  hasRegisterOption?: boolean;
 }
 
-/** First match wins. See the story's state table (rows 2, 4 and 5). */
-export function resolveEventActions({ timeState, hasPlace, canAddToCalendar }: ResolveEventActionsInput): ResolvedEventActions {
+/**
+ * First match wins. See the handoff's state table (rows 1, 2, 4 and 5). An ended event has no bar and no Register (row 5 first); Register
+ * stays when the registration window has closed (owner deviation 2026-12-04, kept for Story 12.5a).
+ */
+export function resolveEventActions({ timeState, hasPlace, canAddToCalendar, hasRegisterOption = false }: ResolveEventActionsInput): ResolvedEventActions {
   if (timeState === 'ENDED') {
     return { primary: null, icons: ['FAVORITE', 'SHARE'], stickyBar: false };
+  }
+  if (hasRegisterOption) {
+    return {
+      primary: 'REGISTER',
+      icons: canAddToCalendar ? ['FAVORITE', 'CALENDAR', 'SHARE'] : ['FAVORITE', 'SHARE'],
+      stickyBar: true,
+    };
   }
   if ((timeState === 'LIVE' || timeState === 'STARTS_SOON') && hasPlace) {
     return {

@@ -2,6 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { FIXTURE_JOB_IDS } from '../../../packages/database/seed';
 import { mockContactApi } from './registration-contact-mock';
 import { classifyPageHealth, describeOverflow, detectPageOverflow, isOverflowing, settleLayout } from '@festgrid/visual-audit/page-overflow';
+import { profileMenuTrigger } from './helpers/profile-menu';
+import { mockGraphqlOperations } from './helpers/link-blocks';
 
 /**
  * Responsive validation routine: no page may be wider than its viewport.
@@ -56,7 +58,7 @@ async function expectHealthyPage(page: Page, pageErrors: string[]): Promise<void
 async function expectSignedIn(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: VIEWPORT_HEIGHT });
   await expect(
-    page.locator('nav[aria-label="Main"] button[aria-expanded]').last(),
+    profileMenuTrigger(page),
     'session was not accepted: the profile menu is missing (stale storage state, or the backend does not trust the fake JWKS)'
   ).toBeVisible({ timeout: 15_000 });
 }
@@ -263,21 +265,28 @@ const LIVE_ROUTE = EVENT_ROUTE;
 
 test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky header row)', () => {
   for (const width of LAYOUT_WIDTHS) {
-    test(`the LIVE bar is one 70 px row with its status line and clears the last content row at ${width}px`, async ({ page }) => {
+    // Owner 2026-12-23: below 375 px the two-line status takes its own row above the buttons (110 px instead of 70 px).
+    const liveBarHeight = width < 375 ? 110 : 70;
+
+    test(`the LIVE bar is ${liveBarHeight} px with its status line and clears the last content row at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       await page.goto(LIVE_ROUTE);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const bar = page.getByRole('region', { name: 'Event actions' }).and(page.locator('.lg\\:hidden'));
       await expect(bar).toBeVisible();
-      // One row (14 + 42 + 14, the 2 px top border inside the 70 px box) + the inset (0 in a desktop browser).
-      expect((await bar.boundingBox())!.height, 'LIVE bar: one 70 px row + inset (0 here)').toBeCloseTo(70, 0);
+      // One row (14 + 42 + 14, the 2 px top border inside the 70 px box), or two rows below 375 px, + the inset (0 in a desktop browser).
+      expect((await bar.boundingBox())!.height, `LIVE bar: ${liveBarHeight} px + inset (0 here)`).toBeCloseTo(liveBarHeight, 0);
       const line = bar.getByText(/Happening now/);
       await expect(line).toBeVisible();
       const lineBox = (await line.boundingBox())!;
       const directions = bar.getByRole('link', { name: /Directions/ });
       await expect(directions).toBeVisible();
       const directionsBox = (await directions.boundingBox())!;
-      expect(lineBox.x + lineBox.width, 'the status line sits left of the primary (one row)').toBeLessThanOrEqual(directionsBox.x + 1);
+      if (width < 375) {
+        expect(lineBox.y + lineBox.height, 'the status sits above the primary (two rows)').toBeLessThanOrEqual(directionsBox.y + 1);
+      } else {
+        expect(lineBox.x + lineBox.width, 'the status line sits left of the primary (one row)').toBeLessThanOrEqual(directionsBox.x + 1);
+      }
       // The prototype's 40 px button (an invisible ::after makes the touch target 48 px).
       expect(directionsBox.height).toBeGreaterThanOrEqual(36);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -291,7 +300,7 @@ test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky hea
         return slot.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
       });
       expect(gap, 'the slot and the last content element must both exist').not.toBeNull();
-      expect(gap as number, 'the 70 px bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
+      expect(gap as number, 'the bar must not cover the last content row').toBeGreaterThanOrEqual(-1);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
@@ -319,7 +328,7 @@ test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky hea
       expect(after.y).toBeLessThanOrEqual(rowBox.y + 1);
     });
 
-    test(`the modal footer of a live event is the prototype's 70 px bar row with the trust line read inside Directions at ${width}px`, async ({ page }) => {
+    test(`the modal footer of a live event is the prototype's ${liveBarHeight} px bar with the trust line read inside Directions at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       await page.goto('/en');
       // Event cards are <article> elements with no anchor: found by the seeded event's name; a missing fixture fails the run.
@@ -356,7 +365,7 @@ test.describe('event page layout fixes (LIVE bar 70 px, footer 69 px, sticky hea
         }, { message: 'footer height is stable' })
         .toBeGreaterThan(0);
       // 12 + 44 + 12 + 2 px border = 70 px (2026-12-20: the border is 2 px), plus the inset (0 here); the same for every primary.
-      expect((await footer.boundingBox())!.height, 'footer: one 70 px row').toBeCloseTo(70, 0);
+      expect((await footer.boundingBox())!.height, `footer: ${liveBarHeight} px`).toBeCloseTo(liveBarHeight, 0);
       const directions = footer.getByRole('link', { name: /Directions/ });
       await expect(directions).toBeVisible();
       await expect(directions.getByText('Opens Google Maps')).toBeVisible();
@@ -449,7 +458,7 @@ test.describe('signed in', () => {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
       await settleLayout(page);
-      await page.locator('nav[aria-label="Main"] button[aria-expanded]:visible').last().click();
+      await profileMenuTrigger(page).click();
       const jobs = page.getByTestId('user-menu').filter({ visible: true }).getByRole('link', { name: /^Jobs/ });
       await expect(jobs).toHaveAccessibleName('Jobs 99 jobs finished since you last looked', { timeout: 30_000 });
       const result = await detectPageOverflow(page);
@@ -528,6 +537,17 @@ test.describe('moderator', () => {
 
   test('moderator: every /en/moderator/tools tab has no page-level horizontal overflow', async ({ page }) => {
     const pageErrors = trackPageErrors(page);
+    // Story 12.4a (review round 1): the "Link blocks" tab is measured with a long event-link id (the widest, wrapping row) and a long host, not an
+    // empty list. The answer is made up (fictional host and ids), so nothing depends on, or writes to, the seed. Other operations pass through.
+    const base = { host: null, targetId: null, createdByUserId: 'made-up-user-with-a-long-identifier-0000-1111-2222-3333', createdAt: '2026-12-20T10:00:00.000Z', deletedAt: null };
+    await mockGraphqlOperations(page, {
+      OutboundLinkBlocks: () => ({
+        outboundLinkBlocks: [
+          { ...base, id: 'made-up-1', kind: 'LINK', targetId: 'el_3f2b8c1e-5a4d-4e6f-8a9b-0c1d2e3f4a5b_AbCdEfGhIjKlMnOpQrSt_-', reason: 'Made-up reason that is long enough to wrap onto several lines on a narrow phone screen' },
+          { ...base, id: 'made-up-2', kind: 'HOST', host: 'a-really-long-subdomain-name-for-wrapping-checks.blocked.example', reason: 'Made-up reason' },
+        ],
+      }),
+    });
     await gotoRoute(page, '/en/moderator/tools');
     await settleLayout(page);
     await expectSignedIn(page);
@@ -545,6 +565,8 @@ test.describe('moderator', () => {
       const tab = tabs.nth(i);
       const name = ((await tab.innerText()) || `#${i}`).trim();
       await tab.click();
+      // The long-id rows must be on screen when the tab is measured, or the check proves nothing about them (innerText follows text-transform).
+      if (/link blocks/i.test(name)) await expect(page.getByTestId('link-block-entry')).toHaveCount(2);
       await settleLayout(page);
       failures.push(...(await overflowAtEveryWidth(page, `/en/moderator/tools [tab "${name}"]`)));
     }

@@ -25,9 +25,9 @@ date-box, image-error fallback parity, nearby-badge distance text, `EventCardCal
 adoption for the calendar desktop single-day cell, etc.) — the tokens below still describe
 **today's shipped/documented behavior**, not yet amended for that consolidation.
 
-> **Planned redesign in flight (added 2026-11-27): NOT YET BUILT.** The section "Planned: grid card redesign
-> (Epic 11, Story 11.14)" at the end of this file describes the grid card that will replace the masonry card's date
-> box and footer. The tokens in the `yaml` block below still describe today's shipped card until Story 11.14 ships.
+> **The grid card redesign planned on 2026-11-27 is superseded; of it only the dummy-date label was built (Story 11.14, 2026-12-23).** The section
+> "Planned: grid card redesign (Epic 11, Story 11.14)" at the end of this file is kept as the record of that plan. For the grid card as it is
+> today read "Neobrutalist grid card": it supersedes the date box and badge row of `event_card_masonry` in the `yaml` block below.
 
 All other `DESIGN.md` tokens (colors, typography, `card`, `button`, `grid`, `calendar` container/
 grid-weekly chrome, `modal`, `nav`, etc.) are unaffected by this split and remain in `DESIGN.md`.
@@ -719,14 +719,12 @@ changes it; the prop is accepted and ignored):
 - **Footer** (`EventCardHighlightFooter`): the stored `events.highlight` whole on `bg-brand`, ellipsis by CSS, with a trailing arrow chip
   (decoration inside the card link). Without a highlight, a cream strip with only the arrow (no text, so no new copy).
 - **Text size:** category pill, info line, venue and footer use `text-[10px]` below a 145 px card and `text-xs` from there (A-9).
-- **Sync 2026-12-23:** the date box, the TILL tag, the footer left/right slots and the green performers area of the plan below are **superseded and will not be built** (the footer holds the highlight only; the distance sits in the date line). Only the **dummy-date label** is still planned (Story 11.14). Proposed placement, which the owner confirms at `bmad-create-story 11.14`: it replaces the date part of the mono line (`[data-event-card-meta]`), e.g. "Daftar s/d 6 Nov • 2,4 km"; the status pill and the repeat badge do not change. It shows only while the event has not started (owner, 2026-12-23). The label comes before the distance, so a narrow card (140 px at a 320 px screen) cuts the distance with the ellipsis, never the label.
+- **Sync 2026-12-23:** the date box, the TILL tag, the footer left/right slots and the green performers area of the plan below are **superseded and will not be built** (the footer holds the highlight only; the distance sits in the date line). Only the **dummy-date label** was left, and it is built (Story 11.14, 2026-12-23). Placement (confirmed by the owner 2026-12-23): it replaces the date part of the mono line (`[data-event-card-meta]`), e.g. "Daftar s/d 6 Nov • 2,4 km"; the status pill and the repeat badge do not change. It shows until the flagged row's last day is over in the venue time zone (owner, 2026-12-23). The label comes before the distance, so a narrow card (140 px at a 320 px screen) cuts the distance with the ellipsis, never the label.
 
-## Planned: grid card redesign (Epic 11, Story 11.14) [PARTLY SUPERSEDED 2026-12-23: only the dummy-date label is still planned]
+## Planned: grid card redesign (Epic 11, Story 11.14) [PARTLY SUPERSEDED 2026-12-23: the dummy-date label is BUILT (Story 11.14, 2026-12-23); the rest is superseded]
 
-*Added 2026-11-27 by a headless `bmad-ux` update from `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` (backlog CC-261124-vjh, approved by the owner 2026-11-27), section 4.4. Nothing in this section exists in the code
-today. It supersedes the date box and footer of `event_card_masonry` / `event_card_date_box` (Stories 1.3b, 1.i1k) only
-when Story 11.14 ships; until then the tokens above stay authoritative. Do not fork the card: Story 11.14 changes it
-through this file.*
+*Added 2026-11-27 by a headless `bmad-ux` update from `_bmad-output/planning-artifacts/sprint-change-proposal-2026-11-24-registration-extraction.md` (backlog CC-261124-vjh, approved by the owner 2026-11-27), section 4.4. Of this section only the dummy-date label exists in the code (Story 11.14, 2026-12-23); everything else in it is superseded and not built. The date box of `event_card_masonry` / `event_card_date_box` (Stories 1.3b, 1.i1k) was
+replaced by the neobrutalist grid card above, not by this plan. Do not fork the card: change it through this file.*
 
 - **Source:** the owner mock (handoff `event-registration-cta-handoff-2026-11-20.md` section 9); prototypes to
   translate, not copy: `prototypes/registration-cta/` and `prototypes/registration-cta-mocks/`.
@@ -740,11 +738,15 @@ through this file.*
   when the end is cut; the card shows the stored text as it is and never computes or appends a count or "+N" of
   its own (owner answer Q5).
 - **Text size:** container-query based, so the card reads the same in every column width.
-- **Dummy-date label (decision 5), short form by stage** (shown when the card date comes from a flagged row whose
-  stage is neither `event` nor `other`, Epic 11 Story 11.13): `registration` "Daftar s/d 6 Nov" / "Register by 6 Nov";
-  `announcement` "Pengumuman 17 Okt" / "Announcement 17 Oct"; `preparation` (race-pack pickup) "Ambil kit 13 Nov" /
-  "Kit pickup 13 Nov"; `submission` "Submit s/d 12 Nov" / "Submit by 12 Nov". EN copy other than "Register by" is a
-  draft `[ASSUMPTION]`, final in Story 11.14 (locale parity ratchet). A competition `submission` row keeps its real dates.
+- **Dummy-date label (decision 5), short form by stage (BUILT, Story 11.14, owner decisions 2026-12-23)** (shown when the card date comes from a flagged row whose
+  stage is neither `event` nor `other`, Epic 11 Story 11.13). Strings, EN then ID, the date in the card's own format for the locale (`Intl` day and short month: "Nov 6" in English, "6 Nov" in Indonesian):
+  `registration` "Reg. by Nov 6" / "Daftar s/d 6 Nov"; `announcement` "Notice Oct 17" / "Pengumuman 17 Okt"; `preparation` (race-pack pickup)
+  "Pickup Nov 13" / "Ambil kit 13 Nov"; `submission` "Due Nov 12" / "Submit s/d 12 Nov". These replace the earlier English drafts, including "Register by".
+  A window stage (`registration`, `submission`) prints the end of its window, `announcement` and `preparation` print their start (the same rule as the detail page's dummy-date sentence).
+  It replaces the date part of the mono line, before the distance; the status pill says "Upcoming" / "Akan Datang" (no countdown) while it shows; it stays through the whole last day of the flagged row in the venue time zone,
+  then the card shows its normal date line and pill. A competition `submission` row is flagged like the other stages and gets the label "Due {end of the window}";
+  unlike a `registration` row, its display dates are not moved to the closing day, so they stay the real window and the normal date line returns after it.
+  The caller supplies the text through `EventCardLabels.dummyDateLabel` (no English fallback in the component).
 - **No pin, no distance:** a schedule without a map pin (online-only, Story 11.9; account default not inherited,
   Story 11.19, shown as the localized "Location not specified" label on cards and omitted on the detail; re-geocode found nothing, Story 11.21) has no distance, so the left slot falls through to its next
   rung, and the map link is hidden.

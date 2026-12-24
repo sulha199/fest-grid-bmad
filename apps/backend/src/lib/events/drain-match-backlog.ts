@@ -1,6 +1,15 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { events, eventMatchCandidates, posts, schedules } from '@festgrid/database';
-import { decideMatchTier, hasSharedEventLink, minScheduleDayDifference, type MatchDecision } from '@festgrid/domain/events';
+import {
+  decideMatchTierWithCoreName,
+  hasSharedEventLink,
+  minScheduleDayDifference,
+  selectRacePackNameInput,
+  type CoreNameGate,
+  type MatchDecision,
+  type MatchTier,
+} from '@festgrid/domain/events';
+import { isDedupCoreNameClueOn } from '../../env.js';
 import { DATE_WINDOW_DAYS, resolveOrganizerMatch } from './match-event-to-existing.js';
 import { EventMergeInvalidStateError, mergeEvents } from './merge-events.js';
 import type { DbExecutor } from './set-event-primary-post.js';
@@ -34,10 +43,20 @@ export interface BacklogEvaluation {
   minDayDiff: number;
   organizerMatch: boolean;
   sharedLink: boolean;
+  /** Story 11.30: pg_trgm similarity of the two core inputs (the trimmed core name, else the raw name). Always measured, whatever the switch. */
+  coreNameSimilarity: number;
+  /** The with-clue tier is above today's tier, whatever the switch (a pair queued by the clue reads `tier: low` here with the switch off). */
+  coreLift: boolean;
+  /** The first gate the clue failed; `null` when every gate held. */
+  coreGate: CoreNameGate | null;
+  /** The tier today's rules give and the tier with the clue; `decision.tier` is the one the switch selects. */
+  todayTier: MatchTier;
+  withClueTier: MatchTier;
 }
 
 export type BacklogRowResult = { kind: 'stale'; suggestionId: string; reason: string } | ({ kind: 'evaluated' } & BacklogEvaluation);
 
+type EventRow = typeof events.$inferSelect;
 type PendingRow = Pick<typeof eventMatchCandidates.$inferSelect, 'id' | 'eventId' | 'candidateEventId' | 'postId' | 'score'>;
 
 /** Re-scores one pending suggestion from the stored events. Performs no writes. */
@@ -54,14 +73,6 @@ export async function evaluateBacklogRow(executor: DbExecutor, row: PendingRow):
     }
   }
 
-  const newSchedules = await executor.select().from(schedules).where(eq(schedules.eventId, newEvent.id)).orderBy(asc(schedules.eventStartDate));
-  const candidateSchedules = await executor.select().from(schedules).where(eq(schedules.eventId, candidate.id)).orderBy(asc(schedules.eventStartDate));
-
-  // The same pg_trgm similarity() findMatchingEvent reads, so the name signal is identical.
-  const [similarityRow] = (await executor.execute(
-    sql`SELECT similarity(${newEvent.eventName}, ${candidate.eventName}) AS name_similarity`
-  )) as unknown as Array<{ name_similarity: number | string }>;
-
   // Ingestion counts the posting account as the organizer unless the new item was a roundup or
   // curator post (a stub event). The tagged-handle leg is not stored, so a pair that only matched
   // through it is evaluated without it: the drain can miss a pair, never over-reach.
@@ -73,11 +84,40 @@ export async function evaluateBacklogRow(executor: DbExecutor, row: PendingRow):
     }
   }
 
+  const evaluation = await evaluateStoredPair(executor, newEvent, candidate, organizerMatch);
+  return { kind: 'evaluated', suggestionId: row.id, storedScore: row.score, ...evaluation };
+}
+
+/**
+ * Story 11.30: the tier decision of two stored events, with no suggestion row. `evaluateBacklogRow` (the drain, the AI review export)
+ * and the shadow evaluation mode both call it, and it calls the one helper (`decideMatchTierWithCoreName`), so no reader derives a tier
+ * on its own. The decision used follows the switch: with the clue on, the with-clue tier; off, today's (the with-clue fields are
+ * still reported). `options.coreNameClueOn` overrides the environment. Performs no writes.
+ */
+export async function evaluateStoredPair(
+  executor: DbExecutor,
+  newEvent: EventRow,
+  candidate: EventRow,
+  organizerMatch: boolean,
+  options: { coreNameClueOn?: boolean } = {}
+): Promise<Omit<BacklogEvaluation, 'suggestionId' | 'storedScore'>> {
+  const clueOn = options.coreNameClueOn ?? isDedupCoreNameClueOn();
+  const newSchedules = await executor.select().from(schedules).where(eq(schedules.eventId, newEvent.id)).orderBy(asc(schedules.eventStartDate));
+  const candidateSchedules = await executor.select().from(schedules).where(eq(schedules.eventId, candidate.id)).orderBy(asc(schedules.eventStartDate));
+
+  // The same pg_trgm similarity() findMatchingEvent reads, so the name signal is identical; the second one reads the core inputs.
+  const newCoreInput = selectRacePackNameInput(newEvent);
+  const candidateCoreInput = selectRacePackNameInput(candidate);
+  const [similarityRow] = (await executor.execute(
+    sql`SELECT similarity(${newEvent.eventName}, ${candidate.eventName}) AS name_similarity, similarity(${newCoreInput}, ${candidateCoreInput}) AS core_similarity`
+  )) as unknown as Array<{ name_similarity: number | string; core_similarity: number | string }>;
+
   const sharedLink = hasSharedEventLink(newEvent.links, candidate.links);
   const minDayDiff = minScheduleDayDifference(newSchedules, candidateSchedules);
   const similarity = Number(similarityRow.name_similarity);
+  const coreNameSimilarity = Number(similarityRow.core_similarity);
 
-  const decision = decideMatchTier({
+  const result = decideMatchTierWithCoreName({
     organizerMatch,
     sharedLink,
     nameSimilarity: similarity,
@@ -87,12 +127,15 @@ export async function evaluateBacklogRow(executor: DbExecutor, row: PendingRow):
     newVenues: newSchedules,
     candidateVenues: candidateSchedules,
     windowDays: DATE_WINDOW_DAYS,
+    newCoreName: newEvent.coreEventName,
+    candidateCoreName: candidate.coreEventName,
+    newActivityType: newEvent.activityType,
+    candidateActivityType: candidate.activityType,
+    coreNameSimilarity,
   });
+  const decision: MatchDecision = clueOn ? { ...result.today, tier: result.withClue.tier, score: result.withClue.score } : result.today;
 
   return {
-    kind: 'evaluated',
-    suggestionId: row.id,
-    storedScore: row.score,
     newEvent: { id: newEvent.id, slug: newEvent.slug, eventName: newEvent.eventName },
     candidate: { id: candidate.id, slug: candidate.slug, eventName: candidate.eventName },
     decision,
@@ -100,6 +143,11 @@ export async function evaluateBacklogRow(executor: DbExecutor, row: PendingRow):
     minDayDiff,
     organizerMatch,
     sharedLink,
+    coreNameSimilarity,
+    coreLift: result.coreLift,
+    coreGate: result.coreGate,
+    todayTier: result.today.tier,
+    withClueTier: result.withClue.tier,
   };
 }
 

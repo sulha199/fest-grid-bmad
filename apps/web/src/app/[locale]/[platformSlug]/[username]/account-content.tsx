@@ -4,7 +4,7 @@ import { useMemo, useEffect } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useInfiniteQuery, InfiniteData, useQueryClient } from "@tanstack/react-query";
 import { EventListView, useInfiniteScroll, EventDiscoveryPanel, PageContainer, AccountAvatar, formatLocalizedNearbyBadgeDistance } from "@festgrid/ui";
-import { EventCategory, EventType } from "@festgrid/shared-types";
+import { EventCategory, EventType, withoutHeldInputValues } from "@festgrid/shared-types";
 import { GetEventsDocument, GetEventsQuery, useToggleFavoriteMutation } from "@/generated/graphql";
 import { graphqlClient } from "@/lib/graphql-client";
 import { useQueryState, parseAsString, parseAsArrayOf } from "nuqs";
@@ -19,6 +19,7 @@ import { useLoginPrompt } from "@/components/providers/login-prompt-provider";
 import AccountCalendarView from "./AccountCalendarView";
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping";
 import { DayOfWeek as DomainDayOfWeek } from "@festgrid/domain/events";
+import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
 
 interface AccountContentProps {
   platformSlug: string;
@@ -117,7 +118,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
 
   const typesOptions = useMemo(
     () =>
-      Object.values(EventType).map((value) => ({
+      withoutHeldInputValues(Object.values(EventType)).map((value) => ({
         value,
         label: typeLabels[value] || value,
       })),
@@ -126,7 +127,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
 
   const categoriesOptions = useMemo(
     () =>
-      Object.values(EventCategory).map((value) => ({
+      withoutHeldInputValues(Object.values(EventCategory)).map((value) => ({
         value,
         label: categoryLabels[value] || value,
       })),
@@ -322,6 +323,7 @@ export default function AccountContent({ platformSlug, profile }: AccountContent
                   statusInHours: tEventCard.raw("statusInHours"),
                   statusInDays: tEventCard.raw("statusInDays"),
                   statusUpcoming: tEventCard("statusUpcoming"),
+                  dummyDateLabel: buildDummyDateCardLabel(tEventCard),
                   tomorrow: tEventCard("tomorrow"),
                   nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
                 }}

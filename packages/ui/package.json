@@ -41,6 +41,10 @@
       "types": "./src/features/events/EventSourcePosts.tsx",
       "default": "./src/features/events/EventSourcePosts.tsx"
     },
+    "./viewer-coordinate": {
+      "types": "./src/hooks/useViewerCoordinate.tsx",
+      "default": "./src/hooks/useViewerCoordinate.tsx"
+    },
     "./event-title-block": {
       "types": "./src/features/events/EventTitleBlock.tsx",
       "default": "./src/features/events/EventTitleBlock.tsx"
@@ -56,6 +60,10 @@
     "./discovery-empty-state": {
       "types": "./src/features/events/DiscoveryEmptyState.tsx",
       "default": "./src/features/events/DiscoveryEmptyState.tsx"
+    },
+    "./features/events/RegistrationSheet": {
+      "types": "./src/features/events/RegistrationSheet.tsx",
+      "default": "./src/features/events/RegistrationSheet.tsx"
     }
   },
   "dependencies": {

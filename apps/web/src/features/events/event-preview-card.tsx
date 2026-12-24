@@ -13,7 +13,7 @@ interface EventPreviewCardProps {
 /**
  * A decorative, non-interactive "peek" preview shown on the adjacent Carousel slides in EventDetailWrapper. It mirrors the proportions
  * of `EventDetailSkeleton` (packages/ui/src/features/events/EventDetailSkeleton.tsx), the single source of truth for the event page's
- * loading shape (Story 11.25, PB1: place line, title, tag tiles, organizer row, About card, information tiles, a schedule card, a sources
+ * loading shape (Story 11.25, PB1: place line, title, tag tiles, About card, information tiles, a schedule card, a sources
  * row), not a smaller or generic shape, so the active and peek slides don't visibly jump in size while swiping. Everything is a
  * skeleton placeholder, never real text, since this slide's full data is intentionally not fetched unless it becomes the current slide.
  * The poster is no longer on top of the page (it sits in the expanded Sources row), so the peek shows no image either.
@@ -28,14 +28,6 @@ export const EventPreviewCard: React.FC<EventPreviewCardProps> = ({ className })
           <div className="h-6 w-20 rounded-md bg-gray-200 dark:bg-gray-800" />
           <div className="h-6 w-24 rounded-md bg-gray-200 dark:bg-gray-800" />
         </div>
-      </div>
-      <div className="flex items-center gap-3 border-b pb-5">
-        <div className="h-11 w-11 shrink-0 rounded-full bg-gray-200 dark:bg-gray-800" />
-        <div className="flex flex-1 flex-col gap-2">
-          <div className="h-4 w-1/3 rounded bg-gray-200 dark:bg-gray-800" />
-          <div className="h-3 w-1/4 rounded bg-gray-200 dark:bg-gray-800" />
-        </div>
-        <div className="h-11 w-24 rounded-lg bg-gray-200 dark:bg-gray-800" />
       </div>
       <div className="flex flex-col gap-3">
         <div className="h-4 w-32 rounded bg-gray-200 dark:bg-gray-800" />

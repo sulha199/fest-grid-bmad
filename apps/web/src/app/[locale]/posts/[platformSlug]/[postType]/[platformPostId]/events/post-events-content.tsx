@@ -24,6 +24,19 @@ import { useRouter } from "@/i18n/navigation"
 import { useSearchParams } from "next/navigation"
 import { mapDaysOfWeekToDomain } from "@/lib/day-of-week-mapping"
 import { useViewerTimezone } from "@/features/events/use-viewer-timezone"
+import { buildDummyDateCardLabel } from '@/features/events/dummy-date-card-label'
+
+function buildEnumLabels(values: string[], translate: (key: string) => string) {
+  return Object.fromEntries(
+    values.map((value) => {
+      try {
+        return [value, translate(value)]
+      } catch {
+        return [value, value]
+      }
+    })
+  )
+}
 
 const PAGE_SIZE = 10
 
@@ -46,19 +59,9 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
   const tPage = useTranslations("PostCollectionPage")
   const tEventCard = useTranslations("EventCard")
   const tCategory = useTranslations("EventCategory")
-  // The card shows the event's first category as a pill: the enum resolves through the EventCategory namespace (a key
-  // missing from a locale degrades to the raw value instead of throwing).
+  // The card shows the event's first category as a pill (display only, so no value is held back).
   const categoryLabels = useMemo(
-    () =>
-      Object.fromEntries(
-        Object.values(EventCategory).map((value) => {
-          try {
-            return [value, tCategory(value)]
-          } catch {
-            return [value, value]
-          }
-        }),
-      ),
+    () => buildEnumLabels(Object.values(EventCategory), tCategory),
     [tCategory],
   )
   const locale = useLocale()
@@ -209,6 +212,7 @@ export default function PostEventsContent({ postId, account }: PostEventsContent
           statusInHours: tEventCard.raw("statusInHours"),
           statusInDays: tEventCard.raw("statusInDays"),
           statusUpcoming: tEventCard("statusUpcoming"),
+          dummyDateLabel: buildDummyDateCardLabel(tEventCard),
           tomorrow: tEventCard("tomorrow"),
           nearbyBadge: (distanceKm: number) => formatLocalizedNearbyBadgeDistance(locale, distanceKm),
         }}

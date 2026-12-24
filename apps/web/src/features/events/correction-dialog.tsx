@@ -9,6 +9,7 @@ import { useSubmitCorrectionMutation, EventCategory, EventType, CorrectionSource
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePostHog } from "@festgrid/analytics";
+import { withoutHeldInputValues } from "@festgrid/shared-types";
 import { validateProposedEventCorrection } from "@/lib/validation/proposed-event-correction.schema";
 import Link from "next/link";
 import { AiAssistedCorrectionTrigger } from "./ai-assisted-correction-trigger";
@@ -59,13 +60,14 @@ export function CorrectionDialog({ isOpen, onClose, event }: CorrectionDialogPro
 
   const { mutateAsync: submitCorrection, isPending } = useSubmitCorrectionMutation(graphqlClient);
 
-  // Map option list
-  const typeOptions = Object.values(EventType).map((val) => ({
+  // Map option list. Story 11.27 (deploy order): values held back by HELD_INPUT_ENUM_VALUES are not offered, except a held
+  // value the event already carries, which stays an option so a moderator can see and remove it (Pre-Coding Gate item e).
+  const typeOptions = withoutHeldInputValues(Object.values(EventType), event.types ?? []).map((val) => ({
     value: val,
     label: tType(val) || val,
   }));
 
-  const categoryOptions = Object.values(EventCategory).map((val) => ({
+  const categoryOptions = withoutHeldInputValues(Object.values(EventCategory), event.categories ?? []).map((val) => ({
     value: val,
     label: tCategory(val) || val,
   }));
