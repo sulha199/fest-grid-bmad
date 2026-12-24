@@ -4,7 +4,7 @@
 
 - Epic: 12 (Registration, CTA bar and prices)
 - Story ID: 12.6
-- Status: in-progress (Part A built, 2026-12-24; the status stays `in-progress` until every part is merged, owner rule; never `done`)
+- Status: in-progress (Part A built and merged as pull request #423; Part C built 2026-12-24; the status stays `in-progress` until every part is merged, owner rule; never `done`; the decisions file sets "Status after dev: in-progress" for Part C, so this run does not set `review`)
 - Process tier: Full (GraphQL schema change in Part B)
 - Created: 2026-12-23 (`bmad-create-story`, ritual pipeline batch `s-C6`, slice C6, holds this story only). It absorbs Story 12.7 (no key of its own).
 - Base branch: `claude/s-C6`. Every code pull request targets **`master`**. Before every push merge `origin/master` into the branch (merge, never rebase). **No pull request is merged by an agent** (never `--merge` on a code pull request): a merge to `master` deploys production and the owner approves each one. The status pull request (this file and the `in-progress` row, no code) is merged by the slice run's own script once its required checks are green (decisions file, "For every story in this batch"). Never set `done`; the owner decides.
@@ -39,7 +39,7 @@ Numbered so that tasks can cite them. "The bar" means the phone bar **and** the 
 12. **Prototype parity.** The frames are registered with the `prototype-parity` skill as entries of `packages/visual-audit`, **one family at a time** (`parity:new`, never a draft entry that is red by design): phone sheet (`sheet-phone-options`, `-two-options`, `-four-options`, `-states` and the dark twins, `sheet-phone-bar`), the desktop frame the owner picks, `sheet-popup`, and `sheet-tablet-options` as the source's own responsive rule if the owner picks it. Run `scope:classify` before editing each file (tier 3 or 4: stop and ask the owner). Each ledger entry is `accepted` only with a cited rule or owner decision (the price and eligibility chips and the "Mulai dari" line: the owner answers of 2026-12-23, the latter an **open** entry until Part B; `/go/{id}` anchors: AD-57 and A-8; z tiers: AD-33; opacity: A-2; the closed anchor: the owner answer of this creation), pinned to `live` and `reference` values; **never widen a tolerance or drop an anchor**; `parity:report` ends with no unrecorded difference.
 13. **Evidence.** After the sheet and its states are finished, screenshots of the sheet and its states, the bar and the side card, at 390, 768 and 1280 px, light and dark, page and popup, with **fictional** data (`daftar.contoh.id`, `bit.ly` as a shortener, masked numbers), are shown to the owner next to the frame (in chat, never committed). Browser proof comes from CI: if parity, e2e or a11y specs cannot run in the sandbox, open an **early DRAFT pull request** so CI runs them and treat the CI result as the proof; a failure that is red on `master` too is shown as in the comment on PR #400; a job gets one re-run at most. Manual device checks (320 to 1280 px) and a real screen reader stay **NOT done** unless someone really ran them.
 
-### Part C (web, not built in this run): the contact sheet and the message preview
+### Part C (web, built 2026-12-24): the contact sheet and the message preview
 
 14. **Retheme, no behaviour change.** `RegistrationContactTile` (Story 12.10) and `RegistrationContactPreviewDialog` take the look of frames `sheet-phone-contacts`, `sheet-desktop-contacts`, `sheet-phone-message-preview` and `sheet-desktop-message-preview`: masked numbers, the "Utama" mark on the first contact and "Kontak 2" / "Kontak 3", the trust line ("Nomor dari postingan publik penyelenggara…", the retention wording of Story 12.8 decides the days), the message preview with **visible placeholders** and a **yellow `#ffde59` header** (owner), and the preview still ends in the plain `/go/{id}` anchor, **never `wa.me`**; the number is still requested only by a press, kept only in the tile's `useState`, shown only in `RevealedNumberBlock`. The side card's "Kontak" and "Ingatkan" buttons are decided at the gate (item 4). The shared sheet shell of Part A is reused where a contact sheet is opened.
 
@@ -108,11 +108,30 @@ Code review of Part A (2026-12-24, branch `claude/s-C6` against `origin/master`;
 
 Dismissed (14): `aria-expanded` is set on all three panels (only one is exposed at a time, the others are `display: none`); the accessible name repeats the host (the name must start with the visible text); the weak 8/9/10 px floor test; the stale open id after the event ends (`sheetOpen` already requires a non-ended event); the e2e specs never run by the dev (CI is the proof, and the story says so); the harness blurs the active element (the focus ring is not part of the frames); the stale-label and the double-class remarks that are covered by the patch above; the drag handle `bg-brand-foreground/35` (decorative, not text); the silent fallback when no opener is passed (the wrapper always passes it); the missing closed-window and loading browser cases (jsdom cases exist; CI proof pending); the Blind Hunter's open-ledger count remark (the owner answered on 2026-12-24, see the patch above).
 
-### Part C (a later pull request; **not built in this run, leave unchecked**)
+### Part C (built 2026-12-24, second `bmad-dev-story` run of this story; Part B stays unchecked)
 
-- [ ] **Task C1:** frames registered in the parity entries (`sheet-phone-contacts`, `-message-preview`, desktop twins and dark twins), one family at a time (AC 12, 14).
-- [ ] **Task C2:** `RegistrationContactTile` and `RegistrationContactPreviewDialog` retheme on the shared shell (masked numbers, "Utama", "Kontak 2/3", the trust line, visible placeholders, yellow header); the side card's "Kontak" and "Ingatkan" as the owner decided (gate item 4); no behaviour change (the number-reveal tests, the `/go/` anchor and the ratchets stay green) (AC 14).
-- [ ] **Task C3:** locale keys, a11y cases (the preview dialog already has some: extend), contrast pairs, screenshots, documents (AC 11, 13, 14).
+- [x] **Task C1:** frames registered in the parity entries (`sheet-phone-contacts`, `-message-preview`, desktop twins and dark twins), one family at a time (AC 12, 14).
+- [x] **Task C2:** `RegistrationContactTile` and `RegistrationContactPreviewDialog` retheme on the shared shell (masked numbers, "Utama", "Kontak 2/3", the trust line, visible placeholders, yellow header); the side card's "Kontak" and "Ingatkan" as the owner decided (gate item 4); no behaviour change (the number-reveal tests, the `/go/` anchor and the ratchets stay green) (AC 14).
+- [x] **Task C3:** locale keys, a11y cases (the preview dialog already has some: extend), contrast pairs, screenshots, documents (AC 11, 13, 14).
+
+#### Review Findings (Part C, 2026-12-24)
+
+Code review of Part C (`1d52519d..HEAD`, branch `claude/s-C6`; layers: Blind Hunter, Edge Case Hunter, Acceptance Auditor, each read the three rule files). 1 decision-needed, 7 patch, 4 defer, 14 dismissed. **Decision: keep 12 px (owner, popup 2026-12-24); all 7 patches applied 2026-12-24 (owner: "Apply every patch").** Unit and a11y suites (`packages/ui` events and a11y, `token-contrast`) pass locally; browser proof stays with CI. A late `RATE_LIMITED` answer after the sheet closed is still not shown (nothing to show it in). No browser run; every runtime claim is read from code.
+
+- [x] [Review][Decision] The second action of a contact row sets `text-xs` on top of `ACTION`'s `text-[13px]`: `cn` merges them, so 12 px renders and the 13 px is dead, and the parity ledger may assume 13 px. Keep 12 px (drop the dead `text-[13px]` from the second action) or make it 13 px (drop `text-xs`)? [packages/ui/src/features/events/RegistrationContactTile.tsx:17,143]
+- [x] [Review][Patch] (medium) The sheet opens again by itself: `open = sheetOpen && options.length > 0` never resets `sheetOpen`, so after the last row goes (UNAVAILABLE) or Next/Previous empties the list, a later refill opens the sheet over the page, with another event's contacts if the event changed. Reset `sheetOpen` when the list reaches 0 (or key it by the event id as Part A does) and add an empty-then-refill test [packages/ui/src/features/events/RegistrationContactSection.tsx:53]
+- [x] [Review][Patch] (medium) An `UNAVAILABLE` answer that arrives after the sheet closed is dropped (`if (!mounted.current) return` runs before the branch), so the dead option stays counted in "Kontak (N)" and a reopen spends another budget slot; a late `RATE_LIMITED` is lost silently. Call the parent's invalidate-only path before returning on unmount, with a test [packages/ui/src/features/events/RegistrationContactTile.tsx:101]
+- [x] [Review][Patch] (low) Focus on the preview's close button counts as "free" (`data-dialog-initial-focus` is permanent), so a visitor who tabs to Close while a reveal is pending has focus moved to the revealed block. Mark only Radix's initial autofocus (clear the attribute on first keydown or pointer move), with a test [packages/ui/src/features/events/RegistrationContactTile.tsx:106, RegistrationContactPreviewDialog.tsx:78]
+- [x] [Review][Patch] (low) The test "a background refetch that shrinks the list does not pull focus" was weakened from `document.body` having focus to "focus is not in the list", and its `elsewhere` scenario was removed. Restore a strict assertion (focus stays where the visitor put it) [packages/ui/src/features/events/RegistrationContactSection.test.tsx]
+- [x] [Review][Patch] (low) `ContactSectionHarness` defaults `open = true` and opens the sheet with a document-wide `querySelector(...).click()` in a layout effect: it changes every existing harness test and can click another dialog trigger. Scope the query to the harness root or open it through a real click in the tests that need it [packages/ui/src/a11y/registration-contact-support.tsx]
+- [x] [Review][Patch] (low) Ledger reasons: `row1-second color` in dark (token colour) is filed under `C_SECOND` instead of `DARKTOKEN`; `C_PREVIEW_COPY` and `C_PREVIEW_DESC` are unused and `C_PREVIEW_DESC` quotes copy that does not match the manifest [packages/visual-audit/manifests/registration-contact-sheet-ledgers.ts, registration-sheet-parity-reasons.ts]
+- [x] [Review][Patch] (low) `token-contrast.test.ts` `what` strings say the foreground/muted pair covers "the phone icon tile and the message preview box", but both use `bg-background`; check that `muted-foreground` and the mark chip's `brand-foreground` on `brand` pairs exist, and correct the strings [apps/web/src/a11y/token-contrast.test.ts]
+- [x] [Review][Defer] (low) Focus falls to `<body>` when the list empties without an UNAVAILABLE answer (a refetch returns `[]`): the section returns `null`; the same in the page version before Part C [packages/ui/src/features/events/RegistrationContactSection.tsx:77] — deferred, pre-existing
+- [x] [Review][Defer] (low) The preview's `<mark>` rule (`\[[^\]\n]+\]`) also marks bracketed text such as "[1]" and has no negative test (nested, empty, newline); the API's message has no placeholder today [packages/ui/src/features/events/RegistrationContactPreviewDialog.tsx:831] — deferred, no placeholder exists yet
+- [x] [Review][Defer] (low) Row names are positional and ordering reads the untranslated label `'Register'`: a row removed mid-session renumbers the others, and a renamed API label would silently drop "Utama" [packages/ui/src/features/events/RegistrationContactSection.tsx:122] — deferred, owner's naming rule
+- [x] [Review][Defer] (low) The screen-reader suite asserts the trust line in the DOM, not in the spoken log (the virtual reader stops at two identical status phrases) [packages/ui/src/a11y/wcag-screen-reader.test.tsx] — deferred, tool limit
+
+Dismissed (14): the blanket `C_DESKTOP` acceptance (the 512 px frame against the 480 px dialog is the recorded Part A deviation); `closeDialog` and `sheetClose` with the same value; all-`accepted` ledger with no `open` entry (the owner answered the open questions); the never-run Part C e2e specs (CI is the proof, the record says so); reveal lost when the sheet closes (the owner's privacy decision, budget spent per reopen); the e2e focus-return remark; the rest of the Edge Case Hunter's "checked and handled" cases.
 
 ### Part B (two later pull requests; **not built in this run, leave unchecked**)
 
@@ -342,6 +361,16 @@ Points put to the owner at this gate (recommendations from this creation, kept f
 8. **Story defaults to confirm:** N counts `LINK` options only (WhatsApp and phone stay in 12.10's section until Part C); with N ≥ 2 the bar and the side card show no host, caution or low-confidence line; the drag handle is decorative; only the owner's desktop layout is built.
 9. Pull request flow: Part A's code pull request targets `master` and is opened early as a DRAFT so CI runs the browser suites; nobody but the owner merges it; Part C starts after Part A is merged, Part B after Part C.
 
+### Part C gate (owner, popups of the root session, 2026-12-24; recorded in `decisions/s-C6-partc.md`)
+
+State: **APPROVED by the owner** (answer "Approve") for Part C dev. These replace what AC 14 and Tasks C1 to C3 say where they differ:
+
+1. **A button opens a sheet.** The "Contact the organizer" section shows a "Kontak (N)" button (EN "Contacts (N)") that opens the contact rows in a sheet on Part A's `ResponsiveSheet` (bottom sheet below `lg`, 480 px dialog from `lg`). This is the one behaviour change of Part C; AC 14's "no behaviour change" holds for everything else.
+2. **Row names as drawn:** "Pendaftaran via WhatsApp" marked "Utama", then "Kontak 2", "Kontak 3"; a phone-only first row reads "Pendaftaran via telepon". "Utama" goes to a registration contact first, WhatsApp before phone. A phone-only row gets no WhatsApp button.
+3. **Trust line:** "Nomor dari postingan publik penyelenggara. Dihapus dari FestDaily paling lambat 30 hari setelah acara." with the EN equivalent.
+4. Unchanged: the number is requested only by a press, kept only in the row's state, shown only in `RevealedNumberBlock`; the message preview keeps visible placeholders, gets the yellow header and still ends in the plain `/go/{id}` anchor, never `wa.me`. Token colours, not opacity; the side card keeps Story 12.5's three buttons.
+5. Web only: no API, schema or database change. Parity entries for the contact and message preview frames; CI on an early draft pull request; only the owner merges, or on the owner's word.
+
 ## Testing Requirements
 
 - [x] Unit (domain, 100 %): `orderRegistrationOptions` (each tie-break step, no `LINK` option, input not mutated), `pickPrimaryRegistrationOption` unchanged.
@@ -363,7 +392,8 @@ Points put to the owner at this gate (recommendations from this creation, kept f
 - [x] Parity entries and ledger; screenshots (fictional data) for the owner, not committed (made 2026-12-24, second pass; the owner has not seen them yet)
 - [x] `frontend-ui.md` and the `epics.md` note amended
 - [x] Dev Agent Record with the files changed outside the owned list, the measured heights, which caution helper was used
-- [ ] (Part C and Part B deliverables stay open in this run)
+- [x] Part C deliverables (see the Part C notes in the Dev Agent Record)
+- [ ] Part B deliverables stay open
 
 ## Out of Scope
 
@@ -388,14 +418,15 @@ Points put to the owner at this gate (recommendations from this creation, kept f
 - [x] Pre-Coding Approval Gate: APPROVED by the owner, 2026-12-24 (recorded above).
 - [x] Part A implemented (2026-12-24, Sonnet 5.5, `bmad-dev-story`); status stays `in-progress`.
 - [ ] Code review of the Part A diff, owner's merge of its pull request.
-- [ ] Part C, then Part B (API, then web): later pull requests.
+- [x] Part C implemented (2026-12-24, Sonnet 5.5, `bmad-dev-story`); status stays `in-progress`.
+- [ ] Code review of the Part C diff, owner's merge of its pull request; then Part B (API, then web).
 - [ ] **NOT done, left for the owner or CI:** the six open parity questions for the owner and the entries that wait for Part B (Completion Notes), showing the screenshots to the owner, the loading state of the sheet in the built app, the real-browser axe, e2e and responsive runs (written, never run here), CI on the pushed commits, manual device and real-data checks, a real screen reader, the measured bar heights.
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
-Sonnet 5.5 (`claude-sonnet-5-5`): `bmad-create-story` 2026-12-23; `bmad-dev-story` (Part A) 2026-12-24.
+Sonnet 5.5 (`claude-sonnet-5-5`): `bmad-create-story` 2026-12-23; `bmad-dev-story` (Part A) 2026-12-24; `bmad-dev-story` (Part C) 2026-12-24.
 
 ### Debug Log References
 
@@ -456,6 +487,25 @@ Sonnet 5.5 (`claude-sonnet-5-5`): `bmad-create-story` 2026-12-23; `bmad-dev-stor
 - **`row1-lowconf` anchor measured the wrapper, now the box.** The selector was `[data-registration-status-block]` (the wrapper: no border, radius, background or padding), so its differences read as 0 against the frame's dashed box. It is now `[data-registration-lowconf-box]`, the element that draws the box; light has no difference left (border, radius, background, padding all match). In dark, three real differences appeared and are ledgered with existing reasons: the box fill is the token `background` (18) against the frame's `surface-alt` (36), `DARKCHIP`; the text and link colour is the token `foreground`, `DARKTOKEN` (owner decision 2026-12-20; gate item 5 of 2026-12-24).
 - No tolerance widened, no anchor dropped, no entry registered or unregistered, `design-artifacts/` and Parts B and C untouched, `decisions/s-C6.md` not edited. Files: `packages/ui/src/features/events/EventActionRegisterOptionsButton.tsx`, `packages/visual-audit/manifests/registration-sheet-phone-prototype-parity.ts` (one selector), `registration-sheet-phone-ledgers.ts`. The missing "Mulai dari" line stays open until Part B.
 
+
+**Part C (2026-12-24, `bmad-dev-story`, Sonnet 5.5; Part B untouched; status stays `in-progress`, decisions file "Status after dev: in-progress").**
+
+*Built.* (1) `RegistrationContactSection` keeps its heading and shows one button "Kontak (N)" (`aria-haspopup="dialog"`, `aria-expanded`, `bg-brand`, 44 px) that opens the rows in Part A's `ResponsiveSheet` (yellow header, subtitle "N kontak tersedia", sr-only description, close "Tutup", the trust line under the rows). The shell was reused unchanged except for one `leading-normal` on its subtitle. The sheet unmounts its rows on close, so a revealed number (still only the row's `useState`) is cleared by closing; it closes by itself when the last row goes (heading and notice stay, focus to the heading); `onCloseAutoFocus` focuses the button, else the heading, never `<body>`. (2) `orderRegistrationContacts` (a pure function in the section file, so no new file for the read ratchet): label "Register" first, WhatsApp before phone, then as served; the first row is "Utama" only when it is a registration contact ("Pendaftaran via WhatsApp" / "Pendaftaran via telepon"), every other row is "Kontak {n}" by position (a first row that is not a registration contact is "Kontak 1" without the mark: my reading of the gate answer, which only names rows 2 and 3). The descriptor label no longer names a row, so `labelRegister` and `labelContact` are deleted from the types and both locales. The type name stays as `sr-only` text (the icon is decorative). (3) `RegistrationContactTile`: the card of the frames (2 px ink border, hard shadow), 32 px icon tile (mint for the main row), 14 px title, mono 12 px mask, the mark chip, 44 px actions (yellow on the main row); props `title` and `mark` are new. (4) `RegistrationContactPreviewDialog`: yellow `bg-brand` header with the title and a 44 px `IconButton` close ("Tutup", new prop `closeLabel`), the frame's message box, `Batal` and a mint "Buka WhatsApp" anchor; square-bracket placeholders are marked with `<mark>` (the text is unchanged byte for byte). The API's message has no brackets today, so none shows until it composes some. Still a plain `/go/{id}` anchor, never `wa.me`. (5) `RegistrationContacts.tsx` (web) maps 9 new labels; 9 new keys and 2 removed keys in `en.json` and `id.json` (`RegistrationContact`). Trust line: "Nomor dari postingan publik penyelenggara. Dihapus dari FestDaily paling lambat 30 hari setelah acara." (owner gate item 3) and its EN equivalent.
+
+*Focus detail found by the tests.* Radix's focus trap parks focus on the sheet itself (not `<body>`) when a focused row is removed, so the UNAVAILABLE rescue treats `[data-responsive-sheet]` like `<body>`. The preview's close button, where Radix puts focus on open, counts as a free focus target for the reveal's focus move (`data-dialog-initial-focus`), which keeps the earlier behaviour "focus goes to the revealed block".
+
+*Differences from the frames, recorded (no AC changed):* the frame's phone/copy button is the existing "Tampilkan nomor" text button (number only on a press, AD-55 rule 3); the sheet title is the section heading "Hubungi penyelenggara" (the frame reuses "Pilih pendaftaran"); the frame says "FestGrid", the owner's line says FestDaily; the frame's `wa.me` link is `/go/{id}` (AD-57); the frame's preview description is longer in our locale copy; the message label is `sr-only`; the desktop contacts frame opens the source's bottom sheet at 1280 px while the live sheet is the 480 px dialog (gate answer 1 of Part A). AC 14 says the side card's "Kontak" and "Ingatkan" are decided at the gate: Part A gate item 4 keeps Story 12.5's three buttons, nothing changed there.
+
+*Tests.* Rewritten for the sheet (`RegistrationContactSection.test.tsx`, `RegistrationContactTile.test.tsx`, `RegistrationContacts.test.tsx`, the wrapper case, the three a11y suites, `apps/web/src/a11y/wcag-automated.test.tsx`): ordering and naming, the button state, the number cleared on close and focus back on the button, placeholders and the close name, axe over the whole document (the sheet is a portal), the screen reader reads title, row name, mark and subtitle (the trust line is checked in the DOM text: the virtual reader stops at two identical `status` phrases before it). A test that clicked outside the modal sheet now sets state from outside. e2e scenarios updated for the sheet (`a11y.spec.ts`, `registration-contact.spec.ts`, `responsive-overflow.spec.ts`, `responsive-popups.spec.ts` with a new case for the contact sheet): **written for CI, never run here**. `token-contrast.test.ts`: no new pair (every pair is already listed; the `what` texts name Part C).
+
+*Parity (AC 12, Task C1)*, done by a forked session with the `prototype-parity` skill: 6 entries registered (`registration-contact-sheet:phone-contacts-light|dark:390x844`, `:desktop-contacts-light:1280x800`, `registration-contact-preview:phone-preview-light|dark:390x844`, `:desktop-preview-light:1280x800`; the frames have no desktop dark twins), each 0 unrecorded differences and 0 stale; 162 ledger entries (136 sheet, 26 preview), all `accepted` and pinned, none `open`; Part A's 16 entries re-run, still 0 unrecorded. App fixes toward the frames: header `items-center`, non-main icon tile and message box `bg-background`, second action `text-xs leading-normal`, trust line `pt-1`, preview title `leading-normal`, Open WhatsApp `gap-1.5` and 14 px icon, subtitle `leading-normal`. `scope:classify`: tier 1 or 2 for every file (`responsive-sheet.tsx` also serves Part A). Frame copy is not compared by the gate; the preview manifests use the frame's shorter description (the reason key `C_PREVIEW_DESC` was deleted in review round 1: no ledger entry needs it). `test:manifests` was not run (browser-build mismatch).
+
+*Screenshots (AC 13)*: 48 PNGs of the built app (dev servers, seeded fictional event, contact read mocked at the network, three fictional contacts), `/tmp/claude-0/s/065528010540/scratchpad/shots-c/`, never committed: `{page|popup}-{contacts-button|contacts-sheet|contacts-revealed|preview}-{390|768|1280}-{light|dark}.png`. Four were looked at: headers yellow in both themes, bottom sheet at 390, dialog at 1280, "Utama", mint icon, placeholders marked, no overflow. Not produced: 320 px, hover/focus/pressed states, a preview with a number revealed inside it. **Not yet shown to the owner next to the frames.** One thing to look at: in `popup-contacts-button-768-dark` the "Kontak (3)" button looked coral, probably the hover state (`hover:bg-highlight`) after the script scrolled it under the pointer; at rest it is `bg-brand`.
+
+*Verification commands run (2026-12-24):* `run-check.ts --kind lint` and `--kind build`, unfiltered: all 8 tasks pass; `--kind test --filter @festgrid/ui` and `--filter web`: pass; unfiltered `--kind test`: 11 of 13 tasks pass, the only failures are 35 `infrastructure` tests (CDK asset bundling in the sandbox, none of that package changed; `infrastructure` is not in `test-baseline.json`, so CI decides); `backend` passed in this run. `apps/web` `tsc --noEmit`: 45 errors, the same pre-existing test-file errors as Part A (baseline 51), none in a Part C file. `registration-options.read.ratchet.test.ts` 20/20 with no new `ALLOWED_READERS` entry; `event-detail-outbound-links.ratchet.test.ts` and `registration-contact.ratchet.test.ts` pass with no new exemption; locale-parity (`mapper.test.ts`) and `token-contrast.test.ts` pass.
+
+*NOT done:* real-browser axe, e2e and responsive runs (CI), manual device checks, a real screen reader, showing the screenshots to the owner, an early draft pull request and CI for Part C (the root session opens it; nothing was pushed), the Part C code review.
+
 ### File List
 
 New:
@@ -490,7 +540,19 @@ Second pass, modified:
 
 Files outside the owned list of the story: none beyond the above (`index.ts` barrels and `registration-primary.ts` are the usual wiring).
 
+
+Part C (2026-12-24):
+- `packages/ui/src/features/events/RegistrationContactSection.tsx`, `.types.ts`, `.test.tsx`; `RegistrationContactTile.tsx`, `.types.ts`, `.test.tsx`; `RegistrationContactPreviewDialog.tsx`, `.types.ts`
+- `packages/ui/src/core/responsive-sheet.tsx` (subtitle line height); `packages/ui/package.json` (two parity exports); `packages/ui/src/a11y/registration-contact-support.tsx`, `wcag-automated.test.tsx`, `wcag-keyboard.test.tsx`, `wcag-screen-reader.test.tsx`
+- `apps/web/src/features/events/RegistrationContacts.tsx`, `RegistrationContacts.test.tsx`, `EventDetailWrapper.test.tsx`; `apps/web/src/a11y/wcag-automated.test.tsx`, `token-contrast.test.ts`; `apps/web/locales/en.json`, `id.json`
+- `apps/web/e2e/a11y.spec.ts`, `registration-contact.spec.ts`, `responsive-overflow.spec.ts`, `responsive-popups.spec.ts`
+- New: `packages/visual-audit/manifests/registration-contact-sheet-prototype-parity.ts`, `registration-contact-sheet-ledgers.ts`, `registration-contact-preview-prototype-parity.ts`, `registration-contact-preview-ledgers.ts`, `client-entries/registration-contact-sheet-entry.ts`, `client-entries/registration-contact-preview-entry.ts`
+- `packages/visual-audit/manifests/index.ts`, `registration-sheet-parity-reasons.ts`, `package.json`, `vendor/tailwind.parity.generated.css` (rebuilt)
+- `_bmad-output/project-rules/frontend-ui.md` (contact tile bullet), `_bmad-output/planning-artifacts/epics.md` (Part C note), this story file
+- `sprint-status.yaml` is not changed (the row stays `in-progress`).
+
 ### Change Log
 
 - 2026-12-24 (Part A, second `bmad-dev-story` pass, Task 8): 16 parity entries registered and recorded (351 accepted, 117 open ledger entries), app-code fixes toward the frames (chip, line heights, caution box, drag handle in dark, dialog shadow and height, button arrow, loading caption and skeleton), 60 screenshots of the built app outside the repo. Draft pull request not opened (not allowed in this pass). Status stays `in-progress`.
 - 2026-12-24 (Part A, `bmad-dev-story`): ordering rule and window status (pure), `ResponsiveSheet`, the row, the sheet, the trigger button, the panel and wrapper wiring for the bar, the popup's bar and the side card, 12 locale keys, a11y suite cases, e2e scenarios (unrun), docs. Status stays `in-progress`; Task 8 and Task 10 open; Parts C and B untouched.
+- 2026-12-24 (Part C, `bmad-dev-story`): "Kontak (N)" button and contact sheet on `ResponsiveSheet`, rows named and ordered as drawn ("Utama", "Kontak n"), trust line (30 days), message preview retheme (yellow header, close button, marked placeholders), 9 locale keys added and 2 removed, tests and e2e scenarios updated, 6 parity entries (162 accepted ledger entries), 48 screenshots outside the repo. Status stays `in-progress`; Part B untouched.

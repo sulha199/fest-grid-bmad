@@ -17,6 +17,8 @@ export interface ResponsiveSheetProps {
   headerTone?: ResponsiveSheetHeaderTone;
   /** Radix passes the event: the host decides where focus goes (it should prevent the default). */
   onCloseAutoFocus?: (event: Event) => void;
+  /** Radix passes the key event before it closes the sheet: the host may prevent the default to keep the sheet open (a dialog of its own is on top). */
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
   /** The sheet's body, scrolls inside the sheet; the header stays. */
   children: React.ReactNode;
   className?: string;

@@ -1566,8 +1566,6 @@
   },
   "RegistrationContact": {
     "sectionHeading": "Hubungi penyelenggara",
-    "labelRegister": "Daftar",
-    "labelContact": "Hubungi",
     "typeWhatsApp": "WhatsApp",
     "typePhone": "Telepon",
     "numberHidden": "Nomor disembunyikan",
@@ -1592,7 +1590,16 @@
     "previewMessageLabel": "Pesan",
     "openWhatsApp": "Buka WhatsApp",
     "opensInNewTab": "Terbuka di tab baru",
-    "cancel": "Batal"
+    "cancel": "Batal",
+    "contactsButton": "Kontak ({count})",
+    "sheetSubtitle": "{count} kontak tersedia",
+    "sheetDescription": "Kontak telepon dan WhatsApp penyelenggara. Nomor baru tampil setelah kamu menekan Tampilkan nomor.",
+    "sheetClose": "Tutup",
+    "primaryMark": "Utama",
+    "primaryWhatsApp": "Pendaftaran via WhatsApp",
+    "primaryPhone": "Pendaftaran via telepon",
+    "numbered": "Kontak {n}",
+    "trustLine": "Nomor dari postingan publik penyelenggara. Dihapus dari FestDaily paling lambat 30 hari setelah acara."
   },
   "GoUnavailable": {
     "title": "Tautan ini sudah tidak tersedia",
