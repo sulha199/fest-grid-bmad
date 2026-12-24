@@ -4220,6 +4220,7 @@ This document defines the core architectural invariants for the FestDaily applic
     5.  On `stale` the client calls the mutation once per app session, plus on pull-to-refresh. The mutation requires auth, rechecks staleness, and takes at most 200 `seenEventIds`, used and never stored.
     6.  **Rebuild budget `[ASSUMPTION, awaiting owner]`:** at most one rebuild per user per 30 minutes and 6 per day, claimed atomically; inside it the mutation returns the stored bucket. A day change and a change of locations or settings are exempt from the 30 minutes, not from the daily cap.
     7.  The seen list is device storage keyed by user id (newest 200), recorded by one hook (60% of a card for 1 s) and cleared by reset. A build without it (inline or daily) is allowed.
+    8.  Reaching the end of a bucket is not staleness and never asks for a rebuild; the list continues in date order (AD-65 rule 3).
 
 ### AD-67: The Daily Run Is an Idempotent Cron Tick on the Notifier Lambda [PLANNED: Personalized Discovery, PRD 3.21 and 3.22; NOT YET BUILT]
 
