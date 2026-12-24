@@ -46,6 +46,8 @@ export type EventParent = OptimizedRow<typeof events> & {
   originalPostUrl?: string | null;
   publishedAt?: Date | string | null;
   isImageStorageOptedIn?: boolean | null;
+  /** Story 12.6 Part B: the event's resolved timezone, selected only when `Event.fromPrice` is requested (see `EVENT_FIELD_DEPENDENCIES`). */
+  fromPriceTimezone?: string | null;
   schedules?: ScheduleParent[];
   // Resolver-internal marker set by the windowed `Query.events` branch (never exposed in the schema).
   __schedulesPreloaded?: ScheduleParent[];

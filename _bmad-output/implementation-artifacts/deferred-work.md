@@ -1414,3 +1414,13 @@ Not implemented here per this investigation's explicit scope (investigation only
 - source_spec: `_bmad-output/implementation-artifacts/spec-bug-261224-bo3-overlay-single-copy.md`
   summary: After a report sent from the event popup, the "hidden" card's only button goes to the home page, so a popup opened over a filtered list or an account page loses that place.
   evidence: `EventDetailWrapper.tsx` calls `router.push("/")` on that card, which the popup can reach now that its menu works. Read from the code, not run.
+
+## Deferred from: slice review 1 of C6 (Story 12.6 Part B API) (2026-12-24)
+
+- `resolvers.ts` `EVENT_FIELD_DEPENDENCIES.fromPrice` / `events-graphql-event-tiers` ratchet: the only guard against `fromPrice` on `Query.events` (1000 rows, one correlated `schedules` subquery each) is a scan of `apps/web/src/**/*.graphql`; inline `gql` strings and `packages/ui` are not scanned and the server accepts the field on any list. Consider a server-side guard or a wider scan. Also not checked: an index on `schedules (event_id)`.
+- `resolvers.ts` `fromPriceTimezone` subquery: only `RESOLVED` zones count, so an event whose schedules are all unresolved uses Asia/Jakarta (WITA/WIT events can be off by 1 to 2 hours at the day boundary); `is_display DESC` sorts before `stage = 'event'`, so a display-only row in another zone beats the event row.
+- `resolvers.ts` `toServedEventTiers`: an out-of-range, fractional or negative price becomes "no price" with no log; a `console.warn` with the event id only would surface bad stored data.
+- `resolvers.ts` `Event.eventTiers` + `Event.fromPrice`: when both are requested the jsonb is parsed twice per row and `new Date()` is read per row (rows of one page can straddle midnight).
+- `computeFromPrice` (merge rule, PUBLIC only) and `computeDisplayFromPrice` (shown rule) share a concept name with different results; PRD 4.23 and `epics.md` Stories 11.4 and 11.8 still describe only the PUBLIC rule (the gate named the spine only: owner to say whether to add a pointer).
+- `EventTier.label` and `conditions` are free caption text served by an uncached public field with no phone-number check and no retention window; not verified that extraction can put a number there.
+- `slice-ledgers/C6.md` entry for batch s-C6-partb-api omits `packages/graphql-select` from "Shared surfaces touched" and ends before commit `56b141b1` (the pipeline writes the ledger; fix in the pipeline).

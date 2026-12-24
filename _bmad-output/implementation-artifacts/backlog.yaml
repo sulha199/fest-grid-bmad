@@ -4294,6 +4294,14 @@ items:
      ref: [implementation-artifacts/deferred-work.md],
      touches: [web:events, pkg:ui],
      note: "Deferred from: slice review 1 of C6 (Story 12.6 Part C) (2026-12-24). 9 findings."}
+
+  FIND-261224-yey:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 12.6 Part B API slice review deferrals: fromPrice on list paths, timezone fallback, silent price drop, rule naming",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Deferred from: slice review 1 of C6 (Story 12.6 Part B API) (2026-12-24). 7 findings."}
   BUG-261224-tqr:
     {type: bug, status: backlog, created: 2026-12-24,
      impact: user-visible, effort: s,

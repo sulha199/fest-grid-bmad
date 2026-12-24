@@ -360,6 +360,15 @@ This document provides the complete epic and story breakdown for festgrid, decom
 - FR144: Epic 13 - Event Groups (Stories 13.2, 13.4; PRD 3.20, added 2026-12-11, planned)
 - FR145: Epic 13 - Event Groups (Story 13.5; PRD 3.20, added 2026-12-11, planned)
 - FR146: Epic 13 - Event Groups (Stories 13.1, 13.3; PRD 3.20, added 2026-12-11, planned)
+- FR148: Epic 15 - Personalized Discovery (Stories 15.4, 15.5, 15.7, 15.9; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR149: Epic 15 - Personalized Discovery (Stories 15.1, 15.3, 15.5; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR150: Epic 15 - Personalized Discovery (Stories 15.1, 15.6, 15.12; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR151: Epic 15 - Personalized Discovery (Stories 15.5, 15.7, 15.11, 15.12; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR152: Epic 15 - Personalized Discovery (Stories 15.1, 15.8, 15.9; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR153: Epic 15 - Personalized Discovery (Stories 15.2, 15.10; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR154: Epic 15 - Personalized Discovery (Stories 15.6; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR155: Epic 15 - Personalized Discovery (Stories 15.7, 15.10; PRD 3.21 and 3.22, added 2026-12-24, planned)
+- FR156: Epic 15 - Personalized Discovery (Stories 15.3; PRD 3.21 and 3.22, added 2026-12-24, planned)
 
 ## Epic List
 
@@ -7427,6 +7436,7 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Part A (web): the sheet of options.** Given an event with two or more options (Story 12.5a shows only the primary one until this part, owner decision 2026-12-23), then the bar's and the side card's call to action reads "Pilih pendaftaran (N)" and opens the sheet; below `lg` a bottom sheet, from `lg` the dialog or the drawer the owner picks (frames `sheet-desktop-dialog`, `sheet-desktop-drawer`); the sheet also opens over the event popup (`sheet-popup`). Each row shows the label, the price, eligibility and deadline chips, the destination host (always), the shortener caution, the low-confidence mark with the link to the original post, and the closed state (dimmed, never hidden); a loading skeleton of the same size (`sheet-phone-states`). Every action is a plain anchor to `/go/{id}` (never the organizer's address, AD-57) that opens a new tab. Radix `Dialog` (focus trap, Escape, focus return), 44 px targets, EN + ID copy, tokens only, named z tiers, dark mode (`sheet-*-dark`), cases in the axe, keyboard and screen-reader suites.
 *   **Part B (API, then web): tiers and the "from" price** (the criteria of Story 12.7 below, with its deploy order: API first, web only after its `deploy-infrastructure` job is green). The rule for "Mulai dari" (do closed and free options count?) is decided at creation: the prototype's three-option sheet says Rp 50.000 beside an open Rp 25.000 option, which is a defect of the prototype, not a rule.
 *   **Part C (web): the contact sheet and the message preview.** The WhatsApp and phone tile and dialog of Story 12.10 take the look of frames `sheet-phone-contacts` and `sheet-phone-message-preview` (masked numbers, "Kontak 2/3", the trust line, the preview with visible placeholders). No behaviour change: the preview still ends in the plain `/go/{id}` anchor, never `wa.me`. **Built 2026-12-24 (owner gate answers):** the one behaviour change is that a "Kontak (N)" button under the section heading opens the rows in the shared sheet of Part A (the rows are no longer in the page); rows are named as drawn ("Pendaftaran via WhatsApp" with the mark "Utama" on a first registration contact, WhatsApp before phone, then "Kontak 2", "Kontak 3"); the trust line says the numbers are removed from FestDaily at most 30 days after the event; the side card keeps Story 12.5's three buttons.
+*   **Part B, API pull request, built 2026-12-24 (owner gate answer 2026-12-24; replaces the PUBLIC-only wording for the shown price):** `Event.eventTiers` (every stored tier, `VENDOR` and `SPONSOR` included, detail page only) and `Event.fromPrice` = the lowest positive price among every tier except `VENDOR` and `SPONSOR`, skipping a tier whose `endDate` is before today in the event's timezone (a tier ending today counts, no end date counts, free never sets it, null when none), by the new pure `computeDisplayFromPrice`; `computeFromPrice` and the extraction merge are unchanged. No migration, no web change, no shared list document requests either field (a ratchet). The web pull request follows once this one's `deploy-infrastructure` job is green.
 *   **Parity gate:** the frames are registered with the `prototype-parity` skill as entries of `packages/visual-audit` (one per frame family); `parity:report` ends with no unrecorded difference; a ledger entry is `accepted` only with a cited rule or owner decision, never by widening a tolerance. Screenshots of each state at 390, 768 and 1280 px, light and dark, page and popup, with fictional data, are shown to the owner after each part; manual device checks stay "NOT done" unless really run.
 *   **Settled at the Pre-Coding Approval Gate (the owner decides; the frame says nothing):** dialog or drawer on desktop; the tablet layout (768 to 1023 px: no frame, `sheet-tablet-options` is the source's own responsive rule); the "from" rule; whether the side card keeps "Kontak" and "Ingatkan" as drawn; the mapping of the opacity-faded texts and the dimmed closed row to tokens or `accepted` entries; the bar's label "Pilih pendaftaran (N)" (taken from the handoff, not yet in an acceptance criterion).
 
@@ -7620,3 +7630,152 @@ The epics below were formed by clustering `backlog.yaml` rows that violate the s
 *   **Given** a grouped event, **then** notifications follow PRD 3.20 FR145 (one per group and source post after a short due time; a series at most once per user within 7 days; programmes and activity groups once per post; stubs never).
 
 **Depends on:** Story 13.1; BUG-073.
+
+## Epic 15 (Personalized Discovery) — feature epic
+
+**Source:** PRD Sections 3.21 and 3.22 (FR148 to FR156), Section 5 amendments (location reuse, Personalization Data, Discovery Impressions, accessibility); spine AD-64 to AD-69; `planning-artifacts/discovery-bucket-plan-2026-12-23.md`; owner decisions of 2026-12-24. **Planned, not yet built.** Every number is an untested start value.
+
+### Epic 15: Personalized Discovery
+
+**Capability:** Opening the app shows a Discovery list ordered for the user from what they do (favorites, calendar, detail reads, saved areas), kept as a stored list of event ids so the first screen does not wait. Users get a viewed-events history, "Not interested", controls in Settings and pull-to-refresh. Signed-out visitors get a shared anonymous order.
+**FRs covered:** FR148, FR149, FR150, FR151, FR152, FR153, FR154, FR155, FR156.
+**UX:** `planning-artifacts/ux-designs/ux-festgrid-2026-12-24/` (approved by the owner 2026-12-24); every UI story follows it.
+**Prerequisites:** the personalization switch stays off until the counsel review under the PDP Law (AD-69); history and the anonymous bucket are not under it. `bmad-ux` before every UI story (15.3 first): History page and keep switch, Settings switches and reset, "Not interested" with Undo, pull-to-refresh, the title row, loading during a build, signed-out location. Story 11.14 (event card) before 15.7 is preferred.
+**Order:** 15.1 to 15.12 in number order. History (15.3) comes early (owner): it is useful without personalization and collects the read signals. Every story is Process tier Full except 15.1 (Light).
+**For every story:** new tables enable row level security; new UI meets WCAG 2.2 AA with the three suites and exists in English and Indonesian; a story that adds a schedule or changes infrastructure updates `docs/infrastructure/architecture-diagram.md` and `high-level-overview.md`; AWS use stays within the free quota.
+
+### Story 15.1: Rank and merge Discovery buckets in one pure module
+
+**As a** developer of the API and the daily run, **I want** one ranking module, **so that** every bucket is built the same way.
+
+**Acceptance Criteria:**
+
+*   **Given** candidates, signals, the current time and a `config`, **then** `buildBucket` returns the Anytime, Today and Next 7 days lists (at most 200 each) by the rules of AD-64 rules 3 to 8, following the worked examples the owner approved (`discovery-ranking-examples-2026-12-24.md`), which the tests reproduce.
+*   **And** shares are 6/2/1/1 in every 10 cards; at most 2 of one account in 10 and 20 per list; at most 20% religion or holiday; religion-only and holiday-only events add no interest; scores 5, 2, 1, each event once; a read does not count once the event is Not interested; 3 marks in 7 days halve a category for 2 weeks, restored by a favorite or a calendar addition; seen events rank below unseen ones except the PRD FR152 cases; no signal gives area and date order, then date order.
+*   **And** `mergeBuckets` (4 old, 6 anonymous in every 10, at most 200, no repeats), `orderByProximity` and `isStale` are pure; caps give way only when no other event can take the place (AD-64 rule 8); 100% test coverage with fictional fixtures.
+
+**Depends on:** none.
+
+### Story 15.2: Add the discovery tables, settings and the server switch
+
+**As a** user, **I want** my discovery data kept private and removable, **so that** only I can use it.
+
+**Acceptance Criteria:**
+
+*   **Given** the migration, **then** `discovery_buckets`, `user_discovery_state`, `event_views` and `event_not_interested` exist as in AD-64, AD-67 and AD-68, `user_settings` has `personalization_enabled` and `keep_view_history` (default true, also with no row), and `row-level-security.test.ts` passes.
+*   **And** `DISCOVERY_PERSONALIZATION_ENABLED` exists on the API and Notifier Lambdas, default off.
+
+**Depends on:** none.
+
+### Story 15.3: Record viewed events and show them on a History page
+
+**As a** signed-in user, **I want** to see the events I opened, **so that** I can find one again.
+
+**Acceptance Criteria:**
+
+*   **Given** the keep switch on, **when** a detail page opens, **then** `recordEventView` stores one row per event at level 0, plus at most one further call (at 10 foreground seconds, or on leaving after 5).
+*   **And** the History page in the user menu lists the last 90 days, latest first, through `Query.events(history: true)` with a cursor: ended events included, deleted and hidden out, a merged pair once; Next and Previous use the order frozen for the visit; no id in any URL; the page carries `ph-no-capture`.
+*   **And** the keep switch (Settings, with its API field), clear all, and the question "Also delete the saved history?" (with entries kept, the page shows the off notice above the list and keeps "Clear all"; clearing sets `inputs_changed_at`) work; signed-out visitors record nothing.
+*   **And** in the same release: the privacy text for history, and the 90-day delete in the existing daily notifier sweep, both independent of the server switch; the text is the owner-approved one in the UX.
+
+**Depends on:** 15.2; UX.
+
+### Story 15.4: Read Discovery through the event query
+
+**As a** signed-in user, **I want** the list served from a stored order, **so that** paging is stable.
+
+**Acceptance Criteria:**
+
+*   **Given** `Query.events` with a `discovery` input, **then** the AD-65 contract holds for sources `OWN` and `DATE`: input limits, `personalized: false`, ids, later slices, the date continuation with `excludeIds` (at most 1,000), `mySettings.personalizationAvailable`, the total count of the time window, and the AD-64 rule 1 pipeline including the time window.
+*   **And** signed-out callers, the switch off and personalization off get `DATE`; a ratchet test pins the pipeline.
+
+**Depends on:** 15.2.
+
+### Story 15.5: Build and refresh a personal bucket within limits
+
+**As a** signed-in user, **I want** the server to keep my order current, **so that** it reflects what I do.
+
+**Acceptance Criteria:**
+
+*   **Given** no row, or a stale row, **then** the inline build and `refreshDiscoveryBucket` behave as AD-66, within one on-demand budget (30 minutes, 6 per day, day and input changes skipping the 30 minutes only); when refused the old row or date order is served.
+*   **And** the saved-location writers set `inputs_changed_at`, and with the switch and personalization on, a first Discovery call writes `open_days` once a day.
+*   **And** server durations are logged, and the time of one build and the 500 ms and 2 s budgets are measured.
+
+**Depends on:** 15.1, 15.3, 15.4.
+
+### Story 15.6: Give signed-out visitors a shared fresh order
+
+**As a** visitor, **I want** new and near events first, **so that** the list is useful without an account.
+
+**Acceptance Criteria:**
+
+*   **Given** a signed-out visitor, **then** the one anonymous bucket is served (`ANONYMOUS`), built without personal signals, rebuilt on read after a day change, whatever the server switch says; with a location, events within 30 km come first within each week; nothing is kept per visitor.
+
+**Depends on:** 15.1, 15.4.
+
+### Story 15.7: Show the personal order on the Discovery page
+
+**As a** signed-in user, **I want** my Discovery list in my own order, **so that** interesting events come first.
+
+**Acceptance Criteria:**
+
+*   **Given** the default list or the Today or Next 7 days filter, **then** the page shows the served order and the total count; search and other filters behave as today; shown cards never move; after a rebuild later pages use the new ids; ids appear in no URL, analytics property or log.
+*   **And** Next and Previous follow the same order; pull-to-refresh (stiff and cancellable) and the title-row menu item "Segarkan" always apply the returned ids from the top (the "Belum ada yang baru" toast only when they equal the list on screen); off, reset, sign-in and sign-out clear the pinned list, which has its own query key while favorite changes still update it; pull-to-refresh is off while the filter drawer or a menu is open and its browser rule is removed on leaving Discovery; card menu and refresh show only on the default list and its time filter; location is used only when already granted.
+*   **And** impressions, favorite and calendar events carry position and source, and the PostHog control arm works (AD-69).
+
+**Depends on:** 15.5, 15.6; UX.
+
+### Story 15.8: Dismiss events with Not interested
+
+**As a** signed-in user, **I want** to dismiss an event, **so that** I do not see it again in Discovery.
+
+**Acceptance Criteria:**
+
+*   **Given** the three-dot menu of a card on the default list or its time filter (at the right of the status-pill row, a sibling of the card link, `EventActionsMenu`, parity prototype and `frontend-ui.md` updated) or of the detail page, **then** the event leaves at once with an Undo (from the detail page the user returns to the list it came from), stays out of every Discovery read including the control arm, and remains in search, filters and direct links; the control is hidden while the switch is off.
+
+**Depends on:** 15.7; UX.
+
+### Story 15.9: Move seen events down and add the next batch
+
+**As a** signed-in user, **I want** new events as I keep scrolling, **so that** the list does not feel small.
+
+**Acceptance Criteria:**
+
+*   **Given** 60% of a card for 1 second, **then** the device keeps the newest 500 ids per user and sends them with a rebuild; the server does not store them.
+*   **And** when about 20 bucket cards remain, `nextDiscoveryBatch` adds up to 200 ids, at most twice per visit, inside the 30-minute and daily limits; when refused or empty the list continues in date order; nothing repeats.
+
+**Depends on:** 15.7.
+
+### Story 15.10: Control personalization in Settings
+
+**As a** user, **I want** to turn personalization off or reset it, **so that** I decide what is used.
+
+**Acceptance Criteria:**
+
+*   **Given** Settings with the server switch on (`personalizationAvailable`), **then** the personalization switch (on by default, with its API field) turns it off, deletes the bucket in the same change and records the opt-out event; the settings writer sets `inputs_changed_at`.
+*   **And** "Reset personalization" deletes the bucket, the "Not interested" rows and this device's seen list; favorites, calendar and history stay; the page and privacy text say what is used.
+
+**Depends on:** 15.5, 15.8; UX.
+
+### Story 15.11: Run the daily rebuild
+
+**As a** user, **I want** new events in my list each morning, **so that** it is current without waiting.
+
+**Acceptance Criteria:**
+
+*   **Given** AD-67, **then** the scraper moves to a 03:15 UTC cron, two prod rules tick 04:30 to 05:55, the tick waits for the batch, pending vendor runs, extraction and the ingestion queue until 05:30, builds the anonymous bucket, has one alarm and logs time per build.
+*   **And** the Notifier gets 1024 MB and permission to read the queue depth, the stack tests' rule counts are updated, and `architecture-diagram.md` and `high-level-overview.md` are updated.
+
+**Depends on:** 15.6.
+
+### Story 15.12: Rebuild frequent users daily and give returning users a merged list
+
+**As a** returning user, **I want** a list without waiting, **so that** I see new events at once.
+
+**Acceptance Criteria:**
+
+*   **Given** the daily run and the server switch on, **then** at most 500 users who opened the app on 3 of the last 7 days are rebuilt, idempotently, one failure not blocking others.
+*   **And** a user whose bucket is older than the last daily run gets `MERGED` at once (4 old, 6 anonymous) while the app asks for a rebuild.
+*   **And** the month's Lambda GB-seconds are written down before the 500 cap is raised.
+
+**Depends on:** 15.5, 15.11.
