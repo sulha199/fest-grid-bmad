@@ -482,3 +482,8 @@ Changed after the gate (2026-12-23): `apps/backend/src/lib/ai-processor/extracti
 - Cause of every truncated answer: the model repeats `"other"` in `slideRoles` (the post-plan field) until the 8192 token cap. It happens in the production prompt too (both arms, both second-set runs); this story does not touch that field.
 - After the rule, second set: `ACTIVITY` on 10 of 12 labelled events (one call per post), and on 1 of 12 competition events. `PARENTING` 6 of 6 and `NATURE_AND_ADVENTURE` 18 of 18 runs on their posts.
 - No `release` was run and no fingerprint recorded. Owner decision pending.
+
+#### Test of a limit on `slideRoles` (2026-12-24): rejected
+
+- The 3-competition post, 1 event instead of 3: with `maxItems: 20` on `slideRoles` 15 of 24 runs, then 10 of 12; without the limit 1 of 15 earlier and 1 of 13 in the concurrent round; without `slideRoles` at all 4 of 12; the production prompt 13 of 40. The concurrent round was cut short by the daily quota.
+- `events` is written before `slideRoles` in the answer, so the effect comes from the schema, not from the list's length. A limit must not be added without a gate; neither variant is a fix.
