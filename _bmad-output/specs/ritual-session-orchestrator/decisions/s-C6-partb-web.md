@@ -114,3 +114,7 @@ Status after review: in-progress
 ### Root session decision under the owner's autopilot delegation, 2026-12-24 (NOT an owner answer)
 
 - The second review of the Part B web diff left 4 patch items open (the "Mulai dari" line not yet matching the frame; no popup overflow case; stale story text; toggle and "from" line tests too loose). The root ran ONE extra follow-up round (`--extra-followup 12.6`). The ritual-pipeline skill normally needs the owner's word for this flag; the root judged it routine under "stop only if there is an important decision" (the alternative was to stop all work until the owner woke). Say so in the report.
+
+### Root session decision under the owner's autopilot delegation, 2026-12-24 (NOT an owner answer)
+
+- The third review left 3 patch items (stale wording against the gate; no wrapper test for the event-zone choice and the hold; the side card's "Mulai dari" position accepted in the ledger without a citable decision). The pipeline has no further round. The root ran ONE separate fix pass for these three (routine; no acceptance criterion, scope or architecture change: AC 16 is only marked as amended by the owner-approved gate). For the third item: the "Mulai dari" line follows the frame's order INSIDE the status block under the button (the frames are the visual contract; the button-above-status order stays as the owner decided on 2026-12-23), and the `accepted` position entries are removed or re-measured. No review runs after this pass: say so in the report.
