@@ -2,7 +2,11 @@ import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPromptProvider, useLoginPrompt } from './login-prompt-provider';
+
+let mockPathname = '/';
+vi.mock('@/i18n/navigation', () => ({ usePathname: () => mockPathname }));
 
 let mockSession: { user: { id: string } } | null = null;
 vi.mock('@/components/providers/auth-session-provider', () => ({
@@ -28,22 +32,58 @@ function Asker({ onResult }: { onResult: (signedIn: boolean) => void }) {
   );
 }
 
-function setup(onResult = vi.fn()) {
-  render(
-    <NextIntlClientProvider locale="en" messages={messages}>
-      <LoginPromptProvider>
-        <Asker onResult={onResult} />
-      </LoginPromptProvider>
-    </NextIntlClientProvider>,
+const queryClient = new QueryClient();
+function tree(...askers: Array<(signedIn: boolean) => void>) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <LoginPromptProvider>
+          {askers.map((onResult, index) => (
+            <Asker key={index} onResult={onResult} />
+          ))}
+        </LoginPromptProvider>
+      </NextIntlClientProvider>
+    </QueryClientProvider>
   );
+}
+
+function setup(onResult = vi.fn()) {
+  render(tree(onResult));
   return onResult;
 }
 
 describe('LoginPromptProvider', () => {
   beforeEach(() => {
     mockSession = null;
+    mockPathname = '/';
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('refetches the active queries before answering that the visitor signed in', async () => {
+    let finishRefetch: () => void = () => undefined;
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(new Promise<void>((done) => (finishRefetch = done)));
+    const onResult = setup();
+    fireEvent.click(screen.getByText('ask'));
+    fireEvent.click(await screen.findByText('finish sign-in'));
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(onResult).not.toHaveBeenCalled();
+    await act(async () => finishRefetch());
+    expect(onResult).toHaveBeenCalledWith(true);
+  });
+
+  it('closes and answers false when the page changes under the prompt', async () => {
+    const onResult = vi.fn();
+    const view = render(tree(onResult));
+    fireEvent.click(screen.getByText('ask'));
+    await screen.findByRole('dialog');
+    mockPathname = '/feed';
+    view.rerender(tree(onResult));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(false));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 
   it('opens a named dialog and resolves true when sign-in finishes', async () => {
     const onResult = setup();
@@ -81,17 +121,10 @@ describe('LoginPromptProvider', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('a second request while the dialog is open settles the first as false', async () => {
+  it('requests made while the dialog is open share it and its answer', async () => {
     const first = vi.fn();
     const second = vi.fn();
-    render(
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <LoginPromptProvider>
-          <Asker onResult={first} />
-          <Asker onResult={second} />
-        </LoginPromptProvider>
-      </NextIntlClientProvider>,
-    );
+    render(tree(first, second));
     const [a, b] = screen.getAllByText('ask');
     await act(async () => {
       fireEvent.click(a);
@@ -99,8 +132,11 @@ describe('LoginPromptProvider', () => {
     await act(async () => {
       fireEvent.click(b);
     });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(first).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     await waitFor(() => expect(first).toHaveBeenCalledWith(false));
-    expect(second).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith(false);
   });
 
   it('outside a provider a request is refused', async () => {

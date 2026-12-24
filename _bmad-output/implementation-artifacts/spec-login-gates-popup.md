@@ -2,7 +2,8 @@
 title: 'All login gates open the sign-in popup'
 type: 'bugfix'
 created: '2026-12-24'
-status: 'draft'
+status: 'in-review'
+baseline_commit: '519b331'
 review_loop_iteration: 0
 context:
   - '{project-root}/_bmad-output/project-rules/frontend-ui.md'
@@ -58,13 +59,13 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `apps/web/src/components/providers/login-prompt-provider.tsx` -- share the pending promise; close on pathname change; await query invalidation before resolving `true`
-- [ ] `apps/web/src/features/auth/use-require-session.ts` (new) -- the protected-page gate: popup when signed out, `/` on close or lost session, safe under effect re-runs and unmount
-- [ ] The page files and `use-require-moderator.ts` in the Code Map -- replace each redirect with the hook
-- [ ] `apps/web/src/features/events/EventDetailWrapper.tsx` -- replace the 9 redirects per the rules above
-- [ ] Unit tests of the files above, plus the hook and provider -- update the "redirects to /login" cases, cover the matrix
-- [ ] `apps/web/e2e/event-details.spec.ts`, `apps/web/e2e/moderator-link-blocks.spec.ts` -- expect the popup, add a ratchet that only the navbar links to `/login`
-- [ ] `_bmad-output/project-rules/frontend-ui.md` -- extend the "Sign-in prompt" rule to every gate
+- [x] `apps/web/src/components/providers/login-prompt-provider.tsx` -- share the pending promise; close on pathname change; await query invalidation before resolving `true`
+- [x] `apps/web/src/features/auth/use-require-session.ts` (new) -- the protected-page gate: popup when signed out, `/` on close or lost session, safe under effect re-runs and unmount
+- [x] The page files and `use-require-moderator.ts` in the Code Map -- replace each redirect with the hook
+- [x] `apps/web/src/features/events/EventDetailWrapper.tsx` -- replace the 9 redirects per the rules above
+- [x] Unit tests of the files above, plus the hook and provider -- update the "redirects to /login" cases, cover the matrix
+- [x] `apps/web/e2e/event-details.spec.ts`, `apps/web/e2e/moderator-link-blocks.spec.ts` -- expect the popup, add a ratchet that only the navbar links to `/login`
+- [x] `_bmad-output/project-rules/frontend-ui.md` -- extend the "Sign-in prompt" rule to every gate
 
 **Acceptance Criteria:**
 - Given a signed-out visitor, when any gate other than the navbar Login item triggers, then the URL is not `/login` and the sign-in popup is shown.

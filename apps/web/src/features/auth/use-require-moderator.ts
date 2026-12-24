@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
 import { useMeQuery } from '@/generated/graphql';
+import { useRequireSession } from '@/features/auth/use-require-session';
 import { graphqlClient } from '@/lib/graphql-client';
 
 export type RequireModeratorStatus = 'loading' | 'unauthenticated' | 'unauthorized' | 'authorized';
@@ -34,10 +35,11 @@ export function useRequireModerator() {
     status = 'unauthorized';
   }
 
+  // Signed out: the shared sign-in popup; a signed-in non-moderator goes home.
+  useRequireSession();
+
   useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.push('/login');
-    } else if (status === 'unauthorized') {
+    if (status === 'unauthorized') {
       router.push('/');
     }
   }, [status, router]);

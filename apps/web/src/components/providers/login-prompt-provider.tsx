@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useQueryClient } from "@tanstack/react-query";
+import { usePathname } from "@/i18n/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
 import { LoginContent } from "@/app/[locale]/login/login-content";
@@ -9,7 +11,9 @@ import { LoginContent } from "@/app/[locale]/login/login-content";
 interface LoginPromptContextType {
   /**
    * Asks a signed-out visitor to sign in without leaving the page (Google in a popup window). Resolves `true` once there is a session
-   * (at once when there already is one), `false` when the visitor closes the prompt or sign-in fails. Never resolves while the prompt is open.
+   * (at once when there already is one), `false` when the visitor closes the prompt, leaves the page or sign-in fails. Never resolves
+   * while the prompt is open. Callers asking while it is open share that prompt and its answer. After a sign-in the active queries are
+   * refetched before it resolves, so what the caller shows next already belongs to the signed-in user.
    */
   requestLogin: () => Promise<boolean>;
 }
@@ -20,35 +24,57 @@ const LoginPromptContext = createContext<LoginPromptContextType>({ requestLogin:
 export function LoginPromptProvider({ children }: { children: React.ReactNode }) {
   const t = useTranslations("Auth");
   const { session } = useAuthSession();
+  const queryClient = useQueryClient();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const resolver = useRef<((signedIn: boolean) => void) | null>(null);
+  const pending = useRef<{ promise: Promise<boolean>; resolve: (signedIn: boolean) => void; pathname: string | null } | null>(null);
+  // The path of the render that is on screen: a page that asks from its own mount effect already sees the new one.
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   // The element that asked (the location button, a heart) and whether the prompt ended in a sign-in: Radix would hand focus back to
   // whatever it remembers, which after a click on a button inside a drawer is often `body`.
   const returnFocusTo = useRef<HTMLElement | null>(null);
   const signedInRef = useRef(false);
 
-  const settle = useCallback((signedIn: boolean) => {
-    signedInRef.current = signedIn;
-    resolver.current?.(signedIn);
-    resolver.current = null;
-    setOpen(false);
-  }, []);
+  const settle = useCallback(
+    (signedIn: boolean) => {
+      const request = pending.current;
+      pending.current = null;
+      setOpen(false);
+      if (!request) return;
+      signedInRef.current = signedIn;
+      if (!signedIn) {
+        request.resolve(false);
+        return;
+      }
+      void queryClient.invalidateQueries().finally(() => request.resolve(true));
+    },
+    [queryClient],
+  );
 
   const requestLogin = useCallback(() => {
     if (session) return Promise.resolve(true);
-    resolver.current?.(false);
+    if (pending.current) return pending.current.promise;
     returnFocusTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     signedInRef.current = false;
-    setOpen(true);
-    return new Promise<boolean>((resolve) => {
-      resolver.current = resolve;
+    let resolve: (signedIn: boolean) => void = () => undefined;
+    const promise = new Promise<boolean>((done) => {
+      resolve = done;
     });
+    pending.current = { promise, resolve, pathname: pathnameRef.current };
+    setOpen(true);
+    return promise;
   }, [session]);
 
   // A session that appears while the prompt is open (a sign-in finished in another tab) closes it as a success.
   useEffect(() => {
     if (open && session) settle(true);
   }, [open, session, settle]);
+
+  // Leaving the page (browser back) closes the prompt: it belonged to the page that asked.
+  useEffect(() => {
+    if (pending.current && pending.current.pathname !== pathname) settle(false);
+  }, [pathname, settle]);
 
   const value = useMemo(() => ({ requestLogin }), [requestLogin]);
 

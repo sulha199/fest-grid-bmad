@@ -4,23 +4,18 @@ import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useMyReportsQuery } from "@/generated/graphql";
 import { graphqlClient } from "@/lib/graphql-client";
-import { useRouter } from "@/i18n/navigation";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
+import { useRequireSession } from "@/features/auth/use-require-session";
 import { usePostHog } from "@festgrid/analytics";
 import { ReportListItem } from "./report-list-item";
 
 export function ReportsContent() {
   const t = useTranslations("ReportsPage");
-  const router = useRouter();
   const posthog = usePostHog();
   const { session, isLoading: isAuthLoading } = useAuthSession();
 
-  // Redirect to login if unauthenticated
-  useEffect(() => {
-    if (!isAuthLoading && !session) {
-      router.push("/login");
-    }
-  }, [isAuthLoading, session, router]);
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession()
 
   // Fetch submitted reports
   const { data, status, error } = useMyReportsQuery(

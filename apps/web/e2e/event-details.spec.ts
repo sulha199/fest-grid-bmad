@@ -67,7 +67,7 @@ test.describe("Event Details", () => {
   test.describe("signed out", () => {
     test.use({ storageState: { cookies: [], origins: [] } })
 
-    test("should redirect unauthenticated users to login on favorite click", async ({ page }) => {
+    test("should ask unauthenticated users to sign in on favorite click", async ({ page }) => {
       // Clear any previous session
       await page.addInitScript(() => {
         localStorage.removeItem("sb-shvehlxrbeifvqnspowi-auth-token")
@@ -87,8 +87,9 @@ test.describe("Event Details", () => {
       // Click to favorite
       await favBtn.click()
 
-      // Verify it redirects to login
-      await expect(page).toHaveURL(/\/en\/login/)
+      // The sign-in popup opens over the event; the page stays where it is
+      await expect(page.getByTestId("login-prompt")).toBeVisible()
+      await expect(page).not.toHaveURL(/\/login/)
     })
   })
 

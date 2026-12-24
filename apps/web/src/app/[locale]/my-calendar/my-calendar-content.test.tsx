@@ -54,6 +54,11 @@ vi.mock('@/components/providers/auth-session-provider', () => ({
   }),
 }));
 
+const mockRequestLogin = vi.fn((): Promise<boolean> => new Promise<boolean>(() => undefined));
+vi.mock('@/components/providers/login-prompt-provider', () => ({
+  useLoginPrompt: () => ({ requestLogin: mockRequestLogin }),
+}));
+
 const mockMyCalendarEvents = {
   events: {
     items: [
@@ -155,7 +160,7 @@ describe('MyCalendarContent', () => {
     vi.useRealTimers();
   });
 
-  it('redirects unauthenticated users to login', async () => {
+  it('asks signed-out visitors to sign in, without leaving the page', async () => {
     mockSessionValue = null;
     mockIsLoading = false;
 
@@ -167,7 +172,7 @@ describe('MyCalendarContent', () => {
       </QueryClientProvider>
     );
 
-    expect(mockRouterPush).toHaveBeenCalledWith('/login');
+    expect(mockRequestLogin).toHaveBeenCalled();
   });
 
   it('renders loading, then renders checkboxed toggles and weekly calendar successfully', async () => {

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslations, useFormatter } from 'next-intl';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
+import { useRequireSession } from '@/features/auth/use-require-session';
 import { useRouter, Link } from '@/i18n/navigation';
 import { graphqlClient } from '@/lib/graphql-client';
 import { useSearchParams } from 'next/navigation';
@@ -184,12 +185,8 @@ export function PostsSelectContent() {
     }
   );
 
-  // 5. Handle auth redirect
-  useEffect(() => {
-    if (!authLoading && !session) {
-      router.push('/login');
-    }
-  }, [authLoading, session, router]);
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession();
 
   // 6. Wizard Redirection Logic
   useEffect(() => {
@@ -448,6 +445,9 @@ export function PostsSelectContent() {
       </div>
     );
   };
+
+  // Signed out: the page stays empty behind the sign-in popup.
+  if (!authLoading && !session) return null
 
   if (isLoading) {
     return (
