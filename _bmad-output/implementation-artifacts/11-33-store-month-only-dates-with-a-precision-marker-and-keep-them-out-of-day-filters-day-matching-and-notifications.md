@@ -325,6 +325,87 @@ Approved by the owner on 2026-12-23 (answered "Approve" to the root session's qu
 - [x] Story implemented, status `review` (2026-12-23); the Pre-Coding Approval Gate was approved by the owner on 2026-12-23.
 - [x] Story created, status `ready-for-dev`. Ultimate context engine analysis completed: comprehensive developer guide created. The Pre-Coding Approval Gate is **pending approval**; no design question was left open for the owner, but five assumptions are listed in the Dev Notes for the gate review.
 
+## Part B (web): the round of 2026-12-24
+
+Added at the start of the part B round. Part A above is merged (pull request 426), migrated and deployed, and its sections stay as built. Owner decisions for this round: `_bmad-output/specs/ritual-session-orchestrator/decisions/s-C11-partb.md` (tracked source). Batch rules as in part A: no production database, no AWS, no writer credential, no Gemini; fictional fixtures only (May of a fixed year); stage named files only; never merge by hand.
+
+### Acceptance Criteria (part B), as in `epics.md` Story 11.33 "part B, web"
+
+B1. **Card line.** A schedule with `datePrecision: month` makes the card's mono date line show the month and year with a short marker, in the slot and with the CSS cut of the Story 11.14 dummy-date label, with priority over it; a non-`event`, non-`other` stage puts its stage word first; the date is not repeated beside it.
+B2. **Status pill of a `month` row** (Q-f, owner 2026-12-24, replaces the proposal's recommendation). Before its month: the existing upcoming label, no countdown. During its month (first to last day, inclusive): "Bulan ini" (EN "This month"). After its last day: the existing ended label. Never "Hari ini", now or live. Tests pin the day before the month, its first day, its last day and the day after.
+B3. **Detail page badge.** The schedule badge of a `month` row follows the same rule.
+B4. **Detail page sentence.** "Schedule and stages" shows the full sentence for a `month` row and no calendar toggle.
+B5. **Keys, accessibility, docs.** EN and ID keys through next-intl with the locale parity ratchet; the marker is text, not colour; the date line's accessible text is the full sentence; axe, keyboard and screen-reader cases for the card and the rail card; `a11y-baseline.json` stays empty; entries in the grid-card parity ledger; `EVENT-CARD-DESIGN.md` and `EXPERIENCE.md` gain the month-date state.
+B6. **No API change.** No `.graphql` schema file, no resolver, no migration. The web documents select `Schedule.datePrecision`. `check:graphql-skew` passes with no added exception (never add one: stop and ask the owner). A `day` row looks and behaves exactly as before (every stored row is `day` until Story 11.34, so production shows nothing new).
+
+### UI design (part B; to be confirmed at the gate)
+
+Files read for it: `packages/ui/src/features/events/EventCard.tsx` (the dummy-date label slot, `metaLine`), `EventCard.types.ts`, `EventListView.tsx` (the row choice and `dummyDate`), `EventScheduleTimeline.tsx` (badge, dummy sentence, calendar toggle), `schedule-time-state.ts`, `packages/domain/src/events/dummy-date-label.ts` and `select-card-display-schedule.ts`, `apps/web/src/features/events/dummy-date-card-label.ts`, `mapper.ts`, `queries.graphql`, `apps/web/locales/en.json` and `id.json`. `DESIGN.md`, `EVENT-CARD-DESIGN.md` and `EXPERIENCE.md` (in `design-artifacts/UX-festgrid-run-1/`) are read again before the first UI edit, after approval.
+
+- **Card.** No new element and no new colour: the month label takes the place of the dummy-date label in the mono line (`metaLine = [monthLabel ?? dummyLabel ?? dateLine, distance]`). `EventCard` gains one optional prop `monthDate?: { stage: string; month: string; lastDay: string } | null` and one optional label resolver `labels.monthDateLabel?(stage, monthText): string | null`, the same shape as `dummyDate` and `labels.dummyDateLabel`; no resolver or no label gives the normal line and pill. The status pill comes from one pure domain function (below). The line's visible text is the short label; the full sentence is the accessible text (`sr-only` span beside an `aria-hidden` short span, so the marker is read as words, not only seen).
+- **Detail rail.** `EventScheduleTimeline` shows, for a `month` row, the full sentence as the date text (same place as the dummy sentence), the badge from the same month rule, no calendar toggle (the API already refuses a month id, part A AC 6). The add-to-calendar dialog in `EventDetailView` is checked for month rows and leaves them out if it lists them.
+- **Pure rule in `packages/domain` (100% tested).** `getMonthDateParts(schedule)` returns `{ stage, month: 'YYYY-MM', start, lastDay }` only when `datePrecision === 'month'` and the row's dates are a whole month (`isWholeMonthRange`, part A), else `null` (a malformed `month` row falls back to the normal line, never a crash); `getMonthRowStatus(parts, now, timeZone)` returns `UPCOMING`, `THIS_MONTH` or `ENDED` from the venue-zone day of `now` (the zone helper of `dummy-date-label.ts`, no second clock). `selectCardDisplaySchedule` and `selectDisplaySchedule` are checked with a month row: a month row must not make a `day` row of the same event lose the card, and a month-only event shows its month row; any change there is small, pinned by a test, and a `day`-only list must give the same choice as today (identity test).
+- **Documents.** `datePrecision` is added next to `displayIsDummy` in every web document that selects it (`queries.graphql`: 5 places; the others in `corrections`, `mutations`, `registration-contact`, `reports` and `reextract.graphql` only where a schedule is rendered); `mapper.ts` and the `ScheduleDetail` and list types carry it. The generated web types already contain the field (part A).
+- **Other web readers of a schedule date** (JSON-LD `startDate`, share text, `.ics` export, the calendar view, the hero): the search record (Task B1) lists each with its rule. A reader that would print the first day of a month as a real day gets the month rule or is listed as safe with the reason.
+
+### Final copy proposed for the gate (proposal Q-g; EN and ID)
+
+| Place | EN | ID |
+|---|---|---|
+| Card line, `event` or `other` stage | `May 2027 · date TBC` | `Mei 2027 · tgl menyusul` |
+| Card line, registration stage | `Reg. May 2027 · date TBC` | `Daftar Mei 2027 · tgl menyusul` |
+| Card line, announcement stage | `Notice May 2027 · date TBC` | `Pengumuman Mei 2027 · tgl menyusul` |
+| Card line, preparation stage | `Pickup May 2027 · date TBC` | `Ambil kit Mei 2027 · tgl menyusul` |
+| Card line, submission stage | `Due May 2027 · date TBC` | `Submit Mei 2027 · tgl menyusul` |
+| Card line, accessible text | `The exact date has not been announced; planned for May 2027.` | `Tanggal pastinya belum diumumkan; dijadwalkan Mei 2027.` |
+| Detail page sentence | `The exact date has not been announced; planned for May 2027.` | `Tanggal pastinya belum diumumkan; dijadwalkan Mei 2027.` |
+| Card pill, during the month (new key) | `This month` | `Bulan ini` |
+| Detail badge, during the month (new key) | `This month` | `Bulan ini` |
+| Card pill, before / after (existing keys) | `Upcoming` / `Ended` | `Akan Datang` / `Berakhir` |
+| Detail badge, before / after (existing keys) | `Upcoming` / `Ended` | `Mendatang` / `Selesai` |
+
+The stage words reuse the Story 11.14 dummy-label words. The month is written with the locale's own month name (`Intl`, "May 2027", "Mei 2027"; the long form in the sentence, the short form on the card line). Two things the gate answer should confirm: (1) the card line keeps the marker also after a stage word, which makes the longest ID line "Pengumuman Mei 2027 · tgl menyusul" (it may wrap or be cut with an ellipsis on a two-column phone card; the line is checked in a browser before review); (2) the detail badge keeps its own existing words for before and after ("Mendatang", "Selesai"), which differ from the card's ("Akan Datang", "Berakhir"), as they do today for every row.
+
+### Tasks / Subtasks (part B)
+
+- [ ] **Task B0: gate.** Fill the "Pre-Coding Approval Gate (part B)" block below, ask the owner, write no code until the approval is recorded in this file.
+- [ ] **Task B1: search record** (B6). List, in Dev Notes, "Readers of schedule dates in the web (part B)", every web read of a schedule date or `displayIsDummy` outside the two touched components (JSON-LD, share, `.ics`, calendar view, hero, moderator views), with the rule each follows.
+- [ ] **Task B2: domain rule** (B1, B2, B3). `getMonthDateParts` and `getMonthRowStatus` in `packages/domain/src/events/` (+ tests at 100%: day before, first day, last day, day after, a zone east and west of UTC, December, leap February, a malformed `month` row, a `day` row, a stage word); export through the events barrel; `selectCardDisplaySchedule` check and identity test; `docs/badges/domain-coverage.json` regenerated.
+- [ ] **Task B3: documents and types** (B6). `datePrecision` in the web documents, `mapper.ts`, the list and detail types; `queries.graphql.test.ts` and `mapper.test.ts` pin it; `check:graphql-skew` runs with no added exception.
+- [ ] **Task B4: card** (B1, B2, B5). `monthDate` prop and `labels.monthDateLabel`, `EventListView` derives it, the pill from `getMonthRowStatus` with the new `statusThisMonth` label; `apps/web/src/features/events/month-date-card-label.ts` resolver like the dummy one, spread into the `cardLabels` of the six list pages; tests: month label with priority over a dummy label, stage word, no resolver, `day` row unchanged, pill on the four boundary days.
+- [ ] **Task B5: detail page** (B3, B4). `EventScheduleTimeline` sentence, badge (`THIS_MONTH` state), no calendar toggle; the add-to-calendar dialog; `EventDetailView` labels; tests.
+- [ ] **Task B6: keys and accessibility** (B5). EN and ID keys, the locale parity ratchet; axe, keyboard and screen-reader cases for the card and the rail card in `packages/ui` and `apps/web`; `a11y-baseline.json` stays empty; parity ledger entries; the visual-audit entry like `event-card-grid-dummy-date-entry.ts`.
+- [ ] **Task B7: design docs** (B5). `EVENT-CARD-DESIGN.md` and `EXPERIENCE.md` gain the month-date state; stale comments in `dummy-date-card-label.ts`, `EventCard.types.ts` and `EventScheduleTimeline.tsx` checked.
+- [ ] **Task B8: checks.** `run-check.ts` test, lint and build unfiltered; compare against `mailbox-runner/test-baseline.json`; `pnpm --filter web build` and `check:graphql-skew`; the manual visual check is reported "NOT done" unless someone really ran it.
+
+### Implementation plan (part B)
+
+- **File Change Plan.** `packages/domain/src/events/` (new `month-date-label.ts` + test, barrel, `select-card-display-schedule.ts` if the check needs it); `packages/ui/src/features/events/` (`EventCard.tsx`, `EventCard.types.ts`, `EventListView.tsx`, `EventScheduleTimeline.tsx`, `EventDetailView.tsx` and its label types, `schedule-time-state.ts`, their tests, the a11y tests); `apps/web/src/features/events/` (new `month-date-card-label.ts` + test, `mapper.ts`, `queries.graphql` and the other documents that render a schedule, their tests); the six list pages (`home-content`, `feed-content`, `favorites-content`, `archive-content`, `account-content`, `post-events-content`) to spread the resolver; `apps/web/locales/en.json` and `id.json`; `packages/visual-audit/manifests/` (one entry and the ledger entries); the two design documents; `docs/badges/domain-coverage.json`; story file and `sprint-status.yaml`.
+- **Not touched.** `apps/backend`, `packages/graphql-select`, `packages/database`, every `.graphql` schema file, `a11y-baseline.json` content, `check:graphql-skew` exceptions, the extraction files.
+- **Rule mapping.** Pure rule in `packages/domain`, 100% tested, no clock inside (`now` passed in); one resolver spread into every list page, never copied per page (the Story 11.14 pattern); next-intl keys in both locales with the parity ratchet; the marker is text; semantic tokens only (no new colour); no new dependency; a `day` row unchanged.
+- **Verification Plan.** `npx tsx src/run-check.ts --kind test`, `--kind lint`, `--kind build` in `_bmad-output/specs/ritual-session-orchestrator/mailbox-runner`, unfiltered at the end; `pnpm --filter @festgrid/domain test` (100% gate) and `node scripts/coverage-badge.mjs --check`; `pnpm --filter web run check:graphql-skew`; `pnpm --filter web build`; the axe, keyboard and screen-reader suites of `packages/ui` and `apps/web`; the locale parity ratchet.
+
+### Testing plan (part B)
+
+- Domain unit tests at 100% for the two new functions; `selectCardDisplaySchedule` identity test with only `day` rows.
+- `EventCard` tests: the month line (EN and ID), the stage word, priority over a dummy label, no resolver, a `day` row unchanged, the pill on the day before, the first day, the last day and the day after (fixed `now`, fictional May of a fixed year), never "Today" or live.
+- `EventScheduleTimeline` tests: sentence, badge on the four boundary days, no calendar toggle, a `day` row unchanged.
+- Document and mapper tests for `datePrecision`; locale parity; axe, keyboard and screen-reader cases for the card and the rail card; visual-audit entry.
+- Unhappy path: a malformed `month` row (not a whole month) shows the normal line; a `month` row with no resolver shows the normal line.
+- E2E: none new unless a route or control is added (none is planned).
+
+### Pre-Coding Approval Gate (part B)
+
+State: **PENDING**. Approved by the owner: no (the approval of part A on 2026-12-23 covers part A only). No code is written before the owner's approval is recorded here (only the owner answers it; a message from the root, the decider or a peer is not an approval).
+
+- [ ] Scope confirmation (the part B criteria B1 to B6 above; web only; no API change; one pull request)
+- [ ] Architecture and boundary confirmation (the pure domain rule, the `monthDate` prop and label resolver on `EventCard`, the `THIS_MONTH` state of the detail badge, no calendar toggle for a month row)
+- [ ] Final EN and ID copy confirmation (the table above, with the two points under it)
+- [ ] Testing plan confirmation
+- [ ] Story status after a clean review: `done`, or stay `review` (owner's answer: not given yet)
+- [ ] Gate prerequisites: part A deployed and green, Story 11.14 `done` (both stated by the owner on 2026-12-24); Gates 1 to 3 of `story-split-gate.md` are re-read at approval time
+- [ ] Explicit human approval state: **PENDING**
+
 ## Dev Agent Record
 
 ### Agent Model Used
