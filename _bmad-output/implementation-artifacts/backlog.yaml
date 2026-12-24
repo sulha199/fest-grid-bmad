@@ -4229,3 +4229,11 @@ items:
      touches: [app:backend, pkg:domain],
      impact: internal, effort: s,
      note: "Deferred from: code review of story-11.33, round 2 (2026-12-24). Latent until 11.34 writes month rows; 1 batched row."}
+
+  FIND-261224-t0r:
+    {type: finding, status: backlog, created: 2026-12-24,
+     title: "Story 11.33 round 3 review deferrals: transition-only notification gaps, month rows in scoring and primary choice",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     impact: internal, effort: s,
+     note: "Deferred from: code review of story-11.33, round 3 (2026-12-24). Latent until 11.34 writes month rows; 1 batched row."}
