@@ -111,3 +111,8 @@ Status after review: in-progress
 
 - Question: Slice review of C6 (Part C): 8 patches, applied by the script's one fix round: keep them?
 - Answer: Keep all 8 (Recommended). (owner, popup of the root session, 2026-12-24)
+
+### Relayed answer 2026-12-24 (owner)
+
+- Question: PR #429 conflicts with master in `backlog.yaml` only (both sides added rows: ours two Part C review rows, master two rows from #393). Keep all four?
+- Answer: Keep all four (Recommended). (owner, popup of the root session, 2026-12-24)
