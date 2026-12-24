@@ -446,9 +446,9 @@ An event group links *different* events that belong together; it is not a merge 
 Each time a signed-in user opens the app, the default Discovery list shows a selection ordered for them, called the **bucket**. It is built only from what the user does or chooses. Version 1 needs no change to event extraction. Every number in this section is a starting value that has not been tested.
 
 *   **The Bucket (FR148):**
-    *   Each signed-in user has one bucket: at most 200 events in a fixed order, kept on the server, so it is the same on every device.
-    *   It applies only to the **default Discovery list**: no search phrase, no filter, no AI filter, and the time filter (FR140) on Anytime `[ASSUMPTION]`. Search and filters use the whole catalogue with today's order. The calendar view, the subscribed feed, favorites, account pages, the Archive and the widget are unchanged.
-    *   When the bucket is used up, the list continues with the remaining events in date order, without repeating any.
+    *   Each signed-in user has one bucket: an ordered selection of events kept on the server, so it is the same on every device.
+    *   It applies to the **default Discovery list**: no search phrase, no filter and no AI filter. The time filter (FR140) keeps it personalized: the bucket holds one ordered list for each of Anytime, Today and Next 7 days, each at most 200 events, all built in the same run, so choosing a time filter computes nothing new. Search and the other filters use the whole catalogue with today's order. The calendar view, the subscribed feed, favorites, account pages, the Archive and the widget are unchanged.
+    *   When a list is used up, it continues with the remaining events of the same time window in date order, without repeating any.
     *   Every visibility rule of the Discovery list still applies when the list is shown: ended, deleted and hidden events never appear, a merged event is shown as the event it was merged into, and the series and logistics rules of Section 3.20 and the month-only rule (FR147) hold.
     *   Next and Previous on the detail page follow the bucket order (Section 3.12).
 *   **Signals (FR149):**
@@ -460,14 +460,15 @@ Each time a signed-in user opens the app, the default Discovery list shows a sel
     *   No age, gender, religion, health or political view of the user is asked or derived.
     *   A user with no favorites or calendar additions gets order by area and date; with no area either, by date.
 *   **Composition and Order (FR150):**
-    *   Candidates are events still open within the next 60 days.
+    *   Candidates are events still open within the next 60 days (today, and the next 7 days, for the other two lists). The shares and caps below apply to each list.
     *   About 60% match interest and area, 20% start soon, 10% were newly posted and 10% are outside the user's usual interests (exploration). A group with nothing to offer gives its share to the others.
     *   No single account fills the bucket `[ASSUMPTION: the cap value is set with the architecture]`.
     *   Events in `RELIGION_AND_SPIRITUALITY` or `HOLIDAY` fill at most 20% of the bucket. A themed event without either category is not caught.
 *   **Refresh (FR151):**
     *   The bucket is rebuilt only when its owner opens the app and it is stale. There is no rebuild for all users after the daily scrape.
     *   It is stale when it is more than 6 hours old, the viewer's day has changed (FR140's day rule), new events arrived since it was built, or the user's locations or personalization settings changed. A new favorite or calendar addition takes effect at the next rebuild, so cards do not move while the user scrolls.
-    *   A stale bucket is shown at once and rebuilt in the background; the new order applies from the next visit or a pull-to-refresh `[ASSUMPTION]`. A user with no bucket yet gets one before the list shows.
+    *   A stale bucket is shown at once and rebuilt in the background; the new order applies from the next visit or a pull-to-refresh. A user with no bucket yet gets one before the list shows.
+    *   **Pull-to-refresh** on the Discovery list is part of this feature (it does not exist today): it rebuilds the bucket when it is stale and shows the new order from the top.
 *   **Seen and Not Interested (FR152):**
     *   An event is **seen** when at least 60% of its card was on screen for 1 second. At the next rebuild it moves down, as if it were 14 days later. It is not removed. An event that starts within 3 days, or that the user opened, favorited or added to the calendar, does not move down.
     *   The seen list stays on the device (at most 200 events) and is sent with a rebuild request; the server does not store it. It therefore does not follow the user to another device.

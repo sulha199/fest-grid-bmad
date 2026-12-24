@@ -26,6 +26,8 @@ A plan, not a PRD, architecture decision or story. It changes no code. New requi
 - **Subscriptions (2026-12-23):** subscribed accounts are **not** an interest signal for now. They may become one only once sensitive accounts (for example a single religious institution) can be detected and left out. The subscribed feed itself is unchanged.
 - **D3 (2026-12-23):** personalization is on by default, with a clear off switch; check with counsel.
 - **D4 (2026-12-23):** the signed-out mode (story F) is in version 1.
+- **Time filter (2026-12-24):** Today and Next 7 days are personalized too. The bucket holds three ordered lists (Anytime, Today, Next 7 days), built in one run.
+- **Pull-to-refresh (2026-12-24)** must be built; it does not exist today. A stale bucket is shown first and rebuilt in the background.
 - Step 1 and step 2 are planned now. A separate read Lambda is not.
 
 Every number below (200 IDs, 6 hours, 60 days, 3 days, 14 days, the quotas) is an untested starting value.
@@ -95,7 +97,7 @@ A pure function in `packages/domain`, 100% unit tested.
 
 | Change | Notes |
 |---|---|
-| `user_event_buckets` | `user_id` (primary key), `event_ids uuid[]`, `generated_at`, `algo_version`, `input_version` |
+| `user_event_buckets` | `user_id` (primary key), three id arrays (anytime, today, next 7 days), `generated_at`, `algo_version`, `input_version` |
 | `user_settings` | personalization on or off |
 | "not interested" store | one row per user and event |
 
@@ -117,7 +119,7 @@ Every new table enables row level security in its migration (`row-level-security
 | A | Ranking and composition function | PRD, architecture |
 | B | Tables, settings, row level security | architecture |
 | C | Bucket query and refresh mutation, with timing measured | A, B |
-| D | Discovery page uses the bucket; seen tracking; "not interested" | C; better after Story 11.14 (card) |
+| D | Discovery page uses the bucket; pull-to-refresh; seen tracking; "not interested" | C; better after Story 11.14 (card) |
 | E | Settings: on or off, reset; privacy text | B |
 | F | Signed-out: date order, area first when location is granted | A |
 | G | Measurement: impressions with rank position and source, behind a PostHog flag | D |
