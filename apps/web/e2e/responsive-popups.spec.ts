@@ -41,7 +41,7 @@ interface PopupScenario {
 }
 
 const POPOVER = '[data-radix-popper-content-wrapper] > [data-state="open"]';
-// Radix dialogs carry data-state; the AI filter overlay is hand-rolled (role only). Closed Radix dialogs unmount.
+// Radix dialogs carry data-state (the AI coming-soon popover of Story 11.28 is a Radix popover too). Closed Radix dialogs unmount.
 const DIALOG = '[role="dialog"], [role="alertdialog"]';
 /** Every blocked Re-extract write of a scenario lands here; the test asserts it stays empty (a blocked write would otherwise pass silently). */
 const attemptedWrites: string[] = [];

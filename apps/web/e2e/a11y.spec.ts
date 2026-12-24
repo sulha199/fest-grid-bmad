@@ -411,6 +411,8 @@ for (const theme of THEMES) {
       await openFilterDrawer(page);
       await page.getByRole('button', { name: 'Filter with AI' }).click();
       await expect(page.getByText('AI filters are coming soon.')).toBeVisible();
+      // The popover fades in (~150 ms): a scan in the middle of it measures blended colours. `audit` then settles the hover transitions.
+      await expect(page.getByTestId('ai-coming-soon-popover')).toHaveCSS('opacity', '1');
       await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/);
       await audit(page, `filter drawer ai coming soon desktop ${theme}`);
     });
