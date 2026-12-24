@@ -91,3 +91,10 @@ These settle the two questions that were open, and replace the slice prompt's re
 ### Master merge conflict on the story file, 2026-12-24 (owner)
 
 - The add/add conflict on the Story 11.28 story file when `origin/master` is merged (master holds the early checkpoint copy written from this branch by the status pull request #435) is resolved by taking the branch version. Answer "Ambil versi branch". This covers that file only; `sprint-status.yaml` keeps the usual rule (later time, higher status per row) and any other conflict still goes to the owner. (owner, 2026-12-24)
+
+### Owner answers after the second review, 2026-12-24 (owner)
+
+- The six open patch items of the second review get one extra follow-up round and a third review (`--extra-followup 11.28`). Answer "Satu ronde lagi". (owner, 2026-12-24)
+- The draft pull request is opened after that round, so that `master` commits do not enter the review diff. (owner, 2026-12-24, the option text of the same answer)
+- Merge conflict in `backlog.yaml` with `origin/master`: keep all three rows (`IDEA-261224-oac`, `FIND-261224-uef` of this branch and `FIND-261224-tm2` of `master`), then run `backlog-check.py`. Answer "Simpan ketiganya". (owner, 2026-12-24)
+- A review child leaves the story `in-progress`, in the story file and in `sprint-status.yaml`, never `review` or `done`: only the root moves it to `review`, after the run. (root, applying the owner's instruction of the slice prompt and the note on "Status after review" above, 2026-12-24)

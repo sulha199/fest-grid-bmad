@@ -8,7 +8,7 @@ baseline_commit: 51c88387188dee79c11181c0e7fcfbc04690a947
 
 - Epic: 11
 - Story ID: 11.28
-- Status: review
+- Status: in-progress
 - Process tier: **Light** (re-assessed at story creation, see "Process tier" in Dev Notes). The epic says Small (web only; no schema, no database); the owner's scope addition of 2026-12-24 adds a visible UI behaviour (the drawer's AI button and the settings page of saved AI filters) and a rename across `packages/shared-types`, `packages/domain` and the AI-prompt tests of `apps/backend`. No escalation trigger of proposal rule P1 applies: no database write, no GraphQL schema change, no auth.
 - Where: cloud; slice C9. Branch `claude/s-C9-preview` (a story that changes what the web renders keeps a `-preview` branch, `CLAUDE.md` section 7). The owner approves and merges the code pull request; no agent merges it.
 - Revision: **revised 2026-12-24** after the owner's change request at the Pre-Coding Approval Gate (relayed request `gate-11.28-1`, decisions file `s-C9.md`, "Owner answers at the gate"): the settings page of saved AI filters is now in scope (AC 16 to 18) and the open questions (a) and (b) are answered. The gate is asked again; its state is pending.
