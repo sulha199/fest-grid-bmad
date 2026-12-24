@@ -1,7 +1,7 @@
 import { pgTable, uuid, text, timestamp, boolean, date, time, jsonb, doublePrecision, integer, smallint, pgEnum, index, unique, uniqueIndex, primaryKey, customType as drizzleCustomType, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
-import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource, DatePrecision, REGISTRATION_OPTION_TYPES, REGISTRATION_OPTION_SOURCES } from '@festgrid/shared-types';
+import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource, DatePrecision, DiscoveryBucketBuiltBy, REGISTRATION_OPTION_TYPES, REGISTRATION_OPTION_SOURCES } from '@festgrid/shared-types';
 import type { ProposedEventCorrection, PrizeFact, PromoFact, EventTier } from '@festgrid/domain/events';
 import type { ExtractionAuditEventCompleteness } from '@festgrid/domain/events';
 import { POST_ACCOUNT_ROLES } from '@festgrid/domain/posts';
@@ -160,6 +160,10 @@ export const userSettings = pgTable('user_settings', {
   jobsLastOpenedAt: timestamp('jobs_last_opened_at', { withTimezone: true }).defaultNow().notNull(),
   // When this user was last sent a job notice group (a push or, for a moderator, the mail of the same group): the merge-window state.
   lastJobPushAt: timestamp('last_job_push_at', { withTimezone: true }),
+  // Story 15.2 (AD-68, PRD FR151/FR152): Personalized Discovery settings. Both default true, also for a user with no row at all:
+  // the one reader is readDiscoverySettings (apps/backend/src/lib/user-settings), whose DISCOVERY_SETTINGS_DEFAULTS mirrors these two defaults.
+  personalizationEnabled: boolean('personalization_enabled').default(true).notNull(),
+  keepViewHistory: boolean('keep_view_history').default(true).notNull(),
   ...timestamps,
 });
 
@@ -934,6 +938,79 @@ export const favorites = pgTable('favorites', {
   // and migration 0057), so the index as actually created in the DB is hand-edited in
   // migration 0060_*.sql to append `WHERE deleted_at IS NULL`.
   eventIdIdx: index('idx_favorites_event_id').on(t.eventId).where(sql`deleted_at IS NULL`),
+}));
+
+// Story 15.2 (AD-64, AD-66 rule 7, AD-67, AD-68): the Personalized Discovery tables. Server-only (RLS on, no policy, migration 0113) and
+// no `deleted_at` on any of them: derived or log-like data, deleted for real (AD-68 rule 6, outside AD-8). The CHECK constraints and the
+// one-anonymous-row partial unique index are hand-written in migration 0113 (drizzle-kit drops them); they are not repeated here.
+
+/** AD-64: the stored discovery lists of one user, or of everyone who is not signed in (the one row whose `user_id` is null). */
+export const discoveryBuckets = pgTable('discovery_buckets', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  // Null = the anonymous bucket. A unique constraint lets any number of null rows in, so migration 0113 adds the partial unique index
+  // `discovery_buckets_one_anonymous_idx` (one row where user_id IS NULL).
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).unique(),
+  // CHECK (cardinality(col) <= 600) on each of the three lists, in the migration.
+  anytimeIds: uuid('anytime_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  todayIds: uuid('today_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  next7Ids: uuid('next7_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  // The day the lists were built for (Asia/Jakarta for the anonymous row, the viewer's day for a user).
+  forDay: date('for_day', { mode: 'string' }).notNull(),
+  generatedAt: timestamp('generated_at', { withTimezone: true }).notNull(),
+  // AD-67 rule 3: only the daily run writes it.
+  dailyRunAt: timestamp('daily_run_at', { withTimezone: true }),
+  // CHECK (built_by IN ('DAILY','ON_DEMAND','INLINE')): DISCOVERY_BUCKET_BUILT_BY in @festgrid/shared-types.
+  builtBy: text('built_by').$type<DiscoveryBucketBuiltBy>().notNull(),
+  algoVersion: integer('algo_version').notNull(),
+  ...timestamps,
+});
+
+/** AD-66 rules 6 and 7, AD-67: one row per user: open days, reset marks, the discovered record and the rebuild counters. */
+export const userDiscoveryState = pgTable('user_discovery_state', {
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).primaryKey(),
+  // The days (not the count) the user opened Discovery; CHECK (cardinality(open_days) <= 7).
+  openDays: date('open_days', { mode: 'string' }).array().notNull().default(sql`'{}'::date[]`),
+  lastOpenedAt: timestamp('last_opened_at', { withTimezone: true }),
+  resetAt: timestamp('reset_at', { withTimezone: true }),
+  inputsChangedAt: timestamp('inputs_changed_at', { withTimezone: true }),
+  // AD-66 rule 7: the newest 2,000 ids, one set for all three lists; CHECK (cardinality(discovered_ids) <= 2000).
+  discoveredIds: uuid('discovered_ids').array().notNull().default(sql`'{}'::uuid[]`),
+  // Rebuild counters (AD-67). The meaning of each day column is fixed by the story that writes it.
+  lastOnDemandBuildAt: timestamp('last_on_demand_build_at', { withTimezone: true }),
+  onDemandDay: date('on_demand_day', { mode: 'string' }),
+  onDemandCount: integer('on_demand_count').default(0).notNull(),
+  dailyRunFailureDay: date('daily_run_failure_day', { mode: 'string' }),
+  dailyRunFailureCount: integer('daily_run_failure_count').default(0).notNull(),
+  ...timestamps,
+});
+
+/** AD-68: the events a user viewed (owner-only, kept 90 days by the daily sweep, or not at all when `keep_view_history` is off). */
+export const eventViews = pgTable('event_views', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }).notNull(),
+  lastViewedAt: timestamp('last_viewed_at', { withTimezone: true }).defaultNow().notNull(),
+  // CHECK (read_level BETWEEN 0 AND 2), in the migration.
+  readLevel: smallint('read_level').default(0).notNull(),
+  ...timestamps,
+}, (t) => ({
+  unq: unique('event_views_user_id_event_id_unique').on(t.userId, t.eventId),
+  // The History page order (Story 15.3). Builder-level approximation: the DESC ordering is hand-written in migration 0113.
+  historyIdx: index('idx_event_views_user_history').on(t.userId, t.lastViewedAt, t.eventId),
+  // The 90-day delete of the daily sweep never scans the table.
+  lastViewedIdx: index('idx_event_views_last_viewed_at').on(t.lastViewedAt),
+}));
+
+/** AD-68: the events a user marked "Not interested" (owner-only; inserted or deleted, never updated). */
+export const eventNotInterested = pgTable('event_not_interested', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  unq: unique('event_not_interested_user_id_event_id_unique').on(t.userId, t.eventId),
+  // The "3 marks in 7 days" rule of AD-64 rule 8 reads it at build time.
+  userCreatedIdx: index('idx_event_not_interested_user_created').on(t.userId, t.createdAt),
 }));
 
 export const calendarAdditions = pgTable('calendar_additions', {

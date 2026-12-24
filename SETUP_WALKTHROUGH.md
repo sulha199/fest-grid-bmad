@@ -149,6 +149,7 @@ Feature switches and tuning numbers are not credentials, so they are **not** in 
 | `STAGE_WRITES_ENABLED` | `'false'` | `true` lets the extraction write the stage of a schedule row. Story 11.4. |
 | `TIER_MERGE_ENABLED` | `'false'` | `false` = shadow (the tier merge is only logged); `true` lets it change events. Story 11.23, AD-62. |
 | `DEDUP_CORE_NAME_CLUE` | `'false'` | `false` = shadow (the core-name clue is computed and logged, today's decision is used); `true` makes the clue the decision, capped at the `mid` tier. Story 11.30, AD-30 Rule 7; `docs/infrastructure/7-event-dedup.md`. |
+| `DISCOVERY_PERSONALIZATION_ENABLED` | `'false'` | `true` turns Personalized Discovery on (the ranked lists, view history, "Not interested"); unset or anything but `true` is off. Read by the API Lambda and the Notifier Lambda only, in `apps/backend/src/env.ts` (`isDiscoveryPersonalizationOn`). Turn it on only after the counsel review of AD-69 (PDP Law). Story 15.2, AD-69. |
 | `API_KEY_USAGE_CYCLE_DAYS`, `SCRAPER_USAGE_CYCLE_DAYS`, `GEMINI_POSTS_PER_KEY_PER_CYCLE` | the code's own default | Usage-cycle and quota tuning numbers. |
 | `WEB_APP_BASE_URL` | `http://localhost:3000` | Base URL used in links the backend builds (email, notifications). |
 

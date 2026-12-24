@@ -202,6 +202,15 @@ test('CI wiring (Story 0.i3z): a red check stops the database migration and the 
   assert.match(jobBlock('deploy-infrastructure'), /^ {6}group: deploy-infrastructure$/m);
 });
 
+test('CI wiring (Story 15.2 AC 3): the prod deploy step passes the Personalized Discovery switch to cdk deploy', () => {
+  const job = jobBlock('deploy-infrastructure');
+  const stepStart = job.indexOf('- name: Deploy CDK Stack (Prod)');
+  assert.ok(stepStart >= 0, 'the deploy job has the "Deploy CDK Stack (Prod)" step');
+  const step = job.slice(stepStart);
+  assert.match(step, /^ {10}DISCOVERY_PERSONALIZATION_ENABLED: \$\{\{ vars\.DISCOVERY_PERSONALIZATION_ENABLED \}\}$/m);
+  assert.ok(step.indexOf('DISCOVERY_PERSONALIZATION_ENABLED') < step.indexOf('cdk deploy'), 'the variable is in the env of the step that runs cdk deploy');
+});
+
 test('CI wiring (turbo inputs): the undeclared-input guard runs on every code change and never from turbo cache', () => {
   assert.match(jobBlock('lint-build'), /^ {8}run: node --test scripts\/turbo-inputs\.test\.mjs$/m);
 });

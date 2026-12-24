@@ -43,6 +43,11 @@ async function seedTwoUsersWithFavorites(tx: Tx) {
 
   await tx.execute(sql`insert into favorites (user_id, event_id) values (${userA}, ${eventOne.id}), (${userB}, ${eventTwo.id})`);
   await tx.execute(sql`insert into api_keys (user_id, key_encrypted, key_last4, provider) values (${userA}, 'ciphertext', '1234', 'gemini')`);
+  // Story 15.2: the four Personalized Discovery tables hold a row of user A, so "sees no row" below is a real result.
+  await tx.execute(sql`insert into discovery_buckets (user_id, for_day, generated_at, built_by, algo_version) values (${userA}, '2026-12-24', now(), 'DAILY', 1)`);
+  await tx.execute(sql`insert into user_discovery_state (user_id) values (${userA})`);
+  await tx.execute(sql`insert into event_views (user_id, event_id) values (${userA}, ${eventOne.id})`);
+  await tx.execute(sql`insert into event_not_interested (user_id, event_id) values (${userA}, ${eventOne.id})`);
   await tx.execute(sql`grant select, insert, update, delete on all tables in schema public to anon, authenticated`);
   return { userA, userB, eventOne: eventOne.id, eventTwo: eventTwo.id };
 }
@@ -176,6 +181,18 @@ test('server-only tables stay closed to authenticated users, even for their own 
     await actAs(tx, 'authenticated', userA);
     assert.strictEqual(await count(tx, 'api_keys'), 0, 'api_keys has no policy, so even the owner of a key cannot read it through the API');
     assert.strictEqual(await count(tx, 'events'), 0, 'catalog tables have no client policy yet');
+    // Story 15.2 (AD-68, FR153): discovery data is owner-only on the server, so through the REST roles even its owner sees nothing.
+    for (const table of ['discovery_buckets', 'user_discovery_state', 'event_views', 'event_not_interested']) {
+      assert.strictEqual(await count(tx, table), 0, `${table} has no policy, so even the owner of a row cannot read it through the API`);
+    }
+    await resetRole(tx);
+    for (const table of ['discovery_buckets', 'user_discovery_state', 'event_views', 'event_not_interested']) {
+      assert.ok((await count(tx, table)) >= 1, `control: ${table} holds the seeded row for the owner connection`);
+    }
+    await actAs(tx, 'anon');
+    for (const table of ['discovery_buckets', 'user_discovery_state', 'event_views', 'event_not_interested']) {
+      assert.strictEqual(await count(tx, table), 0, `anon sees no row in ${table}`);
+    }
     await resetRole(tx);
   });
 });

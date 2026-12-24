@@ -1091,6 +1091,37 @@ test('FestgridBackendStack: DEDUP_CORE_NAME_CLUE is on the Ingestor, AI-processo
   }
 });
 
+// Story 15.2 (AD-69 rule 1): Personalized Discovery is off until the owner sets the repository variable DISCOVERY_PERSONALIZATION_ENABLED to
+// "true" and redeploys. Only the API Lambda (Query.discovery and its mutations) and the Notifier Lambda (the daily rebuild) carry it.
+test('FestgridBackendStack: DISCOVERY_PERSONALIZATION_ENABLED is on the API and Notifier Lambdas only, default "false"', () => {
+  const original = process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+  const check = (stackId: string, expected: string) => {
+    const template = Template.fromStack(new FestgridBackendStack(new cdk.App(), stackId, { stageName: 'dev' }));
+    const carrying = Object.entries(template.findResources('AWS::Lambda::Function')).filter(
+      ([, resource]) => 'DISCOVERY_PERSONALIZATION_ENABLED' in ((resource.Properties as { Environment?: { Variables?: Record<string, unknown> } }).Environment?.Variables ?? {}),
+    );
+    assert.strictEqual(carrying.length, 2, 'exactly two Lambdas read the switch');
+    for (const prefix of ['ApiLambda', 'NotifierLambda']) {
+      assert.ok(carrying.some(([id]) => id.startsWith(prefix)), `${prefix} carries the switch`);
+    }
+    for (const [, resource] of carrying) {
+      const vars = (resource.Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
+      assert.strictEqual(vars.DISCOVERY_PERSONALIZATION_ENABLED, expected);
+    }
+  };
+  try {
+    delete process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+    check('TestStackDiscoveryDefault', 'false');
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = '';
+    check('TestStackDiscoveryEmpty', 'false');
+    process.env.DISCOVERY_PERSONALIZATION_ENABLED = 'true';
+    check('TestStackDiscoveryOn', 'true');
+  } finally {
+    if (original === undefined) delete process.env.DISCOVERY_PERSONALIZATION_ENABLED;
+    else process.env.DISCOVERY_PERSONALIZATION_ENABLED = original;
+  }
+});
+
 // Story 4.2b (AC7): the API Lambda async-invokes the AI Lambda for manual "AI-Assisted
 // Correction" extraction. It needs (a) the AI Lambda's function name in its environment, (b) an
 // IAM grant for lambda:InvokeFunction scoped to that function, and (c) no automatic async retry

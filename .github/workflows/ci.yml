@@ -612,4 +612,6 @@ jobs:
           TIER_MERGE_ENABLED: ${{ vars.TIER_MERGE_ENABLED }}
           # Story 11.30: unset means off (shadow mode: the core-name clue is computed and logged, today's decision is used); "true" makes the clue the decision used (the stack's default is 'false').
           DEDUP_CORE_NAME_CLUE: ${{ vars.DEDUP_CORE_NAME_CLUE }}
+          # Story 15.2 (AD-69): unset means off; "true" turns Personalized Discovery on (the stack's default is 'false'). Set it only after the counsel review of AD-69.
+          DISCOVERY_PERSONALIZATION_ENABLED: ${{ vars.DISCOVERY_PERSONALIZATION_ENABLED }}
         run: pnpm --filter infrastructure exec cdk deploy FestgridBackendStack-prod --require-approval never
