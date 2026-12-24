@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { events, schedules, socialMediaAccountProfiles } from '@festgrid/database';
 import { activeOnly } from '@festgrid/graphql-select';
 import type { EventInsertValues, ScheduleInsertValues } from '@festgrid/domain/events';
+import { DATE_PRECISIONS } from '@festgrid/shared-types';
 import {
   DATE_WINDOW_DAYS,
   SHARED_LINK_DATE_WINDOW_DAYS,
@@ -180,7 +181,7 @@ export async function findMatchingEventWithClue(
   const scoring = { windowDays: DATE_WINDOW_DAYS, markRacePackLink: racePackNew };
 
   if (clueOn) {
-    const rows = await selectCoreNameRows(tx, newEvent, usableNewDates, sourcePost, true);
+    const rows = await selectCoreNameRows(tx, newEvent, newSchedules, sourcePost, true);
     const evaluated = await evaluateCandidates(context, rows);
     const used = pickBest(evaluated, 'withClue');
     // "Today's" candidate, read from the rows the raw leg admitted (an approximation: the log is diagnostic, the used decision is exact).
@@ -210,7 +211,7 @@ export async function findMatchingEventWithClue(
         isNull(events.mergedIntoEventId),
         sql`${events.eventName} % ${newEvent.eventName}`,
         sql`similarity(${events.eventName}, ${newEvent.eventName}) > ${NAME_SIMILARITY_FLOOR}`,
-        buildDateAndLinkAdmission(newEvent, usableNewDates, DATE_WINDOW_DAYS),
+        buildDateAndLinkAdmission(newEvent, newSchedules, DATE_WINDOW_DAYS),
         buildSameSourcePostGuard(sourcePost.postId)
       )
     )
@@ -226,7 +227,7 @@ export async function findMatchingEventWithClue(
   );
   const todayBest = pickBest(todayEvaluated, 'today');
   const match = todayBest ? toMatchResult(todayBest, 'today', scoring) : null;
-  const clue = await runCoreNameShadow(context, usableNewDates, todayEvaluated, match);
+  const clue = await runCoreNameShadow(context, todayEvaluated, match);
   return { match, clue };
 }
 
@@ -260,7 +261,7 @@ export async function findRacePackMatch(
         buildCoreNameCondition(nameInput),
         // The similarity filter may wrap the columns (it is not the index leg); the `%` leg above may not.
         sql`similarity(${candidateName}, ${nameInput}) > ${NAME_SIMILARITY_FLOOR}`,
-        buildDateAndLinkAdmission(newEvent, usableNewDates, RACE_PACK_DATE_WINDOW_DAYS),
+        buildDateAndLinkAdmission(newEvent, newSchedules, RACE_PACK_DATE_WINDOW_DAYS),
         buildSameSourcePostGuard(sourcePost.postId)
       )
     )
@@ -295,10 +296,15 @@ async function resolveOrganizerHandleAccountId(tx: DbExecutor, organizerHandle: 
  * `events.links` is read raw here, and the column is written JSON-stringified through drizzle/postgres.js, so it is usually a jsonb
  * *string* holding the array -- unwrap it with `#>> '{}'` before `jsonb_path_query` (lax mode: tolerates a non-array).
  */
-function buildDateAndLinkAdmission(newEvent: EventInsertValues, usableNewDates: string[], windowDays: number): SQL | undefined {
-  const dateConditions = usableNewDates.map(
-    (d) =>
-      sql`${schedules.eventStartDate} BETWEEN (${d}::date - INTERVAL '${sql.raw(String(windowDays))} days') AND (${d}::date + INTERVAL '${sql.raw(String(windowDays))} days')`
+/** Exported for its own SQL test (Story 11.33 review): the precision leg is otherwise hidden behind the domain scorer, which also rejects a mixed pair. */
+export function buildDateAndLinkAdmission(newEvent: EventInsertValues, newSchedules: ScheduleInsertValues[], windowDays: number): SQL | undefined {
+  const usableNewDates = newSchedules.map((s) => s.eventStartDate).filter((d): d is string => Boolean(d));
+  // Story 11.33 (dedup safety rule): the +/-window legs pair a new row only with candidate rows of the same precision (absent means `day`),
+  // so a month placeholder is never admitted by, nor admits, a day row on the 1st. The shared-link leg below is unchanged.
+  const datedNewSchedules = newSchedules.filter((s) => Boolean(s.eventStartDate));
+  const dateConditions = datedNewSchedules.map(
+    (s) =>
+      sql`(${schedules.eventStartDate} BETWEEN (${s.eventStartDate}::date - INTERVAL '${sql.raw(String(windowDays))} days') AND (${s.eventStartDate}::date + INTERVAL '${sql.raw(String(windowDays))} days') AND ${schedules.datePrecision} = ${s.datePrecision ?? DATE_PRECISIONS[0]})`
   );
 
   const newLinkUrls = Array.from(
@@ -518,11 +524,11 @@ async function evaluateCandidates(
 export async function selectCoreNameRows(
   tx: DbExecutor,
   newEvent: EventInsertValues,
-  usableNewDates: string[],
+  newSchedules: ScheduleInsertValues[],
   sourcePost: MatchSourcePost,
   includeRawLeg: boolean
 ): Promise<CandidateRow[]> {
-  const query = buildCoreNameRowsQuery(tx, newEvent, usableNewDates, sourcePost, includeRawLeg);
+  const query = buildCoreNameRowsQuery(tx, newEvent, newSchedules, sourcePost, includeRawLeg);
   if (query === null) return [];
   const rows = await query;
   return rows.map((row) => ({ eventId: row.eventId, rawSim: Number(row.rawSim), coreSim: Number(row.coreSim) }));
@@ -532,7 +538,7 @@ export async function selectCoreNameRows(
 export function buildCoreNameRowsQuery(
   tx: DbExecutor,
   newEvent: EventInsertValues,
-  usableNewDates: string[],
+  newSchedules: ScheduleInsertValues[],
   sourcePost: MatchSourcePost,
   includeRawLeg: boolean
 ) {
@@ -556,7 +562,7 @@ export function buildCoreNameRowsQuery(
         activeOnly(events),
         isNull(events.mergedIntoEventId),
         includeRawLeg ? or(rawLeg, coreLeg) : coreLeg,
-        buildDateAndLinkAdmission(newEvent, usableNewDates, DATE_WINDOW_DAYS),
+        buildDateAndLinkAdmission(newEvent, newSchedules, DATE_WINDOW_DAYS),
         buildSameSourcePostGuard(sourcePost.postId)
       )
     )
@@ -625,15 +631,14 @@ function describeClue(evaluated: EvaluatedCandidate[], todayMatch: MatchResult |
  */
 async function runCoreNameShadow(
   context: EvaluationContext,
-  usableNewDates: string[],
   todayEvaluated: EvaluatedCandidate[],
   usedMatch: MatchResult | null
 ): Promise<CoreNameClueData> {
-  const { newEvent, sourcePost } = context;
+  const { newEvent, newSchedules, sourcePost } = context;
   try {
     return await (context.tx as unknown as { transaction: <T>(fn: (inner: DbExecutor) => Promise<T>) => Promise<T> }).transaction(async (inner) => {
       // The same query the switch-on path runs (both legs, the same limit), so the shadow sees the candidates the used decision would.
-      const coreRows = await selectCoreNameRows(inner, newEvent, usableNewDates, sourcePost, true);
+      const coreRows = await selectCoreNameRows(inner, newEvent, newSchedules, sourcePost, true);
       const coreById = new Map(coreRows.map((row) => [row.eventId, row]));
       const union: EvaluatedCandidate[] = todayEvaluated.map((candidate) => {
         const row = coreById.get(candidate.event.id);

@@ -1,7 +1,7 @@
 import { pgTable, uuid, text, timestamp, boolean, date, time, jsonb, doublePrecision, integer, smallint, pgEnum, index, unique, uniqueIndex, primaryKey, customType as drizzleCustomType, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
-import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource, REGISTRATION_OPTION_TYPES, REGISTRATION_OPTION_SOURCES } from '@festgrid/shared-types';
+import { LocationDetails, LocationResolution, EventLink, ScheduleStage, ScheduleStageSource, DatePrecision, REGISTRATION_OPTION_TYPES, REGISTRATION_OPTION_SOURCES } from '@festgrid/shared-types';
 import type { ProposedEventCorrection, PrizeFact, PromoFact, EventTier } from '@festgrid/domain/events';
 import type { ExtractionAuditEventCompleteness } from '@festgrid/domain/events';
 import { POST_ACCOUNT_ROLES } from '@festgrid/domain/posts';
@@ -867,6 +867,10 @@ export const schedules = pgTable('schedules', {
   stage: text('stage').$type<ScheduleStage>().default('event').notNull(),
   stageSource: text('stage_source').$type<ScheduleStageSource>().default('default').notNull(),
   isDisplay: boolean('is_display').default(true).notNull(),
+  // Story 11.33 / AD-58 planned amendment 1. text + CHECK on the closed list (migration 0112), like `stage`. A `month` row runs from the
+  // first to the last day of one month, both times null; only the extraction of Story 11.34 writes it, every other writer leaves `day`.
+  // The three generated display columns and their indexes do not read this column.
+  datePrecision: text('date_precision').$type<DatePrecision>().default('day').notNull(),
   // The next three are GENERATED ALWAYS ... STORED by the hand-edited migration 0106 (AD-58 Rule 3); drizzle-orm 0.30.10 has no
   // generated-column builder, so they are declared here as plain columns (owner decision, Option A) so they can be read like any
   // other `schedules` column (the AD-17 field map takes PgColumn). They are NEVER written: Postgres refuses any value, even NULL

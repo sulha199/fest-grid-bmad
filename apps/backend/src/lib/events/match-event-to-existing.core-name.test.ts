@@ -109,6 +109,7 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
       ...overrides,
     }) as EventInsertValues;
   const schedule = (date: string, overrides: Partial<ScheduleInsertValues> = {}): ScheduleInsertValues => ({ isMainSchedule: true, eventStartDate: date, location: 'Harbor Hall', ...overrides });
+  const dayRows = (date: string): ScheduleInsertValues[] => [{ isMainSchedule: true, eventStartDate: date }];
   const source = (overrides: Record<string, unknown> = {}) => ({ postId: UNRELATED_POST_ID, accountId: account.id as string | undefined, groupingReason: null, ...overrides });
   const run = (event: EventInsertValues, dates: string[], on: boolean, placeOverride?: string | null, extra: { source?: Record<string, unknown>; organizerHandle?: string } = {}) =>
     // A real transaction, as in ingestion: the shadow's savepoint needs one.
@@ -368,8 +369,8 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
   // --- the query shape and the per-event limit (AC 4) ---------------------------------------------------
   await t.test('the with-clue query keeps bare indexed columns left of % on both legs, and the core-only query has no raw leg', async () => {
     const operators = (text: string) => [...text.matchAll(/(.{12}) % \$\d+/g)].map((m) => m[1]!);
-    const both = buildCoreNameRowsQuery(db, newEvent(), ['2032-03-10'], source() as never, true)!.toSQL().sql;
-    const coreOnly = buildCoreNameRowsQuery(db, newEvent(), ['2032-03-10'], source() as never, false)!.toSQL().sql;
+    const both = buildCoreNameRowsQuery(db, newEvent(), dayRows('2032-03-10'), source() as never, true)!.toSQL().sql;
+    const coreOnly = buildCoreNameRowsQuery(db, newEvent(), dayRows('2032-03-10'), source() as never, false)!.toSQL().sql;
     for (const text of [both, coreOnly]) {
       const lefts = operators(text);
       assert.ok(lefts.length > 0);
@@ -385,7 +386,7 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
     assert.strictEqual((coreOnly.match(coreLeg) ?? []).length, 1);
     assert.match(both, /group by/i);
     assert.match(both, /limit \$/i);
-    assert.strictEqual(buildCoreNameRowsQuery(db, newEvent({ eventName: '', coreEventName: '' }), ['2032-03-10'], source() as never, true), null);
+    assert.strictEqual(buildCoreNameRowsQuery(db, newEvent({ eventName: '', coreEventName: '' }), dayRows('2032-03-10'), source() as never, true), null);
   });
 
   await t.test('the limit of 20 counts events, not event-by-schedule rows', async () => {
@@ -393,7 +394,7 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
     const many = await makeStoredEvent({ tag: 'lim0', eventName: `${crowd} Alpha`, coreEventName: `${crowd} Alpha`, startDate: '2033-01-10', scheduleDates: Array.from({ length: 25 }, () => '2033-01-10') });
     const others: string[] = [];
     for (let i = 1; i <= 3; i++) others.push((await makeStoredEvent({ tag: `lim${i}`, eventName: `${crowd} Beta${'x'.repeat(i)}`, coreEventName: `${crowd} Beta${'x'.repeat(i)}`, startDate: '2033-01-10' })).id);
-    const found = await buildCoreNameRowsQuery(db, newEvent({ eventName: crowd, coreEventName: crowd }), ['2033-01-10'], source() as never, true)!;
+    const found = await buildCoreNameRowsQuery(db, newEvent({ eventName: crowd, coreEventName: crowd }), dayRows('2033-01-10'), source() as never, true)!;
     const ids = found.map((row) => row.eventId);
     assert.strictEqual(new Set(ids).size, ids.length, 'one row per event');
     assert.ok(ids.includes(many.id));
@@ -433,7 +434,7 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
     const target = await makeStoredEvent({ tag: 'crowd-target', eventName: incoming.eventName, coreEventName: null, startDate: date });
     assert.ok((await rawSimilarity(`Grand Closing Gala Showcase Evening Mixedu ${TAG}`, incoming.eventName)) <= 0.3, 'fixture: the decoys are core-only');
 
-    const rows = await buildCoreNameRowsQuery(db, incoming, [date], source() as never, true)!;
+    const rows = await buildCoreNameRowsQuery(db, incoming, dayRows(date), source() as never, true)!;
     assert.strictEqual(rows.length, 20, 'the limit is full');
     assert.ok(rows.some((row) => row.eventId === target.id), 'today\'s candidate keeps its slot');
 

@@ -12,6 +12,9 @@ import { deleteRegistrationPhonesOfEvent, removeLinkOptionsNotListed } from '../
 import { eq, ne, count, sql, asc, and, exists, desc, inArray, notInArray, or, lt, gte, lte, isNull, isNotNull, ilike, type SQL } from 'drizzle-orm';
 import { parse as parseTld } from 'tldts';
 import { QueryCondition, resolveWithinRadiusConditions, UnknownLocationPreferenceError } from '@festgrid/domain/query';
+import { isNotificationOwedAfterWrite } from '../lib/events/event-notification-eligibility.js';
+import { notifyNewEvent } from '../lib/events/notify-new-event.js';
+import { DATE_PRECISIONS, type DatePrecision } from '@festgrid/shared-types';
 import { getScraperAdapter, detectPlatformFromUrl, lookupAccountProfile, buildInstagramPermalink, isScrapableAccountType, computeIsScrapeInProgress } from '@festgrid/domain/scraper';
 import { applyPostReextraction, toGraphQLApplySummary } from '../lib/extraction/apply-post-reextraction.js';
 import { ACCOUNT_NOT_SCRAPABLE_MESSAGE, SCRAPE_IN_PROGRESS_MESSAGE, isOwnerAccountScrapable } from '../lib/scraper/post-scrape-gate.js';
@@ -137,6 +140,49 @@ function assertValidFlatFilter(filter: unknown): void {
  */
 function flaggedOrNoFlaggedRowSql(eventId: unknown) {
   return sql`(${schedules.isDisplay} OR NOT EXISTS (SELECT 1 FROM schedules f WHERE f.event_id = ${eventId} AND f.is_display))`;
+}
+
+/**
+ * Story 11.33 (AC 7): the post-commit notification of a merge winner that gained its first displayed `day` row. The account is the one
+ * of the winner's primary post (`events.post_id`). Best effort: a failure here never fails the moderator's accept.
+ */
+async function notifyWinnerAfterMerge(winnerEventId: string): Promise<void> {
+  try {
+    // `gainedFirstDisplayedDayRow: true` is a fact, not a default: the one caller runs this only when `mergeEvents` reported that the winner
+    // was month-only before the merge and has a displayed day row after it (`gainedFirstDayRowFromMonth`).
+    if (!(await isNotificationOwedAfterWrite(db, winnerEventId, { becameOrganizerAuthored: false, gainedFirstDisplayedDayRow: true }))) return;
+    const [winner] = await db
+      .select({ id: events.id, slug: events.slug, name: events.eventName, description: events.description, accountId: posts.accountId })
+      .from(events)
+      .innerJoin(posts, eq(events.postId, posts.id))
+      .where(eq(events.id, winnerEventId))
+      .limit(1);
+    if (!winner) return;
+    await notifyNewEvent(db, { id: winner.id, slug: winner.slug, name: winner.name, description: winner.description || '' }, winner.accountId);
+  } catch (err) {
+    console.error(`[resolveSuggestedEventMatch] Could not notify for event ${winnerEventId}:`, err);
+  }
+}
+
+/**
+ * Story 11.33 (AC 6): a month-only date has no day to put in a calendar, so adding one is refused. `BAD_REQUEST` is the existing code
+ * closest to it (adding a code would be a contract change for the web). Called before any `calendar_additions` write.
+ */
+function assertNoMonthSchedule(rows: ReadonlyArray<{ datePrecision: DatePrecision }>): void {
+  if (rows.some((row) => row.datePrecision === 'month')) {
+    throw new GraphQLError('A month-only date cannot be added to the calendar.', { extensions: { code: 'BAD_REQUEST' } });
+  }
+}
+
+/**
+ * Story 11.33 (AD-58 planned amendment 3): the sort date of a schedule row in the next-date ordering of `Query.events` (subqueries
+ * s2 to s4). A `month` row sorts by the last day of its month, any other row by its display start date. `alias` is a literal of this
+ * file (never user input).
+ */
+function nextDateSortSql(alias: string) {
+  return sql.raw(
+    `(CASE WHEN ${alias}.date_precision = 'month' THEN COALESCE(${alias}.display_end_date, ${alias}.display_start_date) ELSE ${alias}.display_start_date END)`
+  );
 }
 
 /**
@@ -1445,6 +1491,7 @@ export const resolvers: Resolvers = {
         if (schedule.eventId !== eventId) {
           throw new GraphQLError('Event ID mismatch', { extensions: { code: 'BAD_REQUEST' } });
         }
+        assertNoMonthSchedule([schedule]);
 
         const existingRows = await tx.select().from(calendarAdditions)
           .where(and(eq(calendarAdditions.userId, authUser.userId), eq(calendarAdditions.scheduleId, scheduleId)));
@@ -1491,7 +1538,7 @@ export const resolvers: Resolvers = {
       if (scheduleIds.length === 0) return [];
 
       return await db.transaction(async (tx) => {
-        const scheduleRows = await tx.select({ id: schedules.id, eventId: schedules.eventId })
+        const scheduleRows = await tx.select({ id: schedules.id, eventId: schedules.eventId, datePrecision: schedules.datePrecision })
           .from(schedules)
           .where(inArray(schedules.id, scheduleIds));
         if (scheduleRows.length !== scheduleIds.length) {
@@ -1500,6 +1547,8 @@ export const resolvers: Resolvers = {
         if (scheduleRows.some((row) => row.eventId !== eventId)) {
           throw new GraphQLError('Event ID mismatch', { extensions: { code: 'BAD_REQUEST' } });
         }
+        // Story 11.33: the whole call is refused, before any write, when one listed schedule is a month row.
+        assertNoMonthSchedule(scheduleRows);
 
         const existingRows = await tx.select().from(calendarAdditions)
           .where(and(eq(calendarAdditions.userId, authUser.userId), inArray(calendarAdditions.scheduleId, scheduleIds)));
@@ -1783,6 +1832,12 @@ export const resolvers: Resolvers = {
             await tx.update(schedules)
               .set({
                 ...fields,
+                // Story 11.33 (AC 11, review rounds): a user who TYPES a date or a time states a day, so the precision becomes `day` only
+                // when the start date, the end date, the start time or the end time differs from the stored row (a `month` row stores both
+                // times null, so any typed time differs: the invariant "a month row has null times" cannot be broken by a correction). A
+                // title or location edit of a `month` row (the form sends back its first and last day) leaves it `month`. A new row gets
+                // `day` from the column default.
+                datePrecision: sql`CASE WHEN ${schedules.eventStartDate} IS DISTINCT FROM ${fields.eventStartDate}::date OR ${schedules.eventEndDate} IS DISTINCT FROM ${fields.eventEndDate}::date OR ${schedules.eventStartTime} IS DISTINCT FROM ${fields.eventStartTime}::time OR ${schedules.eventEndTime} IS DISTINCT FROM ${fields.eventEndTime}::time THEN ${DATE_PRECISIONS[0]} ELSE ${schedules.datePrecision} END`,
                 // Same rule as the event-level keywords above: cleared when this schedule's location text changes.
                 locationKeywords: sql`CASE WHEN lower(btrim(${schedules.location})) IS DISTINCT FROM lower(btrim(${s.location || null})) THEN NULL ELSE ${schedules.locationKeywords} END`,
               })
@@ -2169,8 +2224,10 @@ export const resolvers: Resolvers = {
       const moderator = requireModerator(context);
 
       let mergeId: string | null;
+      let resolved: Awaited<ReturnType<typeof resolveSuggestedMatch>>;
       try {
-        ({ mergeId } = await db.transaction((tx) => resolveSuggestedMatch(tx, { id, action, moderatorId: moderator.userId, clues, note })));
+        resolved = await db.transaction((tx) => resolveSuggestedMatch(tx, { id, action, moderatorId: moderator.userId, clues, note }));
+        ({ mergeId } = resolved);
       } catch (err) {
         if (err instanceof SuggestedMatchNotFoundError) {
           throw new GraphQLError(err.message, { extensions: { code: 'NOT_FOUND' } });
@@ -2182,6 +2239,12 @@ export const resolvers: Resolvers = {
           throw new GraphQLError(err.message, { extensions: { code: 'BAD_REQUEST' } });
         }
         throw err;
+      }
+
+      // Story 11.33 (AD-30 planned amendment 5): after the commit, a merge that gave the winner its first displayed `day` row notifies once
+      // (the winner is an organizer-authored month teaser that a dated post just completed). Awaited (FIND-061); never fails the mutation.
+      if (resolved.winnerEventId && resolved.gainedFirstDisplayedDayRow) {
+        await notifyWinnerAfterMerge(resolved.winnerEventId);
       }
 
       const [updatedSuggestion] = await db.select().from(eventMatchCandidates).where(eq(eventMatchCandidates.id, id));
@@ -3867,6 +3930,8 @@ export const resolvers: Resolvers = {
           startCol: schedules.displayStartDate,
           endCol: schedules.displayEndDate,
           conditionCol: schedules.isDisplay,
+          // Story 11.33 (AD-58 planned amendment 3): a `month` row matches only an open-ended window or one that contains its whole month.
+          precisionCol: schedules.datePrecision,
           applicableDaysOfWeekCol: schedules.applicableDaysOfWeek,
           // BUG-096: lets the default-visibility `overlaps` cutoff read each schedule's own zone.
           timezoneCol: schedules.timezone,
@@ -4087,7 +4152,10 @@ export const resolvers: Resolvers = {
         }).from(schedules)
           .innerJoin(events, eq(schedules.eventId, events.id))
           .leftJoin(posts, eq(events.postId, posts.id))
-          .where(and(whereClause ?? sql`true`, eq(schedules.isDisplay, true)))
+          // Story 11.33 (AC 4, review round 2): `whereClause` matches an EVENT (an `exists` over its rows), but this select lists every
+          // displayed row of a matched event, so a `month` row that sits beside the day row of the week would come back as a multi-day,
+          // `perDayLimit`-exempt occurrence. A month row is never a calendar occurrence (a week never contains a whole month).
+          .where(and(whereClause ?? sql`true`, eq(schedules.isDisplay, true), sql`${schedules.datePrecision} IS DISTINCT FROM 'month'`))
           .as('calendar_window_candidates');
 
         // The cutoff lives in an outer WHERE because Postgres cannot reference a window
@@ -4315,21 +4383,24 @@ export const resolvers: Resolvers = {
           // Story 11.13 (AD-58 Rule 3): the shape (upcoming, main, earliest) and the final `events.id` tie-break are unchanged; every
           // subquery reads the DISPLAY date of the flagged rows (`is_display`). A main row that is not flagged has no display date, so
           // the key falls through to the earliest flagged row.
+          // Story 11.33 (AD-58 planned amendment 3): a `month` row sorts by the LAST day of its month (`nextDateSortSql`), so a month-only event
+          // never rises above events dated earlier in that month; the pinned-date keys s5 to s7 above need no change (a single-date window
+          // excludes a month row).
           itemsQuery.orderBy(sql`
             COALESCE(
-              (SELECT s2.display_start_date FROM schedules s2
+              (SELECT ${nextDateSortSql('s2')} FROM schedules s2
                 WHERE s2.event_id = ${events.id}
                   AND s2.is_display
                   AND COALESCE(s2.display_end_date, s2.display_start_date) >= ${today}
-                ORDER BY s2.display_start_date ASC, s2.event_start_time ASC NULLS LAST
+                ORDER BY ${nextDateSortSql('s2')} ASC, s2.event_start_time ASC NULLS LAST
                 LIMIT 1),
-              (SELECT s3.display_start_date FROM schedules s3
+              (SELECT ${nextDateSortSql('s3')} FROM schedules s3
                 WHERE s3.event_id = ${events.id} AND s3.is_main_schedule = true AND s3.is_display
-                ORDER BY s3.display_start_date ASC, s3.event_start_time ASC NULLS LAST
+                ORDER BY ${nextDateSortSql('s3')} ASC, s3.event_start_time ASC NULLS LAST
                 LIMIT 1),
-              (SELECT s4.display_start_date FROM schedules s4
+              (SELECT ${nextDateSortSql('s4')} FROM schedules s4
                 WHERE s4.event_id = ${events.id} AND s4.is_display
-                ORDER BY s4.display_start_date ASC, s4.event_start_time ASC NULLS LAST
+                ORDER BY ${nextDateSortSql('s4')} ASC, s4.event_start_time ASC NULLS LAST
                 LIMIT 1)
             ) ASC,
             ${events.id} ASC

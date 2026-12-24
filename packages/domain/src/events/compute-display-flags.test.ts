@@ -133,3 +133,42 @@ test('isVendorRegistrationTitle: whole words, any case, per word', () => {
   assert.strictEqual(isVendorRegistrationTitle(null), false);
   assert.strictEqual(isVendorRegistrationTitle(''), false);
 });
+
+// Story 11.33, rule 0 (fictional May 2027 fixtures).
+function monthRow(id: string, stage: ScheduleStage, startDate = '2027-05-01', endDate = '2027-05-31'): DisplayFlagRow {
+  return { id, stage, title: null, startDate, endDate, datePrecision: 'month' };
+}
+
+test('rule 0: a month row is not flagged when a day row of that month has stage event', () => {
+  const rows = [monthRow('m', 'registration'), row('d', 'event', '2027-05-12')];
+  assert.deepStrictEqual(flagged({ rows }), ['d']);
+  assert.deepStrictEqual(mainOf({ rows }), ['d']);
+});
+
+test('rule 0: a month row is not flagged when a day row of that month has the same stage', () => {
+  const rows = [monthRow('m', 'registration'), row('d', 'registration', '2027-05-01', 'Pendaftaran')];
+  assert.deepStrictEqual(flagged({ rows }), ['d']);
+  assert.deepStrictEqual(mainOf({ rows }), ['d']);
+});
+
+test('rule 0: a day row of another month or another stage does not supersede the month row', () => {
+  assert.deepStrictEqual(flagged({ rows: [monthRow('m', 'event'), row('d', 'event', '2027-06-02')] }), ['m', 'd']);
+  assert.deepStrictEqual(flagged({ rows: [monthRow('m', 'registration'), row('d', 'announcement', '2027-05-12')] }), ['m', 'd']);
+});
+
+test('rule 0: a month row beside a day row of the same month is not the main row even when both start on the 1st', () => {
+  const rows = [monthRow('a', 'event'), row('b', 'event', '2027-05-01')];
+  assert.deepStrictEqual(mainOf({ rows }), ['b']);
+});
+
+test('rule 0: a month-only event follows rules 1 to 5 unchanged', () => {
+  assert.deepStrictEqual(flagged({ rows: [monthRow('m', 'event')] }), ['m']);
+  assert.deepStrictEqual(flagged({ rows: [monthRow('m', 'registration'), monthRow('n', 'announcement', '2027-06-01', '2027-06-30')] }), ['m', 'n']);
+  assert.deepStrictEqual(mainOf({ rows: [monthRow('m', 'event'), monthRow('n', 'event', '2027-06-01', '2027-06-30')] }), ['m']);
+});
+
+test('rule 0: an event with no month row gets the same flags with an explicit day precision as without it', () => {
+  const plain = [row('a', 'registration', '2027-03-01'), row('b', 'event', '2027-03-10'), row('c', 'announcement', '2027-03-12'), row('d', 'other', '2027-03-11')];
+  const explicit = plain.map((r) => ({ ...r, datePrecision: 'day' as const }));
+  assert.deepStrictEqual(computeDisplayFlags({ rows: explicit }), computeDisplayFlags({ rows: plain }));
+});

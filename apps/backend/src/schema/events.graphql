@@ -117,6 +117,13 @@ enum ScheduleStage {
   other
 }
 
+# Story 11.33 (AD-58 planned amendment 4): spelled exactly as the TypeScript type `DatePrecision` and the database CHECK. A `month` row
+# stands for a whole month (first to last day, no times); the web decides how to word it (part B).
+enum DatePrecision {
+  day
+  month
+}
+
 type Schedule {
   id: ID!
   eventId: ID!
@@ -147,6 +154,7 @@ type Schedule {
   displayStartDate: String
   displayEndDate: String
   displayIsDummy: Boolean!
+  datePrecision: DatePrecision!
 }
 
 type Event {

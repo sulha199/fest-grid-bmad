@@ -8,7 +8,7 @@ import {
   readStoredEventTiers,
   type RegistrationAudience,
 } from '@festgrid/domain';
-import type { ScheduleStage } from '@festgrid/shared-types';
+import type { DatePrecision, ScheduleStage } from '@festgrid/shared-types';
 
 /**
  * Story 11.13 (AD-58 Rule 2, AD-59): the stored-row readers of `refreshEventDerivedFields`. They turn the STORED event and schedule rows
@@ -42,6 +42,8 @@ export function readRegistrationAudience(stored: string | null | undefined): Reg
 export interface StoredScheduleFacts {
   id: string;
   stage: ScheduleStage;
+  /** Story 11.33: absent means `day`. Reaches `computeDisplayFlags` (rule 0). */
+  datePrecision?: DatePrecision;
   title: string | null;
   eventStartDate: string;
   eventEndDate: string | null;
@@ -68,6 +70,7 @@ export function buildDisplayFlagInput(event: StoredEventFacts, scheduleRows: rea
     title: s.title,
     startDate: s.eventStartDate,
     endDate: s.eventEndDate,
+    datePrecision: s.datePrecision,
   }));
   return { rows, types: event.types ?? [], activityType: event.activityType, registrationAudience: readRegistrationAudience(event.registrationAudience) };
 }
