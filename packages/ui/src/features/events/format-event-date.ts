@@ -736,4 +736,50 @@ export function computeCalendarSegmentDateBoxContent(
   };
 }
 
+/**
+ * A schedule's date (and time) range as shown in the add-to-calendar dialog and sheet.
+ * Schedule dates/times are venue wall-clock values (`date` / `time` columns, e.g. "2026-10-12"
+ * and "19:00:00"), not instants. They are combined into one UTC-anchored Date and formatted
+ * with `timeZone: 'UTC'` so the browser's own timezone can neither shift the day nor invent a
+ * time of day for a date-only value.
+ */
+export function formatScheduleDateRange(
+  schedule: { eventStartDate: string; eventEndDate?: string | null; eventStartTime?: string | null; eventEndTime?: string | null },
+  locale: string | undefined,
+): string {
+  try {
+    const wallClockTime = /^(\d{1,2}):(\d{2})(?::\d{2})?$/;
+    const toWallClockDate = (date: string, time?: string | null): Date => {
+      const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00Z` : date);
+      const m = time ? wallClockTime.exec(time.trim()) : null;
+      if (m) {
+        d.setUTCHours(Number(m[1]), Number(m[2]), 0, 0);
+      }
+      return d;
+    };
+    const hasStartTime = !!schedule.eventStartTime && wallClockTime.test(schedule.eventStartTime.trim());
+    const hasEndTime = !!schedule.eventEndTime && wallClockTime.test(schedule.eventEndTime.trim());
+    const dateOptions: Intl.DateTimeFormatOptions = {
+      weekday: 'short',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    };
+    const timeOptions: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' };
 
+    const startDate = toWallClockDate(schedule.eventStartDate, schedule.eventStartTime);
+    let dateString = new Intl.DateTimeFormat(locale, hasStartTime ? { ...dateOptions, ...timeOptions } : dateOptions).format(startDate);
+
+    if (schedule.eventEndDate && schedule.eventEndDate !== schedule.eventStartDate) {
+      const endDate = toWallClockDate(schedule.eventEndDate, schedule.eventEndTime);
+      dateString += ` - ${new Intl.DateTimeFormat(locale, hasEndTime ? { ...dateOptions, ...timeOptions } : dateOptions).format(endDate)}`;
+    } else if (hasEndTime && hasStartTime) {
+      dateString += ` - ${new Intl.DateTimeFormat(locale, timeOptions).format(toWallClockDate(schedule.eventStartDate, schedule.eventEndTime))}`;
+    }
+    return dateString;
+  } catch {
+    // Fallback if date is invalid
+    return schedule.eventStartDate;
+  }
+}

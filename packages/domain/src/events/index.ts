@@ -74,3 +74,4 @@ export * from './outbound-host-allow-list.js';
 export * from './apply-participation-mode-to-types.js';
 export * from './dummy-date-label.js';
 export * from './select-card-display-schedule.js';
+export * from './calendar-entry.js';
