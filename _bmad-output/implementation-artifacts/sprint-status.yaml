@@ -2609,7 +2609,7 @@ development_status:
   11-28-offer-the-activity-type-and-the-new-categories-in-the-web-filters-and-the-correction-form: backlog
   11-29-backfill-the-type-and-categories-of-active-events-by-a-targeted-re-read: backlog
   # Added 2026-12-23 (CC-261223-ed3, sprint-change-proposal-2026-12-23-dedup-core-name-clue.md): the core event name as a dedup name clue, capped at mid; 11.32 measures and routes the registration and announcement pairs.
-  11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode: backlog
+  11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode: in-progress
   11-31-label-a-sample-of-core-name-lifts-before-reading-the-log-decide-the-switch-then-scan-old-pairs: backlog
   11-32-measure-core-names-and-registration-and-announcement-pairs-read-only-label-a-sample-route-the-merge-or-link-decision: review
   # Added 2026-12-23 (CC-261223-j4n, sprint-change-proposal-2026-12-23-month-only-event-dates.md): month-only dates stored with schedules.date_precision, kept out of day filters, matched later by rule M (capped at mid).
