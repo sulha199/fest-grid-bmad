@@ -425,6 +425,7 @@ export function FavoritesContent() {
         aiCaveatsText={aiFilter.filterHubProps.aiCaveatsText}
         onAIClear={aiFilter.filterHubProps.onAIClear}
         onAIExpand={aiFilter.filterHubProps.onAIExpand}
+        aiComingSoon={aiFilter.filterHubProps.aiComingSoon}
         views={[
           {
             id: "card",

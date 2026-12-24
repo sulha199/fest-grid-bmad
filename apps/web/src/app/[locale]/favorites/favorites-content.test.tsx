@@ -295,6 +295,19 @@ describe('FavoritesContent', () => {
     expect(eventsCalls.length).toBeGreaterThan(1);
   });
 
+  // Story 11.28 (AC 6, 11): the AI button says "coming soon" and sends no mutation.
+  it('shows the coming-soon message when the AI button is clicked and sends no resolvePromptToEventFilter request', async () => {
+    const requestSpy = vi.spyOn(graphqlClient, 'request');
+    renderWithProviders();
+    await waitFor(() => {
+      expect(screen.getByText('Event evt-1')).toBeInTheDocument();
+    });
+    openFilterDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter with AI' }));
+    expect(await screen.findByText('AI filters are coming soon.')).toBeInTheDocument();
+    expect(requestSpy.mock.calls.some((args: any[]) => /resolvePromptToEventFilter/.test(String(args[0])))).toBe(false);
+  });
+
   it('puts the viewer timezone in the id snapshot query key (Story 11.22, AC 15)', async () => {
     renderWithProviders();
     await waitFor(() => {
