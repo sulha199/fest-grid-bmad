@@ -1,0 +1,117 @@
+/// <reference types="@testing-library/jest-dom" />
+import React from 'react';
+import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { ResponsiveSheet } from './responsive-sheet';
+import { OVERLAY_MODAL_Z } from './overlay-z';
+
+afterEach(() => cleanup());
+
+function Harness({ onSwipe, onCloseAutoFocus, tone }: { onSwipe?: () => void; onCloseAutoFocus?: (e: Event) => void; tone?: 'brand' | 'plain' }) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div onPointerDown={onSwipe} onTouchStart={onSwipe}>
+      <button type="button" data-testid="opener" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      <ResponsiveSheet
+        open={open}
+        onOpenChange={setOpen}
+        title="Choose registration"
+        description="Pick one."
+        closeLabel="Close"
+        subtitle={<span>Sub</span>}
+        headerTone={tone}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <button type="button">First</button>
+        <button type="button">Second</button>
+      </ResponsiveSheet>
+    </div>
+  );
+}
+
+describe('ResponsiveSheet', () => {
+  it('is closed until opened, then is a dialog with a title, a description and a named close button', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByTestId('opener'));
+    const dialog = await screen.findByRole('dialog', { name: 'Choose registration' });
+    expect(dialog).toHaveAccessibleDescription('Pick one.');
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(screen.getByText('Sub')).toBeInTheDocument();
+  });
+
+  it('uses the named overlay tier, ph-no-capture on content and overlay, and no raw z class', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByTestId('opener'));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveClass(OVERLAY_MODAL_Z, 'ph-no-capture');
+    const overlay = document.querySelector('.fixed.inset-0');
+    expect(overlay).toHaveClass(OVERLAY_MODAL_Z, 'ph-no-capture');
+    expect(dialog.className).not.toMatch(/\bz-(40|50)\b|z-\[/);
+  });
+
+  it('lays out by CSS only: bottom sheet below lg, a 480 px dialog from lg, a decorative handle', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByTestId('opener'));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.className).toContain('max-h-[85dvh]');
+    expect(dialog.className).toContain('max-w-lg');
+    expect(dialog.className).toContain('lg:w-[480px]');
+    const handle = dialog.querySelector('[data-sheet-handle]')!;
+    expect(handle).toHaveAttribute('aria-hidden', 'true');
+    expect(handle).toHaveClass('lg:hidden');
+  });
+
+  it('the header is the yellow brand token by default and the card surface when plain', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<Harness />);
+    await user.click(screen.getByTestId('opener'));
+    expect(document.querySelector('[data-sheet-header]')).toHaveClass('bg-brand', 'text-brand-foreground');
+    unmount();
+    cleanup();
+    render(<Harness tone="plain" />);
+    await user.click(screen.getByTestId('opener'));
+    expect(document.querySelector('[data-sheet-header]')).toHaveClass('bg-card');
+  });
+
+  it('Escape and the close button close it; onCloseAutoFocus is passed through', async () => {
+    const user = userEvent.setup();
+    const onCloseAutoFocus = vi.fn((e: Event) => e.preventDefault());
+    render(<Harness onCloseAutoFocus={onCloseAutoFocus} />);
+    await user.click(screen.getByTestId('opener'));
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onCloseAutoFocus).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByTestId('opener'));
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('keeps Tab inside the sheet', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByTestId('opener'));
+    const dialog = await screen.findByRole('dialog');
+    for (let i = 0; i < 6; i += 1) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+  });
+
+  it('does not let pointer and touch events reach the page behind it', async () => {
+    const user = userEvent.setup();
+    const onSwipe = vi.fn();
+    render(<Harness onSwipe={onSwipe} />);
+    await user.click(screen.getByTestId('opener'));
+    onSwipe.mockClear();
+    await user.pointer({ keys: '[MouseLeft]', target: screen.getByRole('button', { name: 'First' }) });
+    expect(onSwipe).not.toHaveBeenCalled();
+  });
+});

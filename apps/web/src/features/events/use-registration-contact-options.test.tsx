@@ -4,7 +4,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { graphql, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { selectContactOptions, toMessageLocale, useRegisterPrimaryOption, useRegistrationContactOptions } from "./use-registration-contact-options";
+import { selectContactOptions, toMessageLocale, useRegisterOptions, useRegistrationContactOptions } from "./use-registration-contact-options";
 import { RegistrationOptionType } from "@/generated/graphql";
 
 // Story 12.10 part B (B1, B4.1): the public contact read. Fictional fixtures only.
@@ -95,7 +95,7 @@ describe("review round 2", () => {
   });
 });
 
-describe("useRegisterPrimaryOption (Story 12.5a)", () => {
+describe("useRegisterOptions (Story 12.5a, 12.6)", () => {
   beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
   afterAll(() => server.close());
   afterEach(() => {
@@ -107,20 +107,20 @@ describe("useRegisterPrimaryOption (Story 12.5a)", () => {
   it("selects the primary LINK option from the one shared request (contacts and Register: one call)", async () => {
     answer = () => HttpResponse.json({ data: { registrationOptions: [link({ id: "ro_l" }), row({ id: "ro_p", type: "PHONE" })] } });
     const client = new QueryClient();
-    const both = renderHook(() => ({ register: useRegisterPrimaryOption("event-1", "en"), contacts: useRegistrationContactOptions("event-1", "en") }), { wrapper: wrapper(client) });
+    const both = renderHook(() => ({ register: useRegisterOptions("event-1", "en"), contacts: useRegistrationContactOptions("event-1", "en") }), { wrapper: wrapper(client) });
     await waitFor(() => expect(both.result.current.register.data).toBeDefined());
-    expect(both.result.current.register.data?.optionId).toBe("ro_l");
+    expect(both.result.current.register.data?.map((o) => o.optionId)).toEqual(["ro_l"]);
     expect(both.result.current.contacts.data?.map((o) => o.id)).toEqual(["ro_p"]);
     expect(seenVariables).toHaveLength(1);
   });
 
-  it("no LINK option or an error: no primary; an error is never thrown", async () => {
+  it("no LINK option or an error: no options; an error is never thrown", async () => {
     answer = () => HttpResponse.json({ data: { registrationOptions: [row({ type: "PHONE" })] } });
-    const none = renderHook(() => useRegisterPrimaryOption("event-1", "id"), { wrapper: wrapper(new QueryClient()) });
+    const none = renderHook(() => useRegisterOptions("event-1", "id"), { wrapper: wrapper(new QueryClient()) });
     await waitFor(() => expect(none.result.current.isSuccess).toBe(true));
-    expect(none.result.current.data).toBeNull();
+    expect(none.result.current.data).toEqual([]);
     answer = () => HttpResponse.json({ errors: [{ message: "boom" }] });
-    const failed = renderHook(() => useRegisterPrimaryOption("event-2", "id"), { wrapper: wrapper(new QueryClient()) });
+    const failed = renderHook(() => useRegisterOptions("event-2", "id"), { wrapper: wrapper(new QueryClient()) });
     await waitFor(() => expect(failed.result.current.isError).toBe(true), { timeout: 4000 });
     expect(failed.result.current.data).toBeUndefined();
   });
@@ -128,8 +128,8 @@ describe("useRegisterPrimaryOption (Story 12.5a)", () => {
   it("another event is pending with no data (never the previous event's option); a locale switch of the same event keeps it", async () => {
     answer = () => HttpResponse.json({ data: { registrationOptions: [link({ id: "ro_a" })] } });
     const client = new QueryClient();
-    const { result, rerender } = renderHook(({ id, locale }) => useRegisterPrimaryOption(id, locale), { wrapper: wrapper(client), initialProps: { id: "event-a", locale: "en" } });
-    await waitFor(() => expect(result.current.data?.optionId).toBe("ro_a"));
+    const { result, rerender } = renderHook(({ id, locale }) => useRegisterOptions(id, locale), { wrapper: wrapper(client), initialProps: { id: "event-a", locale: "en" } });
+    await waitFor(() => expect(result.current.data?.[0]?.optionId).toBe("ro_a"));
     answer = async () => {
       await new Promise((r) => setTimeout(r, 100));
       return HttpResponse.json({ data: { registrationOptions: [link({ id: "ro_b" })] } });
@@ -137,10 +137,28 @@ describe("useRegisterPrimaryOption (Story 12.5a)", () => {
     rerender({ id: "event-b", locale: "en" });
     expect(result.current.data).toBeUndefined();
     expect(result.current.isPending).toBe(true);
-    await waitFor(() => expect(result.current.data?.optionId).toBe("ro_b"));
+    await waitFor(() => expect(result.current.data?.[0]?.optionId).toBe("ro_b"));
     rerender({ id: "event-b", locale: "id" });
-    expect(result.current.data?.optionId).toBe("ro_b");
+    expect(result.current.data?.[0]?.optionId).toBe("ro_b");
     // Let the refetch of the new locale settle before the test ends, so no query notification fires after the environment is torn down.
     await waitFor(() => expect(result.current.isFetching).toBe(false));
+  });
+});
+
+describe("useRegisterOptions: several options (Story 12.6)", () => {
+  beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
+  afterAll(() => server.close());
+  afterEach(() => {
+    seenVariables = [];
+    answer = () => HttpResponse.json({ data: { registrationOptions: [] } });
+  });
+
+  it("serves every LINK option, ordered, from ONE request shared with the contact section", async () => {
+    const link = (over: Record<string, unknown>) => row({ type: "LINK", maskedPhone: null, destinationHost: "tickets.example", ...over });
+    answer = () => HttpResponse.json({ data: { registrationOptions: [link({ id: "ro_z", label: null }), row({ id: "ro_p", type: "PHONE" }), link({ id: "ro_a", destinationHost: "a.example" })] } });
+    const both = renderHook(() => ({ register: useRegisterOptions("event-1", "en"), contacts: useRegistrationContactOptions("event-1", "en") }), { wrapper: wrapper(new QueryClient()) });
+    await waitFor(() => expect(both.result.current.register.data).toBeDefined());
+    expect(both.result.current.register.data?.map((o) => o.optionId)).toEqual(["ro_a", "ro_z"]);
+    expect(seenVariables).toHaveLength(1);
   });
 });

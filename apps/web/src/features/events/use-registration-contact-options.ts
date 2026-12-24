@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { selectRegisterPrimary, type RegisterPrimaryOption, type RegistrationOptionsRead } from "./registration-primary";
+import { selectRegisterOptions, type RegisterSheetOption, type RegistrationOptionsRead } from "./registration-primary";
 import { graphqlClient } from "@/lib/graphql-client";
 import {
   GetRegistrationContactOptionsDocument,
@@ -17,7 +17,7 @@ import type { RegistrationContactOption } from "@festgrid/ui";
  *
  * Story 12.5a: the query holds the raw descriptors and every reader selects its own part from them, so the contact section and the Register
  * call to action of the bar share ONE request per event and locale (the key is the same). `selectContactOptions` is the contact section's
- * selector; `selectRegisterPrimary` (the `LINK` option the Register button leads to) is the bar's.
+ * selector; `selectRegisterOptions` (the ordered `LINK` options; the first is the one the Register button leads to) is the bar and the sheet's.
  */
 export const REGISTRATION_CONTACT_OPTIONS_TIMEOUT_MS = 8000;
 
@@ -89,7 +89,10 @@ export function useRegistrationContactOptions(eventId: string | null | undefined
   return useRegistrationOptionsRead<RegistrationContactOption[]>(eventId, locale, selectContactOptions, true);
 }
 
-/** The bar's reader (Story 12.5a): the primary Register option. `isPending` is true for a new event (the skeleton shows), never old data. */
-export function useRegisterPrimaryOption(eventId: string | null | undefined, locale: string) {
-  return useRegistrationOptionsRead<RegisterPrimaryOption | null>(eventId, locale, selectRegisterPrimary, false);
+/**
+ * Story 12.6: the bar's and the sheet's reader: every `LINK` option, ordered, from the SAME request (same key). It never carries another event's
+ * options across Next and Previous (`keepAcrossEvents` is false), so the sheet can never show a stale event's rows.
+ */
+export function useRegisterOptions(eventId: string | null | undefined, locale: string) {
+  return useRegistrationOptionsRead<RegisterSheetOption[]>(eventId, locale, selectRegisterOptions, false);
 }

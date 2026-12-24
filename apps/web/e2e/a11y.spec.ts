@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CONTACT_EVENT_PATH, CONTACT_NUMBER, mockContactApi } from './registration-contact-mock';
+import { SHEET_EVENT_PATH, mockRegistrationSheetApi } from './registration-sheet-mock';
 
 import { openFilterDrawer } from './helpers/filters';
 import { removeLeftoverBlock } from './helpers/link-blocks';
@@ -199,6 +200,40 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await section.getByRole('button', { name: 'Message on WhatsApp' }).click();
         await expect(page.getByRole('dialog', { name: 'Preview your message' })).toBeVisible();
         await audit(page, `contact preview dialog modal ${vpName} ${theme}`);
+      });
+
+      // Story 12.6 Part A: the "Choose registration (N)" button and the open sheet (rows: plain, shortener caution, low-confidence mark), on the page and
+      // in the modal (API mocked at the network layer, fictional hosts). Written for CI; never run by the agent that wrote it. A violation is a
+      // finding in the new code, never a baseline entry.
+      test('event detail page (registration sheet: button, open sheet)', async ({ page }) => {
+        await useTheme(page, theme);
+        await mockRegistrationSheetApi(page, { lowConfidence: true });
+        await page.goto(SHEET_EVENT_PATH);
+        const button = page.getByRole('button', { name: /^Choose registration \(3\)/ }).filter({ visible: true }).first();
+        await expect(button).toBeVisible({ timeout: 15000 });
+        await audit(page, `registration sheet button page ${vpName} ${theme}`);
+        await button.click();
+        await expect(page.getByRole('dialog', { name: 'Choose registration' })).toBeVisible();
+        await audit(page, `registration sheet open page ${vpName} ${theme}`);
+      });
+
+      test('event detail modal (registration sheet: button, open sheet)', async ({ page }) => {
+        await useTheme(page, theme);
+        await mockRegistrationSheetApi(page, { lowConfidence: true });
+        await page.goto('/en');
+        const card = page.locator('article').filter({ hasText: 'Ongoing Culture Fest 2026-2027' }).first();
+        await expect(card).toBeVisible({ timeout: 15000 });
+        await expect(async () => {
+          if (!(await page.getByRole('dialog').isVisible())) await card.click();
+          await expect(page.getByRole('dialog')).toBeVisible({ timeout: 5000 });
+        }).toPass({ timeout: 40000 });
+        const popup = page.getByRole('dialog').first();
+        const button = popup.getByRole('button', { name: /^Choose registration \(3\)/ }).filter({ visible: true }).first();
+        await expect(button).toBeVisible({ timeout: 15000 });
+        await audit(page, `registration sheet button modal ${vpName} ${theme}`);
+        await button.click();
+        await expect(page.getByRole('dialog', { name: 'Choose registration' })).toBeVisible();
+        await audit(page, `registration sheet open modal ${vpName} ${theme}`);
       });
 
       // The three first-party `/go/` pages. The rate-limited page takes its wait from the internal header the `/go/` route sets; the call and

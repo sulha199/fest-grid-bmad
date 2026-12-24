@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { resolveEventActions } from '@festgrid/domain/events';
 import { BAR_HEIGHT_CLASS, BAR_LIVE_HEIGHT_CLASS, BAR_REGISTER_MIN_HEIGHT_CLASS, EventActionPanel, EventActionPanelSkeleton } from './EventActionPanel';
 import type { EventActionPanelLabels, EventActionRegistration } from './EventActionPanel.types';
@@ -151,5 +152,64 @@ describe('EventActionPanel: Register', () => {
     setup({ registration: null });
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
+  });
+});
+
+describe('EventActionPanel: several registration options (Story 12.6)', () => {
+  afterEach(cleanup);
+  const multi: EventActionRegistration = { ...lowConfidence, ...{ hostText: 'Opens a.example', caution: { kind: 'SHORTENER', label: 'Opens another page via a.example' } }, optionCount: 2, optionsButtonLabel: 'Choose registration (2)' };
+
+  for (const variant of ['bar', 'aside', 'footer'] as const) {
+    it(`${variant}: N = 2 is a button that opens the sheet, never a link; no host, caution or low-confidence line`, async () => {
+      const onOpen = vi.fn();
+      setup({ variant, registration: multi, onOpenRegistrationSheet: onOpen });
+      const button = screen.getByRole('button', { name: 'Choose registration (2)' });
+      expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('link')).toBeNull();
+      expect(screen.queryByText(/Opens a\.example/)).toBeNull();
+      expect(screen.queryByText(/Opens another page/)).toBeNull();
+      expect(screen.queryByText('Read from an image')).toBeNull();
+      expect(screen.getByRole('region', { name: 'Event actions' }).className).toContain('ph-no-capture');
+      await userEvent.setup().click(button);
+      expect(onOpen).toHaveBeenCalledWith(button);
+    });
+  }
+
+  it('N = 3 reads the count it is given; the expanded state follows the sheet', () => {
+    setup({ registration: { ...multi, optionsButtonLabel: 'Choose registration (3)', optionCount: 3 }, onOpenRegistrationSheet: vi.fn(), registrationSheetExpanded: true });
+    expect(screen.getByRole('button', { name: 'Choose registration (3)' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('bar: keeps the stacked layout and its minimum height, and the calendar control', () => {
+    setup({ registration: multi, onOpenRegistrationSheet: vi.fn() });
+    const region = screen.getByRole('region', { name: 'Event actions' });
+    expect(region.className.split(/\s+/)).toContain(BAR_REGISTER_MIN_HEIGHT_CLASS);
+    expect(within(region).getByRole('button', { name: 'Calendar' })).toBeInTheDocument();
+  });
+
+  it('the popup bar (lg:flex override) renders the same button', () => {
+    setup({ registration: multi, onOpenRegistrationSheet: vi.fn(), className: 'lg:flex' });
+    expect(screen.getByRole('region', { name: 'Event actions' }).className).toContain('lg:flex');
+    expect(screen.getByRole('button', { name: 'Choose registration (2)' })).toBeInTheDocument();
+  });
+
+  it('side card: keeps the registration status text, drops the host, caution and mark lines', () => {
+    setup({ variant: 'aside', registration: multi, onOpenRegistrationSheet: vi.fn() });
+    expect(screen.getByText('Registration status')).toBeInTheDocument();
+    expect(screen.getByText('Open until 11 Nov')).toBeInTheDocument();
+    expect(screen.queryByText(/Opens a\.example/)).toBeNull();
+  });
+
+  it('N = 1 (or no count) keeps the 12.5a anchor even when the opener is given', () => {
+    setup({ registration: { ...plain, optionCount: 1 }, onOpenRegistrationSheet: vi.fn() });
+    expect(screen.getByRole('link', { name: 'Register Opens tickets.example (opens in a new tab)' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Choose registration/ })).toBeNull();
+  });
+
+  it('pending is still the skeleton (the sheet never opens while the options are read)', () => {
+    setup({ registrationPending: true, registration: null, onOpenRegistrationSheet: vi.fn() });
+    expect(screen.getByRole('status', { name: 'Loading registration' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Choose registration/ })).toBeNull();
   });
 });

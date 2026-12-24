@@ -26,6 +26,13 @@ export interface EventActionPanelLabels {
  * public id; the `/go/{id}` address is built inside `EventActionRegisterPrimary`, never passed in.
  */
 export interface EventActionRegistration {
+  /**
+   * Story 12.6: the number of `LINK` options. Two or more: the primary is the "Choose registration (N)" button that opens the sheet
+   * (`optionsButtonLabel`), and no host, caution or low-confidence line is drawn (they are in the rows). One or absent: Story 12.5a's anchor.
+   */
+  optionCount?: number;
+  /** Story 12.6: the finished button text with the count ("Pilih pendaftaran (2)"); read only when `optionCount` is 2 or more. */
+  optionsButtonLabel?: string;
   optionId: string;
   /** The button text from the domain's per-type map (never the option's own label). */
   buttonLabel: string;
@@ -54,6 +61,10 @@ export interface EventActionPanelProps {
   statusLine?: string | null;
   /** Story 12.5a: the Register primary (set when `actions.primary` is `REGISTER`). */
   registration?: EventActionRegistration | null;
+  /** Story 12.6: opens the sheet of options; receives the clicked control so the host can return focus to it. Required for N >= 2 to be a working button. */
+  onOpenRegistrationSheet?: (trigger: HTMLButtonElement) => void;
+  /** Story 12.6: the sheet is open (`aria-expanded` of the options button). */
+  registrationSheetExpanded?: boolean;
   /** Story 12.5a: the options are still being read: the primary slot is a skeleton (bar and side card). */
   registrationPending?: boolean;
   labels: EventActionPanelLabels;

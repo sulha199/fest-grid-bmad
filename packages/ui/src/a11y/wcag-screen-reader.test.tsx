@@ -20,7 +20,7 @@ import { EventTitleBlock } from '../features/events/EventTitleBlock';
 import { EventHeaderActions } from '../features/events/EventHeaderActions';
 import { EventActionsMenu } from '../features/events/EventActionsMenu';
 import { DestinationCaution } from '../features/events/DestinationCaution';
-import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations } from './event-action-support';
+import { EventWithCalendarControl, panelLabels, actionsFor, registerActions, registrations, multiRegistration, RegistrationSheetHarness } from './event-action-support';
 import { EventDetailSkeleton } from '../features/events/EventDetailSkeleton';
 import { TemporalFilterToggle } from '../features/events/TemporalFilterToggle';
 import { CalendarRangeFilterToggle } from '../features/events/CalendarRangeFilterToggle';
@@ -355,6 +355,39 @@ describe('screen reader: event detail', () => {
     expect(has(log, 'menuitem, Correct Data')).toBe(true);
     expect(has(log, 'menuitem, Report')).toBe(true);
     expect(has(log, 'menuitem, Add to Calendar')).toBe(false);
+  });
+
+  describe('registration options sheet (Story 12.6)', () => {
+    it('the trigger is a collapsed popup button named by its text, never a link', async () => {
+      const { container } = render(<EventActionPanel onAddToCalendar={vi.fn()} onShare={vi.fn()} labels={panelLabels} favorite={{ isFavorited: false, onToggle: vi.fn() }} onOpenRegistrationSheet={vi.fn()} variant="aside" actions={registerActions} registration={multiRegistration} />);
+      const log = await spoken(container, 40);
+      expect(log.some((p) => p.startsWith('button, Choose registration (2)') && p.includes('has popup dialog') && p.includes('not expanded'))).toBe(true);
+      expect(log.some((p) => p.startsWith('link, Register'))).toBe(false);
+    });
+    it('the open sheet speaks its title, the close button, each row\'s own link name, the closed text and the caution', async () => {
+      render(<RegistrationSheetHarness />);
+      fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Choose registration' });
+      const log = await spoken(dialog, 120);
+      expect(log.some((p) => p.includes('Choose registration'))).toBe(true);
+      expect(log.some((p) => p.startsWith('button, Close'))).toBe(true);
+      const links = log.filter((p) => p.startsWith('link, '));
+      // The virtual cursor says a link once on entering it and once for its text, so compare the distinct names: one per row, all different.
+      const distinctNames = new Set(links.filter((p) => /(Register|Open link anyway) /.test(p)));
+      expect(distinctNames.size).toBe(4);
+      expect(links.some((p) => p.startsWith('link, Register Early bird Opens daftar.contoh.id'))).toBe(true);
+      expect(links.some((p) => p.startsWith('link, Open link anyway Late'))).toBe(true);
+      expect(log.some((p) => p.includes('Registration closed'))).toBe(true);
+      expect(log.some((p) => p.includes('Opens another page via bit.ly'))).toBe(true);
+    });
+    it('the loading state is one status with a localized label and no links', async () => {
+      render(<RegistrationSheetHarness loading />);
+      fireEvent.click(screen.getByRole('button', { name: 'Choose registration (2)' }));
+      const dialog = await screen.findByRole('dialog');
+      const log = await spoken(dialog, 40);
+      expect(log.some((p) => p.includes('Loading registration options'))).toBe(true);
+      expect(log.some((p) => p.startsWith('link, '))).toBe(false);
+    });
   });
 
   describe('event action panel: Register (Story 12.5a)', () => {
