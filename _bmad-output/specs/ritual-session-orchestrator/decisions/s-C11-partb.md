@@ -91,3 +91,9 @@ Slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-partb-preview
 - Answer: Leave as action items
 - Source: _bmad-output/specs/ritual-session-orchestrator/root-consultant-spec.md#11.1 Follow-up round (replaces "stop" for patch items only, one round)
 - Request: cec6eda6-3926-407c-bda7-1090a697ce04
+
+### Relayed answer 2026-12-24 (owner): HOLD after the follow-up round
+
+- Question: the pipeline held the follow-up step because the rows of Stories 11.27 and 11.28 changed in `sprint-status.yaml`. Both rows equal `origin/master` (the follow-up child merged master into the branch). Resume with `--accept-held 11.27,11.28`?
+- Answer: "Ya, lanjut": resume with `--accept-held 11.27,11.28`. It covers these two rows only.
+- Request: askuser-root-partb-hold
