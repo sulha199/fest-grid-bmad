@@ -30,8 +30,8 @@ At most 2 of any 10 cards (20%), checked like the account cap, and giving way on
 ## 5. Lowered category (proposed formula)
 3 Music events marked not interested within 7 days: the points of every signal event that shares **Music** with a candidate are halved. A and C: 2.5 + 1 = 3.5. B stays 2 (it shares only the Workshop type). A still leads; Music is weaker, not hidden.
 
-## 6. Seen events
-A was seen on a card, starts in 12 days and was never opened: it goes below every unseen candidate. F was seen but starts in 2 days: it does not move.
+## 6. Discovered events
+A was returned by the Discovery query, starts in 12 days and was never opened: it goes below every undiscovered candidate. F was returned but starts in 2 days: it does not move.
 
 ## 7. Returning user: 4 old and 6 anonymous (proposed slot order)
 `O N O N N O N O N N` (O = old bucket, N = anonymous). A repeat is skipped and the same source gives its next event.
@@ -47,4 +47,4 @@ H "May 2027" is stored as 1 May with month precision. On 28 April it is not "sta
 
 ## 11. A stored list accumulates (AD-64 rule 2), user and anonymous
 Yesterday `A B C D`. A has ended. Today's build is `E C F B`. New list: `E F B C D` (new ones E and F on top, then the earlier order without A), cut at 600.
-For a signed-in user who has seen F: `E B C D F`.
+A signed-in user's list instead: today `E F G H I J K L`, previous `M B N`, nothing discovered gives `E F M G H B I J N K L` (slots `N N O N N O N N O N`). If F was discovered (and starts in more than 3 days), it goes last.
