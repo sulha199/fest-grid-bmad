@@ -385,7 +385,8 @@ function admittedByCoreLegOnly(candidate: EvaluatedCandidate): boolean {
 
 /** A with-clue candidate may be used unless it is a core-leg-only admission that failed a gate (nothing lifts it into the list). */
 function usableWithClue(candidate: EvaluatedCandidate): boolean {
-  return !admittedByCoreLegOnly(candidate) || candidate.decision.coreGate === null;
+  if (!admittedByCoreLegOnly(candidate)) return true;
+  return candidate.decision.coreGate === null && candidate.decision.withClue.tier !== 'low';
 }
 
 function tierOf(candidate: EvaluatedCandidate, kind: DecisionKind): MatchTier {
@@ -585,6 +586,7 @@ function describeClue(evaluated: EvaluatedCandidate[], todayMatch: MatchResult |
   }
   const tier = tierOf(withClue, 'withClue');
   const differs = todayMatch === null || todayMatch.candidate.id !== withClue.event.id;
+  // The same meaning as the helper's `coreLift`: the with-clue tier is above the tier today's decision used (`none` ranks below `low`).
   const higher = todayMatch === null ? tier !== 'low' : TIER_RANK[tier] > TIER_RANK[todayMatch.tier];
   return {
     coreNameClue: mode,
@@ -592,7 +594,7 @@ function describeClue(evaluated: EvaluatedCandidate[], todayMatch: MatchResult |
     shadowCandidateEventId: mode === 'off' && differs ? withClue.event.id : null,
     coreNameSimilarity: withClue.coreSim,
     coreAdmitted: withClue.coreSim !== null && withClue.rawSim <= NAME_SIMILARITY_FLOOR && withClue.coreSim > NAME_SIMILARITY_FLOOR,
-    coreLift: higher || (differs && tier !== 'low'),
+    coreLift: higher,
     coreGate: withClue.decision.coreGate,
   };
 }
@@ -625,7 +627,9 @@ async function runCoreNameShadow(
       union.push(...(await evaluateCandidates({ ...context, tx: inner }, coreOnly)));
       return describeClue(union, usedMatch, 'off');
     });
-  } catch {
+  } catch (error) {
+    // The error class name only: a message can carry text (AD-60 Rule 5), the name tells a systematic failure from a one-off.
+    console.error('core_name_shadow_error', error instanceof Error ? error.name : 'unknown');
     return { ...neutralClue(null, false), coreGate: 'shadow-error' };
   }
 }

@@ -4213,3 +4213,11 @@ items:
      ref: [planning-artifacts/sprint-change-proposal-2026-12-23-month-only-event-dates.md],
      touches: [cross:ai-extraction],
      note: "value: loses most items of a calendar post and the dedup goal; owner chose option A (2026-12-23) and confirmed that month-only items are stored (Q-l answered)."}
+
+  FIND-261224-lmd:
+    {type: finding, status: backlog, created: 2026-12-24,
+     impact: internal, effort: s,
+     title: "Story 11.30 review deferrals: clue venue-conflict gate, evaluation-mode cost, ratchet depth",
+     ref: [implementation-artifacts/deferred-work.md],
+     touches: [app:backend, pkg:domain],
+     note: "Deferred from: code review of story-11.30 (2026-12-24). 6 findings."}

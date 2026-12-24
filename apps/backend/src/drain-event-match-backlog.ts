@@ -52,6 +52,7 @@ const USAGE =
 export function parseArgs(argv: string[]): DrainArgs {
   const excludeSuggestionIds: string[] = [];
   let moderatorId: string | undefined;
+  let sawModeratorId = false;
   let evaluateOnly = false;
   let apply = false;
   let scanStubs = false;
@@ -62,13 +63,16 @@ export function parseArgs(argv: string[]): DrainArgs {
     else if (arg === '--evaluate-only') evaluateOnly = true;
     else if (arg === '--scan-stubs') scanStubs = true;
     else if (arg === '--core-name-shadow') coreNameShadow = true;
-    else if (arg === '--moderator-id') moderatorId = argv[++i];
+    else if (arg === '--moderator-id') {
+      sawModeratorId = true;
+      moderatorId = argv[++i];
+    }
     else if (arg === '--exclude') excludeSuggestionIds.push(argv[++i]);
     else throw new Error(`Unknown argument: ${arg}`);
   }
   if (coreNameShadow) {
     if (!evaluateOnly) throw new Error('--core-name-shadow is read only and needs --evaluate-only.');
-    if (apply || scanStubs || excludeSuggestionIds.length > 0 || moderatorId !== undefined) {
+    if (apply || scanStubs || excludeSuggestionIds.length > 0 || sawModeratorId) {
       throw new Error('--core-name-shadow cannot be combined with --apply, --scan-stubs, --exclude or --moderator-id.');
     }
     return { moderatorId: '', excludeSuggestionIds, evaluateOnly, apply, scanStubs, coreNameShadow };

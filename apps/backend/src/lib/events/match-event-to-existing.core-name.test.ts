@@ -353,13 +353,16 @@ test('findMatchingEventWithClue: the core-name clue (Story 11.30)', async (t) =>
   });
 
   // --- D1 and the indirect case at the database level --------------------------------------------------
-  await t.test('indirect case: the clue lifts low to mid and the raw names pass areNamesAutoLinkable: still mid', async () => {
-    const name = `Quarry Lanterns Night ${TAG}`;
-    const stored = await makeStoredEvent({ tag: 'ind', eventName: name, coreEventName: `Quarry Lanterns ${TAG}`, startDate: '2033-02-10', location: null });
-    const incoming = newEvent({ eventName: name, coreEventName: `Quarry Lanterns ${TAG}` });
-    const on = await findMatchingEventWithClue(db, incoming, [schedule('2033-02-12', { location: null })], source(), undefined, { coreNameClueOn: true });
+  await t.test('indirect case: the clue lifts a pair today leaves out to mid, and the same pair is still mid when the raw names would pass areNamesAutoLinkable', async () => {
+    const core = `Quarry Lanterns ${TAG}`;
+    const stored = await makeStoredEvent({ tag: 'ind', eventName: `Quarry Lanterns Grand Midwinter Procession And Gathering Of Friends Neighbours Families Cooks Singers Drummers Dancers Poets Painters Weavers Bakers Gardeners Carvers`, coreEventName: core, startDate: '2033-02-10', location: null });
+    const incoming = newEvent({ eventName: core, coreEventName: core });
+    const incomingSchedules = [schedule('2033-02-10', { location: null })];
+    const off = await findMatchingEventWithClue(db, incoming, incomingSchedules, source(), undefined, { coreNameClueOn: false });
+    const on = await findMatchingEventWithClue(db, incoming, incomingSchedules, source(), undefined, { coreNameClueOn: true });
+    assert.notStrictEqual(off.match?.candidate.id === stored.id ? off.match.tier : null, 'mid', 'today does not reach mid for this pair');
     assert.strictEqual(on.match?.candidate.id, stored.id);
-    assert.notStrictEqual(on.match?.tier, 'high');
+    assert.strictEqual(on.match?.tier, 'mid', 'the clue lifts at most to mid (D1)');
   });
 });
 

@@ -4,7 +4,7 @@
 
 - Epic: 11 (Extraction and honest dates)
 - Story ID: 11.30 (sprint-status key `11-30-score-the-core-event-name-as-a-dedup-name-clue-in-shadow-mode`)
-- Status: review
+- Status: done
 - **Process tier:** Full (ingestion write path). **Where:** cloud (slice C10). **Depends on:** nothing open (Stories 11.4, 11.10 and 11.11 are done). Independent of Stories 11.14, 11.27 and 11.32. Story 11.31 (slice L10) and Story 11.35 (slice C12) build on this one.
 - **Created:** 2026-12-24 (`bmad-create-story`, `claude-sonnet-5-5`). Backlog row: `CC-261223-ed3` (proposal; promoted by this story).
 - **Source documents:** `epics.md` "Story 11.30" (the acceptance criteria are the contract); `sprint-change-proposal-2026-12-23-dedup-core-name-clue.md` Sections 1, 2.2, 4.1 (the rule), 6, 9; spine AD-30 Rule 7 (planned rule B, line 2123), AD-45 Rule 3, AD-60 Rule 5, AD-61; `docs/infrastructure/7-event-dedup.md`.
@@ -76,6 +76,23 @@ Criteria 1 to 11 are the criteria of `epics.md` "Story 11.30", numbered as in th
 - [x] **Task 8: checks and hand-off** (all)
   - [x] 8.1 Run the checks through `run-check.ts` / `run-act-with-checks.ts` for `packages/domain`, `apps/backend`, `apps/infrastructure`, plus `python3 -m unittest` for the skill's test file; rebuild `packages/domain` and `packages/database` dist first; compare failures with `mailbox-runner/test-baseline.json`.
   - [x] 8.2 Merge `origin/master` into the branch before the push; open the pull request; leave it for the owner to merge; set the story to `review`; `done` only after a code review with no open item (owner, 2026-12-24).
+
+### Review Findings
+
+Code review 2026-12-24, range `63f787c..17c706c` (Blind Hunter, Edge Case Hunter, Acceptance Auditor; all three read the four rule files).
+
+- [x] [Review][Patch] The logged `coreLift` is broader than the helper's: `describeClue` also sets it when a different candidate of the same or a lower tier is not `low` (`higher || (differs && tier !== 'low')`), so an equal-tier different candidate counts as a lift, and Story 11.31 samples this field [apps/backend/src/lib/events/match-event-to-existing.ts:595]
+- [x] [Review][Patch] With the switch on, a core-leg-only candidate that passes every gate but whose clue tier is `low` is still returned as the match (`usableWithClue` only checks the gate), where today finds none; skip it in `pickBest` [apps/backend/src/lib/events/match-event-to-existing.ts:387]
+- [x] [Review][Patch] AC 5 says the indirect case stays `mid`, but the database test only asserts `notStrictEqual(on.match?.tier, 'high')`, with a stored name equal to the incoming one, so it does not prove the clue lifted `low` to `mid`; assert `mid` on a pair the raw leg leaves `low` [apps/backend/src/lib/events/match-event-to-existing.core-name.test.ts: "indirect case"]
+- [x] [Review][Patch] `runCoreNameShadow` catches every failure as `shadow-error` and records nothing about the cause; log the error class name or code only (no text), so a systematic failure can be told from a one-off [apps/backend/src/lib/events/match-event-to-existing.ts: runCoreNameShadow catch]
+- [x] [Review][Patch] `parseArgs` tests `moderatorId !== undefined` for the `--core-name-shadow --evaluate-only` conflict, so `--moderator-id` with no value slips past it; track a `sawModeratorId` flag [apps/backend/src/drain-event-match-backlog.ts: parseArgs]
+- [x] [Review][Defer] The clue gate list has no venue-conflict gate (an organizer match at a different venue passes and queues a `mid`), while the promotion refuses on `venueConflict` and the AI floor refuses `venue-conflict`; the code follows the story's gate list, so it is a spec question for the Story 11.31 sample, not a defect here — deferred, for Story 11.31
+- [x] [Review][Defer] The evaluation mode lists pairs with a cross self-join of `events` and `similarity()` as a function (no trigram index), and its cap keeps the oldest pairs; read-only and owner-run, so slow or biased, not wrong — deferred, before the first run against production
+- [x] [Review][Defer] `evaluateStoredPair` reads the switch from the script's own environment, so after Story 11.31 turns it on in the Lambdas a clue-queued pair exports as `tier: low` and the floor says `low-tier` before `core-name-only`; documented in the dev notes — deferred, Story 11.31
+- [x] [Review][Defer] The core input is trimmed three ways (SQL `btrim` spaces only, the `% ` leg's `= ''` with no trim, JS `.trim()`), so a whitespace-only core can differ between admission and scoring; no real data known — deferred, low
+- [x] [Review][Defer] `dedup-tier-single-derivation.ratchet.test.ts` strips comments with a regex (a `/*` inside a string hides code), reads `process.cwd()`, scans only `apps/backend/src` and misses a destructured `process.env` read — deferred, low
+- [x] [Review][Defer] AD-30's amended paragraph in the spine still names `buildRacePackNameCondition` (renamed `buildCoreNameCondition`); Task 7.2 limited the spine edit to the marks — deferred, doc only
+- Not a finding, for the owner: the infrastructure test (the new default pin) could not run in the sandbox (TLS), so it is proven only by CI on the pull request.
 
 ## Dev Notes
 

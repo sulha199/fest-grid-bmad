@@ -1320,3 +1320,12 @@ Not implemented here per this investigation's explicit scope (investigation only
 - `packages/domain/src/events/select-card-display-schedule.ts` and `EventCard.tsx`: `getDummyDateLabelParts`, `localDay` and `Intl.DateTimeFormat('en-CA')` are rebuilt per row per render with no cache (Blind Hunter 7); the card's `labels` object changes identity per render at six call sites (Blind Hunter 14).
 - `packages/visual-audit/manifests-proof.spec.ts` ("only the distance is cut" check is conditional on `metaClipped`; no negative canary for the new entry) and `event-card-grid-dummy-date-label.ts` has `rules: []`, so only the spec proves anything and CI has not yet run it (Blind Hunter 10, Acceptance Auditor 4). The sandbox-pinned widths stay in FIND-261223-53x.
 - Stale planned-text outside the diff: `EXPERIENCE.md:455-472` ("PLANNED, draft [ASSUMPTION]"), PRD FR136 (EN "Register by 6 Nov", shipped "Reg. by Nov 6"), `epics.md` lines "planned, not yet built" (about 1504, 2210), `docs/infrastructure/3-database.md` lines 60 and 67. The PRD and the UX source are the owner's documents; the next `bmad-ux` / PRD run syncs them. (Acceptance Auditor)
+
+## Deferred from: code review of story-11.30 (2026-12-24)
+
+- Clue gate list has no venue-conflict gate (organizer match at a different venue queues a `mid`); promotion and the AI floor both refuse venue conflicts. Spec question for the Story 11.31 sample.
+- Evaluation mode (`core-name-shadow-evaluation.ts` `listPairs`) self-joins `events` with `similarity()` as a function (no trigram index) and its cap keeps the oldest pairs; fix before the first production run.
+- `evaluateStoredPair` reads `DEDUP_CORE_NAME_CLUE` from the script's own environment; once Story 11.31 switches the Lambdas on, a clue-queued pair exports as `tier: low` and the floor answers `low-tier` before `core-name-only`.
+- Core input trimmed three ways (SQL `btrim`, the `%` leg's `= ''`, JS `.trim()`): a whitespace-only core can differ between admission and scoring.
+- `dedup-tier-single-derivation.ratchet.test.ts` is shallow (regex comment strip, `process.cwd()`, only `apps/backend/src`, misses a destructured env read).
+- Spine AD-30 amended paragraph still names `buildRacePackNameCondition` (now `buildCoreNameCondition`).

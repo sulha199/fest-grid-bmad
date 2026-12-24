@@ -32,6 +32,7 @@ test('drain-event-match-backlog parseArgs', async (t) => {
     assert.throws(() => parseArgs(['--core-name-shadow']), /needs --evaluate-only/);
     assert.throws(() => parseArgs(['--core-name-shadow', '--evaluate-only', '--apply']), /cannot be combined/);
     assert.throws(() => parseArgs(['--core-name-shadow', '--evaluate-only', '--moderator-id', MOD]), /cannot be combined/);
+    assert.throws(() => parseArgs(['--core-name-shadow', '--evaluate-only', '--moderator-id']), /cannot be combined/);
     assert.throws(() => parseArgs(['--core-name-shadow', '--evaluate-only', '--scan-stubs']), /cannot be combined/);
     assert.throws(() => parseArgs(['--core-name-shadow', '--evaluate-only', '--exclude', SUGGESTION]), /cannot be combined/);
   });
