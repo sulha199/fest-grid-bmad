@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { SwipeToReveal, useSoftDeleteWithUndo, PageContainer, PageHeader } from "@festgrid/ui";
 import { useAuthSession } from "@/components/providers/auth-session-provider";
+import { useRequireSession } from "@/features/auth/use-require-session";
 import { useRouter } from "@/i18n/navigation";
 import { graphqlClient } from "@/lib/graphql-client";
 import { useGetMyAiEventFiltersQuery, useDeleteAiEventFilterMutation, SoftDeleteAction } from "@/generated/graphql";
@@ -18,12 +19,8 @@ export function AiFiltersContent() {
   const queryClient = useQueryClient();
   const { session, isLoading: authLoading } = useAuthSession();
 
-  // Redirect if unauthenticated
-  useEffect(() => {
-    if (!authLoading && !session) {
-      router.push("/login");
-    }
-  }, [authLoading, session, router]);
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession()
 
   // Query saved AI filters
   const { data, isLoading, error } = useGetMyAiEventFiltersQuery(
@@ -166,6 +163,9 @@ export function AiFiltersContent() {
       temporalStatus: { TODAY: tSummary("temporalStatus.TODAY"), UPCOMING: tSummary("temporalStatus.UPCOMING") },
     };
   }, [tSummary]);
+
+  // Signed out: the page stays empty behind the sign-in popup.
+  if (!authLoading && !session) return null
 
   if (authLoading || isLoading) {
     return (

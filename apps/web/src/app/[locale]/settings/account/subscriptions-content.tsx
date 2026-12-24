@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { SwipeToReveal, useSoftDeleteWithUndo, PageContainer, PageHeader, AccountLocationField, SubscribedAccountCard } from "@festgrid/ui"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
+import { useRequireSession } from "@/features/auth/use-require-session"
 import { useRouter, Link } from "@/i18n/navigation"
 import { graphqlClient } from "@/lib/graphql-client"
 import { useGetMySubscriptionsQuery, useRemoveSubscriptionMutation, SoftDeleteAction } from "@/generated/graphql"
@@ -30,12 +31,8 @@ export function SubscriptionsContent() {
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null)
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null)
 
-  // Redirect if unauthenticated
-  useEffect(() => {
-    if (!authLoading && !session) {
-      router.push("/login")
-    }
-  }, [authLoading, session, router])
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession()
 
   // Query subscriptions
   const { data, isLoading, error, refetch } = useGetMySubscriptionsQuery(
@@ -159,6 +156,9 @@ export function SubscriptionsContent() {
       sonnerToast.error(t("removeErrorAnnouncement") || "Failed to delete subscription")
     }
   }
+
+  // Signed out: the page stays empty behind the sign-in popup.
+  if (!authLoading && !session) return null
 
   if (authLoading || isLoading) {
     return (

@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import React, { useState } from "react"
 import { useMyWidgetsQuery, useCreateWidgetMutation, useUpdateWidgetMutation, useDeleteWidgetMutation, WidgetDisplayMode, WidgetTheme } from "@/generated/graphql"
 import { graphqlClient } from "@/lib/graphql-client"
 import { toast } from "sonner"
@@ -12,12 +12,11 @@ import { useTranslations } from "next-intl"
 import { Plus } from "lucide-react"
 import { EmbedDomainsDialog } from "@/components/widgets/EmbedDomainsDialog"
 import { useAuthSession } from "@/components/providers/auth-session-provider"
-import { useRouter } from "@/i18n/navigation"
+import { useRequireSession } from "@/features/auth/use-require-session"
 
 export default function WidgetsPage() {
   const t = useTranslations("WidgetsSettingsPage")
   const queryClient = useQueryClient()
-  const router = useRouter()
   const { session, isLoading: authLoading } = useAuthSession()
   const [isOpen, setIsOpen] = useState(false)
   const [editingWidget, setEditingWidget] = useState<any>(null)
@@ -29,12 +28,8 @@ export default function WidgetsPage() {
   const [displayMode, setDisplayMode] = useState<WidgetDisplayMode>(WidgetDisplayMode.Card)
   const [filtersText, setFiltersText] = useState("{}")
 
-  // Redirect if unauthenticated
-  useEffect(() => {
-    if (!authLoading && !session) {
-      router.push("/login")
-    }
-  }, [authLoading, session, router])
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession()
 
   // Gated on the session: a request sent before the Authorization header is set answers
   // UNAUTHENTICATED, which makes graphqlClient sign the user out.
@@ -115,6 +110,9 @@ export default function WidgetsPage() {
       toast.error("Failed to delete widget")
     }
   }
+
+  // Signed out: the page stays empty behind the sign-in popup.
+  if (!authLoading && !session) return null
 
   const widgetsList = data?.myWidgets || []
   const origin = typeof window !== "undefined" ? window.location.origin : ""

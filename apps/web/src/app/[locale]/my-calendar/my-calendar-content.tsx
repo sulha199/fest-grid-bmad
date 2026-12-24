@@ -12,6 +12,7 @@ import { useRouter } from '@/i18n/navigation';
 import { useSearchParams } from 'next/navigation';
 import { usePostHog } from '@festgrid/analytics';
 import { useAuthSession } from '@/components/providers/auth-session-provider';
+import { useRequireSession } from '@/features/auth/use-require-session';
 import { DayOfWeek as DomainDayOfWeek } from '@festgrid/domain/events';
 import { mapDaysOfWeekToDomain } from '@/lib/day-of-week-mapping';
 import { useViewerTimezone } from "@/features/events/use-viewer-timezone";
@@ -76,12 +77,8 @@ export function MyCalendarContent() {
   const weekStart = useMemo(() => getWeekStart(week), [week]);
   const weekEnd = useMemo(() => getWeekEnd(weekStart), [weekStart]);
 
-  // Redirect if not logged in
-  useEffect(() => {
-    if (!isLoading && !session) {
-      router.push('/login');
-    }
-  }, [isLoading, session, router]);
+  // A signed-out visitor gets the sign-in popup over the empty page; nothing is fetched until there is a session.
+  useRequireSession();
 
   const queryCondition = useMemo(() => {
     return buildMyCalendarQueryCondition({

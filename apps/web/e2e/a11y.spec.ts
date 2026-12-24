@@ -317,6 +317,8 @@ for (const [vpName, viewport] of Object.entries(VIEWPORTS)) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await page.getByRole('button', { name: 'More actions' }).click();
         await expect(page.getByRole('menu')).toBeVisible();
+        // The menu fades in: a scan in the middle of it measures blended colours.
+        await expect(page.getByRole('menu')).toHaveCSS('opacity', '1');
         await audit(page, `more actions menu open ${vpName} ${theme}`);
       });
     });
@@ -342,6 +344,8 @@ test.describe('popups (desktop, light)', () => {
     test.skip((await more.count()) === 0, 'no actions are offered to this viewer');
     await more.click();
     await expect(page.getByRole('menu')).toBeVisible();
+    // The menu fades in: a scan in the middle of it measures blended colours.
+    await expect(page.getByRole('menu')).toHaveCSS('opacity', '1');
     await audit(page, 'more actions menu open desktop light');
   });
 });
