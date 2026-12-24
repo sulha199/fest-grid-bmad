@@ -36,3 +36,21 @@ Slice C11 (`epic-11-12-execution-slices.md`), branch `claude/s-C11-partb-preview
 - Starting state of the story file: its tasks, plan and Pre-Coding Approval Gate cover **part A only**, and that gate was approved for part A. The dev child must first extend the story file for part B (tasks, UI design, implementation plan, testing plan, and a new "Pre-Coding Approval Gate (part B)" block with state PENDING), then stop and put the part B gate to the owner as a question. It writes no code before the owner's approval is recorded in the story file. (root, pattern of `decisions/s-C5b-partb.md`; owner's standing gate rule)
 - The gate question includes the final EN and ID copy of the card date line and the detail page sentence (proposal Q-g: the pattern is proposed, the final copy is fixed at story creation), and the story status after a clean review (`done`, or stay `review`). (epics.md Story 11.33; root)
 - Status after dev: `review`. No child sets `done` before the owner has answered the status question at the gate. (root)
+
+### Relayed answer 2026-12-24 (owner): Pre-Coding Approval Gate of part B
+
+- Question: the gate of part B (scope, architecture, EN and ID copy, testing plan), as the story file's "Part B" section lists them.
+- Answer: "Setuju" (approve all as written), with the one change of the next entry. The Pre-Coding Approval Gate of part B is APPROVED by the owner. Record it in the story file's part B gate block before the first code edit. It does not approve a merge.
+- Request: d4675456-9721-44c9-9ce1-82210fa88e4d (put to the owner by the root in a popup)
+
+### Relayed answer 2026-12-24 (owner): words of the detail badge for a `month` row
+
+- Question: the dev plan used the detail page's own words for before and after ("Mendatang", "Selesai"). Which words does the badge of a `month` row use?
+- Answer: "Akan Datang / Berakhir", the words of Q-f, the same as the card pill. This OVERRIDES the story file's copy table and its point (2): for a `month` row the detail badge reads ID "Akan Datang" / "Bulan ini" / "Berakhir", EN "Upcoming" / "This month" / "Ended". A `day` row keeps "Mendatang" / "Selesai" as today.
+- Request: askuser-root-partb-detail-badge
+
+### Relayed answer 2026-12-24 (owner): status after review
+
+- Question: after a clean code review of part B, `done` or stay `review`?
+- Answer: "done". Part B is the last part; `done` travels in this pull request and the owner's merge is the approval. The status after dev stays `review`.
+- Request: askuser-root-partb-status
